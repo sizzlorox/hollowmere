@@ -55,10 +55,17 @@ export class Xoshiro128StarStar {
     if (!Number.isFinite(min) || !Number.isFinite(max)) {
       throw new RangeError(`rng: bounds must be finite, got min=${min} max=${max}`);
     }
+    if (!Number.isInteger(min) || !Number.isInteger(max)) {
+      throw new RangeError(`rng: bounds must be integers, got min=${min} max=${max}`);
+    }
     if (max < min) {
       throw new RangeError(`rng: max (${max}) must be >= min (${min})`);
     }
-    return min + Math.floor(this.nextFloat() * (max - min + 1));
+    const range = max - min + 1;
+    if (!Number.isFinite(range)) {
+      throw new RangeError(`rng: bounds too far apart, got min=${min} max=${max}`);
+    }
+    return min + Math.floor(this.nextFloat() * range);
   }
 
   /** true with the given probability (default 0.5). */

@@ -73,4 +73,48 @@ describe('RNG setState validation fuzz (edge cases & invalid input)', () => {
     expect(rng.getState()).toEqual(before); // no partial mutation
     expect(Number.isNaN(rng.nextFloat())).toBe(false);
   });
+ });
+
+describe('nextInt bounds validation (edge cases & invalid input)', () => {
+  const rng = new Xoshiro128StarStar(1);
+
+  it('rejects non-integer bounds: result must be an integer in [min, max]', () => {
+    for (const [min, max] of [
+      [0, 0.5],       // can return 1, outside [0, 0.5]
+      [0.5, 1.5],     // returns 0.5 or 1.5, neither an integer
+      [2.25, 2.25],   // returns 2.25, not an integer
+      [0, 1.5],       // can return 1, not an integer in every draw
+    ]) {
+      expect(() => rng.nextInt(min, max)).toThrow(RangeError);
+    }
+  });
+
+  it('rejects bounds so far apart the result would be non-finite', () => {
+    expect(() => rng.nextInt(-1e308, 1e308)).toThrow(RangeError);
+  });
+
+  it('always returns a finite integer inside [min, max] for valid integer bounds', () => {
+    for (let i = 0; i < 100_000; i++) {
+      const v = rng.nextInt(0, 100);
+      expect(Number.isInteger(v)).toBe(true);
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThanOrEqual(100);
+    }
+    for (let i = 0; i < 100_000; i++) {
+      const v = rng.nextInt(-50, 50);
+      expect(Number.isInteger(v)).toBe(true);
+      expect(v).toBeGreaterThanOrEqual(-50);
+      expect(v).toBeLessThanOrEqual(50);
+    }
+    expect(() => rng.nextInt(0, 0)).not.toThrow();
+    expect(rng.nextInt(0, 0)).toBe(0);
+    expect(() => rng.nextInt(-0x80000000, 0xffffffff)).not.toThrow();
+  });
+
+  it('keeps rejecting non-finite and reversed bounds', () => {
+    expect(() => rng.nextInt(NaN, 5)).toThrow(RangeError);
+    expect(() => rng.nextInt(0, Infinity)).toThrow(RangeError);
+    expect(() => rng.nextInt(5, 3)).toThrow(RangeError);
+    expect(() => rng.nextInt('0' as unknown as number, 5)).toThrow(RangeError);
+  });
 });
