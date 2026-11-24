@@ -4,5 +4,14 @@
     "daysPerMonth": 30,
     "monthsPerYear": 12
   },
-  "seasons": ["Spring", "Summer", "Autumn", "Winter"]
+  "seasons": ["Spring", "Summer", "Autumn", "Winter"],
+  "settlement": {
+    "startingPopulation": 8,
+    "startingFood": 1000,
+    "foodPerPersonPerDay": 0.2,
+    "harvestFoodPerPerson": 50,
+    "birthChancePerTick": 0.000001,
+    "deathChancePerTick": 0.0000005,
+    "winterDeathChancePerTick": 0.000002
+  }
 }

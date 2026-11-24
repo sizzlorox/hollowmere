@@ -6,3 +6,4 @@ dist/
 npm-debug.log*
 .pnpm-debug.log*
 .wololo/state/
+out/

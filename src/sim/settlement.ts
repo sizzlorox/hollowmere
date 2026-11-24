@@ -1,0 +1,187 @@
+/**
+ * Deterministic headless settlement model.
+ *
+ * Runs on the fixed game clock (1 tick = 1 game minute). Population, food stock,
+ * births and deaths evolve from simple seeded rules driven by a single PRNG
+ * stream, so the same seed yields an identical history.
+ *
+ * Determinism rules (BRIEF.md / PLAN.md):
+ * - one seeded PRNG stream for all demographic randomness;
+ * - fixed tick, advanced exactly once per `tick()`;
+ * - no Math.random, Date.now, or iteration-order dependence;
+ * - all tuning read from data/sim.json, never hard-coded.
+ *
+ * This is the M0/M1 settlement core used by the headless `npm run sim` CLI.
+ */
+
+import { GameClock } from './clock.js';
+import { Xoshiro128StarStar } from './rng.js';
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
+import simData from '../../data/sim.json';
+
+export interface SettlementRecord {
+  year: number;
+  population: number;
+  births: number;
+  deaths: number;
+  food: number;
+}
+
+export interface SettlementSnapshot {
+  clock: {
+    ticks: number;
+    year: number;
+    month: number;
+    dayOfMonth: number;
+    timeOfDay: number;
+    season: number;
+  };
+  records: SettlementRecord[];
+}
+
+interface SettlementTuning {
+  startingPopulation: number;
+  startingFood: number;
+  foodPerPersonPerDay: number;
+  harvestFoodPerPerson: number;
+  birthChancePerTick: number;
+  deathChancePerTick: number;
+  winterDeathChancePerTick: number;
+}
+
+const tuning = simData.settlement as unknown as SettlementTuning;
+
+export class Settlement {
+  private readonly clock: GameClock;
+  private readonly rng: Xoshiro128StarStar;
+
+  private population = 0;
+  private food = 0;
+  private birthsThisYear = 0;
+  private deathsThisYear = 0;
+  private completedYears = 0; // count of fully completed years (1-indexed records)
+  private lastHarvestYear = -1; // 0-indexed elapsed year last harvested
+  private readonly records: SettlementRecord[] = [];
+
+  constructor(seed: number) {
+    if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
+      throw new RangeError(`settlement: seed must be a finite non-negative integer, got ${seed}`);
+    }
+    this.clock = new GameClock(simData.calendar);
+    this.rng = new Xoshiro128StarStar(seed);
+    this.population = tuning.startingPopulation;
+    this.food = tuning.startingFood;
+  }
+
+  /** Advance the simulation by exactly one game minute. Never skips a tick. */
+  tick(): void {
+    this.clock.step();
+
+    // When a full year elapses, flush the just-completed year's record.
+    const elapsedYear = Math.floor(this.clock.ticks / TICKS_PER_YEAR); // 0-indexed
+    if (elapsedYear > this.completedYears) {
+      this.flushYear(this.completedYears + 1); // 1-indexed record year
+      this.completedYears = elapsedYear;
+      this.birthsThisYear = 0;
+      this.deathsThisYear = 0;
+    }
+
+    this.consumeFood();
+    this.harvest();
+    this.demographics();
+  }
+
+  private consumeFood(): void {
+    const need = this.population * (tuning.foodPerPersonPerDay / TICKS_PER_DAY);
+    this.food -= need;
+    if (this.food < 0) {
+      const starved = Math.ceil(-this.food);
+      const deaths = Math.min(starved, this.population);
+      this.population -= deaths;
+      this.deathsThisYear += deaths;
+      this.food = 0;
+    }
+  }
+
+  /** Harvest once per year, on the first day of winter (right after autumn). */
+  private harvest(): void {
+    if (this.clock.season !== 3 || this.clock.dayOfMonth !== 0) {
+      return;
+    }
+    const year = Math.floor(this.clock.ticks / TICKS_PER_YEAR);
+    if (year === this.lastHarvestYear) {
+      return;
+    }
+    this.lastHarvestYear = year;
+    // Weather makes the yield seed-dependent but deterministic.
+    const yieldFactor = 0.9 + 0.2 * this.rng.nextFloat();
+    this.food += this.population * tuning.harvestFoodPerPerson * yieldFactor;
+  }
+
+  private demographics(): void {
+    const winter = this.clock.season === 3;
+    const pop = this.population;
+    if (pop === 0) {
+      return;
+    }
+
+    // Births: chance scales with population; needs a food surplus.
+    if (
+      this.rng.nextFloat() < tuning.birthChancePerTick * pop &&
+      this.food > tuning.startingFood * 0.25
+    ) {
+      this.population += 1;
+      this.birthsThisYear += 1;
+    }
+
+    // Background deaths.
+    if (this.rng.nextFloat() < tuning.deathChancePerTick * pop) {
+      this.population = Math.max(0, this.population - 1);
+      this.deathsThisYear += 1;
+    }
+
+    // Winter cold deaths.
+    if (winter && this.rng.nextFloat() < tuning.winterDeathChancePerTick * pop) {
+      this.population = Math.max(0, this.population - 1);
+      this.deathsThisYear += 1;
+    }
+  }
+
+  private flushYear(recordYear: number): void {
+    this.records.push({
+      year: recordYear,
+      population: this.population,
+      births: this.birthsThisYear,
+      deaths: this.deathsThisYear,
+      food: Math.max(0, this.food),
+    });
+  }
+
+  /** Current snapshot: clock state plus all completed yearly records. */
+  snapshot(): SettlementSnapshot {
+    return {
+      clock: {
+        ticks: this.clock.ticks,
+        year: this.clock.year,
+        month: this.clock.month,
+        dayOfMonth: this.clock.dayOfMonth,
+        timeOfDay: this.clock.timeOfDay,
+        season: this.clock.season,
+      },
+      records: [...this.records],
+    };
+  }
+
+  /** Game minutes elapsed since the world started. */
+  getTickCount(): number {
+    return this.clock.ticks;
+  }
+
+  getPopulation(): number {
+    return this.population;
+  }
+
+  getFood(): number {
+    return this.food;
+  }
+}
