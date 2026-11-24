@@ -51,6 +51,10 @@ export interface World {
 }
 
 const HASH_MOD = 4294967296;
+/** Worldgen allocates several typed arrays sized width*height, so dimensions
+ * are capped to keep memory bounded and reject absurd input up front instead
+ * of hanging or exhausting memory. */
+export const MAX_WORLD_DIMENSION = 4096;
 
 /** 32-bit integer hash of (seed, a, b) mapped to [0, 1). Fully deterministic. */
 function hashFloat(seed: number, a: number, b: number): number {
@@ -212,6 +216,11 @@ export function generateWorld(
     height <= 0
   ) {
     throw new RangeError(`worldgen: width and height must be positive integers`);
+  }
+  if (width > MAX_WORLD_DIMENSION || height > MAX_WORLD_DIMENSION) {
+    throw new RangeError(
+      `worldgen: width and height must not exceed ${MAX_WORLD_DIMENSION}, got width=${width} height=${height}`,
+    );
   }
 
   const rng = new Xoshiro128StarStar(seed);
