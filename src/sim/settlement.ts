@@ -39,6 +39,22 @@ export interface SettlementSnapshot {
   records: SettlementRecord[];
 }
 
+export interface WorldState {
+  tickCount: number;
+  year: number;
+  month: number;
+  dayOfMonth: number;
+  timeOfDay: number;
+  season: number;
+  population: number;
+  food: number;
+  birthsThisYear: number;
+  deathsThisYear: number;
+  completedYears: number;
+  lastHarvestYear: number;
+  records: SettlementRecord[];
+  rng: [number, number, number, number];
+}
 interface SettlementTuning {
   startingPopulation: number;
   startingFood: number;
@@ -173,6 +189,26 @@ export class Settlement {
   }
 
   /** Game minutes elapsed since the world started. */
+
+  /** Full serialisable state: everything that affects future ticks from this point. */
+  getState(): WorldState {
+    return {
+      tickCount: this.clock.ticks,
+      year: this.clock.year,
+      month: this.clock.month,
+      dayOfMonth: this.clock.dayOfMonth,
+      timeOfDay: this.clock.timeOfDay,
+      season: this.clock.season,
+      population: this.population,
+      food: this.food,
+      birthsThisYear: this.birthsThisYear,
+      deathsThisYear: this.deathsThisYear,
+      completedYears: this.completedYears,
+      lastHarvestYear: this.lastHarvestYear,
+      records: [...this.records],
+      rng: this.rng.getState(),
+    };
+  }
   getTickCount(): number {
     return this.clock.ticks;
   }

@@ -1,5 +1,5 @@
 import { TICKS_PER_YEAR } from '../sim/config.js';
-import { Settlement, type SettlementRecord } from '../sim/settlement.js';
+import { Settlement, type SettlementRecord, type WorldState } from '../sim/settlement.js';
 
 let settlement: Settlement | null = null;
 
@@ -40,4 +40,11 @@ export function yearlyRecords(): SettlementRecord[] {
     throw new Error('yearlyRecords: settlement not initialized; call init() first');
   }
   return settlement.snapshot().records;
+}
+
+export function getState(): WorldState {
+  if (!settlement) {
+    throw new Error('getState: settlement not initialized; call init() first');
+  }
+  return settlement.getState();
 }
