@@ -81,7 +81,7 @@ export class Settlement {
 
   constructor(seed: number) {
     if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
-      throw new RangeError(`settlement: seed must be a finite non-negative integer, got ${seed}`);
+      throw new RangeError(`settlement: seed must be a finite non-negative integer, got ${String(seed)}`);
     }
     this.clock = new GameClock(simData.calendar);
     this.rng = new Xoshiro128StarStar(seed);

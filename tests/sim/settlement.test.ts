@@ -46,3 +46,37 @@ describe('settlement (headless, deterministic yearly model)', () => {
     expect(s.snapshot().clock.year).toBe(0);
   });
 });
+describe('settlement: invalid seed rejection (edge cases & invalid input)', () => {
+  // The documented contract: a seed must be a finite non-negative integer and every
+  // invalid seed is rejected with RangeError. The error message interpolates the seed,
+  // so a value whose template-literal coercion throws (Symbol) must still yield
+  // RangeError, not TypeError.
+  const badSeeds: unknown[] = [
+    NaN,
+    Infinity,
+    -Infinity,
+    -1,
+    0.5,
+    1.5,
+    '42',
+    null,
+    undefined,
+    true,
+    [],
+    {},
+    Symbol('x'),
+    1n,
+  ];
+
+  for (const seed of badSeeds) {
+    it(`throws RangeError for seed ${String(seed)}`, () => {
+      expect(() => new Settlement(seed as number)).toThrow(RangeError);
+    });
+  }
+
+  it('still accepts zero and normal integer seeds', () => {
+    expect(() => new Settlement(0)).not.toThrow();
+    expect(() => new Settlement(42)).not.toThrow();
+    expect(new Settlement(0)).toBeInstanceOf(Settlement);
+  });
+});
