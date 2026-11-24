@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest';
+import { gzipSync } from 'node:zlib';
+import type { WorldState } from '../src/sim/settlement.js';
+import { Settlement } from '../src/sim/settlement.js';
+import { getState, init, load, save, tick } from '../src/worker/index.js';
+
+function runWorld(seed: number, ticks: number): void {
+  init(seed);
+  for (let t = 0; t < ticks; t++) {
+    tick();
+  }
+}
+
+/** A valid gzipped save payload built from a live world state. */
+function validSaveBytes(): Uint8Array {
+  runWorld(3, 60);
+  const state = getState();
+  return new Uint8Array(
+    gzipSync(Buffer.from(JSON.stringify({ version: 1, state }), 'utf8')),
+  );
+}
+
+/** Build an invalid gzipped payload from a valid state without touching the live settlement. */
+function invalidSave(mutate: (state: WorldState) => void): Uint8Array {
+  const s = new Settlement(3);
+  for (let t = 0; t < 60; t++) {
+    s.tick();
+  }
+  const base = s.getState();
+  mutate(base);
+  return new Uint8Array(
+    gzipSync(Buffer.from(JSON.stringify({ version: 1, state: base }), 'utf8')),
+  );
+}
+
+const badScalars: unknown[] = [
+  'x',
+  null,
+  undefined,
+  NaN,
+  Infinity,
+  -1,
+  1.5,
+  [],
+  {},
+  true,
+];
+
+describe('save/load: rejects invalid restored state (edge cases & invalid input)', () => {
+  it('round-trips a valid save through load() without throwing', async () => {
+    await expect(load(validSaveBytes())).resolves.not.toThrow();
+  });
+
+  it('setState rejects invalid birthsThisYear', () => {
+    const s = new Settlement(3);
+    const base = s.getState();
+    for (const value of badScalars) {
+      expect(() =>
+        s.setState({ ...base, birthsThisYear: value as number }),
+      ).toThrow(RangeError);
+    }
+  });
+
+  it('setState rejects invalid deathsThisYear', () => {
+    const s = new Settlement(3);
+    const base = s.getState();
+    for (const value of badScalars) {
+      expect(() =>
+        s.setState({ ...base, deathsThisYear: value as number }),
+      ).toThrow(RangeError);
+    }
+  });
+
+  it('setState rejects invalid completedYears', () => {
+    const s = new Settlement(3);
+    const base = s.getState();
+    for (const value of badScalars) {
+      expect(() =>
+        s.setState({ ...base, completedYears: value as number }),
+      ).toThrow(RangeError);
+    }
+  });
+
+  it('setState rejects invalid lastHarvestYear (allows -1, rejects < -1)', () => {
+    const s = new Settlement(3);
+    const base = s.getState();
+    expect(() => s.setState({ ...base, lastHarvestYear: -1 })).not.toThrow();
+    for (const value of badScalars.filter((v) => v !== -1)) {
+      expect(() =>
+        s.setState({ ...base, lastHarvestYear: value as number }),
+      ).toThrow(RangeError);
+    }
+  });
+
+  it('setState rejects invalid record contents', () => {
+    const s = new Settlement(3);
+    const base = s.getState();
+    const badRecords: unknown[] = [
+      null,
+      'x',
+      5,
+      true,
+      [5],
+      [{ year: 'x' }],
+      [{ year: -1 }],
+      [{ population: null }],
+      [{ population: -1 }],
+      [{ births: 'b' }],
+    ];
+    for (const records of badRecords) {
+      // Every malformed record set is rejected (array errors throw TypeError,
+      // content errors throw RangeError); the assertion is that all are rejected.
+      expect(() =>
+        s.setState({ ...base, records: records as WorldState['records'] }),
+      ).toThrow();
+    }
+  });
+
+  it('load rejects a save whose state has invalid scalar fields', async () => {
+    for (const field of ['birthsThisYear', 'deathsThisYear', 'completedYears'] as const) {
+      await expect(
+        load(invalidSave((state) => (state[field] = 'x' as unknown as number))),
+      ).rejects.toThrow(RangeError);
+      await expect(
+        load(invalidSave((state) => (state[field] = -1 as unknown as number))),
+      ).rejects.toThrow(RangeError);
+      await expect(
+        load(invalidSave((state) => (state[field] = NaN as unknown as number))),
+      ).rejects.toThrow(RangeError);
+    }
+    await expect(
+      load(
+        invalidSave((state) => (state.lastHarvestYear = -2 as unknown as number)),
+      ),
+    ).rejects.toThrow(RangeError);
+  });
+
+  it('load rejects a save whose state has invalid records', async () => {
+    await expect(
+        load(invalidSave((state) => (state.records = [{ year: 'x' }] as unknown as WorldState['records']))),
+    ).rejects.toThrow(RangeError);
+    await expect(
+      load(
+        invalidSave((state) =>
+          (state.records = [{ population: -1 }] as WorldState['records']),
+        ),
+      ),
+    ).rejects.toThrow(RangeError);
+  });
+
+  it('load keeps the world unchanged when a rejected save is applied', async () => {
+    runWorld(42, 200);
+    const before = JSON.stringify(getState());
+    await expect(
+      load(invalidSave((state) => (state.completedYears = 'x' as unknown as number))),
+    ).rejects.toThrow(RangeError);
+    expect(JSON.stringify(getState())).toBe(before);
+  });
+
+  it('save then load preserves the state hash across seeds', async () => {
+    for (const seed of [1, 7, 42, 100]) {
+      init(seed);
+      for (let t = 0; t < 200; t++) {
+        tick();
+      }
+      const before = JSON.stringify(getState());
+      const first = await save();
+      await load(first);
+      expect(JSON.stringify(getState())).toBe(before);
+      const second = await save();
+      await load(second);
+      expect(JSON.stringify(getState())).toBe(before);
+    }
+  });
+});

@@ -225,7 +225,6 @@ export class Settlement {
         `settlement.setState: tickCount must be a non-negative integer, got ${ticks}`,
       );
     }
-    this.clock.ticks = ticks;
 
     const population = state.population;
     if (
@@ -237,26 +236,102 @@ export class Settlement {
         `settlement.setState: population must be a non-negative integer, got ${population}`,
       );
     }
-    this.population = population;
 
     const food = state.food;
     if (!Number.isFinite(food)) {
       throw new RangeError(`settlement.setState: food must be finite, got ${food}`);
     }
-    this.food = food;
 
-    this.birthsThisYear = state.birthsThisYear;
-    this.deathsThisYear = state.deathsThisYear;
-    this.completedYears = state.completedYears;
-    this.lastHarvestYear = state.lastHarvestYear;
+    const birthsThisYear = state.birthsThisYear;
+    if (
+      !Number.isFinite(birthsThisYear) ||
+      birthsThisYear < 0 ||
+      Math.floor(birthsThisYear) !== birthsThisYear
+    ) {
+      throw new RangeError(
+        `settlement.setState: birthsThisYear must be a non-negative integer, got ${birthsThisYear}`,
+      );
+    }
+
+    const deathsThisYear = state.deathsThisYear;
+    if (
+      !Number.isFinite(deathsThisYear) ||
+      deathsThisYear < 0 ||
+      Math.floor(deathsThisYear) !== deathsThisYear
+    ) {
+      throw new RangeError(
+        `settlement.setState: deathsThisYear must be a non-negative integer, got ${deathsThisYear}`,
+      );
+    }
+
+    const completedYears = state.completedYears;
+    if (
+      !Number.isFinite(completedYears) ||
+      completedYears < 0 ||
+      Math.floor(completedYears) !== completedYears
+    ) {
+      throw new RangeError(
+        `settlement.setState: completedYears must be a non-negative integer, got ${completedYears}`,
+      );
+    }
+
+    const lastHarvestYear = state.lastHarvestYear;
+    if (
+      !Number.isFinite(lastHarvestYear) ||
+      Math.floor(lastHarvestYear) !== lastHarvestYear ||
+      lastHarvestYear < -1
+    ) {
+      throw new RangeError(
+        `settlement.setState: lastHarvestYear must be an integer >= -1, got ${lastHarvestYear}`,
+      );
+    }
 
     if (!Array.isArray(state.records)) {
       throw new TypeError('settlement.setState: records must be an array');
     }
-    this.records.length = 0;
+    const records: SettlementRecord[] = [];
     for (const record of state.records) {
-      this.records.push({ ...record });
+      if (
+        typeof record !== 'object' ||
+        record === null ||
+        typeof record.year !== 'number' ||
+        !Number.isFinite(record.year) ||
+        Math.floor(record.year) !== record.year ||
+        record.year < 0 ||
+        typeof record.population !== 'number' ||
+        !Number.isFinite(record.population) ||
+        Math.floor(record.population) !== record.population ||
+        record.population < 0 ||
+        typeof record.births !== 'number' ||
+        !Number.isFinite(record.births) ||
+        Math.floor(record.births) !== record.births ||
+        record.births < 0 ||
+        typeof record.deaths !== 'number' ||
+        !Number.isFinite(record.deaths) ||
+        Math.floor(record.deaths) !== record.deaths ||
+        record.deaths < 0 ||
+        typeof record.food !== 'number' ||
+        !Number.isFinite(record.food) ||
+        record.food < 0
+      ) {
+        throw new RangeError(
+          `settlement.setState: invalid record ${JSON.stringify(record)}`,
+        );
+      }
+      records.push({ ...record });
     }
+
+    // Every field validated above; apply the restore atomically so a rejected
+    // load() can never leave the world partially mutated.
+    this.clock.ticks = ticks;
+    this.population = population;
+    this.food = food;
+    this.birthsThisYear = birthsThisYear;
+    this.deathsThisYear = deathsThisYear;
+    this.completedYears = completedYears;
+    this.lastHarvestYear = lastHarvestYear;
+    this.records.length = 0;
+    this.records.push(...records);
 
     this.rng.setState(state.rng);
   }
