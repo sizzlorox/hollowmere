@@ -238,8 +238,10 @@ export class Settlement {
     }
 
     const food = state.food;
-    if (!Number.isFinite(food)) {
-      throw new RangeError(`settlement.setState: food must be finite, got ${food}`);
+    if (!Number.isFinite(food) || food < 0) {
+      throw new RangeError(
+        `settlement.setState: food must be non-negative and finite, got ${food}`,
+      );
     }
 
     const birthsThisYear = state.birthsThisYear;
@@ -323,6 +325,7 @@ export class Settlement {
 
     // Every field validated above; apply the restore atomically so a rejected
     // load() can never leave the world partially mutated.
+    this.rng.setState(state.rng);
     this.clock.ticks = ticks;
     this.population = population;
     this.food = food;
@@ -332,8 +335,6 @@ export class Settlement {
     this.lastHarvestYear = lastHarvestYear;
     this.records.length = 0;
     this.records.push(...records);
-
-    this.rng.setState(state.rng);
   }
 
 

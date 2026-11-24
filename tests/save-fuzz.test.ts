@@ -172,4 +172,37 @@ describe('save/load: rejects invalid restored state (edge cases & invalid input)
       expect(JSON.stringify(getState())).toBe(before);
     }
   });
+  it('setState rejects invalid food', () => {
+    const s = new Settlement(3);
+    const base = s.getState();
+    // Finite fractional food is valid (consumption is fractional); only
+    // non-finite, negative, or non-numeric food is rejected.
+    const badFood = badScalars.filter((v) => v !== 1.5);
+    for (const value of badFood) {
+      expect(() =>
+        s.setState({ ...base, food: value as number }),
+      ).toThrow(RangeError);
+    }
+    expect(() => s.setState({ ...base, food: 1.5 })).not.toThrow();
+  });
+
+  it('load rejects a save with negative food', async () => {
+    await expect(
+      load(invalidSave((state) => (state.food = -5 as unknown as number))),
+    ).rejects.toThrow(RangeError);
+  });
+
+  it('load keeps the world unchanged when a rejected save has invalid rng state', async () => {
+    runWorld(42, 200);
+    const before = JSON.stringify(getState());
+    const state = JSON.parse(before) as WorldState;
+    state.population = 999;
+    state.food = 999;
+    state.rng = [0, 0, 0, 0];
+    const payload = new Uint8Array(
+      gzipSync(Buffer.from(JSON.stringify({ version: 1, state }), 'utf8')),
+    );
+    await expect(load(payload)).rejects.toThrow(RangeError);
+    expect(JSON.stringify(getState())).toBe(before);
+  });
 });
