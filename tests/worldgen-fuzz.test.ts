@@ -38,6 +38,40 @@ describe('worldgen: invalid dimension rejection fuzz (edge cases & invalid input
     expect(a.seed).toBe(42);
   });
 });
+describe('worldgen: invalid seed rejection (edge cases & invalid input)', () => {
+  // The documented contract: a seed must be a finite non-negative integer and every
+  // invalid seed is rejected with RangeError. The error message interpolates the seed,
+  // so a value whose template-literal coercion throws (Symbol) must still yield
+  // RangeError, not TypeError.
+  const badSeeds: unknown[] = [
+    NaN,
+    Infinity,
+    -Infinity,
+    -1,
+    0.5,
+    1.5,
+    '42',
+    null,
+    undefined,
+    true,
+    [],
+    {},
+    Symbol('x'),
+    1n,
+  ];
+
+  for (const seed of badSeeds) {
+    it(`throws RangeError for seed ${String(seed)}`, () => {
+      expect(() => generateWorld(seed as number, 4, 4)).toThrow(RangeError);
+    });
+  }
+
+  it('still accepts zero and normal integer seeds', () => {
+    expect(() => generateWorld(0, 4, 4)).not.toThrow();
+    expect(() => generateWorld(42, 4, 4)).not.toThrow();
+    expect(generateWorld(0, 4, 4).tiles).toHaveLength(16);
+  });
+});
 
 describe('worldgen: total tile count cap (invalid input that passes the per-dimension check)', () => {
   // Each dimension is within MAX_WORLD_DIMENSION, but width*height tiles would
