@@ -8,7 +8,7 @@
  *
  * Pure TypeScript, no DOM: the same simulation source runs headless in Node.
  */
-import { init, tick, yearlyRecords } from '../worker/index.js';
+import { init, tick, yearlyRecords, world } from '../worker/index.js';
 import { TICKS_PER_YEAR } from './config.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -46,6 +46,16 @@ async function main(): Promise<void> {
   const { seed, years } = parseArgs(process.argv.slice(2));
 
   init(seed);
+  const w = world();
+  const rivers = w.tiles.filter((t) => t.river).length;
+  const lakes = w.tiles.filter((t) => t.lake).length;
+  const forest = w.tiles.filter((t) => t.forestDensity > 0.2).length;
+  const stone = w.tiles.filter((t) => t.deposit === 'stone').length;
+  const iron = w.tiles.filter((t) => t.deposit === 'iron').length;
+  const meadows = w.tiles.filter((t) => t.meadow).length;
+  console.log(
+    `worldgen: ${w.width}x${w.height} tiles, rivers=${rivers} lakes=${lakes} forest=${forest} stone=${stone} iron=${iron} meadows=${meadows}`,
+  );
   for (let t = 0; t < years * TICKS_PER_YEAR; t++) {
     tick();
   }

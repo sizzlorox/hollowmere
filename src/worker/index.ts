@@ -1,7 +1,10 @@
 import { TICKS_PER_YEAR } from '../sim/config.js';
 import { Settlement, type SettlementRecord, type WorldState } from '../sim/settlement.js';
+import { generateWorld, type World } from '../sim/worldgen.js';
 
 let settlement: Settlement | null = null;
+let currentWorld: World | null = null;
+let worldSeed: number = 1;
 
 /**
  * Headless simulation worker boundary. The same source runs in a Web Worker
@@ -14,10 +17,15 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   if (config !== undefined && (config === null || typeof config !== 'object')) {
     throw new TypeError(`init: config must be an object, got ${config}`);
   }
+  const resolvedSeed = seed ?? 1;
   // Same source runs headless in Node and in a Web Worker. No DOM here.
-  settlement = new Settlement(seed ?? 1);
+  settlement = new Settlement(resolvedSeed);
+  currentWorld = generateWorld(resolvedSeed);
+  worldSeed = resolvedSeed;
   return { ticksPerYear: TICKS_PER_YEAR };
 }
+
+
 
 export function tick(): number {
   if (!settlement) {
@@ -42,11 +50,31 @@ export function yearlyRecords(): SettlementRecord[] {
   return settlement.snapshot().records;
 }
 
-export function getState(): WorldState {
+/** The procedurally generated world for the current seed. */
+export function world(): World {
+  if (!currentWorld) {
+    throw new Error('world: world not initialized; call init() first');
+  }
+  return currentWorld;
+}
+
+/** Full serialisable state: everything that affects future ticks from this point. */
+export function getState(): WorldState & { world: { seed: number; width: number; height: number; tileCount: number } } {
   if (!settlement) {
     throw new Error('getState: settlement not initialized; call init() first');
   }
-  return settlement.getState();
+  if (!currentWorld) {
+    throw new Error('getState: world not initialized; call init() first');
+  }
+  return {
+    ...settlement.getState(),
+    world: {
+      seed: currentWorld.seed,
+      width: currentWorld.width,
+      height: currentWorld.height,
+      tileCount: currentWorld.tiles.length,
+    },
+  };
 }
 
 /**
@@ -66,7 +94,11 @@ export async function save(): Promise<Uint8Array> {
   if (!settlement) {
     throw new Error('save: settlement not initialized; call init() first');
   }
-  const payload = { version: SAVE_SCHEMA_VERSION, state: settlement.getState() };
+  const payload = {
+    version: SAVE_SCHEMA_VERSION,
+    state: settlement.getState(),
+    worldSeed: worldSeed,
+  };
   const body = new Response(JSON.stringify(payload)).body as ReadableStream<Uint8Array>;
   const compressed = body.pipeThrough(new CompressionStream('gzip'));
   return streamToBytes(compressed);
@@ -93,7 +125,7 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
       })`,
     );
   }
-  let file: { version: number; state: unknown };
+  let file: { version: number; state: unknown; worldSeed?: number };
   try {
     file = JSON.parse(new TextDecoder().decode(decompressed));
   } catch (err) {
@@ -110,6 +142,12 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
     throw new Error(
       `load: unsupported save schema version ${file.version}; expected ${SAVE_SCHEMA_VERSION}`,
     );
+  }
+  // Restore the world seed (default to the current one for saves written before
+  // the world was added) and regenerate the deterministic world from it.
+  if (typeof file.worldSeed === 'number' && Number.isFinite(file.worldSeed)) {
+    worldSeed = file.worldSeed;
+    currentWorld = generateWorld(worldSeed);
   }
   settlement.setState(file.state as WorldState);
 }
