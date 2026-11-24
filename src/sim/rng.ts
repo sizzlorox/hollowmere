@@ -85,6 +85,11 @@ export class Xoshiro128StarStar {
   private static validateState(
     state: [number, number, number, number],
   ): void {
+    if (!Array.isArray(state) || state.length !== 4) {
+      throw new RangeError(
+        `rng: state must be an array of four 32-bit integers, got ${state}`,
+      );
+    }
     for (const word of state) {
       if (
         typeof word !== 'number' ||
