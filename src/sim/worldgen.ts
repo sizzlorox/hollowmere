@@ -55,6 +55,11 @@ const HASH_MOD = 4294967296;
  * are capped to keep memory bounded and reject absurd input up front instead
  * of hanging or exhausting memory. */
 export const MAX_WORLD_DIMENSION = 4096;
+/** Worldgen also caps the total tile count: each dimension may be within
+ * MAX_WORLD_DIMENSION while width*height still allocates gigabytes
+ * (4096x4096 = 16,777,216 tiles x several typed arrays plus one Tile object
+ * each). 65,536 tiles is the default 256x256 world; nothing larger is needed. */
+export const MAX_WORLD_TILES = 65_536;
 
 /** 32-bit integer hash of (seed, a, b) mapped to [0, 1). Fully deterministic. */
 function hashFloat(seed: number, a: number, b: number): number {
@@ -220,6 +225,11 @@ export function generateWorld(
   if (width > MAX_WORLD_DIMENSION || height > MAX_WORLD_DIMENSION) {
     throw new RangeError(
       `worldgen: width and height must not exceed ${MAX_WORLD_DIMENSION}, got width=${width} height=${height}`,
+    );
+  }
+  if (width * height > MAX_WORLD_TILES) {
+    throw new RangeError(
+      `worldgen: width*height must not exceed ${MAX_WORLD_TILES} tiles, got width=${width} height=${height} (${width * height} tiles)`,
     );
   }
 
