@@ -182,3 +182,34 @@ describe('M0 sim core: ECS, per-system PRNG, fixed tick', () => {
     expect(afterDestroy).toEqual([a]);
   });
 });
+
+describe('RNG setState validation (invalid input)', () => {
+  it('rejects non-finite, out-of-32-bit, non-integer, and all-zero state', () => {
+    const rng = new Xoshiro128StarStar(1);
+    const bad: unknown[][] = [
+      [NaN, 0, 0, 0],
+      [0, NaN, 0, 0],
+      [Infinity, 0, 0, 0],
+      [-0x80000001, 0, 0, 0], // below signed int32 min
+      [0, 0, 0, 4294967296],
+      [1.5, 0, 0, 0],
+      [0, 0, 0, 0],
+    ];
+    for (const state of bad) {
+      expect(() =>
+        rng.setState(state as [number, number, number, number]),
+      ).toThrow(RangeError);
+    }
+  });
+
+  it('accepts and restores a valid state produced by getState', () => {
+    const rng = new Xoshiro128StarStar(9);
+    const before = rng.getState();
+    const expected = rng.nextUint32(); // value immediately after `before`
+    rng.nextUint32();
+    rng.nextUint32();
+    rng.setState(before);
+    expect(rng.getState()).toEqual(before);
+    expect(rng.nextUint32()).toBe(expected); // restored stream reproduces the same value
+  });
+});

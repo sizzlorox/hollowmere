@@ -71,9 +71,43 @@ export class Xoshiro128StarStar {
     return [this.s0, this.s1, this.s2, this.s3];
   }
 
-  /** Restore state produced by getState(). */
+  /** Restore state produced by getState(). Rejects invalid state. */
   setState(state: [number, number, number, number]): void {
+    Xoshiro128StarStar.validateState(state);
     [this.s0, this.s1, this.s2, this.s3] = state;
+  }
+
+  /**
+   * Validate a state vector: four finite 32-bit integers (signed or unsigned bit
+   * pattern), not all zero. xoshiro128** with an all-zero state is degenerate
+   * (produces only zeros).
+   */
+  private static validateState(
+    state: [number, number, number, number],
+  ): void {
+    for (const word of state) {
+      if (
+        typeof word !== 'number' ||
+        !Number.isFinite(word) ||
+        !Number.isInteger(word) ||
+        // A 32-bit bit pattern: signed int32 negatives or unsigned [0, 0xffffffff].
+        word < -0x80000000 ||
+        word > 0xffffffff
+      ) {
+        throw new RangeError(
+          `rng: state words must be 32-bit integers, got ${word}`,
+        );
+      }
+    }
+    // xoshiro128** with an all-zero bit pattern is degenerate (produces only zeros).
+    if (
+      (state[0] >>> 0) === 0 &&
+      (state[1] >>> 0) === 0 &&
+      (state[2] >>> 0) === 0 &&
+      (state[3] >>> 0) === 0
+    ) {
+      throw new RangeError('rng: state must not be all zeros');
+    }
   }
 
   private next(): number {
