@@ -212,7 +212,13 @@ export function generateWorld(
   height: number = WORLD_HEIGHT,
 ): World {
   if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
-    throw new RangeError(`worldgen: seed must be a finite non-negative integer, got ${String(seed)}`);
+    let seedRepr: string;
+    try {
+      seedRepr = String(seed);
+    } catch {
+      seedRepr = `<${typeof seed}>`;
+    }
+    throw new RangeError(`worldgen: seed must be a finite non-negative integer, got ${seedRepr}`);
   }
   if (
     !Number.isInteger(width) ||

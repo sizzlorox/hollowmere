@@ -65,6 +65,14 @@ describe('worldgen: invalid seed rejection (edge cases & invalid input)', () => 
       expect(() => generateWorld(seed as number, 4, 4)).toThrow(RangeError);
     });
   }
+  it('throws RangeError (not Error) when the seed\'s string coercion throws', () => {
+    // The error message interpolates the seed, so a seed whose toString() throws
+    // must still surface as RangeError, not a raw Error/TypeError.
+    const badSeed = { toString: () => {
+      throw new Error('seed toString throws');
+    } } as unknown as number;
+    expect(() => generateWorld(badSeed, 4, 4)).toThrow(RangeError);
+  });
 
   it('still accepts zero and normal integer seeds', () => {
     expect(() => generateWorld(0, 4, 4)).not.toThrow();

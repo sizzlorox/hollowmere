@@ -73,6 +73,14 @@ describe('settlement: invalid seed rejection (edge cases & invalid input)', () =
       expect(() => new Settlement(seed as number)).toThrow(RangeError);
     });
   }
+  it('throws RangeError (not Error) when the seed\'s string coercion throws', () => {
+    // The error message interpolates the seed, so a seed whose toString() throws
+    // must still surface as RangeError, not a raw Error/TypeError.
+    const badSeed = { toString: () => {
+      throw new Error('seed toString throws');
+    } } as unknown as number;
+    expect(() => new Settlement(badSeed)).toThrow(RangeError);
+  });
 
   it('still accepts zero and normal integer seeds', () => {
     expect(() => new Settlement(0)).not.toThrow();
