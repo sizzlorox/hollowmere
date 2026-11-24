@@ -48,3 +48,69 @@ export function getState(): WorldState {
   }
   return settlement.getState();
 }
+
+/**
+ * Increment whenever the serialised save format changes. Older saves are rejected
+ * by load() so a future migration path can be added without silently corrupting
+ * a world.
+ */
+export const SAVE_SCHEMA_VERSION = 1;
+
+/** Read a ReadableStream<Uint8Array> to a byte array. */
+async function streamToBytes(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/** Serialise the complete world state to versioned, gzipped JSON. */
+export async function save(): Promise<Uint8Array> {
+  if (!settlement) {
+    throw new Error('save: settlement not initialized; call init() first');
+  }
+  const payload = { version: SAVE_SCHEMA_VERSION, state: settlement.getState() };
+  const body = new Response(JSON.stringify(payload)).body as ReadableStream<Uint8Array>;
+  const compressed = body.pipeThrough(new CompressionStream('gzip'));
+  return streamToBytes(compressed);
+}
+
+
+/**
+ * Load a gzipped, versioned save produced by save(). Validates the schema version
+ * and restores the complete world state; throws on a corrupted or unsupported file.
+ */
+export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
+  if (!settlement) {
+    throw new Error('load: settlement not initialized; call init() first');
+  }
+  let decompressed: Uint8Array;
+  try {
+    const body = new Response(bytes as BodyInit).body as ReadableStream<Uint8Array>;
+    const raw = body.pipeThrough(new DecompressionStream('gzip'));
+    decompressed = await streamToBytes(raw);
+  } catch (err) {
+    throw new Error(
+      `load: corrupted save payload (${
+        err instanceof Error ? err.message : String(err)
+      })`,
+    );
+  }
+  let file: { version: number; state: unknown };
+  try {
+    file = JSON.parse(new TextDecoder().decode(decompressed));
+  } catch (err) {
+    throw new Error(
+      `load: save payload is not valid JSON (${
+        err instanceof Error ? err.message : String(err)
+      })`,
+    );
+  }
+  if (!file || typeof file !== 'object' || !('version' in file)) {
+    throw new Error('load: save payload is missing a schema version');
+  }
+  if (file.version !== SAVE_SCHEMA_VERSION) {
+    throw new Error(
+      `load: unsupported save schema version ${file.version}; expected ${SAVE_SCHEMA_VERSION}`,
+    );
+  }
+  settlement.setState(file.state as WorldState);
+}
+

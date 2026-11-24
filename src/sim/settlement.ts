@@ -209,6 +209,59 @@ export class Settlement {
       rng: this.rng.getState(),
     };
   }
+  /**
+   * Restore full serialisable state produced by getState(). Rejects invalid state.
+   * The GameClock's derived fields (year, month, dayOfMonth, timeOfDay, season) are
+   * pure functions of tickCount, so restoring tickCount keeps the clock consistent.
+   */
+  setState(state: WorldState): void {
+    if (typeof state !== 'object' || state === null) {
+      throw new TypeError('settlement.setState: state must be an object');
+    }
+
+    const ticks = state.tickCount;
+    if (!Number.isFinite(ticks) || ticks < 0 || Math.floor(ticks) !== ticks) {
+      throw new RangeError(
+        `settlement.setState: tickCount must be a non-negative integer, got ${ticks}`,
+      );
+    }
+    this.clock.ticks = ticks;
+
+    const population = state.population;
+    if (
+      !Number.isFinite(population) ||
+      population < 0 ||
+      Math.floor(population) !== population
+    ) {
+      throw new RangeError(
+        `settlement.setState: population must be a non-negative integer, got ${population}`,
+      );
+    }
+    this.population = population;
+
+    const food = state.food;
+    if (!Number.isFinite(food)) {
+      throw new RangeError(`settlement.setState: food must be finite, got ${food}`);
+    }
+    this.food = food;
+
+    this.birthsThisYear = state.birthsThisYear;
+    this.deathsThisYear = state.deathsThisYear;
+    this.completedYears = state.completedYears;
+    this.lastHarvestYear = state.lastHarvestYear;
+
+    if (!Array.isArray(state.records)) {
+      throw new TypeError('settlement.setState: records must be an array');
+    }
+    this.records.length = 0;
+    for (const record of state.records) {
+      this.records.push({ ...record });
+    }
+
+    this.rng.setState(state.rng);
+  }
+
+
   getTickCount(): number {
     return this.clock.ticks;
   }
