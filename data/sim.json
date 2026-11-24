@@ -1,0 +1,8 @@
+{
+  "calendar": {
+    "ticksPerDay": 1440,
+    "daysPerMonth": 30,
+    "monthsPerYear": 12
+  },
+  "seasons": ["Spring", "Summer", "Autumn", "Winter"]
+}
