@@ -18,18 +18,23 @@ emerge from simple rules, never be scripted.
 game; money/currency inside the town; god powers in normal mode; multiplayer; real-time
 networked play.
 
-## 1. Tech stack and architecture
+## 1. Architecture
 
-| Layer | Choice | Rationale |
+The simulation is pure TypeScript with no DOM, so the same code runs in a Web Worker
+(browser) and headless in Node (tests, `npm run sim`, `npm run balance`). The worker
+owns the entire simulation and posts compact snapshots/diffs to the main-thread
+renderer, which interpolates between ticks. The main thread never mutates sim state.
+
+| Layer | Choice (pinned version) | Rationale |
 |---|---|---|
-| Language | TypeScript (strict) | BRIEF requirement |
-| Build / dev server | Vite | BRIEF requirement |
-| Rendering | PixiJS v8 (WebGL) | BRIEF requirement; 2:1 isometric, sprite batching, atlases |
-| Simulation | pure TypeScript, no DOM | Runs identically in a Web Worker (browser) and headless in Node (tests / balance) |
+| Language | TypeScript 5.6.x (strict) | BRIEF requirement |
+| Build / dev server | Vite 6.x | BRIEF requirement |
+| Rendering | PixiJS v8 (pixi.js@8.x, WebGL) | BRIEF requirement; 2:1 isometric, sprite batching, atlases |
+| Simulation | pure TypeScript, no DOM | Runs identically in a Web Worker (browser) and headless in Node |
 | ECS | hand-rolled struct-of-arrays (SoA) bitECS-style | BRIEF requirement; predictable memory, cache-friendly, easy to serialise |
 | Determinism | seeded PRNG, one stream per system, fixed tick | `xoshiro256**` per system; no `Math.random`, `Date.now`, or iteration-order dependence |
 | Tick | 1 tick = 1 game-minute; fixed timestep | 1440 ticks/day, 518,400 ticks/year (360-day year) |
-| Tests | Vitest | BRIEF requirement |
+| Tests | Vitest 2.x | BRIEF requirement |
 | CLI | `npm run sim -- --seed <n> --years <n>` | headless yearly summary + CSV output |
 | Balance harness | `npm run balance` | N seeds × M years headless, parallel |
 | Save/load | versioned JSON + compression | BRIEF requirement |
@@ -87,7 +92,7 @@ Entities are integer IDs; components are struct-of-arrays typed arrays. Archetyp
 World state for save/load = serialised component arrays + PRNG stream states + sim clock +
 version number.
 
-## 3. Full simulation spec
+## 3. Full Simulation spec
 
 ### 3.1 Time and calendar
 
@@ -274,7 +279,7 @@ object; 8 directions; characters 32–48 px.
 
 **Vertical slice first (cheap):** 1 villager with 3 animations, 4 terrain tiles, 3 buildings,
 1 tree. Check the look in-engine before generating the rest. Call `get_balance` before every
-batch.
+batch, and before any batch over ~50 generations.
 
 Estimated generation counts (to be confirmed against `get_balance`):
 
