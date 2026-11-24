@@ -52,6 +52,9 @@ export class Xoshiro128StarStar {
 
   /** Next integer in the inclusive range [min, max]. */
   nextInt(min: number, max: number): number {
+    if (typeof min !== 'number' || typeof max !== 'number') {
+      throw new RangeError(`rng: bounds must be numbers, got min=${String(min)} max=${String(max)}`);
+    }
     if (!Number.isFinite(min) || !Number.isFinite(max)) {
       throw new RangeError(`rng: bounds must be finite, got min=${min} max=${max}`);
     }

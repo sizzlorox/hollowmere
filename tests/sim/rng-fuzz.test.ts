@@ -117,4 +117,19 @@ describe('nextInt bounds validation (edge cases & invalid input)', () => {
     expect(() => rng.nextInt(5, 3)).toThrow(RangeError);
     expect(() => rng.nextInt('0' as unknown as number, 5)).toThrow(RangeError);
   });
+  it('rejects non-number bounds with RangeError (not TypeError)', () => {
+    for (const [min, max] of [
+      [Symbol('x'), 5],
+      [5, Symbol('y')],
+      [1n, 5],
+      [5, 1n],
+      [null, 5],
+      [undefined, 5],
+      [true, 5],
+      [{}, 5],
+    ]) {
+      expect(() => rng.nextInt(min as number, max as number)).toThrow(RangeError);
+    }
+  });
+
 });
