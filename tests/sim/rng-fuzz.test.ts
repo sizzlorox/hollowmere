@@ -12,7 +12,7 @@ describe('RNG setState validation fuzz (edge cases & invalid input)', () => {
 
   it('rejects non-array state inputs', () => {
     const rng = new Xoshiro128StarStar(1);
-    const bad: unknown[] = [null, undefined, true, false, 'abc', 5, 1.5, {}, { 0: 1, 1: 2, 2: 3, 3: 4, length: 4 }];
+    const bad: unknown[] = [null, undefined, true, false, 'abc', 5, 1.5, {}, { 0: 1, 1: 2, 2: 3, 3: 4, length: 4 }, Symbol('x'), 1n];
     for (const state of bad) {
       expect(() => rng.setState(state as [number, number, number, number])).toThrow(RangeError);
     }
@@ -30,6 +30,8 @@ describe('RNG setState validation fuzz (edge cases & invalid input)', () => {
       [1.5, 0, 0, 0],
       ['x', 0, 0, 0],
       [null, 0, 0, 0],
+      [Symbol('x'), 0, 0, 0],
+      [1n, 0, 0, 0],
       [0, 0, 0, 0],
       [-0, -0, -0, -0],
     ];
