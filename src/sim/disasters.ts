@@ -1,0 +1,773 @@
+/**
+ * Disasters and recovery: fire, disease, famine, cold, storms, wildlife.
+ *
+ * Every disaster is emergent from simulation state:
+ *  - fire ignites from hearths, smithies, lightning and dry weather; spreads by
+ *    distance, materials and wind; bucket lines from wells extinguish it;
+ *  - disease is an SIR model spread by contact in homes, workplaces and gathering
+ *    places, worse with malnutrition, cold and crowding, arriving with traders and
+ *    migrants, slowed by healers and quarantine;
+ *  - famine, extreme cold, river floods, storms, wolf attacks, work accidents,
+ *    crop blight and livestock disease all arise from climate, ecology and economy.
+ *
+ * Collapse is possible; a town that loses half its people can recover slowly, but
+ * not always.
+ *
+ * The system owns transient disaster state (burning tiles, SIR compartments) and
+ * is advanced one game day at a time via advanceDay(). It returns a list of
+ * disaster events plus a list of effects the caller applies to the world
+ * (building damage, population loss, animal loss, crop loss). Individual
+ * disasters can also be forced via trigger() for scenario tests and the debug
+ * menu.
+ *
+ * Deterministic: one seeded xoshiro128** stream; no Math.random, no Date.now,
+ * no iteration-order dependence.
+ */
+
+import { Xoshiro128StarStar } from './rng.js';
+import simData from '../../data/sim.json';
+import type { SimDisasters } from '../../data/sim.d.js';
+
+export type DisasterType =
+  | 'fire'
+  | 'disease'
+  | 'famine'
+  | 'cold'
+  | 'storm'
+  | 'flood'
+  | 'wolf'
+  | 'blight'
+  | 'livestock'
+  | 'accident';
+
+export interface DisasterEvent {
+  type: DisasterType;
+  tick: number;
+  dayOfYear: number;
+  season: number;
+  severity: number; // 0..1
+  x: number;
+  y: number;
+  description: string;
+}
+
+export interface DisasterEffect {
+  kind:
+    | 'ignite'
+    | 'extinguish'
+    | 'burnBuilding'
+    | 'damageBuilding'
+    | 'infect'
+    | 'recover'
+    | 'kill'
+    | 'foodLoss'
+    | 'cropLoss'
+    | 'animalLoss'
+    | 'treeLoss';
+  target: string; // human-readable description of what was affected
+  x: number;
+  y: number;
+  amount: number; // magnitude of the effect (disaster-specific units)
+}
+
+export interface DisasterOutcome {
+  events: DisasterEvent[];
+  effects: DisasterEffect[];
+  /** Tiles still burning after this day, tileIndex -> burnDaysLeft. Read-only view. */
+  burning: ReadonlyMap<number, number>;
+  /** Tiles burnt out this call (read-only). */
+  burnt: ReadonlySet<number>;
+}
+
+interface DisasterTuning extends SimDisasters {
+  fire: {
+    ignitionHearthPerDay: number;
+    ignitionSmithyPerDay: number;
+    ignitionLightningPerDay: number;
+    ignitionDryWeatherPerDay: number;
+    spreadBasePerDay: number;
+    spreadWoodMultiplier: number;
+    spreadStoneMultiplier: number;
+    windSpreadMultiplier: number;
+    burnDurationDays: number;
+    bucketExtinguishChancePerDay: number;
+    bucketRangeTiles: number;
+  };
+  disease: {
+    arrivalTraderPerYear: number;
+    arrivalMigrantPerYear: number;
+    beta: number;
+    gamma: number;
+    malnutritionMultiplier: number;
+    coldMultiplier: number;
+    crowdingMultiplier: number;
+    quarantineReduction: number;
+    healerReduction: number;
+  };
+  famine: { foodStockThresholdKg: number };
+  cold: { temperatureThresholdC: number };
+  storm: {
+    stormChancePerDay: number;
+    buildingDamageChance: number;
+    cropDamageChance: number;
+  };
+  flood: { floodChancePerDay: number; riverOverflowRainMm: number };
+  wolf: { attackChancePerDay: number; wolfPopThreshold: number };
+  blight: { blightChancePerDay: number; cropLossFraction: number };
+  livestock: { diseaseChancePerDay: number; herdLossFraction: number };
+  accident: { accidentChancePerDay: number };
+}
+
+const tuning = simData.disasters as unknown as DisasterTuning;
+
+const TICKS_PER_YEAR = 360;
+
+// Cardinal + diagonal neighbour offsets.
+const NEIGHBOURS = [
+  { dx: 0, dy: -1 },
+  { dx: 0, dy: 1 },
+  { dx: -1, dy: 0 },
+  { dx: 1, dy: 0 },
+  { dx: -1, dy: -1 },
+  { dx: -1, dy: 1 },
+  { dx: 1, dy: -1 },
+  { dx: 1, dy: 1 },
+];
+
+interface TileConfig {
+  x: number;
+  y: number;
+  flammable: boolean;
+  material: string;
+  hasWell: boolean;
+  hasBuilding: boolean;
+}
+
+interface AdvanceInputs {
+  tick: number;
+  dayOfYear: number;
+  season: number;
+  temperature: number;
+  precipitation: number;
+  wind: { dx: number; dy: number };
+  foodStockKg: number;
+  population: number;
+  herdSize: number;
+  cropAcres: number;
+  wolfPop: number;
+  hasHealer: boolean;
+  hasQuarantine: boolean;
+  hasTrader: boolean;
+  hasMigrant: boolean;
+  hasRiver: boolean;
+  malnutrition: number; // 0..1
+  crowding: number; // 0..1
+}
+
+/** How readily a building material carries fire. */
+function materialFactor(material: string): number {
+  const m = material.toLowerCase();
+  if (m === 'wood' || m === 'log' || m === 'plank' || m === 'thatch') {
+    return tuning.fire.spreadWoodMultiplier;
+  }
+  if (m === 'stone' || m === 'brick' || m === 'iron') {
+    return tuning.fire.spreadStoneMultiplier;
+  }
+  return 0.5;
+}
+
+/** Wind alignment with a spread direction: +1 downwind, -1 upwind. */
+function windFactor(wind: { dx: number; dy: number }, ndx: number, ndy: number): number {
+  const len = Math.hypot(wind.dx, wind.dy);
+  if (len === 0) return 1;
+  const wx = wind.dx / len;
+  const wy = wind.dy / len;
+  const dlen = Math.hypot(ndx, ndy);
+  const alignment = (wx * ndx + wy * ndy) / dlen;
+  return 1 + tuning.fire.windSpreadMultiplier * alignment;
+}
+
+export class Disasters {
+  private readonly rng: Xoshiro128StarStar;
+  private readonly width: number;
+  private readonly height: number;
+  private readonly tiles = new Map<number, TileConfig>();
+  private readonly flammableTiles = new Set<number>();
+  private readonly wells = new Set<number>();
+  // burning tile -> burnDaysLeft remaining.
+  private readonly burning = new Map<number, number>();
+  private readonly burnt = new Set<number>();
+
+  // SIR disease compartments (fractional counts, clamped >= 0).
+  private susceptible = 0;
+  private infected = 0;
+  private recovered = 0;
+  private diseaseActive = false;
+
+  // Whether a given disaster is currently active (avoids repeat daily events).
+  private famineActive = false;
+  private coldActive = false;
+
+  private readonly events: DisasterEvent[] = [];
+
+  constructor(seed: number, width: number, height: number) {
+    if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
+      throw new RangeError(`disasters: seed must be a finite non-negative integer, got ${seed}`);
+    }
+    if (!Number.isFinite(width) || width < 1 || !Number.isFinite(height) || height < 1) {
+      throw new RangeError(`disasters: width and height must be positive integers`);
+    }
+    // Decorrelated stream: master seed offset so disaster draws differ from
+    // ecology, climate, settlement, etc.
+    this.rng = new Xoshiro128StarStar((seed * 95713341) | 0);
+    this.width = width;
+    this.height = height;
+  }
+
+  /** Configure one tile's disaster-relevant properties. Call once per tile. */
+  configureTile(
+    index: number,
+    x: number,
+    y: number,
+    props: {
+      flammable?: boolean;
+      material?: string;
+      hasWell?: boolean;
+      hasBuilding?: boolean;
+    } = {},
+  ): void {
+    if (index < 0 || index >= this.width * this.height) {
+      throw new RangeError(`disasters: tile index ${index} out of bounds`);
+    }
+    this.tiles.set(index, {
+      x,
+      y,
+      flammable: props.flammable ?? false,
+      material: props.material ?? 'stone',
+      hasWell: props.hasWell ?? false,
+      hasBuilding: props.hasBuilding ?? false,
+    });
+    if (props.flammable) {
+      this.flammableTiles.add(index);
+    } else {
+      this.flammableTiles.delete(index);
+    }
+    if (props.hasWell) {
+      this.wells.add(index);
+    } else {
+      this.wells.delete(index);
+    }
+  }
+
+  /** Whether `index` is currently burning. */
+  isBurning(index: number): boolean {
+    return this.burning.has(index);
+  }
+
+  /** Whether `index` has burnt out and cannot readily re-ignite. */
+  isBurnt(index: number): boolean {
+    return this.burnt.has(index);
+  }
+
+  /** Force-ignite a flammable tile (hearth spark, lightning, scenario test). */
+  ignite(index: number, source: string): void {
+    const cfg = this.tiles.get(index);
+    if (!cfg || !cfg.flammable || this.burnt.has(index)) return;
+    if (this.burning.has(index)) return;
+    this.burning.set(index, tuning.fire.burnDurationDays);
+    const severity = Math.min(1, 0.6 + 0.2 * this.rng.nextFloat());
+    this.events.push({
+      type: 'fire',
+      tick: 0,
+      dayOfYear: 0,
+      season: 0,
+      severity,
+      x: cfg.x,
+      y: cfg.y,
+      description: `fire ignited at (${cfg.x},${cfg.y}) — ${source}`,
+    });
+  }
+
+  /** Seed the disease with an initial infected count (trader/migrant arrival). */
+  seedDisease(count: number): void {
+    if (count <= 0) return;
+    this.diseaseActive = true;
+    this.infected += count;
+    const severity = Math.min(1, count / 10);
+    this.events.push({
+      type: 'disease',
+      tick: 0,
+      dayOfYear: 0,
+      season: 0,
+      severity,
+      x: 0,
+      y: 0,
+      description: `disease arrives — ${count} infected`,
+    });
+  }
+
+  /** Force a disaster type to begin (scenario tests / debug menu). */
+  trigger(
+    type: DisasterType,
+    options: { x?: number; y?: number; severity?: number } = {},
+  ): void {
+    const x = options.x ?? 0;
+    const y = options.y ?? 0;
+    const severity = Math.min(1, Math.max(0, options.severity ?? 0.5));
+    const index = y * this.width + x;
+
+    switch (type) {
+      case 'fire': {
+        const cfg = this.tiles.get(index);
+        if (cfg && cfg.flammable) this.ignite(index, 'forced');
+        else this.events.push({ type: 'fire', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: `fire breaks out at (${x},${y})` });
+        break;
+      }
+      case 'disease':
+        this.seedDisease(Math.max(1, Math.floor(severity * 10)));
+        break;
+      case 'famine':
+        this.famineActive = true;
+        this.events.push({ type: 'famine', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'famine — food stocks exhausted' });
+        break;
+      case 'cold':
+        this.coldActive = true;
+        this.events.push({ type: 'cold', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'extreme cold snap' });
+        break;
+      case 'storm':
+        this.events.push({ type: 'storm', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'storm damages buildings and crops' });
+        break;
+      case 'flood':
+        this.events.push({ type: 'flood', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'river floods the floodplain' });
+        break;
+      case 'wolf':
+        this.events.push({ type: 'wolf', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'wolf attack on the outskirts' });
+        break;
+      case 'blight':
+        this.events.push({ type: 'blight', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'crop blight in the fields' });
+        break;
+      case 'livestock':
+        this.events.push({ type: 'livestock', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'livestock disease in the pasture' });
+        break;
+      case 'accident':
+        this.events.push({ type: 'accident', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'work accident' });
+        break;
+    }
+  }
+
+  /** Advance the simulation by exactly one game day. Never skips a day. */
+  advanceDay(inputs: AdvanceInputs): DisasterOutcome {
+    const { tick, dayOfYear, season } = inputs;
+
+    const stamp = (type: DisasterType, index: number, severity: number, description: string): void => {
+      const cfg = this.tiles.get(index);
+      this.events.push({
+        type,
+        tick,
+        dayOfYear,
+        season,
+        severity,
+        x: cfg?.x ?? 0,
+        y: cfg?.y ?? 0,
+        description,
+      });
+    };
+
+    const effects: DisasterEffect[] = [];
+
+    // --- 1. Natural ignition: hearths, smithies, lightning, dry weather ---
+    this.naturalIgnition(inputs, effects);
+
+    // --- 2. Fire spread, bucket-line extinguishing, burnout ---
+    this.processFire(inputs, stamp, effects);
+
+    // --- 3. Disease (SIR) ---
+    this.processDisease(inputs, stamp, effects);
+
+    // --- 4. Other natural disasters ---
+    this.processFamine(inputs, stamp, effects);
+    this.processCold(inputs, stamp, effects);
+    this.processStorm(stamp, effects);
+    this.processFlood(inputs, stamp, effects);
+    this.processWolf(inputs, stamp, effects);
+    this.processBlight(inputs, stamp, effects);
+    this.processLivestock(inputs, stamp, effects);
+    this.processAccident(stamp, effects);
+
+    const burning = new Map(this.burning);
+    const burnt = new Set(this.burnt);
+    return { events: this.events, effects, burning, burnt };
+  }
+
+  /** Drain and return the events accumulated since the last call. */
+  takeEvents(): DisasterEvent[] {
+    const out = [...this.events];
+    this.events.length = 0;
+    return out;
+  }
+
+  /** Full serialisable state for save/load. */
+  getState(): {
+    rng: [number, number, number, number];
+    burning: [number, number][];
+    burnt: number[];
+    susceptible: number;
+    infected: number;
+    recovered: number;
+    diseaseActive: boolean;
+    famineActive: boolean;
+    coldActive: boolean;
+  } {
+    return {
+      rng: this.rng.getState(),
+      burning: [...this.burning.entries()],
+      burnt: [...this.burnt.values()],
+      susceptible: this.susceptible,
+      infected: this.infected,
+      recovered: this.recovered,
+      diseaseActive: this.diseaseActive,
+      famineActive: this.famineActive,
+      coldActive: this.coldActive,
+    };
+  }
+
+  /** Restore state produced by getState(). Rejects invalid state. */
+  setState(state: {
+    rng: [number, number, number, number];
+    burning: [number, number][];
+    burnt: number[];
+    susceptible: number;
+    infected: number;
+    recovered: number;
+    diseaseActive: boolean;
+    famineActive: boolean;
+    coldActive: boolean;
+  }): void {
+    if (typeof state !== 'object' || state === null) {
+      throw new TypeError('disasters.setState: state must be an object');
+    }
+    this.rng.setState(state.rng);
+    this.burning.clear();
+    for (const [index, days] of state.burning) {
+      if (typeof index !== 'number' || typeof days !== 'number') {
+        throw new RangeError('disasters.setState: burning entries must be [number, number]');
+      }
+      this.burning.set(index, days);
+    }
+    this.burnt.clear();
+    for (const index of state.burnt) {
+      if (typeof index !== 'number') {
+        throw new RangeError('disasters.setState: burnt entries must be numbers');
+      }
+      this.burnt.add(index);
+    }
+    const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
+    this.susceptible = clamp01(state.susceptible);
+    this.infected = clamp01(state.infected);
+    this.recovered = clamp01(state.recovered);
+    this.diseaseActive = Boolean(state.diseaseActive);
+    this.famineActive = Boolean(state.famineActive);
+    this.coldActive = Boolean(state.coldActive);
+  }
+
+  /* ---------------- natural ignition ---------------- */
+
+  private naturalIgnition(
+    inputs: AdvanceInputs,
+    effects: DisasterEffect[],
+  ): void {
+    const { season, precipitation } = inputs;
+    const dry = season !== 3 && precipitation === 0; // not winter, no rain today
+    const summerOrAutumn = season === 1 || season === 2;
+
+    // Lightning strike.
+    if (this.rng.nextFloat() < tuning.fire.ignitionLightningPerDay) {
+      const index = this.randomFlammableTile();
+      if (index !== -1) {
+        this.ignite(index, 'lightning');
+        effects.push({
+          kind: 'ignite',
+          target: 'tile',
+          x: this.tiles.get(index)!.x,
+          y: this.tiles.get(index)!.y,
+          amount: 1,
+        });
+      }
+    }
+
+    // Dry-weather spontaneous ignition (more likely in summer/autumn).
+    if (dry && summerOrAutumn && this.rng.nextFloat() < tuning.fire.ignitionDryWeatherPerDay) {
+      const index = this.randomFlammableTile();
+      if (index !== -1) {
+        this.ignite(index, 'dry weather');
+        effects.push({
+          kind: 'ignite',
+          target: 'tile',
+          x: this.tiles.get(index)!.x,
+          y: this.tiles.get(index)!.y,
+          amount: 1,
+        });
+      }
+    }
+  }
+
+  private randomFlammableTile(): number {
+    const list = [...this.flammableTiles];
+    if (list.length === 0) return -1;
+    return list[this.rng.nextInt(0, list.length - 1)]!;
+  }
+
+  /* ---------------- fire spread ---------------- */
+
+  private processFire(
+    inputs: AdvanceInputs,
+    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    effects: DisasterEffect[],
+  ): void {
+    const f = tuning.fire;
+    const toExtinguish: number[] = [];
+
+    for (const [index, burnDaysLeft] of this.burning) {
+      const cfg = this.tiles.get(index)!;
+      const cx = cfg.x;
+      const cy = cfg.y;
+
+      // Spread to neighbours.
+      for (const { dx, dy } of NEIGHBOURS) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx < 0 || nx >= this.width || ny < 0 || ny >= this.height) continue;
+        const nidx = ny * this.width + nx;
+        const ncfg = this.tiles.get(nidx);
+        if (!ncfg || !ncfg.flammable) continue;
+        if (this.burning.has(nidx) || this.burnt.has(nidx)) continue;
+
+        const dist = Math.hypot(dx, dy);
+        const base = f.spreadBasePerDay / dist; // closer neighbours ignite more readily
+        const chance = base * materialFactor(ncfg.material) * windFactor(inputs.wind, dx, dy);
+        if (this.rng.nextFloat() < chance) {
+          this.burning.set(nidx, f.burnDurationDays);
+          effects.push({ kind: 'ignite', target: 'tile', x: nx, y: ny, amount: 1 });
+          if (ncfg.hasBuilding) {
+            effects.push({ kind: 'burnBuilding', target: 'building', x: nx, y: ny, amount: 1 });
+          }
+        }
+      }
+
+      // Bucket lines from wells extinguish nearby flames.
+      let nearWell = false;
+      for (const wellIndex of this.wells) {
+        const wcfg = this.tiles.get(wellIndex)!;
+        if (Math.abs(cx - wcfg.x) + Math.abs(cy - wcfg.y) <= f.bucketRangeTiles) {
+          nearWell = true;
+          break;
+        }
+      }
+      if (nearWell && this.rng.nextFloat() < f.bucketExtinguishChancePerDay) {
+        toExtinguish.push(index);
+      }
+
+      // Burnout: each day a burning tile loses one day of fuel.
+      if (burnDaysLeft - 1 <= 0) {
+        toExtinguish.push(index);
+      } else {
+        this.burning.set(index, burnDaysLeft - 1);
+      }
+    }
+
+    for (const index of toExtinguish) {
+      this.burning.delete(index);
+      this.burnt.add(index);
+      const cfg = this.tiles.get(index)!;
+      effects.push({ kind: 'extinguish', target: 'tile', x: cfg.x, y: cfg.y, amount: 1 });
+      stamp('fire', index, 0, `fire burnt out at (${cfg.x},${cfg.y})`);
+    }
+  }
+
+  /* ---------------- disease (SIR) ---------------- */
+
+  private processDisease(
+    inputs: AdvanceInputs,
+    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    effects: DisasterEffect[],
+  ): void {
+    const N = Math.max(1, inputs.population);
+    if (this.infected <= 0 && !this.diseaseActive) return;
+
+    // Initialise compartments on first active day.
+    if (this.susceptible === 0 && this.recovered === 0 && this.infected > 0) {
+      this.susceptible = N - this.infected;
+    }
+
+    let beta = tuning.disease.beta;
+    // Worse with malnutrition, cold and crowding.
+    beta *= 1 + tuning.disease.malnutritionMultiplier * inputs.malnutrition;
+    beta *= 1 + tuning.disease.coldMultiplier * (inputs.temperature < 0 ? 1 : 0);
+    beta *= 1 + tuning.disease.crowdingMultiplier * inputs.crowding;
+    // Slowed by quarantine and healers.
+    if (inputs.hasQuarantine) beta *= 1 - tuning.disease.quarantineReduction;
+    if (inputs.hasHealer) beta *= 1 - tuning.disease.healerReduction;
+    beta = Math.max(0, beta);
+
+    const d = tuning.disease;
+    const newInfections = beta * (this.susceptible / N) * this.infected;
+    const newRecoveries = d.gamma * this.infected;
+
+    this.susceptible = Math.max(0, this.susceptible - newInfections);
+    this.infected = Math.max(0, this.infected + newInfections - newRecoveries);
+    this.recovered = Math.max(0, this.recovered + newRecoveries);
+
+    if (this.infected <= 0) {
+      this.diseaseActive = false;
+      this.susceptible = 0;
+      this.recovered = 0;
+    }
+
+    if (this.infected > 0) {
+      const severity = Math.min(1, this.infected / Math.max(1, N));
+      stamp('disease', 0, severity, `disease spreads — ${Math.round(this.infected)} infected`);
+      effects.push({ kind: 'infect', target: 'population', x: 0, y: 0, amount: newInfections });
+      effects.push({ kind: 'recover', target: 'population', x: 0, y: 0, amount: newRecoveries });
+    }
+
+    // Arrival with traders and migrants.
+    if (!this.diseaseActive) {
+      const arrivalRate =
+        (inputs.hasTrader ? d.arrivalTraderPerYear : 0) +
+        (inputs.hasMigrant ? d.arrivalMigrantPerYear : 0);
+      const dailyArrival = arrivalRate / TICKS_PER_YEAR;
+      if (dailyArrival > 0 && this.rng.nextFloat() < dailyArrival) {
+        this.seedDisease(1);
+      }
+    }
+  }
+
+  /* ---------------- other disasters ---------------- */
+
+  private processFamine(
+    inputs: AdvanceInputs,
+    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    effects: DisasterEffect[],
+  ): void {
+    const f = tuning.famine;
+    if (inputs.foodStockKg < f.foodStockThresholdKg) {
+      if (!this.famineActive) {
+        this.famineActive = true;
+        const severity = Math.min(1, 1 - inputs.foodStockKg / f.foodStockThresholdKg);
+        stamp('famine', 0, severity, `famine — food stock ${Math.round(inputs.foodStockKg)} kg below threshold`);
+        effects.push({
+          kind: 'foodLoss',
+          target: 'stockpile',
+          x: 0,
+          y: 0,
+          amount: f.foodStockThresholdKg - inputs.foodStockKg,
+        });
+      }
+    } else {
+      this.famineActive = false;
+    }
+  }
+
+  private processCold(
+    inputs: AdvanceInputs,
+    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    effects: DisasterEffect[],
+  ): void {
+    const c = tuning.cold;
+    if (inputs.temperature <= c.temperatureThresholdC) {
+      if (!this.coldActive) {
+        this.coldActive = true;
+        const severity = Math.min(1, (c.temperatureThresholdC - inputs.temperature) / 20);
+        stamp('cold', 0, severity, `extreme cold — ${inputs.temperature.toFixed(1)} °C`);
+        effects.push({ kind: 'kill', target: 'villager', x: 0, y: 0, amount: severity });
+      }
+    } else {
+      this.coldActive = false;
+    }
+  }
+
+  private processStorm(
+    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    effects: DisasterEffect[],
+  ): void {
+    const s = tuning.storm;
+    if (this.rng.nextFloat() < s.stormChancePerDay) {
+      const severity = 0.3 + 0.7 * this.rng.nextFloat();
+      stamp('storm', 0, severity, `storm — wind damages buildings and crops`);
+      if (this.rng.nextFloat() < s.buildingDamageChance) {
+        effects.push({ kind: 'damageBuilding', target: 'building', x: 0, y: 0, amount: severity });
+      }
+      if (this.rng.nextFloat() < s.cropDamageChance) {
+        effects.push({ kind: 'cropLoss', target: 'field', x: 0, y: 0, amount: severity });
+      }
+    }
+  }
+
+  private processFlood(
+    inputs: AdvanceInputs,
+    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    effects: DisasterEffect[],
+  ): void {
+    const fl = tuning.flood;
+    if (inputs.hasRiver && inputs.precipitation > fl.riverOverflowRainMm) {
+      if (this.rng.nextFloat() < fl.floodChancePerDay) {
+        const severity = 0.4 + 0.6 * this.rng.nextFloat();
+        stamp('flood', 0, severity, 'river floods the floodplain');
+        effects.push({ kind: 'cropLoss', target: 'field', x: 0, y: 0, amount: severity });
+        effects.push({ kind: 'damageBuilding', target: 'building', x: 0, y: 0, amount: severity * 0.5 });
+      }
+    }
+  }
+
+  private processWolf(
+    inputs: AdvanceInputs,
+    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    effects: DisasterEffect[],
+  ): void {
+    const w = tuning.wolf;
+    if (inputs.wolfPop > w.wolfPopThreshold && this.rng.nextFloat() < w.attackChancePerDay) {
+      const severity = 0.3 + 0.5 * this.rng.nextFloat();
+      stamp('wolf', 0, severity, 'wolf attack on livestock and villagers');
+      effects.push({ kind: 'kill', target: 'villager', x: 0, y: 0, amount: severity * 0.25 });
+      effects.push({ kind: 'animalLoss', target: 'herd', x: 0, y: 0, amount: severity * inputs.herdSize });
+    }
+  }
+
+  private processBlight(
+    inputs: AdvanceInputs,
+    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    effects: DisasterEffect[],
+  ): void {
+    const b = tuning.blight;
+    if (inputs.cropAcres > 0 && this.rng.nextFloat() < b.blightChancePerDay) {
+      const severity = 0.3 + 0.7 * this.rng.nextFloat();
+      stamp('blight', 0, severity, 'crop blight in the fields');
+      effects.push({ kind: 'cropLoss', target: 'field', x: 0, y: 0, amount: severity * inputs.cropAcres });
+    }
+  }
+
+  private processLivestock(
+    inputs: AdvanceInputs,
+    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    effects: DisasterEffect[],
+  ): void {
+    const l = tuning.livestock;
+    if (inputs.herdSize > 0 && this.rng.nextFloat() < l.diseaseChancePerDay) {
+      const severity = 0.3 + 0.7 * this.rng.nextFloat();
+      stamp('livestock', 0, severity, 'livestock disease in the pasture');
+      effects.push({ kind: 'animalLoss', target: 'herd', x: 0, y: 0, amount: severity * inputs.herdSize * l.herdLossFraction });
+    }
+  }
+
+  private processAccident(
+    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    effects: DisasterEffect[],
+  ): void {
+    const a = tuning.accident;
+    if (this.rng.nextFloat() < a.accidentChancePerDay) {
+      const severity = 0.2 + 0.6 * this.rng.nextFloat();
+      stamp('accident', 0, severity, 'work accident');
+      effects.push({ kind: 'kill', target: 'villager', x: 0, y: 0, amount: severity });
+    }
+  }
+}

@@ -206,6 +206,44 @@ export interface SimMigrant {
   diseaseChance: number;
   skillBonus: number;
 }
+export interface SimDisasters {
+  fire: {
+    ignitionHearthPerDay: number;
+    ignitionSmithyPerDay: number;
+    ignitionLightningPerDay: number;
+    ignitionDryWeatherPerDay: number;
+    spreadBasePerDay: number;
+    spreadWoodMultiplier: number;
+    spreadStoneMultiplier: number;
+    windSpreadMultiplier: number;
+    burnDurationDays: number;
+    bucketExtinguishChancePerDay: number;
+    bucketRangeTiles: number;
+  };
+  disease: {
+    arrivalTraderPerYear: number;
+    arrivalMigrantPerYear: number;
+    beta: number;
+    gamma: number;
+    malnutritionMultiplier: number;
+    coldMultiplier: number;
+    crowdingMultiplier: number;
+    quarantineReduction: number;
+    healerReduction: number;
+  };
+  famine: { foodStockThresholdKg: number };
+  cold: { temperatureThresholdC: number };
+  storm: {
+    stormChancePerDay: number;
+    buildingDamageChance: number;
+    cropDamageChance: number;
+  };
+  flood: { floodChancePerDay: number; riverOverflowRainMm: number };
+  wolf: { attackChancePerDay: number; wolfPopThreshold: number };
+  blight: { blightChancePerDay: number; cropLossFraction: number };
+  livestock: { diseaseChancePerDay: number; herdLossFraction: number };
+  accident: { accidentChancePerDay: number };
+}
 
 declare const simData: {
   calendar: SimCalendar;
@@ -266,5 +304,6 @@ declare const simData: {
   livestock: SimLivestock;
   trader: SimTrader;
   migrant: SimMigrant;
+  disasters: SimDisasters;
 };
 export default simData;
