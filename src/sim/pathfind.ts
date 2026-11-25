@@ -648,23 +648,23 @@ export class PathCache {
   size(): number { return this.entries.size; }
 }
 
-/** ------------------------------------------------------------------ */
-/** Flow field (Dijkstra from a destination).                          */
-/** ------------------------------------------------------------------ */
-
-const UNREACHED = 0xffffff;
-
 /**
  * A flow field: distance (in movement-cost) from every tile to a destination.
  * Following the gradient (stepping to the neighbour with the smallest
  * distance) reaches the destination from every reachable tile.
+ *
+ * Distances are fractional (terrain costs such as forest/snow are 2.5), so
+ * the distance table must be floating point. A `Uint32Array` truncates
+ * fractional distances, which makes the stale-entry check skip legitimate
+ * expansions and wrongly marks reachable tiles unreachable.
  */
+
 export class FlowField {
   readonly width: number;
   readonly height: number;
   private readonly destX: number;
   private readonly destY: number;
-  private readonly dist: Uint32Array;
+  private readonly dist: Float64Array;
 
   constructor(grid: CostGrid, destX: number, destY: number) {
     this.width = grid.width;
@@ -672,8 +672,8 @@ export class FlowField {
     this.destX = destX;
     this.destY = destY;
     const size = grid.width * grid.height;
-    this.dist = new Uint32Array(size);
-    for (let i = 0; i < size; i++) this.dist[i] = UNREACHED;
+    this.dist = new Float64Array(size);
+    for (let i = 0; i < size; i++) this.dist[i] = Infinity;
     if (!grid.inBounds(destX, destY) || !grid.cost(destX, destY).walkable) return;
     this.compute(grid);
   }
@@ -709,7 +709,7 @@ export class FlowField {
   /** True if (x, y) is walkable and reachable from the destination. */
   isReachable(x: number, y: number): boolean {
     if (!this.inBounds(x, y)) return false;
-    return this.dist[this.idx(x, y)] !== UNREACHED;
+    return this.dist[this.idx(x, y)] !== Infinity;
   }
 
   private inBounds(x: number, y: number): boolean {
@@ -726,7 +726,7 @@ export class FlowField {
     if (!this.inBounds(x, y)) return null;
     const i = this.idx(x, y);
     const d = this.dist[i];
-    if (d === UNREACHED || d === 0) return null;
+    if (d === Infinity || d === 0) return null;
     let best: [number, number] | null = null;
     let bestDist = d;
     for (let k = 0; k < 4; k++) {
@@ -734,7 +734,7 @@ export class FlowField {
       const ny = y + DIRS_Y[k];
       if (!this.inBounds(nx, ny)) continue;
       const nd = this.dist[this.idx(nx, ny)];
-      if (nd !== UNREACHED && nd < bestDist) {
+      if (nd !== Infinity && nd < bestDist) {
         bestDist = nd;
         best = [nx - x, ny - y];
       }
