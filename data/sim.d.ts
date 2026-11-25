@@ -99,6 +99,61 @@ export interface SimPathfinding {
   workingAgeYears: number;
   terrainCost: Record<string, number>;
 };
+export interface SimEconomy {
+  consumption: {
+    foodPerPersonPerDay: number;
+    firewoodKgPerPersonPerDay: number[];
+    toolReplacementsPerPersonPerYear: number;
+    clothingReplacementsPerPersonPerYear: number;
+    minClothingForWarmth: number;
+  };
+  workshops: Record<string, Record<string, number>>;
+  gathering: {
+    gamePerHunterPerYear: number;
+    fishPerFisherPerYear: number;
+    herbsPerForagerPerYear: number;
+    wildFoodPerForagerPerYear: number;
+    clayPerPitPerYear: number;
+  };
+  agriculture: {
+    growingDegreeBase: number;
+    plantingWindowStartMonth: number;
+    plantingWindowEndMonth: number;
+    harvestMonth: number;
+    frostKillChance: number;
+    soilDepletionPerCrop: number;
+    fallowRestorePerYear: number;
+    rotationRestorePerYear: number;
+    minFertilityForYield: number;
+    blightChancePerYear: number;
+    pestChancePerYear: number;
+    orchardYearsToMature: number;
+    orchardFruitPerYear: number;
+    grainGddTarget: number;
+  };
+  livestock: {
+    breedChancePerYear: number;
+    fodderPerAnimalPerWinterDay: number;
+    woolPerSheepPerYear: number;
+    milkPerCowPerYear: number;
+    eggsPerChickenPerYear: number;
+    slaughterMeatPerAnimal: number;
+    hidePerAnimal: number;
+    diseaseChancePerYear: number;
+    maxPastureAnimals: number;
+  };
+  trade: {
+    traderChancePerMonth: number[];
+    reputationBonusPerMonth: number;
+    traderGoods: string[];
+  };
+  migration: {
+    askChancePerYear: number;
+    groupSizeMin: number;
+    groupSizeMax: number;
+  };
+  workshopUnlock: Record<string, number>;
+};
 
 export interface SimItemType {
   id: string;
@@ -201,5 +256,6 @@ declare const simData: {
   villager: SimVillager;
   pathfinding: SimPathfinding;
   lifecycle: SimLifecycle;
+  economy: SimEconomy;
 };
 export default simData;

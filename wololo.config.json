@@ -7,7 +7,10 @@
   ],
   "verify": {
     "steps": [
-      {"run": "node -e \"require('fs').existsSync('docs/notes/banished.md') || process.exit(1)\"", "name": "banished-docs-exists"}
+      {
+        "run": "node -e \"require('fs').existsSync('docs/notes/banished.md') || process.exit(1)\"",
+        "name": "banished-docs-exists"
+      }
     ]
   },
   "gate": {
@@ -16,7 +19,8 @@
   "autopilot": {
     "agent": "omp",
     "verifiers": 1,
-    "maxIterations": 5
+    "maxIterations": 5,
+    "workers": 5
   },
   "sources": [],
   "ci": {

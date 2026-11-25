@@ -136,11 +136,32 @@
     }
   },
   "items": [
-    {"id":"firewood","weightKg":1.0,"category":"fuel","spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"log","weightKg":2.0,"category":"material","spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"firewood","weightKg":1.0,"category":"fuel","spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"plank","weightKg":1.5,"category":"material","spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"charcoal","weightKg":0.5,"category":"fuel","spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"ironOre","weightKg":3.0,"category":"material","spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"iron","weightKg":2.0,"category":"material","spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"tool","weightKg":1.0,"category":"tool","spoilagePerDay":[0.002,0.002,0.002,0.002],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"wool","weightKg":0.5,"category":"material","spoilagePerDay":[0.01,0.03,0.01,0.005],"coldStorageMultiplier":0.5,"calories":0,"edible":false},
+    {"id":"cloth","weightKg":0.3,"category":"material","spoilagePerDay":[0.005,0.01,0.005,0.002],"coldStorageMultiplier":0.5,"calories":0,"edible":false},
+    {"id":"hide","weightKg":1.0,"category":"material","spoilagePerDay":[0.02,0.05,0.02,0.01],"coldStorageMultiplier":0.5,"calories":0,"edible":false},
+    {"id":"leather","weightKg":0.8,"category":"material","spoilagePerDay":[0.005,0.01,0.005,0.002],"coldStorageMultiplier":0.5,"calories":0,"edible":false},
+    {"id":"clothing","weightKg":1.0,"category":"tool","spoilagePerDay":[0.005,0.01,0.005,0.002],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"grain","weightKg":0.5,"category":"food","spoilagePerDay":[0.02,0.05,0.03,0.01],"coldStorageMultiplier":1,"calories":300,"edible":true},
+    {"id":"flour","weightKg":0.5,"category":"food","spoilagePerDay":[0.03,0.06,0.04,0.015],"coldStorageMultiplier":0.5,"calories":300,"edible":true},
     {"id":"bread","weightKg":0.5,"category":"food","spoilagePerDay":[0.10,0.25,0.15,0.05],"coldStorageMultiplier":0.4,"calories":250,"edible":true},
+    {"id":"fruit","weightKg":0.3,"category":"food","spoilagePerDay":[0.10,0.30,0.15,0.05],"coldStorageMultiplier":0.5,"calories":120,"edible":true},
+    {"id":"milk","weightKg":1.0,"category":"food","spoilagePerDay":[0.05,0.15,0.08,0.03],"coldStorageMultiplier":0.3,"calories":150,"edible":true},
+    {"id":"cheese","weightKg":0.5,"category":"food","spoilagePerDay":[0.02,0.04,0.02,0.01],"coldStorageMultiplier":0.3,"calories":400,"edible":true},
+    {"id":"herbs","weightKg":0.2,"category":"material","spoilagePerDay":[0.05,0.15,0.05,0.02],"coldStorageMultiplier":0.5,"calories":50,"edible":true},
+    {"id":"remedies","weightKg":0.1,"category":"material","spoilagePerDay":[0.01,0.02,0.01,0.005],"coldStorageMultiplier":0.5,"calories":0,"edible":false},
+    {"id":"clay","weightKg":2.0,"category":"material","spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"pottery","weightKg":1.0,"category":"material","spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"wildFood","weightKg":0.4,"category":"food","spoilagePerDay":[0.05,0.15,0.08,0.03],"coldStorageMultiplier":0.5,"calories":100,"edible":true},
+    {"id":"game","weightKg":1.0,"category":"food","spoilagePerDay":[0.08,0.20,0.10,0.04],"coldStorageMultiplier":0.4,"calories":300,"edible":true},
+    {"id":"fish","weightKg":0.6,"category":"food","spoilagePerDay":[0.08,0.20,0.10,0.04],"coldStorageMultiplier":0.4,"calories":200,"edible":true},
+    {"id":"eggs","weightKg":0.05,"category":"food","spoilagePerDay":[0.03,0.10,0.04,0.015],"coldStorageMultiplier":0.3,"calories":80,"edible":true},
     {"id":"driedFood","weightKg":0.3,"category":"food","spoilagePerDay":[0.01,0.02,0.015,0.005],"coldStorageMultiplier":0.5,"calories":200,"edible":true},
     {"id":"stone","weightKg":5.0,"category":"material","spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false}
   ],
@@ -149,13 +170,127 @@
     "storehouse": {"capacityKg":3000,"coldStorage":false},
     "cellar": {"capacityKg":2000,"coldStorage":true}
   },
+  "buildings": [
+    {"id":"tent","category":"housing","materials":{"log":5},"labourTicks":60,"conditionDecayPerTick":0.001,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"woodenHouse","category":"housing","materials":{"log":20,"plank":10},"labourTicks":300,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
+    {"id":"stoneHouse","category":"housing","materials":{"stone":30,"plank":10},"labourTicks":600,"conditionDecayPerTick":0.0001,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
+    {"id":"stockpileYard","category":"storage","materials":{"log":10},"labourTicks":100,"conditionDecayPerTick":0.0005,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"storehouse","category":"storage","materials":{"log":20,"plank":10},"labourTicks":200,"conditionDecayPerTick":0.0002,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
+    {"id":"cellar","category":"storage","materials":{"stone":20,"plank":5},"labourTicks":250,"conditionDecayPerTick":0.0001,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
+    {"id":"woodcutter","category":"wood","materials":{"log":15},"labourTicks":150,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"field","category":"food","materials":{},"labourTicks":40,"conditionDecayPerTick":0.0005,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"well","category":"care","materials":{"stone":10,"log":5},"labourTicks":80,"conditionDecayPerTick":0.0002,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"orchard","category":"food","materials":{"log":10},"labourTicks":120,"conditionDecayPerTick":0.0002,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"pasture","category":"food","materials":{"log":10},"labourTicks":120,"conditionDecayPerTick":0.0002,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"mill","category":"craft","materials":{"log":10,"plank":5},"labourTicks":150,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"bakery","category":"craft","materials":{"log":15,"plank":10},"labourTicks":200,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"smithy","category":"craft","materials":{"log":20,"stone":10},"labourTicks":250,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"tailor","category":"craft","materials":{"log":15,"plank":5},"labourTicks":180,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"potter","category":"craft","materials":{"clay":10,"log":10},"labourTicks":160,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"herbalist","category":"care","materials":{"log":10},"labourTicks":120,"conditionDecayPerTick":0.0002,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"dairy","category":"food","materials":{"log":15,"stone":5},"labourTicks":180,"conditionDecayPerTick":0.0002,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"tradingPost","category":"other","materials":{"log":20,"plank":10},"labourTicks":180,"conditionDecayPerTick":0.0002,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"hunterLodge","category":"food","materials":{"log":15},"labourTicks":140,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"fisherHut","category":"food","materials":{"log":10},"labourTicks":120,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"foragerHut","category":"food","materials":{"log":8},"labourTicks":100,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"smokehouse","category":"food","materials":{"log":15,"stone":5},"labourTicks":170,"conditionDecayPerTick":0.0002,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"forester","category":"wood","materials":{"log":10},"labourTicks":130,"conditionDecayPerTick":0.0002,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"quarry","category":"wood","materials":{"log":15,"stone":10},"labourTicks":190,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"mine","category":"wood","materials":{"log":20,"stone":15},"labourTicks":220,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0}]}
+  ],
   "council": {
     "forecastHorizonMonths": 6,
     "planningBudgetPerMonth": 10,
-    "projectCost": {"expand-farming": 4, "build-house": 6, "assign-woodcutters": 3},
+    "projectCost": {"expand-farming": 4, "build-house": 6, "build-woodcutter": 5, "build-forester": 4, "build-mill": 5, "build-bakery": 5, "build-smithy": 6, "build-tailor": 5, "build-potter": 5, "build-herbalist": 4, "build-dairy": 5, "build-orchard": 4, "build-pasture": 4, "build-hunterLodge": 4, "build-fisherHut": 4, "build-foragerHut": 4, "build-tradingPost": 6, "build-quarry": 5, "build-mine": 6},
     "foodShortfallRiskThreshold": 0.4,
     "housingOccupancyThreshold": 0.85,
     "safetyMarginMultiplier": 1.5
+  },
+  "economy": {
+    "consumption": {
+      "foodPerPersonPerDay": 0.1,
+      "firewoodKgPerPersonPerDay": [0.04, 0.01, 0.06, 0.22],
+      "toolReplacementsPerPersonPerYear": 0.25,
+      "clothingReplacementsPerPersonPerYear": 0.35,
+      "minClothingForWarmth": 1
+    },
+    "workshops": {
+      "forester": {"logsPerYear": 40},
+      "woodcutter": {"logsInPerFirewood": 2, "firewoodPerYear": 90, "planksPerYear": 45, "charcoalPerYear": 20},
+      "quarry": {"stonePerYear": 60},
+      "mine": {"ironOrePerYear": 25},
+      "mill": {"grainInPerFlour": 1.1, "flourPerYear": 200},
+      "bakery": {"flourInPerBread": 0.9, "breadPerYear": 180},
+      "smithyOre": {"ironOreInPerIron": 2, "charcoalInPerIron": 1, "ironPerYear": 30},
+      "smithyTool": {"ironInPerTool": 1, "charcoalInPerTool": 0.5, "toolsPerYear": 40},
+      "tailorCloth": {"woolInPerCloth": 2, "clothPerYear": 60},
+      "tailorClothingCloth": {"clothInPerClothing": 1.5, "clothingPerYear": 40},
+      "tailorLeather": {"hideInPerLeather": 2, "leatherPerYear": 30},
+      "tailorClothingLeather": {"leatherInPerClothing": 1, "clothingPerYear": 20},
+      "potter": {"clayInPerPottery": 2, "potteryPerYear": 40},
+      "herbalist": {"herbsInPerRemedy": 3, "remediesPerYear": 40},
+      "dairy": {"milkInPerCheese": 10, "cheesePerYear": 50},
+      "smokehouse": {"gameInPerDried": 2, "driedFoodPerYear": 40}
+    },
+    "gathering": {
+      "gamePerHunterPerYear": 60,
+      "fishPerFisherPerYear": 80,
+      "herbsPerForagerPerYear": 30,
+      "wildFoodPerForagerPerYear": 40,
+      "clayPerPitPerYear": 50
+    },
+    "agriculture": {
+      "growingDegreeBase": 5,
+      "plantingWindowStartMonth": 3,
+      "plantingWindowEndMonth": 4,
+      "harvestMonth": 8,
+      "frostKillChance": 0.15,
+      "soilDepletionPerCrop": 0.1,
+      "fallowRestorePerYear": 0.25,
+      "rotationRestorePerYear": 0.15,
+      "minFertilityForYield": 0.3,
+      "blightChancePerYear": 0.08,
+      "pestChancePerYear": 0.06,
+      "orchardYearsToMature": 6,
+      "orchardFruitPerYear": 120,
+      "grainGddTarget": 1000
+    },
+    "livestock": {
+      "breedChancePerYear": 0.4,
+      "fodderPerAnimalPerWinterDay": 0.05,
+      "woolPerSheepPerYear": 2,
+      "milkPerCowPerYear": 120,
+      "eggsPerChickenPerYear": 40,
+      "slaughterMeatPerAnimal": 60,
+      "hidePerAnimal": 2,
+      "diseaseChancePerYear": 0.1,
+      "maxPastureAnimals": 40
+    },
+    "trade": {
+      "traderChancePerMonth": [0.05, 0.10, 0.15, 0.10, 0.10, 0.05, 0.05, 0.10, 0.15, 0.10, 0.05, 0.05],
+      "reputationBonusPerMonth": 0.02,
+      "traderGoods": ["seeds", "livestock", "rareTools"]
+    },
+    "migration": {
+      "askChancePerYear": 0.25,
+      "groupSizeMin": 1,
+      "groupSizeMax": 4
+    },
+    "workshopUnlock": {
+      "forester": 8,
+      "woodcutter": 8,
+      "quarry": 15,
+      "mine": 20,
+      "mill": 18,
+      "bakery": 22,
+      "smithy": 25,
+      "herbalist": 24,
+      "smokehouse": 20,
+      "tailor": 28,
+      "potter": 30,
+      "dairy": 32,
+      "tradingPost": 35
+    }
   },
   "lifecycle": {
     "maxAgeYears": 80,
@@ -172,16 +307,5 @@
     "infantDeathChancePerTick": 0.0002,
     "griefInitialIntensity": 1.0,
     "griefDecayPerYear": 0.5
-  },
-  "buildings": [
-    {"id":"tent","category":"housing","materials":{"log":5},"labourTicks":60,"conditionDecayPerTick":0.001,"footprint":[{"dx":0,"dy":0}]},
-    {"id":"woodenHouse","category":"housing","materials":{"log":20,"plank":10},"labourTicks":300,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
-    {"id":"stoneHouse","category":"housing","materials":{"stone":30,"plank":10},"labourTicks":600,"conditionDecayPerTick":0.0001,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
-    {"id":"stockpileYard","category":"storage","materials":{"log":10},"labourTicks":100,"conditionDecayPerTick":0.0005,"footprint":[{"dx":0,"dy":0}]},
-    {"id":"storehouse","category":"storage","materials":{"log":20,"plank":10},"labourTicks":200,"conditionDecayPerTick":0.0002,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
-    {"id":"cellar","category":"storage","materials":{"stone":20,"plank":5},"labourTicks":250,"conditionDecayPerTick":0.0001,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
-    {"id":"woodcutter","category":"wood","materials":{"log":15},"labourTicks":150,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0}]},
-    {"id":"field","category":"food","materials":{},"labourTicks":40,"conditionDecayPerTick":0.0005,"footprint":[{"dx":0,"dy":0}]},
-    {"id":"well","category":"care","materials":{"stone":10,"log":5},"labourTicks":80,"conditionDecayPerTick":0.0002,"footprint":[{"dx":0,"dy":0}]}
-  ]
+  }
 }
