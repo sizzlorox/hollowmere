@@ -127,5 +127,13 @@
     "stockpileYard": {"capacityKg":5000,"coldStorage":false},
     "storehouse": {"capacityKg":3000,"coldStorage":false},
     "cellar": {"capacityKg":2000,"coldStorage":true}
+  },
+  "council": {
+    "forecastHorizonMonths": 6,
+    "planningBudgetPerMonth": 10,
+    "projectCost": {"expand-farming": 4, "build-house": 6, "assign-woodcutters": 3},
+    "foodShortfallRiskThreshold": 0.4,
+    "housingOccupancyThreshold": 0.85,
+    "safetyMarginMultiplier": 1.5
   }
 }

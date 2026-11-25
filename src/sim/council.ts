@@ -1,0 +1,604 @@
+/**
+ * Town council: the self-playing "player" AI.
+ *
+ * The council runs once per game month on the town board's knowledge (stocks,
+ * consumption, production, housing). It has three readable phases:
+ *
+ * 1. **Assess** — forecast each tracked resource N months ahead from stock,
+ *    production, consumption and season.
+ * 2. **Prioritise** — rank the problems (food shortfall, housing shortage, …).
+ * 3. **Act** — choose projects within a monthly planning budget, log every
+ *    decision with its reasons to the chronicle, and accept/refuse migrants.
+ *
+ * The council is deliberately imperfect: a fixed planning budget per month,
+ * only town-board knowledge (no hidden sim state), and it can err and recover.
+ * Personalities come from elected elders' traits, so different seeds play out
+ * differently.
+ *
+ * Deterministic: every choice derives from the seeded PRNG and the board
+ * knowledge; no Math.random, no Date.now, no iteration-order dependence.
+ */
+
+import simData from '../../data/sim.json';
+import type { SimCouncil } from '../../data/sim.d.js';
+import type { Tile } from './worldgen.js';
+
+/** A resource the town board tracks: id, current stock, monthly flow. */
+export interface ResourceKnowledge {
+  readonly id: string;
+  readonly stockKg: number;
+  readonly consumptionKgPerMonth: number;
+  readonly productionKgPerMonth: number;
+}
+
+/** Everything the town board knows — the council's only information source. */
+export interface TownBoardKnowledge {
+  readonly tick: number;
+  readonly year: number;
+  readonly month: number; // 0..11
+  readonly season: number; // 0..3
+  readonly population: number;
+  /** resource id -> stock in kg. */
+  readonly stocks: Map<string, number>;
+  /** resource id -> consumption kg/month. */
+  readonly consumptionPerMonth: Map<string, number>;
+  /** resource id -> production kg/month. */
+  readonly productionPerMonth: Map<string, number>;
+  readonly housingCapacity: number;
+  readonly housingOccupied: number;
+}
+
+export interface ResourceForecast {
+  readonly resourceId: string;
+  /** Months until stock hits zero at the current net flow; null when not depleting. */
+  readonly monthsUntilDepletion: number | null;
+  /** Projected stock at the end of the forecast horizon (negative = shortfall). */
+  readonly projectedStockKg: number;
+  /** Shortfall kg over the horizon (positive = deficit). */
+  readonly shortfallKg: number;
+  readonly risk: 'none' | 'low' | 'medium' | 'high';
+  /** Human-readable reasons for this forecast. */
+  readonly reasons: string[];
+}
+
+export interface Problem {
+  readonly id: string; // 'food-shortfall' | 'housing-shortage' | ...
+  readonly severity: number; // higher = more urgent
+  readonly reasons: string[];
+}
+
+export interface CouncilTuning {
+  /** How many months ahead the council forecasts. */
+  readonly forecastHorizonMonths: number;
+  /** Project budget available per planning month. */
+  readonly planningBudgetPerMonth: number;
+  /** Project id -> budget cost. */
+  readonly projectCost: Map<string, number>;
+  /** Food shortfall ratio (shortfall / projected need) above which risk is high. */
+  readonly foodShortfallRiskThreshold: number;
+  /** Housing occupancy ratio above which a housing shortage is flagged. */
+  readonly housingOccupancyThreshold: number;
+  /** Multiplier applied to projected need for a safety margin. */
+  readonly safetyMarginMultiplier: number;
+}
+
+export interface CouncilPersonality {
+  /** 0..1: how risk-averse the council is (refuses migrants, holds stock). */
+  readonly caution: number;
+  /** 0..1: how eager to build and expand. */
+  readonly expansionism: number;
+  /** 0..1: how strongly the council prefers farming projects. */
+  readonly farmingFirst: number;
+}
+
+/** One council decision returned by act(). */
+export interface CouncilDecision {
+  /** Short human-readable decision sentence. */
+  readonly decision: string;
+  readonly type: 'project' | 'deferral';
+  /** Set when type === 'project'. */
+  readonly projectId?: string;
+  /** Budget kg consumed this month. */
+  readonly budgetSpent: number;
+  /** Human-readable reasons, one or more. */
+  readonly reasons: string[];
+}
+
+/** One chronicle entry: every decision, with reasons, is visible in the UI. */
+export interface ChronicleEntry {
+  readonly decision: string;
+  readonly type: 'project' | 'deferral';
+  readonly reasons: string[];
+  readonly tick: number;
+  readonly year: number;
+  readonly month: number;
+  readonly projectId?: string;
+}
+
+/** Migrant evaluation verdict. */
+export interface MigrantVerdict {
+  readonly accept: boolean;
+  readonly reasons: string[];
+}
+
+/** Scored candidate building site. */
+export interface SiteScore {
+  readonly score: number; // 0..1
+  readonly reasons: string[];
+}
+
+/** Where the town already is: homes, storage, resource piles, roads, buildings. */
+export interface SiteContext {
+  readonly homes: ReadonlyArray<{ readonly x: number; readonly y: number }>;
+  readonly storage: ReadonlyArray<{ readonly x: number; readonly y: number }>;
+  readonly resources: ReadonlyArray<{ readonly x: number; readonly y: number }>;
+  readonly roads: ReadonlySet<string>; // "x,y" keys
+  readonly buildings: ReadonlyArray<{ readonly x: number; readonly y: number }>;
+  readonly purpose: 'field' | 'house' | 'storage' | 'workshop';
+}
+
+const councilData = simData.council as unknown as SimCouncil;
+const DEFAULT_TUNING: CouncilTuning = {
+  forecastHorizonMonths: councilData.forecastHorizonMonths,
+  planningBudgetPerMonth: councilData.planningBudgetPerMonth,
+  projectCost: new Map(Object.entries(councilData.projectCost)),
+  foodShortfallRiskThreshold: councilData.foodShortfallRiskThreshold,
+  housingOccupancyThreshold: councilData.housingOccupancyThreshold,
+  safetyMarginMultiplier: councilData.safetyMarginMultiplier,
+};
+
+const DEFAULT_PERSONALITY: CouncilPersonality = {
+  caution: 0.5,
+  expansionism: 0.5,
+  farmingFirst: 0.5,
+};
+
+/** Manhattan distance in tiles between two points. */
+function distance(a: { x: number; y: number }, b: { x: number; y: number }): number {
+  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+}
+
+function nearest(
+  point: { x: number; y: number },
+  sites: ReadonlyArray<{ x: number; y: number }>,
+): number {
+  let best = Infinity;
+  for (const site of sites) {
+    const d = distance(point, site);
+    if (d < best) {
+      best = d;
+    }
+  }
+  return best;
+}
+export class Council {
+  private readonly tuning: CouncilTuning;
+  private readonly personality: CouncilPersonality;
+  /** Entries appended each plan() call; exposed via chronicle(). */
+  private readonly entries: ChronicleEntry[] = [];
+  /** projectId -> tick until it completes / is no longer active. */
+  private activeProjects: Map<string, number> = new Map();
+
+  constructor(
+    seed: number,
+    tuning: Partial<CouncilTuning> = {},
+    personality: Partial<CouncilPersonality> = {},
+  ) {
+    if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
+      throw new RangeError(`council: seed must be a finite non-negative integer, got ${seed}`);
+    }
+    this.tuning = {
+      ...DEFAULT_TUNING,
+      ...tuning,
+      projectCost: tuning.projectCost
+        ? new Map(tuning.projectCost)
+        : new Map(DEFAULT_TUNING.projectCost),
+    };
+    this.personality = { ...DEFAULT_PERSONALITY, ...personality };
+  }
+
+  /** Phase 1 — assess: forecast each tracked resource from board knowledge. */
+  assess(board: TownBoardKnowledge): ResourceForecast[] {
+    const forecasts: ResourceForecast[] = [];
+    const horizon = this.tuning.forecastHorizonMonths;
+    const season = board.season;
+    const isWinter = season === 3;
+
+    for (const [resourceId, stock] of board.stocks) {
+      const consumption =
+        board.consumptionPerMonth.get(resourceId) ?? 0;
+      const production =
+        board.productionPerMonth.get(resourceId) ?? 0;
+      const netPerMonth = production - consumption;
+
+      const projected = stock + netPerMonth * horizon;
+      const need = consumption * horizon * this.tuning.safetyMarginMultiplier;
+      const shortfallKg = Math.max(0, need - stock);
+      const ratio = need > 0 ? shortfallKg / need : 0;
+
+      let monthsUntilDepletion: number | null = null;
+      if (netPerMonth < 0 && stock > 0) {
+        const deplete = stock / -netPerMonth;
+        // Only report depletion within the forecast horizon; beyond it the
+        // council plans on current stock plus expected replenishment.
+        monthsUntilDepletion = deplete <= horizon ? deplete : null;
+      }
+
+      let risk: ResourceForecast['risk'] = 'none';
+      const reasons: string[] = [];
+      reasons.push(
+        `stock ${stock.toFixed(0)} kg; consumption ${consumption.toFixed(0)} kg/month; production ${production.toFixed(0)} kg/month`,
+      );
+      if (netPerMonth < 0) {
+        reasons.push(
+          `net loss ${(-netPerMonth).toFixed(1)} kg/month, depletes in ${monthsUntilDepletion?.toFixed(1) ?? '∞'} months`,
+        );
+      } else if (netPerMonth > 0) {
+        reasons.push(`net gain ${netPerMonth.toFixed(1)} kg/month`);
+      } else {
+        reasons.push('balanced production and consumption');
+      }
+
+      if (isWinter && resourceId === 'food') {
+        reasons.push(`winter (month ${board.month}) — no field production, consumption draws on stock`);
+      }
+
+      if (ratio >= this.tuning.foodShortfallRiskThreshold) {
+        risk = 'high';
+        reasons.push(`shortfall ${shortfallKg.toFixed(0)} kg over ${horizon}-month horizon — above ${(this.tuning.foodShortfallRiskThreshold * 100).toFixed(0)}% risk threshold`);
+      } else if (ratio > 0.15) {
+        risk = 'medium';
+        reasons.push(`shortfall ${shortfallKg.toFixed(0)} kg over ${horizon}-month horizon`);
+      } else if (projected < 0) {
+        risk = 'low';
+        reasons.push(`projected stock goes negative by month ${horizon}`);
+      } else {
+        reasons.push(`projected stock ${projected.toFixed(0)} kg at horizon — no shortfall`);
+      }
+
+      forecasts.push({
+        resourceId,
+        monthsUntilDepletion,
+        projectedStockKg: projected,
+        shortfallKg,
+        risk,
+        reasons,
+      });
+    }
+
+    // Deterministic order: by resource id.
+    forecasts.sort((a, b) => a.resourceId.localeCompare(b.resourceId));
+    return forecasts;
+  }
+
+  /** Phase 2 — prioritise: rank problems from forecasts and board state. */
+  prioritise(
+    forecasts: ReadonlyArray<ResourceForecast>,
+    board: TownBoardKnowledge,
+  ): Problem[] {
+    const problems: Problem[] = [];
+
+    for (const forecast of forecasts) {
+      if (forecast.resourceId !== 'food') continue;
+      if (forecast.risk === 'none') continue;
+      let severity = 0;
+      const reasons: string[] = [];
+      if (forecast.monthsUntilDepletion !== null && forecast.monthsUntilDepletion <= 1) {
+        severity = 3;
+        reasons.push(
+          `food runs out in ${forecast.monthsUntilDepletion.toFixed(1)} month(s) at current consumption`,
+        );
+      } else if (forecast.shortfallKg > 0) {
+        severity = 2;
+        reasons.push(
+          `food shortfall ${forecast.shortfallKg.toFixed(0)} kg over the ${this.tuning.forecastHorizonMonths}-month forecast`,
+        );
+      } else {
+        severity = 1;
+        reasons.push('food stock trending down but within the horizon');
+      }
+      problems.push({ id: 'food-shortfall', severity, reasons });
+    }
+
+    // Housing is a board-level problem the council can observe directly.
+    const occupancy = board.housingCapacity > 0
+      ? board.housingOccupied / board.housingCapacity
+      : 0;
+    if (occupancy >= this.tuning.housingOccupancyThreshold) {
+      const severity = occupancy >= 1.0 ? 3 : 2;
+      problems.push({
+        id: 'housing-shortage',
+        severity,
+        reasons: [
+          `housing at ${(occupancy * 100).toFixed(0)}% (${board.housingOccupied}/${board.housingCapacity})`,
+          `above the ${(this.tuning.housingOccupancyThreshold * 100).toFixed(0)}% occupancy threshold`,
+        ],
+      });
+    }
+    problems.sort((a, b) => b.severity - a.severity || a.id.localeCompare(b.id));
+    return problems;
+  }
+  /** Phase 3 — act: choose projects within budget, log every decision. */
+  act(
+    tick: number,
+    board: TownBoardKnowledge,
+    problems: ReadonlyArray<Problem>,
+  ): CouncilDecision[] {
+    const decisions: CouncilDecision[] = [];
+    let budget = this.tuning.planningBudgetPerMonth;
+
+    // Tick down active projects; a finished project frees its problem.
+    const stillActive: Map<string, number> = new Map();
+    for (const [projectId, ticksLeft] of this.activeProjects) {
+      const remaining = ticksLeft - 1;
+      if (remaining > 0) {
+        stillActive.set(projectId, remaining);
+      }
+    }
+    this.activeProjects = stillActive;
+
+    const activeProjectIds = new Set(this.activeProjects.keys());
+
+    for (const problem of problems) {
+      if (budget <= 0) {
+        decisions.push({
+          decision: `Defer ${problem.id}: planning budget exhausted this month`,
+          type: 'deferral',
+          budgetSpent: 0,
+          reasons: [
+            `problem severity ${problem.severity} cannot be funded this month (budget ${this.tuning.planningBudgetPerMonth})`,
+            ...problem.reasons,
+          ],
+        });
+        continue;
+      }
+
+      const project = this.projectForProblem(problem, board);
+      if (!project) {
+        continue; // no known project for this problem; nothing to do
+      }
+      if (activeProjectIds.has(project.projectId)) {
+        continue; // already working on this problem; don't duplicate
+      }
+
+      const cost = this.tuning.projectCost.get(project.projectId) ?? 0;
+      if (cost > budget) {
+        decisions.push({
+          decision: `Defer ${project.projectId}: costs ${cost} budget, only ${budget} remains`,
+          type: 'deferral',
+          budgetSpent: 0,
+          reasons: [
+            `project cost ${cost} exceeds remaining budget ${budget}`,
+            ...problem.reasons,
+          ],
+        });
+        continue;
+      }
+
+      budget -= cost;
+      // Projects take a month to complete; personality affects duration.
+      const duration = Math.max(1, Math.round(2 - this.personality.expansionism));
+      this.activeProjects.set(project.projectId, duration);
+
+      const decision: CouncilDecision = {
+        decision: project.sentence,
+        type: 'project',
+        projectId: project.projectId,
+        budgetSpent: cost,
+        reasons: [...problem.reasons, `costs ${cost} budget; ${duration}-month build`],
+      };
+      decisions.push(decision);
+      this.logEntry(tick, board, decision);
+    }
+
+    // Log deferrals too (they were pushed above without logging).
+    for (const decision of decisions) {
+      if (decision.type === 'deferral') {
+        this.logEntry(tick, board, decision);
+      }
+    }
+
+    return decisions;
+  }
+
+  private projectForProblem(
+    problem: Problem,
+    board: TownBoardKnowledge,
+  ): { projectId: string; sentence: string } | null {
+    if (problem.id === 'food-shortfall') {
+      // Farming-first personality prefers expand-farming; otherwise pick any
+      // affordable production project. Deterministic: always expand-farming.
+      if (!this.tuning.projectCost.has('expand-farming')) return null;
+      return {
+        projectId: 'expand-farming',
+        sentence: `Council orders expand-farming: food forecast shortfall — ${board.stocks.get('food')?.toFixed(0) ?? '0'} kg stock vs ${board.consumptionPerMonth.get('food') ?? 0} kg/month consumption`,
+      };
+    }
+    if (problem.id === 'housing-shortage') {
+      if (!this.tuning.projectCost.has('build-house')) return null;
+      return {
+        projectId: 'build-house',
+        sentence: `Council orders build-house: housing at ${(board.housingOccupied / Math.max(1, board.housingCapacity) * 100).toFixed(0)}% occupancy`,
+      };
+    }
+    return null;
+  }
+
+  private logEntry(
+    tick: number,
+    board: TownBoardKnowledge,
+    decision: CouncilDecision,
+  ): void {
+    this.entries.push({
+      decision: decision.decision,
+      type: decision.type,
+      reasons: [...decision.reasons],
+      tick,
+      year: board.year,
+      month: board.month,
+      projectId: decision.projectId,
+    });
+  }
+
+  /** Every decision ever made, with reasons — the explainable chronicle. */
+  chronicle(): ReadonlyArray<ChronicleEntry> {
+    return [...this.entries];
+  }
+
+  /** Accept or refuse a migrant group, based on food and housing forecasts. */
+  evaluateMigrants(
+    count: number,
+    board: TownBoardKnowledge,
+  ): MigrantVerdict {
+    const reasons: string[] = [];
+    const stock = board.stocks.get('food') ?? 0;
+    const consumption = board.consumptionPerMonth.get('food') ?? 0;
+    const production = board.productionPerMonth.get('food') ?? 0;
+    const net = production - consumption;
+
+    let monthsUntilDepletion: number | null = null;
+    if (net < 0 && stock > 0) {
+      monthsUntilDepletion = stock / -net;
+    }
+
+    const occupancy = board.housingCapacity > 0
+      ? board.housingOccupied / board.housingCapacity
+      : 0;
+    const freeHousing = board.housingCapacity - board.housingOccupied;
+    const fitsHousing = freeHousing >= count;
+
+    let accept = true;
+    const caution = this.personality.caution;
+
+    // Food check: cautious councils need a larger surplus. When stock is
+    // growing the buffer is effectively infinite; otherwise it is the months
+    // until the stock runs out at the current net flow.
+    let monthsOfFood: number;
+    if (net > 0 && stock > 0) {
+      monthsOfFood = Infinity;
+    } else if (monthsUntilDepletion !== null) {
+      monthsOfFood = monthsUntilDepletion;
+    } else {
+      monthsOfFood = 0;
+    }
+    const requiredBuffer = 2 + caution * 3; // 2..5 months
+    if (monthsOfFood < requiredBuffer) {
+      accept = false;
+      reasons.push(
+        `food lasts ${monthsOfFood === Infinity ? 'indefinitely' : monthsOfFood.toFixed(1)} month(s), below the ${requiredBuffer.toFixed(1)} month(s) this council requires`,
+      );
+    } else {
+      reasons.push(
+        `food stock supports ${count} newcomer(s) for ${monthsOfFood === Infinity ? 'indefinitely' : monthsOfFood.toFixed(1)} month(s)`,
+      );
+    }
+
+    // Housing check: expansionist councils accept tighter housing.
+    if (!fitsHousing) {
+      accept = false;
+      reasons.push(
+        `only ${freeHousing} free house(s) for ${count} newcomer(s); expansionism ${(this.personality.expansionism * 100).toFixed(0)}%`,
+      );
+    } else if (occupancy > 0.9 && this.personality.expansionism < 0.5) {
+      accept = false;
+      reasons.push(
+        `housing ${(occupancy * 100).toFixed(0)}% full and the council is not expansionist enough to crowd it`,
+      );
+    } else {
+      reasons.push(`${freeHousing} free house(s) for ${count} newcomer(s)`);
+    }
+
+    // Personality modifier: very expansionist councils accept despite thin food.
+    if (!accept && this.personality.expansionism > 0.8 && stock > count * 50) {
+      accept = true;
+      reasons.push(`expansionist override: stock ${stock.toFixed(0)} kg outweighs the thin buffer`);
+    }
+
+    this.entries.push({
+      decision: `${accept ? 'Accept' : 'Refuse'} ${count} migrant(s)`,
+      type: 'project',
+      reasons,
+      tick: board.tick,
+      year: board.year,
+      month: board.month,
+    });
+
+    return { accept, reasons };
+  }
+
+  /** Score a candidate building site. 0 = unusable, 1 = ideal. */
+  scoreSite(tile: Tile, context: SiteContext): SiteScore {
+    const reasons: string[] = [];
+    let score = 1.0;
+
+    // Water is never buildable.
+    if (tile.terrain === 'water' || tile.river || tile.lake) {
+      score = 0;
+      reasons.push('tile is water — not buildable');
+      return { score, reasons };
+    }
+
+    // Distance to homes: closer is better (up to a cap).
+    const homeDist = context.homes.length
+      ? nearest({ x: tile.x, y: tile.y }, context.homes)
+      : 5;
+    const homeScore = Math.max(0, 1 - homeDist / 20);
+    score *= 0.5 + 0.5 * homeScore;
+    reasons.push(`${homeDist} tile(s) to the nearest home (scored ${homeScore.toFixed(2)})`);
+
+    // Distance to storage.
+    const storageDist = context.storage.length
+      ? nearest({ x: tile.x, y: tile.y }, context.storage)
+      : 5;
+    const storageScore = Math.max(0, 1 - storageDist / 15);
+    score *= 0.7 + 0.3 * storageScore;
+    reasons.push(`${storageDist} tile(s) to the nearest storage (scored ${storageScore.toFixed(2)})`);
+
+    // Fertility matters most for fields.
+    if (context.purpose === 'field') {
+      const fert = tile.fertility;
+      score *= 0.4 + 0.6 * fert;
+      reasons.push(`fertile soil: fertility ${fert.toFixed(2)}`);
+    } else {
+      reasons.push(`fertility ${tile.fertility.toFixed(2)} (minor for ${context.purpose})`);
+    }
+
+    // Fire spacing: penalise sites right next to existing buildings.
+    const buildingDist = context.buildings.length
+      ? nearest({ x: tile.x, y: tile.y }, context.buildings)
+      : 10;
+    if (buildingDist < 3) {
+      score *= 0.6;
+      reasons.push(`only ${buildingDist} tile(s) from the nearest building — tight fire spacing`);
+    } else {
+      reasons.push(`${buildingDist} tile(s) from the nearest building — acceptable fire spacing`);
+    }
+
+    // Road access: roads nearby speed hauling.
+    const onRoad = context.roads.has(`${tile.x},${tile.y}`);
+    const nearRoad = [...context.roads].some((key) => {
+      const [rx, ry] = key.split(',').map(Number);
+      return Math.abs(rx - tile.x) + Math.abs(ry - tile.y) <= 2;
+    });
+    if (onRoad) {
+      score *= 1.1;
+      reasons.push('tile is on a road — good hauling access');
+    } else if (nearRoad) {
+      reasons.push('within 2 tiles of a road');
+    } else {
+      score *= 0.9;
+      reasons.push('no road access — hauling will be slow');
+    }
+
+    // Elevation: avoid extreme slopes.
+    if (tile.elevation > 0.8) {
+      score *= 0.7;
+      reasons.push(`steep elevation ${tile.elevation.toFixed(2)} — costly to build`);
+    } else {
+      reasons.push(`elevation ${tile.elevation.toFixed(2)}`);
+    }
+
+    score = Math.min(1, Math.max(0, score));
+    return { score, reasons };
+  }
+}

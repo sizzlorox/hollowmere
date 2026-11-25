@@ -1,8 +1,9 @@
-import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../sim/config.js';
+import { TICKS_PER_DAY, TICKS_PER_YEAR, DAYS_PER_MONTH } from '../sim/config.js';
 import { Settlement, type SettlementRecord, type WorldState } from '../sim/settlement.js';
 import { generateWorld, type World } from '../sim/worldgen.js';
 import { Climate } from '../sim/climate.js';
 import { Ecology, type EcologyYearlyRecord, type EcologyState } from '../sim/ecology.js';
+import { Council, type ChronicleEntry, type TownBoardKnowledge } from '../sim/council.js';
 
 let settlement: Settlement | null = null;
 let climate: Climate | null = null;
@@ -12,6 +13,9 @@ let worldSeed: number = 1;
 // Last game day for which climate/ecology have been advanced. -1 = not yet
 // initialised; set to 0 during init() so day 0 exists before the first tick.
 let lastDay = -1;
+let council: Council | null = null;
+/** Last (year, month) for which the council ran, so it runs once per month. */
+let lastCouncilMonth: { year: number; month: number } | null = null;
 
 /**
  * Headless simulation worker boundary. The same source runs in a Web Worker
@@ -31,6 +35,8 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   climate = new Climate(resolvedSeed);
   ecology = new Ecology(resolvedSeed, currentWorld);
   worldSeed = resolvedSeed;
+  council = new Council(resolvedSeed);
+  lastCouncilMonth = null;
   // Initialise day 0 before the first tick so climate/ecology report the
   // starting day's weather and ecology state.
   climate.advanceDay();
@@ -57,7 +63,53 @@ export function tick(): number {
     ecology.advanceDay(climate.snapshot());
     lastDay = day;
   }
+  // Run the council once per game month on the town board's knowledge.
+  const month = Math.floor(tickCount / (TICKS_PER_DAY * DAYS_PER_MONTH));
+  const year = Math.floor(tickCount / TICKS_PER_YEAR);
+  const councilMonth = { year, month: month % DAYS_PER_MONTH };
+  if (
+    !lastCouncilMonth ||
+    councilMonth.year !== lastCouncilMonth.year ||
+    councilMonth.month !== lastCouncilMonth.month
+  ) {
+    lastCouncilMonth = councilMonth;
+    runCouncil(tickCount);
+  }
   return tickCount;
+}
+
+function runCouncil(tickCount: number): void {
+  if (!settlement || !council) {
+    return;
+  }
+  const snapshot = settlement.snapshot();
+  const population = settlement.getPopulation();
+  const food = settlement.getFood();
+  // 0.2 kg food per person per day (data/sim.json settlement.tuning).
+  const consumptionPerMonth = population * 0.2 * 30;
+  const knowledge: TownBoardKnowledge = {
+    tick: tickCount,
+    year: snapshot.clock.year,
+    month: snapshot.clock.month,
+    season: snapshot.clock.season,
+    population,
+    stocks: new Map([['food', food]]),
+    consumptionPerMonth: new Map([['food', consumptionPerMonth]]),
+    productionPerMonth: new Map([['food', 0]]),
+    housingCapacity: 0,
+    housingOccupied: 0,
+  };
+  const forecasts = council.assess(knowledge);
+  const problems = council.prioritise(forecasts, knowledge);
+  council.act(tickCount, knowledge, problems);
+}
+
+/** Every council decision, with reasons — the explainable chronicle. */
+export function chronicle(): ReadonlyArray<ChronicleEntry> {
+  if (!council) {
+    return [];
+  }
+  return council.chronicle();
 }
 
 export function state(): { tickCount: number } {

@@ -115,6 +115,14 @@ export interface SimStorageType {
   capacityKg: number;
   coldStorage: boolean;
 };
+export interface SimCouncil {
+  forecastHorizonMonths: number;
+  planningBudgetPerMonth: number;
+  projectCost: Record<string, number>;
+  foodShortfallRiskThreshold: number;
+  housingOccupancyThreshold: number;
+  safetyMarginMultiplier: number;
+};
 
 declare const simData: {
   calendar: SimCalendar;
@@ -160,6 +168,7 @@ declare const simData: {
   needs: SimNeeds;
   items: SimItemType[];
   storage: Record<string, SimStorageType>;
+  council: SimCouncil;
   villager: SimVillager;
   pathfinding: SimPathfinding;
 };
