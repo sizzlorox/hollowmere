@@ -353,4 +353,50 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
     expect(clone.getStock('log')).toBe(50);
     expect(clone.getStock('grain')).toBe(0);
   });
+  it('rejects a list-field entry that is not an [id, value] pair', () => {
+    const cases: Array<[string, unknown]> = [
+      ['stocks', [5]],
+      ['stocks', [null]],
+      ['stocks', [{}]],
+      ['stocks', ['not-a-pair']],
+      ['buildingCounts', [5]],
+      ['buildingCounts', [null]],
+      ['recipeProgress', [5]],
+      ['recipeProgress', [null]],
+    ];
+    for (const [key, badEntry] of cases) {
+      const state = freshState();
+      (state as unknown as Record<string, unknown>)[key] = [badEntry];
+      expect(() => restore(state)).toThrow(RangeError);
+      // A rejected restore leaves the economy untouched.
+      const clone = new EconomySystem(7, new Map([['log', 50]]));
+      expect(() => clone.setState(state)).toThrow(RangeError);
+      expect(clone.getStock('log')).toBe(50);
+      expect(clone.getStock('grain')).toBe(0);
+    }
+  });
+
+  it('rejects pasture animals that is not an iterable of [species, count] pairs', () => {
+    const badAnimals: Array<unknown> = [{ chicken: 5 }, 5, 'chicken'];
+    for (const rawAnimals of badAnimals) {
+      const state = freshState();
+      state.pastures = [
+        { animals: rawAnimals as unknown as Map<string, number>, lastBreedSeason: null },
+      ];
+      expect(() => restore(state)).toThrow(RangeError);
+      const clone = new EconomySystem(7, new Map([['log', 50]]));
+      expect(() => clone.setState(state)).toThrow(RangeError);
+      expect(clone.getStock('log')).toBe(50);
+    }
+  });
+
+  it('accepts pasture animals as a Map of species to integer count', () => {
+    const state = freshState();
+    state.pastures = [
+      { animals: new Map([['chicken', 3], ['sheep', 7]]), lastBreedSeason: null },
+    ];
+    const clone = restore(state);
+    expect(clone.getState().pastures[0]?.animals.get('chicken')).toBe(3);
+    expect(clone.getState().pastures[0]?.animals.get('sheep')).toBe(7);
+  });
 });
