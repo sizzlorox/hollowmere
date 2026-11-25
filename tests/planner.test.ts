@@ -308,3 +308,47 @@ describe('scorer: picks the highest-priority need goal', () => {
     expect(first[1].motive.id).toBe('zeta');
   });
 });
+
+/** ---------------------------------------------------------------------------
+ * Planner cost-optimality (cheapest-plan guarantee)
+ * -------------------------------------------------------------------------- */
+
+describe('planner: returns the cheapest plan, not the first plan found', () => {
+  it('does not lock in a costlier path to a goal state when a cheaper one exists', () => {
+    // State is just the villager's position; the goal is to reach 'C'.
+    // A direct but expensive action (100) is listed before a cheap two-step
+    // path (A -> B -> C, cost 2). Visited-at-push locks 'C' at cost 100.
+    const state: WorldState = { pos: 'A' };
+    const goal: Goal = {
+      id: 'reach C',
+      facts: { pos: 'C' },
+      isSatisfied: (s: WorldState) => s.pos === 'C',
+    };
+    const actions: Action[] = [
+      {
+        id: 'expensive direct to C',
+        cost: 100,
+        isApplicable: () => true,
+        apply: (s: WorldState) => ({ ...s, pos: 'C' }),
+      },
+      {
+        id: 'to B',
+        cost: 1,
+        isApplicable: (s: WorldState) => s.pos !== 'B',
+        apply: (s: WorldState) => ({ ...s, pos: 'B' }),
+      },
+      {
+        id: 'B to C',
+        cost: 1,
+        isApplicable: (s: WorldState) => s.pos === 'B',
+        apply: (s: WorldState) => ({ ...s, pos: 'C' }),
+      },
+    ];
+
+    const result = plan(state, goal, actions);
+    expect(result).not.toBeNull();
+    // Cheapest plan is A->B->C at cost 2, not the direct action at cost 100.
+    expect(result!.cost).toBe(2);
+    expect(result!.steps.map((s) => s.actionId)).toEqual(['to B', 'B to C']);
+  });
+});

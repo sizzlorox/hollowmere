@@ -68,6 +68,9 @@ const MAX_EXPANSIONS = 10000;
  *
  * The search is a Dijkstra over the action graph: the first time a
  * goal-satisfying node is popped from the frontier it is the cheapest plan.
+ *
+ * States are marked processed when popped, not when pushed, so a cheaper
+ * re-discovery of a state can still replace a costlier frontier entry.
  */
 export function plan(
   state: WorldState,
@@ -88,8 +91,10 @@ export function plan(
   const frontier: Node[] = [
     { state, steps: [], cost: 0, insertion: 0 },
   ];
-  const visited = new Set<string>();
-  visited.add(canonical(state));
+  // Processed (closed) set: states whose cheapest cost is final. A state is
+  // marked processed when popped, not when pushed, so a cheaper re-discovery
+  // can still replace a costlier frontier entry (lazy Dijkstra).
+  const processed = new Set<string>();
 
   let insertion = 1;
   let expansions = 0;
@@ -105,6 +110,13 @@ export function plan(
       }
     }
     const node = frontier.splice(bestIdx, 1)[0];
+    const nodeKey = canonical(node.state);
+    // Skip stale frontier entries for an already-finalized state.
+    if (processed.has(nodeKey)) {
+      continue;
+    }
+    processed.add(nodeKey);
+
     expansions++;
     if (expansions > MAX_EXPANSIONS) {
       return null;
@@ -120,11 +132,11 @@ export function plan(
         continue;
       }
       const next = action.apply(node.state);
-      const key = canonical(next);
-      if (visited.has(key)) {
+      // Skip successors already finalized; no cheaper path to them exists
+      // (non-negative costs, processed in cost order).
+      if (processed.has(canonical(next))) {
         continue;
       }
-      visited.add(key);
       frontier.push({
         state: next,
         steps: [...node.steps, { actionId: action.id }],
