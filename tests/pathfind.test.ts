@@ -224,6 +224,25 @@ describe('path cache invalidation on terrain/building change', () => {
     cache.invalidateAll();
     expect(cache.size()).toBe(0);
   });
+  it('get returns the same result for unreachable endpoints on every call', () => {
+    const grid = testGrid(12, 12);
+    // Full vertical wall: [0, 0] cannot reach [11, 11].
+    for (let y = 0; y < 12; y++) grid.setTile(6, y, { walkable: false, cost: 0 });
+    const findPath = (from: Pt, to: Pt) => hpaFindPath(grid, from, to, { clusterSize: 4 });
+    const cache = new PathCache(findPath);
+
+    const first = cache.get([0, 0], [11, 11]);
+    const second = cache.get([0, 0], [11, 11]);
+
+    // Identical inputs must yield identical results: the cache must not return
+    // null the first time and a not-found PathResult the second time.
+    expect(first).toEqual(second);
+    if (first === null) {
+      expect(second).toBeNull();
+    } else {
+      expect(second).toEqual({ found: false, path: [], cost: 0 });
+    }
+  });
 });
 
 describe('flow field', () => {

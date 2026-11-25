@@ -624,13 +624,14 @@ export class PathCache {
     this.findPath = findPath;
   }
 
-  get(from: Pt, to: Pt): PathResult | null {
+  get(from: Pt, to: Pt): PathResult {
     const key = `${from[0]},${from[1]}:${to[0]},${to[1]}`;
     const hit = this.entries.get(key);
     if (hit) return hit.result;
     const result = this.findPath(from, to);
-    this.entries.set(key, { from, to, result: result ?? { found: false, path: [], cost: 0 } });
-    return result;
+    const resolved = result ?? { found: false, path: [], cost: 0 };
+    this.entries.set(key, { from, to, result: resolved });
+    return resolved;
   }
 
   /** Drop every cached path that touches tile (x, y). */
