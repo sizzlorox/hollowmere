@@ -5,6 +5,19 @@
     "monthsPerYear": 12
   },
   "seasons": ["Spring", "Summer", "Autumn", "Winter"],
+  "climate": {
+    "temperatureAnnualMean": 6,
+    "temperatureAnnualAmplitude": 12,
+    "temperaturePeakDay": 135,
+    "seasonTemperatureMin": [-20, -5, -5, -20],
+    "seasonTemperatureMax": [24, 34, 34, 24],
+    "seasonPrecipitationChance": [0.4, 0.3, 0.4, 0.5],
+    "growingDegreeBase": 5,
+    "coldSnapProbability": 0.05,
+    "coldSnapDrop": 6,
+    "dayLengthBase": 0.5,
+    "dayLengthAmplitude": 0.25
+  },
   "settlement": {
     "startingPopulation": 8,
     "startingFood": 1000,
