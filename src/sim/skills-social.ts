@@ -1,0 +1,346 @@
+/**
+ * Skills, education, relationships, mood and gossip.
+ *
+ * - Skills (farming, woodcutting, building, hunting, crafting, healing,
+ *   teaching) live as levels on `Villager.skills` (0..1, the same levels
+ *   construction.ts already uses for build speed). Practice raises a skill
+ *   through experience; idling decays it slowly. Levels raise work speed
+ *   (`speedFactor`) and output quality (`qualityFactor`); educated adults
+ *   work faster (`educationSpeedBonus`).
+ * - Relationships: affinity scores between villagers, bumped when they meet
+ *   (more at a gathering place).
+ * - Mood: recent events (festivals, gatherings, work variety, good and bad
+ *   events) push a 0..1 mood score around a 0.5 baseline; events fade out of
+ *   the memory window.
+ * - Gossip: when two villagers meet they exchange everything they know
+ *   (`knowledge.ts`), so information spreads with no telepathy.
+ *
+ * All tuning comes from `data/sim.json` (`skills`). Deterministic: pure
+ * functions of inputs and ticks, no Math.random, no Date.now, entity-id
+ * order iteration.
+ */
+
+import simData from '../../data/sim.json';
+import { Entity, World } from './ecs.js';
+import { Villager } from './villager.js';
+import {
+  type KnowledgeComponent,
+  createKnowledge,
+  gossipFrom,
+  know,
+  observe,
+  tell,
+} from './knowledge.js';
+
+export type SkillId =
+  | 'farming'
+  | 'woodcutting'
+  | 'building'
+  | 'hunting'
+  | 'crafting'
+  | 'healing'
+  | 'teaching';
+
+/** Every skill tracked by the simulation, in a fixed deterministic order. */
+export const ALL_SKILLS: readonly SkillId[] = [
+  'farming',
+  'woodcutting',
+  'building',
+  'hunting',
+  'crafting',
+  'healing',
+  'teaching',
+];
+
+interface SimSkills {
+  xpPerPracticeTick: number;
+  xpToNextLevel: number;
+  levelStep: number;
+  decayPerTickUnpracticed: number;
+  decayGracePeriodTicks: number;
+  minLevel: number;
+  maxLevel: number;
+  speedFactorPerLevel: number;
+  qualityFactorPerLevel: number;
+  educationSpeedBonus: number;
+  affinityMeetBonus: number;
+  affinityGatheringBonus: number;
+  moodEventMemoryTicks: number;
+}
+
+const skills = (simData as unknown as { skills: SimSkills }).skills;
+
+const clamp = (value: number, min: number, max: number): number =>
+  Math.min(max, Math.max(min, value));
+
+const clamp01 = (value: number): number => clamp(value, 0, 1);
+
+/** Zeroed skill record for a fresh villager. */
+function zeroSkills(): Record<SkillId, number> {
+  return {
+    farming: 0,
+    woodcutting: 0,
+    building: 0,
+    hunting: 0,
+    crafting: 0,
+    healing: 0,
+    teaching: 0,
+  };
+}
+
+/** Experience and last-practice tick per skill. */
+export class SkillPracticeComponent {
+  xp: Record<SkillId, number>;
+  practicedAt: Record<SkillId, number>;
+  constructor(...args: unknown[]) {
+    const [source] = args as [Partial<SkillPracticeComponent> | undefined];
+    this.xp = { ...zeroSkills(), ...(source?.xp ?? {}) };
+    this.practicedAt = { ...zeroSkills(), ...(source?.practicedAt ?? {}) };
+  }
+}
+
+/** Formal education (e.g. attended school). Schooled adults work faster. */
+export class EducationComponent {
+  educated = false;
+  educatedAt: number | null = null;
+  constructor(...args: unknown[]) {
+    const [source] = args as [Partial<EducationComponent> | undefined];
+    if (source?.educated !== undefined) {
+      this.educated = Boolean(source.educated);
+      this.educatedAt = source.educatedAt ?? null;
+    }
+  }
+}
+
+/** Affinity scores and meeting history between villagers. */
+export class RelationshipsComponent {
+  /** Other entity id -> affinity in -1..1. */
+  affinity: Record<Entity, number> = {};
+  /** Other entity id -> last meeting tick. */
+  metAt: Record<Entity, number> = {};
+}
+
+export interface MoodEvent {
+  readonly tick: number;
+  readonly kind: 'festival' | 'gathering' | 'variety' | 'event';
+  readonly intensity: number; // -1..1
+}
+
+export class MoodComponent {
+  mood = 0.5;
+  events: MoodEvent[] = [];
+  constructor(...args: unknown[]) {
+    const [source] = args as [Partial<MoodComponent> | undefined];
+    if (source?.mood !== undefined) {
+      this.mood = clamp01(source.mood);
+    }
+    this.events = source?.events ? [...source.events] : [];
+  }
+}
+
+/**
+ * Skill and social system. One instance per world; tick it once per game
+ * minute (decay) and call practice/meet/recordEvent as villagers act.
+ */
+export class SkillSocialSystem {
+  /** Practice `skill` for `dtTicks` game minutes by `entity`. Experience
+   * converts into skill levels (capped at maxLevel); `practicedAt` is set
+   * so the skill is not considered idle this tick. Returns the new level. */
+  practice(
+    world: World,
+    entity: Entity,
+    skill: SkillId,
+    tick: number,
+    dtTicks: number = 1,
+  ): number {
+    if (!Number.isFinite(tick) || tick < 0) {
+      throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
+    }
+    if (!Number.isFinite(dtTicks) || dtTicks < 0) {
+      throw new RangeError(`skills: dtTicks must be a finite non-negative number, got ${dtTicks}`);
+    }
+    const villager = world.getComponent(entity, Villager);
+    if (!villager || villager.dead) {
+      return 0;
+    }
+    let practice = world.getComponent(entity, SkillPracticeComponent);
+    if (!practice) {
+      practice = world.addComponent(entity, SkillPracticeComponent, {});
+    }
+    practice.xp[skill] += skills.xpPerPracticeTick * dtTicks;
+    while (practice.xp[skill] >= skills.xpToNextLevel) {
+      practice.xp[skill] -= skills.xpToNextLevel;
+      villager.skills[skill] = Math.min(
+        skills.maxLevel,
+        villager.skills[skill] + skills.levelStep,
+      );
+    }
+    villager.skills[skill] = clamp01(villager.skills[skill]);
+    practice.practicedAt[skill] = tick;
+    return villager.skills[skill];
+  }
+
+  /** Decay every skill that was not practiced on `tick`. Skills practiced
+   * this tick are spared; skills idle longer than the grace period decay.
+   * Levels never fall below minLevel. */
+  decay(world: World, tick: number): void {
+    if (!Number.isFinite(tick) || tick < 0) {
+      throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
+    }
+    const grace = skills.decayGracePeriodTicks;
+    const rate = skills.decayPerTickUnpracticed;
+    for (const [, villager, practice] of world.query(Villager, SkillPracticeComponent)) {
+      if (villager.dead) continue;
+      for (const skill of ALL_SKILLS) {
+        if (tick - practice.practicedAt[skill] <= grace) continue;
+        villager.skills[skill] = clamp(
+          villager.skills[skill] - rate,
+          skills.minLevel,
+          skills.maxLevel,
+        );
+      }
+    }
+  }
+
+  /** Mark `entity` as formally educated (e.g. attended school). */
+  educate(world: World, entity: Entity, tick: number): EducationComponent {
+    if (!Number.isFinite(tick) || tick < 0) {
+      throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
+    }
+    let education = world.getComponent(entity, EducationComponent);
+    if (!education) {
+      education = world.addComponent(entity, EducationComponent, {});
+    }
+    education.educated = true;
+    education.educatedAt = tick;
+    return education;
+  }
+
+  /** Work speed multiplier (>= 1) for skill `level`; educated adults work faster. */
+  speedFactor(level: number, educated = false): number {
+    const factor = 1 + clamp01(level) * skills.speedFactorPerLevel;
+    return educated ? factor * (1 + skills.educationSpeedBonus) : factor;
+  }
+
+  /** Output quality multiplier (>= 1) for skill `level`. */
+  qualityFactor(level: number): number {
+    return 1 + clamp01(level) * skills.qualityFactorPerLevel;
+  }
+
+  private relationships(world: World, entity: Entity): RelationshipsComponent {
+    return (
+      world.getComponent(entity, RelationshipsComponent) ??
+      world.addComponent(entity, RelationshipsComponent, {})
+    );
+  }
+
+  /**
+   * Two villagers meet. Affinity moves up for both (more at a gathering
+   * place) and the meeting tick is recorded for both. Returns the bump
+   * applied. Silent on dead or missing villagers.
+   */
+  meet(
+    world: World,
+    a: Entity,
+    b: Entity,
+    tick: number,
+    atGatheringPlace = false,
+  ): number {
+    if (a === b || !world.isAlive(a) || !world.isAlive(b)) {
+      return 0;
+    }
+    if (!Number.isFinite(tick) || tick < 0) {
+      throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
+    }
+    const bonus = atGatheringPlace
+      ? skills.affinityGatheringBonus
+      : skills.affinityMeetBonus;
+    const ra = this.relationships(world, a);
+    const rb = this.relationships(world, b);
+    ra.affinity[b] = clamp01((ra.affinity[b] ?? 0) + bonus);
+    rb.affinity[a] = clamp01((rb.affinity[a] ?? 0) + bonus);
+    ra.metAt[b] = tick;
+    rb.metAt[a] = tick;
+    return bonus;
+  }
+
+  /**
+   * Gossip between two knowledge sets: everything known by either agent
+   * becomes known by both, marked 'told' and stamped with `tick`. Only
+   * facts an agent actually knows are passed on — no telepathy.
+   */
+  exchangeGossip(
+    knowA: KnowledgeComponent,
+    knowB: KnowledgeComponent,
+    tick: number,
+  ): void {
+    if (!Number.isFinite(tick) || tick < 0) {
+      throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
+    }
+    gossipFrom(knowA, knowB, tick);
+    gossipFrom(knowB, knowA, tick);
+  }
+
+  /**
+   * Record a mood event for `entity` (festival, gathering, work variety, or
+   * any recent event). Events older than the memory window no longer affect
+   * mood.
+   */
+  recordEvent(
+    world: World,
+    entity: Entity,
+    tick: number,
+    kind: MoodEvent['kind'],
+    intensity: number,
+  ): void {
+    if (!Number.isFinite(tick) || tick < 0) {
+      throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
+    }
+    if (!world.isAlive(entity)) {
+      return;
+    }
+    let mood = world.getComponent(entity, MoodComponent);
+    if (!mood) {
+      mood = world.addComponent(entity, MoodComponent, {});
+    }
+    mood.events.push({
+      tick,
+      kind,
+      intensity: clamp(intensity, -1, 1),
+    });
+    const cutoff = tick - skills.moodEventMemoryTicks;
+    mood.events = mood.events.filter((e) => e.tick >= cutoff);
+  }
+
+  /**
+   * Mood score in 0..1: 0.5 baseline, moved by recent events (older events
+   * count less) within the memory window. Returns 0.5 when nothing is
+   * recent.
+   */
+  moodScore(world: World, entity: Entity, nowTick: number): number {
+    if (!Number.isFinite(nowTick) || nowTick < 0) {
+      throw new RangeError(
+        `skills: nowTick must be a finite non-negative number, got ${nowTick}`,
+      );
+    }
+    const mood = world.getComponent(entity, MoodComponent);
+    if (!mood) {
+      return 0.5;
+    }
+    const window = skills.moodEventMemoryTicks;
+    const recent = mood.events.filter((e) => nowTick - e.tick <= window);
+    if (recent.length === 0) {
+      return 0.5;
+    }
+    let weighted = 0;
+    for (const e of recent) {
+      const age = nowTick - e.tick;
+      weighted += e.intensity * (1 - age / window);
+    }
+    return clamp01(0.5 + weighted / recent.length);
+  }
+}
+
+/** Learn a fact through direct observation (re-exported for tests). */
+export { createKnowledge, know, observe, tell };
+export type { KnowledgeComponent };

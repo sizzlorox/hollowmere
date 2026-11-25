@@ -107,6 +107,21 @@
     "startingAgeMinYears": 18,
     "startingAgeMaxYears": 35
   },
+  "skills": {
+    "xpPerPracticeTick": 0.01,
+    "xpToNextLevel": 1,
+    "levelStep": 0.1,
+    "decayPerTickUnpracticed": 0.00005,
+    "decayGracePeriodTicks": 0,
+    "minLevel": 0,
+    "maxLevel": 1,
+    "speedFactorPerLevel": 0.5,
+    "qualityFactorPerLevel": 0.25,
+    "educationSpeedBonus": 0.25,
+    "affinityMeetBonus": 0.01,
+    "affinityGatheringBonus": 0.05,
+    "moodEventMemoryTicks": 4320
+  },
   "pathfinding": {
     "clusterSize": 8,
     "budgetPerTick": 200,
