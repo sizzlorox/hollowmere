@@ -114,5 +114,18 @@
       "snow": 2.5,
       "water": 0
     }
+  },
+  "items": [
+    {"id":"firewood","weightKg":1.0,"category":"fuel","spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"log","weightKg":2.0,"category":"material","spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"plank","weightKg":1.5,"category":"material","spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"grain","weightKg":0.5,"category":"food","spoilagePerDay":[0.02,0.05,0.03,0.01],"coldStorageMultiplier":1,"calories":300,"edible":true},
+    {"id":"bread","weightKg":0.5,"category":"food","spoilagePerDay":[0.10,0.25,0.15,0.05],"coldStorageMultiplier":0.4,"calories":250,"edible":true},
+    {"id":"driedFood","weightKg":0.3,"category":"food","spoilagePerDay":[0.01,0.02,0.015,0.005],"coldStorageMultiplier":0.5,"calories":200,"edible":true}
+  ],
+  "storage": {
+    "stockpileYard": {"capacityKg":5000,"coldStorage":false},
+    "storehouse": {"capacityKg":3000,"coldStorage":false},
+    "cellar": {"capacityKg":2000,"coldStorage":true}
   }
 }

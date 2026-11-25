@@ -101,6 +101,21 @@ export interface SimPathfinding {
   terrainCost: Record<string, number>;
 };
 
+export interface SimItemType {
+  id: string;
+  weightKg: number;
+  category: 'food' | 'fuel' | 'material' | 'tool';
+  spoilagePerDay: number[];
+  coldStorageMultiplier: number;
+  calories: number;
+  edible: boolean;
+}
+
+export interface SimStorageType {
+  capacityKg: number;
+  coldStorage: boolean;
+};
+
 declare const simData: {
   calendar: SimCalendar;
   seasons: string[];
@@ -143,6 +158,8 @@ declare const simData: {
     };
   };
   needs: SimNeeds;
+  items: SimItemType[];
+  storage: Record<string, SimStorageType>;
   villager: SimVillager;
   pathfinding: SimPathfinding;
 };
