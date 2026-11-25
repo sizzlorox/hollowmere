@@ -6,6 +6,7 @@ import {
   NeedsEngine,
   createNeeds,
 } from '../src/sim/needs.js';
+import { Settlement } from '../src/sim/settlement.js';
 import { NeedsSystem, Villager, NeedsComponent } from '../src/sim/villager.js';
 import simData from '../data/sim.json';
 
@@ -278,5 +279,147 @@ describe('needs: invalid dtTicks (boundary validation)', () => {
     const v = world.getComponent(entity, Villager)!;
     expect(v.dead).toBe(false);
     expect(v.causeOfDeath).toBeNull();
+  });
+});
+
+describe('settlement: per-villager needs wired into the tick (M2)', () => {
+  it('spawns 8 villager entities with Needs after init', () => {
+    const s = new Settlement(42);
+    const villagers = s.getVillagers();
+    expect(villagers).toHaveLength(8);
+    expect(s.getPopulation()).toBe(8);
+    for (const v of villagers) {
+      expect(v.dead).toBe(false);
+      expect(v.causeOfDeath).toBeNull();
+      expect(v.health).toBeGreaterThanOrEqual(0);
+      expect(v.health).toBeLessThanOrEqual(1);
+      expect(v.hunger).toBeGreaterThanOrEqual(0);
+      expect(v.hunger).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('updates needs every tick', () => {
+    const s = new Settlement(3);
+    const state = s.getState();
+    state.food = 0; // unfed: hunger must decay, so needs demonstrably update
+    s.setState(state);
+    const before = s.getVillagers()[0];
+    for (let t = 0; t < 100; t++) s.tick();
+    const after = s.getVillagers()[0];
+    expect(after.entity).toBe(before.entity);
+    expect(after.hunger).toBeLessThan(before.hunger);
+    expect(after.hunger).toBeGreaterThanOrEqual(0);
+      expect(after.health).toBeGreaterThanOrEqual(0);
+    expect(after.health).toBeLessThanOrEqual(1);
+  });
+
+  it('starves a settler deterministically per seed when there is no food', () => {
+    const starveToDeath = (seed: number): { deathTick: number; cause: DeathCause } => {
+      const s = new Settlement(seed);
+      const state = s.getState();
+      state.food = 0;
+      s.setState(state);
+      let deathTick = 0;
+      let cause: DeathCause | null = null;
+      for (let t = 1; t <= 5000 && cause === null; t++) {
+        s.tick();
+        const victim = s.getVillagers().find((v) => v.dead);
+        if (victim) {
+          deathTick = s.getTickCount();
+          cause = victim.causeOfDeath ?? null;
+        }
+      }
+      expect(cause).not.toBeNull();
+      return { deathTick, cause: cause! };
+    };
+
+    // Same seed => same death tick and cause: deterministic per seed.
+    expect(starveToDeath(1)).toEqual(starveToDeath(1));
+    expect(starveToDeath(1).cause).toBe('starvation');
+
+    // Unmet hunger deals health damage before death.
+    const s = new Settlement(2);
+    const state = s.getState();
+    state.food = 0;
+    s.setState(state);
+    const before = s.getVillagers()[0].health;
+    for (let t = 0; t < 2500; t++) s.tick();
+    const first = s.getVillagers()[0];
+    expect(first.dead).toBe(false); // hunger reaches 0 at ~tick 2880, not yet
+    expect(first.hunger).toBeLessThan(0.2); // past the critical threshold
+    expect(first.health).toBeLessThan(before);
+    expect(first.health).toBeGreaterThan(0);
+  });
+});
+describe('settlement: needs survive save/load (M2)', () => {
+  it('restores per-villager needs from setState instead of resetting to full', () => {
+    const s = new Settlement(7);
+    const state = s.getState();
+    state.food = 0; // unfed: needs decay
+    s.setState(state);
+    for (let t = 0; t < 600; t++) s.tick(); // ~8.3h, hunger decays below 1
+
+    const before = s.getVillagers();
+    const saved = s.getState();
+
+    const s2 = new Settlement(999);
+    s2.setState(saved);
+    const after = s2.getVillagers();
+
+    expect(after).toHaveLength(before.length);
+    // At least one villager is genuinely hungry, so the test is not vacuous.
+    expect(before.some((v) => v.hunger < 0.99)).toBe(true);
+    for (let i = 0; i < before.length; i++) {
+      expect(after[i].hunger).toBeCloseTo(before[i].hunger, 6);
+      expect(after[i].thirst).toBeCloseTo(before[i].thirst, 6);
+      expect(after[i].warmth).toBeCloseTo(before[i].warmth, 6);
+      expect(after[i].rest).toBeCloseTo(before[i].rest, 6);
+      expect(after[i].health).toBeCloseTo(before[i].health, 6);
+    }
+  });
+});
+describe('settlement: population stays in sync with ECS after non-needs deaths', () => {
+  it('marks ECS villagers dead when consumeDailyFood starves them', () => {
+    const s = new Settlement(1);
+    const state = s.getState();
+    state.food = 0; // no food: the next day change starves via consumeDailyFood
+    state.tickCount = 0; // force the day block to run on the very next tick
+    s.setState(state as never);
+
+    s.tick();
+
+    expect(s.getPopulation()).toBe(6); // 2 starvation deaths (grace days = 7)
+    // Every death must be reflected in the ECS dead flag, otherwise the needs
+    // tick re-processes "dead" villagers and save/load swaps who is dead.
+    expect(s.getVillagers().filter((v) => !v.dead)).toHaveLength(6);
+    expect(s.getVillagers().filter((v) => v.dead)).toHaveLength(2);
+  });
+});
+
+describe('settlement: needs-driven deaths keep ECS and genealogy in sync', () => {
+  it('marks ECS and genealogy dead for a needs death, and keeps it after save/load', () => {
+    const s = new Settlement(1);
+    const state = s.getState();
+    state.food = 0; // foodAvailable=false → ate=false
+    state.tickCount = TICKS_PER_DAY; // day already processed; keep consumeDailyFood from running
+    const needs = state.needs;
+    needs[0].hunger = 0; // already at 0 → starvation on the next tick
+    s.setState(state as never);
+
+    s.tick();
+
+    const dead = s.getVillagers().filter((v) => v.dead);
+    expect(dead).toHaveLength(1);
+    expect(dead[0].causeOfDeath).toBe('starvation');
+    expect(s.getPopulation()).toBe(7);
+
+    // Save/load must preserve who is dead (no desync swap).
+    const saved = s.getState();
+    const s2 = new Settlement(999);
+    s2.setState(saved);
+    const dead2 = s2.getVillagers().filter((v) => v.dead);
+    expect(dead2).toHaveLength(1);
+    expect(dead2[0].causeOfDeath).toBe('starvation');
+    expect(s2.getPopulation()).toBe(7);
   });
 });

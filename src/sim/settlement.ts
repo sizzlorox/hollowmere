@@ -20,7 +20,7 @@
  */
 import { GameClock } from './clock.js';
 import { Xoshiro128StarStar } from './rng.js';
-import { TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
+import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
 import { Genealogy } from './genealogy.js';
 import { EconomySystem } from './economy.js';
 import type { TownBoardKnowledge } from './council.js';
@@ -28,6 +28,17 @@ import type { EconomyState } from './economy.js';
 import { Disasters, type DisasterEvent, type DisasterOutcome } from './disasters.js';
 import type { DeathCause } from './needs.js';
 import simData from '../../data/sim.json';
+import { World, type Entity } from './ecs.js';
+import {
+  Clothing,
+  NeedsComponent,
+  NeedsSystem,
+  Villager,
+  type Needs,
+  type Sex,
+  type SkillSet,
+  type TraitSet,
+} from './villager.js';
 
 export interface SettlementRecord {
   year: number;
@@ -72,8 +83,11 @@ export interface WorldState {
    *  diverges from a continuous run. */
   weatherRng: [number, number, number, number];
   genealogy: unknown[];
+  /** Per-villager needs state, parallel to genealogy.getVillagers() (index == entity id). */
+  needs: Needs[];
   /** Wolf population, driven by season and prey (used by the wolf disaster). */
   wolfPop: number;
+  /** The town economy: stocks, buildings, fields, pastures and RNG. */
   economy: EconomyState;
   /** Disaster system state (fire, disease, famine, cold, storms, wildlife). */
   disasters: {
@@ -106,6 +120,18 @@ interface SettlementTuning {
 }
 
 const tuning = simData.settlement as unknown as SettlementTuning;
+/** Default traits for founding settlers; skills and traits are wired in later steps. */
+const defaultTraits: TraitSet = { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 };
+/** Default skills for founding settlers; skills are wired in later steps. */
+const defaultSkills: SkillSet = {
+  farming: 0,
+  woodcutting: 0,
+  building: 0,
+  hunting: 0,
+  crafting: 0,
+  healing: 0,
+  teaching: 0,
+};
 /** Stringify a value for an error message. If the value's own `toString()`
  * throws, the validation failure is still reported as a RangeError instead of
  * escaping as a raw Error. */
@@ -446,6 +472,16 @@ export class Settlement {
   private readonly weatherRng: Xoshiro128StarStar;
   /** Registered simulation systems, in registration order. Append-only. */
   private readonly systems: SimSystem[] = [];
+  /** ECS world holding the settlers as Villager entities with Needs components. */
+  private world!: World;
+  /** Steps every villager's needs each tick and reports needs-driven deaths. */
+  private readonly needsSystem: NeedsSystem;
+  /** Outdoor temperature for the current day, refreshed by advanceDisasters(). */
+  private currentTemperature = 6;
+  /** Cached once per tick: whether the food stock can feed the population. */
+  private foodAvailable = false;
+  /** Cached once per tick: whether the firewood stock can heat homes. */
+  private firewoodAvailable = false;
 
   constructor(seed: number) {
     if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
@@ -474,6 +510,7 @@ export class Settlement {
     };
     this.genealogy = new Genealogy(seed);
     this.genealogy.init(tuning.startingPopulation);
+    this.needsSystem = new NeedsSystem();
     // Settler cart: a small stock of the essentials to seed the economy.
     const cart = new Map<string, number>([
       ['grain', 120],
@@ -510,6 +547,8 @@ export class Settlement {
         });
       }
     }
+    // Spawn the founding settlers as ECS villagers with Needs components.
+    this.rebuildWorldFromGenealogy();
 
     // Register the built-in behaviour as systems, in tick order. Integration
     // steps register additional systems via registerSystem(); none of them
@@ -521,6 +560,34 @@ export class Settlement {
     this.registerSystem(new HarvestSystem());
     this.registerSystem(new DemographicsSystem());
     this.registerSystem(new EconomyTickSystem());
+
+    // Wire per-villager needs into the tick. Runs after the built-in onTick
+    // systems so it sees the day's economy stocks; unmet needs deal health
+    // damage and can kill, folding deaths into the settlement counts.
+    this.registerSystem({
+      name: 'needs',
+      onTick: (ctx: SimContext): void => {
+        this.foodAvailable = ctx.state.food > 0;
+        const stocks = ctx.economy.getStocks();
+        this.firewoodAvailable = (stocks.get('firewood') ?? 0) > 0;
+        for (const { cause, entity } of this.needsSystem.tick(
+          this.world,
+          1,
+          (entity, villager, needs, clothing) =>
+            this.makeNeedsInput(entity, villager, needs, clothing),
+        )) {
+          if (ctx.state.population <= 0) {
+            break;
+          }
+          ctx.state.population -= 1;
+          ctx.state.deathsThisYear += 1;
+          const bucket =
+            cause === 'starvation' ? 'starvation' : cause === 'cold' ? 'cold' : 'other';
+          ctx.state.deathsByCause[bucket] += 1;
+          this.genealogy.recordDeathById(entity - 1, cause);
+        }
+      },
+    });
   }
 
   /**
@@ -673,6 +740,21 @@ export class Settlement {
       rng: this.rng.getState(),
       weatherRng: this.weatherRng.getState(),
       genealogy: this.genealogy.getState(),
+      needs: this.genealogy.getVillagers().map((_, index) => {
+        // Entity ids start at 1 (index 0 is unused), so entity id = index + 1.
+        const needs = this.world.getComponent((index + 1) as Entity, NeedsComponent);
+        return {
+          hunger: needs?.hunger ?? 1,
+          thirst: needs?.thirst ?? 1,
+          warmth: needs?.warmth ?? 1,
+          rest: needs?.rest ?? 1,
+          health: needs?.health ?? 1,
+          social: needs?.social ?? 1,
+          safety: needs?.safety ?? 1,
+          purpose: needs?.purpose ?? 1,
+          mood: needs?.mood ?? 1,
+        };
+      }),
       economy: this.economy.getState(),
       disasters: this.disasters.getState(),
     };
@@ -705,6 +787,7 @@ export class Settlement {
         `settlement.setState: population must be a non-negative integer, got ${safeString(population)}`,
       );
     }
+
     const wolfPop = readNumberField(state, 'wolfPop');
     if (
       !Number.isFinite(wolfPop) ||
@@ -889,6 +972,54 @@ export class Settlement {
         `settlement.setState: genealogy has ${genealogy.getLiving().length} living villagers but population is ${population}`,
       );
     }
+    // Restore per-villager needs, parallel to the genealogy villager array
+    // (index == entity id). Validated before any mutation so a corrupt needs
+    // payload leaves the world untouched. A needs length that does not match
+    // the population would let the needs tick iterate over villagers the
+    // genealogy has no record of.
+    const needsValue = readStateField(state, 'needs');
+    if (!Array.isArray(needsValue)) {
+      throw new RangeError('settlement.setState: needs must be an array');
+    }
+    if (needsValue.length !== genealogy.getVillagers().length) {
+      throw new RangeError(
+        `settlement.setState: needs has ${needsValue.length} entries but the genealogy has ${genealogy.getVillagers().length} villagers`,
+      );
+    }
+    const needs: Needs[] = [];
+    for (let i = 0; i < needsValue.length; i++) {
+      const entry = needsValue[i];
+      if (typeof entry !== 'object' || entry === null) {
+        throw new RangeError(`settlement.setState: invalid needs entry ${i}`);
+      }
+      const hunger = readNumberField(entry, 'hunger');
+      const thirst = readNumberField(entry, 'thirst');
+      const warmth = readNumberField(entry, 'warmth');
+      const rest = readNumberField(entry, 'rest');
+      const health = readNumberField(entry, 'health');
+      const social = readNumberField(entry, 'social');
+      const safety = readNumberField(entry, 'safety');
+      const purpose = readNumberField(entry, 'purpose');
+      const mood = readNumberField(entry, 'mood');
+      for (const value of [
+        hunger,
+        thirst,
+        warmth,
+        rest,
+        health,
+        social,
+        safety,
+        purpose,
+        mood,
+      ]) {
+        if (value < 0 || value > 1) {
+          throw new RangeError(
+            `settlement.setState: needs entry ${i} must be a number in 0..1, got ${safeString(value)}`,
+          );
+        }
+      }
+      needs.push({ hunger, thirst, warmth, rest, health, social, safety, purpose, mood });
+    }
     // Validate the rng streams before touching any sub-system: a corrupt
     // weatherRng (or rng) must reject the whole restore without leaving
     // disasters/economy/rng half-mutated. Reads and validation happen before
@@ -904,7 +1035,8 @@ export class Settlement {
 
     // Restore the disasters state before the economy so a rejected disasters
     // restore (e.g. an out-of-bounds burning index) leaves the economy — and
-    // the rest of the world — untouched.
+    // the rest of the world — untouched. Reads and validation happen before
+    // any mutation.
     const disastersValue = readStateField(state, 'disasters');
     if (typeof disastersValue !== 'object' || disastersValue === null) {
       throw new RangeError('settlement.setState: disasters state is unreadable');
@@ -945,6 +1077,7 @@ export class Settlement {
     this.state.records.length = 0;
     this.state.records.push(...records);
     this.genealogy.setState(readStateField(state, 'genealogy') as unknown[]);
+    this.rebuildWorldFromGenealogy(needs);
   }
 
   /** Current snapshot: clock state plus all completed yearly records. */
@@ -988,6 +1121,123 @@ export class Settlement {
   /** Deaths this year, by cause (starvation | cold | other). Reset at each year boundary. */
   getDeathsByCause(): Readonly<{ starvation: number; cold: number; other: number }> {
     return { ...this.state.deathsByCause };
+  }
+
+  /** The settlement's villagers with their current needs, for inspection and tests. */
+  getVillagers(): Array<{
+    entity: Entity;
+    name: string;
+    sex: Sex;
+    ageYears: number;
+    dead: boolean;
+    causeOfDeath: DeathCause | null;
+    health: number;
+    hunger: number;
+    thirst: number;
+    warmth: number;
+    rest: number;
+  }> {
+    const out: Array<{
+      entity: Entity;
+      name: string;
+      sex: Sex;
+      ageYears: number;
+      dead: boolean;
+      causeOfDeath: DeathCause | null;
+      health: number;
+      hunger: number;
+      thirst: number;
+      warmth: number;
+      rest: number;
+    }> = [];
+    for (const [entity, villager, needs] of this.world.query(Villager, NeedsComponent)) {
+      out.push({
+        entity,
+        name: villager.name,
+        sex: villager.sex,
+        ageYears: villager.ageYears,
+        dead: villager.dead,
+        causeOfDeath: villager.causeOfDeath,
+        health: needs.health,
+        hunger: needs.hunger,
+        thirst: needs.thirst,
+        warmth: needs.warmth,
+        rest: needs.rest,
+      });
+    }
+    return out;
+  }
+
+  private makeNeedsInput(
+    _entity: Entity,
+    villager: Villager,
+    _needs: Needs,
+    clothing: Clothing | null | undefined,
+  ): {
+    temperature: number;
+    sheltered: boolean;
+    homeFirewood: boolean;
+    clothingCondition: number;
+    ate: boolean;
+    drank: boolean;
+    slept: boolean;
+    socialized: boolean;
+    feltSafe: boolean;
+    feltPurposeful: boolean;
+    ageYears: number;
+  } {
+    const night = this.clock.timeOfDay >= 1080 || this.clock.timeOfDay < 360;
+    return {
+      temperature: this.currentTemperature,
+      sheltered: this.state.houses > 0,
+      homeFirewood: this.firewoodAvailable,
+      clothingCondition: clothing?.condition ?? 1,
+      ate: this.foodAvailable,
+      drank: true,
+      slept: night,
+      socialized: true,
+      feltSafe: true,
+      feltPurposeful: true,
+      ageYears: villager.ageYears,
+    };
+  }
+
+  /**
+   * (Re)build the ECS world from the genealogy's villager records, so the
+   * settlers that own needs and can die are kept in sync with the restored
+   * aggregate population. Used at init and after setState().
+   */
+  private rebuildWorldFromGenealogy(savedNeeds?: Needs[]): void {
+    this.world = new World();
+    const weightLimitKg = simData.villager.weightLimitKg;
+    const daysPerYear = DAYS_PER_MONTH * MONTHS_PER_YEAR;
+    let needIndex = 0;
+    for (const record of this.genealogy.getVillagers()) {
+      const entity = this.world.createEntity();
+      this.world.addComponent(entity, Villager, {
+        name: record.name,
+        sex: record.sex,
+        ageYears: record.ageDays / daysPerYear,
+        mother: record.mother ?? null,
+        father: record.father ?? null,
+        spouse: record.spouse ?? null,
+        children: [...record.children],
+        traits: defaultTraits,
+        skills: defaultSkills,
+        weightLimitKg,
+        home: null,
+        workplace: null,
+      });
+      this.world.addComponent(entity, NeedsComponent, savedNeeds?.[needIndex++]);
+      this.world.addComponent(entity, Clothing);
+      if (record.dead) {
+        const villager = this.world.getComponent(entity, Villager);
+        if (villager) {
+          villager.dead = true;
+          villager.causeOfDeath = record.causeOfDeath ?? 'other';
+        }
+      }
+    }
   }
 
   /**
