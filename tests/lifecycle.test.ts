@@ -207,4 +207,40 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
       expect(v.home).toBe(e === m3 ? spareHouse : fullHouse);
     }
   });
+  it('a birth cannot push a mother\'s home over its capacity', () => {
+    const world = new World();
+    const system = new LifecycleSystem(11);
+
+    const house = world.createEntity();
+    world.addComponent(house, Building, { typeId: 'woodenHouse', state: 'active' });
+
+    // 3 occupants in a 4-slot house: two married wives and one husband. The
+    // second wife's husband lives elsewhere, so he does not consume a slot.
+    const w1 = spawn(world, 'w1', 'female', 30, house);
+    const h1 = spawn(world, 'h1', 'male', 30, house);
+    const w2 = spawn(world, 'w2', 'female', 30, house);
+    const h2 = spawn(world, 'h2', 'male', 30, null);
+    marryTwo(world, w1, h1);
+    marryTwo(world, w2, h2);
+
+    // Conception is immediate when the mother's home has a free slot: both
+    // wives conceive in the same tick (space was free for both at conception).
+    system.tick(world, 0);
+    expect(world.hasComponent(w1, PregnancyComponent)).toBe(true);
+    expect(world.hasComponent(w2, PregnancyComponent)).toBe(true);
+
+    // Advance to the due tick (gestation = 129600 ticks).
+    for (let t = 1; t <= 129600; t++) system.tick(world, t);
+
+    // Invariant: no home may exceed houseCapacity (4), even though two
+    // pregnancies were conceived when the house had room for both of them.
+    let occ = 0;
+    let infants = 0;
+    for (const [, v] of world.query(Villager)) {
+      if (v.home === house) occ++;
+      if (v.ageYears < 2 && v.home === house) infants++;
+    }
+    expect(occ).toBeLessThanOrEqual(4);
+    expect(infants).toBeLessThanOrEqual(1);
+  });
 });
