@@ -13,6 +13,7 @@ import { GameClock } from './clock.js';
 import { Xoshiro128StarStar } from './rng.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
 import { Genealogy } from './genealogy.js';
+import { EconomySystem } from './economy.js';
 import type { TownBoardKnowledge } from './council.js';
 import simData from '../../data/sim.json';
 
@@ -149,6 +150,8 @@ export class Settlement {
   private lastHarvestYear = -1; // 0-indexed elapsed year last harvested
   private deathsByCause = { starvation: 0, cold: 0, other: 0 }; // deaths this year, by cause
   private readonly records: SettlementRecord[] = [];
+  /** The town economy: production chains, stocks, agriculture, livestock, trade. */
+  private readonly economy: EconomySystem;
 
   constructor(seed: number) {
     if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
@@ -168,6 +171,15 @@ export class Settlement {
     this.houses = tuning.startingHouses;
     this.genealogy = new Genealogy(seed);
     this.genealogy.init(tuning.startingPopulation);
+    // Settler cart: a small stock of the essentials to seed the economy.
+    const cart = new Map<string, number>([
+      ['grain', 120],
+      ['firewood', 60],
+      ['log', 40],
+      ['tool', 2],
+      ['clothing', 8],
+    ]);
+    this.economy = new EconomySystem(seed, cart);
   }
 
   /** Advance the simulation by exactly one game minute. Never skips a tick. */
@@ -176,7 +188,8 @@ export class Settlement {
 
     // Advance genealogy once per game day; old-age deaths reduce the population.
     const day = Math.floor(this.clock.ticks / TICKS_PER_DAY);
-    if (day !== this.previousDay) {
+    const dayChanged = day !== this.previousDay;
+    if (dayChanged) {
       const oldAgeDead = this.genealogy.ageDay();
       for (const _id of oldAgeDead) {
         this.population = Math.max(0, this.population - 1);
@@ -202,7 +215,17 @@ export class Settlement {
 
     this.harvest();
     this.demographics();
+
+    // Drive the town economy every tick; its daily activity (food/firewood
+    // consumption, spoilage, field growth) runs on day boundaries.
+    this.economy.tick(
+      this.clock.ticks,
+      this.clock.season,
+      this.population,
+      dayChanged,
+    );
   }
+
 
   /**
    * Consume one day of food for the whole population, run once per game day.
@@ -598,15 +621,34 @@ export class Settlement {
     const food = this.food;
     const consumptionPerMonth = population * tuning.foodPerPersonPerDay * 30;
     const productionPerMonth = (this.farms * tuning.farmYieldPerYear) / 12;
+    const stocks = new Map<string, number>([['food', food]]);
+    for (const [id, qty] of this.economy.getStocks()) {
+      stocks.set(id, qty);
+    }
+    // The council forecasts every tracked resource, not just food: production
+    // from workshops and consumption from heating, wear and population.
+    const economyProduction = this.economy.getProductionPerMonth();
+    const economyConsumption = this.economy.getConsumptionPerMonth(
+      population,
+      this.clock.season === 3,
+    );
+    const fullConsumption = new Map<string, number>([['food', consumptionPerMonth]]);
+    for (const [id, qty] of economyConsumption) {
+      fullConsumption.set(id, (fullConsumption.get(id) ?? 0) + qty);
+    }
+    const fullProduction = new Map<string, number>([['food', productionPerMonth]]);
+    for (const [id, qty] of economyProduction) {
+      fullProduction.set(id, (fullProduction.get(id) ?? 0) + qty);
+    }
     return {
       tick: this.clock.ticks,
       year: this.clock.year,
       month: this.clock.month,
       season: this.clock.season,
       population,
-      stocks: new Map([['food', food]]),
-      consumptionPerMonth: new Map([['food', consumptionPerMonth]]),
-      productionPerMonth: new Map([['food', productionPerMonth]]),
+      stocks,
+      consumptionPerMonth: fullConsumption,
+      productionPerMonth: fullProduction,
       housingCapacity: this.houses * tuning.houseCapacity,
       housingOccupied: population,
     };

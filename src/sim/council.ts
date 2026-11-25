@@ -279,19 +279,16 @@ export class Council {
   ): Problem[] {
     const problems: Problem[] = [];
 
+    // Every tracked resource with a forecast shortfall becomes a problem, so
+    // the council acts on firewood, tools, clothing and grain as well as food.
     for (const forecast of forecasts) {
-      if (forecast.resourceId !== 'food') continue;
-      // Even when projected stock is still positive, a negative net flow means
-      // the stock is declining. Act early so the council can expand farming
-      // before the town runs out of food, rather than after it is already
-      // starving.
       if (forecast.risk === 'none') {
         if (forecast.netPerMonth < 0) {
           problems.push({
-            id: 'food-shortfall',
+            id: `${forecast.resourceId}-shortfall`,
             severity: 1,
             reasons: [
-              `food stock declining by ${(-forecast.netPerMonth).toFixed(0)} kg/month (consumption exceeds production)`,
+              `${forecast.resourceId} stock declining by ${(-forecast.netPerMonth).toFixed(0)} kg/month (consumption exceeds production)`,
             ],
           });
         }
@@ -302,18 +299,18 @@ export class Council {
       if (forecast.monthsUntilDepletion !== null && forecast.monthsUntilDepletion <= 1) {
         severity = 3;
         reasons.push(
-          `food runs out in ${forecast.monthsUntilDepletion.toFixed(1)} month(s) at current consumption`,
+          `${forecast.resourceId} runs out in ${forecast.monthsUntilDepletion.toFixed(1)} month(s) at current consumption`,
         );
       } else if (forecast.shortfallKg > 0) {
         severity = 2;
         reasons.push(
-          `food shortfall ${forecast.shortfallKg.toFixed(0)} kg over the ${this.tuning.forecastHorizonMonths}-month forecast`,
+          `${forecast.resourceId} shortfall ${forecast.shortfallKg.toFixed(0)} kg over the ${this.tuning.forecastHorizonMonths}-month forecast`,
         );
       } else {
         severity = 1;
-        reasons.push('food stock trending down but within the horizon');
+        reasons.push(`${forecast.resourceId} stock trending down but within the horizon`);
       }
-      problems.push({ id: 'food-shortfall', severity, reasons });
+      problems.push({ id: `${forecast.resourceId}-shortfall`, severity, reasons });
     }
 
     // Housing is a board-level problem the council can observe directly.
@@ -421,13 +418,33 @@ export class Council {
     problem: Problem,
     board: TownBoardKnowledge,
   ): { projectId: string; sentence: string } | null {
-    if (problem.id === 'food-shortfall') {
-      // Farming-first personality prefers expand-farming; otherwise pick any
-      // affordable production project. Deterministic: always expand-farming.
-      if (!this.tuning.projectCost.has('expand-farming')) return null;
+    // Map each resource shortfall to the building project that produces it.
+    const projectByResource: Record<string, string> = {
+      food: 'expand-farming',
+      grain: 'expand-farming',
+      firewood: 'woodcutter',
+      tool: 'smithy',
+      clothing: 'tailor',
+      plank: 'woodcutter',
+      charcoal: 'charcoalKiln',
+      iron: 'bloomery',
+      cloth: 'tailor',
+      hide: 'tanner',
+      bread: 'bakery',
+      cheese: 'dairy',
+      remedies: 'herbalist',
+      pottery: 'potter',
+    };
+
+    if (problem.id.endsWith('-shortfall')) {
+      const resourceId = problem.id.slice(0, -'-shortfall'.length);
+      const projectId = projectByResource[resourceId];
+      if (!projectId || !this.tuning.projectCost.has(projectId)) return null;
+      const stock = board.stocks.get(resourceId) ?? 0;
+      const consumption = board.consumptionPerMonth.get(resourceId) ?? 0;
       return {
-        projectId: 'expand-farming',
-        sentence: `Council orders expand-farming: food forecast shortfall — ${board.stocks.get('food')?.toFixed(0) ?? '0'} kg stock vs ${board.consumptionPerMonth.get('food') ?? 0} kg/month consumption`,
+        projectId,
+        sentence: `Council orders ${projectId}: ${resourceId} forecast shortfall — ${stock.toFixed(0)} kg stock vs ${consumption.toFixed(0)} kg/month consumption`,
       };
     }
     if (problem.id === 'housing-shortage') {

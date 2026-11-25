@@ -103,7 +103,11 @@ export interface SimPathfinding {
 export interface SimItemType {
   id: string;
   weightKg: number;
-  category: 'food' | 'fuel' | 'material' | 'tool';
+  category: 'food' | 'fuel' | 'material' | 'tool' | 'clothing';
+  /** Whether the item degrades with use (tools, clothing) rather than spoiling. */
+  wearsOut: boolean;
+  /** Ticks of use before a wearable unit is consumed (0 = not wearable). */
+  durabilityTicks: number;
   spoilagePerDay: number[];
   coldStorageMultiplier: number;
   calories: number;
@@ -145,6 +149,62 @@ export interface SimLifecycle {
   infantDeathChancePerTick: number;
   griefInitialIntensity: number;
   griefDecayPerYear: number;
+}
+export interface SimRecipe {
+  outputId: string;
+  outputQuantity: number;
+  inputs: Record<string, number>;
+  building: string;
+  ticksPerBatch: number;
+  season: number | null;
+  requiresTool: boolean;
+}
+
+export interface SimEconomy {
+  recipes: SimRecipe[];
+  consumptionPerPersonPerDay: { foodCalories: number; firewoodKg: number };
+  wearPerPersonPerMonth: { tool: number; clothing: number };
+  toolRequirementMultiplier: number;
+}
+
+export interface SimAgriculture {
+  plantingWindow: Record<string, number[]>;
+  growingDegreeDaysToMature: Record<string, number>;
+  baseGDDPerDay: number;
+  frostKillChance: number;
+  soilDepletionPerHarvest: number;
+  fallowRestorePerYear: number;
+  harvestLabourPerField: number;
+  pestBlightChancePerYear: number;
+  orchardYearsToMature: number;
+  orchardFruitPerYear: number;
+}
+
+export interface SimLivestockSpecies {
+  id: string;
+  products: string[];
+  breedChancePerSeason: number;
+  fodderPerWinter: number;
+  meatPerSlaughter: number;
+}
+
+export interface SimLivestock {
+  species: SimLivestockSpecies[];
+  diseaseChancePerYear: number;
+  maxAnimalsPerPasture: number;
+}
+
+export interface SimTrader {
+  arrivalChancePerMonth: Record<string, number>;
+  riverBonus: number;
+  roadBonus: number;
+  reputationWeight: number;
+  goods: string[];
+}
+
+export interface SimMigrant {
+  diseaseChance: number;
+  skillBonus: number;
 }
 
 declare const simData: {
@@ -201,5 +261,10 @@ declare const simData: {
   villager: SimVillager;
   pathfinding: SimPathfinding;
   lifecycle: SimLifecycle;
+  economy: SimEconomy;
+  agriculture: SimAgriculture;
+  livestock: SimLivestock;
+  trader: SimTrader;
+  migrant: SimMigrant;
 };
 export default simData;
