@@ -50,7 +50,11 @@ export class Camera {
 
   /** Zoom to an integer level, clamped to [1, maxZoom]. */
   zoomTo(level: number): void {
-    this.zoom = Math.min(Math.max(Math.floor(level), 1), 8);
+    let z = Math.floor(level);
+    if (!Number.isFinite(z)) {
+      z = 1;
+    }
+    this.zoom = Math.min(Math.max(z, 1), 8);
   }
 
   zoomIn(): void {

@@ -20,6 +20,23 @@ describe('isometric camera', () => {
     expect(cam.state.zoom).toBe(2);
   });
 
+  it('rejects non-finite zoom input instead of producing NaN zoom', () => {
+    const cam = new Camera(W, H);
+    for (const level of [NaN, Infinity, -Infinity]) {
+      cam.zoomTo(level as number);
+      expect(cam.state.zoom).toBe(1);
+    }
+    // a NaN zoom must not poison subsequent projection
+    cam.zoomTo(NaN);
+    const scr = cam.toScreen(10, 10, 0);
+    expect(Number.isFinite(scr.x)).toBe(true);
+    expect(Number.isFinite(scr.y)).toBe(true);
+    const back = cam.toWorld(scr.x, scr.y);
+    expect(Number.isFinite(back.tx)).toBe(true);
+    expect(Number.isFinite(back.ty)).toBe(true);
+  });
+
+
   it('focus sets the world-space center', () => {
     const cam = new Camera(W, H);
     cam.focus(50, 60);
