@@ -321,4 +321,49 @@ describe('disasters: event isolation and input validation', () => {
     expect(d.isBurning(9999)).toBe(false);
     expect(() => d.advanceDay(baseInputs())).not.toThrow();
   });
+  it('setState rejection leaves the world unchanged (atomic restore)', () => {
+    const d = makeWorld();
+    d.ignite(30, 'hearth'); // (3, 3), wooden
+    d.ignite(40, 'hearth'); // (4, 4), wooden well
+    const beforeBurning = [...d.getState().burning].map(([i]) => i).sort();
+    const beforeBurnt = [...d.getState().burnt].sort();
+
+    // A valid burning entry followed by an out-of-bounds one must reject and
+    // not partially apply.
+    expect(() =>
+      d.setState({
+        rng: [1, 2, 3, 4],
+        burning: [[3, 3], [9999, 1]],
+        burnt: [],
+        susceptible: 0,
+        infected: 0,
+        recovered: 0,
+        diseaseActive: false,
+        famineActive: false,
+        coldActive: false,
+      }),
+    ).toThrow();
+    expect([...d.getState().burning].map(([i]) => i).sort()).toEqual(beforeBurning);
+    expect([...d.getState().burnt].sort()).toEqual(beforeBurnt);
+
+    // An out-of-bounds burnt index after valid entries must also reject cleanly.
+    expect(() =>
+      d.setState({
+        rng: [1, 2, 3, 4],
+        burning: [[3, 2]],
+        burnt: [1, 9999],
+        susceptible: 0,
+        infected: 0,
+        recovered: 0,
+        diseaseActive: false,
+        famineActive: false,
+        coldActive: false,
+      }),
+    ).toThrow();
+    expect([...d.getState().burning].map(([i]) => i).sort()).toEqual(beforeBurning);
+    expect([...d.getState().burnt].sort()).toEqual(beforeBurnt);
+
+    // World is still safe to advance after a rejected restore.
+    expect(() => d.advanceDay(baseInputs())).not.toThrow();
+  });
 });

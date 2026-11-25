@@ -448,25 +448,33 @@ export class Disasters {
     if (typeof state !== 'object' || state === null) {
       throw new TypeError('disasters.setState: state must be an object');
     }
-    this.rng.setState(state.rng);
-    this.burning.clear();
+    const size = this.width * this.height;
+    // Validate every entry before mutating: a rejected restore must leave the
+    // world untouched (rng, burning and burnt all stay as they were).
     for (const [index, days] of state.burning) {
       if (typeof index !== 'number' || typeof days !== 'number') {
         throw new RangeError('disasters.setState: burning entries must be [number, number]');
       }
-      if (index < 0 || index >= this.width * this.height) {
+      if (index < 0 || index >= size) {
         throw new RangeError(`disasters.setState: burning index ${index} out of bounds`);
       }
-      this.burning.set(index, days);
     }
-    this.burnt.clear();
     for (const index of state.burnt) {
       if (typeof index !== 'number') {
         throw new RangeError('disasters.setState: burnt entries must be numbers');
       }
-      if (index < 0 || index >= this.width * this.height) {
+      if (index < 0 || index >= size) {
         throw new RangeError(`disasters.setState: burnt index ${index} out of bounds`);
       }
+    }
+
+    this.rng.setState(state.rng);
+    this.burning.clear();
+    for (const [index, days] of state.burning) {
+      this.burning.set(index, days);
+    }
+    this.burnt.clear();
+    for (const index of state.burnt) {
       this.burnt.add(index);
     }
     const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
