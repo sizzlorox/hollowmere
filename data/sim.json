@@ -314,5 +314,43 @@
   "migrant": {
     "diseaseChance": 0.15,
     "skillBonus": 0.2
+  },
+  "disasters": {
+    "fire": {
+      "ignitionHearthPerDay": 0.0002,
+      "ignitionSmithyPerDay": 0.001,
+      "ignitionLightningPerDay": 0.0001,
+      "ignitionDryWeatherPerDay": 0.00005,
+      "spreadBasePerDay": 0.35,
+      "spreadWoodMultiplier": 1.0,
+      "spreadStoneMultiplier": 0.1,
+      "windSpreadMultiplier": 1.5,
+      "burnDurationDays": 3,
+      "bucketExtinguishChancePerDay": 0.5,
+      "bucketRangeTiles": 3
+    },
+    "disease": {
+      "arrivalTraderPerYear": 0.3,
+      "arrivalMigrantPerYear": 0.2,
+      "beta": 0.18,
+      "gamma": 0.06,
+      "malnutritionMultiplier": 1.5,
+      "coldMultiplier": 1.3,
+      "crowdingMultiplier": 1.4,
+      "quarantineReduction": 0.5,
+      "healerReduction": 0.4
+    },
+    "famine": { "foodStockThresholdKg": 400 },
+    "cold": { "temperatureThresholdC": -15 },
+    "storm": {
+      "stormChancePerDay": 0.02,
+      "buildingDamageChance": 0.12,
+      "cropDamageChance": 0.25
+    },
+    "flood": { "floodChancePerDay": 0.01, "riverOverflowRainMm": 4 },
+    "wolf": { "attackChancePerDay": 0.006, "wolfPopThreshold": 8 },
+    "blight": { "blightChancePerDay": 0.006, "cropLossFraction": 0.5 },
+    "livestock": { "diseaseChancePerDay": 0.006, "herdLossFraction": 0.35 },
+    "accident": { "accidentChancePerDay": 0.002 }
   }
 }

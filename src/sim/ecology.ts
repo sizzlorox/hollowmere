@@ -25,7 +25,7 @@ import type { Tile, World } from './worldgen.js';
 import type { ClimateSnapshot } from './climate.js';
 import simData from '../../data/sim.json';
 import type { SimEcology } from '../../data/sim.d.js';
-
+import type { DisasterEffect } from './disasters.js';
 const TREE_NONE = -1;
 const TREE_STAGE_COUNT = 6; // seedling, sapling, young, mature, old, ancient
 
@@ -761,5 +761,33 @@ export class Ecology {
   /** Completed yearly records (copies). */
   yearlyRecords(): EcologyYearlyRecord[] {
     return this.records.map((r) => ({ ...r, treesByStage: [...r.treesByStage] }));
+  }
+  /** Apply a disaster effect to trees, animals, or fish. Returns true when state changed. */
+  applyDisasterEffect(kind: DisasterEffect['kind'], x: number, y: number, amount: number): boolean {
+    if (kind === 'treeLoss') {
+      const index = y * this.width + x;
+      if (index < 0 || index >= this.treeStage.length) return false;
+      if (this.treeStage[index] !== TREE_NONE) {
+        this.treeStage[index] = TREE_NONE;
+        this.treeDeaths += 1;
+        return true;
+      }
+      return false;
+    }
+
+    if (kind === 'animalLoss') {
+      const total = this.animalPop.reduce((a, b) => a + b, 0);
+      if (total === 0) return false;
+      const loss = Math.floor(amount);
+      if (loss <= 0) return false;
+      for (let s = 0; s < SPECIES_COUNT; s++) {
+        const share = Math.floor((loss * this.animalPop[s]) / total);
+        this.animalPop[s] = Math.max(0, this.animalPop[s] - share);
+        this.animalDeaths += share;
+      }
+      return true;
+    }
+
+    return false;
   }
 }

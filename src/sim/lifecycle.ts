@@ -269,6 +269,14 @@ export class LifecycleSystem {
     }
   }
 
+  /** Kill a villager from an external cause (disaster, accident, wildlife).
+   * Used by the disasters system. No-op when the villager is already dead. */
+  killVillager(world: World, e: Entity, cause: DeathCause, tick: number): void {
+    const v = world.getComponent(e, Villager);
+    if (!v || v.dead) return;
+    this.die(world, e, v, cause, tick);
+  }
+
   private die(
     world: World,
     e: Entity,

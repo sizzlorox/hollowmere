@@ -18,7 +18,7 @@
 import { ITEM_TYPES } from './items.js';
 import simData from '../../data/sim.json';
 import type { SimBuildingType } from '../../data/sim.d.js';
-
+import type { DisasterEffect } from './disasters.js';
 export type BuildingState =
   | 'planned'
   | 'cleared'
@@ -129,5 +129,25 @@ export class Building {
   /** Quantity required of `typeId` (zero when the type is not required). */
   required(typeId: string): number {
     return buildingType(this.typeId).materials.get(typeId) ?? 0;
+  }
+  /** Apply a disaster effect to this building. Returns true when the building state changed. */
+  applyDisasterEffect(kind: DisasterEffect['kind'], severity: number): boolean {
+    if (this.state === 'abandoned' || this.state === 'ruin') return false;
+
+    if (kind === 'burnBuilding') {
+      this.state = 'damaged';
+      this.condition = Math.min(this.condition, 0.2);
+      return true;
+    }
+
+    if (kind === 'damageBuilding') {
+      this.condition = Math.max(0, this.condition - severity * 0.3);
+      if (this.state === 'active' && this.condition <= DAMAGE_THRESHOLD) {
+        this.state = 'damaged';
+      }
+      return true;
+    }
+
+    return false;
   }
 }
