@@ -14,12 +14,12 @@ export default function (pi) {
 
   pi.on("tool_result", async (event, ctx) => {
     if (!EDIT_TOOLS.has(event.toolName)) return undefined;
-    const problems = wololo("npx -y github:sizzlorox/wololo hook omp post-edit", { tool_name: event.toolName, tool_input: event.input }, ctx.cwd);
+    const problems = wololo("wololo hook omp post-edit", { tool_name: event.toolName, tool_input: event.input }, ctx.cwd);
     return problems ? { additionalContext: problems } : undefined;
   });
 
   pi.on("agent_end", async (_event, ctx) => {
-    const problems = wololo("npx -y github:sizzlorox/wololo hook omp stop", {}, ctx.cwd);
+    const problems = wololo("wololo hook omp stop", {}, ctx.cwd);
     if (!problems) {
       stopRetries = 0;
       return;
