@@ -366,4 +366,17 @@ describe('construction: wired into the settlement tick', () => {
     expect(building.state).toBe('active');
     expect(building.condition).toBe(1);
   });
+  it('restocks the town stockpile cumulatively for multiple build-house projects', () => {
+    const s = new Settlement(42);
+    expect(s.applyProject('build-house')).toBe(true);
+    expect(s.applyProject('build-house')).toBe(true);
+
+    const world = (s as unknown as { world: World }).world;
+    const stockpiles = [...world.query(Stockpile)];
+    expect(stockpiles.length).toBe(1);
+    const [, stockpile] = stockpiles[0];
+    // Two woodenHouse projects: 20 logs + 10 planks each, stocked cumulatively.
+    expect(stockpile.stacks.get('log')?.quantity ?? 0).toBe(40);
+    expect(stockpile.stacks.get('plank')?.quantity ?? 0).toBe(20);
+  });
 });

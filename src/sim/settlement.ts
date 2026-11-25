@@ -1537,9 +1537,9 @@ export class Settlement {
     // Stock the required materials at the town stockpile so haulers can fetch them.
     for (const [matId, qty] of type.materials) {
       const cur = stockpile.stacks.get(matId)?.quantity ?? 0;
-      if (cur < qty) {
-        stockpile.stacks.set(matId, { quantity: qty, spoilageTicks: 0 });
-      }
+      // Stock this project's materials on top of what is already stored, so
+      // concurrent build-house projects each get their own haulable quantity.
+      stockpile.stacks.set(matId, { quantity: cur + qty, spoilageTicks: 0 });
     }
 
     // Create the construction site: a Position, an (empty) site pile and a Building.
