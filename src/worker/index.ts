@@ -44,9 +44,10 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
     throw new TypeError(`init: config must be an object, got ${config}`);
   }
   const resolvedSeed = seed ?? 1;
-  // Same source runs headless in Node and in a Web Worker. No DOM here.
-  settlement = new Settlement(resolvedSeed);
+  // Generate the world before the settlement so movement can read terrain.
   currentWorld = generateWorld(resolvedSeed);
+  // Same source runs headless in Node and in a Web Worker. No DOM here.
+  settlement = new Settlement(resolvedSeed, currentWorld!);
   climate = new Climate(resolvedSeed);
   ecology = new Ecology(resolvedSeed, currentWorld);
   worldSeed = resolvedSeed;

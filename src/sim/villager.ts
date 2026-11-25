@@ -56,6 +56,7 @@ export interface VillagerProps {
   weightLimitKg: number;
   home: Entity | null;
   workplace: Entity | null;
+  homeTile: [number, number];
 }
 
 /** Worn clothing: condition 0..1, drives warmth protection. */
@@ -82,6 +83,7 @@ export class Villager {
   weightLimitKg: number;
   home: Entity | null;
   workplace: Entity | null;
+  homeTile: [number, number];
   dead = false;
   causeOfDeath: DeathCause | null = null;
   currentPlan: string | null = null;
@@ -102,6 +104,7 @@ export class Villager {
     this.weightLimitKg = props.weightLimitKg;
     this.home = props.home;
     this.workplace = props.workplace;
+    this.homeTile = props.homeTile;
   }
 
   carriedWeightKg(): number {
@@ -199,3 +202,26 @@ export class NeedsSystem {
     return deaths;
   }
 }
+
+/**
+ * A villager's current travel target and their progress along the path to it.
+ * The `MovementSystem` owns this component: it resolves a path to `destination`
+ * and advances `pathIndex` one tile per tick until the villager arrives.
+ */
+export class Movement {
+  /** The tile the villager is walking toward, or null when not traveling. */
+  destination: [number, number] | null = null;
+  /** The HPA*-computed path from the villager's position to `destination`. */
+  path: [number, number][] = [];
+  /** Index into `path` of the next tile to step onto (path[0] is the start). */
+  pathIndex = 0;
+
+  constructor(...args: unknown[]) {
+    const [source] = args as [{ destination?: [number, number] } | undefined];
+    if (source?.destination) {
+      this.destination = [source.destination[0], source.destination[1]];
+    }
+  }
+}
+
+export type Move = Movement;
