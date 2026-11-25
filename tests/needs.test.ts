@@ -203,3 +203,80 @@ describe('needs system (ECS integration)', () => {
     expect(v.causeOfDeath).toBe('starvation');
   });
 });
+describe('needs: invalid dtTicks (boundary validation)', () => {
+  it('rejects negative dtTicks without mutating needs', () => {
+    const engine = new NeedsEngine();
+    const needs = freshNeeds();
+    needs.hunger = 0.1;
+    const inputs = baseInputs({ ate: false });
+    expect(() => engine.update(needs, inputs, -1440)).toThrow(RangeError);
+    // validation happens before any mutation: needs are unchanged
+    expect(needs.hunger).toBe(0.1);
+    expect(needs.health).toBe(1);
+  });
+
+  it('rejects NaN dtTicks', () => {
+    const engine = new NeedsEngine();
+    expect(() => engine.update(freshNeeds(), baseInputs(), NaN)).toThrow(RangeError);
+  });
+
+  it('rejects Infinity dtTicks', () => {
+    const engine = new NeedsEngine();
+    expect(() => engine.update(freshNeeds(), baseInputs(), Infinity)).toThrow(RangeError);
+  });
+
+  it('rejects non-numeric dtTicks (null, undefined, string, object)', () => {
+    const engine = new NeedsEngine();
+    const inputs = baseInputs();
+    for (const bad of [null, undefined, '10', {}]) {
+      expect(() => engine.update(freshNeeds(), inputs, bad as unknown as number)).toThrow(RangeError);
+    }
+  });
+
+  it('accepts dtTicks 0 as a no-op tick', () => {
+    const engine = new NeedsEngine();
+    const needs = freshNeeds();
+    needs.hunger = 0.1;
+    const inputs = baseInputs({ ate: false });
+    const result = engine.update(needs, inputs, 0);
+    expect(result.dead).toBe(false);
+    expect(needs.hunger).toBe(0.1);
+  });
+
+  it('NeedsSystem.tick rejects negative dtTicks before any villager is mutated', () => {
+    const world = new World();
+    const entity = world.createEntity();
+    world.addComponent(entity, Villager, {
+      name: 'Ada',
+      sex: 'female',
+      ageYears: 30,
+      mother: null,
+      father: null,
+      spouse: null,
+      children: [],
+      traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
+      skills: {
+        farming: 0,
+        woodcutting: 0,
+        building: 0,
+        hunting: 0,
+        crafting: 0,
+        healing: 0,
+        teaching: 0,
+      },
+      weightLimitKg: 15,
+      home: null,
+      workplace: null,
+    });
+    world.addComponent(entity, NeedsComponent, createNeeds());
+
+    const system = new NeedsSystem(new NeedsEngine());
+    expect(() =>
+      system.tick(world, -5, (_e, v, _n, _c) => baseInputs({ ageYears: v.ageYears })),
+    ).toThrow(RangeError);
+
+    const v = world.getComponent(entity, Villager)!;
+    expect(v.dead).toBe(false);
+    expect(v.causeOfDeath).toBeNull();
+  });
+});

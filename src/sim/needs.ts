@@ -85,6 +85,15 @@ export interface NeedsUpdate {
 export class NeedsEngine {
   /** Advance one villager's needs by `dtTicks` game minutes. */
   update(needs: Needs, inputs: NeedsInputs, dtTicks: number): NeedsUpdate {
+    if (
+      typeof dtTicks !== 'number' ||
+      !Number.isFinite(dtTicks) ||
+      dtTicks < 0
+    ) {
+      throw new RangeError(
+        `needs: dtTicks must be a finite non-negative number, got ${dtTicks}`,
+      );
+    }
     const fraction = dtTicks / TICKS_PER_DAY; // days elapsed in this call
     this.applyNeeds(needs, inputs, fraction);
     const deathCause = this.applyDeath(needs, inputs);
