@@ -640,6 +640,11 @@ export class Ecology {
       if (typeof v !== 'number' || !Number.isFinite(v) || Math.floor(v) !== v) {
         throw new RangeError(`ecology.setState: treeStage[${i}] must be an integer`);
       }
+      if (v < -1 || v > TREE_STAGE_COUNT - 1) {
+        throw new RangeError(
+          `ecology.setState: treeStage[${i}] must be in [-1, ${TREE_STAGE_COUNT - 1}], got ${v}`,
+        );
+      }
       treeStage[i] = v;
     }
 

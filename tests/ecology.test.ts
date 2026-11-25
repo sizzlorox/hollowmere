@@ -8,7 +8,9 @@ import {
   world,
 } from '../src/worker/index.js';
 import { TICKS_PER_YEAR } from '../src/sim/config.js';
-import type { EcologyYearlyRecord } from '../src/sim/ecology.js';
+import type { EcologyYearlyRecord, EcologyState } from '../src/sim/ecology.js';
+import { Ecology } from '../src/sim/ecology.js';
+import type { ClimateSnapshot } from '../src/sim/climate.js';
 const YEARS = 20;
 const TICKS = YEARS * TICKS_PER_YEAR;
 
@@ -155,5 +157,41 @@ describe('ecology: 20-year headless run, zero settlers', () => {
     // Forest area is stable, not collapsing or carpeting the map.
     expect(last.treesTotal).toBeGreaterThan(first.treesTotal * 0.25);
     expect(last.treesTotal).toBeLessThan(first.treesTotal * 4);
+  });
+});
+
+describe('ecology.setState: rejects invalid state', () => {
+  const snap: ClimateSnapshot = {
+    dayOfYear: 0,
+    month: 0,
+    dayOfMonth: 0,
+    season: 0,
+    year: 0,
+    temperature: 10,
+    dayLengthFraction: 0.5,
+    daylightTicks: 720,
+    precipitation: 0,
+    snowCover: 0,
+    growingDegreeDays: 0,
+    frostDates: { lastFrost: 100, firstFrost: 280 },
+  };
+
+  function advancedEcology(): Ecology {
+    init(3);
+    for (let t = 0; t < 2000; t++) {
+      tick();
+    }
+    const eco = new Ecology(3, world());
+    for (let d = 0; d < 40; d++) {
+      eco.advanceDay(snap);
+    }
+    return eco;
+  }
+
+  it('rejects tree stages outside the valid range [-1, 5]', () => {
+    const eco = advancedEcology();
+    const state: EcologyState = eco.getState();
+    state.treeStage = state.treeStage.map((v) => (v === -1 ? v : 100));
+    expect(() => eco.setState(state)).toThrow(RangeError);
   });
 });
