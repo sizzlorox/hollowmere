@@ -1,9 +1,10 @@
 import { TICKS_PER_DAY, TICKS_PER_YEAR, DAYS_PER_MONTH } from '../sim/config.js';
 import { Settlement, type SettlementRecord, type WorldState } from '../sim/settlement.js';
-import { generateWorld, type World } from '../sim/worldgen.js';
-import { Climate } from '../sim/climate.js';
+import { generateWorld, type World, type Tile } from '../sim/worldgen.js';
+import { Climate, type ClimateSnapshot } from '../sim/climate.js';
 import { Ecology, type EcologyYearlyRecord, type EcologyState } from '../sim/ecology.js';
 import { Council, type ChronicleEntry } from '../sim/council.js';
+import type { VillagerRecord } from '../sim/genealogy.js';
 
 let settlement: Settlement | null = null;
 let climate: Climate | null = null;
@@ -16,6 +17,20 @@ let lastDay = -1;
 let council: Council | null = null;
 /** Last (year, month) for which the council ran, so it runs once per month. */
 let lastCouncilMonth: { year: number; month: number } | null = null;
+
+/** One debug-triggered disaster event, displayed in the observer chronicle. */
+export interface DisasterEvent {
+  readonly type: 'fire' | 'disease' | 'storm' | 'cold' | 'famine' | 'blight';
+  readonly tick: number;
+  readonly description: string;
+  /** Stock kg destroyed, when applicable. */
+  readonly foodLost: number;
+  /** Villagers lost, when applicable. */
+  readonly populationLost: number;
+}
+
+/** Disaster events triggered from the observer debug menu, newest last. */
+let disasterEventLog: DisasterEvent[] = [];
 
 /**
  * Headless simulation worker boundary. The same source runs in a Web Worker
@@ -37,6 +52,10 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   worldSeed = resolvedSeed;
   council = new Council(resolvedSeed);
   lastCouncilMonth = null;
+  // A new world starts with a clean disaster log: old events must not leak
+  // into the new world's chronicle.
+  disasterEventLog = [];
+  climate.advanceDay();
   // Initialise day 0 before the first tick so climate/ecology report the
   // starting day's weather and ecology state.
   climate.advanceDay();
@@ -103,6 +122,73 @@ export function chronicle(): ReadonlyArray<ChronicleEntry> {
   }
   return council.chronicle();
 }
+/** Every villager ever born in this world, with family links, age, and cause of death. */
+export function villagers(): ReadonlyArray<VillagerRecord> {
+  if (!settlement) {
+    return [];
+  }
+  return (getState().genealogy as unknown as VillagerRecord[]);
+}
+
+/** One villager's full record: name, sex, age, parents, spouse, children, death. */
+export function villager(id: number): VillagerRecord | undefined {
+  return villagers().find((v) => v.id === id);
+}
+
+/** The tile at world coordinates, or undefined when out of bounds. */
+export function tile(x: number, y: number): Tile | undefined {
+  if (!currentWorld) {
+    return undefined;
+  }
+  return currentWorld.getTile(x, y);
+}
+
+/** Current ecology state: per-tile tree stage, animal populations, fish stock. */
+export function ecologyState(): EcologyState {
+  if (!ecology) {
+    throw new Error('ecologyState: ecology not initialized; call init() first');
+  }
+  return ecology.getState();
+}
+
+/** Current day's weather and climate snapshot. */
+export function climateSnapshot(): ClimateSnapshot {
+  if (!climate) {
+    throw new Error('climateSnapshot: climate not initialized; call init() first');
+  }
+  return climate.snapshot();
+}
+
+/** Trigger a debug disaster (god power, observer debug menu only). Mutates sim
+ * state and records the event so it appears in the observer chronicle. */
+export function triggerDisaster(type: 'fire'): DisasterEvent {
+  if (!settlement) {
+    throw new Error('triggerDisaster: settlement not initialized; call init() first');
+  }
+  const state = getState();
+  const tick = state.tickCount;
+  let foodLost = 0;
+  if (type === 'fire') {
+    // A fire destroys a quarter of the town's food stock.
+    foodLost = Math.floor(state.food * 0.25);
+    settlement.setState({ ...state, food: Math.max(0, state.food - foodLost) });
+  }
+  const event: DisasterEvent = {
+    type,
+    tick,
+    description: `Fire: ${foodLost} kg of stock destroyed`,
+    foodLost,
+    populationLost: 0,
+  };
+  disasterEventLog.push(event);
+  return event;
+}
+
+/** Disaster events triggered from the observer debug menu, newest last. */
+export function disasterEvents(): ReadonlyArray<DisasterEvent> {
+  return disasterEventLog;
+}
+
 
 export function state(): { tickCount: number } {
   if (!settlement) {
