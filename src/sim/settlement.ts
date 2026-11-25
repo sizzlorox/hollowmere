@@ -6,6 +6,15 @@
  * by farms (expanded by the council) and consumed by the population; births
  * need food on hand and a free home; starvation and winter cold kill.
  *
+ * The tick is driven by a registry of simulation systems. Built-in behaviour
+ * (genealogy ageing, food consumption, disasters, the year flush, harvest,
+ * demographics and the economy) lives in registered systems, and the nine
+ * integration steps (per-villager needs, utility AI and planner, pathfinding
+ * and movement, hauling and storage, construction state machine, lifecycle,
+ * skills/relationships/mood/gossip, council site selection, traders and
+ * migrants) plug in by calling {@link Settlement.registerSystem} with their
+ * own system objects -- no edit to this file is required.
+ *
  * Pure TypeScript, no DOM: the same source runs headless in Node and in the
  * browser worker. Fully deterministic for a given seed.
  */
@@ -16,8 +25,8 @@ import { Genealogy } from './genealogy.js';
 import { EconomySystem } from './economy.js';
 import type { TownBoardKnowledge } from './council.js';
 import type { EconomyState } from './economy.js';
-import { Disasters, type DisasterEvent } from './disasters.js';
-import type { DisasterOutcome } from './disasters.js';
+import { Disasters, type DisasterEvent, type DisasterOutcome } from './disasters.js';
+import type { DeathCause } from './needs.js';
 import simData from '../../data/sim.json';
 
 export interface SettlementRecord {
@@ -58,8 +67,13 @@ export interface WorldState {
   lastHarvestYear: number;
   records: SettlementRecord[];
   rng: [number, number, number, number];
+  /** Dedicated weather stream for disaster inputs (temperature, precipitation,
+   *  wind, cold snaps). Must be restored on load or a saved town's weather
+   *  diverges from a continuous run. */
+  weatherRng: [number, number, number, number];
   genealogy: unknown[];
-  /** The town economy: stocks, buildings, fields, pastures and RNG. */
+  /** Wolf population, driven by season and prey (used by the wolf disaster). */
+  wolfPop: number;
   economy: EconomyState;
   /** Disaster system state (fire, disease, famine, cold, storms, wildlife). */
   disasters: {
@@ -150,37 +164,288 @@ function readNumberField(state: WorldState, key: string): number {
   return value;
 }
 
+/** Mutable simulation state exposed to registered systems through the
+ * context. Scalar fields live here so systems can read and write them by
+ * reference; arrays and objects are shared by reference too. */
+interface SimState {
+  population: number;
+  food: number;
+  farms: number; // active fields; each produces farmYieldPerYear food per year
+  houses: number; // each provides houseCapacity housing slots
+  birthsThisYear: number;
+  deathsThisYear: number;
+  completedYears: number; // count of fully completed years (1-indexed records)
+  lastHarvestYear: number; // 0-indexed elapsed year last harvested
+  deathsByCause: { starvation: number; cold: number; other: number }; // deaths this year, by cause
+  records: SettlementRecord[];
+  /** Wolf population, driven by season and prey (used by the wolf disaster). */
+  wolfPop: number;
+}
+
+/** Context handed to every system hook. Sub-systems and helpers are read-only;
+ * `state` is mutable and shared with the settlement. */
+export interface SimContext {
+  readonly clock: GameClock;
+  readonly tick: number;
+  readonly dayChanged: boolean;
+  readonly yearChanged: boolean;
+  readonly rng: Xoshiro128StarStar;
+  readonly tuning: SettlementTuning;
+  readonly state: SimState;
+  readonly genealogy: Genealogy;
+  readonly economy: EconomySystem;
+  readonly disasters: Disasters;
+  readonly hasRiver: boolean;
+  readonly weatherRng: Xoshiro128StarStar;
+  applyKill(count: number, cause?: DeathCause): void;
+  recordDisasterEvent(event: DisasterEvent): void;
+  applyDisasterEffects(outcome: DisasterOutcome): void;
+}
+
+/** A simulation system plugs into the settlement tick. Implement the hooks you
+ * need and register with {@link Settlement.registerSystem}. Hooks run in
+ * registration order: `onDay` systems (when the day changes), then `onYear`
+ * systems (when the year changes), then `onTick` systems (every tick).
+ *
+ * The nine integration steps each provide one system and register it -- they
+ * never need to edit this file. */
+export interface SimSystem {
+  readonly name: string;
+  onInit?(ctx: SimContext): void;
+  onTick?(ctx: SimContext): void;
+  onDay?(ctx: SimContext): void;
+  onYear?(ctx: SimContext): void;
+}
+
+// ------ built-in systems (existing behaviour moved onto the registry) ------
+
+/** Age the genealogy by one day and fold old-age deaths into the settlement counts. */
+class GenealogyAgeingSystem implements SimSystem {
+  readonly name = 'genealogy-ageing';
+  onDay(ctx: SimContext): void {
+    const dead = ctx.genealogy.ageDay();
+    for (const _id of dead) {
+      ctx.state.population = Math.max(0, ctx.state.population - 1);
+      ctx.state.deathsThisYear += 1;
+      ctx.state.deathsByCause.other += 1;
+    }
+  }
+}
+
+/** Consume one day of food for the whole population, run once per game day. */
+class FoodSystem implements SimSystem {
+  readonly name = 'food';
+  onDay(ctx: SimContext): void {
+    const need = ctx.state.population * ctx.tuning.foodPerPersonPerDay;
+    if (ctx.state.food >= need) {
+      ctx.state.food -= need;
+      return;
+    }
+    // Not enough food for everyone today. shortfallPersonDays is the number of
+    // person-days that went unfed. A villager needs starvationGraceDays of
+    // uncovered food before dying of it.
+    const shortfallPersonDays = (need - ctx.state.food) / ctx.tuning.foodPerPersonPerDay;
+    ctx.state.food = 0;
+    const deaths = Math.ceil(shortfallPersonDays / ctx.tuning.starvationGraceDays);
+    const actual = Math.min(deaths, ctx.state.population);
+    ctx.state.population -= actual;
+    ctx.state.deathsThisYear += actual;
+    ctx.state.deathsByCause.starvation += actual;
+    for (let i = 0; i < actual; i++) {
+      ctx.genealogy.recordDeath('starvation');
+    }
+  }
+}
+
+/** Advance the disaster system one game day and apply its effects to the settlement. */
+class DisastersDaySystem implements SimSystem {
+  readonly name = 'disasters-day';
+  onDay(ctx: SimContext): void {
+    if (ctx.state.population === 0) {
+      // A collapsed town has no one to be affected; keep the clock ticking.
+      return;
+    }
+    const dayOfYear = ctx.clock.dayOfYear;
+    const season = ctx.clock.season;
+
+    // Seasonal temperature with daily noise, clamped to seasonal bounds.
+    const phase = (2 * Math.PI * (dayOfYear - 135)) / 360;
+    const baseTemp = 6 + 12 * Math.cos(phase);
+    let temperature = baseTemp + (ctx.weatherRng.nextFloat() - 0.5) * 8;
+    // Cold snap: an occasional sharp winter temperature drop (climate data) that
+    // can push the temperature below the cold-disaster threshold.
+    if (season === 3 && ctx.weatherRng.nextFloat() < simData.climate.coldSnapProbability) {
+      temperature -= simData.climate.coldSnapDrop;
+    }
+    const tMin = [-20, -5, -5, -20][season] ?? -20;
+    const tMax = [24, 34, 34, 24][season] ?? 24;
+    temperature = Math.min(tMax, Math.max(tMin, temperature));
+
+    // Precipitation (mm) with a seasonal chance.
+    const precipChance = [0.4, 0.3, 0.4, 0.5][season] ?? 0;
+    const precipitation =
+      ctx.weatherRng.nextFloat() < precipChance ? ctx.weatherRng.nextFloat() * 6 : 0;
+
+    // Wind vector driving fire spread.
+    const wind = {
+      dx: ctx.weatherRng.nextFloat() * 2 - 1,
+      dy: ctx.weatherRng.nextFloat() * 2 - 1,
+    };
+
+    const need = ctx.state.population * ctx.tuning.foodPerPersonPerDay;
+    const malnutrition = need > 0 ? Math.min(1, Math.max(0, (need - ctx.state.food) / need)) : 0;
+    const capacity = ctx.state.houses * ctx.tuning.houseCapacity;
+    const crowding = capacity > 0 ? Math.min(1, ctx.state.population / capacity) : 0;
+
+    const inputs = {
+      tick: ctx.clock.ticks,
+      dayOfYear,
+      season,
+      temperature,
+      precipitation,
+      wind,
+      foodStockKg: ctx.state.food,
+      population: ctx.state.population,
+      herdSize: ctx.economy.getTotalAnimals(),
+      cropAcres: ctx.state.farms,
+      wolfPop: ctx.state.wolfPop,
+      hasHealer: ctx.economy.hasBuilding('herbalist'),
+      hasQuarantine: ctx.economy.hasBuilding('herbalist'),
+      hasTrader: ctx.economy.hasBuilding('tradingPost'),
+      hasMigrant: false,
+      hasRiver: ctx.hasRiver,
+      malnutrition,
+      crowding,
+    };
+
+    const outcome = ctx.disasters.advanceDay(inputs);
+    ctx.applyDisasterEffects(outcome);
+    for (const event of outcome.events) {
+      ctx.recordDisasterEvent(event);
+    }
+
+    // Wolf population: breed in warm seasons, thin in winter.
+    if (season === 3) {
+      ctx.state.wolfPop = Math.max(0, ctx.state.wolfPop - 1);
+    } else if (ctx.weatherRng.nextFloat() < 0.1) {
+      ctx.state.wolfPop = Math.min(30, ctx.state.wolfPop + 1);
+    }
+  }
+}
+
+/** Flush the just-completed year's record and reset the per-year counters. */
+class YearFlushSystem implements SimSystem {
+  readonly name = 'year-flush';
+  onYear(ctx: SimContext): void {
+    const recordYear = ctx.state.completedYears + 1;
+    ctx.state.records.push({
+      year: recordYear,
+      population: ctx.state.population,
+      births: ctx.state.birthsThisYear,
+      deaths: ctx.state.deathsThisYear,
+      food: Math.max(0, ctx.state.food),
+      deathsByCause: { ...ctx.state.deathsByCause },
+    });
+    const elapsedYear = Math.floor(ctx.clock.ticks / TICKS_PER_YEAR);
+    ctx.state.completedYears = elapsedYear;
+    ctx.state.birthsThisYear = 0;
+    ctx.state.deathsThisYear = 0;
+    ctx.state.deathsByCause = { starvation: 0, cold: 0, other: 0 };
+  }
+}
+
+/** Harvest at the start of winter (season 3, day 0), once per year. */
+class HarvestSystem implements SimSystem {
+  readonly name = 'harvest';
+  onTick(ctx: SimContext): void {
+    if (ctx.clock.season !== 3 || ctx.clock.dayOfMonth !== 0) {
+      return;
+    }
+    const year = Math.floor(ctx.clock.ticks / TICKS_PER_YEAR);
+    if (year === ctx.state.lastHarvestYear) {
+      return;
+    }
+    ctx.state.lastHarvestYear = year;
+    // Weather makes the yield seed-dependent but deterministic.
+    const yieldFactor = 0.9 + 0.2 * ctx.rng.nextFloat();
+    ctx.state.food += ctx.state.farms * ctx.tuning.farmYieldPerYear * yieldFactor;
+  }
+}
+
+/** Background births and deaths, run every tick. */
+class DemographicsSystem implements SimSystem {
+  readonly name = 'demographics';
+  onTick(ctx: SimContext): void {
+    const winter = ctx.clock.season === 3;
+    const pop = ctx.state.population;
+    if (pop === 0) {
+      return;
+    }
+    const housingCapacity = ctx.state.houses * ctx.tuning.houseCapacity;
+
+    // Births: need food on hand and a free home for the child.
+    if (
+      ctx.state.food > ctx.tuning.birthMinFood &&
+      ctx.state.population < housingCapacity &&
+      ctx.rng.nextFloat() < ctx.tuning.birthChancePerTick * pop
+    ) {
+      ctx.state.population += 1;
+      ctx.state.birthsThisYear += 1;
+      ctx.genealogy.recordBirth(ctx.clock.ticks);
+    }
+
+    // Background deaths.
+    if (ctx.rng.nextFloat() < ctx.tuning.deathChancePerTick * pop) {
+      ctx.state.population = Math.max(0, ctx.state.population - 1);
+      ctx.state.deathsThisYear += 1;
+      ctx.state.deathsByCause.other += 1;
+      ctx.genealogy.recordDeath('other');
+    }
+    // Winter cold deaths.
+    if (winter && ctx.rng.nextFloat() < ctx.tuning.winterDeathChancePerTick * pop) {
+      ctx.state.population = Math.max(0, ctx.state.population - 1);
+      ctx.state.deathsThisYear += 1;
+      ctx.state.deathsByCause.cold += 1;
+      ctx.genealogy.recordDeath('cold');
+    }
+  }
+}
+
+/** Drive the town economy every tick; its daily activity runs on day boundaries. */
+class EconomyTickSystem implements SimSystem {
+  readonly name = 'economy-tick';
+  onTick(ctx: SimContext): void {
+    ctx.economy.tick(
+      ctx.clock.ticks,
+      ctx.clock.season,
+      ctx.state.population,
+      ctx.dayChanged,
+    );
+  }
+}
+
 export class Settlement {
   private readonly clock: GameClock;
   private readonly rng: Xoshiro128StarStar;
   private readonly genealogy: Genealogy;
   /** Previous game day, used to advance genealogy once per day. */
   private previousDay = -1;
-
-  private population = 0;
-  private food = 0;
-  private farms = 0; // active fields; each produces farmYieldPerYear food per year
-  private houses = 0; // each provides houseCapacity housing slots
-  private birthsThisYear = 0;
-  private deathsThisYear = 0;
-  private completedYears = 0; // count of fully completed years (1-indexed records)
-  private lastHarvestYear = -1; // 0-indexed elapsed year last harvested
-  private deathsByCause = { starvation: 0, cold: 0, other: 0 }; // deaths this year, by cause
-  private readonly records: SettlementRecord[] = [];
+  /** Mutable state exposed to registered systems. */
+  private readonly state: SimState;
   /** The town economy: production chains, stocks, agriculture, livestock, trade. */
   private readonly economy: EconomySystem;
   /** The disaster system: fire, disease, famine, cold, storms, wildlife. */
   private readonly disasters: Disasters;
   /** Cumulative disaster census: one entry per naturally-occurring disaster event. */
   private readonly disasterEvents: DisasterEvent[] = [];
-  /** Wolf population, driven by season and prey (used by the wolf disaster). */
-  private wolfPop = 4;
   /** Whether this world has a river (flood risk). Fixed at worldgen from the seed. */
   private readonly hasRiver: boolean;
   /** Dedicated weather stream for disaster inputs (temperature noise, precipitation,
    *  wind). Kept separate from the main sim rng so disaster draws do not perturb
    *  births, deaths or harvests. */
   private readonly weatherRng: Xoshiro128StarStar;
+  /** Registered simulation systems, in registration order. Append-only. */
+  private readonly systems: SimSystem[] = [];
 
   constructor(seed: number) {
     if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
@@ -194,10 +459,19 @@ export class Settlement {
     }
     this.clock = new GameClock(simData.calendar);
     this.rng = new Xoshiro128StarStar(seed);
-    this.population = tuning.startingPopulation;
-    this.food = tuning.startingFood;
-    this.farms = tuning.startingFarms;
-    this.houses = tuning.startingHouses;
+    this.state = {
+      population: tuning.startingPopulation,
+      food: tuning.startingFood,
+      farms: tuning.startingFarms,
+      houses: tuning.startingHouses,
+      birthsThisYear: 0,
+      deathsThisYear: 0,
+      completedYears: 0,
+      lastHarvestYear: -1,
+      deathsByCause: { starvation: 0, cold: 0, other: 0 },
+      records: [],
+      wolfPop: 4,
+    };
     this.genealogy = new Genealogy(seed);
     this.genealogy.init(tuning.startingPopulation);
     // Settler cart: a small stock of the essentials to seed the economy.
@@ -236,6 +510,28 @@ export class Settlement {
         });
       }
     }
+
+    // Register the built-in behaviour as systems, in tick order. Integration
+    // steps register additional systems via registerSystem(); none of them
+    // edit this file.
+    this.registerSystem(new GenealogyAgeingSystem());
+    this.registerSystem(new FoodSystem());
+    this.registerSystem(new DisastersDaySystem());
+    this.registerSystem(new YearFlushSystem());
+    this.registerSystem(new HarvestSystem());
+    this.registerSystem(new DemographicsSystem());
+    this.registerSystem(new EconomyTickSystem());
+  }
+
+  /**
+   * Register a simulation system. Systems are ticked in registration order and
+   * the registry is append-only, so the nine integration steps can plug in
+   * their own systems without editing this file. `onInit` is invoked once with
+   * the current context when the system is registered.
+   */
+  registerSystem(system: SimSystem): void {
+    this.systems.push(system);
+    system.onInit?.(this.buildContext());
   }
 
   /** Advance the simulation by exactly one game minute. Never skips a tick. */
@@ -243,145 +539,65 @@ export class Settlement {
     this.clock.step();
     const day = Math.floor(this.clock.ticks / TICKS_PER_DAY);
     const dayChanged = day !== this.previousDay;
-    if (dayChanged) {
-      const oldAgeDead = this.genealogy.ageDay();
-      for (const _id of oldAgeDead) {
-        this.population = Math.max(0, this.population - 1);
-        this.deathsThisYear += 1;
-        this.deathsByCause.other += 1;
-      }
-      // Consume the day's food once per game day. A shortfall starves
-      // gradually (consumeDailyFood) instead of collapsing the town in a few
-      // ticks the moment the stock hits zero.
-      this.consumeDailyFood();
-      this.previousDay = day;
-      // Advance the disaster system once per game day and apply its effects.
-      this.advanceDisasters();
-    }
-
-    // When a full year elapses, flush the just-completed year's record.
     const elapsedYear = Math.floor(this.clock.ticks / TICKS_PER_YEAR); // 0-indexed
-    if (elapsedYear > this.completedYears) {
-      this.flushYear(this.completedYears + 1); // 1-indexed record year
-      this.completedYears = elapsedYear;
-      this.birthsThisYear = 0;
-      this.deathsThisYear = 0;
-      this.deathsByCause = { starvation: 0, cold: 0, other: 0 };
+    const yearChanged = elapsedYear > this.state.completedYears;
+
+    const ctx = this.buildContext(dayChanged, yearChanged);
+
+    if (dayChanged) {
+      this.previousDay = day;
+      for (const sys of this.systems) {
+        sys.onDay?.(ctx);
+      }
     }
-
-    this.harvest();
-    this.demographics();
-
-    // Drive the town economy every tick; its daily activity (food/firewood
-    // consumption, spoilage, field growth) runs on day boundaries.
-    this.economy.tick(
-      this.clock.ticks,
-      this.clock.season,
-      this.population,
-      dayChanged,
-    );
-  }
-
-  /**
-   * Consume one day of food for the whole population, run once per game day.
-   *
-   * When the stock cannot cover the day's need, the uncovered person-days are
-   * converted to deaths at a rate of one death per `starvationGraceDays` of
-   * uncovered food. A temporary shortage therefore causes gradual attrition
-   * instead of the old death spiral, where an empty stock killed one villager
-   * per tick until the town was extinct.
-   */
-  private consumeDailyFood(): void {
-    const need = this.population * tuning.foodPerPersonPerDay;
-    if (this.food >= need) {
-      this.food -= need;
-      return;
+    if (yearChanged) {
+      for (const sys of this.systems) {
+        sys.onYear?.(ctx);
+      }
     }
-    // Not enough food for everyone today. shortfallPersonDays is the number of
-    // person-days that went unfed. A villager needs starvationGraceDays of
-    // uncovered food before dying of it.
-    const shortfallPersonDays = (need - this.food) / tuning.foodPerPersonPerDay;
-    this.food = 0;
-    const deaths = Math.ceil(shortfallPersonDays / tuning.starvationGraceDays);
-    const actual = Math.min(deaths, this.population);
-    this.population -= actual;
-    this.deathsThisYear += actual;
-    this.deathsByCause.starvation += actual;
-    for (let i = 0; i < actual; i++) {
-      this.genealogy.recordDeath('starvation');
+    for (const sys of this.systems) {
+      sys.onTick?.(ctx);
     }
   }
-
-  /** Advance the disaster system one game day and apply its effects to the settlement. */
-  private advanceDisasters(): void {
-    if (this.population === 0) {
-      // A collapsed town has no one to be affected; keep the clock ticking.
-      return;
-    }
-    const dayOfYear = this.clock.dayOfYear;
-    const season = this.clock.season;
-
-    // Seasonal temperature with daily noise, clamped to seasonal bounds.
-    const phase = (2 * Math.PI * (dayOfYear - 135)) / 360;
-    const baseTemp = 6 + 12 * Math.cos(phase);
-    let temperature = baseTemp + (this.weatherRng.nextFloat() - 0.5) * 8;
-    // Cold snap: an occasional sharp winter temperature drop (climate data) that
-    // can push the temperature below the cold-disaster threshold.
-    if (season === 3 && this.weatherRng.nextFloat() < simData.climate.coldSnapProbability) {
-      temperature -= simData.climate.coldSnapDrop;
-    }
-    const tMin = [-20, -5, -5, -20][season] ?? -20;
-    const tMax = [24, 34, 34, 24][season] ?? 24;
-    temperature = Math.min(tMax, Math.max(tMin, temperature));
-
-    // Precipitation (mm) with a seasonal chance.
-    const precipChance = [0.4, 0.3, 0.4, 0.5][season] ?? 0;
-    const precipitation =
-      this.weatherRng.nextFloat() < precipChance ? this.weatherRng.nextFloat() * 6 : 0;
-
-    // Wind vector driving fire spread.
-    const wind = {
-      dx: this.weatherRng.nextFloat() * 2 - 1,
-      dy: this.weatherRng.nextFloat() * 2 - 1,
-    };
-
-    const need = this.population * tuning.foodPerPersonPerDay;
-    const malnutrition = need > 0 ? Math.min(1, Math.max(0, (need - this.food) / need)) : 0;
-    const capacity = this.houses * tuning.houseCapacity;
-    const crowding = capacity > 0 ? Math.min(1, this.population / capacity) : 0;
-
-    const inputs = {
+  private buildContext(dayChanged = false, yearChanged = false): SimContext {
+    const self = this;
+    return {
+      clock: this.clock,
       tick: this.clock.ticks,
-      dayOfYear,
-      season,
-      temperature,
-      precipitation,
-      wind,
-      foodStockKg: this.food,
-      population: this.population,
-      herdSize: this.economy.getTotalAnimals(),
-      cropAcres: this.farms,
-      wolfPop: this.wolfPop,
-      hasHealer: this.economy.hasBuilding('herbalist'),
-      hasQuarantine: this.economy.hasBuilding('herbalist'),
-      hasTrader: this.economy.hasBuilding('tradingPost'),
-      hasMigrant: false,
+      dayChanged,
+      yearChanged,
+      rng: this.rng,
+      tuning,
+      state: this.state,
+      genealogy: this.genealogy,
+      economy: this.economy,
+      disasters: this.disasters,
       hasRiver: this.hasRiver,
-      malnutrition,
-      crowding,
+      weatherRng: this.weatherRng,
+      applyKill(count: number, cause: DeathCause = 'health'): void {
+        self.applyKill(count, cause);
+      },
+      recordDisasterEvent(event: DisasterEvent): void {
+        self.disasterEvents.push(event);
+      },
+      applyDisasterEffects(outcome: DisasterOutcome): void {
+        self.applyDisasterEffects(outcome);
+      },
     };
+  }
 
-    const outcome = this.disasters.advanceDay(inputs);
-    this.applyDisasterEffects(outcome);
-    for (const event of outcome.events) {
-      this.disasterEvents.push(event);
-    }
-
-    // Wolf population: breed in warm seasons, thin in winter.
-    if (season === 3) {
-      this.wolfPop = Math.max(0, this.wolfPop - 1);
-    } else if (this.weatherRng.nextFloat() < 0.1) {
-      this.wolfPop = Math.min(30, this.wolfPop + 1);
+  /** Kill `count` villagers, folding disaster deaths into the 'other' cause bucket
+   *  so the deaths-by-cause keys stay stable for the balance report. */
+  private applyKill(
+    count: number,
+    genealogyCause: DeathCause = 'health',
+  ): void {
+    const actual = Math.min(count, this.state.population);
+    this.state.population -= actual;
+    this.state.deathsThisYear += actual;
+    this.state.deathsByCause.other += actual;
+    for (let i = 0; i < actual; i++) {
+      this.genealogy.recordDeath(genealogyCause);
     }
   }
 
@@ -399,15 +615,17 @@ export class Settlement {
       switch (effect.kind) {
         case 'kill':
           if (effect.target === 'villager') {
-            const kills = Math.floor(effect.amount * 0.4) + (this.weatherRng.nextFloat() < (effect.amount * 0.4) % 1 ? 1 : 0);
+            const kills =
+              Math.floor(effect.amount * 0.4) +
+              (this.weatherRng.nextFloat() < (effect.amount * 0.4) % 1 ? 1 : 0);
             this.applyKill(Math.max(0, kills), 'health');
           }
           break;
         case 'foodLoss':
-          this.food = Math.max(0, this.food - effect.amount);
+          this.state.food = Math.max(0, this.state.food - effect.amount);
           break;
         case 'cropLoss':
-          this.food = Math.max(0, this.food - effect.amount * 50);
+          this.state.food = Math.max(0, this.state.food - effect.amount * 50);
           break;
         case 'animalLoss':
           this.economy.removeAnimals(Math.max(0, Math.round(effect.amount)));
@@ -428,96 +646,6 @@ export class Settlement {
     }
   }
 
-  /** Kill `count` villagers, folding disaster deaths into the 'other' cause bucket
-   *  so the deaths-by-cause keys stay stable for the balance report. */
-  private applyKill(
-    count: number,
-    genealogyCause: 'starvation' | 'cold' | 'health' | 'oldAge' | 'infant' = 'health',
-  ): void {
-    const actual = Math.min(count, this.population);
-    this.population -= actual;
-    this.deathsThisYear += actual;
-    this.deathsByCause.other += actual;
-    for (let i = 0; i < actual; i++) {
-      this.genealogy.recordDeath(genealogyCause);
-    }
-  }
-
-  private harvest(): void {
-    if (this.clock.season !== 3 || this.clock.dayOfMonth !== 0) {
-      return;
-    }
-    const year = Math.floor(this.clock.ticks / TICKS_PER_YEAR);
-    if (year === this.lastHarvestYear) {
-      return;
-    }
-    this.lastHarvestYear = year;
-    // Weather makes the yield seed-dependent but deterministic.
-    const yieldFactor = 0.9 + 0.2 * this.rng.nextFloat();
-    this.food += this.farms * tuning.farmYieldPerYear * yieldFactor;
-  }
-
-  private demographics(): void {
-    const winter = this.clock.season === 3;
-    const pop = this.population;
-    if (pop === 0) {
-      return;
-    }
-    const housingCapacity = this.houses * tuning.houseCapacity;
-
-    // Births: need food on hand and a free home for the child.
-    if (
-      this.food > tuning.birthMinFood &&
-      this.population < housingCapacity &&
-      this.rng.nextFloat() < tuning.birthChancePerTick * pop
-    ) {
-      this.population += 1;
-      this.birthsThisYear += 1;
-      this.genealogy.recordBirth(this.clock.ticks);
-    }
-
-    // Background deaths.
-    if (this.rng.nextFloat() < tuning.deathChancePerTick * pop) {
-      this.population = Math.max(0, this.population - 1);
-      this.deathsThisYear += 1;
-      this.deathsByCause.other += 1;
-      this.genealogy.recordDeath('other');
-    }
-    // Winter cold deaths.
-    if (winter && this.rng.nextFloat() < tuning.winterDeathChancePerTick * pop) {
-      this.population = Math.max(0, this.population - 1);
-      this.deathsThisYear += 1;
-      this.deathsByCause.cold += 1;
-      this.genealogy.recordDeath('cold');
-    }
-  }
-
-  private flushYear(recordYear: number): void {
-    this.records.push({
-      year: recordYear,
-      population: this.population,
-      births: this.birthsThisYear,
-      deaths: this.deathsThisYear,
-      food: Math.max(0, this.food),
-      deathsByCause: { ...this.deathsByCause },
-    });
-  }
-
-  /** Current snapshot: clock state plus all completed yearly records. */
-  snapshot(): SettlementSnapshot {
-    return {
-      clock: {
-        ticks: this.clock.ticks,
-        year: this.clock.year,
-        month: this.clock.month,
-        dayOfMonth: this.clock.dayOfMonth,
-        timeOfDay: this.clock.timeOfDay,
-        season: this.clock.season,
-      },
-      records: [...this.records],
-    };
-  }
-
   /** Game minutes elapsed since the world started. */
   getTickCount(): number {
     return this.clock.ticks;
@@ -532,16 +660,18 @@ export class Settlement {
       dayOfMonth: this.clock.dayOfMonth,
       timeOfDay: this.clock.timeOfDay,
       season: this.clock.season,
-      population: this.population,
-      food: this.food,
-      farms: this.farms,
-      houses: this.houses,
-      birthsThisYear: this.birthsThisYear,
-      deathsThisYear: this.deathsThisYear,
-      completedYears: this.completedYears,
-      lastHarvestYear: this.lastHarvestYear,
-      records: [...this.records],
+      population: this.state.population,
+      wolfPop: this.state.wolfPop,
+      food: this.state.food,
+      farms: this.state.farms,
+      houses: this.state.houses,
+      birthsThisYear: this.state.birthsThisYear,
+      deathsThisYear: this.state.deathsThisYear,
+      completedYears: this.state.completedYears,
+      lastHarvestYear: this.state.lastHarvestYear,
+      records: [...this.state.records],
       rng: this.rng.getState(),
+      weatherRng: this.weatherRng.getState(),
       genealogy: this.genealogy.getState(),
       economy: this.economy.getState(),
       disasters: this.disasters.getState(),
@@ -573,6 +703,16 @@ export class Settlement {
     ) {
       throw new RangeError(
         `settlement.setState: population must be a non-negative integer, got ${safeString(population)}`,
+      );
+    }
+    const wolfPop = readNumberField(state, 'wolfPop');
+    if (
+      !Number.isFinite(wolfPop) ||
+      wolfPop < 0 ||
+      Math.floor(wolfPop) !== wolfPop
+    ) {
+      throw new RangeError(
+        `settlement.setState: wolfPop must be a non-negative integer, got ${safeString(wolfPop)}`,
       );
     }
 
@@ -749,10 +889,22 @@ export class Settlement {
         `settlement.setState: genealogy has ${genealogy.getLiving().length} living villagers but population is ${population}`,
       );
     }
+    // Validate the rng streams before touching any sub-system: a corrupt
+    // weatherRng (or rng) must reject the whole restore without leaving
+    // disasters/economy/rng half-mutated. Reads and validation happen before
+    // any mutation. validateState reads the hostile vector defensively and
+    // reports RangeError, never a raw Error, and returns a fresh validated
+    // vector so the caller never re-reads the hostile input.
+    const rngState = Xoshiro128StarStar.validateState(
+      readStateField(state, 'rng') as [number, number, number, number],
+    );
+    const weatherRngState = Xoshiro128StarStar.validateState(
+      readStateField(state, 'weatherRng') as [number, number, number, number],
+    );
+
     // Restore the disasters state before the economy so a rejected disasters
     // restore (e.g. an out-of-bounds burning index) leaves the economy — and
-    // the rest of the world — untouched. Reads and validation happen before
-    // any mutation.
+    // the rest of the world — untouched.
     const disastersValue = readStateField(state, 'disasters');
     if (typeof disastersValue !== 'object' || disastersValue === null) {
       throw new RangeError('settlement.setState: disasters state is unreadable');
@@ -771,7 +923,8 @@ export class Settlement {
       this.economy.setState(economyState);
     }
 
-    this.rng.setState(readStateField(state, 'rng') as [number, number, number, number]);
+    this.rng.setState(rngState);
+    this.weatherRng.setState(weatherRngState);
     this.clock.ticks = ticks;
     // The day block (ageing + daily food consumption) ran at the first tick of
     // the current day, so at end of tick T that day is already processed.
@@ -780,45 +933,61 @@ export class Settlement {
     // spurious old-age or starvation deaths occur. A state saved at tick 0 has
     // processed no day yet, so -1 is correct there.
     this.previousDay = ticks === 0 ? -1 : Math.floor(ticks / TICKS_PER_DAY);
-    this.population = population;
-    this.food = food;
-    this.farms = farms;
-    this.houses = houses;
-    this.birthsThisYear = birthsThisYear;
-    this.deathsThisYear = deathsThisYear;
-    this.completedYears = completedYears;
-    this.lastHarvestYear = lastHarvestYear;
-    this.records.length = 0;
-    this.records.push(...records);
+    this.state.population = population;
+    this.state.wolfPop = wolfPop;
+    this.state.food = food;
+    this.state.farms = farms;
+    this.state.houses = houses;
+    this.state.birthsThisYear = birthsThisYear;
+    this.state.deathsThisYear = deathsThisYear;
+    this.state.completedYears = completedYears;
+    this.state.lastHarvestYear = lastHarvestYear;
+    this.state.records.length = 0;
+    this.state.records.push(...records);
     this.genealogy.setState(readStateField(state, 'genealogy') as unknown[]);
   }
 
+  /** Current snapshot: clock state plus all completed yearly records. */
+  snapshot(): SettlementSnapshot {
+    return {
+      clock: {
+        ticks: this.clock.ticks,
+        year: this.clock.year,
+        month: this.clock.month,
+        dayOfMonth: this.clock.dayOfMonth,
+        timeOfDay: this.clock.timeOfDay,
+        season: this.clock.season,
+      },
+      records: [...this.state.records],
+    };
+  }
+
   getPopulation(): number {
-    return this.population;
+    return this.state.population;
   }
 
   getFood(): number {
-    return this.food;
+    return this.state.food;
   }
 
   /** Active fields; each produces farmYieldPerYear food per year. */
   getFarms(): number {
-    return this.farms;
+    return this.state.farms;
   }
 
   /** Houses built; each provides houseCapacity housing slots. */
   getHouses(): number {
-    return this.houses;
+    return this.state.houses;
   }
 
   /** Total housing slots (houses * houseCapacity). */
   getHousingCapacity(): number {
-    return this.houses * tuning.houseCapacity;
+    return this.state.houses * tuning.houseCapacity;
   }
 
   /** Deaths this year, by cause (starvation | cold | other). Reset at each year boundary. */
   getDeathsByCause(): Readonly<{ starvation: number; cold: number; other: number }> {
-    return { ...this.deathsByCause };
+    return { ...this.state.deathsByCause };
   }
 
   /**
@@ -827,10 +996,10 @@ export class Settlement {
    * is the current capacity versus occupied population.
    */
   getBoardKnowledge(): TownBoardKnowledge {
-    const population = this.population;
-    const food = this.food;
+    const population = this.state.population;
+    const food = this.state.food;
     const consumptionPerMonth = population * tuning.foodPerPersonPerDay * 30;
-    const productionPerMonth = (this.farms * tuning.farmYieldPerYear) / 12;
+    const productionPerMonth = (this.state.farms * tuning.farmYieldPerYear) / 12;
     const stocks = new Map<string, number>([['food', food]]);
     for (const [id, qty] of this.economy.getStocks()) {
       stocks.set(id, qty);
@@ -859,7 +1028,7 @@ export class Settlement {
       stocks,
       consumptionPerMonth: fullConsumption,
       productionPerMonth: fullProduction,
-      housingCapacity: this.houses * tuning.houseCapacity,
+      housingCapacity: this.state.houses * tuning.houseCapacity,
       housingOccupied: population,
     };
   }
@@ -870,11 +1039,11 @@ export class Settlement {
    */
   applyProject(projectId: string): boolean {
     if (projectId === 'expand-farming') {
-      this.farms += 1;
+      this.state.farms += 1;
       return true;
     }
     if (projectId === 'build-house') {
-      this.houses += 1;
+      this.state.houses += 1;
       return true;
     }
     return false;
