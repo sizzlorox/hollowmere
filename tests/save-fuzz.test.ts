@@ -32,16 +32,7 @@ function validSaveBytes(): Uint8Array {
         firstFrost: null,
         rng: [1, 0, 0, 0],
       },
-      ecology: {
-        dayOfYear: 0,
-        year: 0,
-        treeStage: [],
-        animalPop: [0, 0, 0, 0],
-        fishStock: [],
-        waterTileIndices: [],
-        rng: [1, 0, 0, 0],
-        records: [],
-      },
+      ecology: state.ecology,
       worldSeed: 3,
     }), 'utf8')),
   );

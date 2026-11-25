@@ -634,6 +634,11 @@ export class Ecology {
     if (!Array.isArray(treeStageValue)) {
       throw new TypeError('ecology.setState: treeStage must be an array');
     }
+    if (treeStageValue.length !== this.tiles.length) {
+      throw new RangeError(
+        `ecology.setState: treeStage must have exactly one entry per world tile (${this.tiles.length}), got ${treeStageValue.length}`,
+      );
+    }
     const treeStage = new Int8Array(treeStageValue.length);
     for (let i = 0; i < treeStageValue.length; i++) {
       const v = treeStageValue[i];
@@ -655,10 +660,16 @@ export class Ecology {
       );
     }
     const animalPop: number[] = [];
+    const animalCaps = getTuningAnimal().capBySpecies ?? [1200, 300, 150, 50];
     for (let s = 0; s < SPECIES_COUNT; s++) {
       const v = animalPopValue[s];
       if (typeof v !== 'number' || !Number.isFinite(v) || Math.floor(v) !== v || v < 0) {
         throw new RangeError(`ecology.setState: animalPop[${s}] must be a non-negative integer`);
+      }
+      if (v > animalCaps[s]) {
+        throw new RangeError(
+          `ecology.setState: animalPop[${s}] must not exceed carrying capacity ${animalCaps[s]}, got ${v}`,
+        );
       }
       animalPop[s] = v;
     }
@@ -686,7 +697,18 @@ export class Ecology {
       if (typeof v !== 'number' || !Number.isFinite(v) || Math.floor(v) !== v || v < 0) {
         throw new RangeError(`ecology.setState: waterTileIndices[${i}] must be a non-negative integer`);
       }
+      if (v >= this.tiles.length) {
+        throw new RangeError(
+          `ecology.setState: waterTileIndices[${i}] must be a tile index below ${this.tiles.length}, got ${v}`,
+        );
+      }
       waterTileIndices[i] = v;
+    }
+
+    if (fishStock.length !== waterTileIndices.length) {
+      throw new RangeError(
+        `ecology.setState: fishStock must have exactly one entry per water tile (${waterTileIndices.length}), got ${fishStock.length}`,
+      );
     }
 
     const recordsValue = state.records;

@@ -11,6 +11,7 @@ import { TICKS_PER_YEAR } from '../src/sim/config.js';
 import type { EcologyYearlyRecord, EcologyState } from '../src/sim/ecology.js';
 import { Ecology } from '../src/sim/ecology.js';
 import type { ClimateSnapshot } from '../src/sim/climate.js';
+import { generateWorld } from '../src/sim/worldgen.js';
 const YEARS = 20;
 const TICKS = YEARS * TICKS_PER_YEAR;
 
@@ -232,5 +233,54 @@ describe('ecology.setState: rejects invalid state', () => {
     const state = { ...base, rng: hostileRng, dayOfYear: nextDay } as unknown as EcologyState;
     expect(() => eco.setState(state)).not.toThrow();
     expect(eco.getState()).toEqual({ ...base, rng: [1, 2, 3, 4], dayOfYear: nextDay });
+  });
+
+  it('requires treeStage to cover every world tile', () => {
+    const eco = advancedEcology();
+    const base = eco.getState();
+    const size = base.treeStage.length;
+    expect(() => eco.setState({ ...base, treeStage: base.treeStage.slice(0, size - 1) } as unknown as EcologyState)).toThrow(RangeError);
+    expect(() => eco.setState({ ...base, treeStage: [...base.treeStage, -1] } as unknown as EcologyState)).toThrow(RangeError);
+    expect(eco.getState()).toEqual(base);
+  });
+
+  it('bounds animal populations by carrying capacity', () => {
+    const eco = advancedEcology();
+    const base = eco.getState();
+    const overCap = { ...base, animalPop: [...base.animalPop] } as unknown as EcologyState;
+    overCap.animalPop[0] = 1201; // rabbit: cap is 1200 (data/sim.json)
+    expect(() => eco.setState(overCap)).toThrow(RangeError);
+    // An absurd population is rejected instead of running an O(pop) breeding loop.
+    expect(() => eco.setState({ ...base, animalPop: [1_000_000_000, 0, 0, 0] } as unknown as EcologyState)).toThrow(RangeError);
+    expect(eco.getState()).toEqual(base);
+  });
+
+  it('requires fishStock to match waterTileIndices one-to-one', () => {
+    const eco = advancedEcology();
+    const base = eco.getState();
+    expect(() => eco.setState({ ...base, fishStock: base.fishStock.slice(0, base.fishStock.length - 1) } as unknown as EcologyState)).toThrow(RangeError);
+    expect(eco.getState()).toEqual(base);
+  });
+
+  it('requires waterTileIndices to reference existing tiles', () => {
+    const eco = advancedEcology();
+    const base = eco.getState();
+    expect(() => eco.setState({ ...base, waterTileIndices: [...base.waterTileIndices, base.treeStage.length] } as unknown as EcologyState)).toThrow(RangeError);
+    expect(eco.getState()).toEqual(base);
+  });
+
+  it('keeps the simulation identical after a valid restore', () => {
+    const ref = new Ecology(3, generateWorld(3));
+    const eco = new Ecology(3, generateWorld(3));
+    for (let d = 0; d < 400; d++) {
+      ref.advanceDay(snap);
+      eco.advanceDay(snap);
+    }
+    eco.setState(ref.getState());
+    for (let d = 0; d < 120; d++) {
+      ref.advanceDay(snap);
+      eco.advanceDay(snap);
+    }
+    expect(eco.getState()).toEqual(ref.getState());
   });
 });
