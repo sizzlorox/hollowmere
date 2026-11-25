@@ -45,6 +45,55 @@ export interface SimEcology {
     winterDepletion: number;
   };
 };
+export interface SimNeeds {
+  decayPerDay: {
+    hunger: number;
+    thirst: number;
+    warmth: number;
+    rest: number;
+    social: number;
+    safety: number;
+    purpose: number;
+    mood: number;
+  };
+  critical: {
+    hunger: number;
+    thirst: number;
+    warmth: number;
+    rest: number;
+    social: number;
+    safety: number;
+    purpose: number;
+    mood: number;
+  };
+  healthDamagePerDay: number;
+  restRestorePerDay: number;
+  thirstRestorePerDay: number;
+  hungerRestorePerDay: number;
+  warmth: {
+    comfortTemperature: number;
+    coldDecayPerDegreePerDay: number;
+    shelterBonusTemperature: number;
+    firewoodBonusTemperature: number;
+    clothingProtection: number;
+    recoveryPerDay: number;
+  };
+  food: {
+    groups: string[];
+    varietyDecayPerDay: number;
+    varietyRestorePerDay: number;
+    minVarietyForHealth: number;
+  };
+  death: {
+    maxAgeYears: number;
+  };
+}
+
+export interface SimVillager {
+  weightLimitKg: number;
+  startingAgeMinYears: number;
+  startingAgeMaxYears: number;
+}
 
 declare const simData: {
   calendar: SimCalendar;
@@ -87,5 +136,7 @@ declare const simData: {
       winterDepletion: number;
     };
   };
+  needs: SimNeeds;
+  villager: SimVillager;
 };
 export default simData;

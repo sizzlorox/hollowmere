@@ -54,5 +54,53 @@
       "carryingCapacity": 1.0,
       "winterDepletion": 0.001
     }
+  },
+  "needs": {
+    "decayPerDay": {
+      "hunger": 0.5,
+      "thirst": 0.4,
+      "warmth": 0.3,
+      "rest": 0.35,
+      "social": 0.2,
+      "safety": 0.1,
+      "purpose": 0.15,
+      "mood": 0.2
+    },
+    "critical": {
+      "hunger": 0.2,
+      "thirst": 0.15,
+      "warmth": 0.2,
+      "rest": 0.15,
+      "social": 0.1,
+      "safety": 0.1,
+      "purpose": 0.1,
+      "mood": 0.1
+    },
+    "healthDamagePerDay": 0.5,
+    "restRestorePerDay": 0.8,
+    "thirstRestorePerDay": 0.6,
+    "hungerRestorePerDay": 1.0,
+    "warmth": {
+      "comfortTemperature": 10,
+      "coldDecayPerDegreePerDay": 0.1,
+      "shelterBonusTemperature": 6,
+      "firewoodBonusTemperature": 8,
+      "clothingProtection": 0.8,
+      "recoveryPerDay": 0.2
+    },
+    "food": {
+      "groups": ["grain", "vegetable", "fruit", "meat", "fish", "dairyEggs", "foraged"],
+      "varietyDecayPerDay": 0.25,
+      "varietyRestorePerDay": 0.3,
+      "minVarietyForHealth": 0.5
+    },
+    "death": {
+      "maxAgeYears": 80
+    }
+  },
+  "villager": {
+    "weightLimitKg": 15,
+    "startingAgeMinYears": 18,
+    "startingAgeMaxYears": 35
   }
 }
