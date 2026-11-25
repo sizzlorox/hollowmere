@@ -124,7 +124,7 @@ describe('economy: boundedness (no resource sits at zero or unbounded)', () => {
     econ.addBuilding('bakery');
     let maxFood = 0;
     for (let t = 0; t < 3 * TICKS_PER_YEAR; t++) {
-      const summary = econ.tick(t, t % 4, 8, t % TICKS_PER_DAY === 0);
+      econ.tick(t, t % 4, 8, t % TICKS_PER_DAY === 0);
       maxFood = Math.max(maxFood, econ.getStock('grain') + econ.getStock('bread'));
     }
     // Food should not grow without bound (consumption balances production) and
@@ -329,5 +329,28 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
     expect(econ.getReputation()).toBe(1);
     econ.adjustReputation(Infinity);
     expect(econ.getReputation()).toBe(1);
+  });
+
+  it.each([
+    ['stocks', 5],
+    ['stocks', 'x'],
+    ['buildingCounts', 5],
+    ['recipeProgress', 5],
+    ['exercisedChains', 5],
+    ['fields', 'foo'],
+    ['pastures', 'foo'],
+  ])('rejects a non-array state field %s', (key: string, bad: unknown) => {
+    const state = freshState();
+    (state as unknown as Record<string, unknown>)[key] = bad;
+    expect(() => restore(state)).toThrow(RangeError);
+  });
+
+  it('a rejected restore leaves the economy completely untouched (non-array field)', () => {
+    const clone = new EconomySystem(7, new Map([['log', 50]]));
+    const state = freshState();
+    state.stocks = 5 as unknown as EconomyState['stocks'];
+    expect(() => clone.setState(state)).toThrow(RangeError);
+    expect(clone.getStock('log')).toBe(50);
+    expect(clone.getStock('grain')).toBe(0);
   });
 });

@@ -141,6 +141,28 @@ function buildRecipes(): Map<string, Recipe> {
 }
 
 const RECIPES = buildRecipes();
+/** Stringify `value` for an error message without ever throwing itself. */
+function safeString(value: unknown): string {
+  try {
+    return String(value);
+  } catch {
+    return `<${typeof value}>`;
+  }
+}
+
+/**
+ * Coerce one serialisable state list field. Absent (null/undefined) means
+ * empty; anything else must be an array, otherwise the restore is rejected
+ * as RangeError instead of escaping as a raw TypeError.
+ */
+function readStateList<T>(value: unknown, name: string): T[] {
+   if (value === null || value === undefined) return [];
+   if (!Array.isArray(value)) {
+     throw new RangeError(`economy.setState: ${name} must be an array, got ${safeString(value)}`);
+   }
+  return value as T[];
+ }
+
 
 
 /**
@@ -790,7 +812,7 @@ export class EconomySystem {
     // Parse and validate everything before mutating, so a rejected restore
     // leaves the economy completely untouched.
     const stocks = new Map<string, number>();
-    for (const [id, qty] of state.stocks ?? []) {
+    for (const [id, qty] of readStateList<[string, unknown]>(state.stocks, 'stocks')) {
       if (typeof id !== 'string' || typeof qty !== 'number' || !Number.isFinite(qty) || qty < 0) {
         throw new RangeError(`economy.setState: invalid stock ${JSON.stringify([id, qty])}`);
       }
@@ -801,16 +823,16 @@ export class EconomySystem {
     }
 
     const buildingCounts = new Map<string, number>();
-    for (const [id, n] of state.buildingCounts ?? []) {
-      if (typeof id !== 'string' || !Number.isFinite(n) || n < 0) {
+    for (const [id, n] of readStateList<[string, unknown]>(state.buildingCounts, 'buildingCounts')) {
+      if (typeof id !== 'string' || typeof n !== 'number' || !Number.isFinite(n) || n < 0) {
         throw new RangeError(`economy.setState: invalid building count ${JSON.stringify([id, n])}`);
       }
       if (n > 0) buildingCounts.set(id, n);
     }
 
     const recipeProgress = new Map<string, number>();
-    for (const [id, p] of state.recipeProgress ?? []) {
-      if (typeof id !== 'string' || !Number.isFinite(p) || p < 0) {
+    for (const [id, p] of readStateList<[string, unknown]>(state.recipeProgress, 'recipeProgress')) {
+      if (typeof id !== 'string' || typeof p !== 'number' || !Number.isFinite(p) || p < 0) {
         throw new RangeError(`economy.setState: invalid recipe progress ${JSON.stringify([id, p])}`);
       }
       if (!this.recipes.has(id)) {
@@ -820,79 +842,80 @@ export class EconomySystem {
     }
 
     const fields: FieldState[] = [];
-    if (Array.isArray(state.fields)) {
-      for (const f of state.fields) {
-        if (!f || typeof f !== 'object') {
-          throw new RangeError(`economy.setState: invalid field ${JSON.stringify(f)}`);
-        }
-        if (f.crop !== null && typeof f.crop !== 'string') {
-          throw new RangeError(`economy.setState: invalid field crop ${JSON.stringify(f.crop)}`);
-        }
-        if (f.crop !== null && !ITEM_TYPES.has(f.crop)) {
-          throw new RangeError(`economy.setState: unknown field crop ${JSON.stringify(f.crop)}`);
-        }
-        if (typeof f.growth !== 'number' || !Number.isFinite(f.growth) || f.growth < 0 || f.growth > 1) {
-          throw new RangeError(`economy.setState: invalid field growth ${JSON.stringify(f.growth)}`);
-        }
-        if (
-          typeof f.fertility !== 'number' ||
-          !Number.isFinite(f.fertility) ||
-          f.fertility < 0 ||
-          f.fertility > 1
-        ) {
-          throw new RangeError(`economy.setState: invalid field fertility ${JSON.stringify(f.fertility)}`);
-        }
-        if (
-          f.plantedDay !== null &&
-          (typeof f.plantedDay !== 'number' || !Number.isFinite(f.plantedDay) || f.plantedDay < 0)
-        ) {
-          throw new RangeError(`economy.setState: invalid field plantedDay ${JSON.stringify(f.plantedDay)}`);
-        }
-        fields.push({
-          crop: f.crop,
-          growth: f.growth,
-          fertility: f.fertility,
-          plantedDay: f.plantedDay,
-        });
+    if (!Array.isArray(state.fields)) {
+      throw new RangeError(
+        `economy.setState: fields must be an array, got ${safeString(state.fields)}`,
+      );
+    }
+    for (const f of state.fields) {
+      if (!f || typeof f !== 'object') {
+        throw new RangeError(`economy.setState: invalid field ${JSON.stringify(f)}`);
       }
+      if (f.crop !== null && typeof f.crop !== 'string') {
+        throw new RangeError(`economy.setState: invalid field crop ${JSON.stringify(f.crop)}`);
+      }
+      if (f.crop !== null && !ITEM_TYPES.has(f.crop)) {
+        throw new RangeError(`economy.setState: unknown field crop ${JSON.stringify(f.crop)}`);
+      }
+      if (typeof f.growth !== 'number' || !Number.isFinite(f.growth) || f.growth < 0 || f.growth > 1) {
+        throw new RangeError(`economy.setState: invalid field growth ${JSON.stringify(f.growth)}`);
+      }
+      if (
+        typeof f.fertility !== 'number' ||
+        !Number.isFinite(f.fertility) ||
+        f.fertility < 0 ||
+        f.fertility > 1
+      ) {
+        throw new RangeError(`economy.setState: invalid field fertility ${JSON.stringify(f.fertility)}`);
+      }
+      if (
+        f.plantedDay !== null &&
+        (typeof f.plantedDay !== 'number' || !Number.isFinite(f.plantedDay) || f.plantedDay < 0)
+      ) {
+        throw new RangeError(`economy.setState: invalid field plantedDay ${JSON.stringify(f.plantedDay)}`);
+      }
+      fields.push({
+        crop: f.crop,
+        growth: f.growth,
+        fertility: f.fertility,
+        plantedDay: f.plantedDay,
+      });
     }
 
     const pastures: PastureState[] = [];
-    if (Array.isArray(state.pastures)) {
-      for (const p of state.pastures) {
-        if (!p || typeof p !== 'object') {
-          throw new RangeError(`economy.setState: invalid pasture ${JSON.stringify(p)}`);
-        }
-        const animals = new Map<string, number>();
-        const rawAnimals = p.animals;
-        if (rawAnimals != null && typeof rawAnimals === 'object') {
-          for (const [id, count] of rawAnimals as Iterable<[string, unknown]>) {
-            if (
-              typeof id !== 'string' ||
-              typeof count !== 'number' ||
-              !Number.isFinite(count) ||
-              count < 0 ||
-              !Number.isInteger(count)
-            ) {
-              throw new RangeError(`economy.setState: invalid animal count ${JSON.stringify([id, count])}`);
-            }
-            const species = livestockData.species.find((s) => s.id === id);
-            if (!species) {
-              throw new RangeError(`economy.setState: unknown pasture species ${JSON.stringify(id)}`);
-            }
-            animals.set(id, count);
-          }
-        }
-        if (
-          p.lastBreedSeason !== null &&
-          (typeof p.lastBreedSeason !== 'number' ||
-            !Number.isFinite(p.lastBreedSeason) ||
-            p.lastBreedSeason < 0)
-        ) {
-          throw new RangeError(`economy.setState: invalid pasture lastBreedSeason ${JSON.stringify(p.lastBreedSeason)}`);
-        }
-        pastures.push({ animals, lastBreedSeason: p.lastBreedSeason });
+    for (const p of readStateList<PastureState>(state.pastures, 'pastures')) {
+      if (!p || typeof p !== 'object') {
+        throw new RangeError(`economy.setState: invalid pasture ${JSON.stringify(p)}`);
       }
+      const animals = new Map<string, number>();
+      const rawAnimals = p.animals;
+      if (rawAnimals != null && typeof rawAnimals === 'object') {
+        for (const [id, count] of rawAnimals as Iterable<[string, unknown]>) {
+          if (
+            typeof id !== 'string' ||
+            typeof count !== 'number' ||
+            !Number.isFinite(count) ||
+            count < 0 ||
+            !Number.isInteger(count)
+          ) {
+            throw new RangeError(`economy.setState: invalid animal count ${JSON.stringify([id, count])}`);
+          }
+          const species = livestockData.species.find((s) => s.id === id);
+          if (!species) {
+            throw new RangeError(`economy.setState: unknown pasture species ${JSON.stringify(id)}`);
+          }
+          animals.set(id, count);
+        }
+      }
+      if (
+        p.lastBreedSeason !== null &&
+        (typeof p.lastBreedSeason !== 'number' ||
+          !Number.isFinite(p.lastBreedSeason) ||
+          p.lastBreedSeason < 0)
+      ) {
+        throw new RangeError(`economy.setState: invalid pasture lastBreedSeason ${JSON.stringify(p.lastBreedSeason)}`);
+      }
+      pastures.push({ animals, lastBreedSeason: p.lastBreedSeason });
     }
 
     const forestLogsKg = this.validatedNaturalSourceStock(state.forestLogsKg, 'forestLogsKg');
@@ -904,7 +927,7 @@ export class EconomySystem {
       state.reputation === undefined ? 1 : this.validatedReputation(state.reputation);
 
     const exercisedChains = new Set<string>();
-    for (const c of state.exercisedChains ?? []) {
+    for (const c of readStateList<string>(state.exercisedChains, 'exercisedChains')) {
       if (typeof c !== 'string') {
         throw new RangeError(`economy.setState: invalid exercised chain ${JSON.stringify(c)}`);
       }
