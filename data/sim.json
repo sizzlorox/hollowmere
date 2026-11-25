@@ -332,6 +332,7 @@
     "disease": {
       "arrivalTraderPerYear": 0.3,
       "arrivalMigrantPerYear": 0.2,
+      "arrivalBackgroundPerDay": 0.0002,
       "beta": 0.18,
       "gamma": 0.06,
       "malnutritionMultiplier": 1.5,
@@ -348,9 +349,9 @@
       "cropDamageChance": 0.25
     },
     "flood": { "floodChancePerDay": 0.01, "riverOverflowRainMm": 4 },
-    "wolf": { "attackChancePerDay": 0.006, "wolfPopThreshold": 8 },
+    "wolf": { "attackChancePerDay": 0.001, "wolfPopThreshold": 8 },
     "blight": { "blightChancePerDay": 0.006, "cropLossFraction": 0.5 },
     "livestock": { "diseaseChancePerDay": 0.006, "herdLossFraction": 0.35 },
-    "accident": { "accidentChancePerDay": 0.002 }
+    "accident": { "accidentChancePerDay": 0.0005 }
   }
 }

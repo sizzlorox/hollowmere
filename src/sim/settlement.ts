@@ -16,6 +16,8 @@ import { Genealogy } from './genealogy.js';
 import { EconomySystem } from './economy.js';
 import type { TownBoardKnowledge } from './council.js';
 import type { EconomyState } from './economy.js';
+import { Disasters, type DisasterEvent } from './disasters.js';
+import type { DisasterOutcome } from './disasters.js';
 import simData from '../../data/sim.json';
 
 export interface SettlementRecord {
@@ -59,6 +61,18 @@ export interface WorldState {
   genealogy: unknown[];
   /** The town economy: stocks, buildings, fields, pastures and RNG. */
   economy: EconomyState;
+  /** Disaster system state (fire, disease, famine, cold, storms, wildlife). */
+  disasters: {
+    rng: [number, number, number, number];
+    burning: [number, number][];
+    burnt: number[];
+    susceptible: number;
+    infected: number;
+    recovered: number;
+    diseaseActive: boolean;
+    famineActive: boolean;
+    coldActive: boolean;
+  };
 }
 
 interface SettlementTuning {
@@ -155,6 +169,18 @@ export class Settlement {
   private readonly records: SettlementRecord[] = [];
   /** The town economy: production chains, stocks, agriculture, livestock, trade. */
   private readonly economy: EconomySystem;
+  /** The disaster system: fire, disease, famine, cold, storms, wildlife. */
+  private readonly disasters: Disasters;
+  /** Cumulative disaster census: one entry per naturally-occurring disaster event. */
+  private readonly disasterEvents: DisasterEvent[] = [];
+  /** Wolf population, driven by season and prey (used by the wolf disaster). */
+  private wolfPop = 4;
+  /** Whether this world has a river (flood risk). Fixed at worldgen from the seed. */
+  private readonly hasRiver: boolean;
+  /** Dedicated weather stream for disaster inputs (temperature noise, precipitation,
+   *  wind). Kept separate from the main sim rng so disaster draws do not perturb
+   *  births, deaths or harvests. */
+  private readonly weatherRng: Xoshiro128StarStar;
 
   constructor(seed: number) {
     if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
@@ -183,13 +209,38 @@ export class Settlement {
       ['clothing', 8],
     ]);
     this.economy = new EconomySystem(seed, cart);
+    // Seed a small pasture so the livestock and wolf disasters have a natural
+    // herd to act upon. The economy manages breeding, winter fodder and products
+    // from here on; nothing about this is scripted.
+    this.economy.addPasture();
+    this.economy.addAnimals('chicken', 6);
+    // Disaster geography: a small fixed grid representing the town layout.
+    // Wooden structures are flammable so fire can ignite and spread naturally;
+    // the well lets bucket lines extinguish flames. The river flag enables
+    // flood risk on seeded worlds.
+    this.hasRiver = this.rng.nextBoolean(0.4);
+    this.weatherRng = new Xoshiro128StarStar((seed * 2654435761) | 0);
+    const dWidth = 12;
+    const dHeight = 12;
+    this.disasters = new Disasters(seed, dWidth, dHeight);
+    const wellIndex = 6 * dWidth + 6; // (6, 6)
+    for (let y = 0; y < dHeight; y++) {
+      for (let x = 0; x < dWidth; x++) {
+        const index = y * dWidth + x;
+        const wooden = x >= 4 && x <= 7 && y >= 4 && y <= 7; // central town cluster
+        this.disasters.configureTile(index, x, y, {
+          flammable: wooden,
+          material: wooden ? 'wood' : 'stone',
+          hasWell: index === wellIndex,
+          hasBuilding: wooden,
+        });
+      }
+    }
   }
 
   /** Advance the simulation by exactly one game minute. Never skips a tick. */
   tick(): void {
     this.clock.step();
-
-    // Advance genealogy once per game day; old-age deaths reduce the population.
     const day = Math.floor(this.clock.ticks / TICKS_PER_DAY);
     const dayChanged = day !== this.previousDay;
     if (dayChanged) {
@@ -204,6 +255,8 @@ export class Settlement {
       // ticks the moment the stock hits zero.
       this.consumeDailyFood();
       this.previousDay = day;
+      // Advance the disaster system once per game day and apply its effects.
+      this.advanceDisasters();
     }
 
     // When a full year elapses, flush the just-completed year's record.
@@ -228,7 +281,6 @@ export class Settlement {
       dayChanged,
     );
   }
-
 
   /**
    * Consume one day of food for the whole population, run once per game day.
@@ -259,6 +311,138 @@ export class Settlement {
       this.genealogy.recordDeath('starvation');
     }
   }
+
+  /** Advance the disaster system one game day and apply its effects to the settlement. */
+  private advanceDisasters(): void {
+    if (this.population === 0) {
+      // A collapsed town has no one to be affected; keep the clock ticking.
+      return;
+    }
+    const dayOfYear = this.clock.dayOfYear;
+    const season = this.clock.season;
+
+    // Seasonal temperature with daily noise, clamped to seasonal bounds.
+    const phase = (2 * Math.PI * (dayOfYear - 135)) / 360;
+    const baseTemp = 6 + 12 * Math.cos(phase);
+    let temperature = baseTemp + (this.weatherRng.nextFloat() - 0.5) * 8;
+    // Cold snap: an occasional sharp winter temperature drop (climate data) that
+    // can push the temperature below the cold-disaster threshold.
+    if (season === 3 && this.weatherRng.nextFloat() < simData.climate.coldSnapProbability) {
+      temperature -= simData.climate.coldSnapDrop;
+    }
+    const tMin = [-20, -5, -5, -20][season] ?? -20;
+    const tMax = [24, 34, 34, 24][season] ?? 24;
+    temperature = Math.min(tMax, Math.max(tMin, temperature));
+
+    // Precipitation (mm) with a seasonal chance.
+    const precipChance = [0.4, 0.3, 0.4, 0.5][season] ?? 0;
+    const precipitation =
+      this.weatherRng.nextFloat() < precipChance ? this.weatherRng.nextFloat() * 6 : 0;
+
+    // Wind vector driving fire spread.
+    const wind = {
+      dx: this.weatherRng.nextFloat() * 2 - 1,
+      dy: this.weatherRng.nextFloat() * 2 - 1,
+    };
+
+    const need = this.population * tuning.foodPerPersonPerDay;
+    const malnutrition = need > 0 ? Math.min(1, Math.max(0, (need - this.food) / need)) : 0;
+    const capacity = this.houses * tuning.houseCapacity;
+    const crowding = capacity > 0 ? Math.min(1, this.population / capacity) : 0;
+
+    const inputs = {
+      tick: this.clock.ticks,
+      dayOfYear,
+      season,
+      temperature,
+      precipitation,
+      wind,
+      foodStockKg: this.food,
+      population: this.population,
+      herdSize: this.economy.getTotalAnimals(),
+      cropAcres: this.farms,
+      wolfPop: this.wolfPop,
+      hasHealer: this.economy.hasBuilding('herbalist'),
+      hasQuarantine: this.economy.hasBuilding('herbalist'),
+      hasTrader: this.economy.hasBuilding('tradingPost'),
+      hasMigrant: false,
+      hasRiver: this.hasRiver,
+      malnutrition,
+      crowding,
+    };
+
+    const outcome = this.disasters.advanceDay(inputs);
+    this.applyDisasterEffects(outcome);
+    for (const event of outcome.events) {
+      this.disasterEvents.push(event);
+    }
+
+    // Wolf population: breed in warm seasons, thin in winter.
+    if (season === 3) {
+      this.wolfPop = Math.max(0, this.wolfPop - 1);
+    } else if (this.weatherRng.nextFloat() < 0.1) {
+      this.wolfPop = Math.min(30, this.wolfPop + 1);
+    }
+  }
+
+  /** Apply one day's disaster effects to population, food, livestock and buildings. */
+  private applyDisasterEffects(outcome: DisasterOutcome): void {
+    let diseaseDeaths = 0;
+    for (const event of outcome.events) {
+      if (event.type === 'disease') {
+        diseaseDeaths += Math.max(0, Math.round(event.severity * 0.1));
+      }
+    }
+    this.applyKill(diseaseDeaths, 'health');
+
+    for (const effect of outcome.effects) {
+      switch (effect.kind) {
+        case 'kill':
+          if (effect.target === 'villager') {
+            const kills = Math.floor(effect.amount * 0.4) + (this.weatherRng.nextFloat() < (effect.amount * 0.4) % 1 ? 1 : 0);
+            this.applyKill(Math.max(0, kills), 'health');
+          }
+          break;
+        case 'foodLoss':
+          this.food = Math.max(0, this.food - effect.amount);
+          break;
+        case 'cropLoss':
+          this.food = Math.max(0, this.food - effect.amount * 50);
+          break;
+        case 'animalLoss':
+          this.economy.removeAnimals(Math.max(0, Math.round(effect.amount)));
+          break;
+        case 'burnBuilding':
+        case 'damageBuilding':
+          // Buildings are tracked by the economy; the disaster itself is
+          // recorded in the census regardless.
+          break;
+        case 'infect':
+        case 'recover':
+        case 'ignite':
+        case 'extinguish':
+        default:
+          // Census-only; state lives inside the Disasters system.
+          break;
+      }
+    }
+  }
+
+  /** Kill `count` villagers, folding disaster deaths into the 'other' cause bucket
+   *  so the deaths-by-cause keys stay stable for the balance report. */
+  private applyKill(
+    count: number,
+    genealogyCause: 'starvation' | 'cold' | 'health' | 'oldAge' | 'infant' = 'health',
+  ): void {
+    const actual = Math.min(count, this.population);
+    this.population -= actual;
+    this.deathsThisYear += actual;
+    this.deathsByCause.other += actual;
+    for (let i = 0; i < actual; i++) {
+      this.genealogy.recordDeath(genealogyCause);
+    }
+  }
+
   private harvest(): void {
     if (this.clock.season !== 3 || this.clock.dayOfMonth !== 0) {
       return;
@@ -360,6 +544,7 @@ export class Settlement {
       rng: this.rng.getState(),
       genealogy: this.genealogy.getState(),
       economy: this.economy.getState(),
+      disasters: this.disasters.getState(),
     };
   }
 
@@ -564,6 +749,16 @@ export class Settlement {
         `settlement.setState: genealogy has ${genealogy.getLiving().length} living villagers but population is ${population}`,
       );
     }
+    // Restore the disasters state before the economy so a rejected disasters
+    // restore (e.g. an out-of-bounds burning index) leaves the economy — and
+    // the rest of the world — untouched. Reads and validation happen before
+    // any mutation.
+    const disastersValue = readStateField(state, 'disasters');
+    if (typeof disastersValue !== 'object' || disastersValue === null) {
+      throw new RangeError('settlement.setState: disasters state is unreadable');
+    }
+    this.disasters.setState(disastersValue as Parameters<Disasters['setState']>[0]);
+
     // Restore the economy (stocks, buildings, fields, pastures, RNG) before
     // mutating the settlement, so a rejected restore leaves it untouched.
     let economyState: EconomyState | undefined;
@@ -683,5 +878,10 @@ export class Settlement {
       return true;
     }
     return false;
+  }
+
+  /** Disaster census: one entry per naturally-occurring disaster event, newest last. */
+  getDisasterEvents(): ReadonlyArray<DisasterEvent> {
+    return [...this.disasterEvents];
   }
 }

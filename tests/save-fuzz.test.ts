@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { gzipSync } from 'node:zlib';
 import type { WorldState } from '../src/sim/settlement.js';
 import { Settlement } from '../src/sim/settlement.js';
-import { getState, init, load, save, tick } from '../src/worker/index.js';
+import { getState, init, jsonSerialize, load, save, tick } from '../src/worker/index.js';
 
 function runWorld(seed: number, ticks: number): void {
   init(seed);
@@ -16,7 +16,7 @@ function validSaveBytes(): Uint8Array {
   runWorld(3, 60);
   const state = getState();
   return new Uint8Array(
-    gzipSync(Buffer.from(JSON.stringify({
+    gzipSync(Buffer.from(jsonSerialize({
       version: 3,
       state,
       climate: {
@@ -344,5 +344,22 @@ describe('save/load: rejects invalid restored state (edge cases & invalid input)
     });
     await expect(load(payload)).rejects.toThrow(RangeError);
     expect(JSON.stringify(getState())).toBe(before);
+  });
+  it('setState rejects invalid disasters state without mutating the economy (atomic restore)', () => {
+    const s = new Settlement(3);
+    for (let t = 0; t < 200; t++) {
+      s.tick();
+    }
+    const base = s.getState();
+    // A valid-but-different economy state paired with invalid disasters state:
+    // the economy mutation must not survive a rejected restore.
+    const mutatedEconomy = { ...base.economy, forestLogsKg: base.economy.forestLogsKg + 100 };
+    const badDisasters = { ...base.disasters, burning: [[999999, 1] as [number, number]] }; // 12x12 grid = 144 tiles
+    expect(() =>
+      s.setState({ ...base, economy: mutatedEconomy, disasters: badDisasters }),
+    ).toThrow(RangeError);
+    // Atomic: the economy must be untouched by a rejected restore.
+    expect(s.getState().economy.forestLogsKg).toBe(base.economy.forestLogsKg);
+    expect(s.getState().economy).toEqual(base.economy);
   });
 });

@@ -215,13 +215,20 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
 
   it('rejects non-finite animal counts in pastures', () => {
     const state = freshState();
-    state.pastures = [{ animals: new Map([['chicken', NaN]]), lastBreedSeason: null }];
+    state.pastures = [{ animals: new Map([['chicken', NaN]]), lastBreedSeason: null, lastFodderYear: null }];
     expect(() => restore(state)).toThrow(RangeError);
   });
 
   it('rejects negative animal counts in pastures', () => {
     const state = freshState();
-    state.pastures = [{ animals: new Map([['chicken', -3]]), lastBreedSeason: null }];
+    state.pastures = [{ animals: new Map([['chicken', -3]]), lastBreedSeason: null, lastFodderYear: null }];
+    expect(() => restore(state)).toThrow(RangeError);
+  });
+  it('rejects non-integer pasture lastFodderYear', () => {
+    const state = freshState();
+    state.pastures = [
+      { animals: new Map([['chicken', 3]]), lastBreedSeason: null, lastFodderYear: 2.5 },
+    ];
     expect(() => restore(state)).toThrow(RangeError);
   });
 
@@ -381,7 +388,7 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
     for (const rawAnimals of badAnimals) {
       const state = freshState();
       state.pastures = [
-        { animals: rawAnimals as unknown as Map<string, number>, lastBreedSeason: null },
+        { animals: rawAnimals as unknown as Map<string, number>, lastBreedSeason: null, lastFodderYear: null },
       ];
       expect(() => restore(state)).toThrow(RangeError);
       const clone = new EconomySystem(7, new Map([['log', 50]]));
@@ -393,7 +400,7 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
   it('accepts pasture animals as a Map of species to integer count', () => {
     const state = freshState();
     state.pastures = [
-      { animals: new Map([['chicken', 3], ['sheep', 7]]), lastBreedSeason: null },
+      { animals: new Map([['chicken', 3], ['sheep', 7]]), lastBreedSeason: null, lastFodderYear: null },
     ];
     const clone = restore(state);
     expect(clone.getState().pastures[0]?.animals.get('chicken')).toBe(3);
@@ -409,5 +416,42 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
       expect(clone.getStock('log')).toBe(50);
       expect(clone.getReputation()).toBe(1);
     }
+  });
+});
+describe('economy: removeAnimals removes the requested count (M6)', () => {
+  it('removes exactly `count` animals proportionally across species in one pasture', () => {
+    const econ = new EconomySystem(1);
+    econ.addPasture();
+    econ.addAnimals('chicken', 100);
+    econ.addAnimals('sheep', 200);
+    econ.addAnimals('cattle', 200);
+    expect(econ.getTotalAnimals()).toBe(500);
+    econ.removeAnimals(400);
+    expect(econ.getTotalAnimals()).toBe(100);
+    // No species is wiped out when the proportional share leaves survivors.
+    expect(econ.getState().pastures[0]!.animals.get('chicken')).toBeGreaterThan(0);
+    expect(econ.getState().pastures[0]!.animals.get('sheep')).toBeGreaterThan(0);
+    expect(econ.getState().pastures[0]!.animals.get('cattle')).toBeGreaterThan(0);
+  });
+
+  it('removes all animals when count exceeds the herd, across multiple pastures', () => {
+    const econ = new EconomySystem(2);
+    econ.addPasture();
+    econ.addAnimals('chicken', 10);
+    econ.addPasture();
+    econ.addAnimals('sheep', 10);
+    expect(econ.getTotalAnimals()).toBe(20);
+    econ.removeAnimals(100);
+    expect(econ.getTotalAnimals()).toBe(0);
+  });
+
+  it('removes zero animals for non-positive or non-finite count', () => {
+    const econ = new EconomySystem(1);
+    econ.addPasture();
+    econ.addAnimals('chicken', 10);
+    for (const bad of [0, -5, NaN, Infinity]) {
+      econ.removeAnimals(bad as number);
+    }
+    expect(econ.getTotalAnimals()).toBe(10);
   });
 });
