@@ -399,4 +399,15 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
     expect(clone.getState().pastures[0]?.animals.get('chicken')).toBe(3);
     expect(clone.getState().pastures[0]?.animals.get('sheep')).toBe(7);
   });
+  it('rejects a non-object economy state as RangeError and leaves the economy untouched', () => {
+    const clone = new EconomySystem(7, new Map([['log', 50]]));
+    for (const bad of [5, 'x', null, true, [], undefined]) {
+      expect(() =>
+        clone.setState(bad as unknown as EconomyState),
+      ).toThrow(RangeError);
+      // The economy must be completely untouched by a rejected restore.
+      expect(clone.getStock('log')).toBe(50);
+      expect(clone.getReputation()).toBe(1);
+    }
+  });
 });

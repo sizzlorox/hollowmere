@@ -824,7 +824,7 @@ export class EconomySystem {
   /** Restore state produced by getState(). Rejects invalid state. */
   setState(state: EconomyState): void {
     if (!state || typeof state !== 'object') {
-      throw new TypeError('economy.setState: state must be an object');
+      throw new RangeError('economy.setState: state must be an object');
     }
 
     // Parse and validate everything before mutating, so a rejected restore
