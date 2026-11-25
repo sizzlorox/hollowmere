@@ -72,6 +72,8 @@ export interface WorldState {
    *  diverges from a continuous run. */
   weatherRng: [number, number, number, number];
   genealogy: unknown[];
+  /** Wolf population, driven by season and prey (used by the wolf disaster). */
+  wolfPop: number;
   economy: EconomyState;
   /** Disaster system state (fire, disease, famine, cold, storms, wildlife). */
   disasters: {
@@ -659,6 +661,7 @@ export class Settlement {
       timeOfDay: this.clock.timeOfDay,
       season: this.clock.season,
       population: this.state.population,
+      wolfPop: this.state.wolfPop,
       food: this.state.food,
       farms: this.state.farms,
       houses: this.state.houses,
@@ -700,6 +703,16 @@ export class Settlement {
     ) {
       throw new RangeError(
         `settlement.setState: population must be a non-negative integer, got ${safeString(population)}`,
+      );
+    }
+    const wolfPop = readNumberField(state, 'wolfPop');
+    if (
+      !Number.isFinite(wolfPop) ||
+      wolfPop < 0 ||
+      Math.floor(wolfPop) !== wolfPop
+    ) {
+      throw new RangeError(
+        `settlement.setState: wolfPop must be a non-negative integer, got ${safeString(wolfPop)}`,
       );
     }
 
@@ -909,6 +922,7 @@ export class Settlement {
     // processed no day yet, so -1 is correct there.
     this.previousDay = ticks === 0 ? -1 : Math.floor(ticks / TICKS_PER_DAY);
     this.state.population = population;
+    this.state.wolfPop = wolfPop;
     this.state.food = food;
     this.state.farms = farms;
     this.state.houses = houses;
