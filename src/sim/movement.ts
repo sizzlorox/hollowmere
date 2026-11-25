@@ -21,7 +21,7 @@ import { Entity, World } from './ecs.js';
 import { Position } from './position.js';
 import { Villager, Movement } from './villager.js';
 import { MindComponent, advance } from './mind.js';
-import { CostGrid, hpaFindPath, localAvoidance } from './pathfind.js';
+import { CostGrid, hpaFindPath } from './pathfind.js';
 
 type Pt = [number, number];
 
@@ -47,23 +47,6 @@ export function buildCostGrid(world: WorldTiles): CostGrid {
     }
     return { walkable: true, cost: 1.0 };
   });
-}
-
-/** The four axial neighbours of `intended`, excluding `current`, for avoidance. */
-function alternativesAround(intended: Pt, current: Pt): Pt[] {
-  const alts: Pt[] = [];
-  for (const [dx, dy] of [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ]) {
-    const nx = intended[0] + dx;
-    const ny = intended[1] + dy;
-    if (nx === current[0] && ny === current[1]) continue;
-    alts.push([nx, ny]);
-  }
-  return alts;
 }
 
 /**
@@ -126,23 +109,19 @@ export class MovementSystem {
         move.pathIndex = 1; // path[0] is the current tile
       }
 
-      // Step one tile along the path, with light local avoidance. Only
-      // consider in-bounds, walkable alternatives so a villager is never
-      // pushed onto water or off the map when the intended tile is blocked.
+      // Step one tile along the path. The intended tile is adjacent to the
+      // villager's current tile, so stepping onto it is always exactly one
+      // tile per tick. A villager never steps onto an occupied tile or an
+      // off-path alternative: either would let it jump multiple tiles or
+      // bypass a blocker in a single tick. When blocked it waits (no
+      // stacking), keeping the path valid for the next tick.
       const intended = move.path[move.pathIndex];
-      const alternatives = alternativesAround(intended, [pos.x, pos.y]).filter(
-        (p) =>
-          this.grid.inBounds(p[0], p[1]) && this.grid.cost(p[0], p[1]).walkable,
-      );
-      const chosen = localAvoidance(intended, occupied, alternatives);
-      if (chosen !== null) {
-        occupied.delete(`${pos.x},${pos.y}`);
-        pos.x = chosen[0];
-        pos.y = chosen[1];
-        occupied.add(`${pos.x},${pos.y}`);
-        move.pathIndex++;
-      }
-      // When every option is occupied or unwalkable the villager waits this tick (no stacking).
+      if (occupied.has(`${intended[0]},${intended[1]}`)) continue;
+      occupied.delete(`${pos.x},${pos.y}`);
+      pos.x = intended[0];
+      pos.y = intended[1];
+      occupied.add(`${pos.x},${pos.y}`);
+      move.pathIndex++;
     }
   }
 

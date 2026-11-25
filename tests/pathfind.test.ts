@@ -591,4 +591,31 @@ describe('MovementSystem: one tile per tile per tick, arrives at destination', (
     expect(pos.y).toBeGreaterThanOrEqual(0);
     expect(pos.y).toBeLessThan(32);
   });
+  it('never jumps multiple tiles or bypasses an occupied intended tile', () => {
+    const world = new World();
+    const a = walkingVillager(world, 5, 5);
+    const moveA = world.getComponent(a, Movement)!;
+    moveA.destination = [7, 5];
+    moveA.path = [];
+    moveA.pathIndex = 0;
+    // Bystander occupies the intended next tile (6,5).
+    walkingVillager(world, 6, 5);
+
+    const grid = buildCostGrid(movementWorld());
+    const system = new MovementSystem(grid);
+
+    const start = world.getComponent(a, Position)!;
+    const startX = start.x;
+    const startY = start.y;
+    system.tick(world);
+    const pos = world.getComponent(a, Position)!;
+
+    // One tile per tick: Manhattan distance from start may not exceed 1, and
+    // the villager must not teleport past the blocker straight to the
+    // destination.
+    const dist = Math.abs(pos.x - startX) + Math.abs(pos.y - startY);
+    expect(dist).toBeLessThanOrEqual(1);
+    expect([pos.x, pos.y]).not.toEqual([7, 5]);
+  });
+
 });
