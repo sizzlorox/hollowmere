@@ -1,0 +1,224 @@
+import { describe, it, expect } from 'vitest';
+import { init, tick, getState, villagers, villager, tile, ecologyState, climateSnapshot, chronicle, disasterEvents, yearlyRecords, triggerDisaster, save, load } from '../src/worker/index.js';
+import { Camera } from '../src/renderer/camera.js';
+import { ObserverUI, SPEEDS, OVERLAY_IDS, DEFAULT_SEED, TICKS_PER_YEAR } from '../src/ui/observer.js';
+import type { SimBindings } from '../src/ui/types.js';
+
+function bindings(): SimBindings {
+  return {
+    init,
+    tick,
+    getState: () => getState(),
+    world: () => {
+      throw new Error('world: not used by ui tests');
+    },
+    villagers,
+    villager,
+    tile,
+    ecologyState,
+    climateSnapshot,
+    chronicle,
+    disasterEvents,
+    yearlyRecords,
+    triggerDisaster,
+    save,
+    load,
+  };
+}
+
+function runYears(seed: number, years: number): void {
+  init(seed);
+  for (let t = 0; t < years * TICKS_PER_YEAR; t++) {
+    tick();
+  }
+}
+
+describe('Observer UI: inspector', () => {
+  it('shows full detail for a selected villager', () => {
+    runYears(42, 1);
+    const ui = new ObserverUI(bindings());
+    const all = ui.villagers();
+    expect(all.length).toBeGreaterThan(0);
+    const first = all[0];
+    ui.selectVillager(first.id);
+    const detail = ui.inspector();
+    expect(detail.kind).toBe('villager');
+    expect(detail.villager).not.toBeNull();
+    expect(detail.villager!.id).toBe(first.id);
+    expect(detail.villager!.name).toBe(first.name);
+    expect(detail.villager!.ageYears).toBeGreaterThan(0);
+    expect(detail.villager!.familyTree).toBeDefined();
+    expect(detail.villager!.lifeHistory.length).toBeGreaterThan(0);
+    // Needs/goal/plan are pending in the aggregate sim, not hard errors.
+    expect(detail.villager!.needs).toBeNull();
+  });
+
+  it('shows full detail for a selected tile', () => {
+    runYears(42, 1);
+    const ui = new ObserverUI(bindings());
+    ui.selectTile(10, 10);
+    const detail = ui.inspector();
+    expect(detail.kind).toBe('tile');
+    expect(detail.tile).not.toBeNull();
+    expect(detail.tile!.x).toBe(10);
+    expect(detail.tile!.y).toBe(10);
+    expect(['grass', 'dirt', 'water']).toContain(detail.tile!.terrain);
+    expect(typeof detail.tile!.fertility).toBe('number');
+  });
+
+  it('returns none when nothing is selected', () => {
+    runYears(42, 1);
+    const ui = new ObserverUI(bindings());
+    const detail = ui.inspector();
+    expect(detail.kind).toBe('none');
+    expect(detail.villager).toBeNull();
+    expect(detail.tile).toBeNull();
+  });
+
+  it('villager picker returns the genealogy records', () => {
+    runYears(42, 1);
+    const ui = new ObserverUI(bindings());
+    expect(ui.villagers().length).toBeGreaterThan(0);
+  });
+});
+
+describe('Observer UI: chronicle', () => {
+  it('lists council decisions with reasons', () => {
+    init(42);
+    // One month (43,200 ticks) is enough for the council to run once.
+    for (let t = 0; t < 43_201; t++) {
+      tick();
+    }
+    const ui = new ObserverUI(bindings());
+    const entries = ui.chronicleEntries();
+    expect(entries.length).toBeGreaterThan(0);
+    const head = entries[0];
+    expect(typeof head.decision).toBe('string');
+    expect(Array.isArray(head.reasons)).toBe(true);
+    expect(head.source).toBe('council');
+  });
+
+  it('filters to council only', () => {
+    init(42);
+    for (let t = 0; t < 43_201; t++) {
+      tick();
+    }
+    const ui = new ObserverUI(bindings());
+    ui.setChronicleFilter('council');
+    expect(ui.chronicleEntries().every((e) => e.source === 'council')).toBe(true);
+    expect(ui.chronicleEntries().length).toBeGreaterThan(0);
+  });
+
+  it('filters to disasters only (empty when none triggered)', () => {
+    init(42);
+    for (let t = 0; t < 43_201; t++) {
+      tick();
+    }
+    const ui = new ObserverUI(bindings());
+    ui.setChronicleFilter('disaster');
+    expect(ui.chronicleEntries().length).toBe(0);
+  });
+
+  it('click-to-jump sets and clears the focus tick', () => {
+    init(42);
+    const ui = new ObserverUI(bindings());
+    ui.jumpTo(1000);
+    expect(ui.getFocusTick()).toBe(1000);
+    ui.jumpTo(0);
+    expect(ui.getFocusTick()).toBe(0);
+  });
+});
+
+describe('Observer UI: overlays', () => {
+  it('opens and closes every overlay without error', () => {
+    runYears(42, 1);
+    const ui = new ObserverUI(bindings());
+    for (const id of OVERLAY_IDS) {
+      expect(ui.overlayActive(id)).toBe(false);
+      ui.toggleOverlay(id);
+      expect(ui.overlayActive(id)).toBe(true);
+      ui.toggleOverlay(id);
+      expect(ui.overlayActive(id)).toBe(false);
+    }
+    expect(ui.allOverlayIds().length).toBe(OVERLAY_IDS.length);
+  });
+});
+
+describe('Observer UI: controls', () => {
+  it('follow camera centres on a world tile', () => {
+    runYears(42, 1);
+    const camera = new Camera(960, 640);
+    const ui = new ObserverUI(bindings(), camera);
+    ui.follow(50, 60);
+    const state = ui.cameraState();
+    expect(state).not.toBeNull();
+    expect(state!.x).toBe(50);
+    expect(state!.y).toBe(60);
+  });
+
+  it('speed controls advance ticks by the multiplier', () => {
+    runYears(42, 1);
+    const ui = new ObserverUI(bindings());
+    const before = ui.tickCount();
+    ui.setSpeed(10);
+    ui.step(1);
+    expect(ui.tickCount()).toBe(before + 10);
+    ui.setSpeed(0); // paused
+    ui.step(1);
+    expect(ui.tickCount()).toBe(before + 10);
+  });
+
+  it('rejects invalid speed values', () => {
+    const ui = new ObserverUI(bindings());
+    expect(() => ui.setSpeed(7 as never)).toThrow(RangeError);
+  });
+
+  it('lists the registered speed set', () => {
+    expect(SPEEDS).toEqual([0, 1, 3, 10, 30, 100]);
+  });
+});
+
+describe('Observer UI: debug menu', () => {
+  it('triggers a fire and records it', () => {
+    runYears(42, 1);
+    const ui = new ObserverUI(bindings());
+    const foodBefore = getState().food;
+    const event = ui.debugTriggerFire();
+    expect(event.type).toBe('fire');
+    expect(event.foodLost).toBeGreaterThan(0);
+    expect(getState().food).toBeLessThan(foodBefore);
+    const disasters = ui.chronicleEntries().filter((e) => e.type === 'disaster');
+    expect(disasters.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Observer UI: save/load', () => {
+  it('round-trips world state', async () => {
+    runYears(42, 1);
+    const ui = new ObserverUI(bindings());
+    const bytes = await ui.saveWorld();
+    expect(bytes).toBeInstanceOf(Uint8Array);
+    expect(bytes.byteLength).toBeGreaterThan(0);
+    const tickBefore = ui.tickCount();
+    ui.step(10);
+    expect(ui.tickCount()).toBe(tickBefore + 10);
+    await ui.loadWorld(bytes);
+    expect(ui.tickCount()).toBe(tickBefore);
+  });
+
+  it('new world resets the clock and selection', () => {
+    runYears(42, 1);
+    const ui = new ObserverUI(bindings());
+    ui.step(100);
+    ui.selectVillager(1);
+    ui.newWorld(7);
+    expect(ui.tickCount()).toBe(0);
+    ui.step(1);
+    expect(ui.tickCount()).toBe(1);
+    expect(ui.getSelected().kind).toBe('none');
+  });
+
+  it('uses the default seed', () => {
+    expect(DEFAULT_SEED).toBe(42);
+  });
+});

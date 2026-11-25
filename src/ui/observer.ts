@@ -1,0 +1,280 @@
+/**
+ * Observer UI controller: watch-only inspection of the running simulation.
+ *
+ * Holds all UI state (selection, overlays, speed, chronicle filter, focus) and
+ * derives read-only views from the worker bindings. Pure TypeScript, no DOM:
+ * construct it with the worker functions (or a test double) and call its
+ * methods. The browser layer (PixiJS rendering, charts, overlays painted on
+ * the map) consumes these views.
+ *
+ * The debug menu is the only sanctioned god-power surface; everything else is
+ * read-only.
+ */
+
+import { Camera } from '../renderer/camera.js';
+import type { VillagerRecord } from '../sim/genealogy.js';
+import type { DisasterEvent } from '../worker/index.js';
+import type { Tile } from '../sim/worldgen.js';
+import type {
+  ChronicleViewEntry,
+  InspectorResult,
+  OverlayId,
+  Selection,
+  SimBindings,
+  Speed,
+  TileDetail,
+  VillagerDetail,
+} from './types.js';
+import { DEFAULT_SEED, OVERLAY_IDS, SPEEDS, TICKS_PER_YEAR } from './types.js';
+
+export class ObserverUI {
+  private readonly sim: SimBindings;
+  private readonly camera: Camera | null;
+  private selection: Selection = { kind: 'none', id: null, x: null, y: null };
+  private readonly overlays: Map<OverlayId, boolean> = new Map(
+    OVERLAY_IDS.map((id) => [id, false]),
+  );
+  private speed: Speed = 1;
+  private focusTick: number | null = null;
+  private chronicleFilter: 'all' | 'council' | 'disaster' = 'all';
+
+  constructor(sim: SimBindings, camera?: Camera | null) {
+    this.sim = sim;
+    this.camera = camera ?? null;
+  }
+
+  // ---- selection ----------------------------------------------------------
+
+  selectVillager(id: number): void {
+    this.selection = { kind: 'villager', id, x: null, y: null };
+  }
+
+  selectTile(x: number, y: number): void {
+    this.selection = { kind: 'tile', id: null, x, y };
+  }
+
+  selectNone(): void {
+    this.selection = { kind: 'none', id: null, x: null, y: null };
+  }
+
+  getSelected(): Selection {
+    return this.selection;
+  }
+
+  // ---- inspector ----------------------------------------------------------
+
+  /** All villagers (genealogy records) for the entity picker. */
+  villagers(): ReadonlyArray<VillagerRecord> {
+    return this.sim.villagers();
+  }
+
+  /** Detail panel for the currently selected entity. */
+  inspector(): InspectorResult {
+    if (this.selection.kind === 'villager' && this.selection.id !== null) {
+      const v = this.sim.villager(this.selection.id);
+      if (v) {
+        return { kind: 'villager', villager: this.buildVillagerDetail(v), tile: null };
+      }
+      return { kind: 'villager', villager: null, tile: null };
+    }
+    if (
+      this.selection.kind === 'tile' &&
+      this.selection.x !== null &&
+      this.selection.y !== null
+    ) {
+      const t = this.sim.tile(this.selection.x, this.selection.y);
+      if (t) {
+        return { kind: 'tile', villager: null, tile: this.buildTileDetail(t) };
+      }
+      return { kind: 'tile', villager: null, tile: null };
+    }
+    return { kind: 'none', villager: null, tile: null };
+  }
+
+  // ---- chronicle ----------------------------------------------------------
+
+  setChronicleFilter(filter: 'all' | 'council' | 'disaster'): void {
+    this.chronicleFilter = filter;
+  }
+
+  getChronicleFilter(): 'all' | 'council' | 'disaster' {
+    return this.chronicleFilter;
+  }
+
+  /** Merged council decisions + debug disaster events, newest last, filtered. */
+  chronicleEntries(): ChronicleViewEntry[] {
+    const council = this.sim.chronicle().map((e) => ({
+      tick: e.tick,
+      year: e.year,
+      month: e.month,
+      decision: e.decision,
+      type: e.type,
+      reasons: [...e.reasons],
+      source: 'council' as const,
+    }));
+    const disasters = this.sim.disasterEvents().map((e) => ({
+      tick: e.tick,
+      year: Math.floor(e.tick / TICKS_PER_YEAR),
+      month: 0,
+      decision: e.description,
+      type: 'disaster' as const,
+      reasons: [],
+      source: 'disaster' as const,
+    }));
+    let all = [...council, ...disasters].sort((a, b) => b.tick - a.tick);
+    if (this.chronicleFilter === 'council') {
+      all = all.filter((e) => e.source === 'council');
+    } else if (this.chronicleFilter === 'disaster') {
+      all = all.filter((e) => e.source === 'disaster');
+    }
+    return all;
+  }
+
+  /** Click-to-jump: centre the chronicle focus on a tick. */
+  jumpTo(tick: number): void {
+    this.focusTick = tick;
+  }
+
+  getFocusTick(): number | null {
+    return this.focusTick;
+  }
+
+  // ---- overlays -----------------------------------------------------------
+
+  toggleOverlay(id: OverlayId): void {
+    this.overlays.set(id, !this.overlays.get(id)!);
+  }
+
+  overlayActive(id: OverlayId): boolean {
+    return !!this.overlays.get(id);
+  }
+
+  allOverlayIds(): readonly OverlayId[] {
+    return OVERLAY_IDS;
+  }
+
+  // ---- controls -----------------------------------------------------------
+
+  setSpeed(level: Speed): void {
+    if (!SPEEDS.includes(level as Speed)) {
+      throw new RangeError(`observer: invalid speed ${level}`);
+    }
+    this.speed = level;
+  }
+
+  getSpeed(): Speed {
+    return this.speed;
+  }
+
+  tickCount(): number {
+    return this.sim.getState().tickCount;
+  }
+
+  /** Advance the sim `steps` times at the current speed multiplier. */
+  step(steps = 1): void {
+    const n = steps * this.speed;
+    for (let i = 0; i < n; i++) {
+      this.sim.tick();
+    }
+  }
+
+  /** New world: re-initialise the sim and clear the selection/focus. */
+  newWorld(seed: number = DEFAULT_SEED): void {
+    this.sim.init(seed);
+    this.selection = { kind: 'none', id: null, x: null, y: null };
+    this.focusTick = null;
+  }
+
+  async saveWorld(): Promise<Uint8Array> {
+    return this.sim.save();
+  }
+
+  async loadWorld(bytes: Uint8Array | ArrayBuffer): Promise<void> {
+    await this.sim.load(bytes);
+    this.focusTick = null;
+  }
+
+  /** Centre the follow camera on a world tile. */
+  follow(tx: number, ty: number): void {
+    if (this.camera) {
+      this.camera.focus(tx, ty);
+    }
+  }
+
+  cameraState(): { x: number; y: number; zoom: number } | null {
+    return this.camera ? this.camera.state : null;
+  }
+
+  // ---- debug menu ---------------------------------------------------------
+
+  /** God power: spawn a fire. Observer debug menu only. */
+  debugTriggerFire(): DisasterEvent {
+    return this.sim.triggerDisaster('fire');
+  }
+
+  // ---- derived detail builders --------------------------------------------
+
+  private buildVillagerDetail(v: VillagerRecord): VillagerDetail {
+    const all = this.sim.villagers();
+    const byId = new Map<number, VillagerRecord>();
+    for (const x of all) {
+      byId.set(x.id, x);
+    }
+    const mother = v.mother !== null ? (byId.get(v.mother) ?? null) : null;
+    const father = v.father !== null ? (byId.get(v.father) ?? null) : null;
+    const spouse = v.spouse !== null ? (byId.get(v.spouse) ?? null) : null;
+    const children = v.children.map((id) => byId.get(id)!).filter(Boolean);
+
+    const ageYears = v.ageDays / 360;
+    const lifeHistory: { readonly tick: number; readonly event: string }[] = [
+      { tick: v.bornTick, event: 'Born' },
+    ];
+    if (v.dead) {
+      lifeHistory.push({
+        tick: v.bornTick + Math.floor(v.ageDays),
+        event: `Died (${v.causeOfDeath ?? 'unknown'})`,
+      });
+    }
+
+    return {
+      id: v.id,
+      name: v.name,
+      sex: v.sex,
+      ageYears,
+      ageDays: v.ageDays,
+      dead: v.dead,
+      causeOfDeath: v.causeOfDeath ?? null,
+      ageAtDeath: v.ageAtDeath,
+      bornTick: v.bornTick,
+      mother: v.mother,
+      father: v.father,
+      spouse: v.spouse,
+      children: [...v.children],
+      familyTree: { mother, father, spouse, children },
+      lifeHistory,
+      needs: null,
+      currentGoal: null,
+      currentPlan: null,
+    };
+  }
+
+  private buildTileDetail(t: Tile): TileDetail {
+    return {
+      x: t.x,
+      y: t.y,
+      elevation: t.elevation,
+      terrain: t.terrain,
+      river: t.river,
+      lake: t.lake,
+      fertility: t.fertility,
+      moisture: t.moisture,
+      forestDensity: t.forestDensity,
+      forestAge: t.forestAge,
+      deposit: t.deposit,
+      meadow: t.meadow,
+      wildFood: t.wildFood,
+    };
+  }
+}
+
+export { SPEEDS, OVERLAY_IDS, DEFAULT_SEED, TICKS_PER_YEAR };
