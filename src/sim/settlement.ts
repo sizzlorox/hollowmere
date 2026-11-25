@@ -77,6 +77,18 @@ function safeString(value: unknown): string {
   }
 }
 
+/** Stringify a record for an error message without throwing, so a circular or
+ * otherwise unserialisable record still surfaces as RangeError instead of a
+ * raw Error/TypeError thrown while building the message itself. */
+function safeRecord(record: unknown): string {
+  try {
+    return JSON.stringify(record);
+  } catch {
+    return safeString(record);
+  }
+}
+
+
 export class Settlement {
   private readonly clock: GameClock;
   private readonly rng: Xoshiro128StarStar;
@@ -333,7 +345,7 @@ export class Settlement {
         record.food < 0
       ) {
         throw new RangeError(
-          `settlement.setState: invalid record ${JSON.stringify(record)}`,
+        `settlement.setState: invalid record ${safeRecord(record)}`,
         );
       }
       records.push({ ...record });

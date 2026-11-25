@@ -123,5 +123,34 @@ describe('settlement.setState: invalid restored state (edge cases & invalid inpu
     expect(settlement.getPopulation()).toBe(8);
     expect(settlement.getFood()).toBe(1000);
   });
+  it('rejects an invalid record with RangeError even when it cannot be stringified', () => {
+    const settlement = new Settlement(3);
+    const base = settlement.getState();
+
+    // A record with an invalid field and a circular reference: JSON.stringify
+    // of the record would throw, so the validation message must still surface
+    // RangeError, not TypeError.
+    const circular: unknown = { year: 'x', population: 0, births: 0, deaths: 0, food: 0 };
+    (circular as Record<string, unknown>).self = circular;
+    expect(() =>
+      settlement.setState({ ...base, records: [circular] as WorldState['records'] }),
+    ).toThrow(RangeError);
+
+    // A record whose property access throws while building the message.
+    const throwing: unknown = { year: 'x', population: 0, births: 0, deaths: 0, food: 0 };
+    Object.defineProperty(throwing as object, 'boom', {
+      enumerable: true,
+      get() {
+        throw new Error('record getter throws');
+      },
+    });
+    expect(() =>
+      settlement.setState({ ...base, records: [throwing] as WorldState['records'] }),
+    ).toThrow(RangeError);
+
+    // The settlement is left unmodified after a rejected setState.
+    expect(settlement.getTickCount()).toBe(0);
+    expect(settlement.getPopulation()).toBe(8);
+  });
 });
 });
