@@ -19,6 +19,7 @@ import type { EconomyState } from './economy.js';
 import { Disasters, type DisasterEvent } from './disasters.js';
 import type { DisasterOutcome } from './disasters.js';
 import simData from '../../data/sim.json';
+import type { DeathCause } from './needs.js';
 
 export interface SettlementRecord {
   year: number;
