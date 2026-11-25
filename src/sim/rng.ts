@@ -10,6 +10,16 @@
  * Never uses Math.random; output depends only on the seed and the call sequence.
  */
 const MASK = 0xffffffff;
+/** Stringify a value for an error message. If the value's own `toString()`
+ * throws, the validation failure is still reported as a RangeError instead of
+ * escaping as a raw Error. */
+function safeString(value: unknown): string {
+  try {
+    return String(value);
+  } catch {
+    return `<${typeof value}>`;
+  }
+}
 
 function rotl(x: number, k: number): number {
   return ((x << k) | (x >>> (32 - k))) & MASK;
@@ -53,20 +63,20 @@ export class Xoshiro128StarStar {
   /** Next integer in the inclusive range [min, max]. */
   nextInt(min: number, max: number): number {
     if (typeof min !== 'number' || typeof max !== 'number') {
-      throw new RangeError(`rng: bounds must be numbers, got min=${String(min)} max=${String(max)}`);
+      throw new RangeError(`rng: bounds must be numbers, got min=${safeString(min)} max=${safeString(max)}`);
     }
     if (!Number.isFinite(min) || !Number.isFinite(max)) {
-      throw new RangeError(`rng: bounds must be finite, got min=${min} max=${max}`);
+      throw new RangeError(`rng: bounds must be finite, got min=${safeString(min)} max=${safeString(max)}`);
     }
     if (!Number.isInteger(min) || !Number.isInteger(max)) {
-      throw new RangeError(`rng: bounds must be integers, got min=${min} max=${max}`);
+      throw new RangeError(`rng: bounds must be integers, got min=${safeString(min)} max=${safeString(max)}`);
     }
     if (max < min) {
-      throw new RangeError(`rng: max (${max}) must be >= min (${min})`);
+      throw new RangeError(`rng: max (${safeString(max)}) must be >= min (${safeString(min)})`);
     }
     const range = max - min + 1;
     if (!Number.isFinite(range)) {
-      throw new RangeError(`rng: bounds too far apart, got min=${min} max=${max}`);
+      throw new RangeError(`rng: bounds too far apart, got min=${safeString(min)} max=${safeString(max)}`);
     }
     return min + Math.floor(this.nextFloat() * range);
   }
@@ -97,7 +107,7 @@ export class Xoshiro128StarStar {
   ): void {
     if (!Array.isArray(state) || state.length !== 4) {
       throw new RangeError(
-        `rng: state must be an array of four 32-bit integers, got ${String(state)}`,
+        `rng: state must be an array of four 32-bit integers, got ${safeString(state)}`,
       );
     }
     for (const word of state) {
@@ -110,7 +120,7 @@ export class Xoshiro128StarStar {
         word > 0xffffffff
       ) {
         throw new RangeError(
-          `rng: state words must be 32-bit integers, got ${String(word)}`,
+        `rng: state words must be 32-bit integers, got ${safeString(word)}`,
         );
       }
     }

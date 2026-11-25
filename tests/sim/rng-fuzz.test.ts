@@ -39,6 +39,22 @@ describe('RNG setState validation fuzz (edge cases & invalid input)', () => {
       expect(() => rng.setState(state as [number, number, number, number])).toThrow(RangeError);
     }
   });
+  it('throws RangeError (not Error) when a state word\'s string coercion throws', () => {
+    const rng = new Xoshiro128StarStar(1);
+    // The validation message interpolates the bad word, so a toString() that
+    // throws must not escape as a raw Error.
+    const badWord = { toString: () => {
+      throw new Error('state word toString throws');
+    } } as unknown as number;
+    expect(() => rng.setState([0, 0, 0, badWord])).toThrow(RangeError);
+  });
+  it('throws RangeError (not Error) when a non-array state\'s string coercion throws', () => {
+    const rng = new Xoshiro128StarStar(1);
+    const badState = { toString: () => {
+      throw new Error('state toString throws');
+    } } as unknown as never;
+    expect(() => rng.setState(badState)).toThrow(RangeError);
+  });
 
   it('accepts every finite 32-bit bit pattern (signed or unsigned)', () => {
     const rng = new Xoshiro128StarStar(1);
@@ -130,6 +146,16 @@ describe('nextInt bounds validation (edge cases & invalid input)', () => {
     ]) {
       expect(() => rng.nextInt(min as number, max as number)).toThrow(RangeError);
     }
+  });
+  it('throws RangeError (not Error) when a bound\'s string coercion throws', () => {
+    const rng = new Xoshiro128StarStar(1);
+    // The validation message interpolates the bounds, so a toString() that
+    // throws must not escape as a raw Error instead of RangeError.
+    const bad = { toString: () => {
+      throw new Error('bound toString throws');
+    } } as unknown as number;
+    expect(() => rng.nextInt(bad, 5)).toThrow(RangeError);
+    expect(() => rng.nextInt(0, bad)).toThrow(RangeError);
   });
 
 });
