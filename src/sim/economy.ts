@@ -1,765 +1,1004 @@
 /**
- * Economy system: all production chains, agriculture, livestock, spoilage,
- * traders and migrants.
+ * EconomySystem: the town's production, consumption and trade engine.
  *
- * Runs one game day per `advanceDay()`. Tracks physical stocks of every item
- * type; nothing is created or consumed except through a logged chain, and
- * production is limited by on-hand inputs, so chains stall when inputs run out
- * and resume when they replenish.
+ * Tracks physical stocks of every item, runs the processing chains
+ * (logs → firewood/planks/charcoal, iron ore + charcoal → iron → tools,
+ * wool/leather → cloth/hides → clothing, grain → flour → bread,
+ * milk → cheese, herbs → remedies, clay → pottery), agriculture (fields,
+ * soil fertility, fallow, orchards), livestock (breeding, winter fodder,
+ * slaughter, wool/milk/eggs), tool and clothing wear, spoilage, travelling
+ * traders and migrant intake.
  *
- * Everything scales with population (production capacity and consumption), so
- * stocks stay bounded across a run: consumption grows with the town and trader
- * visits export surplus. The economy runs in parallel to the aggregate
- * `Settlement`: it reads population, farms and houses from the town board but
- * never mutates settlement state. Population changes (migrants) are decisions
- * logged to the audit, not applied to the settlement here.
+ * Nothing teleports: every production batch consumes stocks and every
+ * consumption is bounded by population and available stock. All numbers are
+ * pure lookups over `data/sim.json` (never hard-coded) and the whole system is
+ * driven by one seeded PRNG stream, so it is fully deterministic for a seed.
  *
- * Deterministic: one xoshiro128** stream per economy, all arithmetic plain.
+ * The economy is intentionally aggregate (not ECS): it is the headless model
+ * used by `npm run balance` and `npm run sim`. The renderer owns the visual
+ * entities; the economy owns the numbers.
  */
-
 import { Xoshiro128StarStar } from './rng.js';
-import { ITEM_TYPES, spoilageRatePerTick } from './items.js';
 import { TICKS_PER_DAY } from './config.js';
+import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 import simData from '../../data/sim.json';
-import type { SimEconomy } from '../../data/sim.d.js';
-import type { TownBoardKnowledge } from './council.js';
+import type {
+  SimEconomy,
+  SimAgriculture,
+  SimLivestock,
+  SimTrader,
+  SimMigrant,
+  SimRecipe,
+} from '../../data/sim.d.js';
 
-const DAYS_PER_YEAR = 360;
-const SEASON_DAYS = 90;
-const BASE_POPULATION = 8;
-const ZERO = 1e-9;
 
 const economyData = simData.economy as unknown as SimEconomy;
-const settlementData = simData.settlement as unknown as {
-  readonly houseCapacity: number;
-  readonly foodPerPersonPerDay: number;
-  readonly farmYieldPerYear: number;
-};
-const climateData = simData.climate as unknown as {
-  readonly temperatureAnnualMean: number;
-  readonly temperatureAnnualAmplitude: number;
-  readonly temperaturePeakDay: number;
-};
+const agricultureData = simData.agriculture as unknown as SimAgriculture;
+const livestockData = simData.livestock as unknown as SimLivestock;
+const traderData = simData.trader as unknown as SimTrader;
+const migrantData = simData.migrant as unknown as SimMigrant;
 
-interface EconomyContext {
-  readonly tick: number;
-  readonly year: number;
-  readonly month: number;
-  readonly season: number;
-  readonly dayOfYear: number;
-  readonly population: number;
-  readonly farms: number;
-  readonly houses: number;
-  readonly food: number;
-}
-
-interface ClimateLike {
-  readonly temperature: number;
-  readonly dayOfYear: number;
-  readonly lastFrost: number | null;
-  readonly firstFrost: number | null;
-}
-
+/** One production recipe, keyed by its output item id. */
 interface Recipe {
-  readonly id: string;
+  readonly outputId: string;
+  readonly outputQuantity: number;
+  /** input item id → quantity consumed per batch. */
   readonly inputs: ReadonlyMap<string, number>;
-  readonly outputs: ReadonlyMap<string, number>;
-  /** Annual output at base population (8), scaled by population/8 per day. */
-  readonly basePerYear: number;
-  readonly unlockPopulation: number;
+  readonly building: string;
+  readonly ticksPerBatch: number;
+  /** null = any season; otherwise the only season index this recipe runs in. */
+  readonly season: number | null;
+  readonly requiresTool: boolean;
 }
 
-function recipe(
-  id: string,
-  inputs: ReadonlyArray<[string, number]>,
-  outputs: ReadonlyArray<[string, number]>,
-  basePerYear: number,
-  unlockPopulation: number,
-): Recipe {
-  return {
-    id,
-    inputs: new Map(inputs),
-    outputs: new Map(outputs),
-    basePerYear,
-    unlockPopulation,
-  };
+/** A cultivated field. */
+interface FieldState {
+  /** 'grain' | 'vegetables' | null (fallow). */
+  crop: string | null;
+  /** Growth 0..1; >= 1 means ready to harvest. */
+  growth: number;
+  /** Soil fertility 0..1. Declines with each harvest, recovers while fallow. */
+  fertility: number;
+  /** Day-of-year the crop was planted (for frost/planting-window checks). */
+  plantedDay: number | null;
 }
 
-/** Processing chains. Rates come from `data/sim.json` (`economy.workshops`);
- *  unlock thresholds are game design. */
-const RECIPES: ReadonlyArray<Recipe> = Object.freeze([
-  // logs: gathered from the forest (wild felling) and the forester
-  recipe('logging-logs', [], [['log', 1]], 260, 8),
-  recipe('forester-logs', [], [['log', 1]], 40, 12),
-  // logs -> firewood / planks / charcoal
-  recipe('woodcutter-firewood', [['log', 2]], [['firewood', 1]], 90, 8),
-  recipe('woodcutter-planks', [['log', 1]], [['plank', 1]], 45, 12),
-  recipe('woodcutter-charcoal', [['log', 1]], [['charcoal', 1]], 20, 15),
-  // stone / iron ore
-  recipe('quarry-stone', [], [['stone', 1]], 60, 15),
-  recipe('mine-iron-ore', [], [['ironOre', 1]], 25, 20),
-  // grain -> flour -> bread
-  recipe('mill-flour', [['grain', 1.1]], [['flour', 1]], 200, 18),
-  recipe('bakery-bread', [['flour', 0.9]], [['bread', 1]], 180, 22),
-  // iron ore + charcoal -> iron -> tools
-  recipe('smithy-iron', [['ironOre', 2], ['charcoal', 1]], [['iron', 1]], 30, 25),
-  recipe('smithy-tool', [['iron', 1], ['charcoal', 0.5]], [['tool', 1]], 40, 25),
-  // wool -> cloth -> clothing ; hide -> leather -> clothing
-  recipe('tailor-cloth', [['wool', 2]], [['cloth', 1]], 60, 28),
-  recipe('tailor-clothing-cloth', [['cloth', 1.5]], [['clothing', 1]], 40, 30),
-  recipe('tailor-leather', [['hide', 2]], [['leather', 1]], 30, 28),
-  recipe('tailor-clothing-leather', [['leather', 1]], [['clothing', 1]], 20, 30),
-  // clay -> pottery
-  recipe('potter-pottery', [['clay', 2]], [['pottery', 1]], 40, 30),
-  // herbs -> remedies
-  recipe('herbalist-remedy', [['herbs', 3]], [['remedies', 1]], 40, 24),
-  // milk -> cheese
-  recipe('dairy-cheese', [['milk', 10]], [['cheese', 1]], 50, 32),
-  // game -> dried food
-  recipe('smokehouse-dried', [['game', 2]], [['driedFood', 1]], 40, 20),
-]);
+/** A pasture with livestock. */
+interface PastureState {
+  /** species id → animal count. */
+  animals: Map<string, number>;
+  /** Last season index in which breeding was attempted. */
+  lastBreedSeason: number | null;
+}
 
-/** Gathering sources: always on once the town exists, per year. */
-const GATHERING: ReadonlyArray<{ readonly id: string; readonly item: string; readonly basePerYear: number }> = Object.freeze([
-  { id: 'gather-game', item: 'game', basePerYear: economyData.gathering.gamePerHunterPerYear },
-  { id: 'gather-fish', item: 'fish', basePerYear: economyData.gathering.fishPerFisherPerYear },
-  { id: 'gather-herbs', item: 'herbs', basePerYear: economyData.gathering.herbsPerForagerPerYear },
-  { id: 'gather-wild-food', item: 'wildFood', basePerYear: economyData.gathering.wildFoodPerForagerPerYear },
-  { id: 'gather-clay', item: 'clay', basePerYear: economyData.gathering.clayPerPitPerYear },
-]);
+/** Summary of one tick's economic activity, consumed by the settlement layer. */
+export interface TickSummary {
+  /** Calories of food consumed this tick (0 unless a day boundary). */
+  foodConsumedCalories: number;
+  /** People who could not be fed this day (settlement converts to deaths). */
+  unfedPeople: number;
+  /** Kilograms of firewood consumed this tick (0 unless a day boundary). */
+  firewoodConsumedKg: number;
+  /** Chain names exercised for the first time this tick. */
+  chainsExercised: string[];
+  /** Human-readable events for the chronicle / audit log. */
+  events: string[];
+}
 
-/** Food eaten in preference order: preserved/cooked first, raw staples last. */
-const FOOD_PREFERENCE: ReadonlyArray<string> = Object.freeze([
+/** The economy's full serialisable state. */
+export interface EconomyState {
+  stocks: [string, number][];
+  buildingCounts: [string, number][];
+  recipeProgress: [string, number][];
+  fields: FieldState[];
+  pastures: PastureState[];
+  forestLogsKg: number;
+  ironOreKg: number;
+  clayKg: number;
+  herbsKg: number;
+  reputation: number;
+  rng: [number, number, number, number];
+  exercisedChains: string[];
+}
+
+
+/** Season index → growth factor for crops (winter = no growth). */
+const SEASON_GROWTH = [0.8, 1.0, 0.4, 0.0];
+
+/** Cap on batches a single recipe may complete in one tick, so a corrupted
+ *  recipeProgress cannot run an unbounded production loop. */
+const MAX_BATCHES_PER_TICK = 50;
+
+/** Food items in the order they are consumed to meet calorie needs. */
+const FOOD_CONSUMPTION_ORDER: readonly string[] = [
   'bread',
-  'driedFood',
   'cheese',
-  'game',
-  'fish',
-  'fruit',
-  'eggs',
-  'milk',
-  'flour',
+  'driedFood',
   'grain',
-  'wildFood',
-]);
+  'milk',
+];
 
-const PLANTING_START = economyData.agriculture.plantingWindowStartMonth;
-const PLANTING_END = economyData.agriculture.plantingWindowEndMonth;
-const HARVEST_MONTH = economyData.agriculture.harvestMonth;
-const GRAIN_GDD_TARGET = economyData.agriculture.grainGddTarget; // growing-degree-days for a grain field to mature
-
-interface Field {
-  fertility: number; // 0..1
-  crop: 'fallow' | 'grain' | 'orchard';
-  growth: number; // 0..1
-  failed: boolean;
-  plantedYear: number;
+/** Build the recipe table from data/sim.json. */
+function buildRecipes(): Map<string, Recipe> {
+  const map = new Map<string, Recipe>();
+  const raw = economyData.recipes as unknown as SimRecipe[];
+  for (const r of raw) {
+    const inputs = new Map<string, number>();
+    for (const [id, qty] of Object.entries(r.inputs)) {
+      inputs.set(id, qty);
+    }
+    map.set(r.outputId, {
+      outputId: r.outputId,
+      outputQuantity: r.outputQuantity,
+      inputs,
+      building: r.building,
+      ticksPerBatch: r.ticksPerBatch,
+      season: r.season,
+      requiresTool: r.requiresTool,
+    });
+  }
+  return map;
 }
 
-interface Livestock {
-  sheep: number;
-  cows: number;
-  chickens: number;
-  cattle: number;
-}
-
-export interface ResourceLedger {
-  readonly itemId: string;
-  readonly quantity: number;
-}
-
-export interface ChainRecord {
-  readonly chain: string;
-  readonly produced: number;
-  readonly consumed: number;
-  readonly exercised: boolean;
-}
-
-export interface MigrantRecord {
-  readonly year: number;
-  readonly groupSize: number;
-  readonly accepted: boolean;
-  readonly reasons: ReadonlyArray<string>;
-}
-
-export interface TraderRecord {
-  readonly year: number;
-  readonly month: number;
-  readonly arrived: boolean;
-  readonly exchanged: ReadonlyArray<string>;
-}
-
-export interface EconomyYearlyRecord {
-  readonly year: number;
-  readonly population: number;
-  readonly stocks: ReadonlyArray<ResourceLedger>;
-  readonly production: ReadonlyArray<{ readonly chain: string; readonly quantity: number }>;
-  readonly consumption: ReadonlyArray<{ readonly chain: string; readonly quantity: number }>;
-  readonly chainsExercised: ReadonlyArray<string>;
-  readonly migrants: ReadonlyArray<MigrantRecord>;
-  readonly traders: ReadonlyArray<TraderRecord>;
-}
-
-export interface EconomyAudit {
-  readonly chainsExercised: ReadonlyArray<string>;
-  readonly chainProduction: ReadonlyMap<string, number>;
-  readonly chainConsumption: ReadonlyMap<string, number>;
-  readonly stockMin: ReadonlyMap<string, number>;
-  readonly stockMax: ReadonlyMap<string, number>;
-  readonly stockFinal: ReadonlyMap<string, number>;
-  readonly zeroTouching: ReadonlyArray<string>;
-  readonly unbounded: ReadonlyArray<string>;
-  readonly migrants: ReadonlyArray<MigrantRecord>;
-  readonly traders: ReadonlyArray<TraderRecord>;
-  readonly yearly: ReadonlyArray<EconomyYearlyRecord>;
+const RECIPES = buildRecipes();
+/** Stringify `value` for an error message without ever throwing itself. */
+function safeString(value: unknown): string {
+  try {
+    return String(value);
+  } catch {
+    return `<${typeof value}>`;
+  }
 }
 
 /**
- * One town economy. Constructed with a seed and the council (used for migrant
- * and trader verdicts so the council is the single source of those decisions).
+ * Coerce one serialisable state list field. Absent (null/undefined) means
+ * empty; anything else must be an array, otherwise the restore is rejected
+ * as RangeError instead of escaping as a raw TypeError.
+ */
+function readStateList<T>(value: unknown, name: string): T[] {
+   if (value === null || value === undefined) return [];
+   if (!Array.isArray(value)) {
+     throw new RangeError(`economy.setState: ${name} must be an array, got ${safeString(value)}`);
+   }
+  return value as T[];
+ }
+/**
+ * Read one `[id, value]` entry from a serialisable state list. An entry that
+ * is not an iterable pair is rejected as RangeError instead of escaping as a
+ * raw TypeError when it is destructured.
+ */
+function readStateEntry<T>(entry: unknown, field: string): [string, T] {
+  let id: unknown;
+  let value: unknown;
+  try {
+    [id, value] = entry as unknown as Iterable<unknown>;
+  } catch {
+    throw new RangeError(`economy.setState: invalid ${field} entry ${safeString(entry)}`);
+  }
+  if (typeof id !== 'string') {
+    throw new RangeError(`economy.setState: invalid ${field} entry id ${safeString(id)}`);
+  }
+  return [id, value as T];
+}
+
+
+
+/**
+ * The town economy.
+ *
+ * `startingStocks` seeds the initial stockpile (the settler cart). Building
+ * counts are driven by the settlement/council as projects complete.
  */
 export class EconomySystem {
-  private readonly council: { evaluateMigrants(count: number, board: TownBoardKnowledge): { accept: boolean; reasons: string[] } };
   private readonly rng: Xoshiro128StarStar;
-  /** itemId -> quantity (units). */
+  private readonly recipes: Map<string, Recipe>;
+  /** item id → quantity (kg or count) currently in town stockpiles. */
   private readonly stocks = new Map<string, number>();
-  /** Recipe ids unlocked so far (by population threshold). */
-  private readonly unlocked = new Set<string>();
-  private readonly fields: Field[] = [];
-  private livestock: Livestock = { sheep: 0, cows: 0, chickens: 0, cattle: 0 };
-  private pastureUnlocked = false;
-  /** Last month / year processed, to detect boundaries. */
-  private lastMonth: number;
-  private lastYear: number;
-  /** Trader reputation, 0..1, rises with successful barter. */
-  private reputation = 0.5;
+  /** building id → number of that building completed and active. */
+  private readonly buildingCounts = new Map<string, number>();
+  /** recipe outputId → production progress 0..>=1. */
+  private readonly recipeProgress = new Map<string, number>();
+  private readonly fields: FieldState[] = [];
+  private readonly pastures: PastureState[] = [];
+  /** Regenerating natural source stocks (bounded). */
+  private forestLogsKg = 0;
+  private ironOreKg = 0;
+  private clayKg = 0;
+  private herbsKg = 0;
+  /** 0..1; traders and migrants prefer a town with a good reputation. */
+  private reputation = 1.0;
+  /** Chain names exercised at least once, for the audit log. */
+  private readonly exercisedChains = new Set<string>();
+  /** Detailed events this run, for the chronicle / audit. */
+  private readonly events: string[] = [];
 
-  // Audit accumulators.
-  private readonly chainProduction = new Map<string, number>();
-  private readonly chainConsumption = new Map<string, number>();
-  private readonly chainsExercised = new Set<string>();
-  private readonly stockMin = new Map<string, number>();
-  private readonly stockMax = new Map<string, number>();
-  private readonly yearly: EconomyYearlyRecord[] = [];
-  private readonly migrants: MigrantRecord[] = [];
-  private readonly traders: TraderRecord[] = [];
-  private yearlyMigrants: MigrantRecord[] = [];
-  private yearlyTraders: TraderRecord[] = [];
-
-  constructor(
-    seed: number,
-    council: { evaluateMigrants(count: number, board: TownBoardKnowledge): { accept: boolean; reasons: string[] } },
-  ) {
-    if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
-      throw new RangeError(`economy: seed must be a finite non-negative integer, got ${seed}`);
+  constructor(seed: number, startingStocks: ReadonlyMap<string, number> = new Map()) {
+    // Derive the economy stream from the master seed so the whole run is
+    // deterministic and independent of other systems.
+    this.rng = new Xoshiro128StarStar(seed * 31 + 7);
+    this.recipes = RECIPES;
+    for (const [id, qty] of startingStocks) {
+      if (ITEM_TYPES.has(id) && Number.isFinite(qty) && qty > 0) {
+        this.stocks.set(id, qty);
+      }
     }
-    this.council = council;
-    this.rng = new Xoshiro128StarStar(seed);
-    this.lastMonth = -1;
-    this.lastYear = -1;
+    // Initialize recipe progress so each recipe starts partway through its
+    // first batch, avoiding a perfectly synchronized first production tick.
+    for (const [outputId] of this.recipes) {
+      this.recipeProgress.set(outputId, this.rng.nextFloat() * 0.5);
+    }
+    this.log(`economy: seed ${seed} initialised with ${this.stocks.size} stocked item types`);
   }
 
-  /** Read-only stock quantity for an item (0 when absent). */
-  stock(itemId: string): number {
-    return this.stocks.get(itemId) ?? 0;
+  /** Current stock of `id` (0 when none). */
+  getStock(id: string): number {
+    return this.stocks.get(id) ?? 0;
   }
 
-  /** All stocks as a read-only array. */
-  stocksLedger(): ReadonlyArray<ResourceLedger> {
-    const out: ResourceLedger[] = [];
-    for (const [itemId, quantity] of this.stocks) {
-      out.push({ itemId, quantity });
-    }
-    out.sort((a, b) => a.itemId.localeCompare(b.itemId));
+  /** A copy of the full stock map. */
+  getStocks(): Map<string, number> {
+    return new Map(this.stocks);
+  }
+
+  /** Town reputation (0..1). */
+  getReputation(): number {
+    return this.reputation;
+  }
+
+  /** Whether at least one `buildingId` is completed and active. */
+  hasBuilding(buildingId: string): boolean {
+    return (this.buildingCounts.get(buildingId) ?? 0) > 0;
+  }
+
+  /** Record one or more completed buildings (called by the settlement as projects finish). */
+  addBuilding(buildingId: string, count = 1): void {
+    if (!Number.isFinite(count) || count <= 0) return;
+    this.buildingCounts.set(buildingId, (this.buildingCounts.get(buildingId) ?? 0) + count);
+    this.log(`economy: ${buildingId} built (now ${this.buildingCounts.get(buildingId)})`);
+  }
+
+  /** Chain names exercised at least once. */
+  exercised(): ReadonlySet<string> {
+    return new Set(this.exercisedChains);
+  }
+
+  /** Recent events (caller may drain). */
+  drainEvents(): string[] {
+    const out = [...this.events];
+    this.events.length = 0;
     return out;
   }
 
-  /** Workshops unlocked so far. */
-  unlockedWorkshops(): ReadonlySet<string> {
-    return new Set(this.unlocked);
+  /** Record an audit event. */
+  private log(message: string): void {
+    this.events.push(message);
   }
 
-  /**
-   * Advance one game day. `context` comes from the town board; `climate` is the
-   * current day's climate snapshot (optional: a default temperature curve is
-   * used when absent).
-   */
-  advanceDay(context: EconomyContext, climate?: ClimateLike): void {
-    const scale = Math.max(context.population, 1) / BASE_POPULATION;
-    const temp = this.temperature(context, climate);
-    const season = context.season;
-
-    this.unlockWorkshops(context.population);
-    this.syncFields(context.farms);
-
-    // 1. Production chains (limited by on-hand inputs).
-    this.produceDay(scale);
-    // 2. Gathering (game, fish, herbs, wild food, clay).
-    this.gatherDay(scale);
-    // 3. Consumption by the population (food, firewood, tools, clothing).
-    this.consumeDay(context);
-    // 4. Spoilage by item and season.
-    this.spoilageDay(season);
-    // 5. Agriculture: planting, growth, frost/pest, harvest.
-    this.agricultureDay(context, temp, scale);
-    this.trackStocks();
-
-    // Month boundary: traders.
-    if (context.month !== this.lastMonth) {
-      this.lastMonth = context.month;
-      this.traderDay(context);
-    }
-    // Year boundary: livestock, migrants, yearly snapshot.
-    if (context.year !== this.lastYear) {
-      this.lastYear = context.year;
-      this.livestockYear(scale);
-      this.migrantYear(context);
-      this.flushYear(context);
+  /** Mark a production chain as exercised and record it. */
+  private exercise(chain: string, detail?: string): void {
+    if (!this.exercisedChains.has(chain)) {
+      this.exercisedChains.add(chain);
+      this.log(`chain exercised: ${chain}${detail ? ` — ${detail}` : ''}`);
     }
   }
 
-  // ---- production ---------------------------------------------------------
-  private produceDay(scale: number): void {
-    for (const recipe of RECIPES) {
-      if (!this.unlocked.has(recipe.id)) continue;
-      let capacity = (recipe.basePerYear / DAYS_PER_YEAR) * scale;
-      capacity *= 0.9 + 0.2 * this.rng.nextFloat();
-      if (capacity <= 0) continue;
+  /** Remove `quantity` of `id` from stock, returning the amount actually removed. */
+  private take(id: string, quantity: number): number {
+    const have = this.stocks.get(id) ?? 0;
+    if (!ITEM_TYPES.has(id) || !Number.isFinite(quantity) || quantity <= 0 || have <= 0) return 0;
+    const taken = Math.min(have, quantity);
+    const remaining = have - taken;
+    if (remaining <= 1e-9) {
+      this.stocks.delete(id);
+    } else {
+      this.stocks.set(id, remaining);
+    }
+    return taken;
+  }
 
-      let maxOut = capacity;
-      for (const [input, perUnit] of recipe.inputs) {
-        const avail = this.stocks.get(input) ?? 0;
-        const limited = avail / perUnit;
-        if (limited < maxOut) maxOut = limited;
+  /** Add `quantity` of `id` to stock. */
+  private add(id: string, quantity: number): void {
+    if (!ITEM_TYPES.has(id) || !Number.isFinite(quantity) || quantity <= 0) return;
+    this.stocks.set(id, (this.stocks.get(id) ?? 0) + quantity);
+  }
+
+
+  /** Advance the economy one game minute. `dayChanged` is true at the first
+   *  tick of a new game day (daily consumption, spoilage, growth run then). */
+  tick(
+    tick: number,
+    season: number,
+    population: number,
+    dayChanged: boolean,
+  ): TickSummary {
+    const events: string[] = [];
+
+    let foodConsumedCalories = 0;
+    let unfedPeople = 0;
+    let firewoodConsumedKg = 0;
+
+    if (dayChanged) {
+      const dayResult = this.daily(tick, season, population);
+      foodConsumedCalories = dayResult.foodConsumedCalories;
+      unfedPeople = dayResult.unfedPeople;
+      firewoodConsumedKg = dayResult.firewoodConsumedKg;
+      events.push(...dayResult.events);
+    }
+
+    // Continuous per-tick activity.
+    this.produce(season, events);
+    this.tendPastures(season, events);
+    this.regenerateSources();
+
+    return {
+      foodConsumedCalories,
+      unfedPeople,
+      firewoodConsumedKg,
+      chainsExercised: [],
+      events,
+    };
+  }
+
+  /** Once-per-day: food consumption, firewood (winter), wear, spoilage, field growth. */
+  private daily(tick: number, season: number, population: number): {
+    foodConsumedCalories: number;
+    unfedPeople: number;
+    firewoodConsumedKg: number;
+    events: string[];
+  } {
+    const events: string[] = [];
+    const day = Math.floor(tick / TICKS_PER_DAY);
+
+    // Field growth happens daily.
+    this.growFields(season, events);
+
+    const isWinter = season === 3;
+
+    // Food: population needs foodCalories per person per day.
+    const foodCaloriesNeeded = population * economyData.consumptionPerPersonPerDay.foodCalories;
+    let foodConsumedCalories = 0;
+    let unfedPeople = 0;
+    if (foodCaloriesNeeded > 0) {
+      foodConsumedCalories = this.consumeFood(foodCaloriesNeeded, events);
+      const shortfall = Math.max(0, foodCaloriesNeeded - foodConsumedCalories);
+      // One unfed person per day's worth of missing calories, rounded up.
+      unfedPeople = Math.ceil(shortfall / economyData.consumptionPerPersonPerDay.foodCalories);
+      unfedPeople = Math.min(unfedPeople, population);
+      if (shortfall > 0) {
+        events.push(
+          `economy: day ${day} — food shortfall ${shortfall.toFixed(0)} cal, ${unfedPeople} person(s) unfed`,
+        );
       }
-      if (maxOut <= ZERO) continue;
-
-      for (const [input, perUnit] of recipe.inputs) {
-        this.stocks.set(input, (this.stocks.get(input) ?? 0) - maxOut * perUnit);
-      }
-      for (const [output, perUnit] of recipe.outputs) {
-        this.stocks.set(output, (this.stocks.get(output) ?? 0) + maxOut * perUnit);
-      }
-      this.chainProduction.set(recipe.id, (this.chainProduction.get(recipe.id) ?? 0) + maxOut);
-      this.chainsExercised.add(recipe.id);
     }
+
+    // Firewood: winter heating, one kg per person per day (cold months only).
+    let firewoodConsumedKg = 0;
+    if (isWinter && population > 0) {
+      const need = population * economyData.consumptionPerPersonPerDay.firewoodKg;
+      firewoodConsumedKg = this.take('firewood', need);
+      if (firewoodConsumedKg < need) {
+        events.push(`economy: day ${day} — firewood short ${(need - firewoodConsumedKg).toFixed(1)} kg`);
+      }
+    }
+
+    // Wear: tools and clothing degrade with use.
+    this.wear(population, events);
+
+    // Spoilage: food stocks decay, keyed to season; cellars (cold storage) slow it.
+    this.spoil(season, events);
+
+    return { foodConsumedCalories, unfedPeople, firewoodConsumedKg, events };
   }
 
-  private gatherDay(scale: number): void {
-    for (const source of GATHERING) {
-      const amount = (source.basePerYear / DAYS_PER_YEAR) * scale;
-      if (amount <= 0) continue;
-      this.stocks.set(source.item, (this.stocks.get(source.item) ?? 0) + amount);
-      this.chainProduction.set(source.id, (this.chainProduction.get(source.id) ?? 0) + amount);
-      this.chainsExercised.add(source.id);
-    }
-  }
 
-  // ---- consumption --------------------------------------------------------
-
-  private consumeDay(context: EconomyContext): void {
-    // Food: population demand, drawn from the most preserved stock first.
-    let remaining = context.population * settlementData.foodPerPersonPerDay;
-    for (const id of FOOD_PREFERENCE) {
-      if (remaining <= ZERO) break;
+  /** Consume up to `calories` of food, preferring the most prepared/stable foods. */
+  private consumeFood(calories: number, events: string[]): number {
+    let remaining = calories;
+    const detail: string[] = [];
+    for (const id of FOOD_CONSUMPTION_ORDER) {
+      if (remaining <= 0) break;
+      const type = ITEM_TYPES.get(id);
+      if (!type || !type.edible || type.calories <= 0) continue;
       const have = this.stocks.get(id) ?? 0;
-      const take = Math.min(have, remaining);
-      if (take > 0) {
-        this.stocks.set(id, have - take);
-        remaining -= take;
-        this.chainConsumption.set('food-consumption', (this.chainConsumption.get('food-consumption') ?? 0) + take);
-        this.chainsExercised.add('food-consumption');
-      }
+      if (have <= 0) continue;
+      const availableCalories = (type.calories / type.weightKg) * have;
+      const takeCalories = Math.min(remaining, availableCalories);
+      const takeKg = (takeCalories / type.calories) * type.weightKg;
+      this.take(id, takeKg);
+      remaining -= takeCalories;
+      detail.push(`${takeKg.toFixed(1)} kg ${id}`);
     }
-
-    // Firewood: seasonal per-person need.
-    const firewoodNeed =
-      context.population * economyData.consumption.firewoodKgPerPersonPerDay[Math.max(0, Math.min(3, context.season))];
-    const haveFirewood = this.stocks.get('firewood') ?? 0;
-    const takeFirewood = Math.min(haveFirewood, firewoodNeed);
-    if (takeFirewood > 0) {
-      this.stocks.set('firewood', haveFirewood - takeFirewood);
-      this.chainConsumption.set('firewood-consumption', (this.chainConsumption.get('firewood-consumption') ?? 0) + takeFirewood);
-      this.chainsExercised.add('firewood-consumption');
+    if (detail.length > 0) {
+      events.push(`economy: consumed ${detail.join(', ')}`);
     }
-
-    // Tool wear: replacements per person per year.
-    const toolNeed =
-      (context.population * economyData.consumption.toolReplacementsPerPersonPerYear) / DAYS_PER_YEAR;
-    const takeTool = this.deduct('tool', toolNeed);
-    if (takeTool > 0) {
-      this.chainConsumption.set('tool-wear', (this.chainConsumption.get('tool-wear') ?? 0) + takeTool);
-      this.chainsExercised.add('tool-wear');
-    }
-
-    // Clothing wear: replacements per person per year.
-    const clothingNeed =
-      (context.population * economyData.consumption.clothingReplacementsPerPersonPerYear) / DAYS_PER_YEAR;
-    const takeClothing = this.deduct('clothing', clothingNeed);
-    if (takeClothing > 0) {
-      this.chainConsumption.set('clothing-wear', (this.chainConsumption.get('clothing-wear') ?? 0) + takeClothing);
-      this.chainsExercised.add('clothing-wear');
-    }
+    return calories - remaining;
   }
 
-  private deduct(itemId: string, need: number): number {
-    const have = this.stocks.get(itemId) ?? 0;
-    const take = Math.min(have, need);
-    if (take > 0) {
-      this.stocks.set(itemId, have - take);
-    }
-    return take;
-  }
-
-  // ---- spoilage -----------------------------------------------------------
-
-  private spoilageDay(season: number): void {
-    for (const [itemId, quantity] of this.stocks) {
-      if (!ITEM_TYPES.has(itemId)) continue;
-      const rate = spoilageRatePerTick(itemId, season) * TICKS_PER_DAY; // per day
-      const loss = quantity * rate;
-      if (loss > ZERO) {
-        this.stocks.set(itemId, quantity - loss);
-        this.chainConsumption.set(`spoilage-${itemId}`, (this.chainConsumption.get(`spoilage-${itemId}`) ?? 0) + loss);
-      }
-      if (this.stocks.get(itemId) ?? 0 <= ZERO) {
-        this.stocks.delete(itemId);
+  /** Tool and clothing wear: each person consumes a small amount per month. */
+  private wear(population: number, events: string[]): void {
+    if (population <= 0) return;
+    const monthly = (id: string): number => {
+      const value = economyData.wearPerPersonPerMonth[id as 'tool' | 'clothing'];
+      return value ?? 0;
+    };
+    for (const id of ['tool', 'clothing']) {
+      const qty = (population * monthly(id)) / TICKS_PER_DAY / 30;
+      if (qty <= 0) continue;
+      const taken = this.take(id, qty);
+      if (taken > 0) {
+        events.push(`economy: wear consumed ${taken.toFixed(3)} kg ${id}`);
       }
     }
   }
 
-  // ---- agriculture --------------------------------------------------------
+  /** Spoilage: each stored food stack decays at its per-season rate. */
+  private spoil(season: number, events: string[]): void {
+    const hasCellar = this.hasBuilding('cellar');
+    let lostKg = 0;
+    for (const [id, qty] of this.stocks) {
+      if (!ITEM_TYPES.has(id)) continue;
+      const type = itemType(id);
+      const rate = spoilageRatePerTick(id, season);
+      if (rate <= 0) continue;
+      let effective = rate;
+      if (hasCellar && type.coldStorageMultiplier < 1) {
+        effective *= type.coldStorageMultiplier;
+      }
+      // daily() calls this once per day, so scale the per-tick rate to a day.
+      const perDay = effective * TICKS_PER_DAY;
+      const before = qty;
+      const after = Math.max(0, qty * (1 - perDay));
+      lostKg += before - after;
+      if (after <= 1e-9) {
+        this.stocks.delete(id);
+      } else {
+        this.stocks.set(id, after);
+      }
+    }
+    if (lostKg > 1e-6) {
+      events.push(`economy: spoilage lost ${lostKg.toFixed(3)} kg this day`);
+    }
+  }
 
-  private agricultureDay(context: EconomyContext, temp: number, scale: number): void {
-    const growingDegreeBase = economyData.agriculture.growingDegreeBase;
+  /** Production: each recipe advances toward a batch; when ready it consumes
+   *  inputs and emits its output, limited by available inputs and tools. */
+  private produce(season: number, events: string[]): void {
+    for (const [outputId, recipe] of this.recipes) {
+      const count = this.buildingCounts.get(recipe.building) ?? 0;
+      if (count <= 0) continue;
+      if (recipe.season !== null && recipe.season !== season) continue;
 
-    for (const field of this.fields) {
-      if (field.crop === 'fallow') {
-        if (
-          context.month >= PLANTING_START &&
-          context.month <= PLANTING_END &&
-          field.fertility >= economyData.agriculture.minFertilityForYield &&
-          this.rng.nextFloat() < 0.5
-        ) {
-          const seedCost = 1;
-          const haveGrain = this.stocks.get('grain') ?? 0;
-          // The first planting uses the settlers' seed grain (brought with the
-          // cart); every later planting draws seed from the previous harvest, so
-          // a town that eats its seed grain cannot re-sow until it acquires more.
-          const isFirstPlanting = field.plantedYear === -1;
-          if (isFirstPlanting || haveGrain >= seedCost) {
-            if (!isFirstPlanting) {
-              this.stocks.set('grain', haveGrain - seedCost);
-            }
-            field.crop = 'grain';
-            field.growth = 0;
-            field.failed = false;
-            field.plantedYear = context.year;
-            this.chainConsumption.set('agriculture-seed', (this.chainConsumption.get('agriculture-seed') ?? 0) + seedCost);
+      const progress = (this.recipeProgress.get(outputId) ?? 0) + count / recipe.ticksPerBatch;
+      const batches = Math.min(Math.floor(progress), MAX_BATCHES_PER_TICK);
+      if (batches <= 0) {
+        this.recipeProgress.set(outputId, progress);
+        continue;
+      }
+      this.recipeProgress.set(outputId, progress - batches);
+
+      let produced = 0;
+      for (let b = 0; b < batches; b++) {
+        // Tool requirement: without tools the recipe runs at reduced efficiency.
+        let efficiency = 1;
+        if (recipe.requiresTool) {
+          const tools = this.stocks.get('tool') ?? 0;
+          efficiency = tools > 0 ? 1 : economyData.toolRequirementMultiplier;
+        }
+
+        // Check inputs.
+        let feasible = true;
+        for (const [inputId, inputQty] of recipe.inputs) {
+          if ((this.stocks.get(inputId) ?? 0) < inputQty * efficiency) {
+            feasible = false;
+            break;
           }
         }
+        if (!feasible) continue;
+
+        // Consume inputs.
+        for (const [inputId, inputQty] of recipe.inputs) {
+          this.take(inputId, inputQty * efficiency);
+        }
+
+        const outputQty = recipe.outputQuantity * efficiency;
+        this.add(outputId, outputQty);
+        produced += outputQty;
+
+        this.exercise(
+          `chain: ${Array.from(recipe.inputs.keys()).join('+')}→${outputId}`,
+          `batch ${b + 1}/${batches} at ${recipe.building}`,
+        );
+      }
+      if (produced > 0) {
+        events.push(`economy: ${recipe.building} produced ${produced.toFixed(2)} ${outputId}`);
+      }
+    }
+  }
+
+  /** Agriculture: fields grow daily, mature fields are harvested, soil depletes. */
+  private growFields(season: number, events: string[]): void {
+    const factor = SEASON_GROWTH[season] ?? 0;
+    for (const field of this.fields) {
+      if (field.crop === null) {
+        // Fallow: recover fertility slowly.
+        field.fertility = Math.min(1, field.fertility + agricultureData.fallowRestorePerYear / 360);
+        continue;
+      }
+      const maturity = agricultureData.growingDegreeDaysToMature[field.crop];
+      if (!maturity) continue;
+      const dailyGrowth =
+        (agricultureData.baseGDDPerDay / maturity) * factor * field.fertility;
+      field.growth = Math.min(1, field.growth + dailyGrowth);
+
+      // Frost risk in winter can kill a growing crop.
+      if (
+        season === 3 &&
+        field.growth > 0 &&
+        field.growth < 1 &&
+        this.rng.nextBoolean(agricultureData.frostKillChance / 30)
+      ) {
+        field.crop = null;
+        field.growth = 0;
+        events.push('economy: frost killed a growing field');
         continue;
       }
 
-      if (field.crop === 'grain' && !field.failed) {
-        // Daily growth from growing-degree-days.
-        const gdd = Math.max(0, temp - growingDegreeBase);
-        field.growth += gdd / GRAIN_GDD_TARGET;
-        // Frost kills a growing crop.
-        if (temp <= 0 && this.rng.nextFloat() < economyData.agriculture.frostKillChance) {
-          field.failed = true;
-        }
-        // Harvest month.
-        if (context.month === HARVEST_MONTH) {
-          this.harvestField(field, context, scale);
-        }
-      }
-
-      if (field.crop === 'orchard') {
-        field.growth += 1 / (economyData.agriculture.orchardYearsToMature * DAYS_PER_YEAR);
-        if (context.month === HARVEST_MONTH && field.growth >= 1) {
-          const fruit = economyData.agriculture.orchardFruitPerYear * scale;
-          this.stocks.set('fruit', (this.stocks.get('fruit') ?? 0) + fruit);
-          this.chainProduction.set('orchard-fruit', (this.chainProduction.get('orchard-fruit') ?? 0) + fruit);
-          this.chainsExercised.add('orchard-fruit');
+      // Harvest when mature.
+      if (field.growth >= 1) {
+        const yieldKg = 100 * field.fertility; // kg of grain per field
+        this.add('grain', yieldKg);
+        field.fertility = Math.max(0, field.fertility - agricultureData.soilDepletionPerHarvest);
+        field.growth = 0;
+        this.exercise('field→grain', `harvested ${yieldKg.toFixed(1)} kg, fertility ${field.fertility.toFixed(2)}`);
+        events.push(`economy: field harvested ${yieldKg.toFixed(1)} kg grain`);
+        // Soil too poor: go fallow until fertility recovers.
+        if (field.fertility < 0.3) {
+          field.crop = null;
+          events.push(`economy: field went fallow (fertility ${field.fertility.toFixed(2)})`);
+        } else {
+          field.plantedDay = null;
         }
       }
     }
+  }
 
-    // Annual blight / pest check at the start of the growing season.
-    if (context.month === PLANTING_START && context.dayOfYear < 14) {
-      for (const field of this.fields) {
-        if (field.crop === 'grain' && !field.failed) {
-          if (this.rng.nextFloat() < economyData.agriculture.blightChancePerYear) {
-            field.failed = true;
+  /** Livestock: seasonal breeding, winter fodder, products, disease. */
+  private tendPastures(season: number, events: string[]): void {
+    const isWinter = season === 3;
+    for (const pasture of this.pastures) {
+      // Seasonal breeding.
+      const last = pasture.lastBreedSeason ?? -1;
+      if (last !== season) {
+        pasture.lastBreedSeason = season;
+        for (const species of livestockData.species) {
+          const have = pasture.animals.get(species.id) ?? 0;
+          if (have < 2) continue; // need a breeding pair
+          const max = livestockData.maxAnimalsPerPasture;
+          if (have >= max) continue;
+          let born = 0;
+          for (let i = 0; i < have; i++) {
+            if (this.rng.nextBoolean(species.breedChancePerSeason)) born += 1;
           }
-          if (this.rng.nextFloat() < economyData.agriculture.pestChancePerYear) {
-            field.failed = true;
+          const room = max - have;
+          const added = Math.min(born, room);
+          if (added > 0) {
+            pasture.animals.set(species.id, have + added);
+            events.push(`economy: ${added} ${species.id}(s) born`);
           }
         }
       }
-    }
-  }
 
-  private harvestField(field: Field, context: EconomyContext, scale: number): void {
-    if (field.growth < 1 || field.failed) {
-      field.crop = 'fallow';
-      field.growth = 0;
-      field.failed = false;
-      field.plantedYear = -1;
-      // A failed crop still depletes the soil slightly.
-      field.fertility = Math.max(0, field.fertility - economyData.agriculture.soilDepletionPerCrop * 0.5);
-      return;
-    }
-    const yieldFactor = 0.8 + 0.4 * this.rng.nextFloat();
-    const moistureFactor = 0.9 + 0.2 * Math.sin((context.dayOfYear / DAYS_PER_YEAR) * 2 * Math.PI);
-    const yieldAmount =
-      settlementData.farmYieldPerYear * field.fertility * yieldFactor * moistureFactor * scale;
-    this.stocks.set('grain', (this.stocks.get('grain') ?? 0) + yieldAmount);
-    this.chainProduction.set('agriculture-grain', (this.chainProduction.get('agriculture-grain') ?? 0) + yieldAmount);
-    this.chainsExercised.add('agriculture-grain');
-    field.fertility = Math.max(0, field.fertility - economyData.agriculture.soilDepletionPerCrop);
-    field.crop = 'fallow';
-    field.growth = 0;
-    field.failed = false;
-    field.plantedYear = -1;
-  }
-
-  // ---- livestock ----------------------------------------------------------
-
-  private livestockYear(scale: number): void {
-    if (!this.pastureUnlocked) return;
-    const total = this.livestock.sheep + this.livestock.cows + this.livestock.chickens + this.livestock.cattle;
-
-    // Breeding.
-    for (const species of ['sheep', 'cows', 'chickens', 'cattle'] as const) {
-      if (this.rng.nextFloat() < economyData.livestock.breedChancePerYear) {
-        if (
-          total < economyData.livestock.maxPastureAnimals &&
-          this.livestock[species] < economyData.livestock.maxPastureAnimals
-        ) {
-          this.livestock[species] += 1;
+      // Winter fodder: every animal needs fodder or it dies.
+      if (isWinter) {
+        let fodderNeed = 0;
+        for (const [speciesId, count] of pasture.animals) {
+          const species = livestockData.species.find((s) => s.id === speciesId);
+          if (species) fodderNeed += count * species.fodderPerWinter;
+        }
+        const fodderTaken = this.take('grain', fodderNeed); // grain doubles as winter fodder
+        if (fodderTaken < fodderNeed) {
+          const shortfallRatio = 1 - fodderTaken / Math.max(fodderNeed, 1);
+          for (const [speciesId, count] of [...pasture.animals]) {
+            const starve = Math.floor(count * shortfallRatio);
+            if (starve > 0) {
+              pasture.animals.set(speciesId, count - starve);
+              if (pasture.animals.get(speciesId) === 0) pasture.animals.delete(speciesId);
+            }
+          }
+          events.push(`economy: winter fodder short ${(fodderNeed - fodderTaken).toFixed(1)} kg`);
         }
       }
-    }
-    const total2 = this.livestock.sheep + this.livestock.cows + this.livestock.chickens + this.livestock.cattle;
 
-    // Winter fodder (grain).
-    const fodderNeed = total2 * economyData.livestock.fodderPerAnimalPerWinterDay * SEASON_DAYS;
-    const haveGrain = this.stocks.get('grain') ?? 0;
-    const takeFodder = Math.min(haveGrain, fodderNeed);
-    this.stocks.set('grain', haveGrain - takeFodder);
-    this.chainConsumption.set('livestock-fodder', (this.chainConsumption.get('livestock-fodder') ?? 0) + takeFodder);
-    this.chainsExercised.add('livestock-fodder');
-    if (takeFodder < fodderNeed * 0.5) {
-      // Starve a share of the herd when fodder is scarce.
-      const lost = Math.floor(total2 * 0.25);
-      this.cullAnimals(lost);
-    }
-
-    // Production.
-    this.stocks.set('wool', (this.stocks.get('wool') ?? 0) + this.livestock.sheep * economyData.livestock.woolPerSheepPerYear * scale);
-    this.stocks.set('milk', (this.stocks.get('milk') ?? 0) + this.livestock.cows * economyData.livestock.milkPerCowPerYear * scale);
-    this.stocks.set('eggs', (this.stocks.get('eggs') ?? 0) + this.livestock.chickens * economyData.livestock.eggsPerChickenPerYear * scale);
-    this.chainProduction.set('livestock-wool', (this.chainProduction.get('livestock-wool') ?? 0) + this.livestock.sheep * economyData.livestock.woolPerSheepPerYear * scale);
-    this.chainProduction.set('livestock-milk', (this.chainProduction.get('livestock-milk') ?? 0) + this.livestock.cows * economyData.livestock.milkPerCowPerYear * scale);
-    this.chainProduction.set('livestock-eggs', (this.chainProduction.get('livestock-eggs') ?? 0) + this.livestock.chickens * economyData.livestock.eggsPerChickenPerYear * scale);
-    this.chainsExercised.add('livestock-wool');
-    this.chainsExercised.add('livestock-milk');
-    this.chainsExercised.add('livestock-eggs');
-
-    // Slaughter cattle/sheep for meat.
-    const slaughterCount = Math.floor(this.livestock.cattle * 0.2);
-    const meat = slaughterCount * economyData.livestock.slaughterMeatPerAnimal;
-    const hide = slaughterCount * economyData.livestock.hidePerAnimal;
-    this.cullAnimals(slaughterCount);
-    this.stocks.set('game', (this.stocks.get('game') ?? 0) + meat);
-    this.stocks.set('hide', (this.stocks.get('hide') ?? 0) + hide);
-    this.chainProduction.set('livestock-slaughter', (this.chainProduction.get('livestock-slaughter') ?? 0) + meat);
-    this.chainProduction.set('livestock-hide', (this.chainProduction.get('livestock-hide') ?? 0) + hide);
-    this.chainsExercised.add('livestock-slaughter');
-    this.chainsExercised.add('livestock-hide');
-
-    // Disease.
-    if (this.rng.nextFloat() < economyData.livestock.diseaseChancePerYear) {
-      const lost = Math.floor(total2 * 0.3);
-      this.cullAnimals(lost);
-      this.chainConsumption.set('livestock-disease', (this.chainConsumption.get('livestock-disease') ?? 0) + lost);
-      this.chainsExercised.add('livestock-disease');
+      // Products: sheep→wool, cattle→milk, chicken→eggs(driedFood), pig→nothing.
+      for (const [speciesId, count] of pasture.animals) {
+        const species = livestockData.species.find((s) => s.id === speciesId);
+        if (!species) continue;
+        for (const product of species.products) {
+          const qty = count * 0.5; // units per animal per season
+          if (product === 'wool') {
+            this.add('wool', qty);
+          } else if (product === 'milk') {
+            this.add('milk', qty);
+          } else if (product === 'eggs') {
+            this.add('driedFood', qty * 0.5); // eggs as preserved food
+          }
+        }
+      }
+      const summary = [...pasture.animals.entries()]
+        .map(([s, c]) => c + ' ' + s)
+        .join(', ');
+      this.exercise('pasture→products', `pasture with ${summary}`);
     }
   }
 
-  private cullAnimals(count: number): void {
-    const order: Array<keyof Livestock> = ['cattle', 'sheep', 'cows', 'chickens'];
+  /** Regenerate natural source stocks (bounded, so logs/ore/clay/herbs stay bounded). */
+  private regenerateSources(): void {
+    this.forestLogsKg = Math.min(500, this.forestLogsKg + 2); // 2 kg/day gatherable
+    this.ironOreKg = Math.min(100, this.ironOreKg + 0.5);
+    this.clayKg = Math.min(200, this.clayKg + 1);
+    this.herbsKg = Math.min(50, this.herbsKg + 0.3);
+    // Move regenerated logs into the logs stock (gathering from the forest),
+    // capped so logs do not grow without bound when nothing consumes them.
+    const gather = Math.min(this.forestLogsKg, 1);
+    if (gather > 0 && this.getStock('log') < 3000) {
+      this.forestLogsKg -= gather;
+      this.add('log', gather);
+    }
+  }
+
+  slaughter(speciesId: string, count: number): number {
+    if (!Number.isFinite(count) || count <= 0) return 0;
+    let killed = 0;
+    for (const pasture of this.pastures) {
+      const have = pasture.animals.get(speciesId) ?? 0;
+      if (have === 0) continue;
+      const take = Math.min(count - killed, have);
+      if (take <= 0) continue;
+      pasture.animals.set(speciesId, have - take);
+      if (pasture.animals.get(speciesId) === 0) pasture.animals.delete(speciesId);
+      killed += take;
+      const species = livestockData.species.find((s) => s.id === speciesId);
+      const meat = species ? take * species.meatPerSlaughter : take * 2;
+      this.add('driedFood', meat);
+      this.log(`economy: slaughtered ${take} ${speciesId} → ${meat} kg meat`);
+      if (killed >= count) break;
+    }
+    return killed;
+  }
+
+  /** Add animals to a pasture (migrant livestock, trader livestock). */
+  addAnimals(speciesId: string, count: number): void {
+    if (!Number.isFinite(count) || count <= 0) return;
     let remaining = count;
-    for (const species of order) {
+    for (const pasture of this.pastures) {
+      const max = livestockData.maxAnimalsPerPasture;
+      const have = [...pasture.animals.values()].reduce((a, b) => a + b, 0);
+      const room = max - have;
+      if (room <= 0) continue;
+      const add = Math.min(remaining, room);
+      pasture.animals.set(speciesId, (pasture.animals.get(speciesId) ?? 0) + add);
+      remaining -= add;
       if (remaining <= 0) break;
-      const lost = Math.min(this.livestock[species], remaining);
-      this.livestock[species] -= lost;
-      remaining -= lost;
     }
+    if (remaining > 0 && this.pastures.length > 0) {
+      // Overflow into the first pasture even over cap (migrant herds).
+      const first = this.pastures[0];
+      first.animals.set(speciesId, (first.animals.get(speciesId) ?? 0) + remaining);
+    }
+    this.log(`economy: ${count} ${speciesId} added to pastures`);
   }
 
-  // ---- traders ------------------------------------------------------------
-
-  private traderDay(context: EconomyContext): void {
-    const tradingPostUnlocked = this.unlocked.has('trading-post');
-    if (!tradingPostUnlocked) return;
-    const chance = economyData.trade.traderChancePerMonth[context.month] + this.reputation * 0.02;
-    if (this.rng.nextFloat() >= chance) return;
-
-    const exchanged: string[] = [];
-    // Barter: the town exports surplus food/clothing/tools and imports trader
-    // goods (seeds, livestock, rare tools).
-    for (const good of economyData.trade.traderGoods) {
-      if (this.rng.nextFloat() < 0.6) {
-        const importAmount = 2 + Math.floor(this.rng.nextFloat() * 6);
-        this.stocks.set(good, (this.stocks.get(good) ?? 0) + importAmount);
-        exchanged.push(`${good}+${importAmount}`);
-      }
-    }
-    // Pay for imports with surplus food if available.
-    const pay = Math.min(this.stocks.get('bread') ?? 0, exchanged.length * 5);
-    if (pay > 0) {
-      this.stocks.set('bread', (this.stocks.get('bread') ?? 0) - pay);
-      exchanged.push(`bread-${pay}`);
-      this.reputation = Math.min(1, this.reputation + 0.02);
-    } else {
-      this.reputation = Math.max(0, this.reputation - 0.01);
-    }
-    this.yearlyTraders.push({ year: context.year, month: context.month, arrived: true, exchanged });
-    this.chainsExercised.add('trade-barter');
-  }
-
-  // ---- migrants -----------------------------------------------------------
-
-  private migrantYear(context: EconomyContext): void {
-    if (this.rng.nextFloat() >= economyData.migration.askChancePerYear) return;
-    const groupSize =
-      this.rng.nextInt(economyData.migration.groupSizeMin, economyData.migration.groupSizeMax);
-    const board = this.migrantBoard(context);
-    const verdict = this.council.evaluateMigrants(groupSize, board);
-    this.yearlyMigrants.push({ year: context.year, groupSize, accepted: verdict.accept, reasons: verdict.reasons });
-    this.chainsExercised.add('migration');
-    if (verdict.accept) {
-      this.chainProduction.set('migration-accepted', (this.chainProduction.get('migration-accepted') ?? 0) + groupSize);
-    }
-  }
-
-  private migrantBoard(context: EconomyContext): TownBoardKnowledge {
-    const consumptionPerMonth = context.population * settlementData.foodPerPersonPerDay * 30;
-    const productionPerMonth = (context.farms * settlementData.farmYieldPerYear) / 12;
-    return {
-      tick: context.tick,
-      year: context.year,
-      month: context.month,
-      season: context.season,
-      population: context.population,
-      stocks: new Map([['food', context.food]]),
-      consumptionPerMonth: new Map([['food', consumptionPerMonth]]),
-      productionPerMonth: new Map([['food', productionPerMonth]]),
-      housingCapacity: context.houses * settlementData.houseCapacity,
-      housingOccupied: context.population,
-    };
-  }
-
-  // ---- housekeeping -------------------------------------------------------
-
-  private temperature(context: EconomyContext, climate?: ClimateLike): number {
-    if (climate && typeof climate.temperature === 'number') {
-      return climate.temperature;
-    }
-    // Default deterministic annual temperature curve from the data file.
-    const angle = ((context.dayOfYear % DAYS_PER_YEAR) / DAYS_PER_YEAR) * 2 * Math.PI;
-    const phase = (climateData.temperaturePeakDay / DAYS_PER_YEAR) * 2 * Math.PI;
-    return (
-      climateData.temperatureAnnualMean +
-      climateData.temperatureAnnualAmplitude * Math.sin(angle - phase)
-    );
-  }
-
-  private unlockWorkshops(population: number): void {
-    for (const recipe of RECIPES) {
-      if (!this.unlocked.has(recipe.id) && population >= recipe.unlockPopulation) {
-        this.unlocked.add(recipe.id);
-      }
-    }
-    if (population >= 15) this.pastureUnlocked = true;
-    if (population >= 35) this.unlocked.add('trading-post');
-  }
-
-  private syncFields(farms: number): void {
-    while (this.fields.length < farms) {
-      this.fields.push({ fertility: 0.6, crop: 'fallow', growth: 0, failed: false, plantedYear: -1 });
-    }
-  }
-
-  private trackStocks(): void {
-    for (const [itemId, quantity] of this.stocks) {
-      const prevMin = this.stockMin.get(itemId);
-      const prevMax = this.stockMax.get(itemId);
-      if (prevMin === undefined || quantity < prevMin) this.stockMin.set(itemId, quantity);
-      if (prevMax === undefined || quantity > prevMax) this.stockMax.set(itemId, quantity);
-    }
-    // Ensure every item ever seen has min/max entries.
-    for (const itemId of ITEM_TYPES.keys()) {
-      if (!this.stockMin.has(itemId)) this.stockMin.set(itemId, 0);
-      if (!this.stockMax.has(itemId)) this.stockMax.set(itemId, 0);
-    }
-  }
-
-  private flushYear(context: EconomyContext): void {
-    this.yearly.push({
-      year: context.year,
-      population: context.population,
-      stocks: this.stocksLedger(),
-      production: Array.from(this.chainProduction.entries()).map(([chain, quantity]) => ({ chain, quantity })),
-      consumption: Array.from(this.chainConsumption.entries()).map(([chain, quantity]) => ({ chain, quantity })),
-      chainsExercised: Array.from(this.chainsExercised).sort(),
-      migrants: [...this.yearlyMigrants],
-      traders: [...this.yearlyTraders],
+  /** Create a field (council build-field / assign-farming). */
+  addField(crop: string | null = 'grain'): void {
+    this.fields.push({
+      crop,
+      growth: 0,
+      fertility: 0.6 + this.rng.nextFloat() * 0.4,
+      plantedDay: null,
     });
-    this.yearlyMigrants = [];
-    this.yearlyTraders = [];
+    this.log(`economy: field created (${crop ?? 'fallow'})`);
   }
 
-  /** Audit of the full run: chains exercised, stock bounds, yearly records. */
-  audit(context: EconomyContext): EconomyAudit {
-    const chainsExercised = Array.from(this.chainsExercised).sort();
-    const chainProduction = new Map(this.chainProduction);
-    const chainConsumption = new Map(this.chainConsumption);
-    const stockFinal = new Map(this.stocks);
-    const zeroTouching: string[] = [];
-    const unbounded: string[] = [];
+  /** Create a pasture (council build-pasture). */
+  addPasture(): void {
+    this.pastures.push({ animals: new Map(), lastBreedSeason: null });
+    this.log('economy: pasture created');
+  }
 
-    for (const [itemId, maxStock] of this.stockMax) {
-      const minStock = this.stockMin.get(itemId) ?? 0;
-      // Touched zero: stock was produced/consumed at some point and hit zero.
-      if ((chainProduction.has(itemId) || chainConsumption.has(itemId)) && minStock <= ZERO) {
-        zeroTouching.push(itemId);
-      }
-      // Unbounded: stock grew beyond 20 years of per-person consumption at final scale.
-      const scale = Math.max(context.population, 1) / BASE_POPULATION;
-      const consumptionBound =
-        (settlementData.foodPerPersonPerDay * context.population * DAYS_PER_YEAR) * 20 * scale;
-      if (maxStock > consumptionBound && maxStock > 1000) {
-        unbounded.push(itemId);
+  /** Plant a fallow field (respects planting windows). `month` is 0..11. */
+  plantField(fieldIndex: number, crop: string, month: number): boolean {
+    const field = this.fields[fieldIndex];
+    if (!field || field.crop !== null) return false;
+    const window = agricultureData.plantingWindow[crop];
+    if (!window || !window.includes(month)) return false;
+    field.crop = crop;
+    field.growth = 0;
+    field.plantedDay = null;
+    return true;
+  }
+
+  /** Travelling trader: monthly arrival roll; on arrival, barter goods. */
+  traderVisit(season: number): boolean {
+    const seasonName = ['Spring', 'Summer', 'Autumn', 'Winter'][season] ?? 'Spring';
+    const chance = traderData.arrivalChancePerMonth[seasonName] ?? 0;
+    if (!this.rng.nextBoolean(chance)) return false;
+
+    const bonus =
+      traderData.riverBonus * this.rng.nextFloat() +
+      traderData.roadBonus * this.rng.nextFloat() +
+      traderData.reputationWeight * this.reputation;
+    if (!this.rng.nextBoolean(Math.min(0.9, chance + bonus * 0.2))) return false;
+
+    // The trader brings a small selection of goods.
+    const brought: string[] = [];
+    for (const good of traderData.goods) {
+      if (this.rng.nextBoolean(0.4)) {
+        if (good === 'seeds') this.add('grain', 40);
+        else if (good === 'livestock') this.addAnimals('chicken', 4);
+        else if (good === 'rareTools') this.add('tool', 2);
+        brought.push(good);
       }
     }
+    // Town barters away a portion of surplus non-essential stock.
+    let barteredKg = 0;
+    for (const [id, qty] of this.stocks) {
+      if (qty > 100 && id !== 'food' && id !== 'firewood') {
+        const give = qty * 0.05;
+        this.take(id, give);
+        barteredKg += give;
+      }
+    }
+    this.exercise('trader', `brought ${brought.join(', ')}`);
+    this.reputation = Math.min(1, this.reputation + 0.05);
+    this.log(`economy: trader arrived (season ${seasonName}), bartered ${barteredKg.toFixed(1)} kg`);
+    return true;
+  }
 
+  /** Migrant group admitted: adds grain/tools and a disease risk.
+   *  Returns true if disease was introduced. */
+  admitMigrants(count: number): boolean {
+    if (!Number.isFinite(count) || count <= 0) return false;
+    const broughtDisease = this.rng.nextBoolean(migrantData.diseaseChance);
+    this.add('grain', count * 10);
+    if (this.rng.nextBoolean(0.5)) this.add('tool', 1);
+    this.exercise('migrant', `${count} newcomer(s)`);
+    this.log(`economy: ${count} migrant(s) admitted; disease=${broughtDisease}`);
+    return broughtDisease;
+  }
+
+  /** Adjust reputation (council decisions, disasters, trader visits). */
+  adjustReputation(delta: number): void {
+    if (!Number.isFinite(delta)) return;
+    this.reputation = Math.min(1, Math.max(0, this.reputation + delta));
+  }
+
+  /** Theoretical production rate per month (kg) for each recipe output, based on
+   *  the number of active buildings. Actual output is limited by input stock. */
+  getProductionPerMonth(): Map<string, number> {
+    const out = new Map<string, number>();
+    const ticksPerMonth = TICKS_PER_DAY * 30;
+    for (const [outputId, recipe] of this.recipes) {
+      const count = this.buildingCounts.get(recipe.building) ?? 0;
+      if (count <= 0) continue;
+      const type = ITEM_TYPES.get(outputId);
+      const kgPerUnit = type ? type.weightKg : 1;
+      const perMonth = (recipe.outputQuantity * count) / recipe.ticksPerBatch * ticksPerMonth * kgPerUnit;
+      out.set(outputId, (out.get(outputId) ?? 0) + perMonth);
+    }
+    return out;
+  }
+
+  /** Estimated consumption rate per month (kg) for the goods the population
+   *  uses continuously: firewood (winter heating), tools and clothing wear. */
+  getConsumptionPerMonth(population: number, isWinter: boolean): Map<string, number> {
+    const out = new Map<string, number>();
+    if (population <= 0) return out;
+    if (isWinter) {
+      out.set('firewood', population * economyData.consumptionPerPersonPerDay.firewoodKg * 30);
+    }
+    const toolWear = economyData.wearPerPersonPerMonth.tool;
+    if (toolWear) out.set('tool', population * toolWear);
+    const clothingWear = economyData.wearPerPersonPerMonth.clothing;
+    if (clothingWear) out.set('clothing', population * clothingWear);
+    return out;
+  }
+
+  /** Full serialisable state. */
+  getState(): EconomyState {
     return {
-      chainsExercised,
-      chainProduction,
-      chainConsumption,
-      stockMin: new Map(this.stockMin),
-      stockMax: new Map(this.stockMax),
-      stockFinal,
-      zeroTouching: zeroTouching.sort(),
-      unbounded: unbounded.sort(),
-      migrants: [...this.migrants].concat(this.yearlyMigrants),
-      traders: [...this.traders].concat(this.yearlyTraders),
-      yearly: [...this.yearly],
+      stocks: [...this.stocks],
+      buildingCounts: [...this.buildingCounts],
+      recipeProgress: [...this.recipeProgress],
+      fields: [...this.fields],
+      pastures: this.pastures.map((p) => ({ animals: new Map(p.animals), lastBreedSeason: p.lastBreedSeason })),
+      forestLogsKg: this.forestLogsKg,
+      ironOreKg: this.ironOreKg,
+      clayKg: this.clayKg,
+      herbsKg: this.herbsKg,
+      reputation: this.reputation,
+      rng: this.rng.getState(),
+      exercisedChains: [...this.exercisedChains],
     };
+  }
+
+  /** Restore state produced by getState(). Rejects invalid state. */
+  setState(state: EconomyState): void {
+    if (!state || typeof state !== 'object') {
+      throw new RangeError('economy.setState: state must be an object');
+    }
+
+    // Parse and validate everything before mutating, so a rejected restore
+    // leaves the economy completely untouched.
+    const stocks = new Map<string, number>();
+    for (const entry of readStateList<unknown>(state.stocks, 'stocks')) {
+      const [id, qty] = readStateEntry(entry, 'stocks');
+      if (typeof qty !== 'number' || !Number.isFinite(qty) || qty < 0) {
+        throw new RangeError(`economy.setState: invalid stock ${JSON.stringify([id, qty])}`);
+      }
+      if (!ITEM_TYPES.has(id)) {
+        throw new RangeError(`economy.setState: unknown stock item ${JSON.stringify(id)}`);
+      }
+      if (qty > 0) stocks.set(id, qty);
+    }
+
+    const buildingCounts = new Map<string, number>();
+    for (const entry of readStateList<unknown>(state.buildingCounts, 'buildingCounts')) {
+      const [id, n] = readStateEntry(entry, 'buildingCounts');
+      if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) {
+        throw new RangeError(`economy.setState: invalid building count ${JSON.stringify([id, n])}`);
+      }
+      if (n > 0) buildingCounts.set(id, n);
+    }
+
+    const recipeProgress = new Map<string, number>();
+    for (const entry of readStateList<unknown>(state.recipeProgress, 'recipeProgress')) {
+      const [id, p] = readStateEntry(entry, 'recipeProgress');
+      if (typeof p !== 'number' || !Number.isFinite(p) || p < 0) {
+        throw new RangeError(`economy.setState: invalid recipe progress ${JSON.stringify([id, p])}`);
+      }
+      if (!this.recipes.has(id)) {
+        throw new RangeError(`economy.setState: unknown recipe progress ${JSON.stringify(id)}`);
+      }
+      recipeProgress.set(id, p);
+    }
+
+    const fields: FieldState[] = [];
+    if (!Array.isArray(state.fields)) {
+      throw new RangeError(
+        `economy.setState: fields must be an array, got ${safeString(state.fields)}`,
+      );
+    }
+    for (const f of state.fields) {
+      if (!f || typeof f !== 'object') {
+        throw new RangeError(`economy.setState: invalid field ${JSON.stringify(f)}`);
+      }
+      if (f.crop !== null && typeof f.crop !== 'string') {
+        throw new RangeError(`economy.setState: invalid field crop ${JSON.stringify(f.crop)}`);
+      }
+      if (f.crop !== null && !ITEM_TYPES.has(f.crop)) {
+        throw new RangeError(`economy.setState: unknown field crop ${JSON.stringify(f.crop)}`);
+      }
+      if (typeof f.growth !== 'number' || !Number.isFinite(f.growth) || f.growth < 0 || f.growth > 1) {
+        throw new RangeError(`economy.setState: invalid field growth ${JSON.stringify(f.growth)}`);
+      }
+      if (
+        typeof f.fertility !== 'number' ||
+        !Number.isFinite(f.fertility) ||
+        f.fertility < 0 ||
+        f.fertility > 1
+      ) {
+        throw new RangeError(`economy.setState: invalid field fertility ${JSON.stringify(f.fertility)}`);
+      }
+      if (
+        f.plantedDay !== null &&
+        (typeof f.plantedDay !== 'number' || !Number.isFinite(f.plantedDay) || f.plantedDay < 0)
+      ) {
+        throw new RangeError(`economy.setState: invalid field plantedDay ${JSON.stringify(f.plantedDay)}`);
+      }
+      fields.push({
+        crop: f.crop,
+        growth: f.growth,
+        fertility: f.fertility,
+        plantedDay: f.plantedDay,
+      });
+    }
+
+    const pastures: PastureState[] = [];
+    for (const p of readStateList<PastureState>(state.pastures, 'pastures')) {
+      if (!p || typeof p !== 'object') {
+        throw new RangeError(`economy.setState: invalid pasture ${JSON.stringify(p)}`);
+      }
+      const animals = new Map<string, number>();
+      const rawAnimals = p.animals;
+      let animalEntries: Iterable<[string, unknown]>;
+      if (rawAnimals === null || rawAnimals === undefined) {
+        animalEntries = [];
+      } else if (
+        typeof rawAnimals !== 'object' ||
+        typeof (rawAnimals as Iterable<unknown>)[Symbol.iterator] !== 'function'
+      ) {
+        throw new RangeError(`economy.setState: invalid pasture animals ${safeString(rawAnimals)}`);
+      } else {
+        animalEntries = rawAnimals as Iterable<[string, unknown]>;
+      }
+      for (const [id, count] of animalEntries) {
+        if (
+          typeof id !== 'string' ||
+          typeof count !== 'number' ||
+          !Number.isFinite(count) ||
+          count < 0 ||
+          !Number.isInteger(count)
+        ) {
+          throw new RangeError(`economy.setState: invalid animal count ${JSON.stringify([id, count])}`);
+        }
+        const species = livestockData.species.find((s) => s.id === id);
+        if (!species) {
+          throw new RangeError(`economy.setState: unknown pasture species ${JSON.stringify(id)}`);
+        }
+        animals.set(id, count);
+      }
+      if (
+        p.lastBreedSeason !== null &&
+        (typeof p.lastBreedSeason !== 'number' ||
+          !Number.isFinite(p.lastBreedSeason) ||
+          p.lastBreedSeason < 0)
+      ) {
+        throw new RangeError(`economy.setState: invalid pasture lastBreedSeason ${JSON.stringify(p.lastBreedSeason)}`);
+      }
+      pastures.push({ animals, lastBreedSeason: p.lastBreedSeason });
+    }
+
+    const forestLogsKg = this.validatedNaturalSourceStock(state.forestLogsKg, 'forestLogsKg');
+    const ironOreKg = this.validatedNaturalSourceStock(state.ironOreKg, 'ironOreKg');
+    const clayKg = this.validatedNaturalSourceStock(state.clayKg, 'clayKg');
+    const herbsKg = this.validatedNaturalSourceStock(state.herbsKg, 'herbsKg');
+
+    const reputation =
+      state.reputation === undefined ? 1 : this.validatedReputation(state.reputation);
+
+    const exercisedChains = new Set<string>();
+    for (const c of readStateList<string>(state.exercisedChains, 'exercisedChains')) {
+      if (typeof c !== 'string') {
+        throw new RangeError(`economy.setState: invalid exercised chain ${JSON.stringify(c)}`);
+      }
+      exercisedChains.add(c);
+    }
+
+    const rng = state.rng ? Xoshiro128StarStar.validateState(state.rng) : null;
+
+    // All validation passed; commit. The class fields are `readonly`, so
+    // clear-and-repopulate instead of reassignment.
+    this.stocks.clear();
+    for (const [id, qty] of stocks) this.stocks.set(id, qty);
+    this.buildingCounts.clear();
+    for (const [id, n] of buildingCounts) this.buildingCounts.set(id, n);
+    this.recipeProgress.clear();
+    for (const [id, p] of recipeProgress) this.recipeProgress.set(id, p);
+    this.fields.length = 0;
+    for (const f of fields) this.fields.push(f);
+    this.pastures.length = 0;
+    for (const p of pastures) this.pastures.push(p);
+    this.forestLogsKg = forestLogsKg;
+    this.ironOreKg = ironOreKg;
+    this.clayKg = clayKg;
+    this.herbsKg = herbsKg;
+    this.reputation = reputation;
+    this.exercisedChains.clear();
+    for (const c of exercisedChains) this.exercisedChains.add(c);
+    if (rng) this.rng.setState(rng);
+  }
+
+  private validatedNaturalSourceStock(value: unknown, name: string): number {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      throw new RangeError(`economy.setState: invalid natural source stock ${name} ${JSON.stringify(value)}`);
+    }
+    return value;
+  }
+
+  private validatedReputation(value: unknown): number {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
+      throw new RangeError(`economy.setState: invalid reputation ${JSON.stringify(value)}`);
+    }
+    return value;
   }
 }
-

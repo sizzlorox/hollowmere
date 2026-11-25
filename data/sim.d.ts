@@ -99,66 +99,15 @@ export interface SimPathfinding {
   workingAgeYears: number;
   terrainCost: Record<string, number>;
 };
-export interface SimEconomy {
-  consumption: {
-    foodPerPersonPerDay: number;
-    firewoodKgPerPersonPerDay: number[];
-    toolReplacementsPerPersonPerYear: number;
-    clothingReplacementsPerPersonPerYear: number;
-    minClothingForWarmth: number;
-  };
-  workshops: Record<string, Record<string, number>>;
-  gathering: {
-    gamePerHunterPerYear: number;
-    fishPerFisherPerYear: number;
-    herbsPerForagerPerYear: number;
-    wildFoodPerForagerPerYear: number;
-    clayPerPitPerYear: number;
-  };
-  agriculture: {
-    growingDegreeBase: number;
-    plantingWindowStartMonth: number;
-    plantingWindowEndMonth: number;
-    harvestMonth: number;
-    frostKillChance: number;
-    soilDepletionPerCrop: number;
-    fallowRestorePerYear: number;
-    rotationRestorePerYear: number;
-    minFertilityForYield: number;
-    blightChancePerYear: number;
-    pestChancePerYear: number;
-    orchardYearsToMature: number;
-    orchardFruitPerYear: number;
-    grainGddTarget: number;
-  };
-  livestock: {
-    breedChancePerYear: number;
-    fodderPerAnimalPerWinterDay: number;
-    woolPerSheepPerYear: number;
-    milkPerCowPerYear: number;
-    eggsPerChickenPerYear: number;
-    slaughterMeatPerAnimal: number;
-    hidePerAnimal: number;
-    diseaseChancePerYear: number;
-    maxPastureAnimals: number;
-  };
-  trade: {
-    traderChancePerMonth: number[];
-    reputationBonusPerMonth: number;
-    traderGoods: string[];
-  };
-  migration: {
-    askChancePerYear: number;
-    groupSizeMin: number;
-    groupSizeMax: number;
-  };
-  workshopUnlock: Record<string, number>;
-};
 
 export interface SimItemType {
   id: string;
   weightKg: number;
-  category: 'food' | 'fuel' | 'material' | 'tool';
+  category: 'food' | 'fuel' | 'material' | 'tool' | 'clothing';
+  /** Whether the item degrades with use (tools, clothing) rather than spoiling. */
+  wearsOut: boolean;
+  /** Ticks of use before a wearable unit is consumed (0 = not wearable). */
+  durabilityTicks: number;
   spoilagePerDay: number[];
   coldStorageMultiplier: number;
   calories: number;
@@ -200,6 +149,62 @@ export interface SimLifecycle {
   infantDeathChancePerTick: number;
   griefInitialIntensity: number;
   griefDecayPerYear: number;
+}
+export interface SimRecipe {
+  outputId: string;
+  outputQuantity: number;
+  inputs: Record<string, number>;
+  building: string;
+  ticksPerBatch: number;
+  season: number | null;
+  requiresTool: boolean;
+}
+
+export interface SimEconomy {
+  recipes: SimRecipe[];
+  consumptionPerPersonPerDay: { foodCalories: number; firewoodKg: number };
+  wearPerPersonPerMonth: { tool: number; clothing: number };
+  toolRequirementMultiplier: number;
+}
+
+export interface SimAgriculture {
+  plantingWindow: Record<string, number[]>;
+  growingDegreeDaysToMature: Record<string, number>;
+  baseGDDPerDay: number;
+  frostKillChance: number;
+  soilDepletionPerHarvest: number;
+  fallowRestorePerYear: number;
+  harvestLabourPerField: number;
+  pestBlightChancePerYear: number;
+  orchardYearsToMature: number;
+  orchardFruitPerYear: number;
+}
+
+export interface SimLivestockSpecies {
+  id: string;
+  products: string[];
+  breedChancePerSeason: number;
+  fodderPerWinter: number;
+  meatPerSlaughter: number;
+}
+
+export interface SimLivestock {
+  species: SimLivestockSpecies[];
+  diseaseChancePerYear: number;
+  maxAnimalsPerPasture: number;
+}
+
+export interface SimTrader {
+  arrivalChancePerMonth: Record<string, number>;
+  riverBonus: number;
+  roadBonus: number;
+  reputationWeight: number;
+  goods: string[];
+}
+
+export interface SimMigrant {
+  diseaseChance: number;
+  skillBonus: number;
 }
 
 declare const simData: {
@@ -257,5 +262,9 @@ declare const simData: {
   pathfinding: SimPathfinding;
   lifecycle: SimLifecycle;
   economy: SimEconomy;
+  agriculture: SimAgriculture;
+  livestock: SimLivestock;
+  trader: SimTrader;
+  migrant: SimMigrant;
 };
 export default simData;

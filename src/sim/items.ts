@@ -14,7 +14,11 @@ import { TICKS_PER_DAY } from './config.js';
 export interface ItemType {
   readonly id: string;
   readonly weightKg: number; // mass of one unit
-  readonly category: 'food' | 'fuel' | 'material' | 'tool';
+  readonly category: 'food' | 'fuel' | 'material' | 'tool' | 'clothing';
+  /** Whether the item degrades with use (tools, clothing) rather than spoiling. */
+  readonly wearsOut: boolean;
+  /** Ticks of use before one wearable unit is consumed (0 = not wearable). */
+  readonly durabilityTicks: number;
   /** Fraction of stored quantity lost per day, indexed by season (0..3). */
   readonly spoilagePerDay: ReadonlyArray<number>;
   /** Multiplier applied to spoilage in cold storage (1 = no slowing). */
@@ -34,6 +38,8 @@ export const ITEM_TYPES: ReadonlyMap<string, ItemType> = ((): Map<string, ItemTy
       id: raw.id,
       weightKg: raw.weightKg,
       category: raw.category,
+      wearsOut: raw.wearsOut,
+      durabilityTicks: raw.durabilityTicks,
       spoilagePerDay: [...raw.spoilagePerDay],
       coldStorageMultiplier: raw.coldStorageMultiplier,
       calories: raw.calories,

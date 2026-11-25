@@ -125,6 +125,23 @@ describe('settlement.setState: invalid restored state (edge cases & invalid inpu
     expect(settlement.getPopulation()).toBe(8);
     expect(settlement.getFood()).toBe(2000);
   });
+  it('rejects a non-object economy field as RangeError and leaves the settlement untouched', () => {
+    const settlement = new Settlement(3);
+    for (let t = 0; t < 60; t++) settlement.tick();
+    const base = settlement.getState();
+    const beforeFood = settlement.getFood();
+    const beforeTick = settlement.getTickCount();
+    // A saved state may legitimately omit `economy` (settlement keeps its
+    // current economy), so only non-object, non-undefined values are rejected.
+    for (const bad of [5, 'x', null, true, []]) {
+      expect(() =>
+        settlement.setState({ ...base, economy: bad as unknown as WorldState['economy'] }),
+      ).toThrow(RangeError);
+      // The settlement must be completely untouched by a rejected restore.
+      expect(settlement.getFood()).toBe(beforeFood);
+      expect(settlement.getTickCount()).toBe(beforeTick);
+    }
+  });
   it('rejects an invalid record with RangeError even when it cannot be stringified', () => {
     const settlement = new Settlement(3);
     const base = settlement.getState();
