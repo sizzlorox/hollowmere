@@ -1,10 +1,17 @@
-import { TICKS_PER_YEAR } from '../sim/config.js';
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../sim/config.js';
 import { Settlement, type SettlementRecord, type WorldState } from '../sim/settlement.js';
 import { generateWorld, type World } from '../sim/worldgen.js';
+import { Climate } from '../sim/climate.js';
+import { Ecology, type EcologyYearlyRecord, type EcologyState } from '../sim/ecology.js';
 
 let settlement: Settlement | null = null;
+let climate: Climate | null = null;
+let ecology: Ecology | null = null;
 let currentWorld: World | null = null;
 let worldSeed: number = 1;
+// Last game day for which climate/ecology have been advanced. -1 = not yet
+// initialised; set to 0 during init() so day 0 exists before the first tick.
+let lastDay = -1;
 
 /**
  * Headless simulation worker boundary. The same source runs in a Web Worker
@@ -21,7 +28,14 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   // Same source runs headless in Node and in a Web Worker. No DOM here.
   settlement = new Settlement(resolvedSeed);
   currentWorld = generateWorld(resolvedSeed);
+  climate = new Climate(resolvedSeed);
+  ecology = new Ecology(resolvedSeed, currentWorld);
   worldSeed = resolvedSeed;
+  // Initialise day 0 before the first tick so climate/ecology report the
+  // starting day's weather and ecology state.
+  climate.advanceDay();
+  ecology.advanceDay(climate.snapshot());
+  lastDay = 0;
   return { ticksPerYear: TICKS_PER_YEAR };
 }
 
@@ -32,7 +46,18 @@ export function tick(): number {
     throw new Error('tick: settlement not initialized; call init() first');
   }
   settlement.tick();
-  return settlement.getTickCount();
+  const tickCount = settlement.getTickCount();
+  // Advance climate and ecology once per game day (1440 ticks).
+  const day = Math.floor(tickCount / TICKS_PER_DAY);
+  if (day !== lastDay) {
+    if (!climate || !ecology) {
+      throw new Error('tick: climate or ecology not initialized');
+    }
+    climate.advanceDay();
+    ecology.advanceDay(climate.snapshot());
+    lastDay = day;
+  }
+  return tickCount;
 }
 
 export function state(): { tickCount: number } {
@@ -50,6 +75,14 @@ export function yearlyRecords(): SettlementRecord[] {
   return settlement.snapshot().records;
 }
 
+/** Completed yearly ecology records (trees, animals, fish). */
+export function ecologyYearlyRecords(): EcologyYearlyRecord[] {
+  if (!ecology) {
+    throw new Error('ecologyYearlyRecords: ecology not initialized; call init() first');
+  }
+  return ecology.yearlyRecords();
+}
+
 /** The procedurally generated world for the current seed. */
 export function world(): World {
   if (!currentWorld) {
@@ -59,12 +92,15 @@ export function world(): World {
 }
 
 /** Full serialisable state: everything that affects future ticks from this point. */
-export function getState(): WorldState & { world: { seed: number; width: number; height: number; tileCount: number } } {
+export function getState(): WorldState & { world: { seed: number; width: number; height: number; tileCount: number }; ecology: unknown } {
   if (!settlement) {
     throw new Error('getState: settlement not initialized; call init() first');
   }
   if (!currentWorld) {
     throw new Error('getState: world not initialized; call init() first');
+  }
+  if (!ecology) {
+    throw new Error('getState: ecology not initialized; call init() first');
   }
   return {
     ...settlement.getState(),
@@ -74,6 +110,7 @@ export function getState(): WorldState & { world: { seed: number; width: number;
       height: currentWorld.height,
       tileCount: currentWorld.tiles.length,
     },
+    ecology: ecology.getState(),
   };
 }
 
@@ -82,7 +119,7 @@ export function getState(): WorldState & { world: { seed: number; width: number;
  * by load() so a future migration path can be added without silently corrupting
  * a world.
  */
-export const SAVE_SCHEMA_VERSION = 1;
+export const SAVE_SCHEMA_VERSION = 2;
 
 /** Read a ReadableStream<Uint8Array> to a byte array. */
 async function streamToBytes(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
@@ -94,9 +131,14 @@ export async function save(): Promise<Uint8Array> {
   if (!settlement) {
     throw new Error('save: settlement not initialized; call init() first');
   }
+  if (!climate || !ecology) {
+    throw new Error('save: climate or ecology not initialized');
+  }
   const payload = {
     version: SAVE_SCHEMA_VERSION,
     state: settlement.getState(),
+    climate: climate.getState(),
+    ecology: ecology.getState(),
     worldSeed: worldSeed,
   };
   const body = new Response(JSON.stringify(payload)).body as ReadableStream<Uint8Array>;
@@ -113,6 +155,9 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
   if (!settlement) {
     throw new Error('load: settlement not initialized; call init() first');
   }
+  if (!climate || !ecology) {
+    throw new Error('load: climate or ecology not initialized');
+  }
   let decompressed: Uint8Array;
   try {
     const body = new Response(bytes as BodyInit).body as ReadableStream<Uint8Array>;
@@ -125,7 +170,7 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
       })`,
     );
   }
-  let file: { version: number; state: unknown; worldSeed?: number };
+  let file: { version: number; state: unknown; climate?: unknown; ecology?: unknown; worldSeed?: number };
   try {
     file = JSON.parse(new TextDecoder().decode(decompressed));
   } catch (err) {
@@ -143,12 +188,18 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
       `load: unsupported save schema version ${file.version}; expected ${SAVE_SCHEMA_VERSION}`,
     );
   }
+  settlement.setState(file.state as WorldState);
+  climate.setState(file.climate as { dayOfYear: number; year: number; temperature: number; dayLengthFraction: number; daylightTicks: number; precipitation: number; snowCover: number; growingDegreeDays: number; lastFrost: number | null; firstFrost: number | null; rng: [number, number, number, number] });
+  ecology.setState(file.ecology as EcologyState);
   // Restore the world seed (default to the current one for saves written before
   // the world was added) and regenerate the deterministic world from it.
+  // Done after state restoration so a rejected save leaves the world unchanged.
   if (typeof file.worldSeed === 'number' && Number.isFinite(file.worldSeed)) {
     worldSeed = file.worldSeed;
     currentWorld = generateWorld(worldSeed);
   }
-  settlement.setState(file.state as WorldState);
+  // Re-sync lastDay to the restored clock day so climate/ecology continue
+  // from the right day on the next tick.
+  lastDay = Math.floor(settlement.getTickCount() / TICKS_PER_DAY);
 }
 

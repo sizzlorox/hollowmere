@@ -174,4 +174,142 @@ export class Climate {
       frostDates: { lastFrost: this.lastFrost, firstFrost: this.firstFrost },
     };
   }
+
+  /** Full serialisable state: everything that affects future days. */
+  getState(): {
+    dayOfYear: number;
+    year: number;
+    temperature: number;
+    dayLengthFraction: number;
+    daylightTicks: number;
+    precipitation: number;
+    snowCover: number;
+    growingDegreeDays: number;
+    lastFrost: number | null;
+    firstFrost: number | null;
+    rng: [number, number, number, number];
+  } {
+    return {
+      dayOfYear: this.dayOfYear,
+      year: this.year,
+      temperature: this.temperature,
+      dayLengthFraction: this.dayLengthFraction,
+      daylightTicks: this.daylightTicks,
+      precipitation: this.precipitation,
+      snowCover: this.snowCover,
+      growingDegreeDays: this.growingDegreeDays,
+      lastFrost: this.lastFrost,
+      firstFrost: this.firstFrost,
+      rng: this.rng.getState(),
+    };
+  }
+
+  /** Restore state produced by getState(). Rejects invalid state. */
+  setState(state: {
+    dayOfYear: number;
+    year: number;
+    temperature: number;
+    dayLengthFraction: number;
+    daylightTicks: number;
+    precipitation: number;
+    snowCover: number;
+    growingDegreeDays: number;
+    lastFrost: number | null;
+    firstFrost: number | null;
+    rng: [number, number, number, number];
+  }): void {
+    if (typeof state !== 'object' || state === null) {
+      throw new TypeError('climate.setState: state must be an object');
+    }
+
+    const dayOfYear = state.dayOfYear;
+    if (
+      typeof dayOfYear !== 'number' ||
+      !Number.isFinite(dayOfYear) ||
+      Math.floor(dayOfYear) !== dayOfYear ||
+      dayOfYear < -1 ||
+      dayOfYear >= DAYS_PER_YEAR
+    ) {
+      throw new RangeError(
+        `climate.setState: dayOfYear must be an integer in [-1, ${DAYS_PER_YEAR - 1}], got ${dayOfYear}`,
+      );
+    }
+
+    const year = state.year;
+    if (
+      typeof year !== 'number' ||
+      !Number.isFinite(year) ||
+      Math.floor(year) !== year ||
+      year < 0
+    ) {
+      throw new RangeError(`climate.setState: year must be a non-negative integer, got ${year}`);
+    }
+
+    const temperature = state.temperature;
+    if (typeof temperature !== 'number' || !Number.isFinite(temperature)) {
+      throw new RangeError(`climate.setState: temperature must be a finite number`);
+    }
+
+    const dayLengthFraction = state.dayLengthFraction;
+    if (
+      typeof dayLengthFraction !== 'number' ||
+      !Number.isFinite(dayLengthFraction) ||
+      dayLengthFraction < 0 ||
+      dayLengthFraction > 1
+    ) {
+      throw new RangeError('climate.setState: dayLengthFraction must be in [0, 1]');
+    }
+
+    const daylightTicks = state.daylightTicks;
+    if (
+      typeof daylightTicks !== 'number' ||
+      !Number.isFinite(daylightTicks) ||
+      daylightTicks < 0 ||
+      daylightTicks > TICKS_PER_DAY
+    ) {
+      throw new RangeError('climate.setState: daylightTicks must be in [0, 1440]');
+    }
+
+    const precipitation = state.precipitation;
+    if (typeof precipitation !== 'number' || !Number.isFinite(precipitation) || precipitation < 0) {
+      throw new RangeError('climate.setState: precipitation must be a non-negative number');
+    }
+
+    const snowCover = state.snowCover;
+    if (typeof snowCover !== 'number' || !Number.isFinite(snowCover) || snowCover < 0) {
+      throw new RangeError('climate.setState: snowCover must be a non-negative number');
+    }
+
+    const growingDegreeDays = state.growingDegreeDays;
+    if (
+      typeof growingDegreeDays !== 'number' ||
+      !Number.isFinite(growingDegreeDays) ||
+      growingDegreeDays < 0
+    ) {
+      throw new RangeError('climate.setState: growingDegreeDays must be a non-negative number');
+    }
+
+    const lastFrost = state.lastFrost;
+    if (lastFrost !== null && (typeof lastFrost !== 'number' || !Number.isFinite(lastFrost) || Math.floor(lastFrost) !== lastFrost)) {
+      throw new RangeError('climate.setState: lastFrost must be an integer or null');
+    }
+
+    const firstFrost = state.firstFrost;
+    if (firstFrost !== null && (typeof firstFrost !== 'number' || !Number.isFinite(firstFrost) || Math.floor(firstFrost) !== firstFrost)) {
+      throw new RangeError('climate.setState: firstFrost must be an integer or null');
+    }
+
+    // Apply atomically: every field validated above, then mutate.
+    this.dayOfYear = dayOfYear;
+    this.year = year;
+    this.temperature = temperature;
+    this.dayLengthFraction = dayLengthFraction;
+    this.daylightTicks = daylightTicks;
+    this.precipitation = precipitation;
+    this.snowCover = snowCover;
+    this.growingDegreeDays = growingDegreeDays;
+    this.lastFrost = lastFrost;
+    this.firstFrost = firstFrost;
+    this.rng.setState(state.rng);
+  }
 }

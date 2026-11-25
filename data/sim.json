@@ -26,5 +26,33 @@
     "birthChancePerTick": 0.000001,
     "deathChancePerTick": 0.0000005,
     "winterDeathChancePerTick": 0.000002
+  },
+  "ecology": {
+    "tree": {
+      "stageCount": 6,
+      "maxForestDensity": 0.6,
+      "growChancePerDay": 0.02,
+      "seedChancePerMatureTreePerDay": 0.005,
+      "seedMaxDistance": 2,
+      "competeDeathChance": 0.0005,
+      "oldAgeDeathChance": 0.0002,
+      "winterDeathChance": 0.0001
+    },
+    "animal": {
+      "capBySpecies": [1200, 300, 150, 50],
+      "breedChancePerDay": [0.04, 0.015, 0.01, 0.015],
+      "starveChancePerDay": [0.008, 0.004, 0.004, 0.004],
+      "winterDeathRate": [0.008, 0.004, 0.004, 0.004],
+      "predation": {
+        "wolfEatsRabbit": 0.003,
+        "wolfEatsDeer": 0.0015,
+        "wolfEatsBoar": 0.0008
+      }
+    },
+    "fish": {
+      "growthRate": 0.01,
+      "carryingCapacity": 1.0,
+      "winterDepletion": 0.001
+    }
   }
 }

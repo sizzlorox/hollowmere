@@ -16,7 +16,34 @@ function validSaveBytes(): Uint8Array {
   runWorld(3, 60);
   const state = getState();
   return new Uint8Array(
-    gzipSync(Buffer.from(JSON.stringify({ version: 1, state }), 'utf8')),
+    gzipSync(Buffer.from(JSON.stringify({
+      version: 2,
+      state,
+      climate: {
+        dayOfYear: 0,
+        year: 0,
+        temperature: 6,
+        dayLengthFraction: 0.5,
+        daylightTicks: 720,
+        precipitation: 0,
+        snowCover: 0,
+        growingDegreeDays: 0,
+        lastFrost: null,
+        firstFrost: null,
+        rng: [1, 0, 0, 0],
+      },
+      ecology: {
+        dayOfYear: 0,
+        year: 0,
+        treeStage: [],
+        animalPop: [0, 0, 0, 0],
+        fishStock: [],
+        waterTileIndices: [],
+        rng: [1, 0, 0, 0],
+        records: [],
+      },
+      worldSeed: 3,
+    }), 'utf8')),
   );
 }
 
@@ -29,7 +56,34 @@ function invalidSave(mutate: (state: WorldState) => void): Uint8Array {
   const base = s.getState();
   mutate(base);
   return new Uint8Array(
-    gzipSync(Buffer.from(JSON.stringify({ version: 1, state: base }), 'utf8')),
+    gzipSync(Buffer.from(JSON.stringify({
+      version: 2,
+      state: base,
+      climate: {
+        dayOfYear: 0,
+        year: 0,
+        temperature: 6,
+        dayLengthFraction: 0.5,
+        daylightTicks: 720,
+        precipitation: 0,
+        snowCover: 0,
+        growingDegreeDays: 0,
+        lastFrost: null,
+        firstFrost: null,
+        rng: [1, 0, 0, 0],
+      },
+      ecology: {
+        dayOfYear: 0,
+        year: 0,
+        treeStage: [],
+        animalPop: [0, 0, 0, 0],
+        fishStock: [],
+        waterTileIndices: [],
+        rng: [1, 0, 0, 0],
+        records: [],
+      },
+      worldSeed: 3,
+    }), 'utf8')),
   );
 }
 
@@ -200,7 +254,34 @@ describe('save/load: rejects invalid restored state (edge cases & invalid input)
     state.food = 999;
     state.rng = [0, 0, 0, 0];
     const payload = new Uint8Array(
-      gzipSync(Buffer.from(JSON.stringify({ version: 1, state }), 'utf8')),
+      gzipSync(Buffer.from(JSON.stringify({
+        version: 2,
+        state,
+        climate: {
+          dayOfYear: 0,
+          year: 0,
+          temperature: 6,
+          dayLengthFraction: 0.5,
+          daylightTicks: 720,
+          precipitation: 0,
+          snowCover: 0,
+          growingDegreeDays: 0,
+          lastFrost: null,
+          firstFrost: null,
+          rng: [1, 0, 0, 0],
+        },
+        ecology: {
+          dayOfYear: 0,
+          year: 0,
+          treeStage: [],
+          animalPop: [0, 0, 0, 0],
+          fishStock: [],
+          waterTileIndices: [],
+          rng: [1, 0, 0, 0],
+          records: [],
+        },
+        worldSeed: 42,
+      }), 'utf8')),
     );
     await expect(load(payload)).rejects.toThrow(RangeError);
     expect(JSON.stringify(getState())).toBe(before);

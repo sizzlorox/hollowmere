@@ -17,6 +17,34 @@ export interface SimClimate {
   dayLengthBase: number;
   dayLengthAmplitude: number;
 }
+export interface SimEcology {
+  tree: {
+    stageCount: number;
+    maxForestDensity: number;
+    growChancePerDay: number;
+    seedChancePerMatureTreePerDay: number;
+    seedMaxDistance: number;
+    competeDeathChance: number;
+    oldAgeDeathChance: number;
+    winterDeathChance: number;
+  };
+  animal: {
+    capBySpecies: number[];
+    breedChancePerDay: number[];
+    starveChancePerDay: number[];
+    winterDeathRate: number[];
+    predation: {
+      wolfEatsRabbit: number;
+      wolfEatsDeer: number;
+      wolfEatsBoar: number;
+    };
+  };
+  fish: {
+    growthRate: number;
+    carryingCapacity: number;
+    winterDepletion: number;
+  };
+};
 
 declare const simData: {
   calendar: SimCalendar;
@@ -30,6 +58,34 @@ declare const simData: {
     birthChancePerTick: number;
     deathChancePerTick: number;
     winterDeathChancePerTick: number;
+  };
+  ecology: {
+    tree: {
+      stageCount: number;
+      maxForestDensity: number;
+      growChancePerDay: number;
+      seedChancePerMatureTreePerDay: number;
+      seedMaxDistance: number;
+      competeDeathChance: number;
+      oldAgeDeathChance: number;
+      winterDeathChance: number;
+    };
+    animal: {
+      capBySpecies: number[];
+      breedChancePerDay: number[];
+      starveChancePerDay: number[];
+      winterDeathRate: number[];
+      predation: {
+        wolfEatsRabbit: number;
+        wolfEatsDeer: number;
+        wolfEatsBoar: number;
+      };
+    };
+    fish: {
+      growthRate: number;
+      carryingCapacity: number;
+      winterDepletion: number;
+    };
   };
 };
 export default simData;
