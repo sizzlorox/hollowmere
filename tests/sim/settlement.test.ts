@@ -384,6 +384,26 @@ describe('settlement.setState: invalid genealogy payloads (restored via load())'
     expect(() => settlement.setState({ ...base, population: 0 })).toThrow(RangeError);
     expect(settlement.getTickCount()).toBe(0);
   });
+  it('rejects genealogy records whose ids do not match their array positions', () => {
+    // recordBirth() and youngestChildAge() look villagers up by id as an array
+    // index (this.villagers[id]). A restore whose ids are dense but out of order
+    // passes every other validation yet breaks those lookups, so it must be
+    // rejected before any mutation.
+    const settlement = new Settlement(3);
+    const base = baseState();
+    const genealogy = [...(base.genealogy as unknown[])] as Record<string, unknown>[];
+    expect((genealogy[0] as Record<string, unknown>).id).toBe(0);
+    expect((genealogy[1] as Record<string, unknown>).id).toBe(1);
+    const mutated = [...genealogy];
+    [mutated[0], mutated[1]] = [mutated[1], mutated[0]]; // ids now 1, 0 at indices 0, 1
+    // All references still point to existing ids; only id-vs-position is broken.
+    expect(() =>
+      settlement.setState({ ...base, genealogy: mutated as unknown[] }),
+    ).toThrow(RangeError);
+    // A rejected restore leaves the settlement unmodified.
+    expect(settlement.getTickCount()).toBe(0);
+    expect(settlement.getPopulation()).toBe(8);
+  });
 });
 
 describe('settlement.setState: restore fidelity (a loaded save does not re-process a day)', () => {

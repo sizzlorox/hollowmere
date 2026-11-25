@@ -494,6 +494,18 @@ export class Genealogy {
       }
       ids.add(v.id);
     }
+    // Villager ids are assigned as nextId++ on push, so a valid save always has
+    // dense ids 0..n-1 in array order. recordBirth() and youngestChildAge() look
+    // villagers up by id as an array index (this.villagers[id]); out-of-order ids
+    // would make those lookups return the wrong villager (or undefined) and
+    // silently corrupt the genealogy. Reject before any mutation.
+    for (let i = 0; i < records.length; i++) {
+      if (records[i].id !== i) {
+        throw new RangeError(
+          `genealogy: villager ids must be dense 0..n-1 in array order; index ${i} has id ${records[i].id}`,
+        );
+      }
+    }
     for (const v of records) {
       for (const ref of [v.mother, v.father, v.spouse]) {
         if (ref !== null && !ids.has(ref)) {
