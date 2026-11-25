@@ -19,7 +19,7 @@ import { describe, it, expect } from 'vitest';
 import { World } from '../src/sim/ecs.js';
 import { Position } from '../src/sim/position.js';
 import { ItemPile, Hauling, HaulJob, HaulSystem } from '../src/sim/haul.js';
-import { Building } from '../src/sim/building.js';
+import { Building, buildingType } from '../src/sim/building.js';
 import { Villager, type SkillSet } from '../src/sim/villager.js';
 import { Stockpile } from '../src/sim/storage.js';
 import {
@@ -188,6 +188,13 @@ describe('construction: weather gates progress', () => {
   function progressAfter(ticks: number, weather: Weather, buildingSkill: number): number {
     const world = makeWorld();
     const house = addBuilding(world, 'woodenHouse', 10, 10, 'under construction');
+    const building = world.getComponent(house, Building)!;
+    // Stock the site pile with the required materials so the build can proceed;
+    // a building under construction cannot progress without its materials.
+    const pile = world.getComponent(house, ItemPile)!;
+    for (const [typeId, qty] of buildingType(building.typeId).materials) {
+      pile.stacks.set(typeId, { quantity: qty, spoilageTicks: 0 });
+    }
     addVillager(world, 10, 10, { buildingSkill, weightLimitKg: 40 });
     const haul = new HaulSystem();
     const construction = new ConstructionSystem();
@@ -250,5 +257,46 @@ describe('construction: condition decays and is repaired', () => {
     runTicks(world, haul, construction, 200, CLEAR);
     expect(stateOf(world, tent)).toBe('active');
     expect(world.getComponent(tent, Building)!.condition).toBeGreaterThanOrEqual(0.9);
+  });
+});
+describe('construction: a building under construction requires materials to progress', () => {
+  it('does not advance progress or activate when the site pile is empty', () => {
+    const world = makeWorld();
+    // State placed directly into 'under construction' with an empty site pile:
+    // no materials were ever delivered.
+    const house = addBuilding(world, 'woodenHouse', 10, 10, 'under construction');
+    addVillager(world, 10, 10, { buildingSkill: 1, weightLimitKg: 5 });
+    const haul = new HaulSystem();
+    const construction = new ConstructionSystem();
+
+    for (let i = 0; i < 2000; i++) {
+      haul.tick(world);
+      construction.tick(world, CLEAR);
+    }
+
+    const b = world.getComponent(house, Building)!;
+    expect(b.state).toBe('under construction');
+    expect(b.progress).toBe(0);
+    expect(b.consumed.size).toBe(0);
+  });
+
+  it('does not advance progress when the site pile is missing entirely', () => {
+    const world = makeWorld();
+    const e = world.createEntity();
+    world.addComponent(e, Position, { x: 10, y: 10 });
+    const b = world.addComponent(e, Building, { typeId: 'woodenHouse' });
+    b.state = 'under construction';
+    addVillager(world, 10, 10, { buildingSkill: 1, weightLimitKg: 5 });
+    const haul = new HaulSystem();
+    const construction = new ConstructionSystem();
+
+    for (let i = 0; i < 2000; i++) {
+      haul.tick(world);
+      construction.tick(world, CLEAR);
+    }
+
+    const comp = world.getComponent(e, Building)!;
+    expect(comp.state).toBe('under construction');
+    expect(comp.progress).toBe(0);
   });
 });

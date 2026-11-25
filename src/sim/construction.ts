@@ -174,18 +174,38 @@ function buildTick(
   const type = buildingType(building.typeId);
   const rate = (skill * multiplier) / type.labourTicks;
   const before = building.progress;
-  building.progress = Math.min(1, building.progress + rate);
-  const delta = building.progress - before;
-  if (delta <= 0 || !pile) return;
+  if (!pile || rate <= 0) return; // no materials pile, or no build speed: no progress
+
+  // The furthest progress the materials still on the site pile can support.
+  // A building cannot advance (and cannot become active) without consuming
+  // its required materials, so progress is capped by what the pile holds.
+  let maxProgress = 1;
+  for (const [typeId, requiredQty] of type.materials) {
+    if (requiredQty <= 0) continue;
+    const already = building.consumed.get(typeId) ?? 0;
+    const available = pile.quantityOf(typeId);
+    let fraction = (already + available) / requiredQty;
+    // Floating-point erosion can leave consumed+available a hair below the
+    // requirement once everything is on site/consumed; treat that as complete
+    // so a fully-supplied building can still reach progress 1.
+    if (fraction >= 1 - 1e-9) fraction = 1;
+    maxProgress = Math.min(maxProgress, fraction);
+  }
+
+  const target = Math.min(1, before + rate, maxProgress);
+  if (target <= before) return;
+  building.progress = target;
+  const delta = target - before;
 
   for (const [typeId, requiredQty] of type.materials) {
-    const target = building.progress * requiredQty;
+    const targetQty = target * requiredQty;
     const already = building.consumed.get(typeId) ?? 0;
-    const take = Math.max(0, target - already);
+    const take = Math.max(0, targetQty - already);
     if (take <= 0) continue;
     const taken = pile.take(typeId, take);
     building.consumed.set(typeId, already + taken);
   }
+
 }
 
 function decayCondition(building: Building, weather: Weather): void {
