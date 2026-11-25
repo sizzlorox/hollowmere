@@ -141,6 +141,22 @@
     "housingOccupancyThreshold": 0.85,
     "safetyMarginMultiplier": 1.5
   },
+  "lifecycle": {
+    "maxAgeYears": 80,
+    "infantMaxYears": 2,
+    "childMaxYears": 13,
+    "elderMinYears": 60,
+    "marriageMinAgeYears": 16,
+    "marriageMaxAgeDifferenceYears": 15,
+    "marriageChancePerTick": 0.002,
+    "pregnancyMinAgeYears": 16,
+    "pregnancyMaxAgeYears": 45,
+    "conceptionChancePerTick": 0.001,
+    "gestationTicks": 129600,
+    "infantDeathChancePerTick": 0.0002,
+    "griefInitialIntensity": 1.0,
+    "griefDecayPerYear": 0.5
+  },
   "buildings": [
     {"id":"tent","category":"housing","materials":{"log":5},"labourTicks":60,"conditionDecayPerTick":0.001,"footprint":[{"dx":0,"dy":0}]},
     {"id":"woodenHouse","category":"housing","materials":{"log":20,"plank":10},"labourTicks":300,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},

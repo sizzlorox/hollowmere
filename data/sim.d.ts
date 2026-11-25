@@ -19,7 +19,6 @@ export interface SimClimate {
 }
 export interface SimEcology {
   tree: {
-    stageCount: number;
     maxForestDensity: number;
     growChancePerDay: number;
     seedChancePerMatureTreePerDay: number;
@@ -131,6 +130,22 @@ export interface SimCouncil {
   housingOccupancyThreshold: number;
   safetyMarginMultiplier: number;
 };
+export interface SimLifecycle {
+  maxAgeYears: number;
+  infantMaxYears: number;
+  childMaxYears: number;
+  elderMinYears: number;
+  marriageMinAgeYears: number;
+  marriageMaxAgeDifferenceYears: number;
+  marriageChancePerTick: number;
+  pregnancyMinAgeYears: number;
+  pregnancyMaxAgeYears: number;
+  conceptionChancePerTick: number;
+  gestationTicks: number;
+  infantDeathChancePerTick: number;
+  griefInitialIntensity: number;
+  griefDecayPerYear: number;
+}
 
 declare const simData: {
   calendar: SimCalendar;
@@ -184,5 +199,6 @@ declare const simData: {
   council: SimCouncil;
   villager: SimVillager;
   pathfinding: SimPathfinding;
+  lifecycle: SimLifecycle;
 };
 export default simData;

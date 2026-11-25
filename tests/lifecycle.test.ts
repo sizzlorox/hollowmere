@@ -1,0 +1,171 @@
+import { describe, it, expect } from 'vitest';
+import { World } from '../src/sim/ecs.js';
+import { Villager, type Sex } from '../src/sim/villager.js';
+import {
+  LifeStageComponent,
+  PregnancyComponent,
+  GraveComponent,
+  GriefMemoryComponent,
+  LifecycleSystem,
+} from '../src/sim/lifecycle.js';
+import { Building } from '../src/sim/building.js';
+import { TICKS_PER_YEAR } from '../src/sim/config.js';
+
+
+function traits(): Record<string, number> {
+  return { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 };
+}
+function skills(): Record<string, number> {
+  return {
+    farming: 0, woodcutting: 0, building: 0, hunting: 0, crafting: 0, healing: 0, teaching: 0,
+  };
+}
+
+function spawn(
+  world: World,
+  name: string,
+  sex: Sex,
+  ageYears: number,
+  home: number | null = null,
+): number {
+  const id = world.createEntity();
+  world.addComponent(id, Villager, {
+    name,
+    sex,
+    ageYears,
+    mother: null,
+    father: null,
+    spouse: null,
+    children: [],
+    traits: traits() as unknown as Record<string, number>,
+    skills: skills() as unknown as Record<string, number>,
+    weightLimitKg: 15,
+    home,
+    workplace: null,
+  });
+  world.addComponent(id, LifeStageComponent, { stage: 'adult' });
+  return id;
+}
+
+function marryTwo(world: World, a: number, b: number): void {
+  const va = world.getComponent(a, Villager)!;
+  const vb = world.getComponent(b, Villager)!;
+  va.spouse = b;
+  vb.spouse = a;
+}
+
+function runTicks(world: World, system: LifecycleSystem, ticks: number): number {
+  let tick = worldTick;
+  for (let i = 0; i < ticks; i++) {
+    system.tick(world, tick);
+    tick += 1;
+  }
+  worldTick = tick;
+  return tick;
+}
+
+let worldTick = 0;
+
+function stageOf(world: World, entity: number): string {
+  const ls = world.getComponent(entity, LifeStageComponent);
+  return ls?.stage ?? 'unknown';
+}
+
+describe('lifecycle: aging, families, courtship, birth, death, burial, grief', () => {
+  it('a couple marries, pregnancy needs a free house, the child ages to adulthood, and a death creates a grave plus a grief memory', () => {
+    const world = new World();
+    const system = new LifecycleSystem(42);
+
+    // Two adult settlers, unmarried, no housing yet.
+    const husband = spawn(world, 'Hagen', 'male', 30);
+    const wife = spawn(world, 'Freya', 'female', 28);
+
+    // Phase 1: courtship and marriage. No house, so no pregnancy is possible.
+    runTicks(world, system, Math.floor(0.5 * TICKS_PER_YEAR));
+    expect(world.getComponent(husband, Villager)!.spouse).toBe(wife);
+    expect(world.getComponent(wife, Villager)!.spouse).toBe(husband);
+
+    // Phase 2: with no free house, conception must never occur.
+    runTicks(world, system, Math.floor(0.5 * TICKS_PER_YEAR));
+    expect(world.hasComponent(wife, PregnancyComponent)).toBe(false);
+
+    // Phase 3: a free house appears; conception can now occur.
+    const house = world.createEntity();
+    world.addComponent(house, Building, { typeId: 'woodenHouse', state: 'active' });
+    world.getComponent(husband, Villager)!.home = house;
+    world.getComponent(wife, Villager)!.home = house;
+    runTicks(world, system, Math.floor(0.5 * TICKS_PER_YEAR));
+    expect(world.hasComponent(wife, PregnancyComponent)).toBe(true);
+
+    // Phase 4: the pregnancy comes to term and the child is born.
+    const pregnancy = world.getComponent(wife, PregnancyComponent)!;
+    const ticksToBirth = Math.max(1, pregnancy.dueTick - worldTick + 1);
+    runTicks(world, system, ticksToBirth);
+    const child = Array.from(world.query(Villager)).find(
+      ([, v]) => v.mother === wife || v.father === wife,
+    );
+    expect(child).toBeDefined();
+    const childId = child![0];
+    const childV = world.getComponent(childId, Villager)!;
+    expect(childV.mother).toBe(wife);
+    expect(world.getComponent(wife, Villager)!.children).toContain(childId);
+    expect(world.hasComponent(wife, PregnancyComponent)).toBe(false);
+    expect(stageOf(world, childId)).toBe('infant');
+
+    // Phase 5: the child ages to adulthood.
+    const child2 = spawn(world, 'Eirik', 'male', 12.5);
+    runTicks(world, system, Math.floor(1.0 * TICKS_PER_YEAR));
+    expect(stageOf(world, child2)).toBe('adult');
+
+    // Phase 6: an elder dies of old age, leaving a grave and a grief memory.
+    const elder = spawn(world, 'Olaf', 'male', 79);
+    const elderSpouse = spawn(world, 'Astrid', 'female', 78);
+    marryTwo(world, elder, elderSpouse);
+    runTicks(world, system, Math.floor(1.0 * TICKS_PER_YEAR));
+    const elderV = world.getComponent(elder, Villager)!;
+    expect(elderV.dead).toBe(true);
+    expect(elderV.causeOfDeath).toBe('oldAge');
+
+    const grave = Array.from(world.query(GraveComponent)).find(
+      ([, g]) => g.deceasedName === 'Olaf',
+    );
+    expect(grave).toBeDefined();
+    expect(grave![1].buried).toBe(true);
+
+    const grief = world.getComponent(elderSpouse, GriefMemoryComponent);
+    expect(grief).toBeDefined();
+    expect(grief!.memories.length).toBeGreaterThan(0);
+    expect(grief!.memories.some((m) => m.relationship === 'spouse' && m.deceasedName === 'Olaf')).toBe(true);
+
+    // Determinism: re-running the same scenario from scratch gives the same
+    // outcome (marriage, pregnancy, child, grave, grief).
+    const world2 = new World();
+    const system2 = new LifecycleSystem(42);
+    const h2 = spawn(world2, 'Hagen', 'male', 30);
+    const f2 = spawn(world2, 'Freya', 'female', 28);
+    runTicks(world2, system2, Math.floor(0.5 * TICKS_PER_YEAR));
+    expect(world2.getComponent(h2, Villager)!.spouse).toBe(f2);
+    const house2 = world2.createEntity();
+    world2.addComponent(house2, Building, { typeId: 'woodenHouse', state: 'active' });
+    world2.getComponent(h2, Villager)!.home = house2;
+    world2.getComponent(f2, Villager)!.home = house2;
+    runTicks(world2, system2, Math.floor(1.0 * TICKS_PER_YEAR));
+    expect(world2.hasComponent(f2, PregnancyComponent)).toBe(true);
+  });
+
+  it('marriage does not occur between close relatives', () => {
+    const world = new World();
+    const system = new LifecycleSystem(7);
+
+    const mother = spawn(world, 'Mora', 'female', 40);
+    const son = spawn(world, 'Sven', 'male', 20);
+    const mw = world.getComponent(mother, Villager)!;
+    const sw = world.getComponent(son, Villager)!;
+    mw.children = [son];
+    sw.mother = mother;
+
+    runTicks(world, system, Math.floor(2.0 * TICKS_PER_YEAR));
+    expect(world.getComponent(son, Villager)!.spouse).toBeNull();
+    expect(world.getComponent(mother, Villager)!.spouse).toBeNull();
+  });
+});

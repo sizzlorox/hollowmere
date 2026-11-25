@@ -19,7 +19,7 @@ const tuning = simData.needs as unknown as SimNeeds;
 
 const clamp = (value: number): number => Math.min(1, Math.max(0, value));
 
-export type DeathCause = 'starvation' | 'cold' | 'thirst' | 'health' | 'oldAge';
+export type DeathCause = 'starvation' | 'cold' | 'thirst' | 'health' | 'oldAge' | 'infant';
 
 export interface Needs {
   hunger: number;
