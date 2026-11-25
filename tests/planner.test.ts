@@ -1,0 +1,310 @@
+import { describe, it, expect } from 'vitest';
+import {
+  type Action,
+  type Goal,
+  plan,
+  type WorldState,
+} from '../src/sim/planner.js';
+import {
+  scoreMotives,
+  pickMotive,
+  type Motive,
+  type ScoreContext,
+} from '../src/sim/scorer.js';
+
+/** ---------------------------------------------------------------------------
+ * Fixtures: "fetch 3 firewood and put it on the home hearth"
+ *
+ * The villager starts at home, the storehouse holds firewood, and the goal is
+ * to have 3 firewood on the home hearth. A valid plan is:
+ *   walk to storehouse → take 3 firewood → walk home → put 3 firewood on hearth
+ * -------------------------------------------------------------------------- */
+
+function firewoodState(overrides: Partial<WorldState> = {}): WorldState {
+  return {
+    at: 'home',
+    'at.home': true,
+    carrying: null,
+    'inventory.firewood': 0,
+    'homeHearth.firewood': 0,
+    'storehouse.firewood': 10,
+    ...overrides,
+  } as WorldState;
+}
+
+function num(s: WorldState, key: string): number {
+  return (s[key] ?? 0) as number;
+}
+
+const hearthGoal: Goal = {
+  id: 'put 3 firewood on home hearth',
+  facts: { 'at.home': true, 'homeHearth.firewood': 3 },
+  isSatisfied: (s: WorldState) =>
+    s['at.home'] === true && num(s, 'homeHearth.firewood') >= 3,
+};
+
+const firewoodActions: Action[] = [
+  {
+    id: 'walk to storehouse',
+    cost: 1,
+    isApplicable: (s) => s.at !== 'storehouse',
+    apply: (s) => ({ ...s, at: 'storehouse', 'at.home': false }),
+  },
+  {
+    id: 'walk home',
+    cost: 1,
+    isApplicable: (s) => s.at !== 'home',
+    apply: (s) => ({ ...s, at: 'home', 'at.home': true }),
+  },
+  {
+    id: 'take 3 firewood from storehouse',
+    cost: 1,
+    isApplicable: (s) =>
+      s.at === 'storehouse' &&
+      num(s, 'storehouse.firewood') >= 3 &&
+      s.carrying === null,
+    apply: (s) =>
+      ({
+        ...s,
+        carrying: 'firewood',
+        'inventory.firewood': 3,
+        'storehouse.firewood': num(s, 'storehouse.firewood') - 3,
+      } as WorldState),
+  },
+  {
+    id: 'put 3 firewood on home hearth',
+    cost: 1,
+    isApplicable: (s) =>
+      s['at.home'] === true &&
+      s.carrying === 'firewood' &&
+      num(s, 'inventory.firewood') >= 3,
+    apply: (s) =>
+      ({
+        ...s,
+        carrying: null,
+        'inventory.firewood': 0,
+        'homeHearth.firewood': num(s, 'homeHearth.firewood') + 3,
+      } as WorldState),
+  },
+];
+
+function applyPlan(
+  state: WorldState,
+  steps: { readonly actionId: string }[],
+): { ok: boolean; final: WorldState; failure?: string } {
+  const actionsById = new Map(firewoodActions.map((a) => [a.id, a]));
+  let current = state;
+  for (const step of steps) {
+    const action = actionsById.get(step.actionId);
+    if (!action) {
+      return { ok: false, final: current, failure: `unknown action ${step.actionId}` };
+    }
+    if (!action.isApplicable(current)) {
+      return {
+        ok: false,
+        final: current,
+        failure: `precondition failed for ${step.actionId}`,
+      };
+    }
+    current = action.apply(current);
+  }
+  return { ok: true, final: current };
+}
+
+describe('planner: fetch 3 firewood and put it on the home hearth', () => {
+  it('emits a valid ordered action sequence that satisfies the goal', () => {
+    const result = plan(firewoodState(), hearthGoal, firewoodActions);
+    expect(result).not.toBeNull();
+    expect(result!.steps.map((s) => s.actionId)).toEqual([
+      'walk to storehouse',
+      'take 3 firewood from storehouse',
+      'walk home',
+      'put 3 firewood on home hearth',
+    ]);
+
+    const applied = applyPlan(firewoodState(), result!.steps);
+    expect(applied.ok).toBe(true);
+    expect(hearthGoal.isSatisfied(applied.final)).toBe(true);
+    expect(applied.final['homeHearth.firewood']).toBe(3);
+    expect(applied.final['storehouse.firewood']).toBe(7);
+    expect(applied.final.carrying).toBeNull();
+  });
+
+  it('returns null when the goal is impossible (no firewood anywhere)', () => {
+    const result = plan(
+      firewoodState({ 'storehouse.firewood': 0 }),
+      hearthGoal,
+      firewoodActions,
+    );
+    expect(result).toBeNull();
+  });
+
+  it('returns an empty plan when the goal is already satisfied', () => {
+    const result = plan(
+      firewoodState({ 'homeHearth.firewood': 5 }),
+      hearthGoal,
+      firewoodActions,
+    );
+    expect(result).not.toBeNull();
+    expect(result!.steps).toHaveLength(0);
+    expect(result!.cost).toBe(0);
+  });
+
+  it('re-plans after an interruption invalidates the next step', () => {
+    // The villager walked to the storehouse and took 3 firewood. While carrying
+    // it home, a storm soaks the hearth: the hearth can no longer hold firewood,
+    // so the original plan's final step is invalid. Re-planning must produce a
+    // new valid plan or null, never throw.
+    const interrupted: WorldState = {
+      ...firewoodState(),
+      at: 'storehouse',
+      'at.home': false,
+      carrying: 'firewood',
+      'inventory.firewood': 3,
+      'storehouse.firewood': 7,
+      'homeHearth.firewood': -1, // hearth destroyed: unusable
+    } as WorldState;
+
+    const replanned = plan(interrupted, hearthGoal, firewoodActions);
+    if (replanned !== null) {
+      const applied = applyPlan(interrupted, replanned.steps);
+      expect(applied.ok).toBe(true);
+      expect(hearthGoal.isSatisfied(applied.final)).toBe(true);
+    }
+  });
+
+  it('is deterministic: identical inputs yield an identical plan', () => {
+    const a = plan(firewoodState(), hearthGoal, firewoodActions);
+    const b = plan(firewoodState(), hearthGoal, firewoodActions);
+    expect(JSON.stringify(a)).toEqual(JSON.stringify(b));
+  });
+});
+
+/** ---------------------------------------------------------------------------
+ * Utility AI scorer
+ * -------------------------------------------------------------------------- */
+
+function baseContext(overrides: Partial<ScoreContext> = {}): ScoreContext {
+  const needs: Record<string, number> = {
+    hunger: 1,
+    thirst: 1,
+    warmth: 1,
+    rest: 1,
+    health: 1,
+    social: 1,
+    safety: 1,
+    purpose: 1,
+    mood: 1,
+  };
+  return {
+    needs,
+    traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
+    timeOfDay: 600, // midday
+    season: 1, // summer
+    temperature: 18,
+    weather: 'clear',
+    jobDuty: null,
+    familyObligations: [],
+    knownFacts: {},
+    ...overrides,
+  } as unknown as ScoreContext;
+}
+
+function motive(id: string, partial: Partial<Motive> = {}): Motive {
+  return {
+    id,
+    type: 'personal',
+    basePriority: 0.5,
+    facts: {},
+    isSatisfied: () => false,
+    ...partial,
+  } as Motive;
+}
+
+describe('scorer: picks the highest-priority need goal', () => {
+  it('critical hunger makes the survival eat goal outrank a high-priority work duty', () => {
+    const ctx = baseContext({
+      needs: {
+        hunger: 0.1, // below critical 0.2
+        thirst: 1,
+        warmth: 1,
+        rest: 1,
+        health: 1,
+        social: 1,
+        safety: 1,
+        purpose: 1,
+        mood: 1,
+      },
+    });
+
+    const eat = motive('eat', { type: 'survival', need: 'hunger', basePriority: 0.1 });
+    const work = motive('work', { type: 'duty', basePriority: 0.9 });
+
+    const scored = scoreMotives(ctx, [work, eat]);
+    expect(scored[0].motive.id).toBe('eat');
+    expect(scored[0].score).toBeGreaterThan(scored[1].score);
+
+    const picked = pickMotive(ctx, [work, eat]);
+    expect(picked?.id).toBe('eat');
+  });
+
+  it('survival override: need at/below critical beats work despite a much lower base priority', () => {
+    const ctx = baseContext({
+      needs: {
+        warmth: 0.1, // below critical 0.2 in winter cold
+        hunger: 1,
+        thirst: 1,
+        rest: 1,
+        health: 1,
+        social: 1,
+        safety: 1,
+        purpose: 1,
+        mood: 1,
+      },
+      temperature: -6,
+      season: 3, // winter
+      weather: 'storm',
+    });
+
+    const warmth = motive('warmth', {
+      type: 'survival',
+      need: 'warmth',
+      basePriority: 0.05,
+    });
+    const work = motive('work', { type: 'duty', basePriority: 0.95 });
+
+    expect(pickMotive(ctx, [work, warmth])?.id).toBe('warmth');
+  });
+
+  it('when needs are satisfied, a high-priority duty outranks a low-urgency need', () => {
+    const ctx = baseContext();
+
+    const eat = motive('eat', { type: 'survival', need: 'hunger', basePriority: 0.1 });
+    const work = motive('work', { type: 'duty', basePriority: 0.9 });
+
+    expect(pickMotive(ctx, [eat, work])?.id).toBe('work');
+  });
+
+  it('time of day: night boosts the rest motive, day boosts duty', () => {
+    const rest = motive('rest', { type: 'personal', need: 'rest', basePriority: 0.1 });
+    const work = motive('work', { type: 'duty', basePriority: 0.5 });
+
+    const atNight = baseContext({ timeOfDay: 1320 }); // 22:00
+    expect(pickMotive(atNight, [rest, work])?.id).toBe('rest');
+
+    const atDay = baseContext({ timeOfDay: 600 }); // 10:00
+    expect(pickMotive(atDay, [rest, work])?.id).toBe('work');
+  });
+
+  it('scoring is deterministic and breaks ties by motive id', () => {
+    const ctx = baseContext();
+    const a = motive('zeta', { basePriority: 0.5 });
+    const b = motive('alpha', { basePriority: 0.5 });
+
+    const first = scoreMotives(ctx, [a, b]);
+    const second = scoreMotives(ctx, [b, a]);
+    expect(JSON.stringify(first)).toEqual(JSON.stringify(second));
+    expect(first[0].motive.id).toBe('alpha');
+    expect(first[1].motive.id).toBe('zeta');
+  });
+});
