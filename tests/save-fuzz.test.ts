@@ -78,6 +78,23 @@ function invalidSave(mutate: (state: WorldState) => void): Uint8Array {
   );
 }
 
+/** Decompress a gzipped save payload and parse its JSON. */
+async function gunzipSave(bytes: Uint8Array): Promise<unknown> {
+  const stream = new Response(bytes).body as ReadableStream<Uint8Array>;
+  const raw = stream.pipeThrough(new DecompressionStream('gzip'));
+  const bytesOut = new Uint8Array(
+    await new Response(raw as unknown as BodyInit).arrayBuffer(),
+  );
+  return JSON.parse(new TextDecoder().decode(bytesOut));
+}
+
+/** Recompress a save object to a gzipped payload. */
+async function gzipSave(json: unknown): Promise<Uint8Array> {
+  const stream = new Response(JSON.stringify(json)).body as ReadableStream<Uint8Array>;
+  const compressed = stream.pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array(await new Response(compressed as unknown as BodyInit).arrayBuffer());
+}
+
 const badScalars: unknown[] = [
   'x',
   null,
@@ -275,6 +292,32 @@ describe('save/load: rejects invalid restored state (edge cases & invalid input)
       }), 'utf8')),
     );
     await expect(load(payload)).rejects.toThrow(RangeError);
+    expect(JSON.stringify(getState())).toBe(before);
+  });
+  it('load keeps the world unchanged when ecology restoration is rejected', async () => {
+    init(42);
+    for (let t = 0; t < 300; t++) {
+      tick();
+    }
+    const before = JSON.stringify(getState());
+
+    const file = (await gunzipSave(await save())) as {
+      version: number;
+      state: { population: number };
+      climate: unknown;
+      ecology: { treeStage: unknown[] };
+      worldSeed: number;
+    };
+    // Valid-but-different settlement state combined with invalid ecology
+    // (treeStage one short -> rejected by Ecology.setState).
+    file.state.population = 999;
+    file.ecology.treeStage = file.ecology.treeStage.slice(
+      0,
+      file.ecology.treeStage.length - 1,
+    );
+
+    await expect(load(await gzipSave(file))).rejects.toThrow(RangeError);
+    // A rejected load must leave the world completely unchanged.
     expect(JSON.stringify(getState())).toBe(before);
   });
 });

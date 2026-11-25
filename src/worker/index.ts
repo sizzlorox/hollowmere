@@ -188,9 +188,24 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
       `load: unsupported save schema version ${file.version}; expected ${SAVE_SCHEMA_VERSION}`,
     );
   }
-  settlement.setState(file.state as WorldState);
-  climate.setState(file.climate as { dayOfYear: number; year: number; temperature: number; dayLengthFraction: number; daylightTicks: number; precipitation: number; snowCover: number; growingDegreeDays: number; lastFrost: number | null; firstFrost: number | null; rng: [number, number, number, number] });
-  ecology.setState(file.ecology as EcologyState);
+  // Snapshot every subsystem before applying anything so a rejected restoration
+  // (settlement, climate, or ecology) leaves the world exactly as it was.
+  const settlementSnapshot = settlement.getState();
+  const climateSnapshot = climate.getState();
+  const ecologySnapshot = ecology.getState();
+  try {
+    settlement.setState(file.state as WorldState);
+    climate.setState(file.climate as { dayOfYear: number; year: number; temperature: number; dayLengthFraction: number; daylightTicks: number; precipitation: number; snowCover: number; growingDegreeDays: number; lastFrost: number | null; firstFrost: number | null; rng: [number, number, number, number] });
+    ecology.setState(file.ecology as EcologyState);
+  } catch (err) {
+    // Roll back every subsystem to the pre-load snapshot. Snapshots come from
+    // getState(), so they are valid and will not throw when reapplied.
+    settlement.setState(settlementSnapshot);
+    climate.setState(climateSnapshot);
+    ecology.setState(ecologySnapshot);
+    throw err;
+  }
+
   // Restore the world seed (default to the current one for saves written before
   // the world was added) and regenerate the deterministic world from it.
   // Done after state restoration so a rejected save leaves the world unchanged.
