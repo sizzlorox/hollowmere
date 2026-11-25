@@ -126,13 +126,15 @@ export class MovementSystem {
         move.pathIndex = 1; // path[0] is the current tile
       }
 
-      // Step one tile along the path, with light local avoidance.
+      // Step one tile along the path, with light local avoidance. Only
+      // consider in-bounds, walkable alternatives so a villager is never
+      // pushed onto water or off the map when the intended tile is blocked.
       const intended = move.path[move.pathIndex];
-      const chosen = localAvoidance(
-        intended,
-        occupied,
-        alternativesAround(intended, [pos.x, pos.y]),
+      const alternatives = alternativesAround(intended, [pos.x, pos.y]).filter(
+        (p) =>
+          this.grid.inBounds(p[0], p[1]) && this.grid.cost(p[0], p[1]).walkable,
       );
+      const chosen = localAvoidance(intended, occupied, alternatives);
       if (chosen !== null) {
         occupied.delete(`${pos.x},${pos.y}`);
         pos.x = chosen[0];
@@ -140,7 +142,7 @@ export class MovementSystem {
         occupied.add(`${pos.x},${pos.y}`);
         move.pathIndex++;
       }
-      // When every option is occupied the villager waits this tick (no stacking).
+      // When every option is occupied or unwalkable the villager waits this tick (no stacking).
     }
   }
 

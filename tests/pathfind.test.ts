@@ -564,4 +564,31 @@ describe('MovementSystem: one tile per tile per tick, arrives at destination', (
     expect([pos.x, pos.y]).toEqual([8, 3]);
     expect(move.destination).toBeNull();
   });
+  it('never walks onto water or off-grid when avoiding other villagers', () => {
+    const world = new World();
+    const a = walkingVillager(world, 5, 5);
+    const moveA = world.getComponent(a, Movement)!;
+    moveA.destination = [7, 5];
+    moveA.path = [];
+    moveA.pathIndex = 0;
+
+    // Bystanders occupy the intended next tile and the first side alternative.
+    walkingVillager(world, 6, 5);
+    walkingVillager(world, 7, 5);
+
+    // The only remaining side alternative is water.
+    const terrain: Record<string, string> = {};
+    terrain['6,6'] = 'water';
+    const grid = buildCostGrid(movementWorld(terrain));
+    const system = new MovementSystem(grid);
+
+    system.tick(world);
+
+    const pos = world.getComponent(a, Position)!;
+    expect(terrain[`${pos.x},${pos.y}`]).not.toBe('water');
+    expect(pos.x).toBeGreaterThanOrEqual(0);
+    expect(pos.x).toBeLessThan(32);
+    expect(pos.y).toBeGreaterThanOrEqual(0);
+    expect(pos.y).toBeLessThan(32);
+  });
 });
