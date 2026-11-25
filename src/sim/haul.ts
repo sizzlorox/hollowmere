@@ -153,6 +153,11 @@ export class HaulSystem {
       if (job.state !== 'assigned') continue;
       if (job.assignedVillager !== null) continue;
       if (!ITEM_TYPES.has(job.typeId)) continue; // unknown item type: cannot haul
+      if (job.quantity <= 0) { // nothing to haul: trivially complete, no villager needed
+        job.state = 'delivered';
+        this.completedThisTick += 1;
+        continue;
+      }
 
       const villager = findIdleCarrier(world, job);
       if (!villager) continue;
