@@ -190,7 +190,7 @@ function parseVillagerRecord(raw: unknown): VillagerRecord {
       causeOfDeath !== 'infant') ||
     (ageAtDeath !== null &&
       (typeof ageAtDeath !== 'number' || !Number.isFinite(ageAtDeath) || ageAtDeath < 0)) ||
-    typeof bornTick !== 'number' || !Number.isFinite(bornTick) || Math.floor(bornTick) !== bornTick
+    typeof bornTick !== 'number' || !Number.isFinite(bornTick) || Math.floor(bornTick) !== bornTick || bornTick < 0
   ) {
     throw new RangeError(`genealogy: invalid villager record, got ${safeRecord(record)}`);
   }
@@ -202,9 +202,14 @@ function parseVillagerRecord(raw: unknown): VillagerRecord {
     mother: mother === null ? null : mother,
     father: father === null ? null : father,
     spouse: spouse === null ? null : spouse,
-    children: children.filter(
-      (c: unknown) => typeof c === 'number' && Number.isFinite(c) && Math.floor(c) === c,
-    ),
+    children: (() => {
+      for (const c of children) {
+        if (typeof c !== 'number' || !Number.isFinite(c) || Math.floor(c) !== c) {
+          throw new RangeError(`genealogy: invalid villager record, got ${safeRecord(record)}`);
+        }
+      }
+      return [...children];
+    })(),
     dead,
     causeOfDeath,
     ageAtDeath,
