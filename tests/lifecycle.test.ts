@@ -168,4 +168,43 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     expect(world.getComponent(son, Villager)!.spouse).toBeNull();
     expect(world.getComponent(mother, Villager)!.spouse).toBeNull();
   });
+
+  it('a child is not conceived into a home that is already at capacity', () => {
+    const world = new World();
+    const system = new LifecycleSystem(11);
+
+    const fullHouse = world.createEntity();
+    world.addComponent(fullHouse, Building, { typeId: 'woodenHouse', state: 'active' });
+    const spareHouse = world.createEntity();
+    world.addComponent(spareHouse, Building, { typeId: 'woodenHouse', state: 'active' });
+
+    const m1 = spawn(world, 'm1', 'male', 35, fullHouse);
+    const m2 = spawn(world, 'm2', 'male', 35, fullHouse);
+    const w1 = spawn(world, 'w1', 'female', 30, fullHouse);
+    const w2 = spawn(world, 'w2', 'female', 30, fullHouse);
+    const m3 = spawn(world, 'm3', 'male', 35, spareHouse);
+
+    // w1 and m1 are married and both live in the full house (capacity 4, already full).
+    const vw1 = world.getComponent(w1, Villager)!;
+    const vm1 = world.getComponent(m1, Villager)!;
+    vw1.spouse = m1;
+    vm1.spouse = w1;
+
+    // spareHouse has a free slot, so hasFreeHouse() is true globally,
+    // but w1's own home is full -> conception into it must be blocked.
+    for (let t = 0; t < 150000; t++) system.tick(world, t);
+
+    let occ = 0;
+    for (const [, v] of world.query(Villager)) {
+      if (v.home === fullHouse) occ++;
+    }
+    expect(occ).toBeLessThanOrEqual(4);
+
+    // No one died or moved out of their home.
+    for (const e of [m1, m2, w1, w2, m3]) {
+      const v = world.getComponent(e, Villager)!;
+      expect(v.dead).toBe(false);
+      expect(v.home).toBe(e === m3 ? spareHouse : fullHouse);
+    }
+  });
 });

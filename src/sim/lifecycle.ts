@@ -183,6 +183,9 @@ export class LifecycleSystem {
       if (world.hasComponent(e, PregnancyComponent)) continue;
       if (v.ageYears < tuning.pregnancyMinAgeYears) continue;
       if (v.ageYears > tuning.pregnancyMaxAgeYears) continue;
+      // The child is raised in the mother's home, so it must have a free slot.
+      // A free house elsewhere in the settlement is not enough.
+      if (v.home !== null && !this.homeHasSpace(world, v.home)) continue;
 
       const spouseId = v.spouse;
       const spouse = world.getComponent(spouseId, Villager);
@@ -330,5 +333,13 @@ export class LifecycleSystem {
       if (occ < houseCapacity) return true;
     }
     return false;
+  }
+  private homeHasSpace(world: World, home: Entity): boolean {
+    let occ = 0;
+    for (const [, v] of world.query(Villager)) {
+      if (v.dead || v.home !== home) continue;
+      occ++;
+    }
+    return occ < houseCapacity;
   }
 }
