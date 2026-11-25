@@ -1,10 +1,8 @@
 {
   "mcpServers": {
     "wololo": {
-      "command": "npx",
+      "command": "wololo",
       "args": [
-        "-y",
-        "github:sizzlorox/wololo",
         "mcp"
       ]
     }

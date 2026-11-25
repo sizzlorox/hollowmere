@@ -9,5 +9,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # add install steps in wololo.config.json → ci.setup
-      - run: npx -y github:sizzlorox/wololo gate
+      - run: npm i -g github:sizzlorox/wololo
+      - run: wololo gate

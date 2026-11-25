@@ -1,13 +1,16 @@
 {
   "$schema": "./node_modules/wololo/schema/wololo.config.schema.json",
   "project": "v-sim-v2",
-  "bin": "npx -y github:sizzlorox/wololo",
+  "bin": "wololo",
   "harnesses": [
     "omp"
   ],
   "verify": {
     "steps": [
-      {"run": "node -e \"require('fs').existsSync('docs/notes/banished.md') || process.exit(1)\"", "name": "banished-docs-exists"}
+      {
+        "run": "node -e \"require('fs').existsSync('docs/notes/banished.md') || process.exit(1)\"",
+        "name": "banished-docs-exists"
+      }
     ]
   },
   "gate": {
@@ -16,11 +19,14 @@
   "autopilot": {
     "agent": "omp",
     "verifiers": 1,
-    "maxIterations": 5
+    "maxIterations": 5,
+    "workers": 5
   },
   "sources": [],
   "ci": {
     "provider": "github",
-    "setup": []
+    "setup": [
+      "run: npm i -g github:sizzlorox/wololo"
+    ]
   }
 }
