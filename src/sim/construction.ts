@@ -1,0 +1,197 @@
+/**
+ * Construction system: advances each `Building` through its state machine.
+ *
+ * - planned -> cleared: a builder clears the site (labour, weather-gated).
+ * - cleared -> materials delivered: every required material is present on the
+ *   site pile (delivered there by `HaulSystem` haul jobs).
+ * - materials delivered -> under construction: a builder at the site starts.
+ * - under construction -> active: the builder works; progress depends on
+ *   builder skill and weather (no building in deep winter, slower in rain),
+ *   and materials are consumed from the site pile as work proceeds.
+ * - active -> damaged: condition decays each tick.
+ * - damaged -> active: a builder at the site repairs it.
+ * - abandoned / ruin: condition decays to zero.
+ *
+ * Weather is supplied by the caller (the climate snapshot), so this system is
+ * pure and deterministic. Nothing teleports: materials reach the site through
+ * haul jobs executed by `HaulSystem`.
+ *
+ * Deterministic: no Math.random, no Date.now, no iteration-order dependence.
+ */
+export type { BuildingState } from './building.js';
+import { Entity, World } from './ecs.js';
+import { Position } from './position.js';
+import { Villager } from './villager.js';
+import { ItemPile, HaulJob } from './haul.js';
+import {
+  Building,
+  buildingType,
+  DAMAGE_THRESHOLD,
+} from './building.js';
+
+/** Weather snapshot supplied to the construction system each tick. */
+export interface Weather {
+  season: number; // 0..3 (spring, summer, autumn, winter)
+  temperature: number; // celsius
+  precipitation: number; // mm today, 0 when dry
+}
+
+const CLEARING_RATE_PER_TICK = 0.025; // clearing progress at skill 1, clear weather
+const REPAIR_RATE_PER_TICK = 0.004; // condition per tick at skill 1, clear weather
+
+/** Fraction of full build speed for the given weather. */
+function weatherMultiplier(weather: Weather): number {
+  if (weather.season === 3 && weather.temperature <= 0) return 0; // deep winter: no building
+  if (weather.precipitation > 0) return 0.5; // rain: half speed
+  return 1;
+}
+
+/** True when every required material is present on the site pile. */
+function materialsPresent(building: Building, pile: ItemPile | undefined): boolean {
+  const type = buildingType(building.typeId);
+  for (const [typeId, requiredQty] of type.materials) {
+    if ((pile?.quantityOf(typeId) ?? 0) < requiredQty) return false;
+  }
+  return true;
+}
+
+/** The best available builder at `pos`, or null. A builder is available when
+ *  it is not already serving an active haul job. */
+function findBuilderAt(
+  world: World,
+  pos: Position,
+): { entity: Entity; skill: number } | null {
+  let best: { entity: Entity; skill: number } | null = null;
+  for (const [entity, villager] of world.query(Villager)) {
+    if (villager.dead) continue;
+    const vpos = world.getComponent(entity, Position);
+    if (!vpos || !vpos.equals(pos)) continue;
+
+    let busy = false;
+    for (const [, job] of world.query(HaulJob)) {
+      if (job.state !== 'delivered' && job.assignedVillager === entity) {
+        busy = true;
+        break;
+      }
+    }
+    if (busy) continue;
+
+    const skill = villager.skills.building;
+    if (best === null || skill > best.skill) {
+      best = { entity, skill };
+    }
+  }
+  return best;
+}
+
+export class ConstructionSystem {
+  tick(world: World, weather: Weather): void {
+    const multiplier = weatherMultiplier(weather);
+    const canBuild = multiplier > 0;
+
+    for (const [entity, building] of world.query(Building)) {
+      const pos = world.getComponent(entity, Position);
+      const pile = world.getComponent(entity, ItemPile);
+      if (!pos) continue;
+
+      switch (building.state) {
+        case 'planned':
+          if (!canBuild) break;
+          const clearer = findBuilderAt(world, pos);
+          if (!clearer) break;
+          building.progress += clearer.skill * CLEARING_RATE_PER_TICK;
+          if (building.progress >= 1) {
+            building.state = 'cleared';
+            building.progress = 0;
+            building.cleared = true;
+          }
+          break;
+
+        case 'cleared':
+          if (materialsPresent(building, pile)) {
+            building.state = 'materials delivered';
+            building.materialsDelivered = true;
+          }
+          break;
+
+        case 'materials delivered':
+          if (findBuilderAt(world, pos)) {
+            building.state = 'under construction';
+            building.progress = 0;
+          }
+          break;
+
+        case 'under construction':
+          if (!canBuild) break;
+          const builder = findBuilderAt(world, pos);
+          if (!builder) break;
+          buildTick(building, pile, builder.skill, multiplier);
+          if (building.progress >= 1) {
+            building.state = 'active';
+            building.progress = 0;
+            building.condition = 1;
+          }
+          break;
+
+        case 'active':
+          decayCondition(building, weather);
+          if (building.condition <= DAMAGE_THRESHOLD) {
+            building.state = 'damaged';
+          }
+          break;
+
+        case 'damaged':
+          const repairer = findBuilderAt(world, pos);
+          if (repairer) {
+            building.condition = Math.min(
+              1,
+              building.condition + REPAIR_RATE_PER_TICK * repairer.skill * multiplier,
+            );
+          }
+          if (building.condition >= 1) {
+            building.state = 'active';
+            building.condition = 1;
+          }
+          break;
+
+        case 'abandoned':
+        case 'ruin':
+          decayCondition(building, weather);
+          if (building.condition <= 0) building.state = 'ruin';
+          break;
+      }
+    }
+  }
+}
+
+/** One tick of builder work: advance progress and consume materials from the pile. */
+function buildTick(
+  building: Building,
+  pile: ItemPile | undefined,
+  skill: number,
+  multiplier: number,
+): void {
+  const type = buildingType(building.typeId);
+  const rate = (skill * multiplier) / type.labourTicks;
+  const before = building.progress;
+  building.progress = Math.min(1, building.progress + rate);
+  const delta = building.progress - before;
+  if (delta <= 0 || !pile) return;
+
+  for (const [typeId, requiredQty] of type.materials) {
+    const target = building.progress * requiredQty;
+    const already = building.consumed.get(typeId) ?? 0;
+    const take = Math.max(0, target - already);
+    if (take <= 0) continue;
+    const taken = pile.take(typeId, take);
+    building.consumed.set(typeId, already + taken);
+  }
+}
+
+function decayCondition(building: Building, weather: Weather): void {
+  const type = buildingType(building.typeId);
+  let rate = type.conditionDecayPerTick;
+  if (weather.precipitation > 0) rate *= 1.5; // rain accelerates decay
+  if (weather.season === 3 && weather.temperature <= 0) rate *= 2; // deep winter is harsh
+  building.condition = Math.max(0, building.condition - rate);
+}

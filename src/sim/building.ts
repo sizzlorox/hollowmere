@@ -1,0 +1,133 @@
+/**
+ * Buildings: entities with a footprint, a state machine, and a condition.
+ *
+ * States: planned -> cleared -> materials delivered -> under construction ->
+ * active -> damaged -> abandoned -> ruin.
+ *
+ * Builders haul materials to the site (via `HaulJob`/`HaulSystem`) and then
+ * work on the site; progress depends on builder skill and weather (no building
+ * in deep winter, slower in rain). Condition decays while active and builders
+ * repair damaged buildings.
+ *
+ * All tuning (material requirements, labour, decay) lives in `data/sim.json`
+ * (`buildings`), never hard-coded, so balancing needs no code change.
+ *
+ * Deterministic: pure lookups over the loaded data table, plain arithmetic.
+ */
+
+import { ITEM_TYPES } from './items.js';
+import simData from '../../data/sim.json';
+import type { SimBuildingType } from '../../data/sim.d.js';
+
+export type BuildingState =
+  | 'planned'
+  | 'cleared'
+  | 'materials delivered'
+  | 'under construction'
+  | 'active'
+  | 'damaged'
+  | 'abandoned'
+  | 'ruin';
+
+export interface BuildingFootprintTile {
+  readonly dx: number;
+  readonly dy: number;
+}
+
+export interface BuildingType {
+  readonly id: string;
+  readonly category: string;
+  /** typeId -> quantity required to complete the building. */
+  readonly materials: ReadonlyMap<string, number>;
+  /** Builder ticks at skill 1.0 in clear weather to complete the build. */
+  readonly labourTicks: number;
+  /** Active condition loss per tick in clear weather. */
+  readonly conditionDecayPerTick: number;
+  readonly footprint: ReadonlyArray<BuildingFootprintTile>;
+}
+
+type SimData = typeof simData;
+
+const rawBuildings = (simData as SimData).buildings as unknown as SimBuildingType[];
+
+/** All registered building types, keyed by id. Built once at module load. */
+export const BUILDING_TYPES: ReadonlyMap<string, BuildingType> = ((): Map<string, BuildingType> => {
+  const map = new Map<string, BuildingType>();
+  for (const raw of rawBuildings) {
+    const materials = new Map<string, number>();
+    for (const [typeId, qty] of Object.entries(raw.materials ?? {})) {
+      if (!ITEM_TYPES.has(typeId)) {
+        throw new Error(`building: unknown material type "${typeId}" for "${raw.id}"`);
+      }
+      materials.set(typeId, Number(qty));
+    }
+    map.set(raw.id, {
+      id: raw.id,
+      category: raw.category,
+      materials,
+      labourTicks: raw.labourTicks,
+      conditionDecayPerTick: raw.conditionDecayPerTick,
+      footprint: (raw.footprint ?? [{ dx: 0, dy: 0 }]).map((f) => ({ dx: f.dx, dy: f.dy })),
+    });
+  }
+  return map;
+})();
+
+/** The building type with the given id, or throws when unknown. */
+export function buildingType(id: string): BuildingType {
+  const type = BUILDING_TYPES.get(id);
+  if (!type) {
+    throw new Error(`building: unknown building type "${id}"`);
+  }
+  return type;
+}
+
+/** At or below this condition an active building becomes damaged. */
+export const DAMAGE_THRESHOLD = 0.4;
+
+/** Condition at which a decaying abandoned/ruin building is fully collapsed. */
+export const RUIN_THRESHOLD = 0;
+
+export interface BuildingProps {
+  typeId: string;
+  footprint?: BuildingFootprintTile[];
+  condition?: number;
+  state?: BuildingState;
+}
+
+/** A building entity component: footprint, state machine, condition, progress. */
+export class Building {
+  typeId: string;
+  state: BuildingState = 'planned';
+  /** Build progress, 0..1, while under construction. */
+  progress = 0;
+  /** Condition, 0..1. Decays while active; 0 is a ruin. */
+  condition = 1;
+  /** True once the site has been cleared (planned -> cleared). */
+  cleared = false;
+  /** True once all required materials are present on the site pile. */
+  materialsDelivered = false;
+  /** Quantity of each material already consumed into the build. */
+  consumed: Map<string, number> = new Map();
+  footprint: BuildingFootprintTile[];
+
+  constructor(...args: unknown[]) {
+    const [source] = args as [BuildingProps | undefined];
+    this.typeId = source?.typeId ?? '';
+    if (!BUILDING_TYPES.has(this.typeId)) {
+      throw new Error(`building: unknown building type "${this.typeId}"`);
+    }
+    this.footprint = [...(source?.footprint ?? buildingType(this.typeId).footprint)];
+    if (source?.condition !== undefined) {
+      this.condition = Math.min(1, Math.max(0, source.condition));
+    }
+    if (source?.state !== undefined) {
+      this.state = source.state;
+    }
+  }
+
+  /** Quantity required of `typeId` (zero when the type is not required). */
+  required(typeId: string): number {
+    return buildingType(this.typeId).materials.get(typeId) ?? 0;
+  }
+}
