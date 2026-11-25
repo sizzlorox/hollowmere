@@ -30,30 +30,27 @@ import {
 import { plan } from './planner.js';
 import type { KnowledgeComponent } from './knowledge.js';
 
-export interface MindComponent {
+export class MindComponent {
   /** The currently active goal id, or null when idle. */
-  currentGoalId: string | null;
+  currentGoalId: string | null = null;
   /** The ordered action sequence for the current goal. */
-  currentPlan: { readonly actionId: string }[];
+  currentPlan: { readonly actionId: string }[] = [];
   /** Index into currentPlan of the next action to execute. */
-  planStepIndex: number;
+  planStepIndex = 0;
   /** Last game tick at which this agent thought. */
-  lastThinkTick: number;
+  lastThinkTick = 0;
   /** When true, the current plan is invalid and must be re-planned. */
-  interrupted: boolean;
+  interrupted = false;
   /** Game minutes between this agent's think ticks. */
   thinkInterval: number;
+  constructor(...args: unknown[]) {
+    const [thinkInterval] = args as [number | undefined];
+    this.thinkInterval = Math.max(1, Number(thinkInterval ?? 60));
+  }
 }
 
 export function createMind(thinkInterval: number): MindComponent {
-  return {
-    currentGoalId: null,
-    currentPlan: [],
-    planStepIndex: 0,
-    lastThinkTick: 0,
-    interrupted: false,
-    thinkInterval: Math.max(1, thinkInterval),
-  };
+  return new MindComponent(thinkInterval);
 }
 
 /** True when `entity` is due to think on this tick (staggered by entity id). */

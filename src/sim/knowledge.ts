@@ -22,15 +22,15 @@ export interface KnowledgeEntry {
   readonly learnedAt: number;
 }
 
-export interface KnowledgeComponent {
+export class KnowledgeComponent {
   /** fact key -> { value, source, learnedAt }. String-keyed static table. */
-  readonly knownFacts: Record<string, KnowledgeEntry>;
+  readonly knownFacts: Record<string, KnowledgeEntry> = {};
   /** Last tick this component's gossip was refreshed (for staggered gossip). */
-  lastGossipTick: number;
+  lastGossipTick = 0;
 }
 
 export function createKnowledge(): KnowledgeComponent {
-  return { knownFacts: {}, lastGossipTick: 0 };
+  return new KnowledgeComponent();
 }
 
 /** Learn a fact through direct observation. */

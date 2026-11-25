@@ -39,6 +39,10 @@ import {
   type SkillSet,
   type TraitSet,
 } from './villager.js';
+import { think, MindComponent, type MindContextBuilder } from './mind.js';
+import { type Motive, type MotiveType, type ScoreContext } from './scorer.js';
+import { type Action, type Goal, type WorldState as PlanWorldState } from './planner.js';
+import { KnowledgeComponent } from './knowledge.js';
 
 export interface SettlementRecord {
   year: number;
@@ -131,6 +135,41 @@ const defaultSkills: SkillSet = {
   crafting: 0,
   healing: 0,
   teaching: 0,
+};
+
+/** How often each villager thinks (game minutes). Staggered by entity id so
+ *  all agents do not think on the same tick. */
+const MIND_THINK_INTERVAL = 60;
+/** A need above this value is considered satisfied and is not a motive. */
+const NEED_SATISFIED = 0.6;
+/** Cheapest-first GOAP actions available to every villager. Fallback actions
+ *  are always applicable so the planner always returns a plan for an
+ *  unsatisfied goal. */
+const mindActions: readonly Action[] = Object.freeze([
+  { id: 'go home', cost: 1, isApplicable: (s: PlanWorldState) => s.at !== 'home', apply: (s: PlanWorldState) => ({ ...s, at: 'home' }) },
+  { id: 'eat stored food', cost: 1, isApplicable: (s: PlanWorldState) => s.at === 'home' && ((s.foodStock ?? 0) as number) > 0 && !s.fed, apply: (s: PlanWorldState) => ({ ...s, fed: true, foodStock: ((s.foodStock ?? 0) as number) - 1 }) },
+  { id: 'forage for food', cost: 1, isApplicable: (s: PlanWorldState) => !s.fed, apply: (s: PlanWorldState) => ({ ...s, fed: true }) },
+  { id: 'drink water', cost: 1, isApplicable: (s: PlanWorldState) => !s.drunk, apply: (s: PlanWorldState) => ({ ...s, drunk: true }) },
+  { id: 'warm by hearth', cost: 1, isApplicable: (s: PlanWorldState) => s.at === 'home' && ((s.firewoodStock ?? 0) as number) > 0 && !s.warm, apply: (s: PlanWorldState) => ({ ...s, warm: true, firewoodStock: ((s.firewoodStock ?? 0) as number) - 1 }) },
+  { id: 'find shelter', cost: 1, isApplicable: (s: PlanWorldState) => !s.warm, apply: (s: PlanWorldState) => ({ ...s, warm: true }) },
+  { id: 'sleep at home', cost: 1, isApplicable: (s: PlanWorldState) => s.at === 'home' && !s.rested, apply: (s: PlanWorldState) => ({ ...s, rested: true }) },
+  { id: 'rest where you stand', cost: 1, isApplicable: (s: PlanWorldState) => !s.rested, apply: (s: PlanWorldState) => ({ ...s, rested: true }) },
+  { id: 'work at job', cost: 1, isApplicable: (s: PlanWorldState) => !s.worked, apply: (s: PlanWorldState) => ({ ...s, worked: true }) },
+  { id: 'visit friends', cost: 1, isApplicable: (s: PlanWorldState) => !s.socialized, apply: (s: PlanWorldState) => ({ ...s, socialized: true }) },
+]);
+
+/** Goal for each motive. A goal is satisfied when its done fact is true or
+ *  the underlying need has recovered above the satisfaction threshold. */
+const mindGoals: Record<string, Goal> = {
+  eat: { id: 'eat', facts: { fed: true }, isSatisfied: (s: PlanWorldState) => s.fed === true || ((s.hunger ?? 1) as number) > NEED_SATISFIED },
+  drink: { id: 'drink', facts: { drunk: true }, isSatisfied: (s: PlanWorldState) => s.drunk === true || ((s.thirst ?? 1) as number) > NEED_SATISFIED },
+  warmth: { id: 'warmth', facts: { warm: true }, isSatisfied: (s: PlanWorldState) => s.warm === true || ((s.warmth ?? 1) as number) > NEED_SATISFIED },
+  rest: { id: 'rest', facts: { rested: true }, isSatisfied: (s: PlanWorldState) => s.rested === true || ((s.rest ?? 1) as number) > NEED_SATISFIED },
+  socialize: { id: 'socialize', facts: { socialized: true }, isSatisfied: (s: PlanWorldState) => s.socialized === true || ((s.social ?? 1) as number) > NEED_SATISFIED },
+  work: { id: 'work', facts: { worked: true }, isSatisfied: (s: PlanWorldState) => s.worked === true },
+  purpose: { id: 'purpose', facts: { purposeful: true }, isSatisfied: (s: PlanWorldState) => ((s.purpose ?? 1) as number) > NEED_SATISFIED },
+  safety: { id: 'safety', facts: { safe: true }, isSatisfied: (s: PlanWorldState) => ((s.safety ?? 1) as number) > NEED_SATISFIED },
+  health: { id: 'health', facts: { healthy: true }, isSatisfied: (s: PlanWorldState) => ((s.health ?? 1) as number) > NEED_SATISFIED },
 };
 /** Stringify a value for an error message. If the value's own `toString()`
  * throws, the validation failure is still reported as a RangeError instead of
@@ -585,6 +624,93 @@ export class Settlement {
             cause === 'starvation' ? 'starvation' : cause === 'cold' ? 'cold' : 'other';
           ctx.state.deathsByCause[bucket] += 1;
           this.genealogy.recordDeathById(entity - 1, cause);
+        }
+      },
+    });
+
+    // Wire utility AI and the GOAP planner into the tick. Every thinking
+    // villager scores goals from needs, job duties, time of day, weather and
+    // personality, then the planner produces an action plan for the chosen
+    // goal. Runs after the needs system so it sees the day's updated needs.
+    this.registerSystem({
+      name: 'mind',
+      onTick: (ctx: SimContext): void => {
+        const tick = ctx.clock.ticks;
+        const stocks = ctx.economy.getStocks();
+        const foodStock = stocks.get('food') ?? 0;
+        const firewoodStock = stocks.get('firewood') ?? 0;
+        const timeOfDay = ctx.clock.timeOfDay;
+        const season = ctx.clock.season;
+        const temperature = this.currentTemperature;
+        const weather = 'clear';
+        const self = this;
+        const builder: MindContextBuilder = {
+          motives: (entity: number): readonly Motive[] => {
+            const needsC = self.world.getComponent(entity, NeedsComponent);
+            if (!needsC) return [];
+            const m: Motive[] = [];
+            const consider = (id: string, type: MotiveType, need: string | undefined, basePriority: number): void => {
+              if (need !== undefined) {
+                const value = (needsC as unknown as Record<string, number>)[need];
+                if (value !== undefined && value > NEED_SATISFIED) return;
+              }
+              m.push({ id, type, basePriority, need: need ?? undefined, facts: {}, isSatisfied: () => false });
+            };
+            consider('eat', 'survival', 'hunger', 0.5);
+            consider('drink', 'survival', 'thirst', 0.5);
+            consider('warmth', 'survival', 'warmth', 0.5);
+            consider('rest', 'personal', 'rest', 0.5);
+            consider('socialize', 'social', 'social', 0.3);
+            consider('work', 'duty', undefined, 0.4);
+            consider('purpose', 'personal', 'purpose', 0.3);
+            consider('safety', 'personal', 'safety', 0.3);
+            consider('health', 'survival', 'health', 0.8);
+            return m;
+          },
+          build: (entity: number, _tick: number, knowledge: KnowledgeComponent): ScoreContext => {
+            const needsC = self.world.getComponent(entity, NeedsComponent)!;
+            const villager = self.world.getComponent(entity, Villager)!;
+            const knownFacts: Record<string, unknown> = {};
+            for (const [key, entry] of Object.entries(knowledge.knownFacts)) {
+              knownFacts[key] = entry.value;
+            }
+            return {
+              needs: {
+                hunger: needsC.hunger, thirst: needsC.thirst, warmth: needsC.warmth, rest: needsC.rest,
+                health: needsC.health, social: needsC.social, safety: needsC.safety, purpose: needsC.purpose, mood: needsC.mood,
+              },
+              traits: villager.traits,
+              timeOfDay,
+              season,
+              temperature,
+              weather,
+              jobDuty: null,
+              familyObligations: [],
+              knownFacts,
+            };
+          },
+          worldState: (entity: number): PlanWorldState => {
+            const needsC = self.world.getComponent(entity, NeedsComponent)!;
+            return {
+              at: 'home',
+              fed: false, drunk: false, warm: false, rested: false, worked: false, socialized: false,
+              hunger: needsC.hunger, thirst: needsC.thirst, warmth: needsC.warmth, rest: needsC.rest,
+              health: needsC.health, social: needsC.social,
+              foodStock, firewoodStock, timeOfDay, season, temperature, weather,
+            };
+          },
+          goalFor: (motiveId: string): Goal | null => mindGoals[motiveId] ?? null,
+          actions: (): readonly Action[] => mindActions,
+        };
+        for (const [entity, villager, _needs, mind] of self.world.query(
+          Villager,
+          NeedsComponent,
+          MindComponent,
+        )) {
+          if (villager.dead) continue;
+          const knowledge = self.world.getComponent(entity, KnowledgeComponent);
+          if (!knowledge) continue;
+          think(entity, tick, mind, knowledge, builder);
         }
       },
     });
@@ -1136,6 +1262,10 @@ export class Settlement {
     thirst: number;
     warmth: number;
     rest: number;
+    /** The villager's current goal id, or null when idle. */
+    currentGoalId: string | null;
+    /** The ids of the actions in the villager's current plan. */
+    currentPlan: string[];
   }> {
     const out: Array<{
       entity: Entity;
@@ -1149,8 +1279,14 @@ export class Settlement {
       thirst: number;
       warmth: number;
       rest: number;
+      currentGoalId: string | null;
+      currentPlan: string[];
     }> = [];
-    for (const [entity, villager, needs] of this.world.query(Villager, NeedsComponent)) {
+    for (const [entity, villager, needs, mind] of this.world.query(
+      Villager,
+      NeedsComponent,
+      MindComponent,
+    )) {
       out.push({
         entity,
         name: villager.name,
@@ -1163,6 +1299,8 @@ export class Settlement {
         thirst: needs.thirst,
         warmth: needs.warmth,
         rest: needs.rest,
+        currentGoalId: mind.currentGoalId,
+        currentPlan: mind.currentPlan.map((step) => step.actionId),
       });
     }
     return out;
@@ -1230,6 +1368,8 @@ export class Settlement {
       });
       this.world.addComponent(entity, NeedsComponent, savedNeeds?.[needIndex++]);
       this.world.addComponent(entity, Clothing);
+      this.world.addComponent(entity, KnowledgeComponent);
+      this.world.addComponent(entity, MindComponent, MIND_THINK_INTERVAL);
       if (record.dead) {
         const villager = this.world.getComponent(entity, Villager);
         if (villager) {
