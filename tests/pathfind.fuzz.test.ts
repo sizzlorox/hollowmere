@@ -14,10 +14,17 @@ import {
   healthFactor,
   localAvoidance,
 } from '../src/sim/pathfind.js';
+import { MovementSystem, buildCostGrid } from '../src/sim/movement.js';
+import { Position } from '../src/sim/position.js';
+import { Movement, Villager } from '../src/sim/villager.js';
+import { MindComponent } from '../src/sim/mind.js';
+import { World, Entity } from '../src/sim/ecs.js';
 
 type Pt = [number, number];
 
-/** Deterministic xorshift32 PRNG so every fuzz run is repeatable. */
+/**
+ * Deterministic xorshift32 PRNG so every fuzz run is repeatable.
+ */
 let fuzzSeed = 0x12345678;
 function resetFuzz(seed: number): void { fuzzSeed = seed | 0; }
 function nextU32(): number {
@@ -342,5 +349,151 @@ describe('edge: path cache invalidation', () => {
     expect(cache.size()).toBe(0);
     cache.get([1, 1], [2, 2]);
     expect(cache.size()).toBe(1);
+  });
+});
+describe('fuzz: MovementSystem stays in-bounds, never walks on water, and clears unreachable travel', () => {
+  const fullTraits = { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 };
+  const fullSkills = { farming: 0, woodcutting: 0, building: 0, hunting: 0, crafting: 0, healing: 0, teaching: 0 };
+
+  function randomWorldTiles(): { width: number; height: number; getTile: (x: number, y: number) => { readonly terrain: string } | undefined; walkable: (x: number, y: number) => boolean } {
+    const width = randInt(24) + 8;
+    const height = randInt(24) + 8;
+    const waterP = 0.15 + (nextU32() / 4294967296) * 0.35; // 15..50% water
+    const terrain: string[] = [];
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const r = nextU32() / 4294967296;
+        terrain[y * width + x] = r < waterP ? 'water' : r < 0.75 ? 'grass' : 'dirt';
+      }
+    }
+    return {
+      width,
+      height,
+      getTile: (x: number, y: number) => {
+        if (x < 0 || x >= width || y < 0 || y >= height) return undefined;
+        return { terrain: terrain[y * width + x] };
+      },
+      walkable: (x: number, y: number) => x >= 0 && x < width && y >= 0 && y < height && terrain[y * width + x] !== 'water',
+    };
+  }
+
+  function spawnVillager(world: World, x: number, y: number, home: Pt): Entity {
+    const e = world.createEntity();
+    world.addComponent(e, Position, { x, y });
+    world.addComponent(e, Villager, {
+      name: 'v',
+      sex: 'male',
+      ageYears: 30,
+      mother: null,
+      father: null,
+      spouse: null,
+      children: [],
+      traits: fullTraits,
+      skills: fullSkills,
+      weightLimitKg: 15,
+      home: null,
+      workplace: null,
+      homeTile: home,
+    });
+    world.addComponent(e, Movement, {});
+    world.addComponent(e, MindComponent, 60);
+    return e;
+  }
+
+  /** BFS over walkable tiles: every tile reachable from the seed. */
+  function bfsReachable(grid: CostGrid, from: Pt): Set<string> {
+    const seen = new Set<string>();
+    const stack: Pt[] = [from];
+    seen.add(`${from[0]},${from[1]}`);
+    while (stack.length > 0) {
+      const [x, y] = stack.pop()!;
+      for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        const key = `${nx},${ny}`;
+        if (!grid.inBounds(nx, ny) || !grid.cost(nx, ny).walkable || seen.has(key)) continue;
+        seen.add(key);
+        stack.push([nx, ny]);
+      }
+    }
+    return seen;
+  }
+
+  it('never crashes, stays in-bounds and walkable, and clears travel to bad destinations', () => {
+    resetFuzz(20260101);
+    for (let iter = 0; iter < 60; iter++) {
+      const worldTiles = randomWorldTiles();
+      const grid = buildCostGrid(worldTiles);
+      const system = new MovementSystem(grid);
+      const world = new World();
+
+      const villagerCount = randInt(5) + 1;
+      const started: [Entity, Pt, Pt | null][] = []; // entity, start, assigned destination (null = plan-driven home)
+      for (let v = 0; v < villagerCount; v++) {
+        let x: number, y: number;
+        do { x = randInt(worldTiles.width); y = randInt(worldTiles.height); } while (!worldTiles.walkable(x, y));
+        const home: Pt = [randInt(worldTiles.width), randInt(worldTiles.height)];
+        const e = spawnVillager(world, x, y, home);
+        const move = world.getComponent(e, Movement)!;
+        const r = nextU32() / 4294967296;
+        if (r < 0.25) {
+          // plan-driven: go home resolves from homeTile
+          const mind = world.getComponent(e, MindComponent)!;
+          mind.currentPlan = [{ actionId: 'go home' }];
+          move.destination = null;
+          started.push([e, [x, y], null]);
+        } else if (r < 0.5) {
+          // in-bounds walkable destination
+          let dx: number, dy: number;
+          do { dx = randInt(worldTiles.width); dy = randInt(worldTiles.height); } while (!worldTiles.walkable(dx, dy));
+          move.destination = [dx, dy];
+          started.push([e, [x, y], [dx, dy]]);
+        } else if (r < 0.75) {
+          // in-bounds water destination: unreachable, must be cleared
+          let dx: number, dy: number;
+          do { dx = randInt(worldTiles.width); dy = randInt(worldTiles.height); } while (worldTiles.walkable(dx, dy));
+          move.destination = [dx, dy];
+          started.push([e, [x, y], [dx, dy]]);
+        } else {
+          // off-grid destination: unreachable, must be cleared
+          move.destination = [randInt(60) - 20, randInt(60) - 20];
+          started.push([e, [x, y], null]);
+        }
+        // MovementSystem owns the path: it is always empty or a fresh hpaFindPath
+        // result, so it is always valid (in-bounds and walkable).
+        move.path = [];
+        move.pathIndex = 0;
+      }
+
+      for (let t = 0; t < 120; t++) {
+        system.tick(world);
+        for (const [e] of started) {
+          const pos = world.getComponent(e, Position)!;
+          expect(worldTiles.walkable(pos.x, pos.y)).toBe(true);
+        }
+      }
+
+      for (const [e, start, dest] of started) {
+        const pos = world.getComponent(e, Position)!;
+        const move = world.getComponent(e, Movement)!;
+        if (dest === null) {
+          expect(worldTiles.walkable(pos.x, pos.y)).toBe(true);
+        } else if (!worldTiles.walkable(dest[0], dest[1])) {
+          // water or off-grid destination: travel cleared, villager never left its start
+          expect(move.destination).toBeNull();
+          expect([pos.x, pos.y]).toEqual(start);
+        } else if (villagerCount === 1) {
+          // alone: arrive if reachable, otherwise travel is cleared
+          const reachable = bfsReachable(grid, start).has(`${dest[0]},${dest[1]}`);
+          if (reachable) {
+            expect([pos.x, pos.y]).toEqual(dest);
+            expect(move.destination).toBeNull();
+            expect(move.path.length).toBe(0);
+          } else {
+            expect(move.destination).toBeNull();
+            expect([pos.x, pos.y]).toEqual(start);
+          }
+        }
+      }
+    }
   });
 });
