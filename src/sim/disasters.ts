@@ -481,13 +481,13 @@ export class Disasters {
     for (const index of state.burnt) {
       this.burnt.add(index);
     }
-    const clamp01 = (value: number): number => {
+    const clampNonNegative = (value: number): number => {
       if (!Number.isFinite(value)) return value > 0 ? 1 : 0; // NaN → 0, ±Infinity → 0 or 1
-      return Math.min(1, Math.max(0, value));
+      return Math.max(0, value); // compartments are counts; values above one person are legitimate
     };
-    this.susceptible = clamp01(state.susceptible);
-    this.infected = clamp01(state.infected);
-    this.recovered = clamp01(state.recovered);
+    this.susceptible = clampNonNegative(state.susceptible);
+    this.infected = clampNonNegative(state.infected);
+    this.recovered = clampNonNegative(state.recovered);
     this.diseaseActive = Boolean(state.diseaseActive);
     this.famineActive = Boolean(state.famineActive);
     this.coldActive = Boolean(state.coldActive);

@@ -239,6 +239,48 @@ describe('disasters: save/load round-trip', () => {
     }
     expect(stillBurning.sort((a, b) => a - b)).toEqual([...state.burning].map(([index]) => index).sort((a, b) => a - b));
   });
+  it('preserves disease SIR compartments above one person across save/load', () => {
+    const d = new Disasters(1, W, H);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        d.configureTile(y * W + x, x, y, {
+          flammable: false,
+          material: 'stone',
+          hasWell: false,
+          hasBuilding: false,
+        });
+      }
+    }
+    const inputs = baseInputs({ population: 100 });
+    // Seed an outbreak and run it long enough for the SIR compartments to exceed
+    // one person: these are counts (susceptible = population - infected), not
+    // fractions bounded to [0, 1], so legitimate save state can be above 1.
+    d.seedDisease(1);
+    for (let day = 0; day < 40; day++) {
+      d.advanceDay({ ...inputs, tick: day * 1440, dayOfYear: day % 360 });
+    }
+    const state = d.getState();
+    expect(state.infected).toBeGreaterThan(1);
+    expect(state.susceptible).toBeGreaterThan(1);
+
+    const d2 = new Disasters(1, W, H);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        d2.configureTile(y * W + x, x, y, {
+          flammable: false,
+          material: 'stone',
+          hasWell: false,
+          hasBuilding: false,
+        });
+      }
+    }
+    d2.setState(state);
+    const restored = d2.getState();
+    expect(restored.susceptible).toBe(state.susceptible);
+    expect(restored.infected).toBe(state.infected);
+    expect(restored.recovered).toBe(state.recovered);
+    expect(restored.diseaseActive).toBe(state.diseaseActive);
+  });
 });
 describe('disasters: event isolation and input validation', () => {
   it('does not leak previous days events into the next advanceDay outcome', () => {
