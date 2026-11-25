@@ -132,3 +132,7 @@ export type OverlayId = (typeof OVERLAY_IDS)[number];
 export const DEFAULT_SEED = 42;
 export const DAYS_PER_YEAR = 360;
 export const TICKS_PER_YEAR = 518_400;
+/** Maximum ticks the observer may advance in a single `step()` call. Bounds
+ *  the work a (possibly hostile or buggy) caller can request so the UI thread
+ *  cannot be locked in an unbounded tick loop by a large step count. */
+export const MAX_STEP_TICKS = 100_000;

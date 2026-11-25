@@ -25,7 +25,7 @@ import type {
   TileDetail,
   VillagerDetail,
 } from './types.js';
-import { DEFAULT_SEED, OVERLAY_IDS, SPEEDS, TICKS_PER_YEAR } from './types.js';
+import { DEFAULT_SEED, MAX_STEP_TICKS, OVERLAY_IDS, SPEEDS, TICKS_PER_YEAR } from './types.js';
 
 export class ObserverUI {
   private readonly sim: SimBindings;
@@ -94,6 +94,9 @@ export class ObserverUI {
   // ---- chronicle ----------------------------------------------------------
 
   setChronicleFilter(filter: 'all' | 'council' | 'disaster'): void {
+    if (filter !== 'all' && filter !== 'council' && filter !== 'disaster') {
+      throw new RangeError(`observer: invalid chronicle filter ${filter}`);
+    }
     this.chronicleFilter = filter;
   }
 
@@ -180,6 +183,11 @@ export class ObserverUI {
       throw new RangeError(`observer: invalid step count ${steps}`);
     }
     const n = steps * this.speed;
+    if (n > MAX_STEP_TICKS) {
+      throw new RangeError(
+        `observer: step count too large ${steps} at speed ${this.speed} (max ${MAX_STEP_TICKS} ticks)`,
+      );
+    }
     for (let i = 0; i < n; i++) {
       this.sim.tick();
     }

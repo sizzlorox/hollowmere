@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { init, tick, getState, villagers, villager, tile, ecologyState, climateSnapshot, chronicle, disasterEvents, yearlyRecords, triggerDisaster, save, load } from '../src/worker/index.js';
 import { Camera } from '../src/renderer/camera.js';
 import { ObserverUI, SPEEDS, OVERLAY_IDS, DEFAULT_SEED, TICKS_PER_YEAR } from '../src/ui/observer.js';
-import type { SimBindings } from '../src/ui/types.js';
+import { MAX_STEP_TICKS, type SimBindings } from '../src/ui/types.js';
 
 function bindings(): SimBindings {
   return {
@@ -267,5 +267,76 @@ describe('Observer UI: controls — edge cases and invalid input', () => {
     const before = ui.tickCount();
     ui.step(0);
     expect(ui.tickCount()).toBe(before);
+  });
+});
+describe('Observer UI: chronicle filter validation', () => {
+  it('rejects an invalid chronicle filter instead of silently ignoring it', () => {
+    const ui = new ObserverUI(bindings());
+    expect(() => ui.setChronicleFilter('bogus' as never)).toThrow(RangeError);
+    // The filter must remain unchanged after a rejected update.
+    expect(ui.getChronicleFilter()).toBe('all');
+  });
+});
+
+describe('Observer UI: step count cap', () => {
+  function countingSim(): { sim: SimBindings; calls: () => number } {
+    let calls = 0;
+    const sim: SimBindings = {
+      init: () => ({ ticksPerYear: 518_400 }),
+      tick: () => {
+        calls++;
+        return 0;
+      },
+      getState: () => ({ tickCount: 0, food: 0, genealogy: [] }),
+      world: () => {
+        throw new Error('world: not used');
+      },
+      villagers: () => [],
+      villager: () => undefined,
+      tile: () => undefined,
+      ecologyState: () => ({}),
+      climateSnapshot: () => ({}),
+      chronicle: () => [],
+      disasterEvents: () => [],
+      yearlyRecords: () => [],
+      triggerDisaster: () => ({
+        type: 'fire',
+        tick: 0,
+        description: '',
+        foodLost: 0,
+        populationLost: 0,
+      }),
+      save: async () => new Uint8Array(0),
+      load: async () => {},
+    } as unknown as SimBindings;
+    return { sim, calls: () => calls };
+  }
+
+  it('rejects a step count that would exceed the per-call tick cap', () => {
+    const { sim, calls } = countingSim();
+    const ui = new ObserverUI(sim);
+    ui.setSpeed(1);
+    expect(() => ui.step(MAX_STEP_TICKS + 1)).toThrow(RangeError);
+    // No ticks may have run when the step is rejected.
+    expect(calls()).toBe(0);
+  });
+
+  it('advances exactly the cap at the boundary without throwing', () => {
+    const { sim, calls } = countingSim();
+    const ui = new ObserverUI(sim);
+    ui.setSpeed(1);
+    expect(() => ui.step(MAX_STEP_TICKS)).not.toThrow();
+    expect(calls()).toBe(MAX_STEP_TICKS);
+  });
+
+  it('still advances small step counts normally at any speed', () => {
+    const { sim, calls } = countingSim();
+    const ui = new ObserverUI(sim);
+    ui.setSpeed(10);
+    ui.step(3);
+    expect(calls()).toBe(30);
+    ui.setSpeed(0); // paused: advances nothing regardless of step count
+    ui.step(MAX_STEP_TICKS + 1);
+    expect(calls()).toBe(30);
   });
 });
