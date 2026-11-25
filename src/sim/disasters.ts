@@ -396,7 +396,9 @@ export class Disasters {
 
     const burning = new Map(this.burning);
     const burnt = new Set(this.burnt);
-    return { events: this.events, effects, burning, burnt };
+    const outcomeEvents = [...this.events];
+    this.events.length = 0;
+    return { events: outcomeEvents, effects, burning, burnt };
   }
 
   /** Drain and return the events accumulated since the last call. */
@@ -452,12 +454,18 @@ export class Disasters {
       if (typeof index !== 'number' || typeof days !== 'number') {
         throw new RangeError('disasters.setState: burning entries must be [number, number]');
       }
+      if (index < 0 || index >= this.width * this.height) {
+        throw new RangeError(`disasters.setState: burning index ${index} out of bounds`);
+      }
       this.burning.set(index, days);
     }
     this.burnt.clear();
     for (const index of state.burnt) {
       if (typeof index !== 'number') {
         throw new RangeError('disasters.setState: burnt entries must be numbers');
+      }
+      if (index < 0 || index >= this.width * this.height) {
+        throw new RangeError(`disasters.setState: burnt index ${index} out of bounds`);
       }
       this.burnt.add(index);
     }
@@ -527,7 +535,7 @@ export class Disasters {
     const f = tuning.fire;
     const toExtinguish: number[] = [];
 
-    for (const [index, burnDaysLeft] of this.burning) {
+    for (const [index, burnDaysLeft] of [...this.burning]) {
       const cfg = this.tiles.get(index)!;
       const cx = cfg.x;
       const cy = cfg.y;

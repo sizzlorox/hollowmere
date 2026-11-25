@@ -240,3 +240,85 @@ describe('disasters: save/load round-trip', () => {
     expect(stillBurning.sort((a, b) => a - b)).toEqual([...state.burning].map(([index]) => index).sort((a, b) => a - b));
   });
 });
+describe('disasters: event isolation and input validation', () => {
+  it('does not leak previous days events into the next advanceDay outcome', () => {
+    const d = makeWorld();
+    d.ignite(4 * W + 4, 'hearth');
+    const day1 = d.advanceDay(baseInputs());
+    const day1Events = day1.events;
+    const day1Count = day1Events.length;
+
+    d.advanceDay(baseInputs({ tick: 1440, dayOfYear: 101 }));
+
+    // The day-1 snapshot must not grow when day 2 advances.
+    expect(day1Events.length).toBe(day1Count);
+    // Day 2's outcome must not contain day 1's fire events.
+    const day2 = d.advanceDay(baseInputs({ tick: 2880, dayOfYear: 102 }));
+    expect(day2.events.some((e) => e.description.includes('(4,4)'))).toBe(false);
+  });
+
+  it('spreads fire at most one hop per day (no same-day cascade)', () => {
+    const d = new Disasters(1, W, H);
+    // One-tile-wide wood corridor along y=4; ignite the left end.
+    for (let x = 0; x < W; x++) {
+      d.configureTile(4 * W + x, x, 4, {
+        flammable: true,
+        material: 'wood',
+        hasWell: false,
+        hasBuilding: true,
+      });
+    }
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (y !== 4) {
+          d.configureTile(y * W + x, x, y, {
+            flammable: false,
+            material: 'stone',
+            hasWell: false,
+            hasBuilding: false,
+          });
+        }
+      }
+    }
+    d.ignite(4 * W + 0, 'hearth');
+    const outcome = d.advanceDay(baseInputs());
+
+    // Only direct neighbours (x=1) may ignite on day 1; nothing 2+ hops away.
+    const farIgnites = outcome.effects.filter(
+      (e) => e.kind === 'ignite' && e.x >= 2,
+    );
+    expect(farIgnites.length).toBe(0);
+  });
+
+  it('setState rejects out-of-bounds burning indices instead of crashing later', () => {
+    const d = new Disasters(1, W, H);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        d.configureTile(y * W + x, x, y, {
+          flammable: false,
+          material: 'stone',
+          hasWell: false,
+          hasBuilding: false,
+        });
+      }
+    }
+
+    expect(() =>
+      d.setState({
+        rng: [1, 2, 3, 4],
+        burning: [[9999, 2]],
+        burnt: [],
+        susceptible: 0,
+        infected: 0,
+        recovered: 0,
+        diseaseActive: false,
+        famineActive: false,
+        coldActive: false,
+      }),
+    ).toThrow();
+
+    // After a rejected restore, the world is unchanged and safe to advance.
+    expect(d.isBurning(9999)).toBe(false);
+    expect(() => d.advanceDay(baseInputs())).not.toThrow();
+  });
+});
