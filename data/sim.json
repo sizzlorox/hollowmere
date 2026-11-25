@@ -20,12 +20,16 @@
   },
   "settlement": {
     "startingPopulation": 8,
-    "startingFood": 1000,
-    "foodPerPersonPerDay": 0.2,
-    "harvestFoodPerPerson": 50,
-    "birthChancePerTick": 0.000001,
+    "startingFood": 2000,
+    "startingFarms": 2,
+    "startingHouses": 2,
+    "foodPerPersonPerDay": 0.1,
+    "farmYieldPerYear": 400,
+    "houseCapacity": 4,
+    "birthChancePerTick": 0.0000015,
     "deathChancePerTick": 0.0000005,
-    "winterDeathChancePerTick": 0.000002
+    "winterDeathChancePerTick": 0.000002,
+    "birthMinFood": 400
   },
   "ecology": {
     "tree": {

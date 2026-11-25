@@ -1,6 +1,7 @@
 import type { SettlementSnapshot, WorldState } from '../../src/sim/settlement.js';
 import { describe, it, expect } from 'vitest';
 import { Settlement } from '../../src/sim/settlement.js';
+import { runBalance } from '../../src/sim/balance.js';
 import { TICKS_PER_YEAR } from '../../src/sim/config.js';
 
 function runYears(seed: number, years: number): SettlementSnapshot {
@@ -121,7 +122,7 @@ describe('settlement.setState: invalid restored state (edge cases & invalid inpu
     expect(() => settlement.setState({ ...settlement.getState(), tickCount: bad })).toThrow(RangeError);
     expect(settlement.getTickCount()).toBe(0);
     expect(settlement.getPopulation()).toBe(8);
-    expect(settlement.getFood()).toBe(1000);
+    expect(settlement.getFood()).toBe(2000);
   });
   it('rejects an invalid record with RangeError even when it cannot be stringified', () => {
     const settlement = new Settlement(3);
@@ -263,4 +264,66 @@ describe('settlement.setState: invalid restored state (edge cases & invalid inpu
     expect(restored.deathsByCause).toEqual({ starvation: 0, cold: 2, other: 3 });
   });
 });
+});
+
+describe('settlement: farms, houses and board knowledge (M3)', () => {
+  it('exposes starting farms and houses and applies council projects', () => {
+    const s = new Settlement(7);
+    expect(s.getFarms()).toBe(2);
+    expect(s.getHouses()).toBe(2);
+    expect(s.getHousingCapacity()).toBe(8);
+    expect(s.applyProject('expand-farming')).toBe(true);
+    expect(s.applyProject('build-house')).toBe(true);
+    expect(s.getFarms()).toBe(3);
+    expect(s.getHouses()).toBe(3);
+    expect(s.getHousingCapacity()).toBe(12);
+    expect(s.applyProject('unknown-project')).toBe(false);
+  });
+
+  it('board knowledge reports farm production and housing', () => {
+    const s = new Settlement(7);
+    const kb = s.getBoardKnowledge();
+    expect(kb.stocks.get('food')).toBe(2000);
+    expect(kb.consumptionPerMonth.get('food')).toBe(8 * 0.1 * 30);
+    expect(kb.productionPerMonth.get('food')).toBeCloseTo((2 * 400) / 12);
+    expect(kb.housingCapacity).toBe(8);
+    expect(kb.housingOccupied).toBe(8);
+    expect(kb.population).toBe(8);
+  });
+
+  it('births require food and a free home', () => {
+    // Houses at capacity (2 houses * 4 = 8 slots, population 8) -> no births.
+    const s = new Settlement(7);
+    for (let t = 0; t < 5 * TICKS_PER_YEAR; t++) s.tick();
+    expect(s.getPopulation()).toBeLessThanOrEqual(8);
+
+    // Add a house to free a slot; with food above birthMinFood, births can occur.
+    s.applyProject('build-house');
+    for (let t = 0; t < 5 * TICKS_PER_YEAR; t++) s.tick();
+    expect(s.getPopulation()).toBeGreaterThan(8);
+  });
+});
+
+describe('balance: M3 report fields', () => {
+  it('reports reached40, farms, houses, councilDecisions and chronicleEntries', () => {
+    const report = runBalance({ seeds: [0, 1, 2], years: 2 });
+    expect(report.reached40Rate).toBeGreaterThanOrEqual(0);
+    expect(report.reached40Rate).toBeLessThanOrEqual(1);
+    expect(report.totalCouncilDecisions).toBeGreaterThanOrEqual(0);
+    expect(report.totalChronicleEntries).toBe(report.totalCouncilDecisions);
+    for (const entry of report.perSeed) {
+      expect(typeof entry.reached40).toBe('boolean');
+      expect(typeof entry.farms).toBe('number');
+      expect(typeof entry.houses).toBe('number');
+      expect(typeof entry.councilDecisions).toBe('number');
+      expect(typeof entry.chronicleEntries).toBe('number');
+      expect(entry.chronicleEntries).toBe(entry.councilDecisions);
+    }
+  });
+
+  it('is deterministic: identical inputs yield an identical report', () => {
+    const a = runBalance({ seeds: [0, 1, 2], years: 2 });
+    const b = runBalance({ seeds: [0, 1, 2], years: 2 });
+    expect(a).toEqual(b);
+  });
 });

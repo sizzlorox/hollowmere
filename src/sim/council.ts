@@ -265,8 +265,6 @@ export class Council {
         reasons,
       });
     }
-
-    // Deterministic order: by resource id.
     forecasts.sort((a, b) => a.resourceId.localeCompare(b.resourceId));
     return forecasts;
   }

@@ -1,22 +1,18 @@
 /**
  * Deterministic headless settlement model.
  *
- * Runs on the fixed game clock (1 tick = 1 game minute). Population, food stock,
- * births and deaths evolve from simple seeded rules driven by a single PRNG
- * stream, so the same seed yields an identical history.
+ * The settlement is the aggregate model used by the headless CLI and the
+ * balance harness. One tick = one game minute, never skipped. Food is produced
+ * by farms (expanded by the council) and consumed by the population; births
+ * need food on hand and a free home; starvation and winter cold kill.
  *
- * Determinism rules (BRIEF.md / PLAN.md):
- * - one seeded PRNG stream for all demographic randomness;
- * - fixed tick, advanced exactly once per `tick()`;
- * - no Math.random, Date.now, or iteration-order dependence;
- * - all tuning read from data/sim.json, never hard-coded.
- *
- * This is the M0/M1 settlement core used by the headless `npm run sim` CLI.
+ * Pure TypeScript, no DOM: the same source runs headless in Node and in the
+ * browser worker. Fully deterministic for a given seed.
  */
-
 import { GameClock } from './clock.js';
 import { Xoshiro128StarStar } from './rng.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
+import type { TownBoardKnowledge } from './council.js';
 import simData from '../../data/sim.json';
 
 export interface SettlementRecord {
@@ -49,6 +45,8 @@ export interface WorldState {
   season: number;
   population: number;
   food: number;
+  farms: number;
+  houses: number;
   birthsThisYear: number;
   deathsThisYear: number;
   completedYears: number;
@@ -56,14 +54,19 @@ export interface WorldState {
   records: SettlementRecord[];
   rng: [number, number, number, number];
 }
+
 interface SettlementTuning {
   startingPopulation: number;
   startingFood: number;
+  startingFarms: number;
+  startingHouses: number;
   foodPerPersonPerDay: number;
-  harvestFoodPerPerson: number;
+  farmYieldPerYear: number;
+  houseCapacity: number;
   birthChancePerTick: number;
   deathChancePerTick: number;
   winterDeathChancePerTick: number;
+  birthMinFood: number;
 }
 
 const tuning = simData.settlement as unknown as SettlementTuning;
@@ -85,9 +88,10 @@ function safeRecord(record: unknown): string {
   try {
     return JSON.stringify(record);
   } catch {
-    return safeString(record);
+    return `<unreadable record>`;
   }
 }
+
 /** Read one field of the restore state. A hostile state object whose accessor
  * throws must still surface as RangeError (the documented validation contract),
  * never a raw Error, and the world stays unmodified because every read happens
@@ -96,30 +100,33 @@ function readStateField(state: WorldState, key: string): unknown {
   try {
     return (state as unknown as Record<string, unknown>)[key];
   } catch {
-    throw new RangeError(`settlement.setState: ${key} is unreadable`);
+    throw new RangeError(`settlement: state field ${safeString(key)} is unreadable`);
   }
 }
+
+/** Read one field of the restore record. A hostile record whose accessor throws
+ * is rejected as RangeError, never a raw Error. */
 function readRecordField(record: unknown, key: string): unknown {
   try {
-    return (record as unknown as Record<string, unknown>)[key];
+    return (record as Record<string, unknown>)[key];
   } catch {
-    throw new RangeError(`settlement.setState: invalid record field ${key} is unreadable`);
+    throw new RangeError(`settlement: record field ${safeString(key)} is unreadable`);
   }
 }
+
 /** Read one numeric field of the restore state. A hostile state object whose
  * accessor throws, or whose field is not a number, is rejected as RangeError
  * (the documented validation contract), never a raw Error, and the world stays
  * unmodified because every read happens before any mutation. */
 function readNumberField(state: WorldState, key: string): number {
   const value = readStateField(state, key);
-  if (typeof value !== 'number') {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
     throw new RangeError(
-      `settlement.setState: ${key} must be a number, got ${safeString(value)}`,
+      `settlement: ${safeString(key)} must be a finite number, got ${safeString(value)}`,
     );
   }
   return value;
 }
-
 
 export class Settlement {
   private readonly clock: GameClock;
@@ -127,6 +134,8 @@ export class Settlement {
 
   private population = 0;
   private food = 0;
+  private farms = 0; // active fields; each produces farmYieldPerYear food per year
+  private houses = 0; // each provides houseCapacity housing slots
   private birthsThisYear = 0;
   private deathsThisYear = 0;
   private completedYears = 0; // count of fully completed years (1-indexed records)
@@ -148,6 +157,8 @@ export class Settlement {
     this.rng = new Xoshiro128StarStar(seed);
     this.population = tuning.startingPopulation;
     this.food = tuning.startingFood;
+    this.farms = tuning.startingFarms;
+    this.houses = tuning.startingHouses;
   }
 
   /** Advance the simulation by exactly one game minute. Never skips a tick. */
@@ -194,7 +205,7 @@ export class Settlement {
     this.lastHarvestYear = year;
     // Weather makes the yield seed-dependent but deterministic.
     const yieldFactor = 0.9 + 0.2 * this.rng.nextFloat();
-    this.food += this.population * tuning.harvestFoodPerPerson * yieldFactor;
+    this.food += this.farms * tuning.farmYieldPerYear * yieldFactor;
   }
 
   private demographics(): void {
@@ -203,11 +214,13 @@ export class Settlement {
     if (pop === 0) {
       return;
     }
+    const housingCapacity = this.houses * tuning.houseCapacity;
 
-    // Births: chance scales with population; needs a food surplus.
+    // Births: need food on hand and a free home for the child.
     if (
-      this.rng.nextFloat() < tuning.birthChancePerTick * pop &&
-      this.food > tuning.startingFood * 0.25
+      this.food > tuning.birthMinFood &&
+      this.population < housingCapacity &&
+      this.rng.nextFloat() < tuning.birthChancePerTick * pop
     ) {
       this.population += 1;
       this.birthsThisYear += 1;
@@ -255,6 +268,9 @@ export class Settlement {
   }
 
   /** Game minutes elapsed since the world started. */
+  getTickCount(): number {
+    return this.clock.ticks;
+  }
 
   /** Full serialisable state: everything that affects future ticks from this point. */
   getState(): WorldState {
@@ -267,6 +283,8 @@ export class Settlement {
       season: this.clock.season,
       population: this.population,
       food: this.food,
+      farms: this.farms,
+      houses: this.houses,
       birthsThisYear: this.birthsThisYear,
       deathsThisYear: this.deathsThisYear,
       completedYears: this.completedYears,
@@ -275,6 +293,7 @@ export class Settlement {
       rng: this.rng.getState(),
     };
   }
+
   /**
    * Restore full serialisable state produced by getState(). Rejects invalid state.
    * The GameClock's derived fields (year, month, dayOfMonth, timeOfDay, season) are
@@ -307,6 +326,20 @@ export class Settlement {
     if (!Number.isFinite(food) || food < 0) {
       throw new RangeError(
         `settlement.setState: food must be non-negative and finite, got ${safeString(food)}`,
+      );
+    }
+
+    const farms = readNumberField(state, 'farms');
+    if (!Number.isFinite(farms) || farms < 0 || Math.floor(farms) !== farms) {
+      throw new RangeError(
+        `settlement.setState: farms must be a non-negative integer, got ${safeString(farms)}`,
+      );
+    }
+
+    const houses = readNumberField(state, 'houses');
+    if (!Number.isFinite(houses) || houses < 0 || Math.floor(houses) !== houses) {
+      throw new RangeError(
+        `settlement.setState: houses must be a non-negative integer, got ${safeString(houses)}`,
       );
     }
 
@@ -402,7 +435,7 @@ export class Settlement {
         food < 0
       ) {
         throw new RangeError(
-        `settlement.setState: invalid record ${safeRecord(record)}`,
+          `settlement.setState: invalid record ${safeRecord(record)}`,
         );
       }
       const deathsByCause = readRecordField(record, 'deathsByCause');
@@ -411,7 +444,7 @@ export class Settlement {
         deathsByCause === null
       ) {
         throw new RangeError(
-        `settlement.setState: invalid record ${safeRecord(record)}`,
+          `settlement.setState: invalid record ${safeRecord(record)}`,
         );
       }
       const starvation = readRecordField(deathsByCause, 'starvation');
@@ -432,7 +465,7 @@ export class Settlement {
         other < 0
       ) {
         throw new RangeError(
-        `settlement.setState: invalid record ${safeRecord(record)}`,
+          `settlement.setState: invalid record ${safeRecord(record)}`,
         );
       }
       records.push({
@@ -451,17 +484,14 @@ export class Settlement {
     this.clock.ticks = ticks;
     this.population = population;
     this.food = food;
+    this.farms = farms;
+    this.houses = houses;
     this.birthsThisYear = birthsThisYear;
     this.deathsThisYear = deathsThisYear;
     this.completedYears = completedYears;
     this.lastHarvestYear = lastHarvestYear;
     this.records.length = 0;
     this.records.push(...records);
-  }
-
-
-  getTickCount(): number {
-    return this.clock.ticks;
   }
 
   getPopulation(): number {
@@ -471,8 +501,64 @@ export class Settlement {
   getFood(): number {
     return this.food;
   }
+
+  /** Active fields; each produces farmYieldPerYear food per year. */
+  getFarms(): number {
+    return this.farms;
+  }
+
+  /** Houses built; each provides houseCapacity housing slots. */
+  getHouses(): number {
+    return this.houses;
+  }
+
+  /** Total housing slots (houses * houseCapacity). */
+  getHousingCapacity(): number {
+    return this.houses * tuning.houseCapacity;
+  }
+
   /** Deaths this year, by cause (starvation | cold | other). Reset at each year boundary. */
   getDeathsByCause(): Readonly<{ starvation: number; cold: number; other: number }> {
     return { ...this.deathsByCause };
+  }
+
+  /**
+   * Everything the town board knows: the council's only information source.
+   * Production is the farm output, consumption is population demand, and housing
+   * is the current capacity versus occupied population.
+   */
+  getBoardKnowledge(): TownBoardKnowledge {
+    const population = this.population;
+    const food = this.food;
+    const consumptionPerMonth = population * tuning.foodPerPersonPerDay * 30;
+    const productionPerMonth = (this.farms * tuning.farmYieldPerYear) / 12;
+    return {
+      tick: this.clock.ticks,
+      year: this.clock.year,
+      month: this.clock.month,
+      season: this.clock.season,
+      population,
+      stocks: new Map([['food', food]]),
+      consumptionPerMonth: new Map([['food', consumptionPerMonth]]),
+      productionPerMonth: new Map([['food', productionPerMonth]]),
+      housingCapacity: this.houses * tuning.houseCapacity,
+      housingOccupied: population,
+    };
+  }
+
+  /**
+   * Apply one council project to the settlement. Returns true when the project
+   * was recognised and applied, false for an unknown project id.
+   */
+  applyProject(projectId: string): boolean {
+    if (projectId === 'expand-farming') {
+      this.farms += 1;
+      return true;
+    }
+    if (projectId === 'build-house') {
+      this.houses += 1;
+      return true;
+    }
+    return false;
   }
 }

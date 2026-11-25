@@ -3,7 +3,7 @@ import { Settlement, type SettlementRecord, type WorldState } from '../sim/settl
 import { generateWorld, type World } from '../sim/worldgen.js';
 import { Climate } from '../sim/climate.js';
 import { Ecology, type EcologyYearlyRecord, type EcologyState } from '../sim/ecology.js';
-import { Council, type ChronicleEntry, type TownBoardKnowledge } from '../sim/council.js';
+import { Council, type ChronicleEntry } from '../sim/council.js';
 
 let settlement: Settlement | null = null;
 let climate: Climate | null = null;
@@ -77,31 +77,23 @@ export function tick(): number {
   }
   return tickCount;
 }
-
 function runCouncil(tickCount: number): void {
   if (!settlement || !council) {
     return;
   }
-  const snapshot = settlement.snapshot();
-  const population = settlement.getPopulation();
-  const food = settlement.getFood();
-  // 0.2 kg food per person per day (data/sim.json settlement.tuning).
-  const consumptionPerMonth = population * 0.2 * 30;
-  const knowledge: TownBoardKnowledge = {
-    tick: tickCount,
-    year: snapshot.clock.year,
-    month: snapshot.clock.month,
-    season: snapshot.clock.season,
-    population,
-    stocks: new Map([['food', food]]),
-    consumptionPerMonth: new Map([['food', consumptionPerMonth]]),
-    productionPerMonth: new Map([['food', 0]]),
-    housingCapacity: 0,
-    housingOccupied: 0,
-  };
+  // The council's only information source is the town board's knowledge of
+  // the settlement's current state.
+  const knowledge = settlement.getBoardKnowledge();
   const forecasts = council.assess(knowledge);
   const problems = council.prioritise(forecasts, knowledge);
-  council.act(tickCount, knowledge, problems);
+  const decisions = council.act(tickCount, knowledge, problems);
+  // Apply each approved project to the settlement: expand-farming adds a
+  // field, build-house adds a house. Deferrals change nothing.
+  for (const decision of decisions) {
+    if (decision.type === 'project' && decision.projectId) {
+      settlement.applyProject(decision.projectId);
+    }
+  }
 }
 
 /** Every council decision, with reasons — the explainable chronicle. */

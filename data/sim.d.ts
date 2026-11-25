@@ -139,11 +139,15 @@ declare const simData: {
   settlement: {
     startingPopulation: number;
     startingFood: number;
+    startingFarms: number;
+    startingHouses: number;
     foodPerPersonPerDay: number;
-    harvestFoodPerPerson: number;
+    farmYieldPerYear: number;
+    houseCapacity: number;
     birthChancePerTick: number;
     deathChancePerTick: number;
     winterDeathChancePerTick: number;
+    birthMinFood: number;
   };
   ecology: {
     tree: {
