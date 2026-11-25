@@ -351,3 +351,30 @@ describe('settlement: per-villager needs wired into the tick (M2)', () => {
     expect(first.health).toBeGreaterThan(0);
   });
 });
+describe('settlement: needs survive save/load (M2)', () => {
+  it('restores per-villager needs from setState instead of resetting to full', () => {
+    const s = new Settlement(7);
+    const state = s.getState();
+    state.food = 0; // unfed: needs decay
+    s.setState(state);
+    for (let t = 0; t < 600; t++) s.tick(); // ~8.3h, hunger decays below 1
+
+    const before = s.getVillagers();
+    const saved = s.getState();
+
+    const s2 = new Settlement(999);
+    s2.setState(saved);
+    const after = s2.getVillagers();
+
+    expect(after).toHaveLength(before.length);
+    // At least one villager is genuinely hungry, so the test is not vacuous.
+    expect(before.some((v) => v.hunger < 0.99)).toBe(true);
+    for (let i = 0; i < before.length; i++) {
+      expect(after[i].hunger).toBeCloseTo(before[i].hunger, 6);
+      expect(after[i].thirst).toBeCloseTo(before[i].thirst, 6);
+      expect(after[i].warmth).toBeCloseTo(before[i].warmth, 6);
+      expect(after[i].rest).toBeCloseTo(before[i].rest, 6);
+      expect(after[i].health).toBeCloseTo(before[i].health, 6);
+    }
+  });
+});

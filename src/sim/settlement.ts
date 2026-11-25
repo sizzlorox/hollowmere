@@ -71,6 +71,18 @@ export interface WorldState {
   records: SettlementRecord[];
   rng: [number, number, number, number];
   genealogy: unknown[];
+  /** Per-villager needs state, parallel to genealogy.getVillagers() (index == entity id). */
+  needs: Array<{
+    hunger: number;
+    thirst: number;
+    warmth: number;
+    rest: number;
+    health: number;
+    social: number;
+    safety: number;
+    purpose: number;
+    mood: number;
+  }>;
   /** The town economy: stocks, buildings, fields, pastures and RNG. */
   economy: EconomyState;
   /** Disaster system state (fire, disease, famine, cold, storms, wildlife). */
@@ -601,6 +613,21 @@ export class Settlement {
       records: [...this.records],
       rng: this.rng.getState(),
       genealogy: this.genealogy.getState(),
+      needs: this.genealogy.getVillagers().map((_, index) => {
+        // Entity ids start at 1 (index 0 is unused), so entity id = index + 1.
+        const needs = this.world.getComponent((index + 1) as Entity, NeedsComponent);
+        return {
+          hunger: needs?.hunger ?? 1,
+          thirst: needs?.thirst ?? 1,
+          warmth: needs?.warmth ?? 1,
+          rest: needs?.rest ?? 1,
+          health: needs?.health ?? 1,
+          social: needs?.social ?? 1,
+          safety: needs?.safety ?? 1,
+          purpose: needs?.purpose ?? 1,
+          mood: needs?.mood ?? 1,
+        };
+      }),
       economy: this.economy.getState(),
       disasters: this.disasters.getState(),
     };
@@ -807,6 +834,64 @@ export class Settlement {
         `settlement.setState: genealogy has ${genealogy.getLiving().length} living villagers but population is ${population}`,
       );
     }
+    // Restore per-villager needs, parallel to the genealogy villager array
+    // (index == entity id). Validated before any mutation so a corrupt needs
+    // payload leaves the world untouched. A needs length that does not match
+    // the population would let the needs tick iterate over villagers the
+    // genealogy has no record of.
+    const needsValue = readStateField(state, 'needs');
+    if (!Array.isArray(needsValue)) {
+      throw new RangeError('settlement.setState: needs must be an array');
+    }
+    if (needsValue.length !== genealogy.getVillagers().length) {
+      throw new RangeError(
+        `settlement.setState: needs has ${needsValue.length} entries but the genealogy has ${genealogy.getVillagers().length} villagers`,
+      );
+    }
+    const needs: Array<{
+      hunger: number;
+      thirst: number;
+      warmth: number;
+      rest: number;
+      health: number;
+      social: number;
+      safety: number;
+      purpose: number;
+      mood: number;
+    }> = [];
+    for (let i = 0; i < needsValue.length; i++) {
+      const entry = needsValue[i];
+      if (typeof entry !== 'object' || entry === null) {
+        throw new RangeError(`settlement.setState: invalid needs entry ${i}`);
+      }
+      const hunger = readNumberField(entry, 'hunger');
+      const thirst = readNumberField(entry, 'thirst');
+      const warmth = readNumberField(entry, 'warmth');
+      const rest = readNumberField(entry, 'rest');
+      const health = readNumberField(entry, 'health');
+      const social = readNumberField(entry, 'social');
+      const safety = readNumberField(entry, 'safety');
+      const purpose = readNumberField(entry, 'purpose');
+      const mood = readNumberField(entry, 'mood');
+      for (const value of [
+        hunger,
+        thirst,
+        warmth,
+        rest,
+        health,
+        social,
+        safety,
+        purpose,
+        mood,
+      ]) {
+        if (value < 0 || value > 1) {
+          throw new RangeError(
+            `settlement.setState: needs entry ${i} must be a number in 0..1, got ${safeString(value)}`,
+          );
+        }
+      }
+      needs.push({ hunger, thirst, warmth, rest, health, social, safety, purpose, mood });
+    }
     // Restore the disasters state before the economy so a rejected disasters
     // restore (e.g. an out-of-bounds burning index) leaves the economy — and
     // the rest of the world — untouched. Reads and validation happen before
@@ -849,7 +934,7 @@ export class Settlement {
     this.records.length = 0;
     this.records.push(...records);
     this.genealogy.setState(readStateField(state, 'genealogy') as unknown[]);
-    this.rebuildWorldFromGenealogy();
+    this.rebuildWorldFromGenealogy(needs);
   }
 
   getPopulation(): number {
@@ -963,10 +1048,21 @@ export class Settlement {
    * settlers that own needs and can die are kept in sync with the restored
    * aggregate population. Used at init and after setState().
    */
-  private rebuildWorldFromGenealogy(): void {
+  private rebuildWorldFromGenealogy(savedNeeds?: Array<{
+    hunger: number;
+    thirst: number;
+    warmth: number;
+    rest: number;
+    health: number;
+    social: number;
+    safety: number;
+    purpose: number;
+    mood: number;
+  }>): void {
     this.world = new World();
     const weightLimitKg = simData.villager.weightLimitKg;
     const daysPerYear = DAYS_PER_MONTH * MONTHS_PER_YEAR;
+    let needIndex = 0;
     for (const record of this.genealogy.getVillagers()) {
       const entity = this.world.createEntity();
       this.world.addComponent(entity, Villager, {
@@ -983,7 +1079,7 @@ export class Settlement {
         home: null,
         workplace: null,
       });
-      this.world.addComponent(entity, NeedsComponent);
+      this.world.addComponent(entity, NeedsComponent, savedNeeds?.[needIndex++]);
       this.world.addComponent(entity, Clothing);
       if (record.dead) {
         const villager = this.world.getComponent(entity, Villager);
