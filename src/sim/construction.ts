@@ -195,7 +195,6 @@ function buildTick(
   const target = Math.min(1, before + rate, maxProgress);
   if (target <= before) return;
   building.progress = target;
-  const delta = target - before;
 
   for (const [typeId, requiredQty] of type.materials) {
     const targetQty = target * requiredQty;

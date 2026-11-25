@@ -47,8 +47,11 @@ import { KnowledgeComponent } from './knowledge.js';
 import { Position } from './position.js';
 import { MovementSystem, buildCostGrid } from './movement.js';
 import { CostGrid } from './pathfind.js';
-import { HaulSystem } from './haul.js';
-import { StorageSystem } from './storage.js';
+import { HaulSystem, ItemPile, HaulJob, Hauling } from './haul.js';
+import { StorageSystem, Stockpile } from './storage.js';
+import { itemType } from './items.js';
+import { ConstructionSystem, type Weather } from './construction.js';
+import { Building, buildingType } from './building.js';
 
 export interface SettlementRecord {
   year: number;
@@ -537,6 +540,16 @@ export class Settlement {
   /** Applies spoilage to stored stocks each tick, keyed to the current season
    *  (no-op until stockpile entities exist in the world). */
   private readonly storageSystem = new StorageSystem();
+  /** The construction state machine: advances each `Building` through its state machine each tick. */
+  private readonly construction = new ConstructionSystem();
+  /** The town stockpile ECS entity that supplies construction materials (created lazily). */
+  private townStockpile: Entity | null = null;
+  /** Next deterministic x position for a new construction site. */
+  private nextBuildingSiteX = 10;
+  /** Construction weather for the current game day, computed once per day. */
+  private constructionTemperature = 6;
+  private constructionPrecipitation = 0;
+  private constructionWeatherDay = -1;
 
   constructor(seed: number, world?: GameWorld) {
     if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
@@ -759,6 +772,12 @@ export class Settlement {
       name: 'haul',
       onTick: (_ctx: SimContext): void => {
         this.haulSystem.tick(this.world);
+      },
+    });
+    this.registerSystem({
+      name: 'construction',
+      onTick: (ctx: SimContext): void => {
+        this.construction.tick(this.world, this.constructionWeather(ctx));
       },
     });
   }
@@ -1420,6 +1439,7 @@ export class Settlement {
       this.world.addComponent(entity, NeedsComponent, savedNeeds?.[needIndex++]);
       this.world.addComponent(entity, Clothing);
       this.world.addComponent(entity, KnowledgeComponent);
+      this.world.addComponent(entity, Hauling);
       this.world.addComponent(entity, MindComponent, MIND_THINK_INTERVAL);
       if (record.dead) {
         const villager = this.world.getComponent(entity, Villager);
@@ -1485,9 +1505,96 @@ export class Settlement {
     }
     if (projectId === 'build-house') {
       this.state.houses += 1;
+      this.startConstruction('woodenHouse');
       return true;
     }
     return false;
+  }
+
+  /**
+   * Create a construction site for `typeId`, stock the town stockpile with its
+   * required materials and post haul jobs that move them to the site. Builders
+   * then haul and build through the registered ConstructionSystem each tick.
+   * Haul jobs are split into chunks a single settler can carry, so no job is
+   * stranded by the weight limit.
+   */
+  private startConstruction(typeId: string): void {
+    const type = buildingType(typeId);
+    const weightLimitKg = simData.villager.weightLimitKg;
+
+    // Ensure a town stockpile exists to supply construction materials.
+    if (!this.townStockpile) {
+      this.townStockpile = this.world.createEntity();
+      this.world.addComponent(this.townStockpile, Position, { x: 0, y: 0 });
+      this.world.addComponent(this.townStockpile, Stockpile, {
+        type: 'stockpileYard',
+        capacityKg: 20000,
+        coldStorage: false,
+      });
+    }
+    const stockpile = this.world.getComponent(this.townStockpile, Stockpile)!;
+
+    // Stock the required materials at the town stockpile so haulers can fetch them.
+    for (const [matId, qty] of type.materials) {
+      const cur = stockpile.stacks.get(matId)?.quantity ?? 0;
+      if (cur < qty) {
+        stockpile.stacks.set(matId, { quantity: qty, spoilageTicks: 0 });
+      }
+    }
+
+    // Create the construction site: a Position, an (empty) site pile and a Building.
+    const site = this.world.createEntity();
+    const siteX = this.nextBuildingSiteX;
+    const siteY = this.nextBuildingSiteX;
+    this.nextBuildingSiteX += 4;
+    this.world.addComponent(site, Position, { x: siteX, y: siteY });
+    this.world.addComponent(site, ItemPile);
+    this.world.addComponent(site, Building, { typeId });
+
+    // Post one haul job per material, split into carryable chunks.
+    for (const [matId, qty] of type.materials) {
+      const weightKg = itemType(matId).weightKg;
+      const chunk = Math.max(1, Math.floor(weightLimitKg / weightKg));
+      let remaining = qty;
+      while (remaining > 0) {
+        const jobQty = Math.min(remaining, chunk);
+        const job = this.world.createEntity();
+        this.world.addComponent(job, HaulJob, {
+          sourceEntity: this.townStockpile,
+          destEntity: site,
+          typeId: matId,
+          quantity: jobQty,
+        });
+        remaining -= jobQty;
+      }
+    }
+  }
+
+  /** Weather snapshot for the construction system, computed once per game day. */
+  private constructionWeather(ctx: SimContext): Weather {
+    const day = Math.floor(ctx.clock.ticks / TICKS_PER_DAY);
+    if (day !== this.constructionWeatherDay) {
+      this.constructionWeatherDay = day;
+      const season = ctx.clock.season;
+      const phase = (2 * Math.PI * (day % 360 - 135)) / 360;
+      let temperature =
+        6 + 12 * Math.cos(phase) + (this.weatherRng.nextFloat() - 0.5) * 8;
+      const tMin = [-20, -5, -5, -20][season] ?? -20;
+      const tMax = [24, 34, 34, 24][season] ?? 24;
+      temperature = Math.min(tMax, Math.max(tMin, temperature));
+      let precipitation = 0;
+      const precipChance = [0.4, 0.3, 0.4, 0.5][season] ?? 0;
+      if (this.weatherRng.nextFloat() < precipChance) {
+        precipitation = this.weatherRng.nextFloat() * 6;
+      }
+      this.constructionTemperature = temperature;
+      this.constructionPrecipitation = precipitation;
+    }
+    return {
+      season: ctx.clock.season,
+      temperature: this.constructionTemperature,
+      precipitation: this.constructionPrecipitation,
+    };
   }
 
   /** Disaster census: one entry per naturally-occurring disaster event, newest last. */

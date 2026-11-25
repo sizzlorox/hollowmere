@@ -22,6 +22,7 @@ import { ItemPile, Hauling, HaulJob, HaulSystem } from '../src/sim/haul.js';
 import { Building, buildingType } from '../src/sim/building.js';
 import { Villager, type SkillSet } from '../src/sim/villager.js';
 import { Stockpile } from '../src/sim/storage.js';
+import { Settlement } from '../src/sim/settlement.js';
 import {
   ConstructionSystem,
   type BuildingState,
@@ -298,5 +299,71 @@ describe('construction: a building under construction requires materials to prog
     const comp = world.getComponent(e, Building)!;
     expect(comp.state).toBe('under construction');
     expect(comp.progress).toBe(0);
+  });
+});
+describe('construction: wired into the settlement tick', () => {
+  it('applyProject creates a site and haul jobs; a skilled builder brings the building to active', () => {
+    const s = new Settlement(42);
+    expect(s.applyProject('build-house')).toBe(true);
+    expect(s.getHouses()).toBe(3);
+
+    const world = (s as unknown as { world: World }).world;
+    const buildings = [...world.query(Building)];
+    expect(buildings.length).toBeGreaterThan(0);
+    const [siteEntity, building] = buildings[0];
+    expect(building.state).toBe('planned');
+    expect(world.getComponent(siteEntity, ItemPile)).toBeDefined();
+
+    // Haul jobs were posted to move materials to the site.
+    const jobs = [...world.query(HaulJob)];
+    expect(jobs.length).toBeGreaterThan(0);
+    for (const [, job] of jobs) {
+      expect(job.state).toBe('assigned');
+    }
+
+    // Tick the settlement: haul delivers materials to the site pile.
+    for (let t = 0; t < 2000; t++) s.tick();
+
+    const pile = world.getComponent(siteEntity, ItemPile)!;
+    let delivered = 0;
+    for (const [, stack] of pile.stacks) {
+      delivered += stack.quantity;
+    }
+    expect(delivered).toBeGreaterThan(0);
+
+    // A skilled builder at the site clears and builds the house to active.
+    const pos = world.getComponent(siteEntity, Position)!;
+    const builder = world.createEntity();
+    world.addComponent(builder, Position, { x: pos.x, y: pos.y });
+    world.addComponent(builder, Villager, {
+      name: 'Builder',
+      sex: 'female',
+      ageYears: 30,
+      mother: null,
+      father: null,
+      spouse: null,
+      children: [],
+      traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
+      skills: { farming: 0, woodcutting: 0, building: 1, hunting: 0, crafting: 0, healing: 0, teaching: 0 },
+      weightLimitKg: 40,
+      home: null,
+      workplace: null,
+    });
+    world.addComponent(builder, Hauling);
+
+    const haul = new HaulSystem();
+    const construction = new ConstructionSystem();
+    let active = false;
+    for (let t = 0; t < 4000; t++) {
+      haul.tick(world);
+      construction.tick(world, CLEAR);
+      if (building.state === 'active') {
+        active = true;
+        break;
+      }
+    }
+    expect(active).toBe(true);
+    expect(building.state).toBe('active');
+    expect(building.condition).toBe(1);
   });
 });
