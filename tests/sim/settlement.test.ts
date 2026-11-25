@@ -245,5 +245,22 @@ describe('settlement.setState: invalid restored state (edge cases & invalid inpu
     expect(settlement.getTickCount()).toBe(0);
     expect(settlement.getPopulation()).toBe(8);
   });
+  it('restores deathsByCause on records through setState (save/load keeps death-cause history)', () => {
+    const settlement = new Settlement(3);
+    const base = settlement.getState();
+    base.records = [
+      {
+        year: 1,
+        population: 6,
+        births: 3,
+        deaths: 5,
+        food: 100,
+        deathsByCause: { starvation: 0, cold: 2, other: 3 },
+      },
+    ];
+    expect(() => settlement.setState(base)).not.toThrow();
+    const restored = settlement.getState().records[0];
+    expect(restored.deathsByCause).toEqual({ starvation: 0, cold: 2, other: 3 });
+  });
 });
 });

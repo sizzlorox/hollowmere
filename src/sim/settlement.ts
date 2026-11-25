@@ -405,7 +405,44 @@ export class Settlement {
         `settlement.setState: invalid record ${safeRecord(record)}`,
         );
       }
-      records.push({ year, population, births, deaths, food, deathsByCause: { starvation: 0, cold: 0, other: 0 } });
+      const deathsByCause = readRecordField(record, 'deathsByCause');
+      if (
+        typeof deathsByCause !== 'object' ||
+        deathsByCause === null
+      ) {
+        throw new RangeError(
+        `settlement.setState: invalid record ${safeRecord(record)}`,
+        );
+      }
+      const starvation = readRecordField(deathsByCause, 'starvation');
+      const cold = readRecordField(deathsByCause, 'cold');
+      const other = readRecordField(deathsByCause, 'other');
+      if (
+        typeof starvation !== 'number' ||
+        !Number.isFinite(starvation) ||
+        Math.floor(starvation) !== starvation ||
+        starvation < 0 ||
+        typeof cold !== 'number' ||
+        !Number.isFinite(cold) ||
+        Math.floor(cold) !== cold ||
+        cold < 0 ||
+        typeof other !== 'number' ||
+        !Number.isFinite(other) ||
+        Math.floor(other) !== other ||
+        other < 0
+      ) {
+        throw new RangeError(
+        `settlement.setState: invalid record ${safeRecord(record)}`,
+        );
+      }
+      records.push({
+        year,
+        population,
+        births,
+        deaths,
+        food,
+        deathsByCause: { starvation, cold, other },
+      });
     }
 
     // Every field validated above; apply the restore atomically so a rejected
