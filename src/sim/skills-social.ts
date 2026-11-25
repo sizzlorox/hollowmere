@@ -306,7 +306,7 @@ export class SkillSocialSystem {
     mood.events.push({
       tick,
       kind,
-      intensity: clamp(intensity, -1, 1),
+      intensity: Number.isFinite(intensity) ? clamp(intensity, -1, 1) : 0,
     });
     const cutoff = tick - skills.moodEventMemoryTicks;
     mood.events = mood.events.filter((e) => e.tick >= cutoff);
