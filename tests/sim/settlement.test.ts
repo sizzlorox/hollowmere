@@ -221,5 +221,29 @@ describe('settlement.setState: invalid restored state (edge cases & invalid inpu
     expect(settlement.getTickCount()).toBe(0);
     expect(settlement.getPopulation()).toBe(8);
   });
+
+  it('throws RangeError when the restored rng state has a throwing element accessor', () => {
+    const settlement = new Settlement(3);
+    const base = settlement.getState();
+
+    // The rng state is restored during the mutation phase, so a hostile rng
+    // array whose element accessor throws must surface as RangeError (the
+    // documented validation contract), never a raw Error, and the settlement
+    // must stay unmodified because every read happens before any mutation.
+    const hostile = [1, 2, 3, 4];
+    Object.defineProperty(hostile, '1', {
+      enumerable: true,
+      configurable: true,
+      get() {
+        throw new Error('rng element accessor throws');
+      },
+    });
+    expect(() =>
+      settlement.setState({ ...base, rng: hostile as WorldState['rng'] }),
+    ).toThrow(RangeError);
+
+    expect(settlement.getTickCount()).toBe(0);
+    expect(settlement.getPopulation()).toBe(8);
+  });
 });
 });

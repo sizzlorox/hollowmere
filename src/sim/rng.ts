@@ -93,24 +93,39 @@ export class Xoshiro128StarStar {
 
   /** Restore state produced by getState(). Rejects invalid state. */
   setState(state: [number, number, number, number]): void {
-    Xoshiro128StarStar.validateState(state);
-    [this.s0, this.s1, this.s2, this.s3] = state;
+    [this.s0, this.s1, this.s2, this.s3] = Xoshiro128StarStar.validateState(state);
   }
 
   /**
    * Validate a state vector: four finite 32-bit integers (signed or unsigned bit
    * pattern), not all zero. xoshiro128** with an all-zero state is degenerate
-   * (produces only zeros).
+   * (produces only zeros). Every read of the (potentially hostile) state vector --
+   * its length and each element -- is guarded so a throwing accessor surfaces as
+   * RangeError instead of escaping as a raw Error. Returns a fresh array so the
+   * caller assigns from validated values, never re-reading the hostile input.
    */
   private static validateState(
     state: [number, number, number, number],
-  ): void {
-    if (!Array.isArray(state) || state.length !== 4) {
+  ): [number, number, number, number] {
+    let length: number;
+    try {
+      length = state.length;
+    } catch {
+      throw new RangeError('rng: state length is unreadable');
+    }
+    if (!Array.isArray(state) || length !== 4) {
       throw new RangeError(
         `rng: state must be an array of four 32-bit integers, got ${safeString(state)}`,
       );
     }
-    for (const word of state) {
+    const words: number[] = [];
+    for (let i = 0; i < length; i++) {
+      let word: unknown;
+      try {
+        word = state[i];
+      } catch {
+        throw new RangeError(`rng: state word ${i} is unreadable`);
+      }
       if (
         typeof word !== 'number' ||
         !Number.isFinite(word) ||
@@ -119,20 +134,20 @@ export class Xoshiro128StarStar {
         word < -0x80000000 ||
         word > 0xffffffff
       ) {
-        throw new RangeError(
-        `rng: state words must be 32-bit integers, got ${safeString(word)}`,
-        );
+        throw new RangeError(`rng: state words must be 32-bit integers, got ${safeString(word)}`);
       }
+      words.push(word);
     }
     // xoshiro128** with an all-zero bit pattern is degenerate (produces only zeros).
     if (
-      (state[0] >>> 0) === 0 &&
-      (state[1] >>> 0) === 0 &&
-      (state[2] >>> 0) === 0 &&
-      (state[3] >>> 0) === 0
+      (words[0] >>> 0) === 0 &&
+      (words[1] >>> 0) === 0 &&
+      (words[2] >>> 0) === 0 &&
+      (words[3] >>> 0) === 0
     ) {
       throw new RangeError('rng: state must not be all zeros');
     }
+    return [words[0], words[1], words[2], words[3]] as [number, number, number, number];
   }
 
   private next(): number {
