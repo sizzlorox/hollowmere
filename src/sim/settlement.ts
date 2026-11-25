@@ -29,6 +29,7 @@ import { Disasters, type DisasterEvent, type DisasterOutcome } from './disasters
 import type { DeathCause } from './needs.js';
 import simData from '../../data/sim.json';
 import { World, type Entity } from './ecs.js';
+import type { World as GameWorld } from './worldgen.js';
 import {
   Clothing,
   NeedsComponent,
@@ -43,6 +44,9 @@ import { think, MindComponent, type MindContextBuilder } from './mind.js';
 import { type Motive, type MotiveType, type ScoreContext } from './scorer.js';
 import { type Action, type Goal, type WorldState as PlanWorldState } from './planner.js';
 import { KnowledgeComponent } from './knowledge.js';
+import { Position } from './position.js';
+import { MovementSystem, buildCostGrid } from './movement.js';
+import { CostGrid } from './pathfind.js';
 
 export interface SettlementRecord {
   year: number;
@@ -521,8 +525,12 @@ export class Settlement {
   private foodAvailable = false;
   /** Cached once per tick: whether the firewood stock can heat homes. */
   private firewoodAvailable = false;
+  /** Movement cost grid built from the world terrain (null when no world is bound). */
+  private readonly moveGrid: CostGrid | null = null;
+  /** Moves villagers toward their destination each tick (null when no world is bound). */
+  private readonly movement: MovementSystem | null = null;
 
-  constructor(seed: number) {
+  constructor(seed: number, world?: GameWorld) {
     if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
       let seedRepr: string;
       try {
@@ -588,7 +596,10 @@ export class Settlement {
     }
     // Spawn the founding settlers as ECS villagers with Needs components.
     this.rebuildWorldFromGenealogy();
-
+    if (world) {
+      this.moveGrid = buildCostGrid(world);
+      this.movement = new MovementSystem(this.moveGrid);
+    }
     // Register the built-in behaviour as systems, in tick order. Integration
     // steps register additional systems via registerSystem(); none of them
     // edit this file.
@@ -714,6 +725,18 @@ export class Settlement {
         }
       },
     });
+    // Wire pathfinding and movement into the tick. Runs after the mind
+    // system so a villager whose plan says "go home" walks toward its home
+    // tile, one tile per tick, along an HPA* path. Null when no world is
+    // bound (tests that construct Settlement without a world get no movement).
+    if (this.movement) {
+      this.registerSystem({
+        name: 'movement',
+        onTick: (_ctx: SimContext): void => {
+          this.movement!.tick(this.world);
+        },
+      });
+    }
   }
 
   /**
@@ -1204,7 +1227,7 @@ export class Settlement {
     this.state.records.push(...records);
     this.genealogy.setState(readStateField(state, 'genealogy') as unknown[]);
     this.rebuildWorldFromGenealogy(needs);
-  }
+ }
 
   /** Current snapshot: clock state plus all completed yearly records. */
   snapshot(): SettlementSnapshot {
@@ -1352,6 +1375,8 @@ export class Settlement {
     let needIndex = 0;
     for (const record of this.genealogy.getVillagers()) {
       const entity = this.world.createEntity();
+      const spawnX = entity % 16;
+      const spawnY = Math.floor(entity / 16);
       this.world.addComponent(entity, Villager, {
         name: record.name,
         sex: record.sex,
@@ -1365,7 +1390,9 @@ export class Settlement {
         weightLimitKg,
         home: null,
         workplace: null,
+        homeTile: [spawnX, spawnY],
       });
+      this.world.addComponent(entity, Position, { x: spawnX, y: spawnY });
       this.world.addComponent(entity, NeedsComponent, savedNeeds?.[needIndex++]);
       this.world.addComponent(entity, Clothing);
       this.world.addComponent(entity, KnowledgeComponent);

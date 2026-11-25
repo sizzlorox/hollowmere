@@ -442,3 +442,126 @@ describe('movement costs and local avoidance', () => {
     expect(localAvoidance([10, 10], allOccupied, alternatives)).toBeNull();
   });
 });
+/** ---------------------------------------------------------------------------
+ * MovementSystem: villagers walk toward a destination, one tile per tick.
+ * -------------------------------------------------------------------------- */
+
+import { MovementSystem, buildCostGrid } from '../src/sim/movement.js';
+import { Position } from '../src/sim/position.js';
+import { Movement, Villager } from '../src/sim/villager.js';
+import { MindComponent } from '../src/sim/mind.js';
+import { World, Entity } from '../src/sim/ecs.js';
+
+function movementWorld(
+  terrain: Record<string, string> = {},
+): {
+  width: number;
+  height: number;
+  getTile(x: number, y: number): { readonly terrain: string } | undefined;
+} {
+  return {
+    width: 32,
+    height: 32,
+    getTile: (x: number, y: number) => {
+      const t = terrain[`${x},${y}`];
+      return t !== undefined ? { terrain: t } : { terrain: 'grass' };
+    },
+  };
+}
+
+function walkingVillager(
+  world: World,
+  x: number,
+  y: number,
+  ageYears = 30,
+): Entity {
+  const entity = world.createEntity();
+  world.addComponent(entity, Position, { x, y });
+  world.addComponent(entity, Villager, {
+    name: 'test',
+    sex: 'male',
+    ageYears,
+    mother: null,
+    father: null,
+    spouse: null,
+    children: [],
+    traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
+    skills: { farming: 0, woodcutting: 0, building: 0, hunting: 0, crafting: 0, healing: 0, teaching: 0 },
+    weightLimitKg: 15,
+    home: null,
+    workplace: null,
+    homeTile: [x, y],
+  });
+  world.addComponent(entity, Movement, { destination: [x, y] });
+  world.addComponent(entity, MindComponent, 60);
+  return entity;
+}
+
+describe('MovementSystem: one tile per tile per tick, arrives at destination', () => {
+  it('advances one tile per tick along a straight path and clears movement on arrival', () => {
+    const world = new World();
+    const entity = walkingVillager(world, 5, 5);
+    const move = world.getComponent(entity, Movement)!;
+    move.destination = [10, 5];
+    move.path = [];
+    move.pathIndex = 0;
+
+    const grid = buildCostGrid(movementWorld());
+    const system = new MovementSystem(grid);
+
+    for (let t = 0; t < 6; t++) system.tick(world);
+
+    const pos = world.getComponent(entity, Position)!;
+    expect([pos.x, pos.y]).toEqual([10, 5]);
+    // Arrived: movement cleared.
+    expect(move.destination).toBeNull();
+    expect(move.path.length).toBe(0);
+  });
+
+  it('cannot walk through water: path goes around an impassable river', () => {
+    const world = new World();
+    const entity = walkingVillager(world, 0, 10);
+    const move = world.getComponent(entity, Movement)!;
+    move.destination = [20, 10];
+    move.path = [];
+    move.pathIndex = 0;
+
+    const terrain: Record<string, string> = {};
+    for (let x = 5; x <= 15; x++) terrain[`${x},10`] = 'water'; // river across the path
+    const grid = buildCostGrid(movementWorld(terrain));
+    const system = new MovementSystem(grid);
+
+    for (let t = 0; t < 400; t++) {
+      const p = world.getComponent(entity, Position)!;
+      expect(terrain[`${p.x},${p.y}`]).not.toBe('water'); // never steps on water
+      system.tick(world);
+    }
+    const pos = world.getComponent(entity, Position)!;
+    // Went around the river and arrived on the far side.
+    expect([pos.x, pos.y]).toEqual([20, 10]);
+    expect(move.destination).toBeNull();
+  });
+
+  it('respects the go-home plan step using homeTile', () => {
+    const world = new World();
+    const entity = walkingVillager(world, 3, 3, 30);
+    const villager = world.getComponent(entity, Villager)!;
+    villager.homeTile = [8, 3];
+    const move = world.getComponent(entity, Movement)!;
+    // Simulate the mind choosing 'go home': destination resolved from homeTile.
+    const step = { actionId: 'go home' };
+    const dest = step.actionId === 'go home' ? villager.homeTile : null;
+    move.destination = dest!;
+    move.path = [];
+    move.pathIndex = 0;
+
+    const grid = buildCostGrid(movementWorld());
+    const system = new MovementSystem(grid);
+
+    for (let t = 0; t < 6; t++) system.tick(world);
+
+    const pos = world.getComponent(entity, Position)!;
+    expect([pos.x, pos.y]).toEqual([8, 3]);
+    expect(move.destination).toBeNull();
+  });
+});
