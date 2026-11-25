@@ -378,3 +378,48 @@ describe('settlement: needs survive save/load (M2)', () => {
     }
   });
 });
+describe('settlement: population stays in sync with ECS after non-needs deaths', () => {
+  it('marks ECS villagers dead when consumeDailyFood starves them', () => {
+    const s = new Settlement(1);
+    const state = s.getState();
+    state.food = 0; // no food: the next day change starves via consumeDailyFood
+    state.tickCount = 0; // force the day block to run on the very next tick
+    s.setState(state as never);
+
+    s.tick();
+
+    expect(s.getPopulation()).toBe(6); // 2 starvation deaths (grace days = 7)
+    // Every death must be reflected in the ECS dead flag, otherwise the needs
+    // tick re-processes "dead" villagers and save/load swaps who is dead.
+    expect(s.getVillagers().filter((v) => !v.dead)).toHaveLength(6);
+    expect(s.getVillagers().filter((v) => v.dead)).toHaveLength(2);
+  });
+});
+
+describe('settlement: needs-driven deaths keep ECS and genealogy in sync', () => {
+  it('marks ECS and genealogy dead for a needs death, and keeps it after save/load', () => {
+    const s = new Settlement(1);
+    const state = s.getState();
+    state.food = 0; // foodAvailable=false → ate=false
+    state.tickCount = TICKS_PER_DAY; // day already processed; keep consumeDailyFood from running
+    const needs = state.needs;
+    needs[0].hunger = 0; // already at 0 → starvation on the next tick
+    s.setState(state as never);
+
+    s.tick();
+
+    const dead = s.getVillagers().filter((v) => v.dead);
+    expect(dead).toHaveLength(1);
+    expect(dead[0].causeOfDeath).toBe('starvation');
+    expect(s.getPopulation()).toBe(7);
+
+    // Save/load must preserve who is dead (no desync swap).
+    const saved = s.getState();
+    const s2 = new Settlement(999);
+    s2.setState(saved);
+    const dead2 = s2.getVillagers().filter((v) => v.dead);
+    expect(dead2).toHaveLength(1);
+    expect(dead2[0].causeOfDeath).toBe('starvation');
+    expect(s2.getPopulation()).toBe(7);
+  });
+});

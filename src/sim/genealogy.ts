@@ -435,6 +435,19 @@ export class Genealogy {
     return victim.id;
   }
 
+  /** Attribute one aggregate death to a specific villager by genealogy id, used when
+   *  the caller already knows which villager died (e.g. a needs-driven death). Keeps
+   *  the genealogy in lockstep with the ECS `dead` flag and the settlement's
+   *  population count. Returns false when the villager is already dead or absent. */
+  recordDeathById(id: number, cause: DeathCause): boolean {
+    const v = this.villagers[id];
+    if (!v || v.dead) {
+      return false;
+    }
+    this.kill(v, cause);
+    return true;
+  }
+
   getVillagers(): ReadonlyArray<VillagerRecord> {
     return this.villagers;
   }

@@ -334,7 +334,7 @@ export class Settlement {
     this.foodAvailable = this.food > 0;
     const stocks = this.economy.getStocks();
     this.firewoodAvailable = (stocks.get('firewood') ?? 0) > 0;
-    for (const { cause } of this.needsSystem.tick(
+    for (const { cause, entity } of this.needsSystem.tick(
       this.world,
       1,
       (entity, villager, needs, clothing) =>
@@ -348,10 +348,9 @@ export class Settlement {
       const bucket =
         cause === 'starvation' ? 'starvation' : cause === 'cold' ? 'cold' : 'other';
       this.deathsByCause[bucket] += 1;
-      this.genealogy.recordDeath(cause);
+      this.genealogy.recordDeathById(entity - 1, cause);
     }
   }
-
   /**
    * Consume one day of food for the whole population, run once per game day.
    *
@@ -378,7 +377,7 @@ export class Settlement {
     this.deathsThisYear += actual;
     this.deathsByCause.starvation += actual;
     for (let i = 0; i < actual; i++) {
-      this.genealogy.recordDeath('starvation');
+      this.recordDeathInGenealogy('starvation');
     }
   }
 
@@ -506,10 +505,26 @@ export class Settlement {
   ): void {
     const actual = Math.min(count, this.population);
     this.population -= actual;
-    this.deathsThisYear += actual;
     this.deathsByCause.other += actual;
+    this.deathsThisYear += actual;
     for (let i = 0; i < actual; i++) {
-      this.genealogy.recordDeath(genealogyCause);
+      this.recordDeathInGenealogy(genealogyCause);
+    }
+  }
+  /** Record one death in the genealogy and mark the matching ECS villager dead,
+   *  so `population`, the genealogy, and the ECS `dead` flag stay in sync.
+   *  ECS entities are created in genealogy order (entity = genealogy id + 1);
+   *  villagers without an ECS entity (e.g. births, which spawn no entity) are
+   *  simply skipped here. */
+  private recordDeathInGenealogy(cause: DeathCause): void {
+    const victimId = this.genealogy.recordDeath(cause);
+    if (victimId === null) {
+      return;
+    }
+    const villager = this.world.getComponent((victimId + 1) as Entity, Villager);
+    if (villager) {
+      villager.dead = true;
+      villager.causeOfDeath = cause;
     }
   }
 
@@ -551,14 +566,14 @@ export class Settlement {
       this.population = Math.max(0, this.population - 1);
       this.deathsThisYear += 1;
       this.deathsByCause.other += 1;
-      this.genealogy.recordDeath('other');
+      this.recordDeathInGenealogy('other');
     }
     // Winter cold deaths.
     if (winter && this.rng.nextFloat() < tuning.winterDeathChancePerTick * pop) {
       this.population = Math.max(0, this.population - 1);
       this.deathsThisYear += 1;
       this.deathsByCause.cold += 1;
-      this.genealogy.recordDeath('cold');
+      this.recordDeathInGenealogy('cold');
     }
   }
 
