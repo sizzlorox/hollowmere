@@ -11,7 +11,7 @@
  */
 import { GameClock } from './clock.js';
 import { Xoshiro128StarStar } from './rng.js';
-import { TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
+import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
 import { Genealogy } from './genealogy.js';
 import { EconomySystem } from './economy.js';
 import type { TownBoardKnowledge } from './council.js';
@@ -19,6 +19,17 @@ import type { EconomyState } from './economy.js';
 import { Disasters, type DisasterEvent } from './disasters.js';
 import type { DisasterOutcome } from './disasters.js';
 import simData from '../../data/sim.json';
+import { World, type Entity } from './ecs.js';
+import {
+  Clothing,
+  NeedsComponent,
+  NeedsSystem,
+  Villager,
+  type Needs,
+  type Sex,
+  type SkillSet,
+  type TraitSet,
+} from './villager.js';
 import type { DeathCause } from './needs.js';
 
 export interface SettlementRecord {
@@ -93,6 +104,18 @@ interface SettlementTuning {
 }
 
 const tuning = simData.settlement as unknown as SettlementTuning;
+/** Default traits for founding settlers; skills and traits are wired in later steps. */
+const defaultTraits: TraitSet = { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 };
+/** Default skills for founding settlers; skills are wired in later steps. */
+const defaultSkills: SkillSet = {
+  farming: 0,
+  woodcutting: 0,
+  building: 0,
+  hunting: 0,
+  crafting: 0,
+  healing: 0,
+  teaching: 0,
+};
 /** Stringify a value for an error message. If the value's own `toString()`
  * throws, the validation failure is still reported as a RangeError instead of
  * escaping as a raw Error. */
@@ -182,6 +205,16 @@ export class Settlement {
    *  wind). Kept separate from the main sim rng so disaster draws do not perturb
    *  births, deaths or harvests. */
   private readonly weatherRng: Xoshiro128StarStar;
+  /** ECS world holding the settlers as Villager entities with Needs components. */
+  private world!: World;
+  /** Steps every villager's needs each tick and reports needs-driven deaths. */
+  private readonly needsSystem: NeedsSystem;
+  /** Outdoor temperature for the current day, refreshed by advanceDisasters(). */
+  private currentTemperature = 6;
+  /** Cached once per tick: whether the food stock can feed the population. */
+  private foodAvailable = false;
+  /** Cached once per tick: whether the firewood stock can heat homes. */
+  private firewoodAvailable = false;
 
   constructor(seed: number) {
     if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
@@ -201,6 +234,7 @@ export class Settlement {
     this.houses = tuning.startingHouses;
     this.genealogy = new Genealogy(seed);
     this.genealogy.init(tuning.startingPopulation);
+    this.needsSystem = new NeedsSystem();
     // Settler cart: a small stock of the essentials to seed the economy.
     const cart = new Map<string, number>([
       ['grain', 120],
@@ -237,6 +271,8 @@ export class Settlement {
         });
       }
     }
+    // Spawn the founding settlers as ECS villagers with Needs components.
+    this.rebuildWorldFromGenealogy();
   }
 
   /** Advance the simulation by exactly one game minute. Never skips a tick. */
@@ -281,6 +317,27 @@ export class Settlement {
       this.population,
       dayChanged,
     );
+    // Step every villager's needs each tick. Unmet needs deal health damage
+    // and can kill; deaths are folded into the population and cause counts.
+    this.foodAvailable = this.food > 0;
+    const stocks = this.economy.getStocks();
+    this.firewoodAvailable = (stocks.get('firewood') ?? 0) > 0;
+    for (const { cause } of this.needsSystem.tick(
+      this.world,
+      1,
+      (entity, villager, needs, clothing) =>
+        this.makeNeedsInput(entity, villager, needs, clothing),
+    )) {
+      if (this.population <= 0) {
+        break;
+      }
+      this.population -= 1;
+      this.deathsThisYear += 1;
+      const bucket =
+        cause === 'starvation' ? 'starvation' : cause === 'cold' ? 'cold' : 'other';
+      this.deathsByCause[bucket] += 1;
+      this.genealogy.recordDeath(cause);
+    }
   }
 
   /**
@@ -792,6 +849,7 @@ export class Settlement {
     this.records.length = 0;
     this.records.push(...records);
     this.genealogy.setState(readStateField(state, 'genealogy') as unknown[]);
+    this.rebuildWorldFromGenealogy();
   }
 
   getPopulation(): number {
@@ -820,6 +878,121 @@ export class Settlement {
   /** Deaths this year, by cause (starvation | cold | other). Reset at each year boundary. */
   getDeathsByCause(): Readonly<{ starvation: number; cold: number; other: number }> {
     return { ...this.deathsByCause };
+  }
+  /** The settlement's villagers with their current needs, for inspection and tests. */
+  getVillagers(): Array<{
+    entity: Entity;
+    name: string;
+    sex: Sex;
+    ageYears: number;
+    dead: boolean;
+    causeOfDeath: DeathCause | null;
+    health: number;
+    hunger: number;
+    thirst: number;
+    warmth: number;
+    rest: number;
+  }> {
+    const out: Array<{
+      entity: Entity;
+      name: string;
+      sex: Sex;
+      ageYears: number;
+      dead: boolean;
+      causeOfDeath: DeathCause | null;
+      health: number;
+      hunger: number;
+      thirst: number;
+      warmth: number;
+      rest: number;
+    }> = [];
+    for (const [entity, villager, needs] of this.world.query(Villager, NeedsComponent)) {
+      out.push({
+        entity,
+        name: villager.name,
+        sex: villager.sex,
+        ageYears: villager.ageYears,
+        dead: villager.dead,
+        causeOfDeath: villager.causeOfDeath,
+        health: needs.health,
+        hunger: needs.hunger,
+        thirst: needs.thirst,
+        warmth: needs.warmth,
+        rest: needs.rest,
+      });
+    }
+    return out;
+  }
+
+  private makeNeedsInput(
+    _entity: Entity,
+    villager: Villager,
+    _needs: Needs,
+    clothing: Clothing | null | undefined,
+  ): {
+    temperature: number;
+    sheltered: boolean;
+    homeFirewood: boolean;
+    clothingCondition: number;
+    ate: boolean;
+    drank: boolean;
+    slept: boolean;
+    socialized: boolean;
+    feltSafe: boolean;
+    feltPurposeful: boolean;
+    ageYears: number;
+  } {
+    const night = this.clock.timeOfDay >= 1080 || this.clock.timeOfDay < 360;
+    return {
+      temperature: this.currentTemperature,
+      sheltered: this.houses > 0,
+      homeFirewood: this.firewoodAvailable,
+      clothingCondition: clothing?.condition ?? 1,
+      ate: this.foodAvailable,
+      drank: true,
+      slept: night,
+      socialized: true,
+      feltSafe: true,
+      feltPurposeful: true,
+      ageYears: villager.ageYears,
+    };
+  }
+
+  /**
+   * (Re)build the ECS world from the genealogy's villager records, so the
+   * settlers that own needs and can die are kept in sync with the restored
+   * aggregate population. Used at init and after setState().
+   */
+  private rebuildWorldFromGenealogy(): void {
+    this.world = new World();
+    const weightLimitKg = simData.villager.weightLimitKg;
+    const daysPerYear = DAYS_PER_MONTH * MONTHS_PER_YEAR;
+    for (const record of this.genealogy.getVillagers()) {
+      const entity = this.world.createEntity();
+      this.world.addComponent(entity, Villager, {
+        name: record.name,
+        sex: record.sex,
+        ageYears: record.ageDays / daysPerYear,
+        mother: record.mother ?? null,
+        father: record.father ?? null,
+        spouse: record.spouse ?? null,
+        children: [...record.children],
+        traits: defaultTraits,
+        skills: defaultSkills,
+        weightLimitKg,
+        home: null,
+        workplace: null,
+      });
+      this.world.addComponent(entity, NeedsComponent);
+      this.world.addComponent(entity, Clothing);
+      if (record.dead) {
+        const villager = this.world.getComponent(entity, Villager);
+        if (villager) {
+          villager.dead = true;
+          villager.causeOfDeath = record.causeOfDeath ?? 'other';
+        }
+      }
+    }
   }
 
   /**
