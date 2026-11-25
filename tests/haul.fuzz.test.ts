@@ -108,6 +108,27 @@ describe('haul fuzz: invalid job quantities', () => {
     expect(j.state).toBe('delivered');
     expect(world.getComponent(villager, Hauling)!.jobEntity).toBeNull();
   });
+
+  it('completes a partial haul and frees the villager when the source runs dry', () => {
+    const world = makeWorld();
+    const villager = addVillager(world, 0, 0);
+    const source = addSourcePile(world, 0, 0, 'bread', 4); // only 4 of the requested 10 exist
+    const dest = addStockpile(world, 2, 0, 'storehouse', 3000);
+    const job = addHaulJob(world, source, dest, 'bread', 10);
+    const system = new HaulSystem();
+
+    tickMany(world, system, 30);
+
+    const j = world.getComponent(job, HaulJob)!;
+    // Everything that existed was hauled: the job is complete, not stuck.
+    expect(j.state).toBe('delivered');
+    expect(j.pickedUp).toBe(4);
+    expect(world.getComponent(dest, Stockpile)!.stacks.get('bread')!.quantity).toBe(4);
+    expect(world.getComponent(source, ItemPile)!.quantityOf('bread')).toBe(0);
+    // The villager is freed to serve another job instead of waiting forever.
+    expect(world.getComponent(villager, Hauling)!.jobEntity).toBeNull();
+    expect(world.getComponent(villager, Villager)!.inventory).toEqual([]);
+  });
 });
 
 describe('haul fuzz: jobs against entities that are not valid sources/dests', () => {

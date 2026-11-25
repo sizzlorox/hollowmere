@@ -361,9 +361,8 @@ describe('haul: a job against an empty source is not completed', () => {
     expect(world.getComponent(villager, Position)!).toMatchObject({ x: 0, y: 0 });
   });
 });
-
-describe('haul: a partial delivery does not complete the job', () => {
-  it('does not transition to delivered when the source runs dry before the full quantity is hauled', () => {
+describe('haul: a partial delivery completes when the source runs dry', () => {
+  it('transitions to delivered and frees the villager when the source runs dry', () => {
     const world = makeWorld();
     const villager = addVillager(world, 0, 0);
     const source = addSourcePile(world, 0, 0, 'bread', 4); // only 4 of the requested 10 exist
@@ -374,17 +373,16 @@ describe('haul: a partial delivery does not complete the job', () => {
     tickBoth(world, system, 30);
 
     const j = world.getComponent(job, HaulJob)!;
-    expect(j.state).not.toBe('delivered');
+    // Everything that existed was hauled: the job is complete, not stuck.
+    expect(j.state).toBe('delivered');
     expect(j.pickedUp).toBe(4);
-    // Everything that existed was hauled; the undelivered remainder is not abandoned silently.
     expect(world.getComponent(dest, Stockpile)!.stacks.get('bread')?.quantity).toBe(4);
     expect(world.getComponent(source, ItemPile)!.quantityOf('bread')).toBe(0);
-    // The job is unfinished: the villager remains at the destination,
-    // still serving this job, with the undelivered remainder never hauled.
+    // The villager is freed to serve another job instead of waiting forever.
     expect(world.getComponent(villager, Position)!).toMatchObject({ x: 2, y: 0 });
-    expect(world.getComponent(villager, Hauling)!.jobEntity).toBe(job);
+    expect(world.getComponent(villager, Hauling)!.jobEntity).toBeNull();
+    expect(world.getComponent(villager, Villager)!.inventory).toEqual([]);
   });
-
   it('still completes when the full quantity is available at the source', () => {
     const world = makeWorld();
     const villager = addVillager(world, 0, 0);
