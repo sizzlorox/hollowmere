@@ -191,9 +191,11 @@ export class HaulSystem {
         if (!destPos) continue;
         if (villagerPos.equals(destPos)) {
           if (unloadIntoStockpile(world, villagerComp, job)) {
-            job.state = 'delivered';
-            this.completedThisTick += 1;
-            hauling.jobEntity = null;
+            if (job.pickedUp >= job.quantity) {
+              job.state = 'delivered';
+              this.completedThisTick += 1;
+              hauling.jobEntity = null;
+            }
           }
           // A blocked unload keeps the job `carrying`: the villager stays at
           // the destination and retries once the stockpile frees capacity.

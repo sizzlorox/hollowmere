@@ -44,6 +44,7 @@ export class Stockpile {
   storedWeightKg(): number {
     let total = 0;
     for (const [typeId, stack] of this.stacks) {
+      if (!ITEM_TYPES.has(typeId)) continue; // unknown type: no weight data
       total += itemType(typeId).weightKg * stack.quantity;
     }
     return total;

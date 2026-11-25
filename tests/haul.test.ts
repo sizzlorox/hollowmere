@@ -361,3 +361,71 @@ describe('haul: a job against an empty source is not completed', () => {
     expect(world.getComponent(villager, Position)!).toMatchObject({ x: 0, y: 0 });
   });
 });
+
+describe('haul: a partial delivery does not complete the job', () => {
+  it('does not transition to delivered when the source runs dry before the full quantity is hauled', () => {
+    const world = makeWorld();
+    const villager = addVillager(world, 0, 0);
+    const source = addSourcePile(world, 0, 0, 'bread', 4); // only 4 of the requested 10 exist
+    const dest = addStockpile(world, 2, 0, 'storehouse', 3000);
+    const job = addHaulJob(world, source, dest, 'bread', 10);
+    const system = new HaulSystem();
+
+    tickBoth(world, system, 30);
+
+    const j = world.getComponent(job, HaulJob)!;
+    expect(j.state).not.toBe('delivered');
+    expect(j.pickedUp).toBe(4);
+    // Everything that existed was hauled; the undelivered remainder is not abandoned silently.
+    expect(world.getComponent(dest, Stockpile)!.stacks.get('bread')?.quantity).toBe(4);
+    expect(world.getComponent(source, ItemPile)!.quantityOf('bread')).toBe(0);
+    // The job is unfinished: the villager remains at the destination,
+    // still serving this job, with the undelivered remainder never hauled.
+    expect(world.getComponent(villager, Position)!).toMatchObject({ x: 2, y: 0 });
+    expect(world.getComponent(villager, Hauling)!.jobEntity).toBe(job);
+  });
+
+  it('still completes when the full quantity is available at the source', () => {
+    const world = makeWorld();
+    const villager = addVillager(world, 0, 0);
+    const source = addSourcePile(world, 0, 0, 'bread', 10);
+    const dest = addStockpile(world, 2, 0, 'storehouse', 3000);
+    const job = addHaulJob(world, source, dest, 'bread', 10);
+    const system = new HaulSystem();
+
+    tickBoth(world, system, 30);
+
+    const j = world.getComponent(job, HaulJob)!;
+    expect(j.state).toBe('delivered');
+    expect(j.pickedUp).toBe(10);
+    expect(world.getComponent(dest, Stockpile)!.stacks.get('bread')?.quantity).toBe(10);
+    // The full quantity was delivered: the villager is at the destination
+    // and is freed to serve another job.
+    expect(world.getComponent(villager, Position)!).toMatchObject({ x: 2, y: 0 });
+    expect(world.getComponent(villager, Hauling)!.jobEntity).toBeNull();
+  });
+});
+
+describe('storage: unknown stacks must not crash hauling into a stockpile', () => {
+  it('unloads into a stockpile that also holds a stale unknown-type stack', () => {
+    const world = makeWorld();
+    const villager = addVillager(world, 0, 0);
+    const source = addSourcePile(world, 0, 0, 'bread', 4);
+    const dest = addStockpile(world, 2, 0, 'storehouse', 3000);
+    const destStock = world.getComponent(dest, Stockpile)!;
+    destStock.stacks.set('nope', { quantity: 100, spoilageTicks: 0 }); // no item data for 'nope'
+    const job = addHaulJob(world, source, dest, 'bread', 4);
+    const system = new HaulSystem();
+
+    expect(() => tickBoth(world, system, 10)).not.toThrow();
+
+    const j = world.getComponent(job, HaulJob)!;
+    expect(j.state).toBe('delivered');
+    expect(destStock.stacks.get('bread')?.quantity).toBe(4);
+    expect(destStock.stacks.get('nope')?.quantity).toBe(100);
+    // The full quantity was delivered: the villager is at the destination
+    // and is freed to serve another job.
+    expect(world.getComponent(villager, Position)!).toMatchObject({ x: 2, y: 0 });
+    expect(world.getComponent(villager, Hauling)!.jobEntity).toBeNull();
+  });
+});
