@@ -163,6 +163,7 @@ declare const simData: {
     deathChancePerTick: number;
     winterDeathChancePerTick: number;
     birthMinFood: number;
+    starvationGraceDays: number;
   };
   ecology: {
     tree: {

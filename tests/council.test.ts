@@ -65,7 +65,7 @@ function healthyBoard(): TownBoardKnowledge {
     month: 9, // Winter: harvest has come in
     stocks: new Map([['food', 2000]]),
     consumptionPerMonth: new Map([['food', 120]]),
-    productionPerMonth: new Map([['food', 0]]),
+    productionPerMonth: new Map([['food', 200]]), // surplus: net +80 kg/month, truly healthy
   };
 }
 

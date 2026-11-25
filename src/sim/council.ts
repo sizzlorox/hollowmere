@@ -56,6 +56,8 @@ export interface ResourceForecast {
   readonly projectedStockKg: number;
   /** Shortfall kg over the horizon (positive = deficit). */
   readonly shortfallKg: number;
+  /** Net stock change per month (production − consumption); negative = declining. */
+  readonly netPerMonth: number;
   readonly risk: 'none' | 'low' | 'medium' | 'high';
   /** Human-readable reasons for this forecast. */
   readonly reasons: string[];
@@ -261,6 +263,7 @@ export class Council {
         monthsUntilDepletion,
         projectedStockKg: projected,
         shortfallKg,
+        netPerMonth,
         risk,
         reasons,
       });
@@ -278,7 +281,22 @@ export class Council {
 
     for (const forecast of forecasts) {
       if (forecast.resourceId !== 'food') continue;
-      if (forecast.risk === 'none') continue;
+      // Even when projected stock is still positive, a negative net flow means
+      // the stock is declining. Act early so the council can expand farming
+      // before the town runs out of food, rather than after it is already
+      // starving.
+      if (forecast.risk === 'none') {
+        if (forecast.netPerMonth < 0) {
+          problems.push({
+            id: 'food-shortfall',
+            severity: 1,
+            reasons: [
+              `food stock declining by ${(-forecast.netPerMonth).toFixed(0)} kg/month (consumption exceeds production)`,
+            ],
+          });
+        }
+        continue;
+      }
       let severity = 0;
       const reasons: string[] = [];
       if (forecast.monthsUntilDepletion !== null && forecast.monthsUntilDepletion <= 1) {

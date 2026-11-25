@@ -67,6 +67,8 @@ interface SettlementTuning {
   deathChancePerTick: number;
   winterDeathChancePerTick: number;
   birthMinFood: number;
+  /** How many days without food a villager can survive before starving to death. */
+  starvationGraceDays: number;
 }
 
 const tuning = simData.settlement as unknown as SettlementTuning;
@@ -165,6 +167,10 @@ export class Settlement {
   tick(): void {
     this.clock.step();
 
+      // Consume the day's food once per game day. A shortfall starves
+      // gradually (consumeDailyFood) instead of collapsing the town in a few
+      // ticks the moment the stock hits zero.
+      this.consumeDailyFood();
     // When a full year elapses, flush the just-completed year's record.
     const elapsedYear = Math.floor(this.clock.ticks / TICKS_PER_YEAR); // 0-indexed
     if (elapsedYear > this.completedYears) {
@@ -175,7 +181,6 @@ export class Settlement {
       this.deathsByCause = { starvation: 0, cold: 0, other: 0 };
     }
 
-    this.consumeFood();
     this.harvest();
     this.demographics();
   }
@@ -190,6 +195,19 @@ export class Settlement {
       this.deathsThisYear += deaths;
       this.deathsByCause.starvation += deaths;
       this.food = 0;
+    }
+    // Not enough food for everyone today. shortfallPersonDays is the number of
+    // person-days that went unfed. A villager needs starvationGraceDays of
+    // uncovered food before dying of it.
+    const shortfallPersonDays = (need - this.food) / tuning.foodPerPersonPerDay;
+    this.food = 0;
+    const deaths = Math.ceil(shortfallPersonDays / tuning.starvationGraceDays);
+    const actual = Math.min(deaths, this.population);
+    this.population -= actual;
+    this.deathsThisYear += actual;
+    this.deathsByCause.starvation += actual;
+    for (let i = 0; i < actual; i++) {
+      this.genealogy.recordDeath('starvation');
     }
   }
 

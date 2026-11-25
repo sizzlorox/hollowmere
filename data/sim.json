@@ -29,7 +29,8 @@
     "birthChancePerTick": 0.0000015,
     "deathChancePerTick": 0.0000005,
     "winterDeathChancePerTick": 0.000002,
-    "birthMinFood": 400
+    "birthMinFood": 400,
+    "starvationGraceDays": 7
   },
   "ecology": {
     "tree": {
