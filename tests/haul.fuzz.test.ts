@@ -188,3 +188,24 @@ describe('storage fuzz: spoilage edge cases', () => {
     expect(s.stacks.get('firewood')!.quantity).toBe(1);
   });
 });
+describe('haul fuzz: empty source must not strand a villager', () => {
+  it('frees the villager and completes the job when the source is empty on arrival', () => {
+    const world = makeWorld();
+    const villager = addVillager(world, 0, 0);
+    // Source pile is empty: nothing to haul.
+    const source = addSourcePile(world, 0, 0, 'bread', 0);
+    const dest = addStockpile(world, 2, 0, 'storehouse', 3000);
+    const job = addHaulJob(world, source, dest, 'bread', 5);
+    const system = new HaulSystem();
+
+    tickMany(world, system, 200);
+
+    const j = world.getComponent(job, HaulJob)!;
+    // The source has nothing: the job must resolve rather than strand the villager.
+    expect(j.state).toBe('delivered');
+    expect(j.pickedUp).toBe(0);
+    // The villager is released to serve another job instead of waiting forever.
+    expect(world.getComponent(villager, Hauling)!.jobEntity).toBeNull();
+    expect(world.getComponent(villager, Villager)!.inventory).toEqual([]);
+  });
+});

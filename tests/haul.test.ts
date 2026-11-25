@@ -341,8 +341,8 @@ describe('storage: unknown stack types do not halt spoilage', () => {
   });
 });
 
-describe('haul: a job against an empty source is not completed', () => {
-  it('does not transition to delivered when nothing was picked up', () => {
+describe('haul: a job against an empty source completes and frees the villager', () => {
+  it('transitions to delivered and releases the villager when nothing was picked up', () => {
     const world = makeWorld();
     const villager = addVillager(world, 0, 0);
     const source = addSourcePile(world, 0, 0, 'bread', 0); // empty pile
@@ -353,11 +353,13 @@ describe('haul: a job against an empty source is not completed', () => {
     tickBoth(world, system, 20);
 
     const j = world.getComponent(job, HaulJob)!;
-    expect(j.state).not.toBe('delivered');
+    // Nothing to haul: the job resolves instead of stranding the villager.
+    expect(j.state).toBe('delivered');
     expect(j.pickedUp).toBe(0);
     expect(world.getComponent(dest, Stockpile)!.stacks.get('bread')?.quantity ?? 0).toBe(0);
     expect(world.getComponent(source, ItemPile)!.quantityOf('bread')).toBe(0);
-    // The villager waits at the source instead of falsely completing the haul.
+    // The villager is released to serve another job instead of waiting forever.
+    expect(world.getComponent(villager, Hauling)!.jobEntity).toBeNull();
     expect(world.getComponent(villager, Position)!).toMatchObject({ x: 0, y: 0 });
   });
 });

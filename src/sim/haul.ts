@@ -187,9 +187,24 @@ export class HaulSystem {
         if (!sourcePos) continue;
         if (villagerPos.equals(sourcePos)) {
           const pickedUp = loadIntoVillager(world, villagerComp, job);
-          // Only leave 'assigned' when the villager actually picked something up;
-          // an empty source must not complete the haul with nothing delivered.
-          job.state = pickedUp ? 'carrying' : 'assigned';
+          if (pickedUp) {
+            job.state = 'carrying';
+          } else {
+            // Nothing could be picked up. If the source is a known pile that is
+            // empty (or lacks this type), the job can never progress: complete
+            // it and free the villager instead of stranding them at the source
+            // forever. An invalid source (no pile at all) stays 'assigned'.
+            const stockpile = world.getComponent(job.sourceEntity, Stockpile);
+            const pile = stockpile ? undefined : world.getComponent(job.sourceEntity, ItemPile);
+            const holder = stockpile ?? pile;
+            const available = holder?.stacks.get(job.typeId)?.quantity ?? 0;
+            if (holder && available <= 0) {
+              job.state = 'delivered';
+              this.completedThisTick += 1;
+              hauling.jobEntity = null;
+            }
+            // else: no holder: stay 'assigned', villager keeps retrying.
+          }
         } else {
           stepTowards(villagerPos, sourcePos);
         }
