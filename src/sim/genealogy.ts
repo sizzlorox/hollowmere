@@ -1,0 +1,457 @@
+/**
+ * Genealogy: individual villagers behind the aggregate settlement counts.
+ *
+ * The Settlement owns the population count, food stock and yearly records.
+ * This layer gives every individual a life: name, sex, age, parents, spouse,
+ * children and cause of death. Each aggregate birth and death is attributed to
+ * a specific villager, so the aggregate counts are unchanged while family
+ * trees, age pyramids and life expectancy become observable.
+ *
+ * Deterministic: one seeded PRNG stream, independent of the settlement's own
+ * stream (it only chooses *who* bears a child or dies, never *whether*), so
+ * the aggregate birth/death counts are unaffected by this layer. No
+ * Math.random, no Date.now, no iteration-order dependence.
+ */
+
+import { Xoshiro128StarStar } from './rng.js';
+import { DAYS_PER_MONTH, MONTHS_PER_YEAR } from './config.js';
+import type { DeathCause } from './needs.js';
+import simData from '../../data/sim.json';
+import type { SimLifecycle, SimVillager } from '../../data/sim.d.js';
+
+const tuning = simData as unknown as {
+  lifecycle: SimLifecycle;
+  villager: SimVillager;
+};
+const daysPerYear: number = DAYS_PER_MONTH * MONTHS_PER_YEAR;
+
+const founderNames: string[] = [
+  'Alden', 'Branwen', 'Cedric', 'Doireann', 'Elric', 'Freya', 'Gareth', 'Hilda',
+  'Idris', 'Jorah', 'Kaelen', 'Lira', 'Maeve', 'Niall', 'Orla', 'Perrin',
+  'Quinn', 'Rowan', 'Soren', 'Tove', 'Ulfric', 'Vanya', 'Wren', 'Ysabel',
+];
+
+export interface VillagerRecord {
+  id: number;
+  name: string;
+  sex: 'male' | 'female';
+  /** Whole days alive (source of truth; ageYears is derived). */
+  ageDays: number;
+  mother: number | null;
+  father: number | null;
+  spouse: number | null;
+  children: number[];
+  dead: boolean;
+  causeOfDeath: DeathCause | null;
+  /** Age in years at death, null while alive. */
+  ageAtDeath: number | null;
+  /** Tick on which the villager was born. */
+  bornTick: number;
+}
+
+function ageYears(days: number): number {
+  return days / daysPerYear;
+}
+
+function stageForAge(age: number): 'infant' | 'child' | 'adult' | 'elder' {
+  if (age < tuning.lifecycle.infantMaxYears) return 'infant';
+  if (age < tuning.lifecycle.childMaxYears) return 'child';
+  if (age >= tuning.lifecycle.elderMinYears) return 'elder';
+  return 'adult';
+}
+
+function isRelative(a: VillagerRecord, b: VillagerRecord): boolean {
+  if (a.id === b.id) return true;
+  if (a.mother === b.id || a.father === b.id) return true;
+  if (b.mother === a.id || b.father === a.id) return true;
+  if (a.mother !== null) {
+    if (a.mother === b.mother || a.mother === b.father) return true;
+  }
+  if (a.father !== null) {
+    if (a.father === b.mother || a.father === b.father) return true;
+  }
+  return false;
+}
+
+/** Histogram bucket for the age pyramid. */
+export interface AgeBucket {
+  readonly age: string;
+  readonly count: number;
+}
+
+/**
+ * Observable analysis of a villager record set. Pure functions so tests and
+ * devlog scripts can compute the same charts from the same data.
+ */
+export const genealogyAnalysis = {
+  maxGenerationDepth(records: Iterable<VillagerRecord>): number {
+    const byId = new Map<number, VillagerRecord>();
+    for (const r of records) byId.set(r.id, r);
+    const memo = new Map<number, number>();
+    const depth = (id: number): number => {
+      const cached = memo.get(id);
+      if (cached !== undefined) return cached;
+      const v = byId.get(id);
+      if (!v) return 0;
+      let d = 0;
+      if (v.mother !== null) d = Math.max(d, 1 + depth(v.mother));
+      if (v.father !== null) d = Math.max(d, 1 + depth(v.father));
+      memo.set(id, d);
+      return d;
+    };
+    let best = 0;
+    for (const v of byId.values()) {
+      if (!v.dead) best = Math.max(best, depth(v.id));
+    }
+    return best;
+  },
+
+  lifeExpectancy(records: Iterable<VillagerRecord>): number | null {
+    const dead: number[] = [];
+    for (const r of records) {
+      if (r.dead && r.ageAtDeath !== null) dead.push(r.ageAtDeath);
+    }
+    if (dead.length === 0) return null;
+    let sum = 0;
+    for (const value of dead) sum += value;
+    return sum / dead.length;
+  },
+
+  agePyramid(records: Iterable<VillagerRecord>): AgeBucket[] {
+    const buckets = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80];
+    const counts = new Array(buckets.length).fill(0);
+    for (const r of records) {
+      if (r.dead) continue;
+      const age = ageYears(r.ageDays);
+      let i = buckets.length - 1;
+      for (let b = 0; b < buckets.length; b++) {
+        if (age < buckets[b]) {
+          i = b;
+          break;
+        }
+      }
+      counts[i] += 1;
+    }
+    return buckets.map((low, i) => ({
+      age: `${low}-${low + 4}`,
+      count: counts[i],
+    }));
+  },
+};
+
+/**
+ * Runs in lockstep with the Settlement: one ageDay() call per game day,
+ * recordBirth()/recordDeath() for each aggregate birth/death event.
+ */
+export class Genealogy {
+  private readonly rng: Xoshiro128StarStar;
+  private readonly villagers: VillagerRecord[] = [];
+  private nextId = 0;
+
+  constructor(seed: number) {
+    // A separate stream from the settlement's: only "who" decisions (which
+    // couple bears a child, which villager dies) are drawn here, so the
+    // aggregate birth/death counts stay exactly as the settlement decides.
+    this.rng = new Xoshiro128StarStar(seed + 1);
+  }
+
+  /** Create the founding settlers and pair them into couples. */
+  init(startingPopulation: number): void {
+    for (let i = 0; i < startingPopulation; i++) {
+      const sex: 'male' | 'female' = i % 2 === 0 ? 'male' : 'female';
+      const age =
+        tuning.villager.startingAgeMinYears +
+        this.rng.nextInt(0, tuning.villager.startingAgeMaxYears - tuning.villager.startingAgeMinYears);
+      this.villagers.push({
+        id: this.nextId++,
+        name: founderNames[i % founderNames.length],
+        sex,
+        ageDays: Math.floor(age * daysPerYear),
+        mother: null,
+        father: null,
+        spouse: null,
+        children: [],
+        dead: false,
+        causeOfDeath: null,
+        ageAtDeath: null,
+        bornTick: 0,
+      });
+    }
+    this.pairUp();
+  }
+
+  /** Age every living villager by one day; returns ids dead of old age. */
+  ageDay(): number[] {
+    const deadOfOldAge: number[] = [];
+    const maxAge = tuning.lifecycle.maxAgeYears;
+    for (const v of this.villagers) {
+      if (v.dead) continue;
+      v.ageDays += 1;
+      if (ageYears(v.ageDays) >= maxAge) {
+        this.kill(v, 'oldAge');
+        deadOfOldAge.push(v.id);
+      }
+    }
+    this.pairUp();
+    return deadOfOldAge;
+  }
+
+  private kill(v: VillagerRecord, cause: DeathCause): void {
+    v.dead = true;
+    v.causeOfDeath = cause;
+    v.ageAtDeath = ageYears(v.ageDays);
+  }
+
+  /** Pair unpaired adults into couples: opposite sex, not relatives, similar age. */
+  pairUp(): void {
+    const adults = this.villagers.filter(
+      (v) =>
+        !v.dead &&
+        v.spouse === null &&
+        ageYears(v.ageDays) >= tuning.lifecycle.marriageMinAgeYears,
+    );
+    adults.sort((a, b) => a.ageDays - b.ageDays);
+    const ageLimit = tuning.lifecycle.marriageMaxAgeDifferenceYears * daysPerYear;
+    for (const a of adults) {
+      if (a.spouse !== null) continue;
+      let best: VillagerRecord | null = null;
+      let bestDiff = Infinity;
+      for (const b of adults) {
+        if (b === a || b.spouse !== null || b.sex === a.sex) continue;
+        if (isRelative(a, b)) continue;
+        const diff = Math.abs(a.ageDays - b.ageDays);
+        if (diff > ageLimit) continue;
+        if (diff < bestDiff) {
+          best = b;
+          bestDiff = diff;
+        }
+      }
+      if (best !== null) {
+        a.spouse = best.id;
+        best.spouse = a.id;
+      }
+    }
+  }
+
+  private youngestChildAge(v: VillagerRecord): number {
+    let best = -1;
+    for (const childId of v.children) {
+      const child = this.villagers[childId];
+      if (child && !child.dead) {
+        best = Math.max(best, ageYears(child.ageDays));
+      }
+    }
+    return best;
+  }
+
+  private addChild(
+    mother: VillagerRecord,
+    father: VillagerRecord,
+    tick: number,
+  ): number {
+    const sex: 'male' | 'female' = this.rng.nextBoolean() ? 'male' : 'female';
+    const id = this.nextId++;
+    const child: VillagerRecord = {
+      id,
+      name: founderNames[id % founderNames.length],
+      sex,
+      ageDays: 0,
+      mother: mother.id,
+      father: father.id,
+      spouse: null,
+      children: [],
+      dead: false,
+      causeOfDeath: null,
+      ageAtDeath: null,
+      bornTick: tick,
+    };
+    this.villagers.push(child);
+    mother.children.push(id);
+    father.children.push(id);
+    return id;
+  }
+
+  private addFoundling(tick: number): number {
+    const sex: 'male' | 'female' = this.rng.nextBoolean() ? 'male' : 'female';
+    const id = this.nextId++;
+    const child: VillagerRecord = {
+      id,
+      name: founderNames[id % founderNames.length],
+      sex,
+      ageDays: 0,
+      mother: null,
+      father: null,
+      spouse: null,
+      children: [],
+      dead: false,
+      causeOfDeath: null,
+      ageAtDeath: null,
+      bornTick: tick,
+    };
+    this.villagers.push(child);
+    return id;
+  }
+
+  /**
+   * Attribute one aggregate birth to a specific villager couple. Always adds a
+   * villager (a foundling when no eligible couple exists) and returns its id,
+   * so the settlement's population count stays in sync.
+   */
+  recordBirth(tick: number): number {
+    const mothers = this.villagers.filter(
+      (v) =>
+        !v.dead &&
+        v.sex === 'female' &&
+        ageYears(v.ageDays) >= tuning.lifecycle.pregnancyMinAgeYears &&
+        ageYears(v.ageDays) <= tuning.lifecycle.pregnancyMaxAgeYears &&
+        v.spouse !== null &&
+        !this.villagers[v.spouse]!.dead,
+    );
+    let mother: VillagerRecord | null = null;
+    if (mothers.length > 0) {
+      // Prefer the mother whose youngest child is oldest, spacing out births.
+      mothers.sort((a, b) => this.youngestChildAge(b) - this.youngestChildAge(a));
+      mother =
+        this.rng.nextBoolean(0.7) ? mothers[0] : mothers[this.rng.nextInt(0, mothers.length - 1)];
+    }
+    let father: VillagerRecord | null = null;
+    if (mother !== null && mother.spouse !== null) {
+      father = this.villagers[mother.spouse] ?? null;
+    }
+    if (mother === null || father === null) {
+      return this.addFoundling(tick);
+    }
+    return this.addChild(mother, father, tick);
+  }
+
+  /**
+   * Attribute one aggregate death to a specific villager. Returns the victim's
+   * id, or null when nobody is alive. 'other' deaths (background frailty) pick
+   * the older of two random draws; starvation and cold pick uniformly.
+   */
+  recordDeath(cause: DeathCause): number | null {
+    const living = this.villagers.filter((v) => !v.dead);
+    if (living.length === 0) return null;
+    let victim: VillagerRecord;
+    if (cause === 'other' && living.length > 1) {
+      const a = living[this.rng.nextInt(0, living.length - 1)];
+      let b = living[this.rng.nextInt(0, living.length - 1)];
+      while (b === a && living.length > 1) {
+        b = living[this.rng.nextInt(0, living.length - 1)];
+      }
+      victim = a.ageDays > b.ageDays ? a : b;
+    } else {
+      victim = living[this.rng.nextInt(0, living.length - 1)];
+    }
+    this.kill(victim, cause);
+    return victim.id;
+  }
+
+  getVillagers(): ReadonlyArray<VillagerRecord> {
+    return this.villagers;
+  }
+
+  getLiving(): VillagerRecord[] {
+    return this.villagers.filter((v) => !v.dead);
+  }
+
+  getDead(): VillagerRecord[] {
+    return this.villagers.filter((v) => v.dead);
+  }
+
+  /** Living villagers grouped by life stage. */
+  byStage(): Record<'infant' | 'child' | 'adult' | 'elder', number> {
+    const out: Record<'infant' | 'child' | 'adult' | 'elder', number> = {
+      infant: 0, child: 0, adult: 0, elder: 0,
+    };
+    for (const v of this.getLiving()) {
+      out[stageForAge(ageYears(v.ageDays))] += 1;
+    }
+    return out;
+  }
+
+  /** Full serialisable state (plain data, lossless round-trip). */
+  getState(): unknown[] {
+    return this.villagers.map((v) => ({
+      id: v.id,
+      name: v.name,
+      sex: v.sex,
+      ageDays: v.ageDays,
+      mother: v.mother,
+      father: v.father,
+      spouse: v.spouse,
+      children: [...v.children],
+      dead: v.dead,
+      causeOfDeath: v.causeOfDeath,
+      ageAtDeath: v.ageAtDeath,
+      bornTick: v.bornTick,
+    }));
+  }
+
+  /**
+   * Restore state produced by getState(). A missing or empty array leaves the
+   * genealogy empty (callers must keep population counts consistent).
+   */
+  setState(state: unknown): void {
+    this.villagers.length = 0;
+    this.nextId = 0;
+    if (!Array.isArray(state)) return;
+    for (const raw of state) {
+      if (typeof raw !== 'object' || raw === null) continue;
+      const record = raw as Record<string, unknown>;
+      const id = record['id'];
+      const name = record['name'];
+      const sex = record['sex'];
+      const ageDays = record['ageDays'];
+      const mother = record['mother'];
+      const father = record['father'];
+      const spouse = record['spouse'];
+      const children = record['children'];
+      const dead = record['dead'];
+      const causeOfDeath = record['causeOfDeath'];
+      const ageAtDeath = record['ageAtDeath'];
+      const bornTick = record['bornTick'];
+      if (
+        typeof id !== 'number' || !Number.isFinite(id) || Math.floor(id) !== id || id < 0 ||
+        typeof name !== 'string' ||
+        (sex !== 'male' && sex !== 'female') ||
+        typeof ageDays !== 'number' || !Number.isFinite(ageDays) || Math.floor(ageDays) !== ageDays || ageDays < 0 ||
+        (mother !== null && (typeof mother !== 'number' || !Number.isFinite(mother))) ||
+        (father !== null && (typeof father !== 'number' || !Number.isFinite(father))) ||
+        (spouse !== null && (typeof spouse !== 'number' || !Number.isFinite(spouse))) ||
+        !Array.isArray(children) ||
+        typeof dead !== 'boolean' ||
+        (causeOfDeath !== null &&
+          causeOfDeath !== 'starvation' &&
+          causeOfDeath !== 'cold' &&
+          causeOfDeath !== 'thirst' &&
+          causeOfDeath !== 'health' &&
+          causeOfDeath !== 'oldAge' &&
+          causeOfDeath !== 'infant') ||
+        (ageAtDeath !== null &&
+          (typeof ageAtDeath !== 'number' || !Number.isFinite(ageAtDeath) || ageAtDeath < 0)) ||
+        typeof bornTick !== 'number' || !Number.isFinite(bornTick) || Math.floor(bornTick) !== bornTick
+      ) {
+        continue;
+      }
+      const v: VillagerRecord = {
+        id,
+        name,
+        sex,
+        ageDays,
+        mother: mother === null ? null : mother,
+        father: father === null ? null : father,
+        spouse: spouse === null ? null : spouse,
+        children: children.filter(
+          (c: unknown) => typeof c === 'number' && Number.isFinite(c) && Math.floor(c) === c,
+        ),
+        dead,
+        causeOfDeath,
+        ageAtDeath,
+        bornTick,
+      };
+      this.villagers.push(v);
+      this.nextId = Math.max(this.nextId, v.id + 1);
+    }
+  }
+}

@@ -26,9 +26,9 @@
     "foodPerPersonPerDay": 0.1,
     "farmYieldPerYear": 400,
     "houseCapacity": 4,
-    "birthChancePerTick": 0.0000015,
-    "deathChancePerTick": 0.0000005,
-    "winterDeathChancePerTick": 0.000002,
+    "birthChancePerTick": 0.00000015,
+    "deathChancePerTick": 0.00000001,
+    "winterDeathChancePerTick": 0.00000002,
     "birthMinFood": 400,
     "starvationGraceDays": 7
   },
