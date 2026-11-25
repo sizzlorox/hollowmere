@@ -130,6 +130,7 @@ export class Settlement {
   private deathsThisYear = 0;
   private completedYears = 0; // count of fully completed years (1-indexed records)
   private lastHarvestYear = -1; // 0-indexed elapsed year last harvested
+  private deathsByCause = { starvation: 0, cold: 0, other: 0 }; // deaths this year, by cause
   private readonly records: SettlementRecord[] = [];
 
   constructor(seed: number) {
@@ -159,6 +160,7 @@ export class Settlement {
       this.completedYears = elapsedYear;
       this.birthsThisYear = 0;
       this.deathsThisYear = 0;
+      this.deathsByCause = { starvation: 0, cold: 0, other: 0 };
     }
 
     this.consumeFood();
@@ -174,6 +176,7 @@ export class Settlement {
       const deaths = Math.min(starved, this.population);
       this.population -= deaths;
       this.deathsThisYear += deaths;
+      this.deathsByCause.starvation += deaths;
       this.food = 0;
     }
   }
@@ -213,12 +216,14 @@ export class Settlement {
     if (this.rng.nextFloat() < tuning.deathChancePerTick * pop) {
       this.population = Math.max(0, this.population - 1);
       this.deathsThisYear += 1;
+      this.deathsByCause.other += 1;
     }
 
     // Winter cold deaths.
     if (winter && this.rng.nextFloat() < tuning.winterDeathChancePerTick * pop) {
       this.population = Math.max(0, this.population - 1);
       this.deathsThisYear += 1;
+      this.deathsByCause.cold += 1;
     }
   }
 
@@ -426,5 +431,9 @@ export class Settlement {
 
   getFood(): number {
     return this.food;
+  }
+  /** Deaths this year, by cause (starvation | cold | other). Reset at each year boundary. */
+  getDeathsByCause(): Readonly<{ starvation: number; cold: number; other: number }> {
+    return { ...this.deathsByCause };
   }
 }
