@@ -72,19 +72,22 @@ export function visibleTileRange(
   const hw = screenW / (2 * zoom);
   const hh = screenH / (2 * zoom);
   // Project all four viewport corners back to world space. screenToWorld floors,
-  // so take the bounding box of every corner (not just a diagonal pair) and pad by
-  // one tile: this keeps the range conservative, guaranteeing no tile whose screen
-  // diamond overlaps the viewport is culled, even with a fractional centre at high
-  // zoom.
+  // so take the bounding box of every corner (not just a diagonal pair) and pad:
+  // one tile covers the tile's screen diamond at elevation 0, and one extra tile
+  // row on either axis covers elevation lifting a tile up by up to TILE_HEIGHT (worldgen
+  // elevation is 0..1). screenToWorld derives tx from sy, so that vertical lift
+  // shifts both tx and ty, hence both axes are padded by 2. This keeps the range
+  // conservative, guaranteeing no tile whose screen diamond overlaps the
+  // viewport is culled, even with a fractional centre at high zoom.
   const corners = [
     screenToWorld(center.x - hw, center.y - hh),
     screenToWorld(center.x + hw, center.y - hh),
     screenToWorld(center.x - hw, center.y + hh),
     screenToWorld(center.x + hw, center.y + hh),
   ];
-  const minTx = Math.min(...corners.map((c) => c.tx)) - 1;
-  const maxTx = Math.max(...corners.map((c) => c.tx)) + 1;
-  const minTy = Math.min(...corners.map((c) => c.ty)) - 1;
-  const maxTy = Math.max(...corners.map((c) => c.ty)) + 1;
+  const minTx = Math.min(...corners.map((c) => c.tx)) - 2;
+  const maxTx = Math.max(...corners.map((c) => c.tx)) + 2;
+  const minTy = Math.min(...corners.map((c) => c.ty)) - 2;
+  const maxTy = Math.max(...corners.map((c) => c.ty)) + 2;
   return { minTx, maxTx, minTy, maxTy };
 }
