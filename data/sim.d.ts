@@ -94,6 +94,12 @@ export interface SimVillager {
   startingAgeMinYears: number;
   startingAgeMaxYears: number;
 }
+export interface SimPathfinding {
+  clusterSize: number;
+  budgetPerTick: number;
+  workingAgeYears: number;
+  terrainCost: Record<string, number>;
+};
 
 declare const simData: {
   calendar: SimCalendar;
@@ -138,5 +144,6 @@ declare const simData: {
   };
   needs: SimNeeds;
   villager: SimVillager;
+  pathfinding: SimPathfinding;
 };
 export default simData;
