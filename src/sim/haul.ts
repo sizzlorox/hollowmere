@@ -26,7 +26,7 @@ import { Entity, World } from './ecs.js';
 import { Position } from './position.js';
 import { Villager, type Item } from './villager.js';
 import { Stockpile } from './storage.js';
-import { itemType } from './items.js';
+import { itemType, ITEM_TYPES } from './items.js';
 
 /** Loose item stacks sitting on the ground at a tile (a haul source). */
 export class ItemPile {
@@ -152,6 +152,7 @@ export class HaulSystem {
     for (const [jobEntity, job] of world.query(HaulJob)) {
       if (job.state !== 'assigned') continue;
       if (job.assignedVillager !== null) continue;
+      if (!ITEM_TYPES.has(job.typeId)) continue; // unknown item type: cannot haul
 
       const villager = findIdleCarrier(world, job);
       if (!villager) continue;
@@ -176,8 +177,11 @@ export class HaulSystem {
         const sourcePos = world.getComponent(job.sourceEntity, Position);
         if (!sourcePos) continue;
         if (villagerPos.equals(sourcePos)) {
+          const pickedBefore = job.pickedUp;
           loadIntoVillager(world, villagerComp, job);
-          job.state = 'carrying';
+          // Only leave 'assigned' when the villager actually picked something up;
+          // an empty source must not complete the haul with nothing delivered.
+          job.state = job.pickedUp > pickedBefore ? 'carrying' : 'assigned';
         } else {
           stepTowards(villagerPos, sourcePos);
         }

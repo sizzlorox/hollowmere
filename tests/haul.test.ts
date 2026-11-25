@@ -246,3 +246,63 @@ describe('storage: spoilage applies while stored, slowed by cold storage', () =>
     expect(s.stacks.get('firewood')!.quantity).toBe(500);
   });
 });
+
+describe('haul: unknown item types do not halt hauling', () => {
+  it('skips a job whose typeId is not in the item registry instead of throwing', () => {
+    const world = makeWorld();
+    const villager = addVillager(world, 0, 0);
+    const source = addSourcePile(world, 0, 0, 'bread', 10);
+    const dest = addStockpile(world, 2, 0, 'storehouse', 3000);
+    const job = addHaulJob(world, source, dest, 'nope', 5); // 'nope' is not in sim.json
+    const system = new HaulSystem();
+
+    expect(() => tickBoth(world, system, 10)).not.toThrow();
+    // No villager can haul an unknown type: the job stays assigned, nothing moves.
+    expect(world.getComponent(job, HaulJob)!).toMatchObject({
+      state: 'assigned',
+      pickedUp: 0,
+      assignedVillager: null,
+    });
+    expect(inventoryOf(world, villager)).toEqual([]);
+    expect(world.getComponent(source, ItemPile)!.quantityOf('bread')).toBe(10);
+  });
+});
+
+describe('storage: unknown stack types do not halt spoilage', () => {
+  it('skips stacks whose typeId is not in the item registry instead of throwing', () => {
+    const world = makeWorld();
+    const stock = addStockpile(world, 0, 0, 'storehouse', 3000);
+    const s = world.getComponent(stock, Stockpile)!;
+    s.stacks.set('bread', { quantity: 100, spoilageTicks: 0 });
+    s.stacks.set('nope', { quantity: 100, spoilageTicks: 0 }); // 'nope' is not in sim.json
+
+    const system = new StorageSystem();
+    expect(() => {
+      for (let i = 0; i < 10 * TICKS_PER_DAY; i++) system.tick(world, SEASON_SUMMER);
+    }).not.toThrow();
+    // The known stack still spoils; the unknown stack is left untouched.
+    expect(s.stacks.get('bread')!.quantity).toBeLessThan(100);
+    expect(s.stacks.get('nope')!.quantity).toBe(100);
+  });
+});
+
+describe('haul: a job against an empty source is not completed', () => {
+  it('does not transition to delivered when nothing was picked up', () => {
+    const world = makeWorld();
+    const villager = addVillager(world, 0, 0);
+    const source = addSourcePile(world, 0, 0, 'bread', 0); // empty pile
+    const dest = addStockpile(world, 2, 0, 'storehouse', 3000);
+    const job = addHaulJob(world, source, dest, 'bread', 5);
+    const system = new HaulSystem();
+
+    tickBoth(world, system, 20);
+
+    const j = world.getComponent(job, HaulJob)!;
+    expect(j.state).not.toBe('delivered');
+    expect(j.pickedUp).toBe(0);
+    expect(world.getComponent(dest, Stockpile)!.stacks.get('bread')?.quantity ?? 0).toBe(0);
+    expect(world.getComponent(source, ItemPile)!.quantityOf('bread')).toBe(0);
+    // The villager waits at the source instead of falsely completing the haul.
+    expect(world.getComponent(villager, Position)!).toMatchObject({ x: 0, y: 0 });
+  });
+});
