@@ -345,4 +345,21 @@ describe('save/load: rejects invalid restored state (edge cases & invalid input)
     await expect(load(payload)).rejects.toThrow(RangeError);
     expect(JSON.stringify(getState())).toBe(before);
   });
+  it('setState rejects invalid disasters state without mutating the economy (atomic restore)', () => {
+    const s = new Settlement(3);
+    for (let t = 0; t < 200; t++) {
+      s.tick();
+    }
+    const base = s.getState();
+    // A valid-but-different economy state paired with invalid disasters state:
+    // the economy mutation must not survive a rejected restore.
+    const mutatedEconomy = { ...base.economy, forestLogsKg: base.economy.forestLogsKg + 100 };
+    const badDisasters = { ...base.disasters, burning: [[999999, 1] as [number, number]] }; // 12x12 grid = 144 tiles
+    expect(() =>
+      s.setState({ ...base, economy: mutatedEconomy, disasters: badDisasters }),
+    ).toThrow(RangeError);
+    // Atomic: the economy must be untouched by a rejected restore.
+    expect(s.getState().economy.forestLogsKg).toBe(base.economy.forestLogsKg);
+    expect(s.getState().economy).toEqual(base.economy);
+  });
 });

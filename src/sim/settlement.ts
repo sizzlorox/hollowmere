@@ -749,6 +749,16 @@ export class Settlement {
         `settlement.setState: genealogy has ${genealogy.getLiving().length} living villagers but population is ${population}`,
       );
     }
+    // Restore the disasters state before the economy so a rejected disasters
+    // restore (e.g. an out-of-bounds burning index) leaves the economy — and
+    // the rest of the world — untouched. Reads and validation happen before
+    // any mutation.
+    const disastersValue = readStateField(state, 'disasters');
+    if (typeof disastersValue !== 'object' || disastersValue === null) {
+      throw new RangeError('settlement.setState: disasters state is unreadable');
+    }
+    this.disasters.setState(disastersValue as Parameters<Disasters['setState']>[0]);
+
     // Restore the economy (stocks, buildings, fields, pastures, RNG) before
     // mutating the settlement, so a rejected restore leaves it untouched.
     let economyState: EconomyState | undefined;
@@ -760,12 +770,6 @@ export class Settlement {
     if (economyState !== undefined) {
       this.economy.setState(economyState);
     }
-
-    const disastersValue = readStateField(state, 'disasters');
-    if (typeof disastersValue !== 'object' || disastersValue === null) {
-      throw new RangeError('settlement.setState: disasters state is unreadable');
-    }
-    this.disasters.setState(disastersValue as Parameters<Disasters['setState']>[0]);
 
     this.rng.setState(readStateField(state, 'rng') as [number, number, number, number]);
     this.clock.ticks = ticks;
