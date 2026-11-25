@@ -715,10 +715,10 @@ export class Ecology {
     }
 
     // Validate rng state before any mutation so a rejected setState leaves the
-    // ecology completely unmodified (atomic apply). rng.setState below is then
-    // guaranteed not to throw.
-    const probe = new Xoshiro128StarStar(0);
-    probe.setState(state.rng as [number, number, number, number]);
+    // ecology completely unmodified (atomic apply). The input is validated
+    // exactly once and the validated words are reused for the assignment, so a
+    // (potentially hostile) state vector is never re-read after mutation begins.
+    const rngWords = Xoshiro128StarStar.validateState(state.rng as [number, number, number, number]);
 
     // Apply atomically: every field validated above, then mutate.
     this.dayOfYear = dayOfYear;
@@ -727,7 +727,7 @@ export class Ecology {
     this.animalPop = animalPop;
     this.fishStock = fishStock;
     this.waterTileIndices = waterTileIndices;
-    this.rng.setState(state.rng as [number, number, number, number]);
+    this.rng.setState(rngWords);
     this.records.length = 0;
     this.records.push(...records);
     this.treeBirths = 0;

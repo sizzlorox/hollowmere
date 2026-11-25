@@ -212,5 +212,25 @@ describe('ecology.setState: rejects invalid state', () => {
       // A rejected setState must not leave partial mutations behind.
       expect(eco.getState()).toEqual(base);
     }
+
+  });
+
+  it('validates the rng exactly once: a valid hostile input applies atomically', () => {
+    const eco = advancedEcology();
+    const base = eco.getState();
+    const nextDay = (base.dayOfYear + 100) % 360;
+    let reads = 0;
+    // A valid four-word state that throws if read more than (length + four
+    // elements) times: the probe reads exactly five times and passes. Any
+    // re-read after mutation begins would break the atomic-apply contract.
+    const hostileRng = new Proxy([1, 2, 3, 4] as [number, number, number, number], {
+      get(_target, prop) {
+        if (++reads > 5) throw new RangeError('hostile rng: unreadable on re-read');
+        return Reflect.get(_target, prop);
+      },
+    });
+    const state = { ...base, rng: hostileRng, dayOfYear: nextDay } as unknown as EcologyState;
+    expect(() => eco.setState(state)).not.toThrow();
+    expect(eco.getState()).toEqual({ ...base, rng: [1, 2, 3, 4], dayOfYear: nextDay });
   });
 });

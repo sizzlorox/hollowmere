@@ -104,7 +104,7 @@ export class Xoshiro128StarStar {
    * RangeError instead of escaping as a raw Error. Returns a fresh array so the
    * caller assigns from validated values, never re-reading the hostile input.
    */
-  private static validateState(
+  public static validateState(
     state: [number, number, number, number],
   ): [number, number, number, number] {
     let length: number;
