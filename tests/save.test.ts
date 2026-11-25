@@ -49,6 +49,15 @@ describe('save/load: versioned JSON + gzip', () => {
       /unsupported save schema version/,
     );
   });
+  it('rejects an old pre-M3 save (schema version 2, state without farms/houses)', async () => {
+    runWorld(7, 100);
+    const state = getState();
+    // Strip the fields the M3 rework added to the serialised state.
+    const { farms, houses, ...oldState } = state;
+    const file = { version: 2, state: oldState };
+    const bytes = gzipSync(Buffer.from(JSON.stringify(file), 'utf8'));
+    await expect(load(bytes)).rejects.toThrow(/unsupported save schema version/);
+  });
 
   it('rejects a corrupted gzip payload', async () => {
     runWorld(7, 100);

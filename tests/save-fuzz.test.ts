@@ -17,7 +17,7 @@ function validSaveBytes(): Uint8Array {
   const state = getState();
   return new Uint8Array(
     gzipSync(Buffer.from(JSON.stringify({
-      version: 2,
+      version: 3,
       state,
       climate: {
         dayOfYear: 0,
@@ -48,7 +48,7 @@ function invalidSave(mutate: (state: WorldState) => void): Uint8Array {
   mutate(base);
   return new Uint8Array(
     gzipSync(Buffer.from(JSON.stringify({
-      version: 2,
+      version: 3,
       state: base,
       climate: {
         dayOfYear: 0,
@@ -263,7 +263,7 @@ describe('save/load: rejects invalid restored state (edge cases & invalid input)
     state.rng = [0, 0, 0, 0];
     const payload = new Uint8Array(
       gzipSync(Buffer.from(JSON.stringify({
-        version: 2,
+        version: 3,
         state,
         climate: {
           dayOfYear: 0,

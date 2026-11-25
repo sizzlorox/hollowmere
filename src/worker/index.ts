@@ -163,7 +163,7 @@ export function getState(): WorldState & { world: { seed: number; width: number;
  * by load() so a future migration path can be added without silently corrupting
  * a world.
  */
-export const SAVE_SCHEMA_VERSION = 2;
+export const SAVE_SCHEMA_VERSION = 3;
 
 /** Read a ReadableStream<Uint8Array> to a byte array. */
 async function streamToBytes(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
