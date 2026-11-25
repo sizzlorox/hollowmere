@@ -66,6 +66,16 @@ interface SettlementTuning {
 }
 
 const tuning = simData.settlement as unknown as SettlementTuning;
+/** Stringify a value for an error message. If the value's own `toString()`
+ * throws, the validation failure is still reported as a RangeError instead of
+ * escaping as a raw Error. */
+function safeString(value: unknown): string {
+  try {
+    return String(value);
+  } catch {
+    return `<${typeof value}>`;
+  }
+}
 
 export class Settlement {
   private readonly clock: GameClock;
@@ -228,7 +238,7 @@ export class Settlement {
     const ticks = state.tickCount;
     if (!Number.isFinite(ticks) || ticks < 0 || Math.floor(ticks) !== ticks) {
       throw new RangeError(
-        `settlement.setState: tickCount must be a non-negative integer, got ${ticks}`,
+        `settlement.setState: tickCount must be a non-negative integer, got ${safeString(ticks)}`,
       );
     }
 
@@ -239,14 +249,14 @@ export class Settlement {
       Math.floor(population) !== population
     ) {
       throw new RangeError(
-        `settlement.setState: population must be a non-negative integer, got ${population}`,
+        `settlement.setState: population must be a non-negative integer, got ${safeString(population)}`,
       );
     }
 
     const food = state.food;
     if (!Number.isFinite(food) || food < 0) {
       throw new RangeError(
-        `settlement.setState: food must be non-negative and finite, got ${food}`,
+        `settlement.setState: food must be non-negative and finite, got ${safeString(food)}`,
       );
     }
 
@@ -257,7 +267,7 @@ export class Settlement {
       Math.floor(birthsThisYear) !== birthsThisYear
     ) {
       throw new RangeError(
-        `settlement.setState: birthsThisYear must be a non-negative integer, got ${birthsThisYear}`,
+        `settlement.setState: birthsThisYear must be a non-negative integer, got ${safeString(birthsThisYear)}`,
       );
     }
 
@@ -268,7 +278,7 @@ export class Settlement {
       Math.floor(deathsThisYear) !== deathsThisYear
     ) {
       throw new RangeError(
-        `settlement.setState: deathsThisYear must be a non-negative integer, got ${deathsThisYear}`,
+        `settlement.setState: deathsThisYear must be a non-negative integer, got ${safeString(deathsThisYear)}`,
       );
     }
 
@@ -279,7 +289,7 @@ export class Settlement {
       Math.floor(completedYears) !== completedYears
     ) {
       throw new RangeError(
-        `settlement.setState: completedYears must be a non-negative integer, got ${completedYears}`,
+        `settlement.setState: completedYears must be a non-negative integer, got ${safeString(completedYears)}`,
       );
     }
 
@@ -290,7 +300,7 @@ export class Settlement {
       lastHarvestYear < -1
     ) {
       throw new RangeError(
-        `settlement.setState: lastHarvestYear must be an integer >= -1, got ${lastHarvestYear}`,
+        `settlement.setState: lastHarvestYear must be an integer >= -1, got ${safeString(lastHarvestYear)}`,
       );
     }
 

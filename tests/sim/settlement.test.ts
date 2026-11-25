@@ -1,4 +1,4 @@
-import type { SettlementSnapshot } from '../../src/sim/settlement.js';
+import type { SettlementSnapshot, WorldState } from '../../src/sim/settlement.js';
 import { describe, it, expect } from 'vitest';
 import { Settlement } from '../../src/sim/settlement.js';
 import { TICKS_PER_YEAR } from '../../src/sim/config.js';
@@ -87,4 +87,41 @@ describe('settlement: invalid seed rejection (edge cases & invalid input)', () =
     expect(() => new Settlement(42)).not.toThrow();
     expect(new Settlement(0)).toBeInstanceOf(Settlement);
   });
+describe('settlement.setState: invalid restored state (edge cases & invalid input)', () => {
+  function baseState(): WorldState {
+    const s = new Settlement(3);
+    for (let t = 0; t < 60; t++) {
+      s.tick();
+    }
+    return s.getState();
+  }
+
+  it('throws RangeError (not Error) when an invalid field\'s string coercion throws', () => {
+    const settlement = new Settlement(3);
+    const state = baseState();
+    const bad = { toString: () => {
+      throw new Error('field toString throws');
+    } } as unknown as number;
+    // Every validation message interpolates the invalid field, so a throwing
+    // toString() must not escape as a raw Error instead of RangeError.
+    expect(() => settlement.setState({ ...state, tickCount: bad })).toThrow(RangeError);
+    expect(() => settlement.setState({ ...state, population: bad })).toThrow(RangeError);
+    expect(() => settlement.setState({ ...state, food: bad })).toThrow(RangeError);
+    expect(() => settlement.setState({ ...state, birthsThisYear: bad })).toThrow(RangeError);
+    expect(() => settlement.setState({ ...state, deathsThisYear: bad })).toThrow(RangeError);
+    expect(() => settlement.setState({ ...state, completedYears: bad })).toThrow(RangeError);
+    expect(() => settlement.setState({ ...state, lastHarvestYear: bad })).toThrow(RangeError);
+  });
+
+  it('leaves the settlement unmodified after a rejected setState', () => {
+    const settlement = new Settlement(3);
+    const bad = { toString: () => {
+      throw new Error('field toString throws');
+    } } as unknown as number;
+    expect(() => settlement.setState({ ...settlement.getState(), tickCount: bad })).toThrow(RangeError);
+    expect(settlement.getTickCount()).toBe(0);
+    expect(settlement.getPopulation()).toBe(8);
+    expect(settlement.getFood()).toBe(1000);
+  });
+});
 });
