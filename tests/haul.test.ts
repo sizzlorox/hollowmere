@@ -429,3 +429,30 @@ describe('storage: unknown stacks must not crash hauling into a stockpile', () =
     expect(world.getComponent(villager, Hauling)!.jobEntity).toBeNull();
   });
 });
+describe('haul and storage wired together each tick', () => {
+  it('a villager hauls bread into a storehouse, then the stored bread spoils each season', () => {
+    const world = makeWorld();
+    addVillager(world, 0, 0);
+    const source = addSourcePile(world, 0, 0, 'bread', 10); // 5 kg total
+    const dest = addStockpile(world, 3, 0, 'storehouse', 3000);
+    addHaulJob(world, source, dest, 'bread', 10);
+
+    const haul = new HaulSystem();
+    const storage = new StorageSystem();
+
+    // Villager starts at the source: loads on tick 1, then walks (0,0)->(3,0)
+    // and unloads once it reaches the destination.
+    for (let i = 0; i < 5; i++) haul.tick(world);
+
+    const stock = world.getComponent(dest, Stockpile)!;
+    expect(stock.stacks.get('bread')?.quantity).toBe(10);
+    expect(world.getComponent(source, ItemPile)!.quantityOf('bread')).toBe(0);
+
+    // Storage: bread spoils in a storehouse over a summer.
+    const before = stock.stacks.get('bread')!.quantity;
+    for (let i = 0; i < 10 * TICKS_PER_DAY; i++) storage.tick(world, SEASON_SUMMER);
+    const after = stock.stacks.get('bread')!.quantity;
+    expect(after).toBeLessThan(before);
+    expect(after).toBeGreaterThan(0);
+  });
+});
