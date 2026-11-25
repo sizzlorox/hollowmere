@@ -319,7 +319,7 @@ export class Renderer {
         texture = this.art.textureSync(gameId);
         const entry = this.art.entry(gameId);
         const action = e.action || undefined;
-        if (action && entry?.frameData.animations[action]) {
+        if (action && entry?.frameData.animations?.[action]) {
           const resolved = animationFrame(entry!.frameData, action, e.direction, this.renderTime);
           if (resolved) {
             frame = resolved.rect;

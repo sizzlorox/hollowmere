@@ -93,7 +93,7 @@ export function animationFrame(
   direction = 0,
   elapsedMs = 0,
 ): { rect: PIXI.Rectangle | null; frameIndex: number } | null {
-  const def = fd.animations[action];
+  const def = fd.animations?.[action];
   if (!def) return null;
   const framesPerDir = Math.max(1, def.framesPerDirection);
   const frameIndex = Math.floor((elapsedMs / 1000) * def.fps) % framesPerDir;
@@ -176,7 +176,7 @@ export class ArtManifest {
     let frame: PIXI.Rectangle | null = null;
     let frameIndex = 0;
 
-    if (req.action && entry.frameData.animations[req.action]) {
+    if (req.action && entry.frameData.animations?.[req.action]) {
       const resolved = animationFrame(entry.frameData, req.action, req.direction ?? 0, req.elapsedMs ?? 0);
       if (resolved) {
         frame = resolved.rect;
