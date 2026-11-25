@@ -59,7 +59,10 @@ export class ItemPile {
     return this.stacks.get(typeId)?.quantity ?? 0;
   }
 
-  /** Remove up to `quantity` of `typeId`; returns the amount actually taken. */
+  /** ItemPiles have no capacity limit. */
+  freeCapacityKg(): number {
+    return Infinity;
+  }
   take(typeId: string, quantity: number): number {
     const stack = this.stacks.get(typeId);
     if (!stack || quantity <= 0) return 0;
@@ -68,6 +71,7 @@ export class ItemPile {
     if (stack.quantity <= 0) this.stacks.delete(typeId);
     return taken;
   }
+
 }
 
 /** One haul job: move `quantity` of `typeId` from source to destination. */
@@ -182,11 +186,10 @@ export class HaulSystem {
         const sourcePos = world.getComponent(job.sourceEntity, Position);
         if (!sourcePos) continue;
         if (villagerPos.equals(sourcePos)) {
-          const pickedBefore = job.pickedUp;
-          loadIntoVillager(world, villagerComp, job);
+          const pickedUp = loadIntoVillager(world, villagerComp, job);
           // Only leave 'assigned' when the villager actually picked something up;
           // an empty source must not complete the haul with nothing delivered.
-          job.state = job.pickedUp > pickedBefore ? 'carrying' : 'assigned';
+          job.state = pickedUp ? 'carrying' : 'assigned';
         } else {
           stepTowards(villagerPos, sourcePos);
         }
@@ -243,41 +246,59 @@ function findIdleCarrier(world: World, job: HaulJob): Entity | null {
   return best;
 }
 
-/** Load items from the source pile into the villager's inventory. */
+/** Load items from the source (a Stockpile or an ItemPile) into the villager's
+ *  inventory. Returns true when something was picked up. */
 function loadIntoVillager(
   world: World,
   villagerComp: Villager,
   job: HaulJob,
-): void {
-  const pile = world.getComponent(job.sourceEntity, ItemPile);
-  if (!pile) return;
+): boolean {
+  const stockpile = world.getComponent(job.sourceEntity, Stockpile);
+  const pile = stockpile ? undefined : world.getComponent(job.sourceEntity, ItemPile);
+  const holder = stockpile ?? pile;
+  if (!holder) return false;
+
+  const available = holder.stacks.get(job.typeId)?.quantity ?? 0;
+  const toTake = Math.min(job.remaining(), available);
+  if (toTake <= 0) return false;
 
   const type = itemType(job.typeId);
-  const available = pile.quantityOf(job.typeId);
-  const toTake = Math.min(job.remaining(), available);
-  if (toTake <= 0) return;
-
   const weight = type.weightKg * toTake;
-  if (villagerComp.weightLimitKg - villagerComp.carriedWeightKg() < weight) return;
+  if (villagerComp.weightLimitKg - villagerComp.carriedWeightKg() < weight) return false;
 
-  pile.take(job.typeId, toTake); // removed from source: unavailable in transit
+  const stack = holder.stacks.get(job.typeId)!;
+  stack.quantity -= toTake; // removed from source: unavailable in transit
+  if (stack.quantity <= 0) holder.stacks.delete(job.typeId);
   villagerComp.inventory.push({ type: job.typeId, quantity: toTake, weightKg: weight });
   job.pickedUp += toTake;
+  return true;
 }
 
-/** Unload carried items into the destination stockpile if it has capacity.
+/** A storage destination a villager can unload into: a Stockpile (capacity
+ * limited) or an ItemPile (unlimited, e.g. a construction site pile). Both
+ * expose `.stacks` keyed by item type. */
+export interface UnloadHolder {
+  /** typeId -> { quantity, spoilageTicks }. */
+  readonly stacks: Map<string, { quantity: number; spoilageTicks: number }>;
+  /** Free kilograms of capacity, or Infinity when unlimited. */
+  readonly freeCapacityKg: () => number;
+}
+
+/** Unload carried items into the destination holder if it has capacity.
  *
  * Returns true when the unload actually happened. The caller only promotes a
  * job to `delivered` on success; a blocked unload keeps the job `carrying`
  * so the villager retries once space frees up.
  */
-function unloadIntoStockpile(
+function unloadIntoHolder(
   world: World,
   villagerComp: Villager,
   job: HaulJob,
 ): boolean {
   const stockpile = world.getComponent(job.destEntity, Stockpile);
-  if (!stockpile) return false;
+  const pile = stockpile ? undefined : world.getComponent(job.destEntity, ItemPile);
+  const holder: UnloadHolder | undefined = stockpile ?? pile;
+  if (!holder) return false;
 
   // Consolidate everything the villager is carrying of this job's type.
   let carriedQty = 0;
@@ -293,14 +314,22 @@ function unloadIntoStockpile(
   }
   if (carriedQty <= 0) return false;
 
-  if (stockpile.freeCapacityKg() < carriedWeight) return false; // no room: keep carrying
+  if (holder.freeCapacityKg() < carriedWeight) return false; // no room: keep carrying
 
-  const stack = stockpile.stacks.get(job.typeId);
+  const stack = holder.stacks.get(job.typeId);
   if (stack) {
     stack.quantity += carriedQty;
   } else {
-    stockpile.stacks.set(job.typeId, { quantity: carriedQty, spoilageTicks: 0 });
+    holder.stacks.set(job.typeId, { quantity: carriedQty, spoilageTicks: 0 });
   }
   villagerComp.inventory = remaining;
   return true;
+}
+
+function unloadIntoStockpile(
+  world: World,
+  villagerComp: Villager,
+  job: HaulJob,
+): boolean {
+  return unloadIntoHolder(world, villagerComp, job);
 }

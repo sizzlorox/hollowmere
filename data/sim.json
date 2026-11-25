@@ -121,7 +121,8 @@
     {"id":"plank","weightKg":1.5,"category":"material","spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"grain","weightKg":0.5,"category":"food","spoilagePerDay":[0.02,0.05,0.03,0.01],"coldStorageMultiplier":1,"calories":300,"edible":true},
     {"id":"bread","weightKg":0.5,"category":"food","spoilagePerDay":[0.10,0.25,0.15,0.05],"coldStorageMultiplier":0.4,"calories":250,"edible":true},
-    {"id":"driedFood","weightKg":0.3,"category":"food","spoilagePerDay":[0.01,0.02,0.015,0.005],"coldStorageMultiplier":0.5,"calories":200,"edible":true}
+    {"id":"driedFood","weightKg":0.3,"category":"food","spoilagePerDay":[0.01,0.02,0.015,0.005],"coldStorageMultiplier":0.5,"calories":200,"edible":true},
+    {"id":"stone","weightKg":5.0,"category":"material","spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false}
   ],
   "storage": {
     "stockpileYard": {"capacityKg":5000,"coldStorage":false},
@@ -135,5 +136,16 @@
     "foodShortfallRiskThreshold": 0.4,
     "housingOccupancyThreshold": 0.85,
     "safetyMarginMultiplier": 1.5
-  }
+  },
+  "buildings": [
+    {"id":"tent","category":"housing","materials":{"log":5},"labourTicks":60,"conditionDecayPerTick":0.001,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"woodenHouse","category":"housing","materials":{"log":20,"plank":10},"labourTicks":300,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
+    {"id":"stoneHouse","category":"housing","materials":{"stone":30,"plank":10},"labourTicks":600,"conditionDecayPerTick":0.0001,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
+    {"id":"stockpileYard","category":"storage","materials":{"log":10},"labourTicks":100,"conditionDecayPerTick":0.0005,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"storehouse","category":"storage","materials":{"log":20,"plank":10},"labourTicks":200,"conditionDecayPerTick":0.0002,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
+    {"id":"cellar","category":"storage","materials":{"stone":20,"plank":5},"labourTicks":250,"conditionDecayPerTick":0.0001,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
+    {"id":"woodcutter","category":"wood","materials":{"log":15},"labourTicks":150,"conditionDecayPerTick":0.0003,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"field","category":"food","materials":{},"labourTicks":40,"conditionDecayPerTick":0.0005,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"well","category":"care","materials":{"stone":10,"log":5},"labourTicks":80,"conditionDecayPerTick":0.0002,"footprint":[{"dx":0,"dy":0}]}
+  ]
 }
