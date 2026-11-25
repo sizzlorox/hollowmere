@@ -366,4 +366,72 @@ describe('disasters: event isolation and input validation', () => {
     // World is still safe to advance after a rejected restore.
     expect(() => d.advanceDay(baseInputs())).not.toThrow();
   });
+  it('setState rejects NaN and non-integer burning indices, leaving the world unchanged', () => {
+    const d = makeWorld();
+    d.ignite(30, 'hearth');
+    const beforeBurning = [...d.getState().burning].map(([i]) => i).sort();
+    const beforeBurnt = [...d.getState().burnt].sort();
+
+    for (const bad of [[NaN, 3], [3.5, 3], [-0.5, 3], [81, 3]] as [number, number][]) {
+      expect(() =>
+        d.setState({
+          rng: [1, 2, 3, 4],
+          burning: [bad],
+          burnt: [],
+          susceptible: 0,
+          infected: 0,
+          recovered: 0,
+          diseaseActive: false,
+          famineActive: false,
+          coldActive: false,
+        }),
+      ).toThrow();
+      expect([...d.getState().burning].map(([i]) => i).sort()).toEqual(beforeBurning);
+      expect([...d.getState().burnt].sort()).toEqual(beforeBurnt);
+    }
+    expect(() => d.advanceDay(baseInputs())).not.toThrow();
+  });
+  it('setState rejects NaN and non-finite burning days, leaving the world unchanged', () => {
+    const d = makeWorld();
+    d.ignite(30, 'hearth');
+    const beforeBurning = [...d.getState().burning].map(([i]) => i).sort();
+    const beforeBurnt = [...d.getState().burnt].sort();
+
+    for (const bad of [[3, NaN], [3, Infinity], [3, -Infinity]] as [number, number][]) {
+      expect(() =>
+        d.setState({
+          rng: [1, 2, 3, 4],
+          burning: [bad],
+          burnt: [],
+          susceptible: 0,
+          infected: 0,
+          recovered: 0,
+          diseaseActive: false,
+          famineActive: false,
+          coldActive: false,
+        }),
+      ).toThrow();
+      expect([...d.getState().burning].map(([i]) => i).sort()).toEqual(beforeBurning);
+      expect([...d.getState().burnt].sort()).toEqual(beforeBurnt);
+    }
+    expect(() => d.advanceDay(baseInputs())).not.toThrow();
+  });
+  it('setState does not leave NaN SIR compartments after restore', () => {
+    const d = makeWorld();
+    d.setState({
+      rng: [1, 2, 3, 4],
+      burning: [],
+      burnt: [],
+      susceptible: NaN,
+      infected: Infinity,
+      recovered: -Infinity,
+      diseaseActive: false,
+      famineActive: false,
+      coldActive: false,
+    });
+    const s = d.getState();
+    expect(s.susceptible).toBe(0);
+    expect(s.infected).toBe(1);
+    expect(s.recovered).toBe(0);
+  });
 });

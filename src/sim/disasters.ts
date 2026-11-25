@@ -455,15 +455,18 @@ export class Disasters {
       if (typeof index !== 'number' || typeof days !== 'number') {
         throw new RangeError('disasters.setState: burning entries must be [number, number]');
       }
-      if (index < 0 || index >= size) {
+      if (!Number.isInteger(index) || index < 0 || index >= size) {
         throw new RangeError(`disasters.setState: burning index ${index} out of bounds`);
+      }
+      if (!Number.isInteger(days) || days < 0) {
+        throw new RangeError(`disasters.setState: burning days ${days} must be a non-negative integer`);
       }
     }
     for (const index of state.burnt) {
       if (typeof index !== 'number') {
         throw new RangeError('disasters.setState: burnt entries must be numbers');
       }
-      if (index < 0 || index >= size) {
+      if (!Number.isInteger(index) || index < 0 || index >= size) {
         throw new RangeError(`disasters.setState: burnt index ${index} out of bounds`);
       }
     }
@@ -477,7 +480,10 @@ export class Disasters {
     for (const index of state.burnt) {
       this.burnt.add(index);
     }
-    const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
+    const clamp01 = (value: number): number => {
+      if (!Number.isFinite(value)) return value > 0 ? 1 : 0; // NaN → 0, ±Infinity → 0 or 1
+      return Math.min(1, Math.max(0, value));
+    };
     this.susceptible = clamp01(state.susceptible);
     this.infected = clamp01(state.infected);
     this.recovered = clamp01(state.recovered);
