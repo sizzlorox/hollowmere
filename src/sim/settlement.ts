@@ -87,6 +87,37 @@ function safeRecord(record: unknown): string {
     return safeString(record);
   }
 }
+/** Read one field of the restore state. A hostile state object whose accessor
+ * throws must still surface as RangeError (the documented validation contract),
+ * never a raw Error, and the world stays unmodified because every read happens
+ * before any mutation. */
+function readStateField(state: WorldState, key: string): unknown {
+  try {
+    return (state as unknown as Record<string, unknown>)[key];
+  } catch {
+    throw new RangeError(`settlement.setState: ${key} is unreadable`);
+  }
+}
+function readRecordField(record: SettlementRecord, key: string): unknown {
+  try {
+    return (record as unknown as Record<string, unknown>)[key];
+  } catch {
+    throw new RangeError(`settlement.setState: invalid record field ${key} is unreadable`);
+  }
+}
+/** Read one numeric field of the restore state. A hostile state object whose
+ * accessor throws, or whose field is not a number, is rejected as RangeError
+ * (the documented validation contract), never a raw Error, and the world stays
+ * unmodified because every read happens before any mutation. */
+function readNumberField(state: WorldState, key: string): number {
+  const value = readStateField(state, key);
+  if (typeof value !== 'number') {
+    throw new RangeError(
+      `settlement.setState: ${key} must be a number, got ${safeString(value)}`,
+    );
+  }
+  return value;
+}
 
 
 export class Settlement {
@@ -247,14 +278,14 @@ export class Settlement {
       throw new TypeError('settlement.setState: state must be an object');
     }
 
-    const ticks = state.tickCount;
+    const ticks = readNumberField(state, 'tickCount');
     if (!Number.isFinite(ticks) || ticks < 0 || Math.floor(ticks) !== ticks) {
       throw new RangeError(
         `settlement.setState: tickCount must be a non-negative integer, got ${safeString(ticks)}`,
       );
     }
 
-    const population = state.population;
+    const population = readNumberField(state, 'population');
     if (
       !Number.isFinite(population) ||
       population < 0 ||
@@ -265,14 +296,14 @@ export class Settlement {
       );
     }
 
-    const food = state.food;
+    const food = readNumberField(state, 'food');
     if (!Number.isFinite(food) || food < 0) {
       throw new RangeError(
         `settlement.setState: food must be non-negative and finite, got ${safeString(food)}`,
       );
     }
 
-    const birthsThisYear = state.birthsThisYear;
+    const birthsThisYear = readNumberField(state, 'birthsThisYear');
     if (
       !Number.isFinite(birthsThisYear) ||
       birthsThisYear < 0 ||
@@ -283,7 +314,7 @@ export class Settlement {
       );
     }
 
-    const deathsThisYear = state.deathsThisYear;
+    const deathsThisYear = readNumberField(state, 'deathsThisYear');
     if (
       !Number.isFinite(deathsThisYear) ||
       deathsThisYear < 0 ||
@@ -294,7 +325,7 @@ export class Settlement {
       );
     }
 
-    const completedYears = state.completedYears;
+    const completedYears = readNumberField(state, 'completedYears');
     if (
       !Number.isFinite(completedYears) ||
       completedYears < 0 ||
@@ -305,7 +336,7 @@ export class Settlement {
       );
     }
 
-    const lastHarvestYear = state.lastHarvestYear;
+    const lastHarvestYear = readNumberField(state, 'lastHarvestYear');
     if (
       !Number.isFinite(lastHarvestYear) ||
       Math.floor(lastHarvestYear) !== lastHarvestYear ||
@@ -316,44 +347,51 @@ export class Settlement {
       );
     }
 
-    if (!Array.isArray(state.records)) {
+    const recordsValue = readStateField(state, 'records');
+    if (!Array.isArray(recordsValue)) {
       throw new TypeError('settlement.setState: records must be an array');
     }
     const records: SettlementRecord[] = [];
-    for (const record of state.records) {
+    for (const record of recordsValue) {
+      if (typeof record !== 'object' || record === null) {
+        throw new RangeError(`settlement.setState: invalid record ${safeRecord(record)}`);
+      }
+      const year = readRecordField(record, 'year');
+      const population = readRecordField(record, 'population');
+      const births = readRecordField(record, 'births');
+      const deaths = readRecordField(record, 'deaths');
+      const food = readRecordField(record, 'food');
       if (
-        typeof record !== 'object' ||
-        record === null ||
-        typeof record.year !== 'number' ||
-        !Number.isFinite(record.year) ||
-        Math.floor(record.year) !== record.year ||
-        record.year < 0 ||
-        typeof record.population !== 'number' ||
-        !Number.isFinite(record.population) ||
-        Math.floor(record.population) !== record.population ||
-        record.population < 0 ||
-        typeof record.births !== 'number' ||
-        !Number.isFinite(record.births) ||
-        Math.floor(record.births) !== record.births ||
-        record.births < 0 ||
-        typeof record.deaths !== 'number' ||
-        !Number.isFinite(record.deaths) ||
-        Math.floor(record.deaths) !== record.deaths ||
-        record.deaths < 0 ||
-        typeof record.food !== 'number' ||
-        !Number.isFinite(record.food) ||
-        record.food < 0
+        typeof year !== 'number' ||
+        !Number.isFinite(year) ||
+        Math.floor(year) !== year ||
+        year < 0 ||
+        typeof population !== 'number' ||
+        !Number.isFinite(population) ||
+        Math.floor(population) !== population ||
+        population < 0 ||
+        typeof births !== 'number' ||
+        !Number.isFinite(births) ||
+        Math.floor(births) !== births ||
+        births < 0 ||
+        typeof deaths !== 'number' ||
+        !Number.isFinite(deaths) ||
+        Math.floor(deaths) !== deaths ||
+        deaths < 0 ||
+        typeof food !== 'number' ||
+        !Number.isFinite(food) ||
+        food < 0
       ) {
         throw new RangeError(
         `settlement.setState: invalid record ${safeRecord(record)}`,
         );
       }
-      records.push({ ...record });
+      records.push({ year, population, births, deaths, food });
     }
 
     // Every field validated above; apply the restore atomically so a rejected
     // load() can never leave the world partially mutated.
-    this.rng.setState(state.rng);
+    this.rng.setState(readStateField(state, 'rng') as [number, number, number, number]);
     this.clock.ticks = ticks;
     this.population = population;
     this.food = food;

@@ -152,5 +152,54 @@ describe('settlement.setState: invalid restored state (edge cases & invalid inpu
     expect(settlement.getTickCount()).toBe(0);
     expect(settlement.getPopulation()).toBe(8);
   });
+  it('throws RangeError when the restored state or a record has throwing accessors', () => {
+    const settlement = new Settlement(3);
+    const base = settlement.getState();
+
+    // A hostile state object whose field accessor throws must still be rejected
+    // with RangeError (the documented validation contract), never a raw Error,
+    // and the settlement must stay unmodified.
+    const stateFields = [
+      'tickCount',
+      'population',
+      'food',
+      'birthsThisYear',
+      'deathsThisYear',
+      'completedYears',
+      'lastHarvestYear',
+      'records',
+      'rng',
+    ] as const;
+    for (const field of stateFields) {
+      const hostile = { ...base };
+      Object.defineProperty(hostile, field, {
+        enumerable: true,
+        get() {
+          throw new Error(`state ${String(field)} accessor throws`);
+        },
+      });
+      expect(() => settlement.setState(hostile)).toThrow(RangeError);
+    }
+    expect(settlement.getTickCount()).toBe(0);
+    expect(settlement.getPopulation()).toBe(8);
+
+    // A record whose validated-field accessor throws is likewise rejected with
+    // RangeError, and no partial restore is applied.
+    const recordFields = ['year', 'population', 'births', 'deaths', 'food'] as const;
+    for (const field of recordFields) {
+      const record = { year: 1, population: 0, births: 0, deaths: 0, food: 0 };
+      Object.defineProperty(record, field, {
+        enumerable: true,
+        get() {
+          throw new Error(`record ${String(field)} accessor throws`);
+        },
+      });
+      expect(() =>
+        settlement.setState({ ...base, records: [record] as WorldState['records'] }),
+      ).toThrow(RangeError);
+    }
+    expect(settlement.getTickCount()).toBe(0);
+    expect(settlement.getPopulation()).toBe(8);
+  });
 });
 });
