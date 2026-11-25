@@ -52,6 +52,10 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   worldSeed = resolvedSeed;
   council = new Council(resolvedSeed);
   lastCouncilMonth = null;
+  // A new world starts with a clean disaster log: old events must not leak
+  // into the new world's chronicle.
+  disasterEventLog = [];
+  climate.advanceDay();
   // Initialise day 0 before the first tick so climate/ecology report the
   // starting day's weather and ecology state.
   climate.advanceDay();

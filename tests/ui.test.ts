@@ -190,6 +190,15 @@ describe('Observer UI: debug menu', () => {
     const disasters = ui.chronicleEntries().filter((e) => e.type === 'disaster');
     expect(disasters.length).toBeGreaterThan(0);
   });
+  it('new world clears disaster events from the previous world', () => {
+    runYears(42, 1);
+    const ui = new ObserverUI(bindings());
+    ui.debugTriggerFire();
+    expect(ui.chronicleEntries().filter((e) => e.type === 'disaster').length).toBeGreaterThan(0);
+    ui.newWorld(7);
+    expect(ui.tickCount()).toBe(0);
+    expect(ui.chronicleEntries().filter((e) => e.type === 'disaster')).toEqual([]);
+  });
 });
 
 describe('Observer UI: save/load', () => {
