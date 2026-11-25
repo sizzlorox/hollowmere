@@ -67,8 +67,11 @@ export interface WorldState {
   lastHarvestYear: number;
   records: SettlementRecord[];
   rng: [number, number, number, number];
+  /** Dedicated weather stream for disaster inputs (temperature, precipitation,
+   *  wind, cold snaps). Must be restored on load or a saved town's weather
+   *  diverges from a continuous run. */
+  weatherRng: [number, number, number, number];
   genealogy: unknown[];
-  /** The town economy: stocks, buildings, fields, pastures and RNG. */
   economy: EconomyState;
   /** Disaster system state (fire, disease, famine, cold, storms, wildlife). */
   disasters: {
@@ -665,6 +668,7 @@ export class Settlement {
       lastHarvestYear: this.state.lastHarvestYear,
       records: [...this.state.records],
       rng: this.rng.getState(),
+      weatherRng: this.weatherRng.getState(),
       genealogy: this.genealogy.getState(),
       economy: this.economy.getState(),
       disasters: this.disasters.getState(),
@@ -895,6 +899,7 @@ export class Settlement {
     }
 
     this.rng.setState(readStateField(state, 'rng') as [number, number, number, number]);
+    this.weatherRng.setState(readStateField(state, 'weatherRng') as [number, number, number, number]);
     this.clock.ticks = ticks;
     // The day block (ageing + daily food consumption) ran at the first tick of
     // the current day, so at end of tick T that day is already processed.
