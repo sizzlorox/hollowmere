@@ -172,6 +172,13 @@ export class ObserverUI {
 
   /** Advance the sim `steps` times at the current speed multiplier. */
   step(steps = 1): void {
+    if (
+      !Number.isFinite(steps) ||
+      !Number.isInteger(steps) ||
+      steps < 0
+    ) {
+      throw new RangeError(`observer: invalid step count ${steps}`);
+    }
     const n = steps * this.speed;
     for (let i = 0; i < n; i++) {
       this.sim.tick();

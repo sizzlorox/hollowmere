@@ -222,3 +222,41 @@ describe('Observer UI: save/load', () => {
     expect(DEFAULT_SEED).toBe(42);
   });
 });
+describe('Observer UI: controls — edge cases and invalid input', () => {
+  it('rejects a non-finite step count instead of looping forever', () => {
+    const ui = new ObserverUI(bindings());
+    expect(() => ui.step(Infinity)).toThrow(RangeError);
+    expect(() => ui.step(-Infinity)).toThrow(RangeError);
+    expect(() => ui.step(NaN)).toThrow(RangeError);
+  });
+
+  it('rejects negative and fractional step counts', () => {
+    const ui = new ObserverUI(bindings());
+    expect(() => ui.step(-1)).toThrow(RangeError);
+    expect(() => ui.step(-0.5)).toThrow(RangeError);
+    expect(() => ui.step(2.5)).toThrow(RangeError);
+  });
+
+  it('advances steps × speed ticks for valid step counts', () => {
+    init(42);
+    const ui = new ObserverUI(bindings());
+    const before = ui.tickCount();
+    ui.step(2);
+    expect(ui.tickCount()).toBe(before + 2);
+    ui.setSpeed(10);
+    ui.step(3);
+    expect(ui.tickCount()).toBe(before + 2 + 30);
+    ui.setSpeed(0); // paused: even a large step count advances nothing
+    ui.step(100);
+    expect(ui.tickCount()).toBe(before + 32);
+  });
+
+  it('step(0) is a no-op at any speed', () => {
+    init(42);
+    const ui = new ObserverUI(bindings());
+    ui.setSpeed(100);
+    const before = ui.tickCount();
+    ui.step(0);
+    expect(ui.tickCount()).toBe(before);
+  });
+});
