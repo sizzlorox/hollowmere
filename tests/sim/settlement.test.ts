@@ -2,7 +2,8 @@ import type { SettlementSnapshot, WorldState } from '../../src/sim/settlement.js
 import { describe, it, expect } from 'vitest';
 import { Settlement } from '../../src/sim/settlement.js';
 import { runBalance } from '../../src/sim/balance.js';
-import { TICKS_PER_YEAR } from '../../src/sim/config.js';
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
+import { genealogyAnalysis, type VillagerRecord } from '../../src/sim/genealogy.js';
 
 function runYears(seed: number, years: number): SettlementSnapshot {
   const s = new Settlement(seed);
@@ -325,5 +326,129 @@ describe('balance: M3 report fields', () => {
     const a = runBalance({ seeds: [0, 1, 2], years: 2 });
     const b = runBalance({ seeds: [0, 1, 2], years: 2 });
     expect(a).toEqual(b);
+  });
+});
+describe('settlement.setState: invalid genealogy payloads (restored via load())', () => {
+  function baseState(): WorldState {
+    const s = new Settlement(3);
+    for (let t = 0; t < 60; t++) {
+      s.tick();
+    }
+    return s.getState();
+  }
+
+  it('rejects dangling mother/father/spouse/child references and non-integer references', () => {
+    const settlement = new Settlement(3);
+    const base = baseState();
+    const genealogy = [...(base.genealogy as unknown[])] as Record<string, unknown>[];
+    const target = genealogy[0] as Record<string, unknown>;
+    const cases: Record<string, unknown>[] = [
+      { ...target, spouse: 999999 },
+      { ...target, mother: 999999 },
+      { ...target, father: 999999 },
+      { ...target, children: [...(target.children as number[]), 999999] },
+      { ...target, spouse: 1.5 },
+    ];
+    for (const mutated of cases) {
+      const payload = genealogy.map((g) => (g === target ? mutated : g));
+      expect(() =>
+        settlement.setState({ ...base, genealogy: payload as unknown[] }),
+      ).toThrow(RangeError);
+    }
+    // A rejected restore leaves the settlement unmodified.
+    expect(settlement.getTickCount()).toBe(0);
+    expect(settlement.getPopulation()).toBe(8);
+  });
+
+  it('rejects duplicate villager ids in the genealogy payload', () => {
+    const settlement = new Settlement(3);
+    const base = baseState();
+    const genealogy = [...(base.genealogy as unknown[])] as Record<string, unknown>[];
+    const dup = { ...genealogy[1], id: (genealogy[0] as Record<string, unknown>).id };
+    expect(() =>
+      settlement.setState({ ...base, genealogy: [...genealogy, dup] as unknown[] }),
+    ).toThrow(RangeError);
+    expect(settlement.getPopulation()).toBe(8);
+  });
+
+  it('rejects a population that does not match the genealogy living count', () => {
+    const settlement = new Settlement(3);
+    const base = baseState();
+    const living = (base.genealogy as unknown[]).filter(
+      (g: unknown) => !(g as { dead: boolean }).dead,
+    ).length;
+    expect(living).toBe(base.population); // the invariant a valid save always satisfies
+    expect(() => settlement.setState({ ...base, population: base.population + 999 })).toThrow(
+      RangeError,
+    );
+    expect(() => settlement.setState({ ...base, population: 0 })).toThrow(RangeError);
+    expect(settlement.getTickCount()).toBe(0);
+  });
+});
+
+describe('settlement.setState: restore fidelity (a loaded save does not re-process a day)', () => {
+  it('keeps the first tick after a mid-day restore identical to an uninterrupted run', () => {
+    const original = new Settlement(3);
+    for (let t = 0; t < 1000; t++) {
+      original.tick(); // mid-day 0: the day block already ran for day 0
+    }
+    const saved = original.getState();
+
+    const expected = new Settlement(3);
+    for (let t = 0; t < 1001; t++) {
+      expected.tick();
+    }
+
+    const restored = new Settlement(3);
+    restored.setState(saved);
+    restored.tick();
+
+    expect(restored.getState()).toEqual(expected.getState());
+  });
+});
+
+describe('genealogy analysis: hostile record sets', () => {
+  it('maxGenerationDepth does not stack-overflow on cyclic ancestor links', () => {
+    const a: VillagerRecord = {
+      id: 0,
+      name: 'a',
+      sex: 'male',
+      ageDays: 0,
+      mother: null,
+      father: null,
+      spouse: null,
+      children: [],
+      dead: false,
+      causeOfDeath: null,
+      ageAtDeath: null,
+      bornTick: 0,
+    };
+    const b: VillagerRecord = { ...a, id: 1, name: 'b', mother: 0 };
+    a.mother = 1; // a <-> b ancestor cycle
+
+    const depth = genealogyAnalysis.maxGenerationDepth([a, b]);
+    expect(Number.isFinite(depth)).toBe(true);
+    expect(depth).toBeGreaterThanOrEqual(0);
+
+    const self: VillagerRecord = { ...a, id: 2, name: 'c', mother: 2 }; // self-link
+    expect(() => genealogyAnalysis.maxGenerationDepth([self])).not.toThrow();
+  });
+});
+
+describe('settlement fuzz: population and genealogy stay in sync', () => {
+  it('keeps the population count and the genealogy living count in sync across seeds and years', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const s = new Settlement(seed);
+      for (let t = 0; t < 3 * TICKS_PER_YEAR; t++) {
+        s.tick();
+        if ((t + 1) % TICKS_PER_DAY === 0) {
+          const state = s.getState();
+          const living = (state.genealogy as unknown[]).filter(
+            (g: unknown) => !(g as { dead: boolean }).dead,
+          ).length;
+          expect(state.population).toBe(living);
+        }
+      }
+    }
   });
 });

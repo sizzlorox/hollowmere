@@ -88,20 +88,23 @@ export const genealogyAnalysis = {
     const byId = new Map<number, VillagerRecord>();
     for (const r of records) byId.set(r.id, r);
     const memo = new Map<number, number>();
-    const depth = (id: number): number => {
+    const depth = (id: number, visiting: Set<number>): number => {
       const cached = memo.get(id);
       if (cached !== undefined) return cached;
       const v = byId.get(id);
       if (!v) return 0;
+      if (visiting.has(id)) return 0; // ancestor cycle: cap the depth, never recurse forever
+      visiting.add(id);
       let d = 0;
-      if (v.mother !== null) d = Math.max(d, 1 + depth(v.mother));
-      if (v.father !== null) d = Math.max(d, 1 + depth(v.father));
+      if (v.mother !== null) d = Math.max(d, 1 + depth(v.mother, visiting));
+      if (v.father !== null) d = Math.max(d, 1 + depth(v.father, visiting));
+      visiting.delete(id);
       memo.set(id, d);
       return d;
     };
     let best = 0;
     for (const v of byId.values()) {
-      if (!v.dead) best = Math.max(best, depth(v.id));
+      if (!v.dead) best = Math.max(best, depth(v.id, new Set()));
     }
     return best;
   },
@@ -138,6 +141,86 @@ export const genealogyAnalysis = {
     }));
   },
 };
+
+function safeString(value: unknown): string {
+  try {
+    return String(value);
+  } catch {
+    return `<${typeof value}>`;
+  }
+}
+
+/** Parse one villager record from a restore payload. Every field is validated;
+ * anything that could not have been produced by getState() is rejected with
+ * RangeError instead of being stored and crashing a later tick or analysis.
+ */
+function parseVillagerRecord(raw: unknown): VillagerRecord {
+  if (typeof raw !== 'object' || raw === null) {
+    throw new RangeError(`genealogy: record is not an object, got ${safeString(raw)}`);
+  }
+  const record = raw as Record<string, unknown>;
+  const id = record['id'];
+  const name = record['name'];
+  const sex = record['sex'];
+  const ageDays = record['ageDays'];
+  const mother = record['mother'];
+  const father = record['father'];
+  const spouse = record['spouse'];
+  const children = record['children'];
+  const dead = record['dead'];
+  const causeOfDeath = record['causeOfDeath'];
+  const ageAtDeath = record['ageAtDeath'];
+  const bornTick = record['bornTick'];
+  if (
+    typeof id !== 'number' || !Number.isFinite(id) || Math.floor(id) !== id || id < 0 ||
+    typeof name !== 'string' ||
+    (sex !== 'male' && sex !== 'female') ||
+    typeof ageDays !== 'number' || !Number.isFinite(ageDays) || Math.floor(ageDays) !== ageDays || ageDays < 0 ||
+    (mother !== null && (typeof mother !== 'number' || !Number.isFinite(mother) || Math.floor(mother) !== mother)) ||
+    (father !== null && (typeof father !== 'number' || !Number.isFinite(father) || Math.floor(father) !== father)) ||
+    (spouse !== null && (typeof spouse !== 'number' || !Number.isFinite(spouse) || Math.floor(spouse) !== spouse)) ||
+    !Array.isArray(children) ||
+    typeof dead !== 'boolean' ||
+    (causeOfDeath !== null &&
+      causeOfDeath !== 'starvation' &&
+      causeOfDeath !== 'cold' &&
+      causeOfDeath !== 'thirst' &&
+      causeOfDeath !== 'health' &&
+      causeOfDeath !== 'oldAge' &&
+      causeOfDeath !== 'infant') ||
+    (ageAtDeath !== null &&
+      (typeof ageAtDeath !== 'number' || !Number.isFinite(ageAtDeath) || ageAtDeath < 0)) ||
+    typeof bornTick !== 'number' || !Number.isFinite(bornTick) || Math.floor(bornTick) !== bornTick
+  ) {
+    throw new RangeError(`genealogy: invalid villager record, got ${safeRecord(record)}`);
+  }
+  return {
+    id,
+    name,
+    sex,
+    ageDays,
+    mother: mother === null ? null : mother,
+    father: father === null ? null : father,
+    spouse: spouse === null ? null : spouse,
+    children: children.filter(
+      (c: unknown) => typeof c === 'number' && Number.isFinite(c) && Math.floor(c) === c,
+    ),
+    dead,
+    causeOfDeath,
+    ageAtDeath,
+    bornTick,
+  };
+}
+
+/** Stringify a record for an error message without throwing, so a circular or
+ * otherwise unserialisable record still surfaces as RangeError. */
+function safeRecord(record: unknown): string {
+  try {
+    return JSON.stringify(record);
+  } catch {
+    return `<${typeof record}>`;
+  }
+}
 
 /**
  * Runs in lockstep with the Settlement: one ageDay() call per game day,
@@ -393,63 +476,39 @@ export class Genealogy {
    * genealogy empty (callers must keep population counts consistent).
    */
   setState(state: unknown): void {
+    if (!Array.isArray(state)) return;
+    // Parse and validate the complete payload before mutating anything, so a
+    // rejected restore leaves the genealogy untouched. Dangling references
+    // (mother/father/spouse/child pointing at a missing villager) and duplicate
+    // ids are rejected here: stored dangling links would make recordBirth()
+    // throw on a missing villager mid-tick, and duplicate ids break the
+    // id-as-array-index lookups recordBirth() relies on.
+    const records: VillagerRecord[] = [];
+    for (const raw of state) {
+      records.push(parseVillagerRecord(raw));
+    }
+    const ids = new Set<number>();
+    for (const v of records) {
+      if (ids.has(v.id)) {
+        throw new RangeError(`genealogy: duplicate villager id ${v.id}`);
+      }
+      ids.add(v.id);
+    }
+    for (const v of records) {
+      for (const ref of [v.mother, v.father, v.spouse]) {
+        if (ref !== null && !ids.has(ref)) {
+          throw new RangeError(`genealogy: villager ${v.id} references unknown villager ${ref}`);
+        }
+      }
+      for (const childId of v.children) {
+        if (!ids.has(childId)) {
+          throw new RangeError(`genealogy: villager ${v.id} lists unknown child ${childId}`);
+        }
+      }
+    }
     this.villagers.length = 0;
     this.nextId = 0;
-    if (!Array.isArray(state)) return;
-    for (const raw of state) {
-      if (typeof raw !== 'object' || raw === null) continue;
-      const record = raw as Record<string, unknown>;
-      const id = record['id'];
-      const name = record['name'];
-      const sex = record['sex'];
-      const ageDays = record['ageDays'];
-      const mother = record['mother'];
-      const father = record['father'];
-      const spouse = record['spouse'];
-      const children = record['children'];
-      const dead = record['dead'];
-      const causeOfDeath = record['causeOfDeath'];
-      const ageAtDeath = record['ageAtDeath'];
-      const bornTick = record['bornTick'];
-      if (
-        typeof id !== 'number' || !Number.isFinite(id) || Math.floor(id) !== id || id < 0 ||
-        typeof name !== 'string' ||
-        (sex !== 'male' && sex !== 'female') ||
-        typeof ageDays !== 'number' || !Number.isFinite(ageDays) || Math.floor(ageDays) !== ageDays || ageDays < 0 ||
-        (mother !== null && (typeof mother !== 'number' || !Number.isFinite(mother))) ||
-        (father !== null && (typeof father !== 'number' || !Number.isFinite(father))) ||
-        (spouse !== null && (typeof spouse !== 'number' || !Number.isFinite(spouse))) ||
-        !Array.isArray(children) ||
-        typeof dead !== 'boolean' ||
-        (causeOfDeath !== null &&
-          causeOfDeath !== 'starvation' &&
-          causeOfDeath !== 'cold' &&
-          causeOfDeath !== 'thirst' &&
-          causeOfDeath !== 'health' &&
-          causeOfDeath !== 'oldAge' &&
-          causeOfDeath !== 'infant') ||
-        (ageAtDeath !== null &&
-          (typeof ageAtDeath !== 'number' || !Number.isFinite(ageAtDeath) || ageAtDeath < 0)) ||
-        typeof bornTick !== 'number' || !Number.isFinite(bornTick) || Math.floor(bornTick) !== bornTick
-      ) {
-        continue;
-      }
-      const v: VillagerRecord = {
-        id,
-        name,
-        sex,
-        ageDays,
-        mother: mother === null ? null : mother,
-        father: father === null ? null : father,
-        spouse: spouse === null ? null : spouse,
-        children: children.filter(
-          (c: unknown) => typeof c === 'number' && Number.isFinite(c) && Math.floor(c) === c,
-        ),
-        dead,
-        causeOfDeath,
-        ageAtDeath,
-        bornTick,
-      };
+    for (const v of records) {
       this.villagers.push(v);
       this.nextId = Math.max(this.nextId, v.id + 1);
     }

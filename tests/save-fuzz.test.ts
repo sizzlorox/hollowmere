@@ -320,4 +320,29 @@ describe('save/load: rejects invalid restored state (edge cases & invalid input)
     // A rejected load must leave the world completely unchanged.
     expect(JSON.stringify(getState())).toBe(before);
   });
+  it('load rejects a save whose genealogy references missing villagers', async () => {
+    runWorld(3, 60);
+    const before = JSON.stringify(getState());
+    const file = (await gunzipSave(await save())) as { state: unknown };
+    const state = file.state as WorldState;
+    const genealogy = [...(state.genealogy as unknown[])] as Record<string, unknown>[];
+    genealogy[0].spouse = 999999; // dangling reference: recordBirth() would throw mid-tick
+    const payload = await gzipSave({ ...file, state: { ...state, genealogy } });
+    await expect(load(payload)).rejects.toThrow(RangeError);
+    // A rejected load leaves the world unchanged.
+    expect(JSON.stringify(getState())).toBe(before);
+  });
+
+  it('load rejects a save whose genealogy living count differs from population', async () => {
+    runWorld(3, 60);
+    const before = JSON.stringify(getState());
+    const file = (await gunzipSave(await save())) as { state: unknown };
+    const state = file.state as WorldState;
+    const payload = await gzipSave({
+      ...file,
+      state: { ...state, population: (state.population as number) + 999 },
+    });
+    await expect(load(payload)).rejects.toThrow(RangeError);
+    expect(JSON.stringify(getState())).toBe(before);
+  });
 });

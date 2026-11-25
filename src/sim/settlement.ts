@@ -523,11 +523,30 @@ export class Settlement {
     if (!Array.isArray(genealogyValue)) {
       throw new RangeError('settlement.setState: genealogy must be an array');
     }
+    // The settlement's population and the genealogy's living villager count are
+    // restored together: every settlement birth and death is attributed to the
+    // genealogy, so the two counts must match. A mismatch would let the
+    // starvation model kill (or fail to kill) villagers the genealogy has no
+    // record of, and can make the daily starvation loop run for victims that do
+    // not exist. Reject before any mutation: the probe parses the payload, and
+    // the count check catches drift the settlement itself could never produce.
+    const genealogy = new Genealogy(0);
+    genealogy.setState(genealogyValue);
+    if (genealogy.getLiving().length !== population) {
+      throw new RangeError(
+        `settlement.setState: genealogy has ${genealogy.getLiving().length} living villagers but population is ${population}`,
+      );
+    }
 
-    // Every field validated above; apply the restore atomically so a rejected
-    // load() can never leave the world partially mutated.
     this.rng.setState(readStateField(state, 'rng') as [number, number, number, number]);
     this.clock.ticks = ticks;
+    // The day block (ageing + daily food consumption) ran at the first tick of
+    // the current day, so at end of tick T that day is already processed.
+    // Restoring previousDay to -1 would make the first tick after a mid-day
+    // load re-process the day: villagers age twice, food is consumed twice, and
+    // spurious old-age or starvation deaths occur. A state saved at tick 0 has
+    // processed no day yet, so -1 is correct there.
+    this.previousDay = ticks === 0 ? -1 : Math.floor(ticks / TICKS_PER_DAY);
     this.population = population;
     this.food = food;
     this.farms = farms;
