@@ -889,10 +889,22 @@ export class Settlement {
         `settlement.setState: genealogy has ${genealogy.getLiving().length} living villagers but population is ${population}`,
       );
     }
+    // Validate the rng streams before touching any sub-system: a corrupt
+    // weatherRng (or rng) must reject the whole restore without leaving
+    // disasters/economy/rng half-mutated. Reads and validation happen before
+    // any mutation. validateState reads the hostile vector defensively and
+    // reports RangeError, never a raw Error, and returns a fresh validated
+    // vector so the caller never re-reads the hostile input.
+    const rngState = Xoshiro128StarStar.validateState(
+      readStateField(state, 'rng') as [number, number, number, number],
+    );
+    const weatherRngState = Xoshiro128StarStar.validateState(
+      readStateField(state, 'weatherRng') as [number, number, number, number],
+    );
+
     // Restore the disasters state before the economy so a rejected disasters
     // restore (e.g. an out-of-bounds burning index) leaves the economy — and
-    // the rest of the world — untouched. Reads and validation happen before
-    // any mutation.
+    // the rest of the world — untouched.
     const disastersValue = readStateField(state, 'disasters');
     if (typeof disastersValue !== 'object' || disastersValue === null) {
       throw new RangeError('settlement.setState: disasters state is unreadable');
@@ -911,8 +923,8 @@ export class Settlement {
       this.economy.setState(economyState);
     }
 
-    this.rng.setState(readStateField(state, 'rng') as [number, number, number, number]);
-    this.weatherRng.setState(readStateField(state, 'weatherRng') as [number, number, number, number]);
+    this.rng.setState(rngState);
+    this.weatherRng.setState(weatherRngState);
     this.clock.ticks = ticks;
     // The day block (ageing + daily food consumption) ran at the first tick of
     // the current day, so at end of tick T that day is already processed.

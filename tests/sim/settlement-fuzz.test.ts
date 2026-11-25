@@ -77,4 +77,45 @@ describe('settlement fuzz: edge cases and invalid input (registry change)', () =
       }
     }
   });
+
+  it('setState rejects invalid weatherRng without mutating the world', () => {
+    const s = new Settlement(1);
+    for (let t = 0; t < 50; t++) s.tick();
+    const saved = s.getState();
+
+    const s2 = new Settlement(1);
+    for (let t = 0; t < 500; t++) s2.tick();
+    const differentRng = s2.getState().rng;
+
+    const badWeatherVectors: unknown[] = [
+      [0, 0, 0, 0], // degenerate all-zero xoshiro stream
+      [1, 2, 3], // wrong length
+      [1, 2, 3, 4.5], // non-integer word
+      [1, 2, 3, 0x1_0000_0000], // word outside 32-bit range
+    ];
+
+    for (const weatherRng of badWeatherVectors) {
+      // Intentionally malformed input: weatherRng is not a valid xoshiro state
+      // vector, so the restored object is not a well-typed WorldState.
+      const state = { ...saved, rng: differentRng, weatherRng } as WorldState;
+
+      expect(() => s.setState(state)).toThrow(RangeError);
+
+      // A rejected restore leaves every sub-system untouched: the main rng (and
+      // the full snapshot) must still match the pre-load state.
+      expect(s.getState().rng).toEqual(saved.rng);
+      expect(s.getState()).toEqual(saved);
+    }
+
+    // A hostile accessor must surface as RangeError, never a raw Error, and
+    // must not mutate the world.
+    const hostile = { ...saved, rng: differentRng };
+    Object.defineProperty(hostile, 'weatherRng', {
+      get() {
+        throw new Error('hostile weatherRng accessor');
+      },
+    });
+    expect(() => s.setState(hostile)).toThrow(RangeError);
+    expect(s.getState()).toEqual(saved);
+  });
 });
