@@ -208,13 +208,20 @@ export class LifecycleSystem {
     for (const motherId of due) {
       const mother = world.getComponent(motherId, Villager)!;
       const pregnancy = world.getComponent(motherId, PregnancyComponent)!;
+
+      // A mother who died during gestation cannot give birth; drop the orphaned
+      // pregnancy component so it does not linger on a dead villager.
+      if (mother.dead) {
+        world.removeComponent(motherId, PregnancyComponent);
+        continue;
+      }
+
       const fatherId = pregnancy.father;
 
       // The child is raised in the mother's home, so it must still have a free
       // slot at birth time. Space was checked at conception, but the home may
       // have filled during gestation; delay the birth until a slot frees.
       if (mother.home !== null && !this.homeHasSpace(world, mother.home)) continue;
-
       const childId = world.createEntity();
       const sex: Sex = this.rng.nextBoolean() ? 'male' : 'female';
       world.addComponent(childId, Villager, {
