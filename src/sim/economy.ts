@@ -1001,6 +1001,7 @@ export class EconomySystem {
         p.lastFodderYear !== undefined &&
         (typeof p.lastFodderYear !== 'number' ||
           !Number.isFinite(p.lastFodderYear) ||
+          !Number.isInteger(p.lastFodderYear) ||
           p.lastFodderYear < 0)
       ) {
         throw new RangeError(`economy.setState: invalid pasture lastFodderYear ${JSON.stringify(p.lastFodderYear)}`);

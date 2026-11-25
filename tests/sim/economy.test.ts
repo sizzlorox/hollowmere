@@ -224,6 +224,13 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
     state.pastures = [{ animals: new Map([['chicken', -3]]), lastBreedSeason: null, lastFodderYear: null }];
     expect(() => restore(state)).toThrow(RangeError);
   });
+  it('rejects non-integer pasture lastFodderYear', () => {
+    const state = freshState();
+    state.pastures = [
+      { animals: new Map([['chicken', 3]]), lastBreedSeason: null, lastFodderYear: 2.5 },
+    ];
+    expect(() => restore(state)).toThrow(RangeError);
+  });
 
   it('rejects field growth outside 0..1', () => {
     const state = freshState();
