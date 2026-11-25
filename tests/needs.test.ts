@@ -1,0 +1,205 @@
+import { describe, it, expect } from 'vitest';
+import { World } from '../src/sim/ecs.js';
+import {
+  type DeathCause,
+  type NeedsInputs,
+  NeedsEngine,
+  createNeeds,
+} from '../src/sim/needs.js';
+import { NeedsSystem, Villager, NeedsComponent } from '../src/sim/villager.js';
+import simData from '../data/sim.json';
+
+const TICKS_PER_DAY = 1440;
+const tuning = simData.needs as unknown as Record<string, unknown>;
+const villagerTuning = simData.villager as unknown as Record<string, unknown>;
+
+/** Tick at which hunger reaches 0 with no food, given the data-driven decay. */
+const starvationTick = Math.ceil(
+  (1 / (tuning.decayPerDay as Record<string, number>).hunger) * TICKS_PER_DAY,
+);
+
+function freshNeeds(): NeedsComponent {
+  return new NeedsComponent(createNeeds());
+}
+
+function baseInputs(overrides: Partial<NeedsInputs> = {}): NeedsInputs {
+  return {
+    temperature: (tuning.warmth as Record<string, number>).comfortTemperature,
+    sheltered: true,
+    homeFirewood: true,
+    clothingCondition: 1,
+    ate: true,
+    drank: true,
+    slept: true,
+    socialized: true,
+    feltSafe: true,
+    feltPurposeful: true,
+    ageYears: 30,
+    ...overrides,
+  };
+}
+
+function runUntilDead(
+  engine: NeedsEngine,
+  needs: NeedsComponent,
+  inputs: NeedsInputs,
+  maxTicks: number,
+): { dead: boolean; cause: DeathCause | null; tick: number } {
+  for (let t = 1; t <= maxTicks; t++) {
+    const result = engine.update(needs, inputs, 1);
+    if (result.dead) {
+      return { dead: true, cause: result.cause, tick: t };
+    }
+  }
+  return { dead: false, cause: null, tick: maxTicks };
+}
+
+describe('needs: starvation (no food)', () => {
+  it('reaches hunger 0 and dies of starvation on the data-driven schedule', () => {
+    const engine = new NeedsEngine();
+    const needs = freshNeeds();
+    const inputs = baseInputs({ ate: false });
+
+    // One tick before the scheduled starvation: still alive, hunger above 0.
+    const before = runUntilDead(engine, needs, inputs, starvationTick - 1);
+    expect(before.dead).toBe(false);
+    expect(needs.hunger).toBeGreaterThan(0);
+
+    // The starvation tick itself: dead of starvation, hunger at 0.
+    const result = engine.update(needs, inputs, 1);
+    expect(result.dead).toBe(true);
+    expect(result.cause).toBe('starvation');
+    expect(needs.hunger).toBe(0);
+
+    // Unmet hunger has already reduced health before death.
+    expect(needs.health).toBeLessThan(1);
+    expect(needs.health).toBeGreaterThan(0);
+  });
+});
+
+describe('needs: warmth', () => {
+  it('drops in the cold without clothing or firewood and kills by cold', () => {
+    const engine = new NeedsEngine();
+    const needs = freshNeeds();
+    const bare = baseInputs({
+      temperature: -10,
+      sheltered: false,
+      homeFirewood: false,
+      clothingCondition: 0,
+      ate: true, // keep hunger out of this
+    });
+
+    // After a few hours in the cold, warmth has dropped below its start.
+    for (let t = 0; t < 200; t++) {
+      engine.update(needs, bare, 1);
+    }
+    expect(needs.warmth).toBeLessThan(1);
+
+    // Without clothing or firewood the villager dies of cold within a day.
+    const outcome = runUntilDead(engine, needs, bare, TICKS_PER_DAY);
+    expect(outcome.dead).toBe(true);
+    expect(outcome.cause).toBe('cold');
+  });
+
+  it('keeps warmth higher with shelter, firewood and clothing in the same cold', () => {
+    const engine = new NeedsEngine();
+    const bare = freshNeeds();
+    const clothed = freshNeeds();
+    const cold = { temperature: -10, sheltered: false, homeFirewood: false, clothingCondition: 0 };
+    const warm = { temperature: -10, sheltered: true, homeFirewood: true, clothingCondition: 1 };
+    const base = baseInputs();
+
+    let bareDeathTick: number | null = null;
+    for (let t = 1; t <= TICKS_PER_DAY; t++) {
+      const bareResult = engine.update(bare, { ...base, ...cold }, 1);
+      engine.update(clothed, { ...base, ...warm }, 1);
+      if (bareResult.dead && bareDeathTick === null) {
+        bareDeathTick = t;
+        break;
+      }
+    }
+    expect(bareDeathTick).not.toBeNull();
+    expect(bare.warmth).toBe(0);
+    // Same cold, same duration: clothed villager is still warm and alive.
+    expect(clothed.warmth).toBeGreaterThan(0);
+    expect(clothed.warmth).toBeGreaterThan(bare.warmth);
+  });
+});
+
+describe('needs: health', () => {
+  it('reduces health when a need is unmet', () => {
+    const engine = new NeedsEngine();
+    const needs = freshNeeds();
+    needs.thirst = 0; // dehydrated, everything else provided
+    const inputs = baseInputs({ drank: false });
+
+    for (let t = 0; t < TICKS_PER_DAY; t++) {
+      engine.update(needs, inputs, 1);
+    }
+    expect(needs.health).toBeLessThan(1);
+    expect(needs.health).toBeGreaterThan(0);
+  });
+
+  it('does not reduce health when all needs are met', () => {
+    const engine = new NeedsEngine();
+    const needs = freshNeeds();
+    const inputs = baseInputs();
+
+    for (let t = 0; t < TICKS_PER_DAY; t++) {
+      engine.update(needs, inputs, 1);
+    }
+    expect(needs.health).toBe(1);
+  });
+});
+
+describe('needs system (ECS integration)', () => {
+  it('kills a villager of starvation through the world query', () => {
+    const world = new World();
+    const villager = world.createEntity();
+    world.addComponent(
+      villager,
+      Villager,
+      {
+        name: 'Ada',
+        sex: 'female',
+        ageYears: 30,
+        mother: null,
+        father: null,
+        spouse: null,
+        children: [],
+        traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
+        skills: {
+          farming: 0,
+          woodcutting: 0,
+          building: 0,
+          hunting: 0,
+          crafting: 0,
+          healing: 0,
+          teaching: 0,
+        },
+        weightLimitKg: (villagerTuning as Record<string, number>).weightLimitKg,
+        home: null,
+        workplace: null,
+      },
+    );
+    world.addComponent(villager, NeedsComponent, createNeeds());
+
+    const system = new NeedsSystem(new NeedsEngine());
+    let deaths: { entity: number; cause: DeathCause }[] = [];
+    for (let t = 0; t < starvationTick; t++) {
+      deaths = system.tick(world, 10, (_e, v, _n, _c) => ({
+        ...baseInputs({ ate: false }),
+        ageYears: v.ageYears,
+      }));
+      if (deaths.length > 0) {
+        break;
+      }
+    }
+    expect(deaths.length).toBe(1);
+    expect(deaths[0].cause).toBe('starvation');
+
+    const v = world.getComponent(villager, Villager)!;
+    expect(v.dead).toBe(true);
+    expect(v.causeOfDeath).toBe('starvation');
+  });
+});

@@ -1,0 +1,199 @@
+/**
+ * Villager needs engine.
+ *
+ * Each need is a 0..1 value that decays toward 0 at a data-driven rate and is
+ * restored when the corresponding input is met. Unmet needs (at or below their
+ * critical threshold) deal damage to health. A villager dies when hunger,
+ * warmth, thirst or health reaches 0, or at old age.
+ *
+ * Everything is deterministic for a given input sequence: no Math.random, no
+ * Date.now, no iteration-order dependence. Values are clamped after each tick
+ * so floating-point noise cannot create a false "alive at 0" or "dead at 0".
+ */
+
+import simData from '../../data/sim.json';
+import { TICKS_PER_DAY } from './config.js';
+import type { SimNeeds } from '../../data/sim.d.js';
+
+const tuning = simData.needs as unknown as SimNeeds;
+
+const clamp = (value: number): number => Math.min(1, Math.max(0, value));
+
+export type DeathCause = 'starvation' | 'cold' | 'thirst' | 'health' | 'oldAge';
+
+export interface Needs {
+  hunger: number;
+  thirst: number;
+  warmth: number;
+  rest: number;
+  health: number;
+  social: number;
+  safety: number;
+  purpose: number;
+  mood: number;
+}
+
+/** Needs that have per-stat tuning (decay + critical). Excludes `health`. */
+type NeedStat = Extract<
+  keyof Needs,
+  keyof SimNeeds['critical'] & keyof SimNeeds['decayPerDay']
+>;
+
+export interface NeedsInputs {
+  temperature: number; // outdoor temperature, degrees C
+  sheltered: boolean; // currently under a roof
+  homeFirewood: boolean; // home hearth has firewood
+  clothingCondition: number; // 0..1, worn clothing quality
+  ate: boolean;
+  drank: boolean;
+  slept: boolean;
+  socialized: boolean;
+  feltSafe: boolean;
+  feltPurposeful: boolean;
+  ageYears: number;
+}
+
+export interface NeedsTuning extends SimNeeds {}
+
+export function getNeedsTuning(): NeedsTuning {
+  return tuning;
+}
+
+export function createNeeds(): Needs {
+  return {
+    hunger: 1,
+    thirst: 1,
+    warmth: 1,
+    rest: 1,
+    health: 1,
+    social: 1,
+    safety: 1,
+    purpose: 1,
+    mood: 1,
+  };
+}
+
+const critical = (need: NeedStat): number => tuning.critical[need];
+const decay = (need: NeedStat): number => tuning.decayPerDay[need];
+
+/** Result of one needs update. */
+export interface NeedsUpdate {
+  dead: boolean;
+  cause: DeathCause | null;
+}
+
+export class NeedsEngine {
+  /** Advance one villager's needs by `dtTicks` game minutes. */
+  update(needs: Needs, inputs: NeedsInputs, dtTicks: number): NeedsUpdate {
+    const fraction = dtTicks / TICKS_PER_DAY; // days elapsed in this call
+    this.applyNeeds(needs, inputs, fraction);
+    const deathCause = this.applyDeath(needs, inputs);
+    const dead = deathCause !== null;
+    return { dead, cause: dead ? deathCause : null };
+  }
+
+  private applyNeeds(needs: Needs, inputs: NeedsInputs, fraction: number): void {
+    // --- Hunger ---
+    if (inputs.ate) {
+      needs.hunger = clamp(needs.hunger + tuning.hungerRestorePerDay * fraction);
+    } else {
+      needs.hunger = clamp(needs.hunger - decay('hunger') * fraction);
+    }
+
+    // --- Thirst ---
+    if (inputs.drank) {
+      needs.thirst = clamp(needs.thirst + tuning.thirstRestorePerDay * fraction);
+    } else {
+      needs.thirst = clamp(needs.thirst - decay('thirst') * fraction);
+    }
+
+    // --- Warmth (temperature, shelter, firewood, clothing) ---
+    let effectiveTemperature = inputs.temperature;
+    if (inputs.sheltered) {
+      effectiveTemperature += tuning.warmth.shelterBonusTemperature;
+    }
+    if (inputs.homeFirewood) {
+      effectiveTemperature += tuning.warmth.firewoodBonusTemperature;
+    }
+    const clothingProtection =
+      inputs.clothingCondition * tuning.warmth.clothingProtection; // 0..clothingProtection
+    if (effectiveTemperature >= tuning.warmth.comfortTemperature) {
+      needs.warmth = clamp(needs.warmth + tuning.warmth.recoveryPerDay * fraction);
+    } else {
+      const coldDegrees = tuning.warmth.comfortTemperature - effectiveTemperature;
+      const coldDecay =
+        tuning.warmth.coldDecayPerDegreePerDay *
+        coldDegrees *
+        (1 - clothingProtection) *
+        fraction;
+      needs.warmth = clamp(needs.warmth - coldDecay);
+    }
+
+    // --- Rest ---
+    if (inputs.slept) {
+      needs.rest = clamp(needs.rest + tuning.restRestorePerDay * fraction);
+    } else {
+      needs.rest = clamp(needs.rest - decay('rest') * fraction);
+    }
+
+    // --- Social ---
+    if (inputs.socialized) {
+      needs.social = clamp(needs.social + decay('social') * fraction);
+    } else {
+      needs.social = clamp(needs.social - decay('social') * fraction);
+    }
+
+    // --- Safety ---
+    if (inputs.feltSafe) {
+      needs.safety = clamp(needs.safety + decay('safety') * fraction);
+    } else {
+      needs.safety = clamp(needs.safety - decay('safety') * fraction);
+    }
+
+    // --- Purpose ---
+    if (inputs.feltPurposeful) {
+      needs.purpose = clamp(needs.purpose + decay('purpose') * fraction);
+    } else {
+      needs.purpose = clamp(needs.purpose - decay('purpose') * fraction);
+    }
+
+    // --- Mood (aggregates the other needs, slowly) ---
+    const averageNeed =
+      (needs.hunger + needs.thirst + needs.warmth + needs.rest +
+        needs.social + needs.safety + needs.purpose) /
+      7;
+    needs.mood = clamp(needs.mood + (averageNeed - needs.mood) * 0.5 * fraction);
+
+    // --- Health: unmet needs deal damage ---
+    let anyUnmet = false;
+    for (const need of [
+      'hunger',
+      'thirst',
+      'warmth',
+      'rest',
+      'social',
+      'safety',
+      'purpose',
+      'mood',
+    ] as const) {
+      if (needs[need] < critical(need)) {
+        anyUnmet = true;
+        break;
+      }
+    }
+    if (anyUnmet) {
+      needs.health = clamp(needs.health - tuning.healthDamagePerDay * fraction);
+    } else {
+      needs.health = clamp(needs.health + tuning.healthDamagePerDay * 0.25 * fraction);
+    }
+  }
+
+  private applyDeath(needs: Needs, inputs: NeedsInputs): DeathCause | null {
+    if (needs.hunger <= 0) return 'starvation';
+    if (needs.warmth <= 0) return 'cold';
+    if (needs.thirst <= 0) return 'thirst';
+    if (needs.health <= 0) return 'health';
+    if (inputs.ageYears >= tuning.death.maxAgeYears) return 'oldAge';
+    return null;
+  }
+}
