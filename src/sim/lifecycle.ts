@@ -1,0 +1,334 @@
+/**
+ * Lifecycle system: aging, families, courtship, birth, death, burial, grief.
+ *
+ * Runs once per tick over every villager. Handles:
+ *  - aging and life-stage transitions (infant → child → adult → elder)
+ *  - courtship and marriage (age, availability, no close relatives)
+ *  - conception (requires a married couple and a free house)
+ *  - birth (after gestation, creates a child with family links)
+ *  - death (old age, infant mortality) with grave creation and grief memories
+ *
+ * Deterministic: one seeded PRNG stream, entity-id order iteration, no
+ * Math.random, no Date.now.
+ *
+ * Age is tracked in whole days (source of truth) to avoid floating-point
+ * drift at age boundaries; ageYears is derived as ageDays / daysPerYear.
+ */
+
+import { Entity, World } from './ecs.js';
+import { Villager, type Sex } from './villager.js';
+import { type DeathCause } from './needs.js';
+import { Building, buildingType } from './building.js';
+import {
+  TICKS_PER_DAY,
+  DAYS_PER_MONTH,
+  MONTHS_PER_YEAR,
+} from './config.js';
+import { Xoshiro128StarStar } from './rng.js';
+import simData from '../../data/sim.json';
+import type { SimLifecycle } from '../../data/sim.d.js';
+
+const tuning = (simData as unknown as { lifecycle: SimLifecycle }).lifecycle;
+const houseCapacity: number = (simData as unknown as {
+  settlement: { houseCapacity: number };
+}).settlement.houseCapacity;
+const daysPerYear: number = DAYS_PER_MONTH * MONTHS_PER_YEAR;
+
+export class LifeStageComponent {
+  stage: 'infant' | 'child' | 'adult' | 'elder' = 'adult';
+  /** Age in whole days (source of truth; ageYears is derived). */
+  ageDays?: number;
+  /** Last day on which ageDays was incremented. */
+  lastAgeDay?: number;
+  constructor(...args: unknown[]) {
+    const [source] = args as [{ stage?: string } | undefined];
+    if (source?.stage) {
+      this.stage = source.stage as LifeStageComponent['stage'];
+    }
+  }
+}
+
+export class PregnancyComponent {
+  mother: Entity = 0;
+  father: Entity | null = null;
+  dueTick: number = 0;
+  constructor(...args: unknown[]) {
+    const [source] = args as [
+      { mother?: Entity; father?: Entity | null; dueTick?: number } | undefined,
+    ];
+    this.mother = source?.mother ?? 0;
+    this.father = source?.father ?? null;
+    this.dueTick = source?.dueTick ?? 0;
+  }
+}
+
+export class GraveComponent {
+  deceasedName: string = '';
+  deceasedEntity: Entity = 0;
+  buried: boolean = false;
+  constructor(...args: unknown[]) {
+    const [source] = args as [
+      { deceasedName?: string; deceasedEntity?: Entity; buried?: boolean } | undefined,
+    ];
+    this.deceasedName = source?.deceasedName ?? '';
+    this.deceasedEntity = source?.deceasedEntity ?? 0;
+    this.buried = source?.buried ?? false;
+  }
+}
+
+export class GriefMemoryComponent {
+  memories: Array<{
+    relationship: string;
+    deceasedName: string;
+    intensity: number;
+    acquiredAt: number;
+  }> = [];
+  constructor(...args: unknown[]) {
+    const [source] = args as [
+      {
+        memories?: Array<{
+          relationship: string;
+          deceasedName: string;
+          intensity: number;
+          acquiredAt: number;
+        }>;
+      } | undefined,
+    ];
+    this.memories = source?.memories ?? [];
+  }
+}
+
+function stageForAge(age: number): 'infant' | 'child' | 'adult' | 'elder' {
+  if (age < tuning.infantMaxYears) return 'infant';
+  if (age < tuning.childMaxYears) return 'child';
+  if (age >= tuning.elderMinYears) return 'elder';
+  return 'adult';
+}
+
+export class LifecycleSystem {
+  private readonly rng: Xoshiro128StarStar;
+
+  constructor(seed: number) {
+    this.rng = new Xoshiro128StarStar(seed);
+  }
+
+  tick(world: World, tick: number): void {
+    const day = Math.floor(tick / TICKS_PER_DAY);
+    this.ageAndStage(world, day);
+    this.marriages(world);
+    this.conceptions(world, tick);
+    this.births(world, tick);
+    this.deaths(world, tick);
+  }
+
+  private ageAndStage(world: World, day: number): void {
+    for (const [e, v] of world.query(Villager)) {
+      if (v.dead) continue;
+      const ls = world.hasComponent(e, LifeStageComponent)
+        ? world.getComponent(e, LifeStageComponent)!
+        : world.addComponent(e, LifeStageComponent, {});
+      if (ls.ageDays === undefined) {
+        ls.ageDays = Math.floor(v.ageYears * daysPerYear);
+        ls.lastAgeDay = -1;
+      }
+      if (ls.lastAgeDay !== day) {
+        ls.lastAgeDay = day;
+        ls.ageDays += 1;
+        v.ageYears = ls.ageDays / daysPerYear;
+      }
+      ls.stage = stageForAge(v.ageYears);
+    }
+  }
+
+  private marriages(world: World): void {
+    const unmarried: Entity[] = [];
+    for (const [e, v] of world.query(Villager)) {
+      if (v.dead || v.spouse !== null) continue;
+      if (v.ageYears < tuning.marriageMinAgeYears) continue;
+      unmarried.push(e);
+    }
+
+    const marriedThisTick = new Set<Entity>();
+    for (const e of unmarried) {
+      if (marriedThisTick.has(e)) continue;
+      const v = world.getComponent(e, Villager)!;
+      for (const c of unmarried) {
+        if (c === e || marriedThisTick.has(c)) continue;
+        const vc = world.getComponent(c, Villager)!;
+        if (vc.sex === v.sex) continue;
+        if (vc.ageYears < tuning.marriageMinAgeYears) continue;
+        if (this.isRelative(world, e, c)) continue;
+        if (
+          Math.abs(v.ageYears - vc.ageYears) >
+          tuning.marriageMaxAgeDifferenceYears
+        ) {
+          continue;
+        }
+        if (this.rng.nextFloat() < tuning.marriageChancePerTick) {
+          v.spouse = c;
+          vc.spouse = e;
+          marriedThisTick.add(e);
+          marriedThisTick.add(c);
+          break;
+        }
+      }
+    }
+  }
+
+  private conceptions(world: World, tick: number): void {
+    if (!this.hasFreeHouse(world)) return;
+
+    for (const [e, v] of world.query(Villager)) {
+      if (v.dead || v.sex !== 'female' || v.spouse === null) continue;
+      if (world.hasComponent(e, PregnancyComponent)) continue;
+      if (v.ageYears < tuning.pregnancyMinAgeYears) continue;
+      if (v.ageYears > tuning.pregnancyMaxAgeYears) continue;
+
+      const spouseId = v.spouse;
+      const spouse = world.getComponent(spouseId, Villager);
+      if (!spouse || spouse.dead) continue;
+
+      world.addComponent(e, PregnancyComponent, {
+        mother: e,
+        father: spouseId,
+        dueTick: tick + tuning.gestationTicks,
+      });
+    }
+  }
+
+  private births(world: World, tick: number): void {
+    const due: Entity[] = [];
+    for (const [e, , p] of world.query(Villager, PregnancyComponent)) {
+      if (tick >= p.dueTick) due.push(e);
+    }
+
+    for (const motherId of due) {
+      const mother = world.getComponent(motherId, Villager)!;
+      const pregnancy = world.getComponent(motherId, PregnancyComponent)!;
+      const fatherId = pregnancy.father;
+
+      const childId = world.createEntity();
+      const sex: Sex = this.rng.nextBoolean() ? 'male' : 'female';
+      world.addComponent(childId, Villager, {
+        name: `child-${childId}`,
+        sex,
+        ageYears: 0,
+        mother: motherId,
+        father: fatherId ?? null,
+        spouse: null,
+        children: [],
+        traits: { ...mother.traits },
+        skills: { ...mother.skills },
+        weightLimitKg: 15,
+        home: mother.home,
+        workplace: null,
+      });
+      world.addComponent(childId, LifeStageComponent, { stage: 'infant' });
+
+      mother.children.push(childId);
+      if (fatherId !== null) {
+        const father = world.getComponent(fatherId, Villager);
+        if (father) father.children.push(childId);
+      }
+
+      world.removeComponent(motherId, PregnancyComponent);
+    }
+  }
+
+  private deaths(world: World, tick: number): void {
+    for (const [e, v] of world.query(Villager)) {
+      if (v.dead) continue;
+      const ls = world.getComponent(e, LifeStageComponent);
+      const stage = ls?.stage ?? stageForAge(v.ageYears);
+
+      if (v.ageYears >= tuning.maxAgeYears) {
+        this.die(world, e, v, 'oldAge', tick);
+        continue;
+      }
+      if (
+        stage === 'infant' &&
+        this.rng.nextFloat() < tuning.infantDeathChancePerTick
+      ) {
+        this.die(world, e, v, 'infant', tick);
+      }
+    }
+  }
+
+  private die(
+    world: World,
+    e: Entity,
+    v: Villager,
+    cause: DeathCause,
+    tick: number,
+  ): void {
+    if (v.dead) return;
+    v.dead = true;
+    v.causeOfDeath = cause;
+
+    // Grave.
+    world.addComponent(world.createEntity(), GraveComponent, {
+      deceasedName: v.name,
+      deceasedEntity: e,
+      buried: true,
+    });
+
+    // Grief for spouse.
+    if (v.spouse !== null) {
+      this.addGrief(world, v.spouse, 'spouse', v.name, tick);
+    }
+    // Grief for parents.
+    if (v.mother !== null) this.addGrief(world, v.mother, 'parent', v.name, tick);
+    if (v.father !== null) this.addGrief(world, v.father, 'parent', v.name, tick);
+    // Grief for children.
+    for (const childId of v.children) {
+      this.addGrief(world, childId, 'child', v.name, tick);
+    }
+  }
+
+  private addGrief(
+    world: World,
+    e: Entity,
+    relationship: string,
+    deceasedName: string,
+    tick: number,
+  ): void {
+    const villager = world.getComponent(e, Villager);
+    if (!villager || villager.dead) return;
+    const grief = world.hasComponent(e, GriefMemoryComponent)
+      ? world.getComponent(e, GriefMemoryComponent)!
+      : world.addComponent(e, GriefMemoryComponent, {});
+    grief.memories.push({
+      relationship,
+      deceasedName,
+      intensity: tuning.griefInitialIntensity,
+      acquiredAt: tick,
+    });
+  }
+
+  private isRelative(world: World, a: Entity, b: Entity): boolean {
+    const va = world.getComponent(a, Villager)!;
+    const vb = world.getComponent(b, Villager)!;
+    if (va.mother === b || va.father === b) return true;
+    if (vb.mother === a || vb.father === a) return true;
+    if (va.mother !== null && va.mother === vb.mother) return true;
+    if (va.father !== null && va.father === vb.father) return true;
+    return false;
+  }
+
+  private hasFreeHouse(world: World): boolean {
+    const occupants = new Map<Entity, number>();
+    for (const [, v] of world.query(Villager)) {
+      if (v.dead || v.home === null) continue;
+      occupants.set(v.home, (occupants.get(v.home) ?? 0) + 1);
+    }
+
+    for (const [e, b] of world.query(Building)) {
+      if (b.state !== 'active') continue;
+      const type = buildingType(b.typeId);
+      if (type.category !== 'housing') continue;
+      const occ = occupants.get(e) ?? 0;
+      if (occ < houseCapacity) return true;
+    }
+    return false;
+  }
+}
