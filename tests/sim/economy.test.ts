@@ -411,3 +411,40 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
     }
   });
 });
+describe('economy: removeAnimals removes the requested count (M6)', () => {
+  it('removes exactly `count` animals proportionally across species in one pasture', () => {
+    const econ = new EconomySystem(1);
+    econ.addPasture();
+    econ.addAnimals('chicken', 100);
+    econ.addAnimals('sheep', 200);
+    econ.addAnimals('cattle', 200);
+    expect(econ.getTotalAnimals()).toBe(500);
+    econ.removeAnimals(400);
+    expect(econ.getTotalAnimals()).toBe(100);
+    // No species is wiped out when the proportional share leaves survivors.
+    expect(econ.getState().pastures[0]!.animals.get('chicken')).toBeGreaterThan(0);
+    expect(econ.getState().pastures[0]!.animals.get('sheep')).toBeGreaterThan(0);
+    expect(econ.getState().pastures[0]!.animals.get('cattle')).toBeGreaterThan(0);
+  });
+
+  it('removes all animals when count exceeds the herd, across multiple pastures', () => {
+    const econ = new EconomySystem(2);
+    econ.addPasture();
+    econ.addAnimals('chicken', 10);
+    econ.addPasture();
+    econ.addAnimals('sheep', 10);
+    expect(econ.getTotalAnimals()).toBe(20);
+    econ.removeAnimals(100);
+    expect(econ.getTotalAnimals()).toBe(0);
+  });
+
+  it('removes zero animals for non-positive or non-finite count', () => {
+    const econ = new EconomySystem(1);
+    econ.addPasture();
+    econ.addAnimals('chicken', 10);
+    for (const bad of [0, -5, NaN, Infinity]) {
+      econ.removeAnimals(bad as number);
+    }
+    expect(econ.getTotalAnimals()).toBe(10);
+  });
+});

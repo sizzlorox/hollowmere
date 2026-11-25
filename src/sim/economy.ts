@@ -700,7 +700,9 @@ export class EconomySystem {
     }
     this.log(`economy: ${count} ${speciesId} added to pastures`);
   }
-  /** Remove `count` animals from pastures, proportionally across species. */
+  /** Remove `count` animals from pastures, proportionally across species.
+   *  Removes at most `count` (and at most every animal that exists).
+   */
   removeAnimals(count: number): void {
     if (!Number.isFinite(count) || count <= 0) return;
     let remaining = Math.floor(count);
@@ -708,25 +710,31 @@ export class EconomySystem {
       if (remaining <= 0) break;
       const total = [...pasture.animals.values()].reduce((a, b) => a + b, 0);
       if (total === 0) continue;
+      // How many animals this pasture contributes, capped by what is left to
+      // remove. Using a fixed per-pasture target keeps the proportional shares
+      // from being skewed by a shrinking `remaining`.
+      const toRemoveHere = Math.min(remaining, total);
+      let removedHere = 0;
       for (const [speciesId, have] of [...pasture.animals.entries()]) {
-        if (remaining <= 0) break;
-        const remove = Math.floor((have / total) * remaining);
+        if (removedHere >= toRemoveHere) break;
+        const remove = Math.floor((have / total) * toRemoveHere);
         if (remove <= 0) continue;
         const newCount = have - remove;
         if (newCount <= 0) pasture.animals.delete(speciesId);
         else pasture.animals.set(speciesId, newCount);
-        remaining -= remove;
+        removedHere += remove;
       }
-    }
-    if (remaining > 0 && this.pastures.length > 0) {
-      // Mop up rounding residue from the first pasture.
-      const first = this.pastures[0];
-      for (const [speciesId, have] of [...first.animals.entries()]) {
-        if (remaining <= 0) break;
-        first.animals.set(speciesId, have - 1);
-        if (first.animals.get(speciesId) === 0) first.animals.delete(speciesId);
-        remaining -= 1;
+      // Mop up rounding residue within this pasture: one animal at a time from
+      // any species that still has animals, until the pasture's target is met.
+      for (const [speciesId] of [...pasture.animals.entries()]) {
+        if (removedHere >= toRemoveHere) break;
+        const cur = pasture.animals.get(speciesId);
+        if (cur === undefined || cur <= 0) continue;
+        pasture.animals.set(speciesId, cur - 1);
+        if (pasture.animals.get(speciesId) === 0) pasture.animals.delete(speciesId);
+        removedHere += 1;
       }
+      remaining -= removedHere;
     }
   }
 
