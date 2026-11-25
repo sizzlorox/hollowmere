@@ -12,6 +12,7 @@
 import { GameClock } from './clock.js';
 import { Xoshiro128StarStar } from './rng.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
+import { Genealogy } from './genealogy.js';
 import type { TownBoardKnowledge } from './council.js';
 import simData from '../../data/sim.json';
 
@@ -53,6 +54,7 @@ export interface WorldState {
   lastHarvestYear: number;
   records: SettlementRecord[];
   rng: [number, number, number, number];
+  genealogy: unknown[];
 }
 
 interface SettlementTuning {
@@ -133,6 +135,9 @@ function readNumberField(state: WorldState, key: string): number {
 export class Settlement {
   private readonly clock: GameClock;
   private readonly rng: Xoshiro128StarStar;
+  private readonly genealogy: Genealogy;
+  /** Previous game day, used to advance genealogy once per day. */
+  private previousDay = -1;
 
   private population = 0;
   private food = 0;
@@ -161,16 +166,30 @@ export class Settlement {
     this.food = tuning.startingFood;
     this.farms = tuning.startingFarms;
     this.houses = tuning.startingHouses;
+    this.genealogy = new Genealogy(seed);
+    this.genealogy.init(tuning.startingPopulation);
   }
 
   /** Advance the simulation by exactly one game minute. Never skips a tick. */
   tick(): void {
     this.clock.step();
 
+    // Advance genealogy once per game day; old-age deaths reduce the population.
+    const day = Math.floor(this.clock.ticks / TICKS_PER_DAY);
+    if (day !== this.previousDay) {
+      const oldAgeDead = this.genealogy.ageDay();
+      for (const _id of oldAgeDead) {
+        this.population = Math.max(0, this.population - 1);
+        this.deathsThisYear += 1;
+        this.deathsByCause.other += 1;
+      }
       // Consume the day's food once per game day. A shortfall starves
       // gradually (consumeDailyFood) instead of collapsing the town in a few
       // ticks the moment the stock hits zero.
       this.consumeDailyFood();
+      this.previousDay = day;
+    }
+
     // When a full year elapses, flush the just-completed year's record.
     const elapsedYear = Math.floor(this.clock.ticks / TICKS_PER_YEAR); // 0-indexed
     if (elapsedYear > this.completedYears) {
@@ -185,16 +204,20 @@ export class Settlement {
     this.demographics();
   }
 
-  private consumeFood(): void {
-    const need = this.population * (tuning.foodPerPersonPerDay / TICKS_PER_DAY);
-    this.food -= need;
-    if (this.food < 0) {
-      const starved = Math.ceil(-this.food);
-      const deaths = Math.min(starved, this.population);
-      this.population -= deaths;
-      this.deathsThisYear += deaths;
-      this.deathsByCause.starvation += deaths;
-      this.food = 0;
+  /**
+   * Consume one day of food for the whole population, run once per game day.
+   *
+   * When the stock cannot cover the day's need, the uncovered person-days are
+   * converted to deaths at a rate of one death per `starvationGraceDays` of
+   * uncovered food. A temporary shortage therefore causes gradual attrition
+   * instead of the old death spiral, where an empty stock killed one villager
+   * per tick until the town was extinct.
+   */
+  private consumeDailyFood(): void {
+    const need = this.population * tuning.foodPerPersonPerDay;
+    if (this.food >= need) {
+      this.food -= need;
+      return;
     }
     // Not enough food for everyone today. shortfallPersonDays is the number of
     // person-days that went unfed. A villager needs starvationGraceDays of
@@ -210,8 +233,6 @@ export class Settlement {
       this.genealogy.recordDeath('starvation');
     }
   }
-
-  /** Harvest once per year, on the first day of winter (right after autumn). */
   private harvest(): void {
     if (this.clock.season !== 3 || this.clock.dayOfMonth !== 0) {
       return;
@@ -242,6 +263,7 @@ export class Settlement {
     ) {
       this.population += 1;
       this.birthsThisYear += 1;
+      this.genealogy.recordBirth(this.clock.ticks);
     }
 
     // Background deaths.
@@ -249,13 +271,14 @@ export class Settlement {
       this.population = Math.max(0, this.population - 1);
       this.deathsThisYear += 1;
       this.deathsByCause.other += 1;
+      this.genealogy.recordDeath('other');
     }
-
     // Winter cold deaths.
     if (winter && this.rng.nextFloat() < tuning.winterDeathChancePerTick * pop) {
       this.population = Math.max(0, this.population - 1);
       this.deathsThisYear += 1;
       this.deathsByCause.cold += 1;
+      this.genealogy.recordDeath('cold');
     }
   }
 
@@ -309,6 +332,7 @@ export class Settlement {
       lastHarvestYear: this.lastHarvestYear,
       records: [...this.records],
       rng: this.rng.getState(),
+      genealogy: this.genealogy.getState(),
     };
   }
 
@@ -495,6 +519,10 @@ export class Settlement {
         deathsByCause: { starvation, cold, other },
       });
     }
+    const genealogyValue = readStateField(state, 'genealogy');
+    if (!Array.isArray(genealogyValue)) {
+      throw new RangeError('settlement.setState: genealogy must be an array');
+    }
 
     // Every field validated above; apply the restore atomically so a rejected
     // load() can never leave the world partially mutated.
@@ -510,6 +538,7 @@ export class Settlement {
     this.lastHarvestYear = lastHarvestYear;
     this.records.length = 0;
     this.records.push(...records);
+    this.genealogy.setState(readStateField(state, 'genealogy') as unknown[]);
   }
 
   getPopulation(): number {
