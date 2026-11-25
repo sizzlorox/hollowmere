@@ -194,4 +194,23 @@ describe('ecology.setState: rejects invalid state', () => {
     state.treeStage = state.treeStage.map((v) => (v === -1 ? v : 100));
     expect(() => eco.setState(state)).toThrow(RangeError);
   });
+
+  it('leaves the ecology unmodified after a rejected setState (edge cases & invalid input)', () => {
+    const eco = advancedEcology();
+    const base = eco.getState();
+    const invalidRngs: unknown[] = [
+      [0, 0, 0, 0], // degenerate all-zero state
+      [1, 2, 3], // wrong length
+      'not an array',
+      null,
+      [1, 2, 3, 4294967296], // word outside 32-bit range
+      [1, 2, 3, 2.5], // non-integer word
+    ];
+    for (const rng of invalidRngs) {
+      const state = { ...base, rng, dayOfYear: (base.dayOfYear + 100) % 360 } as unknown as EcologyState;
+      expect(() => eco.setState(state)).toThrow(RangeError);
+      // A rejected setState must not leave partial mutations behind.
+      expect(eco.getState()).toEqual(base);
+    }
+  });
 });

@@ -714,6 +714,12 @@ export class Ecology {
       });
     }
 
+    // Validate rng state before any mutation so a rejected setState leaves the
+    // ecology completely unmodified (atomic apply). rng.setState below is then
+    // guaranteed not to throw.
+    const probe = new Xoshiro128StarStar(0);
+    probe.setState(state.rng as [number, number, number, number]);
+
     // Apply atomically: every field validated above, then mutate.
     this.dayOfYear = dayOfYear;
     this.year = year;
