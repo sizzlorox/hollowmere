@@ -1,31 +1,41 @@
 /**
- * Isometric placeholder renderer for Hollowmere (PixiJS v8).
+ * Isometric renderer for Hollowmere (PixiJS v8).
  *
- * Renders the procedurally generated world as 2:1 diamond floor tiles with cliff
- * and slope elevation tiles, coloured placeholder sprites for every entity, depth
- * sorting by world foot position (y, then x, then layer), a pan/zoom camera at
- * integer pixel scales with nearest-neighbour filtering, click-to-inspect and
- * follow mode, and visible-chunk culling with sprite batching over one texture
- * atlas.
+ * Renders the procedurally generated world as 2:1 diamond floor tiles with
+ * cliff and slope elevation tiles, entity sprits, depth sorting by world foot
+ * position (y, then x, then layer), a pan/zoom camera at integer pixel scales
+ * with nearest-neighbour filtering, click-to-inspect and follow mode, and
+ * visible-chunk culling with sprite batching over one texture atlas.
  *
- * The renderer is pure presentation: it reads the generated world (pure TS, no
- * DOM) and never mutates simulation state.
+ * Art: loads assets/manifest.json (PixelLab art contract). When a manifest
+ * asset file exists it is drawn with its foot-pivot anchor and directional /
+ * animated frame; when it is missing (PixelLab art not yet generated) the
+ * renderer falls back to the coloured placeholder atlas so the simulation is
+ * never blocked on art. The renderer is pure presentation: it reads the world
+ * and never mutates simulation state.
  */
-
 import * as PIXI from 'pixi.js';
 import { generateWorld, type Tile, type World } from '../sim/worldgen.js';
 import {
   TILE_WIDTH,
   TILE_HEIGHT,
+  HALF_TH,
   depthKey,
   visibleTileRange,
 } from './iso.js';
 import { Camera } from './camera.js';
 import { buildPlaceholderAtlas, type PlaceholderAtlas } from './atlas.js';
+import {
+  ArtManifest,
+  loadManifest,
+  animationFrame,
+  type Manifest,
+} from './art.js';
 
 const WORLD_SEED = 42;
 const LAYER_FLOOR = 0;
 const LAYER_ENTITY = 1;
+const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
 type EntityKind = 'tree' | 'animal' | 'villager' | 'building';
 
@@ -34,6 +44,12 @@ interface PlaceEntity {
   kind: EntityKind;
   tx: number;
   ty: number;
+  season: string;
+  direction: number; // 0..7 (0 = south, clockwise)
+  action: string; // 'idle' | 'walk' | 'carry' | 'chop' | ... ('' for non-actors)
+  species?: string; // tree / animal species
+  stage?: string; // tree age stage / building construction stage
+  buildingType?: string;
 }
 
 /** Deterministic pseudo-random entity placement from (seed, tx, ty). */
@@ -45,22 +61,77 @@ function hash2(seed: number, a: number, b: number): number {
   return h >>> 0;
 }
 
+function pick<T>(seed: number, a: number, b: number, options: T[]): T {
+  return options[hash2(seed, a, b) % options.length];
+}
+
 function placeEntities(world: World, seed: number, count: number): PlaceEntity[] {
-  const ents: PlaceEntity[] = [];
-  let id = 1;
-  const kinds: EntityKind[] = ['tree', 'animal', 'villager', 'building'];
-  for (let ty = 0; ty < world.height && ents.length < count; ty += 4) {
-    for (let tx = 0; tx < world.width && ents.length < count; tx += 4) {
-      const h = hash2(seed, tx, ty);
-      if (h % 7 !== 0) continue; // sparse placement
-      const kind = kinds[h % kinds.length];
+  const entities: PlaceEntity[] = [];
+  const actions = ['idle', 'walk', 'carry'];
+  const treeSpecies = ['oak', 'birch', 'pine', 'apple'];
+  const treeStages = ['sapling', 'young', 'mature', 'old'];
+  const buildingTypes = [
+    'tent',
+    'wooden_house',
+    'storehouse',
+    'woodcutter',
+    'hunters_lodge',
+    'fishers_hut',
+    'smithy',
+  ];
+  const buildingStages = ['planned', 'cleared', 'materials', 'under-construction', 'active', 'damaged'];
+  let id = 0;
+  for (let ty = 0; ty < world.height; ty += 4) {
+    for (let tx = 0; tx < world.width; tx += 4) {
+      if (id >= count) break;
       const tile = world.getTile(tx, ty);
-      if (!tile || tile.terrain === 'water') continue;
-      const eid = id++;
-      ents.push({ id: eid, kind, tx, ty });
+      if (!tile) continue;
+      const kind: EntityKind = pick(seed, tx * 7 + 1, ty * 7 + 2, [
+        'tree',
+        'animal',
+        'villager',
+        'building',
+      ]);
+      const season = pick(seed, tx * 3 + 5, ty * 3 + 6, SEASONS);
+      const direction = hash2(seed, tx * 11 + 9, ty * 11 + 10) % 8;
+      let action = '';
+      let species: string | undefined;
+      let stage: string | undefined;
+      let buildingType: string | undefined;
+      if (kind === 'villager') {
+        action = pick(seed, tx * 13 + 3, ty * 13 + 4, actions);
+      } else if (kind === 'tree') {
+        species = pick(seed, tx * 17 + 1, ty * 17 + 2, treeSpecies);
+        stage = pick(seed, tx * 17 + 3, ty * 17 + 4, treeStages);
+      } else if (kind === 'animal') {
+        species = pick(seed, tx * 19 + 1, ty * 19 + 2, ['deer', 'boar', 'rabbit', 'wolf']);
+      } else if (kind === 'building') {
+        buildingType = pick(seed, tx * 23 + 1, ty * 23 + 2, buildingTypes);
+        stage = pick(seed, tx * 23 + 3, ty * 23 + 4, buildingStages);
+      }
+      entities.push({ id: id++, kind, tx, ty, season, direction, action, species, stage, buildingType });
     }
+    if (id >= count) break;
   }
-  return ents;
+  return entities;
+}
+
+/** Resolve the manifest game id for a placed entity. */
+function entityGameId(e: PlaceEntity): string | null {
+  switch (e.kind) {
+    case 'tree':
+      if (e.species && e.stage) return `tree/${e.species}/${e.stage}/${e.season}`;
+      return null;
+    case 'animal':
+      if (e.species) return `animal/${e.species}/${e.season}`;
+      return null;
+    case 'villager':
+      return 'character/villager_base';
+    case 'building':
+      if (e.buildingType && e.stage) return `building/${e.buildingType}/${e.stage}/${e.season}`;
+      return null;
+  }
+  return null;
 }
 
 export class Renderer {
@@ -69,6 +140,8 @@ export class Renderer {
   private world: World;
   private atlas: PlaceholderAtlas;
   private textures = new Map<string, PIXI.Texture>();
+  private art: ArtManifest | null = null;
+  private artReady = false;
   private worldContainer: PIXI.Container;
   private entities: PlaceEntity[] = [];
   private sprites = new Map<string, PIXI.Sprite>();
@@ -84,6 +157,9 @@ export class Renderer {
   private readonly screenH: number;
   private readonly canvas: HTMLCanvasElement;
   private initialized = false;
+  private renderTime = 0; // ms, drives animation frame cycling
+  private seasonIndex = 0;
+  private tickerCb: ((ticker: PIXI.Ticker) => void) | null = null;
 
   constructor(container: HTMLElement, seed: number = WORLD_SEED) {
     this.world = generateWorld(seed);
@@ -132,7 +208,8 @@ export class Renderer {
     this.setupInput(this.canvas);
   }
 
-  /** Async part of initialisation: awaits the Pixi app, then starts rendering. */
+  /** Async part of initialisation: awaits the Pixi app, loads the art manifest,
+   *  preloads textures, then starts rendering. */
   async init(): Promise<void> {
     await this.app.init({
       view: this.canvas,
@@ -144,11 +221,42 @@ export class Renderer {
       preference: 'webgl',
     });
 
-    // Crisp pixel art: nearest-neighbour filtering (atlas baseTexture uses
-    // SCALE_MODES.NEAREST) and integer pixel snapping via Camera.toScreen.
     this.app.stage.addChild(this.worldContainer);
     this.initialized = true;
-    this.app.ticker.add(() => this.render());
+
+    // Load the PixelLab art manifest in the background; placeholders are used
+    // until (and unless) manifest art files exist.
+    void this.loadArt();
+
+    this.tickerCb = (ticker: PIXI.Ticker) => {
+      this.renderTime += ticker.deltaTime;
+      this.render();
+    };
+    this.app.ticker.add(this.tickerCb);
+  }
+
+  /** Load the manifest and preload textures for the entities' game ids. */
+  private async loadArt(): Promise<void> {
+    let manifest: Manifest;
+    try {
+      manifest = await loadManifest();
+    } catch (e) {
+      // No manifest yet: keep drawing coloured placeholders.
+      this.artReady = true;
+      return;
+    }
+    this.art = new ArtManifest(manifest);
+    this.seasonIndex = manifest.seasons.indexOf(this.entities[0]?.season ?? SEASONS[0]);
+    if (this.seasonIndex < 0) this.seasonIndex = 0;
+
+    // Preload textures for every distinct game id the entities reference.
+    const gameIds = new Set<string>();
+    for (const e of this.entities) {
+      const g = entityGameId(e);
+      if (g) gameIds.add(g);
+    }
+    await Promise.all([...gameIds].map((g) => this.art!.texture(g)));
+    this.artReady = true;
   }
 
   private textureFor(name: string): PIXI.Texture {
@@ -182,6 +290,78 @@ export class Renderer {
         return 'floor/water';
     }
     return 'floor/grass';
+  }
+
+  /** Position a sprite so its foot-pivot anchor sits on the tile's foot. */
+  private placeSprite(sprite: PIXI.Sprite, tx: number, ty: number, elevation: number, anchor: [number, number]): void {
+    const { x: cx, y: cy } = this.camera.toScreen(tx, ty, elevation);
+    const footX = cx;
+    const footY = cy + HALF_TH;
+    sprite.position.set(footX - anchor[0], footY - anchor[1]);
+  }
+
+  private drawEntity(e: PlaceEntity, tile: Tile): void {
+    const key = this.spriteKey(e.tx, e.ty, LAYER_ENTITY, e.id);
+    let sprite = this.sprites.get(key);
+    if (!sprite) {
+      sprite = this.takeSprite();
+      this.sprites.set(key, sprite);
+      this.worldContainer.addChild(sprite);
+    }
+
+    let texture: PIXI.Texture | null = null;
+    let frame: PIXI.Rectangle | null = null;
+    const anchor: [number, number] = [0, 0];
+
+    if (this.art && this.artReady) {
+      const gameId = entityGameId(e);
+      if (gameId) {
+        texture = this.art.textureSync(gameId);
+        const entry = this.art.entry(gameId);
+        const action = e.action || undefined;
+        if (action && entry?.frameData.animations[action]) {
+          const resolved = animationFrame(entry!.frameData, action, e.direction, this.renderTime);
+          if (resolved) {
+            frame = resolved.rect;
+          }
+        }
+        if (texture && entry) {
+          anchor[0] = entry.anchor[0];
+          anchor[1] = entry.anchor[1];
+        }
+      }
+    }
+
+    if (texture) {
+      if (frame) {
+        const sub = new PIXI.Texture({ source: texture.baseTexture, frame });
+        sprite.texture = sub;
+      } else {
+        sprite.texture = texture;
+      }
+    } else {
+      // Placeholder fallback (coloured diamond) or no art for this entity kind.
+      sprite.texture = this.textureFor(this.frameForEntity(e.kind));
+    }
+    this.placeSprite(sprite, e.tx, e.ty, tile.elevation, anchor);
+    sprite.zIndex = depthKey(e.tx, e.ty, LAYER_ENTITY);
+    sprite.tint =
+      this.selected && this.selected.tx === e.tx && this.selected.ty === e.ty ? 0xffaa00 : 0xffffff;
+  }
+  private seasonTint(): number {
+    // Seasonal palette shift applied to floor tiles so the four seasons are
+    // visually distinct even before PixelLab art exists.
+    switch (SEASONS[this.seasonIndex]) {
+      case 'Spring':
+        return 0x9dd28a; // light green
+      case 'Summer':
+        return 0x7a9e5d; // saturated green
+      case 'Autumn':
+        return 0xc78f4a; // golden orange
+      case 'Winter':
+      default:
+        return 0xd9e2ec; // pale snow
+    }
   }
 
   private frameForEntity(kind: EntityKind): string {
@@ -220,7 +400,7 @@ export class Renderer {
         sprite.position.set(x, y);
         sprite.alpha = 1 - Math.min(tile.elevation * 0.35, 0.5);
         sprite.zIndex = depthKey(tx, ty, LAYER_FLOOR);
-        sprite.tint = this.selected?.tx === tx && this.selected?.ty === ty ? 0xffff00 : 0xffffff;
+        sprite.tint = this.selected?.tx === tx && this.selected?.ty === ty ? 0xffff00 : this.seasonTint();
       }
     }
 
@@ -258,7 +438,7 @@ export class Renderer {
       }
     }
 
-    // Entities (placeholders) sit on the entity layer.
+    // Entities: art when available, coloured placeholders otherwise.
     for (const e of this.entities) {
       if (e.tx < range.minTx - 1 || e.tx > range.maxTx + 1 || e.ty < range.minTy - 1 || e.ty > range.maxTy + 1) {
         continue;
@@ -267,18 +447,7 @@ export class Renderer {
       if (!tile) continue;
       const key = this.spriteKey(e.tx, e.ty, LAYER_ENTITY, e.id);
       active.add(key);
-      let sprite = this.sprites.get(key);
-      if (!sprite) {
-        sprite = this.takeSprite();
-        this.sprites.set(key, sprite);
-        this.worldContainer.addChild(sprite);
-      }
-      sprite.texture = this.textureFor(this.frameForEntity(e.kind));
-      const { x, y } = this.camera.toScreen(e.tx, e.ty, tile.elevation);
-      sprite.position.set(x, y - TILE_HEIGHT / 2);
-      sprite.zIndex = depthKey(e.tx, e.ty, LAYER_ENTITY);
-      sprite.tint =
-        this.selected && this.selected.tx === e.tx && this.selected.ty === e.ty ? 0xffaa00 : 0xffffff;
+      this.drawEntity(e, tile);
     }
 
     // Return sprites that fell out of view to the pool.
@@ -297,9 +466,11 @@ export class Renderer {
   private drawOverlay(range: { minTx: number; maxTx: number; minTy: number; maxTy: number }): void {
     const s = this.camera.state;
     const tile = this.selected ? this.world.getTile(this.selected.tx, this.selected.ty) : undefined;
+    const artMode = this.artReady ? 'art' : 'placeholder';
     const lines = [
-      'Hollowmere — isometric placeholder render (PixiJS v8)',
+      'Hollowmere — isometric render (PixiJS v8)',
       `seed ${this.world.seed}  ${this.world.width}x${this.world.height}`,
+      `art ${artMode}  season ${SEASONS[this.seasonIndex]}`,
       `camera (${s.x.toFixed(0)},${s.y.toFixed(0)}) zoom ${s.zoom}x`,
       `visible tiles ${range.minTx}..${range.maxTx} x ${range.minTy}..${range.maxTy}`,
       `sprites ${this.sprites.size}`,
@@ -379,6 +550,11 @@ export class Renderer {
         }
         return;
       }
+      if (evt.key === 's' || evt.key === 'S') {
+        // Cycle through the four seasons for visual verification.
+        this.seasonIndex = (this.seasonIndex + 1) % SEASONS.length;
+        return;
+      }
       if (evt.key === 'ArrowUp' || evt.key === 'ArrowDown' || evt.key === 'ArrowLeft' || evt.key === 'ArrowRight') {
         evt.preventDefault();
         const step = 2;
@@ -397,7 +573,7 @@ export class Renderer {
   }
 
   destroy(): void {
-    this.app.ticker.remove(() => this.render());
+    if (this.tickerCb) this.app.ticker.remove(this.tickerCb);
     this.app.destroy(true);
     this.overlay.remove();
   }
