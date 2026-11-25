@@ -98,7 +98,7 @@ function readStateField(state: WorldState, key: string): unknown {
     throw new RangeError(`settlement.setState: ${key} is unreadable`);
   }
 }
-function readRecordField(record: SettlementRecord, key: string): unknown {
+function readRecordField(record: unknown, key: string): unknown {
   try {
     return (record as unknown as Record<string, unknown>)[key];
   } catch {
@@ -352,7 +352,19 @@ export class Settlement {
       throw new TypeError('settlement.setState: records must be an array');
     }
     const records: SettlementRecord[] = [];
-    for (const record of recordsValue) {
+    let recordCount: number;
+    try {
+      recordCount = recordsValue.length;
+    } catch {
+      throw new RangeError('settlement.setState: records length is unreadable');
+    }
+    for (let i = 0; i < recordCount; i++) {
+      let record: unknown;
+      try {
+        record = recordsValue[i];
+      } catch {
+        throw new RangeError(`settlement.setState: invalid record ${i} is unreadable`);
+      }
       if (typeof record !== 'object' || record === null) {
         throw new RangeError(`settlement.setState: invalid record ${safeRecord(record)}`);
       }

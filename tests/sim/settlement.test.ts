@@ -201,5 +201,25 @@ describe('settlement.setState: invalid restored state (edge cases & invalid inpu
     expect(settlement.getTickCount()).toBe(0);
     expect(settlement.getPopulation()).toBe(8);
   });
+  it('throws RangeError when a records array element accessor throws', () => {
+    const settlement = new Settlement(3);
+    const base = settlement.getState();
+
+    // Reading a records array element is a read that must be surfaced as
+    // RangeError (the documented validation contract), never a raw Error, and
+    // the settlement must stay unmodified because every read happens before
+    // any mutation.
+    const records: WorldState['records'] = [{ year: 1, population: 0, births: 0, deaths: 0, food: 0 }];
+    Object.defineProperty(records, '0', {
+      enumerable: true,
+      get() {
+        throw new Error('record element accessor throws');
+      },
+    });
+    expect(() => settlement.setState({ ...base, records })).toThrow(RangeError);
+
+    expect(settlement.getTickCount()).toBe(0);
+    expect(settlement.getPopulation()).toBe(8);
+  });
 });
 });
