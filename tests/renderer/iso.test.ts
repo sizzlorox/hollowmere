@@ -57,6 +57,15 @@ describe('isometric projection', () => {
     expect(range.minTy).toBeLessThanOrEqual(100);
     expect(range.maxTy).toBeGreaterThanOrEqual(100);
   });
+  it('visibleTileRange brackets a fractional centre at max zoom (no on-screen row culled)', () => {
+    // Panning produces fractional world centres; zoom reaches 8.
+    const range = visibleTileRange(0, 86.416, 960, 640, 8);
+    expect(range.minTy).toBeLessThanOrEqual(86.416);
+    expect(range.maxTy).toBeGreaterThanOrEqual(86.416);
+    expect(range.minTx).toBeLessThanOrEqual(0);
+    expect(range.maxTx).toBeGreaterThanOrEqual(0);
+  });
+
 
   it('visibleTileRange shrinks as zoom grows', () => {
     const near = visibleTileRange(0, 0, 800, 600, 1);

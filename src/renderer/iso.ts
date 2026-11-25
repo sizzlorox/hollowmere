@@ -71,11 +71,20 @@ export function visibleTileRange(
   // Screen space is scaled by zoom; unscale to the pre-zoom world space.
   const hw = screenW / (2 * zoom);
   const hh = screenH / (2 * zoom);
-  const { tx: t0, ty: t1 } = screenToWorld(center.x - hw, center.y - hh);
-  const { tx: t2, ty: t3 } = screenToWorld(center.x + hw, center.y + hh);
-  const minTx = Math.min(t0, t2);
-  const maxTx = Math.max(t0, t2);
-  const minTy = Math.min(t1, t3);
-  const maxTy = Math.max(t1, t3);
+  // Project all four viewport corners back to world space. screenToWorld floors,
+  // so take the bounding box of every corner (not just a diagonal pair) and pad by
+  // one tile: this keeps the range conservative, guaranteeing no tile whose screen
+  // diamond overlaps the viewport is culled, even with a fractional centre at high
+  // zoom.
+  const corners = [
+    screenToWorld(center.x - hw, center.y - hh),
+    screenToWorld(center.x + hw, center.y - hh),
+    screenToWorld(center.x - hw, center.y + hh),
+    screenToWorld(center.x + hw, center.y + hh),
+  ];
+  const minTx = Math.min(...corners.map((c) => c.tx)) - 1;
+  const maxTx = Math.max(...corners.map((c) => c.tx)) + 1;
+  const minTy = Math.min(...corners.map((c) => c.ty)) - 1;
+  const maxTy = Math.max(...corners.map((c) => c.ty)) + 1;
   return { minTx, maxTx, minTy, maxTy };
 }
