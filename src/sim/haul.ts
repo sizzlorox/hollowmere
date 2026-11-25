@@ -190,10 +190,13 @@ export class HaulSystem {
         const destPos = world.getComponent(job.destEntity, Position);
         if (!destPos) continue;
         if (villagerPos.equals(destPos)) {
-          unloadIntoStockpile(world, villagerComp, job);
-          job.state = 'delivered';
-          this.completedThisTick += 1;
-          hauling.jobEntity = null;
+          if (unloadIntoStockpile(world, villagerComp, job)) {
+            job.state = 'delivered';
+            this.completedThisTick += 1;
+            hauling.jobEntity = null;
+          }
+          // A blocked unload keeps the job `carrying`: the villager stays at
+          // the destination and retries once the stockpile frees capacity.
         } else {
           stepTowards(villagerPos, destPos);
         }
@@ -253,14 +256,19 @@ function loadIntoVillager(
   job.pickedUp += toTake;
 }
 
-/** Unload carried items into the destination stockpile if it has capacity. */
+/** Unload carried items into the destination stockpile if it has capacity.
+ *
+ * Returns true when the unload actually happened. The caller only promotes a
+ * job to `delivered` on success; a blocked unload keeps the job `carrying`
+ * so the villager retries once space frees up.
+ */
 function unloadIntoStockpile(
   world: World,
   villagerComp: Villager,
   job: HaulJob,
-): void {
+): boolean {
   const stockpile = world.getComponent(job.destEntity, Stockpile);
-  if (!stockpile) return;
+  if (!stockpile) return false;
 
   // Consolidate everything the villager is carrying of this job's type.
   let carriedQty = 0;
@@ -274,9 +282,9 @@ function unloadIntoStockpile(
       remaining.push(item);
     }
   }
-  if (carriedQty <= 0) return;
+  if (carriedQty <= 0) return false;
 
-  if (stockpile.freeCapacityKg() < carriedWeight) return; // no room: keep carrying
+  if (stockpile.freeCapacityKg() < carriedWeight) return false; // no room: keep carrying
 
   const stack = stockpile.stacks.get(job.typeId);
   if (stack) {
@@ -285,4 +293,5 @@ function unloadIntoStockpile(
     stockpile.stacks.set(job.typeId, { quantity: carriedQty, spoilageTicks: 0 });
   }
   villagerComp.inventory = remaining;
+  return true;
 }

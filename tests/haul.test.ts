@@ -197,6 +197,61 @@ describe('haul: capacity limits block unloading', () => {
   });
 });
 
+describe('haul: a full destination does not falsely complete the job', () => {
+  it('keeps the job in transit when the stockpile has no room', () => {
+    const world = makeWorld();
+    const villager = addVillager(world, 0, 0);
+    const source = addSourcePile(world, 2, 0, 'log', 7); // 14 kg
+    const dest = addStockpile(world, 4, 0, 'storehouse', 14);
+    const destStock = world.getComponent(dest, Stockpile)!;
+    destStock.stacks.set('log', { quantity: 7, spoilageTicks: 0 }); // 14 kg = full
+    const job = addHaulJob(world, source, dest, 'log', 7);
+    const system = new HaulSystem();
+
+    // 3 ticks to walk to source + load, 3 ticks to walk to dest + attempt unload.
+    tickBoth(world, system, 6);
+
+    // Unload is blocked: nothing reached the stockpile and nothing left the
+    // villager's inventory. The job must stay in transit, not complete.
+    expect(destStock.stacks.get('log')?.quantity).toBe(7);
+    expect(inventoryOf(world, villager)).toEqual([{ type: 'log', quantity: 7 }]);
+    const j = world.getComponent(job, HaulJob)!;
+    expect(j.state).toBe('carrying');
+    expect(j.assignedVillager).toBe(villager);
+    expect(system.completedThisTickCount()).toBe(0);
+  });
+
+  it('completes the job once space frees up in the destination', () => {
+    const world = makeWorld();
+    const villager = addVillager(world, 0, 0);
+    const source = addSourcePile(world, 2, 0, 'log', 7); // 14 kg
+    const dest = addStockpile(world, 4, 0, 'storehouse', 14);
+    const destStock = world.getComponent(dest, Stockpile)!;
+    destStock.stacks.set('log', { quantity: 7, spoilageTicks: 0 }); // 14 kg = full
+    const job = addHaulJob(world, source, dest, 'log', 7);
+    const system = new HaulSystem();
+
+    tickBoth(world, system, 6); // blocked at the full destination
+    expect(world.getComponent(job, HaulJob)!).toMatchObject({ state: 'carrying' });
+
+    // Consumption frees the full 14 kg of capacity.
+    destStock.stacks.delete('log');
+    expect(destStock.freeCapacityKg()).toBe(14);
+
+    // The villager is still at the destination: the very next tick unloads.
+    tickBoth(world, system, 1);
+
+    expect(destStock.stacks.get('log')?.quantity).toBe(7);
+    expect(inventoryOf(world, villager)).toEqual([]);
+    expect(world.getComponent(job, HaulJob)!).toMatchObject({
+      state: 'delivered',
+    });
+    // The villager is freed to serve another job.
+    expect(world.getComponent(villager, Hauling)!.jobEntity).toBeNull();
+    expect(system.completedThisTickCount()).toBe(1);
+  });
+});
+
 describe('storage: spoilage applies while stored, slowed by cold storage', () => {
   it('bread spoils in a storehouse in summer', () => {
     const world = makeWorld();
