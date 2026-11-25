@@ -209,7 +209,7 @@ describe('settlement.setState: invalid restored state (edge cases & invalid inpu
     // RangeError (the documented validation contract), never a raw Error, and
     // the settlement must stay unmodified because every read happens before
     // any mutation.
-    const records: WorldState['records'] = [{ year: 1, population: 0, births: 0, deaths: 0, food: 0 }];
+    const records: WorldState['records'] = [{ year: 1, population: 0, births: 0, deaths: 0, food: 0, deathsByCause: { starvation: 0, cold: 0, other: 0 } }];
     Object.defineProperty(records, '0', {
       enumerable: true,
       get() {

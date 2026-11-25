@@ -69,7 +69,14 @@ export function runBalance(options: {
       settlement.tick();
     }
 
-    const causes = settlement.getDeathsByCause();
+    const snap = settlement.snapshot();
+    const records = [...snap.records];
+    // The year-boundary reset wipes the running counter on the final tick of the
+    // run, so read the final completed year's per-cause tally from the last record.
+    const causes =
+      records.length > 0
+        ? { ...records[records.length - 1].deathsByCause }
+        : settlement.getDeathsByCause();
     const population = settlement.getPopulation();
     const survived = population > 0;
     const food = settlement.getFood();
@@ -90,7 +97,7 @@ export function runBalance(options: {
       survived,
       deathsByCause: { ...causes },
       food,
-      records: [...settlement.snapshot().records],
+      records,
     });
   }
 

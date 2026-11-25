@@ -39,4 +39,14 @@ describe('balance harness (M2)', () => {
     expect(report.survivedSeeds).toHaveLength(survivedCount);
     expect(report.survivalRate).toBeCloseTo(survivedCount / report.seeds);
   });
+  it('attributes final-year deaths to their real cause instead of wiping them at the year boundary', () => {
+    // Seed 1 deterministically suffers cold and other deaths during year 1.
+    // runBalance must report those causes, not the post-boundary reset zeros.
+    const report = runBalance({ seeds: [1], years: 1 });
+    expect(report.perSeed).toHaveLength(1);
+    const c = report.perSeed[0].deathsByCause;
+    const total = c.starvation + c.cold + c.other;
+    expect(total).toBeGreaterThan(0);
+    expect(report.causesOfDeath).toEqual(c);
+  });
 });

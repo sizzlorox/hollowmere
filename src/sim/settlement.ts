@@ -25,6 +25,7 @@ export interface SettlementRecord {
   births: number;
   deaths: number;
   food: number;
+  deathsByCause: { starvation: number; cold: number; other: number }; // this year's deaths, by cause
 }
 
 export interface SettlementSnapshot {
@@ -234,6 +235,7 @@ export class Settlement {
       births: this.birthsThisYear,
       deaths: this.deathsThisYear,
       food: Math.max(0, this.food),
+      deathsByCause: { ...this.deathsByCause },
     });
   }
 
@@ -403,7 +405,7 @@ export class Settlement {
         `settlement.setState: invalid record ${safeRecord(record)}`,
         );
       }
-      records.push({ year, population, births, deaths, food });
+      records.push({ year, population, births, deaths, food, deathsByCause: { starvation: 0, cold: 0, other: 0 } });
     }
 
     // Every field validated above; apply the restore atomically so a rejected
