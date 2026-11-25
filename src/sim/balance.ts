@@ -13,6 +13,8 @@
 import { TICKS_PER_DAY, DAYS_PER_MONTH, TICKS_PER_YEAR } from './config.js';
 import { Settlement } from './settlement.js';
 import { Council } from './council.js';
+import type { DisasterType } from './disasters.js';
+
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -35,7 +37,11 @@ export interface PerSeedResult {
   farms: number; // final field count
   houses: number; // final house count
   councilDecisions: number; // total council decisions (projects + deferrals) across the run
+  disasters: Record<DisasterType, number>; // natural disaster events by type
+  collapsed: boolean; // population reached zero at any point
+  recovered: boolean; // lost at least half its peak population, then ended alive
   chronicleEntries: number; // total chronicle entries (every decision has one)
+
   records: Array<{
     year: number;
     population: number;
@@ -62,6 +68,12 @@ export interface BalanceReport {
   totalCouncilDecisions: number;
   /** Total chronicle entries across every seed (must equal totalCouncilDecisions). */
   totalChronicleEntries: number;
+  /** Natural disaster events by type across every seed. */
+  disasterCensus: Record<DisasterType, number>;
+  /** Seeds whose population reached zero at any point. */
+  collapsedSeeds: number[];
+  /** Seeds that lost at least half their peak population, then ended alive. */
+  recoveredSeeds: number[];
 }
 
 const emptyTally = (): DeathCauseTally => ({ starvation: 0, cold: 0, other: 0 });
@@ -76,6 +88,20 @@ export function runBalance(options: {
   const causesOfDeath = emptyTally();
   const survivedSeeds: number[] = [];
   const reached40Seeds: number[] = [];
+  const collapsedSeeds: number[] = [];
+  const recoveredSeeds: number[] = [];
+  const disasterCensus: Record<DisasterType, number> = {
+    fire: 0,
+    disease: 0,
+    famine: 0,
+    cold: 0,
+    storm: 0,
+    flood: 0,
+    wolf: 0,
+    blight: 0,
+    livestock: 0,
+    accident: 0,
+  };
   let totalCouncilDecisions = 0;
   let totalChronicleEntries = 0;
 
@@ -86,6 +112,8 @@ export function runBalance(options: {
     const initialFood = settlement.getFood();
     let councilDecisions = 0;
     let peakPopulation = initialPopulation;
+    let minPopulation = initialPopulation;
+
     let lastCouncilMonth: { year: number; month: number } | null = null;
 
     for (let t = 0; t < years * TICKS_PER_YEAR; t++) {
@@ -116,6 +144,9 @@ export function runBalance(options: {
       if (pop > peakPopulation) {
         peakPopulation = pop;
       }
+      if (pop < minPopulation) {
+        minPopulation = pop;
+      }
     }
 
     const snap = settlement.snapshot();
@@ -127,6 +158,24 @@ export function runBalance(options: {
     const population = settlement.getPopulation();
     const survived = population > 0;
     const reached40 = peakPopulation >= 40;
+    const disasterEvents = settlement.getDisasterEvents();
+    const disasters: Record<DisasterType, number> = {} as Record<DisasterType, number>;
+    for (const type of [
+      'fire',
+      'disease',
+      'famine',
+      'cold',
+      'storm',
+      'flood',
+      'wolf',
+      'blight',
+      'livestock',
+      'accident',
+    ] as const) {
+      disasters[type] = disasterEvents.filter((e) => e.type === type).length;
+    }
+    const collapsed = minPopulation === 0;
+    const recovered = peakPopulation > 0 && minPopulation <= peakPopulation / 2 && survived;
     const food = settlement.getFood();
     const chronicle = council.chronicle();
 
@@ -135,6 +184,15 @@ export function runBalance(options: {
     }
     if (reached40) {
       reached40Seeds.push(seed);
+    }
+    if (collapsed) {
+      collapsedSeeds.push(seed);
+    }
+    if (recovered) {
+      recoveredSeeds.push(seed);
+    }
+    for (const type of Object.keys(disasters) as DisasterType[]) {
+      disasterCensus[type] += disasters[type];
     }
     causesOfDeath.starvation += causes.starvation;
     causesOfDeath.cold += causes.cold;
@@ -150,6 +208,9 @@ export function runBalance(options: {
       population,
       survived,
       reached40,
+      disasters,
+      collapsed,
+      recovered,
       deathsByCause: { ...causes },
       food,
       farms: settlement.getFarms(),
@@ -180,6 +241,9 @@ export function runBalance(options: {
     causesOfDeath,
     totalCouncilDecisions,
     totalChronicleEntries,
+    disasterCensus,
+    collapsedSeeds,
+    recoveredSeeds,
   };
 }
 
@@ -227,6 +291,13 @@ async function main(): Promise<void> {
     `causes of death (all seeds): starvation=${report.causesOfDeath.starvation} ` +
       `cold=${report.causesOfDeath.cold} other=${report.causesOfDeath.other}`,
   );
+  console.log(
+    `disaster census (all seeds): ${Object.entries(report.disasterCensus)
+      .map(([t, n]) => `${t}=${n}`)
+      .join(', ')} | ` +
+      `collapsed=${report.collapsedSeeds.length} recovered=${report.recoveredSeeds.length}`,
+  );
+
   console.log(
     'seed,population,reached40,survived,starvation,cold,other,food,farms,houses,councilDecisions',
   );

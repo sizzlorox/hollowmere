@@ -320,6 +320,44 @@ describe('settlement: farms, houses and board knowledge (M3)', () => {
     for (let t = 0; t < 5 * TICKS_PER_YEAR; t++) s.tick();
     expect(s.getPopulation()).toBeGreaterThan(8);
   });
+describe('settlement: disasters occur naturally (M6)', () => {
+  it('produces a disaster census across a multi-year run', () => {
+    const s = new Settlement(3);
+    for (let t = 0; t < 10 * TICKS_PER_YEAR; t++) {
+      s.tick();
+    }
+    const events = s.getDisasterEvents();
+    const types = [...new Set(events.map((e) => e.type))];
+    // Several distinct disaster types should fire naturally over 10 years.
+    expect(types.length).toBeGreaterThanOrEqual(3);
+    expect(events.length).toBeGreaterThan(0);
+    // Every event carries a tick, day, season and description.
+    for (const e of events) {
+      expect(typeof e.tick).toBe('number');
+      expect(typeof e.dayOfYear).toBe('number');
+      expect(typeof e.season).toBe('number');
+      expect(typeof e.severity).toBe('number');
+      expect(typeof e.description).toBe('string');
+    }
+  });
+
+  it('is deterministic: identical seeds yield an identical disaster census', () => {
+    const run = (seed: number) => {
+      const s = new Settlement(seed);
+      for (let t = 0; t < 5 * TICKS_PER_YEAR; t++) s.tick();
+      return s.getDisasterEvents().map((e) => e.type);
+    };
+    expect(run(7)).toEqual(run(7));
+    expect(run(7)).not.toEqual(run(8));
+  });
+
+  it('records disasters even when a town collapses', () => {
+    const s = new Settlement(3);
+    for (let t = 0; t < 40 * TICKS_PER_YEAR; t++) s.tick();
+    const events = s.getDisasterEvents();
+    expect(events.length).toBeGreaterThan(0);
+  });
+});
 });
 
 describe('balance: M3 report fields', () => {

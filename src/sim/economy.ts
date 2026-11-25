@@ -19,7 +19,7 @@
  * entities; the economy owns the numbers.
  */
 import { Xoshiro128StarStar } from './rng.js';
-import { TICKS_PER_DAY } from './config.js';
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
 import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 import simData from '../../data/sim.json';
 import type {
@@ -69,6 +69,7 @@ interface PastureState {
   animals: Map<string, number>;
   /** Last season index in which breeding was attempted. */
   lastBreedSeason: number | null;
+  lastFodderYear: number | null;
 }
 
 /** Summary of one tick's economic activity, consumed by the settlement layer. */
@@ -236,6 +237,17 @@ export class EconomySystem {
   }
 
   /** A copy of the full stock map. */
+  /** Total animals across all pastures (0 when none). */
+  getTotalAnimals(): number {
+    let total = 0;
+    for (const pasture of this.pastures) {
+      for (const count of pasture.animals.values()) {
+        total += count;
+      }
+    }
+    return total;
+  }
+
   getStocks(): Map<string, number> {
     return new Map(this.stocks);
   }
@@ -327,7 +339,7 @@ export class EconomySystem {
 
     // Continuous per-tick activity.
     this.produce(season, events);
-    this.tendPastures(season, events);
+    this.tendPastures(season, Math.floor(tick / TICKS_PER_YEAR), events);
     this.regenerateSources();
 
     return {
@@ -563,10 +575,10 @@ export class EconomySystem {
   }
 
   /** Livestock: seasonal breeding, winter fodder, products, disease. */
-  private tendPastures(season: number, events: string[]): void {
+  private tendPastures(season: number, year: number, events: string[]): void {
     const isWinter = season === 3;
     for (const pasture of this.pastures) {
-      // Seasonal breeding.
+      // Seasonal breeding and production: runs once per season.
       const last = pasture.lastBreedSeason ?? -1;
       if (last !== season) {
         pasture.lastBreedSeason = season;
@@ -586,10 +598,31 @@ export class EconomySystem {
             events.push(`economy: ${added} ${species.id}(s) born`);
           }
         }
+        // Products: sheep→wool, cattle→milk, chicken→eggs(driedFood), pig→nothing.
+        // Produced once per season, not every tick.
+        for (const [speciesId, count] of pasture.animals) {
+          const species = livestockData.species.find((s) => s.id === speciesId);
+          if (!species) continue;
+          for (const product of species.products) {
+            const qty = count * 0.5; // units per animal per season
+            if (product === 'wool') {
+              this.add('wool', qty);
+            } else if (product === 'milk') {
+              this.add('milk', qty);
+            } else if (product === 'eggs') {
+              this.add('driedFood', qty * 0.5); // eggs as preserved food
+            }
+          }
+        }
+        const summary = [...pasture.animals.entries()]
+          .map(([s, c]) => c + ' ' + s)
+          .join(', ');
+        this.exercise('pasture→products', `pasture with ${summary}`);
       }
 
-      // Winter fodder: every animal needs fodder or it dies.
-      if (isWinter) {
+      // Winter fodder: every animal needs fodder or it dies. Consumed once per winter.
+      if (isWinter && pasture.lastFodderYear !== year) {
+        pasture.lastFodderYear = year;
         let fodderNeed = 0;
         for (const [speciesId, count] of pasture.animals) {
           const species = livestockData.species.find((s) => s.id === speciesId);
@@ -608,26 +641,6 @@ export class EconomySystem {
           events.push(`economy: winter fodder short ${(fodderNeed - fodderTaken).toFixed(1)} kg`);
         }
       }
-
-      // Products: sheep→wool, cattle→milk, chicken→eggs(driedFood), pig→nothing.
-      for (const [speciesId, count] of pasture.animals) {
-        const species = livestockData.species.find((s) => s.id === speciesId);
-        if (!species) continue;
-        for (const product of species.products) {
-          const qty = count * 0.5; // units per animal per season
-          if (product === 'wool') {
-            this.add('wool', qty);
-          } else if (product === 'milk') {
-            this.add('milk', qty);
-          } else if (product === 'eggs') {
-            this.add('driedFood', qty * 0.5); // eggs as preserved food
-          }
-        }
-      }
-      const summary = [...pasture.animals.entries()]
-        .map(([s, c]) => c + ' ' + s)
-        .join(', ');
-      this.exercise('pasture→products', `pasture with ${summary}`);
     }
   }
 
@@ -687,6 +700,36 @@ export class EconomySystem {
     }
     this.log(`economy: ${count} ${speciesId} added to pastures`);
   }
+  /** Remove `count` animals from pastures, proportionally across species. */
+  removeAnimals(count: number): void {
+    if (!Number.isFinite(count) || count <= 0) return;
+    let remaining = Math.floor(count);
+    for (const pasture of this.pastures) {
+      if (remaining <= 0) break;
+      const total = [...pasture.animals.values()].reduce((a, b) => a + b, 0);
+      if (total === 0) continue;
+      for (const [speciesId, have] of [...pasture.animals.entries()]) {
+        if (remaining <= 0) break;
+        const remove = Math.floor((have / total) * remaining);
+        if (remove <= 0) continue;
+        const newCount = have - remove;
+        if (newCount <= 0) pasture.animals.delete(speciesId);
+        else pasture.animals.set(speciesId, newCount);
+        remaining -= remove;
+      }
+    }
+    if (remaining > 0 && this.pastures.length > 0) {
+      // Mop up rounding residue from the first pasture.
+      const first = this.pastures[0];
+      for (const [speciesId, have] of [...first.animals.entries()]) {
+        if (remaining <= 0) break;
+        first.animals.set(speciesId, have - 1);
+        if (first.animals.get(speciesId) === 0) first.animals.delete(speciesId);
+        remaining -= 1;
+      }
+    }
+  }
+
 
   /** Create a field (council build-field / assign-farming). */
   addField(crop: string | null = 'grain'): void {
@@ -701,7 +744,7 @@ export class EconomySystem {
 
   /** Create a pasture (council build-pasture). */
   addPasture(): void {
-    this.pastures.push({ animals: new Map(), lastBreedSeason: null });
+    this.pastures.push({ animals: new Map(), lastBreedSeason: null, lastFodderYear: null });
     this.log('economy: pasture created');
   }
 
@@ -810,7 +853,7 @@ export class EconomySystem {
       buildingCounts: [...this.buildingCounts],
       recipeProgress: [...this.recipeProgress],
       fields: [...this.fields],
-      pastures: this.pastures.map((p) => ({ animals: new Map(p.animals), lastBreedSeason: p.lastBreedSeason })),
+      pastures: this.pastures.map((p) => ({ animals: new Map(p.animals), lastBreedSeason: p.lastBreedSeason, lastFodderYear: p.lastFodderYear })),
       forestLogsKg: this.forestLogsKg,
       ironOreKg: this.ironOreKg,
       clayKg: this.clayKg,
@@ -945,7 +988,16 @@ export class EconomySystem {
       ) {
         throw new RangeError(`economy.setState: invalid pasture lastBreedSeason ${JSON.stringify(p.lastBreedSeason)}`);
       }
-      pastures.push({ animals, lastBreedSeason: p.lastBreedSeason });
+      if (
+        p.lastFodderYear !== null &&
+        p.lastFodderYear !== undefined &&
+        (typeof p.lastFodderYear !== 'number' ||
+          !Number.isFinite(p.lastFodderYear) ||
+          p.lastFodderYear < 0)
+      ) {
+        throw new RangeError(`economy.setState: invalid pasture lastFodderYear ${JSON.stringify(p.lastFodderYear)}`);
+      }
+      pastures.push({ animals, lastBreedSeason: p.lastBreedSeason, lastFodderYear: p.lastFodderYear ?? null });
     }
 
     const forestLogsKg = this.validatedNaturalSourceStock(state.forestLogsKg, 'forestLogsKg');

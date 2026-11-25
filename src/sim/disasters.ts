@@ -95,6 +95,7 @@ interface DisasterTuning extends SimDisasters {
   };
   disease: {
     arrivalTraderPerYear: number;
+    arrivalBackgroundPerDay: number;
     arrivalMigrantPerYear: number;
     beta: number;
     gamma: number;
@@ -614,6 +615,21 @@ export class Disasters {
     effects: DisasterEffect[],
   ): void {
     const N = Math.max(1, inputs.population);
+    const d = tuning.disease;
+
+    // Arrival with traders and migrants: can seed a new outbreak even when no
+    // disease is currently active (background arrivals, traders, migrants). This
+    // runs before the early return so a fresh outbreak can begin on any day.
+    if (!this.diseaseActive) {
+      const arrivalRate =
+        (inputs.hasTrader ? d.arrivalTraderPerYear : 0) +
+        (inputs.hasMigrant ? d.arrivalMigrantPerYear : 0);
+      const dailyArrival = arrivalRate / TICKS_PER_YEAR + d.arrivalBackgroundPerDay;
+      if (dailyArrival > 0 && this.rng.nextFloat() < dailyArrival) {
+        this.seedDisease(1);
+      }
+    }
+
     if (this.infected <= 0 && !this.diseaseActive) return;
 
     // Initialise compartments on first active day.
@@ -628,10 +644,8 @@ export class Disasters {
     beta *= 1 + tuning.disease.crowdingMultiplier * inputs.crowding;
     // Slowed by quarantine and healers.
     if (inputs.hasQuarantine) beta *= 1 - tuning.disease.quarantineReduction;
-    if (inputs.hasHealer) beta *= 1 - tuning.disease.healerReduction;
     beta = Math.max(0, beta);
 
-    const d = tuning.disease;
     const newInfections = beta * (this.susceptible / N) * this.infected;
     const newRecoveries = d.gamma * this.infected;
 
@@ -639,8 +653,9 @@ export class Disasters {
     this.infected = Math.max(0, this.infected + newInfections - newRecoveries);
     this.recovered = Math.max(0, this.recovered + newRecoveries);
 
-    if (this.infected <= 0) {
+    if (this.infected < 1) {
       this.diseaseActive = false;
+      this.infected = 0;
       this.susceptible = 0;
       this.recovered = 0;
     }
@@ -652,16 +667,6 @@ export class Disasters {
       effects.push({ kind: 'recover', target: 'population', x: 0, y: 0, amount: newRecoveries });
     }
 
-    // Arrival with traders and migrants.
-    if (!this.diseaseActive) {
-      const arrivalRate =
-        (inputs.hasTrader ? d.arrivalTraderPerYear : 0) +
-        (inputs.hasMigrant ? d.arrivalMigrantPerYear : 0);
-      const dailyArrival = arrivalRate / TICKS_PER_YEAR;
-      if (dailyArrival > 0 && this.rng.nextFloat() < dailyArrival) {
-        this.seedDisease(1);
-      }
-    }
   }
 
   /* ---------------- other disasters ---------------- */

@@ -256,6 +256,18 @@ async function streamToBytes(stream: ReadableStream<Uint8Array>): Promise<Uint8A
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
+/** JSON serialiser that preserves `Map` values (e.g. pasture animals) as
+ *  arrays of pairs so they round-trip through `JSON.stringify` losslessly.
+ */
+export function jsonSerialize(value: unknown): string {
+  return JSON.stringify(value, (_key, value) => {
+    if (value instanceof Map) {
+      return [...value.entries()];
+    }
+    return value;
+  });
+}
+
 /** Serialise the complete world state to versioned, gzipped JSON. */
 export async function save(): Promise<Uint8Array> {
   if (!settlement) {
@@ -271,7 +283,7 @@ export async function save(): Promise<Uint8Array> {
     ecology: ecology.getState(),
     worldSeed: worldSeed,
   };
-  const body = new Response(JSON.stringify(payload)).body as ReadableStream<Uint8Array>;
+  const body = new Response(jsonSerialize(payload)).body as ReadableStream<Uint8Array>;
   const compressed = body.pipeThrough(new CompressionStream('gzip'));
   return streamToBytes(compressed);
 }

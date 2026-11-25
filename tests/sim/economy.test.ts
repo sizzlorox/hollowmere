@@ -215,13 +215,13 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
 
   it('rejects non-finite animal counts in pastures', () => {
     const state = freshState();
-    state.pastures = [{ animals: new Map([['chicken', NaN]]), lastBreedSeason: null }];
+    state.pastures = [{ animals: new Map([['chicken', NaN]]), lastBreedSeason: null, lastFodderYear: null }];
     expect(() => restore(state)).toThrow(RangeError);
   });
 
   it('rejects negative animal counts in pastures', () => {
     const state = freshState();
-    state.pastures = [{ animals: new Map([['chicken', -3]]), lastBreedSeason: null }];
+    state.pastures = [{ animals: new Map([['chicken', -3]]), lastBreedSeason: null, lastFodderYear: null }];
     expect(() => restore(state)).toThrow(RangeError);
   });
 
@@ -381,7 +381,7 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
     for (const rawAnimals of badAnimals) {
       const state = freshState();
       state.pastures = [
-        { animals: rawAnimals as unknown as Map<string, number>, lastBreedSeason: null },
+        { animals: rawAnimals as unknown as Map<string, number>, lastBreedSeason: null, lastFodderYear: null },
       ];
       expect(() => restore(state)).toThrow(RangeError);
       const clone = new EconomySystem(7, new Map([['log', 50]]));
@@ -393,7 +393,7 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
   it('accepts pasture animals as a Map of species to integer count', () => {
     const state = freshState();
     state.pastures = [
-      { animals: new Map([['chicken', 3], ['sheep', 7]]), lastBreedSeason: null },
+      { animals: new Map([['chicken', 3], ['sheep', 7]]), lastBreedSeason: null, lastFodderYear: null },
     ];
     const clone = restore(state);
     expect(clone.getState().pastures[0]?.animals.get('chicken')).toBe(3);

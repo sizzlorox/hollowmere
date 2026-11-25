@@ -222,6 +222,7 @@ export interface SimDisasters {
   };
   disease: {
     arrivalTraderPerYear: number;
+    arrivalBackgroundPerDay: number;
     arrivalMigrantPerYear: number;
     beta: number;
     gamma: number;

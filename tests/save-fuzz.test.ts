@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { gzipSync } from 'node:zlib';
 import type { WorldState } from '../src/sim/settlement.js';
 import { Settlement } from '../src/sim/settlement.js';
-import { getState, init, load, save, tick } from '../src/worker/index.js';
+import { getState, init, jsonSerialize, load, save, tick } from '../src/worker/index.js';
 
 function runWorld(seed: number, ticks: number): void {
   init(seed);
@@ -16,7 +16,7 @@ function validSaveBytes(): Uint8Array {
   runWorld(3, 60);
   const state = getState();
   return new Uint8Array(
-    gzipSync(Buffer.from(JSON.stringify({
+    gzipSync(Buffer.from(jsonSerialize({
       version: 3,
       state,
       climate: {
