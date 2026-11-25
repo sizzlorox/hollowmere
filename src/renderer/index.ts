@@ -1,8 +1,9 @@
-import * as PIXI from 'pixi.js';
+import { Renderer } from './Renderer.js';
 
-export const TILE_WIDTH = 64;
-export const TILE_HEIGHT = 32;
-
-export function createApp(canvas: HTMLCanvasElement): PIXI.Application {
-  return new PIXI.Application({ canvas, width: 800, height: 600 });
+const app = document.getElementById('app');
+if (!app) {
+  throw new Error('renderer: #app container not found in index.html');
 }
+
+const renderer = new Renderer(app);
+void renderer.init();
