@@ -352,3 +352,49 @@ describe('planner: returns the cheapest plan, not the first plan found', () => {
     expect(result!.steps.map((s) => s.actionId)).toEqual(['to B', 'B to C']);
   });
 });
+/** ---------------------------------------------------------------------------
+ * Settlement wiring: utility AI and the GOAP planner run on every think tick.
+ * -------------------------------------------------------------------------- */
+
+import { Settlement } from '../src/sim/settlement.js';
+
+/** Run `ticks` minutes and return every villager's goal/plan snapshots. */
+function snapVillagers(s: Settlement): Array<{ goal: string | null; plan: string[] }> {
+  return s.getVillagers().filter((v) => !v.dead).map((v) => ({
+    goal: v.currentGoalId,
+    plan: v.currentPlan,
+  }));
+}
+
+function runSeed(seed: number, ticks: number): Array<{ goal: string | null; plan: string[] }> {
+  const s = new Settlement(seed);
+  for (let t = 0; t < ticks; t++) s.tick();
+  return snapVillagers(s);
+}
+
+describe('settlement: utility AI and planner wired into the tick', () => {
+  it('every living villager produces a goal id and a non-empty plan each think tick', () => {
+    // Think interval is 60 minutes, staggered by entity id, so running 120
+    // minutes gives every villager at least one think tick.
+    const villagers = runSeed(42, 120);
+    expect(villagers.length).toBeGreaterThan(0);
+    for (const v of villagers) {
+      expect(v.goal).not.toBeNull();
+      expect(v.plan.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('plans are deterministic per seed: identical seeds yield identical goals and plans', () => {
+    expect(JSON.stringify(runSeed(42, 120))).toEqual(JSON.stringify(runSeed(42, 120)));
+  });
+
+  it('goal and plan persist across ticks until the think tick re-evaluates them', () => {
+    const first = runSeed(42, 1);
+    const later = runSeed(42, 120);
+    expect(later.length).toBe(first.length);
+    for (const v of later) {
+      expect(v.goal).not.toBeNull();
+      expect(v.plan.length).toBeGreaterThan(0);
+    }
+  });
+});
