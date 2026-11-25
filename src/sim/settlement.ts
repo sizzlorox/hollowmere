@@ -15,6 +15,7 @@ import { TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
 import { Genealogy } from './genealogy.js';
 import { EconomySystem } from './economy.js';
 import type { TownBoardKnowledge } from './council.js';
+import type { EconomyState } from './economy.js';
 import simData from '../../data/sim.json';
 
 export interface SettlementRecord {
@@ -56,6 +57,8 @@ export interface WorldState {
   records: SettlementRecord[];
   rng: [number, number, number, number];
   genealogy: unknown[];
+  /** The town economy: stocks, buildings, fields, pastures and RNG. */
+  economy: EconomyState;
 }
 
 interface SettlementTuning {
@@ -356,6 +359,7 @@ export class Settlement {
       records: [...this.records],
       rng: this.rng.getState(),
       genealogy: this.genealogy.getState(),
+      economy: this.economy.getState(),
     };
   }
 
@@ -559,6 +563,17 @@ export class Settlement {
       throw new RangeError(
         `settlement.setState: genealogy has ${genealogy.getLiving().length} living villagers but population is ${population}`,
       );
+    }
+    // Restore the economy (stocks, buildings, fields, pastures, RNG) before
+    // mutating the settlement, so a rejected restore leaves it untouched.
+    let economyState: EconomyState | undefined;
+    try {
+      economyState = state.economy;
+    } catch {
+      throw new RangeError('settlement.setState: economy state is unreadable');
+    }
+    if (economyState !== undefined) {
+      this.economy.setState(economyState);
     }
 
     this.rng.setState(readStateField(state, 'rng') as [number, number, number, number]);
