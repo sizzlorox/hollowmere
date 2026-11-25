@@ -47,6 +47,8 @@ import { KnowledgeComponent } from './knowledge.js';
 import { Position } from './position.js';
 import { MovementSystem, buildCostGrid } from './movement.js';
 import { CostGrid } from './pathfind.js';
+import { HaulSystem } from './haul.js';
+import { StorageSystem } from './storage.js';
 
 export interface SettlementRecord {
   year: number;
@@ -529,6 +531,12 @@ export class Settlement {
   private readonly moveGrid: CostGrid | null = null;
   /** Moves villagers toward their destination each tick (null when no world is bound). */
   private readonly movement: MovementSystem | null = null;
+  /** Hauls items between stockpiles and item piles each tick (no-op until haul
+   *  jobs and item piles exist in the world; construction creates those later). */
+  private readonly haulSystem = new HaulSystem();
+  /** Applies spoilage to stored stocks each tick, keyed to the current season
+   *  (no-op until stockpile entities exist in the world). */
+  private readonly storageSystem = new StorageSystem();
 
   constructor(seed: number, world?: GameWorld) {
     if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
@@ -737,6 +745,22 @@ export class Settlement {
         },
       });
     }
+    // Wire hauling and storage into the tick. Runs after the built-in systems.
+    // Both are no-ops until stockpile/item-pile/haul-job entities exist in the
+    // world (construction and economy create those in later steps), so ticking
+    // a world with no such entities is safe.
+    this.registerSystem({
+      name: 'storage',
+      onTick: (ctx: SimContext): void => {
+        this.storageSystem.tick(this.world, ctx.clock.season);
+      },
+    });
+    this.registerSystem({
+      name: 'haul',
+      onTick: (_ctx: SimContext): void => {
+        this.haulSystem.tick(this.world);
+      },
+    });
   }
 
   /**
