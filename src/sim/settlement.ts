@@ -22,7 +22,7 @@ import { GameClock } from './clock.js';
 import { Xoshiro128StarStar } from './rng.js';
 import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
 import { Genealogy } from './genealogy.js';
-import { LifecycleSystem } from './lifecycle.js';
+import { LifecycleSystem, PregnancyComponent } from './lifecycle.js';
 import { EconomySystem } from './economy.js';
 import type { TownBoardKnowledge } from './council.js';
 import type { EconomyState } from './economy.js';
@@ -98,6 +98,11 @@ export interface WorldState {
   weatherRng: [number, number, number, number];
   /** Last game day an infant-death roll was made (once per day, not per tick). */
   lastInfantDeathDay: number;
+  /** In-progress pregnancies, parallel to genealogy.getVillagers() (index == entity id).
+   * `dueTick` is null when the villager is not pregnant. The father is the
+   * mother's spouse (conception requires a spouse, and spouses never change),
+   * so it is restored from the villager's spouse link. */
+  pregnancies: Array<{ dueTick: number | null }>;
   genealogy: unknown[];
   /** Per-villager needs state, parallel to genealogy.getVillagers() (index == entity id). */
   needs: Needs[];
@@ -968,6 +973,14 @@ export class Settlement {
       rng: this.rng.getState(),
       weatherRng: this.weatherRng.getState(),
       lastInfantDeathDay: this.lifecycle.lastInfantDeathDay,
+      pregnancies: this.genealogy.getVillagers().map((_, index) => {
+        const entity = this.genealogyToEntity.get(index);
+        const pregnancy =
+          entity === undefined
+            ? undefined
+            : this.world.getComponent(entity, PregnancyComponent);
+        return { dueTick: pregnancy?.dueTick ?? null };
+      }),
       genealogy: this.genealogy.getState(),
       needs: this.genealogy.getVillagers().map((_, index) => {
         // Entity ids are not index + 1 once construction sites, stockpiles and
@@ -1265,6 +1278,35 @@ export class Settlement {
       }
       needs.push({ hunger, thirst, warmth, rest, health, social, safety, purpose, mood });
     }
+    // Restore in-progress pregnancies so a conception made before the save
+    // still produces its birth on the same tick a continuous run would.
+    // Validated before any mutation so a corrupt pregnancies payload leaves
+    // the world untouched.
+    const pregnanciesValue = readStateField(state, 'pregnancies');
+    if (!Array.isArray(pregnanciesValue)) {
+      throw new RangeError('settlement.setState: pregnancies must be an array');
+    }
+    if (pregnanciesValue.length !== genealogy.getVillagers().length) {
+      throw new RangeError(
+        `settlement.setState: pregnancies has ${pregnanciesValue.length} entries but the genealogy has ${genealogy.getVillagers().length} villagers`,
+      );
+    }
+    const pregnancies: Array<{ dueTick: number | null }> = [];
+    for (let i = 0; i < pregnanciesValue.length; i++) {
+      const entry = pregnanciesValue[i];
+      if (typeof entry !== 'object' || entry === null) {
+        throw new RangeError(`settlement.setState: invalid pregnancies entry ${i}`);
+      }
+      const dueTick = readRecordField(entry, 'dueTick');
+      if (
+        dueTick !== null &&
+        (typeof dueTick !== 'number' || !Number.isFinite(dueTick) || Math.floor(dueTick) !== dueTick || dueTick < 0)
+      ) {
+        throw new RangeError(`settlement.setState: invalid pregnancies entry ${i}`);
+      }
+      pregnancies.push({ dueTick: dueTick === null ? null : dueTick });
+    }
+
     // Validate the rng streams before touching any sub-system: a corrupt
     // weatherRng (or rng) must reject the whole restore without leaving
     // disasters/economy/rng half-mutated. Reads and validation happen before
@@ -1324,6 +1366,23 @@ export class Settlement {
     this.state.records.push(...records);
     this.genealogy.setState(readStateField(state, 'genealogy') as unknown[]);
     this.rebuildWorldFromGenealogy(needs);
+    // Restore in-progress pregnancies so a conception made before the save
+    // still produces its birth on the same tick a continuous run would. The
+    // father is the mother's spouse (conception requires a spouse).
+    for (let i = 0; i < pregnancies.length; i++) {
+      const dueTick = pregnancies[i].dueTick;
+      if (dueTick === null) continue;
+      const entity = this.genealogyToEntity.get(i);
+      if (entity === undefined) continue;
+      const villager = this.world.getComponent(entity, Villager);
+      if (!villager || villager.dead) continue;
+      this.world.addComponent(entity, PregnancyComponent, {
+        mother: entity,
+        father: villager.spouse,
+        dueTick,
+      });
+    }
+
  }
 
   /** Current snapshot: clock state plus all completed yearly records. */
@@ -1588,19 +1647,32 @@ export class Settlement {
       const entity = this.world.createEntity();
       const spawnX = entity % 16;
       const spawnY = Math.floor(entity / 16);
-      // Assign a house with a free slot (round-robin). When every house is
-      // full the villager is unhoused (home === null): the housing cap only
-      // bounds conception if founders actually occupy houses, and an unhoused
-      // villager occupies no slot and cannot conceive (see lifecycle.ts).
+      // Assign a home matching the continuous run: founders are placed
+      // round-robin at construction; a child is born into its mother's home
+      // (LifecycleSystem.births sets home: mother.home). Genealogy records are
+      // founders first then children in birth order, so a child's mother was
+      // created earlier in this loop and her entity/home already exist.
+      // Restoring must reproduce this placement, otherwise a child lands in a
+      // different home than in a continuous run, homeHasSpace changes, and
+      // conception (hence population) diverges after save/load.
       let homeId: number | null = null;
       if (numHouses > 0) {
-        for (let k = 0; k < numHouses; k++) {
-          const idx = (nextHomeIndex + k) % numHouses;
-          if (homeOccupants[idx] < houseCapacity) {
-            homeId = idx;
-            homeOccupants[idx] += 1;
-            nextHomeIndex = (idx + 1) % numHouses;
-            break;
+        if (record.mother !== null) {
+          const motherEntity = genealogyIdToEntity.get(record.mother);
+          const mother =
+            motherEntity === undefined
+              ? undefined
+              : this.world.getComponent(motherEntity, Villager);
+          homeId = mother?.home ?? null;
+        } else {
+          for (let k = 0; k < numHouses; k++) {
+            const idx = (nextHomeIndex + k) % numHouses;
+            if (homeOccupants[idx] < houseCapacity) {
+              homeId = idx;
+              homeOccupants[idx] += 1;
+              nextHomeIndex = (idx + 1) % numHouses;
+              break;
+            }
           }
         }
       }
