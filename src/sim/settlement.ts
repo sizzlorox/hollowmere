@@ -499,6 +499,96 @@ class EconomyTickSystem implements SimSystem {
     );
   }
 }
+class TradeAndMigrationSystem implements SimSystem {
+  readonly name = 'trade-and-migration';
+  /** Last calendar month processed, so month-boundary logic runs once per month. */
+  private lastMonth = -1;
+  /** Earliest month a new migrant group may be considered (cooldown between groups). */
+  private nextMigrantMonth = 0;
+  /** Migrant groups admitted this calendar year (keeps inflow bounded for balance). */
+  private migrantsThisYear = 0;
+  /** Maximum migrant groups the council admits per year. */
+  private readonly MIGRANT_CAP_PER_YEAR = 4;
+  /** Trade and migrant decisions logged this run, drained by the settlement layer. */
+  private readonly events: string[] = [];
+
+  onInit(ctx: SimContext): void {
+    this.lastMonth = ctx.clock.month;
+  }
+
+  onYear(_ctx: SimContext): void {
+    this.migrantsThisYear = 0;
+  }
+
+  onTick(ctx: SimContext): void {
+    const month = ctx.clock.month;
+    if (month === this.lastMonth) return;
+    this.lastMonth = month;
+    this.handleMonthChange(ctx);
+  }
+
+  private handleMonthChange(ctx: SimContext): void {
+    const month = ctx.clock.month;
+    const season = ctx.clock.season;
+    const arrived = ctx.economy.traderVisit(season);
+    if (arrived) {
+      const seasonName = ['Spring', 'Summer', 'Autumn', 'Winter'][season] ?? 'Spring';
+      this.events.push(`economy: trader arrived in ${seasonName} and bartered at the trading post`);
+    }
+
+    if (month >= this.nextMigrantMonth) {
+      this.nextMigrantMonth = month + 2; // consider a new group every other month
+      this.considerMigrants(ctx);
+    }
+  }
+
+  private considerMigrants(ctx: SimContext): void {
+    const groupSize = 2;
+    const freeHousing = ctx.state.houses * ctx.tuning.houseCapacity - ctx.state.population;
+    const fitsHousing = freeHousing >= groupSize;
+    const foodReserve = groupSize * ctx.tuning.foodPerPersonPerDay * 30; // one month of food for the group
+    const foodSurplus = ctx.state.food > foodReserve;
+
+    const reasons: string[] = [];
+    let accept = true;
+
+    if (this.migrantsThisYear >= this.MIGRANT_CAP_PER_YEAR) {
+      accept = false;
+      reasons.push(`annual migrant intake cap of ${this.MIGRANT_CAP_PER_YEAR} group(s) reached`);
+    } else if (!fitsHousing) {
+      accept = false;
+      reasons.push(`only ${Math.max(0, freeHousing)} free home(s) for ${groupSize} newcomer(s)`);
+    } else {
+      reasons.push(`${freeHousing} free home(s) for ${groupSize} newcomer(s)`);
+    }
+
+    if (accept && !foodSurplus) {
+      accept = false;
+      reasons.push(`food stock ${Math.floor(ctx.state.food)} kg below the ${Math.floor(foodReserve)} kg reserve for ${groupSize} newcomer(s)`);
+    } else if (accept) {
+      reasons.push(`food stock holds ${Math.floor(ctx.state.food / ctx.tuning.foodPerPersonPerDay)} person-day(s), above the reserve`);
+    }
+
+    if (accept) {
+      this.migrantsThisYear += 1;
+      const disease = ctx.economy.admitMigrants(groupSize);
+      this.events.push(`economy: admitted ${groupSize} migrant(s); disease=${disease}`);
+      if (disease) {
+        ctx.disasters.seedDisease(1);
+        this.events.push('economy: migrants introduced disease');
+      }
+    } else {
+      this.events.push(`economy: refused ${groupSize} migrant(s) — ${reasons.join('; ')}`);
+    }
+  }
+
+  /** Drain the trade/migrant decision log. */
+  drainEvents(): string[] {
+    const out = [...this.events];
+    this.events.length = 0;
+    return out;
+  }
+}
 
 export class Settlement {
   private readonly clock: GameClock;
@@ -554,6 +644,8 @@ export class Settlement {
   private readonly construction = new ConstructionSystem();
   /** Skills, relationships, mood and gossip for every villager, stepped each tick. */
   private readonly skills = new SkillSocialSystem();
+  /** Monthly trader visits and council migrant intake (trading post, migration). */
+  private readonly tradeMigration = new TradeAndMigrationSystem();
   /** The town stockpile ECS entity that supplies construction materials (created lazily). */
   private townStockpile: Entity | null = null;
 
@@ -646,6 +738,7 @@ export class Settlement {
     this.registerSystem(new YearFlushSystem());
     this.registerSystem(new HarvestSystem());
     this.registerSystem(new EconomyTickSystem());
+    this.registerSystem(this.tradeMigration);
 
     // Wire per-villager needs into the tick. Runs after the built-in onTick
     // systems so it sees the day's economy stocks; unmet needs deal health
@@ -892,6 +985,10 @@ export class Settlement {
     for (const sys of this.systems) {
       sys.onTick?.(ctx);
     }
+  }
+  /** Drain the trade-and-migration decision log (trader visits, admissions, refusals with reasons). */
+  drainTradeEvents(): string[] {
+    return this.tradeMigration.drainEvents();
   }
   private buildContext(dayChanged = false, yearChanged = false): SimContext {
     const self = this;
