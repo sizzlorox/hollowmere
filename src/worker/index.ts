@@ -505,4 +505,21 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
   // Re-sync lastDay to the restored clock day so climate/ecology continue
   // from the right day on the next tick.
   lastDay = Math.floor(settlement.getTickCount() / TICKS_PER_DAY);
+  // Re-sync the council's month clock to the restored month so it keeps its
+  // once-per-month schedule: a save taken in month M already had its council
+  // run for month M, so the next council run must wait for month M + 1. A
+  // save taken at tick 0 (before the first tick) leaves it null so the
+  // council runs for month 0 on the next tick, matching init().
+  if (settlement.getTickCount() > 0) {
+    const restoredMonth = Math.floor(
+      settlement.getTickCount() / (TICKS_PER_DAY * DAYS_PER_MONTH),
+    );
+    const restoredYear = Math.floor(settlement.getTickCount() / TICKS_PER_YEAR);
+    lastCouncilMonth = {
+      year: restoredYear,
+      month: restoredMonth % DAYS_PER_MONTH,
+    };
+  } else {
+    lastCouncilMonth = null;
+  }
 }

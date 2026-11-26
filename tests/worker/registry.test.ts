@@ -5,9 +5,12 @@ import {
   registerSystem,
   chronicle,
   getState,
+  save,
+  load,
   type WorkerSystem,
   type WorkerContext,
 } from '../../src/worker/index.js';
+import { TICKS_PER_DAY, DAYS_PER_MONTH } from '../../src/sim/config.js';
 
 describe('worker registry: existing behaviour is built-in systems', () => {
   it('init + tick advances the settlement clock', () => {
@@ -101,5 +104,24 @@ describe('worker registry: new systems plug in without editing worker/index.ts',
 
     tick();
     expect(order).toEqual(['first', 'second']);
+  });
+});
+ 
+describe('worker registry: save/load keeps the council on its once-per-month schedule', () => {
+  it('does not run the council again for a month the loaded save already had', async () => {
+    init();
+    // One month of ticks: the council ran for month 0 (tick 1) and month 1
+    // (the first tick of month 1). lastCouncilMonth is now month 1.
+    for (let i = 0; i < TICKS_PER_DAY * DAYS_PER_MONTH; i++) tick();
+    const month0Save = await save();
+    // A second month: the council ran for month 2 as well.
+    for (let i = 0; i < TICKS_PER_DAY * DAYS_PER_MONTH; i++) tick();
+    const chronicleBefore = chronicle().length;
+    // Loading the month-1 save restores that month's clock; the council for
+    // month 1 already ran in that saved session, so the next tick must not
+    // run it again.
+    await load(month0Save);
+    tick();
+    expect(chronicle().length).toBe(chronicleBefore);
   });
 });
