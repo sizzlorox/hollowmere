@@ -447,6 +447,60 @@ export class Genealogy {
     this.kill(v, cause);
     return true;
   }
+  /**
+   * Attribute one lifecycle birth to a specific couple, identified by their
+   * genealogy ids. Creates a child record linked to both parents and returns
+   * the child's genealogy id. Used by the settlement's lifecycle wiring so the
+   * ECS-born child is mirrored into the genealogy with its real parents.
+   *
+   * The child's sex is drawn from this genealogy's own seeded stream, so the
+   * aggregate birth count (decided by the settlement) is unaffected by which
+   * specific couple bears the child.
+   */
+  recordChild(
+    motherGenealogyId: number,
+    fatherGenealogyId: number | null,
+    tick: number,
+  ): number {
+    const mother = this.villagers[motherGenealogyId];
+    if (!mother || mother.dead) {
+      throw new RangeError(
+        `genealogy: mother ${motherGenealogyId} is missing or dead`,
+      );
+    }
+    let father: VillagerRecord | null = null;
+    if (fatherGenealogyId !== null) {
+      father = this.villagers[fatherGenealogyId];
+      if (!father || father.dead) {
+        throw new RangeError(
+          `genealogy: father ${fatherGenealogyId} is missing or dead`,
+        );
+      }
+    }
+    const sex: 'male' | 'female' = this.rng.nextBoolean() ? 'male' : 'female';
+    const id = this.nextId++;
+    const child: VillagerRecord = {
+      id,
+      name: founderNames[id % founderNames.length],
+      sex,
+      ageDays: 0,
+      mother: mother.id,
+      father: father?.id ?? null,
+      spouse: null,
+      children: [],
+      dead: false,
+      causeOfDeath: null,
+      ageAtDeath: null,
+      bornTick: tick,
+    };
+    this.villagers.push(child);
+    mother.children.push(id);
+    if (father !== null) {
+      father.children.push(id);
+    }
+    return id;
+  }
+
 
   getVillagers(): ReadonlyArray<VillagerRecord> {
     return this.villagers;
