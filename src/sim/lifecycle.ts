@@ -107,7 +107,8 @@ function stageForAge(age: number): 'infant' | 'child' | 'adult' | 'elder' {
 
 export class LifecycleSystem {
   private readonly rng: Xoshiro128StarStar;
-
+  /** Last game day on which infant-death rolls were made (once per day, not per tick). */
+  private lastInfantDeathDay = -1;
   constructor(seed: number) {
     this.rng = new Xoshiro128StarStar(seed);
   }
@@ -202,9 +203,16 @@ export class LifecycleSystem {
     housing?: { totalHouses: number; houseCapacity: number; population: number },
   ): void {
     if (housing !== undefined) {
-      // Settlement-level free-house check: no new conceptions while the town
-      // is at or above total housing capacity.
-      if (housing.population >= housing.totalHouses * housing.houseCapacity) {
+      // Settlement-level free-house count: no new conceptions while the town's
+      // housed population is at or above total housing capacity. Unhoused
+      // settlers (home === null) occupy no house slot, so they do not count
+      // against capacity; a housed mother's own conception is still gated by
+      // homeHasSpace() below, which requires a free slot in her home.
+      let housed = 0;
+      for (const [, v] of world.query(Villager)) {
+        if (!v.dead && v.home !== null) housed += 1;
+      }
+      if (housed >= housing.totalHouses * housing.houseCapacity) {
         return;
       }
     } else if (!this.hasFreeHouse(world)) {
@@ -217,8 +225,9 @@ export class LifecycleSystem {
       if (v.ageYears < tuning.pregnancyMinAgeYears) continue;
       if (v.ageYears > tuning.pregnancyMaxAgeYears) continue;
       // The child is raised in the mother's home, so it must have a free slot.
-      // A free house elsewhere in the settlement is not enough.
-      if (v.home !== null && !this.homeHasSpace(world, v.home)) continue;
+      // An unhoused mother (home === null) occupies no house slot and cannot
+      // conceive; a housed mother needs a free slot in her own home.
+      if (v.home === null || !this.homeHasSpace(world, v.home)) continue;
 
       const spouseId = v.spouse;
       const spouse = world.getComponent(spouseId, Villager);
@@ -291,6 +300,15 @@ export class LifecycleSystem {
     tick: number,
     deaths: Array<{ entity: Entity; cause: DeathCause }>,
   ): void {
+    const day = Math.floor(tick / TICKS_PER_DAY);
+    // Roll infant mortality once per day, not every tick: a per-tick roll with
+    // infantDeathChancePerTick kills infants within days, so no child ever
+    // reaches adulthood and family trees cannot span generations. Rolling once
+    // per day keeps infant mortality rare while letting children grow up.
+    const rollInfantDeath = day !== this.lastInfantDeathDay;
+    if (rollInfantDeath) {
+      this.lastInfantDeathDay = day;
+    }
     for (const [e, v] of world.query(Villager)) {
       if (v.dead) continue;
       const ls = world.getComponent(e, LifeStageComponent);
@@ -302,6 +320,7 @@ export class LifecycleSystem {
         continue;
       }
       if (
+        rollInfantDeath &&
         stage === 'infant' &&
         this.rng.nextFloat() < tuning.infantDeathChancePerTick
       ) {

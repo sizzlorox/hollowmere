@@ -1544,23 +1544,47 @@ export class Settlement {
     this.world = new World();
     const weightLimitKg = simData.villager.weightLimitKg;
     const daysPerYear = DAYS_PER_MONTH * MONTHS_PER_YEAR;
+    const houseCapacity = tuning.houseCapacity;
+    const numHouses = this.state.houses;
+    const homeOccupants = new Array(numHouses > 0 ? numHouses : 1).fill(0);
+    let nextHomeIndex = 0;
     let needIndex = 0;
+    /** genealogy record id -> world entity id, built as villagers are created. */
+    const genealogyIdToEntity = new Map<number, Entity>();
     for (const record of this.genealogy.getVillagers()) {
       const entity = this.world.createEntity();
       const spawnX = entity % 16;
       const spawnY = Math.floor(entity / 16);
+      // Assign a house with a free slot (round-robin). When every house is
+      // full the villager is unhoused (home === null): the housing cap only
+      // bounds conception if founders actually occupy houses, and an unhoused
+      // villager occupies no slot and cannot conceive (see lifecycle.ts).
+      let homeId: number | null = null;
+      if (numHouses > 0) {
+        for (let k = 0; k < numHouses; k++) {
+          const idx = (nextHomeIndex + k) % numHouses;
+          if (homeOccupants[idx] < houseCapacity) {
+            homeId = idx;
+            homeOccupants[idx] += 1;
+            nextHomeIndex = (idx + 1) % numHouses;
+            break;
+          }
+        }
+      }
       this.world.addComponent(entity, Villager, {
         name: record.name,
         sex: record.sex,
         ageYears: record.ageDays / daysPerYear,
-        mother: record.mother ?? null,
-        father: record.father ?? null,
-        spouse: record.spouse ?? null,
-        children: [...record.children],
+        // Family links (mother, father, spouse, children) are genealogy ids;
+        // translate them to entity ids after every villager exists.
+        mother: null,
+        father: null,
+        spouse: null,
+        children: [],
         traits: defaultTraits,
         skills: defaultSkills,
         weightLimitKg,
-        home: null,
+        home: homeId,
         workplace: null,
         homeTile: [spawnX, spawnY],
       });
@@ -1577,6 +1601,16 @@ export class Settlement {
           villager.causeOfDeath = record.causeOfDeath ?? 'other';
         }
       }
+      genealogyIdToEntity.set(record.id, entity);
+    }
+    // Translate genealogy ids into entity ids for every family link.
+    for (const record of this.genealogy.getVillagers()) {
+      const entity = genealogyIdToEntity.get(record.id)!;
+      const villager = this.world.getComponent(entity, Villager)!;
+      villager.mother = record.mother === null ? null : genealogyIdToEntity.get(record.mother)!;
+      villager.father = record.father === null ? null : genealogyIdToEntity.get(record.father)!;
+      villager.spouse = record.spouse === null ? null : genealogyIdToEntity.get(record.spouse)!;
+      villager.children = record.children.map((c) => genealogyIdToEntity.get(c)!);
     }
     // Rebuild the genealogy-to-entity map: villagers were created in genealogy
     // order, so the i-th record maps to the i-th world entity.
@@ -1625,6 +1659,31 @@ export class Settlement {
       housingOccupied: population,
     };
   }
+  private rebalanceHomes(): void {
+    const houseCapacity = tuning.houseCapacity;
+    const numHouses = this.state.houses;
+    const occupants = new Array(numHouses > 0 ? numHouses : 1).fill(0);
+    let nextHome = 0;
+    for (const [, v] of this.world.query(Villager)) {
+      if (v.dead) {
+        v.home = null;
+        continue;
+      }
+      let homeId: number | null = null;
+      if (numHouses > 0) {
+        for (let k = 0; k < numHouses; k++) {
+          const idx = (nextHome + k) % numHouses;
+          if (occupants[idx] < houseCapacity) {
+            homeId = idx;
+            occupants[idx] += 1;
+            nextHome = (idx + 1) % numHouses;
+            break;
+          }
+        }
+      }
+      v.home = homeId;
+    }
+  }
 
   /**
    * Apply one council project to the settlement. Returns true when the project
@@ -1637,6 +1696,10 @@ export class Settlement {
     }
     if (projectId === 'build-house') {
       this.state.houses += 1;
+      // New housing slots are only useful if settlers can move into them, so
+      // rebalance the occupied houses across the expanded capacity. This frees
+      // slots in previously-full homes and lets conception proceed there.
+      this.rebalanceHomes();
       this.startConstruction('woodenHouse');
       return true;
     }
