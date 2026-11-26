@@ -405,26 +405,32 @@ export class Council {
       const duration = Math.max(1, Math.round(2 - this.personality.expansionism));
       this.activeProjects.set(project.projectId, duration);
 
-      const decision: CouncilDecision = {
-        decision: project.sentence,
-        type: 'project',
-        projectId: project.projectId,
-        budgetSpent: cost,
-        reasons: [...problem.reasons, `costs ${cost} budget; ${duration}-month build`],
-      };
       // Build projects target a scored site: pick the best candidate tile and
       // lay a road to connect it to the existing road network. Aggregate
       // projects (e.g. expand-farming) have no site.
       const buildingTypeId = this.projectToBuildingType(project.projectId);
+      let site: { x: number; y: number } | null = null;
+      let roadTiles: string[] = [];
+      let sentence = project.sentence;
       if (buildingTypeId && siteContext) {
-        const site = this.selectSite(project.projectId, siteContext);
-        if (site) {
-          decision.site = site;
-          decision.buildingTypeId = buildingTypeId;
-          decision.roadTiles = this.roadTilesBetween(site, siteContext);
-          decision.decision += ` at ${site.x},${site.y}`;
+        const scored = this.selectSite(project.projectId, siteContext);
+        if (scored) {
+          site = scored;
+          roadTiles = this.roadTilesBetween(scored, siteContext);
+          sentence = `${project.sentence} at ${scored.x},${scored.y}`;
         }
       }
+
+      const decision: CouncilDecision = {
+        decision: sentence,
+        type: 'project',
+        projectId: project.projectId,
+        site: site ?? undefined,
+        buildingTypeId: buildingTypeId ?? undefined,
+        roadTiles: roadTiles.length > 0 ? roadTiles : undefined,
+        budgetSpent: cost,
+        reasons: [...problem.reasons, `costs ${cost} budget; ${duration}-month build`],
+      };
       decisions.push(decision);
       this.logEntry(tick, board, decision);
     }

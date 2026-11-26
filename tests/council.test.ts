@@ -347,6 +347,7 @@ describe('council: act — site scoring and roads', () => {
       resources: [],
       roads: new Set(),
       buildings: [],
+      candidates: [],
       purpose: 'field',
     });
     expect(score.score).toBe(0);
@@ -365,6 +366,7 @@ describe('council: act — site scoring and roads', () => {
         resources: [{ x: 8, y: 18 }],
         roads: new Set(['10,21', '9,20']),
         buildings: [{ x: 30, y: 40 }],
+        candidates: [],
         purpose: 'field',
       },
     );
@@ -438,7 +440,7 @@ describe('council: act with site selection — scores a candidate and lays roads
     expect(build).toBeDefined();
     expect(build!.site).toEqual({ x: 2, y: 2 });
     expect(build!.buildingTypeId).toBe('woodenHouse');
-    expect(build!.roadTiles.length).toBeGreaterThan(0);
+    expect(build!.roadTiles!.length).toBeGreaterThan(0);
     expect(build!.reasons.length).toBeGreaterThan(0);
   });
 

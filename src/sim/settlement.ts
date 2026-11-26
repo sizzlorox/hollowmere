@@ -24,7 +24,7 @@ import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from '
 import { Genealogy } from './genealogy.js';
 import { LifecycleSystem, PregnancyComponent } from './lifecycle.js';
 import { EconomySystem } from './economy.js';
-import type { TownBoardKnowledge, SiteContext, CouncilDecision } from './council.js';
+import type { TownBoardKnowledge, CouncilDecision } from './council.js';
 import type { EconomyState } from './economy.js';
 import { Disasters, type DisasterEvent, type DisasterOutcome } from './disasters.js';
 import type { DeathCause } from './needs.js';
@@ -556,8 +556,7 @@ export class Settlement {
   private readonly skills = new SkillSocialSystem();
   /** The town stockpile ECS entity that supplies construction materials (created lazily). */
   private townStockpile: Entity | null = null;
-  /** Next deterministic x position for a new construction site. */
-  private nextBuildingSiteX = 10;
+
   /** Construction weather for the current game day, computed once per day. */
   private constructionTemperature = 6;
   private constructionPrecipitation = 0;

@@ -40,8 +40,12 @@ function nextU32(): number {
   fuzzSeed ^= fuzzSeed << 5;
   return (fuzzSeed | 0) >>> 0;
 }
-function randInt(max: number): number {
-  return Math.floor((nextU32() / 4294967296) * max);
+function randInt(min: number, max?: number): number {
+  if (max === undefined) {
+    max = min;
+    min = 0;
+  }
+  return Math.floor((nextU32() / 4294967296) * (max - min)) + min;
 }
 function randFloat(min: number, max: number): number {
   return min + (nextU32() / 4294967296) * (max - min);

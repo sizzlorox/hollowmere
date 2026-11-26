@@ -5,7 +5,7 @@ import { Climate, type ClimateSnapshot } from '../sim/climate.js';
 import { Ecology, type EcologyYearlyRecord, type EcologyState } from '../sim/ecology.js';
 import { buildingType } from '../sim/building.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
-import type { SiteContext } from '../sim/council.js';
+import { Council, type ChronicleEntry, type SiteContext } from '../sim/council.js';
 
 let settlement: Settlement | null = null;
 let climate: Climate | null = null;
@@ -124,7 +124,7 @@ function runCouncil(tickCount: number): void {
     if (category === 'housing') homes.push({ x: b.x, y: b.y });
     else if (category === 'storage') storage.push({ x: b.x, y: b.y });
   }
-  const candidates: Array<{ x: number; y: number; elevation: number; terrain: string; river: boolean; lake: boolean; fertility: number; moisture: number; forestDensity: number; forestAge: number; deposit: string; meadow: boolean; wildFood: boolean }> = [];
+  const candidates: Tile[] = [];
   for (const tile of currentWorld.tiles) {
     if (
       tile.terrain === 'water' ||
