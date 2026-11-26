@@ -1,4 +1,5 @@
 import { Renderer, type RendererContext, type RendererSystem } from './Renderer.js';
+import { SEASONS, type DrawCommand, type PlaceEntity } from './frame.js';
 import { generateWorld } from '../sim/worldgen.js';
 import { ObserverUI } from '../ui/observer.js';
 import { TICKS_PER_YEAR, type SimBindings } from '../ui/types.js';
