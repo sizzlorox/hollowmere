@@ -9,7 +9,11 @@
     "build": "vite build && npm run typecheck",
     "test": "vitest run",
     "sim": "tsx src/sim/cli.ts",
-    "balance": "tsx src/sim/balance.ts"
+    "balance": "tsx src/sim/balance.ts",
+    "verify-min": "tsx verify_min.mts",
+    "verify-fast": "tsx verify_fast.mts",
+    "verify-lifecycle": "tsx verify_lifecycle.mts",
+    "verify": "npm run verify-min && npm run verify-fast && npm run verify-lifecycle"
   },
   "dependencies": {
     "pixi.js": "8.23.0"

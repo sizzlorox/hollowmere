@@ -10,7 +10,10 @@
       {
         "run": "node -e \"require('fs').existsSync('docs/notes/banished.md') || process.exit(1)\"",
         "name": "banished-docs-exists"
-      }
+      },
+      { "run": "npx tsx verify_min.mts", "name": "verify-min" },
+      { "run": "npx tsx verify_fast.mts", "name": "verify-fast" },
+      { "run": "npx tsx verify_lifecycle.mts", "name": "verify-lifecycle" }
     ]
   },
   "gate": {
