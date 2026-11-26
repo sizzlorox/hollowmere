@@ -538,3 +538,26 @@ describe('settlement fuzz: population and genealogy stay in sync', () => {
     }
   });
 });
+describe('trade and migration: intake survives the year boundary (edge case)', () => {
+  it('still considers migrant groups in year 2 and beyond', () => {
+    // The intake cooldown (nextMigrantMonth) is an absolute month index that
+    // advances by +2 each consideration. Without a year-relative reset it
+    // reaches 13 during the first December and no month of a later year ever
+    // reaches it, so council intake silently stops after year 1.
+    const s = new Settlement(11);
+    let year0Considerations = 0;
+    let year1Considerations = 0;
+    for (let t = 0; t < 2 * TICKS_PER_YEAR; t++) {
+      s.tick();
+      const year = Math.floor(t / TICKS_PER_YEAR);
+      for (const event of s.drainTradeEvents()) {
+        if (event.startsWith('economy: admitted') || event.startsWith('economy: refused')) {
+          if (year === 0) year0Considerations += 1;
+          else year1Considerations += 1;
+        }
+      }
+    }
+    expect(year0Considerations).toBeGreaterThan(0);
+    expect(year1Considerations).toBeGreaterThan(0);
+  });
+});

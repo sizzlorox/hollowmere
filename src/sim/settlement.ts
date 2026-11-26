@@ -516,8 +516,11 @@ class TradeAndMigrationSystem implements SimSystem {
     this.lastMonth = ctx.clock.month;
   }
 
-  onYear(_ctx: SimContext): void {
+  onYear(ctx: SimContext): void {
     this.migrantsThisYear = 0;
+    // Reset the intake cooldown relative to the new year's first month so
+    // council consideration runs in every year, not only the first.
+    this.nextMigrantMonth = ctx.clock.month;
   }
 
   onTick(ctx: SimContext): void {
