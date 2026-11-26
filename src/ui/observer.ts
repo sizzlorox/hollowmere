@@ -151,6 +151,9 @@ export class ObserverUI {
   // ---- overlays -----------------------------------------------------------
 
   toggleOverlay(id: OverlayId): void {
+    if (!OVERLAY_IDS.includes(id)) {
+      throw new RangeError(`observer: invalid overlay ${id}`);
+    }
     this.overlays.set(id, !this.overlays.get(id)!);
   }
 

@@ -414,4 +414,17 @@ describe('Observer UI: mount and shell regions', () => {
       expect(dom.getElementById(id)!.innerHTML).toBe('');
     }
   });
+  it('toggleOverlay rejects a bogus overlay id', () => {
+    const bogus = 'not-an-overlay' as unknown as never;
+    expect(() => ui.toggleOverlay(bogus)).toThrow(RangeError);
+  });
+
+  it('toggleOverlay toggles a valid overlay on and off', () => {
+    const id = OVERLAY_IDS[0];
+    expect(ui.overlayActive(id)).toBe(false);
+    ui.toggleOverlay(id);
+    expect(ui.overlayActive(id)).toBe(true);
+    ui.toggleOverlay(id);
+    expect(ui.overlayActive(id)).toBe(false);
+  });
 });
