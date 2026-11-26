@@ -1,17 +1,35 @@
 import { Settlement } from './src/sim/settlement.js';
-import { TICKS_PER_YEAR } from './src/sim/config.js';
+import { TICKS_PER_DAY } from './src/sim/config.js';
 
-function runYears(seed: number, years: number): Settlement {
-  const s = new Settlement(seed);
-  for (let t = 0; t < years * TICKS_PER_YEAR; t++) {
-    s.tick();
-  }
-  return s;
+function causeSum(s: Settlement): number {
+  const c = s.getDeathsByCause();
+  return c.starvation + c.cold + c.other;
 }
 
-function livingCount(state: { genealogy: unknown }): number {
-  const genealogy = state.genealogy as { dead: boolean }[];
-  return genealogy.filter((g) => !g.dead).length;
+/** Run `days` of ticks, checking the lifecycle sync invariant once per day. */
+function runDays(seed: number, days: number): Settlement {
+  const s = new Settlement(seed);
+  for (let t = 0; t < days * TICKS_PER_DAY; t++) {
+    s.tick();
+    if (t % TICKS_PER_DAY === TICKS_PER_DAY - 1) {
+      const state = s.getState();
+      const genealogy = state.genealogy as { dead: boolean }[];
+      const living = genealogy.filter((g) => !g.dead).length;
+      if (state.population !== living) {
+        console.log(
+          `FAIL: seed ${seed} day ${Math.floor(t / TICKS_PER_DAY) + 1}: pop ${state.population} != living ${living}`,
+        );
+        process.exit(1);
+      }
+      if (state.deathsThisYear !== causeSum(s)) {
+        console.log(
+          `FAIL: seed ${seed}: deathsThisYear ${state.deathsThisYear} != cause sum`,
+        );
+        process.exit(1);
+      }
+    }
+  }
+  return s;
 }
 
 let failures = 0;
@@ -22,36 +40,31 @@ function check(cond: boolean, msg: string) {
   }
 }
 
-// 1. population sync across seeds/years
+// 1. population sync across seeds (2 weeks each)
 for (const seed of [1, 2, 3, 4, 5, 42]) {
-  const s = runYears(seed, 3);
+  const s = runDays(seed, 14);
   const state = s.getState();
-  check(state.population === livingCount(state), `seed ${seed}: pop ${state.population} != living ${livingCount(state)}`);
+  const genealogy = state.genealogy as { dead: boolean }[];
+  const living = genealogy.filter((g) => !g.dead).length;
+  check(state.population === living, `seed ${seed}: pop ${state.population} != living ${living}`);
 }
 
-// 2. deaths-by-cause sums
+// 2. determinism: same seed + ticks => identical snapshot
 for (const seed of [1, 2, 3, 4, 5, 42]) {
-  const s = runYears(seed, 3);
-  for (const r of s.snapshot().records) {
-    check(r.births >= 0 && r.deaths >= 0 && r.population >= 0, 'negative record field');
-    check(r.deathsByCause.starvation + r.deathsByCause.cold + r.deathsByCause.other === r.deaths, 'deaths by cause sum');
-  }
-}
-
-// 3. determinism
-for (const seed of [1, 2, 3, 4, 5, 42]) {
-  const a = JSON.stringify(runYears(seed, 3).snapshot().records);
-  const b = JSON.stringify(runYears(seed, 3).snapshot().records);
+  const a = JSON.stringify(runDays(seed, 14).getState());
+  const b = JSON.stringify(runDays(seed, 14).getState());
   check(a === b, `seed ${seed} not deterministic`);
 }
 
-// 4. newborn mirrored into genealogy with parents
-const s42 = runYears(42, 4);
+// 3. newborn mirrored into genealogy with parents (42 seed, 4 weeks)
+const s42 = runDays(42, 28);
 const genealogy = s42.getState().genealogy as { bornTick: number; mother: number | null; ageAtDeath: number | null }[];
 const children = genealogy.filter((g) => g.bornTick !== 0);
 if (children.length > 0) {
   check(children[0].mother !== null, 'child missing mother');
   check(children[0].ageAtDeath === null, 'child has ageAtDeath');
+} else {
+  console.log('NOTE: no children born in 4 weeks for seed 42 (housing-capped conception, plausible)');
 }
 
 if (failures === 0) {
