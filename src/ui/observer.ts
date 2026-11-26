@@ -26,6 +26,8 @@ import type {
   VillagerDetail,
 } from './types.js';
 import { DEFAULT_SEED, MAX_STEP_TICKS, OVERLAY_IDS, SPEEDS, TICKS_PER_YEAR } from './types.js';
+/** Shell regions rendered into the index.html containers. */
+type RegionId = 'inspector' | 'chronicle' | 'overlays' | 'controls';
 
 export class ObserverUI {
   private readonly sim: SimBindings;
@@ -37,6 +39,10 @@ export class ObserverUI {
   private speed: Speed = 1;
   private focusTick: number | null = null;
   private chronicleFilter: 'all' | 'council' | 'disaster' = 'all';
+  /** The root element once mounted; null until {@link mount} is called. */
+  private root: HTMLElement | null = null;
+  /** Shell region containers rendered into the index.html containers. */
+  private readonly regions: Map<RegionId, HTMLElement> = new Map();
 
   constructor(sim: SimBindings, camera?: Camera | null) {
     this.sim = sim;
@@ -145,6 +151,9 @@ export class ObserverUI {
   // ---- overlays -----------------------------------------------------------
 
   toggleOverlay(id: OverlayId): void {
+    if (!OVERLAY_IDS.includes(id)) {
+      throw new RangeError(`observer: invalid overlay ${id}`);
+    }
     this.overlays.set(id, !this.overlays.get(id)!);
   }
 
@@ -227,7 +236,123 @@ export class ObserverUI {
     return this.sim.triggerDisaster('fire');
   }
 
+  // ---- DOM mounting -------------------------------------------------------
+
+  /** Mount the observer UI into `host` and render the four shell regions into
+   *  the index.html containers (#inspector, #chronicle, #overlays, #controls).
+   *  No worker behaviour is bound yet: the shell is structure only and the
+   *  buttons are no-ops until a later step wires them to SimBindings.
+   */
+  mount(host: HTMLElement): HTMLElement {
+    if (this.root) {
+      throw new Error('observer: already mounted');
+    }
+    const root = document.createElement('div');
+    root.id = 'observer-root';
+    root.className = 'observer';
+    root.setAttribute('aria-label', 'Observer UI');
+    host.appendChild(root);
+    this.root = root;
+    this.renderRegions();
+    return root;
+  }
+
+  /** Unmount the observer UI and clear the rendered shell regions. */
+  unmount(): void {
+    if (!this.root) {
+      return;
+    }
+    if (this.root.parentElement) {
+      this.root.parentElement.removeChild(this.root);
+    }
+    this.root = null;
+    this.regions.clear();
+    for (const id of ['inspector', 'chronicle', 'overlays', 'controls'] as const) {
+      const container = document.getElementById(id);
+      if (container) {
+        container.innerHTML = '';
+      }
+    }
+  }
+
+  private renderRegions(): void {
+    this.renderInto('inspector', this.renderInspectorShell());
+    this.renderInto('chronicle', this.renderChronicleShell());
+    this.renderInto('overlays', this.renderOverlaysShell());
+    this.renderInto('controls', this.renderControlsShell());
+  }
+
+  private renderInto(id: RegionId, html: string): void {
+    const container = document.getElementById(id);
+    if (!container) {
+      return;
+    }
+    container.innerHTML = html;
+    const panel = container.querySelector('.observer-panel');
+    if (panel) {
+      this.regions.set(id, panel as HTMLElement);
+    }
+  }
+  // ---- shell regions ------------------------------------------------------
+
+  private renderInspectorShell(): string {
+    return [
+      '<div class="observer-panel">',
+      '<h2>Inspector</h2>',
+      '<div class="observer-section" id="observer-inspector-detail">',
+      '<p>Select a villager or tile to inspect.</p>',
+      '</div>',
+      '</div>',
+    ].join('');
+  }
+
+  private renderChronicleShell(): string {
+    return [
+      '<div class="observer-panel">',
+      '<h2>Chronicle</h2>',
+      '<div class="observer-section" id="observer-chronicle-list">',
+      '<p>No events yet.</p>',
+      '</div>',
+      '</div>',
+    ].join('');
+  }
+
+  private renderOverlaysShell(): string {
+    const buttons = OVERLAY_IDS.map(
+      (id) =>
+        `<button type="button" data-overlay="${id}" aria-pressed="false">${id}</button>`,
+    ).join('');
+    return [
+      '<div class="observer-panel">',
+      '<h2>Overlays</h2>',
+      '<div class="observer-section" id="observer-overlay-list">',
+      buttons,
+      '</div>',
+      '</div>',
+    ].join('');
+  }
+
+  private renderControlsShell(): string {
+    const speeds = SPEEDS.map(
+      (s) => `<button type="button" data-speed="${s}">${s}×</button>`,
+    ).join('');
+    return [
+      '<div class="observer-panel">',
+      '<h2>Controls</h2>',
+      '<div class="observer-section" id="observer-speed-list">',
+      speeds,
+      '</div>',
+      '<div class="observer-section" id="observer-action-buttons">',
+      '<button type="button" data-action="new-world">New world</button>',
+      '<button type="button" data-action="save">Save</button>',
+      '<button type="button" data-action="load">Load</button>',
+      '</div>',
+      '</div>',
+    ].join('');
+  }
+
   // ---- derived detail builders --------------------------------------------
+
 
   private buildVillagerDetail(v: VillagerRecord): VillagerDetail {
     const all = this.sim.villagers();
