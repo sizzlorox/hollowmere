@@ -1732,6 +1732,18 @@ export class Settlement {
     }
     return out;
   }
+  /** Villagers with their current tile position, for the renderer/worker feed.
+   *  Entity ids are stable (never reused) so the renderer can track a villager
+   *  across ticks.
+   */
+  getVillagerPositions(): ReadonlyArray<{ entity: number; x: number; y: number }> {
+    const out: Array<{ entity: number; x: number; y: number }> = [];
+    for (const [entity, , pos] of this.world.query(Villager, Position)) {
+      out.push({ entity, x: pos.x, y: pos.y });
+    }
+    return out;
+  }
+
 
   private makeNeedsInput(
     _entity: Entity,
