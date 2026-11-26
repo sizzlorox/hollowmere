@@ -125,10 +125,6 @@ interface SettlementTuning {
   foodPerPersonPerDay: number;
   farmYieldPerYear: number;
   houseCapacity: number;
-  birthChancePerTick: number;
-  deathChancePerTick: number;
-  winterDeathChancePerTick: number;
-  birthMinFood: number;
   /** How many days without food a villager can survive before starving to death. */
   starvationGraceDays: number;
 }
