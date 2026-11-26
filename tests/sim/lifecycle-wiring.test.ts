@@ -11,8 +11,20 @@ import {
 } from '../../src/sim/lifecycle.js';
 import { Building } from '../../src/sim/building.js';
 import { TICKS_PER_YEAR } from '../../src/sim/config.js';
-import type { VillagerRecord } from '../../src/sim/genealogy.js';
+import type { CouncilDecision } from '../../src/sim/council.js';
 
+function project(projectId: string, site?: { x: number; y: number }): CouncilDecision {
+  return {
+    projectId,
+    type: 'project',
+    site: site ?? undefined,
+    buildingTypeId: projectId === 'build-house' ? 'woodenHouse' : undefined,
+    budgetSpent: 0,
+    reasons: [],
+  };
+}
+
+import type { VillagerRecord } from '../../src/sim/genealogy.js';
 function runYears(seed: number, years: number): Settlement {
   const s = new Settlement(seed);
   for (let t = 0; t < years * TICKS_PER_YEAR; t++) {
@@ -27,9 +39,7 @@ function isLiving(g: unknown): boolean {
   return typeof record.dead === 'boolean' && !record.dead;
 }
 
-function bornTick(g: unknown): number {
-  return (g as { bornTick: number }).bornTick ?? 0;
-}
+
 
 describe('settlement: lifecycle is the sole population driver', () => {
   it('population stays in sync with the genealogy living count across seeds and years', () => {
@@ -79,7 +89,7 @@ describe('settlement: lifecycle is the sole population driver', () => {
     // Free a housing slot so a couple can conceive; without it the town is at
     // capacity (2 houses x 4 slots = 8 founders) and no birth can occur.
     const s = new Settlement(1);
-    s.applyProject('build-house');
+    s.applyProject(project('build-house', { x: 5, y: 5 }));
     for (let t = 0; t < TICKS_PER_YEAR; t++) {
       s.tick();
     }

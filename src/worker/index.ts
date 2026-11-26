@@ -3,8 +3,9 @@ import { Settlement, type SettlementRecord, type WorldState } from '../sim/settl
 import { generateWorld, type World, type Tile } from '../sim/worldgen.js';
 import { Climate, type ClimateSnapshot } from '../sim/climate.js';
 import { Ecology, type EcologyYearlyRecord, type EcologyState } from '../sim/ecology.js';
-import { Council, type ChronicleEntry, type CouncilDecision } from '../sim/council.js';
+import { buildingType } from '../sim/building.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
+import { Council, type ChronicleEntry, type CouncilDecision, type SiteContext } from '../sim/council.js';
 
 let settlement: Settlement | null = null;
 let climate: Climate | null = null;
@@ -157,7 +158,7 @@ registerSystem({
   name: 'council-projects',
   onCouncilDecision: (decision: CouncilDecision, ctx: WorkerContext): void => {
     if (decision.type === 'project' && decision.projectId) {
-      ctx.settlement.applyProject(decision.projectId);
+      ctx.settlement.applyProject(decision);
     }
   },
 });
@@ -243,9 +244,8 @@ export function tick(): number {
   }
   return tickCount;
 }
-
 function runCouncil(tickCount: number, ctx: WorkerContext): void {
-  if (!settlement || !council) {
+  if (!settlement || !council || !currentWorld) {
     return;
   }
   // The council's only information source is the town board's knowledge of
@@ -253,7 +253,46 @@ function runCouncil(tickCount: number, ctx: WorkerContext): void {
   const knowledge = settlement.getBoardKnowledge();
   const forecasts = council.assess(knowledge);
   const problems = council.prioritise(forecasts, knowledge);
-  const decisions = council.act(tickCount, knowledge, problems);
+  // Build the site-scoring context from the world and the settlement's
+  // council-placed buildings and roads. Candidates are buildable tiles that
+  // are not already occupied by a building.
+  const occupied = new Set<string>();
+  for (const b of settlement.getBuildings()) {
+    occupied.add(`${b.x},${b.y}`);
+  }
+  const homes: Array<{ x: number; y: number }> = [];
+  const storage: Array<{ x: number; y: number }> = [];
+  const buildings: Array<{ x: number; y: number }> = [];
+  for (const b of settlement.getBuildings()) {
+    buildings.push({ x: b.x, y: b.y });
+    const category = buildingType(b.typeId).category;
+    if (category === 'housing') homes.push({ x: b.x, y: b.y });
+    else if (category === 'storage') storage.push({ x: b.x, y: b.y });
+  }
+  const candidates: Tile[] = [];
+  for (const tile of currentWorld.tiles) {
+    if (
+      tile.terrain === 'water' ||
+      tile.river ||
+      tile.lake ||
+      occupied.has(`${tile.x},${tile.y}`)
+    ) {
+      continue;
+    }
+    candidates.push(tile);
+  }
+
+  const siteContext: SiteContext = {
+    homes,
+    storage,
+    resources: [],
+    roads: settlement.getRoadTiles(),
+    buildings,
+    purpose: 'workshop',
+    candidates,
+  };
+
+  const decisions = council.act(tickCount, knowledge, problems, siteContext);
   // Dispatch each decision to every registered decision applier. Each applier
   // decides which decision types it handles; the built-in 'council-projects'
   // applier handles 'project', integration steps add 'build'/'demolish'/'road'.

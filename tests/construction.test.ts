@@ -28,8 +28,21 @@ import {
   type BuildingState,
   type Weather,
 } from '../src/sim/construction.js';
+import type { CouncilDecision } from '../src/sim/council.js';
 
 const CLEAR: Weather = { season: 1, temperature: 18, precipitation: 0 }; // summer, dry
+function buildHouseDecision(site?: { x: number; y: number }): CouncilDecision {
+  return {
+    decision: 'Council orders build-house',
+    type: 'project',
+    projectId: 'build-house',
+    buildingTypeId: 'woodenHouse',
+    site: site ?? { x: 10, y: 10 },
+    roadTiles: [],
+    budgetSpent: 6,
+    reasons: ['housing shortage'],
+  };
+}
 const RAIN: Weather = { season: 1, temperature: 15, precipitation: 4 }; // summer rain
 const DEEP_WINTER: Weather = { season: 3, temperature: -6, precipitation: 0 }; // freezing winter
 
@@ -304,8 +317,8 @@ describe('construction: a building under construction requires materials to prog
 describe('construction: wired into the settlement tick', () => {
   it('applyProject creates a site and haul jobs; a skilled builder brings the building to active', () => {
     const s = new Settlement(42);
-    expect(s.applyProject('build-house')).toBe(true);
-    expect(s.getHouses()).toBe(3);
+    expect(s.applyProject(buildHouseDecision())).toBe(true);
+    expect(s.getHouses()).toBe(4);
 
     const world = (s as unknown as { world: World }).world;
     const buildings = [...world.query(Building)];
@@ -368,8 +381,8 @@ describe('construction: wired into the settlement tick', () => {
   });
   it('restocks the town stockpile cumulatively for multiple build-house projects', () => {
     const s = new Settlement(42);
-    expect(s.applyProject('build-house')).toBe(true);
-    expect(s.applyProject('build-house')).toBe(true);
+    expect(s.applyProject(buildHouseDecision())).toBe(true);
+    expect(s.applyProject(buildHouseDecision())).toBe(true);
 
     const world = (s as unknown as { world: World }).world;
     const stockpiles = [...world.query(Stockpile)];

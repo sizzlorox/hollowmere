@@ -24,7 +24,7 @@ import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from '
 import { Genealogy } from './genealogy.js';
 import { LifecycleSystem, PregnancyComponent } from './lifecycle.js';
 import { EconomySystem } from './economy.js';
-import type { TownBoardKnowledge } from './council.js';
+import type { TownBoardKnowledge, CouncilDecision } from './council.js';
 import type { EconomyState } from './economy.js';
 import { Disasters, type DisasterEvent, type DisasterOutcome } from './disasters.js';
 import type { DeathCause } from './needs.js';
@@ -284,6 +284,10 @@ interface SimState {
   lastHarvestYear: number; // 0-indexed elapsed year last harvested
   deathsByCause: { starvation: number; cold: number; other: number }; // deaths this year, by cause
   records: SettlementRecord[];
+  /** Road tiles ("x,y") laid by the council to connect construction sites. */
+  roadTiles: Set<string>;
+  /** Construction sites the council has placed (tile + building type). */
+  buildings: Array<{ readonly x: number; readonly y: number; readonly typeId: string; readonly state: string }>;
   /** Wolf population, driven by season and prey (used by the wolf disaster). */
   wolfPop: number;
 }
@@ -552,8 +556,7 @@ export class Settlement {
   private readonly skills = new SkillSocialSystem();
   /** The town stockpile ECS entity that supplies construction materials (created lazily). */
   private townStockpile: Entity | null = null;
-  /** Next deterministic x position for a new construction site. */
-  private nextBuildingSiteX = 10;
+
   /** Construction weather for the current game day, computed once per day. */
   private constructionTemperature = 6;
   private constructionPrecipitation = 0;
@@ -582,6 +585,10 @@ export class Settlement {
       lastHarvestYear: -1,
       deathsByCause: { starvation: 0, cold: 0, other: 0 },
       records: [],
+      /** Road tiles ("x,y") laid by the council to connect construction sites. */
+      roadTiles: new Set<string>(),
+      /** Construction sites the council has placed (tile + building type). */
+      buildings: [],
       wolfPop: 4,
     };
     this.genealogy = new Genealogy(seed);
@@ -1481,6 +1488,15 @@ export class Settlement {
   getHousingCapacity(): number {
     return this.state.houses * tuning.houseCapacity;
   }
+  /** Road tiles ("x,y") laid by the council, for the worker to build site context. */
+  getRoadTiles(): ReadonlySet<string> {
+    return this.state.roadTiles;
+  }
+
+  /** Council-placed construction sites (tile + building type), for site context. */
+  getBuildings(): ReadonlyArray<{ readonly x: number; readonly y: number; readonly typeId: string }> {
+    return this.state.buildings;
+  }
 
   /** Deaths this year, by cause (starvation | cold | other). Reset at each year boundary. */
   getDeathsByCause(): Readonly<{ starvation: number; cold: number; other: number }> {
@@ -1863,31 +1879,67 @@ export class Settlement {
    * Apply one council project to the settlement. Returns true when the project
    * was recognised and applied, false for an unknown project id.
    */
-  applyProject(projectId: string): boolean {
-    if (projectId === 'expand-farming') {
+  /**
+   * Apply one council decision to the settlement. Returns true when the
+   * decision was recognised and applied, false for an unknown project id.
+   *
+   * Build decisions create a scored construction site (planned building) and
+   * lay road tiles to connect it to the existing road network. Demolish
+   * removes the building at the scored site. Aggregate projects such as
+   * expand-farming have no site and change only the aggregate count.
+   */
+  applyProject(decision: CouncilDecision): boolean {
+    if (!decision.projectId) return false;
+    if (decision.projectId === 'expand-farming') {
       this.state.farms += 1;
       return true;
     }
-    if (projectId === 'build-house') {
-      this.state.houses += 1;
-      // New housing slots are only useful if settlers can move into them, so
-      // rebalance the occupied houses across the expanded capacity. This frees
-      // slots in previously-full homes and lets conception proceed there.
-      this.rebalanceHomes();
-      this.startConstruction('woodenHouse');
+    if (decision.projectId === 'demolish' && decision.site) {
+      const idx = this.state.buildings.findIndex(
+        (b) => b.x === decision.site!.x && b.y === decision.site!.y,
+      );
+      if (idx >= 0) {
+        this.state.buildings.splice(idx, 1);
+      }
+      return true;
+    }
+    const buildingTypeId =
+      decision.buildingTypeId ??
+      (decision.projectId.startsWith('build-')
+        ? decision.projectId.slice('build-'.length)
+        : null);
+    if (buildingTypeId && decision.site) {
+      this.state.houses +=
+        buildingType('woodenHouse').category === 'housing' ? 1 : 0;
+      if (buildingTypeId === 'woodenHouse') {
+        this.rebalanceHomes();
+      }
+      this.startConstruction(buildingTypeId, decision.site);
+      this.state.buildings.push({
+        x: decision.site.x,
+        y: decision.site.y,
+        typeId: buildingTypeId,
+        state: 'planned',
+      });
+      for (const road of decision.roadTiles ?? []) {
+        this.state.roadTiles.add(road);
+      }
       return true;
     }
     return false;
   }
 
   /**
-   * Create a construction site for `typeId`, stock the town stockpile with its
-   * required materials and post haul jobs that move them to the site. Builders
-   * then haul and build through the registered ConstructionSystem each tick.
-   * Haul jobs are split into chunks a single settler can carry, so no job is
-   * stranded by the weight limit.
+   * Create a construction site for `typeId` at `site`, stock the town
+   * stockpile with its required materials and post haul jobs that move them
+   * to the site. Builders then haul and build through the registered
+   * ConstructionSystem each tick. Haul jobs are split into chunks a single
+   * settler can carry, so no job is stranded by the weight limit.
    */
-  private startConstruction(typeId: string): void {
+  private startConstruction(
+    typeId: string,
+    site: { x: number; y: number },
+  ): void {
     const type = buildingType(typeId);
     const weightLimitKg = simData.villager.weightLimitKg;
 
@@ -1903,22 +1955,21 @@ export class Settlement {
     }
     const stockpile = this.world.getComponent(this.townStockpile, Stockpile)!;
 
-    // Stock the required materials at the town stockpile so haulers can fetch them.
+    // Stock the required materials at the town stockpile so haulers can fetch
+    // them.
     for (const [matId, qty] of type.materials) {
       const cur = stockpile.stacks.get(matId)?.quantity ?? 0;
       // Stock this project's materials on top of what is already stored, so
-      // concurrent build-house projects each get their own haulable quantity.
+      // concurrent build projects each get their own haulable quantity.
       stockpile.stacks.set(matId, { quantity: cur + qty, spoilageTicks: 0 });
     }
 
-    // Create the construction site: a Position, an (empty) site pile and a Building.
-    const site = this.world.createEntity();
-    const siteX = this.nextBuildingSiteX;
-    const siteY = this.nextBuildingSiteX;
-    this.nextBuildingSiteX += 4;
-    this.world.addComponent(site, Position, { x: siteX, y: siteY });
-    this.world.addComponent(site, ItemPile);
-    this.world.addComponent(site, Building, { typeId });
+    // Create the construction site: a Position, an (empty) site pile and a
+    // Building. The site is placed at the council-scored tile.
+    const siteEntity = this.world.createEntity();
+    this.world.addComponent(siteEntity, Position, { x: site.x, y: site.y });
+    this.world.addComponent(siteEntity, ItemPile);
+    this.world.addComponent(siteEntity, Building, { typeId });
 
     // Post one haul job per material, split into carryable chunks.
     for (const [matId, qty] of type.materials) {
@@ -1930,7 +1981,7 @@ export class Settlement {
         const job = this.world.createEntity();
         this.world.addComponent(job, HaulJob, {
           sourceEntity: this.townStockpile,
-          destEntity: site,
+          destEntity: siteEntity,
           typeId: matId,
           quantity: jobQty,
         });
@@ -1938,6 +1989,7 @@ export class Settlement {
       }
     }
   }
+
 
   /** Weather snapshot for the construction system, computed once per game day. */
   private constructionWeather(ctx: SimContext): Weather {

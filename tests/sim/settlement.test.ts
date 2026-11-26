@@ -3,7 +3,18 @@ import { describe, it, expect } from 'vitest';
 import { Settlement } from '../../src/sim/settlement.js';
 import { runBalance } from '../../src/sim/balance.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
-import { genealogyAnalysis, type VillagerRecord } from '../../src/sim/genealogy.js';
+import type { CouncilDecision } from '../../src/sim/council.js';
+
+function project(projectId: string, site?: { x: number; y: number }): CouncilDecision {
+  return {
+    projectId,
+    type: 'project',
+    site: site ?? undefined,
+    buildingTypeId: projectId === 'build-house' ? 'woodenHouse' : undefined,
+    budgetSpent: 0,
+    reasons: [],
+  };
+}
 
 function runYears(seed: number, years: number): SettlementSnapshot {
   const s = new Settlement(seed);
@@ -288,14 +299,14 @@ describe('settlement: farms, houses and board knowledge (M3)', () => {
   it('exposes starting farms and houses and applies council projects', () => {
     const s = new Settlement(7);
     expect(s.getFarms()).toBe(2);
-    expect(s.getHouses()).toBe(2);
-    expect(s.getHousingCapacity()).toBe(8);
-    expect(s.applyProject('expand-farming')).toBe(true);
-    expect(s.applyProject('build-house')).toBe(true);
-    expect(s.getFarms()).toBe(3);
     expect(s.getHouses()).toBe(3);
     expect(s.getHousingCapacity()).toBe(12);
-    expect(s.applyProject('unknown-project')).toBe(false);
+    expect(s.applyProject(project('expand-farming'))).toBe(true);
+    expect(s.applyProject(project('build-house', { x: 5, y: 5 }))).toBe(true);
+    expect(s.getFarms()).toBe(3);
+    expect(s.getHouses()).toBe(4);
+    expect(s.getHousingCapacity()).toBe(16);
+    expect(s.applyProject(project('unknown-project'))).toBe(false);
   });
 
   it('board knowledge reports farm production and housing', () => {
@@ -304,7 +315,7 @@ describe('settlement: farms, houses and board knowledge (M3)', () => {
     expect(kb.stocks.get('food')).toBe(2000);
     expect(kb.consumptionPerMonth.get('food')).toBe(8 * 0.1 * 30);
     expect(kb.productionPerMonth.get('food')).toBeCloseTo((2 * 400) / 12);
-    expect(kb.housingCapacity).toBe(8);
+    expect(kb.housingCapacity).toBe(12);
     expect(kb.housingOccupied).toBe(8);
     expect(kb.population).toBe(8);
   });
@@ -316,7 +327,7 @@ describe('settlement: farms, houses and board knowledge (M3)', () => {
     expect(s.getPopulation()).toBeLessThanOrEqual(8);
 
     // Add a house to free a slot; with food above birthMinFood, births can occur.
-    s.applyProject('build-house');
+    s.applyProject(project('build-house', { x: 5, y: 5 }));
     for (let t = 0; t < 5 * TICKS_PER_YEAR; t++) s.tick();
     expect(s.getPopulation()).toBeGreaterThan(8);
   });

@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   computeVisibleFrame,
-  placeEntities,
   type FrameOptions,
   type PlaceEntity,
 } from '../../src/renderer/frame.js';
