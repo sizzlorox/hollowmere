@@ -123,6 +123,18 @@ export interface WorldState {
     famineActive: boolean;
     coldActive: boolean;
   };
+  /** Trade-and-migration system state (month cooldown and annual intake cap).
+   *  Preserved across save/load so a restored town keeps the same intake budget
+   *  a continuous run would have, rather than bypassing the annual cap or
+   *  re-processing a month change right after load. */
+  tradeMigration: {
+    /** Last calendar month processed by the trade-and-migration system. */
+    lastMonth: number;
+    /** Earliest month a new migrant group may be considered. */
+    nextMigrantMonth: number;
+    /** Migrant groups admitted this calendar year (annual cap counter). */
+    migrantsThisYear: number;
+  };
 }
 
 interface SettlementTuning {
@@ -590,6 +602,21 @@ class TradeAndMigrationSystem implements SimSystem {
     const out = [...this.events];
     this.events.length = 0;
     return out;
+  }
+  /** Snapshot the trade-and-migration system state for save/load. */
+  getState(): { lastMonth: number; nextMigrantMonth: number; migrantsThisYear: number } {
+    return {
+      lastMonth: this.lastMonth,
+      nextMigrantMonth: this.nextMigrantMonth,
+      migrantsThisYear: this.migrantsThisYear,
+    };
+  }
+
+  /** Restore trade-and-migration system state from a validated save. */
+  setState(value: { lastMonth: number; nextMigrantMonth: number; migrantsThisYear: number }): void {
+    this.lastMonth = value.lastMonth;
+    this.nextMigrantMonth = value.nextMigrantMonth;
+    this.migrantsThisYear = value.migrantsThisYear;
   }
 }
 
@@ -1170,6 +1197,7 @@ export class Settlement {
       }),
       economy: this.economy.getState(),
       disasters: this.disasters.getState(),
+      tradeMigration: this.tradeMigration.getState(),
     };
   }
 
@@ -1495,6 +1523,41 @@ export class Settlement {
       throw new RangeError('settlement.setState: disasters state is unreadable');
     }
     this.disasters.setState(disastersValue as Parameters<Disasters['setState']>[0]);
+
+    // Restore the trade-and-migration system state (month cooldown and annual
+    // intake cap) so a restored town keeps the same intake budget a continuous
+    // run would have. Every read and validation happens before any mutation.
+    const tradeMigrationValue = readStateField(state, 'tradeMigration');
+    if (typeof tradeMigrationValue !== 'object' || tradeMigrationValue === null) {
+      throw new RangeError('settlement.setState: tradeMigration state is unreadable');
+    }
+    const tradeLastMonth = readNumberField(tradeMigrationValue as unknown as WorldState, 'lastMonth');
+    if (!Number.isFinite(tradeLastMonth) || Math.floor(tradeLastMonth) !== tradeLastMonth) {
+      throw new RangeError(
+        `settlement.setState: tradeMigration.lastMonth must be a finite integer, got ${safeString(tradeLastMonth)}`,
+      );
+    }
+    const tradeNextMigrantMonth = readNumberField(tradeMigrationValue as unknown as WorldState, 'nextMigrantMonth');
+    if (!Number.isFinite(tradeNextMigrantMonth) || Math.floor(tradeNextMigrantMonth) !== tradeNextMigrantMonth) {
+      throw new RangeError(
+        `settlement.setState: tradeMigration.nextMigrantMonth must be a finite integer, got ${safeString(tradeNextMigrantMonth)}`,
+      );
+    }
+    const tradeMigrantsThisYear = readNumberField(tradeMigrationValue as unknown as WorldState, 'migrantsThisYear');
+    if (
+      !Number.isFinite(tradeMigrantsThisYear) ||
+      Math.floor(tradeMigrantsThisYear) !== tradeMigrantsThisYear ||
+      tradeMigrantsThisYear < 0
+    ) {
+      throw new RangeError(
+        `settlement.setState: tradeMigration.migrantsThisYear must be a non-negative integer, got ${safeString(tradeMigrantsThisYear)}`,
+      );
+    }
+    this.tradeMigration.setState({
+      lastMonth: tradeLastMonth,
+      nextMigrantMonth: tradeNextMigrantMonth,
+      migrantsThisYear: tradeMigrantsThisYear,
+    });
 
     // Restore the economy (stocks, buildings, fields, pastures, RNG) before
     // mutating the settlement, so a rejected restore leaves it untouched.
