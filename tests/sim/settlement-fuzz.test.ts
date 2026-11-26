@@ -137,4 +137,17 @@ describe('settlement fuzz: edge cases and invalid input (registry change)', () =
     // A rejected restore leaves the settlement untouched.
     expect(s.getState()).toEqual(saved);
   });
+  it('serialises and restores the infant-death roll day so save/load does not re-roll', () => {
+    const s = new Settlement(42);
+    const loadAt = Math.floor(TICKS_PER_YEAR / 2); // day 180
+    for (let t = 0; t < loadAt; t++) s.tick();
+    const saved = s.getState();
+    // The roll day advances once per day (even with no infants), so by day 180 it is set.
+    expect(saved.lastInfantDeathDay).toBeGreaterThanOrEqual(0);
+    const restored = new Settlement(42);
+    restored.setState(saved);
+    // Restoring must not lose the roll day: otherwise the load day would re-roll
+    // infant deaths (an extra rng draw) and diverge from a continuous run.
+    expect(restored.getState().lastInfantDeathDay).toBe(saved.lastInfantDeathDay);
+  });
 });

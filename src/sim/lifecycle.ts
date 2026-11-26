@@ -107,8 +107,16 @@ function stageForAge(age: number): 'infant' | 'child' | 'adult' | 'elder' {
 
 export class LifecycleSystem {
   private readonly rng: Xoshiro128StarStar;
-  /** Last game day on which infant-death rolls were made (once per day, not per tick). */
-  private lastInfantDeathDay = -1;
+  /** Last game day an infant-death roll was made (once per day, not per tick). */
+  private infantDeathRollDay = -1;
+  /** Exposed so the settlement can serialise and restore this roll-day, keeping
+   *  save/load deterministic once infants exist. */
+  get lastInfantDeathDay(): number {
+    return this.infantDeathRollDay;
+  }
+  set lastInfantDeathDay(day: number) {
+    this.infantDeathRollDay = day;
+  }
   constructor(seed: number) {
     this.rng = new Xoshiro128StarStar(seed);
   }
@@ -305,9 +313,9 @@ export class LifecycleSystem {
     // infantDeathChancePerTick kills infants within days, so no child ever
     // reaches adulthood and family trees cannot span generations. Rolling once
     // per day keeps infant mortality rare while letting children grow up.
-    const rollInfantDeath = day !== this.lastInfantDeathDay;
+    const rollInfantDeath = day !== this.infantDeathRollDay;
     if (rollInfantDeath) {
-      this.lastInfantDeathDay = day;
+      this.infantDeathRollDay = day;
     }
     for (const [e, v] of world.query(Villager)) {
       if (v.dead) continue;

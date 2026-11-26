@@ -96,6 +96,8 @@ export interface WorldState {
    *  wind, cold snaps). Must be restored on load or a saved town's weather
    *  diverges from a continuous run. */
   weatherRng: [number, number, number, number];
+  /** Last game day an infant-death roll was made (once per day, not per tick). */
+  lastInfantDeathDay: number;
   genealogy: unknown[];
   /** Per-villager needs state, parallel to genealogy.getVillagers() (index == entity id). */
   needs: Needs[];
@@ -234,6 +236,33 @@ function readNumberField(state: WorldState, key: string): number {
   }
   return value;
 }
+/** Read the infant-death roll day from the restore state. Absent (an older
+ *  save written before the field existed) defaults to -1, which makes the
+ *  next tick roll as a fresh world would; a present value must be a finite
+  *  integer in -1..currentDay so the restored town rolls infant deaths on the
+  *  same day a continuous run would. Every read happens before any mutation. */
+function readInfantDeathRollDay(state: WorldState, currentDay: number): number {
+  const value = readStateField(state, 'lastInfantDeathDay');
+  if (value === undefined) {
+    return -1;
+  }
+  if (
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    Math.floor(value) !== value
+  ) {
+    throw new RangeError(
+      `settlement: lastInfantDeathDay must be a finite integer, got ${safeString(value)}`,
+    );
+  }
+  if (value < -1 || value > currentDay) {
+    throw new RangeError(
+      `settlement: lastInfantDeathDay must be -1..${currentDay}, got ${safeString(value)}`,
+    );
+  }
+  return value;
+}
+
 
 /** Mutable simulation state exposed to registered systems through the
  * context. Scalar fields live here so systems can read and write them by
@@ -938,6 +967,7 @@ export class Settlement {
       records: [...this.state.records],
       rng: this.rng.getState(),
       weatherRng: this.weatherRng.getState(),
+      lastInfantDeathDay: this.lifecycle.lastInfantDeathDay,
       genealogy: this.genealogy.getState(),
       needs: this.genealogy.getVillagers().map((_, index) => {
         // Entity ids are not index + 1 once construction sites, stockpiles and
@@ -980,6 +1010,8 @@ export class Settlement {
         `settlement.setState: tickCount must be a non-negative integer, got ${safeString(ticks)}`,
       );
     }
+    const currentDay = Math.floor(ticks / TICKS_PER_DAY);
+    const lastInfantDeathDay = readInfantDeathRollDay(state, currentDay);
 
     const population = readNumberField(state, 'population');
     if (
@@ -1278,6 +1310,7 @@ export class Settlement {
     // spurious old-age or starvation deaths occur. A state saved at tick 0 has
     // processed no day yet, so -1 is correct there.
     this.previousDay = ticks === 0 ? -1 : Math.floor(ticks / TICKS_PER_DAY);
+    this.lifecycle.lastInfantDeathDay = lastInfantDeathDay;
     this.state.population = population;
     this.state.wolfPop = wolfPop;
     this.state.food = food;
