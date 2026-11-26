@@ -168,8 +168,12 @@ registerSystem({
  * (browser) and under Node (tests, `npm run sim`, `npm run balance`). No DOM.
  */
 export function init(seed?: number, config?: unknown): { ticksPerYear: number } {
-  if (seed !== undefined && !Number.isFinite(seed)) {
-    throw new TypeError(`init: seed must be a finite number, got ${seed}`);
+  if (seed !== undefined) {
+    if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
+      throw new TypeError(
+        `init: seed must be a finite non-negative integer, got ${seed}`,
+      );
+    }
   }
   if (config !== undefined && (config === null || typeof config !== 'object')) {
     throw new TypeError(`init: config must be an object, got ${config}`);

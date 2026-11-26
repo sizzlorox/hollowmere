@@ -15,6 +15,16 @@ describe('worker init/tick: re-init edge case and invalid input', () => {
     expect(() => init(NaN as unknown as number)).toThrow(TypeError);
     expect(() => init(Infinity as unknown as number)).toThrow(TypeError);
     expect(() => init('42' as unknown as number)).toThrow(TypeError);
+    expect(() => init(-1)).toThrow(TypeError);
+    expect(() => init(1.5)).toThrow(TypeError);
+  });
+
+  it('accepts zero and large positive integer seeds', () => {
+    init(0);
+    expect(tick()).toBe(1);
+    init(2147483647);
+    expect(tick()).toBe(1);
+    expect(state().tickCount).toBe(1);
   });
 
   it('rejects an invalid config', () => {
