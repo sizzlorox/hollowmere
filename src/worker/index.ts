@@ -507,29 +507,92 @@ export function getState(): WorldState & { world: { seed: number; width: number;
 
   /** Attach the renderer↔worker message bridge when this module runs inside a
    *  dedicated Web Worker. No-op in Node (tests, `npm run sim`), so the same
-   *  source stays usable headless. */
+   *  source stays usable headless.
+   *
+   *  Every request carries an optional `id` that is echoed on its reply, so the
+   *  renderer can match requests to responses. Replies:
+   *    kind              request              reply fields
+   *    'init'            { seed? }            'initResult' { ticksPerYear, seed, state }
+   *    'tick'            {}                   'tickResult' { tickCount, state }
+   *    'renderState'     {}                   'renderStateResult' { state }
+   *    'getVillagers'    {}                   'villagersResult' { villagers }
+   *    'getChronicle'    {}                   'chronicleResult' { chronicle }
+   *    'getDisasterEvents' {}                 'disasterEventsResult' { events }
+   *    'getYearlyRecords' {}                  'yearlyRecordsResult' { records }
+   *    'getEcologyState' {}                   'ecologyStateResult' { state }
+   *    'getClimateSnapshot' {}                'climateSnapshotResult' { snapshot }
+   *    'triggerDisaster' { type }             'disasterResult' { event }
+   *    'save'            {}                   'saveResult' { bytes }
+   *    'load'            { bytes }            'loadResult' {}
+   */
   function attachWorkerBridge(): void {
     const self = globalThis as unknown as {
       postMessage(message: unknown): void;
       addEventListener(type: string, listener: (event: MessageEvent) => void): void;
     };
     if (typeof self.postMessage !== 'function' || typeof self.addEventListener !== 'function') return;
-    self.addEventListener('message', (e: MessageEvent) => {
-      const { type, seed } = e.data ?? {};
+    self.addEventListener('message', async (e: MessageEvent): Promise<void> => {
+      const { kind, seed, type, id, bytes } = e.data ?? {};
+      const reply = (payload: Record<string, unknown>): void => {
+        self.postMessage({ ...payload, id });
+      };
       try {
-        if (type === 'init') {
-          const { ticksPerYear } = init(seed as number | undefined);
-          self.postMessage({ type: 'initResult', ticksPerYear, seed, state: renderState() });
-        } else if (type === 'tick') {
-          const tickCount = tick();
-          self.postMessage({ type: 'tickResult', tickCount, state: renderState() });
-        } else if (type === 'getState') {
-          self.postMessage({ type: 'getStateResult', state: renderState() });
-        } else {
-          self.postMessage({ type: 'error', message: `worker: unknown message type ${type}` });
+        switch (kind) {
+          case 'init': {
+            const { ticksPerYear } = init(seed as number | undefined);
+            reply({ type: 'initResult', ticksPerYear, seed, state: renderState() });
+            break;
+          }
+          case 'tick': {
+            const tickCount = tick();
+            reply({ type: 'tickResult', tickCount, state: renderState() });
+            break;
+          }
+          case 'renderState':
+            reply({ type: 'renderStateResult', state: renderState() });
+            break;
+          case 'getVillagers':
+            reply({ type: 'villagersResult', villagers: villagers() });
+            break;
+          case 'getChronicle':
+            reply({ type: 'chronicleResult', chronicle: chronicle() });
+            break;
+          case 'getDisasterEvents':
+            reply({ type: 'disasterEventsResult', events: disasterEvents() });
+            break;
+          case 'getYearlyRecords':
+            reply({ type: 'yearlyRecordsResult', records: yearlyRecords() });
+            break;
+          case 'getEcologyState':
+            reply({ type: 'ecologyStateResult', state: ecologyState() });
+            break;
+          case 'getClimateSnapshot':
+            reply({ type: 'climateSnapshotResult', snapshot: climateSnapshot() });
+            break;
+          case 'triggerDisaster': {
+            const event = triggerDisaster(type as 'fire');
+            reply({ type: 'disasterResult', event });
+            break;
+          }
+          case 'save': {
+            const bytes = await save();
+            reply({ type: 'saveResult', bytes });
+            break;
+          }
+          case 'load': {
+            await load(bytes as unknown as Uint8Array | ArrayBuffer);
+            reply({ type: 'loadResult' });
+            break;
+          }
+          default:
+            reply({ type: 'error', message: `worker: unknown message kind ${kind}` });
         }
       } catch (err) {
-        self.postMessage({ type: 'error', message: err instanceof Error ? err.message : String(err) });
+        self.postMessage({
+          type: 'error',
+          id,
+          message: err instanceof Error ? err.message : String(err),
+        });
       }
     });
   }
