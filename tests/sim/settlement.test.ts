@@ -538,3 +538,63 @@ describe('settlement fuzz: population and genealogy stay in sync', () => {
     }
   });
 });
+describe('trade and migration: intake survives the year boundary (edge case)', () => {
+  it('still considers migrant groups in year 2 and beyond', () => {
+    // The intake cooldown (nextMigrantMonth) is an absolute month index that
+    // advances by +2 each consideration. Without a year-relative reset it
+    // reaches 13 during the first December and no month of a later year ever
+    // reaches it, so council intake silently stops after year 1.
+    const s = new Settlement(11);
+    let year0Considerations = 0;
+    let year1Considerations = 0;
+    for (let t = 0; t < 2 * TICKS_PER_YEAR; t++) {
+      s.tick();
+      const year = Math.floor(t / TICKS_PER_YEAR);
+      for (const event of s.drainTradeEvents()) {
+        if (event.startsWith('economy: admitted') || event.startsWith('economy: refused')) {
+          if (year === 0) year0Considerations += 1;
+          else year1Considerations += 1;
+        }
+      }
+    }
+    expect(year0Considerations).toBeGreaterThan(0);
+    expect(year1Considerations).toBeGreaterThan(0);
+  });
+});
+describe('trade and migration: save/load preserves the annual intake cap', () => {
+  it('does not admit migrants after a load when the cap was already reached this year', () => {
+    // Seed 11 admits a group every other month in year 0 (months 1, 3, 5, 7),
+    // reaching the four-group annual cap, then refuses months 9 and 11. Save at
+    // the first tick of month 11, after that month's refusal has been processed,
+    // so the saved state holds migrantsThisYear == 4, lastMonth == 11 and
+    // nextMigrantMonth == 13.
+    const ticksToSave = 11 * TICKS_PER_DAY * 30; // first tick of month 11 (year 0)
+    const original = new Settlement(11);
+    for (let t = 0; t < ticksToSave; t++) {
+      original.tick();
+    }
+    let admissions = 0;
+    for (const ev of original.drainTradeEvents()) {
+      if (ev.startsWith('economy: admitted')) admissions += 1;
+    }
+    expect(admissions).toBe(4);
+
+    const saved = original.getState();
+
+    // Restore into a fresh settlement and tick one minute (still month 11).
+    const restored = new Settlement(11);
+    restored.setState(saved);
+    restored.tick();
+
+    // The restored settlement must preserve the reached cap and month cooldown,
+    // so it must not admit a new migrant group right after load. Without the
+    // fix, lastMonth resets to -1 (forcing an immediate month-change
+    // reprocessing) and migrantsThisYear resets to 0 (bypassing the cap), so a
+    // group is wrongly admitted.
+    let admittedAfterLoad = false;
+    for (const ev of restored.drainTradeEvents()) {
+      if (ev.startsWith('economy: admitted')) admittedAfterLoad = true;
+    }
+    expect(admittedAfterLoad).toBe(false);
+  });
+});

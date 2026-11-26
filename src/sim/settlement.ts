@@ -123,6 +123,18 @@ export interface WorldState {
     famineActive: boolean;
     coldActive: boolean;
   };
+  /** Trade-and-migration system state (month cooldown and annual intake cap).
+   *  Preserved across save/load so a restored town keeps the same intake budget
+   *  a continuous run would have, rather than bypassing the annual cap or
+   *  re-processing a month change right after load. */
+  tradeMigration: {
+    /** Last calendar month processed by the trade-and-migration system. */
+    lastMonth: number;
+    /** Earliest month a new migrant group may be considered. */
+    nextMigrantMonth: number;
+    /** Migrant groups admitted this calendar year (annual cap counter). */
+    migrantsThisYear: number;
+  };
 }
 
 interface SettlementTuning {
@@ -499,6 +511,114 @@ class EconomyTickSystem implements SimSystem {
     );
   }
 }
+class TradeAndMigrationSystem implements SimSystem {
+  readonly name = 'trade-and-migration';
+  /** Last calendar month processed, so month-boundary logic runs once per month. */
+  private lastMonth = -1;
+  /** Earliest month a new migrant group may be considered (cooldown between groups). */
+  private nextMigrantMonth = 0;
+  /** Migrant groups admitted this calendar year (keeps inflow bounded for balance). */
+  private migrantsThisYear = 0;
+  /** Maximum migrant groups the council admits per year. */
+  private readonly MIGRANT_CAP_PER_YEAR = 4;
+  /** Trade and migrant decisions logged this run, drained by the settlement layer. */
+  private readonly events: string[] = [];
+
+  onInit(ctx: SimContext): void {
+    this.lastMonth = ctx.clock.month;
+  }
+
+  onYear(ctx: SimContext): void {
+    this.migrantsThisYear = 0;
+    // Reset the intake cooldown relative to the new year's first month so
+    // council consideration runs in every year, not only the first.
+    this.nextMigrantMonth = ctx.clock.month;
+  }
+
+  onTick(ctx: SimContext): void {
+    const month = ctx.clock.month;
+    if (month === this.lastMonth) return;
+    this.lastMonth = month;
+    this.handleMonthChange(ctx);
+  }
+
+  private handleMonthChange(ctx: SimContext): void {
+    const month = ctx.clock.month;
+    const season = ctx.clock.season;
+    const arrived = ctx.economy.traderVisit(season);
+    if (arrived) {
+      const seasonName = ['Spring', 'Summer', 'Autumn', 'Winter'][season] ?? 'Spring';
+      this.events.push(`economy: trader arrived in ${seasonName} and bartered at the trading post`);
+    }
+
+    if (month >= this.nextMigrantMonth) {
+      this.nextMigrantMonth = month + 2; // consider a new group every other month
+      this.considerMigrants(ctx);
+    }
+  }
+
+  private considerMigrants(ctx: SimContext): void {
+    const groupSize = 2;
+    const freeHousing = ctx.state.houses * ctx.tuning.houseCapacity - ctx.state.population;
+    const fitsHousing = freeHousing >= groupSize;
+    const foodReserve = groupSize * ctx.tuning.foodPerPersonPerDay * 30; // one month of food for the group
+    const foodSurplus = ctx.state.food > foodReserve;
+
+    const reasons: string[] = [];
+    let accept = true;
+
+    if (this.migrantsThisYear >= this.MIGRANT_CAP_PER_YEAR) {
+      accept = false;
+      reasons.push(`annual migrant intake cap of ${this.MIGRANT_CAP_PER_YEAR} group(s) reached`);
+    } else if (!fitsHousing) {
+      accept = false;
+      reasons.push(`only ${Math.max(0, freeHousing)} free home(s) for ${groupSize} newcomer(s)`);
+    } else {
+      reasons.push(`${freeHousing} free home(s) for ${groupSize} newcomer(s)`);
+    }
+
+    if (accept && !foodSurplus) {
+      accept = false;
+      reasons.push(`food stock ${Math.floor(ctx.state.food)} kg below the ${Math.floor(foodReserve)} kg reserve for ${groupSize} newcomer(s)`);
+    } else if (accept) {
+      reasons.push(`food stock holds ${Math.floor(ctx.state.food / ctx.tuning.foodPerPersonPerDay)} person-day(s), above the reserve`);
+    }
+
+    if (accept) {
+      this.migrantsThisYear += 1;
+      const disease = ctx.economy.admitMigrants(groupSize);
+      this.events.push(`economy: admitted ${groupSize} migrant(s); disease=${disease}`);
+      if (disease) {
+        ctx.disasters.seedDisease(1);
+        this.events.push('economy: migrants introduced disease');
+      }
+    } else {
+      this.events.push(`economy: refused ${groupSize} migrant(s) — ${reasons.join('; ')}`);
+    }
+  }
+
+  /** Drain the trade/migrant decision log. */
+  drainEvents(): string[] {
+    const out = [...this.events];
+    this.events.length = 0;
+    return out;
+  }
+  /** Snapshot the trade-and-migration system state for save/load. */
+  getState(): { lastMonth: number; nextMigrantMonth: number; migrantsThisYear: number } {
+    return {
+      lastMonth: this.lastMonth,
+      nextMigrantMonth: this.nextMigrantMonth,
+      migrantsThisYear: this.migrantsThisYear,
+    };
+  }
+
+  /** Restore trade-and-migration system state from a validated save. */
+  setState(value: { lastMonth: number; nextMigrantMonth: number; migrantsThisYear: number }): void {
+    this.lastMonth = value.lastMonth;
+    this.nextMigrantMonth = value.nextMigrantMonth;
+    this.migrantsThisYear = value.migrantsThisYear;
+  }
+}
 
 export class Settlement {
   private readonly clock: GameClock;
@@ -554,6 +674,8 @@ export class Settlement {
   private readonly construction = new ConstructionSystem();
   /** Skills, relationships, mood and gossip for every villager, stepped each tick. */
   private readonly skills = new SkillSocialSystem();
+  /** Monthly trader visits and council migrant intake (trading post, migration). */
+  private readonly tradeMigration = new TradeAndMigrationSystem();
   /** The town stockpile ECS entity that supplies construction materials (created lazily). */
   private townStockpile: Entity | null = null;
 
@@ -646,6 +768,7 @@ export class Settlement {
     this.registerSystem(new YearFlushSystem());
     this.registerSystem(new HarvestSystem());
     this.registerSystem(new EconomyTickSystem());
+    this.registerSystem(this.tradeMigration);
 
     // Wire per-villager needs into the tick. Runs after the built-in onTick
     // systems so it sees the day's economy stocks; unmet needs deal health
@@ -893,6 +1016,10 @@ export class Settlement {
       sys.onTick?.(ctx);
     }
   }
+  /** Drain the trade-and-migration decision log (trader visits, admissions, refusals with reasons). */
+  drainTradeEvents(): string[] {
+    return this.tradeMigration.drainEvents();
+  }
   private buildContext(dayChanged = false, yearChanged = false): SimContext {
     const self = this;
     return {
@@ -1070,6 +1197,7 @@ export class Settlement {
       }),
       economy: this.economy.getState(),
       disasters: this.disasters.getState(),
+      tradeMigration: this.tradeMigration.getState(),
     };
   }
 
@@ -1395,6 +1523,41 @@ export class Settlement {
       throw new RangeError('settlement.setState: disasters state is unreadable');
     }
     this.disasters.setState(disastersValue as Parameters<Disasters['setState']>[0]);
+
+    // Restore the trade-and-migration system state (month cooldown and annual
+    // intake cap) so a restored town keeps the same intake budget a continuous
+    // run would have. Every read and validation happens before any mutation.
+    const tradeMigrationValue = readStateField(state, 'tradeMigration');
+    if (typeof tradeMigrationValue !== 'object' || tradeMigrationValue === null) {
+      throw new RangeError('settlement.setState: tradeMigration state is unreadable');
+    }
+    const tradeLastMonth = readNumberField(tradeMigrationValue as unknown as WorldState, 'lastMonth');
+    if (!Number.isFinite(tradeLastMonth) || Math.floor(tradeLastMonth) !== tradeLastMonth) {
+      throw new RangeError(
+        `settlement.setState: tradeMigration.lastMonth must be a finite integer, got ${safeString(tradeLastMonth)}`,
+      );
+    }
+    const tradeNextMigrantMonth = readNumberField(tradeMigrationValue as unknown as WorldState, 'nextMigrantMonth');
+    if (!Number.isFinite(tradeNextMigrantMonth) || Math.floor(tradeNextMigrantMonth) !== tradeNextMigrantMonth) {
+      throw new RangeError(
+        `settlement.setState: tradeMigration.nextMigrantMonth must be a finite integer, got ${safeString(tradeNextMigrantMonth)}`,
+      );
+    }
+    const tradeMigrantsThisYear = readNumberField(tradeMigrationValue as unknown as WorldState, 'migrantsThisYear');
+    if (
+      !Number.isFinite(tradeMigrantsThisYear) ||
+      Math.floor(tradeMigrantsThisYear) !== tradeMigrantsThisYear ||
+      tradeMigrantsThisYear < 0
+    ) {
+      throw new RangeError(
+        `settlement.setState: tradeMigration.migrantsThisYear must be a non-negative integer, got ${safeString(tradeMigrantsThisYear)}`,
+      );
+    }
+    this.tradeMigration.setState({
+      lastMonth: tradeLastMonth,
+      nextMigrantMonth: tradeNextMigrantMonth,
+      migrantsThisYear: tradeMigrantsThisYear,
+    });
 
     // Restore the economy (stocks, buildings, fields, pastures, RNG) before
     // mutating the settlement, so a rejected restore leaves it untouched.
