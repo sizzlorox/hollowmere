@@ -273,6 +273,9 @@ export interface SimContext {
   readonly hasRiver: boolean;
   readonly weatherRng: Xoshiro128StarStar;
   applyKill(count: number, cause?: DeathCause): void;
+  /** Mark the ECS villager behind a genealogy record dead, keeping genealogy
+   *  and the ECS `dead` flag in sync. Used by FoodSystem for starvation deaths. */
+  markGenealogyDeath(genealogyId: number, cause: DeathCause): void;
   recordDisasterEvent(event: DisasterEvent): void;
   applyDisasterEffects(outcome: DisasterOutcome): void;
 }
@@ -307,7 +310,7 @@ class GenealogyAgeingSystem implements SimSystem {
 }
 
 /** Consume one day of food for the whole population, run once per game day. */
-class FoodSystem implements SimSystem {
+export class FoodSystem implements SimSystem {
   readonly name = 'food';
   onDay(ctx: SimContext): void {
     const need = ctx.state.population * ctx.tuning.foodPerPersonPerDay;
@@ -326,7 +329,9 @@ class FoodSystem implements SimSystem {
     ctx.state.deathsThisYear += actual;
     ctx.state.deathsByCause.starvation += actual;
     for (let i = 0; i < actual; i++) {
-      ctx.genealogy.recordDeath('starvation');
+      const victimId = ctx.genealogy.recordDeath('starvation');
+      if (victimId === null) break; // nobody left to kill
+      ctx.markGenealogyDeath(victimId, 'starvation');
     }
   }
 }
@@ -816,6 +821,19 @@ export class Settlement {
       weatherRng: this.weatherRng,
       applyKill(count: number, cause: DeathCause = 'health'): void {
         self.applyKill(count, cause);
+      },
+      /** Mark the ECS villager behind a genealogy record dead, keeping the
+       *  genealogy and the ECS `dead` flag in sync. Needed by FoodSystem so a
+       *  starvation victim is not treated as alive by courtship, conception
+       *  and birth attribution (recordChild throws on a dead mother). */
+      markGenealogyDeath(genealogyId: number, cause: DeathCause): void {
+        const entity = self.genealogyToEntity.get(genealogyId);
+        if (entity === undefined || self.world === null) return;
+        const v = self.world.getComponent(entity, Villager);
+        if (v && !v.dead) {
+          v.dead = true;
+          v.causeOfDeath = cause;
+        }
       },
       recordDisasterEvent(event: DisasterEvent): void {
         self.disasterEvents.push(event);
