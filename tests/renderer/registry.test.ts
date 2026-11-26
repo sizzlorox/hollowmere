@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import * as PIXI from 'pixi.js';
 import type { DrawCommand } from '../../src/renderer/frame.js';
 import {
   Renderer,
@@ -46,7 +45,7 @@ function installDOM(): void {
     removeEventListener: () => {},
     body: { appendChild: () => {}, removeChild: () => {} },
   } as unknown as Document;
-  globalThis.window = globalThis as unknown as Window;
+  globalThis.window = globalThis as unknown as (Window & typeof globalThis);
   (globalThis as unknown as Window).addEventListener = () => {};
 }
 
@@ -91,23 +90,23 @@ class ProbeSystem implements RendererSystem {
     this.calls.push('init');
   }
 
-  onFrame(ctx: RendererContext, commands: DrawCommand[]): void {
+  onFrame(_ctx: RendererContext, commands: DrawCommand[]): void {
     this.calls.push('frame');
     this.onFrameCommands.push(commands);
   }
 
-  onOverlay(ctx: RendererContext, commands: DrawCommand[]): string[] {
+  onOverlay(_ctx: RendererContext, commands: DrawCommand[]): string[] {
     this.calls.push('overlay');
     return [`probe overlay: ${commands.length} commands`];
   }
 
-  onInput(ctx: RendererContext, event: PointerEvent): boolean {
+  onInput(_ctx: RendererContext, event: PointerEvent): boolean {
     this.calls.push('input');
     this.inputEvents.push(event);
     return true;
   }
 
-  onDestroy(ctx: RendererContext): void {
+  onDestroy(_ctx: RendererContext): void {
     this.calls.push('destroy');
   }
 }
@@ -133,7 +132,7 @@ describe('renderer registry', () => {
     };
     el.style.position = 'relative';
     el._children = [];
-    el.appendChild = (n) => el._children!.push(n);
+    el.appendChild = ((n: Node) => { el._children!.push(n); }) as any;
     Object.defineProperty(el, 'textContent', {
       get: () => (el._children || [])
         .map((c) => (c as { textContent?: string }).textContent || '')
@@ -177,9 +176,7 @@ describe('renderer registry', () => {
   it('runs multiple registered systems in registration order', async () => {
     const r = new Renderer(container, 3);
     const a = new ProbeSystem();
-    a.name = 'a';
     const b = new ProbeSystem();
-    b.name = 'b';
     r.registerSystem(a);
     r.registerSystem(b);
 

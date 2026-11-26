@@ -29,7 +29,7 @@ import * as PIXI from 'pixi.js';
 import { generateWorld, type World } from '../sim/worldgen.js';
 import { TILE_WIDTH, TILE_HEIGHT } from './iso.js';
 import { Camera } from './camera.js';
-import { buildPlaceholderAtlas, type PlaceholderAtlas } from './atlas.js';
+import { buildPlaceholderAtlas } from './atlas.js';
 import { ArtManifest, loadManifest, type Manifest } from './art.js';
 import {
   computeVisibleFrame,
@@ -82,6 +82,7 @@ export interface RendererContext {
   seasonIndex: number;
   readonly systems: RendererSystem[];
   art: ArtManifest | null;
+  artReady: boolean;
 }
 
 /** A presentation system that plugs into the Renderer. */
@@ -107,10 +108,8 @@ export interface RendererFeed {
  *  to the placeholder atlas when the manifest is absent. */
 class ArtLoadSystem implements RendererSystem {
   readonly name = 'art-load';
-  private ctx: RendererContext | null = null;
 
   onInit(ctx: RendererContext): void {
-    this.ctx = ctx;
     void this.loadArt(ctx);
   }
 
@@ -238,11 +237,6 @@ class FrameRenderSystem implements RendererSystem {
 /** Builds the debug overlay text each frame. */
 class OverlaySystem implements RendererSystem {
   readonly name = 'overlay';
-  private readonly overlay: HTMLDivElement;
-
-  constructor(overlay: HTMLDivElement) {
-    this.overlay = overlay;
-  }
 
   onOverlay(ctx: RendererContext, commands: DrawCommand[]): string[] {
     const s = ctx.camera.state;
@@ -361,7 +355,7 @@ class InputSystem implements RendererSystem {
     });
 
     this.canvas.addEventListener('wheel', (evt) => {
-      if (this.claimed(evt)) return;
+      if (this.claimed(evt as unknown as PointerEvent)) return;
       evt.preventDefault();
       if (!this.ctx) return;
       this.ctx.camera.zoomTo(this.ctx.camera.state.zoom + (evt.deltaY > 0 ? -1 : 1));
@@ -415,6 +409,7 @@ export class Renderer implements RendererFeed {
   private renderTime = 0; // ms, drives animation frame cycling
   private tickerCb: ((ticker: PIXI.Ticker) => void) | null = null;
   private readonly canvas: HTMLCanvasElement;
+  private readonly frameRender: FrameRenderSystem;
 
   constructor(container: HTMLElement, seed: number = WORLD_SEED) {
     const world = generateWorld(seed);
@@ -485,7 +480,7 @@ export class Renderer implements RendererFeed {
     // before the sprites are applied.
     this.registerSystem(new ArtLoadSystem());
     this.registerSystem(new InputSystem(canvas));
-    this.registerSystem(new OverlaySystem(overlay));
+    this.registerSystem(new OverlaySystem());
   }
 
   /** Register a presentation system. Modules add themselves here; adding a
