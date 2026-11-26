@@ -1,6 +1,7 @@
 import { Renderer, type RendererContext, type RendererSystem } from './Renderer.js';
 import { generateWorld } from '../sim/worldgen.js';
-import { SEASONS, type DrawCommand, type PlaceEntity } from './frame.js';
+import { ObserverUI } from '../ui/observer.js';
+import { TICKS_PER_YEAR, type SimBindings } from '../ui/types.js';
 
 const app = document.getElementById('app');
 if (!app) {
@@ -42,6 +43,43 @@ type WorkerReply =
 
 const renderer = new Renderer(app);
 
+/** No-op worker bindings for the observer shell. No worker behaviour is bound
+ *  yet; every region is structure-only until a later step wires it up.
+ */
+const noopBindings: SimBindings = {
+  init: () => ({ ticksPerYear: TICKS_PER_YEAR }),
+  tick: () => 0,
+  getState: () => ({ tickCount: 0, food: 0, genealogy: [] }),
+  world: () => {
+    throw new Error('observer: world not bound yet');
+  },
+  villagers: () => [],
+  villager: () => {
+    throw new Error('observer: villager not bound yet');
+  },
+  tile: () => {
+    throw new Error('observer: tile not bound yet');
+  },
+  ecologyState: () => {
+    throw new Error('observer: ecologyState not bound yet');
+  },
+  climateSnapshot: () => {
+    throw new Error('observer: climateSnapshot not bound yet');
+  },
+  chronicle: () => [],
+  disasterEvents: () => [],
+  yearlyRecords: () => [],
+  triggerDisaster: () => {
+    throw new Error('observer: triggerDisaster not bound yet');
+  },
+  save: async () => new Uint8Array(0),
+  load: async () => {
+    // no-op
+  },
+};
+
+const ui = new ObserverUI(noopBindings);
+ui.mount(document.body);
 /** Feeds the renderer from the sim worker: swaps the drawn entities each tick.
  *  The renderer keeps its own (same-seed) world for the tiles; this feed only
  *  supplies the moving villagers and buildings. */
