@@ -108,7 +108,9 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     const childId = child![0];
     const childV = world.getComponent(childId, Villager)!;
     expect(childV.mother).toBe(wife);
+    expect(childV.father).toBe(husband);
     expect(world.getComponent(wife, Villager)!.children).toContain(childId);
+    expect(world.getComponent(husband, Villager)!.children).toContain(childId);
     expect(world.hasComponent(wife, PregnancyComponent)).toBe(false);
     expect(stageOf(world, childId)).toBe('infant');
 
