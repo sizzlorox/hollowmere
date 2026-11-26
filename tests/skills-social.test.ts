@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { World } from '../src/sim/ecs.js';
 import { Villager } from '../src/sim/villager.js';
+import { Settlement } from '../src/sim/settlement.js';
+import { TICKS_PER_DAY } from '../src/sim/config.js';
 import {
   SkillSocialSystem,
   RelationshipsComponent,
@@ -168,4 +170,51 @@ describe('mood', () => {
     // well outside the memory window (4320 ticks) it returns to baseline.
     expect(system.moodScore(world, a, 5000)).toBe(0.5);
   });
+describe('settlement wiring: skills, mood and relationships are stepped each tick', () => {
+  it('skills rise with work practice across settlement ticks and mood is computed', () => {
+    const settlement = new Settlement(42);
+    const ticks = 30 * TICKS_PER_DAY; // one month of game minutes
+    for (let t = 0; t < ticks; t++) {
+      settlement.tick();
+    }
+    const villagers = settlement.getVillagers();
+    expect(villagers.length).toBeGreaterThan(0);
+    // Every living villager exposes a full skill record and a mood score.
+    for (const v of villagers) {
+      if (v.dead) continue;
+      for (const skill of ALL_SKILLS) {
+        expect(typeof v.skills[skill]).toBe('number');
+        expect(Number.isFinite(v.skills[skill])).toBe(true);
+        expect(v.skills[skill]).toBeGreaterThanOrEqual(0);
+        expect(v.skills[skill]).toBeLessThanOrEqual(1);
+      }
+      expect(typeof v.mood).toBe('number');
+      expect(v.mood).toBeGreaterThanOrEqual(0);
+      expect(v.mood).toBeLessThanOrEqual(1);
+    }
+    // Villagers that keep the 'work' goal practice their trade skill each tick,
+    // so at least one skill should have risen above its starting 0.
+    const anySkillRaised = villagers.some(
+      (v) => !v.dead && ALL_SKILLS.some((skill) => v.skills[skill] > 0),
+    );
+    expect(anySkillRaised).toBe(true);
+  });
+
+  it('settlement is deterministic with skills wired in', () => {
+    const run = (seed: number) => {
+      const settlement = new Settlement(seed);
+      for (let t = 0; t < 5 * TICKS_PER_DAY; t++) {
+        settlement.tick();
+      }
+      return settlement.getVillagers().map((v) => [
+        v.entity,
+        v.skills.farming,
+        v.skills.woodcutting,
+        v.mood,
+      ]);
+    };
+    // Same seed always yields the same skills, mood and entity ordering.
+    expect(run(11)).toEqual(run(11));
+  });
+});
 });

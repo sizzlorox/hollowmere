@@ -53,6 +53,7 @@ import { StorageSystem, Stockpile } from './storage.js';
 import { itemType } from './items.js';
 import { ConstructionSystem, type Weather } from './construction.js';
 import { Building, buildingType } from './building.js';
+import { SkillSocialSystem, ALL_SKILLS, type SkillId } from './skills-social.js';
 
 export interface SettlementRecord {
   year: number;
@@ -547,6 +548,8 @@ export class Settlement {
   private readonly storageSystem = new StorageSystem();
   /** The construction state machine: advances each `Building` through its state machine each tick. */
   private readonly construction = new ConstructionSystem();
+  /** Skills, relationships, mood and gossip for every villager, stepped each tick. */
+  private readonly skills = new SkillSocialSystem();
   /** The town stockpile ECS entity that supplies construction materials (created lazily). */
   private townStockpile: Entity | null = null;
   /** Next deterministic x position for a new construction site. */
@@ -796,6 +799,55 @@ export class Settlement {
         this.construction.tick(this.world, this.constructionWeather(ctx));
       },
     });
+    // Wire skills, relationships, mood and gossip into the tick. Runs after the
+    // mind system so it sees each villager's chosen goal, and after the needs
+    // system so it can write the computed mood into needs.mood.
+    this.registerSystem({
+      name: 'skills',
+      onTick: (ctx: SimContext): void => {
+        const tick = ctx.clock.ticks;
+        // Skills practiced this tick are spared; everything else decays slowly.
+        this.skills.decay(this.world, tick);
+
+        const socializers: Entity[] = [];
+        for (const [entity, villager, needs, mind] of this.world.query(
+          Villager,
+          NeedsComponent,
+          MindComponent,
+        )) {
+          if (villager.dead) continue;
+          const knowledge = this.world.getComponent(entity, KnowledgeComponent);
+          if (!knowledge) continue;
+
+          // A villager at work practices their trade's skill.
+          if (mind.currentGoalId === 'work') {
+            this.skills.practice(
+              this.world,
+              entity,
+              this.skillForVillager(entity),
+              tick,
+            );
+          }
+          // Villagers seeking company meet and exchange gossip.
+          if (mind.currentGoalId === 'socialize') {
+            socializers.push(entity);
+          }
+
+          // Mood: event/relationship-driven score, written to the mood need.
+          needs.mood = this.skills.moodScore(this.world, entity, tick);
+        }
+
+        // Pair socializers in entity-id order; each pair meets and gossips.
+        for (let i = 0; i + 1 < socializers.length; i += 2) {
+          const a = socializers[i];
+          const b = socializers[i + 1];
+          const knowA = this.world.getComponent(a, KnowledgeComponent)!;
+          const knowB = this.world.getComponent(b, KnowledgeComponent)!;
+          this.skills.meet(this.world, a, b, tick, false);
+          this.skills.exchangeGossip(knowA, knowB, tick);
+        }
+      },
+    });
   }
 
   /**
@@ -944,6 +996,13 @@ export class Settlement {
           break;
       }
     }
+  }
+  /** The skill `entity` practices when working: derived deterministically from
+   *  the villager so practice is per-skill and stable across ticks. A workplace
+   *  -> skill mapping can be added here once jobs are assigned to buildings.
+   */
+  private skillForVillager(entity: Entity): SkillId {
+    return ALL_SKILLS[entity % ALL_SKILLS.length];
   }
 
   /** Game minutes elapsed since the world started. */
@@ -1441,6 +1500,10 @@ export class Settlement {
     thirst: number;
     warmth: number;
     rest: number;
+    skills: Record<SkillId, number>;
+    /** The villager's current mood score (0..1), computed from needs, recent
+     *  events and relationships. */
+    mood: number;
     /** The villager's current goal id, or null when idle. */
     currentGoalId: string | null;
     /** The ids of the actions in the villager's current plan. */
@@ -1458,6 +1521,9 @@ export class Settlement {
       thirst: number;
       warmth: number;
       rest: number;
+      skills: Record<SkillId, number>;
+      /** The villager's current mood score (0..1). */
+      mood: number;
       currentGoalId: string | null;
       currentPlan: string[];
     }> = [];
@@ -1478,6 +1544,9 @@ export class Settlement {
         thirst: needs.thirst,
         warmth: needs.warmth,
         rest: needs.rest,
+        skills: villager.skills,
+        /** The villager's current mood score (0..1), computed this tick. */
+        mood: needs.mood,
         currentGoalId: mind.currentGoalId,
         currentPlan: mind.currentPlan.map((step) => step.actionId),
       });
