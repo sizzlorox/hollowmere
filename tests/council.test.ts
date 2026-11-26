@@ -7,6 +7,7 @@ import {
   type CouncilPersonality,
   type CouncilTuning,
   type TownBoardKnowledge,
+  type SiteContext,
 } from '../src/sim/council.js';
 
 const TUNING: CouncilTuning = {
@@ -372,5 +373,147 @@ describe('council: act — site scoring and roads', () => {
     expect(score.reasons.length).toBeGreaterThan(0);
     const text = score.reasons.join(' ').toLowerCase();
     expect(text).toMatch(/fertile/);
+  });
+});
+describe('council: act with site selection — scores a candidate and lays roads', () => {
+  const housingTuning: CouncilTuning = {
+    ...TUNING,
+    planningBudgetPerMonth: 100,
+    projectCost: new Map([
+      ['expand-farming', 4],
+      ['build-house', 6],
+    ]),
+  };
+
+  function siteContext(
+    candidates: Array<{ x: number; y: number; fertility: number }>,
+    buildings: Array<{ x: number; y: number }> = [],
+    roads: Set<string> = new Set(),
+  ): SiteContext {
+    return {
+      homes: [{ x: 0, y: 0 }],
+      storage: [{ x: 2, y: 2 }],
+      resources: [],
+      roads,
+      buildings,
+      purpose: 'house',
+      candidates: candidates.map((c) => ({
+        x: c.x,
+        y: c.y,
+        elevation: 0.1,
+        terrain: 'grass',
+        river: false,
+        lake: false,
+        fertility: c.fertility,
+        moisture: 0.5,
+        forestDensity: 0.2,
+        forestAge: 0.3,
+        deposit: 'none',
+        meadow: false,
+        wildFood: false,
+      })),
+    };
+  }
+
+  it('selects the highest-scoring candidate site and records it on the decision', () => {
+    const council = new Council(7, housingTuning, CAUTIOUS);
+    const knowledge = crowdedBoard();
+    const forecasts = council.assess(knowledge);
+    const problems = council.prioritise(forecasts, knowledge);
+    const housing = problems.find((p) => p.id === 'housing-shortage');
+    expect(housing).toBeDefined();
+
+    const decisions = council.act(
+      knowledge.tick,
+      knowledge,
+      [housing!],
+      siteContext([
+        { x: 30, y: 30, fertility: 0.9 }, // far from home: low score
+        { x: 2, y: 2, fertility: 0.5 }, // close to home: high score
+      ]),
+    );
+
+    const projects = decisionsOfType(decisions, 'project');
+    const build = projects.find((p) => p.projectId === 'build-house');
+    expect(build).toBeDefined();
+    expect(build!.site).toEqual({ x: 2, y: 2 });
+    expect(build!.buildingTypeId).toBe('woodenHouse');
+    expect(build!.roadTiles.length).toBeGreaterThan(0);
+    expect(build!.reasons.length).toBeGreaterThan(0);
+  });
+
+  it('lays road tiles from the nearest road/home to the chosen site', () => {
+    const council = new Council(7, housingTuning, CAUTIOUS);
+    const knowledge = crowdedBoard();
+    const forecasts = council.assess(knowledge);
+    const problems = council.prioritise(forecasts, knowledge);
+    const housing = problems.find((p) => p.id === 'housing-shortage');
+    expect(housing).toBeDefined();
+
+    const roads = new Set(['0,0', '0,1', '0,2']);
+    const decisions = council.act(
+      knowledge.tick,
+      knowledge,
+      [housing!],
+      siteContext([{ x: 2, y: 4, fertility: 0.5 }], [], roads),
+    );
+
+    const build = decisionsOfType(decisions, 'project').find(
+      (p) => p.projectId === 'build-house',
+    );
+    expect(build!.roadTiles).toContain('1,2');
+    expect(build!.roadTiles).toContain('2,2');
+    expect(build!.roadTiles).toContain('2,3');
+    expect(build!.roadTiles).toContain('2,4');
+  });
+
+  it('every returned project decision has a matching chronicle entry with reasons', () => {
+    const council = new Council(7, housingTuning, CAUTIOUS);
+    const knowledge = crowdedBoard();
+    const forecasts = council.assess(knowledge);
+    const problems = council.prioritise(forecasts, knowledge);
+    const decisions = council.act(
+      knowledge.tick,
+      knowledge,
+      problems,
+      siteContext([{ x: 2, y: 2, fertility: 0.5 }]),
+    );
+
+    const entries = council.chronicle();
+    for (const decision of decisions) {
+      const entry = entries.find(
+        (e) => e.decision === decision.decision && e.type === decision.type,
+      );
+      expect(entry).toBeDefined();
+      expect(entry!.reasons.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('demolishes a building when no problems exist and budget remains, with a reason', () => {
+    const council = new Council(7, housingTuning, CAUTIOUS);
+    const knowledge = healthyBoard();
+    const forecasts = council.assess(knowledge);
+    const problems = council.prioritise(forecasts, knowledge);
+    expect(problems.length).toBe(0);
+
+    const decisions = council.act(
+      knowledge.tick,
+      knowledge,
+      problems,
+      siteContext(
+        [],
+        [
+          { x: 50, y: 50 }, // far from home at 0,0 -> demolish target
+          { x: 1, y: 1 }, // close to home -> kept
+        ],
+      ),
+    );
+
+    const demolish = decisionsOfType(decisions, 'project').find(
+      (p) => p.projectId === 'demolish',
+    );
+    expect(demolish).toBeDefined();
+    expect(demolish!.site).toEqual({ x: 50, y: 50 });
+    expect(demolish!.reasons.length).toBeGreaterThan(0);
   });
 });

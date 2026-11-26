@@ -22,6 +22,7 @@
 import simData from '../../data/sim.json';
 import type { SimCouncil } from '../../data/sim.d.js';
 import type { Tile } from './worldgen.js';
+import { BUILDING_TYPES, buildingType } from './building.js';
 
 /** A resource the town board tracks: id, current stock, monthly flow. */
 export interface ResourceKnowledge {
@@ -100,6 +101,14 @@ export interface CouncilDecision {
   readonly type: 'project' | 'deferral';
   /** Set when type === 'project'. */
   readonly projectId?: string;
+  /** Scored build/demolish/road site, when the project targets a tile. */
+  readonly site?: { readonly x: number; readonly y: number };
+  /** Building type id for build projects (e.g. 'woodenHouse'); unset for
+   *  aggregate projects such as 'expand-farming'. */
+  readonly buildingTypeId?: string;
+  /** Road tiles ("x,y") laid to connect the site to the existing road
+   *  network, when the project includes road building. */
+  readonly roadTiles?: string[];
   /** Budget kg consumed this month. */
   readonly budgetSpent: number;
   /** Human-readable reasons, one or more. */
@@ -137,6 +146,8 @@ export interface SiteContext {
   readonly roads: ReadonlySet<string>; // "x,y" keys
   readonly buildings: ReadonlyArray<{ readonly x: number; readonly y: number }>;
   readonly purpose: 'field' | 'house' | 'storage' | 'workshop';
+  /** Candidate buildable tiles the council may score for this project. */
+  readonly candidates: ReadonlyArray<Tile>;
 }
 
 const councilData = simData.council as unknown as SimCouncil;
@@ -336,6 +347,7 @@ export class Council {
     tick: number,
     board: TownBoardKnowledge,
     problems: ReadonlyArray<Problem>,
+    siteContext: SiteContext | null = null,
   ): CouncilDecision[] {
     const decisions: CouncilDecision[] = [];
     let budget = this.tuning.planningBudgetPerMonth;
@@ -400,8 +412,57 @@ export class Council {
         budgetSpent: cost,
         reasons: [...problem.reasons, `costs ${cost} budget; ${duration}-month build`],
       };
+      // Build projects target a scored site: pick the best candidate tile and
+      // lay a road to connect it to the existing road network. Aggregate
+      // projects (e.g. expand-farming) have no site.
+      const buildingTypeId = this.projectToBuildingType(project.projectId);
+      if (buildingTypeId && siteContext) {
+        const site = this.selectSite(project.projectId, siteContext);
+        if (site) {
+          decision.site = site;
+          decision.buildingTypeId = buildingTypeId;
+          decision.roadTiles = this.roadTilesBetween(site, siteContext);
+          decision.decision += ` at ${site.x},${site.y}`;
+        }
+      }
       decisions.push(decision);
       this.logEntry(tick, board, decision);
+    }
+    if (
+      siteContext &&
+      siteContext.buildings.length > 0 &&
+      budget > 0 &&
+      problems.length === 0
+    ) {
+      const cost = this.tuning.projectCost.get('demolish') ?? 1;
+      if (cost <= budget) {
+        let target: { x: number; y: number } | null = null;
+        let bestDist = -1;
+        for (const building of siteContext.buildings) {
+          const dist = siteContext.homes.length
+            ? nearest(building, siteContext.homes)
+            : 1000;
+          if (dist > bestDist) {
+            bestDist = dist;
+            target = building;
+          }
+        }
+        if (target) {
+          budget -= cost;
+          const decision: CouncilDecision = {
+            decision: `Council orders demolish at ${target.x},${target.y}`,
+            type: 'project',
+            projectId: 'demolish',
+            site: target,
+            budgetSpent: cost,
+            reasons: [
+              `redeveloping the site; it is ${bestDist} tile(s) from the nearest home`,
+            ],
+          };
+          decisions.push(decision);
+          this.logEntry(tick, board, decision);
+        }
+      }
     }
 
     // Log deferrals too (they were pushed above without logging).
@@ -455,6 +516,91 @@ export class Council {
       };
     }
     return null;
+  }
+  /** Map a council project id to a building type id, or null when the
+   *  project is aggregate (no building, e.g. expand-farming) or unknown. */
+  private projectToBuildingType(projectId: string): string | null {
+    if (projectId === 'build-house') return 'woodenHouse';
+    if (projectId.startsWith('build-')) {
+      const id = projectId.slice('build-'.length);
+      return BUILDING_TYPES.has(id) ? id : null;
+    }
+    return BUILDING_TYPES.has(projectId) ? projectId : null;
+  }
+
+  /** Scoring purpose for a project, derived from its building type category. */
+  private projectPurpose(
+    projectId: string,
+  ): 'field' | 'house' | 'storage' | 'workshop' {
+    const id = this.projectToBuildingType(projectId);
+    if (!id) return 'workshop';
+    const category = buildingType(id).category;
+    if (category === 'housing') return 'house';
+    if (category === 'storage') return 'storage';
+    if (category === 'food') return 'field';
+    return 'workshop';
+  }
+
+  /** Pick the highest-scoring buildable candidate tile for a project. Ties
+   *  break deterministically by position (lower x, then lower y). */
+  private selectSite(
+    projectId: string,
+    context: SiteContext,
+  ): { x: number; y: number } | null {
+    const purpose = this.projectPurpose(projectId);
+    let best: { x: number; y: number; score: number } | null = null;
+    for (const tile of context.candidates) {
+      const scored = this.scoreSite(tile, { ...context, purpose });
+      if (scored.score <= 0) continue;
+      if (
+        !best ||
+        scored.score > best.score ||
+        (scored.score === best.score &&
+          (tile.x < best.x || (tile.x === best.x && tile.y < best.y)))
+      ) {
+        best = { x: tile.x, y: tile.y, score: scored.score };
+      }
+    }
+    return best ? { x: best.x, y: best.y } : null;
+  }
+
+  /** Deterministic L-shaped road path from the nearest existing road or home
+   *  to `site`. Returns "x,y" tile keys (excluding the start). */
+  private roadTilesBetween(
+    site: { x: number; y: number },
+    context: SiteContext,
+  ): string[] {
+    const starts: Array<{ x: number; y: number }> = [
+      ...context.homes,
+      ...[...context.roads].map((key) => {
+        const [x, y] = key.split(',').map(Number);
+        return { x, y };
+      }),
+    ];
+    let start: { x: number; y: number } | null = null;
+    let best = Infinity;
+    for (const s of starts) {
+      const d = distance(s, site);
+      if (d < best) {
+        best = d;
+        start = s;
+      }
+    }
+    if (!start) return [];
+    const tiles: string[] = [];
+    let cx = start.x;
+    let cy = start.y;
+    const sx = site.x > cx ? 1 : site.x < cx ? -1 : 0;
+    const sy = site.y > cy ? 1 : site.y < cy ? -1 : 0;
+    while (cx !== site.x) {
+      cx += sx;
+      tiles.push(`${cx},${cy}`);
+    }
+    while (cy !== site.y) {
+      cy += sy;
+      tiles.push(`${cx},${cy}`);
+    }
+    return tiles;
   }
 
   private logEntry(

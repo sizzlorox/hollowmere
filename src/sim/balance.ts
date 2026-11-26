@@ -132,11 +132,11 @@ export function runBalance(options: {
         const knowledge = settlement.getBoardKnowledge();
         const forecasts = council.assess(knowledge);
         const problems = council.prioritise(forecasts, knowledge);
-        const decisions = council.act(tickCount, knowledge, problems);
+        const decisions = council.act(tickCount, knowledge, problems, null);
         councilDecisions += decisions.length;
         for (const decision of decisions) {
           if (decision.type === 'project' && decision.projectId) {
-            settlement.applyProject(decision.projectId);
+            settlement.applyProject(decision);
           }
         }
       }
@@ -148,6 +148,7 @@ export function runBalance(options: {
         minPopulation = pop;
       }
     }
+
 
     const snap = settlement.snapshot();
     const records = [...snap.records];
