@@ -1149,6 +1149,15 @@ export class Settlement {
           `settlement.setState: invalid record ${safeRecord(record)}`,
         );
       }
+      // A yearly record's total deaths must equal the sum of its cause buckets;
+      // every death source increments exactly one cause bucket and the total,
+      // so a well-formed record always satisfies this. Reject a hostile or
+      // corrupted record that breaks the invariant before any mutation.
+      if (deaths !== starvation + cold + other) {
+        throw new RangeError(
+          `settlement.setState: invalid record ${safeRecord(record)}`,
+        );
+      }
       records.push({
         year,
         population,

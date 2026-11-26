@@ -118,4 +118,23 @@ describe('settlement fuzz: edge cases and invalid input (registry change)', () =
     expect(() => s.setState(hostile)).toThrow(RangeError);
     expect(s.getState()).toEqual(saved);
   });
+  it('setState rejects a yearly record whose deaths do not equal the cause sum', () => {
+    const s = new Settlement(1);
+    for (let t = 0; t < TICKS_PER_YEAR; t++) s.tick();
+    const saved = s.getState();
+    expect(saved.records.length).toBeGreaterThan(0);
+
+    const baseRecord = saved.records[0];
+    // deaths must equal starvation + cold + other; deliberately break it.
+    const badRecord = {
+      ...baseRecord,
+      deaths: baseRecord.deaths + 5,
+      deathsByCause: { starvation: 0, cold: 0, other: 0 },
+    };
+    const state = { ...saved, records: [badRecord] } as WorldState;
+
+    expect(() => s.setState(state)).toThrow(RangeError);
+    // A rejected restore leaves the settlement untouched.
+    expect(s.getState()).toEqual(saved);
+  });
 });
