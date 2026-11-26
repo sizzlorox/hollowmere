@@ -168,8 +168,12 @@ registerSystem({
  * (browser) and under Node (tests, `npm run sim`, `npm run balance`). No DOM.
  */
 export function init(seed?: number, config?: unknown): { ticksPerYear: number } {
-  if (seed !== undefined && !Number.isFinite(seed)) {
-    throw new TypeError(`init: seed must be a finite number, got ${seed}`);
+  if (seed !== undefined) {
+    if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
+      throw new TypeError(
+        `init: seed must be a finite non-negative integer, got ${seed}`,
+      );
+    }
   }
   if (config !== undefined && (config === null || typeof config !== 'object')) {
     throw new TypeError(`init: config must be an object, got ${config}`);
@@ -430,6 +434,108 @@ export function getState(): WorldState & { world: { seed: number; width: number;
     ecology: ecology.getState(),
   };
 }
+  /** Renderable snapshot of the live sim. The renderer draws its own
+   *  (deterministic, same-seed) world for the tiles; this supplies the moving
+   *  entities — villagers and buildings — that the renderer draws each tick.
+   */
+  export interface SimRenderState {
+    tickCount: number;
+    season: number;
+    year: number;
+    month: number;
+    dayOfMonth: number;
+    timeOfDay: number;
+    population: number;
+    food: number;
+    villagers: Array<{
+      id: number;
+      name: string;
+      sex: string;
+      ageYears: number;
+      dead: boolean;
+      x: number;
+      y: number;
+      action: string;
+      direction: number;
+    }>;
+    buildings: Array<{ x: number; y: number; typeId: string; stage: string }>;
+  }
+
+  /** Current renderable snapshot of the live simulation, for the renderer to
+   *  draw each tick. Pure read: mutates nothing. Returns empty collections
+   *  until init() has been called. */
+  export function renderState(): SimRenderState {
+    if (!settlement) {
+      return { tickCount: 0, season: 0, year: 0, month: 0, dayOfMonth: 0, timeOfDay: 0, population: 0, food: 0, villagers: [], buildings: [] };
+    }
+    const state = settlement.getState();
+    const villagers = settlement.getVillagers();
+    const positions = new Map(settlement.getVillagerPositions().map((p) => [p.entity, p] as const));
+    const vList = villagers.map((v) => {
+      const pos = positions.get(v.entity);
+      return {
+        id: v.entity,
+        name: v.name,
+        sex: v.sex,
+        ageYears: v.ageYears,
+        dead: v.dead,
+        x: pos?.x ?? 0,
+        y: pos?.y ?? 0,
+        action: v.currentPlan.length > 0 ? v.currentPlan[0] : 'idle',
+        direction: 0,
+      };
+    });
+    const buildings = settlement.getBuildings().map((b) => ({
+      x: b.x,
+      y: b.y,
+      typeId: b.typeId,
+      stage: 'active',
+    }));
+    return {
+      tickCount: state.tickCount,
+      season: state.season,
+      year: state.year,
+      month: state.month,
+      dayOfMonth: state.dayOfMonth,
+      timeOfDay: state.timeOfDay,
+      population: state.population,
+      food: state.food,
+      villagers: vList,
+      buildings,
+    };
+  }
+
+  /** Attach the renderer↔worker message bridge when this module runs inside a
+   *  dedicated Web Worker. No-op in Node (tests, `npm run sim`), so the same
+   *  source stays usable headless. */
+  function attachWorkerBridge(): void {
+    const self = globalThis as unknown as {
+      postMessage(message: unknown): void;
+      addEventListener(type: string, listener: (event: MessageEvent) => void): void;
+    };
+    if (typeof self.postMessage !== 'function' || typeof self.addEventListener !== 'function') return;
+    self.addEventListener('message', (e: MessageEvent) => {
+      const { type, seed } = e.data ?? {};
+      try {
+        if (type === 'init') {
+          const { ticksPerYear } = init(seed as number | undefined);
+          self.postMessage({ type: 'initResult', ticksPerYear, seed, state: renderState() });
+        } else if (type === 'tick') {
+          const tickCount = tick();
+          self.postMessage({ type: 'tickResult', tickCount, state: renderState() });
+        } else if (type === 'getState') {
+          self.postMessage({ type: 'getStateResult', state: renderState() });
+        } else {
+          self.postMessage({ type: 'error', message: `worker: unknown message type ${type}` });
+        }
+      } catch (err) {
+        self.postMessage({ type: 'error', message: err instanceof Error ? err.message : String(err) });
+      }
+    });
+  }
+
+  attachWorkerBridge();
+
 
 /**
  * Increment whenever the serialised save format changes. Older saves are rejected

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { init, tick, state } from '../../src/worker/index.js';
+import { init, tick, renderState, state } from '../../src/worker/index.js';
 
 describe('worker init/tick: re-init edge case and invalid input', () => {
   it('resets the tick counter on re-initialization', () => {
@@ -15,6 +15,16 @@ describe('worker init/tick: re-init edge case and invalid input', () => {
     expect(() => init(NaN as unknown as number)).toThrow(TypeError);
     expect(() => init(Infinity as unknown as number)).toThrow(TypeError);
     expect(() => init('42' as unknown as number)).toThrow(TypeError);
+    expect(() => init(-1)).toThrow(TypeError);
+    expect(() => init(1.5)).toThrow(TypeError);
+  });
+
+  it('accepts zero and large positive integer seeds', () => {
+    init(0);
+    expect(tick()).toBe(1);
+    init(2147483647);
+    expect(tick()).toBe(1);
+    expect(state().tickCount).toBe(1);
   });
 
   it('rejects an invalid config', () => {
@@ -31,5 +41,39 @@ describe('worker init/tick: re-init edge case and invalid input', () => {
     init(7, { foo: 1 });
     expect(tick()).toBe(1);
     expect(state().tickCount).toBe(1);
+  });
+});
+describe('worker renderState: renderer feed contract', () => {
+  it('returns villagers with positions and live stocks', () => {
+    init(42);
+    const s = renderState();
+    expect(s.population).toBeGreaterThan(0);
+    expect(s.food).toBeGreaterThan(0);
+    expect(s.villagers.length).toBe(s.population);
+    expect(s.tickCount).toBe(0);
+    for (const v of s.villagers) {
+      expect(typeof v.id).toBe('number');
+      expect(typeof v.name).toBe('string');
+      expect(typeof v.x).toBe('number');
+      expect(typeof v.y).toBe('number');
+      expect(typeof v.action).toBe('string');
+      expect(typeof v.direction).toBe('number');
+      expect(typeof v.dead).toBe('boolean');
+    }
+  });
+
+  it('advances tickCount each tick and keeps villagers positioned', () => {
+    init(42);
+    const before = renderState();
+    expect(before.tickCount).toBe(0);
+    tick();
+    const after = renderState();
+    expect(after.tickCount).toBe(1);
+    expect(after.population).toBe(before.population);
+    expect(after.villagers.length).toBe(before.villagers.length);
+    for (const v of after.villagers) {
+      expect(typeof v.x).toBe('number');
+      expect(typeof v.y).toBe('number');
+    }
   });
 });
