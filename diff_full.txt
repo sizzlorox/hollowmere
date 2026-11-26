@@ -1,0 +1,497 @@
+diff --git a/src/sim/genealogy.ts b/src/sim/genealogy.ts
+index 92c0734..91ebc60 100644
+--- a/src/sim/genealogy.ts
++++ b/src/sim/genealogy.ts
+@@ -447,6 +447,60 @@ export class Genealogy {
+     this.kill(v, cause);
+     return true;
+   }
++  /**
++   * Attribute one lifecycle birth to a specific couple, identified by their
++   * genealogy ids. Creates a child record linked to both parents and returns
++   * the child's genealogy id. Used by the settlement's lifecycle wiring so the
++   * ECS-born child is mirrored into the genealogy with its real parents.
++   *
++   * The child's sex is drawn from this genealogy's own seeded stream, so the
++   * aggregate birth count (decided by the settlement) is unaffected by which
++   * specific couple bears the child.
++   */
++  recordChild(
++    motherGenealogyId: number,
++    fatherGenealogyId: number | null,
++    tick: number,
++  ): number {
++    const mother = this.villagers[motherGenealogyId];
++    if (!mother || mother.dead) {
++      throw new RangeError(
++        `genealogy: mother ${motherGenealogyId} is missing or dead`,
++      );
++    }
++    let father: VillagerRecord | null = null;
++    if (fatherGenealogyId !== null) {
++      father = this.villagers[fatherGenealogyId];
++      if (!father || father.dead) {
++        throw new RangeError(
++          `genealogy: father ${fatherGenealogyId} is missing or dead`,
++        );
++      }
++    }
++    const sex: 'male' | 'female' = this.rng.nextBoolean() ? 'male' : 'female';
++    const id = this.nextId++;
++    const child: VillagerRecord = {
++      id,
++      name: founderNames[id % founderNames.length],
++      sex,
++      ageDays: 0,
++      mother: mother.id,
++      father: father?.id ?? null,
++      spouse: null,
++      children: [],
++      dead: false,
++      causeOfDeath: null,
++      ageAtDeath: null,
++      bornTick: tick,
++    };
++    this.villagers.push(child);
++    mother.children.push(id);
++    if (father !== null) {
++      father.children.push(id);
++    }
++    return id;
++  }
++
+ 
+   getVillagers(): ReadonlyArray<VillagerRecord> {
+     return this.villagers;
+diff --git a/src/sim/lifecycle.ts b/src/sim/lifecycle.ts
+index ed5cc8a..aaac750 100644
+--- a/src/sim/lifecycle.ts
++++ b/src/sim/lifecycle.ts
+@@ -112,13 +112,33 @@ export class LifecycleSystem {
+     this.rng = new Xoshiro128StarStar(seed);
+   }
+ 
+-  tick(world: World, tick: number): void {
++  /**
++   * One tick of lifecycle processing. Returns the entities born and died this
++   * tick so the settlement can reconcile them with population and genealogy
++   * without re-scanning the world.
++   *
++   * `housing` is the settlement-level free-house check: when supplied, no
++   * conception occurs while population is at or above total housing capacity.
++   * When omitted (e.g. direct unit tests), the per-world `hasFreeHouse` check
++   * is used instead.
++   */
++  tick(
++    world: World,
++    tick: number,
++    /** Optional settlement-level housing for the free-house conception check. */
++    housing?: { totalHouses: number; houseCapacity: number; population: number },
++  ): { births: Entity[]; deaths: Array<{ entity: Entity; cause: DeathCause }> } {
+     const day = Math.floor(tick / TICKS_PER_DAY);
++    const births: Entity[] = [];
++    const deaths: Array<{ entity: Entity; cause: DeathCause }> = [];
+     this.ageAndStage(world, day);
+     this.marriages(world);
+-    this.conceptions(world, tick);
+-    this.births(world, tick);
+-    this.deaths(world, tick);
++    this.conceptions(world, tick, housing);
++    for (const child of this.births(world, tick)) {
++      births.push(child);
++    }
++    this.deaths(world, tick, deaths);
++    return { births, deaths };
+   }
+ 
+   private ageAndStage(world: World, day: number): void {
+@@ -175,8 +195,21 @@ export class LifecycleSystem {
+     }
+   }
+ 
+-  private conceptions(world: World, tick: number): void {
+-    if (!this.hasFreeHouse(world)) return;
++  private conceptions(
++    world: World,
++    tick: number,
++    /** Optional settlement-level housing for the free-house conception check. */
++    housing?: { totalHouses: number; houseCapacity: number; population: number },
++  ): void {
++    if (housing !== undefined) {
++      // Settlement-level free-house check: no new conceptions while the town
++      // is at or above total housing capacity.
++      if (housing.population >= housing.totalHouses * housing.houseCapacity) {
++        return;
++      }
++    } else if (!this.hasFreeHouse(world)) {
++      return;
++    }
+ 
+     for (const [e, v] of world.query(Villager)) {
+       if (v.dead || v.sex !== 'female' || v.spouse === null) continue;
+@@ -199,12 +232,13 @@ export class LifecycleSystem {
+     }
+   }
+ 
+-  private births(world: World, tick: number): void {
++  private births(world: World, tick: number): Entity[] {
+     const due: Entity[] = [];
+     for (const [e, , p] of world.query(Villager, PregnancyComponent)) {
+       if (tick >= p.dueTick) due.push(e);
+     }
+ 
++    const born: Entity[] = [];
+     for (const motherId of due) {
+       const mother = world.getComponent(motherId, Villager)!;
+       const pregnancy = world.getComponent(motherId, PregnancyComponent)!;
+@@ -239,6 +273,7 @@ export class LifecycleSystem {
+         workplace: null,
+       });
+       world.addComponent(childId, LifeStageComponent, { stage: 'infant' });
++      born.push(childId);
+ 
+       mother.children.push(childId);
+       if (fatherId !== null) {
+@@ -248,9 +283,14 @@ export class LifecycleSystem {
+ 
+       world.removeComponent(motherId, PregnancyComponent);
+     }
++    return born;
+   }
+ 
+-  private deaths(world: World, tick: number): void {
++  private deaths(
++    world: World,
++    tick: number,
++    deaths: Array<{ entity: Entity; cause: DeathCause }>,
++  ): void {
+     for (const [e, v] of world.query(Villager)) {
+       if (v.dead) continue;
+       const ls = world.getComponent(e, LifeStageComponent);
+@@ -258,6 +298,7 @@ export class LifecycleSystem {
+ 
+       if (v.ageYears >= tuning.maxAgeYears) {
+         this.die(world, e, v, 'oldAge', tick);
++        deaths.push({ entity: e, cause: v.causeOfDeath! });
+         continue;
+       }
+       if (
+@@ -265,6 +306,7 @@ export class LifecycleSystem {
+         this.rng.nextFloat() < tuning.infantDeathChancePerTick
+       ) {
+         this.die(world, e, v, 'infant', tick);
++        deaths.push({ entity: e, cause: v.causeOfDeath! });
+       }
+     }
+   }
+diff --git a/src/sim/settlement.ts b/src/sim/settlement.ts
+index 807b3ea..f1bfe73 100644
+--- a/src/sim/settlement.ts
++++ b/src/sim/settlement.ts
+@@ -22,6 +22,7 @@ import { GameClock } from './clock.js';
+ import { Xoshiro128StarStar } from './rng.js';
+ import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
+ import { Genealogy } from './genealogy.js';
++import { LifecycleSystem } from './lifecycle.js';
+ import { EconomySystem } from './economy.js';
+ import type { TownBoardKnowledge } from './council.js';
+ import type { EconomyState } from './economy.js';
+@@ -297,12 +298,11 @@ export interface SimSystem {
+ class GenealogyAgeingSystem implements SimSystem {
+   readonly name = 'genealogy-ageing';
+   onDay(ctx: SimContext): void {
+-    const dead = ctx.genealogy.ageDay();
+-    for (const _id of dead) {
+-      ctx.state.population = Math.max(0, ctx.state.population - 1);
+-      ctx.state.deathsThisYear += 1;
+-      ctx.state.deathsByCause.other += 1;
+-    }
++    // Age the genealogy (keeps genealogy.ageDays in sync for save/load and the
++    // age pyramid). LifecycleSystem owns old-age/infant deaths and the
++    // population count, so the dead ids here are not folded into the
++    // settlement counts a second time.
++    ctx.genealogy.ageDay();
+   }
+ }
+ 
+@@ -446,44 +446,6 @@ class HarvestSystem implements SimSystem {
+   }
+ }
+ 
+-/** Background births and deaths, run every tick. */
+-class DemographicsSystem implements SimSystem {
+-  readonly name = 'demographics';
+-  onTick(ctx: SimContext): void {
+-    const winter = ctx.clock.season === 3;
+-    const pop = ctx.state.population;
+-    if (pop === 0) {
+-      return;
+-    }
+-    const housingCapacity = ctx.state.houses * ctx.tuning.houseCapacity;
+-
+-    // Births: need food on hand and a free home for the child.
+-    if (
+-      ctx.state.food > ctx.tuning.birthMinFood &&
+-      ctx.state.population < housingCapacity &&
+-      ctx.rng.nextFloat() < ctx.tuning.birthChancePerTick * pop
+-    ) {
+-      ctx.state.population += 1;
+-      ctx.state.birthsThisYear += 1;
+-      ctx.genealogy.recordBirth(ctx.clock.ticks);
+-    }
+-
+-    // Background deaths.
+-    if (ctx.rng.nextFloat() < ctx.tuning.deathChancePerTick * pop) {
+-      ctx.state.population = Math.max(0, ctx.state.population - 1);
+-      ctx.state.deathsThisYear += 1;
+-      ctx.state.deathsByCause.other += 1;
+-      ctx.genealogy.recordDeath('other');
+-    }
+-    // Winter cold deaths.
+-    if (winter && ctx.rng.nextFloat() < ctx.tuning.winterDeathChancePerTick * pop) {
+-      ctx.state.population = Math.max(0, ctx.state.population - 1);
+-      ctx.state.deathsThisYear += 1;
+-      ctx.state.deathsByCause.cold += 1;
+-      ctx.genealogy.recordDeath('cold');
+-    }
+-  }
+-}
+ 
+ /** Drive the town economy every tick; its daily activity runs on day boundaries. */
+ class EconomyTickSystem implements SimSystem {
+@@ -524,6 +486,14 @@ export class Settlement {
+   private world!: World;
+   /** Steps every villager's needs each tick and reports needs-driven deaths. */
+   private readonly needsSystem: NeedsSystem;
++  /** The lifecycle system: aging, courtship, conception, birth, death, burial, grief. */
++  private readonly lifecycle: LifecycleSystem;
++  /** genealogy record id -> world entity id, kept in sync by rebuildWorldFromGenealogy/reconcileLifecycle. */
++  private readonly genealogyToEntity = new Map<number, Entity>();
++  /** world entity id -> genealogy record id, inverse of genealogyToEntity. */
++  private readonly entityToGenealogy = new Map<Entity, number>();
++  /** Needs-driven deaths this tick, filled by the needs system and drained by reconcileLifecycle. */
++  private readonly needsDeathsThisTick: Array<{ entity: Entity; cause: DeathCause }> = [];
+   /** Outdoor temperature for the current day, refreshed by advanceDisasters(). */
+   private currentTemperature = 6;
+   /** Cached once per tick: whether the food stock can feed the population. */
+@@ -579,6 +549,7 @@ export class Settlement {
+     this.genealogy = new Genealogy(seed);
+     this.genealogy.init(tuning.startingPopulation);
+     this.needsSystem = new NeedsSystem();
++    this.lifecycle = new LifecycleSystem(seed);
+     // Settler cart: a small stock of the essentials to seed the economy.
+     const cart = new Map<string, number>([
+       ['grain', 120],
+@@ -629,7 +600,6 @@ export class Settlement {
+     this.registerSystem(new DisastersDaySystem());
+     this.registerSystem(new YearFlushSystem());
+     this.registerSystem(new HarvestSystem());
+-    this.registerSystem(new DemographicsSystem());
+     this.registerSystem(new EconomyTickSystem());
+ 
+     // Wire per-villager needs into the tick. Runs after the built-in onTick
+@@ -641,22 +611,33 @@ export class Settlement {
+         this.foodAvailable = ctx.state.food > 0;
+         const stocks = ctx.economy.getStocks();
+         this.firewoodAvailable = (stocks.get('firewood') ?? 0) > 0;
++        this.needsDeathsThisTick.length = 0;
+         for (const { cause, entity } of this.needsSystem.tick(
+           this.world,
+           1,
+           (entity, villager, needs, clothing) =>
+             this.makeNeedsInput(entity, villager, needs, clothing),
+         )) {
+-          if (ctx.state.population <= 0) {
+-            break;
+-          }
+-          ctx.state.population -= 1;
+-          ctx.state.deathsThisYear += 1;
+-          const bucket =
+-            cause === 'starvation' ? 'starvation' : cause === 'cold' ? 'cold' : 'other';
+-          ctx.state.deathsByCause[bucket] += 1;
+-          this.genealogy.recordDeathById(entity - 1, cause);
++          if (ctx.state.population <= 0) break;
++          this.needsDeathsThisTick.push({ entity, cause });
+         }
++        // Needs-driven deaths are reconciled by the lifecycle system (registered
++        // just below) so population and genealogy stay in sync in one place.
++      },
++    });
++
++    this.registerSystem({
++      name: 'lifecycle',
++      onInit: (_ctx: SimContext): void => {
++        this.rebuildLifecycleMap(this.world);
++      },
++      onTick: (_ctx: SimContext): void => {
++        const { births, deaths } = this.lifecycle.tick(this.world, _ctx.tick, {
++          totalHouses: _ctx.state.houses,
++          houseCapacity: _ctx.tuning.houseCapacity,
++          population: _ctx.state.population,
++        });
++        this.reconcileLifecycle(_ctx, births, deaths);
+       },
+     });
+ 
+@@ -856,7 +837,19 @@ export class Settlement {
+     this.state.deathsThisYear += actual;
+     this.state.deathsByCause.other += actual;
+     for (let i = 0; i < actual; i++) {
+-      this.genealogy.recordDeath(genealogyCause);
++      const victimId = this.genealogy.recordDeath(genealogyCause);
++      if (victimId === null) break; // nobody left to kill
++      // Keep the ECS villager in sync with the genealogy: a disaster death
++      // must mark the settler dead so lifecycle processing (courtship,
++      // conception, birth attribution) does not treat them as alive.
++      const entity = this.genealogyToEntity.get(victimId);
++      if (entity !== undefined && this.world) {
++        const v = this.world.getComponent(entity, Villager);
++        if (v && !v.dead) {
++          v.dead = true;
++          v.causeOfDeath = genealogyCause;
++        }
++      }
+     }
+   }
+ 
+@@ -933,8 +926,13 @@ export class Settlement {
+       weatherRng: this.weatherRng.getState(),
+       genealogy: this.genealogy.getState(),
+       needs: this.genealogy.getVillagers().map((_, index) => {
+-        // Entity ids start at 1 (index 0 is unused), so entity id = index + 1.
+-        const needs = this.world.getComponent((index + 1) as Entity, NeedsComponent);
++        // Entity ids are not index + 1 once construction sites, stockpiles and
++        // haul jobs interleave with villager ids; use the lifecycle map.
++        const entity = this.genealogyToEntity.get(index);
++        const needs =
++          entity === undefined
++            ? undefined
++            : this.world.getComponent(entity, NeedsComponent);
+         return {
+           hunger: needs?.hunger ?? 1,
+           thirst: needs?.thirst ?? 1,
+@@ -1406,6 +1404,114 @@ export class Settlement {
+     };
+   }
+ 
++
++  /**
++   * Map genealogy record ids to their world entities in creation order. The
++   * two are kept positionally in sync: the i-th living/recorded villager maps
++   * to the i-th world entity with a Villager component. Non-villager entities
++   * (construction sites, stockpiles, haul jobs) interleave with entity ids, so
++   * entity - 1 is never a valid genealogy index.
++   */
++  private rebuildLifecycleMap(world: World): void {
++    this.genealogyToEntity.clear();
++    this.entityToGenealogy.clear();
++    let i = 0;
++    for (const [e] of world.query(Villager)) {
++      this.genealogyToEntity.set(i, e);
++      this.entityToGenealogy.set(e, i);
++      i += 1;
++    }
++  }
++
++  /**
++   * Reconcile the lifecycle system's ECS mutations (births and deaths) with
++   * the settlement's population count and the genealogy. Runs after
++   * lifecycle.tick() each tick. `births`/`deaths` come from lifecycle.tick();
++   * `needsDeathsThisTick` is filled by the needs system just before lifecycle
++   * runs. Processing events directly avoids re-scanning the whole world.
++   */
++  private reconcileLifecycle(
++    ctx: SimContext,
++    births: Entity[],
++    deaths: Array<{ entity: Entity; cause: DeathCause }>,
++  ): void {
++    const world = this.world;
++    if (world === null) return;
++
++    const processed = new Set<Entity>();
++
++    // Needs-driven deaths (from the needs system, ran just before lifecycle).
++    for (const { entity, cause } of this.needsDeathsThisTick) {
++      if (processed.has(entity)) continue;
++      processed.add(entity);
++      this.applyVillagerDeath(ctx, entity, cause);
++    }
++
++    // Lifecycle deaths (old age, infant mortality).
++    for (const { entity, cause } of deaths) {
++      if (processed.has(entity)) continue;
++      processed.add(entity);
++      this.applyVillagerDeath(ctx, entity, cause);
++    }
++
++    // Lifecycle births: mirror each newborn into the genealogy with its real
++    // parents, then count it in the population.
++    for (const entity of births) {
++      if (processed.has(entity)) continue;
++      processed.add(entity);
++      const v = world.getComponent(entity, Villager);
++      if (!v || v.dead) continue; // stillborn: not counted
++      const motherGenealogyId =
++        v.mother === null ? null : (this.entityToGenealogy.get(v.mother) ?? null);
++      let fatherGenealogyId: number | null = null;
++      if (v.father !== null) {
++        const fgid = this.entityToGenealogy.get(v.father) ?? null;
++        // A father can die during gestation; a dead father cannot be the
++        // recorded parent, so fall back to a fatherless child record rather
++        // than dropping the birth.
++        if (fgid !== null) {
++          const frec = ctx.genealogy.getVillagers()[fgid];
++          if (frec && !frec.dead) fatherGenealogyId = fgid;
++        }
++      }
++      if (motherGenealogyId === null) continue; // cannot attribute: skip
++      const genealogyId = ctx.genealogy.recordChild(
++        motherGenealogyId,
++        fatherGenealogyId,
++        ctx.tick,
++      );
++      this.genealogyToEntity.set(genealogyId, entity);
++      this.entityToGenealogy.set(entity, genealogyId);
++      ctx.state.population += 1;
++      ctx.state.birthsThisYear += 1;
++    }
++  }
++
++  /**
++   * Record one villager death in the genealogy and fold it into the
++   * settlement's population and deaths-by-cause counts.
++   */
++  private applyVillagerDeath(
++    ctx: SimContext,
++    entity: Entity,
++    cause: DeathCause,
++  ): void {
++    const genealogyId = this.entityToGenealogy.get(entity);
++    if (genealogyId === undefined) return; // not a tracked villager
++    const record = ctx.genealogy.getVillagers()[genealogyId];
++    if (record === undefined) return;
++    // The genealogy record may already be marked dead by genealogy.ageDay()
++    // (old-age); recordDeathById is idempotent (returns false) but we still
++    // fold the population count once, guarded by the `processed` set in the
++    // caller so an entity is never counted twice.
++    ctx.genealogy.recordDeathById(genealogyId, cause);
++    ctx.state.population = Math.max(0, ctx.state.population - 1);
++    ctx.state.deathsThisYear += 1;
++    const bucket =
++      cause === 'starvation' ? 'starvation' : cause === 'cold' ? 'cold' : 'other';
++    ctx.state.deathsByCause[bucket] += 1;
++  }
++
+   /**
+    * (Re)build the ECS world from the genealogy's villager records, so the
+    * settlers that own needs and can die are kept in sync with the restored
+@@ -1449,6 +1555,9 @@ export class Settlement {
+         }
+       }
+     }
++    // Rebuild the genealogy-to-entity map: villagers were created in genealogy
++    // order, so the i-th record maps to the i-th world entity.
++    this.rebuildLifecycleMap(this.world);
+   }
+ 
+   /**
