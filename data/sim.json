@@ -22,7 +22,7 @@
     "startingPopulation": 8,
     "startingFood": 2000,
     "startingFarms": 2,
-    "startingHouses": 2,
+    "startingHouses": 3,
     "foodPerPersonPerDay": 0.1,
     "farmYieldPerYear": 400,
     "houseCapacity": 4,
@@ -106,7 +106,7 @@
   "villager": {
     "weightLimitKg": 15,
     "startingAgeMinYears": 18,
-    "startingAgeMaxYears": 35
+    "startingAgeMaxYears": 70
   },
   "skills": {
     "xpPerPracticeTick": 0.01,

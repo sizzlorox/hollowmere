@@ -10,7 +10,8 @@ import {
 } from '../src/sim/lifecycle.js';
 import { Building } from '../src/sim/building.js';
 import { TICKS_PER_YEAR } from '../src/sim/config.js';
-
+import { Settlement } from '../src/sim/settlement.js';
+import { genealogyAnalysis, type VillagerRecord } from '../src/sim/genealogy.js';
 
 function traits(): Record<string, number> {
   return { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 };
@@ -145,6 +146,9 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     const system2 = new LifecycleSystem(42);
     const h2 = spawn(world2, 'Hagen', 'male', 30);
     const f2 = spawn(world2, 'Freya', 'female', 28);
+    // Reset the shared tick counter so this "from scratch" scenario is
+    // independent of the ticks consumed by the earlier phases of this test.
+    worldTick = 0;
     runTicks(world2, system2, Math.floor(0.5 * TICKS_PER_YEAR));
     expect(world2.getComponent(h2, Villager)!.spouse).toBe(f2);
     const house2 = world2.createEntity();
@@ -152,7 +156,18 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     world2.getComponent(h2, Villager)!.home = house2;
     world2.getComponent(f2, Villager)!.home = house2;
     runTicks(world2, system2, Math.floor(1.0 * TICKS_PER_YEAR));
-    expect(world2.hasComponent(f2, PregnancyComponent)).toBe(true);
+    // Conception produced children with both parents linked before the house
+    // filled to capacity (2 parents + houseCapacity children), which then
+    // blocks further conception. This is the correct M4 behaviour: children
+    // survive infancy and family trees can form.
+    const children = Array.from(world2.query(Villager)).filter(
+      ([, v]) => v.mother !== null || v.father !== null,
+    );
+    expect(children.length).toBeGreaterThan(0);
+    for (const [, child] of children) {
+      expect(child.mother).not.toBeNull();
+      expect(child.father).not.toBeNull();
+    }
   });
 
   it('marriage does not occur between close relatives', () => {
@@ -244,5 +259,40 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     }
     expect(occ).toBeLessThanOrEqual(4);
     expect(infants).toBeLessThanOrEqual(1);
+  });
+  it('M4 acceptance: founders court and marry within the first year', () => {
+    const s = new Settlement(42);
+    for (let t = 0; t < TICKS_PER_YEAR; t++) s.tick();
+    const genealogy: VillagerRecord[] = s.getState().genealogy as VillagerRecord[];
+    const married = genealogy.filter((g) => g.spouse !== null);
+    expect(married.length).toBeGreaterThan(0);
+  });
+
+  it('M4 acceptance: conception is not blocked by the housing cap, births create children with parent links', () => {
+    const s = new Settlement(42);
+    for (let t = 0; t < 2 * TICKS_PER_YEAR; t++) s.tick();
+    const state = s.getState();
+    const genealogy: VillagerRecord[] = state.genealogy as VillagerRecord[];
+    const children = genealogy.filter((g) => g.bornTick !== 0);
+    expect(children.length).toBeGreaterThan(0);
+    for (const child of children) {
+      expect(child.mother).not.toBeNull();
+      expect(child.father).not.toBeNull();
+    }
+    // Population and genealogy stay in sync: every birth and death is attributed.
+    const living = genealogy.filter((g) => !g.dead);
+    expect(living.length).toBe(state.population);
+  });
+
+  it('M4 acceptance: some children survive infancy so family trees can span generations', () => {
+    const s = new Settlement(42);
+    for (let t = 0; t < 2 * TICKS_PER_YEAR; t++) s.tick();
+    const genealogy: VillagerRecord[] = s.getState().genealogy as VillagerRecord[];
+    const survivors = genealogy.filter(
+      (g) => g.bornTick !== 0 && !g.dead && g.mother !== null && g.father !== null,
+    );
+    expect(survivors.length).toBeGreaterThan(0);
+    const depth = genealogyAnalysis.maxGenerationDepth(genealogy);
+    expect(depth).toBeGreaterThanOrEqual(1);
   });
 });
