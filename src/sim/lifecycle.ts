@@ -112,13 +112,33 @@ export class LifecycleSystem {
     this.rng = new Xoshiro128StarStar(seed);
   }
 
-  tick(world: World, tick: number): void {
+  /**
+   * One tick of lifecycle processing. Returns the entities born and died this
+   * tick so the settlement can reconcile them with population and genealogy
+   * without re-scanning the world.
+   *
+   * `housing` is the settlement-level free-house check: when supplied, no
+   * conception occurs while population is at or above total housing capacity.
+   * When omitted (e.g. direct unit tests), the per-world `hasFreeHouse` check
+   * is used instead.
+   */
+  tick(
+    world: World,
+    tick: number,
+    /** Optional settlement-level housing for the free-house conception check. */
+    housing?: { totalHouses: number; houseCapacity: number; population: number },
+  ): { births: Entity[]; deaths: Array<{ entity: Entity; cause: DeathCause }> } {
     const day = Math.floor(tick / TICKS_PER_DAY);
+    const births: Entity[] = [];
+    const deaths: Array<{ entity: Entity; cause: DeathCause }> = [];
     this.ageAndStage(world, day);
     this.marriages(world);
-    this.conceptions(world, tick);
-    this.births(world, tick);
-    this.deaths(world, tick);
+    this.conceptions(world, tick, housing);
+    for (const child of this.births(world, tick)) {
+      births.push(child);
+    }
+    this.deaths(world, tick, deaths);
+    return { births, deaths };
   }
 
   private ageAndStage(world: World, day: number): void {
@@ -175,8 +195,21 @@ export class LifecycleSystem {
     }
   }
 
-  private conceptions(world: World, tick: number): void {
-    if (!this.hasFreeHouse(world)) return;
+  private conceptions(
+    world: World,
+    tick: number,
+    /** Optional settlement-level housing for the free-house conception check. */
+    housing?: { totalHouses: number; houseCapacity: number; population: number },
+  ): void {
+    if (housing !== undefined) {
+      // Settlement-level free-house check: no new conceptions while the town
+      // is at or above total housing capacity.
+      if (housing.population >= housing.totalHouses * housing.houseCapacity) {
+        return;
+      }
+    } else if (!this.hasFreeHouse(world)) {
+      return;
+    }
 
     for (const [e, v] of world.query(Villager)) {
       if (v.dead || v.sex !== 'female' || v.spouse === null) continue;
@@ -199,12 +232,13 @@ export class LifecycleSystem {
     }
   }
 
-  private births(world: World, tick: number): void {
+  private births(world: World, tick: number): Entity[] {
     const due: Entity[] = [];
     for (const [e, , p] of world.query(Villager, PregnancyComponent)) {
       if (tick >= p.dueTick) due.push(e);
     }
 
+    const born: Entity[] = [];
     for (const motherId of due) {
       const mother = world.getComponent(motherId, Villager)!;
       const pregnancy = world.getComponent(motherId, PregnancyComponent)!;
@@ -239,6 +273,7 @@ export class LifecycleSystem {
         workplace: null,
       });
       world.addComponent(childId, LifeStageComponent, { stage: 'infant' });
+      born.push(childId);
 
       mother.children.push(childId);
       if (fatherId !== null) {
@@ -248,9 +283,14 @@ export class LifecycleSystem {
 
       world.removeComponent(motherId, PregnancyComponent);
     }
+    return born;
   }
 
-  private deaths(world: World, tick: number): void {
+  private deaths(
+    world: World,
+    tick: number,
+    deaths: Array<{ entity: Entity; cause: DeathCause }>,
+  ): void {
     for (const [e, v] of world.query(Villager)) {
       if (v.dead) continue;
       const ls = world.getComponent(e, LifeStageComponent);
@@ -258,6 +298,7 @@ export class LifecycleSystem {
 
       if (v.ageYears >= tuning.maxAgeYears) {
         this.die(world, e, v, 'oldAge', tick);
+        deaths.push({ entity: e, cause: v.causeOfDeath! });
         continue;
       }
       if (
@@ -265,6 +306,7 @@ export class LifecycleSystem {
         this.rng.nextFloat() < tuning.infantDeathChancePerTick
       ) {
         this.die(world, e, v, 'infant', tick);
+        deaths.push({ entity: e, cause: v.causeOfDeath! });
       }
     }
   }
