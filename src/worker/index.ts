@@ -410,6 +410,20 @@ export function yearlyRecords(): SettlementRecord[] {
   }
   return settlement.snapshot().records;
 }
+/** Deaths this year, by cause (starvation | cold | other). Read-only observer
+ *  data; resets at each year boundary. */
+export function getDeathsByCause(): Readonly<{
+  starvation: number;
+  cold: number;
+  other: number;
+}> {
+  if (!settlement) {
+    throw new Error(
+      'getDeathsByCause: settlement not initialized; call init() first',
+    );
+  }
+  return settlement.getDeathsByCause();
+}
 
 /** Completed yearly ecology records (trees, animals, fish). */
 export function ecologyYearlyRecords(): EcologyYearlyRecord[] {
@@ -589,6 +603,12 @@ export function getState(): WorldState & { world: { seed: number; width: number;
             reply({ type: 'disasterResult', event });
             break;
           }
+          case 'getDeathsByCause':
+            reply({
+              type: 'getDeathsByCauseResult',
+              deathsByCause: getDeathsByCause(),
+            });
+            break;
           case 'save': {
             const bytes = await save();
             reply({ type: 'saveResult', bytes });

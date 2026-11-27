@@ -21,6 +21,7 @@ function bindings(): SimBindings {
     chronicle,
     disasterEvents,
     yearlyRecords,
+    getDeathsByCause: () => ({ starvation: 0, cold: 0, other: 0 }),
     triggerDisaster,
     save,
     load,

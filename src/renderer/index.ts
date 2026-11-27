@@ -2,6 +2,7 @@ import { Renderer, type RendererContext, type RendererSystem } from './Renderer.
 import { SEASONS, type DrawCommand, type PlaceEntity } from './frame.js';
 import { generateWorld, type World } from '../sim/worldgen.js';
 import { ObserverUI } from '../ui/observer.js';
+import './ui/statistics.js';
 import { TICKS_PER_YEAR, type SimBindings } from '../ui/types.js';
 import type { ChronicleEntry } from '../sim/council.js';
 import type { EcologyState } from '../sim/ecology.js';
@@ -56,6 +57,7 @@ type WorkerMessage = {
   | { type: 'yearlyRecordsResult'; records: SettlementRecord[] }
   | { type: 'ecologyStateResult'; state: EcologyState }
   | { type: 'climateSnapshotResult'; snapshot: ClimateSnapshot }
+  | { type: 'getDeathsByCauseResult'; deathsByCause: { starvation: number; cold: number; other: number } }
   | { type: 'disasterResult'; event: DisasterEvent }
   | { type: 'saveResult'; bytes: Uint8Array }
   | { type: 'loadResult' }
@@ -203,6 +205,7 @@ export async function bootstrap(): Promise<void> {
   let yearlyCache: SettlementRecord[] = [];
   let ecologyCache: EcologyState | null = null;
   let climateCache: ClimateSnapshot | null = null;
+  let deathsByCauseCache = { starvation: 0, cold: 0, other: 0 };
 
   type Pending = { resolve: (value: unknown) => void; reject: (reason: unknown) => void };
   const pending = new Map<number, Pending>();
@@ -228,6 +231,7 @@ export async function bootstrap(): Promise<void> {
       'getChronicle',
       'getDisasterEvents',
       'getYearlyRecords',
+      'getDeathsByCause',
       'getEcologyState',
       'getClimateSnapshot',
     ]) {
@@ -274,6 +278,7 @@ export async function bootstrap(): Promise<void> {
     chronicle: () => chronicleCache,
     disasterEvents: () => disasterCache,
     yearlyRecords: () => yearlyCache,
+    getDeathsByCause: () => deathsByCauseCache,
     triggerDisaster: (type) => {
       worker?.postMessage({ kind: 'triggerDisaster', id: ++nextMessageId, type });
       // The worker confirms the event asynchronously; until then return the last
@@ -368,6 +373,10 @@ export async function bootstrap(): Promise<void> {
         }
         case 'climateSnapshotResult': {
           climateCache = m.snapshot;
+          break;
+        }
+        case 'getDeathsByCauseResult': {
+          deathsByCauseCache = m.deathsByCause;
           break;
         }
         case 'disasterResult': {

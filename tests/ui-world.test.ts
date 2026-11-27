@@ -40,6 +40,7 @@ function fakeBindings(): { sim: SimBindings; calls: CallLog } {
     chronicle: () => [],
     disasterEvents: () => disasterEvents(),
     yearlyRecords: () => [],
+    getDeathsByCause: () => ({ starvation: 0, cold: 0, other: 0 }),
     triggerDisaster: () => {
       disasterCalls.push('fire');
       return { type: 'fire', tick: 0, description: 'Fire', foodLost: 10, populationLost: 0 };

@@ -37,6 +37,11 @@ export interface SimBindings {
   chronicle: () => ReadonlyArray<ChronicleEntry>;
   disasterEvents: () => ReadonlyArray<DisasterEvent>;
   yearlyRecords: () => SettlementRecord[];
+  getDeathsByCause: () => Readonly<{
+    starvation: number;
+    cold: number;
+    other: number;
+  }>;
   triggerDisaster: (type: 'fire') => DisasterEvent;
   save: () => Promise<Uint8Array>;
   load: (bytes: Uint8Array | ArrayBuffer) => Promise<void>;
