@@ -24,9 +24,10 @@
  * no iteration-order dependence.
  */
 
+import type { SimDisasters } from '../../data/sim.d.js';
+import type { DeathCause } from './needs.js';
 import { Xoshiro128StarStar } from './rng.js';
 import simData from '../../data/sim.json';
-import type { SimDisasters } from '../../data/sim.d.js';
 
 export type DisasterType =
   | 'fire'
@@ -64,6 +65,8 @@ export interface DisasterEffect {
     | 'cropLoss'
     | 'animalLoss'
     | 'treeLoss';
+  /** Cause attributed to this kill, when the effect kills villagers. */
+  cause?: DeathCause;
   target: string; // human-readable description of what was affected
   x: number;
   y: number;
@@ -573,6 +576,7 @@ export class Disasters {
           effects.push({ kind: 'ignite', target: 'tile', x: nx, y: ny, amount: 1 });
           if (ncfg.hasBuilding) {
             effects.push({ kind: 'burnBuilding', target: 'building', x: nx, y: ny, amount: 1 });
+            effects.push({ kind: 'kill', target: 'villager', x: nx, y: ny, amount: 0.3, cause: 'fire' });
           }
         }
       }
@@ -706,7 +710,7 @@ export class Disasters {
         this.coldActive = true;
         const severity = Math.min(1, (c.temperatureThresholdC - inputs.temperature) / 20);
         stamp('cold', 0, severity, `extreme cold — ${inputs.temperature.toFixed(1)} °C`);
-        effects.push({ kind: 'kill', target: 'villager', x: 0, y: 0, amount: severity });
+        effects.push({ kind: 'kill', target: 'villager', x: 0, y: 0, amount: severity, cause: 'cold' });
       }
     } else {
       this.coldActive = false;
@@ -755,7 +759,7 @@ export class Disasters {
     if (inputs.wolfPop > w.wolfPopThreshold && this.rng.nextFloat() < w.attackChancePerDay) {
       const severity = 0.3 + 0.5 * this.rng.nextFloat();
       stamp('wolf', 0, severity, 'wolf attack on livestock and villagers');
-      effects.push({ kind: 'kill', target: 'villager', x: 0, y: 0, amount: severity * 0.25 });
+      effects.push({ kind: 'kill', target: 'villager', x: 0, y: 0, amount: severity * 0.25, cause: 'wolf' });
       effects.push({ kind: 'animalLoss', target: 'herd', x: 0, y: 0, amount: severity * inputs.herdSize });
     }
   }
@@ -794,7 +798,7 @@ export class Disasters {
     if (this.rng.nextFloat() < a.accidentChancePerDay) {
       const severity = 0.2 + 0.6 * this.rng.nextFloat();
       stamp('accident', 0, severity, 'work accident');
-      effects.push({ kind: 'kill', target: 'villager', x: 0, y: 0, amount: severity });
+      effects.push({ kind: 'kill', target: 'villager', x: 0, y: 0, amount: severity, cause: 'accident' });
     }
   }
 }

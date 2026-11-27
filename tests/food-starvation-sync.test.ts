@@ -18,6 +18,7 @@ import { describe, it, expect } from 'vitest';
 import { World } from '../src/sim/ecs.js';
 import { Villager } from '../src/sim/villager.js';
 import { Genealogy } from '../src/sim/genealogy.js';
+import type { DeathCause } from '../src/sim/needs.js';
 import { FoodSystem } from '../src/sim/settlement.js';
 
 function spawnMother(world: World): number {
@@ -43,7 +44,7 @@ function spawnMother(world: World): number {
 /** Minimal SimContext slice that FoodSystem.onDay reads. */
 function makeCtx(
   genealogy: Genealogy,
-  markGenealogyDeath: (id: number, cause: 'starvation' | 'cold' | 'other') => void,
+  markGenealogyDeath: (id: number, cause: DeathCause) => void,
 ): Parameters<FoodSystem['onDay']>[0] {
   return {
     tick: 0,
@@ -57,7 +58,7 @@ function makeCtx(
       population: 1,
       food: 0,
       deathsThisYear: 0,
-      deathsByCause: { starvation: 0, cold: 0, other: 0 },
+      deathsByCause: { starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 0 },
     } as never,
     genealogy,
     markGenealogyDeath,
@@ -77,7 +78,7 @@ describe('FoodSystem starvation keeps genealogy and ECS in sync', () => {
     const genealogyToEntity = new Map([[0, mother]]);
 
     let markedId: number | null = null;
-    const markGenealogyDeath = (id: number, cause: 'starvation' | 'cold' | 'other'): void => {
+    const markGenealogyDeath = (id: number, cause: DeathCause): void => {
       markedId = id;
       const entity = genealogyToEntity.get(id);
       if (entity === undefined) return;

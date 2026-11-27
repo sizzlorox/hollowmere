@@ -61,7 +61,7 @@ export interface SettlementRecord {
   births: number;
   deaths: number;
   food: number;
-  deathsByCause: { starvation: number; cold: number; other: number }; // this year's deaths, by cause
+  deathsByCause: Record<DeathCause, number>; // this year's deaths, by cause
 }
 
 export interface SettlementSnapshot {
@@ -219,6 +219,30 @@ function safeRecord(record: unknown): string {
   }
 }
 
+/** Return a zeroed deaths-by-cause record covering every death cause, so no
+ *  disaster death is silently folded into 'other'. */
+function emptyDeathsByCause(): Record<DeathCause, number> {
+  return {
+    starvation: 0,
+    cold: 0,
+    thirst: 0,
+    health: 0,
+    oldAge: 0,
+    infant: 0,
+    fire: 0,
+    disease: 0,
+    famine: 0,
+    storm: 0,
+    flood: 0,
+    wolf: 0,
+    blight: 0,
+    livestock: 0,
+    accident: 0,
+    other: 0,
+  };
+};
+
+
 /** Read one field of the restore state. A hostile state object whose accessor
  * throws must still surface as RangeError (the documented validation contract),
  * never a raw Error, and the world stays unmodified because every read happens
@@ -294,7 +318,7 @@ interface SimState {
   deathsThisYear: number;
   completedYears: number; // count of fully completed years (1-indexed records)
   lastHarvestYear: number; // 0-indexed elapsed year last harvested
-  deathsByCause: { starvation: number; cold: number; other: number }; // deaths this year, by cause
+  deathsByCause: Record<DeathCause, number>; // deaths this year, by cause
   records: SettlementRecord[];
   /** Road tiles ("x,y") laid by the council to connect construction sites. */
   roadTiles: Set<string>;
@@ -476,7 +500,7 @@ class YearFlushSystem implements SimSystem {
     ctx.state.completedYears = elapsedYear;
     ctx.state.birthsThisYear = 0;
     ctx.state.deathsThisYear = 0;
-    ctx.state.deathsByCause = { starvation: 0, cold: 0, other: 0 };
+    ctx.state.deathsByCause = emptyDeathsByCause();
   }
 }
 
@@ -705,7 +729,7 @@ export class Settlement {
       deathsThisYear: 0,
       completedYears: 0,
       lastHarvestYear: -1,
-      deathsByCause: { starvation: 0, cold: 0, other: 0 },
+      deathsByCause: emptyDeathsByCause(),
       records: [],
       /** Road tiles ("x,y") laid by the council to connect construction sites. */
       roadTiles: new Set<string>(),
@@ -1060,8 +1084,9 @@ export class Settlement {
     };
   }
 
-  /** Kill `count` villagers, folding disaster deaths into the 'other' cause bucket
-   *  so the deaths-by-cause keys stay stable for the balance report. */
+  /** Kill `count` villagers, attributing each death to `genealogyCause` so the
+   *  deaths-by-cause buckets reflect the real cause instead of lumping every
+   *  disaster death into 'other'. */
   private applyKill(
     count: number,
     genealogyCause: DeathCause = 'health',
@@ -1069,7 +1094,7 @@ export class Settlement {
     const actual = Math.min(count, this.state.population);
     this.state.population -= actual;
     this.state.deathsThisYear += actual;
-    this.state.deathsByCause.other += actual;
+    this.state.deathsByCause[genealogyCause] += actual;
     for (let i = 0; i < actual; i++) {
       const victimId = this.genealogy.recordDeath(genealogyCause);
       if (victimId === null) break; // nobody left to kill
@@ -1095,7 +1120,7 @@ export class Settlement {
         diseaseDeaths += Math.max(0, Math.round(event.severity * 0.1));
       }
     }
-    this.applyKill(diseaseDeaths, 'health');
+    this.applyKill(diseaseDeaths, 'disease');
 
     for (const effect of outcome.effects) {
       switch (effect.kind) {
@@ -1104,7 +1129,7 @@ export class Settlement {
             const kills =
               Math.floor(effect.amount * 0.4) +
               (this.weatherRng.nextFloat() < (effect.amount * 0.4) % 1 ? 1 : 0);
-            this.applyKill(Math.max(0, kills), 'health');
+            this.applyKill(Math.max(0, kills), effect.cause ?? 'other');
           }
           break;
         case 'foodLoss':
@@ -1367,32 +1392,51 @@ export class Settlement {
           `settlement.setState: invalid record ${safeRecord(record)}`,
         );
       }
-      const starvation = readRecordField(deathsByCause, 'starvation');
-      const cold = readRecordField(deathsByCause, 'cold');
-      const other = readRecordField(deathsByCause, 'other');
-      if (
-        typeof starvation !== 'number' ||
-        !Number.isFinite(starvation) ||
-        Math.floor(starvation) !== starvation ||
-        starvation < 0 ||
-        typeof cold !== 'number' ||
-        !Number.isFinite(cold) ||
-        Math.floor(cold) !== cold ||
-        cold < 0 ||
-        typeof other !== 'number' ||
-        !Number.isFinite(other) ||
-        Math.floor(other) !== other ||
-        other < 0
-      ) {
-        throw new RangeError(
-          `settlement.setState: invalid record ${safeRecord(record)}`,
-        );
+      const causes: Record<DeathCause, number> = {} as Record<DeathCause, number>;
+      for (const cause of [
+        'starvation',
+        'cold',
+        'thirst',
+        'health',
+        'oldAge',
+        'infant',
+        'fire',
+        'disease',
+        'famine',
+        'storm',
+        'flood',
+        'wolf',
+        'blight',
+        'livestock',
+        'accident',
+        'other',
+      ] as const) {
+        // Old saves only wrote the three legacy buckets (starvation, cold,
+        // other); every newer bucket is absent and counts as 0. A present but
+        // malformed bucket is still rejected as RangeError before any mutation.
+        const raw = readRecordField(deathsByCause, cause);
+        if (raw === undefined) {
+          causes[cause] = 0;
+          continue;
+        }
+        if (
+          typeof raw !== 'number' ||
+          !Number.isFinite(raw) ||
+          Math.floor(raw) !== raw ||
+          raw < 0
+        ) {
+          throw new RangeError(
+            `settlement.setState: invalid record ${safeRecord(record)}`,
+          );
+        }
+        causes[cause] = raw;
       }
       // A yearly record's total deaths must equal the sum of its cause buckets;
       // every death source increments exactly one cause bucket and the total,
       // so a well-formed record always satisfies this. Reject a hostile or
       // corrupted record that breaks the invariant before any mutation.
-      if (deaths !== starvation + cold + other) {
+      const total = Object.values(causes).reduce((a, b) => a + b, 0);
+      if (deaths !== total) {
         throw new RangeError(
           `settlement.setState: invalid record ${safeRecord(record)}`,
         );
@@ -1403,7 +1447,7 @@ export class Settlement {
         births,
         deaths,
         food,
-        deathsByCause: { starvation, cold, other },
+        deathsByCause: { ...causes },
       });
     }
     const genealogyValue = readStateField(state, 'genealogy');
@@ -1593,7 +1637,11 @@ export class Settlement {
     this.state.lastHarvestYear = lastHarvestYear;
     this.state.records.length = 0;
     this.state.records.push(...records);
-    this.genealogy.setState(readStateField(state, 'genealogy') as unknown[]);
+    // Restore genealogy from the payload already read and validated above
+    // (line ~1452). Re-reading the field here would let a mutating accessor
+    // hand a different payload to the restore than the one validated, silently
+    // desyncing population from the genealogy. Read once, restore once.
+    this.genealogy.setState(genealogyValue as unknown[]);
     this.rebuildWorldFromGenealogy(needs);
     // Restore in-progress pregnancies so a conception made before the save
     // still produces its birth on the same tick a continuous run would. The
@@ -1661,8 +1709,9 @@ export class Settlement {
     return this.state.buildings;
   }
 
-  /** Deaths this year, by cause (starvation | cold | other). Reset at each year boundary. */
-  getDeathsByCause(): Readonly<{ starvation: number; cold: number; other: number }> {
+  /** Deaths this year, by cause (one bucket per DeathCause). Reset at each
+   *  year boundary. */
+  getDeathsByCause(): Readonly<Record<DeathCause, number>> {
     return { ...this.state.deathsByCause };
   }
 
@@ -1882,9 +1931,7 @@ export class Settlement {
     ctx.genealogy.recordDeathById(genealogyId, cause);
     ctx.state.population = Math.max(0, ctx.state.population - 1);
     ctx.state.deathsThisYear += 1;
-    const bucket =
-      cause === 'starvation' ? 'starvation' : cause === 'cold' ? 'cold' : 'other';
-    ctx.state.deathsByCause[bucket] += 1;
+    ctx.state.deathsByCause[cause] += 1;
   }
 
   /**

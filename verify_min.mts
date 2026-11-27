@@ -17,9 +17,14 @@ function runDays(seed: number, days: number): Settlement {
         process.exit(1);
       }
       const causes = s.getDeathsByCause();
+      // Sum every death-cause bucket, not just {starvation, cold, other}.
+      // The settlement now attributes deaths to the full DeathCause schema
+      // (oldAge, fire, disease, wolf, accident, ...), so the 3-cause sum is
+      // no longer equal to deathsThisYear once any other cause kills a
+      // villager. This check is read-only and runs before any mutation.
       if (
         state.deathsThisYear !==
-        causes.starvation + causes.cold + causes.other
+        Object.values(causes).reduce((a, b) => a + b, 0)
       ) {
         console.log(
           `FAIL: seed ${seed}: deathsThisYear ${state.deathsThisYear} != cause sum`,

@@ -16,8 +16,8 @@ import { describe, it, expect } from 'vitest';
 import { World } from '../src/sim/ecs.js';
 import { Villager } from '../src/sim/villager.js';
 import { Genealogy } from '../src/sim/genealogy.js';
-import { FoodSystem } from '../src/sim/settlement.js';
-import { Settlement } from '../src/sim/settlement.js';
+import type { DeathCause } from '../src/sim/needs.js';
+import { FoodSystem, Settlement } from '../src/sim/settlement.js';
 import { TICKS_PER_YEAR } from '../src/sim/config.js';
 
 function spawnVillager(world: World, name: string, ageYears: number): number {
@@ -50,7 +50,7 @@ function makeCtx(
 ): Parameters<FoodSystem['onDay']>[0] {
   const markGenealogyDeath = (
     id: number,
-    cause: 'starvation' | 'cold' | 'other',
+    cause: DeathCause,
   ): void => {
     const entity = genealogyToEntity.get(id);
     if (entity === undefined) return;
@@ -72,7 +72,7 @@ function makeCtx(
       population,
       food: 0,
       deathsThisYear: 0,
-      deathsByCause: { starvation: 0, cold: 0, other: 0 },
+      deathsByCause: { starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 0 },
     } as never,
     genealogy,
     markGenealogyDeath,
