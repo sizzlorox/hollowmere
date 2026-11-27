@@ -1,7 +1,7 @@
 import type { SettlementSnapshot, WorldState } from '../../src/sim/settlement.js';
 import { describe, it, expect } from 'vitest';
 import { Settlement } from '../../src/sim/settlement.js';
-import { runBalance } from '../../src/sim/balance.js';
+import type { DeathCause } from '../../src/sim/needs.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
 import type { CouncilDecision } from '../../src/sim/council.js';
 
@@ -291,6 +291,64 @@ describe('settlement.setState: invalid restored state (edge cases & invalid inpu
     expect(() => settlement.setState(base)).not.toThrow();
     const restored = settlement.getState().records[0];
     expect(restored.deathsByCause).toEqual({ starvation: 0, cold: 2, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 3 });
+  });
+
+  it('restores old-shape yearly records (pre-expansion buckets only)', () => {
+    const settlement = new Settlement(3);
+    const base = settlement.getState();
+    base.records = [
+      {
+        year: 1,
+        population: 6,
+        births: 3,
+        deaths: 5,
+        food: 100,
+        deathsByCause: ({ starvation: 2, cold: 1, other: 2 } as Record<DeathCause, number>),
+      },
+    ];
+    // Older saves only wrote starvation/cold/other; every newer bucket is
+    // absent and must count as 0 instead of rejecting the restore.
+    expect(() => settlement.setState(base)).not.toThrow();
+    const restored = settlement.getState().records[0];
+    expect(restored.deathsByCause).toEqual({
+      starvation: 2,
+      cold: 1,
+      thirst: 0,
+      health: 0,
+      oldAge: 0,
+      infant: 0,
+      fire: 0,
+      disease: 0,
+      famine: 0,
+      storm: 0,
+      flood: 0,
+      wolf: 0,
+      blight: 0,
+      livestock: 0,
+      accident: 0,
+      other: 2,
+    });
+  });
+
+  it('reads the genealogy field once so a mutating accessor cannot desync '
+     + 'population from the restored genealogy', () => {
+    const settlement = new Settlement(3);
+    const base = settlement.getState();
+    const goodGenealogy = [...(base.genealogy as unknown[])];
+    const badGenealogy = JSON.parse(JSON.stringify(goodGenealogy)) as unknown[];
+    (badGenealogy[0] as Record<string, unknown>).dead = true; // one fewer living
+    let reads = 0;
+    const hostile = {
+      ...base,
+      get genealogy() {
+        reads += 1;
+        return reads === 1 ? goodGenealogy : badGenealogy;
+      },
+    };
+    expect(() => settlement.setState(hostile as WorldState)).not.toThrow();
+    const st = settlement.getState();
+    const living = (st.genealogy as { dead: boolean }[]).filter((g) => !g.dead).length;
+    expect(st.population).toBe(living);
   });
 });
 });

@@ -242,23 +242,6 @@ function emptyDeathsByCause(): Record<DeathCause, number> {
   };
 };
 
-/** Read and validate one cause count from a restored deaths-by-cause record.
- *  Every read happens before any mutation, and a hostile or malformed value
- *  surfaces as RangeError (the documented validation contract). */
-function readCauseCount(deathsByCause: unknown, cause: DeathCause): number {
-  const value = readRecordField(deathsByCause, cause);
-  if (
-    typeof value !== 'number' ||
-    !Number.isFinite(value) ||
-    Math.floor(value) !== value ||
-    value < 0
-  ) {
-    throw new RangeError(
-      `settlement.setState: invalid record ${safeRecord(deathsByCause)}`,
-    );
-  }
-  return value;
-}
 
 /** Read one field of the restore state. A hostile state object whose accessor
  * throws must still surface as RangeError (the documented validation contract),
@@ -1428,7 +1411,25 @@ export class Settlement {
         'accident',
         'other',
       ] as const) {
-        causes[cause] = readCauseCount(deathsByCause, cause);
+        // Old saves only wrote the three legacy buckets (starvation, cold,
+        // other); every newer bucket is absent and counts as 0. A present but
+        // malformed bucket is still rejected as RangeError before any mutation.
+        const raw = readRecordField(deathsByCause, cause);
+        if (raw === undefined) {
+          causes[cause] = 0;
+          continue;
+        }
+        if (
+          typeof raw !== 'number' ||
+          !Number.isFinite(raw) ||
+          Math.floor(raw) !== raw ||
+          raw < 0
+        ) {
+          throw new RangeError(
+            `settlement.setState: invalid record ${safeRecord(record)}`,
+          );
+        }
+        causes[cause] = raw;
       }
       // A yearly record's total deaths must equal the sum of its cause buckets;
       // every death source increments exactly one cause bucket and the total,
@@ -1636,7 +1637,11 @@ export class Settlement {
     this.state.lastHarvestYear = lastHarvestYear;
     this.state.records.length = 0;
     this.state.records.push(...records);
-    this.genealogy.setState(readStateField(state, 'genealogy') as unknown[]);
+    // Restore genealogy from the payload already read and validated above
+    // (line ~1452). Re-reading the field here would let a mutating accessor
+    // hand a different payload to the restore than the one validated, silently
+    // desyncing population from the genealogy. Read once, restore once.
+    this.genealogy.setState(genealogyValue as unknown[]);
     this.rebuildWorldFromGenealogy(needs);
     // Restore in-progress pregnancies so a conception made before the save
     // still produces its birth on the same tick a continuous run would. The
