@@ -745,4 +745,7 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
   } else {
     lastCouncilMonth = null;
   }
+  // A restored world starts with a clean disaster log: old debug-triggered
+  // events must not leak into the restored world's chronicle.
+  disasterEventLog = [];
 }
