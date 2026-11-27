@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import * as PIXI from 'pixi.js';
 import {
   ArtManifest,
@@ -160,6 +160,61 @@ describe('ArtManifest.resolve', () => {
     expect(res.frame).toBeNull();
     expect(res.anchor).toEqual([0, 0]);
     expect(res.frameIndex).toBe(0);
+  });
+});
+
+describe('ArtManifest.preloadAll', () => {
+  it('preloads every manifest key, resolves when all files are missing, and caches results', async () => {
+    const fromSpy = vi.spyOn(PIXI.Texture, 'from').mockRejectedValue(new Error('missing asset'));
+    try {
+      const art = new ArtManifest(
+        manifest({
+          'character/villager': {
+            pixellabId: 'pl_villager',
+            file: 'assets/character/villager.png',
+            anchor: [24, 24],
+            frameData: fd(4, 4),
+            category: 'character',
+          },
+          'terrain/grass': {
+            pixellabId: 'pl_grass',
+            file: 'assets/terrain/grass.png',
+            anchor: [0, 0],
+            frameData: fd(1, 1),
+            category: 'terrain',
+          },
+          'prop/tree': {
+            pixellabId: 'pl_tree',
+            file: 'assets/prop/tree.png',
+            anchor: [16, 32],
+            frameData: fd(4, 1),
+            category: 'prop',
+          },
+        }),
+      );
+
+      // (a) resolves even when every asset file is missing
+      await expect(art.preloadAll()).resolves.toBeUndefined();
+
+      // (b) every manifest key's file was passed to Texture.from
+      expect(fromSpy).toHaveBeenCalledTimes(3);
+      const files = fromSpy.mock.calls.map((args) => args[0] as string);
+      expect(files).toContain('assets/character/villager.png');
+      expect(files).toContain('assets/terrain/grass.png');
+      expect(files).toContain('assets/prop/tree.png');
+
+      // (c) textureSync is cached for every key afterward (cached null placeholder)
+      expect(art.textureSync('character/villager')).toBeNull();
+      expect(art.textureSync('terrain/grass')).toBeNull();
+      expect(art.textureSync('prop/tree')).toBeNull();
+
+      // repeat texture() returns the cached result without re-fetching
+      const callsBefore = fromSpy.mock.calls.length;
+      await expect(art.texture('character/villager')).resolves.toBeNull();
+      expect(fromSpy.mock.calls.length).toBe(callsBefore);
+    } finally {
+      fromSpy.mockRestore();
+    }
   });
 });
 

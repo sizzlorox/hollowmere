@@ -101,8 +101,11 @@ export function animationFrame(
 }
 
 /**
- * Manifest-backed art resolver. Texture loading is lazy and cached; a missing
- * or unloadable file yields null so the caller can fall back to placeholders.
+ * Manifest-backed art resolver. Texture loading is lazy and cached by default:
+ * the first texture() call for a key loads it (first miss) and the result is
+ * shared; a missing or unloadable file yields null so the caller can fall back
+ * to placeholders. Use preloadAll() to eagerly load every manifest key up front
+ * through the same cached path (no double loads).
  */
 export class ArtManifest {
   private readonly manifest: Manifest;
@@ -149,6 +152,16 @@ export class ArtManifest {
    */
   textureSync(gameId: string): PIXI.Texture | null {
     return this.textures.get(gameId) ?? null;
+  }
+
+  /**
+   * Eagerly load every manifest key up front, reusing the cached lazy
+   * texture() path so results are shared and there are no double loads.
+   * Resolves even when every asset file is missing; missing keys cache null
+   * so textureSync() returns null for them (placeholder fallback).
+   */
+  async preloadAll(): Promise<void> {
+    await Promise.all(this.keys().map((gameId) => this.texture(gameId)));
   }
 
   private async loadTexture(gameId: string): Promise<PIXI.Texture | null> {
