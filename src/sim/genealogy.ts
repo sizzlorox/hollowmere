@@ -149,6 +149,27 @@ function safeString(value: unknown): string {
     return `<${typeof value}>`;
   }
 }
+/** Every cause `Genealogy.recordDeath()` may write must also be accepted by
+ *  `parseVillagerRecord()`, or a saved game containing such a death cannot be
+ *  loaded. Kept in lockstep with `DeathCause` in needs.js. */
+const VALID_DEATH_CAUSES: ReadonlySet<DeathCause> = new Set([
+  'starvation',
+  'cold',
+  'thirst',
+  'health',
+  'oldAge',
+  'infant',
+  'fire',
+  'disease',
+  'famine',
+  'storm',
+  'flood',
+  'wolf',
+  'blight',
+  'livestock',
+  'accident',
+  'other',
+]);
 
 /** Parse one villager record from a restore payload. Every field is validated;
  * anything that could not have been produced by getState() is rejected with
@@ -181,13 +202,7 @@ function parseVillagerRecord(raw: unknown): VillagerRecord {
     (spouse !== null && (typeof spouse !== 'number' || !Number.isFinite(spouse) || Math.floor(spouse) !== spouse)) ||
     !Array.isArray(children) ||
     typeof dead !== 'boolean' ||
-    (causeOfDeath !== null &&
-      causeOfDeath !== 'starvation' &&
-      causeOfDeath !== 'cold' &&
-      causeOfDeath !== 'thirst' &&
-      causeOfDeath !== 'health' &&
-      causeOfDeath !== 'oldAge' &&
-      causeOfDeath !== 'infant') ||
+    (causeOfDeath !== null && !VALID_DEATH_CAUSES.has(causeOfDeath)) ||
     (ageAtDeath !== null &&
       (typeof ageAtDeath !== 'number' || !Number.isFinite(ageAtDeath) || ageAtDeath < 0)) ||
     typeof bornTick !== 'number' || !Number.isFinite(bornTick) || Math.floor(bornTick) !== bornTick || bornTick < 0
