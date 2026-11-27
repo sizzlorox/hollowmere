@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { init, tick, renderState, state, hitVillager, save, load, triggerDisaster, disasterEvents } from '../../src/worker/index.js';
+import { init, tick, renderState, state, hitVillager, save, load, world, triggerDisaster, disasterEvents } from '../../src/worker/index.js';
 
 describe('worker init/tick: re-init edge case and invalid input', () => {
   it('resets the tick counter on re-initialization', () => {
@@ -136,5 +136,61 @@ describe('worker disaster menu: triggerDisaster and save/load', () => {
     init(7);
     expect(disasterEvents()).toHaveLength(0);
   });
+  it('load() rejects a save with a negative worldSeed and leaves the world untouched', async () => {
+    init(42);
+    tick();
+    triggerDisaster('fire');
+    expect(disasterEvents()).toHaveLength(1);
+    const before = state();
+
+    const tampered = await tamperedWorldSeed(await save(), -1);
+
+    // A corrupted save must fail atomically: nothing is restored and the
+    // world is left exactly as it was.
+    await expect(load(tampered)).rejects.toThrow(/seed/);
+    expect(disasterEvents()).toHaveLength(1);
+    expect(state().tickCount).toBe(before.tickCount);
+    expect(world().seed).toBe(42);
+    // The next save must not carry the rejected seed.
+    expect(await worldSeedFromSave(await save())).toBe(42);
+  });
+
+  it('load() rejects a save with a non-integer worldSeed and leaves the world untouched', async () => {
+    init(42);
+    tick();
+    triggerDisaster('fire');
+    expect(disasterEvents()).toHaveLength(1);
+    const before = state();
+
+    const tampered = await tamperedWorldSeed(await save(), 1.5);
+
+    await expect(load(tampered)).rejects.toThrow(/seed/);
+    expect(disasterEvents()).toHaveLength(1);
+    expect(state().tickCount).toBe(before.tickCount);
+    expect(world().seed).toBe(42);
+    expect(await worldSeedFromSave(await save())).toBe(42);
+  });
+
 });
 
+
+async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
+  const stream = new Response(bytes).body!.pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function gzip(bytes: Uint8Array): Promise<Uint8Array> {
+  const stream = new Response(bytes).body!.pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function tamperedWorldSeed(bytes: Uint8Array, worldSeed: number): Promise<Uint8Array> {
+  const json = JSON.parse(new TextDecoder().decode(await gunzip(bytes)));
+  json.worldSeed = worldSeed;
+  return gzip(new TextEncoder().encode(JSON.stringify(json)));
+}
+
+async function worldSeedFromSave(bytes: Uint8Array): Promise<number> {
+  const json = JSON.parse(new TextDecoder().decode(await gunzip(bytes)));
+  return json.worldSeed as number;
+}

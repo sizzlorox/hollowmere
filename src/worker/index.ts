@@ -700,52 +700,60 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
       `load: unsupported save schema version ${file.version}; expected ${SAVE_SCHEMA_VERSION}`,
     );
   }
-  // Snapshot every subsystem before applying anything so a rejected restoration
-  // (settlement, climate, or ecology) leaves the world exactly as it was.
+  // Snapshot everything that load() mutates before applying anything so a
+  // rejected restoration (settlement, climate, ecology, or the seed/world)
+  // leaves the world exactly as it was.
   const settlementSnapshot = settlement.getState();
   const climateSnapshot = climate.getState();
   const ecologySnapshot = ecology.getState();
+  const seedSnapshot = worldSeed;
+  const worldSnapshot = currentWorld;
   try {
     settlement.setState(file.state as WorldState);
     climate.setState(file.climate as { dayOfYear: number; year: number; temperature: number; dayLengthFraction: number; daylightTicks: number; precipitation: number; snowCover: number; growingDegreeDays: number; lastFrost: number | null; firstFrost: number | null; rng: [number, number, number, number] });
     ecology.setState(file.ecology as EcologyState);
+
+    // Restore the world seed (default to the current one for saves written
+    // before the world was added) and regenerate the deterministic world from
+    // it. generateWorld rejects invalid seeds, so a corrupted save fails here
+    // and is rolled back like any other subsystem instead of leaving
+    // worldSeed and currentWorld out of sync.
+    if (typeof file.worldSeed === 'number' && Number.isFinite(file.worldSeed)) {
+      worldSeed = file.worldSeed;
+      currentWorld = generateWorld(worldSeed);
+    }
+
+    // Re-sync lastDay to the restored clock day so climate/ecology continue
+    // from the right day on the next tick.
+    lastDay = Math.floor(settlement.getTickCount() / TICKS_PER_DAY);
+    // Re-sync the council's month clock to the restored month so it keeps its
+    // once-per-month schedule: a save taken in month M already had its council
+    // run for month M, so the next council run must wait for month M + 1. A
+    // save taken at tick 0 (before the first tick) leaves it null so the
+    // council runs for month 0 on the next tick, matching init().
+    if (settlement.getTickCount() > 0) {
+      const restoredMonth = Math.floor(
+        settlement.getTickCount() / (TICKS_PER_DAY * DAYS_PER_MONTH),
+      );
+      const restoredYear = Math.floor(settlement.getTickCount() / TICKS_PER_YEAR);
+      lastCouncilMonth = {
+        year: restoredYear,
+        month: restoredMonth % DAYS_PER_MONTH,
+      };
+    } else {
+      lastCouncilMonth = null;
+    }
+    // A restored world starts with a clean disaster log: old debug-triggered
+    // events must not leak into the restored world's chronicle.
+    disasterEventLog = [];
   } catch (err) {
     // Roll back every subsystem to the pre-load snapshot. Snapshots come from
     // getState(), so they are valid and will not throw when reapplied.
     settlement.setState(settlementSnapshot);
     climate.setState(climateSnapshot);
     ecology.setState(ecologySnapshot);
+    worldSeed = seedSnapshot;
+    currentWorld = worldSnapshot;
     throw err;
   }
-
-  // Restore the world seed (default to the current one for saves written before
-  // the world was added) and regenerate the deterministic world from it.
-  // Done after state restoration so a rejected save leaves the world unchanged.
-  if (typeof file.worldSeed === 'number' && Number.isFinite(file.worldSeed)) {
-    worldSeed = file.worldSeed;
-    currentWorld = generateWorld(worldSeed);
-  }
-  // Re-sync lastDay to the restored clock day so climate/ecology continue
-  // from the right day on the next tick.
-  lastDay = Math.floor(settlement.getTickCount() / TICKS_PER_DAY);
-  // Re-sync the council's month clock to the restored month so it keeps its
-  // once-per-month schedule: a save taken in month M already had its council
-  // run for month M, so the next council run must wait for month M + 1. A
-  // save taken at tick 0 (before the first tick) leaves it null so the
-  // council runs for month 0 on the next tick, matching init().
-  if (settlement.getTickCount() > 0) {
-    const restoredMonth = Math.floor(
-      settlement.getTickCount() / (TICKS_PER_DAY * DAYS_PER_MONTH),
-    );
-    const restoredYear = Math.floor(settlement.getTickCount() / TICKS_PER_YEAR);
-    lastCouncilMonth = {
-      year: restoredYear,
-      month: restoredMonth % DAYS_PER_MONTH,
-    };
-  } else {
-    lastCouncilMonth = null;
-  }
-  // A restored world starts with a clean disaster log: old debug-triggered
-  // events must not leak into the restored world's chronicle.
-  disasterEventLog = [];
 }
