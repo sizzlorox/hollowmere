@@ -41,7 +41,12 @@ import {
 } from './types.js';
 
 /** Shell regions rendered into the index.html containers. */
-export type RegionId = 'inspector' | 'chronicle' | 'overlays' | 'controls';
+export type RegionId =
+  | 'inspector'
+  | 'chronicle'
+  | 'overlays'
+  | 'controls'
+  | 'statistics';
 
 // ============================================================================
 // Observer registry
@@ -673,21 +678,19 @@ export class ObserverUI {
     }
     this.root = null;
     this.regions.clear();
-    for (const id of ['inspector', 'chronicle', 'overlays', 'controls'] as const) {
+    for (const id of ['inspector', 'chronicle', 'overlays', 'controls', 'statistics'] as const) {
       const container = document.getElementById(id);
       if (container) {
         container.innerHTML = '';
       }
     }
   }
-
   private renderAll(): void {
     const ctx = this.ctx();
     for (const system of this.systems) {
       system.render?.(ctx);
     }
   }
-
   private renderRegion(id: RegionId, html: string): void {
     if (typeof document === 'undefined') return;
     const container = document.getElementById(id);
