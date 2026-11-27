@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import type { RendererContext } from '../../src/renderer/Renderer.js';
 import type { PlaceEntity } from '../../src/renderer/frame.js';
-import type { SimBindings } from '../../src/ui/types.js';
 import type { ObserverUI } from '../../src/ui/observer.js';
 
 // Minimal DOM shim: index.ts reads document.getElementById('app') at module
@@ -60,19 +59,24 @@ beforeAll(async () => {
 type FakeUI = {
   selectBuildingCalls: number[];
   selectVillagerCalls: number[];
+  selectAnimalCalls: number[];
   selectBuilding: (id: number) => void;
   selectVillager: (id: number) => void;
+  selectAnimal: (id: number) => void;
   renderAll: () => void;
 };
 
 function fakeUI(): FakeUI {
   const selectBuildingCalls: number[] = [];
   const selectVillagerCalls: number[] = [];
+  const selectAnimalCalls: number[] = [];
   return {
     selectBuildingCalls,
     selectVillagerCalls,
+    selectAnimalCalls,
     selectBuilding: (id: number) => selectBuildingCalls.push(id),
     selectVillager: (id: number) => selectVillagerCalls.push(id),
+    selectAnimal: (id: number) => selectAnimalCalls.push(id),
     renderAll: () => {},
   };
 }
@@ -148,5 +152,43 @@ describe('ClickToInspectSystem: building hit test', () => {
 
     expect(ui.selectVillagerCalls).toEqual([5]);
     expect(ui.selectBuildingCalls).toEqual([]);
+  });
+});
+describe('ClickToInspectSystem: animal hit test', () => {
+  it('selects the animal by species index when an animal entity is clicked', () => {
+    const ui = fakeUI();
+    const system = new ClickToInspectSystem(ui as unknown as ObserverUI);
+
+    // Animal entity ids are the species index (0..3, see ANIMAL_SPECIES).
+    const speciesId = 1; // deer
+    const entities: PlaceEntity[] = [
+      { id: 0, kind: 'villager', tx: 1, ty: 1, season: 'spring', direction: 0, action: 'idle' },
+      { id: speciesId, kind: 'animal', tx: 7, ty: 9, season: 'spring', direction: 0, action: '', species: 'deer' },
+    ];
+    const ctx = ctxWith(entities, { tx: 7, ty: 9 });
+
+    system.onInput(ctx, pointer('pointerdown', 100, 100));
+    system.onInput(ctx, pointer('pointerup', 100, 100));
+
+    expect(ui.selectAnimalCalls).toEqual([speciesId]);
+    expect(ui.selectVillagerCalls).toEqual([]);
+    expect(ui.selectBuildingCalls).toEqual([]);
+  });
+
+  it('prefers the villager when a villager and an animal share a tile', () => {
+    const ui = fakeUI();
+    const system = new ClickToInspectSystem(ui as unknown as ObserverUI);
+
+    const entities: PlaceEntity[] = [
+      { id: 5, kind: 'villager', tx: 3, ty: 4, season: 'spring', direction: 0, action: 'idle' },
+      { id: 1, kind: 'animal', tx: 3, ty: 4, season: 'spring', direction: 0, action: '', species: 'rabbit' },
+    ];
+    const ctx = ctxWith(entities, { tx: 3, ty: 4 });
+
+    system.onInput(ctx, pointer('pointerdown', 10, 10));
+    system.onInput(ctx, pointer('pointerup', 10, 10));
+
+    expect(ui.selectVillagerCalls).toEqual([5]);
+    expect(ui.selectAnimalCalls).toEqual([]);
   });
 });

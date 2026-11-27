@@ -65,6 +65,8 @@ type SimRenderState = {
     direction: number;
   }>;
   buildings: Array<{ x: number; y: number; typeId: string; stage: string }>;
+  /** Species-level animal herds from the ecology (aggregate counts). */
+  animals: ReadonlyArray<{ id: number; species: string; count: number }>;
 };
 
 type WorkerMessage = {
@@ -167,6 +169,13 @@ export class ClickToInspectSystem implements RendererSystem {
       this.ui.selectBuilding(buildingHit.id - BUILDING_ENTITY_ID_OFFSET);
       return true; // claim: inspect the building, do not select the tile
     }
+    const animalHit = ctx.entities.find(
+      (e) => e.kind === 'animal' && e.tx === tx && e.ty === ty,
+    );
+    if (animalHit) {
+      this.ui.selectAnimal(animalHit.id);
+      return true; // claim: inspect the animal, do not select the tile
+    }
     return false; // let the input system select / follow the tile
   }
 }
@@ -238,6 +247,21 @@ function buildEntities(state: SimRenderState, season: string): PlaceEntity[] {
       action: '',
       buildingType: b.typeId,
       stage: b.stage,
+    });
+  }
+  for (const a of state.animals) {
+    if (a.count <= 0) continue;
+    // Herds are species-level aggregates with no per-animal positions, so
+    // each herd gets a stable renderer-convention tile for hit testing.
+    entities.push({
+      id: a.id,
+      kind: 'animal',
+      tx: a.id,
+      ty: 0,
+      season,
+      direction: 0,
+      action: '',
+      species: a.species,
     });
   }
   return entities;
