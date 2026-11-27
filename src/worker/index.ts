@@ -7,6 +7,7 @@ import { buildingType } from '../sim/building.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import type { DeathCause } from '../sim/needs.js';
 import { Council, type ChronicleEntry, type CouncilDecision, type SiteContext } from '../sim/council.js';
+import type { DisasterType } from '../sim/disasters.js';
 
 let settlement: Settlement | null = null;
 let climate: Climate | null = null;
@@ -22,7 +23,7 @@ let lastCouncilMonth: { year: number; month: number } | null = null;
 
 /** One debug-triggered disaster event, displayed in the observer chronicle. */
 export interface DisasterEvent {
-  readonly type: 'fire' | 'disease' | 'storm' | 'cold' | 'famine' | 'blight';
+  readonly type: DisasterType;
   readonly tick: number;
   readonly description: string;
   /** Stock kg destroyed, when applicable. */
@@ -476,24 +477,29 @@ export function climateSnapshot(): ClimateSnapshot {
 
 /** Trigger a debug disaster (god power, observer debug menu only). Mutates sim
  *  state and records the event so it appears in the observer chronicle. */
-export function triggerDisaster(type: 'fire'): DisasterEvent {
+export function triggerDisaster(type: DisasterType): DisasterEvent {
   if (!settlement) {
     throw new Error('triggerDisaster: settlement not initialized; call init() first');
   }
   const state = getState();
   const tick = state.tickCount;
   let foodLost = 0;
+  let populationLost = 0;
+  let description: string;
   if (type === 'fire') {
     // A fire destroys a quarter of the town's food stock.
     foodLost = Math.floor(state.food * 0.25);
     settlement.setState({ ...state, food: Math.max(0, state.food - foodLost) });
+    description = `Fire: ${foodLost} kg of stock destroyed`;
+  } else {
+    description = `Disaster: ${type} triggered`;
   }
   const event: DisasterEvent = {
     type,
     tick,
-    description: `Fire: ${foodLost} kg of stock destroyed`,
+    description,
     foodLost,
-    populationLost: 0,
+    populationLost,
   };
   disasterEventLog.push(event);
   return event;
@@ -707,7 +713,7 @@ export function getState(): WorldState & { world: { seed: number; width: number;
             reply({ type: 'climateSnapshotResult', snapshot: climateSnapshot() });
             break;
           case 'triggerDisaster': {
-            const event = triggerDisaster(type as 'fire');
+            const event = triggerDisaster(type as DisasterType);
             reply({ type: 'disasterResult', event });
             break;
           }

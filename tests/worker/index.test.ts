@@ -104,6 +104,19 @@ describe('worker disaster menu: triggerDisaster and save/load', () => {
     expect(disasterEvents()).toHaveLength(1);
     expect(disasterEvents()[0]).toBe(event);
   });
+  it('triggerDisaster non-fire types record a DisasterEvent of that type', () => {
+    init(42);
+    for (const type of ['storm', 'cold', 'disease', 'famine', 'flood', 'wolf', 'blight', 'livestock', 'accident'] as const) {
+      const event = triggerDisaster(type);
+      expect(event.type).toBe(type);
+      expect(event.tick).toBe(state().tickCount);
+    }
+    const events = disasterEvents();
+    expect(events).toHaveLength(9);
+    expect(events.map((e) => e.type)).toEqual([
+      'storm', 'cold', 'disease', 'famine', 'flood', 'wolf', 'blight', 'livestock', 'accident',
+    ]);
+  });
 
   it('load() resets the disaster event log (stale events do not survive a restore)', async () => {
     init(42);

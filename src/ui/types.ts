@@ -21,6 +21,7 @@ import type { Tile, World } from '../sim/worldgen.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import type { DeathCause } from '../sim/needs.js';
 import type { DisasterEvent } from '../worker/index.js';
+import type { DisasterType } from '../sim/disasters.js';
 
 export interface SimBindings {
   init: (seed?: number) => { ticksPerYear: number };
@@ -49,7 +50,7 @@ export interface SimBindings {
   disasterEvents: () => ReadonlyArray<DisasterEvent>;
   yearlyRecords: () => SettlementRecord[];
   getDeathsByCause: () => Readonly<Record<DeathCause, number>>;
-  triggerDisaster: (type: 'fire') => DisasterEvent;
+  triggerDisaster: (type: DisasterType) => DisasterEvent;
   save: () => Promise<Uint8Array>;
   load: (bytes: Uint8Array | ArrayBuffer) => Promise<void>;
 }

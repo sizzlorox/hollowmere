@@ -265,7 +265,7 @@ describe('Observer UI: debug menu', () => {
     runYears(42, 1);
     const ui = new ObserverUI(bindings());
     const foodBefore = getState().food;
-    const event = ui.debugTriggerFire();
+    const event = ui.debugTriggerDisaster('fire');
     expect(event.type).toBe('fire');
     expect(event.foodLost).toBeGreaterThan(0);
     expect(getState().food).toBeLessThan(foodBefore);
@@ -275,7 +275,7 @@ describe('Observer UI: debug menu', () => {
   it('new world clears disaster events from the previous world', () => {
     runYears(42, 1);
     const ui = new ObserverUI(bindings());
-    ui.debugTriggerFire();
+    ui.debugTriggerDisaster('fire');
     expect(ui.chronicleEntries().filter((e) => e.type === 'disaster').length).toBeGreaterThan(0);
     ui.newWorld(7);
     expect(ui.tickCount()).toBe(0);
