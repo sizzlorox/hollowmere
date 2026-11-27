@@ -38,13 +38,20 @@ const TREE_STAGE_NAMES: readonly string[] = [
  *  position (0, 1, 2…), so ClickToInspectSystem must subtract this offset from
  *  a building entity's rendered id to recover the index the bindings expect. */
 const BUILDING_ENTITY_ID_OFFSET = 100000;
+/** Animal entity ids start at this offset so they cannot collide with
+ *  villager genealogy ids (which begin at 0) in the draw-command sprite key
+ *  `${LAYER_ENTITY}:${tx}:${ty}:${id}`. Herds sit at convention tiles
+ *  `(speciesIndex, 0)`, so an un-offset id would share a key with a villager
+ *  of the same genealogy id standing on that tile and the renderer would pool
+ *  both onto one sprite. Mirrors `BUILDING_ENTITY_ID_OFFSET`. */
+const ANIMAL_ENTITY_ID_OFFSET = 200000;
 const TREE_NONE = -1;
 
 // One simulation tick (= 1 game minute) per interval.
 const TICK_INTERVAL_MS = 300;
 
 
-type SimRenderState = {
+export type SimRenderState = {
   tickCount: number;
   season: number;
   year: number;
@@ -173,7 +180,7 @@ export class ClickToInspectSystem implements RendererSystem {
       (e) => e.kind === 'animal' && e.tx === tx && e.ty === ty,
     );
     if (animalHit) {
-      this.ui.selectAnimal(animalHit.id);
+      this.ui.selectAnimal(animalHit.id - ANIMAL_ENTITY_ID_OFFSET);
       return true; // claim: inspect the animal, do not select the tile
     }
     return false; // let the input system select / follow the tile
@@ -221,7 +228,7 @@ class ClickToInspectTreeSystem implements RendererSystem {
 }
 
 
-function buildEntities(state: SimRenderState, season: string): PlaceEntity[] {
+export function buildEntities(state: SimRenderState, season: string): PlaceEntity[] {
   const entities: PlaceEntity[] = [];
   for (const v of state.villagers) {
     if (v.dead) continue;
@@ -254,7 +261,7 @@ function buildEntities(state: SimRenderState, season: string): PlaceEntity[] {
     // Herds are species-level aggregates with no per-animal positions, so
     // each herd gets a stable renderer-convention tile for hit testing.
     entities.push({
-      id: a.id,
+      id: ANIMAL_ENTITY_ID_OFFSET + a.id,
       kind: 'animal',
       tx: a.id,
       ty: 0,
