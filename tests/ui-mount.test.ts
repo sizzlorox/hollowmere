@@ -309,6 +309,12 @@ function bindings(): SimBindings {
     villager,
     villagerPosition,
     tile,
+    animals: () => [],
+    animal: () => undefined,
+    buildings: () => [],
+    building: () => undefined,
+    buildingAt: () => undefined,
+    treeAt: () => undefined,
     ecologyState: () => {
       throw new Error('ecologyState: not used by mount tests');
     },
@@ -324,6 +330,7 @@ function bindings(): SimBindings {
     load,
   };
 }
+
 
 describe('Observer UI: mount and shell regions', () => {
   let ui: ObserverUI;

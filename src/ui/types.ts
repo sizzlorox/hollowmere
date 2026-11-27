@@ -31,6 +31,16 @@ export interface SimBindings {
   /** World tile of a villager, for follow-camera on selection. Null until the
    *  sim has a position for the villager (or the villager is dead/off-map). */
   villagerPosition: (id: number) => { x: number; y: number } | null;
+  /** Animals: species-level populations from the ecology (aggregate counts, no
+   *  per-animal positions). */
+  animals: () => ReadonlyArray<AnimalRecord>;
+  animal: (id: number) => AnimalRecord | undefined;
+  /** Buildings: council-placed construction sites and completed buildings. */
+  buildings: () => ReadonlyArray<BuildingRecord>;
+  building: (id: number) => BuildingRecord | undefined;
+  buildingAt: (x: number, y: number) => BuildingRecord | undefined;
+  /** Trees: per-tile forest growth from the ecology. */
+  treeAt: (x: number, y: number) => TreeRecord | undefined;
   tile: (x: number, y: number) => Tile | undefined;
   ecologyState: () => EcologyState;
   climateSnapshot: () => ClimateSnapshot;
@@ -51,17 +61,20 @@ export interface SimBindings {
 // Selection
 // ============================================================================
 
-/** A selection kind. Built-in: 'none', 'villager', 'tile'.
+/** A selection kind. Built-in: 'none', 'villager', 'tile'. Extendable: 'animal',
+ *  'building' and 'tree' are registered through the inspector registry below.
  *
  *  This is deliberately an open string type rather than a closed union, so
- *  later steps (click-to-inspect for animals, buildings and trees) can register
- *  additional kinds through the inspector registry below without editing this
- *  file. */
+ *  click-to-inspect for animals, buildings and trees can register additional
+ *  kinds through the inspector registry without editing this file. */
 export type SelectionKind = string;
 
 export const SELECTION_NONE: SelectionKind = 'none';
 export const SELECTION_VILLAGER: SelectionKind = 'villager';
 export const SELECTION_TILE: SelectionKind = 'tile';
+export const SELECTION_ANIMAL: SelectionKind = 'animal';
+export const SELECTION_BUILDING: SelectionKind = 'building';
+export const SELECTION_TREE: SelectionKind = 'tree';
 
 /** Watch-only inspector selection. */
 export interface Selection {
@@ -126,6 +139,53 @@ export interface TileDetail {
   readonly meadow: boolean;
   readonly wildFood: boolean;
 }
+/** Animal record returned by the sim bindings: species-level population from
+ *  the ecology (aggregate counts; animals have no per-animal positions). */
+export interface AnimalRecord {
+  readonly id: number;
+  readonly species: string;
+  readonly count: number;
+}
+
+/** Animal detail exposed to the inspector panel. */
+export interface AnimalDetail {
+  readonly id: number;
+  readonly species: string;
+  readonly count: number;
+}
+
+/** Building record returned by the sim bindings. */
+export interface BuildingRecord {
+  readonly id: number;
+  readonly typeId: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Building detail exposed to the inspector panel. */
+export interface BuildingDetail {
+  readonly id: number;
+  readonly typeId: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Tree record returned by the sim bindings: one tree at a tile. */
+export interface TreeRecord {
+  readonly x: number;
+  readonly y: number;
+  readonly stage: number;
+  readonly stageName: string;
+}
+
+/** Tree detail exposed to the inspector panel. */
+export interface TreeDetail {
+  readonly x: number;
+  readonly y: number;
+  readonly stage: number;
+  readonly stageName: string;
+}
+
 
 // ============================================================================
 // Inspector registry
@@ -260,6 +320,32 @@ function buildTileDetailRecord(t: Tile): TileDetail {
     wildFood: t.wildFood,
   };
 }
+function buildAnimalDetailRecord(a: AnimalRecord): AnimalDetail {
+  return {
+    id: a.id,
+    species: a.species,
+    count: a.count,
+  };
+}
+
+function buildBuildingDetailRecord(b: BuildingRecord): BuildingDetail {
+  return {
+    id: b.id,
+    typeId: b.typeId,
+    x: b.x,
+    y: b.y,
+  };
+}
+
+function buildTreeDetailRecord(t: TreeRecord): TreeDetail {
+  return {
+    x: t.x,
+    y: t.y,
+    stage: t.stage,
+    stageName: t.stageName,
+  };
+}
+
 
 inspectorRegistry.registerHandler({
   kind: SELECTION_VILLAGER,
@@ -290,6 +376,51 @@ inspectorRegistry.registerHandler({
     return buildTileDetailRecord(t);
   },
 });
+inspectorRegistry.registerHandler({
+  kind: SELECTION_ANIMAL,
+  build(ctx: InspectorBuildContext): AnimalDetail | null {
+    const { selection, sim } = ctx;
+    if (selection.id === null) {
+      return null;
+    }
+    const a = sim.animal(selection.id);
+    if (!a) {
+      return null;
+    }
+    return buildAnimalDetailRecord(a);
+  },
+});
+
+inspectorRegistry.registerHandler({
+  kind: SELECTION_BUILDING,
+  build(ctx: InspectorBuildContext): BuildingDetail | null {
+    const { selection, sim } = ctx;
+    if (selection.id === null) {
+      return null;
+    }
+    const b = sim.building(selection.id);
+    if (!b) {
+      return null;
+    }
+    return buildBuildingDetailRecord(b);
+  },
+});
+
+inspectorRegistry.registerHandler({
+  kind: SELECTION_TREE,
+  build(ctx: InspectorBuildContext): TreeDetail | null {
+    const { selection, sim } = ctx;
+    if (selection.x === null || selection.y === null) {
+      return null;
+    }
+    const t = sim.treeAt(selection.x, selection.y);
+    if (!t) {
+      return null;
+    }
+    return buildTreeDetailRecord(t);
+  },
+});
+
 
 // ============================================================================
 // Statistics / charts registry
