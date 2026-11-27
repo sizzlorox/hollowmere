@@ -8,6 +8,7 @@ import type { ChronicleEntry } from '../sim/council.js';
 import type { EcologyState } from '../sim/ecology.js';
 import type { ClimateSnapshot } from '../sim/climate.js';
 import type { SettlementRecord } from '../sim/settlement.js';
+import type { DeathCause } from '../sim/needs.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import type { DisasterEvent } from '../worker/index.js';
 import { registry } from './registry.js';
@@ -78,7 +79,7 @@ type WorkerMessage = {
   | { type: 'yearlyRecordsResult'; records: SettlementRecord[] }
   | { type: 'ecologyStateResult'; state: EcologyState }
   | { type: 'climateSnapshotResult'; snapshot: ClimateSnapshot }
-  | { type: 'getDeathsByCauseResult'; deathsByCause: { starvation: number; cold: number; other: number } }
+  | { type: 'getDeathsByCauseResult'; deathsByCause: Record<DeathCause, number> }
   | { type: 'disasterResult'; event: DisasterEvent }
   | { type: 'saveResult'; bytes: Uint8Array }
   | { type: 'loadResult' }
@@ -274,7 +275,24 @@ export async function bootstrap(): Promise<void> {
   let yearlyCache: SettlementRecord[] = [];
   let ecologyCache: EcologyState | null = null;
   let climateCache: ClimateSnapshot | null = null;
-  let deathsByCauseCache = { starvation: 0, cold: 0, other: 0 };
+  let deathsByCauseCache: Record<DeathCause, number> = {
+    starvation: 0,
+    cold: 0,
+    thirst: 0,
+    health: 0,
+    oldAge: 0,
+    infant: 0,
+    fire: 0,
+    disease: 0,
+    famine: 0,
+    storm: 0,
+    flood: 0,
+    wolf: 0,
+    blight: 0,
+    livestock: 0,
+    accident: 0,
+    other: 0,
+  };
 
   type Pending = { resolve: (value: unknown) => void; reject: (reason: unknown) => void };
   const pending = new Map<number, Pending>();

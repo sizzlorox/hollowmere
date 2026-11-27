@@ -19,6 +19,7 @@ import type { ClimateSnapshot } from '../sim/climate.js';
 import type { SettlementRecord } from '../sim/settlement.js';
 import type { Tile, World } from '../sim/worldgen.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
+import type { DeathCause } from '../sim/needs.js';
 import type { DisasterEvent } from '../worker/index.js';
 
 export interface SimBindings {
@@ -47,11 +48,7 @@ export interface SimBindings {
   chronicle: () => ReadonlyArray<ChronicleEntry>;
   disasterEvents: () => ReadonlyArray<DisasterEvent>;
   yearlyRecords: () => SettlementRecord[];
-  getDeathsByCause: () => Readonly<{
-    starvation: number;
-    cold: number;
-    other: number;
-  }>;
+  getDeathsByCause: () => Readonly<Record<DeathCause, number>>;
   triggerDisaster: (type: 'fire') => DisasterEvent;
   save: () => Promise<Uint8Array>;
   load: (bytes: Uint8Array | ArrayBuffer) => Promise<void>;

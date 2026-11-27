@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { SimBindings } from '../src/ui/types.js';
 import type { VillagerRecord } from '../src/sim/genealogy.js';
+import type { DeathCause } from '../src/sim/needs.js';
 import type { SettlementRecord } from '../src/sim/settlement.js';
 import {
   renderStatisticsShell,
@@ -258,7 +259,7 @@ function makeVillager(overrides: Partial<{
 function bindings(overrides: {
   yearlyRecords?: SettlementRecord[];
   villagers?: VillagerRecord[];
-  deathsByCause?: { starvation: number; cold: number; other: number };
+  deathsByCause?: Record<DeathCause, number>;
   temperature?: number;
   season?: number;
   dayOfYear?: number;
@@ -304,7 +305,24 @@ function bindings(overrides: {
     disasterEvents: () => [],
     yearlyRecords: () => (overrides.yearlyRecords ?? []),
     getDeathsByCause: () =>
-      overrides.deathsByCause ?? { starvation: 0, cold: 0, other: 0 },
+      overrides.deathsByCause ?? {
+        starvation: 0,
+        cold: 0,
+        thirst: 0,
+        health: 0,
+        oldAge: 0,
+        infant: 0,
+        fire: 0,
+        disease: 0,
+        famine: 0,
+        storm: 0,
+        flood: 0,
+        wolf: 0,
+        blight: 0,
+        livestock: 0,
+        accident: 0,
+        other: 0,
+      },
     triggerDisaster: () => ({
       type: 'fire',
       tick: 0,
@@ -356,18 +374,46 @@ describe('Statistics panel: chart data gathering', () => {
     expect(total).toBe(3);
   });
 
-  it('returns deaths by cause bar chart', () => {
-    const sim = bindings({
-      deathsByCause: { starvation: 2, cold: 1, other: 0 },
-    });
+  it('returns deaths by cause bar chart with one bar per DeathCause', () => {
+    const causes: Record<DeathCause, number> = {
+      starvation: 2,
+      cold: 1,
+      thirst: 0,
+      health: 3,
+      oldAge: 0,
+      infant: 0,
+      fire: 1,
+      disease: 0,
+      famine: 0,
+      storm: 0,
+      flood: 0,
+      wolf: 0,
+      blight: 0,
+      livestock: 0,
+      accident: 0,
+      other: 0,
+    };
+    const sim = bindings({ deathsByCause: causes });
     const payloads = gatherAll(sim);
-    const causes = payloads.find((p) => p.id === 'deaths-by-cause');
-    expect(causes).toBeDefined();
-    expect(causes!.kind).toBe('bar');
-    expect(causes!.value).toBe(3);
-    const bars = causes!.bars as { label: string; value: number }[];
+    const chart = payloads.find((p) => p.id === 'deaths-by-cause');
+    expect(chart).toBeDefined();
+    expect(chart!.kind).toBe('bar');
+    expect(chart!.value).toBe(7); // 2 + 1 + 3 + 1
+    const bars = chart!.bars as { label: string; value: number }[];
+    // Every DeathCause gets a bar: 16 bars, one per cause.
+    expect(bars.length).toBe(16);
+    expect(bars.map((b) => b.label).sort()).toEqual([
+      'Accident', 'Blight', 'Cold', 'Disease', 'Famine', 'Flood', 'Health',
+      'Infant', 'Livestock', 'Old age', 'Other', 'Starvation', 'Storm',
+      'Thirst', 'Wolf', 'Fire',
+    ].sort());
     expect(bars.find((b) => b.label === 'Starvation')!.value).toBe(2);
     expect(bars.find((b) => b.label === 'Cold')!.value).toBe(1);
+    expect(bars.find((b) => b.label === 'Health')!.value).toBe(3);
+    expect(bars.find((b) => b.label === 'Fire')!.value).toBe(1);
+    // Zero-valued causes still render a bar.
+    expect(bars.find((b) => b.label === 'Thirst')!.value).toBe(0);
+    expect(bars.find((b) => b.label === 'Other')!.value).toBe(0);
   });
 
   it('returns temperature stat from climate snapshot', () => {

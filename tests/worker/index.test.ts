@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { init, tick, renderState, state, hitVillager, save, load, world, triggerDisaster, disasterEvents } from '../../src/worker/index.js';
+import { init, tick, renderState, state, hitVillager, save, load, world, triggerDisaster, disasterEvents, getDeathsByCause } from '../../src/worker/index.js';
+import type { DeathCause } from '../../src/sim/needs.js';
 
 describe('worker init/tick: re-init edge case and invalid input', () => {
   it('resets the tick counter on re-initialization', () => {
@@ -170,8 +171,35 @@ describe('worker disaster menu: triggerDisaster and save/load', () => {
     expect(world().seed).toBe(42);
     expect(await worldSeedFromSave(await save())).toBe(42);
   });
+});
+
+describe('worker getDeathsByCause: all 16 death causes', () => {
+  const EXPECTED_CAUSES: DeathCause[] = [
+    'starvation', 'cold', 'thirst', 'health', 'oldAge', 'infant',
+    'fire', 'disease', 'famine', 'storm', 'flood', 'wolf', 'blight',
+    'livestock', 'accident', 'other',
+  ];
+
+  it('returns a key for every DeathCause, all zeroed on a fresh world', () => {
+    init(42);
+    const deaths = getDeathsByCause();
+    expect(Object.keys(deaths).sort()).toEqual([...EXPECTED_CAUSES].sort());
+    for (const cause of EXPECTED_CAUSES) {
+      expect(deaths[cause]).toBe(0);
+    }
+  });
+
+  it('keeps all 16 keys after ticks and disaster deaths', () => {
+    init(7);
+    tick();
+    tick();
+    const deaths = getDeathsByCause();
+    expect(Object.keys(deaths).sort()).toEqual([...EXPECTED_CAUSES].sort());
+    expect(Object.keys(deaths).length).toBe(16);
+  });
 
 });
+
 
 
 async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {

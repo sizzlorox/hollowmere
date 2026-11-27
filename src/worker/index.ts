@@ -5,6 +5,7 @@ import { Climate, type ClimateSnapshot } from '../sim/climate.js';
 import { Ecology, type EcologyYearlyRecord, type EcologyState } from '../sim/ecology.js';
 import { buildingType } from '../sim/building.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
+import type { DeathCause } from '../sim/needs.js';
 import { Council, type ChronicleEntry, type CouncilDecision, type SiteContext } from '../sim/council.js';
 
 let settlement: Settlement | null = null;
@@ -517,13 +518,13 @@ export function yearlyRecords(): SettlementRecord[] {
   }
   return settlement.snapshot().records;
 }
-/** Deaths this year, by cause (starvation | cold | other). Read-only observer
- *  data; resets at each year boundary. */
-export function getDeathsByCause(): Readonly<{
-  starvation: number;
-  cold: number;
-  other: number;
-}> {
+/**
+ * Deaths this year, by cause — one entry for every DeathCause
+ *  (starvation, cold, thirst, health, oldAge, infant, fire, disease, famine,
+ *  storm, flood, wolf, blight, livestock, accident, other). Read-only observer
+ *  data; resets at each year boundary.
+ */
+export function getDeathsByCause(): Readonly<Record<DeathCause, number>> {
   if (!settlement) {
     throw new Error(
       'getDeathsByCause: settlement not initialized; call init() first',

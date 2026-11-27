@@ -13,6 +13,7 @@
 import { registry, type ObserverSystem, type ObserverContext } from './observer.js';
 import { statisticsRegistry, type StatisticsProvider, type SimBindings } from './types.js';
 import { genealogyAnalysis } from '../sim/genealogy.js';
+import type { DeathCause } from '../sim/needs.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 
 // ---------------------------------------------------------------------------
@@ -115,22 +116,45 @@ function foodStockProvider(): StatisticsProvider {
   };
 }
 
-/** Deaths this year by cause (starvation / cold / other). */
+/**
+ * Human-readable label for each DeathCause, used by the deaths-by-cause chart.
+ *  The keyed object is also the canonical list of causes to render.
+ */
+const DEATH_CAUSE_LABELS: Record<DeathCause, string> = {
+  starvation: 'Starvation',
+  cold: 'Cold',
+  thirst: 'Thirst',
+  health: 'Health',
+  oldAge: 'Old age',
+  infant: 'Infant',
+  fire: 'Fire',
+  disease: 'Disease',
+  famine: 'Famine',
+  storm: 'Storm',
+  flood: 'Flood',
+  wolf: 'Wolf',
+  blight: 'Blight',
+  livestock: 'Livestock',
+  accident: 'Accident',
+  other: 'Other',
+};
+
+/** Deaths this year by cause — one bar per DeathCause. */
 function deathsByCauseProvider(): StatisticsProvider {
   return {
     id: 'deaths-by-cause',
     label: 'Deaths by cause',
     gather(sim: SimBindings): ChartData | null {
       const causes = sim.getDeathsByCause();
-      const total = causes.starvation + causes.cold + causes.other;
+      const allCauses = Object.keys(DEATH_CAUSE_LABELS) as DeathCause[];
+      const total = allCauses.reduce((sum, c) => sum + causes[c], 0);
       if (total === 0 && recordsEmpty(sim)) return null;
       return {
         kind: 'bar',
-        bars: [
-          { label: 'Starvation', value: causes.starvation },
-          { label: 'Cold', value: causes.cold },
-          { label: 'Other', value: causes.other },
-        ],
+        bars: allCauses.map((c) => ({
+          label: DEATH_CAUSE_LABELS[c],
+          value: causes[c],
+        })),
         value: total,
         subtitle: 'this year',
       };

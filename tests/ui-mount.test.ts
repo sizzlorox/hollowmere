@@ -324,7 +324,11 @@ function bindings(): SimBindings {
     chronicle: () => [],
     disasterEvents: () => [],
     yearlyRecords: () => [],
-    getDeathsByCause: () => ({ starvation: 0, cold: 0, other: 0 }),
+    getDeathsByCause: () => ({
+      starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0,
+      fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0,
+      blight: 0, livestock: 0, accident: 0, other: 0,
+    }),
     triggerDisaster,
     save,
     load,
