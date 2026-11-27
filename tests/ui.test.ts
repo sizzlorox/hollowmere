@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { init, tick, getState, villagers, villager, tile, ecologyState, climateSnapshot, chronicle, disasterEvents, yearlyRecords, triggerDisaster, save, load } from '../src/worker/index.js';
+import { init, tick, getState, villagers, villager, tile, ecologyState, climateSnapshot, chronicle, disasterEvents, yearlyRecords, triggerDisaster, save, load, villagerPosition } from '../src/worker/index.js';
 import { Camera } from '../src/renderer/camera.js';
 import { ObserverUI, SPEEDS, OVERLAY_IDS, DEFAULT_SEED, TICKS_PER_YEAR } from '../src/ui/observer.js';
 import { MAX_STEP_TICKS, type SimBindings } from '../src/ui/types.js';
@@ -14,6 +14,7 @@ function bindings(): SimBindings {
     },
     villagers,
     villager,
+    villagerPosition,
     tile,
     ecologyState,
     climateSnapshot,

@@ -327,6 +327,14 @@ export function villager(id: number): VillagerRecord | undefined {
   return villagers().find((v) => v.id === id);
 }
 
+/** The world tile `(x, y)` of a villager, or null when the villager has no
+ *  known position (not yet initialised, dead, or off-map). Used by the
+ *  Observer UI to follow the camera on a selected villager. */
+export function villagerPosition(id: number): { x: number; y: number } | null {
+  const v = renderState().villagers.find((villager) => villager.id === id);
+  return v ? { x: v.x, y: v.y } : null;
+}
+
 /** Find the villager at world tile `(x, y)`, if any, using the worker's
  *  current villager positions. Used for click-to-inspect hit tests.
  */

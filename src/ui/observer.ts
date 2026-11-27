@@ -307,9 +307,9 @@ function renderInspectorShell(): string {
   ].join('');
 }
 
-function renderOverlaysShell(): string {
+function renderOverlaysShell(ctx: ObserverContext): string {
   const buttons = OVERLAY_IDS.map(
-    (id) => `<button type="button" data-overlay="${id}" aria-pressed="false">${id}</button>`,
+    (id) => `<button type="button" data-overlay="${id}" aria-pressed="${ctx.overlayActive(id)}">${id}</button>`,
   ).join('');
   return [
     '<div class="observer-panel">',
@@ -321,9 +321,9 @@ function renderOverlaysShell(): string {
   ].join('');
 }
 
-function renderControlsShell(): string {
+function renderControlsShell(ctx: ObserverContext): string {
   const speeds = SPEEDS.map(
-    (s) => `<button type="button" data-speed="${s}">${s}×</button>`,
+    (s) => `<button type="button" data-speed="${s}" aria-pressed="${ctx.getSpeed() === s}">${s}×</button>`,
   ).join('');
   return [
     '<div class="observer-panel">',
@@ -338,6 +338,38 @@ function renderControlsShell(): string {
     '</div>',
     '</div>',
   ].join('');
+}
+/** Delegate overlay-button clicks so toggling survives innerHTML re-renders.
+ *  A no-op in environments (e.g. the vitest DOM shim) without a real
+ *  addEventListener. */
+function wireOverlayClicks(ctx: ObserverContext): void {
+  if (typeof document === 'undefined') return;
+  const container = document.getElementById('overlays');
+  if (!container || typeof container.addEventListener !== 'function') return;
+  container.addEventListener('click', (evt: MouseEvent): void => {
+    const btn = (evt.target as Element).closest('button[data-overlay]');
+    if (!btn) return;
+    const id = btn.getAttribute('data-overlay') as OverlayId;
+    if (!OVERLAY_IDS.includes(id)) return;
+    ctx.toggleOverlay(id);
+    ctx.renderRegion('overlays', renderOverlaysShell(ctx));
+  });
+}
+
+/** Delegate speed-button clicks so changing speed survives innerHTML
+ *  re-renders. A no-op in environments without a real addEventListener. */
+function wireControlClicks(ctx: ObserverContext): void {
+  if (typeof document === 'undefined') return;
+  const container = document.getElementById('controls');
+  if (!container || typeof container.addEventListener !== 'function') return;
+  container.addEventListener('click', (evt: MouseEvent): void => {
+    const btn = (evt.target as Element).closest('button[data-speed]');
+    if (!btn) return;
+    const level = btn.getAttribute('data-speed');
+    if (!SPEEDS.includes(level as Speed)) return;
+    ctx.setSpeed(level as Speed);
+    ctx.renderRegion('controls', renderControlsShell(ctx));
+  });
 }
 
 // ============================================================================
@@ -369,30 +401,32 @@ class ChronicleSystem implements ObserverSystem {
 }
 registry.registerSystem(new ChronicleSystem());
 
-/** Renders the overlay buttons. */
+/** Renders the overlay buttons and wires their click behaviour. */
 class OverlaySystem implements ObserverSystem {
   readonly name = 'overlays';
   onMount(ctx: ObserverContext): void {
-    ctx.renderRegion('overlays', renderOverlaysShell());
+    ctx.renderRegion('overlays', renderOverlaysShell(ctx));
+    wireOverlayClicks(ctx);
   }
   render(ctx: ObserverContext): void {
-    ctx.renderRegion('overlays', renderOverlaysShell());
+    ctx.renderRegion('overlays', renderOverlaysShell(ctx));
   }
 }
 registry.registerSystem(new OverlaySystem());
 
-/** Renders the speed and world-action buttons. */
+/** Renders the speed and world-action buttons and wires their click
+ *  behaviour. */
 class ControlsSystem implements ObserverSystem {
   readonly name = 'controls';
   onMount(ctx: ObserverContext): void {
-    ctx.renderRegion('controls', renderControlsShell());
+    ctx.renderRegion('controls', renderControlsShell(ctx));
+    wireControlClicks(ctx);
   }
   render(ctx: ObserverContext): void {
-    ctx.renderRegion('controls', renderControlsShell());
+    ctx.renderRegion('controls', renderControlsShell(ctx));
   }
 }
 registry.registerSystem(new ControlsSystem());
-
 // ============================================================================
 // ObserverUI
 // ============================================================================
@@ -467,6 +501,12 @@ export class ObserverUI {
 
   selectVillager(id: number): void {
     this.selection = { kind: 'villager', id: id, x: null, y: null };
+    if (this.camera) {
+      const pos = this.sim.villagerPosition(id);
+      if (pos) {
+        this.follow(pos.x, pos.y);
+      }
+    }
     this.renderAll();
   }
 

@@ -22,6 +22,9 @@ export interface SimBindings {
   world: () => World;
   villagers: () => ReadonlyArray<VillagerRecord>;
   villager: (id: number) => VillagerRecord | undefined;
+  /** World tile of a villager, for follow-camera on selection. Null until the
+   *  sim has a position for the villager (or the villager is dead/off-map). */
+  villagerPosition: (id: number) => { x: number; y: number } | null;
   tile: (x: number, y: number) => Tile | undefined;
   ecologyState: () => EcologyState;
   climateSnapshot: () => ClimateSnapshot;

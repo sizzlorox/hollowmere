@@ -254,6 +254,10 @@ export async function bootstrap(): Promise<void> {
     world: () => worldCache ?? renderer.world,
     villagers: () => villagersCache,
     villager: (id) => villagersCache.find((v) => v.id === id),
+    villagerPosition: (id) => {
+      const v = latest?.villagers.find((x) => x.id === id);
+      return v ? { x: v.x, y: v.y } : null;
+    },
     tile: (x, y) => getWorld().getTile(x, y),
     ecologyState: () => {
       if (!ecologyCache) {

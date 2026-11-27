@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { getState, villagers, villager, tile, triggerDisaster, save, load } from '../src/worker/index.js';
+import { getState, villagers, villager, tile, triggerDisaster, save, load, villagerPosition } from '../src/worker/index.js';
 import { Camera } from '../src/renderer/camera.js';
 import { ObserverUI, SPEEDS, OVERLAY_IDS } from '../src/ui/observer.js';
 import { TICKS_PER_YEAR, type SimBindings } from '../src/ui/types.js';
@@ -307,6 +307,7 @@ function bindings(): SimBindings {
     },
     villagers,
     villager,
+    villagerPosition,
     tile,
     ecologyState: () => {
       throw new Error('ecologyState: not used by mount tests');
@@ -500,5 +501,52 @@ describe('Observer UI: mount and shell regions', () => {
     ]) {
       expect(list.textContent).toContain(reason);
     }
+  });
+  it('reflects overlay toggle state in the rendered button aria-pressed', () => {
+    ui.mount(host as unknown as HTMLElement);
+    const id = OVERLAY_IDS[0];
+    const overlayList = () => dom.getElementById('observer-overlay-list')!;
+    const btn = () => overlayList().querySelector(`button[data-overlay="${id}"]`)!;
+    ui.toggleOverlay(id);
+    ui.renderAll();
+    expect(btn().getAttribute('aria-pressed')).toBe('true');
+    ui.toggleOverlay(id);
+    ui.renderAll();
+    expect(btn().getAttribute('aria-pressed')).toBe('false');
+  });
+  it('reflects the current speed in the rendered speed button aria-pressed', () => {
+    ui.mount(host as unknown as HTMLElement);
+    const speedList = () => dom.getElementById('observer-speed-list')!;
+    const btn = (s: string) => speedList().querySelector(`button[data-speed="${s}"]`)!;
+    expect(btn('1').getAttribute('aria-pressed')).toBe('true');
+    ui.setSpeed(10);
+    ui.renderAll();
+    expect(btn('1').getAttribute('aria-pressed')).toBe('false');
+    expect(btn('10').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('selectVillager follows the selected villager with the follow camera', () => {
+    const camera = new Camera(960, 640);
+    const customUi = new ObserverUI({
+      ...bindings(),
+      villagerPosition: () => ({ x: 50, y: 60 }),
+    }, camera);
+    customUi.mount(host as unknown as HTMLElement);
+    customUi.selectVillager(3);
+    const state = customUi.cameraState();
+    expect(state).not.toBeNull();
+    expect(state!.x).toBe(50);
+    expect(state!.y).toBe(60);
+  });
+
+  it('selectVillager does not throw when the villager has no known position', () => {
+    const camera = new Camera(960, 640);
+    const customUi = new ObserverUI({
+      ...bindings(),
+      villagerPosition: () => null,
+    }, camera);
+    expect(() => customUi.selectVillager(3)).not.toThrow();
+    expect(customUi.cameraState()!.x).toBe(0);
+    expect(customUi.cameraState()!.y).toBe(0);
   });
 });
