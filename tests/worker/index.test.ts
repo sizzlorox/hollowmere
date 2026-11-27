@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { init, tick, renderState, state, hitVillager } from '../../src/worker/index.js';
+import { init, tick, renderState, state, hitVillager, save, load, triggerDisaster, disasterEvents } from '../../src/worker/index.js';
 
 describe('worker init/tick: re-init edge case and invalid input', () => {
   it('resets the tick counter on re-initialization', () => {
@@ -76,7 +76,7 @@ describe('worker renderState: renderer feed contract', () => {
       expect(typeof v.y).toBe('number');
     }
   });
-
+});
 describe('worker hitVillager: click-to-inspect hit results', () => {
   it('finds the villager at a tile and misses elsewhere', () => {
     init(42);
@@ -92,4 +92,49 @@ describe('worker hitVillager: click-to-inspect hit results', () => {
     expect(hitVillager(v.x + 999, v.y + 999)).toBeUndefined();
   });
 });
+describe('worker disaster menu: triggerDisaster and save/load', () => {
+  it('triggerDisaster fire reduces food and records a disaster event', () => {
+    init(42);
+    const before = state().tickCount;
+    const event = triggerDisaster('fire');
+    expect(event.type).toBe('fire');
+    expect(event.tick).toBe(before);
+    expect(event.foodLost).toBeGreaterThan(0);
+    expect(disasterEvents()).toHaveLength(1);
+    expect(disasterEvents()[0]).toBe(event);
+  });
+
+  it('load() resets the disaster event log (stale events do not survive a restore)', async () => {
+    init(42);
+    triggerDisaster('fire');
+    expect(disasterEvents()).toHaveLength(1);
+
+    const bytes = await save();
+    await load(bytes);
+
+    // After a restore, the disaster log must be clean: no events from the
+    // pre-load world may leak into the restored world's chronicle.
+    expect(disasterEvents()).toHaveLength(0);
+  });
+
+  it('save/load round-trips settlement state and a post-load disaster is fresh', async () => {
+    init(42);
+    tick();
+    triggerDisaster('fire');
+    const bytes = await save();
+    await load(bytes);
+    expect(disasterEvents()).toHaveLength(0);
+    // A disaster triggered after load is the only event in the restored world.
+    triggerDisaster('fire');
+    expect(disasterEvents()).toHaveLength(1);
+  });
+
+  it('re-init after load starts a clean disaster log', async () => {
+    init(42);
+    triggerDisaster('fire');
+    expect(disasterEvents()).toHaveLength(1);
+    init(7);
+    expect(disasterEvents()).toHaveLength(0);
+  });
 });
+

@@ -334,7 +334,9 @@ function renderControlsShell(ctx: ObserverContext): string {
     '<div class="observer-section" id="observer-action-buttons">',
     '<button type="button" data-action="new-world">New world</button>',
     '<button type="button" data-action="save">Save</button>',
+    '<input type="file" id="observer-load-file" accept=".save" style="display:none" />',
     '<button type="button" data-action="load">Load</button>',
+    '<button type="button" data-action="disaster">Trigger fire (debug)</button>',
     '</div>',
     '</div>',
   ].join('');
@@ -357,18 +359,52 @@ function wireOverlayClicks(ctx: ObserverContext): void {
 }
 
 /** Delegate speed-button clicks so changing speed survives innerHTML
- *  re-renders. A no-op in environments without a real addEventListener. */
+ *  re-renders. A no-op in environments without a real
+ *  addEventListener. */
 function wireControlClicks(ctx: ObserverContext): void {
   if (typeof document === 'undefined') return;
   const container = document.getElementById('controls');
   if (!container || typeof container.addEventListener !== 'function') return;
-  container.addEventListener('click', (evt: MouseEvent): void => {
-    const btn = (evt.target as Element).closest('button[data-speed]');
+  container.addEventListener('click', async (evt: MouseEvent): Promise<void> => {
+    const btn = (evt.target as Element).closest(
+      'button[data-speed], button[data-action]',
+    );
     if (!btn) return;
-    const level = btn.getAttribute('data-speed');
-    if (!SPEEDS.includes(level as Speed)) return;
-    ctx.setSpeed(level as Speed);
-    ctx.renderRegion('controls', renderControlsShell(ctx));
+    const speed = btn.getAttribute('data-speed');
+    if (speed !== null) {
+      const level = speed as unknown as Speed;
+      if (!SPEEDS.includes(level)) return;
+      ctx.setSpeed(level);
+      ctx.renderRegion('controls', renderControlsShell(ctx));
+      return;
+    }
+    const action = btn.getAttribute('data-action');
+    if (action === 'new-world') {
+      ctx.newWorld();
+      ctx.renderRegion('controls', renderControlsShell(ctx));
+      return;
+    }
+    if (action === 'save') {
+      await ctx.saveWorld();
+      ctx.renderRegion('controls', renderControlsShell(ctx));
+      return;
+    }
+    if (action === 'load') {
+      const input = document.getElementById(
+        'observer-load-file',
+      ) as HTMLInputElement | null;
+      const file = input?.files?.[0];
+      if (!file) return;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await ctx.loadWorld(bytes);
+      ctx.renderRegion('controls', renderControlsShell(ctx));
+      return;
+    }
+    if (action === 'disaster') {
+      ctx.debugTriggerFire();
+      ctx.renderRegion('controls', renderControlsShell(ctx));
+      return;
+    }
   });
 }
 
