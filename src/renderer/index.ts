@@ -2,7 +2,7 @@ import { Renderer, type RendererContext, type RendererSystem } from './Renderer.
 import { SEASONS, type DrawCommand, type PlaceEntity } from './frame.js';
 import { generateWorld, type World } from '../sim/worldgen.js';
 import { ObserverUI } from '../ui/observer.js';
-import './ui/statistics.js';
+import '../ui/statistics.js';
 import { TICKS_PER_YEAR, type SimBindings } from '../ui/types.js';
 import type { ChronicleEntry } from '../sim/council.js';
 import type { EcologyState } from '../sim/ecology.js';
@@ -32,6 +32,11 @@ const TREE_STAGE_NAMES: readonly string[] = [
   'ancient',
 ];
 /** No tree present at a tile (ecology treeStage sentinel). */
+/** Building entity ids start at this offset so they cannot collide with
+ *  villager genealogy ids. SimBindings.building() indexes buildings by array
+ *  position (0, 1, 2…), so ClickToInspectSystem must subtract this offset from
+ *  a building entity's rendered id to recover the index the bindings expect. */
+const BUILDING_ENTITY_ID_OFFSET = 100000;
 const TREE_NONE = -1;
 
 // One simulation tick (= 1 game minute) per interval.
@@ -119,7 +124,7 @@ registry.registerSystem(feed);
  *  inspector. The hit test uses the worker-provided villager positions
  *  (ctx.entities). Claims the click so the camera does not also select /
  *  follow the clicked tile. */
-class ClickToInspectSystem implements RendererSystem {
+export class ClickToInspectSystem implements RendererSystem {
   readonly name = 'click-to-inspect';
   private readonly ui: ObserverUI;
   private downX = 0;
@@ -158,7 +163,7 @@ class ClickToInspectSystem implements RendererSystem {
       (e) => e.kind === 'building' && e.tx === tx && e.ty === ty,
     );
     if (buildingHit) {
-      this.ui.selectBuilding(buildingHit.id);
+      this.ui.selectBuilding(buildingHit.id - BUILDING_ENTITY_ID_OFFSET);
       return true; // claim: inspect the building, do not select the tile
     }
     return false; // let the input system select / follow the tile
@@ -220,7 +225,7 @@ function buildEntities(state: SimRenderState, season: string): PlaceEntity[] {
       action: v.action,
     });
   }
-  let bid = 100000;
+  let bid = BUILDING_ENTITY_ID_OFFSET;
   for (const b of state.buildings) {
     entities.push({
       id: bid++,
