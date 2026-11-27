@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { init, tick, getState, villagers, villager, tile, ecologyState, climateSnapshot, chronicle, disasterEvents, yearlyRecords, triggerDisaster, save, load, villagerPosition } from '../src/worker/index.js';
 import { Camera } from '../src/renderer/camera.js';
 import { ObserverUI, SPEEDS, OVERLAY_IDS, DEFAULT_SEED, TICKS_PER_YEAR } from '../src/ui/observer.js';
-import { MAX_STEP_TICKS, type SimBindings } from '../src/ui/types.js';
+import { MAX_STEP_TICKS, type SimBindings, type VillagerDetail, type TileDetail } from '../src/ui/types.js';
 
 function bindings(): SimBindings {
   return {
@@ -44,14 +44,15 @@ describe('Observer UI: inspector', () => {
     ui.selectVillager(first.id);
     const detail = ui.inspector();
     expect(detail.kind).toBe('villager');
-    expect(detail.villager).not.toBeNull();
-    expect(detail.villager!.id).toBe(first.id);
-    expect(detail.villager!.name).toBe(first.name);
-    expect(detail.villager!.ageYears).toBeGreaterThan(0);
-    expect(detail.villager!.familyTree).toBeDefined();
-    expect(detail.villager!.lifeHistory.length).toBeGreaterThan(0);
+    const v = detail.detail as VillagerDetail;
+    expect(v).not.toBeNull();
+    expect(v.id).toBe(first.id);
+    expect(v.name).toBe(first.name);
+    expect(v.ageYears).toBeGreaterThan(0);
+    expect(v.familyTree).toBeDefined();
+    expect(v.lifeHistory.length).toBeGreaterThan(0);
     // Needs/goal/plan are pending in the aggregate sim, not hard errors.
-    expect(detail.villager!.needs).toBeNull();
+    expect(v.needs).toBeNull();
   });
 
   it('shows full detail for a selected tile', () => {
@@ -60,11 +61,12 @@ describe('Observer UI: inspector', () => {
     ui.selectTile(10, 10);
     const detail = ui.inspector();
     expect(detail.kind).toBe('tile');
-    expect(detail.tile).not.toBeNull();
-    expect(detail.tile!.x).toBe(10);
-    expect(detail.tile!.y).toBe(10);
-    expect(['grass', 'dirt', 'water']).toContain(detail.tile!.terrain);
-    expect(typeof detail.tile!.fertility).toBe('number');
+    const t = detail.detail as TileDetail;
+    expect(t).not.toBeNull();
+    expect(t.x).toBe(10);
+    expect(t.y).toBe(10);
+    expect(['grass', 'dirt', 'water']).toContain(t.terrain);
+    expect(typeof t.fertility).toBe('number');
   });
 
   it('returns none when nothing is selected', () => {
@@ -72,8 +74,7 @@ describe('Observer UI: inspector', () => {
     const ui = new ObserverUI(bindings());
     const detail = ui.inspector();
     expect(detail.kind).toBe('none');
-    expect(detail.villager).toBeNull();
-    expect(detail.tile).toBeNull();
+    expect(detail.detail).toBeNull();
   });
 
   it('villager picker returns the genealogy records', () => {
