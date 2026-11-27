@@ -163,8 +163,10 @@ export interface InspectorRegistry {
  * scope; adding a new inspectable kind (animal, building, tree) never
  * requires editing this file.
  */
+const inspectorHandlers: InspectorHandler[] = [];
+
 export const inspectorRegistry: InspectorRegistry = {
-  handlers: [],
+  handlers: inspectorHandlers,
   registerHandler(handler: InspectorHandler): void {
     if (
       handler === null ||
@@ -176,7 +178,7 @@ export const inspectorRegistry: InspectorRegistry = {
         'types: cannot register a null, undefined, non-object, or build-less inspector handler',
       );
     }
-    this.handlers.push(handler);
+    inspectorHandlers.push(handler);
   },
   findHandler(kind: SelectionKind): InspectorHandler | undefined {
     return this.handlers.find((h) => h.kind === kind);
@@ -310,8 +312,10 @@ export interface StatisticsRegistry {
  * Module-level statistics registry. Modules add their providers here at
  * module scope; adding a new chart never requires editing this file.
  */
+const statisticsProviders: StatisticsProvider[] = [];
+
 export const statisticsRegistry: StatisticsRegistry = {
-  providers: [],
+  providers: statisticsProviders,
   registerProvider(provider: StatisticsProvider): void {
     if (
       provider === null ||
@@ -322,7 +326,7 @@ export const statisticsRegistry: StatisticsRegistry = {
         'types: cannot register a null, undefined, or non-object statistics provider',
       );
     }
-    this.providers.push(provider);
+    statisticsProviders.push(provider);
   },
   findProvider(id: string): StatisticsProvider | undefined {
     return this.providers.find((p) => p.id === id);
