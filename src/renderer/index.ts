@@ -9,6 +9,7 @@ import type { ClimateSnapshot } from '../sim/climate.js';
 import type { SettlementRecord } from '../sim/settlement.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import type { DisasterEvent } from '../worker/index.js';
+import { registry } from './registry.js';
 
 const app = document.getElementById('app');
 if (!app) {
@@ -61,7 +62,7 @@ type WorkerMessage = {
   | { type: 'error'; message: string }
 );
 
-const renderer = new Renderer(app);
+// ------ existing behaviour moved onto the registry ------
 
 /** Feeds the renderer from the sim worker: swaps the drawn entities each tick.
  *  The renderer keeps its own (same-seed) world for the tiles; this feed only
@@ -88,6 +89,12 @@ class SimFeed implements RendererSystem {
     ];
   }
 }
+
+const feed = new SimFeed();
+// The existing feed behaviour is a registration into the index.html registry.
+// The bootstrap registers every system in the registry, so future pieces
+// (click-to-inspect, overlays, …) plug in without editing index.html.
+registry.registerSystem(feed);
 
 function buildEntities(state: SimRenderState, season: string): PlaceEntity[] {
   const entities: PlaceEntity[] = [];
@@ -120,242 +127,262 @@ function buildEntities(state: SimRenderState, season: string): PlaceEntity[] {
   return entities;
 }
 
-const feed = new SimFeed();
-renderer.registerSystem(feed);
+// ------ bootstrap ------
 
-// ------ worker-backed SimBindings -------------------------------------------
-
-// Caches of the live sim state. The renderer's tick loop drives the worker
-// (posting 'tick' every TICK_INTERVAL_MS); worker replies update these caches
-// asynchronously, and the observer bindings read from them. Mutation requests
-// (tick, triggerDisaster, save, load) are posted to the worker.
-let latest: SimRenderState | null = null;
-let worldCache: World | null = null;
-let villagersCache: ReadonlyArray<VillagerRecord> = [];
-let chronicleCache: ReadonlyArray<ChronicleEntry> = [];
-let disasterCache: ReadonlyArray<DisasterEvent> = [];
-let yearlyCache: SettlementRecord[] = [];
-let ecologyCache: EcologyState | null = null;
-let climateCache: ClimateSnapshot | null = null;
-
-type Pending = { resolve: (value: unknown) => void; reject: (reason: unknown) => void };
-const pending = new Map<number, Pending>();
-let nextMessageId = 0;
-
-function request<T>(kind: string, payload?: Record<string, unknown>): Promise<T> {
-  const id = ++nextMessageId;
-  let resolve!: (value: unknown) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<unknown>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  pending.set(id, { resolve, reject });
-  worker!.postMessage({ kind, id, ...payload });
-  return promise as Promise<T>;
-}
-
-function refreshObserverCaches(): void {
-  if (!worker) return;
-  for (const kind of [
-    'getVillagers',
-    'getChronicle',
-    'getDisasterEvents',
-    'getYearlyRecords',
-    'getEcologyState',
-    'getClimateSnapshot',
-  ]) {
-    worker.postMessage({ kind, id: ++nextMessageId });
+/** Wire the renderer, the worker-backed SimBindings and the Observer UI
+ *  together. index.html calls this; it reads the index.html registry, so any
+ *  system registered there (built-in or added by a later step) is picked up
+ *  without editing this file. */
+export async function bootstrap(): Promise<void> {
+  if (!app) {
+    throw new Error('renderer: #app container not found in index.html');
   }
-}
+  const renderer = new Renderer(app);
 
-const bindings: SimBindings = {
-  init: (seed) => {
-    const s = seed ?? WORLD_SEED;
-    worldCache = generateWorld(s);
-    worker?.postMessage({ kind: 'init', id: ++nextMessageId, seed: s });
-    return { ticksPerYear: TICKS_PER_YEAR };
-  },
-  tick: () => {
-    worker?.postMessage({ kind: 'tick', id: ++nextMessageId });
-    return latest?.tickCount ?? 0;
-  },
-  getState: () => ({
-    tickCount: latest?.tickCount ?? 0,
-    food: latest?.food ?? 0,
-    genealogy: villagersCache as unknown[],
-  }),
-  world: () => worldCache ?? renderer.world,
-  villagers: () => villagersCache,
-  villager: (id) => villagersCache.find((v) => v.id === id),
-  tile: (x, y) => getWorld()!.getTile(x, y),
-  ecologyState: () => {
-    if (!ecologyCache) {
-      throw new Error('observer: ecology state not available yet; wait for init');
-    }
-    return ecologyCache;
-  },
-  climateSnapshot: () => {
-    if (!climateCache) {
-      throw new Error('observer: climate snapshot not available yet; wait for init');
-    }
-    return climateCache;
-  },
-  chronicle: () => chronicleCache,
-  disasterEvents: () => disasterCache,
-  yearlyRecords: () => yearlyCache,
-  triggerDisaster: (type) => {
-    worker?.postMessage({ kind: 'triggerDisaster', id: ++nextMessageId, type });
-    // The worker confirms the event asynchronously; until then return the last
-    // known event, or a placeholder so the debug menu never crashes.
-    return (
-      disasterCache[disasterCache.length - 1] ?? {
-        type,
-        tick: latest?.tickCount ?? 0,
-        description: `Triggered ${type} (awaiting worker confirmation)`,
-        foodLost: 0,
-        populationLost: 0,
-      }
-    );
-  },
-  save: async () => {
-    if (!worker) return new Uint8Array(0);
-    return request<Uint8Array>('save');
-  },
-  load: async (bytes) => {
+  // Register every system in the index.html registry. Built-in behaviour
+  // (SimFeed) and future pieces all live here; none require editing index.html.
+  for (const system of registry.systems) {
+    renderer.registerSystem(system);
+  }
+
+  // ---- worker-backed SimBindings -------------------------------------------
+
+  // Caches of the live sim state. The renderer's tick loop drives the worker
+  // (posting 'tick' every TICK_INTERVAL_MS); worker replies update these caches
+  // asynchronously, and the observer bindings read from them. Mutation requests
+  // (tick, triggerDisaster, save, load) are posted to the worker.
+  let latest: SimRenderState | null = null;
+  let worldCache: World | null = null;
+  let villagersCache: ReadonlyArray<VillagerRecord> = [];
+  let chronicleCache: ReadonlyArray<ChronicleEntry> = [];
+  let disasterCache: ReadonlyArray<DisasterEvent> = [];
+  let yearlyCache: SettlementRecord[] = [];
+  let ecologyCache: EcologyState | null = null;
+  let climateCache: ClimateSnapshot | null = null;
+
+  type Pending = { resolve: (value: unknown) => void; reject: (reason: unknown) => void };
+  const pending = new Map<number, Pending>();
+  let nextMessageId = 0;
+
+  function request<T>(kind: string, payload?: Record<string, unknown>): Promise<T> {
+    const id = ++nextMessageId;
+    let resolve!: (value: unknown) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<unknown>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    pending.set(id, { resolve, reject });
+    worker!.postMessage({ kind, id, ...payload });
+    return promise as Promise<T>;
+  }
+
+  function refreshObserverCaches(): void {
     if (!worker) return;
-    await request<void>('load', { bytes });
-  },
-};
-/** The world the renderer draws: the worker-provided world once initialised,
- *  otherwise the renderer's own same-seed placeholder world. */
-function getWorld(): World {
-  return worldCache ?? renderer.world;
-}
-
-const ui = new ObserverUI(bindings);
-ui.mount(document.body);
-
-let worker: Worker | null = null;
-let ticking = false;
-let lastTick = 0;
-
-function startWorker(): void {
-  let w: Worker;
-  try {
-    w = new Worker(new URL('../worker/index.js', import.meta.url), { type: 'module' });
-  } catch {
-    // No Web Worker support in this environment: the renderer keeps drawing
-    // its placeholder world and the observer bindings degrade to read-only
-    // caches. The renderer itself is unaffected.
-    return;
-  }
-  worker = w;
-
-  worker.onmessage = (e: MessageEvent): void => {
-    const m = e.data as WorkerMessage;
-    switch (m.type) {
-      case 'initResult': {
-        latest = m.state;
-        worldCache = generateWorld(m.seed);
-        renderer.setWorld(worldCache);
-        feed.accept(latest);
-        ticking = true;
-        lastTick = performance.now();
-        refreshObserverCaches();
-        break;
-      }
-      case 'tickResult': {
-        latest = m.state;
-        feed.accept(latest);
-        break;
-      }
-      case 'renderStateResult': {
-        latest = m.state;
-        break;
-      }
-      case 'villagersResult': {
-        villagersCache = m.villagers;
-        break;
-      }
-      case 'chronicleResult': {
-        chronicleCache = m.chronicle;
-        break;
-      }
-      case 'disasterEventsResult': {
-        disasterCache = m.events;
-        break;
-      }
-      case 'yearlyRecordsResult': {
-        yearlyCache = m.records;
-        break;
-      }
-      case 'ecologyStateResult': {
-        ecologyCache = m.state;
-        break;
-      }
-      case 'climateSnapshotResult': {
-        climateCache = m.snapshot;
-        break;
-      }
-      case 'disasterResult': {
-        disasterCache = [...disasterCache, m.event];
-        break;
-      }
-      case 'saveResult': {
-        const id = m.id;
-        if (id === undefined) break;
-        const p = pending.get(id);
-        if (p) {
-          pending.delete(id);
-          p.resolve(m.bytes);
-        }
-        break;
-      }
-      case 'loadResult': {
-        const id = m.id;
-        if (id === undefined) break;
-        const p = pending.get(id);
-        if (p) {
-          pending.delete(id);
-          p.resolve(undefined);
-        }
-        break;
-      }
-      case 'error': {
-        console.error('sim worker:', m.message);
-        const id = m.id;
-        if (id === undefined) break;
-        const p = pending.get(id);
-        if (p) {
-          pending.delete(id);
-          p.reject(new Error(m.message));
-        }
-        break;
-      }
-      default: {
-        console.error('sim worker: unknown reply', m);
-      }
+    for (const kind of [
+      'getVillagers',
+      'getChronicle',
+      'getDisasterEvents',
+      'getYearlyRecords',
+      'getEcologyState',
+      'getClimateSnapshot',
+    ]) {
+      worker.postMessage({ kind, id: ++nextMessageId });
     }
-  };
-
-  worker.onerror = (err) => {
-    console.error('sim worker error:', err);
-    worker = null;
-  };
-
-  worker.postMessage({ kind: 'init', id: ++nextMessageId, seed: WORLD_SEED });
-}
-
-function loop(now: number): void {
-  if (worker && ticking && now - lastTick >= TICK_INTERVAL_MS) {
-    worker.postMessage({ kind: 'tick' });
-    lastTick = now;
   }
-  requestAnimationFrame(loop);
-}
 
-void renderer.init().then(() => {
+  const bindings: SimBindings = {
+    init: (seed) => {
+      const s = seed ?? WORLD_SEED;
+      worldCache = generateWorld(s);
+      worker?.postMessage({ kind: 'init', id: ++nextMessageId, seed: s });
+      return { ticksPerYear: TICKS_PER_YEAR };
+    },
+    tick: () => {
+      worker?.postMessage({ kind: 'tick', id: ++nextMessageId });
+      return latest?.tickCount ?? 0;
+    },
+    getState: () => ({
+      tickCount: latest?.tickCount ?? 0,
+      food: latest?.food ?? 0,
+      genealogy: villagersCache as unknown[],
+    }),
+    world: () => worldCache ?? renderer.world,
+    villagers: () => villagersCache,
+    villager: (id) => villagersCache.find((v) => v.id === id),
+    tile: (x, y) => getWorld().getTile(x, y),
+    ecologyState: () => {
+      if (!ecologyCache) {
+        throw new Error('observer: ecology state not available yet; wait for init');
+      }
+      return ecologyCache;
+    },
+    climateSnapshot: () => {
+      if (!climateCache) {
+        throw new Error('observer: climate snapshot not available yet; wait for init');
+      }
+      return climateCache;
+    },
+    chronicle: () => chronicleCache,
+    disasterEvents: () => disasterCache,
+    yearlyRecords: () => yearlyCache,
+    triggerDisaster: (type) => {
+      worker?.postMessage({ kind: 'triggerDisaster', id: ++nextMessageId, type });
+      // The worker confirms the event asynchronously; until then return the last
+      // known event, or a placeholder so the debug menu never crashes.
+      return (
+        disasterCache[disasterCache.length - 1] ?? {
+          type,
+          tick: latest?.tickCount ?? 0,
+          description: `Triggered ${type} (awaiting worker confirmation)`,
+          foodLost: 0,
+          populationLost: 0,
+        }
+      );
+    },
+    save: async () => {
+      if (!worker) return new Uint8Array(0);
+      return request<Uint8Array>('save');
+    },
+    load: async (bytes) => {
+      if (!worker) return;
+      await request<void>('load', { bytes });
+    },
+  };
+
+  /** The world the renderer draws: the worker-provided world once initialised,
+   *  otherwise the renderer's own same-seed placeholder world. */
+  function getWorld(): World {
+    return worldCache ?? renderer.world;
+  }
+
+  const ui = new ObserverUI(bindings);
+  ui.mount(document.body);
+
+  let worker: Worker | null = null;
+  let ticking = false;
+  let lastTick = 0;
+
+  function startWorker(): void {
+    let w: Worker;
+    try {
+      w = new Worker(new URL('../worker/index.js', import.meta.url), { type: 'module' });
+    } catch {
+      // No Web Worker support in this environment: the renderer keeps drawing
+      // its placeholder world and the observer bindings degrade to read-only
+      // caches. The renderer itself is unaffected.
+      return;
+    }
+    worker = w;
+
+    worker.onmessage = (e: MessageEvent): void => {
+      const m = e.data as WorkerMessage;
+      switch (m.type) {
+        case 'initResult': {
+          latest = m.state;
+          worldCache = generateWorld(m.seed);
+          renderer.setWorld(worldCache);
+          feed.accept(latest);
+          ticking = true;
+          lastTick = performance.now();
+          refreshObserverCaches();
+          break;
+        }
+        case 'tickResult': {
+          latest = m.state;
+          feed.accept(latest);
+          break;
+        }
+        case 'renderStateResult': {
+          latest = m.state;
+          break;
+        }
+        case 'villagersResult': {
+          villagersCache = m.villagers;
+          break;
+        }
+        case 'chronicleResult': {
+          chronicleCache = m.chronicle;
+          break;
+        }
+        case 'disasterEventsResult': {
+          disasterCache = m.events;
+          break;
+        }
+        case 'yearlyRecordsResult': {
+          yearlyCache = m.records;
+          break;
+        }
+        case 'ecologyStateResult': {
+          ecologyCache = m.state;
+          break;
+        }
+        case 'climateSnapshotResult': {
+          climateCache = m.snapshot;
+          break;
+        }
+        case 'disasterResult': {
+          disasterCache = [...disasterCache, m.event];
+          break;
+        }
+        case 'saveResult': {
+          const id = m.id;
+          if (id === undefined) break;
+          const p = pending.get(id);
+          if (p) {
+            pending.delete(id);
+            p.resolve(m.bytes);
+          }
+          break;
+        }
+        case 'loadResult': {
+          const id = m.id;
+          if (id === undefined) break;
+          const p = pending.get(id);
+          if (p) {
+            pending.delete(id);
+            p.resolve(undefined);
+          }
+          break;
+        }
+        case 'error': {
+          console.error('sim worker:', m.message);
+          const id = m.id;
+          if (id === undefined) break;
+          const p = pending.get(id);
+          if (p) {
+            pending.delete(id);
+            p.reject(new Error(m.message));
+          }
+          break;
+        }
+        default: {
+          console.error('sim worker: unknown reply', m);
+        }
+      }
+    };
+
+    worker.onerror = (err) => {
+      console.error('sim worker error:', err);
+      worker = null;
+    };
+
+    worker.postMessage({ kind: 'init', id: ++nextMessageId, seed: WORLD_SEED });
+  }
+
+  function loop(now: number): void {
+    if (worker && ticking && now - lastTick >= TICK_INTERVAL_MS) {
+      worker.postMessage({ kind: 'tick' });
+      lastTick = now;
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(loop);
+    }
+  }
+
+  await renderer.init();
   startWorker();
-  requestAnimationFrame(loop);
-});
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(loop);
+  }
+}

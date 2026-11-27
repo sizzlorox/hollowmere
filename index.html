@@ -18,5 +18,22 @@
     <div id="controls" class="shell controls" aria-label="Controls"></div>
 
     <script type="module" src="/src/renderer/index.ts"></script>
+    <script type="module">
+      import { bootstrap } from '/src/renderer/index.ts';
+      import { registry } from '/src/renderer/registry.ts';
+
+      // The index.html registry. Later steps (click-to-inspect, villager
+      // detail, chronicle panel, overlays, speed controls, new world /
+      // save/load, debug disaster menu) register systems or handlers here at
+      // module scope. Adding a new piece never requires editing this file.
+      (window.Hollowmere = window.Hollowmere || {}).registry = registry;
+
+      // Wire the renderer, the worker-backed SimBindings and the Observer UI.
+      // Every system registered in the registry (built-in SimFeed or added by a
+      // later step) is picked up here; adding a new piece never edits index.html.
+      void bootstrap().catch((err) => {
+        console.error('bootstrap failed:', err);
+      });
+    </script>
   </body>
 </html>
