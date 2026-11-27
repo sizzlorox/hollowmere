@@ -134,6 +134,9 @@ function buildEntities(state: SimRenderState, season: string): PlaceEntity[] {
  *  system registered there (built-in or added by a later step) is picked up
  *  without editing this file. */
 export async function bootstrap(): Promise<void> {
+  if (!app) {
+    throw new Error('renderer: #app container not found in index.html');
+  }
   const renderer = new Renderer(app);
 
   // Register every system in the index.html registry. Built-in behaviour
@@ -163,7 +166,12 @@ export async function bootstrap(): Promise<void> {
 
   function request<T>(kind: string, payload?: Record<string, unknown>): Promise<T> {
     const id = ++nextMessageId;
-    const { promise, resolve, reject } = Promise.withResolvers<unknown>();
+    let resolve!: (value: unknown) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<unknown>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
     pending.set(id, { resolve, reject });
     worker!.postMessage({ kind, id, ...payload });
     return promise as Promise<T>;

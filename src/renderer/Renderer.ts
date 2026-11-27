@@ -484,8 +484,17 @@ export class Renderer implements RendererFeed {
   }
 
   /** Register a presentation system. Modules add themselves here; adding a
-   *  new piece never requires editing this file. */
+   *  new piece never requires editing this file.
+   *
+   *  Rejects null/undefined/non-object systems so a bad registration fails
+   *  early with a clear message instead of an opaque crash inside init().
+   */
   registerSystem(system: RendererSystem): void {
+    if (system === null || system === undefined || typeof system !== 'object') {
+      throw new Error(
+        'renderer: cannot register a null, undefined, or non-object system',
+      );
+    }
     this.systems.push(system);
   }
 
