@@ -37,7 +37,6 @@ import {
   type FrameOptions,
   type PlaceEntity,
   placeEntities,
-  entityGameId,
   SEASONS,
 } from './frame.js';
 
@@ -127,13 +126,8 @@ class ArtLoadSystem implements RendererSystem {
     ctx.seasonIndex = manifest.seasons.indexOf(ctx.entities[0]?.season ?? SEASONS[0]);
     if (ctx.seasonIndex < 0) ctx.seasonIndex = 0;
 
-    // Preload textures for every distinct game id the entities reference.
-    const gameIds = new Set<string>();
-    for (const e of ctx.entities) {
-      const g = entityGameId(e);
-      if (g) gameIds.add(g);
-    }
-    await Promise.all([...gameIds].map((g) => ctx.art!.texture(g)));
+    // Preload every manifest key so render-time first misses are cache hits.
+    await ctx.art!.preloadAll();
     ctx.artReady = true;
   }
 }
