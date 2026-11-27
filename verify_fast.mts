@@ -3,7 +3,11 @@ import { TICKS_PER_DAY } from './src/sim/config.js';
 
 function causeSum(s: Settlement): number {
   const c = s.getDeathsByCause();
-  return c.starvation + c.cold + c.other;
+  // Sum every death-cause bucket, not just {starvation, cold, other}. The
+  // settlement now attributes deaths to the full DeathCause schema
+  // (oldAge, fire, disease, wolf, accident, ...), so the 3-cause sum is no
+  // longer equal to deathsThisYear once any other cause kills a villager.
+  return Object.values(c).reduce((a, b) => a + b, 0);
 }
 
 /** Run `days` of ticks, checking the lifecycle sync invariant once per day. */

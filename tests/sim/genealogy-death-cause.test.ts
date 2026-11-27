@@ -15,7 +15,8 @@
 import { describe, it, expect } from 'vitest';
 import { Genealogy } from '../../src/sim/genealogy.js';
 import { Settlement } from '../../src/sim/settlement.js';
-import type { DeathCause, WorldState } from '../../src/sim/settlement.js';
+import type { DeathCause } from '../../src/sim/needs.js';
+import type { WorldState } from '../../src/sim/settlement.js';
 
 const CAUSES: DeathCause[] = [
   'starvation',

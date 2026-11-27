@@ -202,7 +202,7 @@ function parseVillagerRecord(raw: unknown): VillagerRecord {
     (spouse !== null && (typeof spouse !== 'number' || !Number.isFinite(spouse) || Math.floor(spouse) !== spouse)) ||
     !Array.isArray(children) ||
     typeof dead !== 'boolean' ||
-    (causeOfDeath !== null && !VALID_DEATH_CAUSES.has(causeOfDeath)) ||
+    (causeOfDeath !== null && !VALID_DEATH_CAUSES.has(causeOfDeath as DeathCause)) ||
     (ageAtDeath !== null &&
       (typeof ageAtDeath !== 'number' || !Number.isFinite(ageAtDeath) || ageAtDeath < 0)) ||
     typeof bornTick !== 'number' || !Number.isFinite(bornTick) || Math.floor(bornTick) !== bornTick || bornTick < 0
@@ -226,7 +226,7 @@ function parseVillagerRecord(raw: unknown): VillagerRecord {
       return [...children];
     })(),
     dead,
-    causeOfDeath,
+    causeOfDeath: causeOfDeath === null ? null : (causeOfDeath as DeathCause),
     ageAtDeath,
     bornTick,
   };
