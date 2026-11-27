@@ -169,10 +169,11 @@ export const inspectorRegistry: InspectorRegistry = {
     if (
       handler === null ||
       handler === undefined ||
-      typeof handler !== 'object'
+      typeof handler !== 'object' ||
+      typeof handler.build !== 'function'
     ) {
       throw new Error(
-        'types: cannot register a null, undefined, or non-object inspector handler',
+        'types: cannot register a null, undefined, non-object, or build-less inspector handler',
       );
     }
     this.handlers.push(handler);

@@ -197,6 +197,15 @@ describe('Inspector registry (types.ts)', () => {
     expect(() => inspectorRegistry.registerHandler('not a handler' as never)).toThrow();
     expect(() => inspectorRegistry.registerHandler(42 as never)).toThrow();
   });
+
+  it('rejects an inspector handler whose build is not a function', () => {
+    expect(() =>
+      inspectorRegistry.registerHandler({
+        kind: 'animal',
+        build: 'not a build function' as never,
+      }),
+    ).toThrow();
+  });
 });
 
 describe('Statistics registry (types.ts)', () => {
