@@ -357,6 +357,113 @@ export function ecologyState(): EcologyState {
   }
   return ecology.getState();
 }
+/** Species names for the ecology's per-species animal populations
+ *  ([rabbit, deer, boar, wolf]). */
+const ANIMAL_SPECIES: readonly string[] = ['rabbit', 'deer', 'boar', 'wolf'];
+/** Species-level animal populations from the ecology. Animals are tracked as
+ *  aggregate counts per species (no per-animal positions), so `id` is the
+ *  species index. Used for click-to-inspect of animals. */
+export function animals(): ReadonlyArray<{
+  readonly id: number;
+  readonly species: string;
+  readonly count: number;
+}> {
+  const pop = ecologyState().animalPop;
+  return pop.map((count, id) => ({
+    id,
+    species: ANIMAL_SPECIES[id] ?? `species-${id}`,
+    count,
+  }));
+}
+
+/** One species' animal population, or undefined when the id is out of range. */
+export function animal(id: number): {
+  readonly id: number;
+  readonly species: string;
+  readonly count: number;
+} | undefined {
+  return animals().find((a) => a.id === id);
+}
+
+/** Council-placed construction sites and completed buildings, with a stable
+ *  array index as id. Used for click-to-inspect of buildings. */
+export function buildings(): ReadonlyArray<{
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  readonly typeId: string;
+}> {
+  return (settlement?.getBuildings() ?? []).map((b, id) => ({
+    id,
+    x: b.x,
+    y: b.y,
+    typeId: b.typeId,
+  }));
+}
+
+/** One building by array index, or undefined when out of range. */
+export function building(id: number): {
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  readonly typeId: string;
+} | undefined {
+  return buildings().find((b) => b.id === id);
+}
+
+/** The building at world tile `(x, y)`, or undefined when there is none.
+ *  Used for click-to-inspect hit tests. */
+export function buildingAt(x: number, y: number): {
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  readonly typeId: string;
+} | undefined {
+  return buildings().find((b) => b.x === x && b.y === y);
+}
+
+/** The tree at world tile `(x, y)`, or undefined when there is no tree there.
+ *  Used for click-to-inspect of trees. */
+export function treeAt(x: number, y: number): {
+  readonly x: number;
+  readonly y: number;
+  readonly stage: number;
+  readonly stageName: string;
+} | undefined {
+  const e = ecologyState();
+  const w = currentWorld;
+  if (!w) {
+    return undefined;
+  }
+  if (x < 0 || x >= w.width || y < 0 || y >= w.height) {
+    return undefined;
+  }
+  const stage = e.treeStage[y * w.width + x];
+  if (stage === TREE_NONE) {
+    return undefined;
+  }
+  return {
+    x,
+    y,
+    stage,
+    stageName: TREE_STAGE_NAMES[stage] ?? `stage-${stage}`,
+  };
+}
+
+
+/** Tree stage names, indexed by tree stage (0..5). */
+const TREE_STAGE_NAMES: readonly string[] = [
+  'seedling',
+  'sapling',
+  'young',
+  'mature',
+  'old',
+  'ancient',
+];
+
+/** No tree present at a tile (ecology treeStage sentinel). */
+const TREE_NONE = -1;
+
 
 /** Current day's weather and climate snapshot. */
 export function climateSnapshot(): ClimateSnapshot {

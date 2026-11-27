@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { init, tick, getState, villagers, villager, tile, ecologyState, climateSnapshot, chronicle, disasterEvents, yearlyRecords, triggerDisaster, save, load, villagerPosition } from '../src/worker/index.js';
+import { init, tick, getState, villagers, villager, tile, ecologyState, climateSnapshot, chronicle, disasterEvents, yearlyRecords, triggerDisaster, save, load, villagerPosition, animals, animal, buildings, building, buildingAt, treeAt } from '../src/worker/index.js';
 import { Camera } from '../src/renderer/camera.js';
 import { ObserverUI, SPEEDS, OVERLAY_IDS, DEFAULT_SEED, TICKS_PER_YEAR } from '../src/ui/observer.js';
 import { MAX_STEP_TICKS, type SimBindings, type VillagerDetail, type TileDetail } from '../src/ui/types.js';
@@ -16,6 +16,12 @@ function bindings(): SimBindings {
     villager,
     villagerPosition,
     tile,
+    animals,
+    animal,
+    buildings,
+    building,
+    buildingAt,
+    treeAt,
     ecologyState,
     climateSnapshot,
     chronicle,
@@ -69,6 +75,75 @@ describe('Observer UI: inspector', () => {
     expect(['grass', 'dirt', 'water']).toContain(t.terrain);
     expect(typeof t.fertility).toBe('number');
   });
+  it('shows full detail for a selected animal', () => {
+    runYears(42, 1);
+    const ui = new ObserverUI(bindings());
+    const all = animals();
+    const present = all.find((a) => a.count > 0);
+    if (present) {
+      ui.selectAnimal(present.id);
+      const detail = ui.inspector();
+      expect(detail.kind).toBe('animal');
+      const a = detail.detail;
+      expect(a).not.toBeNull();
+      expect((a as { readonly species: string }).species).toBe(present.species);
+      expect((a as { readonly count: number }).count).toBe(present.count);
+    } else {
+      ui.selectAnimal(0);
+      expect(ui.inspector().detail).toBeNull();
+    }
+  });
+
+  it('shows full detail for a selected building', () => {
+    // One month is enough for the council to place a building site.
+    init(42);
+    for (let t = 0; t < 43_201; t++) {
+      tick();
+    }
+    const ui = new ObserverUI(bindings());
+    const all = buildings();
+    const b = all[0];
+    if (b) {
+      ui.selectBuilding(b.id);
+      const detail = ui.inspector();
+      expect(detail.kind).toBe('building');
+      const d = detail.detail;
+      expect(d).not.toBeNull();
+      expect((d as { readonly typeId: string }).typeId).toBe(b.typeId);
+      expect((d as { readonly x: number }).x).toBe(b.x);
+      expect((d as { readonly y: number }).y).toBe(b.y);
+    } else {
+      ui.selectBuilding(0);
+      expect(ui.inspector().detail).toBeNull();
+    }
+  });
+
+  it('shows full detail for a selected tree', () => {
+    runYears(42, 1);
+    const ui = new ObserverUI(bindings());
+    let found = false;
+    for (let y = 0; y < 64 && !found; y++) {
+      for (let x = 0; x < 64 && !found; x++) {
+        const t = treeAt(x, y);
+        if (t) {
+          ui.selectTree(x, y);
+          const detail = ui.inspector();
+          expect(detail.kind).toBe('tree');
+          const d = detail.detail;
+          expect(d).not.toBeNull();
+          expect((d as { readonly x: number }).x).toBe(x);
+          expect((d as { readonly y: number }).y).toBe(y);
+          expect(typeof (d as { readonly stage: number }).stage).toBe('number');
+          found = true;
+        }
+      }
+    }
+    if (!found) {
+      ui.selectTree(0, 0);
+      expect(ui.inspector().detail).toBeNull();
+    }
+  });
+
 
   it('returns none when nothing is selected', () => {
     runYears(42, 1);

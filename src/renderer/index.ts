@@ -20,7 +20,23 @@ if (!app) {
 const WORLD_SEED = 42;
 // One simulation tick (= 1 game minute) per interval. Fast enough that
 // villagers move and stocks change each tick, slow enough to observe.
+/** Species names matching the ecology's per-species animal populations. */
+const ANIMAL_SPECIES: readonly string[] = ['rabbit', 'deer', 'boar', 'wolf'];
+/** Tree stage names, indexed by tree stage (0..5). */
+const TREE_STAGE_NAMES: readonly string[] = [
+  'seedling',
+  'sapling',
+  'young',
+  'mature',
+  'old',
+  'ancient',
+];
+/** No tree present at a tile (ecology treeStage sentinel). */
+const TREE_NONE = -1;
+
+// One simulation tick (= 1 game minute) per interval.
 const TICK_INTERVAL_MS = 300;
+
 
 type SimRenderState = {
   tickCount: number;
@@ -131,16 +147,64 @@ class ClickToInspectSystem implements RendererSystem {
       evt.clientX - rect.left,
       evt.clientY - rect.top,
     );
-    const hit = ctx.entities.find(
+    const villagerHit = ctx.entities.find(
       (e) => e.kind === 'villager' && e.tx === tx && e.ty === ty,
     );
-    if (hit) {
-      this.ui.selectVillager(hit.id);
+    if (villagerHit) {
+      this.ui.selectVillager(villagerHit.id);
       return true; // claim: inspect the villager, do not select the tile
+    }
+    const buildingHit = ctx.entities.find(
+      (e) => e.kind === 'building' && e.tx === tx && e.ty === ty,
+    );
+    if (buildingHit) {
+      this.ui.selectBuilding(buildingHit.id);
+      return true; // claim: inspect the building, do not select the tile
     }
     return false; // let the input system select / follow the tile
   }
 }
+
+/** Click-to-inspect for trees: a click on a tree tile selects the tree.
+ *  Trees are not entities, so the hit test reads forest density from the
+ *  world tile. Kept separate from ClickToInspectSystem because it needs the
+ *  world, not ctx.entities. */
+class ClickToInspectTreeSystem implements RendererSystem {
+  readonly name = 'click-to-inspect-tree';
+  private readonly ui: ObserverUI;
+  private downX = 0;
+  private downY = 0;
+
+  constructor(ui: ObserverUI) {
+    this.ui = ui;
+  }
+
+  onInput(ctx: RendererContext, evt: PointerEvent): boolean {
+    if (evt.type === 'pointerdown') {
+      this.downX = evt.clientX;
+      this.downY = evt.clientY;
+      return false;
+    }
+    if (evt.type !== 'pointerup') return false;
+    const dx = evt.clientX - this.downX;
+    const dy = evt.clientY - this.downY;
+    if (dx * dx + dy * dy > 16) return false;
+    const canvas = ctx.app.canvas;
+    if (!canvas) return false;
+    const rect = canvas.getBoundingClientRect();
+    const { tx, ty } = ctx.camera.toWorld(
+      evt.clientX - rect.left,
+      evt.clientY - rect.top,
+    );
+    const tile = ctx.world.getTile(tx, ty);
+    if (tile && tile.forestDensity > 0.3) {
+      this.ui.selectTree(tx, ty);
+      return true;
+    }
+    return false;
+  }
+}
+
 
 function buildEntities(state: SimRenderState, season: string): PlaceEntity[] {
   const entities: PlaceEntity[] = [];
@@ -262,6 +326,42 @@ export async function bootstrap(): Promise<void> {
       const v = latest?.villagers.find((x) => x.id === id);
       return v ? { x: v.x, y: v.y } : null;
     },
+    animals: () => {
+      if (!ecologyCache) {
+        throw new Error('observer: ecology state not available yet; wait for init');
+      }
+      return ecologyCache.animalPop.map((count, id) => ({
+        id,
+        species: ANIMAL_SPECIES[id] ?? `species-${id}`,
+        count,
+      }));
+    },
+    animal: (id) => {
+      if (!ecologyCache) {
+        throw new Error('observer: ecology state not available yet; wait for init');
+      }
+      return ecologyCache.animalPop.map((count, i) => ({
+        id: i,
+        species: ANIMAL_SPECIES[i] ?? `species-${i}`,
+        count,
+      })).find((a) => a.id === id);
+    },
+    buildings: () => latest?.buildings.map((b, id) => ({ id, x: b.x, y: b.y, typeId: b.typeId })) ?? [],
+    building: (id) => latest?.buildings.map((b, i) => ({ id: i, x: b.x, y: b.y, typeId: b.typeId })).find((b) => b.id === id),
+    buildingAt: (x, y) => latest?.buildings.map((b, id) => ({ id, x: b.x, y: b.y, typeId: b.typeId })).find((b) => b.x === x && b.y === y),
+    treeAt: (x, y) => {
+      if (!ecologyCache || !worldCache) {
+        throw new Error('observer: ecology/world state not available yet; wait for init');
+      }
+      if (x < 0 || x >= worldCache.width || y < 0 || y >= worldCache.height) {
+        return undefined;
+      }
+      const stage = ecologyCache.treeStage[y * worldCache.width + x];
+      if (stage === TREE_NONE) {
+        return undefined;
+      }
+      return { x, y, stage, stageName: TREE_STAGE_NAMES[stage] ?? `stage-${stage}` };
+    },
     tile: (x, y) => getWorld().getTile(x, y),
     ecologyState: () => {
       if (!ecologyCache) {
@@ -312,6 +412,8 @@ export async function bootstrap(): Promise<void> {
   const ui = new ObserverUI(bindings);
   ui.mount(document.body);
   renderer.registerSystem(new ClickToInspectSystem(ui));
+  renderer.registerSystem(new ClickToInspectTreeSystem(ui));
+
 
   let worker: Worker | null = null;
   let ticking = false;

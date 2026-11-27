@@ -20,6 +20,8 @@ import { Camera } from '../renderer/camera.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import type { DisasterEvent } from '../worker/index.js';
 import type {
+  AnimalDetail,
+  BuildingDetail,
   ChronicleViewEntry,
   InspectorResult,
   OverlayId,
@@ -27,6 +29,7 @@ import type {
   SimBindings,
   Speed,
   TileDetail,
+  TreeDetail,
   VillagerDetail,
 } from './types.js';
 import {
@@ -36,7 +39,10 @@ import {
   SPEEDS,
   TICKS_PER_YEAR,
   inspectorRegistry,
+  SELECTION_ANIMAL,
+  SELECTION_BUILDING,
   SELECTION_TILE,
+  SELECTION_TREE,
   SELECTION_VILLAGER,
 } from './types.js';
 
@@ -73,6 +79,9 @@ export interface ObserverContext {
   selectVillager(id: number): void;
   selectTile(x: number, y: number): void;
   selectNone(): void;
+  selectAnimal(id: number): void;
+  selectBuilding(id: number): void;
+  selectTree(x: number, y: number): void;
   setSpeed(level: Speed): void;
   setChronicleFilter(filter: 'all' | 'council' | 'disaster'): void;
   toggleOverlay(id: OverlayId): void;
@@ -167,7 +176,31 @@ function renderInspectorDetail(ctx: ObserverContext): void {
       return;
     }
   }
-  detail.innerHTML = '<p>Select a villager or tile to inspect.</p>';
+  if (result.kind === SELECTION_ANIMAL) {
+    const a = result.detail as AnimalDetail | null;
+    if (a) {
+      detail.innerHTML = `<p><b>Animal (${a.species})</b> — count ${a.count}</p>`;
+      return;
+    }
+  }
+  if (result.kind === SELECTION_BUILDING) {
+    const b = result.detail as BuildingDetail | null;
+    if (b) {
+      detail.innerHTML = [
+        `<p><b>Building (${b.typeId})</b></p>`,
+        `<p><b>Position:</b> (${b.x}, ${b.y})</p>`,
+      ].join('');
+      return;
+    }
+  }
+  if (result.kind === SELECTION_TREE) {
+    const t = result.detail as TreeDetail | null;
+    if (t) {
+      detail.innerHTML = `<p><b>Tree</b> — ${t.stageName} (stage ${t.stage}) at (${t.x}, ${t.y})</p>`;
+      return;
+    }
+  }
+  detail.innerHTML = '<p>Select a villager, animal, building, tree or tile to inspect.</p>';
 }
 
 /** Merged council decisions + debug disaster events, newest last, filtered. */
@@ -447,6 +480,9 @@ export class ObserverUI {
       selectVillager: (id) => this.selectVillager(id),
       selectTile: (x, y) => this.selectTile(x, y),
       selectNone: () => this.selectNone(),
+      selectAnimal: (id) => this.selectAnimal(id),
+      selectBuilding: (id) => this.selectBuilding(id),
+      selectTree: (x, y) => this.selectTree(x, y),
       setSpeed: (level) => this.setSpeed(level),
       setChronicleFilter: (filter) => this.setChronicleFilter(filter),
       toggleOverlay: (id) => this.toggleOverlay(id),
@@ -492,6 +528,21 @@ export class ObserverUI {
     this.selection = { kind: 'none', id: null, x: null, y: null };
     this.renderAll();
   }
+  selectAnimal(id: number): void {
+    this.selection = { kind: 'animal', id, x: null, y: null };
+    this.renderAll();
+  }
+
+  selectBuilding(id: number): void {
+    this.selection = { kind: 'building', id, x: null, y: null };
+    this.renderAll();
+  }
+
+  selectTree(x: number, y: number): void {
+    this.selection = { kind: 'tree', id: null, x, y };
+    this.renderAll();
+  }
+
 
   getSelected(): Selection {
     return this.selection;

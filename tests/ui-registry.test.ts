@@ -26,12 +26,20 @@ function bindings(): SimBindings {
     },
     villagers: () => [],
     villager: () => undefined,
+    villagerPosition: () => null,
     tile: () => undefined,
+    animals: () => [],
+    animal: () => undefined,
+    buildings: () => [],
+    building: () => undefined,
+    buildingAt: () => undefined,
+    treeAt: () => undefined,
     ecologyState: () => ({} as never),
     climateSnapshot: () => ({} as never),
     chronicle: () => [],
     disasterEvents: () => [],
     yearlyRecords: () => [],
+    getDeathsByCause: () => ({ starvation: 0, cold: 0, other: 0 }),
     triggerDisaster: () => ({
       type: 'fire',
       tick: 0,
@@ -165,32 +173,31 @@ describe('Inspector registry (types.ts)', () => {
   it('unknown kind returns null detail without throwing', () => {
     const result = inspectorRegistry.buildDetail({
       sim: inspectorBindings(),
-      selection: { kind: 'animal', id: 7, x: null, y: null },
+      selection: { kind: 'nonexistent-kind', id: 7, x: null, y: null },
     });
-    expect(result.kind).toBe('animal');
+    expect(result.kind).toBe('nonexistent-kind');
     expect(result.detail).toBeNull();
   });
 
   it('a new kind can be registered without editing types.ts', () => {
     const handler: InspectorHandler = {
-      kind: 'animal',
+      kind: 'custom-animal',
       build(_ctx): { species: string; age: number } | null {
         if (_ctx.selection.id === null) return null;
         return { species: 'deer', age: 3 };
       },
     };
     inspectorRegistry.registerHandler(handler);
-    expect(inspectorRegistry.findHandler('animal')).toBe(handler);
+    expect(inspectorRegistry.findHandler('custom-animal')).toBe(handler);
 
     const animalResult = inspectorRegistry.buildDetail({
       sim: inspectorBindings(),
-      selection: { kind: 'animal', id: 42, x: null, y: null },
+      selection: { kind: 'custom-animal', id: 42, x: null, y: null },
     });
-    expect(animalResult.kind).toBe('animal');
+    expect(animalResult.kind).toBe('custom-animal');
     const animalDetail = animalResult.detail as { species: string };
     expect(animalDetail.species).toBe('deer');
   });
-
   it('rejects null, undefined, and non-object inspector handlers', () => {
     expect(() => inspectorRegistry.registerHandler(null as never)).toThrow();
     expect(() => inspectorRegistry.registerHandler(undefined as never)).toThrow();
