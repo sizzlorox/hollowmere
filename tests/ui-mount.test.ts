@@ -4,6 +4,7 @@ import { Camera } from '../src/renderer/camera.js';
 import { ObserverUI, SPEEDS, OVERLAY_IDS } from '../src/ui/observer.js';
 import { TICKS_PER_YEAR, type SimBindings } from '../src/ui/types.js';
 import type { VillagerRecord } from '../src/sim/genealogy.js';
+import type { ChronicleEntry } from '../src/sim/council.js';
 
 // ---- minimal DOM shim (vitest runs in Node, no real document) ------------
 
@@ -455,5 +456,49 @@ describe('Observer UI: mount and shell regions', () => {
     expect(ui.overlayActive(id)).toBe(true);
     ui.toggleOverlay(id);
     expect(ui.overlayActive(id)).toBe(false);
+  });
+  it('lists council chronicle decisions each with a reason', () => {
+    const entries: ChronicleEntry[] = [
+      {
+        decision: 'Council orders woodcutter: firewood forecast shortfall',
+        type: 'project',
+        reasons: [
+          'firewood stock 40 kg; consumption 10 kg/month',
+          'costs 5 budget; 1-month build',
+        ],
+        tick: 100,
+        year: 0,
+        month: 2,
+        projectId: 'woodcutter',
+      },
+      {
+        decision: 'Defer expand-farming: planning budget exhausted this month',
+        type: 'deferral',
+        reasons: [
+          'problem severity 3 cannot be funded this month (budget 10)',
+          'grain shortfall 200 kg over the 6-month forecast',
+        ],
+        tick: 100,
+        year: 0,
+        month: 2,
+      },
+    ];
+    const ui = new ObserverUI({
+      ...bindings(),
+      chronicle: () => entries,
+    });
+    ui.mount(host as unknown as HTMLElement);
+    const list = dom.getElementById('observer-chronicle-list')!;
+    expect(list).not.toBeNull();
+    expect(list.textContent).toContain('Council orders woodcutter');
+    expect(list.textContent).toContain('Defer expand-farming');
+    for (const reason of [
+      'firewood stock 40 kg; consumption 10 kg/month',
+      'costs 5 budget; 1-month build',
+      'problem severity 3 cannot be funded this month (budget 10)',
+      'grain shortfall 200 kg over the 6-month forecast',
+    ]) {
+      expect(list.textContent).toContain(reason);
+    }
   });
 });

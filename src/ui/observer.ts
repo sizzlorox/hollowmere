@@ -312,10 +312,42 @@ export class ObserverUI {
       '<div class="observer-panel">',
       '<h2>Chronicle</h2>',
       '<div class="observer-section" id="observer-chronicle-list">',
-      '<p>No events yet.</p>',
+      this.renderChronicleList(),
       '</div>',
       '</div>',
     ].join('');
+  }
+
+  /** HTML for the current chronicle entries, newest first. Each decision is
+   *  shown with its reason(s); an empty chronicle shows a placeholder. */
+  private renderChronicleList(): string {
+    const entries = this.chronicleEntries();
+    if (entries.length === 0) {
+      return '<p>No events yet.</p>';
+    }
+    return entries.map((e) => this.renderChronicleEntry(e)).join('');
+  }
+
+  private renderChronicleEntry(e: ChronicleViewEntry): string {
+    const reasons = e.reasons
+      .map((r) => `<div class="chronicle-reason">${this.escapeHtml(r)}</div>`)
+      .join('');
+    return [
+      '<div class="chronicle-entry">',
+      `<div class="chronicle-decision">${this.escapeHtml(e.decision)}</div>`,
+      reasons,
+      '</div>',
+    ].join('');
+  }
+
+  /** Re-render the chronicle list from the current sim chronicle entries.
+   *  The browser layer calls this after each tick so new council decisions
+   *  stream into the chronicle view. Watch-only: no sim mutation here. */
+  renderChronicle(): void {
+    if (typeof document === 'undefined') return;
+    const list = document.getElementById('observer-chronicle-list');
+    if (!list) return;
+    list.innerHTML = this.renderChronicleList();
   }
 
   private renderOverlaysShell(): string {
