@@ -602,6 +602,9 @@ export function getState(): WorldState & { world: { seed: number; width: number;
       direction: number;
     }>;
     buildings: Array<{ x: number; y: number; typeId: string; stage: string }>;
+    /** Species-level animal herds from the ecology (aggregate counts; no
+     *  per-animal positions). `id` is the species index. */
+    animals: ReadonlyArray<{ id: number; species: string; count: number }>;
   }
 
   /** Current renderable snapshot of the live simulation, for the renderer to
@@ -609,7 +612,7 @@ export function getState(): WorldState & { world: { seed: number; width: number;
    *  until init() has been called. */
   export function renderState(): SimRenderState {
     if (!settlement) {
-      return { tickCount: 0, season: 0, year: 0, month: 0, dayOfMonth: 0, timeOfDay: 0, population: 0, food: 0, villagers: [], buildings: [] };
+      return { tickCount: 0, season: 0, year: 0, month: 0, dayOfMonth: 0, timeOfDay: 0, population: 0, food: 0, villagers: [], buildings: [], animals: [] };
     }
     const state = settlement.getState();
     const villagers = settlement.getVillagers();
@@ -634,6 +637,8 @@ export function getState(): WorldState & { world: { seed: number; width: number;
       typeId: b.typeId,
       stage: 'active',
     }));
+    const herds = ecology ? animals() : [];
+
     return {
       tickCount: state.tickCount,
       season: state.season,
@@ -645,6 +650,7 @@ export function getState(): WorldState & { world: { seed: number; width: number;
       food: state.food,
       villagers: vList,
       buildings,
+      animals: herds,
     };
   }
 
