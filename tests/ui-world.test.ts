@@ -3,6 +3,7 @@ import { ObserverUI } from '../src/ui/observer.js';
 import { Camera } from '../src/renderer/camera.js';
 import type { ClimateSnapshot, EcologyState, SimBindings, World } from '../src/ui/types.js';
 import { disasterEvents } from '../src/worker/index.js';
+import type { DisasterType } from '../src/sim/disasters.js';
 
 function fakeBindings(): { sim: SimBindings; calls: CallLog } {
   const initCalls: number[] = [];
@@ -51,9 +52,9 @@ function fakeBindings(): { sim: SimBindings; calls: CallLog } {
       fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0,
       blight: 0, livestock: 0, accident: 0, other: 0,
     }),
-    triggerDisaster: () => {
-      disasterCalls.push('fire');
-      return { type: 'fire', tick: 0, description: 'Fire', foodLost: 10, populationLost: 0 };
+    triggerDisaster: (type: DisasterType) => {
+      disasterCalls.push(type);
+      return { type, tick: 0, description: `Triggered ${type}`, foodLost: 0, populationLost: 0 };
     },
     save: async () => {
       saveCalls += 1;
@@ -107,11 +108,19 @@ describe('Observer UI: new world, save/load, debug disaster menu', () => {
     expect(calls.loadCalls).toEqual([payload]);
   });
 
-  it('debugTriggerFire delegates to sim.triggerDisaster("fire")', () => {
+  it('debugTriggerDisaster delegates to sim.triggerDisaster("fire")', () => {
     const { sim, calls } = fakeBindings();
     const ui = new ObserverUI(sim);
-    const event = ui.debugTriggerFire();
+    const event = ui.debugTriggerDisaster('fire');
     expect(calls.disasterCalls).toEqual(['fire']);
     expect(event.type).toBe('fire');
+  });
+
+  it('debugTriggerDisaster delegates to sim.triggerDisaster("storm")', () => {
+    const { sim, calls } = fakeBindings();
+    const ui = new ObserverUI(sim);
+    const event = ui.debugTriggerDisaster('storm');
+    expect(calls.disasterCalls).toEqual(['storm']);
+    expect(event.type).toBe('storm');
   });
 });

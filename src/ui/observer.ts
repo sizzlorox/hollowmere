@@ -19,6 +19,7 @@
 import { Camera } from '../renderer/camera.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import type { DisasterEvent } from '../worker/index.js';
+import type { DisasterType } from '../sim/disasters.js';
 import type {
   AnimalDetail,
   BuildingDetail,
@@ -99,7 +100,7 @@ export interface ObserverContext {
   allOverlayIds(): readonly OverlayId[];
   getFocusTick(): number | null;
   cameraState(): { x: number; y: number; zoom: number } | null;
-  debugTriggerFire(): DisasterEvent;
+  debugTriggerDisaster(type: DisasterType): DisasterEvent;
   saveWorld(): Promise<Uint8Array>;
   loadWorld(bytes: Uint8Array | ArrayBuffer): Promise<void>;
 }
@@ -291,9 +292,25 @@ function renderOverlaysShell(ctx: ObserverContext): string {
   ].join('');
 }
 
+/** Every disaster type the debug menu can trigger, in menu order. */
+const DISASTER_TYPES: readonly DisasterType[] = [
+  'fire',
+  'disease',
+  'famine',
+  'cold',
+  'storm',
+  'flood',
+  'wolf',
+  'blight',
+  'livestock',
+  'accident',
+];
 function renderControlsShell(ctx: ObserverContext): string {
   const speeds = SPEEDS.map(
     (s) => `<button type="button" data-speed="${s}" aria-pressed="${ctx.getSpeed() === s}">${s}×</button>`,
+  ).join('');
+  const types = DISASTER_TYPES.map(
+    (t) => `<option value="${t}">${t}</option>`,
   ).join('');
   return [
     '<div class="observer-panel">',
@@ -306,7 +323,10 @@ function renderControlsShell(ctx: ObserverContext): string {
     '<button type="button" data-action="save">Save</button>',
     '<input type="file" id="observer-load-file" accept=".save" style="display:none" />',
     '<button type="button" data-action="load">Load</button>',
-    '<button type="button" data-action="disaster">Trigger fire (debug)</button>',
+    '<select id="observer-disaster-type">',
+    types,
+    '</select>',
+    '<button type="button" data-action="disaster">Trigger disaster (debug)</button>',
     '</div>',
     '</div>',
   ].join('');
@@ -371,7 +391,11 @@ function wireControlClicks(ctx: ObserverContext): void {
       return;
     }
     if (action === 'disaster') {
-      ctx.debugTriggerFire();
+      const select = document.getElementById(
+        'observer-disaster-type',
+      ) as HTMLSelectElement | null;
+      const type = (select?.value as DisasterType) ?? 'fire';
+      ctx.debugTriggerDisaster(type);
       ctx.renderRegion('controls', renderControlsShell(ctx));
       return;
     }
@@ -500,7 +524,7 @@ export class ObserverUI {
       allOverlayIds: () => this.allOverlayIds(),
       getFocusTick: () => this.focusTick,
       cameraState: () => this.cameraState(),
-      debugTriggerFire: () => this.debugTriggerFire(),
+      debugTriggerDisaster: (type: DisasterType) => this.debugTriggerDisaster(type),
       saveWorld: () => this.saveWorld(),
       loadWorld: (bytes) => this.loadWorld(bytes),
     };
@@ -686,9 +710,9 @@ export class ObserverUI {
 
   // ---- debug menu ---------------------------------------------------------
 
-  /** God power: spawn a fire. Observer debug menu only. */
-  debugTriggerFire(): DisasterEvent {
-    return this.sim.triggerDisaster('fire');
+  /** God power: spawn a disaster of the given type. Observer debug menu only. */
+  debugTriggerDisaster(type: DisasterType): DisasterEvent {
+    return this.sim.triggerDisaster(type);
   }
 
   // ---- DOM mounting -------------------------------------------------------
