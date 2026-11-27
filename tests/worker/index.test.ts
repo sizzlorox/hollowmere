@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { init, tick, renderState, state } from '../../src/worker/index.js';
+import { init, tick, renderState, state, hitVillager } from '../../src/worker/index.js';
 
 describe('worker init/tick: re-init edge case and invalid input', () => {
   it('resets the tick counter on re-initialization', () => {
@@ -76,4 +76,20 @@ describe('worker renderState: renderer feed contract', () => {
       expect(typeof v.y).toBe('number');
     }
   });
+
+describe('worker hitVillager: click-to-inspect hit results', () => {
+  it('finds the villager at a tile and misses elsewhere', () => {
+    init(42);
+    const s = renderState();
+    expect(s.population).toBeGreaterThan(0);
+    const v = s.villagers[0];
+    const found = hitVillager(v.x, v.y);
+    expect(found).toBeDefined();
+    const hit = s.villagers.find((x) => x.id === found);
+    expect(hit).not.toBeUndefined();
+    expect(hit!.x).toBe(v.x);
+    expect(hit!.y).toBe(v.y);
+    expect(hitVillager(v.x + 999, v.y + 999)).toBeUndefined();
+  });
+});
 });

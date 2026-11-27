@@ -3,6 +3,7 @@ import { getState, villagers, villager, tile, triggerDisaster, save, load } from
 import { Camera } from '../src/renderer/camera.js';
 import { ObserverUI, SPEEDS, OVERLAY_IDS } from '../src/ui/observer.js';
 import { TICKS_PER_YEAR, type SimBindings } from '../src/ui/types.js';
+import type { VillagerRecord } from '../src/sim/genealogy.js';
 
 // ---- minimal DOM shim (vitest runs in Node, no real document) ------------
 
@@ -356,6 +357,34 @@ describe('Observer UI: mount and shell regions', () => {
     expect(detail!.textContent).toContain(
       'Select a villager or tile to inspect.',
     );
+  });
+
+  it('populates the inspector detail when a villager is selected', () => {
+    const v: VillagerRecord = {
+      id: 3,
+      name: 'Alda',
+      sex: 'female',
+      ageDays: 360 * 20,
+      mother: null,
+      father: null,
+      spouse: null,
+      children: [],
+      dead: false,
+      causeOfDeath: null,
+      ageAtDeath: null,
+      bornTick: 0,
+    };
+    const ui = new ObserverUI({
+      ...bindings(),
+      villagers: () => [v],
+      villager: (id) => (id === v.id ? v : undefined),
+    });
+    ui.mount(host as unknown as HTMLElement);
+    ui.selectVillager(v.id);
+    const detail = dom.getElementById('observer-inspector-detail');
+    expect(detail).not.toBeNull();
+    expect(detail!.textContent).toContain('Alda');
+    expect(detail!.textContent).toContain('20 years');
   });
 
   it('renders one overlay button per overlay id', () => {

@@ -327,6 +327,13 @@ export function villager(id: number): VillagerRecord | undefined {
   return villagers().find((v) => v.id === id);
 }
 
+/** Find the villager at world tile `(x, y)`, if any, using the worker's
+ *  current villager positions. Used for click-to-inspect hit tests.
+ */
+export function hitVillager(x: number, y: number): number | undefined {
+  return renderState().villagers.find((v) => v.x === x && v.y === y)?.id;
+}
+
 /** The tile at world coordinates, or undefined when out of bounds. */
 export function tile(x: number, y: number): Tile | undefined {
   if (!currentWorld) {
