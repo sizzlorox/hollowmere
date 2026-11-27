@@ -19,7 +19,6 @@
 import { Camera } from '../renderer/camera.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import type { DisasterEvent } from '../worker/index.js';
-import type { Tile } from '../sim/worldgen.js';
 import type {
   ChronicleViewEntry,
   InspectorResult,
@@ -30,7 +29,16 @@ import type {
   TileDetail,
   VillagerDetail,
 } from './types.js';
-import { DEFAULT_SEED, MAX_STEP_TICKS, OVERLAY_IDS, SPEEDS, TICKS_PER_YEAR } from './types.js';
+import {
+  DEFAULT_SEED,
+  MAX_STEP_TICKS,
+  OVERLAY_IDS,
+  SPEEDS,
+  TICKS_PER_YEAR,
+  inspectorRegistry,
+  SELECTION_TILE,
+  SELECTION_VILLAGER,
+} from './types.js';
 
 /** Shell regions rendered into the index.html containers. */
 export type RegionId = 'inspector' | 'chronicle' | 'overlays' | 'controls';
@@ -127,110 +135,34 @@ function escapeHtml(text: string): string {
   );
 }
 
-/** All villagers (genealogy records) for the entity picker. */
-function buildInspectorResult(ctx: ObserverContext): InspectorResult {
-  const { selection, sim } = ctx;
-  if (selection.kind === 'villager' && selection.id !== null) {
-    const v = sim.villager(selection.id);
-    if (v) {
-      return { kind: 'villager', villager: buildVillagerDetail(v, sim), tile: null };
-    }
-    return { kind: 'villager', villager: null, tile: null };
-  }
-  if (selection.kind === 'tile' && selection.x !== null && selection.y !== null) {
-    const t = sim.tile(selection.x, selection.y);
-    if (t) {
-      return { kind: 'tile', villager: null, tile: buildTileDetail(t) };
-    }
-    return { kind: 'tile', villager: null, tile: null };
-  }
-  return { kind: 'none', villager: null, tile: null };
-}
-
 function renderInspectorDetail(ctx: ObserverContext): void {
   if (typeof document === 'undefined') return;
   const detail = document.getElementById('observer-inspector-detail');
   if (!detail) return;
-  const result = buildInspectorResult(ctx);
-  if (result.kind === 'villager' && result.villager) {
-    const v = result.villager;
-    detail.innerHTML = [
-      `<h3>${escapeHtml(v.name)}</h3>`,
-      `<p><b>Age:</b> ${v.ageYears} years (${v.ageDays} days)${v.dead ? ' — deceased' : ''}</p>`,
-      `<p><b>Mother:</b> ${v.familyTree.mother?.name ?? '—'}</p>`,
-      `<p><b>Father:</b> ${v.familyTree.father?.name ?? '—'}</p>`,
-      `<p><b>Spouse:</b> ${v.familyTree.spouse?.name ?? '—'}</p>`,
-      `<p><b>Children:</b> ${v.familyTree.children.map((c) => escapeHtml(c.name)).join(', ') || '—'}</p>`,
-      `<p><b>Life:</b> ${v.lifeHistory.map((e) => `${e.tick}: ${e.event}`).join('; ') || '—'}</p>`,
-    ].join('');
-  } else if (result.kind === 'tile' && result.tile) {
-    const t = result.tile;
-    detail.innerHTML = `<p><b>Tile (${t.x}, ${t.y})</b> — ${t.terrain}, fertility ${t.fertility}, moisture ${t.moisture}</p>`;
-  } else {
-    detail.innerHTML = '<p>Select a villager or tile to inspect.</p>';
+  const result = inspectorRegistry.buildDetail(ctx);
+  if (result.kind === SELECTION_VILLAGER) {
+    const v = result.detail as VillagerDetail | null;
+    if (v) {
+      detail.innerHTML = [
+        `<h3>${escapeHtml(v.name)}</h3>`,
+        `<p><b>Age:</b> ${v.ageYears} years (${v.ageDays} days)${v.dead ? ' — deceased' : ''}</p>`,
+        `<p><b>Mother:</b> ${v.familyTree.mother?.name ?? '—'}</p>`,
+        `<p><b>Father:</b> ${v.familyTree.father?.name ?? '—'}</p>`,
+        `<p><b>Spouse:</b> ${v.familyTree.spouse?.name ?? '—'}</p>`,
+        `<p><b>Children:</b> ${v.familyTree.children.map((c) => escapeHtml(c.name)).join(', ') || '—'}</p>`,
+        `<p><b>Life:</b> ${v.lifeHistory.map((e) => `${e.tick}: ${e.event}`).join('; ') || '—'}</p>`,
+      ].join('');
+      return;
+    }
   }
-}
-
-function buildVillagerDetail(v: VillagerRecord, sim: SimBindings): VillagerDetail {
-  const all = sim.villagers();
-  const byId = new Map<number, VillagerRecord>();
-  for (const x of all) {
-    byId.set(x.id, x);
+  if (result.kind === SELECTION_TILE) {
+    const t = result.detail as TileDetail | null;
+    if (t) {
+      detail.innerHTML = `<p><b>Tile (${t.x}, ${t.y})</b> — ${t.terrain}, fertility ${t.fertility}, moisture ${t.moisture}</p>`;
+      return;
+    }
   }
-  const mother = v.mother !== null ? (byId.get(v.mother) ?? null) : null;
-  const father = v.father !== null ? (byId.get(v.father) ?? null) : null;
-  const spouse = v.spouse !== null ? (byId.get(v.spouse) ?? null) : null;
-  const children = v.children.map((id) => byId.get(id)!).filter(Boolean);
-
-  const ageYears = v.ageDays / 360;
-  const lifeHistory: { readonly tick: number; readonly event: string }[] = [
-    { tick: v.bornTick, event: 'Born' },
-  ];
-  if (v.dead) {
-    lifeHistory.push({
-      tick: v.bornTick + Math.floor(v.ageDays),
-      event: `Died (${v.causeOfDeath ?? 'unknown'})`,
-    });
-  }
-
-  return {
-    id: v.id,
-    name: v.name,
-    sex: v.sex,
-    ageYears,
-    ageDays: v.ageDays,
-    dead: v.dead,
-    causeOfDeath: v.causeOfDeath ?? null,
-    ageAtDeath: v.ageAtDeath,
-    bornTick: v.bornTick,
-    mother: v.mother,
-    father: v.father,
-    spouse: v.spouse,
-    children: [...v.children],
-    familyTree: { mother, father, spouse, children },
-    lifeHistory,
-    needs: null,
-    currentGoal: null,
-    currentPlan: null,
-  };
-}
-
-function buildTileDetail(t: Tile): TileDetail {
-  return {
-    x: t.x,
-    y: t.y,
-    elevation: t.elevation,
-    terrain: t.terrain,
-    river: t.river,
-    lake: t.lake,
-    fertility: t.fertility,
-    moisture: t.moisture,
-    forestDensity: t.forestDensity,
-    forestAge: t.forestAge,
-    deposit: t.deposit,
-    meadow: t.meadow,
-    wildFood: t.wildFood,
-  };
+  detail.innerHTML = '<p>Select a villager or tile to inspect.</p>';
 }
 
 /** Merged council decisions + debug disaster events, newest last, filtered. */
@@ -569,7 +501,7 @@ export class ObserverUI {
 
   /** Detail panel for the currently selected entity. */
   inspector(): InspectorResult {
-    return buildInspectorResult(this.ctx());
+    return inspectorRegistry.buildDetail(this.ctx());
   }
 
   /** (Re-)render the inspector detail panel for the current selection. */
