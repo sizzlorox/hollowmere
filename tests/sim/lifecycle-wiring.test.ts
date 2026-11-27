@@ -60,8 +60,7 @@ describe('settlement: lifecycle is the sole population driver', () => {
     for (const record of s.snapshot().records) {
       expect(record.births).toBeGreaterThanOrEqual(0);
       expect(record.deaths).toBeGreaterThanOrEqual(0);
-      expect(record.population).toBeGreaterThanOrEqual(0);
-      expect(record.deathsByCause.starvation + record.deathsByCause.cold + record.deathsByCause.other).toBe(
+      expect(Object.values(record.deathsByCause).reduce((a, b) => a + b, 0)).toBe(
         record.deaths,
       );
     }

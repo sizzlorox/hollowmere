@@ -239,7 +239,7 @@ describe('settlement.setState: invalid restored state (edge cases & invalid inpu
     // RangeError (the documented validation contract), never a raw Error, and
     // the settlement must stay unmodified because every read happens before
     // any mutation.
-    const records: WorldState['records'] = [{ year: 1, population: 0, births: 0, deaths: 0, food: 0, deathsByCause: { starvation: 0, cold: 0, other: 0 } }];
+    const records: WorldState['records'] = [{ year: 1, population: 0, births: 0, deaths: 0, food: 0, deathsByCause: { starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 0 } }];
     Object.defineProperty(records, '0', {
       enumerable: true,
       get() {
@@ -285,12 +285,12 @@ describe('settlement.setState: invalid restored state (edge cases & invalid inpu
         births: 3,
         deaths: 5,
         food: 100,
-        deathsByCause: { starvation: 0, cold: 2, other: 3 },
+        deathsByCause: { starvation: 0, cold: 2, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 3 },
       },
     ];
     expect(() => settlement.setState(base)).not.toThrow();
     const restored = settlement.getState().records[0];
-    expect(restored.deathsByCause).toEqual({ starvation: 0, cold: 2, other: 3 });
+    expect(restored.deathsByCause).toEqual({ starvation: 0, cold: 2, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 3 });
   });
 });
 });

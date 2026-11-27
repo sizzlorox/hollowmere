@@ -12,17 +12,14 @@
  */
 import { TICKS_PER_DAY, DAYS_PER_MONTH, TICKS_PER_YEAR } from './config.js';
 import { Settlement } from './settlement.js';
-import { Council } from './council.js';
+import type { DeathCause } from './needs.js';
 import type { DisasterType } from './disasters.js';
+import { Council } from './council.js';
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export interface DeathCauseTally {
-  starvation: number;
-  cold: number;
-  other: number;
-}
+export type DeathCauseTally = Record<DeathCause, number>;
 
 export interface PerSeedResult {
   seed: number;
@@ -48,7 +45,7 @@ export interface PerSeedResult {
     births: number;
     deaths: number;
     food: number;
-    deathsByCause: { starvation: number; cold: number; other: number };
+    deathsByCause: DeathCauseTally;
   }>;
 }
 
@@ -76,7 +73,26 @@ export interface BalanceReport {
   recoveredSeeds: number[];
 }
 
-const emptyTally = (): DeathCauseTally => ({ starvation: 0, cold: 0, other: 0 });
+const emptyTally = (): DeathCauseTally => {
+  return {
+    starvation: 0,
+    cold: 0,
+    thirst: 0,
+    health: 0,
+    oldAge: 0,
+    infant: 0,
+    fire: 0,
+    disease: 0,
+    famine: 0,
+    storm: 0,
+    flood: 0,
+    wolf: 0,
+    blight: 0,
+    livestock: 0,
+    accident: 0,
+    other: 0,
+  };
+};
 
 /** Run the settlement (with its council) for every seed and aggregate a deterministic report. */
 export function runBalance(options: {
@@ -195,9 +211,9 @@ export function runBalance(options: {
     for (const type of Object.keys(disasters) as DisasterType[]) {
       disasterCensus[type] += disasters[type];
     }
-    causesOfDeath.starvation += causes.starvation;
-    causesOfDeath.cold += causes.cold;
-    causesOfDeath.other += causes.other;
+    for (const cause of Object.keys(causes) as DeathCause[]) {
+      causesOfDeath[cause] += causes[cause];
+    }
     totalCouncilDecisions += councilDecisions;
     totalChronicleEntries += chronicle.length;
 
@@ -289,8 +305,9 @@ async function main(): Promise<void> {
       `(audit: ${(report.totalChronicleEntries / Math.max(1, report.totalCouncilDecisions) * 100).toFixed(1)}% logged)`,
   );
   console.log(
-    `causes of death (all seeds): starvation=${report.causesOfDeath.starvation} ` +
-      `cold=${report.causesOfDeath.cold} other=${report.causesOfDeath.other}`,
+    `causes of death (all seeds): ${Object.entries(report.causesOfDeath)
+      .map(([cause, n]) => `${cause}=${n}`)
+      .join(', ')}`,
   );
   console.log(
     `disaster census (all seeds): ${Object.entries(report.disasterCensus)
@@ -299,15 +316,31 @@ async function main(): Promise<void> {
       `collapsed=${report.collapsedSeeds.length} recovered=${report.recoveredSeeds.length}`,
   );
 
-  console.log(
-    'seed,population,reached40,survived,starvation,cold,other,food,farms,houses,councilDecisions',
-  );
+  const causeHeader = [
+    'starvation',
+    'cold',
+    'thirst',
+    'health',
+    'oldAge',
+    'infant',
+    'fire',
+    'disease',
+    'famine',
+    'storm',
+    'flood',
+    'wolf',
+    'blight',
+    'livestock',
+    'accident',
+    'other',
+  ].join(',');
+  console.log(`seed,population,reached40,survived,${causeHeader},food,farms,houses,councilDecisions`);
   for (const entry of report.perSeed) {
     console.log(
       `${entry.seed},${entry.population},${entry.reached40 ? 1 : 0},` +
         `${entry.survived ? 1 : 0},` +
-        `${entry.deathsByCause.starvation},${entry.deathsByCause.cold},` +
-        `${entry.deathsByCause.other},${Math.round(entry.food)},` +
+        `${Object.values(entry.deathsByCause).join(',')}` +
+        `,${Math.round(entry.food)},` +
         `${entry.farms},${entry.houses},${entry.councilDecisions}`,
     );
   }
