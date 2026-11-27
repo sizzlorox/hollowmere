@@ -52,15 +52,16 @@ export class ObserverUI {
   // ---- selection ----------------------------------------------------------
 
   selectVillager(id: number): void {
-    this.selection = { kind: 'villager', id, x: null, y: null };
+    this.selection = { kind: 'villager', id: id, x: null, y: null };
+    this.renderInspectorDetail();
   }
-
   selectTile(x: number, y: number): void {
-    this.selection = { kind: 'tile', id: null, x, y };
+    this.selection = { kind: 'tile', id: null, x: x, y: y };
+    this.renderInspectorDetail();
   }
-
   selectNone(): void {
     this.selection = { kind: 'none', id: null, x: null, y: null };
+    this.renderInspectorDetail();
   }
 
   getSelected(): Selection {
@@ -349,6 +350,35 @@ export class ObserverUI {
       '</div>',
       '</div>',
     ].join('');
+  }
+
+  /** (Re-)render the inspector detail panel for the current selection. */
+  private renderInspectorDetail(): void {
+    if (typeof document === 'undefined') return;
+    const detail = document.getElementById('observer-inspector-detail');
+    if (!detail) return;
+    const result = this.inspector();
+    if (result.kind === 'villager' && result.villager) {
+      const v = result.villager;
+      detail.innerHTML = [
+        `<h3>${this.escapeHtml(v.name)}</h3>`,
+        `<p><b>Age:</b> ${v.ageYears} years (${v.ageDays} days)${v.dead ? ' — deceased' : ''}</p>`,
+        `<p><b>Mother:</b> ${v.familyTree.mother?.name ?? '—'}</p>`,
+        `<p><b>Father:</b> ${v.familyTree.father?.name ?? '—'}</p>`,
+        `<p><b>Spouse:</b> ${v.familyTree.spouse?.name ?? '—'}</p>`,
+        `<p><b>Children:</b> ${v.familyTree.children.map((c) => this.escapeHtml(c.name)).join(', ') || '—'}</p>`,
+        `<p><b>Life:</b> ${v.lifeHistory.map((e) => `${e.tick}: ${e.event}`).join('; ') || '—'}</p>`,
+      ].join('');
+    } else if (result.kind === 'tile' && result.tile) {
+      const t = result.tile;
+      detail.innerHTML = `<p><b>Tile (${t.x}, ${t.y})</b> — ${t.terrain}, fertility ${t.fertility}, moisture ${t.moisture}</p>`;
+    } else {
+      detail.innerHTML = '<p>Select a villager or tile to inspect.</p>';
+    }
+  }
+
+  private escapeHtml(text: string): string {
+    return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
   }
 
   // ---- derived detail builders --------------------------------------------
