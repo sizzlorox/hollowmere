@@ -760,7 +760,8 @@ export class ObserverUI {
       }
     }
   }
-  private renderAll(): void {
+  /** Re-render every panel from the current sim state (frame loop and tests). */
+  renderAll(): void {
     const ctx = this.ctx();
     for (const system of this.systems) {
       system.render?.(ctx);

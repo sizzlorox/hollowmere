@@ -812,7 +812,7 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
   }
   let decompressed: Uint8Array;
   try {
-    const body = new Response(bytes as BodyInit).body as ReadableStream<Uint8Array>;
+    const body = new Response(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).body as ReadableStream<Uint8Array>;
     const raw = body.pipeThrough(new DecompressionStream('gzip'));
     decompressed = await streamToBytes(raw);
   } catch (err) {

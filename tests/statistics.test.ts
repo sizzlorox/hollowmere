@@ -256,6 +256,14 @@ function makeVillager(overrides: Partial<{
   };
 }
 
+function noDeaths(): Record<DeathCause, number> {
+  return {
+    starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0,
+    fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0,
+    blight: 0, livestock: 0, accident: 0, other: 0,
+  };
+}
+
 function bindings(overrides: {
   yearlyRecords?: SettlementRecord[];
   villagers?: VillagerRecord[];
@@ -339,8 +347,8 @@ describe('Statistics panel: chart data gathering', () => {
   it('returns population line chart from yearlyRecords', () => {
     const sim = bindings({
       yearlyRecords: [
-        { year: 0, population: 8, births: 2, deaths: 0, food: 500, deathsByCause: { starvation: 0, cold: 0, other: 0 } },
-        { year: 1, population: 10, births: 3, deaths: 1, food: 600, deathsByCause: { starvation: 0, cold: 0, other: 0 } },
+        { year: 0, population: 8, births: 2, deaths: 0, food: 500, deathsByCause: noDeaths() },
+        { year: 1, population: 10, births: 3, deaths: 1, food: 600, deathsByCause: noDeaths() },
       ],
     });
     const payloads = gatherAll(sim);
@@ -464,7 +472,7 @@ describe('Statistics panel: shell rendering', () => {
   it('renders a statistics panel with all chart panels', () => {
     const sim = bindings({
       yearlyRecords: [
-        { year: 0, population: 8, births: 2, deaths: 0, food: 500, deathsByCause: { starvation: 0, cold: 0, other: 0 } },
+        { year: 0, population: 8, births: 2, deaths: 0, food: 500, deathsByCause: noDeaths() },
       ],
     });
     const html = renderStatisticsShell(sim);

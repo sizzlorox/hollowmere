@@ -20,6 +20,9 @@ import type { SettlementRecord } from '../sim/settlement.js';
 import type { Tile, World } from '../sim/worldgen.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import type { DeathCause } from '../sim/needs.js';
+
+/** Sim types consumers of SimBindings need alongside it. */
+export type { ClimateSnapshot, EcologyState, World };
 import type { DisasterEvent } from '../worker/index.js';
 import type { DisasterType } from '../sim/disasters.js';
 
