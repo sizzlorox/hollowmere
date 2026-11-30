@@ -27,8 +27,15 @@ export interface FrameData {
   animations: Record<string, AnimationDef>;
 }
 
+/** Provenance of a generated asset; checked by `npm run validate-art`. */
+export interface PixelLabSource {
+  tool: string; // PixelLab tool that made it, e.g. 'create_isometric_tile'
+  id: string; // real PixelLab job/asset UUID
+  params: Record<string, unknown>; // generation parameters, for regeneration
+}
+
 export interface AssetEntry {
-  pixellabId: string;
+  pixellab: PixelLabSource;
   file: string;
   anchor: [number, number]; // foot pivot in pixels from the frame top-left
   frameData: FrameData;
@@ -40,14 +47,11 @@ export interface AssetEntry {
 
 export interface Manifest {
   version: number;
+  // Conventions only; the style lock (palette, references) is added when the
+  // art style is locked.
   style: {
-    palette: string[];
     view: string;
-    viewAngleDegrees: number;
-    projection: string;
     tileSize: [number, number];
-    characterSize: [number, number];
-    directions: number;
     anchor: 'foot';
     verticalSlice?: Record<string, string[]>;
   };
