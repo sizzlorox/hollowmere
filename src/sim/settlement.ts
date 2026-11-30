@@ -2164,7 +2164,7 @@ export class Settlement {
         : null);
     if (buildingTypeId && decision.site) {
       this.state.houses +=
-        buildingType('woodenHouse').category === 'housing' ? 1 : 0;
+        buildingType(buildingTypeId).category === 'housing' ? 1 : 0;
       if (buildingTypeId === 'woodenHouse') {
         this.rebalanceHomes();
       }
