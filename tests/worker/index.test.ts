@@ -306,3 +306,13 @@ describe('worker router: message dispatch', () => {
     expect(posted[0]).toMatchObject({ type: 'initResult', id: 'a' });
   });
 });
+
+describe('worker load: restoring an earlier save onto a world that has progressed', () => {
+  it('keeps ticking after loading a save made before the town stockpile existed', async () => {
+    init(1);
+    const bytes = await save();
+    for (let i = 0; i < 3; i++) tick();
+    await load(bytes);
+    expect(() => tick()).not.toThrow();
+  });
+});

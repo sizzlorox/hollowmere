@@ -1973,6 +1973,9 @@ export class Settlement {
    */
   private rebuildWorldFromGenealogy(savedNeeds?: Needs[]): void {
     this.world = new World();
+    // The town stockpile entity lived in the discarded world; drop the stale id
+    // so startConstruction recreates it in the new one.
+    this.townStockpile = null;
     const weightLimitKg = simData.villager.weightLimitKg;
     const daysPerYear = DAYS_PER_MONTH * MONTHS_PER_YEAR;
     const houseCapacity = tuning.houseCapacity;
