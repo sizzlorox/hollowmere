@@ -384,6 +384,20 @@ describe('construction: wired into the settlement tick', () => {
       expect(world.hasComponent(e, HaulJob)).toBe(false);
     }
   });
+  it('a council order for a non-housing building (bakery) adds no house; a house order adds one', () => {
+    const s = new Settlement(42);
+    const before = s.getHouses();
+    const bakery: CouncilDecision = {
+      ...buildHouseDecision({ x: 14, y: 14 }),
+      decision: 'Council orders build-bakery',
+      projectId: 'build-bakery',
+      buildingTypeId: 'bakery',
+    };
+    expect(s.applyProject(bakery)).toBe(true);
+    expect(s.getHouses()).toBe(before);
+    expect(s.applyProject(buildHouseDecision())).toBe(true);
+    expect(s.getHouses()).toBe(before + 1);
+  });
   it('restocks the town stockpile cumulatively for multiple build-house projects', () => {
     const s = new Settlement(42);
     expect(s.applyProject(buildHouseDecision())).toBe(true);
