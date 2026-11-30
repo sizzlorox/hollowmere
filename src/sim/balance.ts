@@ -94,6 +94,16 @@ const emptyTally = (): DeathCauseTally => {
   };
 };
 
+const sumTallies = (tallies: readonly DeathCauseTally[]): DeathCauseTally => {
+  const sum = emptyTally();
+  for (const tally of tallies) {
+    for (const cause of Object.keys(sum) as DeathCause[]) {
+      sum[cause] += tally[cause] ?? 0;
+    }
+  }
+  return sum;
+};
+
 /** Run the settlement (with its council) for every seed and aggregate a deterministic report. */
 export function runBalance(options: {
   seeds: readonly number[];
@@ -168,10 +178,11 @@ export function runBalance(options: {
 
     const snap = settlement.snapshot();
     const records = [...snap.records];
-    const causes =
-      records.length > 0
-        ? { ...records[records.length - 1].deathsByCause }
-        : settlement.getDeathsByCause();
+    // Each year record holds that year's deaths (the settlement resets its tally at
+    // the year boundary), so the run's tally is the sum over every year record.
+    const causes = sumTallies(
+      records.length > 0 ? records.map((r) => r.deathsByCause) : [settlement.getDeathsByCause()],
+    );
     const population = settlement.getPopulation();
     const survived = population > 0;
     const reached40 = peakPopulation >= 40;
