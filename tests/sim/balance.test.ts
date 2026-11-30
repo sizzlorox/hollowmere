@@ -1,6 +1,14 @@
-import { describe, it, expect } from 'vitest';
-import { runBalance } from '../../src/sim/balance.js';
+import { describe, it, expect, beforeAll } from 'vitest';
+import { runBalance, type BalanceReport } from '../../src/sim/balance.js';
 import type { DeathCause } from '../../src/sim/needs.js';
+import { DEATH_IN_FIRST_YEAR_SEED } from './balance-seeds.js';
+
+// Cost model: one seed-year is ~15 s of headless sim (TICKS_PER_YEAR ticks plus the
+// monthly council), measured in docs/devlog/04-test-budget.md. This file budgets
+// 7 seed-years (~1.75 min alone): every property below shows up within the first
+// year, and each report is computed once in beforeAll and shared by the tests.
+// The year-boundary property (needs two years) lives in balance-year-boundary.test.ts
+// so it runs in parallel with this file.
 
 const CAUSES: DeathCause[] = [
   'starvation',
@@ -24,8 +32,20 @@ const CAUSES: DeathCause[] = [
 const sortedCauses = [...CAUSES].sort();
 
 describe('balance harness (M2)', () => {
+  // Five seeds x one year: shared by well-formedness, survival and death attribution (5 seed-years).
+  let fiveSeeds: BalanceReport;
+  // One seed x one year, run twice: the determinism check (2 seed-years).
+  let oneSeed: BalanceReport;
+  let oneSeedAgain: BalanceReport;
+
+  beforeAll(() => {
+    fiveSeeds = runBalance({ seeds: [0, 1, 2, 3, 4], years: 1 });
+    oneSeed = runBalance({ seeds: [DEATH_IN_FIRST_YEAR_SEED], years: 1 });
+    oneSeedAgain = runBalance({ seeds: [DEATH_IN_FIRST_YEAR_SEED], years: 1 });
+  }, 10 * 60_000);
+
   it('produces a well-formed report for several seeds', () => {
-    const report = runBalance({ seeds: [0, 1, 2, 3, 4], years: 1 });
+    const report = fiveSeeds;
     expect(report.seeds).toBe(5);
     expect(report.years).toBe(1);
     expect(report.perSeed).toHaveLength(5);
@@ -42,24 +62,28 @@ describe('balance harness (M2)', () => {
   });
 
   it('is deterministic: identical inputs yield an identical report', () => {
-    const a = runBalance({ seeds: [0, 1, 2], years: 1 });
-    const b = runBalance({ seeds: [0, 1, 2], years: 1 });
-    expect(a).toEqual(b);
+    // Determinism is structural (seeded RNG per Settlement and Council), so one
+    // seed-year shows it; it used to compare two 3-seed runs (6 seed-years).
+    expect(oneSeedAgain).toEqual(oneSeed);
+    // A seed's result does not depend on which seeds ran before it in the same
+    // report: seed 1 alone matches seed 1 run after seed 0 in the five-seed report.
+    const inFiveSeeds = fiveSeeds.perSeed.find((e) => e.seed === DEATH_IN_FIRST_YEAR_SEED);
+    expect(inFiveSeeds).toEqual(oneSeed.perSeed[0]);
   });
 
   it('marks a seed survived only when population is above zero at year end', () => {
-    const report = runBalance({ seeds: [0, 1, 2, 3, 4], years: 1 });
+    const report = fiveSeeds;
     const survivedCount = report.perSeed.filter((e) => e.survived).length;
     expect(report.survivedSeeds).toHaveLength(survivedCount);
     expect(report.survivalRate).toBeCloseTo(survivedCount / report.seeds);
   });
+
   it('attributes deaths to their real cause and aggregates them across seeds', () => {
-    // Many seeds x years so at least one death is near-guaranteed (accidents,
-    // cold snaps, wolf and disease can all kill); the exact count is seed-driven
-    // and not pinned to a single seed, because the disaster RNG stream is shared
-    // across all disaster types.
-    const report = runBalance({ seeds: Array.from({ length: 50 }, (_, i) => i), years: 3 });
-    expect(report.perSeed).toHaveLength(50);
+    // Deaths are rare (~1 per 6 seed-years), so this used to run 50 seeds x 3 years
+    // (~37 min) to make one near-certain. The sim is deterministic and seed 1 loses
+    // a villager in its first year, so the five-seed report always holds a death.
+    const report = fiveSeeds;
+    expect(report.perSeed).toHaveLength(5);
     let total = 0;
     const sum: Record<DeathCause, number> = {} as Record<DeathCause, number>;
     for (const cause of CAUSES) {
@@ -72,8 +96,7 @@ describe('balance harness (M2)', () => {
       }
     }
     expect(total).toBeGreaterThan(0);
-    // The aggregate tally is the sum of per-seed tallies: deaths are attributed
-    // to their cause and not wiped at the year boundary.
+    // The aggregate tally is the sum of per-seed tallies.
     expect(report.causesOfDeath).toEqual(sum);
   });
 });
