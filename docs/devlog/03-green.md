@@ -117,3 +117,45 @@ seeds need tens of minutes. An earlier run of this step took a CPU profile:
 query (memoised keys, cached queries). That is the M8 and "hanging test
 suite" work. It is outside this step's files and does not fit its time box.
 I have not loosened any test or raised any timeout to hide it.
+
+## Hanging suites: planner and ECS query (step s4, 2026-11-30)
+
+No suite hangs on a deadlock or a worker that never answers. The slow suites
+are just running the sim, and two code paths made it slower than it needed
+to be.
+
+- **Planner blow-up on unreachable goals.** `plan()` kept its frontier as a
+  plain array. It scanned the whole array and spliced it on every pop, and it
+  pushed one entry per *path* to a state, not one per state. A goal no action
+  can reach (the settlement's `health` goal when health ≤ 0.6) walks every
+  reachable state, so its cost grew roughly with the square of the state
+  count. 8192 states took 1.7–2.4 s for one call. Fix (`src/sim/planner.ts`):
+  a binary min-heap on (cost, insertion), a best-cost-pushed map so each state
+  has at most one live entry, and each node's key computed once. The pop order
+  is the same total order as before, so plans are unchanged. Now: under 100 ms.
+- **Constant cost per tick.** `canonical()` re-sorted and re-quoted the same 18
+  state keys on every successor. It now caches the sorted layout of the last
+  key list and returns the same strings. `World.query` used a generator plus a
+  closure per entity; it now returns the result array.
+
+Verified:
+
+- Red → green: `tests/planner.test.ts` › "exhaustive search stays bounded and
+  fast" (13 flags, 2^13 states). Before: 1708 ms and 2392 ms against a 1 s
+  budget. After: the whole file runs in under 300 ms. Every state is checked
+  exactly once (`1 + 2^13` goal checks).
+- Same behaviour: a full `snapshot()` plus `getVillagers()` after 120 game-days
+  hashes the same on the base commit and on this change, for seeds 1, 31 and 42.
+- Speed: seed 31, one game-year headless went from about 30 s to 17–19 s.
+  `npm run sim -- --seed 7 --years 1` takes 12 s end to end.
+- `npm run build` exits 0. Targeted suites pass: planner, ecs-smoke,
+  determinism (Node and worker bundle), needs, worker index/registry,
+  settlement-settlers, haul, construction, ui-world.
+
+**Not fixed, queued:** `tests/sim/balance.test.ts` runs 50 seeds × 3 years
+(150 game-years) inside one test with a 180 s timeout. Even at BRIEF M8's
+target of 10 s per headless year, that needs about 25 minutes. So it fails on
+time until M8 lands *and* the test is sized to fit. `sim/m4` (2 × 40 years in
+one hook) has the same problem. The rest of the time is the planner search
+itself (about 36% of a tick, about 63 successor states per `work` plan) and
+the lifecycle systems. That is the M8 performance step.

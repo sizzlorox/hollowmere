@@ -27,39 +27,41 @@ export type ComponentClass<Instance extends object = object> = new (
 ) => Instance;
 
 /**
- * Iterate entities that have all the given components, in entity-id order.
- * A generator keeps the iterator protocol simple and works across build targets.
+ * Entities that have all the given components, in entity-id order. Returns a
+ * plain array: queries run many times per tick, and a generator wrapper plus
+ * a per-entity closure was a large share of the tick.
  */
-function* queryComponents<Components extends object[]>(
+function queryComponents<Components extends object[]>(
   stores: unknown[][],
   memberSets: Set<Entity>[],
-  klasses: ComponentClass[],
   unordered: ReadonlySet<Set<Entity>>,
-): Generator<[Entity, ...Components]> {
-  if (klasses.length === 0) {
-    return;
+): [Entity, ...Components][] {
+  const result: [Entity, ...Components][] = [];
+  const n = memberSets.length;
+  if (n === 0) {
+    return result;
   }
 
   // Iterate the smallest member set; membership checks are O(1).
   let smallestSet = memberSets[0];
-  for (let i = 1; i < klasses.length; i++) {
+  for (let i = 1; i < n; i++) {
     if (memberSets[i].size < smallestSet.size) {
       smallestSet = memberSets[i];
     }
   }
 
-  const result: [Entity, ...Components][] = [];
   for (const e of smallestSet) {
     let ok = true;
-    for (const set of memberSets) {
-      if (!set.has(e)) {
+    for (let i = 0; i < n; i++) {
+      if (!memberSets[i].has(e)) {
         ok = false;
         break;
       }
     }
     if (ok) {
-      const comps = klasses.map((_k, i) => stores[i][e]);
-      result.push([e, ...comps] as [Entity, ...Components]);
+      const row: unknown[] = [e];
+      for (let i = 0; i < n; i++) row.push(stores[i][e]);
+      result.push(row as [Entity, ...Components]);
     }
   }
 
@@ -69,7 +71,7 @@ function* queryComponents<Components extends object[]>(
   if (unordered.has(smallestSet)) {
     result.sort((a, b) => a[0] - b[0]);
   }
-  yield* result;
+  return result;
 }
 
 export class World {
@@ -196,12 +198,7 @@ export class World {
     const memberSets = klasses.map((k) =>
       this.memberSet(k as unknown as ComponentClass),
     );
-    return queryComponents(
-      stores,
-      memberSets,
-      klasses as unknown as ComponentClass[],
-      this.unordered,
-    );
+    return queryComponents<T>(stores, memberSets, this.unordered);
   }
 
   /** Number of alive entities (O(n), deterministic index order). */

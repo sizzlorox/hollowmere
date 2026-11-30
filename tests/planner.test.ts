@@ -352,6 +352,77 @@ describe('planner: returns the cheapest plan, not the first plan found', () => {
     expect(result!.steps.map((s) => s.actionId)).toEqual(['to B', 'B to C']);
   });
 });
+
+/** ---------------------------------------------------------------------------
+ * Search cost: a goal no action can reach must not stall the tick.
+ *
+ * The settlement asks the planner for goals like 'purpose' or 'health' that no
+ * villager action can satisfy, so the search walks every reachable state before
+ * it gives up. With N independent flags there are 2^N states and each is
+ * re-discovered by many paths. The frontier must hold one live entry per state
+ * and pop the cheapest in O(log n), or every unreachable goal costs seconds and
+ * a multi-year test run never ends.
+ * -------------------------------------------------------------------------- */
+
+/** N independent "set flag i" actions over a state of N false flags. */
+function flagWorld(n: number): { state: WorldState; actions: Action[] } {
+  const state: WorldState = {};
+  const actions: Action[] = [];
+  for (let i = 0; i < n; i++) {
+    const key = `f${String(i).padStart(2, '0')}`;
+    state[key] = false;
+    actions.push({
+      id: `set ${key}`,
+      cost: 1,
+      isApplicable: (s: WorldState) => s[key] !== true,
+      apply: (s: WorldState) => ({ ...s, [key]: true }),
+    });
+  }
+  return { state, actions };
+}
+
+describe('planner: exhaustive search stays bounded and fast', () => {
+  // 2^13 = 8192 states, under MAX_EXPANSIONS, each reachable by up to 13 paths.
+  const FLAGS = 13;
+
+  it('returns null for an unreachable goal after visiting every state, within 1 s', () => {
+    const { state, actions } = flagWorld(FLAGS);
+    let satisfiedChecks = 0;
+    const goal: Goal = {
+      id: 'unreachable',
+      facts: { never: true },
+      isSatisfied: () => {
+        satisfiedChecks++;
+        return false;
+      },
+    };
+    const start = performance.now();
+    const result = plan(state, goal, actions);
+    const elapsed = performance.now() - start;
+    expect(result).toBeNull();
+    // One check up front, then one per distinct state: every state is visited
+    // exactly once, none twice.
+    expect(satisfiedChecks).toBe(1 + 2 ** FLAGS);
+    expect(elapsed).toBeLessThan(1000);
+  });
+
+  it('finds the cheapest plan to the deepest state, in caller action order, within 1 s', () => {
+    const { state, actions } = flagWorld(FLAGS);
+    const goal: Goal = {
+      id: 'all set',
+      facts: {},
+      isSatisfied: (s: WorldState) => Object.values(s).every((v) => v === true),
+    };
+    const start = performance.now();
+    const result = plan(state, goal, actions);
+    const elapsed = performance.now() - start;
+    expect(result).not.toBeNull();
+    expect(result!.cost).toBe(FLAGS);
+    // Ties break by insertion order, so the flags are set in action order.
+    expect(result!.steps.map((s) => s.actionId)).toEqual(actions.map((a) => a.id));
+    expect(elapsed).toBeLessThan(1000);
+  });
+});
 /** ---------------------------------------------------------------------------
  * Settlement wiring: utility AI and the GOAP planner run on every think tick.
  * -------------------------------------------------------------------------- */
