@@ -708,7 +708,29 @@ export class Settlement {
   private constructionPrecipitation = 0;
   private constructionWeatherDay = -1;
 
-  constructor(seed: number, world?: GameWorld) {
+  /**
+   * @param options.settlers founding settlers; defaults to the tuned
+   *   `startingPopulation`. 0 starts an empty world (BRIEF M1: "20 simulated
+   *   years with no settlers"). Must be a finite non-negative integer.
+   */
+  constructor(seed: number, world?: GameWorld, options?: { settlers?: number }) {
+    let rawSettlers: unknown;
+    try {
+      rawSettlers = options?.settlers ?? tuning.startingPopulation;
+    } catch {
+      throw new RangeError('settlement: options.settlers could not be read');
+    }
+    if (
+      typeof rawSettlers !== 'number' ||
+      !Number.isFinite(rawSettlers) ||
+      rawSettlers < 0 ||
+      Math.floor(rawSettlers) !== rawSettlers
+    ) {
+      throw new RangeError(
+        `settlement: settlers must be a finite non-negative integer, got ${typeof rawSettlers === 'number' ? String(rawSettlers) : `<${typeof rawSettlers}>`}`,
+      );
+    }
+    const settlers: number = rawSettlers;
     if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
       let seedRepr: string;
       try {
@@ -721,7 +743,7 @@ export class Settlement {
     this.clock = new GameClock(simData.calendar);
     this.rng = new Xoshiro128StarStar(seed);
     this.state = {
-      population: tuning.startingPopulation,
+      population: settlers,
       food: tuning.startingFood,
       farms: tuning.startingFarms,
       houses: tuning.startingHouses,
@@ -738,7 +760,7 @@ export class Settlement {
       wolfPop: 4,
     };
     this.genealogy = new Genealogy(seed);
-    this.genealogy.init(tuning.startingPopulation);
+    this.genealogy.init(settlers);
     this.needsSystem = new NeedsSystem();
     this.lifecycle = new LifecycleSystem(seed);
     // Settler cart: a small stock of the essentials to seed the economy.
