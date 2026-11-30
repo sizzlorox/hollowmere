@@ -15,8 +15,8 @@
       { "run": "npx tsx verify_min.mts", "name": "verify-min" },
       { "run": "npx tsx verify_fast.mts", "name": "verify-fast" },
       { "run": "npx tsx verify_lifecycle.mts", "name": "verify-lifecycle" },
-      { "name": "test-fast", "run": "npx vitest run --exclude \"**/*fuzz*\" --exclude \"tests/ui.test.ts\" --exclude \"tests/ecology.test.ts\" --exclude \"tests/lifecycle.test.ts\" --exclude \"tests/sim/settlement.test.ts\" --exclude \"tests/sim/settlement-registry.test.ts\" --exclude \"tests/sim/m4.test.ts\" --exclude \"tests/sim/economy.test.ts\" --exclude \"tests/sim/balance.test.ts\" --exclude \"tests/sim/lifecycle-wiring.test.ts\" --exclude \"tests/sim/death-causes.test.ts\"", "timeoutSec": 600 },
-      { "name": "test", "run": "npm run test", "when": "merge", "timeoutSec": 2400 },
+      { "name": "test-fast", "run": "npx vitest run --minWorkers=1 --maxWorkers=6 --exclude \"**/*fuzz*\" --exclude \"tests/ui.test.ts\" --exclude \"tests/ecology.test.ts\" --exclude \"tests/lifecycle.test.ts\" --exclude \"tests/sim/settlement.test.ts\" --exclude \"tests/sim/settlement-registry.test.ts\" --exclude \"tests/sim/m4.test.ts\" --exclude \"tests/sim/economy.test.ts\" --exclude \"tests/sim/balance.test.ts\" --exclude \"tests/sim/lifecycle-wiring.test.ts\" --exclude \"tests/sim/death-causes.test.ts\"", "timeoutSec": 600 },
+      { "name": "test", "run": "npm run test -- --minWorkers=1 --maxWorkers=6", "when": "merge", "timeoutSec": 2400 },
       { "name": "build", "run": "npm run build" }
     ]
   },
