@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, vi } from 'vitest';
 import type { RendererContext } from '../../src/renderer/Renderer.js';
 import type { PlaceEntity } from '../../src/renderer/frame.js';
 import type { ObserverUI } from '../../src/ui/observer.js';
-import type { SimRenderState } from '../../src/renderer/index.js';
+import type { SimRenderState } from '../../src/renderer/sim-feed.js';
 
 // Minimal DOM shim: index.ts reads document.getElementById('app') at module
 // scope, so document (with a fake #app) must exist before importing it.
@@ -52,9 +52,8 @@ let ClickToInspectSystem: new (ui: ObserverUI) => {
 let buildEntities: (state: SimRenderState, season: string) => PlaceEntity[];
 
 beforeAll(async () => {
-  const mod = await import('../../src/renderer/index.js');
-  ClickToInspectSystem = mod.ClickToInspectSystem;
-  buildEntities = mod.buildEntities;
+  ClickToInspectSystem = (await import('../../src/renderer/inspect.js')).ClickToInspectSystem;
+  buildEntities = (await import('../../src/renderer/sim-feed.js')).buildEntities;
 });
 
 /** A minimal ObserverUI stand-in that records the selection calls the click
