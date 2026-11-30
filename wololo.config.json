@@ -57,6 +57,7 @@
     "maxIterations": 5,
     "workers": 2,
     "hillClimb": 0,
+    "hillClimbVisual": 2,
     "roles": {
       "verifier": {
         "models": {
