@@ -3,10 +3,13 @@ import { describe, it, expect } from 'vitest';
 import { Settlement } from '../../src/sim/settlement.js';
 import type { DeathCause } from '../../src/sim/needs.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
+import { runBalance } from '../../src/sim/balance.js';
+import { genealogyAnalysis, type VillagerRecord } from '../../src/sim/genealogy.js';
 import type { CouncilDecision } from '../../src/sim/council.js';
 
 function project(projectId: string, site?: { x: number; y: number }): CouncilDecision {
   return {
+    decision: `Council orders ${projectId}`,
     projectId,
     type: 'project',
     site: site ?? undefined,

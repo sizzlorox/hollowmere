@@ -23,6 +23,7 @@ import { Building, buildingType } from '../src/sim/building.js';
 import { Villager, type SkillSet } from '../src/sim/villager.js';
 import { Stockpile } from '../src/sim/storage.js';
 import { Settlement } from '../src/sim/settlement.js';
+import { TICKS_PER_DAY } from '../src/sim/config.js';
 import {
   ConstructionSystem,
   type BuildingState,
@@ -315,7 +316,7 @@ describe('construction: a building under construction requires materials to prog
   });
 });
 describe('construction: wired into the settlement tick', () => {
-  it('applyProject creates a site and haul jobs; a skilled builder brings the building to active', () => {
+  it('applyProject creates a site and haul jobs; the settlers haul materials and build it to active', () => {
     const s = new Settlement(42);
     expect(s.applyProject(buildHouseDecision())).toBe(true);
     expect(s.getHouses()).toBe(4);
@@ -334,50 +335,54 @@ describe('construction: wired into the settlement tick', () => {
       expect(job.state).toBe('assigned');
     }
 
-    // Tick the settlement: haul delivers materials to the site pile.
-    for (let t = 0; t < 2000; t++) s.tick();
-
+    // The settlement's own villagers haul and build (BRIEF: settlers do the
+    // work; nothing teleports). Watch every state the building passes through
+    // and capture the pile at delivery and the condition at completion: once
+    // active, condition decays every tick, so it must be read at the switch.
     const pile = world.getComponent(siteEntity, ItemPile)!;
-    let delivered = 0;
-    for (const [, stack] of pile.stacks) {
-      delivered += stack.quantity;
+    const seen: string[] = [building.state];
+    let deliveredAtDelivery = 0;
+    let conditionAtActive: number | null = null;
+    for (let t = 0; t < 4000 && conditionAtActive === null; t++) {
+      s.tick();
+      if (building.state === seen[seen.length - 1]) continue;
+      seen.push(building.state);
+      if (building.state === 'materials delivered') {
+        for (const [, stack] of pile.stacks) deliveredAtDelivery += stack.quantity;
+      }
+      if (building.state === 'active') conditionAtActive = building.condition;
     }
-    expect(delivered).toBeGreaterThan(0);
 
-    // A skilled builder at the site clears and builds the house to active.
-    const pos = world.getComponent(siteEntity, Position)!;
-    const builder = world.createEntity();
-    world.addComponent(builder, Position, { x: pos.x, y: pos.y });
-    world.addComponent(builder, Villager, {
-      name: 'Builder',
-      sex: 'female',
-      ageYears: 30,
-      mother: null,
-      father: null,
-      spouse: null,
-      children: [],
-      traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
-      skills: { farming: 0, woodcutting: 0, building: 1, hunting: 0, crafting: 0, healing: 0, teaching: 0 },
-      weightLimitKg: 40,
-      home: null,
-      workplace: null,
-    });
-    world.addComponent(builder, Hauling);
+    expect(seen).toEqual(['planned', 'cleared', 'materials delivered', 'under construction', 'active']);
+    expect(deliveredAtDelivery).toBeGreaterThan(0);
+    expect(conditionAtActive).toBe(1);
+    // Materials were consumed by construction, not left on the pile.
+    expect(building.consumed.get('log')).toBeCloseTo(20, 6);
+    expect(building.consumed.get('plank')).toBeCloseTo(10, 6);
+  });
+  it('clears delivered haul jobs from the world once the day turns, so finished jobs do not pile up', () => {
+    const s = new Settlement(42);
+    const world = (s as unknown as { world: World }).world;
+    expect(s.applyProject(buildHouseDecision())).toBe(true);
+    const posted = [...world.query(HaulJob)].length;
+    expect(posted).toBeGreaterThan(0);
 
-    const haul = new HaulSystem();
-    const construction = new ConstructionSystem();
-    let active = false;
-    for (let t = 0; t < 4000; t++) {
-      haul.tick(world);
-      construction.tick(world, CLEAR);
-      if (building.state === 'active') {
-        active = true;
-        break;
+    // Run until every posted job has been delivered at least once.
+    const everDelivered = new Set<number>();
+    let t = 0;
+    for (; t < 4000 && everDelivered.size < posted; t++) {
+      s.tick();
+      for (const [e, job] of world.query(HaulJob)) {
+        if (job.state === 'delivered') everDelivered.add(e);
       }
     }
-    expect(active).toBe(true);
-    expect(building.state).toBe('active');
-    expect(building.condition).toBe(1);
+    expect(everDelivered.size).toBe(posted);
+
+    // After the next day change, none of them is still in the world.
+    for (let i = 0; i < TICKS_PER_DAY; i++) s.tick();
+    for (const e of everDelivered) {
+      expect(world.hasComponent(e, HaulJob)).toBe(false);
+    }
   });
   it('restocks the town stockpile cumulatively for multiple build-house projects', () => {
     const s = new Settlement(42);

@@ -72,13 +72,11 @@ function installDOM(): void {
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   } as unknown as Document;
-  globalThis.window = globalThis as unknown as Window;
+  globalThis.window = globalThis as unknown as Window & typeof globalThis;
   (globalThis as unknown as Window).addEventListener = () => {};
   (globalThis as unknown as { requestAnimationFrame: (cb: FrameRequestCallback) => number }).requestAnimationFrame = (
-    cb: FrameRequestCallback,
-  ): number => {
-    return 0;
-  };
+    _cb: FrameRequestCallback,
+  ): number => 0;
 }
 
 class ProbeSystem implements RendererSystem {

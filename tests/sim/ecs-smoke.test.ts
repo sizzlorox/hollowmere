@@ -134,6 +134,33 @@ describe('M0 sim core: ECS, per-system PRNG, fixed tick', () => {
     );
   });
 
+  it('ECS: query stays in entity-id order when components are added out of id order', () => {
+    const world = new World();
+    const [a, b, c, d] = [1, 2, 3, 4].map(() => world.createEntity());
+    world.addComponent(d, Position);
+    world.addComponent(b, Position);
+    world.addComponent(c, Position);
+    world.addComponent(a, Position);
+    expect([...world.query(Position)].map(([e]) => e)).toEqual([a, b, c, d]);
+  });
+
+  it('ECS: a removed then re-added component keeps queries in entity-id order', () => {
+    const world = new World();
+    const [a, b, c] = [1, 2, 3].map(() => world.createEntity());
+    world.addComponent(a, Velocity);
+    world.addComponent(b, Velocity);
+    world.addComponent(c, Velocity);
+    world.removeComponent(a, Velocity);
+    world.addComponent(a, Velocity); // now last in insertion order
+    expect([...world.query(Velocity)].map(([e]) => e)).toEqual([a, b, c]);
+    // Multi-component query iterating the re-ordered set as the smallest one.
+    world.addComponent(a, Position);
+    world.addComponent(b, Position);
+    world.addComponent(c, Position);
+    world.removeComponent(b, Velocity);
+    expect([...world.query(Position, Velocity)].map(([e]) => e)).toEqual([a, c]);
+  });
+
   it('ECS: add, query, remove and destroy components in entity order', () => {
     const world = new World();
     const a = world.createEntity();

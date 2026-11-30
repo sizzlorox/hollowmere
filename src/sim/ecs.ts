@@ -34,6 +34,7 @@ function* queryComponents<Components extends object[]>(
   stores: unknown[][],
   memberSets: Set<Entity>[],
   klasses: ComponentClass[],
+  unordered: ReadonlySet<Set<Entity>>,
 ): Generator<[Entity, ...Components]> {
   if (klasses.length === 0) {
     return;
@@ -62,8 +63,12 @@ function* queryComponents<Components extends object[]>(
     }
   }
 
-  // Deterministic entity-id order.
-  result.sort((a, b) => a[0] - b[0]);
+  // Deterministic entity-id order. A Set iterates in insertion order, so a
+  // member set filled in ascending id order (the common case: ids only grow)
+  // already yields sorted results and the per-query sort is skipped.
+  if (unordered.has(smallestSet)) {
+    result.sort((a, b) => a[0] - b[0]);
+  }
   yield* result;
 }
 
@@ -75,6 +80,11 @@ export class World {
   private readonly stores = new Map<ComponentClass, unknown[]>();
   // klass -> set of entity ids that have this component.
   private readonly members = new Map<ComponentClass, Set<Entity>>();
+  // Member sets whose insertion order is not ascending entity id (an id was
+  // added after a larger one). Only these need sorting at query time.
+  private readonly unordered = new Set<Set<Entity>>();
+  // Member set -> largest entity id ever inserted into it.
+  private readonly maxInserted = new Map<Set<Entity>, Entity>();
 
   private storeFor(klass: ComponentClass): unknown[] {
     let store = this.stores.get(klass);
@@ -147,7 +157,16 @@ export class World {
     const store = this.storeFor(klass as unknown as ComponentClass);
     const comp = new klass(...ctorArgs);
     store[entity] = comp;
-    this.memberSet(klass as unknown as ComponentClass).add(entity);
+    const set = this.memberSet(klass as unknown as ComponentClass);
+    if (!set.has(entity)) {
+      const max = this.maxInserted.get(set) ?? 0;
+      if (entity < max) {
+        this.unordered.add(set);
+      } else {
+        this.maxInserted.set(set, entity);
+      }
+      set.add(entity);
+    }
     return comp;
   }
 
@@ -177,7 +196,12 @@ export class World {
     const memberSets = klasses.map((k) =>
       this.memberSet(k as unknown as ComponentClass),
     );
-    return queryComponents(stores, memberSets, klasses as unknown as ComponentClass[]);
+    return queryComponents(
+      stores,
+      memberSets,
+      klasses as unknown as ComponentClass[],
+      this.unordered,
+    );
   }
 
   /** Number of alive entities (O(n), deterministic index order). */

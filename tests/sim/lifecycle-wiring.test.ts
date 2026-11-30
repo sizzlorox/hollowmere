@@ -15,6 +15,7 @@ import type { CouncilDecision } from '../../src/sim/council.js';
 
 function project(projectId: string, site?: { x: number; y: number }): CouncilDecision {
   return {
+    decision: `Council orders ${projectId}`,
     projectId,
     type: 'project',
     site: site ?? undefined,

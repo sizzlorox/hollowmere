@@ -57,37 +57,49 @@ function materialsPresent(building: Building, pile: ItemPile | undefined): boole
 
 /** The best available builder at `pos`, or null. A builder is available when
  *  it is not already serving an active haul job. */
-function findBuilderAt(
-  world: World,
-  pos: Position,
-): { entity: Entity; skill: number } | null {
-  let best: { entity: Entity; skill: number } | null = null;
-  for (const [entity, villager] of world.query(Villager)) {
-    if (villager.dead) continue;
-    const vpos = world.getComponent(entity, Position);
-    if (!vpos || !vpos.equals(pos)) continue;
+type BuilderIndex = Map<string, { entity: Entity; skill: number }>;
 
-    let busy = false;
-    for (const [, job] of world.query(HaulJob)) {
-      if (job.state !== 'delivered' && job.assignedVillager === entity) {
-        busy = true;
-        break;
-      }
-    }
-    if (busy) continue;
-
-    const skill = villager.skills.building;
-    if (best === null || skill > best.skill) {
-      best = { entity, skill };
+/** Best available builder per tile, built in one pass over villagers and haul
+ *  jobs. Nothing in a construction tick moves villagers, changes skills or
+ *  reassigns jobs, so one index per tick answers every site's lookup with the
+ *  same result as scanning per site, in O(villagers + jobs) instead of
+ *  O(sites x villagers x jobs). Ties keep the lowest entity id. */
+function indexBuilders(world: World): BuilderIndex {
+  const busy = new Set<Entity>();
+  for (const [, job] of world.query(HaulJob)) {
+    if (job.state !== 'delivered' && job.assignedVillager !== null) {
+      busy.add(job.assignedVillager);
     }
   }
-  return best;
+  const index: BuilderIndex = new Map();
+  for (const [entity, villager] of world.query(Villager)) {
+    if (villager.dead || busy.has(entity)) continue;
+    const vpos = world.getComponent(entity, Position);
+    if (!vpos) continue;
+    const key = `${vpos.x},${vpos.y}`;
+    const skill = villager.skills.building;
+    const best = index.get(key);
+    if (best === undefined || skill > best.skill) {
+      index.set(key, { entity, skill });
+    }
+  }
+  return index;
+}
+
+function findBuilderAt(
+  index: BuilderIndex,
+  pos: Position,
+): { entity: Entity; skill: number } | null {
+  return index.get(`${pos.x},${pos.y}`) ?? null;
 }
 
 export class ConstructionSystem {
   tick(world: World, weather: Weather): void {
     const multiplier = weatherMultiplier(weather);
     const canBuild = multiplier > 0;
+    // Built on first need, at most once per tick.
+    let index: BuilderIndex | null = null;
+    const builders = (): BuilderIndex => (index ??= indexBuilders(world));
 
     for (const [entity, building] of world.query(Building)) {
       const pos = world.getComponent(entity, Position);
@@ -97,7 +109,7 @@ export class ConstructionSystem {
       switch (building.state) {
         case 'planned':
           if (!canBuild) break;
-          const clearer = findBuilderAt(world, pos);
+          const clearer = findBuilderAt(builders(), pos);
           if (!clearer) break;
           building.progress += clearer.skill * CLEARING_RATE_PER_TICK;
           if (building.progress >= 1) {
@@ -115,7 +127,7 @@ export class ConstructionSystem {
           break;
 
         case 'materials delivered':
-          if (findBuilderAt(world, pos)) {
+          if (findBuilderAt(builders(), pos)) {
             building.state = 'under construction';
             building.progress = 0;
           }
@@ -123,7 +135,7 @@ export class ConstructionSystem {
 
         case 'under construction':
           if (!canBuild) break;
-          const builder = findBuilderAt(world, pos);
+          const builder = findBuilderAt(builders(), pos);
           if (!builder) break;
           buildTick(building, pile, builder.skill, multiplier);
           if (building.progress >= 1) {
@@ -141,7 +153,7 @@ export class ConstructionSystem {
           break;
 
         case 'damaged':
-          const repairer = findBuilderAt(world, pos);
+          const repairer = findBuilderAt(builders(), pos);
           if (repairer) {
             building.condition = Math.min(
               1,

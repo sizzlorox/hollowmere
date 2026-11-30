@@ -180,11 +180,25 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   if (config !== undefined && (config === null || typeof config !== 'object')) {
     throw new TypeError(`init: config must be an object, got ${config}`);
   }
+  // `settlers`: founding settler count (default: the tuned founders). 0 runs
+  // a world with no settlers (BRIEF M1 ecology acceptance).
+  const settlers = (config as { settlers?: unknown } | undefined)?.settlers;
+  if (
+    settlers !== undefined &&
+    (typeof settlers !== 'number' ||
+      !Number.isFinite(settlers) ||
+      settlers < 0 ||
+      Math.floor(settlers) !== settlers)
+  ) {
+    throw new TypeError(
+      `init: config.settlers must be a finite non-negative integer, got ${typeof settlers === 'number' ? String(settlers) : `<${typeof settlers}>`}`,
+    );
+  }
   const resolvedSeed = seed ?? 1;
   // Generate the world before the settlement so movement can read terrain.
   currentWorld = generateWorld(resolvedSeed);
   // Same source runs headless in Node and in a Web Worker. No DOM here.
-  settlement = new Settlement(resolvedSeed, currentWorld!);
+  settlement = new Settlement(resolvedSeed, currentWorld!, { settlers });
   climate = new Climate(resolvedSeed);
   ecology = new Ecology(resolvedSeed, currentWorld);
   worldSeed = resolvedSeed;
@@ -812,7 +826,7 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
   }
   let decompressed: Uint8Array;
   try {
-    const body = new Response(bytes as BodyInit).body as ReadableStream<Uint8Array>;
+    const body = new Response(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).body as ReadableStream<Uint8Array>;
     const raw = body.pipeThrough(new DecompressionStream('gzip'));
     decompressed = await streamToBytes(raw);
   } catch (err) {

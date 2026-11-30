@@ -265,7 +265,13 @@ for (const id of ['inspector', 'chronicle', 'overlays', 'controls']) {
   el.className = 'shell ' + id;
   elements.set(id, el);
 }
-const dom = {
+type MiniDocument = {
+  createElement: (tag: string) => MiniElement;
+  getElementById: (id: string) => MiniElement | null;
+  body: MiniElement;
+  documentElement: MiniElement;
+};
+const dom: MiniDocument = {
   createElement: (tag: string) => makeMini(tag),
   getElementById: (id: string): MiniElement | null => {
     const found = elements.get(id);
@@ -289,7 +295,7 @@ const dom = {
   },
   body: makeMini('body'),
   documentElement: makeMini('html'),
-} as unknown as Document;
+};
 
 Object.defineProperty(globalThis, 'document', {
   value: dom,
