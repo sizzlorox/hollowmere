@@ -943,8 +943,18 @@ export class Settlement {
     });
     this.registerSystem({
       name: 'haul',
-      onTick: (_ctx: SimContext): void => {
+      onTick: (ctx: SimContext): void => {
         this.haulSystem.tick(this.world);
+        // Finished jobs are done: drop them once a day so every haul and
+        // construction scan stays proportional to live work, not to the
+        // whole history of the settlement.
+        if (ctx.dayChanged) {
+          const delivered: Entity[] = [];
+          for (const [job, comp] of this.world.query(HaulJob)) {
+            if (comp.state === 'delivered') delivered.push(job);
+          }
+          for (const job of delivered) this.world.destroyEntity(job);
+        }
       },
     });
     this.registerSystem({

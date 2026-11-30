@@ -23,6 +23,7 @@ import { Building, buildingType } from '../src/sim/building.js';
 import { Villager, type SkillSet } from '../src/sim/villager.js';
 import { Stockpile } from '../src/sim/storage.js';
 import { Settlement } from '../src/sim/settlement.js';
+import { TICKS_PER_DAY } from '../src/sim/config.js';
 import {
   ConstructionSystem,
   type BuildingState,
@@ -358,6 +359,30 @@ describe('construction: wired into the settlement tick', () => {
     // Materials were consumed by construction, not left on the pile.
     expect(building.consumed.get('log')).toBeCloseTo(20, 6);
     expect(building.consumed.get('plank')).toBeCloseTo(10, 6);
+  });
+  it('clears delivered haul jobs from the world once the day turns, so finished jobs do not pile up', () => {
+    const s = new Settlement(42);
+    const world = (s as unknown as { world: World }).world;
+    expect(s.applyProject(buildHouseDecision())).toBe(true);
+    const posted = [...world.query(HaulJob)].length;
+    expect(posted).toBeGreaterThan(0);
+
+    // Run until every posted job has been delivered at least once.
+    const everDelivered = new Set<number>();
+    let t = 0;
+    for (; t < 4000 && everDelivered.size < posted; t++) {
+      s.tick();
+      for (const [e, job] of world.query(HaulJob)) {
+        if (job.state === 'delivered') everDelivered.add(e);
+      }
+    }
+    expect(everDelivered.size).toBe(posted);
+
+    // After the next day change, none of them is still in the world.
+    for (let i = 0; i < TICKS_PER_DAY; i++) s.tick();
+    for (const e of everDelivered) {
+      expect(world.hasComponent(e, HaulJob)).toBe(false);
+    }
   });
   it('restocks the town stockpile cumulatively for multiple build-house projects', () => {
     const s = new Settlement(42);
