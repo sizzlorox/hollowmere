@@ -84,3 +84,36 @@ config. This step re-checked the typecheck on top of that merge (`c11e498`).
   changed.
 - **After**: 0 errors in both configs. `npm run build` (vite build plus both
   typechecks) exits 0.
+
+## Unit-test pass, suite by suite (step s3, 2026-11-30)
+
+Base: `6362911`. Ran each of the 56 suites alone (`npx vitest run <file>`,
+in parallel on 24 cores, 570 s cap per suite). No source changes in this step.
+
+**Before (= after): 0 assertion failures found. 49 suites pass whole; 7 do
+not finish within 570 s.**
+
+- 49 suites exit 0. The slowest that finished: `sim/economy` 547 s,
+  `ui` 430 s, `sim/lifecycle-wiring` 259 s, `lifecycle` 167 s,
+  `food-starvation-fuzz` 161 s, `sim/death-causes` 146 s,
+  `sim/settlement-registry` 139 s.
+- 7 suites did not finish within 570 s: `ecology`, `sim/balance`,
+  `sim/fuzz-economy`, `sim/genealogy-fuzz`, `sim/m4`, `sim/settlement-fuzz`,
+  `sim/settlement`. I re-ran them one `describe` block at a time. Every block
+  that ran passed (ecology setState 8/8; fuzz-economy 32/32 across 3 blocks;
+  settlement: 2 blocks). Many blocks were skipped by mistake: `-t` takes a
+  regex, and the `( )` in the names stopped them matching. So they are
+  unverified, not failing.
+- The merge gate's `test` check took 2400 s (`verify-timings.json`), so it
+  fails on wall time, not on an assertion.
+
+**Root cause: the sim is slow, the tests are not wrong.** The worker runs
+about 58 ms per game-hour, so one game-year takes 20–35 s. BRIEF M8 wants a
+headless year under 10 s. Suites that run 20–60 game-years across several
+seeds need tens of minutes. An earlier run of this step took a CPU profile:
+`planner.canonical` 21.5% (it builds a JSON key for every A* node,
+`src/sim/planner.ts:41`), `ecs.queryComponents` 14.7%, and the rest of
+`planner` 16%. The fix is a performance change to the planner and the ECS
+query (memoised keys, cached queries). That is the M8 and "hanging test
+suite" work. It is outside this step's files and does not fit its time box.
+I have not loosened any test or raised any timeout to hide it.
