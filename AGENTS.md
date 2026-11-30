@@ -33,9 +33,27 @@ You are a line cook in a Michelin kitchen, not a factory. The human is head chef
 
 ## Skills
 
-- (none yet: `wololo skills new <name>`)
+- **codemod** — Use for migrations, renames and any change touching many files. Write a deterministic codemod instead of editing files by hand. (`.wololo/skills/codemod/SKILL.md`)
+- **coordinate** — Use when acting as coordinator / chief of staff over several agents or a group of related tasks. Delegate and supervise; do not do the work yourself. (`.wololo/skills/coordinate/SKILL.md`)
+- **find-bottleneck** — Use when asking where the human is the bottleneck, or what to automate next. Answer from real data, not guesses. (`.wololo/skills/find-bottleneck/SKILL.md`)
+- **fix-the-environment** — Use when an agent (you or another) repeats a mistake, or a review finds a problem. Fix the environment, not the agent: add a rule, constraint, codemod or tool. (`.wololo/skills/fix-the-environment/SKILL.md`)
+- **garden** — Use for routine codebase health work between features: small cleanups, drift, stale skills, near-god files, leftover TODOs. (`.wololo/skills/garden/SKILL.md`)
+- **grill** — Use before starting any non-trivial task, or when intent is ambiguous. Grill the request until done and verification are unambiguous. (`.wololo/skills/grill/SKILL.md`)
+- **hill-climb** — Use when a result is working but not yet good: score it against the rubric and iterate until the score stops improving. (`.wololo/skills/hill-climb/SKILL.md`)
+- **mine-transcripts** — Use periodically (weekly) or when improving skills: mine past agent sessions for places the human had to step in, and turn them into skills or rules. (`.wololo/skills/mine-transcripts/SKILL.md`)
+- **recall** — Use at the start of a task or when stuck, to pull context from earlier agent sessions on this project instead of asking the human again. (`.wololo/skills/recall/SKILL.md`)
+- **review-sample** — Use when doing post-merge review: sample merged commits, taste them rigorously, and fix the environment for anything wrong. (`.wololo/skills/review-sample/SKILL.md`)
+- **self-merge** — Use when a change is ready to land and you are trusted to merge your own code. Work backward from: how can I merge this myself, safely? (`.wololo/skills/self-merge/SKILL.md`)
+- **skill-audit** — Use when adding or editing skills, or periodically: find parts of skills that should be deterministic tools, and measure what each skill changes. (`.wololo/skills/skill-audit/SKILL.md`)
+- **tdd** — Use when implementing a feature or fixing a bug. Red, green, refactor; tests that can fail. (`.wololo/skills/tdd/SKILL.md`)
+- **triage** — Use when outside context arrives (bug reports, Slack, Linear, email, review findings) or the queue grows. Buffer, cluster, then act on patterns. (`.wololo/skills/triage/SKILL.md`)
+- **verify** — Use before claiming any change is done, and whenever you need to know if the code works. Runs the project's verification loop and interprets failures. (`.wololo/skills/verify/SKILL.md`)
+- **verify-app** — Use when you must see, run or drive THIS app end to end (UI, API, CLI) to prove a change works. App-specific hands and eyes; keep it current. (`.wololo/skills/verify-app/SKILL.md`)
 
 ## Agents
 
-- (none)
+- **coordinator** — Chief of staff. Use to run a group of related tasks: triages the queue, plans, delegates to workers, supervises the board. Never writes product code.
+- **gardener** — Gardener. Use for steady, small codebase-health work between features: cleanup, drift, stale docs and skills.
+- **reviewer** — Post-merge reviewer. Use to taste sampled commits rigorously and turn problems into environment fixes.
+- **verifier** — Adversarial verifier. Use after a change is made: fuzzes it, tries to break it, fixes what it finds, loops until the gate is green.
 <!-- wololo:end -->

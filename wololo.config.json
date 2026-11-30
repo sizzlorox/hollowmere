@@ -3,6 +3,7 @@
   "project": "v-sim-v2",
   "bin": "wololo",
   "harnesses": [
+    "claude",
     "omp"
   ],
   "verify": {
@@ -13,17 +14,29 @@
       },
       { "run": "npx tsx verify_min.mts", "name": "verify-min" },
       { "run": "npx tsx verify_fast.mts", "name": "verify-fast" },
-      { "run": "npx tsx verify_lifecycle.mts", "name": "verify-lifecycle" }
+      { "run": "npx tsx verify_lifecycle.mts", "name": "verify-lifecycle" },
+      { "name": "test-fast", "run": "npx vitest run --exclude \"**/*fuzz*\" --exclude \"tests/ui.test.ts\" --exclude \"tests/ecology.test.ts\" --exclude \"tests/lifecycle.test.ts\" --exclude \"tests/sim/settlement.test.ts\" --exclude \"tests/sim/settlement-registry.test.ts\" --exclude \"tests/sim/m4.test.ts\" --exclude \"tests/sim/economy.test.ts\" --exclude \"tests/sim/balance.test.ts\" --exclude \"tests/sim/lifecycle-wiring.test.ts\" --exclude \"tests/sim/death-causes.test.ts\"", "timeoutSec": 600 },
+      { "name": "test", "run": "npm run test", "when": "merge", "timeoutSec": 2400 },
+      { "name": "build", "run": "npm run build" }
     ]
   },
   "gate": {
     "minScore": 0.8
   },
   "autopilot": {
-    "agent": "omp",
+    "agent": "claude",
     "verifiers": 1,
     "maxIterations": 5,
-    "workers": 5
+    "workers": 2,
+    "hillClimb": 0,
+    "roles": {
+      "verifier": { "models": { "claude": "sonnet" } },
+      "judge": { "models": { "claude": "sonnet" } },
+      "gap reviewer": { "models": { "claude": "sonnet" } },
+      "annotator": { "models": { "claude": "haiku" }, "thinking": "low" },
+      "splitter": { "models": { "claude": "haiku" }, "thinking": "low" },
+      "skill writer": { "models": { "claude": "haiku" }, "thinking": "low" }
+    }
   },
   "sources": [],
   "ci": {
