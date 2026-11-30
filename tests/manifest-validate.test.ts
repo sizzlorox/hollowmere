@@ -208,6 +208,14 @@ describe('validate-manifest', () => {
     expect(r.out).toContain('anchor');
   });
 
+  it('reports a file that is a directory as invalid, not a crash', () => {
+    const r = validate(withEntry((e) => (e.file = 'assets/terrain')));
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('manifest INVALID');
+    expect(r.out).toContain('not a valid PNG');
+    expect(r.out).not.toContain('EISDIR');
+  });
+
   it('fails when style.anchor is not the foot convention', () => {
     const m = baseManifest({});
     (m.style as Json).anchor = 'center';

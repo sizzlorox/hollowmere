@@ -101,7 +101,13 @@ function checkFile(root, file, fd, frameOk, err) {
     err(`file ${file} is missing`);
     return;
   }
-  const size = pngSize(fs.readFileSync(full));
+  let bytes;
+  try {
+    bytes = fs.readFileSync(full);
+  } catch {
+    bytes = Buffer.alloc(0); // a directory or unreadable file is not a PNG
+  }
+  const size = pngSize(bytes);
   if (!size) {
     err(`file ${file} is not a valid PNG`);
     return;
