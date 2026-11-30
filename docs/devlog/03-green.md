@@ -72,3 +72,15 @@ brief says condition "decays over time". The rates belong to the balance step.
 - `npx tsc --noEmit -p tsconfig.json`: 0 errors. `-p src/sim/tsconfig.json`: 0 errors.
 - `npm run build`: exit 0 (vite build plus both typechecks).
 - `npm run test`: see the commit message for the final full-run result.
+
+## Re-check after the settlers merge (step s2, 2026-11-30)
+
+The "Make uncommitted settlement and worker work build" step added
+`Settlement`'s optional `{ settlers }` argument and the worker's `settlers`
+config. This step re-checked the typecheck on top of that merge (`c11e498`).
+
+- **Before**: `npx tsc --noEmit -p tsconfig.json`: 0 errors.
+  `-p src/sim/tsconfig.json`: 0 errors. Nothing left to fix, so no source file
+  changed.
+- **After**: 0 errors in both configs. `npm run build` (vite build plus both
+  typechecks) exits 0.
