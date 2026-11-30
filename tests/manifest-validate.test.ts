@@ -127,6 +127,15 @@ describe('validate-manifest', () => {
     expect(r.status).toBe(0);
   });
 
+  it.each(['null', '[]', '42'])('reports a non-object manifest (%s) as invalid, not a crash', (text) => {
+    const root = fixture(baseManifest({}), {});
+    writeFileSync(join(root, 'assets', 'manifest.json'), text);
+    const r = validate(root);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('manifest INVALID');
+    expect(r.out).not.toContain('TypeError');
+  });
+
   it.each(['tool', 'id', 'params'])('fails when pixellab.%s is missing', (field) => {
     const r = validate(withEntry((e) => delete (e.pixellab as Json)[field]));
     expect(r.status).toBe(1);

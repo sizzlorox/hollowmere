@@ -124,6 +124,8 @@ function validateManifest(root) {
     return [`cannot read ${manifestPath}: ${e.message}`];
   }
 
+  if (!isObject(manifest)) return ['manifest must be a JSON object'];
+
   if (manifest.version !== 1) errors.push(`version must be 1, got ${JSON.stringify(manifest.version)}`);
   if (!isObject(manifest.style)) errors.push('style is missing');
   else if (manifest.style.anchor !== 'foot') {
