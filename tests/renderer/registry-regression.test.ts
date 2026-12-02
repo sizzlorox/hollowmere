@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { DrawCommand } from '../../src/renderer/frame.js';
 import type { RendererContext, RendererSystem } from '../../src/renderer/Renderer.js';
 import { registry } from '../../src/renderer/registry.js';
+import { makeFake2dContext } from './fake-canvas.js';
 
 vi.mock('pixi.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('pixi.js')>();
@@ -27,16 +28,7 @@ vi.mock('pixi.js', async (importOriginal) => {
 });
 
 function fakeElement(): Record<string, unknown> {
-  const ctx = {
-    fillStyle: '',
-    beginPath: () => {},
-    moveTo: () => {},
-    lineTo: () => {},
-    closePath: () => {},
-    fill: () => {},
-    fillRect: () => {},
-    imageSmoothingEnabled: false,
-  };
+  const ctx = makeFake2dContext();
   const style: Record<string, string> = {};
   return {
     id: '',
