@@ -164,3 +164,10 @@ day-by-day sync tests all need. The rest is one full-year determinism re-run (18
 3's year (20 s) and the births fixture (17 s). If the sim gets slower, split the
 determinism and divergence tests into their own file. Under the per-file ratchet, that
 file must first gain matching new assertions.
+
+### Re-check (2026-12-02, later the same day)
+
+The two slowest files were re-timed alone in the foreground with
+`timeout 300 npx vitest run <file>`: `settlement.test.ts` **103 s** (55 tests pass) and
+`balance.test.ts` **75 s** (3 tests pass). Both are under two minutes. `wololo gate`: PASS,
+ratchet included. The full `npm run test` timing is left to the merge gate.
