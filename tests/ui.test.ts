@@ -38,16 +38,30 @@ function bindings(): SimBindings {
   };
 }
 
-function runYears(seed: number, years: number): void {
-  init(seed);
-  for (let t = 0; t < years * TICKS_PER_YEAR; t++) {
-    tick();
+// Cost (docs/devlog/04-test-budget.md): one worker year of seed 42 is ~20 s. Thirteen
+// tests used to simulate that same year each (~4.5 min). Now it is simulated once and
+// saved, and each test restores that world through the worker's own save/load, so every
+// test still starts from an identical, fresh one-year-old world.
+const ONE_YEAR_SEED = 42;
+let oneYearBytes: Uint8Array | undefined;
+
+/** Put the worker in seed 42's world after one year (simulated once, then loaded). */
+async function oneYearWorld(): Promise<void> {
+  if (oneYearBytes === undefined) {
+    init(ONE_YEAR_SEED);
+    for (let t = 0; t < TICKS_PER_YEAR; t++) {
+      tick();
+    }
+    oneYearBytes = await save();
   }
+  init(ONE_YEAR_SEED);
+  await load(oneYearBytes);
+  expect(getState().tickCount).toBe(TICKS_PER_YEAR);
 }
 
 describe('Observer UI: inspector', () => {
-  it('shows full detail for a selected villager', () => {
-    runYears(42, 1);
+  it('shows full detail for a selected villager', async () => {
+    await oneYearWorld();
     const ui = new ObserverUI(bindings());
     const all = ui.villagers();
     expect(all.length).toBeGreaterThan(0);
@@ -66,8 +80,8 @@ describe('Observer UI: inspector', () => {
     expect(v.needs).toBeNull();
   });
 
-  it('shows full detail for a selected tile', () => {
-    runYears(42, 1);
+  it('shows full detail for a selected tile', async () => {
+    await oneYearWorld();
     const ui = new ObserverUI(bindings());
     ui.selectTile(10, 10);
     const detail = ui.inspector();
@@ -79,8 +93,8 @@ describe('Observer UI: inspector', () => {
     expect(['grass', 'dirt', 'water']).toContain(t.terrain);
     expect(typeof t.fertility).toBe('number');
   });
-  it('shows full detail for a selected animal', () => {
-    runYears(42, 1);
+  it('shows full detail for a selected animal', async () => {
+    await oneYearWorld();
     const ui = new ObserverUI(bindings());
     const all = animals();
     const present = all.find((a) => a.count > 0);
@@ -122,8 +136,8 @@ describe('Observer UI: inspector', () => {
     }
   });
 
-  it('shows full detail for a selected tree', () => {
-    runYears(42, 1);
+  it('shows full detail for a selected tree', async () => {
+    await oneYearWorld();
     const ui = new ObserverUI(bindings());
     let found = false;
     for (let y = 0; y < 64 && !found; y++) {
@@ -149,16 +163,16 @@ describe('Observer UI: inspector', () => {
   });
 
 
-  it('returns none when nothing is selected', () => {
-    runYears(42, 1);
+  it('returns none when nothing is selected', async () => {
+    await oneYearWorld();
     const ui = new ObserverUI(bindings());
     const detail = ui.inspector();
     expect(detail.kind).toBe('none');
     expect(detail.detail).toBeNull();
   });
 
-  it('villager picker returns the genealogy records', () => {
-    runYears(42, 1);
+  it('villager picker returns the genealogy records', async () => {
+    await oneYearWorld();
     const ui = new ObserverUI(bindings());
     expect(ui.villagers().length).toBeGreaterThan(0);
   });
@@ -212,8 +226,8 @@ describe('Observer UI: chronicle', () => {
 });
 
 describe('Observer UI: overlays', () => {
-  it('opens and closes every overlay without error', () => {
-    runYears(42, 1);
+  it('opens and closes every overlay without error', async () => {
+    await oneYearWorld();
     const ui = new ObserverUI(bindings());
     for (const id of OVERLAY_IDS) {
       expect(ui.overlayActive(id)).toBe(false);
@@ -227,8 +241,8 @@ describe('Observer UI: overlays', () => {
 });
 
 describe('Observer UI: controls', () => {
-  it('follow camera centres on a world tile', () => {
-    runYears(42, 1);
+  it('follow camera centres on a world tile', async () => {
+    await oneYearWorld();
     const camera = new Camera(960, 640);
     const ui = new ObserverUI(bindings(), camera);
     ui.follow(50, 60);
@@ -238,8 +252,8 @@ describe('Observer UI: controls', () => {
     expect(state!.y).toBe(60);
   });
 
-  it('speed controls advance ticks by the multiplier', () => {
-    runYears(42, 1);
+  it('speed controls advance ticks by the multiplier', async () => {
+    await oneYearWorld();
     const ui = new ObserverUI(bindings());
     const before = ui.tickCount();
     ui.setSpeed(10);
@@ -261,8 +275,8 @@ describe('Observer UI: controls', () => {
 });
 
 describe('Observer UI: debug menu', () => {
-  it('triggers a fire and records it', () => {
-    runYears(42, 1);
+  it('triggers a fire and records it', async () => {
+    await oneYearWorld();
     const ui = new ObserverUI(bindings());
     const foodBefore = getState().food;
     const event = ui.debugTriggerDisaster('fire');
@@ -272,8 +286,8 @@ describe('Observer UI: debug menu', () => {
     const disasters = ui.chronicleEntries().filter((e) => e.type === 'disaster');
     expect(disasters.length).toBeGreaterThan(0);
   });
-  it('new world clears disaster events from the previous world', () => {
-    runYears(42, 1);
+  it('new world clears disaster events from the previous world', async () => {
+    await oneYearWorld();
     const ui = new ObserverUI(bindings());
     ui.debugTriggerDisaster('fire');
     expect(ui.chronicleEntries().filter((e) => e.type === 'disaster').length).toBeGreaterThan(0);
@@ -285,7 +299,7 @@ describe('Observer UI: debug menu', () => {
 
 describe('Observer UI: save/load', () => {
   it('round-trips world state', async () => {
-    runYears(42, 1);
+    await oneYearWorld();
     const ui = new ObserverUI(bindings());
     const bytes = await ui.saveWorld();
     expect(bytes).toBeInstanceOf(Uint8Array);
@@ -297,8 +311,8 @@ describe('Observer UI: save/load', () => {
     expect(ui.tickCount()).toBe(tickBefore);
   });
 
-  it('new world resets the clock and selection', () => {
-    runYears(42, 1);
+  it('new world resets the clock and selection', async () => {
+    await oneYearWorld();
     const ui = new ObserverUI(bindings());
     ui.step(100);
     ui.selectVillager(1);

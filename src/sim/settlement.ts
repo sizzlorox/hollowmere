@@ -99,6 +99,10 @@ export interface WorldState {
   weatherRng: [number, number, number, number];
   /** Last game day an infant-death roll was made (once per day, not per tick). */
   lastInfantDeathDay: number;
+  /** Construction weather cached for the current day (drawn from weatherRng once
+   *  per day). Without it a mid-day load redraws the day's weather and the
+   *  weather stream diverges from a continuous run. Optional: older saves omit it. */
+  constructionWeather?: { day: number; temperature: number; precipitation: number };
   /** In-progress pregnancies, parallel to genealogy.getVillagers() (index == entity id).
    * `dueTick` is null when the villager is not pregnant. The father is the
    * mother's spouse (conception requires a spouse, and spouses never change),
@@ -303,6 +307,46 @@ function readInfantDeathRollDay(state: WorldState, currentDay: number): number {
     );
   }
   return value;
+}
+
+/** Read the cached construction weather from the restore state. Absent (an older
+ *  save) means no day is cached yet, as in a fresh world. A present value must
+ *  hold a finite temperature and precipitation and a day in -1..currentDay. Every
+ *  read happens before any mutation. */
+function readConstructionWeather(
+  state: WorldState,
+  currentDay: number,
+): { day: number; temperature: number; precipitation: number } {
+  const value = readStateField(state, 'constructionWeather');
+  if (value === undefined) {
+    return { day: -1, temperature: 6, precipitation: 0 };
+  }
+  if (typeof value !== 'object' || value === null) {
+    throw new RangeError('settlement: constructionWeather must be an object');
+  }
+  let day: unknown;
+  let temperature: unknown;
+  let precipitation: unknown;
+  try {
+    ({ day, temperature, precipitation } = value as Record<string, unknown>);
+  } catch {
+    throw new RangeError('settlement: constructionWeather could not be read');
+  }
+  if (
+    typeof day !== 'number' ||
+    !Number.isInteger(day) ||
+    day < -1 ||
+    day > currentDay ||
+    typeof temperature !== 'number' ||
+    !Number.isFinite(temperature) ||
+    typeof precipitation !== 'number' ||
+    !Number.isFinite(precipitation)
+  ) {
+    throw new RangeError(
+      `settlement: constructionWeather must hold a day in -1..${currentDay} and finite values`,
+    );
+  }
+  return { day, temperature, precipitation };
 }
 
 
@@ -1223,6 +1267,11 @@ export class Settlement {
       rng: this.rng.getState(),
       weatherRng: this.weatherRng.getState(),
       lastInfantDeathDay: this.lifecycle.lastInfantDeathDay,
+      constructionWeather: {
+        day: this.constructionWeatherDay,
+        temperature: this.constructionTemperature,
+        precipitation: this.constructionPrecipitation,
+      },
       pregnancies: this.genealogy.getVillagers().map((_, index) => {
         const entity = this.genealogyToEntity.get(index);
         const pregnancy =
@@ -1276,6 +1325,7 @@ export class Settlement {
     }
     const currentDay = Math.floor(ticks / TICKS_PER_DAY);
     const lastInfantDeathDay = readInfantDeathRollDay(state, currentDay);
+    const constructionWeather = readConstructionWeather(state, currentDay);
 
     const population = readNumberField(state, 'population');
     if (
@@ -1658,6 +1708,9 @@ export class Settlement {
     // processed no day yet, so -1 is correct there.
     this.previousDay = ticks === 0 ? -1 : Math.floor(ticks / TICKS_PER_DAY);
     this.lifecycle.lastInfantDeathDay = lastInfantDeathDay;
+    this.constructionWeatherDay = constructionWeather.day;
+    this.constructionTemperature = constructionWeather.temperature;
+    this.constructionPrecipitation = constructionWeather.precipitation;
     this.state.population = population;
     this.state.wolfPop = wolfPop;
     this.state.food = food;
@@ -2033,7 +2086,15 @@ export class Settlement {
         homeTile: [spawnX, spawnY],
       });
       this.world.addComponent(entity, Position, { x: spawnX, y: spawnY });
-      this.world.addComponent(entity, NeedsComponent, savedNeeds?.[needIndex++]);
+      // Needs are parallel to the genealogy, so the index advances for every record.
+      const recordNeeds = savedNeeds?.[needIndex++];
+      // A child born during the run (it has a recorded mother; founders do not) has
+      // no NeedsComponent in a continuous run (LifecycleSystem.births adds only
+      // Villager and LifeStage). Giving it needs on load would let the needs and mind
+      // systems tick it, so a loaded town would diverge from a continuous run.
+      if (record.mother === null) {
+        this.world.addComponent(entity, NeedsComponent, recordNeeds);
+      }
       this.world.addComponent(entity, Clothing);
       this.world.addComponent(entity, KnowledgeComponent);
       this.world.addComponent(entity, Hauling);

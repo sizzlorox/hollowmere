@@ -42,23 +42,50 @@ function isLiving(g: unknown): boolean {
 
 
 
+// Cost (docs/devlog/04-test-budget.md): one settlement year is ~15 s. Seeds 1 and 42
+// used to be simulated twice and seeds 7 and 11 once or twice more (~10 years, ~2.5 min).
+// Now one-year runs of seeds 1, 2 and 42 are computed once and shared by the tests that
+// only read a finished run.
+const SHARED_SEEDS = [1, 2, 42] as const;
+interface SharedRun {
+  initialPopulation: number;
+  settlement: Settlement;
+}
+const sharedRuns = new Map<number, SharedRun>();
+/** Seed `seed` after one year, simulated once. */
+function oneYear(seed: number): SharedRun {
+  let run = sharedRuns.get(seed);
+  if (run === undefined) {
+    const settlement = new Settlement(seed);
+    const initialPopulation = settlement.getState().population;
+    for (let t = 0; t < TICKS_PER_YEAR; t++) settlement.tick();
+    run = { initialPopulation, settlement };
+    sharedRuns.set(seed, run);
+  }
+  return run;
+}
+
 describe('settlement: lifecycle is the sole population driver', () => {
   it('population stays in sync with the genealogy living count across seeds and years', () => {
-    for (const seed of [1, 2, 42]) {
-      const state = runYears(seed, 1).getState();
+    for (const seed of SHARED_SEEDS) {
+      const state = oneYear(seed).settlement.getState();
       expect(state.population).toBe((state.genealogy as unknown[]).filter(isLiving).length);
     }
   });
 
   it('is deterministic: same seed yields identical yearly records', () => {
-    const a = runYears(11, 1).snapshot().records;
-    const b = runYears(11, 1).snapshot().records;
+    // Was seed 11 run twice; now a fresh seed-1 run is compared with the shared one.
+    const a = oneYear(1).settlement.snapshot().records;
+    const b = runYears(1, 1).snapshot().records;
+    expect(b).toHaveLength(1);
     expect(JSON.stringify(a)).toEqual(JSON.stringify(b));
   });
 
   it('yearly records sum deaths by cause to the total deaths', () => {
-    const s = runYears(7, 1);
-    for (const record of s.snapshot().records) {
+    // Was one run of seed 7; now the records of all three shared seeds.
+    const records = SHARED_SEEDS.flatMap((seed) => oneYear(seed).settlement.snapshot().records);
+    expect(records).toHaveLength(SHARED_SEEDS.length);
+    for (const record of records) {
       expect(record.births).toBeGreaterThanOrEqual(0);
       expect(record.deaths).toBeGreaterThanOrEqual(0);
       expect(Object.values(record.deathsByCause).reduce((a, b) => a + b, 0)).toBe(
@@ -69,11 +96,7 @@ describe('settlement: lifecycle is the sole population driver', () => {
 
   it('population change equals recorded births minus deaths, not unexplained drift', () => {
     for (const seed of [1, 42]) {
-      const s = new Settlement(seed);
-      const initial = s.getState().population;
-      for (let t = 0; t < TICKS_PER_YEAR; t++) {
-        s.tick();
-      }
+      const { settlement: s, initialPopulation: initial } = oneYear(seed);
       const state = s.getState();
       const records = s.snapshot().records;
       const births = records.reduce((sum, r) => sum + r.births, 0);
