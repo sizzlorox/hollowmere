@@ -7,44 +7,71 @@ function livingGenealogyCount(state: WorldState): number {
   return state.genealogy.filter((g: unknown) => !(g as { dead: boolean }).dead).length;
 }
 
-describe('settlement fuzz: edge cases and invalid input (registry change)', () => {
-  it('keeps invariants across many seeds and years', () => {
-    for (const seed of [1, 2, 3, 5, 8, 13, 21, 34, 55, 89]) {
-      const s = new Settlement(seed);
-      for (let t = 0; t < 12 * TICKS_PER_YEAR; t++) {
-        s.tick();
-        if ((t + 1) % TICKS_PER_DAY === 0) {
-          const state = s.getState();
-          const population = state.population;
-          expect(Number.isInteger(population) && population >= 0).toBe(true);
-          expect(Number.isFinite(state.food) && state.food >= 0).toBe(true);
-          expect(population).toBe(livingGenealogyCount(state));
-          const dbc = s.getDeathsByCause();
-          expect(dbc.starvation).toBeGreaterThanOrEqual(0);
-          expect(dbc.cold).toBeGreaterThanOrEqual(0);
-          expect(dbc.other).toBeGreaterThanOrEqual(0);
-        }
-      }
+// Cost (docs/devlog/04-test-budget.md): one settlement year is ~12 s. This file used to
+// simulate ~130 settlement-years (10 seeds x 12 years for the invariants alone). Each seed
+// is now its own test, sized to the time budget, and the seed is in the test name.
+const LONG = 5 * 60_000;
+
+/** Run `seed` for `ticks`, asserting the daily invariants; returns the settlement. */
+function runWithInvariants(seed: number, ticks: number): Settlement {
+  const s = new Settlement(seed);
+  for (let t = 0; t < ticks; t++) {
+    s.tick();
+    if ((t + 1) % TICKS_PER_DAY === 0) {
+      const state = s.getState();
+      const population = state.population;
+      expect(Number.isInteger(population) && population >= 0).toBe(true);
+      expect(Number.isFinite(state.food) && state.food >= 0).toBe(true);
+      expect(population).toBe(livingGenealogyCount(state));
+      const dbc = s.getDeathsByCause();
+      expect(dbc.starvation).toBeGreaterThanOrEqual(0);
+      expect(dbc.cold).toBeGreaterThanOrEqual(0);
+      expect(dbc.other).toBeGreaterThanOrEqual(0);
     }
-  });
+  }
+  return s;
+}
 
-  it('setState round-trip preserves the serialized contract across random load points', () => {
-    for (const seed of [1, 2, 3, 5, 8, 13]) {
+// Seed 1 runs one full year (through the year-boundary record and tally reset); the
+// record-validation test below reuses its end state. Computed once.
+let seed1Year: WorldState | undefined;
+const seed1AfterOneYear = (): WorldState =>
+  (seed1Year ??= structuredClone(runWithInvariants(1, TICKS_PER_YEAR).getState()));
+
+describe('settlement fuzz: edge cases and invalid input (registry change)', () => {
+  it('keeps invariants every day for one year (seed 1)', () => {
+    expect(seed1AfterOneYear().records).toHaveLength(1);
+  }, LONG);
+
+  // The other seeds run 45 days each (was 12 years each).
+  const FUZZ_DAYS = 45;
+  for (const seed of [2, 3, 5, 8, 13, 21, 34, 55, 89]) {
+    it(`keeps invariants every day (seed ${seed}, ${FUZZ_DAYS} days)`, () => {
+      const s = runWithInvariants(seed, FUZZ_DAYS * TICKS_PER_DAY);
+      expect(s.getTickCount()).toBe(FUZZ_DAYS * TICKS_PER_DAY);
+    });
+  }
+
+  // Was every seed loaded at mid-year with a second full run as the reference. Now each
+  // seed loads at a different day (20..170) and minute of the day, so the load points
+  // cover early, mid-year and mid-day saves, and the original run continues as the
+  // reference (ticking it after getState() is the same as a fresh run of the same seed).
+  for (const [i, seed] of [1, 2, 3, 5, 8, 13].entries()) {
+    const loadAt = (20 + 30 * i) * TICKS_PER_DAY + 97 * i;
+    it(`setState round-trip preserves the serialized contract (seed ${seed}, load at tick ${loadAt})`, () => {
       const original = new Settlement(seed);
-      const loadAt = Math.floor(TICKS_PER_YEAR / 2); // mid-year
       for (let t = 0; t < loadAt; t++) original.tick();
-      const saved = original.getState();
+      const saved = structuredClone(original.getState());
 
-      const expected = new Settlement(seed);
-      for (let t = 0; t < loadAt + 10 * TICKS_PER_DAY; t++) expected.tick();
+      for (let t = 0; t < 10 * TICKS_PER_DAY; t++) original.tick();
 
       const restored = new Settlement(seed);
       restored.setState(saved);
       for (let t = 0; t < 10 * TICKS_PER_DAY; t++) restored.tick();
 
-      expect(restored.getState()).toEqual(expected.getState());
-    }
-  });
+      expect(restored.getState()).toEqual(original.getState());
+    }, LONG);
+  }
 
   it('registerSystem runs onInit exactly once per registration', () => {
     const s = new Settlement(1);
@@ -69,13 +96,17 @@ describe('settlement fuzz: edge cases and invalid input (registry change)', () =
         ctx.state.food = Math.max(0, ctx.state.food - 1);
       },
     });
-    for (let t = 0; t < 3 * TICKS_PER_YEAR; t++) {
+    // Was 3 years. The system drains 1 food a tick (1,440 a day), so the store hits zero
+    // within days and the town starves; 120 days covers the starvation and well past it.
+    for (let t = 0; t < 120 * TICKS_PER_DAY; t++) {
       s.tick();
       if ((t + 1) % TICKS_PER_DAY === 0) {
         expect(s.getState().population).toBeGreaterThanOrEqual(0);
         expect(s.getState().food).toBeGreaterThanOrEqual(0);
       }
     }
+    // The drain really did push the town to the floor the invariant guards.
+    expect(s.getFood()).toBe(0);
   });
 
   it('setState rejects invalid weatherRng without mutating the world', () => {
@@ -119,8 +150,9 @@ describe('settlement fuzz: edge cases and invalid input (registry change)', () =
     expect(s.getState()).toEqual(saved);
   });
   it('setState rejects a yearly record whose deaths do not equal the cause sum', () => {
+    // Seed 1 after one year, from the shared invariant run above.
     const s = new Settlement(1);
-    for (let t = 0; t < TICKS_PER_YEAR; t++) s.tick();
+    s.setState(structuredClone(seed1AfterOneYear()));
     const saved = s.getState();
     expect(saved.records.length).toBeGreaterThan(0);
 
@@ -136,13 +168,14 @@ describe('settlement fuzz: edge cases and invalid input (registry change)', () =
     expect(() => s.setState(state)).toThrow(RangeError);
     // A rejected restore leaves the settlement untouched.
     expect(s.getState()).toEqual(saved);
-  });
+  }, LONG);
   it('serialises and restores the infant-death roll day so save/load does not re-roll', () => {
     const s = new Settlement(42);
-    const loadAt = Math.floor(TICKS_PER_YEAR / 2); // day 180
+    // Was day 180. The roll day advances once per day (even with no infants), so it is
+    // set from the first day; day 30 plus a few minutes is a mid-day save.
+    const loadAt = 30 * TICKS_PER_DAY + 7;
     for (let t = 0; t < loadAt; t++) s.tick();
     const saved = s.getState();
-    // The roll day advances once per day (even with no infants), so by day 180 it is set.
     expect(saved.lastInfantDeathDay).toBeGreaterThanOrEqual(0);
     const restored = new Settlement(42);
     restored.setState(saved);

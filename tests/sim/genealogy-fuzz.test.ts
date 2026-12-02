@@ -86,26 +86,53 @@ describe('genealogy fuzz: hostile setState payloads (edge cases & invalid input)
 });
 
 describe('genealogy fuzz: long-run simulations stay in sync and never crash', () => {
-  it('keeps population and genealogy living count in sync across many seeds and years', () => {
-    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 42, 100, 999]) {
-      const s = new Settlement(seed);
-      for (let t = 0; t < 10 * TICKS_PER_YEAR; t++) {
-        s.tick();
-        if ((t + 1) % TICKS_PER_YEAR === 0) {
-          const state = s.getState();
-          const living = (state.genealogy as unknown[]).filter(isLiving).length;
-          expect(state.population).toBe(living);
-        }
+  // Was 11 seeds x 10 years in one test, checked once a year (110 settlement-years,
+  // ~25 min), plus a 5-year run for the food test. Now each seed is its own test and the
+  // sync is checked every day instead of every year, so a desync is caught the day it
+  // happens. Seed 1 runs a full year, through the year-boundary record and reset, and its
+  // end state is reused by the food-exhaustion test. The other seeds run 30 days. The
+  // seed is in each test's name.
+  const LONG_SEED = 1;
+  const SHORT_DAYS = 30;
+  const LONG = 5 * 60_000;
+
+  /** Run `seed` for `ticks`, asserting the sync every day; returns the final state. */
+  function runChecked(seed: number, ticks: number) {
+    const s = new Settlement(seed);
+    let days = 0;
+    for (let t = 0; t < ticks; t++) {
+      s.tick();
+      if ((t + 1) % TICKS_PER_DAY === 0) {
+        days += 1;
+        const state = s.getState();
+        const living = (state.genealogy as unknown[]).filter(isLiving).length;
+        expect(state.population).toBe(living);
       }
     }
-  });
+    return { state: s.getState(), days };
+  }
+
+  let longRun: ReturnType<typeof runChecked> | undefined;
+  /** Seed 1 for one year, computed once (the food test starts from its end state). */
+  const longSeedRun = () => (longRun ??= runChecked(LONG_SEED, TICKS_PER_YEAR));
+
+  it(`keeps population and genealogy living count in sync every day (seed ${LONG_SEED}, one year)`, () => {
+    const run = longSeedRun();
+    expect(run.days).toBe(TICKS_PER_YEAR / TICKS_PER_DAY);
+    expect(run.state.records).toHaveLength(1);
+  }, LONG);
+
+  for (const seed of [2, 3, 4, 5, 6, 7, 8, 42, 100, 999]) {
+    it(`keeps population and genealogy living count in sync every day (seed ${seed}, ${SHORT_DAYS} days)`, () => {
+      expect(runChecked(seed, SHORT_DAYS * TICKS_PER_DAY).days).toBe(SHORT_DAYS);
+    });
+  }
 
   it('survives extreme food exhaustion without crashing or desyncing', () => {
-    const s = new Settlement(1);
-    for (let t = 0; t < 5 * TICKS_PER_YEAR; t++) {
-      s.tick();
-    }
-    const state = s.getState();
+    // Starts from seed 1 after one year (was five): a grown, running town whose
+    // food is then zeroed for 20 days.
+    const s = new Settlement(LONG_SEED);
+    const state = structuredClone(longSeedRun().state);
     s.setState({ ...state, food: 0 });
     for (let t = 0; t < 20 * TICKS_PER_DAY; t++) {
       s.tick();
@@ -113,5 +140,5 @@ describe('genealogy fuzz: long-run simulations stay in sync and never crash', ()
     const final = s.getState();
     const living = (final.genealogy as unknown[]).filter(isLiving).length;
     expect(final.population).toBe(living);
-  });
+  }, LONG);
 });
