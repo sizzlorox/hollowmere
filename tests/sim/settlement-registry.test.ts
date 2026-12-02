@@ -39,6 +39,37 @@ class FoodAddingProbe implements SimSystem {
   }
 }
 
+interface YearBoundaryRun {
+  /** onYear calls in the TICKS_PER_YEAR - 1 ticks before the first year boundary. */
+  yearCallsBefore: number;
+  /** Every probe call made by the boundary tick (tick TICKS_PER_YEAR) alone. */
+  boundaryCalls: string[];
+  settlement: Settlement;
+}
+
+let yearRun: YearBoundaryRun | undefined;
+
+/**
+ * Seed 1 with a probe registered at tick 0, run through the first year boundary,
+ * computed once. Cost (docs/devlog/04-test-budget.md): three tests each simulated
+ * this same seed separately (1 + 1 + 3 years, ~2 min); they now read this one run.
+ */
+function yearBoundaryRun(): YearBoundaryRun {
+  if (yearRun === undefined) {
+    const settlement = new Settlement(1);
+    const p = probe();
+    settlement.registerSystem(p);
+    for (let t = 0; t < TICKS_PER_YEAR - 1; t++) settlement.tick();
+    const yearCallsBefore = p.calls.filter((c) => c.startsWith('year')).length;
+    p.calls.length = 0;
+    settlement.tick(); // year 0 -> year 1
+    yearRun = { yearCallsBefore, boundaryCalls: [...p.calls], settlement };
+  }
+  return yearRun;
+}
+
+const LONG = 5 * 60_000;
+
 describe('settlement system registry (integration seam)', () => {
   it('runs a registered system on every tick', () => {
     const s = new Settlement(1);
@@ -64,35 +95,26 @@ describe('settlement system registry (integration seam)', () => {
   });
 
   it('runs onYear only when the year changes', () => {
-    const s = new Settlement(1);
-    const p = probe();
-    s.registerSystem(p);
-    for (let t = 0; t < TICKS_PER_YEAR - 1; t++) s.tick();
-    expect(p.calls.filter((c) => c.startsWith('year'))).toHaveLength(0);
-    s.tick(); // year 0 -> year 1
-    expect(p.calls.filter((c) => c.startsWith('year'))).toHaveLength(1);
-    expect(p.calls.find((c) => c.startsWith('year'))).toContain(
+    const run = yearBoundaryRun();
+    expect(run.yearCallsBefore).toBe(0);
+    expect(run.boundaryCalls.filter((c) => c.startsWith('year'))).toHaveLength(1);
+    expect(run.boundaryCalls.find((c) => c.startsWith('year'))).toContain(
       `tick=${TICKS_PER_YEAR}`,
     );
-  });
+  }, LONG);
 
   it('fires hooks in order day → year → tick within one tick', () => {
-    const s = new Settlement(1);
-    const p = probe();
-    s.registerSystem(p);
     // TICKS_PER_YEAR is a multiple of TICKS_PER_DAY, so tick TICKS_PER_YEAR is
     // both a day boundary and a year boundary.
-    for (let t = 0; t < TICKS_PER_YEAR - 1; t++) s.tick();
-    p.calls.length = 0;
-    s.tick();
-    const dayIdx = p.calls.findIndex((c) => c.startsWith('day'));
-    const yearIdx = p.calls.findIndex((c) => c.startsWith('year'));
-    const tickIdx = p.calls.findIndex((c) => c.startsWith('tick'));
+    const calls = yearBoundaryRun().boundaryCalls;
+    const dayIdx = calls.findIndex((c) => c.startsWith('day'));
+    const yearIdx = calls.findIndex((c) => c.startsWith('year'));
+    const tickIdx = calls.findIndex((c) => c.startsWith('tick'));
     expect(dayIdx).toBeGreaterThanOrEqual(0);
     expect(yearIdx).toBeGreaterThanOrEqual(0);
     expect(tickIdx).toBeGreaterThanOrEqual(0);
     expect(dayIdx < yearIdx && yearIdx < tickIdx).toBe(true);
-  });
+  }, LONG);
 
   it('invokes onInit once at registration with the current context', () => {
     const s = new Settlement(1);
@@ -133,12 +155,14 @@ describe('settlement system registry (integration seam)', () => {
   });
 
   it('does not let a registered system replace built-in behaviour', () => {
-    const s = new Settlement(1);
-    const p = probe();
-    s.registerSystem(p);
-    for (let t = 0; t < 3 * TICKS_PER_YEAR; t++) s.tick();
+    // Was a separate 3-year run. The settlement's yearly demographics (births, deaths,
+    // the year record) all run at the first year boundary, so the shared one-year run
+    // with the probe registered already shows whether the probe displaced them.
+    const s = yearBoundaryRun().settlement;
+    // The built-in yearly model still closed its record with the probe registered.
+    expect(s.snapshot().records).toHaveLength(1);
     // Population is still governed by the settlement's own demographics.
     expect(typeof s.getPopulation()).toBe('number');
     expect(s.getPopulation()).toBeGreaterThanOrEqual(0);
-  });
+  }, LONG);
 });

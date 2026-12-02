@@ -155,12 +155,10 @@ describe('economy: settlement integration', () => {
     expect(kb.productionPerMonth.has('food')).toBe(true);
   });
 
-  it('a 30-year run exercises every chain and keeps resources bounded', () => {
-    const s = new Settlement(31);
-    for (let t = 0; t < 30 * TICKS_PER_YEAR; t++) {
-      s.tick();
-    }
-    // Access the economy through a fresh instance to check exercised chains.
+  it('a fully built economy exercises every production chain within five years', () => {
+    // This test used to tick a Settlement for 30 years first (~7 min) and then never
+    // read it: every assertion is on the fresh EconomySystem below. The dead run was
+    // removed (docs/devlog/04-test-budget.md); what the test checks is unchanged.
     const econ = new EconomySystem(31, new Map([
       ['grain', 120], ['firewood', 60], ['log', 40], ['tool', 2],
       ['clothing', 8], ['ironOre', 30], ['charcoal', 15], ['iron', 10],

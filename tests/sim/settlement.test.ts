@@ -3,7 +3,6 @@ import { describe, it, expect } from 'vitest';
 import { Settlement } from '../../src/sim/settlement.js';
 import type { DeathCause } from '../../src/sim/needs.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
-import { runBalance } from '../../src/sim/balance.js';
 import { genealogyAnalysis, type VillagerRecord } from '../../src/sim/genealogy.js';
 import type { CouncilDecision } from '../../src/sim/council.js';
 
@@ -19,24 +18,112 @@ function project(projectId: string, site?: { x: number; y: number }): CouncilDec
   };
 }
 
-function runYears(seed: number, years: number): SettlementSnapshot {
-  const s = new Settlement(seed);
-  for (let t = 0; t < years * TICKS_PER_YEAR; t++) {
+// Cost (docs/devlog/04-test-budget.md): one settlement year is ~12 s. This file used to
+// simulate ~150 settlement-years (~30 min). Now one shared two-year run of seed 11 (below)
+// feeds every test that only reads a run, and the other runs are as short as the
+// property they check allows. Each short horizon has a comment saying why it is enough.
+const SHARED_SEED = 11;
+const SHARED_YEARS = 2;
+// Month 11 of year 0, first tick: the save point of the intake-cap test (see that test).
+const CAP_SAVE_TICK = 11 * TICKS_PER_DAY * 30;
+
+/** Number of living villagers in the genealogy (must always equal the population). */
+function livingInGenealogy(s: Settlement): number {
+  return (s.getState().genealogy as unknown[]).filter(
+    (g: unknown) => !(g as { dead: boolean }).dead,
+  ).length;
+}
+
+interface SharedRun {
+  final: SettlementSnapshot;
+  atYear1: SettlementSnapshot;
+  /** Days on which population !== living genealogy count (must stay empty). */
+  syncMismatches: Array<{ day: number; population: number; living: number }>;
+  daysChecked: number;
+  considerationsByYear: [number, number];
+  admissionsBeforeCapSave: number;
+  capSave: WorldState;
+}
+
+/**
+ * Seed 11 for two years, observed every tick: yearly records, the daily
+ * population/genealogy sync, migrant intake per year and the month-11 save point.
+ * Trade events are drained every tick; draining only reads the event queue.
+ */
+function runShared(): SharedRun {
+  const s = new Settlement(SHARED_SEED);
+  const run = {
+    syncMismatches: [],
+    daysChecked: 0,
+    considerationsByYear: [0, 0],
+    admissionsBeforeCapSave: 0,
+  } as unknown as SharedRun;
+  for (let t = 0; t < SHARED_YEARS * TICKS_PER_YEAR; t++) {
+    if (t === CAP_SAVE_TICK) run.capSave = structuredClone(s.getState());
     s.tick();
+    const year = Math.floor(t / TICKS_PER_YEAR);
+    for (const event of s.drainTradeEvents()) {
+      if (event.startsWith('economy: admitted') && t < CAP_SAVE_TICK) run.admissionsBeforeCapSave += 1;
+      if (event.startsWith('economy: admitted') || event.startsWith('economy: refused')) {
+        run.considerationsByYear[year] += 1;
+      }
+    }
+    if ((t + 1) % TICKS_PER_DAY === 0) {
+      run.daysChecked += 1;
+      const living = livingInGenealogy(s);
+      if (s.getPopulation() !== living) {
+        run.syncMismatches.push({ day: (t + 1) / TICKS_PER_DAY, population: s.getPopulation(), living });
+      }
+    }
+    if (t + 1 === TICKS_PER_YEAR) run.atYear1 = structuredClone(s.snapshot());
+  }
+  run.final = structuredClone(s.snapshot());
+  return run;
+}
+
+let sharedRun: SharedRun | undefined;
+/** The shared seed-11 run, computed on first use and reused by every test that reads it. */
+function shared(): SharedRun {
+  sharedRun ??= runShared();
+  return sharedRun;
+}
+const SHARED_TIMEOUT = 5 * 60_000;
+
+let seed3Run: { snapshot: SettlementSnapshot; events: ReturnType<Settlement['getDisasterEvents']> } | undefined;
+/** Seed 3 for one year (trade events drained like the shared run), computed once. */
+function seed3(): NonNullable<typeof seed3Run> {
+  if (seed3Run === undefined) {
+    const s = new Settlement(3);
+    for (let t = 0; t < TICKS_PER_YEAR; t++) {
+      s.tick();
+      s.drainTradeEvents();
+    }
+    seed3Run = { snapshot: structuredClone(s.snapshot()), events: structuredClone(s.getDisasterEvents()) };
+  }
+  return seed3Run;
+}
+
+/** A fresh run of `seed` for `ticks` ticks, draining trade events like the shared run. */
+function runTicks(seed: number, ticks: number): SettlementSnapshot {
+  const s = new Settlement(seed);
+  for (let t = 0; t < ticks; t++) {
+    s.tick();
+    s.drainTradeEvents();
   }
   return s.snapshot();
 }
 
 describe('settlement (headless, deterministic yearly model)', () => {
   it('produces one yearly record per simulated year', () => {
-    const { records } = runYears(42, 2);
+    const { records } = shared().final;
     expect(records).toHaveLength(2);
     expect(records[0].year).toBe(1);
     expect(records[1].year).toBe(2);
-  });
+  }, SHARED_TIMEOUT);
 
   it('records population, births, deaths and food stock for every year', () => {
-    const { records } = runYears(7, 3);
+    const { records } = shared().final;
+    expect(records).toHaveLength(SHARED_YEARS);
     for (const record of records) {
       expect(typeof record.population).toBe('number');
       expect(typeof record.births).toBe('number');
@@ -48,12 +135,22 @@ describe('settlement (headless, deterministic yearly model)', () => {
   });
 
   it('is deterministic: same seed yields identical records across repeated runs', () => {
-    expect(runYears(11, 3)).toEqual(runYears(11, 3));
-  });
+    // A second, separate run of the shared seed for one full year (every daily, monthly
+    // and yearly path runs at least once), compared with the shared run at year 1.
+    const again = runTicks(SHARED_SEED, TICKS_PER_YEAR);
+    expect(again.records).toHaveLength(1);
+    expect(again).toEqual(shared().atYear1);
+  }, SHARED_TIMEOUT);
 
   it('diverges for different seeds', () => {
-    expect(JSON.stringify(runYears(1, 3))).not.toEqual(JSON.stringify(runYears(2, 3)));
-  });
+    // Was seeds 1 and 2 for 3 years. The snapshot is the yearly model, which is the
+    // same for every seed until the first yearly record closes (measured: seeds 2 and
+    // 11 match at day 120), so one year is the shortest run that can diverge. Seed 3's
+    // one-year run (shared with the disaster census) is compared with seed 11's.
+    const other = seed3().snapshot;
+    expect(other.records).toHaveLength(1);
+    expect(JSON.stringify(other)).not.toEqual(JSON.stringify(shared().atYear1));
+  }, SHARED_TIMEOUT);
 
   it('does not advance the year mid-tick; the clock is fixed one minute per tick', () => {
     const s = new Settlement(5);
@@ -382,25 +479,32 @@ describe('settlement: farms, houses and board knowledge (M3)', () => {
   });
 
   it('births require food and a free home', () => {
-    // Houses at capacity (2 houses * 4 = 8 slots, population 8) -> no births.
-    const s = new Settlement(7);
-    for (let t = 0; t < 5 * TICKS_PER_YEAR; t++) s.tick();
-    expect(s.getPopulation()).toBeLessThanOrEqual(8);
+    // The town now starts with 3 houses (12 slots) and 8 founders, and seed 7's founding
+    // wives are past childbearing age, so the old fixture (seed 7, 8 settlers, 5 + 5
+    // years) could never show a birth. Twelve settlers fill every slot, and seed 7's
+    // twelve founders include two fertile married couples.
+    const settlers = 12;
+    const s = new Settlement(7, undefined, { settlers });
+    expect(s.getHousingCapacity()).toBe(settlers);
+    // Houses at capacity -> no births. 120 days is longer than a gestation (90 days),
+    // so a conception allowed on day 0 would already have given a birth.
+    for (let t = 0; t < 120 * TICKS_PER_DAY; t++) s.tick();
+    expect(s.getPopulation()).toBeLessThanOrEqual(settlers);
 
-    // Add a house to free a slot; with food above birthMinFood, births can occur.
+    // Add a house to free slots; with food above birthMinFood, births can occur.
+    // Homes rebalance round-robin, so every mother's home gains a free slot; measured:
+    // first birth on day 91.
     s.applyProject(project('build-house', { x: 5, y: 5 }));
-    for (let t = 0; t < 5 * TICKS_PER_YEAR; t++) s.tick();
-    expect(s.getPopulation()).toBeGreaterThan(8);
+    for (let t = 0; t < 100 * TICKS_PER_DAY; t++) s.tick();
+    expect(s.getPopulation()).toBeGreaterThan(settlers);
   });
 describe('settlement: disasters occur naturally (M6)', () => {
-  it('produces a disaster census across a multi-year run', () => {
-    const s = new Settlement(3);
-    for (let t = 0; t < 10 * TICKS_PER_YEAR; t++) {
-      s.tick();
-    }
-    const events = s.getDisasterEvents();
+  it('produces a disaster census across a one-year run', () => {
+    // Was 10 years. Seed 3 already has six distinct disaster types in year 1 (five
+    // within 120 days), measured. The run is shared with the divergence test.
+    const events = seed3().events;
     const types = [...new Set(events.map((e) => e.type))];
-    // Several distinct disaster types should fire naturally over 10 years.
+    // Several distinct disaster types should fire naturally.
     expect(types.length).toBeGreaterThanOrEqual(3);
     expect(events.length).toBeGreaterThan(0);
     // Every event carries a tick, day, season and description.
@@ -411,50 +515,42 @@ describe('settlement: disasters occur naturally (M6)', () => {
       expect(typeof e.severity).toBe('number');
       expect(typeof e.description).toBe('string');
     }
-  });
+  }, SHARED_TIMEOUT);
 
   it('is deterministic: identical seeds yield an identical disaster census', () => {
+    // Was 5 years per run. 60 days is enough: by day 60 seed 7 has one storm and
+    // seed 8 four (measured), so the censuses are non-empty and differ.
     const run = (seed: number) => {
       const s = new Settlement(seed);
-      for (let t = 0; t < 5 * TICKS_PER_YEAR; t++) s.tick();
+      for (let t = 0; t < 60 * TICKS_PER_DAY; t++) s.tick();
       return s.getDisasterEvents().map((e) => e.type);
     };
-    expect(run(7)).toEqual(run(7));
-    expect(run(7)).not.toEqual(run(8));
+    const seven = run(7);
+    expect(seven.length).toBeGreaterThan(0);
+    expect(run(7)).toEqual(seven);
+    expect(seven).not.toEqual(run(8));
   });
 
   it('records disasters even when a town collapses', () => {
+    // This used to run seed 3 for 40 years and never checked that the town collapsed.
+    // Now the collapse is forced: a system empties the food store every tick, the
+    // town starves within days, and the disaster record must survive the collapse.
     const s = new Settlement(3);
-    for (let t = 0; t < 40 * TICKS_PER_YEAR; t++) s.tick();
+    s.registerSystem({
+      name: 'test-drain-food',
+      onTick(ctx) {
+        ctx.state.food = 0;
+      },
+    });
+    for (let t = 0; t < 30 * TICKS_PER_DAY; t++) s.tick();
+    expect(s.getPopulation()).toBe(0);
     const events = s.getDisasterEvents();
     expect(events.length).toBeGreaterThan(0);
   });
 });
 });
 
-describe('balance: M3 report fields', () => {
-  it('reports reached40, farms, houses, councilDecisions and chronicleEntries', () => {
-    const report = runBalance({ seeds: [0, 1, 2], years: 2 });
-    expect(report.reached40Rate).toBeGreaterThanOrEqual(0);
-    expect(report.reached40Rate).toBeLessThanOrEqual(1);
-    expect(report.totalCouncilDecisions).toBeGreaterThanOrEqual(0);
-    expect(report.totalChronicleEntries).toBe(report.totalCouncilDecisions);
-    for (const entry of report.perSeed) {
-      expect(typeof entry.reached40).toBe('boolean');
-      expect(typeof entry.farms).toBe('number');
-      expect(typeof entry.houses).toBe('number');
-      expect(typeof entry.councilDecisions).toBe('number');
-      expect(typeof entry.chronicleEntries).toBe('number');
-      expect(entry.chronicleEntries).toBe(entry.councilDecisions);
-    }
-  });
-
-  it('is deterministic: identical inputs yield an identical report', () => {
-    const a = runBalance({ seeds: [0, 1, 2], years: 2 });
-    const b = runBalance({ seeds: [0, 1, 2], years: 2 });
-    expect(a).toEqual(b);
-  });
-});
+// 'balance: M3 report fields' moved to tests/sim/balance-m3-fields.test.ts.
 describe('settlement.setState: invalid genealogy payloads (restored via load())', () => {
   function baseState(): WorldState {
     const s = new Settlement(3);
@@ -552,6 +648,31 @@ describe('settlement.setState: restore fidelity (a loaded save does not re-proce
 
     expect(restored.getState()).toEqual(expected.getState());
   });
+
+  it('rejects an invalid cached construction weather and loads saves without one', () => {
+    const settlement = new Settlement(3);
+    for (let t = 0; t < 1000; t++) settlement.tick();
+    const base = settlement.getState();
+    expect(base.constructionWeather?.day).toBe(0);
+    const bad = [
+      5,
+      { day: 1, temperature: 0, precipitation: 0 }, // a day after the save's current day
+      { day: 0, temperature: NaN, precipitation: 0 },
+      { day: 0, temperature: 0, precipitation: Infinity },
+      { day: 0.5, temperature: 0, precipitation: 0 },
+    ];
+    const fresh = new Settlement(3);
+    for (const constructionWeather of bad) {
+      expect(() =>
+        fresh.setState({ ...base, constructionWeather } as unknown as WorldState),
+      ).toThrow(RangeError);
+    }
+    expect(fresh.getTickCount()).toBe(0);
+    // An older save without the field still loads.
+    const { constructionWeather: _omit, ...older } = base;
+    expect(() => fresh.setState(older as WorldState)).not.toThrow();
+    expect(fresh.getTickCount()).toBe(1000);
+  });
 });
 
 describe('genealogy analysis: hostile record sets', () => {
@@ -583,10 +704,25 @@ describe('genealogy analysis: hostile record sets', () => {
 });
 
 describe('settlement fuzz: population and genealogy stay in sync', () => {
-  it('keeps the population count and the genealogy living count in sync across seeds and years', () => {
-    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+  // Was 8 seeds x 3 years in one test (24 settlement-years, ~5 min). Now the long
+  // horizon is the shared run (seed 11, every day for two years, through births,
+  // deaths and migrant intake), and each fuzz seed is its own short test.
+  it('keeps the population count and the genealogy living count in sync every day of the shared two-year run', () => {
+    const run = shared();
+    expect(run.daysChecked).toBe((SHARED_YEARS * TICKS_PER_YEAR) / TICKS_PER_DAY);
+    expect(run.syncMismatches).toEqual([]);
+    // The run actually changes the population (births or deaths), so the check bites.
+    const changes = run.final.records.reduce((n, r) => n + r.births + r.deaths, 0);
+    expect(changes).toBeGreaterThan(0);
+  }, SHARED_TIMEOUT);
+
+  // Each fuzz seed runs 30 days (sized so the file stays under two minutes), with
+  // a daily check. The seed is in the test name.
+  const FUZZ_DAYS = 30;
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    it(`keeps the population count and the genealogy living count in sync (seed ${seed}, ${FUZZ_DAYS} days)`, () => {
       const s = new Settlement(seed);
-      for (let t = 0; t < 3 * TICKS_PER_YEAR; t++) {
+      for (let t = 0; t < FUZZ_DAYS * TICKS_PER_DAY; t++) {
         s.tick();
         if ((t + 1) % TICKS_PER_DAY === 0) {
           const state = s.getState();
@@ -596,8 +732,8 @@ describe('settlement fuzz: population and genealogy stay in sync', () => {
           expect(state.population).toBe(living);
         }
       }
-    }
-  });
+    });
+  }
 });
 describe('trade and migration: intake survives the year boundary (edge case)', () => {
   it('still considers migrant groups in year 2 and beyond', () => {
@@ -605,22 +741,11 @@ describe('trade and migration: intake survives the year boundary (edge case)', (
     // advances by +2 each consideration. Without a year-relative reset it
     // reaches 13 during the first December and no month of a later year ever
     // reaches it, so council intake silently stops after year 1.
-    const s = new Settlement(11);
-    let year0Considerations = 0;
-    let year1Considerations = 0;
-    for (let t = 0; t < 2 * TICKS_PER_YEAR; t++) {
-      s.tick();
-      const year = Math.floor(t / TICKS_PER_YEAR);
-      for (const event of s.drainTradeEvents()) {
-        if (event.startsWith('economy: admitted') || event.startsWith('economy: refused')) {
-          if (year === 0) year0Considerations += 1;
-          else year1Considerations += 1;
-        }
-      }
-    }
+    // Seed 11 over two years, counted in the shared run (it drains trade events every tick).
+    const [year0Considerations, year1Considerations] = shared().considerationsByYear;
     expect(year0Considerations).toBeGreaterThan(0);
     expect(year1Considerations).toBeGreaterThan(0);
-  });
+  }, SHARED_TIMEOUT);
 });
 describe('trade and migration: save/load preserves the annual intake cap', () => {
   it('does not admit migrants after a load when the cap was already reached this year', () => {
@@ -629,18 +754,13 @@ describe('trade and migration: save/load preserves the annual intake cap', () =>
     // the first tick of month 11, after that month's refusal has been processed,
     // so the saved state holds migrantsThisYear == 4, lastMonth == 11 and
     // nextMigrantMonth == 13.
-    const ticksToSave = 11 * TICKS_PER_DAY * 30; // first tick of month 11 (year 0)
-    const original = new Settlement(11);
-    for (let t = 0; t < ticksToSave; t++) {
-      original.tick();
-    }
-    let admissions = 0;
-    for (const ev of original.drainTradeEvents()) {
-      if (ev.startsWith('economy: admitted')) admissions += 1;
-    }
-    expect(admissions).toBe(4);
+    // The save point is taken in the shared seed-11 run after CAP_SAVE_TICK ticks
+    // (first tick of month 11, year 0); admissions are counted over those ticks.
+    const run = shared();
+    expect(run.admissionsBeforeCapSave).toBe(4);
+    expect(run.capSave.tickCount).toBe(CAP_SAVE_TICK);
 
-    const saved = original.getState();
+    const saved = run.capSave;
 
     // Restore into a fresh settlement and tick one minute (still month 11).
     const restored = new Settlement(11);
@@ -657,5 +777,5 @@ describe('trade and migration: save/load preserves the annual intake cap', () =>
       if (ev.startsWith('economy: admitted')) admittedAfterLoad = true;
     }
     expect(admittedAfterLoad).toBe(false);
-  });
+  }, SHARED_TIMEOUT);
 });
