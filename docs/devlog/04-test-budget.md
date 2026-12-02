@@ -171,3 +171,47 @@ The two slowest files were re-timed alone in the foreground with
 `timeout 300 npx vitest run <file>`: `settlement.test.ts` **103 s** (55 tests pass) and
 `balance.test.ts` **75 s** (3 tests pass). Both are under two minutes. `wololo gate`: PASS,
 ratchet included. The full `npm run test` timing is left to the merge gate.
+
+### Measured end to end (2026-12-02, evening)
+
+The full done-criterion run, in the foreground, nothing else running:
+
+    timeout 590 npm run test -- --minWorkers=1 --maxWorkers=6
+
+**Exit 0, 162 s wall** (vitest: 160.9 s). 59 files passed and 2 were skipped (the opt-in
+`m4-decades` and `economy-decades`). 692 tests passed and 6 were skipped. That is well under
+the 10-minute target and the 40-minute gate limit.
+
+Then every one of the 61 files ran **alone**, one after another, in the foreground, with
+`timeout 300 npx vitest run <file>`. All 61 exited 0. The slowest is 61 s, so no file is
+near two minutes. Wall times include vitest startup, which is about 2 s:
+
+| file | alone |
+| --- | --- |
+| `tests/sim/settlement.test.ts` | 61 s |
+| `tests/lifecycle.test.ts` | 52 s |
+| `tests/sim/balance.test.ts` | 51 s |
+| `tests/sim/lifecycle-wiring.test.ts` | 48 s |
+| `tests/sim/death-causes.test.ts` | 46 s |
+| `tests/sim/m4.test.ts` | 43 s |
+| `tests/sim/settlement-fuzz.test.ts` | 41 s |
+| `tests/sim/balance-determinism.test.ts` | 40 s |
+| `tests/sim/balance-m3-fields.test.ts` | 39 s |
+| `tests/food-starvation-fuzz.test.ts` | 36 s |
+| `tests/ecology.test.ts` | 34 s |
+| `tests/sim/settlement-fuzz-hunt.test.ts` | 22 s |
+| `tests/sim/fuzz-economy.test.ts` | 20 s |
+| `tests/lifecycle.fuzz.test.ts` | 20 s |
+| `tests/ui.test.ts` | 19 s |
+| `tests/sim/genealogy-fuzz.test.ts` | 19 s |
+| `tests/sim/balance-year-boundary.test.ts` | 19 s |
+| `tests/renderer/iso-fuzz.test.ts` | 18 s |
+| `tests/sim/config.test.ts` | 15 s |
+| `tests/sim/settlement-registry.test.ts` | 11 s |
+| `tests/determinism.test.ts` | 10 s |
+| `tests/pathfind.fuzz.test.ts` | 7 s |
+| `tests/worldgen.test.ts` | 7 s |
+| `tests/worker/registry.test.ts` | 5 s |
+| every other file (37) | 2–5 s each |
+
+Sum of all 61 files run alone: **771 s**. Six workers bring that down to the 162 s above.
