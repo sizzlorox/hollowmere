@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { EconomySystem } from '../../src/sim/economy.js';
 import type { EconomyState } from '../../src/sim/economy.js';
 import { Settlement } from '../../src/sim/settlement.js';
-import { TICKS_PER_YEAR } from '../../src/sim/config.js';
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
 
 function freshState(): EconomyState {
   const econ = new EconomySystem(1, new Map([['grain', 100], ['log', 100], ['tool', 2]]));
@@ -286,9 +286,13 @@ describe('economy: fuzz mutator arguments', () => {
 });
 
 describe('economy: long settlement run stays bounded and deterministic', () => {
-  it('runs 60 years with no crashes, NaN, or unbounded stocks', () => {
+  // Was 60 years (~12 min). One year runs every daily, monthly, seasonal and yearly
+  // economy path (harvest, winter firewood, intake) once. The 60-year soak, which looks
+  // for slow drift, moved unchanged to the opt-in tests/sim/economy-decades.test.ts
+  // (docs/devlog/04-test-budget.md).
+  it('runs one year with no crashes, NaN, or unbounded stocks', () => {
     const settlement = new Settlement(42);
-    const years = 60;
+    const years = 1;
     const ticksPerYear = TICKS_PER_YEAR;
     for (let t = 0; t < years * ticksPerYear; t++) {
       // Settlement.tick must not throw, and the economy must stay sane.
@@ -310,7 +314,6 @@ describe('economy: long settlement run stays bounded and deterministic', () => {
 describe('settlement save/load preserves the economy', () => {
   it('restores economy stocks after a save/load round-trip', () => {
     const s = new Settlement(11);
-    const ticksPerYear = TICKS_PER_YEAR;
 
     // Capture a savepoint at construction: the settler cart seeds firewood (60 kg)
     // and the economy has not yet ticked, so firewood is at its cart value.
@@ -318,10 +321,12 @@ describe('settlement save/load preserves the economy', () => {
     const firewoodAtSave = s.getBoardKnowledge().stocks.get('firewood') ?? 0;
     expect(firewoodAtSave).toBeGreaterThan(0);
 
-    // Run several years (guaranteeing at least one winter) so the economy
-    // consumes the cart firewood. Firewood lives only in the economy, not in
-    // the settlement's own serialised state, so it is the discriminator.
-    for (let t = 0; t < 4 * ticksPerYear; t++) {
+    // Run into the first winter so the economy consumes the cart firewood.
+    // Firewood lives only in the economy, not in the settlement's own
+    // serialised state, so it is the discriminator. Was 4 years; seed 11's
+    // firewood is 60 through month 8, 59.1 at month 9 and 32.1 at month 10
+    // (measured), so ten months is enough.
+    for (let t = 0; t < 10 * 30 * TICKS_PER_DAY; t++) {
       s.tick();
     }
     const firewoodBeforeRestore = s.getBoardKnowledge().stocks.get('firewood') ?? 0;

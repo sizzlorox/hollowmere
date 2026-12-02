@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { createHash } from 'node:crypto';
 import {
   init,
@@ -13,11 +13,25 @@ import { Ecology } from '../src/sim/ecology.js';
 import type { ClimateSnapshot } from '../src/sim/climate.js';
 import { generateWorld } from '../src/sim/worldgen.js';
 const YEARS = 20;
-const TICKS = YEARS * TICKS_PER_YEAR;
+// Determinism and seed divergence are checked over a shorter prefix of the run.
+// Every ecology mechanic (seeding, growth, tree death, breeding, culls, fish) is
+// active from year 1 (the year-1 record already has births and deaths of trees
+// and animals), so a nondeterministic path shows within five years.
+const DETERMINISM_YEARS = 5;
 
-/** Run the headless worker for `years` years and return the yearly ecology records. */
-function runWorld(seed: number, years: number = YEARS): EcologyYearlyRecord[] {
-  init(seed);
+// Cost (docs/devlog/04-test-budget.md): with zero settlers a worker year is ~3.6 s;
+// with the default founders it is ~20 s, and the ecology records are identical
+// (the settlement does not feed the ecology). So the 20-year run (~72 s) is done
+// once in beforeAll and shared by every long-run test below.
+
+/** Start a zero-settler world: the BRIEF M1 ecology acceptance run. */
+function initEcologyWorld(seed: number): void {
+  init(seed, { settlers: 0 });
+}
+
+/** Run a zero-settler world for `years` years and return the yearly ecology records. */
+function runWorld(seed: number, years: number): EcologyYearlyRecord[] {
+  initEcologyWorld(seed);
   for (let t = 0; t < years * TICKS_PER_YEAR; t++) {
     tick();
   }
@@ -36,8 +50,23 @@ function total(ns: number[]): number {
 }
 
 describe('ecology: 20-year headless run, zero settlers', () => {
+  // Seed 42, one 20-year run, shared. The state hash is taken at DETERMINISM_YEARS on the way.
+  let run42: EcologyYearlyRecord[];
+  let hash42Early: string;
+  let tileCount: number;
+
+  beforeAll(() => {
+    initEcologyWorld(42);
+    tileCount = world().tiles.length;
+    for (let t = 0; t < YEARS * TICKS_PER_YEAR; t++) {
+      tick();
+      if (t + 1 === DETERMINISM_YEARS * TICKS_PER_YEAR) hash42Early = hashState(getState());
+    }
+    run42 = structuredClone(ecologyYearlyRecords());
+  }, 5 * 60_000);
+
   it('emits one yearly record per simulated year with well-formed fields', () => {
-    const records = runWorld(42);
+    const records = run42;
     expect(records).toHaveLength(YEARS);
     for (let i = 0; i < YEARS; i++) {
       const r = records[i];
@@ -66,31 +95,26 @@ describe('ecology: 20-year headless run, zero settlers', () => {
   });
 
   it('is deterministic: same seed gives identical yearly records and state hash', () => {
-    const a = runWorld(42);
-    const b = runWorld(42);
-    expect(JSON.stringify(a)).toEqual(JSON.stringify(b));
+    // A second run of the same seed, compared with the shared run's first years.
+    const again = runWorld(42, DETERMINISM_YEARS);
+    expect(again).toHaveLength(DETERMINISM_YEARS);
+    expect(JSON.stringify(again)).toEqual(JSON.stringify(run42.slice(0, DETERMINISM_YEARS)));
 
-    init(42);
-    for (let t = 0; t < TICKS; t++) tick();
-    const ha = hashState(getState());
-
-    init(42);
-    for (let t = 0; t < TICKS; t++) tick();
-    const hb = hashState(getState());
-    expect(ha).toBe(hb);
+    const hashAgain = hashState(getState());
+    expect(hashAgain).toBe(hash42Early);
   });
 
   it('diverges for different seeds', () => {
-    expect(JSON.stringify(runWorld(42))).not.toEqual(JSON.stringify(runWorld(7)));
+    // Worldgen differs per seed, so the very first yearly record already differs.
+    expect(JSON.stringify(runWorld(7, 1))).not.toEqual(JSON.stringify(run42.slice(0, 1)));
   });
 
   it('keeps every animal species alive and the forest standing after 20 years (no extinction)', () => {
-    const w = world();
-    const records = runWorld(42);
+    const records = run42;
     const last = records[YEARS - 1];
 
     expect(last.treesTotal).toBeGreaterThan(0);
-    expect(last.treesTotal).toBeLessThan(w.tiles.length); // one tree per tile at most: no explosion
+    expect(last.treesTotal).toBeLessThan(tileCount); // one tree per tile at most: no explosion
 
     // Species order: rabbit, deer, boar, wolf.
     for (const count of last.animalsBySpecies) {
@@ -103,7 +127,7 @@ describe('ecology: 20-year headless run, zero settlers', () => {
   });
 
   it('keeps populations within their species caps (no explosion)', () => {
-    const records = runWorld(42);
+    const records = run42;
     const caps = [1200, 300, 150, 50]; // must match data/sim.json ecology.animal.capBySpecies
     for (const r of records) {
       for (let s = 0; s < 4; s++) {
@@ -113,7 +137,7 @@ describe('ecology: 20-year headless run, zero settlers', () => {
   });
 
   it('shows plausible population cycles: mechanics run (births and deaths occur) and rabbit numbers oscillate', () => {
-    const records = runWorld(42);
+    const records = run42;
 
     let treeBirths = 0;
     let treeDeaths = 0;
@@ -139,7 +163,7 @@ describe('ecology: 20-year headless run, zero settlers', () => {
   });
 
   it('recruits seedlings and retains mature trees by year 20 (seed, grow, compete, die)', () => {
-    const records = runWorld(42);
+    const records = run42;
     const first = records[0];
     const last = records[YEARS - 1];
 

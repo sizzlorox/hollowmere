@@ -18,7 +18,7 @@ import { Villager } from '../src/sim/villager.js';
 import { Genealogy } from '../src/sim/genealogy.js';
 import type { DeathCause } from '../src/sim/needs.js';
 import { FoodSystem, Settlement } from '../src/sim/settlement.js';
-import { TICKS_PER_YEAR } from '../src/sim/config.js';
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../src/sim/config.js';
 
 function spawnVillager(world: World, name: string, ageYears: number): number {
   const e = world.createEntity();
@@ -158,12 +158,14 @@ describe('food starvation fuzz: ECS/genealogy sync edge cases', () => {
 
 describe('food starvation fuzz: Settlement tick regression smoke test', () => {
   const seeds = [1, 42];
-  const years = 2;
+  // Was 2 years per seed with a getState() every tick (~45 s a seed). Now one year plus
+  // 30 days: every season, the year-boundary record and reset, and a month after it,
+  // still checked on every tick (docs/devlog/04-test-budget.md).
+  const ticks = TICKS_PER_YEAR + 30 * TICKS_PER_DAY;
 
   for (const seed of seeds) {
-    it(`stays in sync (seed ${seed})`, () => {
+    it(`stays in sync every tick (seed ${seed}, one year and 30 days)`, () => {
       const s = new Settlement(seed);
-      const ticks = years * TICKS_PER_YEAR;
       for (let t = 0; t < ticks; t++) {
         s.tick();
         const state = s.getState();

@@ -5,7 +5,8 @@ import { DEATH_IN_FIRST_YEAR_SEED } from './balance-seeds.js';
 
 // Cost model: one seed-year is ~15 s of headless sim (TICKS_PER_YEAR ticks plus the
 // monthly council), measured in docs/devlog/04-test-budget.md. This file budgets
-// 7 seed-years (~1.75 min alone): every property below shows up within the first
+// 5 seed-years (~1.5 min alone; 7 seed-years took 138 s on 2026-12-02, over the
+// two-minute per-file budget, so determinism moved out): every property below shows up within the first
 // year, and each report is computed once in beforeAll and shared by the tests.
 // The year-boundary property (needs two years) lives in balance-year-boundary.test.ts
 // so it runs in parallel with this file.
@@ -34,14 +35,9 @@ const sortedCauses = [...CAUSES].sort();
 describe('balance harness (M2)', () => {
   // Five seeds x one year: shared by well-formedness, survival and death attribution (5 seed-years).
   let fiveSeeds: BalanceReport;
-  // One seed x one year, run twice: the determinism check (2 seed-years).
-  let oneSeed: BalanceReport;
-  let oneSeedAgain: BalanceReport;
 
   beforeAll(() => {
     fiveSeeds = runBalance({ seeds: [0, 1, 2, 3, 4], years: 1 });
-    oneSeed = runBalance({ seeds: [DEATH_IN_FIRST_YEAR_SEED], years: 1 });
-    oneSeedAgain = runBalance({ seeds: [DEATH_IN_FIRST_YEAR_SEED], years: 1 });
   }, 10 * 60_000);
 
   it('produces a well-formed report for several seeds', () => {
@@ -61,20 +57,20 @@ describe('balance harness (M2)', () => {
     }
   });
 
-  it('is deterministic: identical inputs yield an identical report', () => {
-    // Determinism is structural (seeded RNG per Settlement and Council), so one
-    // seed-year shows it; it used to compare two 3-seed runs (6 seed-years).
-    expect(oneSeedAgain).toEqual(oneSeed);
-    // A seed's result does not depend on which seeds ran before it in the same
-    // report: seed 1 alone matches seed 1 run after seed 0 in the five-seed report.
-    const inFiveSeeds = fiveSeeds.perSeed.find((e) => e.seed === DEATH_IN_FIRST_YEAR_SEED);
-    expect(inFiveSeeds).toEqual(oneSeed.perSeed[0]);
-  });
+  // Determinism (one seed run twice, and a seed alone vs after another seed) lives in
+  // balance-determinism.test.ts, so the two files run in parallel and each stays under
+  // two minutes alone (docs/devlog/04-test-budget.md).
 
   it('marks a seed survived only when population is above zero at year end', () => {
     const report = fiveSeeds;
+    for (const entry of report.perSeed) {
+      expect(entry.survived).toBe(entry.population > 0);
+    }
     const survivedCount = report.perSeed.filter((e) => e.survived).length;
     expect(report.survivedSeeds).toHaveLength(survivedCount);
+    expect(report.survivedSeeds).toEqual(
+      report.perSeed.filter((e) => e.survived).map((e) => e.seed),
+    );
     expect(report.survivalRate).toBeCloseTo(survivedCount / report.seeds);
   });
 
@@ -96,6 +92,9 @@ describe('balance harness (M2)', () => {
       }
     }
     expect(total).toBeGreaterThan(0);
+    // The death is seed 1's, as pinned in balance-seeds.ts.
+    const pinned = report.perSeed.find((e) => e.seed === DEATH_IN_FIRST_YEAR_SEED);
+    expect(CAUSES.reduce((n, cause) => n + (pinned?.deathsByCause[cause] ?? 0), 0)).toBeGreaterThan(0);
     // The aggregate tally is the sum of per-seed tallies.
     expect(report.causesOfDeath).toEqual(sum);
   });
