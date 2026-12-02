@@ -9,6 +9,7 @@
 
 import * as PIXI from 'pixi.js';
 import { HALF_TH, HALF_TW, TILE_HEIGHT, TILE_WIDTH } from './iso.js';
+import { shade, speckles } from './tile-shade.js';
 
 const ATLAS_SIZE = 512;
 const PAD = 2;
@@ -72,17 +73,38 @@ export function buildPlaceholderAtlas(): PlaceholderAtlas {
     }
   }
 
-  const floor = (name: string, colour: string) => {
+  /**
+   * A shaded floor tile: base diamond, lit top-left rim, shadowed bottom-right
+   * rim, and two tones of speckle so the ground reads as texture, not flat fill.
+   */
+  const floor = (name: string, colour: string, seed: number, dots: number) => {
     const cx = ATLAS_SIZE / 2;
     const cy = cursorY + HALF_TH;
     const r = drawDiamond(ctx, cx, cy, colour);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = shade(colour, 0.22);
+    ctx.beginPath();
+    ctx.moveTo(cx - HALF_TW + 1, cy);
+    ctx.lineTo(cx, cy - HALF_TH + 0.5);
+    ctx.lineTo(cx + HALF_TW - 1, cy);
+    ctx.stroke();
+    ctx.strokeStyle = shade(colour, -0.28);
+    ctx.beginPath();
+    ctx.moveTo(cx - HALF_TW + 1, cy);
+    ctx.lineTo(cx, cy + HALF_TH - 0.5);
+    ctx.lineTo(cx + HALF_TW - 1, cy);
+    ctx.stroke();
+    speckles(seed, dots).forEach(({ dx, dy }, i) => {
+      ctx.fillStyle = shade(colour, i % 2 === 0 ? 0.15 : -0.18);
+      ctx.fillRect(cx + dx, cy + dy, i % 3 === 0 ? 2 : 1, 1);
+    });
     allocate(name, r.x, r.y, r.w, r.h);
   };
 
-  floor('floor/grass', '#6fa84f');
-  floor('floor/dirt', '#8b6b4a');
-  floor('floor/water', '#4a8fa8');
-  floor('floor/stone', '#7f7f7f');
+  floor('floor/grass', '#6fa84f', 1, 36);
+  floor('floor/dirt', '#8b6b4a', 2, 28);
+  floor('floor/water', '#4a8fa8', 3, 14);
+  floor('floor/stone', '#7f7f7f', 4, 22);
 
   // Cliff faces: darker vertical strips on each side of a tile.
   const cliffCol = '#4d4d4d';

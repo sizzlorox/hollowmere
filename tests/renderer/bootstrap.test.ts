@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { DrawCommand } from '../../src/renderer/frame.js';
 import type { RendererContext, RendererSystem } from '../../src/renderer/Renderer.js';
 import { registry } from '../../src/renderer/registry.js';
+import { makeFake2dContext } from './fake-canvas.js';
 
 // ------ mock pixi.js so init() resolves without a real GL canvas ------
 
@@ -31,16 +32,7 @@ vi.mock('pixi.js', async (importOriginal) => {
 // ------ fake DOM (vitest runs in Node, no document/canvas/Worker) ------
 
 function fakeElement(): Record<string, unknown> {
-  const ctx = {
-    fillStyle: '',
-    beginPath: () => {},
-    moveTo: () => {},
-    lineTo: () => {},
-    closePath: () => {},
-    fill: () => {},
-    fillRect: () => {},
-    imageSmoothingEnabled: false,
-  };
+  const ctx = makeFake2dContext();
   const style: Record<string, string> = {};
   return {
     id: '',

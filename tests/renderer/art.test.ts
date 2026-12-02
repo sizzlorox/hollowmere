@@ -12,15 +12,12 @@ import {
 } from '../../src/renderer/art.js';
 
 const baseStyle: Manifest['style'] = {
-  palette: ['#2b1f1a'],
   view: 'high top-down',
-  viewAngleDegrees: 35,
-  projection: '2:1 dimetric',
   tileSize: [64, 32],
-  characterSize: [48, 48],
-  directions: 8,
   anchor: 'foot',
 };
+
+const src = (id: string): AssetEntry['pixellab'] => ({ tool: 'create_character', id, params: {} });
 
 function manifest(assets: Record<string, AssetEntry>): Manifest {
   return {
@@ -103,7 +100,7 @@ describe('ArtManifest.resolve', () => {
     opts: { frameCount?: number; directions?: number } = {},
   ): AssetEntry {
     return {
-      pixellabId: 'pl_villager',
+      pixellab: src('00000000-0000-4000-8000-000000000001'),
       file: 'assets/missing.png',
       anchor: [24, 24],
       frameData: {
@@ -170,21 +167,21 @@ describe('ArtManifest.preloadAll', () => {
       const art = new ArtManifest(
         manifest({
           'character/villager': {
-            pixellabId: 'pl_villager',
+            pixellab: src('00000000-0000-4000-8000-000000000001'),
             file: 'assets/character/villager.png',
             anchor: [24, 24],
             frameData: fd(4, 4),
             category: 'character',
           },
           'terrain/grass': {
-            pixellabId: 'pl_grass',
+            pixellab: src('00000000-0000-4000-8000-000000000002'),
             file: 'assets/terrain/grass.png',
             anchor: [0, 0],
             frameData: fd(1, 1),
             category: 'terrain',
           },
           'prop/tree': {
-            pixellabId: 'pl_tree',
+            pixellab: src('00000000-0000-4000-8000-000000000003'),
             file: 'assets/prop/tree.png',
             anchor: [16, 32],
             frameData: fd(4, 1),
