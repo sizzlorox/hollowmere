@@ -235,3 +235,74 @@ async function worldSeedFromSave(bytes: Uint8Array): Promise<number> {
   const json = JSON.parse(new TextDecoder().decode(await gunzip(bytes)));
   return json.worldSeed as number;
 }
+
+describe('worker module split: index re-exports the feature modules', () => {
+  it('index exposes the same bindings as handlers, render-state, save and lifecycle', async () => {
+    const index = await import('../../src/worker/index.js');
+    const handlers = await import('../../src/worker/handlers.js');
+    const renderStateMod = await import('../../src/worker/render-state.js');
+    const saveMod = await import('../../src/worker/save.js');
+    const lifecycle = await import('../../src/worker/lifecycle.js');
+    expect(index.init).toBe(lifecycle.init);
+    expect(index.tick).toBe(lifecycle.tick);
+    expect(index.registerSystem).toBe(lifecycle.registerSystem);
+    expect(index.getState).toBe(handlers.getState);
+    expect(index.triggerDisaster).toBe(handlers.triggerDisaster);
+    expect(index.renderState).toBe(renderStateMod.renderState);
+    expect(index.hitVillager).toBe(renderStateMod.hitVillager);
+    expect(index.save).toBe(saveMod.save);
+    expect(index.load).toBe(saveMod.load);
+    expect(index.SAVE_SCHEMA_VERSION).toBe(saveMod.SAVE_SCHEMA_VERSION);
+  });
+});
+
+describe('worker router: message dispatch', () => {
+  it('replies to init and tick with the request id and a render state', async () => {
+    const { handleMessage } = await import('../../src/worker/router.js');
+    const initReply = await handleMessage({ kind: 'init', seed: 5, id: 11 });
+    expect(initReply).toMatchObject({ type: 'initResult', seed: 5, id: 11 });
+    expect((initReply as { ticksPerYear: number }).ticksPerYear).toBeGreaterThan(0);
+    const tickReply = await handleMessage({ kind: 'tick', id: 12 });
+    expect(tickReply).toMatchObject({ type: 'tickResult', tickCount: 1, id: 12 });
+    expect((tickReply as { state: { tickCount: number } }).state.tickCount).toBe(1);
+  });
+
+  it('replies with an error for an unknown kind and for a throwing handler', async () => {
+    const { handleMessage } = await import('../../src/worker/router.js');
+    expect(await handleMessage({ kind: 'nope', id: 3 })).toEqual({
+      type: 'error',
+      message: 'worker: unknown message kind nope',
+      id: 3,
+    });
+    init(1);
+    const bad = await handleMessage({ kind: 'load', bytes: new Uint8Array([1, 2, 3]), id: 4 });
+    expect(bad).toMatchObject({ type: 'error', id: 4 });
+    expect((bad as { message: string }).message).toMatch(/corrupted save/);
+  });
+
+  it('round-trips save then load through messages', async () => {
+    const { handleMessage } = await import('../../src/worker/router.js');
+    await handleMessage({ kind: 'init', seed: 9 });
+    await handleMessage({ kind: 'tick' });
+    const saved = (await handleMessage({ kind: 'save', id: 1 })) as { type: string; bytes: Uint8Array };
+    expect(saved.type).toBe('saveResult');
+    await handleMessage({ kind: 'tick' });
+    expect(await handleMessage({ kind: 'load', bytes: saved.bytes, id: 2 })).toEqual({ type: 'loadResult', id: 2 });
+    expect(state().tickCount).toBe(1);
+  });
+
+  it('attachWorkerBridge posts replies from a worker-like global and is a no-op without one', async () => {
+    const { attachWorkerBridge } = await import('../../src/worker/router.js');
+    expect(attachWorkerBridge({})).toBe(false);
+    const posted: unknown[] = [];
+    let listener: ((e: { data: unknown }) => Promise<void>) | undefined;
+    const fake = {
+      postMessage: (m: unknown): void => { posted.push(m); },
+      addEventListener: (_t: string, l: (e: { data: unknown }) => Promise<void>): void => { listener = l; },
+    };
+    expect(attachWorkerBridge(fake)).toBe(true);
+    await listener!({ data: { kind: 'init', seed: 2, id: 'a' } });
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toMatchObject({ type: 'initResult', id: 'a' });
+  });
+});
