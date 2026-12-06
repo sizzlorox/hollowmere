@@ -37,3 +37,8 @@ Read with `get_balance` on 2026-12-06, before any Hollowmere art was generated:
 | Date | Step | Tool | What | Generations | Balance after |
 |---|---|---|---|---|---|
 | 2026-12-06 | Lock the art style | `create_image_pro_flash` | style reference `assets/style/reference.png`, 128x128, job `b7ed391c-7b80-4744-8659-7a9ddbbd5538` (quoted 6) | 6 | 1994 |
+| 2026-12-06 | Vertical slice: villager | `get_balance` | read before the batch (priced: pro character 10 + 3 animations x 5 generated directions ~ 16; under the 50 cap, far above the 400 floor) | 0 | 1994 |
+| 2026-12-06 | Vertical slice: villager | `create_character` (pro, 48px, locked palette + reference crop) | base villager `d12a4b01-2818-4ace-89a9-174be7de20b7`, 8 rotations | 10 | |
+| 2026-12-06 | Vertical slice: villager | `animate_character` | walk (template `walking`) + idle (template `breathing-idle`), 5 directions each; W/SW/NW by `mirror_animation` (free) | 10 | |
+| 2026-12-06 | Vertical slice: villager | `animate_character` (v3, palette) | chop (custom axe swing, 8 frames), 5 directions + 1 south redo; W/SW/NW mirrored (free) | 6 | 1968 |
+| 2026-12-06 | Vertical slice: villager | `animate_character` | walk north redone (job `2fe70d7e`): the first run drew a ground shadow on north only | 1 | 1967 |
