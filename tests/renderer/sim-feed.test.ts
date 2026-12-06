@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { buildEntities, SimFeed, TreeLayer, type SimRenderState } from '../../src/renderer/sim-feed.js';
 import type { RendererContext } from '../../src/renderer/Renderer.js';
+import { entityGameId } from '../../src/renderer/frame.js';
+import { placeholderFrameName, placeholderSpecs } from '../../src/renderer/atlas.js';
 import { init } from '../../src/worker/lifecycle.js';
 import { streamRenderState } from '../../src/worker/render-state.js';
 
@@ -9,6 +11,7 @@ function state(partial: Partial<SimRenderState>): SimRenderState {
     tickCount: 0, season: 0, year: 0, month: 0, dayOfMonth: 0, timeOfDay: 0, population: 0, food: 0,
     climate: { sunrise: 360, sunset: 1080, temperature: 10, precipitation: 0, snowCover: 0 },
     villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
+    fires: [], fields: [], wind: { dx: 0, dy: 0 },
     ...partial,
   };
 }
@@ -22,7 +25,7 @@ describe('buildEntities: the drawn world is the sim world', () => {
         { ...VILLAGER, id: 3, x: 40, y: 41, prevX: 39, prevY: 41 },
         { ...VILLAGER, id: 4, x: 50, y: 52, prevX: 50, prevY: 52, dead: true },
       ],
-      buildings: [{ id: 77, typeId: 'woodenHouse', x: 60, y: 61, stage: 'under construction', footprint: [{ dx: 0, dy: 0 }] }],
+      buildings: [{ id: 77, typeId: 'woodenHouse', x: 60, y: 61, stage: 'under construction', footprint: [{ dx: 0, dy: 0 }], hearth: false, burning: false }],
       animals: [
         { id: 9, species: 'deer', x: 70, y: 71, state: 'feed', direction: 3 },
         { id: 10, species: 'wolf', x: 72, y: 73, state: 'wander', direction: 6 },
@@ -76,12 +79,34 @@ describe('buildEntities: the drawn world is the sim world', () => {
   it('gives every entity a distinct (kind, id) so sprites never pool together', () => {
     const s = state({
       villagers: [{ ...VILLAGER, id: 1, x: 5, y: 5, prevX: 5, prevY: 5 }],
-      buildings: [{ id: 1, typeId: 'storehouse', x: 5, y: 5, stage: 'active', footprint: [{ dx: 0, dy: 0 }] }],
+      buildings: [{ id: 1, typeId: 'storehouse', x: 5, y: 5, stage: 'active', footprint: [{ dx: 0, dy: 0 }], hearth: false, burning: false }],
       animals: [{ id: 1, species: 'boar', x: 5, y: 5, state: 'wander', direction: 0 }],
       trees: { full: true, tiles: [{ x: 5, y: 5, stage: 2 }] },
+      fields: [{ index: 0, crop: 'grain', growth: 0.5, stage: 'growing', fallow: false, tiles: [{ x: 5, y: 5 }] }],
     });
     const keys = buildEntities(s, 'Autumn').map((e) => `${e.kind}:${e.id}`);
-    expect(new Set(keys).size).toBe(4);
+    expect(new Set(keys).size).toBe(5);
+  });
+
+  it('draws one field entity per field tile, keyed crop/<crop>/<stage>, placeholder until crop art exists', () => {
+    const s = state({
+      fields: [
+        { index: 0, crop: 'grain', growth: 0.8, stage: 'ripe', fallow: false, tiles: [{ x: 10, y: 11 }, { x: 11, y: 11 }] },
+        { index: 1, crop: null, growth: 0, stage: 'fallow', fallow: true, tiles: [{ x: 20, y: 21 }] },
+        { index: 2, crop: 'grain', growth: 0.1, stage: 'sown', fallow: false, tiles: [] },
+      ],
+    });
+    const fields = buildEntities(s, 'Summer').filter((e) => e.kind === 'field');
+    expect(fields.map((e) => [e.tx, e.ty])).toEqual([[10, 11], [11, 11], [20, 21]]);
+    expect(fields.map((e) => entityGameId(e))).toEqual(['crop/grain/ripe', 'crop/grain/ripe', 'crop/fallow']);
+    // No crop art yet: each stage has its own placeholder frame.
+    const names = new Set(placeholderSpecs().map((p) => p.name));
+    for (const e of fields) expect(names.has(placeholderFrameName(e)), placeholderFrameName(e)).toBe(true);
+    expect(placeholderFrameName(fields[0])).toBe('crop/grain/ripe');
+    const stages = ['sown', 'sprouting', 'growing', 'ripe'].map((stage) =>
+      placeholderFrameName({ ...fields[0], stage }));
+    expect(new Set(stages).size).toBe(4);
+    for (const n of stages) expect(names.has(n), n).toBe(true);
   });
 });
 
