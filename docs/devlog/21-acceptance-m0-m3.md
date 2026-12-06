@@ -114,7 +114,17 @@ that were simulated.
 
 ### Before (commit f16701f): the harness gave the council no site
 
-BEFORE_BLOCK
+Reproduced in a scratch worktree checked out at f16701f, on 10 seeds because that
+harness has no `--stop-when-decided` and every seed runs all 15 years:
+
+```
+npx tsx src/sim/balance.ts --seeds 10 --years 15 --jobs 4      # at commit f16701f
+Hollowmere balance — 10 seed(s) x 15 year(s), 4 job(s), 1651 s
+M2 first winter: PASS 100.0% of 10 seeds survived (need >= 70.0%)
+M3 growth: FAIL 0.0% of 10 seeds reached 40+ (need >= 60.0%)
+M3 reasons: PASS 2531/2531 decisions logged with a reason (2531 chronicle entries)
+average population by year: 1:9.8 2:9.7 3:9.7 4:9.7 5:9.7 ... 13:9.2 14:9.1 15:8.8
+```
 
 The balance harness built `new Settlement(seed)` with no generated world and passed
 no site context to `council.act`. So every house the council ordered had nowhere to go,
