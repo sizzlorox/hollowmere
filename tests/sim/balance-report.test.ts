@@ -6,6 +6,7 @@ import {
   auditReasons,
   runEcologyBaseline,
   acceptanceLines,
+  firstYearLosses,
   m1Summary,
   type EcologySample,
   type M1Verdict,
@@ -179,6 +180,22 @@ describe('acceptanceLines', () => {
       totalDecisionsWithReason: 9,
     });
     expect(missing.find((l) => l.startsWith('M3 reasons'))).toMatch(/FAIL/);
+  });
+});
+
+describe('firstYearLosses', () => {
+  it('counts seeds with no deaths in year one and the mean year-one deaths', () => {
+    const seed = (deaths: number[]) => ({ records: deaths.map((d) => ({ deaths: d })) });
+    const r = firstYearLosses([seed([0, 3]), seed([2, 0]), seed([0]), seed([1, 1])]);
+    // Only year one counts: year-two deaths (3) must not change either number.
+    expect(r.seedsWithNoDeaths).toBe(2);
+    expect(r.meanDeaths).toBeCloseTo(0.75);
+    expect(r.line).toMatch(/2\/4 seeds lost nobody in year one/);
+  });
+
+  it('treats a seed with no year record as zero deaths and an empty list as zero', () => {
+    expect(firstYearLosses([{ records: [] }]).seedsWithNoDeaths).toBe(1);
+    expect(firstYearLosses([]).meanDeaths).toBe(0);
   });
 });
 

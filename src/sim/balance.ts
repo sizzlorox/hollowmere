@@ -23,6 +23,7 @@ import { buildSiteContext } from './site-context.js';
 import {
   auditReasons,
   acceptanceLines,
+  firstYearLosses,
   judgeM1,
   m1Summary,
   renderCyclesSvg,
@@ -249,6 +250,8 @@ export async function runBalanceParallel(options: {
   seeds: readonly number[];
   years: number;
   jobs: number;
+  /** Called as each seed finishes (in completion order), e.g. for progress output. */
+  onSeed?: (result: PerSeedResult) => void;
 }): Promise<BalanceReport> {
   const { seeds, years } = options;
   const jobs = Math.max(1, Math.min(options.jobs, seeds.length));
@@ -271,6 +274,7 @@ export async function runBalanceParallel(options: {
       };
       worker.on('message', (result: PerSeedResult) => {
         results[current] = result;
+        options.onSeed?.(result);
         feed();
       });
       worker.on('error', reject);
@@ -350,13 +354,15 @@ async function main(): Promise<void> {
   const jobs = positiveInt('jobs', flags.jobs, availableParallelism());
   const seeds = Array.from({ length: seedCount }, (_, i) => i);
   const started = Date.now();
-  const report = jobs > 1 ? await runBalanceParallel({ seeds, years, jobs }) : runBalance({ seeds, years });
+  const onSeed = (e: PerSeedResult): void =>
+    console.error(`seed ${e.seed} done: peak ${e.peakPopulation}, year40 ${e.yearReached40 ?? '-'}, winter ${e.survivedFirstWinter ? 'ok' : 'lost'}`);
+  const report = jobs > 1 ? await runBalanceParallel({ seeds, years, jobs, onSeed }) : runBalance({ seeds, years });
 
   console.log(
     `Hollowmere balance — ${report.seeds} seed(s) x ${report.years} year(s), ${jobs} job(s), ` +
       `${((Date.now() - started) / 1000).toFixed(0)} s`,
   );
-  for (const line of acceptanceLines(report)) console.log(line);
+  for (const line of [...acceptanceLines(report), firstYearLosses(report.perSeed).line]) console.log(line);
   const years40 = report.perSeed.flatMap((e) => (e.yearReached40 === null ? [] : [e.yearReached40]));
   console.log(
     `survived to year ${years}: ${(report.survivalRate * 100).toFixed(1)}% (${report.survivedSeeds.length}/${report.seeds}); ` +

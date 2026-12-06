@@ -106,8 +106,16 @@ describe('balance harness (M2)', () => {
   });
 
   it('gives the same report when seeds run in parallel on worker threads', async () => {
-    const parallel = await runBalanceParallel({ seeds: [0, 1, 2, 3, 4], years: 1, jobs: 5 });
+    const progress: number[] = [];
+    const parallel = await runBalanceParallel({
+      seeds: [0, 1, 2, 3, 4],
+      years: 1,
+      jobs: 5,
+      onSeed: (e) => progress.push(e.seed),
+    });
     expect(parallel).toEqual(fiveSeeds);
+    // Progress reports each seed exactly once, as it finishes.
+    expect([...progress].sort()).toEqual([0, 1, 2, 3, 4]);
   }, 5 * 60_000);
 
   it('attributes deaths to their real cause and aggregates them across seeds', () => {

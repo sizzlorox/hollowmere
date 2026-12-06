@@ -300,6 +300,25 @@ export interface AcceptanceInput {
 
 const pct = (r: number): string => `${(r * 100).toFixed(1)}%`;
 
+/**
+ * The strict reading of M2: did all the founders live through year one, not just
+ * the settlement? Reported next to the verdict, not part of it.
+ */
+export function firstYearLosses(perSeed: ReadonlyArray<{ records: ReadonlyArray<{ deaths: number }> }>): {
+  seedsWithNoDeaths: number;
+  meanDeaths: number;
+  line: string;
+} {
+  const deaths = perSeed.map((e) => e.records[0]?.deaths ?? 0);
+  const seedsWithNoDeaths = deaths.filter((d) => d === 0).length;
+  const meanDeaths = deaths.length === 0 ? 0 : deaths.reduce((a, b) => a + b, 0) / deaths.length;
+  return {
+    seedsWithNoDeaths,
+    meanDeaths,
+    line: `M2 strict: ${seedsWithNoDeaths}/${perSeed.length} seeds lost nobody in year one; mean year-one deaths ${meanDeaths.toFixed(2)}`,
+  };
+}
+
 /** M2 and M3 verdicts against the brief's thresholds. */
 export function acceptanceLines(r: AcceptanceInput): string[] {
   const m2 = r.firstWinterSurvivalRate >= M2_FIRST_WINTER_SURVIVAL;
