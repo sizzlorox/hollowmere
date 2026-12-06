@@ -13,13 +13,14 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decodePng, type DecodedPng } from '../../scripts/png-pixels.js';
+import { readManifest } from '../../scripts/manifest-read.js';
 import { REPO, validate } from './manifest-fixture';
 import { TILE_WIDTH, TILE_HEIGHT } from '../../src/renderer/iso';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const manifest: Json = JSON.parse(readFileSync(join(REPO, 'assets', 'manifest.json'), 'utf8'));
+const manifest: Json = readManifest(REPO).manifest!; // manifest.json composed with assets/manifest.d/*.json
 const palette: string[] = JSON.parse(readFileSync(join(REPO, 'assets', 'style', 'palette.json'), 'utf8')).colors;
 const sim: Json = JSON.parse(readFileSync(join(REPO, 'data', 'sim.json'), 'utf8'));
 const entry = (key: string): Json => manifest.assets[key];

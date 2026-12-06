@@ -1,0 +1,215 @@
+{
+  "assets": {
+    "terrain/grass": {
+      "file": "assets/terrain/grass.png",
+      "category": "terrain",
+      "anchor": [32, 16],
+      "frameData": { "frameWidth": 64, "frameHeight": 32, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_tiles_pro",
+        "id": "36fa6347-8033-484e-a1b5-ff67894ad3b0",
+        "tile": "tile_0",
+        "chargedGenerations": 10,
+        "createdAt": "2026-12-06",
+        "assembly": "PixelLab returns each tile on a 64x64 canvas with the 64x32 diamond centred (rows 16-47); rows 16-47 copied out unchanged (no resampling, 0 pixels recoloured). Sheet rows: tiles 0-3 grass, 4-7 dirt, 8-11 water, 12-15 snow; tile_0 is the only grass tile with no tufts above the diamond",
+        "params": {
+          "description": "1). short muted green meadow grass tile, small tufts 2). bare brown packed dirt tile, a few pebbles 3). calm dark blue-grey lake water tile, faint ripples 4). fresh white snow tile, soft blue-grey shading. Earthy muted cold northern frontier, soft daylight from top-left",
+          "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": [
+            "#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc",
+            "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c",
+            "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e",
+            "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6",
+            "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8",
+            "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"
+          ]
+        }
+      }
+    },
+    "terrain/dirt": {
+      "file": "assets/terrain/dirt.png",
+      "category": "terrain",
+      "anchor": [32, 16],
+      "frameData": { "frameWidth": 64, "frameHeight": 32, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_tiles_pro",
+        "id": "36fa6347-8033-484e-a1b5-ff67894ad3b0",
+        "tile": "tile_6",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-06",
+        "assembly": "same sheet as terrain/grass (charged there); rows 16-47 of tile_6 copied out unchanged",
+        "params": {
+          "description": "1). short muted green meadow grass tile, small tufts 2). bare brown packed dirt tile, a few pebbles 3). calm dark blue-grey lake water tile, faint ripples 4). fresh white snow tile, soft blue-grey shading. Earthy muted cold northern frontier, soft daylight from top-left",
+          "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": [
+            "#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc",
+            "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c",
+            "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e",
+            "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6",
+            "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8",
+            "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"
+          ]
+        }
+      }
+    },
+    "terrain/water": {
+      "file": "assets/terrain/water.png",
+      "category": "terrain",
+      "anchor": [32, 16],
+      "frameData": { "frameWidth": 64, "frameHeight": 32, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_tiles_pro",
+        "id": "36fa6347-8033-484e-a1b5-ff67894ad3b0",
+        "tile": "tile_9",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-06",
+        "assembly": "same sheet as terrain/grass (charged there); rows 16-47 of tile_9 copied out unchanged",
+        "params": {
+          "description": "1). short muted green meadow grass tile, small tufts 2). bare brown packed dirt tile, a few pebbles 3). calm dark blue-grey lake water tile, faint ripples 4). fresh white snow tile, soft blue-grey shading. Earthy muted cold northern frontier, soft daylight from top-left",
+          "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": [
+            "#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc",
+            "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c",
+            "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e",
+            "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6",
+            "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8",
+            "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"
+          ]
+        }
+      }
+    },
+    "terrain/snow": {
+      "file": "assets/terrain/snow.png",
+      "category": "terrain",
+      "anchor": [32, 16],
+      "frameData": { "frameWidth": 64, "frameHeight": 32, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_tiles_pro",
+        "id": "36fa6347-8033-484e-a1b5-ff67894ad3b0",
+        "tile": "tile_12",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-06",
+        "assembly": "same sheet as terrain/grass (charged there); rows 16-47 of tile_12 copied out unchanged",
+        "params": {
+          "description": "1). short muted green meadow grass tile, small tufts 2). bare brown packed dirt tile, a few pebbles 3). calm dark blue-grey lake water tile, faint ripples 4). fresh white snow tile, soft blue-grey shading. Earthy muted cold northern frontier, soft daylight from top-left",
+          "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": [
+            "#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc",
+            "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c",
+            "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e",
+            "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6",
+            "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8",
+            "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"
+          ]
+        }
+      }
+    },
+    "building/tent/active/Summer": {
+      "file": "assets/buildings/tent_active_summer.png",
+      "category": "building",
+      "stage": "active",
+      "season": "Summer",
+      "anchor": [32, 61],
+      "anchorNote": "front corner of the 1x1 footprint: centre of the drawing's opaque width, on its lowest opaque row",
+      "frameData": { "frameWidth": 64, "frameHeight": 64, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_pro_flash",
+        "id": "3c26be08-538c-4c7e-9397-23743da5ef88",
+        "jobId": "387217b0-2175-4075-a80b-c100c29441a8",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-06",
+        "assembly": "the one-direction PNG (rotations/unknown.png) saved unchanged",
+        "params": {
+          "description": "Pixel art game sprite, high top-down view, a small medieval frontier camp tent: a ridge tent of stitched undyed hide and canvas stretched over rough timber poles, open flap at the front, pegged ropes, standing alone on transparent background, no ground, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "n_directions": 1, "view": "high top-down", "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json",
+          "style_image": "assets/style/reference.png",
+          "style_image_note": "sent as style_image.url (data: URL): the 64x64 crop at (24,16) of the reference, shared by every slice object; usage_description 'art style only: palette, outline, shading and detail of this frontier settlement'"
+        }
+      }
+    },
+    "building/woodenHouse/active/Summer": {
+      "file": "assets/buildings/woodenHouse_active_summer.png",
+      "category": "building",
+      "stage": "active",
+      "season": "Summer",
+      "anchor": [60, 102],
+      "anchorNote": "front corner of the 2x2 footprint: centre of the drawing's opaque width, on its lowest opaque row",
+      "frameData": { "frameWidth": 128, "frameHeight": 128, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_pro_flash",
+        "id": "ef997d30-4814-452a-99da-b76c99ec4204",
+        "jobId": "0f8aec20-1354-49a1-b994-994236511eea",
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-06",
+        "assembly": "the one-direction PNG (rotations/unknown.png) saved unchanged",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier log cabin house, the building only. Walls of stacked horizontal round timber logs, a steep straw thatched roof covering most of the image, a grey stone chimney rising from the roof, a small plank door and one shuttered window on the front wall. Square house footprint, wider than tall, isolated on a transparent background, no people, no characters, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 128, "height": 128, "n_directions": 1, "view": "high top-down", "seed": 2207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json",
+          "style_image": "assets/style/reference.png",
+          "style_image_note": "same 64x64 reference crop as the tent"
+        },
+        "notes": "first attempt 9c476bbf-6260-4d2a-88e9-a7df70e03ae3 (seed 1207, job f321491a-acac-42fc-8351-3d9e2253f6c6) drew a person in a hat instead of a house; discarded, its 6 generations are counted"
+      }
+    },
+    "building/storehouse/active/Summer": {
+      "file": "assets/buildings/storehouse_active_summer.png",
+      "category": "building",
+      "stage": "active",
+      "season": "Summer",
+      "anchor": [63, 90],
+      "anchorNote": "front corner of the 2x2 footprint: centre of the drawing's opaque width, on its lowest opaque row",
+      "frameData": { "frameWidth": 128, "frameHeight": 128, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_pro_flash",
+        "id": "b242a337-fb85-4cd8-b9df-2a029fe93add",
+        "jobId": "e45f14f4-c632-4ebb-98af-ed35cf16bc30",
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-06",
+        "assembly": "the one-direction PNG (rotations/unknown.png) saved unchanged",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier storehouse, the building only, a long wide low granary barn that fills most of the canvas width. Plank walls on grey stone footings, a broad dark wooden shingle roof, wide double doors in the middle of the front wall, a few grain sacks and a barrel by the doors. Much wider than tall, isolated on a transparent background, no people, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 128, "height": 128, "n_directions": 1, "view": "high top-down", "seed": 2207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json",
+          "style_image": "assets/style/reference.png",
+          "style_image_note": "same 64x64 reference crop as the tent"
+        },
+        "notes": "first attempt d27a5998-593e-4e20-ab9f-c06109a5de62 (seed 1207, job 22cc0ce3-8a39-45f9-ae9f-39e80d929477) was a good storehouse but only 73 px wide, under 60% of the 128 px 2x2 footprint; replaced, its 6 generations are counted"
+      }
+    },
+    "tree/pine/mature/Summer": {
+      "file": "assets/trees/pine_mature_summer.png",
+      "category": "tree",
+      "stage": "mature",
+      "season": "Summer",
+      "anchor": [32, 80],
+      "anchorNote": "trunk base: bottom opaque row (trunk spans x 31-32 there)",
+      "frameData": { "frameWidth": 64, "frameHeight": 96, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_pro_flash",
+        "id": "f2095ccb-d7dd-4591-9eea-d9f309d085dd",
+        "jobId": "06f3e86d-0cc6-4324-aeb7-26a68d112d88",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-06",
+        "assembly": "the one-direction PNG (rotations/unknown.png) saved unchanged",
+        "speciesNote": "pine: the sim has no tree species yet (src/sim/ecology-trees.ts tracks stage only); pine is the dominant species of the cold northern frontier the style reference draws",
+        "params": {
+          "description": "Pixel art game sprite, high top-down view, one tall mature northern Scots pine tree in summer: straight reddish-brown trunk, dense dark green needle crown in layered tiers tapering to a point, trunk base visible at the bottom, standing alone on transparent background, no ground, no grass, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 96, "n_directions": 1, "view": "high top-down", "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json",
+          "style_image": "assets/style/reference.png",
+          "style_image_note": "same 64x64 reference crop as the tent"
+        }
+      }
+    }
+  }
+}
