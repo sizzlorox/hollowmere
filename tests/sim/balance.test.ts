@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { runBalance, type BalanceReport } from '../../src/sim/balance.js';
+import { runBalance, runBalanceParallel, type BalanceReport } from '../../src/sim/balance.js';
 import type { DeathCause } from '../../src/sim/needs.js';
 import { DEATH_IN_FIRST_YEAR_SEED } from './balance-seeds.js';
 
@@ -73,6 +73,31 @@ describe('balance harness (M2)', () => {
     );
     expect(report.survivalRate).toBeCloseTo(survivedCount / report.seeds);
   });
+
+  it('reports first-winter survival (M2) and the logged-reason audit (M3) per seed', () => {
+    const report = fiveSeeds;
+    for (const entry of report.perSeed) {
+      // A one-year run ends with the first winter, so the two survival flags coincide.
+      expect(entry.survivedFirstWinter).toBe(entry.survived);
+      expect(entry.decisionsWithReason).toBeLessThanOrEqual(entry.chronicleEntries);
+      expect(entry.peakPopulation).toBeGreaterThanOrEqual(Math.max(entry.population, entry.initialPopulation));
+      expect(entry.reached40).toBe(entry.yearReached40 !== null);
+    }
+    expect(report.firstWinterSurvivalRate).toBeCloseTo(
+      report.perSeed.filter((e) => e.survivedFirstWinter).length / report.seeds,
+    );
+    expect(report.totalCouncilDecisions).toBeGreaterThan(0);
+    expect(report.totalDecisionsWithReason).toBe(
+      report.perSeed.reduce((n, e) => n + e.decisionsWithReason, 0),
+    );
+    // Every council decision carries a reason.
+    expect(report.totalDecisionsWithReason).toBe(report.totalCouncilDecisions);
+  });
+
+  it('gives the same report when seeds run in parallel on worker threads', async () => {
+    const parallel = await runBalanceParallel({ seeds: [0, 1, 2, 3, 4], years: 1, jobs: 5 });
+    expect(parallel).toEqual(fiveSeeds);
+  }, 5 * 60_000);
 
   it('attributes deaths to their real cause and aggregates them across seeds', () => {
     // Deaths are rare (~1 per 6 seed-years), so this used to run 50 seeds x 3 years

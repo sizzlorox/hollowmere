@@ -40,6 +40,7 @@
       "seedChancePerMatureTreePerDay": 0.005,
       "seedMaxDistance": 2,
       "competeDeathChance": 0.0005,
+      "crowdingNeighbours": 12,
       "oldAgeDeathChance": 0.0002,
       "winterDeathChance": 0.0001
     },
