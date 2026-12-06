@@ -103,6 +103,12 @@ describe('debug overlay grids from the worker', () => {
     expect(Number.isNaN(g.values[water.y * w.width + water.x])).toBe(true);
   });
 
+  it('rejects ids that are not overlays, including inherited object keys', () => {
+    for (const bad of ['constructor', 'toString', '__proto__', 'nope']) {
+      expect(() => overlayGrid(bad as OverlayId)).toThrow(RangeError);
+    }
+  });
+
   it('disease pressure follows the infected share to where villagers are', () => {
     const before = overlayGrid('disease');
     expect(before.max).toBe(0);

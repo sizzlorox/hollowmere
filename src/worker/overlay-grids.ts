@@ -170,7 +170,7 @@ export function overlayGrid(id: OverlayId): OverlayGrid {
   if (!settlement || !world || !ecology || !climate || !council) {
     throw new Error('overlayGrid: not initialized; call init() first');
   }
-  const build = BUILDERS[id];
+  const build = Object.hasOwn(BUILDERS, id) ? BUILDERS[id] : undefined;
   if (!build) throw new RangeError(`overlayGrid: unknown overlay ${String(id)}`);
   const values = new Float32Array(world.width * world.height);
   const label = build(world, settlement, values);
