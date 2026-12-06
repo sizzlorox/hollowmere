@@ -1,7 +1,7 @@
 import { dom } from './mini-dom.js';
 import { describe, it, expect, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import {
   init, tick, getState, villagers, villager, villagerPosition, tile, animals, animal, buildings, building,
   buildingAt, treeAt, ecologyState, climateSnapshot, chronicle, disasterEvents, yearlyRecords,
@@ -59,6 +59,46 @@ describe('controls: save and load', () => {
 
     for (let i = 0; i < 200; i++) tick();
     expect(hashState()).toBe(laterHash);
+  });
+
+  it('loads a save from another seed after New World, restoring its hash and seed', async () => {
+    init(42);
+    for (let i = 0; i < 1500; i++) tick();
+    const savedHash = hashState();
+    const ui = new ObserverUI(bindings());
+    let bytes = new Uint8Array();
+    await saveToFile(ui, 42, (_n, b) => void (bytes = b));
+    const thenHash = (() => { for (let i = 0; i < 100; i++) tick(); return hashState(); })();
+
+    ui.newWorld(7);
+    for (let i = 0; i < 50; i++) tick();
+    expect(getState().world.seed).toBe(7);
+
+    await loadFromFile(ui, bytes);
+    expect(getState().world.seed).toBe(42);
+    expect(hashState()).toBe(savedHash);
+    for (let i = 0; i < 100; i++) tick();
+    expect(hashState()).toBe(thenHash);
+  });
+
+  it('a failed load from another seed leaves the running world in place', async () => {
+    init(42);
+    for (let i = 0; i < 20; i++) tick();
+    const ui = new ObserverUI(bindings());
+    let bytes = new Uint8Array();
+    await saveToFile(ui, 42, (_n, b) => void (bytes = b));
+    const json = JSON.parse(gunzipSync(bytes).toString('utf8'));
+    json.state = { nonsense: true };
+    const broken = new Uint8Array(gzipSync(JSON.stringify(json)));
+
+    ui.newWorld(7);
+    for (let i = 0; i < 30; i++) tick();
+    const before = hashState();
+    await expect(loadFromFile(ui, broken)).rejects.toThrow();
+    expect(hashState()).toBe(before);
+    expect(getState().world.seed).toBe(7);
+    tick();
+    expect(getState().tickCount).toBe(31);
   });
 
   it('the downloaded file is versioned gzipped JSON of the full world', async () => {

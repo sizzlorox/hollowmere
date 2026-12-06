@@ -127,6 +127,7 @@ function renderControlsShell(ctx: ObserverContext, status: string): string {
   return [
     '<div class="observer-panel control-bar">',
     '<h2>Controls</h2>',
+    '<div class="control-row">',
     `<div class="observer-section" id="observer-speed-list" role="group" aria-label="Speed">${speeds}</div>`,
     '<div class="observer-section" id="observer-action-buttons">',
     `<label>Seed <input type="text" inputmode="numeric" id="observer-seed" value="${escapeAttr(seed)}" size="9" /></label>`,
@@ -135,6 +136,7 @@ function renderControlsShell(ctx: ObserverContext, status: string): string {
     '<button type="button" data-action="load">Load</button>',
     '<input type="file" id="observer-load-file" accept=".save,.gz,application/gzip" hidden />',
     '</div>',
+    '</div>',
     debugMenuHtml(),
     status ? `<div class="observer-section control-status" role="status">${escapeAttr(status)}</div>` : '',
     '</div>',
@@ -142,15 +144,16 @@ function renderControlsShell(ctx: ObserverContext, status: string): string {
 }
 
 const CONTROLS_STYLE = `
-.shell.controls{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:7;background:rgba(20,18,14,.9);color:#e8e0cc;font:12px monospace;padding:4px 8px;border:1px solid #5a4e3a;border-radius:4px}
-.shell.controls .control-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.shell.controls{position:fixed;top:78px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 520px);z-index:7;background:rgba(20,18,14,.9);color:#e8e0cc;font:12px monospace;padding:4px 8px;border:1px solid #5a4e3a;border-radius:4px}
+.shell.controls .control-bar{display:flex;flex-direction:column;align-items:center;gap:4px}
+.shell.controls .control-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
 .shell.controls h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
 .shell.controls .observer-section{display:flex;align-items:center;gap:3px}
 .shell.controls button{font:12px monospace;min-width:34px;background:#3a3328;color:#e8e0cc;border:1px solid #5a4e3a;border-radius:3px;padding:2px 6px;cursor:pointer}
 .shell.controls button:hover{background:#4a4234}
 .shell.controls button[aria-pressed=true]{background:#7a6a3e;color:#fff;border-color:#b09a5a}
 .shell.controls input[type=text]{font:12px monospace;background:#14120e;color:#e8e0cc;border:1px solid #5a4e3a;border-radius:3px;padding:2px 4px}
-.shell.controls .debug-menu{border-left:1px solid #7a3a2a;padding-left:8px}
+.shell.controls .debug-menu{flex-wrap:wrap;justify-content:center;border-top:1px solid #7a3a2a;padding-top:4px}
 .shell.controls .debug-menu .debug-label{color:#e07a5a}
 .shell.controls .debug-menu button{background:#4a2a20;border-color:#7a3a2a}
 .shell.controls .control-status{color:#c8b88a}
@@ -188,6 +191,13 @@ export class ControlsSystem implements ObserverSystem {
     container.addEventListener('keydown', (evt: KeyboardEvent) => {
       if (evt.key === 'Enter' && (evt.target as Element).id === 'observer-seed') this.newWorld(ctx);
     });
+  }
+
+  /** Replace whatever was typed in the seed field with the seed now running
+   *  (a loaded save brings its own seed). */
+  private showRunningSeed(ctx: ObserverContext): void {
+    const input = document.getElementById('observer-seed') as HTMLInputElement | null;
+    if (input) input.value = String(ctx.sim.seed?.() ?? DEFAULT_SEED);
   }
 
   private newWorld(ctx: ObserverContext): void {
@@ -239,6 +249,7 @@ export class ControlsSystem implements ObserverSystem {
     input.value = '';
     try {
       await loadFromFile(ctx, file);
+      this.showRunningSeed(ctx);
       this.report(ctx, `Loaded ${file.name}`);
     } catch (err) {
       this.report(ctx, `Load failed: ${err instanceof Error ? err.message : String(err)}`);
