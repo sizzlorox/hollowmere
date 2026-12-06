@@ -3,7 +3,8 @@ import { ObserverUI } from '../ui/observer.js';
 import '../ui/statistics.js';
 import { registry } from './registry.js';
 import { SimFeed } from './sim-feed.js';
-import { ClickToInspectSystem, ClickToInspectTreeSystem } from './inspect.js';
+import { ClickToInspectSystem } from './inspect.js';
+import { FollowSystem } from './follow.js';
 import { createSimClient } from './sim-client.js';
 import { parseUrlParams, targetTick, type UrlParams } from './url-params.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
@@ -99,7 +100,9 @@ export async function bootstrap(): Promise<void> {
   const ui = new ObserverUI(sim.bindings);
   ui.mount(document.body);
   renderer.registerSystem(new ClickToInspectSystem(ui));
-  renderer.registerSystem(new ClickToInspectTreeSystem(ui));
+  // Follows whatever the inspector selects (a click, the entity picker or the
+  // URL's select=), so every way of selecting a villager or animal follows it.
+  renderer.registerSystem(new FollowSystem(() => ui.getSelected()));
 
   await renderer.init();
   sim.start();

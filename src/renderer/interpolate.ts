@@ -9,6 +9,11 @@
  * Pure and DOM-free: callers pass the clock in, so it is unit tested headless.
  */
 
+/** How long one villager/animal step takes to draw: about one sim tick
+ *  interval (sim-client posts a tick every 300 ms). The frame renderer and the
+ *  follow camera both glide with it, so the camera keeps the sprite centred. */
+export const GLIDE_MS = 300;
+
 export interface GlidePoint {
   x: number;
   y: number;
