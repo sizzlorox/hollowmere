@@ -45,14 +45,23 @@ export interface AssetEntry {
   variants?: string[];
 }
 
+/** The one style reference image every later PixelLab call is anchored to. */
+export interface StyleReference {
+  file: string; // e.g. 'assets/style/reference.png'
+  width: number;
+  height: number;
+  pixellab: PixelLabSource; // params.palette equals the locked palette
+}
+
 export interface Manifest {
   version: number;
-  // Conventions only; the style lock (palette, references) is added when the
-  // art style is locked.
+  // Conventions plus the style lock, checked by `npm run validate-art`.
   style: {
     view: string;
     tileSize: [number, number];
     anchor: 'foot';
+    palette: string; // path to assets/style/palette.json ({ colors: hex[] })
+    reference: StyleReference;
     verticalSlice?: Record<string, string[]>;
   };
   seasons: string[];

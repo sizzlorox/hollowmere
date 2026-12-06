@@ -16,10 +16,13 @@
  *    whole image;
  *  - has a foot anchor [x, y] inside the frame.
  *
- * An empty `assets` map is valid: the renderer draws placeholders.
+ * The style lock (style.palette + style.reference) is checked by
+ * style-lock.js: a ~32-colour palette and one PixelLab reference image drawn
+ * with it. An empty `assets` map is valid: the renderer draws placeholders.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { checkStyleLock } from './style-lock.js';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 // PixelLab job, character, object and tile ids are UUIDs.
@@ -134,8 +137,11 @@ function validateManifest(root) {
 
   if (manifest.version !== 1) errors.push(`version must be 1, got ${JSON.stringify(manifest.version)}`);
   if (!isObject(manifest.style)) errors.push('style is missing');
-  else if (manifest.style.anchor !== 'foot') {
-    errors.push(`style.anchor must be "foot", got ${JSON.stringify(manifest.style.anchor)}`);
+  else {
+    if (manifest.style.anchor !== 'foot') {
+      errors.push(`style.anchor must be "foot", got ${JSON.stringify(manifest.style.anchor)}`);
+    }
+    checkStyleLock(root, manifest.style, checkPixellab, errors);
   }
   if (!Array.isArray(manifest.seasons) || manifest.seasons.length === 0) {
     errors.push('seasons must be a non-empty array');
