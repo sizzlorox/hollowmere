@@ -11,6 +11,10 @@ import { tick } from './lifecycle.js';
 
 export { villagerAgent, buildingAgent } from './agent-detail.js';
 export { townEvents } from './town-events.js';
+// Statistics history and debug overlay grids register worker systems (monthly
+// samples, path usage) on import, so they load with the handlers.
+export { statsHistory } from './observer-stats.js';
+export { overlayGrid } from './overlay-grids.js';
 
 // Per-message handlers: read-only queries and debug commands on the live
 // world. The router dispatches worker messages to these; Node callers (tests,

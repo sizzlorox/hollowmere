@@ -248,9 +248,25 @@ function runCouncil(tickCount: number, ctx: WorkerContext): void {
   const knowledge = settlement.getBoardKnowledge();
   const forecasts = council.assess(knowledge);
   const problems = council.prioritise(forecasts, knowledge);
-  // Build the site-scoring context from the world and the settlement's
-  // council-placed buildings and roads. Candidates are buildable tiles that
-  // are not already occupied by a building.
+  const siteContext = buildSiteContext(settlement, currentWorld);
+
+  const decisions = council.act(tickCount, knowledge, problems, siteContext);
+  // Dispatch each decision to every registered decision applier. Each applier
+  // decides which decision types it handles; the built-in 'council-projects'
+  // applier handles 'project', integration steps add 'build'/'demolish'/'road'.
+  for (const decision of decisions) {
+    for (const system of systems) {
+      system.onCouncilDecision?.(decision, ctx);
+    }
+  }
+}
+
+/** The council's site-scoring context: the world and the settlement's
+ *  council-placed buildings and roads. Candidates are buildable tiles that are
+ *  not already occupied by a building. Pure read; the monthly council and the
+ *  site-scoring debug overlay both use it, so the overlay shows what the
+ *  council actually weighs. */
+export function buildSiteContext(settlement: Settlement, currentWorld: World): SiteContext {
   const occupied = new Set<string>();
   for (const b of settlement.getBuildings()) {
     occupied.add(`${b.x},${b.y}`);
@@ -280,7 +296,7 @@ function runCouncil(tickCount: number, ctx: WorkerContext): void {
     candidates.push(tile);
   }
 
-  const siteContext: SiteContext = {
+  return {
     homes,
     storage,
     resources: [],
@@ -289,14 +305,4 @@ function runCouncil(tickCount: number, ctx: WorkerContext): void {
     purpose: 'workshop',
     candidates,
   };
-
-  const decisions = council.act(tickCount, knowledge, problems, siteContext);
-  // Dispatch each decision to every registered decision applier. Each applier
-  // decides which decision types it handles; the built-in 'council-projects'
-  // applier handles 'project', integration steps add 'build'/'demolish'/'road'.
-  for (const decision of decisions) {
-    for (const system of systems) {
-      system.onCouncilDecision?.(decision, ctx);
-    }
-  }
 }

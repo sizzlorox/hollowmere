@@ -7,6 +7,8 @@ import { LightingSystem } from './systems/lighting.js';
 import { WeatherSystem } from './systems/weather.js';
 import { ClickToInspectSystem } from './inspect.js';
 import { FollowSystem } from './follow.js';
+import { OverlayLayerSystem } from './systems/overlays.js';
+import { OVERLAY_IDS } from '../ui/types.js';
 import { createSimClient } from './sim-client.js';
 import { parseUrlParams, targetTick, type UrlParams } from './url-params.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
@@ -92,8 +94,13 @@ export async function bootstrap(): Promise<void> {
   let ready = false;
   const status = (): ScreenshotStatus => {
     const tickCount = feed.latest?.tickCount ?? 0;
-    return { ready, tickCount, day: Math.floor(tickCount / TICKS_PER_DAY), errors };
+    return { ready: ready && requestedDataArrived(), tickCount, day: Math.floor(tickCount / TICKS_PER_DAY), errors };
   };
+  /** The URL's debug overlays have their grids, and an open statistics panel
+   *  has its history, so a screenshot shows them rather than an empty frame. */
+  const requestedDataArrived = (): boolean =>
+    params.debug.every((id) => !!sim.bindings.overlayGrid?.(id)) &&
+    (params.panel !== 'statistics' || !!sim.bindings.statsHistory?.());
   exposeOnWindow({ urlParams: params, status });
 
   const sim = createSimClient(renderer, feed, {
@@ -108,12 +115,14 @@ export async function bootstrap(): Promise<void> {
         sim.refresh();
         ui.renderInspectorDetail();
         ui.renderChronicle();
+        ui.renderStatistics();
       }, OBSERVER_REFRESH_MS);
     },
     // Observer data arrived (caches or on-demand detail): redraw the panels.
     onObserverData: () => {
       ui.renderInspectorDetail();
       ui.renderChronicle();
+      ui.renderStatistics();
     },
   });
 
@@ -125,6 +134,13 @@ export async function bootstrap(): Promise<void> {
   renderer.registerSystem(new FollowSystem(() => ui.getSelected()));
   // Chronicle click-to-jump moves the renderer's camera.
   renderer.registerSystem({ name: 'observer-camera', onInit: (ctx) => ui.attachCamera(ctx.camera) });
+  // Debug overlays toggled in the overlays panel, tinted from worker grids.
+  renderer.registerSystem(
+    new OverlayLayerSystem({
+      active: () => OVERLAY_IDS.filter((id) => ui.overlayActive(id)),
+      grid: (id) => sim.bindings.overlayGrid?.(id),
+    }),
+  );
 
   await renderer.init();
   sim.start();

@@ -26,12 +26,15 @@ import type {
   BuildingAgentDetail,
   DisasterEvent,
   NeedBar,
+  OverlayGrid,
+  StatsHistory,
+  StatsSample,
   TownEvent,
   VillagerAgentDetail,
 } from '../worker/index.js';
 import type { DisasterType } from '../sim/disasters.js';
 
-export type { BuildingAgentDetail, NeedBar, TownEvent, VillagerAgentDetail };
+export type { BuildingAgentDetail, NeedBar, OverlayGrid, StatsHistory, StatsSample, TownEvent, VillagerAgentDetail };
 
 export interface SimBindings {
   init: (seed?: number) => { ticksPerYear: number };
@@ -71,6 +74,12 @@ export interface SimBindings {
   buildingDetail?: (id: number) => BuildingAgentDetail | null | undefined;
   /** Dated marriages and natural disasters (with their tile), oldest first. */
   townEvents?: () => ReadonlyArray<TownEvent>;
+  /** Monthly town samples, council forecasts and deaths by year for the
+   *  statistics charts; null until the worker has answered. */
+  statsHistory?: () => StatsHistory | null;
+  /** One debug overlay's per-tile grid. Worker-backed bindings answer from a
+   *  cache filled on demand, so the first call for an id may return undefined. */
+  overlayGrid?: (id: OverlayId) => OverlayGrid | null | undefined;
 }
 
 // ============================================================================
