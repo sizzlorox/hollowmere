@@ -4,8 +4,10 @@
  *
  *   node scripts/validate-manifest.js [--root <dir>]
  *
- * Reads <root>/assets/manifest.json (root defaults to the cwd) and fails
- * (exit 1) unless every asset entry:
+ * Reads <root>/assets/manifest.json (root defaults to the cwd) composed with
+ * every assets/manifest.d/*.json fragment (manifest-read.js), and fails
+ * (exit 1) on a registry conflict (a key in two fragments, assets in the root
+ * file, a malformed fragment) or unless every asset entry:
  *  - records how it was made: pixellab.tool (the PixelLab tool name),
  *    pixellab.id (the real PixelLab job/asset UUID, never an invented pl_*
  *    string) and pixellab.params (the generation parameters object);
@@ -18,10 +20,11 @@
  *
  * The style lock (style.palette + style.reference) is checked by
  * style-lock.js: a ~32-colour palette and one PixelLab reference image drawn
- * with it. An empty `assets` map is valid: the renderer draws placeholders.
+ * with it. No fragments (no assets) is valid: the renderer draws placeholders.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { readManifest } from './manifest-read.js';
 import { checkStyleLock } from './style-lock.js';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -122,18 +125,10 @@ function checkFile(root, file, fd, frameOk, err) {
   }
 }
 
-/** Validate the manifest under root; returns a list of error strings. */
+/** Validate the composed manifest under root; returns { errors, count }. */
 function validateManifest(root) {
-  const errors = [];
-  const manifestPath = path.join(root, 'assets', 'manifest.json');
-  let manifest;
-  try {
-    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  } catch (e) {
-    return [`cannot read ${manifestPath}: ${e.message}`];
-  }
-
-  if (!isObject(manifest)) return ['manifest must be a JSON object'];
+  const { manifest, sources, errors } = readManifest(root);
+  if (!manifest) return { errors, count: 0 };
 
   if (manifest.version !== 1) errors.push(`version must be 1, got ${JSON.stringify(manifest.version)}`);
   if (!isObject(manifest.style)) errors.push('style is missing');
@@ -146,13 +141,8 @@ function validateManifest(root) {
   if (!Array.isArray(manifest.seasons) || manifest.seasons.length === 0) {
     errors.push('seasons must be a non-empty array');
   }
-  if (!isObject(manifest.assets)) {
-    errors.push('assets must be an object (use {} when there is no art yet)');
-    return errors;
-  }
-
   for (const [key, a] of Object.entries(manifest.assets)) {
-    const err = (msg) => errors.push(`assets["${key}"]: ${msg}`);
+    const err = (msg) => errors.push(`assets["${key}"] (${sources[key]}): ${msg}`);
     if (!isObject(a)) {
       err('not an object');
       continue;
@@ -162,20 +152,19 @@ function validateManifest(root) {
     checkAnchor(a.anchor, a.frameData, frameOk, err);
     checkFile(root, a.file, a.frameData, frameOk, err);
   }
-  return errors;
+  return { errors, count: Object.keys(manifest.assets).length };
 }
 
 function main(argv) {
   const i = argv.indexOf('--root');
   const root = path.resolve(i >= 0 && argv[i + 1] ? argv[i + 1] : process.cwd());
-  const errors = validateManifest(root);
+  const { errors, count } = validateManifest(root);
   if (errors.length > 0) {
     console.error(`manifest INVALID (${errors.length} error(s)):`);
     for (const e of errors) console.error(`  - ${e}`);
     return 1;
   }
-  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'assets', 'manifest.json'), 'utf8'));
-  console.log(`manifest OK: ${Object.keys(manifest.assets).length} asset(s), every entry traced to PixelLab`);
+  console.log(`manifest OK: ${count} asset(s), every entry traced to PixelLab`);
   return 0;
 }
 
