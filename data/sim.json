@@ -52,6 +52,20 @@
         "wolfEatsRabbit": 0.003,
         "wolfEatsDeer": 0.0015,
         "wolfEatsBoar": 0.0008
+      },
+      "individual": {
+        "stepsPerDay": 8,
+        "wanderRadius": [6, 12, 10, 20],
+        "speedTilesPerStep": [1, 2, 1, 2],
+        "herdSize": [4, 6, 5, 4],
+        "spawnRadius": 2,
+        "fleeRadius": 4,
+        "matureAgeDays": [60, 360, 360, 540],
+        "hungerPerStep": [0.02, 0.015, 0.015, 0.012],
+        "feedPerStep": [0.08, 0.06, 0.06, 0.0],
+        "feedThreshold": 0.5,
+        "migrateHunger": 0.9,
+        "breedSeason": 0
       }
     },
     "fish": {

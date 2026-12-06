@@ -17,6 +17,33 @@ export interface SimClimate {
   dayLengthBase: number;
   dayLengthAmplitude: number;
 }
+export interface SimAnimalIndividual {
+  /** Movement steps per game day. */
+  stepsPerDay: number;
+  /** Max Chebyshev distance (tiles) an animal roams from its home territory. */
+  wanderRadius: number[];
+  /** Max tiles moved per step on each axis. */
+  speedTilesPerStep: number[];
+  /** Animals per herd/pack when the world is first populated. */
+  herdSize: number[];
+  /** Max Chebyshev distance (tiles) a newborn appears from its parent. */
+  spawnRadius: number;
+  /** A herbivore within this many tiles of a wolf flees. */
+  fleeRadius: number;
+  /** Age (days) from which an animal can parent young. */
+  matureAgeDays: number[];
+  /** Hunger (0..1) gained each step. */
+  hungerPerStep: number[];
+  /** Hunger (0..1) lost each step spent feeding on a food tile (wolves feed by predation). */
+  feedPerStep: number[];
+  /** Hunger above which an animal stops wandering to feed. */
+  feedThreshold: number;
+  /** Hunger above which an animal migrates: its home territory shifts. */
+  migrateHunger: number;
+  /** Season (0..3) in which mature animals show the breed state. */
+  breedSeason: number;
+}
+
 export interface SimEcology {
   tree: {
     maxForestDensity: number;
@@ -37,6 +64,8 @@ export interface SimEcology {
       wolfEatsDeer: number;
       wolfEatsBoar: number;
     };
+    /** Individual animals (src/sim/animals.ts). Per-species arrays are [rabbit, deer, boar, wolf]. */
+    individual: SimAnimalIndividual;
   };
   fish: {
     growthRate: number;
