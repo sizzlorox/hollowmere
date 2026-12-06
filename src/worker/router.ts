@@ -13,7 +13,10 @@ import {
   villagerAgent,
   buildingAgent,
   townEvents,
+  statsHistory,
+  overlayGrid,
 } from './handlers.js';
+import type { OverlayId } from '../ui/types.js';
 import { renderState, streamRenderState } from './render-state.js';
 import { save, load } from './save.js';
 
@@ -48,6 +51,8 @@ export interface WorkerRequest {
  *    'getClimateSnapshot' {}                'climateSnapshotResult' { snapshot }
  *    'triggerDisaster' { type }             'disasterResult' { event }
  *    'getDeathsByCause' {}                  'getDeathsByCauseResult' { deathsByCause }
+ *    'getStatsHistory' {}                   'statsHistoryResult' { history }
+ *    'getOverlayGrid'  { target: OverlayId } 'overlayGridResult' { target, grid }
  *    'save'            {}                   'saveResult' { bytes }
  *    'load'            { bytes }            'loadResult' {}
  */
@@ -96,6 +101,10 @@ export async function handleMessage(data: WorkerRequest | null | undefined): Pro
         return reply({ type: 'disasterResult', event: triggerDisaster(type as DisasterType) });
       case 'getDeathsByCause':
         return reply({ type: 'getDeathsByCauseResult', deathsByCause: getDeathsByCause() });
+      case 'getStatsHistory':
+        return reply({ type: 'statsHistoryResult', history: statsHistory() });
+      case 'getOverlayGrid':
+        return reply({ type: 'overlayGridResult', target, grid: overlayGrid(target as OverlayId) });
       case 'save':
         return reply({ type: 'saveResult', bytes: await save() });
       case 'load':

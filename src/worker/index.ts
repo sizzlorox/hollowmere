@@ -39,8 +39,12 @@ export {
   villagerAgent,
   buildingAgent,
   townEvents,
+  statsHistory,
+  overlayGrid,
 } from './handlers.js';
 export type { TownEvent } from './town-events.js';
+export type { StatsHistory, StatsSample } from './observer-stats.js';
+export type { OverlayGrid } from './overlay-grids.js';
 export type { VillagerAgentDetail, BuildingAgentDetail, NeedBar, DietDetail } from './agent-detail.js';
 export { renderState, streamRenderState, villagerPosition, hitVillager, type SimRenderState } from './render-state.js';
 export { SAVE_SCHEMA_VERSION, jsonSerialize, save, load } from './save.js';

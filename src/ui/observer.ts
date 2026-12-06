@@ -240,6 +240,11 @@ export class ObserverUI {
     this.systems.find((s) => s.name === 'chronicle')?.render?.(this.ctx());
   }
 
+  /** Re-render the statistics charts from the latest worker history. */
+  renderStatistics(): void {
+    this.systems.find((s) => s.name === 'statistics')?.render?.(this.ctx());
+  }
+
   // ---- overlays -----------------------------------------------------------
 
   toggleOverlay(id: OverlayId): void {
@@ -247,6 +252,9 @@ export class ObserverUI {
       throw new RangeError(`observer: invalid overlay ${id}`);
     }
     this.overlays.set(id, !this.overlays.get(id)!);
+    // Keep the panel's pressed state true to the toggle, whoever toggled
+    // (a click, the URL's debug=, code).
+    this.systems.find((s) => s.name === 'overlays')?.render?.(this.ctx());
   }
 
   overlayActive(id: OverlayId): boolean {

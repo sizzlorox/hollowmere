@@ -6,6 +6,7 @@
 import type { DisasterType } from '../sim/disasters.js';
 import type { ObserverContext, ObserverSystem } from './observer-context.js';
 import { OVERLAY_IDS, SPEEDS, type OverlayId, type Speed } from './types.js';
+import { injectStyle } from './html.js';
 
 function renderOverlaysShell(ctx: ObserverContext): string {
   const buttons = OVERLAY_IDS.map(
@@ -114,10 +115,20 @@ function wireControlClicks(ctx: ObserverContext): void {
   });
 }
 
+/** The overlays panel floats at the top left, under the debug text. */
+const OVERLAYS_STYLE = `
+.shell.overlays{position:fixed;left:8px;top:84px;z-index:5;background:rgba(20,18,14,.88);color:#e8e0cc;font:12px monospace;padding:4px 8px 6px;border:1px solid #5a4e3a;border-radius:4px}
+.shell.overlays h2{font-size:12px;margin:2px 0 4px}
+.shell.overlays #observer-overlay-list{display:flex;flex-direction:column;gap:2px}
+.shell.overlays button{font:11px monospace;text-align:left;background:#3a3328;color:#e8e0cc;border:1px solid #5a4e3a;border-radius:3px;cursor:pointer}
+.shell.overlays button[aria-pressed=true]{background:#7a6a3e;color:#fff}
+`;
+
 /** Renders the overlay buttons and wires their click behaviour. */
 export class OverlaySystem implements ObserverSystem {
   readonly name = 'overlays';
   onMount(ctx: ObserverContext): void {
+    injectStyle('observer-overlays-style', OVERLAYS_STYLE);
     ctx.renderRegion('overlays', renderOverlaysShell(ctx));
     wireOverlayClicks(ctx);
   }

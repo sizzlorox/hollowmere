@@ -1,7 +1,14 @@
 import type { Renderer } from './Renderer.js';
 import { TREE_STAGE_NAMES, type SimFeed, type SimRenderState } from './sim-feed.js';
 import { generateWorld, type World } from '../sim/worldgen.js';
-import { TICKS_PER_YEAR, type AnimalRecord, type SimBindings } from '../ui/types.js';
+import {
+  TICKS_PER_YEAR,
+  type AnimalRecord,
+  type OverlayGrid,
+  type OverlayId,
+  type SimBindings,
+  type StatsHistory,
+} from '../ui/types.js';
 import type { ChronicleEntry } from '../sim/council.js';
 import type { EcologyState } from '../sim/ecology.js';
 import type { ClimateSnapshot } from '../sim/climate.js';
@@ -33,6 +40,8 @@ type WorkerMessage = {
   | { type: 'ecologyStateResult'; state: EcologyState }
   | { type: 'climateSnapshotResult'; snapshot: ClimateSnapshot }
   | { type: 'getDeathsByCauseResult'; deathsByCause: Record<DeathCause, number> }
+  | { type: 'statsHistoryResult'; history: StatsHistory }
+  | { type: 'overlayGridResult'; target: OverlayId; grid: OverlayGrid }
   | { type: 'disasterResult'; event: DisasterEvent }
   | { type: 'saveResult'; bytes: Uint8Array }
   | { type: 'loadResult' }
@@ -51,6 +60,8 @@ export interface SimClient {
 
 /** On-demand inspector detail is re-requested at most this often per entity. */
 const DETAIL_REFRESH_MS = 500;
+/** Debug overlay grids (65k tiles each) are re-requested at most this often. */
+const OVERLAY_REFRESH_MS = 2000;
 
 /** How the first world starts (from the page URL params, see url-params.ts). */
 export interface SimClientOptions {
@@ -98,14 +109,20 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
   let townEventsCache: ReadonlyArray<TownEvent> = [];
   const agentCache = new Map<number, VillagerAgentDetail | null>();
   const buildingDetailCache = new Map<number, BuildingAgentDetail | null>();
+  let statsCache: StatsHistory | null = null;
+  const overlayCache = new Map<OverlayId, OverlayGrid>();
   /** `${kind}:${id}` -> when that detail was last requested. */
   const detailRequestedAt = new Map<string, number>();
   /** Ask the worker for one entity's detail unless asked very recently. */
-  function requestDetail(kind: 'getVillagerAgent' | 'getBuildingDetail', target: number): void {
+  function requestDetail(
+    kind: 'getVillagerAgent' | 'getBuildingDetail' | 'getOverlayGrid',
+    target: number | OverlayId,
+    minIntervalMs = DETAIL_REFRESH_MS,
+  ): void {
     if (!worker) return;
     const key = `${kind}:${target}`;
     const now = performance.now();
-    if (now - (detailRequestedAt.get(key) ?? -Infinity) < DETAIL_REFRESH_MS) return;
+    if (now - (detailRequestedAt.get(key) ?? -Infinity) < minIntervalMs) return;
     detailRequestedAt.set(key, now);
     worker.postMessage({ kind, id: ++nextMessageId, target });
   }
@@ -160,6 +177,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       'getEcologyState',
       'getClimateSnapshot',
       'getTownEvents',
+      'getStatsHistory',
     ]) {
       worker.postMessage({ kind, id: ++nextMessageId });
     }
@@ -270,6 +288,11 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       return buildingDetailCache.get(id);
     },
     townEvents: () => townEventsCache,
+    statsHistory: () => statsCache,
+    overlayGrid: (id) => {
+      requestDetail('getOverlayGrid', id, OVERLAY_REFRESH_MS);
+      return overlayCache.get(id);
+    },
   };
 
   /** Settle the pending request `id` (save/load/error replies). */
@@ -289,6 +312,8 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
         latest = m.state;
         agentCache.clear();
         buildingDetailCache.clear();
+        overlayCache.clear();
+        statsCache = null;
         worldCache = generateWorld(m.seed);
         renderer.setWorld(worldCache);
         feed.accept(latest);
@@ -351,6 +376,13 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
         break;
       case 'getDeathsByCauseResult':
         deathsByCauseCache = m.deathsByCause;
+        break;
+      case 'statsHistoryResult':
+        statsCache = m.history;
+        options.onObserverData?.();
+        break;
+      case 'overlayGridResult':
+        overlayCache.set(m.target, m.grid);
         break;
       case 'disasterResult':
         disasterCache = [...disasterCache, m.event];
