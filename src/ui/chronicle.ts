@@ -107,7 +107,10 @@ function recordEntries(sim: SimBindings): ChronicleViewEntry[] {
 
 /** Every chronicle entry matching `filter`, newest first. */
 export function buildChronicleEntries(sim: SimBindings, filter: ChronicleFilter): ChronicleViewEntry[] {
-  const debugDisasters = sim.disasterEvents().map((e) => entry(e.tick, 'disasters', e.description));
+  // townEvents already carries every disaster (with its tile); the raw feed is
+  // only a fallback for bindings without it, or each disaster would list twice.
+  const rawDisasters = sim.townEvents ? [] : sim.disasterEvents();
+  const debugDisasters = rawDisasters.map((e) => entry(e.tick, 'disasters', e.description));
   const all = [
     ...villagerEntries(sim),
     ...townEventEntries(sim),

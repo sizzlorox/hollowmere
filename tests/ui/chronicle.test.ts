@@ -48,6 +48,18 @@ function town(): SimBindings {
   } as unknown as SimBindings;
 }
 
+describe('chronicle: disaster duplicates', () => {
+  it('lists a disaster once when both feeds carry it', () => {
+    const sim = {
+      ...town(),
+      disasterEvents: () => [{ tick: 200 * DAY, type: 'fire', description: 'Fire at the storehouse', x: 90, y: 91 }],
+    } as unknown as SimBindings;
+    const ui = new ObserverUI(sim);
+    ui.setChronicleFilter('disasters');
+    expect(ui.chronicleEntries().map((e) => e.decision)).toEqual(['Fire at the storehouse']);
+  });
+});
+
 describe('chronicle: filters', () => {
   it('"all" lists every category, newest first', () => {
     const ui = new ObserverUI(town());
