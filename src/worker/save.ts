@@ -2,7 +2,8 @@ import { TICKS_PER_DAY, TICKS_PER_YEAR, DAYS_PER_MONTH } from '../sim/config.js'
 import type { WorldState } from '../sim/settlement.js';
 import { generateWorld } from '../sim/worldgen.js';
 import type { EcologyState } from '../sim/ecology.js';
-import { ww } from './state.js';
+import { ww, type WorkerWorld } from './state.js';
+import { init } from './lifecycle.js';
 
 /**
  * Increment whenever the serialised save format changes. Older saves are rejected
@@ -54,6 +55,12 @@ type SaveFile = { version: number; state: unknown; climate?: unknown; ecology?: 
 /** Gunzip and parse a save payload, validating its schema version. */
 async function decodeSave(bytes: Uint8Array | ArrayBuffer): Promise<SaveFile> {
   let decompressed: Uint8Array;
+  const head = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  // gzip magic 1f 8b: reject other files with a message a person can act on
+  // (the stream error for non-gzip input is just "Failed to fetch").
+  if (head.length < 2 || head[0] !== 0x1f || head[1] !== 0x8b) {
+    throw new Error('load: corrupted save payload (not gzip data, so not a Hollowmere save file)');
+  }
   try {
     const body = new Response(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).body as ReadableStream<Uint8Array>;
     const raw = body.pipeThrough(new DecompressionStream('gzip'));
@@ -91,7 +98,7 @@ async function decodeSave(bytes: Uint8Array | ArrayBuffer): Promise<SaveFile> {
  * and restores the complete world state; throws on a corrupted or unsupported file.
  */
 export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
-  const { settlement, climate, ecology } = ww;
+  let { settlement, climate, ecology } = ww;
   if (!settlement) {
     throw new Error('load: settlement not initialized; call init() first');
   }
@@ -107,7 +114,22 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
   const ecologySnapshot = ecology.getState();
   const seedSnapshot = ww.worldSeed;
   const worldSnapshot = ww.currentWorld;
+  const savedSeed =
+    typeof file.worldSeed === 'number' && Number.isFinite(file.worldSeed) ? file.worldSeed : ww.worldSeed;
+  // A save from another seed has other terrain: the settlement and ecology
+  // validate (and move on) the terrain they were built with, so restoring
+  // into the running instances would fail ("animal stands on water"). Build
+  // fresh instances on the save's terrain first; on failure the previous
+  // instances, untouched, are put back.
+  const reinit = savedSeed !== ww.worldSeed;
+  const previous: WorkerWorld = { ...ww };
   try {
+    if (reinit) {
+      init(savedSeed);
+      settlement = ww.settlement!;
+      climate = ww.climate!;
+      ecology = ww.ecology!;
+    }
     settlement.setState(file.state as WorldState);
     climate.setState(file.climate as { dayOfYear: number; year: number; temperature: number; dayLengthFraction: number; daylightTicks: number; precipitation: number; snowCover: number; growingDegreeDays: number; lastFrost: number | null; firstFrost: number | null; rng: [number, number, number, number] });
     ecology.setState(file.ecology as EcologyState);
@@ -146,6 +168,11 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
     // events must not leak into the restored world's chronicle.
     ww.disasterEventLog = [];
   } catch (err) {
+    if (reinit) {
+      // The running instances were never touched: put them back.
+      Object.assign(ww, previous);
+      throw err;
+    }
     // Roll back every subsystem to the pre-load snapshot. Snapshots come from
     // getState(), so they are valid and will not throw when reapplied.
     settlement.setState(settlementSnapshot);

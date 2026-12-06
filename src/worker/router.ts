@@ -15,10 +15,14 @@ import {
   townEvents,
   statsHistory,
   overlayGrid,
+  setSpeed,
+  setClockListener,
+  workerClock,
 } from './handlers.js';
-import type { OverlayId } from '../ui/types.js';
+import type { OverlayId, Speed } from '../ui/types.js';
 import { renderState, streamRenderState } from './render-state.js';
 import { save, load } from './save.js';
+import { ww } from './state.js';
 
 /** A request from the renderer. Every request carries an optional `id` that
  *  is echoed on its reply, so the renderer can match requests to responses. */
@@ -30,6 +34,7 @@ export interface WorkerRequest {
   readonly bytes?: unknown;
   readonly toTick?: unknown;
   readonly target?: unknown;
+  readonly speed?: unknown;
 }
 
 /**
@@ -54,10 +59,13 @@ export interface WorkerRequest {
  *    'getStatsHistory' {}                   'statsHistoryResult' { history }
  *    'getOverlayGrid'  { target: OverlayId } 'overlayGridResult' { target, grid }
  *    'save'            {}                   'saveResult' { bytes }
- *    'load'            { bytes }            'loadResult' {}
+ *    'load'            { bytes }            'loadResult' { seed, tickCount, state }
+ *    'setSpeed'        { speed }            'speedResult' { speed }
+ * While the speed is above 0 the worker also posts unsolicited 'tickResult'
+ * messages (no id) as its clock advances the sim (see pacing.ts).
  */
 export async function handleMessage(data: WorkerRequest | null | undefined): Promise<Record<string, unknown>> {
-  const { kind, seed, type, id, bytes, toTick, target } = data ?? {};
+  const { kind, seed, type, id, bytes, toTick, target, speed } = data ?? {};
   const reply = (payload: Record<string, unknown>): Record<string, unknown> => ({ ...payload, id });
   try {
     switch (kind) {
@@ -109,7 +117,17 @@ export async function handleMessage(data: WorkerRequest | null | undefined): Pro
         return reply({ type: 'saveResult', bytes: await save() });
       case 'load':
         await load(bytes as Uint8Array | ArrayBuffer);
-        return reply({ type: 'loadResult' });
+        // The loaded world may have another seed: the client regenerates the
+        // terrain from it and takes the full render state (load resets the
+        // stream baseline, so this message carries every tree).
+        return reply({
+          type: 'loadResult',
+          seed: ww.worldSeed,
+          tickCount: ww.settlement?.getTickCount() ?? 0,
+          state: streamRenderState(),
+        });
+      case 'setSpeed':
+        return reply({ type: 'speedResult', speed: setSpeed(speed as Speed) });
       default:
         return reply({ type: 'error', message: `worker: unknown message kind ${String(kind)}` });
     }
@@ -138,5 +156,35 @@ export function attachWorkerBridge(self: WorkerGlobalLike = globalThis as unknow
   listen.call(self, 'message', async (e: { data: unknown }): Promise<void> => {
     post.call(self, await handleMessage(e.data as WorkerRequest | null | undefined));
   });
+  startClock((message) => post.call(self, message));
   return true;
+}
+
+/** How often the worker clock pumps. Each pump runs every tick owed since the
+ *  last (see pacing.ts), so this sets stream latency, not sim speed. */
+const PUMP_INTERVAL_MS = 16;
+
+/** Run the worker clock: pump it on a timer and post the render stream after
+ *  every pump that advanced the sim. A failing tick pauses the clock and
+ *  reports the error instead of looping on it. */
+function startClock(post: (message: unknown) => void): void {
+  setClockListener(() => {
+    post({ type: 'tickResult', tickCount: ww.settlement?.getTickCount() ?? 0, state: streamRenderState() });
+  });
+  const pump = (): void => {
+    try {
+      if (ww.settlement) workerClock.pump();
+    } catch (err) {
+      workerClock.setSpeed(0);
+      post({ type: 'error', message: `worker clock: ${err instanceof Error ? err.message : String(err)}` });
+    }
+    schedule();
+  };
+  // unref: under Node (tests attaching a fake bridge) the timer must not keep
+  // the process alive. Browsers have no unref and keep the worker running.
+  const schedule = (): void => {
+    const handle = setTimeout(pump, PUMP_INTERVAL_MS) as unknown as { unref?: () => void };
+    handle.unref?.();
+  };
+  schedule();
 }

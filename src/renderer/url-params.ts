@@ -70,6 +70,8 @@ function parseSelect(raw: string): UrlSelection | null {
 
 function parseDebug(raw: string): OverlayId[] | null {
   if (raw === 'all') return [...OVERLAY_IDS];
+  // debug=1 is debug mode (the disaster menu, ui/debug-menu.ts), no overlays.
+  if (raw === '1') return [];
   const ids = raw.split(',').filter((s) => s !== '');
   return ids.every((id) => (OVERLAY_IDS as readonly string[]).includes(id)) ? (ids as OverlayId[]) : null;
 }

@@ -106,10 +106,16 @@ export async function bootstrap(): Promise<void> {
     (params.panel !== 'statistics' || !!sim.bindings.statsHistory?.());
   exposeOnWindow({ urlParams: params, status });
 
+  // A requested date (?day=/?hour=) opens paused on that date so a screenshot
+  // shows it; otherwise the world runs at 1×.
+  const startSpeed = targetTick(params) === null ? 1 : 0;
   const sim = createSimClient(renderer, feed, {
     seed: params.seed,
     fastForwardToTick: targetTick(params),
+    startSpeed,
     onReady: () => {
+      ui.setSpeed(startSpeed);
+      ui.renderAll();
       applyUrlParams(ui, params);
       ready = true;
       // Keep the inspector and chronicle live: refresh the worker caches and

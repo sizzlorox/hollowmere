@@ -272,6 +272,7 @@ export class ObserverUI {
       throw new RangeError(`observer: invalid speed ${level}`);
     }
     this.speed = level;
+    this.sim.setSpeed?.(level);
   }
 
   getSpeed(): Speed {
