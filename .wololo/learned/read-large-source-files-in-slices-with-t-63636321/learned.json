@@ -11,7 +11,7 @@
       "src/sim/settlement.ts"
     ]
   },
-  "status": "trial",
+  "status": "retired",
   "evidence": {
     "calls": [
       "bash: sed -n N,Np src/sim/settlement.ts"
@@ -27,5 +27,7 @@
     ],
     "baselineTurns": 41
   },
-  "created": "2026-12-02T14:26:41.234Z"
+  "created": "2026-12-02T14:26:41.234Z",
+  "reason": "never matched in 15 agent runs",
+  "decided": "2026-12-06T16:42:45.891Z"
 }
