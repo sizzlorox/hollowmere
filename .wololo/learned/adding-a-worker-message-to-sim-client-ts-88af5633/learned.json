@@ -1,0 +1,33 @@
+{
+  "id": "adding-a-worker-message-to-sim-client-ts-88af5633",
+  "title": "Adding a worker message to sim-client.ts",
+  "kind": "skill",
+  "body": "sim-client.ts is the renderer side of the sim worker protocol. Read the WorkerMessage union (top of file) and the onMessage switch before editing; they must stay in sync.\n\nAdding a worker reply:\n1. Add a `{ type: '<x>Result'; ... }` member to the WorkerMessage union.\n2. Add a `case '<x>Result':` to onMessage. Without it the default branch only logs 'unknown reply'.\n3. Store the payload in a cache variable and expose it through a getter in the `bindings` object.\n4. Per-entity data: use requestDetail (throttled by DETAIL_REFRESH_MS / OVERLAY_REFRESH_MS) with a Map cache. Clear that Map in the initResult case.\n5. Observer data refreshed on start belongs in refreshObserverCaches.\n\nRequests: fire-and-forget uses worker.postMessage({ kind, id: ++nextMessageId }). Awaited calls use request<T>(kind, payload), which must be settled by a reply with the same id (see saveResult/loadResult/error).\n\nPitfalls: the tick message in loop() has no id; do not copy that shape. Also confirm src/worker/index.ts handles the new kind.\n\nVerify: run `wololo check`, then `wololo verify`, before task done.",
+  "trigger": {
+    "roles": [
+      "builder"
+    ],
+    "files": [
+      "src/renderer/sim-client.ts"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "read: src/renderer/sim-client.ts",
+      "edit: src/renderer/sim-client.ts"
+    ],
+    "runs": [
+      "2026-12-06T20-01-14-138Z-30348-builder-wire-speed-controls-seed-new-world-save-load-and-the-debug-disaster-menu",
+      "2026-12-06T18-23-52-459Z-47844-builder-complete-the-inspector-and-the-chronicle-with-filters-and-click-to-jump",
+      "2026-12-06T12-43-44-884Z-12376-builder-stream-the-live-world-trees-animals-buildings-villagers-to-the-renderer"
+    ],
+    "tasks": [
+      "plan-finish-hollowmere-close--eca58397-26",
+      "plan-finish-hollowmere-close--eca58397-24",
+      "plan-finish-hollowmere-close--eca58397-06"
+    ],
+    "baselineTurns": 69
+  },
+  "created": "2026-12-06T20:11:30.758Z"
+}
