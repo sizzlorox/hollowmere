@@ -69,7 +69,7 @@
         }
       }
     },
-    "character/villager_base/walk": {
+    "animation/villager_base/walk": {
       "file": "assets/characters/villager/villager_walk.png",
       "anchor": [24, 41],
       "frameData": {
@@ -98,7 +98,7 @@
         "notes": "north regenerated (job 2fe70d7e) after the first run (bd5ee3c5-fd4d-4881-86f9-500861d0b14e) drew a ground shadow on north only"
       }
     },
-    "character/villager_base/idle": {
+    "animation/villager_base/idle": {
       "file": "assets/characters/villager/villager_idle.png",
       "anchor": [24, 41],
       "frameData": {
@@ -126,7 +126,7 @@
         }
       }
     },
-    "character/villager_base/chop": {
+    "animation/villager_base/chop": {
       "file": "assets/characters/villager/villager_chop.png",
       "anchor": [34, 53],
       "frameData": {
@@ -163,9 +163,10 @@
         "notes": "south regenerated (job 107ef1af) after the first south (66360c08-f2f5-4440-b77d-ce3484fc3d98) was deleted; the charge for both is counted"
       }
     },
-    "terrain/grass": {
+    "terrain/grass/Summer": {
       "file": "assets/terrain/grass.png",
       "category": "terrain",
+      "season": "Summer",
       "anchor": [32, 16],
       "frameData": { "frameWidth": 64, "frameHeight": 32, "frameCount": 1, "directions": 1, "seasons": 1 },
       "pixellab": {
@@ -174,7 +175,7 @@
         "tile": "tile_0",
         "chargedGenerations": 10,
         "createdAt": "2026-12-06",
-        "assembly": "PixelLab returns each tile on a 64x64 canvas with the 64x32 diamond centred (rows 16-47); rows 16-47 copied out unchanged (no resampling, 0 pixels recoloured). Sheet rows: tiles 0-3 grass, 4-7 dirt, 8-11 water, 12-15 snow; tile_0 is the only grass tile with no tufts above the diamond",
+        "assembly": "PixelLab returns each tile on a 64x64 canvas with the 64x32 diamond centred (rows 16-47); rows 16-47 copied out unchanged (no resampling, 0 pixels recoloured). Sheet rows: tiles 0-3 grass, 4-7 dirt, 8-11 water, 12-15 snow; tile_0 is the only grass tile with no tufts above the diamond. Then `node scripts/seamless-tile.js` (2026-12-07): clipped to the exact 64x32 diamond and the 3px edge band of each row replaced by the 3 pixels inside it (pixels copied, not recoloured), so tiles join without a visible grid",
         "params": {
           "description": "1). short muted green meadow grass tile, small tufts 2). bare brown packed dirt tile, a few pebbles 3). calm dark blue-grey lake water tile, faint ripples 4). fresh white snow tile, soft blue-grey shading. Earthy muted cold northern frontier, soft daylight from top-left",
           "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207,
@@ -190,9 +191,10 @@
         }
       }
     },
-    "terrain/dirt": {
+    "terrain/dirt/Summer": {
       "file": "assets/terrain/dirt.png",
       "category": "terrain",
+      "season": "Summer",
       "anchor": [32, 16],
       "frameData": { "frameWidth": 64, "frameHeight": 32, "frameCount": 1, "directions": 1, "seasons": 1 },
       "pixellab": {
@@ -201,7 +203,7 @@
         "tile": "tile_6",
         "chargedGenerations": 0,
         "createdAt": "2026-12-06",
-        "assembly": "same sheet as terrain/grass (charged there); rows 16-47 of tile_6 copied out unchanged",
+        "assembly": "same sheet as terrain/grass (charged there); rows 16-47 of tile_6 copied out unchanged, then `node scripts/seamless-tile.js` (see terrain/grass/Summer)",
         "params": {
           "description": "1). short muted green meadow grass tile, small tufts 2). bare brown packed dirt tile, a few pebbles 3). calm dark blue-grey lake water tile, faint ripples 4). fresh white snow tile, soft blue-grey shading. Earthy muted cold northern frontier, soft daylight from top-left",
           "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207,
@@ -217,9 +219,10 @@
         }
       }
     },
-    "terrain/water": {
+    "terrain/water/Summer": {
       "file": "assets/terrain/water.png",
       "category": "terrain",
+      "season": "Summer",
       "anchor": [32, 16],
       "frameData": { "frameWidth": 64, "frameHeight": 32, "frameCount": 1, "directions": 1, "seasons": 1 },
       "pixellab": {
@@ -228,7 +231,7 @@
         "tile": "tile_9",
         "chargedGenerations": 0,
         "createdAt": "2026-12-06",
-        "assembly": "same sheet as terrain/grass (charged there); rows 16-47 of tile_9 copied out unchanged",
+        "assembly": "same sheet as terrain/grass (charged there); rows 16-47 of tile_9 copied out unchanged, then `node scripts/seamless-tile.js` (see terrain/grass/Summer)",
         "params": {
           "description": "1). short muted green meadow grass tile, small tufts 2). bare brown packed dirt tile, a few pebbles 3). calm dark blue-grey lake water tile, faint ripples 4). fresh white snow tile, soft blue-grey shading. Earthy muted cold northern frontier, soft daylight from top-left",
           "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207,
@@ -244,9 +247,11 @@
         }
       }
     },
-    "terrain/snow": {
+    "terrain/grass/Winter": {
       "file": "assets/terrain/snow.png",
       "category": "terrain",
+      "season": "Winter",
+      "note": "the snow tile is grass under winter snow (the sim has no snow terrain type)",
       "anchor": [32, 16],
       "frameData": { "frameWidth": 64, "frameHeight": 32, "frameCount": 1, "directions": 1, "seasons": 1 },
       "pixellab": {
@@ -255,7 +260,7 @@
         "tile": "tile_12",
         "chargedGenerations": 0,
         "createdAt": "2026-12-06",
-        "assembly": "same sheet as terrain/grass (charged there); rows 16-47 of tile_12 copied out unchanged",
+        "assembly": "same sheet as terrain/grass (charged there); rows 16-47 of tile_12 copied out unchanged, then `node scripts/seamless-tile.js` (see terrain/grass/Summer)",
         "params": {
           "description": "1). short muted green meadow grass tile, small tufts 2). bare brown packed dirt tile, a few pebbles 3). calm dark blue-grey lake water tile, faint ripples 4). fresh white snow tile, soft blue-grey shading. Earthy muted cold northern frontier, soft daylight from top-left",
           "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207,

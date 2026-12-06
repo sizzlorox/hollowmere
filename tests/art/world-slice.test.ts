@@ -25,7 +25,8 @@ const sim: Json = JSON.parse(readFileSync(join(REPO, 'data', 'sim.json'), 'utf8'
 const entry = (key: string): Json => manifest.assets[key];
 const image = (key: string): DecodedPng => decodePng(readFileSync(join(REPO, entry(key).file)));
 
-const TERRAIN = ['grass', 'dirt', 'water', 'snow'].map((t) => `terrain/${t}`);
+// game-id.ts convention: terrain/<type>/<season>; the snow tile is winter grass.
+const TERRAIN = ['grass/Summer', 'dirt/Summer', 'water/Summer', 'grass/Winter'].map((t) => `terrain/${t}`);
 const BUILDINGS = ['tent', 'woodenHouse', 'storehouse'];
 const BUILDING_KEYS = BUILDINGS.map((b) => `building/${b}/active/Summer`);
 const TREE = 'tree/pine/mature/Summer';

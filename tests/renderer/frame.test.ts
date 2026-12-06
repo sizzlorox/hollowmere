@@ -7,6 +7,7 @@ import {
   type PlaceEntity,
 } from '../../src/renderer/frame.js';
 import { generateWorld, type World } from '../../src/sim/worldgen.js';
+import type { AssetEntry } from '../../src/renderer/art.js';
 
 function makeWorld(): World {
   return generateWorld(42);
@@ -112,10 +113,19 @@ describe('computeVisibleFrame: headless per-frame compute', () => {
     const opts = makeOptions(world, entities);
     opts.artReady = true;
     opts.renderTime = 250;
+    // Only the static 8-direction base exists: the idle animation falls back to it.
+    const base: AssetEntry = {
+      pixellab: { tool: 'create_character', id: 'x', params: {} },
+      file: 'v.png',
+      anchor: [24, 43],
+      frameData: { frameWidth: 48, frameHeight: 48, frameCount: 8, directions: 8, seasons: 1, animations: {} },
+    };
+    opts.art = { entry: (k) => (k === 'character/villager_base' ? base : null) };
     const { commands } = computeVisibleFrame(opts);
     const villager = commands.find((c) => c.kind === 'entity' && c.id === 0);
     expect(villager).toBeDefined();
     expect(villager!.texture).toBe('character/villager_base');
+    expect(villager!.frame).toEqual({ x: 0, y: 2 * 48, w: 48, h: 48 }); // facing west: row 2
   });
 
   it('per-frame compute stays well under a 16.67 ms frame budget with 500 villagers', () => {

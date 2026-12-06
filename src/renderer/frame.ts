@@ -19,7 +19,7 @@ import {
   depthKey,
   visibleTileRange,
 } from './iso.js';
-import { animationFrame } from './art.js';
+import { entityArt, terrainArt, type ArtLookup } from './art.js';
 import { buildingFootprint, placeholderFrameName, placeholderSpecs, type PlaceholderSpec } from './atlas.js';
 
 export const LAYER_FLOOR = 0;
@@ -148,7 +148,10 @@ export interface FrameOptions {
   world: World;
   entities: PlaceEntity[];
   seasonIndex: number; // index into SEASONS
-  artReady: boolean; // manifest art is available (used to pick texture source)
+  artReady: boolean; // manifest art is loaded; art is only used when true
+  /** The PixelLab manifest; keys are looked up by the game-id.ts convention.
+   *  Null or absent: every sprite is a placeholder. */
+  art?: ArtLookup | null;
   screenW: number;
   screenH: number;
   selected: { tx: number; ty: number } | null;
@@ -158,25 +161,6 @@ export interface FrameOptions {
 export interface VisibleFrame {
   commands: DrawCommand[];
   spriteCount: number; // distinct sprites required this frame
-}
-
-/** Resolve the manifest game id for a placed entity. */
-export function entityGameId(e: PlaceEntity): string | null {
-  switch (e.kind) {
-    case 'tree':
-      if (e.species && e.stage) return `tree/${e.species}/${e.stage}/${e.season}`;
-      return null;
-    case 'animal':
-      if (e.species) return `animal/${e.species}/${e.season}`;
-      return null;
-    case 'villager':
-      return 'character/villager_base';
-    case 'building':
-      if (e.buildingType && e.stage)
-        return `building/${e.buildingType}/${e.stage}/${e.season}`;
-      return null;
-  }
-  return null;
 }
 
 function seasonTint(seasonIndex: number): number {
@@ -228,13 +212,6 @@ function worldToScreenFoot(
   };
 }
 
-function toRect(
-  rect: { x: number; y: number; width: number; height: number } | null,
-): DrawCommand['frame'] {
-  if (!rect) return null;
-  return { x: rect.x, y: rect.y, w: rect.width, h: rect.height };
-}
-
 /**
  * Compute one visible frame: cull tiles and entities to the viewport, resolve
  * art/placeholder texture and frame, assign depth zIndex, and return commands
@@ -257,6 +234,8 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
     selected,
     renderTime,
   } = options;
+  const art = artReady ? options.art ?? null : null;
+  const season = SEASONS[seasonIndex] ?? SEASONS[1];
 
   const range = visibleTileRange(cameraX, cameraY, screenW, screenH, zoom);
 
@@ -277,7 +256,9 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
         screenW,
         screenH,
       );
-      const floorTexture = frameForTile(tile.terrain);
+      const floorPlaceholder = frameForTile(tile.terrain);
+      const floorArt = art ? terrainArt(art, tile.terrain, season) : null;
+      const isSelected = selected?.tx === tx && selected?.ty === ty;
       commands.push({
         key: `${LAYER_FLOOR}:${tx}:${ty}`,
         layer: LAYER_FLOOR,
@@ -286,13 +267,14 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
         x,
         y,
         zIndex: depthKey(tx, ty, LAYER_FLOOR),
-        texture: floorTexture,
-        placeholder: floorTexture,
-        frame: null,
-        anchor: [0, 0],
-        tint:
-          selected?.tx === tx && selected?.ty === ty ? 0xffff00 : seasonTint(seasonIndex),
-        alpha: 1 - Math.min(tile.elevation * 0.35, 0.5),
+        texture: floorArt?.gameId ?? floorPlaceholder,
+        placeholder: floorPlaceholder,
+        frame: floorArt?.frame ?? null,
+        anchor: floorArt?.anchor ?? [0, 0],
+        // PixelLab tiles carry their own season and light: no wash over them,
+        // and opaque so neighbouring tiles leave no dark seams.
+        tint: isSelected ? 0xffff00 : floorArt ? 0xffffff : seasonTint(seasonIndex),
+        alpha: floorArt ? 1 : 1 - Math.min(tile.elevation * 0.35, 0.5),
         kind: 'floor',
       });
     }
@@ -372,11 +354,8 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
     // does not change when the entity moves.
     const key = `${LAYER_ENTITY}:${e.kind}:${e.id}`;
 
-    let texture: string;
-    let frame: DrawCommand['frame'] = null;
-    let anchor: [number, number] = [0, 0];
-    let tint = (e.kind === 'building' && e.stage && BUILDING_STAGE_TINT[e.stage]) || 0xffffff;
-
+    // Damaged/abandoned/ruined buildings keep their tint over borrowed art.
+    const stageTint = (e.kind === 'building' && e.stage && BUILDING_STAGE_TINT[e.stage]) || 0xffffff;
     const placeholder = placeholderFrameName(e);
     const spec = PLACEHOLDERS.get(placeholder);
     // Placeholder pivot: the spec's foot pixel lands on the tile centre, which
@@ -384,38 +363,11 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
     const placeholderAnchor: [number, number] = spec
       ? [spec.foot[0] - TILE_WIDTH / 2, spec.foot[1] - TILE_HEIGHT / 2]
       : [0, 0];
-    anchor = placeholderAnchor;
-    if (artReady) {
-      const gameId = entityGameId(e);
-      if (gameId) {
-        texture = gameId;
-        anchor = [0, 0];
-        const resolved = animationFrame(
-          {
-            frameWidth: 48,
-            frameHeight: 48,
-            frameCount: 4,
-            directions: 8,
-            seasons: 1,
-            animations: {},
-          },
-          e.action,
-          e.direction,
-          renderTime,
-        );
-        if (resolved && resolved.rect) {
-          frame = toRect(resolved.rect);
-        }
-        tint =
-          selected && selected.tx === e.tx && selected.ty === e.ty
-            ? 0xffaa00
-            : 0xffffff;
-      } else {
-        texture = placeholder;
-      }
-    } else {
-      texture = placeholder;
-    }
+    const sprite = art ? entityArt(art, e, renderTime) : null;
+    const texture = sprite?.gameId ?? placeholder;
+    const frame = sprite?.frame ?? null;
+    const anchor = sprite?.anchor ?? placeholderAnchor;
+    const tint = sprite && selected && selected.tx === e.tx && selected.ty === e.ty ? 0xffaa00 : stageTint;
 
     const front = frontTile(e);
     commands.push({

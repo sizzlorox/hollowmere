@@ -2,6 +2,7 @@ import * as PIXI from 'pixi.js';
 import { campFocus, glideCommand, type DrawCommand } from '../frame.js';
 import { Glide } from '../interpolate.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
+import { PlaceholderTally } from '../game-id.js';
 
 /** How long one villager/animal step takes to draw: about one sim tick
  *  interval (sim-client posts a tick every 300 ms). */
@@ -20,6 +21,7 @@ export class FrameRenderSystem implements RendererSystem {
   // Sub-frame texture cache: (baseTexture uid, frame) -> PIXI.Texture. Avoids
   // allocating a new Texture every frame for animated sprites.
   private subFrameCache = new Map<string, PIXI.Texture>();
+  private readonly placeholders = new PlaceholderTally();
 
   constructor(atlasTextures: Map<string, PIXI.Texture>) {
     this.atlasTextures = atlasTextures;
@@ -31,6 +33,7 @@ export class FrameRenderSystem implements RendererSystem {
     const zoom = ctx.camera.state.zoom;
     const active = new Set<string>();
     const gliding = new Set<string>();
+    this.placeholders.begin();
     for (let command of commands) {
       active.add(command.key);
       if (command.entityKind === 'villager' || command.entityKind === 'animal') {
@@ -60,6 +63,7 @@ export class FrameRenderSystem implements RendererSystem {
       }
     }
     this.glide.prune(gliding);
+    this.publishPlaceholders();
   }
 
   /** The renderer starts on the map centre; once the sim has placed the camp,
@@ -81,34 +85,40 @@ export class FrameRenderSystem implements RendererSystem {
   }
 
   /** Resolve a command's texture: PixelLab art when available, else the
-   *  placeholder atlas frame. Sub-frame (animated) textures are cached so a
-   *  new PIXI.Texture is not allocated every frame. */
+   *  placeholder atlas frame (counted in the placeholder tally). Sub-frame
+   *  (animated) textures are cached so a new PIXI.Texture is not allocated
+   *  every frame. */
   private resolveTexture(ctx: RendererContext, command: DrawCommand): PIXI.Texture {
     const useArt =
       command.texture !== command.placeholder &&
       ctx.art !== null &&
       ctx.artReady;
-    let base: PIXI.Texture | null = null;
-    if (useArt && ctx.art) {
-      base = ctx.art.textureSync(command.texture) ?? null;
-    }
-    if (base === null) {
-      base = this.textureFor(command.placeholder);
+    const art = useArt && ctx.art ? ctx.art.textureSync(command.texture) : null;
+    if (art === null) {
+      this.placeholders.hit();
+      return this.textureFor(command.placeholder);
     }
 
     const frame = command.frame;
-    if (!frame) return base;
-    const cacheKey = `${base.baseTexture.uid}:${frame.x},${frame.y},${frame.w},${frame.h}`;
+    if (!frame) return art;
+    const cacheKey = `${art.source.uid}:${frame.x},${frame.y},${frame.w},${frame.h}`;
     let tex = this.subFrameCache.get(cacheKey);
     if (!tex) {
       tex = new PIXI.Texture({
-        source: base.baseTexture,
+        source: art.source,
         frame: new PIXI.Rectangle(frame.x, frame.y, frame.w, frame.h),
       });
-      tex.baseTexture.scaleMode = PIXI.SCALE_MODES.NEAREST;
       this.subFrameCache.set(cacheKey, tex);
     }
     return tex;
+  }
+
+  /** Publish this frame's placeholder count on window.Hollowmere. */
+  private publishPlaceholders(): void {
+    if (typeof window === 'undefined') return;
+    const w = window as unknown as { Hollowmere?: Record<string, unknown> };
+    w.Hollowmere ??= {};
+    this.placeholders.publish(w.Hollowmere);
   }
 
   private takeSprite(): PIXI.Sprite {
