@@ -14,10 +14,27 @@ export interface CameraState {
   zoom: number; // integer pixel scale
 }
 
+/**
+ * Where a sprite goes on screen at an integer zoom: scaled by `zoom`
+ * (nearest-neighbour, so every source pixel becomes a zoom x zoom block) with
+ * its pivot pixel `anchor` (pixels from the frame top-left, unscaled) on the
+ * screen point (x, y). The frame renderer places sprites with this and the
+ * click hit test reads sprite bounds with it, so a click lands on what is drawn.
+ */
+export function spritePlacement(
+  x: number,
+  y: number,
+  anchor: readonly [number, number],
+  zoom: number,
+): { x: number; y: number; scale: number } {
+  return { x: x - anchor[0] * zoom, y: y - anchor[1] * zoom, scale: zoom };
+}
+
 export class Camera {
   private cx = 0;
   private cy = 0;
   private zoom = 1;
+  private pans = 0;
 
   constructor(
     private readonly screenW: number,
@@ -36,10 +53,38 @@ export class Camera {
     return this.screenH;
   }
 
-  /** Pan by world delta (tile units). */
+  /** How many times the user has panned (drag, arrow keys). Follow mode
+   *  watches it to stop following; programmatic moves (focus, moveTo) do not
+   *  count. */
+  get panCount(): number {
+    return this.pans;
+  }
+
+  /** Pan by world delta (tile units): the user moving the view. */
   pan(dx: number, dy: number): void {
+    if (dx === 0 && dy === 0) return;
     this.cx += dx;
     this.cy += dy;
+    this.pans += 1;
+  }
+
+  /** The user dragged the map by (dx, dy) screen pixels: pan so the world
+   *  point under the cursor moves with it (inverse of the iso projection at
+   *  the current zoom). */
+  dragBy(dx: number, dy: number): void {
+    const sx = -dx / this.zoom;
+    const sy = -dy / this.zoom;
+    this.pan(sx / (2 * HALF_TW) + sy / (2 * HALF_TH), sy / (2 * HALF_TH) - sx / (2 * HALF_TW));
+  }
+
+  /** Centre the view on the middle of tile (tx, ty) as drawn; fractional
+   *  while an entity glides. A floor sprite's top-left sits on its tile's
+   *  projected point, so the diamond's centre is half a tile right and half a
+   *  tile down of it: the projection of (tx + 1, ty). A tile at `elevation`
+   *  is drawn elevation * TILE_HEIGHT higher, which is a world shift of
+   *  (-elevation, -elevation). */
+  centreOnTile(tx: number, ty: number, elevation = 0): void {
+    this.moveTo(tx + 1 - elevation, ty - elevation);
   }
 
   /** Set the world-space center. */

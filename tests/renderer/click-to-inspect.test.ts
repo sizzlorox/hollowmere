@@ -1,239 +1,225 @@
-import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import type { RendererContext } from '../../src/renderer/Renderer.js';
-import type { PlaceEntity } from '../../src/renderer/frame.js';
-import type { ObserverUI } from '../../src/ui/observer.js';
-import type { SimRenderState } from '../../src/renderer/sim-feed.js';
+import { computeVisibleFrame, type DrawCommand, type PlaceEntity } from '../../src/renderer/frame.js';
+import { ClickToInspectSystem, pickAt, type InspectUI } from '../../src/renderer/inspect.js';
+import { buildEntities, type SimRenderState } from '../../src/renderer/sim-feed.js';
+import { HALF_TH, HALF_TW } from '../../src/renderer/iso.js';
+import type { Tile, World } from '../../src/sim/worldgen.js';
 
-// Minimal DOM shim: index.ts reads document.getElementById('app') at module
-// scope, so document (with a fake #app) must exist before importing it.
-const appEl = { id: 'app', appendChild: () => appEl, className: '', setAttribute: () => undefined };
-Object.defineProperty(globalThis, 'document', {
-  value: {
-    getElementById: (id: string) => (id === 'app' ? appEl : null),
-    createElement: () => appEl,
-    body: { appendChild: () => appEl },
-  },
-  writable: true,
-  configurable: true,
-});
+const W = 960;
+const H = 640;
+const CENTRE = 32;
 
-// ------ mock pixi.js so importing src/renderer/index.js resolves in Node ------
-
-vi.mock('pixi.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('pixi.js')>();
+/** A flat 64x64 grass world: elevation 0 everywhere, so the screen geometry
+ *  of every tile is exactly the isometric diamond. */
+function flatWorld(): World {
+  const size = 64;
+  const tiles: Tile[] = [];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      tiles.push({
+        x,
+        y,
+        elevation: 0,
+        terrain: 'grass',
+        river: false,
+        lake: false,
+        fertility: 0.5,
+        moisture: 0.5,
+        forestDensity: 0,
+        forestAge: 0,
+        deposit: 'none',
+        meadow: false,
+        wildFood: false,
+      });
+    }
+  }
   return {
-    ...actual,
-    Application: class {
-      stage = new actual.Container();
-      ticker = { add: () => {}, remove: () => {} };
-      async init(): Promise<void> {
-        return;
-      }
-      destroy(): void {
-        return;
-      }
-    },
-    Texture: class extends actual.Texture {
-      static from(): typeof actual.Texture.prototype {
-        return new actual.Texture();
-      }
-    },
-  };
-});
-
-// Dynamic import (not static): index.ts runs document.getElementById('app')
-// at module scope and throws without #app, so we import it here after the
-// DOM and pixi mocks are installed. Same pattern as tests/renderer/bootstrap.test.ts.
-
-let ClickToInspectSystem: new (ui: ObserverUI) => {
-  readonly name: string;
-  onInput(ctx: RendererContext, evt: PointerEvent): boolean;
-};
-let buildEntities: (state: SimRenderState, season: string) => PlaceEntity[];
-
-beforeAll(async () => {
-  ClickToInspectSystem = (await import('../../src/renderer/inspect.js')).ClickToInspectSystem;
-  buildEntities = (await import('../../src/renderer/sim-feed.js')).buildEntities;
-});
-
-/** A minimal ObserverUI stand-in that records the selection calls the click
- *  systems make. The real ObserverUI.renderAll() touches the DOM, which we
- *  do not need here; this fake only records what the click system asked for. */
-type FakeUI = {
-  selectBuildingCalls: number[];
-  selectVillagerCalls: number[];
-  selectAnimalCalls: number[];
-  selectBuilding: (id: number) => void;
-  selectVillager: (id: number) => void;
-  selectAnimal: (id: number) => void;
-  renderAll: () => void;
-};
-
-function fakeUI(): FakeUI {
-  const selectBuildingCalls: number[] = [];
-  const selectVillagerCalls: number[] = [];
-  const selectAnimalCalls: number[] = [];
-  return {
-    selectBuildingCalls,
-    selectVillagerCalls,
-    selectAnimalCalls,
-    selectBuilding: (id: number) => selectBuildingCalls.push(id),
-    selectVillager: (id: number) => selectVillagerCalls.push(id),
-    selectAnimal: (id: number) => selectAnimalCalls.push(id),
-    renderAll: () => {},
+    seed: 1,
+    width: size,
+    height: size,
+    tiles,
+    getTile: (x, y) => (x >= 0 && y >= 0 && x < size && y < size ? tiles[y * size + x] : undefined),
   };
 }
 
-function ctxWith(
-  entities: PlaceEntity[],
-  toWorld: { tx: number; ty: number },
-): RendererContext {
-  return {
-    app: {
-      canvas: {
-        getBoundingClientRect: () => ({
-          left: 0,
-          top: 0,
-          width: 960,
-          height: 640,
-        }),
-      },
-    },
-    camera: {
-      toWorld: () => toWorld,
-    },
+/** The draw commands the renderer would draw this frame, in draw order. */
+function frame(entities: PlaceEntity[], zoom: number): DrawCommand[] {
+  return computeVisibleFrame({
+    cameraX: CENTRE,
+    cameraY: CENTRE,
+    zoom,
+    world: flatWorld(),
     entities,
+    seasonIndex: 1,
+    artReady: false,
+    screenW: W,
+    screenH: H,
+    selected: null,
+    renderTime: 0,
+  }).commands;
+}
+
+/** Screen pixel at the centre of the drawn diamond of tile (tx, ty). */
+function tileCentre(commands: DrawCommand[], tx: number, ty: number, zoom: number): { x: number; y: number } {
+  const floor = commands.find((c) => c.kind === 'floor' && c.tx === tx && c.ty === ty);
+  if (!floor) throw new Error(`tile ${tx},${ty} not on screen`);
+  return { x: floor.x + HALF_TW * zoom, y: floor.y + HALF_TH * zoom };
+}
+
+const SEASON = 'Summer';
+function villager(id: number, tx: number, ty: number): PlaceEntity {
+  return { id, kind: 'villager', tx, ty, season: SEASON, direction: 0, action: 'idle' };
+}
+function house(index: number, tx: number, ty: number): PlaceEntity {
+  return {
+    id: 100000 + index,
+    kind: 'building',
+    tx,
+    ty,
+    season: SEASON,
+    direction: 0,
+    action: '',
+    buildingType: 'woodenHouse', // 2x2 footprint in data/sim.json
+    stage: 'active',
+  };
+}
+function tree(tx: number, ty: number): PlaceEntity {
+  return { id: ty * 65536 + tx, kind: 'tree', tx, ty, season: SEASON, direction: 0, action: '', stage: 'mature' };
+}
+function deer(id: number, tx: number, ty: number): PlaceEntity {
+  return { id: 200000 + id, kind: 'animal', tx, ty, season: SEASON, direction: 0, action: 'feed', species: 'deer' };
+}
+
+type Call = [string, ...number[]];
+function fakeUI(): InspectUI & { calls: Call[] } {
+  const calls: Call[] = [];
+  return {
+    calls,
+    selectVillager: (id) => calls.push(['villager', id]),
+    selectAnimal: (id) => calls.push(['animal', id]),
+    selectBuilding: (id) => calls.push(['building', id]),
+    selectTree: (x, y) => calls.push(['tree', x, y]),
+    selectTile: (x, y) => calls.push(['tile', x, y]),
+  };
+}
+
+function fakeCtx(entities: PlaceEntity[], zoom: number): RendererContext {
+  return {
+    app: { canvas: { getBoundingClientRect: () => ({ left: 0, top: 0, width: W, height: H }) } },
+    camera: { state: { x: CENTRE, y: CENTRE, zoom } },
+    entities,
+    selected: null,
+    follow: false,
   } as unknown as RendererContext;
 }
 
-function pointer(kind: 'pointerdown' | 'pointerup', x: number, y: number) {
-  return { type: kind, clientX: x, clientY: y } as unknown as PointerEvent;
+/** Run one frame through the system, then click at (x, y). */
+function click(entities: PlaceEntity[], zoom: number, at: (commands: DrawCommand[]) => { x: number; y: number }) {
+  const ui = fakeUI();
+  const system = new ClickToInspectSystem(ui);
+  const ctx = fakeCtx(entities, zoom);
+  const commands = frame(entities, zoom);
+  system.onFrame(ctx, commands);
+  const p = at(commands);
+  system.onInput(ctx, { type: 'pointerdown', clientX: p.x, clientY: p.y } as PointerEvent);
+  const claimed = system.onInput(ctx, { type: 'pointerup', clientX: p.x, clientY: p.y } as PointerEvent);
+  return { ui, ctx, claimed };
 }
 
-describe('ClickToInspectSystem: building hit test', () => {
-  it('passes the building array index to selectBuilding, not the rendered entity id', () => {
-    const ui = fakeUI();
-    const system = new ClickToInspectSystem(ui as unknown as ObserverUI);
+describe.each([1, 2, 3])('click-to-inspect at zoom %i', (zoom) => {
+  it('picks the villager standing in front of a building where their sprites overlap', () => {
+    // House on (30..31, 30..31); the villager stands one tile past its front
+    // corner, so their head is drawn over the house's front wall.
+    const entities = [house(4, 30, 30), villager(7, 32, 32)];
+    const commands = frame(entities, zoom);
+    const foot = tileCentre(commands, 32, 32, zoom);
+    // The adult placeholder is 20 px tall; its head is 18 px above the foot,
+    // 2 px above the house's bottom corner (16 px above the foot).
+    const head = { x: foot.x, y: foot.y - 18 * zoom };
 
-    // Building entity ids are 100000 + array index (see buildEntities).
-    const buildingIdx = 3;
-    const buildingId = 100000 + buildingIdx;
-    const entities: PlaceEntity[] = [
-      { id: 0, kind: 'villager', tx: 1, ty: 1, season: 'spring', direction: 0, action: 'idle' },
-      {
-        id: buildingId,
-        kind: 'building',
-        tx: 7,
-        ty: 9,
-        season: 'spring',
-        direction: 0,
-        action: '',
-        buildingType: 'house',
-        stage: 'active',
-      },
-    ];
-    const ctx = ctxWith(entities, { tx: 7, ty: 9 });
+    // Not a trivial pass: without the villager the same pixel is the house.
+    const behind = pickAt(commands.filter((c) => c.entityKind !== 'villager'), head.x, head.y, zoom);
+    expect(behind?.entityKind).toBe('building');
+    expect(pickAt(commands, head.x, head.y, zoom)?.entityKind).toBe('villager');
 
-    system.onInput(ctx, pointer('pointerdown', 100, 100));
-    system.onInput(ctx, pointer('pointerup', 100, 100));
-
-    // The bindings expect the array index (3), not the rendered entity id (100003).
-    expect(ui.selectBuildingCalls).toEqual([buildingIdx]);
-    expect(ui.selectBuildingCalls).not.toContain(buildingId);
+    const { ui, ctx, claimed } = click(entities, zoom, () => head);
+    expect(claimed).toBe(true);
+    expect(ui.calls).toEqual([['villager', 7]]);
+    expect(ctx.selected).toEqual({ tx: 32, ty: 32 });
   });
 
-  it('still passes the villager id through unchanged when a villager is clicked', () => {
-    const ui = fakeUI();
-    const system = new ClickToInspectSystem(ui as unknown as ObserverUI);
-    const entities: PlaceEntity[] = [
-      { id: 5, kind: 'villager', tx: 2, ty: 3, season: 'spring', direction: 0, action: 'idle' },
-    ];
-    const ctx = ctxWith(entities, { tx: 2, ty: 3 });
-
-    system.onInput(ctx, pointer('pointerdown', 50, 50));
-    system.onInput(ctx, pointer('pointerup', 50, 50));
-
-    expect(ui.selectVillagerCalls).toEqual([5]);
-    expect(ui.selectBuildingCalls).toEqual([]);
-  });
-});
-describe('ClickToInspectSystem: animal hit test', () => {
-  it('selects the animal by species index when an animal entity is clicked', () => {
-    const ui = fakeUI();
-    const system = new ClickToInspectSystem(ui as unknown as ObserverUI);
-
-    // Animal entity ids carry the renderer offset (see ANIMAL_ENTITY_ID_OFFSET);
-    // selectAnimal receives the species index back after subtracting it.
-    const speciesId = 1; // deer
-    const animalId = 200000 + speciesId;
-    const entities: PlaceEntity[] = [
-      { id: 0, kind: 'villager', tx: 1, ty: 1, season: 'spring', direction: 0, action: 'idle' },
-      { id: animalId, kind: 'animal', tx: 7, ty: 9, season: 'spring', direction: 0, action: '', species: 'deer' },
-    ];
-    const ctx = ctxWith(entities, { tx: 7, ty: 9 });
-
-    system.onInput(ctx, pointer('pointerdown', 100, 100));
-    system.onInput(ctx, pointer('pointerup', 100, 100));
-
-    expect(ui.selectAnimalCalls).toEqual([speciesId]);
-    expect(ui.selectVillagerCalls).toEqual([]);
-    expect(ui.selectBuildingCalls).toEqual([]);
+  it('picks the tree on a tree tile, not the ground under it', () => {
+    const entities = [tree(28, 33)];
+    const { ui } = click(entities, zoom, (c) => tileCentre(c, 28, 33, zoom));
+    expect(ui.calls).toEqual([['tree', 28, 33]]);
   });
 
-  it('prefers the villager when a villager and an animal share a tile', () => {
-    const ui = fakeUI();
-    const system = new ClickToInspectSystem(ui as unknown as ObserverUI);
+  it('picks a multi-tile building from any tile of its footprint', () => {
+    const entities = [house(4, 30, 30)];
+    for (const [tx, ty] of [
+      [30, 30],
+      [31, 30],
+      [30, 31],
+      [31, 31],
+    ]) {
+      const { ui } = click(entities, zoom, (c) => tileCentre(c, tx, ty, zoom));
+      expect(ui.calls, `footprint tile ${tx},${ty}`).toEqual([['building', 4]]);
+    }
+    // The tile just outside the footprint's front corner is ground.
+    const { ui } = click(entities, zoom, (c) => tileCentre(c, 33, 33, zoom));
+    expect(ui.calls).toEqual([['tile', 33, 33]]);
+  });
 
-    const entities: PlaceEntity[] = [
-      { id: 5, kind: 'villager', tx: 3, ty: 4, season: 'spring', direction: 0, action: 'idle' },
-      { id: 200000 + 1, kind: 'animal', tx: 3, ty: 4, season: 'spring', direction: 0, action: '', species: 'rabbit' },
-    ];
-    const ctx = ctxWith(entities, { tx: 3, ty: 4 });
+  it('selects the individual animal in front, not the herd', () => {
+    // Two deer of one herd on neighbouring tiles: each click selects that deer.
+    const entities = [deer(11, 31, 31), deer(12, 32, 32)];
+    const { ui: front } = click(entities, zoom, (c) => tileCentre(c, 32, 32, zoom));
+    expect(front.calls).toEqual([['animal', 12]]);
+    const { ui: back } = click(entities, zoom, (c) => tileCentre(c, 31, 31, zoom));
+    expect(back.calls).toEqual([['animal', 11]]);
+  });
 
-    system.onInput(ctx, pointer('pointerdown', 10, 10));
-    system.onInput(ctx, pointer('pointerup', 10, 10));
-
-    expect(ui.selectVillagerCalls).toEqual([5]);
-    expect(ui.selectAnimalCalls).toEqual([]);
+  it('selects the bare tile under the cursor when no entity is there', () => {
+    const { ui, ctx } = click([], zoom, (c) => tileCentre(c, 34, 29, zoom));
+    expect(ui.calls).toEqual([['tile', 34, 29]]);
+    expect(ctx.selected).toEqual({ tx: 34, ty: 29 });
   });
 });
-describe('buildEntities: animal herd sprite-key uniqueness', () => {
-  it('offsets animal entity ids so they cannot collide with villager ids on the same tile', () => {
-    const state = {
+
+describe('click-to-inspect: drags and ids', () => {
+  it('ignores a drag (the input system pans instead)', () => {
+    const ui = fakeUI();
+    const system = new ClickToInspectSystem(ui);
+    const ctx = fakeCtx([], 1);
+    system.onFrame(ctx, frame([], 1));
+    system.onInput(ctx, { type: 'pointerdown', clientX: 100, clientY: 100 } as PointerEvent);
+    const claimed = system.onInput(ctx, { type: 'pointerup', clientX: 140, clientY: 100 } as PointerEvent);
+    expect(claimed).toBe(false);
+    expect(ui.calls).toEqual([]);
+  });
+
+  it('a streamed animal round-trips: rendered with the offset id, selected by its ecology id', () => {
+    const state: SimRenderState = {
+      fires: [],
+      fields: [],
+      wind: { dx: 0, dy: 0 },
       tickCount: 0,
-      season: 0,
+      season: 1,
       year: 0,
       month: 0,
       dayOfMonth: 0,
       timeOfDay: 0,
       population: 1,
       food: 10,
-      villagers: [
-        { id: 1, name: 'Ada', sex: 'F', ageYears: 30, dead: false, x: 1, y: 0, action: 'idle', direction: 0 },
-      ],
+      climate: { sunrise: 360, sunset: 1080, temperature: 10, precipitation: 0, snowCover: 0 },
+      villagers: [],
       buildings: [],
-      animals: [
-        { id: 1, species: 'deer', count: 5 }, // species 1 -> convention tile (1, 0), same as villager id 1
-      ],
-    } as SimRenderState;
-    const season = 'summer';
-    const entities = buildEntities(state, season);
-
-    const byKey = new Map<string, number>();
-    for (const e of entities) {
-      const key = `${e.kind}:${e.tx}:${e.ty}:${e.id}`;
-      if (byKey.has(key)) {
-        throw new Error(`duplicate sprite key ${key}`);
-      }
-      byKey.set(key, e.id);
-    }
-
-    const animal = entities.find((e) => e.kind === 'animal');
-    expect(animal).toBeDefined();
-    // The herd id carries the renderer offset, so it cannot collide with a
-    // villager genealogy id (which begins at 0).
-    expect(animal!.id).toBe(200000 + 1);
-    expect(animal!.tx).toBe(1);
-    expect(animal!.ty).toBe(0);
+      animals: [{ id: 42, species: 'deer', x: 33, y: 31, state: 'feed', direction: 2 }],
+      trees: { full: true, tiles: [] },
+    };
+    const entities = buildEntities(state, 'Summer');
+    const { ui } = click(entities, 1, (c) => tileCentre(c, 33, 31, 1));
+    expect(ui.calls).toEqual([['animal', 42]]);
   });
 });

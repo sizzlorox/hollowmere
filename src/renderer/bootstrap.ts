@@ -3,8 +3,59 @@ import { ObserverUI } from '../ui/observer.js';
 import '../ui/statistics.js';
 import { registry } from './registry.js';
 import { SimFeed } from './sim-feed.js';
-import { ClickToInspectSystem, ClickToInspectTreeSystem } from './inspect.js';
+import { LightingSystem } from './systems/lighting.js';
+import { WeatherSystem } from './systems/weather.js';
+import { EffectsSystem } from './systems/effects.js';
+import { ClickToInspectSystem } from './inspect.js';
+import { FollowSystem } from './follow.js';
+import { OverlayLayerSystem } from './systems/overlays.js';
+import { OVERLAY_IDS } from '../ui/types.js';
 import { createSimClient } from './sim-client.js';
+import { parseUrlParams, targetTick, type UrlParams } from './url-params.js';
+import { TICKS_PER_DAY } from '../sim/config.js';
+
+/** How often the inspector and chronicle re-read the worker caches. */
+const OBSERVER_REFRESH_MS = 1000;
+
+/** What `window.Hollowmere.status()` reports, for `npm run screenshot`. */
+interface ScreenshotStatus {
+  /** The world is on screen at its start date (after any fast-forward). */
+  readonly ready: boolean;
+  readonly tickCount: number;
+  /** Game day (0-based) of the latest render state. */
+  readonly day: number;
+  /** Rejected URL params. */
+  readonly errors: readonly string[];
+}
+
+/** Merge into `window.Hollowmere` (index.html also puts the registry there). */
+function exposeOnWindow(fields: Record<string, unknown>): void {
+  if (typeof window === 'undefined') return;
+  const w = window as unknown as { Hollowmere?: Record<string, unknown> };
+  w.Hollowmere = Object.assign(w.Hollowmere ?? {}, fields);
+}
+
+/** Apply the URL selection, open panel and debug overlays once the world is
+ *  live. Panels are all rendered; "open" scrolls one into view and marks it
+ *  on <body data-panel> so styling and later panel toggles can key off it. */
+function applyUrlParams(ui: ObserverUI, params: UrlParams): void {
+  const s = params.select;
+  if (s && 'id' in s) {
+    if (s.kind === 'villager') ui.selectVillager(s.id);
+    else if (s.kind === 'animal') ui.selectAnimal(s.id);
+    else ui.selectBuilding(s.id);
+  } else if (s) {
+    if (s.kind === 'tile') ui.selectTile(s.x, s.y);
+    else ui.selectTree(s.x, s.y);
+  }
+  for (const id of params.debug) {
+    if (!ui.overlayActive(id)) ui.toggleOverlay(id);
+  }
+  if (params.panel) {
+    document.body.dataset.panel = params.panel;
+    document.getElementById(params.panel)?.scrollIntoView();
+  }
+}
 
 const app = document.getElementById('app');
 if (!app) {
@@ -16,6 +67,11 @@ const feed = new SimFeed();
 // The bootstrap registers every system in the registry, so future pieces
 // (click-to-inspect, overlays, …) plug in without editing index.html.
 registry.registerSystem(feed);
+// Lighting and weather read the feed's latest state (time of day, climate).
+registry.registerSystem(new LightingSystem(feed));
+registry.registerSystem(new WeatherSystem(feed));
+// Chimney smoke and fire read the same state (hearths, fires, wind).
+registry.registerSystem(new EffectsSystem(feed));
 
 /** Wire the renderer, the worker-backed SimBindings and the Observer UI
  *  together. index.html calls this; it reads the index.html registry, so any
@@ -33,12 +89,67 @@ export async function bootstrap(): Promise<void> {
     renderer.registerSystem(system);
   }
 
-  const sim = createSimClient(renderer, feed);
+  // URL params put the page into a reproducible state (seed, date, selection,
+  // panel, debug overlays); `npm run screenshot` reads `window.Hollowmere.status`
+  // to know when the requested date is on screen.
+  const { params, errors } = parseUrlParams(typeof location === 'undefined' ? '' : location.search);
+  for (const e of errors) console.error(e);
+  let ready = false;
+  const status = (): ScreenshotStatus => {
+    const tickCount = feed.latest?.tickCount ?? 0;
+    return { ready: ready && requestedDataArrived(), tickCount, day: Math.floor(tickCount / TICKS_PER_DAY), errors };
+  };
+  /** The URL's debug overlays have their grids, and an open statistics panel
+   *  has its history, so a screenshot shows them rather than an empty frame. */
+  const requestedDataArrived = (): boolean =>
+    params.debug.every((id) => !!sim.bindings.overlayGrid?.(id)) &&
+    (params.panel !== 'statistics' || !!sim.bindings.statsHistory?.());
+  exposeOnWindow({ urlParams: params, status });
+
+  // A requested date (?day=/?hour=) opens paused on that date so a screenshot
+  // shows it; otherwise the world runs at 1×.
+  const startSpeed = targetTick(params) === null ? 1 : 0;
+  const sim = createSimClient(renderer, feed, {
+    seed: params.seed,
+    fastForwardToTick: targetTick(params),
+    startSpeed,
+    onReady: () => {
+      ui.setSpeed(startSpeed);
+      ui.renderAll();
+      applyUrlParams(ui, params);
+      ready = true;
+      // Keep the inspector and chronicle live: refresh the worker caches and
+      // re-render both panels while the world runs.
+      setInterval(() => {
+        sim.refresh();
+        ui.renderInspectorDetail();
+        ui.renderChronicle();
+        ui.renderStatistics();
+      }, OBSERVER_REFRESH_MS);
+    },
+    // Observer data arrived (caches or on-demand detail): redraw the panels.
+    onObserverData: () => {
+      ui.renderInspectorDetail();
+      ui.renderChronicle();
+      ui.renderStatistics();
+    },
+  });
 
   const ui = new ObserverUI(sim.bindings);
   ui.mount(document.body);
   renderer.registerSystem(new ClickToInspectSystem(ui));
-  renderer.registerSystem(new ClickToInspectTreeSystem(ui));
+  // Follows whatever the inspector selects (a click, the entity picker or the
+  // URL's select=), so every way of selecting a villager or animal follows it.
+  renderer.registerSystem(new FollowSystem(() => ui.getSelected()));
+  // Chronicle click-to-jump moves the renderer's camera.
+  renderer.registerSystem({ name: 'observer-camera', onInit: (ctx) => ui.attachCamera(ctx.camera) });
+  // Debug overlays toggled in the overlays panel, tinted from worker grids.
+  renderer.registerSystem(
+    new OverlayLayerSystem({
+      active: () => OVERLAY_IDS.filter((id) => ui.overlayActive(id)),
+      grid: (id) => sim.bindings.overlayGrid?.(id),
+    }),
+  );
 
   await renderer.init();
   sim.start();

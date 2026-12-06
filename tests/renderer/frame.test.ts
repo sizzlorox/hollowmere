@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  campFocus,
   computeVisibleFrame,
+  glideCommand,
   type FrameOptions,
   type PlaceEntity,
 } from '../../src/renderer/frame.js';
@@ -59,6 +61,20 @@ describe('computeVisibleFrame: headless per-frame compute', () => {
     const entities = commands.filter((c) => c.kind === 'entity');
     expect(entities.some((c) => c.id === 0)).toBe(true);
     expect(entities.some((c) => c.id === 1)).toBe(false);
+  });
+
+  it('keys entity sprites by (kind, id): distinct kinds never share a sprite, and a move keeps it', () => {
+    const world = makeWorld();
+    const cx = Math.floor(world.width / 2);
+    const cy = Math.floor(world.height / 2);
+    const base = { id: 7, tx: cx, ty: cy, season: 'Summer', direction: 0, action: '' };
+    const kinds = ['villager', 'animal', 'tree', 'building'] as const;
+    const keysOf = (es: PlaceEntity[]) =>
+      computeVisibleFrame(makeOptions(world, es)).commands.filter((c) => c.kind === 'entity').map((c) => c.key);
+    const keys = keysOf(kinds.map((kind) => ({ ...base, kind })));
+    expect(new Set(keys).size).toBe(4);
+    const moved = keysOf([{ ...base, kind: 'villager', tx: cx + 1 }]);
+    expect(moved).toEqual([keysOf([{ ...base, kind: 'villager' }])[0]]);
   });
 
   it('orders commands back-to-front by zIndex', () => {
@@ -135,5 +151,107 @@ describe('computeVisibleFrame: headless per-frame compute', () => {
     console.log(
       `per-frame compute (500 villagers): ${msPerFrame.toFixed(3)} ms/frame`,
     );
+  });
+});
+
+describe('depth order: villagers walk in front of and behind buildings and trees', () => {
+  const world = makeWorld();
+  const cx = Math.floor(world.width / 2);
+  const cy = Math.floor(world.height / 2);
+
+  function z(entities: PlaceEntity[], kind: string, id: number): number {
+    const c = computeVisibleFrame(makeOptions(world, entities)).commands.find(
+      (k) => k.kind === 'entity' && k.entityKind === kind && k.id === id,
+    );
+    if (!c) throw new Error(`no command for ${kind} ${id}`);
+    return c.zIndex;
+  }
+  const building = (buildingType: string): PlaceEntity => ({
+    id: 1, kind: 'building', tx: cx, ty: cy, season: 'Summer', direction: 0, action: '', buildingType, stage: 'active',
+  });
+  const villager = (tx: number, ty: number): PlaceEntity => ({
+    id: 2, kind: 'villager', tx, ty, season: 'Summer', direction: 0, action: 'walk',
+  });
+  /** True when the villager is drawn after (in front of) the building. */
+  function inFront(buildingType: string, tx: number, ty: number): boolean {
+    const es = [building(buildingType), villager(tx, ty)];
+    return z(es, 'villager', 2) > z(es, 'building', 1);
+  }
+
+  it('a villager on the tile in front of a 1x1 building is drawn over it', () => {
+    expect(inFront('woodcutter', cx + 1, cy)).toBe(true);
+    expect(inFront('woodcutter', cx, cy + 1)).toBe(true);
+  });
+
+  it('a villager on the tile behind a 1x1 building is hidden by it', () => {
+    expect(inFront('woodcutter', cx - 1, cy)).toBe(false);
+    expect(inFront('woodcutter', cx, cy - 1)).toBe(false);
+  });
+
+  it('a 2x2 house sorts on its front edge: tiles beside its front faces are in front, tiles behind are not', () => {
+    // In front of the +x face and the +y face.
+    expect(inFront('woodenHouse', cx + 2, cy)).toBe(true);
+    expect(inFront('woodenHouse', cx + 2, cy + 1)).toBe(true);
+    expect(inFront('woodenHouse', cx, cy + 2)).toBe(true);
+    expect(inFront('woodenHouse', cx + 1, cy + 2)).toBe(true);
+    // Behind the back faces: the house must cover them.
+    expect(inFront('woodenHouse', cx - 1, cy + 1)).toBe(false);
+    expect(inFront('woodenHouse', cx + 1, cy - 1)).toBe(false);
+    expect(inFront('woodenHouse', cx - 1, cy)).toBe(false);
+  });
+
+  it('a villager sharing a tile with a tree stands in front of the trunk', () => {
+    const tree: PlaceEntity = { id: 3, kind: 'tree', tx: cx, ty: cy, season: 'Summer', direction: 0, action: '', stage: 'mature' };
+    const es = [tree, villager(cx, cy)];
+    expect(z(es, 'villager', 2)).toBeGreaterThan(z(es, 'tree', 3));
+  });
+
+  it('every entity draws over the floor', () => {
+    const { commands } = computeVisibleFrame(makeOptions(world, [villager(cx - 5, cy - 5)]));
+    const v = commands.find((c) => c.kind === 'entity')!;
+    const maxFloor = Math.max(...commands.filter((c) => c.kind !== 'entity').map((c) => c.zIndex));
+    expect(v.zIndex).toBeGreaterThan(maxFloor);
+  });
+
+  it('draws each entity with its own subtype placeholder, not a shared marker', () => {
+    const es: PlaceEntity[] = [
+      building('woodenHouse'),
+      { ...building('tent'), id: 4, tx: cx + 3 },
+      villager(cx + 1, cy + 3),
+      { id: 5, kind: 'animal', tx: cx - 2, ty: cy, season: 'Summer', direction: 0, action: 'wander', species: 'deer' },
+      { id: 6, kind: 'animal', tx: cx - 3, ty: cy, season: 'Summer', direction: 0, action: 'wander', species: 'wolf' },
+    ];
+    const textures = computeVisibleFrame(makeOptions(world, es))
+      .commands.filter((c) => c.kind === 'entity')
+      .map((c) => c.texture);
+    expect(new Set(textures).size).toBe(es.length);
+  });
+});
+
+describe('glideCommand: an interpolated entity moves on screen and in depth', () => {
+  it('shifts a villager half a tile toward its next tile', () => {
+    const world = makeWorld();
+    const cx = Math.floor(world.width / 2);
+    const cy = Math.floor(world.height / 2);
+    const v: PlaceEntity = { id: 2, kind: 'villager', tx: cx + 1, ty: cy, season: 'Summer', direction: 0, action: 'walk' };
+    const cmd = computeVisibleFrame(makeOptions(world, [v])).commands.find((c) => c.kind === 'entity')!;
+    const glided = glideCommand(cmd, cx + 0.5, cy, 2);
+    // Half a tile back along -x: 16 px left, 8 px up at zoom 1, doubled at zoom 2.
+    expect(glided.x).toBe(cmd.x - 32);
+    expect(glided.y).toBe(cmd.y - 16);
+    expect(glided.zIndex).toBeLessThan(cmd.zIndex);
+  });
+});
+
+describe('campFocus: the camera starts on the camp', () => {
+  const at = (kind: PlaceEntity['kind'], tx: number, ty: number): PlaceEntity => ({
+    id: tx * 100 + ty, kind, tx, ty, season: 'Summer', direction: 0, action: '',
+  });
+  it('centres on the buildings when the camp has any', () => {
+    expect(campFocus([at('building', 10, 10), at('building', 14, 12), at('villager', 90, 90), at('tree', 0, 0)])).toEqual({ x: 12, y: 11 });
+  });
+  it('falls back to the villagers, and to null when there is no one', () => {
+    expect(campFocus([at('villager', 4, 6), at('villager', 6, 8), at('animal', 50, 50)])).toEqual({ x: 5, y: 7 });
+    expect(campFocus([at('tree', 1, 1)])).toBeNull();
   });
 });

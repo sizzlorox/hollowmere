@@ -13,6 +13,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decodePng, type DecodedPng } from '../../scripts/png-pixels.js';
+import { readManifest } from '../../scripts/manifest-read.js';
 import { REPO, validate } from './manifest-fixture';
 
 /** Renderer convention (src/renderer/art.ts): row 0 = south, then clockwise. */
@@ -23,7 +24,7 @@ const ACTIONS = ['walk', 'idle', 'chop'] as const;
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-const manifest: Json = JSON.parse(readFileSync(join(REPO, 'assets', 'manifest.json'), 'utf8'));
+const manifest: Json = readManifest(REPO).manifest!; // manifest.json composed with assets/manifest.d/*.json
 const palette: string[] = JSON.parse(readFileSync(join(REPO, 'assets', 'style', 'palette.json'), 'utf8')).colors;
 const entry = (key: string): Json => manifest.assets[key];
 const sheet = (key: string): DecodedPng => decodePng(readFileSync(join(REPO, entry(key).file)));

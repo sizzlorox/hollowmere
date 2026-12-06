@@ -423,7 +423,8 @@ describe('Observer UI: mount and shell regions', () => {
     for (const s of SPEEDS) {
       const btn = list.querySelector(`button[data-speed="${s}"]`);
       expect(btn).not.toBeNull();
-      expect(btn!.textContent).toContain(`${s}×`);
+      // Pause is drawn as a pause glyph, every other speed as N×.
+      expect(btn!.textContent).toContain(s === 0 ? '❚❚' : `${s}×`);
     }
   });
 

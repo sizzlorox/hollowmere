@@ -31,6 +31,7 @@ import type { DeathCause } from './needs.js';
 import simData from '../../data/sim.json';
 import { World, type Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
+import { campOrigin, type CampOrigin } from './camp.js';
 import {
   Clothing,
   NeedsComponent,
@@ -173,6 +174,12 @@ const defaultSkills: SkillSet = {
 /** How often each villager thinks (game minutes). Staggered by entity id so
  *  all agents do not think on the same tick. */
 const MIND_THINK_INTERVAL = 60;
+/** Disaster grid tile that sits on the camp tile (the well at the town
+ *  centre). Maps the abstract fire grid onto world tiles. */
+const DISASTER_GRID_CENTRE = 6;
+/** Building states in which a building stands finished and in use. Not
+ *  'damaged': fire can mark a site that was never built 'damaged'. */
+const STANDING_STATES: ReadonlySet<string> = new Set(['active']);
 /** A need above this value is considered satisfied and is not a motive. */
 const NEED_SATISFIED = 0.6;
 /** Cheapest-first GOAP actions available to every villager. Fallback actions
@@ -751,6 +758,9 @@ export class Settlement {
   private readonly tradeMigration = new TradeAndMigrationSystem();
   /** The town stockpile ECS entity that supplies construction materials (created lazily). */
   private townStockpile: Entity | null = null;
+  /** Where the founders camp: settlers spawn around it and the council treats
+   *  it as home until the town has homes. (0,0) when no world is bound. */
+  private readonly camp: CampOrigin;
 
   /** Construction weather for the current game day, computed once per day. */
   private constructionTemperature = 6;
@@ -763,6 +773,7 @@ export class Settlement {
    *   years with no settlers"). Must be a finite non-negative integer.
    */
   constructor(seed: number, world?: GameWorld, options?: { settlers?: number }) {
+    this.camp = world ? campOrigin(world) : { x: 0, y: 0 };
     let rawSettlers: unknown;
     try {
       rawSettlers = options?.settlers ?? tuning.startingPopulation;
@@ -835,7 +846,9 @@ export class Settlement {
     const dWidth = 12;
     const dHeight = 12;
     this.disasters = new Disasters(seed, dWidth, dHeight);
-    const wellIndex = 6 * dWidth + 6; // (6, 6)
+    // The well at the grid centre stands on the camp tile: disaster grid
+    // (gx, gy) is world tile camp + (gx, gy) - DISASTER_GRID_CENTRE.
+    const wellIndex = DISASTER_GRID_CENTRE * dWidth + DISASTER_GRID_CENTRE; // (6, 6)
     for (let y = 0; y < dHeight; y++) {
       for (let x = 0; x < dWidth; x++) {
         const index = y * dWidth + x;
@@ -1821,6 +1834,11 @@ export class Settlement {
     return this.state.buildings;
   }
 
+  /** The founders' camp tile (settlers spawn around it). */
+  getCamp(): CampOrigin {
+    return this.camp;
+  }
+
   /** Deaths this year, by cause (one bucket per DeathCause). Reset at each
    *  year boundary. */
   getDeathsByCause(): Readonly<Record<DeathCause, number>> {
@@ -1905,6 +1923,108 @@ export class Settlement {
     return out;
   }
 
+  /** Building entities (construction sites and finished buildings) with their
+   *  live state-machine stage and footprint, for the renderer feed. Pure read. */
+  getBuildingSites(): ReadonlyArray<{
+    readonly entity: number;
+    readonly typeId: string;
+    readonly x: number;
+    readonly y: number;
+    readonly state: string;
+    readonly footprint: ReadonlyArray<{ readonly dx: number; readonly dy: number }>;
+  }> {
+    const out = [];
+    for (const [entity, b, pos] of this.world.query(Building, Position)) {
+      out.push({
+        entity,
+        typeId: b.typeId,
+        x: pos.x,
+        y: pos.y,
+        state: b.state,
+        footprint: b.footprint.map((f) => ({ dx: f.dx, dy: f.dy })),
+      });
+    }
+    return out;
+  }
+
+  /** Whether the hearth of a building of `typeId` in state `state` is burning
+   *  today: only standing (active) houses have a hearth, and it
+   *  burns on days the town's hearths burned firewood. The economy draws
+   *  firewood from the shared stock for every household at once, so all
+   *  standing houses light and go out together. Pure read. */
+  hearthBurning(typeId: string, state: string): boolean {
+    if (!STANDING_STATES.has(state)) return false;
+    if (buildingType(typeId).category !== 'housing') return false;
+    return this.economy.getFirewoodBurnedTodayKg() > 0;
+  }
+
+  /** World tile of disaster grid tile (gx, gy). */
+  private disasterToWorld(gx: number, gy: number): { x: number; y: number } {
+    return { x: this.camp.x + gx - DISASTER_GRID_CENTRE, y: this.camp.y + gy - DISASTER_GRID_CENTRE };
+  }
+
+  /** Today's wind in world tiles per unit (the vector fire spreads along).
+   *  Pure read. */
+  getWind(): { dx: number; dy: number } {
+    return this.disasters.wind;
+  }
+
+  /** Every burning tile of the disaster system, as world tiles. Pure read. */
+  getBurningTiles(): Array<{ x: number; y: number }> {
+    return this.disasters.burningTiles().map((t) => this.disasterToWorld(t.x, t.y));
+  }
+
+  /**
+   * Every economy field, in creation order, with the world tiles it covers:
+   * field i lies on the i-th 'field' building (in entity order). A field with
+   * no field building has no tiles. `crop` null means fallow. Pure read.
+   */
+  getFields(): Array<{ crop: string | null; growth: number; fertility: number; tiles: Array<{ x: number; y: number }> }> {
+    const plots = this.getBuildingSites().filter((b) => b.typeId === 'field');
+    return this.economy.getFields().map((f, i) => {
+      const plot = plots[i];
+      const tiles = plot ? plot.footprint.map((t) => ({ x: plot.x + t.dx, y: plot.y + t.dy })) : [];
+      return { crop: f.crop, growth: f.growth, fertility: f.fertility, tiles };
+    });
+  }
+
+  /**
+   * Debug fire (observer god power): ignite the town's flammable fire-grid
+   * tile under the first building that stands on one, else the tile just
+   * north-west of the well. Returns the world tile set burning, or null when
+   * nothing could ignite (already burning or burnt out).
+   */
+  debugIgnite(): { x: number; y: number } | null {
+    const w = this.disasters.gridWidth;
+    const toGrid = (x: number, y: number) => ({ gx: x - this.camp.x + DISASTER_GRID_CENTRE, gy: y - this.camp.y + DISASTER_GRID_CENTRE });
+    const candidates: Array<{ gx: number; gy: number }> = [];
+    for (const b of this.getBuildingSites()) {
+      for (const f of b.footprint) candidates.push(toGrid(b.x + f.dx, b.y + f.dy));
+    }
+    candidates.push({ gx: DISASTER_GRID_CENTRE - 1, gy: DISASTER_GRID_CENTRE - 1 });
+    for (const { gx, gy } of candidates) {
+      if (gx < 0 || gy < 0 || gx >= w || gy >= w) continue;
+      const index = gy * w + gx;
+      if (this.disasters.isBurning(index)) continue;
+      this.disasters.ignite(index, 'debug fire');
+      if (this.disasters.isBurning(index)) return this.disasterToWorld(gx, gy);
+    }
+    return null;
+  }
+
+  /** Read-only view of the ECS world for the observer inspector: the world
+   *  plus the genealogy id <-> entity id maps. Callers must not mutate it. */
+  agentView(): {
+    readonly world: World;
+    entityOf(genealogyId: number): Entity | null;
+    genealogyOf(entity: Entity): number | null;
+  } {
+    return {
+      world: this.world,
+      entityOf: (id) => this.genealogyToEntity.get(id) ?? null,
+      genealogyOf: (e) => this.entityToGenealogy.get(e) ?? null,
+    };
+  }
 
   private makeNeedsInput(
     _entity: Entity,
@@ -2067,8 +2187,8 @@ export class Settlement {
     const genealogyIdToEntity = new Map<number, Entity>();
     for (const record of this.genealogy.getVillagers()) {
       const entity = this.world.createEntity();
-      const spawnX = entity % 16;
-      const spawnY = Math.floor(entity / 16);
+      const spawnX = this.camp.x + (entity % 16);
+      const spawnY = this.camp.y + Math.floor(entity / 16);
       // Assign a home matching the continuous run: founders are placed
       // round-robin at construction; a child is born into its mother's home
       // (LifecycleSystem.births sets home: mother.home). Genealogy records are

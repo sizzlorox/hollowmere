@@ -40,6 +40,7 @@ describe('buildSiteContext', () => {
     const settlement = {
       getBuildings: () => [{ x: 4, y: 0, typeId: 'woodenHouse' }],
       getRoadTiles: () => new Set(['0,0']),
+      getCamp: () => ({ x: 0, y: 0 }),
     };
     const ctx = buildSiteContext(settlement, world(tiles));
     expect(ctx.candidates.map((t) => t.x)).toEqual([0, 5]);
@@ -54,10 +55,21 @@ describe('buildSiteContext', () => {
         { x: 3, y: 3, typeId: 'smithy' },
       ],
       getRoadTiles: () => new Set<string>(),
+      getCamp: () => ({ x: 9, y: 9 }),
     };
     const ctx = buildSiteContext(settlement, world([tile(0, 0)]));
     expect(ctx.homes).toEqual([{ x: 1, y: 1 }]);
     expect(ctx.storage).toEqual([{ x: 2, y: 2 }]);
     expect(ctx.buildings).toHaveLength(3);
+  });
+
+  it('treats the founders camp as home until the town has a house', () => {
+    const settlement = {
+      getBuildings: () => [{ x: 2, y: 2, typeId: 'storehouse' }],
+      getRoadTiles: () => new Set<string>(),
+      getCamp: () => ({ x: 7, y: 3 }),
+    };
+    const ctx = buildSiteContext(settlement, world([tile(0, 0)]));
+    expect(ctx.homes).toEqual([{ x: 7, y: 3 }]);
   });
 });

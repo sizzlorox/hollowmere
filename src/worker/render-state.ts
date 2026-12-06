@@ -1,69 +1,282 @@
+import type { ClimateSnapshot } from '../sim/climate.js';
+import { TICKS_PER_DAY } from '../sim/config.js';
+import type { Ecology } from '../sim/ecology.js';
+import type { World } from '../sim/worldgen.js';
 import { ww } from './state.js';
-import { animals } from './handlers.js';
 
-/** Renderable snapshot of the live sim. The renderer draws its own
- *  (deterministic, same-seed) world for the tiles; this supplies the moving
- *  entities — villagers and buildings — that the renderer draws each tick.
- */
+/** A living or dead villager, with the position the client last received
+ *  (`prevX`, `prevY`) and the current one, so the renderer can interpolate. */
+export interface RenderVillager {
+  id: number;
+  name: string;
+  sex: string;
+  ageYears: number;
+  dead: boolean;
+  x: number;
+  y: number;
+  prevX: number;
+  prevY: number;
+  action: string;
+  /** 0..7, 0 = screen south, clockwise. */
+  direction: number;
+}
+
+/** One individual animal from the ecology. */
+export interface RenderAnimal {
+  id: number;
+  species: string;
+  x: number;
+  y: number;
+  state: string;
+  /** 0..7, 0 = screen south, clockwise. */
+  direction: number;
+}
+
+/** One building entity: construction site or finished building. `stage` is
+ *  the building state machine state; `footprint` is relative to (x, y). */
+export interface RenderBuilding {
+  id: number;
+  typeId: string;
+  x: number;
+  y: number;
+  stage: string;
+  footprint: ReadonlyArray<{ dx: number; dy: number }>;
+  /** The hearth burns today (a standing house on a day firewood was burned):
+   *  the renderer draws chimney smoke. */
+  hearth: boolean;
+  /** Fire is on at least one footprint tile. */
+  burning: boolean;
+}
+
+/** One world tile on fire (DisasterSystem burning tiles). */
+export interface RenderFire {
+  x: number;
+  y: number;
+}
+
+/** One economy field: what grows, how far, and the world tiles it covers
+ *  (empty when the field has no field building yet). `stage` is the crop
+ *  growth stage name ('fallow' when nothing is planted). */
+export interface RenderField {
+  index: number;
+  crop: string | null;
+  growth: number;
+  stage: CropStage;
+  fallow: boolean;
+  tiles: Array<{ x: number; y: number }>;
+}
+
+/** Crop growth stages, in order; `fallow` when no crop is planted. */
+export const CROP_STAGES = ['sown', 'sprouting', 'growing', 'ripe'] as const;
+export type CropStage = (typeof CROP_STAGES)[number] | 'fallow';
+
+/** Growth stage of a crop at growth 0..1: four equal quarters, 'fallow' for
+ *  no crop. */
+export function cropStage(crop: string | null, growth: number): CropStage {
+  if (crop === null) return 'fallow';
+  const g = Number.isFinite(growth) ? Math.max(0, Math.min(1, growth)) : 0;
+  return CROP_STAGES[Math.min(CROP_STAGES.length - 1, Math.floor(g * CROP_STAGES.length))];
+}
+
+/** A tree tile. `stage` is the ecology tree stage (0..5); in a diff, a stage
+ *  below 0 means the tree at that tile is gone. */
+export interface RenderTree {
+  x: number;
+  y: number;
+  stage: number;
+}
+
+/** Trees are sent in full (`full: true`, every tree) when the client has no
+ *  baseline, then as diffs of changed tiles, at most once per game day. Each
+ *  diff entry carries the tile's absolute current stage, so applying it in
+ *  order keeps the client copy equal to the ecology. */
+export interface RenderTrees {
+  full: boolean;
+  tiles: RenderTree[];
+}
+
+/** Today's sky and weather from the climate system, for lighting and
+ *  weather particles. Sunrise and sunset are game minutes of the day
+ *  (0..1440), symmetric about noon, from the season-varying day length. */
+export interface RenderClimate {
+  sunrise: number;
+  sunset: number;
+  /** Degrees C. */
+  temperature: number;
+  /** Mm today; 0 when dry. */
+  precipitation: number;
+  /** Snow on the ground, 0..unbounded. */
+  snowCover: number;
+}
+
+/** Sky before the climate exists (no world yet): an equinox day, mild, dry. */
+const DEFAULT_CLIMATE: RenderClimate = { sunrise: 360, sunset: 1080, temperature: 10, precipitation: 0, snowCover: 0 };
+
+/** The render view of a climate snapshot (or the default when there is none). */
+export function renderClimate(snap: ClimateSnapshot | null): RenderClimate {
+  if (!snap) return { ...DEFAULT_CLIMATE };
+  const sunrise = Math.round((TICKS_PER_DAY - snap.daylightTicks) / 2);
+  return {
+    sunrise,
+    sunset: TICKS_PER_DAY - sunrise,
+    temperature: snap.temperature,
+    precipitation: snap.precipitation,
+    snowCover: snap.snowCover,
+  };
+}
+
+/** Renderable snapshot of the live sim: the single source of truth for every
+ *  entity the renderer draws (villagers, animals, buildings, trees), plus the
+ *  time of day and today's climate for lighting and weather. */
 export interface SimRenderState {
   tickCount: number;
   season: number;
   year: number;
   month: number;
   dayOfMonth: number;
+  /** Game minute of the day, 0..TICKS_PER_DAY-1. */
   timeOfDay: number;
   population: number;
   food: number;
-  villagers: Array<{
-    id: number;
-    name: string;
-    sex: string;
-    ageYears: number;
-    dead: boolean;
-    x: number;
-    y: number;
-    action: string;
-    direction: number;
-  }>;
-  buildings: Array<{ x: number; y: number; typeId: string; stage: string }>;
-  /** Species-level animal herds from the ecology (aggregate counts; no
-   *  per-animal positions). `id` is the species index. */
-  animals: ReadonlyArray<{ id: number; species: string; count: number }>;
+  climate: RenderClimate;
+  villagers: RenderVillager[];
+  buildings: RenderBuilding[];
+  animals: RenderAnimal[];
+  trees: RenderTrees;
+  /** Burning world tiles. */
+  fires: RenderFire[];
+  /** Every economy field, in economy order. */
+  fields: RenderField[];
+  /** Today's wind in world tiles (each component -1..1; 0,0 = calm): smoke
+   *  drifts along it. */
+  wind: { dx: number; dy: number };
 }
 
-/** Current renderable snapshot of the live simulation, for the renderer to
- *  draw each tick. Pure read: mutates nothing. Returns empty collections
- *  until init() has been called. */
-export function renderState(): SimRenderState {
-  const settlement = ww.settlement;
-  if (!settlement) {
-    return { tickCount: 0, season: 0, year: 0, month: 0, dayOfMonth: 0, timeOfDay: 0, population: 0, food: 0, villagers: [], buildings: [], animals: [] };
+/** No tree present at a tile (ecology treeStage sentinel). */
+const TREE_NONE = -1;
+
+/** What the client was last sent: positions and facings (for prev/direction)
+ *  and the tree baseline the next diff is computed against. */
+interface StreamBaseline {
+  world: World | null;
+  ecology: Ecology | null;
+  day: number;
+  treeStage: Int8Array | null;
+  villagers: Map<number, { x: number; y: number; direction: number }>;
+  animals: Map<number, { x: number; y: number; direction: number }>;
+}
+
+const sent: StreamBaseline = {
+  world: null,
+  ecology: null,
+  day: -1,
+  treeStage: null,
+  villagers: new Map(),
+  animals: new Map(),
+};
+
+/** 8-way facing of a world-tile step (dx, dy): 0 = screen south (+x+y),
+ *  clockwise on screen (1 = south-west, 2 = west, ... 7 = south-east).
+ *  A zero step keeps `fallback`. */
+export function directionOf(dx: number, dy: number, fallback: number): number {
+  if (dx === 0 && dy === 0) return fallback;
+  const sx = dx - dy;
+  const sy = dx + dy;
+  const angle = Math.atan2(-sx, sy);
+  return (Math.round(angle / (Math.PI / 4)) + 8) % 8;
+}
+
+function emptyState(): SimRenderState {
+  return {
+    tickCount: 0, season: 0, year: 0, month: 0, dayOfMonth: 0, timeOfDay: 0, population: 0, food: 0,
+    climate: renderClimate(null), villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
+    fires: [], fields: [], wind: { dx: 0, dy: 0 },
+  };
+}
+
+/** Every tree in `stages` as a full list. */
+function allTrees(stages: ArrayLike<number>, width: number): RenderTree[] {
+  const out: RenderTree[] = [];
+  for (let i = 0; i < stages.length; i++) {
+    const stage = stages[i];
+    if (stage !== TREE_NONE) out.push({ x: i % width, y: Math.floor(i / width), stage });
   }
+  return out;
+}
+
+/** Tiles whose stage differs between `before` and `after`, with the new stage. */
+function changedTrees(before: Int8Array, after: ArrayLike<number>, width: number): RenderTree[] {
+  const out: RenderTree[] = [];
+  for (let i = 0; i < after.length; i++) {
+    if (before[i] !== after[i]) out.push({ x: i % width, y: Math.floor(i / width), stage: after[i] });
+  }
+  return out;
+}
+
+/** Ecology day key: changes once per game day. */
+function ecologyDay(ecology: Ecology): number {
+  const snap = ecology.snapshot();
+  return snap.year * 1000 + snap.dayOfYear;
+}
+
+/** Build the snapshot. `trees` is decided by the caller (full list or diff). */
+function build(trees: RenderTrees): SimRenderState {
+  const settlement = ww.settlement;
+  if (!settlement) return emptyState();
   const state = settlement.getState();
-  const villagers = settlement.getVillagers();
   const positions = new Map(settlement.getVillagerPositions().map((p) => [p.entity, p] as const));
-  const vList = villagers.map((v) => {
+  const villagers = settlement.getVillagers().map((v): RenderVillager => {
     const pos = positions.get(v.entity);
+    const x = pos?.x ?? 0;
+    const y = pos?.y ?? 0;
+    const last = sent.villagers.get(v.entity);
+    const prevX = last?.x ?? x;
+    const prevY = last?.y ?? y;
     return {
       id: v.entity,
       name: v.name,
       sex: v.sex,
       ageYears: v.ageYears,
       dead: v.dead,
-      x: pos?.x ?? 0,
-      y: pos?.y ?? 0,
+      x,
+      y,
+      prevX,
+      prevY,
       action: v.currentPlan.length > 0 ? v.currentPlan[0] : 'idle',
-      direction: 0,
+      direction: directionOf(x - prevX, y - prevY, last?.direction ?? 0),
     };
   });
-  const buildings = settlement.getBuildings().map((b) => ({
+  const fires = settlement.getBurningTiles();
+  const fireTiles = new Set(fires.map((f) => `${f.x},${f.y}`));
+  const buildings = settlement.getBuildingSites().map((b): RenderBuilding => ({
+    id: b.entity,
+    typeId: b.typeId,
     x: b.x,
     y: b.y,
-    typeId: b.typeId,
-    stage: 'active',
+    stage: b.state,
+    footprint: b.footprint.map((f) => ({ dx: f.dx, dy: f.dy })),
+    hearth: settlement.hearthBurning(b.typeId, b.state),
+    burning: b.footprint.some((f) => fireTiles.has(`${b.x + f.dx},${b.y + f.dy}`)),
   }));
-  const herds = ww.ecology ? animals() : [];
-
+  const fields = settlement.getFields().map((f, index): RenderField => ({
+    index,
+    crop: f.crop,
+    growth: f.growth,
+    stage: cropStage(f.crop, f.growth),
+    fallow: f.crop === null,
+    tiles: f.tiles,
+  }));
+  const animals = (ww.ecology?.animals() ?? []).map((a): RenderAnimal => {
+    const last = sent.animals.get(a.id);
+    return {
+      id: a.id,
+      species: a.species,
+      x: a.x,
+      y: a.y,
+      state: a.state,
+      direction: directionOf(a.x - (last?.x ?? a.x), a.y - (last?.y ?? a.y), last?.direction ?? 0),
+    };
+  });
   return {
     tickCount: state.tickCount,
     season: state.season,
@@ -73,23 +286,70 @@ export function renderState(): SimRenderState {
     timeOfDay: state.timeOfDay,
     population: state.population,
     food: state.food,
-    villagers: vList,
+    climate: renderClimate(ww.climate?.snapshot() ?? null),
+    villagers,
     buildings,
-    animals: herds,
+    animals,
+    trees,
+    fires,
+    wind: settlement.getWind(),
+    fields,
   };
+}
+
+/** Current renderable snapshot of the live simulation with the full tree
+ *  list. Pure read: mutates nothing (not even the stream baseline). Returns
+ *  empty collections until init() has been called. */
+export function renderState(): SimRenderState {
+  const { ecology, currentWorld } = ww;
+  const tiles = ecology && currentWorld ? allTrees(ecology.getState().treeStage, currentWorld.width) : [];
+  return build({ full: true, tiles });
+}
+
+/** The next message of the render stream to the client. Sends the full tree
+ *  list when the client has no baseline for the current world (first call,
+ *  new world after init/load), otherwise only the tiles whose tree changed,
+ *  computed at most once per game day. Remembers what it sent so the next
+ *  message carries previous positions and facings. Each returned message must
+ *  reach the client, in order. */
+export function streamRenderState(): SimRenderState {
+  const { ecology, currentWorld } = ww;
+  let trees: RenderTrees = { full: false, tiles: [] };
+  if (ecology && currentWorld) {
+    const fresh = sent.ecology !== ecology || sent.world !== currentWorld || !sent.treeStage;
+    const day = ecologyDay(ecology);
+    if (fresh) {
+      const stages = Int8Array.from(ecology.getState().treeStage);
+      trees = { full: true, tiles: allTrees(stages, currentWorld.width) };
+      sent.treeStage = stages;
+      sent.villagers.clear();
+      sent.animals.clear();
+    } else if (day !== sent.day) {
+      const stages = Int8Array.from(ecology.getState().treeStage);
+      trees = { full: false, tiles: changedTrees(sent.treeStage!, stages, currentWorld.width) };
+      sent.treeStage = stages;
+    }
+    sent.world = currentWorld;
+    sent.ecology = ecology;
+    sent.day = day;
+  }
+  const out = build(trees);
+  sent.villagers = new Map(out.villagers.map((v) => [v.id, { x: v.x, y: v.y, direction: v.direction }]));
+  sent.animals = new Map(out.animals.map((a) => [a.id, { x: a.x, y: a.y, direction: a.direction }]));
+  return out;
 }
 
 /** The world tile `(x, y)` of a villager, or null when the villager has no
  *  known position (not yet initialised, dead, or off-map). Used by the
  *  Observer UI to follow the camera on a selected villager. */
 export function villagerPosition(id: number): { x: number; y: number } | null {
-  const v = renderState().villagers.find((villager) => villager.id === id);
-  return v ? { x: v.x, y: v.y } : null;
+  const p = ww.settlement?.getVillagerPositions().find((v) => v.entity === id);
+  return p ? { x: p.x, y: p.y } : null;
 }
 
 /** Find the villager at world tile `(x, y)`, if any, using the worker's
  *  current villager positions. Used for click-to-inspect hit tests.
  */
 export function hitVillager(x: number, y: number): number | undefined {
-  return renderState().villagers.find((v) => v.x === x && v.y === y)?.id;
+  return ww.settlement?.getVillagerPositions().find((v) => v.x === x && v.y === y)?.entity;
 }

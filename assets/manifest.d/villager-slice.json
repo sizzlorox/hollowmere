@@ -1,0 +1,131 @@
+{
+  "assets": {
+    "character/villager_base": {
+      "file": "assets/characters/villager/villager_base.png",
+      "anchor": [24, 43],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 8, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"]
+      },
+      "pixellab": {
+        "tool": "create_character",
+        "id": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 10,
+        "createdAt": "2026-12-06",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle assets/characters/villager villager assets/style/palette.json (rotations, one per row; 0 pixels snapped)",
+        "params": {
+          "mode": "pro",
+          "view": "high top-down",
+          "size": 48,
+          "name": "Hollowmere villager base",
+          "description": "medieval frontier peasant villager, plain undyed wool tunic belted with a leather cord, brown wool trousers, simple leather shoes, short messy dark hair, no hat, empty hands, neutral standing pose, earthy muted colours, clean dark outline, readable chunky shapes",
+          "palette_name": "Hollowmere Frontier",
+          "palette": [
+            "#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc",
+            "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c",
+            "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e",
+            "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6",
+            "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8",
+            "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"
+          ],
+          "style_image": "assets/style/reference.png",
+          "style_image_note": "sent as style_image_base64: a 48x48 crop of the reference (PixelLab trimmed its transparent border)"
+        }
+      }
+    },
+    "character/villager_base/walk": {
+      "file": "assets/characters/villager/villager_walk.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "walk": { "framesPerDirection": 6, "fps": 10, "loop": true, "directionRows": true } }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-06",
+        "assembly": "assemble-character-sheet.js as for the base; template mode takes no palette, so 813 drifted pixels were snapped to the nearest locked colour",
+        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
+        "jobs": {
+          "south": "d4755462-c280-4d3a-a0f6-37b9614228b2",
+          "south-east": "128e0c6d-1055-4116-80ea-26d12b8a6ff3",
+          "east": "f33682f9-d90b-4bd3-83f2-4bb001a4f692",
+          "north-east": "f61496e4-072c-456b-aff9-1c16749f6869",
+          "north": "2fe70d7e-531f-4971-a8b6-d631a93d2c39",
+          "west": { "mirroredFrom": "east" },
+          "south-west": { "mirroredFrom": "south-east" },
+          "north-west": { "mirroredFrom": "north-east" }
+        },
+        "notes": "north regenerated (job 2fe70d7e) after the first run (bd5ee3c5-fd4d-4881-86f9-500861d0b14e) drew a ground shadow on north only"
+      }
+    },
+    "character/villager_base/idle": {
+      "file": "assets/characters/villager/villager_idle.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "idle": { "framesPerDirection": 4, "fps": 5, "loop": true, "directionRows": true } }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "5d5f8c33-9c65-4578-840f-e678f32a894c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-06",
+        "assembly": "assemble-character-sheet.js as for the base; template mode takes no palette, so 1446 drifted pixels were snapped to the nearest locked colour",
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "jobs": {
+          "south": "c86639d7-c204-4a14-b1a9-a365837eca29",
+          "south-east": "0871a13f-3119-4a06-8308-0528cd229ed3",
+          "east": "6b6476bf-f8fa-49b5-97ea-ed8862f022c6",
+          "north-east": "069799be-8214-48b2-9a34-e4b81baf66e2",
+          "north": "4e0025a9-b28b-4c15-baea-4c061ffb3604",
+          "west": { "mirroredFrom": "east" },
+          "south-west": { "mirroredFrom": "south-east" },
+          "north-west": { "mirroredFrom": "north-east" }
+        }
+      }
+    },
+    "character/villager_base/chop": {
+      "file": "assets/characters/villager/villager_chop.png",
+      "anchor": [34, 53],
+      "frameData": {
+        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "chop": { "framesPerDirection": 8, "fps": 10, "loop": true, "directionRows": true } }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-06",
+        "assembly": "assemble-character-sheet.js as for the base; PixelLab stores chop on 60-68 px canvases grown evenly around the 48 px character, so every frame is centred in a 68x68 cell (0 pixels snapped)",
+        "params": {
+          "mode": "v3",
+          "action_description": "chopping wood with an axe: raises a woodcutter's axe overhead with both hands and swings it down hard, then lifts it again",
+          "animation_name": "chop",
+          "frame_count": 8,
+          "keep_first_frame": false,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "jobs": {
+          "south": "107ef1af-39dc-4635-8a40-d0905e67d5cd",
+          "south-east": "fac340ae-d4cd-43fc-8c77-ef462de48899",
+          "east": "fe31581f-c108-4683-99e0-2f15459a7bb9",
+          "north-east": "f3f8fa3b-9b2c-4b67-87e6-41fbb747a5d6",
+          "north": "87853de1-38b2-4bb8-9010-bdc659f7290b",
+          "west": { "mirroredFrom": "east" },
+          "south-west": { "mirroredFrom": "south-east" },
+          "north-west": { "mirroredFrom": "north-east" }
+        },
+        "notes": "south regenerated (job 107ef1af) after the first south (66360c08-f2f5-4440-b77d-ce3484fc3d98) was deleted; the charge for both is counted"
+      }
+    }
+  }
+}

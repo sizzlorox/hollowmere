@@ -1,42 +1,64 @@
 /**
- * Statistics / charts panel for the Observer UI.
+ * Statistics panel for the Observer UI: real charts (SVG, see charts.ts) of
+ * the town over time. BRIEF: population and age pyramid, food by type, stock
+ * and forecasts, health, mood, temperature and deaths by cause over time.
  *
- * One chart per registered StatisticsProvider. Each chart is a read-only view
- * of live sim data (yearlyRecords, genealogy age pyramid, deaths by cause,
- * climate snapshot, ecology state) rendered as HTML. No sim mutation happens
- * here.
+ * Data comes from the worker: monthly samples, the council's forecasts and
+ * deaths by year (SimBindings.statsHistory), plus the genealogy for the age
+ * pyramid and the climate snapshot for today's temperature. Read-only.
  *
- * Providers register into statisticsRegistry (types.ts) at module scope, so a
- * new chart never requires editing this file.
+ * One chart per registered StatisticsProvider. Providers register into
+ * statisticsRegistry (types.ts) at module scope, so a new chart never
+ * requires editing this file.
  */
 
 import { registry, type ObserverSystem, type ObserverContext } from './observer.js';
-import { statisticsRegistry, type StatisticsProvider, type SimBindings } from './types.js';
-import { genealogyAnalysis } from '../sim/genealogy.js';
+import { statisticsRegistry, type StatisticsProvider, type SimBindings, type StatsHistory, type StatsSample } from './types.js';
 import type { DeathCause } from '../sim/needs.js';
-import type { VillagerRecord } from '../sim/genealogy.js';
+import { TICKS_PER_DAY, DAYS_PER_MONTH } from '../sim/config.js';
+import { escapeHtml, injectStyle } from './html.js';
+import { barChart, lineChart, pyramidChart, stackedChart, type Bar, type PyramidRow, type Series, type Stack } from './charts.js';
 
 // ---------------------------------------------------------------------------
 // Chart payload
 // ---------------------------------------------------------------------------
 
-/** Serialised chart produced by a provider and rendered by the panel. */
+export type ChartKind = 'line' | 'bar' | 'stat' | 'pyramid' | 'stacked';
+
+/** A chart produced by a provider and drawn by the panel. */
 export interface StatisticsPayload {
   readonly id: string;
   readonly label: string;
-  readonly kind: 'line' | 'bar' | 'stat';
-  readonly bars?: ReadonlyArray<{ readonly label: string; readonly value: number }>;
-  readonly points?: ReadonlyArray<{ readonly x: string | number; readonly y: number }>;
+  readonly kind: ChartKind;
+  readonly series?: ReadonlyArray<Series>;
+  readonly bars?: ReadonlyArray<Bar>;
+  readonly rows?: ReadonlyArray<PyramidRow>;
+  readonly stacks?: ReadonlyArray<Stack>;
+  /** Headline value shown next to the title. */
   readonly value?: number | string;
   readonly subtitle?: string;
+  /** How the y axis of a line chart reads. */
+  readonly unit?: 'number' | 'percent' | 'celsius' | 'kg';
 }
 
-/** What a provider returns: the chart data without id/label, which the panel
- *  adds from the provider registration. */
+/** What a provider returns: the chart without id/label, which the panel adds
+ *  from the provider registration. */
 export type ChartData = Omit<StatisticsPayload, 'id' | 'label'>;
 
-/** Gather every provider's current payload, skipping providers that error or
- *  report no data yet (e.g. before the worker has initialised). */
+/** The charts the BRIEF asks for, by provider id. */
+export const BRIEF_CHARTS = [
+  'population',
+  'age-pyramid',
+  'food-by-type',
+  'stock-forecast',
+  'health',
+  'mood',
+  'temperature',
+  'deaths-by-cause',
+] as const;
+
+/** Gather every provider's current chart, skipping providers that error or
+ *  have no data yet (e.g. before the worker has answered). */
 export function gatherAll(sim: SimBindings): StatisticsPayload[] {
   const out: StatisticsPayload[] = [];
   for (const provider of statisticsRegistry.providers) {
@@ -44,7 +66,6 @@ export function gatherAll(sim: SimBindings): StatisticsPayload[] {
     try {
       data = provider.gather(sim) as ChartData | null;
     } catch {
-      // Sim not ready yet (e.g. pre-init worker caches): chart shows no data.
       data = null;
     }
     if (!data) continue;
@@ -57,69 +78,129 @@ export function gatherAll(sim: SimBindings): StatisticsPayload[] {
 // Built-in chart providers
 // ---------------------------------------------------------------------------
 
+const MONTHS_PER_YEAR = 12;
+const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
 const SPECIES = ['rabbit', 'deer', 'boar', 'wolf'];
 
-/** Population over completed years, from yearlyRecords. */
-function populationProvider(): StatisticsProvider {
-  return {
-    id: 'population',
-    label: 'Population',
-    gather(sim: SimBindings): ChartData | null {
-      const records = sim.yearlyRecords();
-      if (records.length === 0) return null;
-      const last = records[records.length - 1];
-      return {
-        kind: 'line',
-        points: records.map((r) => ({ x: `Y${r.year}`, y: r.population })),
-        value: last.population,
-        subtitle: `${records.length} years`,
-      };
-    },
+/** Month index (since world start) as "Y1 M3". */
+function monthLabel(m: number): string {
+  const whole = Math.floor(m);
+  return `Y${Math.floor(whole / MONTHS_PER_YEAR)} M${(whole % MONTHS_PER_YEAR) + 1}`;
+}
+
+function history(sim: SimBindings): StatsHistory | null {
+  const h = sim.statsHistory?.() ?? null;
+  return h && h.samples.length > 0 ? h : null;
+}
+
+/** x position of a sample: fractional months since world start, so the live
+ *  sample sits between monthly ones. */
+function sampleX(s: StatsSample): number {
+  return s.tick / TICKS_PER_MONTH;
+}
+
+/** A one-series line chart of a sample field, or null without history. */
+function sampleLine(
+  name: string,
+  pick: (s: StatsSample) => number | null,
+  unit: StatisticsPayload['unit'],
+  headline: (y: number) => string | number,
+): (sim: SimBindings) => ChartData | null {
+  return (sim) => {
+    const h = history(sim);
+    if (!h) return null;
+    const points = h.samples.flatMap((s) => {
+      const y = pick(s);
+      return y === null ? [] : [{ x: sampleX(s), y }];
+    });
+    if (points.length === 0) return null;
+    return {
+      kind: 'line',
+      unit,
+      series: [{ name, points }],
+      value: headline(points[points.length - 1].y),
+      subtitle: `${h.samples.length} samples, monthly`,
+    };
   };
 }
 
-/** Age pyramid of living villagers, from genealogy. */
-function agePyramidProvider(): StatisticsProvider {
-  return {
-    id: 'age-pyramid',
-    label: 'Age pyramid',
-    gather(sim: SimBindings): ChartData | null {
-      const records = sim.villagers() as unknown as VillagerRecord[];
-      const pyramid = genealogyAnalysis.agePyramid(records);
-      if (pyramid.length === 0) return null;
-      return {
-        kind: 'bar',
-        bars: pyramid.map((b) => ({ label: b.age, value: b.count })),
-        value: pyramid.reduce((s, b) => s + b.count, 0),
-        subtitle: 'living villagers',
-      };
-    },
-  };
+function provider(id: string, label: string, gather: (sim: SimBindings) => ChartData | null): StatisticsProvider {
+  return { id, label, gather };
 }
 
-/** Food stock trend over completed years, plus current stock. */
-function foodStockProvider(): StatisticsProvider {
-  return {
-    id: 'food-stock',
-    label: 'Food stock',
-    gather(sim: SimBindings): ChartData | null {
-      const records = sim.yearlyRecords();
-      if (records.length === 0) return null;
-      const last = records[records.length - 1];
-      return {
-        kind: 'line',
-        points: records.map((r) => ({ x: `Y${r.year}`, y: r.food })),
-        value: Math.round(last.food),
-        subtitle: `current: ${Math.round(sim.getState().food)}`,
-      };
-    },
-  };
-}
+const populationProvider = provider('population', 'Population', sampleLine('population', (s) => s.population, 'number', (y) => y));
 
-/**
- * Human-readable label for each DeathCause, used by the deaths-by-cause chart.
- *  The keyed object is also the canonical list of causes to render.
- */
+const AGE_BANDS = ['0-9', '10-19', '20-29', '30-39', '40-49', '50-59', '60-69', '70+'];
+
+/** Living villagers by sex (male left, female right) and decade of age. */
+const agePyramidProvider = provider('age-pyramid', 'Age pyramid', (sim) => {
+  const rows = AGE_BANDS.map((label) => ({ label, left: 0, right: 0 }));
+  let alive = 0;
+  for (const v of sim.villagers()) {
+    if (v.dead) continue;
+    alive++;
+    const band = Math.min(AGE_BANDS.length - 1, Math.floor(v.ageDays / 360 / 10));
+    if (v.sex === 'male') rows[band].left++;
+    else rows[band].right++;
+  }
+  if (alive === 0) return null;
+  return { kind: 'pyramid', rows, value: alive, subtitle: 'living villagers by sex and age' };
+});
+
+/** One line per food type the town has held (the store plus each food item
+ *  that was ever in stock). */
+const foodByTypeProvider = provider('food-by-type', 'Food by type', (sim) => {
+  const h = history(sim);
+  if (!h) return null;
+  const types = [...new Set(h.samples.flatMap((s) => Object.keys(s.foodByType)))].filter(
+    (name) => name === 'store' || h.samples.some((s) => (s.foodByType[name] ?? 0) > 0),
+  );
+  const series = types.map((name) => ({
+    name,
+    points: h.samples.map((s) => ({ x: sampleX(s), y: s.foodByType[name] ?? 0 })),
+  }));
+  const last = h.samples[h.samples.length - 1];
+  const total = Object.values(last.foodByType).reduce((a, b) => a + b, 0);
+  return { kind: 'line', unit: 'kg', series, value: `${Math.round(total)} kg`, subtitle: 'kg in store, by type' };
+});
+
+const RISK_COLOUR: Record<string, string> = { none: '#6fc06a', low: '#c0c060', medium: '#e0884a', high: '#e0606a' };
+
+/** Current stock per tracked resource, with the council's projected stock at
+ *  its forecast horizon as a marker; coloured by the council's risk rating. */
+const stockForecastProvider = provider('stock-forecast', 'Stock and forecasts', (sim) => {
+  const h = history(sim);
+  if (!h || h.forecasts.length === 0) return null;
+  const bars = h.forecasts.map((f) => ({
+    label: f.resourceId,
+    value: h.stocks[f.resourceId] ?? 0,
+    marker: f.projectedStockKg,
+    colour: RISK_COLOUR[f.risk],
+  }));
+  const risky = h.forecasts.filter((f) => f.risk !== 'none').map((f) => `${f.resourceId} ${f.risk}`);
+  return {
+    kind: 'bar',
+    bars,
+    value: risky.length ? `${risky.length} at risk` : 'no risk',
+    subtitle: `bar: stock now, tick: council forecast; ${risky.length ? `risk: ${risky.join(', ')}` : 'no shortfall forecast'}`,
+  };
+});
+
+const pct = (v: number | null): number | null => (v === null ? null : v * 100);
+const healthProvider = provider('health', 'Health', sampleLine('avg health', (s) => pct(s.avgHealth), 'percent', (y) => `${y.toFixed(0)}%`));
+const moodProvider = provider('mood', 'Mood', sampleLine('avg mood', (s) => pct(s.avgMood), 'percent', (y) => `${y.toFixed(0)}%`));
+
+/** Temperature over time from the monthly samples; headline is today's. */
+const temperatureProvider = provider('temperature', 'Temperature', (sim) => {
+  const line = sampleLine('°C', (s) => s.temperature, 'celsius', (y) => y)(sim);
+  const snap = sim.climateSnapshot();
+  const now = `${snap.temperature.toFixed(1)} °C`;
+  const sub = `season ${snap.season}, day ${snap.dayOfYear}`;
+  if (!line) return { kind: 'stat', value: now, subtitle: sub };
+  return { ...line, value: now, subtitle: sub };
+});
+
+/** Human-readable label for each DeathCause; also the order of causes. */
 const DEATH_CAUSE_LABELS: Record<DeathCause, string> = {
   starvation: 'Starvation',
   cold: 'Cold',
@@ -139,177 +220,100 @@ const DEATH_CAUSE_LABELS: Record<DeathCause, string> = {
   other: 'Other',
 };
 
-/** Deaths this year by cause — one bar per DeathCause. */
-function deathsByCauseProvider(): StatisticsProvider {
-  return {
-    id: 'deaths-by-cause',
-    label: 'Deaths by cause',
-    gather(sim: SimBindings): ChartData | null {
-      const causes = sim.getDeathsByCause();
-      const allCauses = Object.keys(DEATH_CAUSE_LABELS) as DeathCause[];
-      const total = allCauses.reduce((sum, c) => sum + causes[c], 0);
-      if (total === 0 && recordsEmpty(sim)) return null;
-      return {
-        kind: 'bar',
-        bars: allCauses.map((c) => ({
-          label: DEATH_CAUSE_LABELS[c],
-          value: causes[c],
-        })),
-        value: total,
-        subtitle: 'this year',
-      };
-    },
-  };
-}
-
-/** Current temperature from the climate snapshot. */
-function temperatureProvider(): StatisticsProvider {
-  return {
-    id: 'temperature',
-    label: 'Temperature',
-    gather(sim: SimBindings): ChartData | null {
-      const snap = sim.climateSnapshot();
-      return {
-        kind: 'stat',
-        value: `${snap.temperature.toFixed(1)} \u00B0C`,
-        subtitle: `season ${snap.season}, day ${snap.dayOfYear}`,
-      };
-    },
-  };
-}
+/** Deaths per year, stacked by cause (the year in progress last). */
+const deathsByCauseProvider = provider('deaths-by-cause', 'Deaths by cause', (sim) => {
+  const h = history(sim);
+  const years = h?.deathsByYear ?? [{ year: 0, deaths: sim.getDeathsByCause() }];
+  const causes = Object.keys(DEATH_CAUSE_LABELS) as DeathCause[];
+  const stacks = years.map((y) => ({
+    label: `Y${y.year}`,
+    segments: causes.map((c) => ({ name: DEATH_CAUSE_LABELS[c], value: y.deaths[c] ?? 0 })),
+  }));
+  const total = stacks.reduce((n, s) => n + s.segments.reduce((a, g) => a + g.value, 0), 0);
+  return { kind: 'stacked', stacks, value: total, subtitle: total ? 'deaths per year, by cause' : 'no deaths yet' };
+});
 
 /** Animal populations and fish stock from the ecology state. */
-function ecologyProvider(): StatisticsProvider {
-  return {
-    id: 'ecology',
-    label: 'Ecology',
-    gather(sim: SimBindings): ChartData | null {
-      const eco = sim.ecologyState();
-      const bars = SPECIES.map((label, i) => ({
-        label,
-        value: eco.animalPop[i] ?? 0,
-      }));
-      const fish = eco.fishStock.length
-        ? eco.fishStock.reduce((s, v) => s + v, 0) / eco.fishStock.length
-        : 0;
-      return {
-        kind: 'bar',
-        bars,
-        value: Math.round(fish * 100),
-        subtitle: `avg fish stock ${(fish * 100).toFixed(0)}%`,
-      };
-    },
-  };
+const ecologyProvider = provider('ecology', 'Wildlife', (sim) => {
+  const eco = sim.ecologyState();
+  const bars = SPECIES.map((label, i) => ({ label, value: eco.animalPop[i] ?? 0 }));
+  const fish = eco.fishStock.length ? eco.fishStock.reduce((s, v) => s + v, 0) / eco.fishStock.length : 0;
+  return { kind: 'bar', bars, value: Math.round(fish * 100), subtitle: `avg fish stock ${(fish * 100).toFixed(0)}%` };
+});
+
+for (const p of [
+  populationProvider,
+  agePyramidProvider,
+  foodByTypeProvider,
+  stockForecastProvider,
+  healthProvider,
+  moodProvider,
+  temperatureProvider,
+  deathsByCauseProvider,
+  ecologyProvider,
+]) {
+  statisticsRegistry.registerProvider(p);
 }
 
-function recordsEmpty(sim: SimBindings): boolean {
-  try {
-    return sim.yearlyRecords().length === 0;
-  } catch {
-    return true;
-  }
-}
-
-statisticsRegistry.registerProvider(populationProvider());
-statisticsRegistry.registerProvider(agePyramidProvider());
-statisticsRegistry.registerProvider(foodStockProvider());
-statisticsRegistry.registerProvider(deathsByCauseProvider());
-statisticsRegistry.registerProvider(temperatureProvider());
-statisticsRegistry.registerProvider(ecologyProvider());
 // ---------------------------------------------------------------------------
-// Chart rendering
+// Rendering
 // ---------------------------------------------------------------------------
 
-function renderStatChart(p: StatisticsPayload): string {
-  return `
-    <div class="observer-chart-stat">
-      <div class="observer-chart-stat-value">${escapeHtml(String(p.value ?? ''))}</div>
-      <div class="observer-chart-stat-label">${escapeHtml(p.label)}</div>
-      ${p.subtitle ? `<div class="observer-chart-stat-sub">${escapeHtml(p.subtitle)}</div>` : ''}
-    </div>
-  `.trim();
-}
-
-function renderBarChart(p: StatisticsPayload): string {
-  const bars = p.bars ?? [];
-  const max = Math.max(1, ...bars.map((b) => b.value));
-  const html = bars
-    .map(
-      (b) => `
-      <div class="observer-chart-bar">
-        <div class="observer-chart-bar-label">${escapeHtml(b.label)}</div>
-        <div class="observer-chart-bar-track">
-          <div class="observer-chart-bar-fill" style="width: ${Math.round((b.value / max) * 100)}%"></div>
-        </div>
-        <div class="observer-chart-bar-value">${b.value}</div>
-      </div>
-    `,
-    )
-    .join('');
-  return `<div class="observer-chart-bars">${html}</div>`;
-}
-
-function renderLineChart(p: StatisticsPayload): string {
-  const points = p.points ?? [];
-  if (points.length === 0) return '<div class="observer-chart-line">no data</div>';
-  const ys = points.map((pt) => pt.y);
-  const max = Math.max(1, ...ys);
-  const min = Math.min(0, ...ys);
-  const range = max - min || 1;
-  const html = points
-    .map(
-      (pt) => `
-      <div class="observer-chart-line-point" style="bottom: ${Math.round(
-        ((pt.y - min) / range) * 100,
-      )}%;">
-        <span class="observer-chart-line-value">${pt.y}</span>
-      </div>
-    `,
-    )
-    .join('');
-  const labels = points.map((pt) => `<span>${escapeHtml(String(pt.x))}</span>`).join('');
-  return `
-    <div class="observer-chart-line">
-      <div class="observer-chart-line-plot">${html}</div>
-      <div class="observer-chart-line-axis">${labels}</div>
-    </div>
-  `.trim();
-}
+const Y_FORMAT: Record<NonNullable<StatisticsPayload['unit']>, ((y: number) => string) | undefined> = {
+  number: undefined,
+  kg: undefined,
+  percent: (y) => `${y.toFixed(0)}%`,
+  celsius: (y) => `${y.toFixed(0)}°`,
+};
 
 function renderChart(p: StatisticsPayload): string {
   switch (p.kind) {
-    case 'stat':
-      return renderStatChart(p);
-    case 'bar':
-      return renderBarChart(p);
     case 'line':
-      return renderLineChart(p);
+      return lineChart(p.series ?? [], {
+        xLabel: monthLabel,
+        yFormat: p.unit ? Y_FORMAT[p.unit] : undefined,
+        zeroBased: p.unit !== 'celsius',
+      });
+    case 'bar':
+      return barChart(p.bars ?? []);
+    case 'pyramid':
+      return pyramidChart(p.rows ?? []);
+    case 'stacked':
+      return stackedChart(p.stacks ?? []);
     default:
-      return `<div class="observer-chart">unknown chart kind</div>`;
+      return `<div class="observer-chart-stat-value">${escapeHtml(String(p.value ?? ''))}</div>`;
   }
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+const STYLE = `
+.shell.statistics { position: fixed; left: 440px; bottom: 8px; width: 480px; max-height: 38%; overflow-y: auto; z-index: 5;
+  background: rgba(20, 18, 14, 0.9); color: #e8e0cc; font: 12px monospace; border: 1px solid #5a4e3a; border-radius: 4px; }
+.shell.statistics:empty { display: none; }
+body[data-panel="statistics"] .shell.statistics { left: 8px; right: 340px; width: auto; top: 64px; bottom: 8px; max-height: none; z-index: 6;
+  background: rgb(20, 18, 14); }
+body[data-panel="statistics"] .observer-charts { grid-template-columns: 1fr 1fr 1fr; }
+.observer-statistics { padding: 8px 10px; }
+.observer-statistics h2 { margin: 0 0 6px; font-size: 13px; }
+.observer-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.observer-chart-panel { background: rgba(255, 255, 255, 0.03); padding: 4px 6px; border-radius: 3px; }
+.observer-chart-title { margin: 0; font-size: 12px; color: #e8b04a; display: flex; justify-content: space-between; }
+.observer-chart-title span { color: #e6dcc0; }
+.observer-chart-sub { color: #9a9078; font-size: 10px; }
+.observer-chart-legend { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 10px; }
+.observer-chart-key i { display: inline-block; width: 8px; height: 8px; margin-right: 3px; }
+.observer-chart-stat-value { font-size: 20px; padding: 10px 0; }
+`;
 
-/** Render the complete statistics panel HTML for the given sim bindings. */
+/** The complete statistics panel HTML for the given sim bindings. */
 export function renderStatisticsShell(sim: SimBindings): string {
-  const charts = gatherAll(sim);
-  const panels = charts
+  const panels = gatherAll(sim)
     .map(
       (p) => `
     <div class="observer-chart-panel" id="observer-chart-${escapeHtml(p.id)}">
-      <h3 class="observer-chart-title">${escapeHtml(p.label)}</h3>
+      <h3 class="observer-chart-title">${escapeHtml(p.label)}<span>${escapeHtml(String(p.value ?? ''))}</span></h3>
       ${renderChart(p)}
       ${p.subtitle ? `<div class="observer-chart-sub">${escapeHtml(p.subtitle)}</div>` : ''}
-    </div>
-  `,
+    </div>`,
     )
     .join('');
   return `
@@ -320,12 +324,13 @@ export function renderStatisticsShell(sim: SimBindings): string {
   `.trim();
 }
 
-/** Renders the statistics panel into the 'statistics' region and refreshes it
- *  every render tick so the charts reflect live sim data. */
+/** Renders the statistics panel into the 'statistics' region on mount and
+ *  on every render tick, so the charts follow the live sim. */
 class StatisticsSystem implements ObserverSystem {
   readonly name = 'statistics';
 
   onMount(ctx: ObserverContext): void {
+    injectStyle('observer-statistics-style', STYLE);
     ctx.renderRegion('statistics', renderStatisticsShell(ctx.sim));
   }
 

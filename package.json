@@ -11,6 +11,7 @@
     "test": "vitest run",
     "sim": "tsx src/sim/cli.ts",
     "balance": "tsx src/sim/balance.ts",
+    "screenshot": "node scripts/screenshot.mjs",
     "validate-art": "node scripts/validate-manifest.js",
     "verify-min": "tsx verify_min.mts",
     "verify-fast": "tsx verify_fast.mts",
@@ -22,6 +23,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
+    "playwright": "1.65.2",
     "tsx": "4.23.15",
     "typescript": "5.6.3",
     "vite": "6.4.6",

@@ -1,0 +1,93 @@
+/**
+ * Narrative town events the genealogy and council logs do not carry with a
+ * date: marriages (genealogy keeps the spouse link but not when it formed) and
+ * natural disasters (with the tile they struck). A WorkerSystem watches the
+ * genealogy once per game day and logs each new couple on the day it forms.
+ *
+ * The marriage log lives in the worker, not the save: after a load it starts
+ * again from the loaded couples (they are not re-announced).
+ */
+import { registerSystem } from './lifecycle.js';
+import { ww } from './state.js';
+import type { VillagerRecord } from '../sim/genealogy.js';
+import { TICKS_PER_DAY } from '../sim/config.js';
+
+/** One dated town event for the chronicle. `subject` is the villager to
+ *  select on click-to-jump; `x`/`y` is where to move the camera. */
+export interface TownEvent {
+  readonly tick: number;
+  readonly kind: 'marriage' | 'disaster';
+  readonly text: string;
+  readonly subject: number | null;
+  readonly x: number | null;
+  readonly y: number | null;
+}
+
+const marriages: TownEvent[] = [];
+/** Genealogy ids already married when last checked. */
+const married = new Set<number>();
+
+function genealogy(): ReadonlyArray<VillagerRecord> {
+  return (ww.settlement?.getState().genealogy ?? []) as unknown as VillagerRecord[];
+}
+
+function resync(): void {
+  marriages.length = 0;
+  married.clear();
+  for (const v of genealogy()) if (v.spouse !== null) married.add(v.id);
+}
+
+/** Log every couple that formed since the last check, dated `tick`. */
+function logNewMarriages(tick: number): void {
+  const records = genealogy();
+  for (const v of records) {
+    if (v.spouse === null || married.has(v.id)) continue;
+    const spouse = records[v.spouse];
+    married.add(v.id);
+    married.add(v.spouse);
+    marriages.push({
+      tick,
+      kind: 'marriage',
+      text: `${v.name} and ${spouse?.name ?? 'a stranger'} are married`,
+      subject: v.id,
+      x: null,
+      y: null,
+    });
+  }
+}
+
+let lastSettlement: unknown = null;
+let lastTick = -1;
+
+registerSystem({
+  name: 'town-events',
+  onInit(ctx): void {
+    resync();
+    lastSettlement = ww.settlement;
+    lastTick = ctx.tick;
+  },
+  onDay(ctx): void {
+    // A load swaps the world without onInit: a new settlement, or a clock that
+    // jumped (backwards, or more than a day ahead), means the log belongs to
+    // another world.
+    if (ww.settlement !== lastSettlement || ctx.tick < lastTick || ctx.tick - lastTick > 2 * TICKS_PER_DAY) {
+      resync();
+      lastSettlement = ww.settlement;
+    }
+    lastTick = ctx.tick;
+    logNewMarriages(ctx.tick);
+  },
+});
+
+/** Marriages and natural disasters, oldest first. */
+export function townEvents(): ReadonlyArray<TownEvent> {
+  const disasters: TownEvent[] = (ww.settlement?.getDisasterEvents() ?? []).map((d) => ({
+    tick: d.tick,
+    kind: 'disaster',
+    text: d.description,
+    subject: null,
+    x: d.x,
+    y: d.y,
+  }));
+  return [...marriages, ...disasters].sort((a, b) => a.tick - b.tick);
+}

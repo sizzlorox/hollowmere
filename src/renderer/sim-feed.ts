@@ -1,71 +1,122 @@
 import type { RendererContext, RendererSystem } from './Renderer.js';
 import { SEASONS, type DrawCommand, type PlaceEntity } from './frame.js';
+import type { RenderTree, RenderTrees, SimRenderState } from '../worker/render-state.js';
+import simData from '../../data/sim.json';
 
-/** Building entity ids start at this offset so they cannot collide with
- *  villager genealogy ids. SimBindings.building() indexes buildings by array
- *  position (0, 1, 2…), so ClickToInspectSystem must subtract this offset from
- *  a building entity's rendered id to recover the index the bindings expect. */
+/** Villagers younger than this are children and drawn smaller. */
+const CHILD_MAX_YEARS = simData.lifecycle.childMaxYears;
+
+export type { SimRenderState, RenderTree, RenderTrees, RenderField, RenderFire } from '../worker/render-state.js';
+
+/** Building entity ids start at this offset. SimBindings.building() indexes
+ *  buildings by array position (0, 1, 2…), so ClickToInspectSystem subtracts
+ *  this offset from a building entity's rendered id to recover that index. */
 export const BUILDING_ENTITY_ID_OFFSET = 100000;
-/** Animal entity ids start at this offset so they cannot collide with
- *  villager genealogy ids (which begin at 0) in the draw-command sprite key
- *  `${LAYER_ENTITY}:${tx}:${ty}:${id}`. Herds sit at convention tiles
- *  `(speciesIndex, 0)`, so an un-offset id would share a key with a villager
- *  of the same genealogy id standing on that tile and the renderer would pool
- *  both onto one sprite. Mirrors `BUILDING_ENTITY_ID_OFFSET`. */
+/** Animal entity ids are this offset plus the ecology animal id;
+ *  ClickToInspectSystem subtracts it to recover the animal id the bindings
+ *  expect. Sprite keys include the entity kind, so ids only need to be unique
+ *  within a kind. */
 export const ANIMAL_ENTITY_ID_OFFSET = 200000;
 
-export type SimRenderState = {
-  tickCount: number;
-  season: number;
-  year: number;
-  month: number;
-  dayOfMonth: number;
-  timeOfDay: number;
-  population: number;
-  food: number;
-  villagers: Array<{
-    id: number;
-    name: string;
-    sex: string;
-    ageYears: number;
-    dead: boolean;
-    x: number;
-    y: number;
-    action: string;
-    direction: number;
-  }>;
-  buildings: Array<{ x: number; y: number; typeId: string; stage: string }>;
-  /** Species-level animal herds from the ecology (aggregate counts). */
-  animals: ReadonlyArray<{ id: number; species: string; count: number }>;
+/** Ecology tree stage names, indexed by tree stage (0..5). */
+export const TREE_STAGE_NAMES: readonly string[] = ['seedling', 'sapling', 'young', 'mature', 'old', 'ancient'];
+
+/** Building state-machine states mapped to manifest stage keys. */
+const BUILDING_STAGE_KEYS: Readonly<Record<string, string>> = {
+  'materials delivered': 'materials',
+  'under construction': 'under-construction',
 };
 
-/** Feeds the renderer from the sim worker: swaps the drawn entities each tick.
- *  The renderer keeps its own (same-seed) world for the tiles; this feed only
- *  supplies the moving villagers and buildings. */
+function treeKey(x: number, y: number): number {
+  return y * 65536 + x;
+}
+
+/** The renderer's copy of the sim's trees: replaced by a full list, patched
+ *  by per-day diffs (a stage below 0 removes the tree). */
+export class TreeLayer {
+  private readonly trees = new Map<number, RenderTree>();
+
+  /** Apply one stream payload. Returns true when the tree set may have changed. */
+  apply(trees: RenderTrees): boolean {
+    if (trees.full) this.trees.clear();
+    for (const t of trees.tiles) {
+      const k = treeKey(t.x, t.y);
+      if (t.stage < 0) this.trees.delete(k);
+      else this.trees.set(k, { x: t.x, y: t.y, stage: t.stage });
+    }
+    return trees.full || trees.tiles.length > 0;
+  }
+
+  /** Tree stage at tile `(x, y)`, or undefined when there is no tree. */
+  stageAt(x: number, y: number): number | undefined {
+    return this.trees.get(treeKey(x, y))?.stage;
+  }
+
+  /** Every tree, in insertion order. */
+  list(): RenderTree[] {
+    return [...this.trees.values()];
+  }
+}
+
+/** Feeds the renderer from the sim worker: the drawn entities are exactly the
+ *  sim's villagers, buildings, animals and trees. Entities are rebuilt when a
+ *  new state arrives (or the season changes), not every frame. */
 export class SimFeed implements RendererSystem {
   readonly name = 'sim-feed';
   private state: SimRenderState | null = null;
+  readonly trees = new TreeLayer();
+  private treeList: RenderTree[] = [];
+  private entities: PlaceEntity[] | null = null;
+  private entitiesSeason = '';
+  /** Sim season last pushed to the renderer's seasonal palette. */
+  private appliedSeason = -1;
 
   accept(s: SimRenderState): void {
     this.state = s;
+    if (this.trees.apply(s.trees)) this.treeList = this.trees.list();
+    this.entities = null;
+  }
+
+  /** The most recent state received from the worker, or null before init. */
+  get latest(): SimRenderState | null {
+    return this.state;
   }
 
   onFrame(ctx: RendererContext, _commands: DrawCommand[]): void {
     if (!this.state) return;
-    const season = SEASONS[this.state.season % SEASONS.length];
-    ctx.entities = buildEntities(this.state, season);
+    const seasonIndex = this.state.season % SEASONS.length;
+    // Seasonal palette (tile tint) follows the sim, but only on a change, so
+    // the debug season key still works until the next season begins.
+    if (seasonIndex !== this.appliedSeason) {
+      ctx.seasonIndex = seasonIndex;
+      this.appliedSeason = seasonIndex;
+    }
+    const season = SEASONS[seasonIndex];
+    if (!this.entities || this.entitiesSeason !== season) {
+      this.entities = buildEntities(this.state, season, this.treeList);
+      this.entitiesSeason = season;
+    }
+    ctx.entities = this.entities;
   }
 
   onOverlay(_ctx: RendererContext, _commands: DrawCommand[]): string[] {
     if (!this.state) return [];
     return [
-      `sim tick ${this.state.tickCount}  day ${this.state.dayOfMonth}/${this.state.month}  season ${SEASONS[this.state.season]}`,
+      `sim tick ${this.state.tickCount}  day ${this.state.dayOfMonth}/${this.state.month}  season ${SEASONS[this.state.season % SEASONS.length]}`,
       `population ${this.state.population}  food ${Math.round(this.state.food)}`,
+      `animals ${this.state.animals.length}  trees ${this.treeList.length}  buildings ${this.state.buildings.length}`,
     ];
   }
 }
 
-export function buildEntities(state: SimRenderState, season: string): PlaceEntity[] {
+/** One PlaceEntity per living villager, building, animal and tree in the sim
+ *  state, at the tile the sim gives it. `trees` defaults to the state's own
+ *  tree payload (a full list); SimFeed passes its accumulated TreeLayer. */
+export function buildEntities(
+  state: SimRenderState,
+  season: string,
+  trees: ReadonlyArray<RenderTree> = state.trees.tiles,
+): PlaceEntity[] {
   const entities: PlaceEntity[] = [];
   for (const v of state.villagers) {
     if (v.dead) continue;
@@ -74,15 +125,17 @@ export function buildEntities(state: SimRenderState, season: string): PlaceEntit
       kind: 'villager',
       tx: v.x,
       ty: v.y,
+      prevTx: v.prevX,
+      prevTy: v.prevY,
       season,
       direction: v.direction,
       action: v.action,
+      child: v.ageYears < CHILD_MAX_YEARS,
     });
   }
-  let bid = BUILDING_ENTITY_ID_OFFSET;
-  for (const b of state.buildings) {
+  state.buildings.forEach((b, index) => {
     entities.push({
-      id: bid++,
+      id: BUILDING_ENTITY_ID_OFFSET + index,
       kind: 'building',
       tx: b.x,
       ty: b.y,
@@ -90,22 +143,49 @@ export function buildEntities(state: SimRenderState, season: string): PlaceEntit
       direction: 0,
       action: '',
       buildingType: b.typeId,
-      stage: b.stage,
+      stage: BUILDING_STAGE_KEYS[b.stage] ?? b.stage,
     });
-  }
+  });
   for (const a of state.animals) {
-    if (a.count <= 0) continue;
-    // Herds are species-level aggregates with no per-animal positions, so
-    // each herd gets a stable renderer-convention tile for hit testing.
     entities.push({
       id: ANIMAL_ENTITY_ID_OFFSET + a.id,
       kind: 'animal',
-      tx: a.id,
-      ty: 0,
+      tx: a.x,
+      ty: a.y,
+      season,
+      direction: a.direction,
+      action: a.state,
+      species: a.species,
+    });
+  }
+  // One ground-cover entity per field tile, keyed crop/<crop>/<stage>
+  // ('crop/fallow' when nothing grows); placeholders until crop art exists.
+  for (const f of state.fields) {
+    for (const t of f.tiles) {
+      entities.push({
+        id: treeKey(t.x, t.y),
+        kind: 'field',
+        tx: t.x,
+        ty: t.y,
+        season,
+        direction: 0,
+        action: '',
+        crop: f.crop ?? undefined,
+        stage: f.stage,
+      });
+    }
+  }
+  for (const t of trees) {
+    if (t.stage < 0) continue;
+    entities.push({
+      id: treeKey(t.x, t.y),
+      kind: 'tree',
+      tx: t.x,
+      ty: t.y,
       season,
       direction: 0,
       action: '',
-      species: a.species,
+      stage: TREE_STAGE_NAMES[t.stage] ?? `stage-${t.stage}`,
     });
   }
   return entities;

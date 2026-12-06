@@ -11,6 +11,7 @@ import type { World, Tile } from './worldgen.js';
 export interface SiteSource {
   getBuildings(): ReadonlyArray<{ readonly x: number; readonly y: number; readonly typeId: string }>;
   getRoadTiles(): ReadonlySet<string>;
+  getCamp(): { readonly x: number; readonly y: number };
 }
 
 /** Candidates are buildable tiles (no water, river or lake) not already occupied by a building. */
@@ -25,6 +26,12 @@ export function buildSiteContext(settlement: SiteSource, world: World): SiteCont
     const category = buildingType(b.typeId).category;
     if (category === 'housing') homes.push({ x: b.x, y: b.y });
     else if (category === 'storage') storage.push({ x: b.x, y: b.y });
+  }
+  // Until the town has homes, the founders' camp is home: the first buildings
+  // go up beside the settlers instead of at the map's (0,0) corner.
+  if (homes.length === 0) {
+    const camp = settlement.getCamp();
+    homes.push({ x: camp.x, y: camp.y });
   }
   const candidates: Tile[] = [];
   for (const tile of world.tiles) {

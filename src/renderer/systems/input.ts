@@ -1,9 +1,14 @@
-import { TILE_WIDTH, TILE_HEIGHT } from '../iso.js';
 import { SEASONS } from '../frame.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 
-/** Wires up pointer/keyboard input: drag to pan, wheel to zoom, click to
- *  inspect, F to toggle follow, S to cycle seasons, arrows to pan. */
+/** Squared pointer travel (px) above which a press becomes a drag; matches the
+ *  click slop in inspect.ts. */
+const DRAG_SLOP_SQ = 16;
+
+/** Wires up pointer/keyboard input: drag to pan, wheel to zoom (integer
+ *  steps), F to toggle follow (follow.ts), S to cycle seasons, arrows to pan.
+ *  Clicks go to the registered systems first; ClickToInspectSystem
+ *  (inspect.ts) claims every click that lands on something. */
 export class InputSystem implements RendererSystem {
   readonly name = 'input';
   private readonly canvas: HTMLCanvasElement;
@@ -53,13 +58,14 @@ export class InputSystem implements RendererSystem {
 
     const doDrag = (p: { x: number; y: number }) => {
       if (!this.ctx) return;
-      this.dragging = true;
-      const z = this.ctx.camera.state.zoom;
-      const dx = (this.dragLastX - p.x) / z;
-      const dy = (this.dragLastY - p.y) / z;
-      const wdx = (dx / TILE_WIDTH + dy / TILE_HEIGHT) / 2;
-      const wdy = (dy / TILE_HEIGHT - dx / TILE_WIDTH) / 2;
-      this.ctx.camera.pan(wdx, wdy);
+      if (!this.dragging) {
+        // Hand jitter under the click slop is still a click, not a pan.
+        const mx = p.x - this.dragLastX;
+        const my = p.y - this.dragLastY;
+        if (mx * mx + my * my <= DRAG_SLOP_SQ) return;
+        this.dragging = true;
+      }
+      this.ctx.camera.dragBy(p.x - this.dragLastX, p.y - this.dragLastY);
       this.dragLastX = p.x;
       this.dragLastY = p.y;
     };
@@ -81,11 +87,10 @@ export class InputSystem implements RendererSystem {
         this.dragging = false;
         return;
       }
+      // A click: click-to-inspect claims it when anything is under the cursor;
+      // a click off the map clears the selection.
       if (this.claimed(evt)) return;
-      if (!this.ctx) return;
-      const p = toCanvasPos(evt);
-      const { tx, ty } = this.ctx.camera.toWorld(p.x, p.y);
-      this.select(p, tx, ty);
+      if (this.ctx) this.ctx.selected = null;
     });
 
     this.canvas.addEventListener('wheel', (evt) => {
@@ -99,10 +104,8 @@ export class InputSystem implements RendererSystem {
       if (!this.ctx) return;
       if (this.claimed(evt as unknown as PointerEvent)) return;
       if (evt.key === 'f' || evt.key === 'F') {
+        // FollowSystem (follow.ts) recentres on the selected villager/animal.
         this.ctx.follow = !this.ctx.follow;
-        if (this.ctx.follow && this.ctx.selected) {
-          this.ctx.camera.focus(this.ctx.selected.tx, this.ctx.selected.ty);
-        }
         return;
       }
       if (evt.key === 's' || evt.key === 'S') {
@@ -124,12 +127,5 @@ export class InputSystem implements RendererSystem {
         if (evt.key === 'ArrowRight') this.ctx.camera.pan(step, 0);
       }
     });
-  }
-
-  private select(_p: { x: number; y: number }, tx: number, ty: number): void {
-    if (!this.ctx) return;
-    this.ctx.selected = { tx, ty };
-    this.ctx.follow = true;
-    this.ctx.camera.focus(tx, ty);
   }
 }

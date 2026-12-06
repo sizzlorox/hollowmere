@@ -287,7 +287,11 @@ describe('worker router: message dispatch', () => {
     const saved = (await handleMessage({ kind: 'save', id: 1 })) as { type: string; bytes: Uint8Array };
     expect(saved.type).toBe('saveResult');
     await handleMessage({ kind: 'tick' });
-    expect(await handleMessage({ kind: 'load', bytes: saved.bytes, id: 2 })).toEqual({ type: 'loadResult', id: 2 });
+    const loaded = await handleMessage({ kind: 'load', bytes: saved.bytes, id: 2 });
+    // The reply carries the loaded world's seed, clock and full render state
+    // so the renderer can swap the world in.
+    expect(loaded).toMatchObject({ type: 'loadResult', id: 2, seed: 9, tickCount: 1 });
+    expect((loaded.state as { trees: { full: boolean } }).trees.full).toBe(true);
     expect(state().tickCount).toBe(1);
   });
 
