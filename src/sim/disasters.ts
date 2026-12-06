@@ -201,6 +201,8 @@ export class Disasters {
   // burning tile -> burnDaysLeft remaining.
   private readonly burning = new Map<number, number>();
   private readonly burnt = new Set<number>();
+  /** Wind of the last advanced day; derived, not saved. */
+  private todayWind = { dx: 0, dy: 0 };
 
   // SIR disease compartments (fractional counts, clamped >= 0).
   private susceptible = 0;
@@ -266,6 +268,30 @@ export class Disasters {
   /** Whether `index` is currently burning. */
   isBurning(index: number): boolean {
     return this.burning.has(index);
+  }
+
+  /** Every burning tile with its configured grid (x, y), in ignition order.
+   *  Pure read. */
+  burningTiles(): Array<{ index: number; x: number; y: number; burnDaysLeft: number }> {
+    const out = [];
+    for (const [index, burnDaysLeft] of this.burning) {
+      const cfg = this.tiles.get(index);
+      const x = cfg?.x ?? index % this.width;
+      const y = cfg?.y ?? Math.floor(index / this.width);
+      out.push({ index, x, y, burnDaysLeft });
+    }
+    return out;
+  }
+
+  /** Today's wind (grid tiles, the vector fire spreads along): from the last
+   *  advanceDay; calm before the first day and after a restore. Pure read. */
+  get wind(): { dx: number; dy: number } {
+    return { dx: this.todayWind.dx, dy: this.todayWind.dy };
+  }
+
+  /** Grid width in tiles (tile index = y * width + x). */
+  get gridWidth(): number {
+    return this.width;
   }
 
   /** Whether `index` has burnt out and cannot readily re-ignite. */
@@ -362,6 +388,7 @@ export class Disasters {
   /** Advance the simulation by exactly one game day. Never skips a day. */
   advanceDay(inputs: AdvanceInputs): DisasterOutcome {
     const { tick, dayOfYear, season } = inputs;
+    this.todayWind = { dx: inputs.wind.dx, dy: inputs.wind.dy };
 
     const stamp = (type: DisasterType, index: number, severity: number, description: string): void => {
       const cfg = this.tiles.get(index);

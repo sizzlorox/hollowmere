@@ -1,0 +1,298 @@
+import * as PIXI from 'pixi.js';
+import type { RendererContext, RendererSystem } from '../Renderer.js';
+import type { DrawCommand } from '../frame.js';
+import type { ArtManifest } from '../art.js';
+import { placeholderSpecs, buildingFootprint } from '../atlas.js';
+import { HALF_TH, HALF_TW } from '../iso.js';
+import { BUILDING_ENTITY_ID_OFFSET } from '../sim-feed.js';
+import type { SimRenderState } from '../../worker/render-state.js';
+import type { RenderStateSource } from './lighting.js';
+
+/**
+ * Chimney smoke and fire, drawn over the world from the live sim state.
+ *
+ * - Smoke: every house whose hearth burns today (render-state `hearth`) puffs
+ *   smoke from its chimney: the manifest entry's `chimney` pixel when the
+ *   house is drawn with art that has one, else a point on the placeholder
+ *   roof. Puffs rise, drift with today's wind and fade; a cold hearth emits
+ *   nothing and its last puffs die away. The pool is capped and reused.
+ * - Fire: an animated flame cluster on every visible burning tile
+ *   (render-state `fires`, which also covers burning buildings' footprints).
+ *
+ * Emitters are recomputed from the frame's draw commands, so effects follow
+ * the camera exactly. Pure presentation: reads the latest state, mutates no
+ * sim state.
+ */
+
+/** Hard cap on live smoke puffs, whatever the town size. */
+export const MAX_SMOKE_PUFFS = 600;
+/** Puffs per second per chimney. */
+const PUFFS_PER_SECOND = 6;
+/** Seconds a puff lives. */
+const PUFF_LIFE_S = 3.2;
+/** Rise speed in screen px per second at zoom 1. */
+const RISE_PX_S = 14;
+/** Drift in screen px per second per unit of wind at zoom 1. */
+const WIND_PX_S = 12;
+
+/** A point in screen pixels where an effect starts, keyed by what emits it. */
+export interface Emitter {
+  key: string;
+  x: number;
+  y: number;
+}
+
+export interface SmokePuff {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** Seconds lived. */
+  age: number;
+  /** Radius in screen px at birth. */
+  size: number;
+}
+
+/** World-tile wind (dx, dy) as a screen-space direction (2:1 iso). */
+export function windToScreen(wind: { dx: number; dy: number }): { x: number; y: number } {
+  return { x: wind.dx - wind.dy, y: (wind.dx + wind.dy) / 2 };
+}
+
+const SPECS = new Map(placeholderSpecs().map((s) => [s.name, s] as const));
+
+/** Screen point of frame pixel (px, py) of the sprite `cmd` draws. */
+function framePoint(cmd: DrawCommand, px: number, py: number, zoom: number): { x: number; y: number } {
+  return { x: cmd.x + (px - cmd.anchor[0]) * zoom, y: cmd.y + (py - cmd.anchor[1]) * zoom };
+}
+
+/** Frame pixel of the chimney on a placeholder building: above the back
+ *  half of the footprint, a few pixels below the roof ridge. */
+function placeholderChimney(cmd: DrawCommand, typeId: string): [number, number] | null {
+  const spec = SPECS.get(cmd.placeholder);
+  if (!spec) return null;
+  const { w, h } = buildingFootprint(typeId);
+  // Footprint centre relative to the origin tile centre, in screen px.
+  const cx = spec.foot[0] + ((w - h) / 2) * HALF_TW;
+  return [Math.round(cx + HALF_TW * 0.35), Math.round(Math.min(spec.h - 1, 4 + (spec.wallHeight ?? 0) * 0.2))];
+}
+
+/** One chimney per visible building whose hearth burns today. */
+export function chimneyEmitters(
+  state: SimRenderState,
+  commands: ReadonlyArray<DrawCommand>,
+  zoom: number,
+  art: ArtManifest | null,
+): Emitter[] {
+  const lit = new Map<number, { id: number; typeId: string }>();
+  state.buildings.forEach((b, index) => {
+    if (b.hearth) lit.set(BUILDING_ENTITY_ID_OFFSET + index, { id: b.id, typeId: b.typeId });
+  });
+  if (lit.size === 0) return [];
+  const out: Emitter[] = [];
+  for (const cmd of commands) {
+    if (cmd.entityKind !== 'building' || cmd.id === undefined) continue;
+    const b = lit.get(cmd.id);
+    if (!b) continue;
+    const entry = cmd.texture !== cmd.placeholder ? art?.entry(cmd.texture) : null;
+    const px = entry?.chimney ?? placeholderChimney(cmd, b.typeId);
+    if (!px) continue;
+    const p = framePoint(cmd, px[0], px[1], zoom);
+    out.push({ key: `chimney:${b.id}`, x: p.x, y: p.y });
+  }
+  return out;
+}
+
+/** One flame per visible burning tile, on the tile centre. */
+export function fireEmitters(state: SimRenderState, commands: ReadonlyArray<DrawCommand>, zoom: number): Emitter[] {
+  if (state.fires.length === 0) return [];
+  const burning = new Set(state.fires.map((f) => `${f.x},${f.y}`));
+  const out: Emitter[] = [];
+  for (const cmd of commands) {
+    if (cmd.kind !== 'floor') continue;
+    const k = `${cmd.tx},${cmd.ty}`;
+    if (!burning.has(k)) continue;
+    out.push({ key: `fire:${k}`, x: cmd.x + HALF_TW * zoom, y: cmd.y + HALF_TH * zoom });
+  }
+  return out;
+}
+
+/** Small seeded PRNG (mulberry32): puff scatter is reproducible. */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Pooled chimney smoke. Headless: EffectsSystem draws it. */
+export class SmokeField {
+  private readonly pool: SmokePuff[] = [];
+  private live = 0;
+  private readonly random: () => number;
+  /** Fractional puffs owed per chimney key. */
+  private readonly owed = new Map<string, number>();
+
+  constructor(seed: number, private readonly zoom = 1) {
+    this.random = mulberry32(seed);
+  }
+
+  get active(): number {
+    return this.live;
+  }
+
+  /** Copies of the live puffs. */
+  puffs(): SmokePuff[] {
+    return this.pool.slice(0, this.live).map((p) => ({ ...p }));
+  }
+
+  forEachLive(fn: (p: SmokePuff, life01: number) => void): void {
+    for (let i = 0; i < this.live; i++) fn(this.pool[i], this.pool[i].age / PUFF_LIFE_S);
+  }
+
+  /** Advance by `dtMs`: age and move live puffs, retire dead ones, and emit
+   *  new puffs from each chimney in `emitters`. */
+  update(emitters: ReadonlyArray<Emitter>, wind: { dx: number; dy: number }, dtMs: number, zoom = this.zoom): void {
+    const dt = Number.isFinite(dtMs) && dtMs > 0 ? Math.min(dtMs, 100) / 1000 : 0;
+    for (let i = 0; i < this.live; ) {
+      const p = this.pool[i];
+      p.age += dt;
+      if (p.age >= PUFF_LIFE_S) {
+        // Swap-remove into the parked tail.
+        this.live -= 1;
+        this.pool[i] = this.pool[this.live];
+        this.pool[this.live] = p;
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      i++;
+    }
+    const w = windToScreen(wind);
+    const keys = new Set<string>();
+    for (const e of emitters) {
+      keys.add(e.key);
+      let owed = (this.owed.get(e.key) ?? this.random()) + PUFFS_PER_SECOND * dt;
+      while (owed >= 1 && this.live < MAX_SMOKE_PUFFS) {
+        owed -= 1;
+        this.spawn(e, w, zoom);
+      }
+      this.owed.set(e.key, Math.min(owed, 1));
+    }
+    for (const k of [...this.owed.keys()]) if (!keys.has(k)) this.owed.delete(k);
+  }
+
+  private spawn(e: Emitter, w: { x: number; y: number }, zoom: number): void {
+    if (this.pool.length <= this.live) this.pool.push({ x: 0, y: 0, vx: 0, vy: 0, age: 0, size: 1 });
+    const p = this.pool[this.live];
+    this.live += 1;
+    p.x = e.x + (this.random() - 0.5) * 2 * zoom;
+    p.y = e.y;
+    p.vx = (w.x * WIND_PX_S + (this.random() - 0.5) * 4) * zoom;
+    p.vy = (-RISE_PX_S + w.y * WIND_PX_S * 0.5 - this.random() * 4) * zoom;
+    p.age = 0;
+    p.size = (1.5 + this.random()) * zoom;
+  }
+}
+
+/** One flame tongue: a triangle `height` px tall, `width` px wide at its
+ *  base (x, y), in `colour`. */
+export interface Flame {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  colour: number;
+}
+
+const FLAME_COLOURS = [0xc8361e, 0xf07a1e, 0xffd04a];
+
+/** Deterministic hash of an emitter key, for per-tile flicker phase. */
+function phaseOf(key: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 1000) / 1000;
+}
+
+/** The flames of every fire emitter at `timeMs`: three tongues per tile
+ *  (outer red, middle orange, inner yellow) whose heights flicker. */
+export function flameShapes(emitters: ReadonlyArray<Emitter>, timeMs: number, zoom: number): Flame[] {
+  const out: Flame[] = [];
+  const t = timeMs / 1000;
+  for (const e of emitters) {
+    const phase = phaseOf(e.key) * Math.PI * 2;
+    for (let k = -1; k <= 1; k++) {
+      for (let layer = 0; layer < FLAME_COLOURS.length; layer++) {
+        const flicker = 0.75 + 0.25 * Math.sin(t * (9 + layer * 3 + k) + phase + k * 1.7);
+        const base = (14 - layer * 4 - Math.abs(k) * 3) * zoom;
+        out.push({
+          x: e.x + k * 7 * zoom,
+          y: e.y + (Math.abs(k) === 1 ? -zoom : 0),
+          width: (8 - layer * 2) * zoom,
+          height: Math.max(zoom, base * flicker),
+          colour: FLAME_COLOURS[layer],
+        });
+      }
+    }
+  }
+  return out;
+}
+
+const SMOKE_COLOUR = 0x9a9a9a;
+/** Above every entity (entity depth is far below this). */
+const EFFECTS_Z = Number.MAX_SAFE_INTEGER;
+
+/** Draws chimney smoke and fire inside the world container, above entities. */
+export class EffectsSystem implements RendererSystem {
+  readonly name = 'effects';
+  readonly smoke = new SmokeField(0x5a0e);
+  private graphics: PIXI.Graphics | null = null;
+  private timeMs = 0;
+  private chimneys = 0;
+  private flames = 0;
+
+  constructor(private readonly source: RenderStateSource) {}
+
+  onInit(ctx: RendererContext): void {
+    this.graphics = new PIXI.Graphics();
+    this.graphics.eventMode = 'none';
+    this.graphics.zIndex = EFFECTS_Z;
+    ctx.worldContainer.addChild(this.graphics);
+  }
+
+  onFrame(ctx: RendererContext, commands: DrawCommand[]): void {
+    const g = this.graphics;
+    const s = this.source.latest;
+    if (!g || !s) return;
+    const dt = ctx.app.ticker.deltaMS;
+    this.timeMs += dt;
+    const zoom = ctx.camera.state.zoom;
+    const chimneys = chimneyEmitters(s, commands, zoom, ctx.artReady ? ctx.art : null);
+    const fires = fireEmitters(s, commands, zoom);
+    this.chimneys = chimneys.length;
+    this.flames = fires.length;
+    this.smoke.update(chimneys, s.wind, dt, zoom);
+    g.clear();
+    for (const f of flameShapes(fires, this.timeMs, zoom)) {
+      g.poly([f.x - f.width / 2, f.y, f.x + f.width / 2, f.y, f.x, f.y - f.height]);
+      g.fill({ color: f.colour, alpha: 0.9 });
+    }
+    this.smoke.forEachLive((p, life) => {
+      g.circle(p.x, p.y, p.size * (1 + life * 1.5));
+      g.fill({ color: SMOKE_COLOUR, alpha: 0.55 * (1 - life) });
+    });
+  }
+
+  onOverlay(): string[] {
+    if (!this.source.latest) return [];
+    return [`effects: ${this.chimneys} chimneys smoking (${this.smoke.active} puffs), ${this.flames} tiles burning`];
+  }
+
+  onDestroy(): void {
+    this.graphics?.destroy();
+    this.graphics = null;
+  }
+}

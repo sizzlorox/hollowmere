@@ -212,6 +212,10 @@ export class EconomySystem {
   private readonly exercisedChains = new Set<string>();
   /** Detailed events this run, for the chronicle / audit. */
   private readonly events: string[] = [];
+  /** Kilograms of firewood the town's hearths burned on the current day (set
+   *  at each day boundary). Derived, not saved: a restore resets it to 0 until
+   *  the next day boundary. Read-only for the sim: changes no balance. */
+  private firewoodBurnedTodayKg = 0;
 
   constructor(seed: number, startingStocks: ReadonlyMap<string, number> = new Map()) {
     // Derive the economy stream from the master seed so the whole run is
@@ -334,6 +338,7 @@ export class EconomySystem {
       foodConsumedCalories = dayResult.foodConsumedCalories;
       unfedPeople = dayResult.unfedPeople;
       firewoodConsumedKg = dayResult.firewoodConsumedKg;
+      this.firewoodBurnedTodayKg = firewoodConsumedKg;
       events.push(...dayResult.events);
     }
 
@@ -738,6 +743,17 @@ export class EconomySystem {
     }
   }
 
+  /** Kilograms of firewood burned in the town's hearths today (0 outside the
+   *  heating season or when the stock ran dry). Pure read. */
+  getFirewoodBurnedTodayKg(): number {
+    return this.firewoodBurnedTodayKg;
+  }
+
+  /** Every field, in creation order: crop (null = fallow), growth 0..1,
+   *  fertility. Copies; pure read. */
+  getFields(): ReadonlyArray<Readonly<FieldState>> {
+    return this.fields.map((f) => ({ ...f }));
+  }
 
   /** Create a field (council build-field / assign-farming). */
   addField(crop: string | null = 'grain'): void {
@@ -1037,6 +1053,7 @@ export class EconomySystem {
     for (const [id, p] of recipeProgress) this.recipeProgress.set(id, p);
     this.fields.length = 0;
     for (const f of fields) this.fields.push(f);
+    this.firewoodBurnedTodayKg = 0;
     this.pastures.length = 0;
     for (const p of pastures) this.pastures.push(p);
     this.forestLogsKg = forestLogsKg;

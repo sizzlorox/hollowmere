@@ -5,6 +5,7 @@ import { registry } from './registry.js';
 import { SimFeed } from './sim-feed.js';
 import { LightingSystem } from './systems/lighting.js';
 import { WeatherSystem } from './systems/weather.js';
+import { EffectsSystem } from './systems/effects.js';
 import { ClickToInspectSystem } from './inspect.js';
 import { FollowSystem } from './follow.js';
 import { createSimClient } from './sim-client.js';
@@ -67,6 +68,8 @@ registry.registerSystem(feed);
 // Lighting and weather read the feed's latest state (time of day, climate).
 registry.registerSystem(new LightingSystem(feed));
 registry.registerSystem(new WeatherSystem(feed));
+// Chimney smoke and fire read the same state (hearths, fires, wind).
+registry.registerSystem(new EffectsSystem(feed));
 
 /** Wire the renderer, the worker-backed SimBindings and the Observer UI
  *  together. index.html calls this; it reads the index.html registry, so any
