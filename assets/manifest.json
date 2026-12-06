@@ -3,7 +3,36 @@
   "style": {
     "view": "high top-down",
     "tileSize": [64, 32],
-    "anchor": "foot"
+    "anchor": "foot",
+    "palette": "assets/style/palette.json",
+    "reference": {
+      "file": "assets/style/reference.png",
+      "width": 128,
+      "height": 128,
+      "pixellab": {
+        "tool": "create_image_pro_flash",
+        "id": "b7ed391c-7b80-4744-8659-7a9ddbbd5538",
+        "imageId": "85da2163-9ae0-5641-89fc-cb3dd9d93209",
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-06",
+        "params": {
+          "description": "Pixel art game scene, high top-down view (about 35 degrees, looking down), a small medieval frontier settlement clearing: one rough timber log hut with a steep thatched roof and a stone chimney, one tall dark pine tree beside it, short muted green grass covering the ground, and a worn dirt path winding past the hut door. Earthy, muted, cold northern frontier mood, soft daylight from top-left, readable chunky shapes, clean dark outlines, no text, no UI, no characters.",
+          "width": 128,
+          "height": 128,
+          "no_background": false,
+          "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": [
+            "#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc",
+            "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c",
+            "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e",
+            "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6",
+            "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8",
+            "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"
+          ]
+        }
+      }
+    }
   },
   "seasons": ["Spring", "Summer", "Autumn", "Winter"],
   "assets": {}

@@ -9,41 +9,9 @@
  * because the validator rejects everything.
  */
 import { describe, it, expect, afterEach } from 'vitest';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { crc32, deflateSync } from 'node:zlib';
-
-const REPO = resolve(__dirname, '..');
-const SCRIPT = join(REPO, 'scripts', 'validate-manifest.js');
-const REAL_ID = '3f2a9c4e-1b7d-4e8a-9c21-5d6e7f809a1b';
-
-type Json = Record<string, unknown>;
-
-/** Minimal valid RGBA PNG of the given size (transparent pixels). */
-function png(width: number, height: number): Buffer {
-  const chunk = (type: string, data: Buffer): Buffer => {
-    const len = Buffer.alloc(4);
-    len.writeUInt32BE(data.length);
-    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-    const crc = Buffer.alloc(4);
-    crc.writeUInt32BE(crc32(body) >>> 0);
-    return Buffer.concat([len, body, crc]);
-  };
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0);
-  ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // RGBA
-  const raw = Buffer.alloc((width * 4 + 1) * height); // filter byte 0 per row
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', ihdr),
-    chunk('IDAT', deflateSync(raw)),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
-}
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { REPO, REAL_ID, baseManifest, cleanupFixtures, fixture, png, validate, type Json } from './art/manifest-fixture';
 
 function tileEntry(): Json {
   return {
@@ -71,37 +39,7 @@ function walkEntry(): Json {
   };
 }
 
-function baseManifest(assets: Record<string, Json>): Json {
-  return {
-    version: 1,
-    style: { view: 'high top-down', tileSize: [64, 32], anchor: 'foot' },
-    seasons: ['Spring', 'Summer', 'Autumn', 'Winter'],
-    assets,
-  };
-}
-
-const roots: string[] = [];
-afterEach(() => {
-  while (roots.length) rmSync(roots.pop()!, { recursive: true, force: true });
-});
-
-/** Write a fixture root: the manifest plus files (path -> bytes). */
-function fixture(manifest: Json, files: Record<string, Buffer>): string {
-  const root = mkdtempSync(join(tmpdir(), 'manifest-validate-'));
-  roots.push(root);
-  mkdirSync(join(root, 'assets'), { recursive: true });
-  writeFileSync(join(root, 'assets', 'manifest.json'), JSON.stringify(manifest, null, 2));
-  for (const [rel, bytes] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, rel)), { recursive: true });
-    writeFileSync(join(root, rel), bytes);
-  }
-  return root;
-}
-
-function validate(root: string): { status: number | null; out: string } {
-  const r = spawnSync(process.execPath, [SCRIPT, '--root', root], { encoding: 'utf8' });
-  return { status: r.status, out: `${r.stdout}${r.stderr}` };
-}
+afterEach(cleanupFixtures);
 
 const goodFiles = (): Record<string, Buffer> => ({
   'assets/terrain/grass_Summer.png': png(64, 32),
@@ -115,7 +53,7 @@ function withEntry(mutate: (e: Json) => void, key = 'terrain/grass/Summer'): str
 }
 
 describe('validate-manifest', () => {
-  it('passes the checked-in empty manifest', () => {
+  it('passes the checked-in manifest (style lock, no assets yet)', () => {
     const r = validate(REPO);
     expect(r.out).toContain('manifest OK');
     expect(r.status).toBe(0);

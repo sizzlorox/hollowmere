@@ -1,0 +1,20 @@
+{
+  "name": "Hollowmere Frontier",
+  "description": "The one locked palette for every Hollowmere sprite: 32 earthy, muted colours. Pass `colors` as `palette` (and `name` as `palette_name`) to every PixelLab call that supports it.",
+  "colors": [
+    "#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc",
+    "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c",
+    "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e",
+    "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6",
+    "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8",
+    "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"
+  ],
+  "groups": {
+    "umber ramp (outline, shadow, cloth, thatch, bone)": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc"],
+    "foliage (pine, grass, crops)": ["#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c"],
+    "earth and timber (soil, dirt road, logs, planks)": ["#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e"],
+    "stone (rock, quarry, walls)": ["#3a3f44", "#5a6066", "#7e8486", "#a4a8a6"],
+    "water and winter sky": ["#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8"],
+    "accents (barn red, autumn and fire, straw and ochre, snow)": ["#7d2f26", "#a3562a", "#b8862f", "#e6eae6"]
+  }
+}

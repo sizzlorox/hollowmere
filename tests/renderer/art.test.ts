@@ -15,6 +15,13 @@ const baseStyle: Manifest['style'] = {
   view: 'high top-down',
   tileSize: [64, 32],
   anchor: 'foot',
+  palette: 'assets/style/palette.json',
+  reference: {
+    file: 'assets/style/reference.png',
+    width: 128,
+    height: 128,
+    pixellab: { tool: 'create_image_pro_flash', id: '00000000-0000-4000-8000-000000000000', params: {} },
+  },
 };
 
 const src = (id: string): AssetEntry['pixellab'] => ({ tool: 'create_character', id, params: {} });
