@@ -18,6 +18,8 @@ import { Settlement } from './settlement.js';
 import type { DeathCause } from './needs.js';
 import type { DisasterType } from './disasters.js';
 import { Council } from './council.js';
+import { generateWorld } from './worldgen.js';
+import { buildSiteContext } from './site-context.js';
 import {
   auditReasons,
   acceptanceLines,
@@ -108,7 +110,9 @@ const tally = <K extends string>(keys: readonly K[]): Record<K, number> =>
 
 /** Run one seed's settlement (with its council) for `years` years. */
 export function runSeed(seed: number, years: number): PerSeedResult {
-  const settlement = new Settlement(seed);
+  // The same generated world the worker builds, so the council can place buildings.
+  const world = generateWorld(seed);
+  const settlement = new Settlement(seed, world);
   const council = new Council(seed);
   const initialPopulation = settlement.getPopulation();
   const initialFood = settlement.getFood();
@@ -130,7 +134,7 @@ export function runSeed(seed: number, years: number): PerSeedResult {
       const knowledge = settlement.getBoardKnowledge();
       const forecasts = council.assess(knowledge);
       const problems = council.prioritise(forecasts, knowledge);
-      const decisions = council.act(tickCount, knowledge, problems, null);
+      const decisions = council.act(tickCount, knowledge, problems, buildSiteContext(settlement, world));
       councilDecisions += decisions.length;
       for (const decision of decisions) {
         if (decision.type === 'project' && decision.projectId) {

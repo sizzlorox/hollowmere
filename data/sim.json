@@ -121,7 +121,7 @@
   "villager": {
     "weightLimitKg": 15,
     "startingAgeMinYears": 18,
-    "startingAgeMaxYears": 70
+    "startingAgeMaxYears": 40
   },
   "skills": {
     "xpPerPracticeTick": 0.01,

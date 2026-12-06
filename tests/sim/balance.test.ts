@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { runBalance, runBalanceParallel, type BalanceReport } from '../../src/sim/balance.js';
 import type { DeathCause } from '../../src/sim/needs.js';
 import { DEATH_IN_FIRST_YEAR_SEED } from './balance-seeds.js';
+import simData from '../../data/sim.json';
 
 // Cost model: one seed-year is ~15 s of headless sim (TICKS_PER_YEAR ticks plus the
 // monthly council), measured in docs/devlog/04-test-budget.md. This file budgets
@@ -92,6 +93,16 @@ describe('balance harness (M2)', () => {
     );
     // Every council decision carries a reason.
     expect(report.totalDecisionsWithReason).toBe(report.totalCouncilDecisions);
+  });
+
+  it('builds the houses the council orders, so housing can grow past the starting camp', () => {
+    // The council needs a site context to place a house; without one its build-house
+    // orders carry no site and the settlement never gains a house (M3 growth stalls).
+    const startingHouses = simData.settlement.startingHouses;
+    for (const entry of fiveSeeds.perSeed) {
+      expect(entry.houses).toBeGreaterThanOrEqual(startingHouses);
+    }
+    expect(fiveSeeds.perSeed.some((e) => e.houses > startingHouses)).toBe(true);
   });
 
   it('gives the same report when seeds run in parallel on worker threads', async () => {
