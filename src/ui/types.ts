@@ -65,6 +65,12 @@ export interface SimBindings {
   triggerDisaster: (type: DisasterType) => DisasterEvent;
   save: () => Promise<Uint8Array>;
   load: (bytes: Uint8Array | ArrayBuffer) => Promise<void>;
+  /** Set the worker clock's speed (0 pauses). Optional: headless bindings
+   *  (tests, CLI) have no clock and are stepped by hand. */
+  setSpeed?: (speed: Speed) => void;
+  /** Seed of the world currently running. Optional; the seed field falls back
+   *  to DEFAULT_SEED without it. */
+  seed?: () => number;
   /** One villager's full agent state (needs, plan, memories, relationships…),
    *  by genealogy id. Worker-backed bindings answer from a cache filled on
    *  demand, so the first call for an id may return undefined. Optional:
