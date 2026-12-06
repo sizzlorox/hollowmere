@@ -56,6 +56,7 @@
     "verifiers": 1,
     "maxIterations": 5,
     "workers": 2,
+    "agentTimeoutMinutes": 90,
     "hillClimb": 0,
     "hillClimbVisual": 2,
     "roles": {
