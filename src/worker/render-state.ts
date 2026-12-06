@@ -1,3 +1,5 @@
+import type { ClimateSnapshot } from '../sim/climate.js';
+import { TICKS_PER_DAY } from '../sim/config.js';
 import type { Ecology } from '../sim/ecology.js';
 import type { World } from '../sim/worldgen.js';
 import { ww } from './state.js';
@@ -58,17 +60,50 @@ export interface RenderTrees {
   tiles: RenderTree[];
 }
 
+/** Today's sky and weather from the climate system, for lighting and
+ *  weather particles. Sunrise and sunset are game minutes of the day
+ *  (0..1440), symmetric about noon, from the season-varying day length. */
+export interface RenderClimate {
+  sunrise: number;
+  sunset: number;
+  /** Degrees C. */
+  temperature: number;
+  /** Mm today; 0 when dry. */
+  precipitation: number;
+  /** Snow on the ground, 0..unbounded. */
+  snowCover: number;
+}
+
+/** Sky before the climate exists (no world yet): an equinox day, mild, dry. */
+const DEFAULT_CLIMATE: RenderClimate = { sunrise: 360, sunset: 1080, temperature: 10, precipitation: 0, snowCover: 0 };
+
+/** The render view of a climate snapshot (or the default when there is none). */
+export function renderClimate(snap: ClimateSnapshot | null): RenderClimate {
+  if (!snap) return { ...DEFAULT_CLIMATE };
+  const sunrise = Math.round((TICKS_PER_DAY - snap.daylightTicks) / 2);
+  return {
+    sunrise,
+    sunset: TICKS_PER_DAY - sunrise,
+    temperature: snap.temperature,
+    precipitation: snap.precipitation,
+    snowCover: snap.snowCover,
+  };
+}
+
 /** Renderable snapshot of the live sim: the single source of truth for every
- *  entity the renderer draws (villagers, animals, buildings, trees). */
+ *  entity the renderer draws (villagers, animals, buildings, trees), plus the
+ *  time of day and today's climate for lighting and weather. */
 export interface SimRenderState {
   tickCount: number;
   season: number;
   year: number;
   month: number;
   dayOfMonth: number;
+  /** Game minute of the day, 0..TICKS_PER_DAY-1. */
   timeOfDay: number;
   population: number;
   food: number;
+  climate: RenderClimate;
   villagers: RenderVillager[];
   buildings: RenderBuilding[];
   animals: RenderAnimal[];
@@ -112,7 +147,7 @@ export function directionOf(dx: number, dy: number, fallback: number): number {
 function emptyState(): SimRenderState {
   return {
     tickCount: 0, season: 0, year: 0, month: 0, dayOfMonth: 0, timeOfDay: 0, population: 0, food: 0,
-    villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
+    climate: renderClimate(null), villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
   };
 }
 
@@ -196,6 +231,7 @@ function build(trees: RenderTrees): SimRenderState {
     timeOfDay: state.timeOfDay,
     population: state.population,
     food: state.food,
+    climate: renderClimate(ww.climate?.snapshot() ?? null),
     villagers,
     buildings,
     animals,

@@ -68,6 +68,8 @@ export class SimFeed implements RendererSystem {
   private treeList: RenderTree[] = [];
   private entities: PlaceEntity[] | null = null;
   private entitiesSeason = '';
+  /** Sim season last pushed to the renderer's seasonal palette. */
+  private appliedSeason = -1;
 
   accept(s: SimRenderState): void {
     this.state = s;
@@ -82,7 +84,14 @@ export class SimFeed implements RendererSystem {
 
   onFrame(ctx: RendererContext, _commands: DrawCommand[]): void {
     if (!this.state) return;
-    const season = SEASONS[this.state.season % SEASONS.length];
+    const seasonIndex = this.state.season % SEASONS.length;
+    // Seasonal palette (tile tint) follows the sim, but only on a change, so
+    // the debug season key still works until the next season begins.
+    if (seasonIndex !== this.appliedSeason) {
+      ctx.seasonIndex = seasonIndex;
+      this.appliedSeason = seasonIndex;
+    }
+    const season = SEASONS[seasonIndex];
     if (!this.entities || this.entitiesSeason !== season) {
       this.entities = buildEntities(this.state, season, this.treeList);
       this.entitiesSeason = season;
