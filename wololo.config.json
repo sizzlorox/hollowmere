@@ -56,10 +56,6 @@
     "verifiers": 1,
     "maxIterations": 5,
     "workers": 2,
-    "budget": {
-      "tokens": 3000000,
-      "hours": 5
-    },
     "hillClimb": 0,
     "hillClimbVisual": 2,
     "roles": {
