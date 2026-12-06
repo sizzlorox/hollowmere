@@ -8,8 +8,8 @@ outcome is scripted and no number is hard-coded in the sim.
 |---|---|---|
 | M0 | identical state hash after 10,000 ticks in the browser worker and in Node | **PASS** |
 | M1 | 20 years, no settlers: plausible forest and animal population cycles | **PASS** (after tuning) |
-| M2 | 8 settlers with the camp survive the first winter in >= 70% of 50 seeds | M2_RESULT |
-| M3 | >= 60% of 50 seeds reach 40+ people within 15 years; every council decision has a logged reason | M3_RESULT |
+| M2 | 8 settlers with the camp survive the first winter in >= 70% of 50 seeds | **PASS** (100.0% of 50, after fix) |
+| M3 | >= 60% of 50 seeds reach 40+ people within 15 years; every council decision has a logged reason | **PASS** (98.0% reach 40; 3086/3086 reasons, after fix) |
 
 ## M0: determinism
 
