@@ -3,35 +3,32 @@
  *
  * ObserverUI is a registry: UI behaviour is implemented as `ObserverSystem`
  * objects that register themselves into the module-level `registry`. The
- * built-in behaviour (inspector, chronicle, overlays, controls) is implemented
- * by built-in systems registered into `registry`. Future steps — the chronicle
- * of council decisions with reasons, overlays/follow-camera/speed controls,
- * and new-world/save/load/debug-disaster — register their own systems into
- * `registry` without editing this file.
+ * built-in panels live in their own modules and are registered below:
+ *   inspector.ts  detail builders + inspector panel
+ *   chronicle.ts  chronicle entries, filters, click-to-jump
+ *   controls.ts   overlay toggles, speed/world controls, debug disaster menu
+ * Future steps register their own systems into `registry` without editing
+ * this file.
  *
  * ObserverUI owns the mutable UI state (selection, speed, overlays, chronicle
  * filter, focus) and the worker bindings. Construct it with the worker
  * functions (or a test double) and call its methods. Pure TypeScript, no DOM
- * until mount(). The debug menu (debugTriggerFire) is the only sanctioned
+ * until mount(). The debug menu (debugTriggerDisaster) is the only sanctioned
  * god-power surface; everything else is read-only.
  */
 
-import { Camera } from '../renderer/camera.js';
+import type { Camera } from '../renderer/camera.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import type { DisasterEvent } from '../worker/index.js';
 import type { DisasterType } from '../sim/disasters.js';
 import type {
-  AnimalDetail,
-  BuildingDetail,
+  ChronicleFilter,
   ChronicleViewEntry,
   InspectorResult,
   OverlayId,
   Selection,
   SimBindings,
   Speed,
-  TileDetail,
-  TreeDetail,
-  VillagerDetail,
 } from './types.js';
 import {
   DEFAULT_SEED,
@@ -40,437 +37,37 @@ import {
   SPEEDS,
   TICKS_PER_YEAR,
   inspectorRegistry,
-  SELECTION_ANIMAL,
   SELECTION_BUILDING,
-  SELECTION_TILE,
-  SELECTION_TREE,
   SELECTION_VILLAGER,
 } from './types.js';
+import { InspectorSystem, inspectorHtml } from './inspector.js';
+import { CHRONICLE_FILTERS, ChronicleSystem, buildChronicleEntries } from './chronicle.js';
+import { ControlsSystem, OverlaySystem } from './controls.js';
+import { registry, type ObserverContext, type ObserverSystem, type RegionId } from './observer-context.js';
 
-/** Shell regions rendered into the index.html containers. */
-export type RegionId =
-  | 'inspector'
-  | 'chronicle'
-  | 'overlays'
-  | 'controls'
-  | 'statistics';
+export { registry };
+export type { ObserverContext, ObserverRegistry, ObserverSystem, RegionId } from './observer-context.js';
 
-// ============================================================================
-// Observer registry
-// ============================================================================
-
-/**
- * Live UI state handed to every system hook, plus the bound mutation API so a
- * system can drive the observer (e.g. wire a button to toggleOverlay or
- * setSpeed). State fields are read-only references; systems mutate state
- * through the bound methods, which also re-render.
- */
-export interface ObserverContext {
-  readonly sim: SimBindings;
-  readonly camera: Camera | null;
-  readonly selection: Selection;
-  readonly speed: Speed;
-  readonly focusTick: number | null;
-  readonly chronicleFilter: 'all' | 'council' | 'disaster';
-  readonly overlays: Map<OverlayId, boolean>;
-  readonly root: HTMLElement | null;
-  readonly regions: Map<RegionId, HTMLElement>;
-  renderRegion(id: RegionId, html: string): void;
-  renderAll(): void;
-  selectVillager(id: number): void;
-  selectTile(x: number, y: number): void;
-  selectNone(): void;
-  selectAnimal(id: number): void;
-  selectBuilding(id: number): void;
-  selectTree(x: number, y: number): void;
-  setSpeed(level: Speed): void;
-  setChronicleFilter(filter: 'all' | 'council' | 'disaster'): void;
-  toggleOverlay(id: OverlayId): void;
-  jumpTo(tick: number): void;
-  step(steps?: number): void;
-  newWorld(seed?: number): void;
-  follow(tx: number, ty: number): void;
-  chronicleEntries(): ChronicleViewEntry[];
-  inspector(): InspectorResult;
-  villagers(): ReadonlyArray<VillagerRecord>;
-  tickCount(): number;
-  getSpeed(): Speed;
-  getChronicleFilter(): 'all' | 'council' | 'disaster';
-  overlayActive(id: OverlayId): boolean;
-  allOverlayIds(): readonly OverlayId[];
-  getFocusTick(): number | null;
-  cameraState(): { x: number; y: number; zoom: number } | null;
-  debugTriggerDisaster(type: DisasterType): DisasterEvent;
-  saveWorld(): Promise<Uint8Array>;
-  loadWorld(bytes: Uint8Array | ArrayBuffer): Promise<void>;
-}
-
-/** A UI system that plugs into the Observer. */
-export interface ObserverSystem {
-  readonly name: string;
-  onMount?(ctx: ObserverContext): void;
-  onUnmount?(ctx: ObserverContext): void;
-  render?(ctx: ObserverContext): void;
-}
-
-export interface ObserverRegistry {
-  readonly systems: ObserverSystem[];
-  registerSystem(system: ObserverSystem): void;
-}
-
-/**
- * Module-level registry. Modules add their systems here at module scope;
- * ObserverUI copies every registered system into itself at construction, so
- * adding a new piece never requires editing this file.
- */
-export const registry: ObserverRegistry = {
-  systems: [],
-  registerSystem(system: ObserverSystem): void {
-    if (
-      system === null ||
-      system === undefined ||
-      typeof system !== 'object'
-    ) {
-      throw new Error(
-        'observer: cannot register a null, undefined, or non-object system',
-      );
-    }
-    this.systems.push(system);
-  },
-};
-
-// ============================================================================
-// Rendering helpers (shared by built-in systems)
-// ============================================================================
-
-function escapeHtml(text: string): string {
-  return text.replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!),
-  );
-}
-
-function renderInspectorDetail(ctx: ObserverContext): void {
-  if (typeof document === 'undefined') return;
-  const detail = document.getElementById('observer-inspector-detail');
-  if (!detail) return;
-  const result = inspectorRegistry.buildDetail(ctx);
-  if (result.kind === SELECTION_VILLAGER) {
-    const v = result.detail as VillagerDetail | null;
-    if (v) {
-      detail.innerHTML = [
-        `<h3>${escapeHtml(v.name)}</h3>`,
-        `<p><b>Age:</b> ${v.ageYears} years (${v.ageDays} days)${v.dead ? ' — deceased' : ''}</p>`,
-        `<p><b>Mother:</b> ${v.familyTree.mother?.name ?? '—'}</p>`,
-        `<p><b>Father:</b> ${v.familyTree.father?.name ?? '—'}</p>`,
-        `<p><b>Spouse:</b> ${v.familyTree.spouse?.name ?? '—'}</p>`,
-        `<p><b>Children:</b> ${v.familyTree.children.map((c) => escapeHtml(c.name)).join(', ') || '—'}</p>`,
-        `<p><b>Life:</b> ${v.lifeHistory.map((e) => `${e.tick}: ${e.event}`).join('; ') || '—'}</p>`,
-      ].join('');
-      return;
-    }
-  }
-  if (result.kind === SELECTION_TILE) {
-    const t = result.detail as TileDetail | null;
-    if (t) {
-      detail.innerHTML = `<p><b>Tile (${t.x}, ${t.y})</b> — ${t.terrain}, fertility ${t.fertility}, moisture ${t.moisture}</p>`;
-      return;
-    }
-  }
-  if (result.kind === SELECTION_ANIMAL) {
-    const a = result.detail as AnimalDetail | null;
-    if (a) {
-      detail.innerHTML = `<p><b>Animal (${a.species})</b> — count ${a.count}</p>`;
-      return;
-    }
-  }
-  if (result.kind === SELECTION_BUILDING) {
-    const b = result.detail as BuildingDetail | null;
-    if (b) {
-      detail.innerHTML = [
-        `<p><b>Building (${b.typeId})</b></p>`,
-        `<p><b>Position:</b> (${b.x}, ${b.y})</p>`,
-      ].join('');
-      return;
-    }
-  }
-  if (result.kind === SELECTION_TREE) {
-    const t = result.detail as TreeDetail | null;
-    if (t) {
-      detail.innerHTML = `<p><b>Tree</b> — ${t.stageName} (stage ${t.stage}) at (${t.x}, ${t.y})</p>`;
-      return;
-    }
-  }
-  detail.innerHTML = '<p>Select a villager, animal, building, tree or tile to inspect.</p>';
-}
-
-/** Merged council decisions + debug disaster events, newest last, filtered. */
-function buildChronicleEntries(
-  sim: SimBindings,
-  filter: 'all' | 'council' | 'disaster',
-): ChronicleViewEntry[] {
-  const council = sim.chronicle().map((e) => ({
-    tick: e.tick,
-    year: e.year,
-    month: e.month,
-    decision: e.decision,
-    type: e.type,
-    reasons: [...e.reasons],
-    source: 'council' as const,
-  }));
-  const disasters = sim.disasterEvents().map((e) => ({
-    tick: e.tick,
-    year: Math.floor(e.tick / TICKS_PER_YEAR),
-    month: 0,
-    decision: e.description,
-    type: 'disaster' as const,
-    reasons: [],
-    source: 'disaster' as const,
-  }));
-  let all = [...council, ...disasters].sort((a, b) => b.tick - a.tick);
-  if (filter === 'council') {
-    all = all.filter((e) => e.source === 'council');
-  } else if (filter === 'disaster') {
-    all = all.filter((e) => e.source === 'disaster');
-  }
-  return all;
-}
-
-function renderChronicleEntry(e: ChronicleViewEntry): string {
-  const reasons = e.reasons
-    .map((r) => `<div class="chronicle-reason">${escapeHtml(r)}</div>`)
-    .join('');
-  return [
-    '<div class="chronicle-entry">',
-    `<div class="chronicle-decision">${escapeHtml(e.decision)}</div>`,
-    reasons,
-    '</div>',
-  ].join('');
-}
-
-function renderChronicleList(ctx: ObserverContext): string {
-  const entries = buildChronicleEntries(ctx.sim, ctx.chronicleFilter);
-  if (entries.length === 0) {
-    return '<p>No events yet.</p>';
-  }
-  return entries.map((e) => renderChronicleEntry(e)).join('');
-}
-
-function renderChronicleShell(ctx: ObserverContext): string {
-  return [
-    '<div class="observer-panel">',
-    '<h2>Chronicle</h2>',
-    '<div class="observer-section" id="observer-chronicle-list">',
-    renderChronicleList(ctx),
-    '</div>',
-    '</div>',
-  ].join('');
-}
-
-function renderInspectorShell(): string {
-  return [
-    '<div class="observer-panel">',
-    '<h2>Inspector</h2>',
-    '<div class="observer-section" id="observer-inspector-detail">',
-    '<p>Select a villager or tile to inspect.</p>',
-    '</div>',
-    '</div>',
-  ].join('');
-}
-
-function renderOverlaysShell(ctx: ObserverContext): string {
-  const buttons = OVERLAY_IDS.map(
-    (id) => `<button type="button" data-overlay="${id}" aria-pressed="${ctx.overlayActive(id)}">${id}</button>`,
-  ).join('');
-  return [
-    '<div class="observer-panel">',
-    '<h2>Overlays</h2>',
-    '<div class="observer-section" id="observer-overlay-list">',
-    buttons,
-    '</div>',
-    '</div>',
-  ].join('');
-}
-
-/** Every disaster type the debug menu can trigger, in menu order. */
-const DISASTER_TYPES: readonly DisasterType[] = [
-  'fire',
-  'disease',
-  'famine',
-  'cold',
-  'storm',
-  'flood',
-  'wolf',
-  'blight',
-  'livestock',
-  'accident',
-];
-function renderControlsShell(ctx: ObserverContext): string {
-  const speeds = SPEEDS.map(
-    (s) => `<button type="button" data-speed="${s}" aria-pressed="${ctx.getSpeed() === s}">${s}×</button>`,
-  ).join('');
-  const types = DISASTER_TYPES.map(
-    (t) => `<option value="${t}">${t}</option>`,
-  ).join('');
-  return [
-    '<div class="observer-panel">',
-    '<h2>Controls</h2>',
-    '<div class="observer-section" id="observer-speed-list">',
-    speeds,
-    '</div>',
-    '<div class="observer-section" id="observer-action-buttons">',
-    '<button type="button" data-action="new-world">New world</button>',
-    '<button type="button" data-action="save">Save</button>',
-    '<input type="file" id="observer-load-file" accept=".save" style="display:none" />',
-    '<button type="button" data-action="load">Load</button>',
-    '<select id="observer-disaster-type">',
-    types,
-    '</select>',
-    '<button type="button" data-action="disaster">Trigger disaster (debug)</button>',
-    '</div>',
-    '</div>',
-  ].join('');
-}
-/** Delegate overlay-button clicks so toggling survives innerHTML re-renders.
- *  A no-op in environments (e.g. the vitest DOM shim) without a real
- *  addEventListener. */
-function wireOverlayClicks(ctx: ObserverContext): void {
-  if (typeof document === 'undefined') return;
-  const container = document.getElementById('overlays');
-  if (!container || typeof container.addEventListener !== 'function') return;
-  container.addEventListener('click', (evt: MouseEvent): void => {
-    const btn = (evt.target as Element).closest('button[data-overlay]');
-    if (!btn) return;
-    const id = btn.getAttribute('data-overlay') as OverlayId;
-    if (!OVERLAY_IDS.includes(id)) return;
-    ctx.toggleOverlay(id);
-    ctx.renderRegion('overlays', renderOverlaysShell(ctx));
-  });
-}
-
-/** Delegate speed-button clicks so changing speed survives innerHTML
- *  re-renders. A no-op in environments without a real
- *  addEventListener. */
-function wireControlClicks(ctx: ObserverContext): void {
-  if (typeof document === 'undefined') return;
-  const container = document.getElementById('controls');
-  if (!container || typeof container.addEventListener !== 'function') return;
-  container.addEventListener('click', async (evt: MouseEvent): Promise<void> => {
-    const btn = (evt.target as Element).closest(
-      'button[data-speed], button[data-action]',
-    );
-    if (!btn) return;
-    const speed = btn.getAttribute('data-speed');
-    if (speed !== null) {
-      const level = speed as unknown as Speed;
-      if (!SPEEDS.includes(level)) return;
-      ctx.setSpeed(level);
-      ctx.renderRegion('controls', renderControlsShell(ctx));
-      return;
-    }
-    const action = btn.getAttribute('data-action');
-    if (action === 'new-world') {
-      ctx.newWorld();
-      ctx.renderRegion('controls', renderControlsShell(ctx));
-      return;
-    }
-    if (action === 'save') {
-      await ctx.saveWorld();
-      ctx.renderRegion('controls', renderControlsShell(ctx));
-      return;
-    }
-    if (action === 'load') {
-      const input = document.getElementById(
-        'observer-load-file',
-      ) as HTMLInputElement | null;
-      const file = input?.files?.[0];
-      if (!file) return;
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      await ctx.loadWorld(bytes);
-      ctx.renderRegion('controls', renderControlsShell(ctx));
-      return;
-    }
-    if (action === 'disaster') {
-      const select = document.getElementById(
-        'observer-disaster-type',
-      ) as HTMLSelectElement | null;
-      const type = (select?.value as DisasterType) ?? 'fire';
-      ctx.debugTriggerDisaster(type);
-      ctx.renderRegion('controls', renderControlsShell(ctx));
-      return;
-    }
-  });
-}
-
-// ============================================================================
-// Built-in systems (existing behaviour moved onto the registry)
-// ============================================================================
-
-/** Renders the inspector shell and keeps the inspector detail in sync with the
- *  current selection. */
-class InspectorSystem implements ObserverSystem {
-  readonly name = 'inspector';
-  onMount(ctx: ObserverContext): void {
-    ctx.renderRegion('inspector', renderInspectorShell());
-  }
-  render(ctx: ObserverContext): void {
-    renderInspectorDetail(ctx);
-  }
-}
+// Built-in panels.
 registry.registerSystem(new InspectorSystem());
-
-/** Renders the chronicle shell (council decisions + disaster events). */
-class ChronicleSystem implements ObserverSystem {
-  readonly name = 'chronicle';
-  onMount(ctx: ObserverContext): void {
-    ctx.renderRegion('chronicle', renderChronicleShell(ctx));
-  }
-  render(ctx: ObserverContext): void {
-    ctx.renderRegion('chronicle', renderChronicleShell(ctx));
-  }
-}
 registry.registerSystem(new ChronicleSystem());
-
-/** Renders the overlay buttons and wires their click behaviour. */
-class OverlaySystem implements ObserverSystem {
-  readonly name = 'overlays';
-  onMount(ctx: ObserverContext): void {
-    ctx.renderRegion('overlays', renderOverlaysShell(ctx));
-    wireOverlayClicks(ctx);
-  }
-  render(ctx: ObserverContext): void {
-    ctx.renderRegion('overlays', renderOverlaysShell(ctx));
-  }
-}
 registry.registerSystem(new OverlaySystem());
-
-/** Renders the speed and world-action buttons and wires their click
- *  behaviour. */
-class ControlsSystem implements ObserverSystem {
-  readonly name = 'controls';
-  onMount(ctx: ObserverContext): void {
-    ctx.renderRegion('controls', renderControlsShell(ctx));
-    wireControlClicks(ctx);
-  }
-  render(ctx: ObserverContext): void {
-    ctx.renderRegion('controls', renderControlsShell(ctx));
-  }
-}
 registry.registerSystem(new ControlsSystem());
+
 // ============================================================================
 // ObserverUI
 // ============================================================================
 
+const NO_SELECTION: Selection = { kind: 'none', id: null, x: null, y: null };
+
 export class ObserverUI {
   private readonly sim: SimBindings;
-  private readonly camera: Camera | null;
-  private selection: Selection = { kind: 'none', id: null, x: null, y: null };
+  private camera: Camera | null;
+  private selection: Selection = NO_SELECTION;
   private speed: Speed = 1;
   private focusTick: number | null = null;
-  private chronicleFilter: 'all' | 'council' | 'disaster' = 'all';
-  private readonly overlays: Map<OverlayId, boolean> = new Map(
-    OVERLAY_IDS.map((id) => [id, false]),
-  );
+  private chronicleFilter: ChronicleFilter = 'all';
+  private readonly overlays: Map<OverlayId, boolean> = new Map(OVERLAY_IDS.map((id) => [id, false]));
   /** The root element once mounted; null until {@link mount} is called. */
   private root: HTMLElement | null = null;
   /** Shell region containers rendered into the index.html containers. */
@@ -482,9 +79,14 @@ export class ObserverUI {
     this.sim = sim;
     this.camera = camera ?? null;
     // Every system registered into the module-level registry is plugged into
-    // this observer. Built-in systems are already registered above; future
-    // steps register their own systems there without editing this file.
+    // this observer; future steps register their own systems there.
     this.systems = [...registry.systems];
+  }
+
+  /** Give the observer the renderer's camera once it exists (the renderer
+   *  builds it during init, after the observer is constructed). */
+  attachCamera(camera: Camera): void {
+    this.camera = camera;
   }
 
   /** Bound context handed to every system hook. */
@@ -511,6 +113,7 @@ export class ObserverUI {
       setChronicleFilter: (filter) => this.setChronicleFilter(filter),
       toggleOverlay: (id) => this.toggleOverlay(id),
       jumpTo: (tick) => this.jumpTo(tick),
+      jumpToEntry: (entry) => this.jumpToEntry(entry),
       step: (steps = 1) => this.step(steps),
       newWorld: (seed = DEFAULT_SEED) => this.newWorld(seed),
       follow: (tx, ty) => this.follow(tx, ty),
@@ -532,41 +135,37 @@ export class ObserverUI {
 
   // ---- selection ----------------------------------------------------------
 
+  private select(selection: Selection): void {
+    this.selection = selection;
+    this.renderAll();
+  }
+
   selectVillager(id: number): void {
-    this.selection = { kind: 'villager', id: id, x: null, y: null };
-    if (this.camera) {
-      const pos = this.sim.villagerPosition(id);
-      if (pos) {
-        this.follow(pos.x, pos.y);
-      }
-    }
+    this.selection = { kind: SELECTION_VILLAGER, id, x: null, y: null };
+    const pos = this.sim.villagerPosition(id);
+    if (pos) this.follow(pos.x, pos.y);
     this.renderAll();
   }
 
   selectTile(x: number, y: number): void {
-    this.selection = { kind: 'tile', id: null, x: x, y: y };
-    this.renderAll();
+    this.select({ kind: 'tile', id: null, x, y });
   }
 
   selectNone(): void {
-    this.selection = { kind: 'none', id: null, x: null, y: null };
-    this.renderAll();
+    this.select(NO_SELECTION);
   }
+
   selectAnimal(id: number): void {
-    this.selection = { kind: 'animal', id, x: null, y: null };
-    this.renderAll();
+    this.select({ kind: 'animal', id, x: null, y: null });
   }
 
   selectBuilding(id: number): void {
-    this.selection = { kind: 'building', id, x: null, y: null };
-    this.renderAll();
+    this.select({ kind: SELECTION_BUILDING, id, x: null, y: null });
   }
 
   selectTree(x: number, y: number): void {
-    this.selection = { kind: 'tree', id: null, x, y };
-    this.renderAll();
+    this.select({ kind: 'tree', id: null, x, y });
   }
-
 
   getSelected(): Selection {
     return this.selection;
@@ -584,47 +183,61 @@ export class ObserverUI {
     return inspectorRegistry.buildDetail(this.ctx());
   }
 
+  /** Inspector panel HTML for the current selection (what the panel shows). */
+  inspectorHtml(): string {
+    return inspectorHtml(this.ctx());
+  }
+
   /** (Re-)render the inspector detail panel for the current selection. */
   renderInspectorDetail(): void {
-    renderInspectorDetail(this.ctx());
+    this.systems.find((s) => s.name === 'inspector')?.render?.(this.ctx());
   }
 
   // ---- chronicle ----------------------------------------------------------
 
-  setChronicleFilter(filter: 'all' | 'council' | 'disaster'): void {
-    if (filter !== 'all' && filter !== 'council' && filter !== 'disaster') {
-      throw new RangeError(`observer: invalid chronicle filter ${filter}`);
+  setChronicleFilter(filter: ChronicleFilter): void {
+    if (!CHRONICLE_FILTERS.includes(filter)) {
+      throw new RangeError(`observer: invalid chronicle filter ${String(filter)}`);
     }
     this.chronicleFilter = filter;
+    this.renderChronicle();
   }
 
-  getChronicleFilter(): 'all' | 'council' | 'disaster' {
+  getChronicleFilter(): ChronicleFilter {
     return this.chronicleFilter;
   }
 
-  /** Merged council decisions + debug disaster events, newest last, filtered. */
+  /** Every chronicle entry matching the current filter, newest first. */
   chronicleEntries(): ChronicleViewEntry[] {
     return buildChronicleEntries(this.sim, this.chronicleFilter);
   }
 
-  /** Click-to-jump: centre the chronicle focus on a tick. */
+  /** Centre the chronicle focus on a tick. */
   jumpTo(tick: number): void {
     this.focusTick = tick;
+  }
+
+  /** Click-to-jump: focus the entry's tick, select its subject and move the
+   *  camera to where it happened. Placed events without a subject (natural
+   *  disasters) select the tile they struck. */
+  jumpToEntry(entry: ChronicleViewEntry): void {
+    this.focusTick = entry.tick;
+    const { subject, x, y } = entry;
+    if (subject?.kind === SELECTION_VILLAGER) this.selection = { kind: SELECTION_VILLAGER, id: subject.id, x: null, y: null };
+    else if (subject?.kind === SELECTION_BUILDING) this.selection = { kind: SELECTION_BUILDING, id: subject.id, x: null, y: null };
+    else if (x !== null && y !== null) this.selection = { kind: 'tile', id: null, x, y };
+    if (x !== null && y !== null) this.follow(x, y);
+    this.renderAll();
   }
 
   getFocusTick(): number | null {
     return this.focusTick;
   }
 
-  /** Re-render the chronicle list from the current sim chronicle entries.
-   *  The browser layer calls this after each tick so new council decisions
-   *  stream into the chronicle view. Watch-only: no sim mutation here. */
+  /** Re-render the chronicle from the current sim entries. The browser layer
+   *  calls this as the worker caches refresh. Watch-only. */
   renderChronicle(): void {
-    if (typeof document === 'undefined') return;
-    const ctx = this.ctx();
-    const list = document.getElementById('observer-chronicle-list');
-    if (!list) return;
-    list.innerHTML = renderChronicleList(ctx);
+    this.systems.find((s) => s.name === 'chronicle')?.render?.(this.ctx());
   }
 
   // ---- overlays -----------------------------------------------------------
@@ -663,11 +276,7 @@ export class ObserverUI {
 
   /** Advance the sim `steps` times at the current speed multiplier. */
   step(steps = 1): void {
-    if (
-      !Number.isFinite(steps) ||
-      !Number.isInteger(steps) ||
-      steps < 0
-    ) {
+    if (!Number.isFinite(steps) || !Number.isInteger(steps) || steps < 0) {
       throw new RangeError(`observer: invalid step count ${steps}`);
     }
     const n = steps * this.speed;
@@ -684,7 +293,7 @@ export class ObserverUI {
   /** New world: re-initialise the sim and clear the selection/focus. */
   newWorld(seed: number = DEFAULT_SEED): void {
     this.sim.init(seed);
-    this.selection = { kind: 'none', id: null, x: null, y: null };
+    this.selection = NO_SELECTION;
     this.focusTick = null;
   }
 
@@ -697,11 +306,9 @@ export class ObserverUI {
     this.focusTick = null;
   }
 
-  /** Centre the follow camera on a world tile. */
+  /** Centre the camera on a world tile. */
   follow(tx: number, ty: number): void {
-    if (this.camera) {
-      this.camera.focus(tx, ty);
-    }
+    this.camera?.focus(tx, ty);
   }
 
   cameraState(): { x: number; y: number; zoom: number } | null {
@@ -717,11 +324,8 @@ export class ObserverUI {
 
   // ---- DOM mounting -------------------------------------------------------
 
-  /** Mount the observer UI into `host` and render the four shell regions into
-   *  the index.html containers (#inspector, #chronicle, #overlays, #controls).
-   *  No worker behaviour is bound yet: the shell is structure only and the
-   *  buttons are no-ops until a later step wires them to SimBindings.
-   */
+  /** Mount the observer UI into `host` and render every system's panel into
+   *  the index.html containers (#inspector, #chronicle, #overlays, #controls). */
   mount(host: HTMLElement): HTMLElement {
     if (this.root) {
       throw new Error('observer: already mounted');
@@ -748,9 +352,7 @@ export class ObserverUI {
     for (const system of this.systems) {
       system.onUnmount?.(ctx);
     }
-    if (this.root.parentElement) {
-      this.root.parentElement.removeChild(this.root);
-    }
+    this.root.parentElement?.removeChild(this.root);
     this.root = null;
     this.regions.clear();
     for (const id of ['inspector', 'chronicle', 'overlays', 'controls', 'statistics'] as const) {
@@ -760,6 +362,7 @@ export class ObserverUI {
       }
     }
   }
+
   /** Re-render every panel from the current sim state (frame loop and tests). */
   renderAll(): void {
     const ctx = this.ctx();
@@ -767,6 +370,7 @@ export class ObserverUI {
       system.render?.(ctx);
     }
   }
+
   private renderRegion(id: RegionId, html: string): void {
     if (typeof document === 'undefined') return;
     const container = document.getElementById(id);

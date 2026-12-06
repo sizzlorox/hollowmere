@@ -1912,6 +1912,19 @@ export class Settlement {
     return out;
   }
 
+  /** Read-only view of the ECS world for the observer inspector: the world
+   *  plus the genealogy id <-> entity id maps. Callers must not mutate it. */
+  agentView(): {
+    readonly world: World;
+    entityOf(genealogyId: number): Entity | null;
+    genealogyOf(entity: Entity): number | null;
+  } {
+    return {
+      world: this.world,
+      entityOf: (id) => this.genealogyToEntity.get(id) ?? null,
+      genealogyOf: (e) => this.entityToGenealogy.get(e) ?? null,
+    };
+  }
 
   private makeNeedsInput(
     _entity: Entity,

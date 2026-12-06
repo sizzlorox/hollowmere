@@ -10,6 +10,9 @@ import {
   triggerDisaster,
   getDeathsByCause,
   fastForward,
+  villagerAgent,
+  buildingAgent,
+  townEvents,
 } from './handlers.js';
 import { renderState, streamRenderState } from './render-state.js';
 import { save, load } from './save.js';
@@ -23,6 +26,7 @@ export interface WorkerRequest {
   readonly type?: unknown;
   readonly bytes?: unknown;
   readonly toTick?: unknown;
+  readonly target?: unknown;
 }
 
 /**
@@ -34,7 +38,10 @@ export interface WorkerRequest {
  *    'fastForward'     { toTick }           'fastForwardResult' { tickCount, state }
  *    'renderState'     {}                   'renderStateResult' { state }
  *    'getVillagers'    {}                   'villagersResult' { villagers }
- *    'getChronicle'    {}                   'chronicleResult' { chronicle }
+ *    'getVillagerAgent' { target: id }      'villagerAgentResult' { target, agent | null }
+ *    'getBuildingDetail' { target: id }     'buildingDetailResult' { target, building | null }
+ *    'getTownEvents'   {}                   'townEventsResult' { events }
+ *    'getChronicle'    {}                 'chronicleResult' { chronicle }
  *    'getDisasterEvents' {}                 'disasterEventsResult' { events }
  *    'getYearlyRecords' {}                  'yearlyRecordsResult' { records }
  *    'getEcologyState' {}                   'ecologyStateResult' { state }
@@ -45,7 +52,7 @@ export interface WorkerRequest {
  *    'load'            { bytes }            'loadResult' {}
  */
 export async function handleMessage(data: WorkerRequest | null | undefined): Promise<Record<string, unknown>> {
-  const { kind, seed, type, id, bytes, toTick } = data ?? {};
+  const { kind, seed, type, id, bytes, toTick, target } = data ?? {};
   const reply = (payload: Record<string, unknown>): Record<string, unknown> => ({ ...payload, id });
   try {
     switch (kind) {
@@ -69,6 +76,12 @@ export async function handleMessage(data: WorkerRequest | null | undefined): Pro
         return reply({ type: 'renderStateResult', state: renderState() });
       case 'getVillagers':
         return reply({ type: 'villagersResult', villagers: villagers() });
+      case 'getVillagerAgent':
+        return reply({ type: 'villagerAgentResult', target, agent: villagerAgent(target as number) });
+      case 'getBuildingDetail':
+        return reply({ type: 'buildingDetailResult', target, building: buildingAgent(target as number) });
+      case 'getTownEvents':
+        return reply({ type: 'townEventsResult', events: townEvents() });
       case 'getChronicle':
         return reply({ type: 'chronicleResult', chronicle: chronicle() });
       case 'getDisasterEvents':

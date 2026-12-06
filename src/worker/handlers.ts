@@ -9,6 +9,9 @@ import type { DisasterType } from '../sim/disasters.js';
 import { ww, type DisasterEvent } from './state.js';
 import { tick } from './lifecycle.js';
 
+export { villagerAgent, buildingAgent } from './agent-detail.js';
+export { townEvents } from './town-events.js';
+
 // Per-message handlers: read-only queries and debug commands on the live
 // world. The router dispatches worker messages to these; Node callers (tests,
 // `npm run sim`) call them directly through index.ts.
@@ -59,6 +62,12 @@ type AnimalInfo = {
   readonly x: number;
   readonly y: number;
   readonly state: string;
+  readonly sex: 'female' | 'male';
+  readonly ageDays: number;
+  /** 0 = sated, 1 = starving. */
+  readonly hunger: number;
+  readonly homeX: number;
+  readonly homeY: number;
 };
 
 /** Every individual animal in the ecology, with its position and behaviour.
@@ -74,6 +83,11 @@ export function animals(): ReadonlyArray<AnimalInfo> {
     x: a.x,
     y: a.y,
     state: a.state,
+    sex: a.sex,
+    ageDays: a.ageDays,
+    hunger: a.hunger,
+    homeX: a.homeX,
+    homeY: a.homeY,
   }));
 }
 

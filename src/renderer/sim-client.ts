@@ -8,7 +8,7 @@ import type { ClimateSnapshot } from '../sim/climate.js';
 import type { SettlementRecord } from '../sim/settlement.js';
 import type { DeathCause } from '../sim/needs.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
-import type { DisasterEvent } from '../worker/index.js';
+import type { BuildingAgentDetail, DisasterEvent, TownEvent, VillagerAgentDetail } from '../worker/index.js';
 
 const WORLD_SEED = 42;
 
@@ -24,6 +24,9 @@ type WorkerMessage = {
   | { type: 'fastForwardResult'; tickCount: number; state: SimRenderState }
   | { type: 'renderStateResult'; state: SimRenderState }
   | { type: 'villagersResult'; villagers: ReadonlyArray<VillagerRecord> }
+  | { type: 'villagerAgentResult'; target: number; agent: VillagerAgentDetail | null }
+  | { type: 'buildingDetailResult'; target: number; building: BuildingAgentDetail | null }
+  | { type: 'townEventsResult'; events: ReadonlyArray<TownEvent> }
   | { type: 'chronicleResult'; chronicle: ReadonlyArray<ChronicleEntry> }
   | { type: 'disasterEventsResult'; events: ReadonlyArray<DisasterEvent> }
   | { type: 'yearlyRecordsResult'; records: SettlementRecord[] }
@@ -42,7 +45,12 @@ export interface SimClient {
   readonly bindings: SimBindings;
   /** Spawn the sim worker and start posting ticks every TICK_INTERVAL_MS. */
   start(): void;
+  /** Re-request the observer caches (villagers, chronicle, records, events…). */
+  refresh(): void;
 }
+
+/** On-demand inspector detail is re-requested at most this often per entity. */
+const DETAIL_REFRESH_MS = 500;
 
 /** How the first world starts (from the page URL params, see url-params.ts). */
 export interface SimClientOptions {
@@ -54,6 +62,9 @@ export interface SimClientOptions {
   /** Called once the first world is ready to watch (after any fast-forward)
    *  with the tick it starts at. */
   readonly onReady?: (tickCount: number) => void;
+  /** Called when observer data arrives from the worker (villagers, chronicle,
+   *  town events, on-demand villager/building detail), so panels can redraw. */
+  readonly onObserverData?: () => void;
 }
 
 /** Build the worker-backed SimBindings. Worker replies update the caches the
@@ -84,6 +95,20 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
   let yearlyCache: SettlementRecord[] = [];
   let ecologyCache: EcologyState | null = null;
   let climateCache: ClimateSnapshot | null = null;
+  let townEventsCache: ReadonlyArray<TownEvent> = [];
+  const agentCache = new Map<number, VillagerAgentDetail | null>();
+  const buildingDetailCache = new Map<number, BuildingAgentDetail | null>();
+  /** `${kind}:${id}` -> when that detail was last requested. */
+  const detailRequestedAt = new Map<string, number>();
+  /** Ask the worker for one entity's detail unless asked very recently. */
+  function requestDetail(kind: 'getVillagerAgent' | 'getBuildingDetail', target: number): void {
+    if (!worker) return;
+    const key = `${kind}:${target}`;
+    const now = performance.now();
+    if (now - (detailRequestedAt.get(key) ?? -Infinity) < DETAIL_REFRESH_MS) return;
+    detailRequestedAt.set(key, now);
+    worker.postMessage({ kind, id: ++nextMessageId, target });
+  }
   let deathsByCauseCache: Record<DeathCause, number> = {
     starvation: 0,
     cold: 0,
@@ -134,6 +159,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       'getDeathsByCause',
       'getEcologyState',
       'getClimateSnapshot',
+      'getTownEvents',
     ]) {
       worker.postMessage({ kind, id: ++nextMessageId });
     }
@@ -235,6 +261,15 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       if (!worker) return;
       await request<void>('load', { bytes });
     },
+    villagerAgent: (id) => {
+      requestDetail('getVillagerAgent', id);
+      return agentCache.get(id);
+    },
+    buildingDetail: (id) => {
+      requestDetail('getBuildingDetail', id);
+      return buildingDetailCache.get(id);
+    },
+    townEvents: () => townEventsCache,
   };
 
   /** Settle the pending request `id` (save/load/error replies). */
@@ -252,6 +287,8 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
     switch (m.type) {
       case 'initResult': {
         latest = m.state;
+        agentCache.clear();
+        buildingDetailCache.clear();
         worldCache = generateWorld(m.seed);
         renderer.setWorld(worldCache);
         feed.accept(latest);
@@ -282,9 +319,23 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
         break;
       case 'villagersResult':
         villagersCache = m.villagers;
+        options.onObserverData?.();
+        break;
+      case 'villagerAgentResult':
+        agentCache.set(m.target, m.agent);
+        options.onObserverData?.();
+        break;
+      case 'buildingDetailResult':
+        buildingDetailCache.set(m.target, m.building);
+        options.onObserverData?.();
+        break;
+      case 'townEventsResult':
+        townEventsCache = m.events;
+        options.onObserverData?.();
         break;
       case 'chronicleResult':
         chronicleCache = m.chronicle;
+        options.onObserverData?.();
         break;
       case 'disasterEventsResult':
         disasterCache = m.events;
@@ -352,6 +403,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
 
   return {
     bindings,
+    refresh: refreshObserverCaches,
     start(): void {
       startWorker();
       if (typeof requestAnimationFrame === 'function') {

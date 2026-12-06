@@ -186,12 +186,12 @@ describe('Observer UI: chronicle', () => {
       tick();
     }
     const ui = new ObserverUI(bindings());
-    const entries = ui.chronicleEntries();
-    expect(entries.length).toBeGreaterThan(0);
-    const head = entries[0];
-    expect(typeof head.decision).toBe('string');
-    expect(Array.isArray(head.reasons)).toBe(true);
-    expect(head.source).toBe('council');
+    const council = ui.chronicleEntries().filter((e) => e.category === 'council');
+    expect(council.length).toBeGreaterThan(0);
+    expect(typeof council[0].decision).toBe('string');
+    expect(council.every((e) => e.reasons.length > 0)).toBe(true);
+    // Dated inside the month that was simulated.
+    expect(council.every((e) => e.tick >= 0 && e.tick <= 43_201)).toBe(true);
   });
 
   it('filters to council only', () => {
@@ -201,7 +201,7 @@ describe('Observer UI: chronicle', () => {
     }
     const ui = new ObserverUI(bindings());
     ui.setChronicleFilter('council');
-    expect(ui.chronicleEntries().every((e) => e.source === 'council')).toBe(true);
+    expect(ui.chronicleEntries().every((e) => e.category === 'council')).toBe(true);
     expect(ui.chronicleEntries().length).toBeGreaterThan(0);
   });
 
@@ -211,7 +211,7 @@ describe('Observer UI: chronicle', () => {
       tick();
     }
     const ui = new ObserverUI(bindings());
-    ui.setChronicleFilter('disaster');
+    ui.setChronicleFilter('disasters');
     expect(ui.chronicleEntries().length).toBe(0);
   });
 
@@ -283,17 +283,17 @@ describe('Observer UI: debug menu', () => {
     expect(event.type).toBe('fire');
     expect(event.foodLost).toBeGreaterThan(0);
     expect(getState().food).toBeLessThan(foodBefore);
-    const disasters = ui.chronicleEntries().filter((e) => e.type === 'disaster');
+    const disasters = ui.chronicleEntries().filter((e) => e.category === 'disasters');
     expect(disasters.length).toBeGreaterThan(0);
   });
   it('new world clears disaster events from the previous world', async () => {
     await oneYearWorld();
     const ui = new ObserverUI(bindings());
     ui.debugTriggerDisaster('fire');
-    expect(ui.chronicleEntries().filter((e) => e.type === 'disaster').length).toBeGreaterThan(0);
+    expect(ui.chronicleEntries().filter((e) => e.category === 'disasters').length).toBeGreaterThan(0);
     ui.newWorld(7);
     expect(ui.tickCount()).toBe(0);
-    expect(ui.chronicleEntries().filter((e) => e.type === 'disaster')).toEqual([]);
+    expect(ui.chronicleEntries().filter((e) => e.category === 'disasters')).toEqual([]);
   });
 });
 

@@ -1,0 +1,142 @@
+import { describe, it, expect } from 'vitest';
+import { Camera } from '../../src/renderer/camera.js';
+import { ObserverUI } from '../../src/ui/observer.js';
+import { chronicleHtml } from '../../src/ui/chronicle.js';
+import { CHRONICLE_CATEGORIES, type ChronicleFilter, type SimBindings } from '../../src/ui/types.js';
+import type { VillagerRecord } from '../../src/sim/genealogy.js';
+import { TICKS_PER_DAY } from '../../src/sim/config.js';
+
+const DAY = TICKS_PER_DAY;
+
+function rec(id: number, name: string, extra: Partial<VillagerRecord> = {}): VillagerRecord {
+  return {
+    id, name, sex: 'female', ageDays: 9000, mother: null, father: null, spouse: null, children: [],
+    dead: false, causeOfDeath: null, ageAtDeath: null, bornTick: -9000 * DAY, ...extra,
+  };
+}
+
+/** A small town with exactly one event of each category, each at a known place. */
+function town(): SimBindings {
+  const people = [
+    rec(0, 'Alda', { spouse: 1, children: [2] }),
+    rec(1, 'Bram', { sex: 'male', spouse: 0, children: [2] }),
+    rec(2, 'Cora', { mother: 0, father: 1, ageDays: 40, bornTick: 100 * DAY }),
+    rec(3, 'Dunn', { dead: true, causeOfDeath: 'cold', ageAtDeath: 61, ageDays: 22_000, bornTick: -21_900 * DAY }),
+  ];
+  const positions: Record<number, { x: number; y: number }> = { 0: { x: 40, y: 41 }, 1: { x: 42, y: 43 }, 2: { x: 44, y: 45 }, 3: { x: 46, y: 47 } };
+  return {
+    villagers: () => people,
+    villager: (id: number) => people.find((p) => p.id === id),
+    villagerPosition: (id: number) => positions[id] ?? null,
+    buildings: () => [{ id: 0, typeId: 'woodenHouse', x: 70, y: 71 }],
+    building: (id: number) => (id === 0 ? { id: 0, typeId: 'woodenHouse', x: 70, y: 71 } : undefined),
+    chronicle: () => [
+      { tick: 30 * DAY, year: 0, month: 1, decision: 'Council orders a woodenHouse', type: 'project', projectId: 'woodenHouse', reasons: ['housing 12/10'] },
+    ],
+    townEvents: () => [
+      { tick: 50 * DAY, kind: 'marriage', text: 'Alda and Bram are married', subject: 0, x: null, y: null },
+      { tick: 200 * DAY, kind: 'disaster', text: 'Fire at the storehouse', subject: null, x: 90, y: 91 },
+    ],
+    disasterEvents: () => [],
+    yearlyRecords: () => [
+      { year: 0, population: 10, births: 1, deaths: 0, food: 0, deathsByCause: {} },
+      { year: 1, population: 14, births: 3, deaths: 1, food: 0, deathsByCause: {} },
+    ],
+    tile: () => undefined,
+    animal: () => undefined,
+    treeAt: () => undefined,
+  } as unknown as SimBindings;
+}
+
+describe('chronicle: filters', () => {
+  it('"all" lists every category, newest first', () => {
+    const ui = new ObserverUI(town());
+    const entries = ui.chronicleEntries();
+    expect(new Set(entries.map((e) => e.category))).toEqual(new Set(CHRONICLE_CATEGORIES));
+    for (let i = 1; i < entries.length; i++) expect(entries[i - 1].tick).toBeGreaterThanOrEqual(entries[i].tick);
+  });
+
+  const expected: Record<Exclude<ChronicleFilter, 'all'>, string> = {
+    births: 'Cora is born to Alda',
+    deaths: 'Dunn dies (cold) aged 61',
+    marriages: 'Alda and Bram are married',
+    council: 'Council orders a woodenHouse',
+    disasters: 'Fire at the storehouse',
+    records: 'Year 1: record population of 14',
+  };
+  for (const category of CHRONICLE_CATEGORIES) {
+    it(`"${category}" shows only ${category}`, () => {
+      const ui = new ObserverUI(town());
+      ui.setChronicleFilter(category);
+      const entries = ui.chronicleEntries();
+      expect(entries.length).toBeGreaterThan(0);
+      expect(entries.every((e) => e.category === category)).toBe(true);
+      expect(entries.map((e) => e.decision)).toContain(expected[category]);
+    });
+  }
+
+  it('rejects an unknown filter', () => {
+    const ui = new ObserverUI(town());
+    expect(() => ui.setChronicleFilter('weather' as never)).toThrow(RangeError);
+    expect(ui.getChronicleFilter()).toBe('all');
+  });
+
+  it('renders a button per filter and an entry row per event', () => {
+    const ui = new ObserverUI(town());
+    ui.setChronicleFilter('deaths');
+    const html = chronicleHtml(ui.getChronicleFilter(), ui.chronicleEntries());
+    expect(html).toContain('data-chronicle-filter="deaths" aria-pressed="true"');
+    expect(html).toContain('data-chronicle-filter="births" aria-pressed="false"');
+    expect(html).toContain('data-category="deaths"');
+    expect(html).not.toContain('data-category="births"');
+  });
+});
+
+describe('chronicle: click-to-jump', () => {
+  function jumpTo(category: Exclude<ChronicleFilter, 'all'>): { ui: ObserverUI; camera: Camera } {
+    const camera = new Camera(960, 640);
+    camera.focus(0, 0);
+    const ui = new ObserverUI(town(), camera);
+    ui.setChronicleFilter(category);
+    ui.jumpToEntry(ui.chronicleEntries()[0]);
+    return { ui, camera };
+  }
+
+  it('a birth moves the camera to the baby and selects her', () => {
+    const { ui, camera } = jumpTo('births');
+    expect(camera.state.x).toBe(44);
+    expect(camera.state.y).toBe(45);
+    expect(ui.getSelected()).toMatchObject({ kind: 'villager', id: 2 });
+    expect(ui.getFocusTick()).toBe(100 * DAY);
+  });
+
+  it('a death selects the deceased at their last place', () => {
+    const { ui, camera } = jumpTo('deaths');
+    expect([camera.state.x, camera.state.y]).toEqual([46, 47]);
+    expect(ui.getSelected()).toMatchObject({ kind: 'villager', id: 3 });
+  });
+
+  it('a marriage selects the first spouse', () => {
+    const { ui, camera } = jumpTo('marriages');
+    expect([camera.state.x, camera.state.y]).toEqual([40, 41]);
+    expect(ui.getSelected()).toMatchObject({ kind: 'villager', id: 0 });
+  });
+
+  it('a council decision selects the building it ordered', () => {
+    const { ui, camera } = jumpTo('council');
+    expect([camera.state.x, camera.state.y]).toEqual([70, 71]);
+    expect(ui.getSelected()).toMatchObject({ kind: 'building', id: 0 });
+  });
+
+  it('a disaster moves the camera to the tile it struck and selects it', () => {
+    const { ui, camera } = jumpTo('disasters');
+    expect([camera.state.x, camera.state.y]).toEqual([90, 91]);
+    expect(ui.getSelected()).toMatchObject({ kind: 'tile', x: 90, y: 91 });
+  });
+
+  it('a record has no place: the camera stays and only the focus tick moves', () => {
+    const { ui, camera } = jumpTo('records');
+    expect([camera.state.x, camera.state.y]).toEqual([0, 0]);
+    expect(ui.getFocusTick()).toBe(2 * 518_400 - 1);
+  });
+});
