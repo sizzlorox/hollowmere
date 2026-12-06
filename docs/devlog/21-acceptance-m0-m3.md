@@ -97,7 +97,7 @@ both come from boar showing only one peak in its annual means over 20 years.
 ## M2 and M3: settlers
 
 ```
-npm run balance -- --seeds 50 --years 15 --jobs 4
+npm run balance -- --seeds 50 --years 15 --jobs 4 --stop-when-decided
 ```
 
 One run measures both milestones. `survivedFirstWinter` is whether the settlement still
@@ -105,4 +105,55 @@ has people at the end of year 1, which covers the first winter. `yearReached40` 
 first year in which the population reaches 40. The reason audit counts council decisions
 and the chronicle entries that carry a non-empty reason.
 
-M23_BODY
+`--stop-when-decided` ends a seed once its M2 and M3 outcomes can no longer change:
+year one is over and the town has reached 40 (`m2m3Decided` in `balance-report.ts`).
+A seed that has not reached 40 runs the full 15 years. A town of 40 to 70 people
+is slow to tick, so on this 4-core machine the full 15-year run took hours. With the
+flag it took 25 minutes. The reason audit covers every decision made in the years
+that were simulated.
+
+### Before (commit f16701f): the harness gave the council no site
+
+BEFORE_BLOCK
+
+The balance harness built `new Settlement(seed)` with no generated world and passed
+no site context to `council.act`. So every house the council ordered had nowhere to go,
+and houses never got built. With no free home, no pregnancy could start, and the town
+stalled at the starting camp's capacity.
+
+### Fix
+
+- **Harness (commit 11bbab3):** `runSeed` now generates the same world as the worker
+  and passes `buildSiteContext(settlement, world)` to the council. `buildSiteContext`
+  (`src/sim/site-context.ts`) is shared with the worker, so the harness measures the
+  game as it actually runs.
+- **Sim (commit 11bbab3):** homes are rebalanced whenever the headcount or the house count
+  changes, so a pregnancy can't stall in one full home while another house has room.
+- **Tuning (`data/sim.json`):** `villager.startingAgeMaxYears` goes from 70 to 40. Exiles
+  who set out to found a frontier town are working-age adults. With founders drawn evenly from
+  18 to 70, a camp of 8 often had too few people young enough to have children.
+
+### After
+
+```
+Hollowmere balance — 50 seed(s) x 15 year(s), 4 job(s), 1502 s, --stop-when-decided
+M2 first winter: PASS 100.0% of 50 seeds survived (need >= 70.0%)
+M3 growth: PASS 98.0% of 50 seeds reached 40+ (need >= 60.0%)
+M3 reasons: PASS 3086/3086 decisions logged with a reason (3086 chronicle entries)
+M2 strict: 40/50 seeds lost nobody in year one; mean year-one deaths 0.26
+alive at end of run: 100.0% (50/50); median year reaching 40: 3; 49 seed(s) stopped early once M2 and M3 were decided
+causes of death (all seeds): cold=1, infant=98, fire=8, wolf=1, accident=3 (all others 0)
+```
+
+Year in which each seed reached 40: 38 seeds in year 3, 8 in year 4, 3 in year 5.
+The one miss, seed 41, levels off at 37 people from year 4 and holds there through
+year 15 (6 farms, 11 houses, 4270 food). It is not collapsing. It just stops short.
+
+The "M2 strict" line is a tougher reading than the brief's: whether every founder lived,
+not just the settlement. 40 of 50 camps lost nobody in year one.
+
+### Numbers for the later milestones (not M0-M3 criteria)
+
+Infant deaths (98 across 50 seeds) are the main cause of death. The disaster census
+counts every disease event, which is a large number. Both belong to M4 and M6, which a
+later step evidences. They are noted here because they showed up in the same run.
