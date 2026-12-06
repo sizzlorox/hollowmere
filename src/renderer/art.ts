@@ -1,8 +1,10 @@
 /**
  * PixelLab art manifest bridge for the Hollowmere isometric renderer.
  *
- * Loads assets/manifest.json (the contract mapping game ids to PixelLab ids,
- * files, foot-pivot anchors and frame data), resolves textures, and computes
+ * Loads the art manifest (the contract mapping game ids to PixelLab ids,
+ * files, foot-pivot anchors and frame data): assets/manifest.json holds the
+ * conventions and style lock, and each piece of art registers its entries in
+ * its own assets/manifest.d/<piece>.json fragment. Resolves textures and computes
  * source rectangles for directional / animated sprites.
  *
  * Which key an entity draws is decided by the convention in game-id.ts; this
@@ -13,10 +15,12 @@
  */
 
 import * as PIXI from 'pixi.js';
+import { composeManifest, type ManifestFragment } from '../../scripts/manifest-compose.js';
 import { buildingFootprint } from './atlas.js';
 import { entitySubject, resolveGameId, type ArtSubject } from './game-id.js';
 import type { PlaceEntity } from './frame.js';
 import { TILE_HEIGHT, TILE_WIDTH } from './iso.js';
+import { bundledManifestFragments } from './manifest-fragments.js';
 
 export interface AnimationDef {
   framesPerDirection: number;
@@ -315,16 +319,22 @@ export class ArtManifest {
 }
 
 /**
- * Load the manifest from assets/manifest.json. Throws on missing/invalid file.
+ * Load the manifest: the conventions in assets/manifest.json composed with
+ * every registered fragment (default: the assets/manifest.d/*.json files
+ * bundled with the app). Throws on a missing/invalid file or a registry
+ * conflict, such as one key registered by two fragments.
  */
-export async function loadManifest(manifestPath = 'assets/manifest.json'): Promise<Manifest> {
+export async function loadManifest(
+  manifestPath = 'assets/manifest.json',
+  fragments: ManifestFragment[] = bundledManifestFragments(),
+): Promise<Manifest> {
   const response = await fetch(manifestPath);
   if (!response.ok) {
     throw new Error(`art manifest: ${response.status} ${response.statusText} for ${manifestPath}`);
   }
-  const manifest = (await response.json()) as Manifest;
-  if (!manifest || manifest.version !== 1 || !manifest.assets) {
-    throw new Error(`art manifest: malformed manifest at ${manifestPath}`);
-  }
-  return manifest;
+  const root: unknown = await response.json();
+  const { manifest, errors } = composeManifest(root, fragments);
+  if (errors.length > 0) throw new Error(`art manifest: ${errors.join('; ')}`);
+  if (manifest.version !== 1) throw new Error(`art manifest: malformed manifest at ${manifestPath}`);
+  return manifest as Manifest;
 }

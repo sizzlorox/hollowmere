@@ -15,6 +15,7 @@ import {
   type Manifest,
 } from '../../src/renderer/art.js';
 import type { PlaceEntity } from '../../src/renderer/frame.js';
+import { bundledManifestFragments } from '../../src/renderer/manifest-fragments.js';
 
 const baseStyle: Manifest['style'] = {
   view: 'high top-down',
@@ -230,6 +231,50 @@ describe('ArtManifest.preloadAll', () => {
 describe('loadManifest', () => {
   it('rejects a missing manifest file', async () => {
     await expect(loadManifest('does/not/exist.json')).rejects.toThrow();
+  });
+
+  const rootJson = { version: 1, style: baseStyle, seasons: ['Summer'] };
+  const tileEntry = (file: string): AssetEntry => ({ pixellab: src('t'), file, anchor: [32, 16], frameData: fd(1, 1) });
+  function stubFetch(body: unknown) {
+    return vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
+  }
+
+  it('composes the root conventions with every registered fragment', async () => {
+    const spy = stubFetch(rootJson);
+    try {
+      const m = await loadManifest('assets/manifest.json', [
+        { name: 'trees.json', data: { assets: { 'tree/pine': tileEntry('pine.png') } } },
+        { name: 'terrain.json', data: { assets: { 'terrain/grass': tileEntry('grass.png') } } },
+      ]);
+      expect(m.style).toEqual(baseStyle);
+      expect(Object.keys(m.assets).sort()).toEqual(['terrain/grass', 'tree/pine']);
+      expect(new ArtManifest(m).entry('tree/pine')?.file).toBe('pine.png');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('rejects a registry conflict instead of silently picking one entry', async () => {
+    const spy = stubFetch(rootJson);
+    try {
+      const frag = (name: string) => ({ name, data: { assets: { 'tree/pine': tileEntry(name) } } });
+      await expect(loadManifest('assets/manifest.json', [frag('a.json'), frag('b.json')])).rejects.toThrow(/tree\/pine/);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('by default plugs in every assets/manifest.d fragment bundled with the app', async () => {
+    const frags = bundledManifestFragments();
+    expect(frags.map((f) => f.name)).toEqual(expect.arrayContaining(['villager-slice.json', 'world-slice.json']));
+    const spy = stubFetch(rootJson);
+    try {
+      const m = await loadManifest();
+      expect(m.assets['animation/villager_base/walk']?.file).toBe('assets/characters/villager/villager_walk.png');
+      expect(m.assets['tree/pine/mature/Summer']?.file).toBe('assets/trees/pine_mature_summer.png');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

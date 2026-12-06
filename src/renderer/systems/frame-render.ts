@@ -1,12 +1,9 @@
 import * as PIXI from 'pixi.js';
 import { campFocus, glideCommand, type DrawCommand } from '../frame.js';
-import { Glide } from '../interpolate.js';
+import { GLIDE_MS, Glide } from '../interpolate.js';
+import { spritePlacement } from '../camera.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 import { PlaceholderTally } from '../game-id.js';
-
-/** How long one villager/animal step takes to draw: about one sim tick
- *  interval (sim-client posts a tick every 300 ms). */
-const GLIDE_MS = 300;
 
 /** Rebuilds the visible set of tiles and entities each frame, applying the
  *  draw commands from computeVisibleFrame() to pooled sprites. Villagers and
@@ -48,7 +45,7 @@ export class FrameRenderSystem implements RendererSystem {
         ctx.worldContainer.addChild(sprite);
       }
       sprite.texture = this.resolveTexture(ctx, command);
-      this.placeSprite(sprite, command.x, command.y, command.anchor);
+      this.placeSprite(sprite, command.x, command.y, command.anchor, zoom);
       sprite.zIndex = command.zIndex;
       sprite.tint = command.tint;
       sprite.alpha = command.alpha;
@@ -130,8 +127,11 @@ export class FrameRenderSystem implements RendererSystem {
     this.pool.push(s);
   }
 
-  /** Position a sprite so its foot-pivot anchor sits on the tile's foot. */
-  private placeSprite(sprite: PIXI.Sprite, x: number, y: number, anchor: [number, number]): void {
-    sprite.position.set(x - anchor[0], y - anchor[1]);
+  /** Position a sprite so its foot-pivot anchor sits on the tile's foot, scaled
+   *  by the integer zoom (textures are nearest-filtered, so pixels stay crisp). */
+  private placeSprite(sprite: PIXI.Sprite, x: number, y: number, anchor: [number, number], zoom: number): void {
+    const p = spritePlacement(x, y, anchor, zoom);
+    sprite.position.set(p.x, p.y);
+    sprite.scale.set(p.scale);
   }
 }

@@ -142,13 +142,20 @@ export function cleanupFixtures(): void {
   while (roots.length) rmSync(roots.pop()!, { recursive: true, force: true });
 }
 
-/** Write a fixture root: the style files, then the manifest plus files (path -> bytes). */
+/**
+ * Write a fixture root: the style files, then the manifest plus files (path ->
+ * bytes). Like the real registry, a manifest's `assets` are not written into
+ * manifest.json but registered as the fragment assets/manifest.d/fixture.json.
+ */
 export function fixture(manifest: Json, files: Record<string, Buffer>): string {
   const root = mkdtempSync(join(tmpdir(), 'manifest-validate-'));
   roots.push(root);
   mkdirSync(join(root, 'assets'), { recursive: true });
-  writeFileSync(join(root, 'assets', 'manifest.json'), JSON.stringify(manifest, null, 2));
-  for (const [rel, bytes] of Object.entries({ ...styleFiles(), ...files })) {
+  const { assets, ...rootManifest } = manifest;
+  const fragments: Record<string, Buffer> =
+    assets === undefined ? {} : { 'assets/manifest.d/fixture.json': Buffer.from(JSON.stringify({ assets })) };
+  writeFileSync(join(root, 'assets', 'manifest.json'), JSON.stringify(rootManifest, null, 2));
+  for (const [rel, bytes] of Object.entries({ ...styleFiles(), ...fragments, ...files })) {
     mkdirSync(dirname(join(root, rel)), { recursive: true });
     writeFileSync(join(root, rel), bytes);
   }

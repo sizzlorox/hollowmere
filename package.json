@@ -12,7 +12,7 @@
     "sim": "tsx src/sim/cli.ts",
     "balance": "tsx src/sim/balance.ts",
     "screenshot": "node scripts/screenshot.mjs",
-    "validate-art":"node scripts/validate-manifest.js",
+    "validate-art": "node scripts/validate-manifest.js",
     "verify-min": "tsx verify_min.mts",
     "verify-fast": "tsx verify_fast.mts",
     "verify-lifecycle": "tsx verify_lifecycle.mts",
