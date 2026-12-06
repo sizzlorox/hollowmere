@@ -46,6 +46,22 @@ the town grid, else the tile north-west of the well).
   is the manifest entry's `chimney` pixel (new optional `AssetEntry.chimney`) when
   the house is drawn with art, else a point on the placeholder roof. Each visible
   burning tile gets three flickering flame tongues (red, orange, yellow).
+- **A plume from the first frame.** A chimney the renderer sees for the first
+  time (page just opened, house scrolled into view) has been smoking all
+  along, so it gets a whole plume of puffs at every age at once instead of
+  growing one from a single puff. Puffs are pale grey (`0xcfcfcf`), 2.5-4 px
+  at birth and swell 2.5x, so the plume reads against dark roofs, grass
+  and snow at the default zoom. Before this, a fresh screenshot showed only a
+  few tiny grey dots per house.
+
+![Winter: four houses with hearths lit, smoke rising](16-effects-smoke.png)
+
+`16-effects-smoke.png` (`npm run screenshot -- --day 285 --hour 13`) is
+staged: seed 42 has no house and no `active` building by its first winter
+(the four built-looking buildings are in another standing state, likely
+`damaged` after the storms in the chronicle), so a temporary, uncommitted edit to
+`render-state.ts` set `hearth` on every built-looking building. The overlay
+reads "4 chimneys smoking (76 puffs)".
 
 ## Balance
 

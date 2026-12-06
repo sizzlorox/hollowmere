@@ -34,6 +34,9 @@ const PUFF_LIFE_S = 3.2;
 const RISE_PX_S = 14;
 /** Drift in screen px per second per unit of wind at zoom 1. */
 const WIND_PX_S = 12;
+/** Smallest puff radius at birth in screen px at zoom 1 (puffs swell 2.5x
+ *  as they age): big enough to read as smoke at the default zoom. */
+const PUFF_RADIUS_PX = 2.5;
 
 /** A point in screen pixels where an effect starts, keyed by what emits it. */
 export interface Emitter {
@@ -175,6 +178,7 @@ export class SmokeField {
     const keys = new Set<string>();
     for (const e of emitters) {
       keys.add(e.key);
+      if (!this.owed.has(e.key)) this.prewarm(e, w, zoom);
       let owed = (this.owed.get(e.key) ?? this.random()) + PUFFS_PER_SECOND * dt;
       while (owed >= 1 && this.live < MAX_SMOKE_PUFFS) {
         owed -= 1;
@@ -185,7 +189,20 @@ export class SmokeField {
     for (const k of [...this.owed.keys()]) if (!keys.has(k)) this.owed.delete(k);
   }
 
-  private spawn(e: Emitter, w: { x: number; y: number }, zoom: number): void {
+  /** A chimney seen for the first time (page just opened, house scrolled into
+   *  view) has been smoking all along: give it a whole plume of puffs at every
+   *  age at once instead of growing one from nothing. */
+  private prewarm(e: Emitter, w: { x: number; y: number }, zoom: number): void {
+    const n = Math.round(PUFFS_PER_SECOND * PUFF_LIFE_S);
+    for (let k = 0; k < n && this.live < MAX_SMOKE_PUFFS; k++) {
+      const p = this.spawn(e, w, zoom);
+      p.age = ((k + 0.5) / n) * PUFF_LIFE_S;
+      p.x += p.vx * p.age;
+      p.y += p.vy * p.age;
+    }
+  }
+
+  private spawn(e: Emitter, w: { x: number; y: number }, zoom: number): SmokePuff {
     if (this.pool.length <= this.live) this.pool.push({ x: 0, y: 0, vx: 0, vy: 0, age: 0, size: 1 });
     const p = this.pool[this.live];
     this.live += 1;
@@ -194,7 +211,8 @@ export class SmokeField {
     p.vx = (w.x * WIND_PX_S + (this.random() - 0.5) * 4) * zoom;
     p.vy = (-RISE_PX_S + w.y * WIND_PX_S * 0.5 - this.random() * 4) * zoom;
     p.age = 0;
-    p.size = (1.5 + this.random()) * zoom;
+    p.size = (PUFF_RADIUS_PX + this.random() * 1.5) * zoom;
+    return p;
   }
 }
 
@@ -241,7 +259,8 @@ export function flameShapes(emitters: ReadonlyArray<Emitter>, timeMs: number, zo
   return out;
 }
 
-const SMOKE_COLOUR = 0x9a9a9a;
+/** Pale grey: reads against dark roofs, grass and snow alike. */
+const SMOKE_COLOUR = 0xcfcfcf;
 /** Above every entity (entity depth is far below this). */
 const EFFECTS_Z = Number.MAX_SAFE_INTEGER;
 
@@ -282,7 +301,7 @@ export class EffectsSystem implements RendererSystem {
     }
     this.smoke.forEachLive((p, life) => {
       g.circle(p.x, p.y, p.size * (1 + life * 1.5));
-      g.fill({ color: SMOKE_COLOUR, alpha: 0.55 * (1 - life) });
+      g.fill({ color: SMOKE_COLOUR, alpha: 0.75 * (1 - life) });
     });
   }
 

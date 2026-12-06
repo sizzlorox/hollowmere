@@ -94,6 +94,23 @@ describe('chimney smoke: only while the hearth burns', () => {
     expect(westDx).toBeLessThan(-2);
   });
 
+  it('a hearth already burning when first seen shows a whole plume on the first frame', () => {
+    const field = new SmokeField(1);
+    const s = state({ buildings: [house(1, 98, 98, true)], wind: { dx: 0, dy: 0 } });
+    run(field, s, 1 / 60);
+    // A steady plume (about 6 puffs/s for 3.2 s), not one or two fresh puffs.
+    expect(field.active).toBeGreaterThanOrEqual(15);
+    const [e] = chimneyEmitters(s, commandsFor(s), ZOOM, null);
+    // Spread up the column (the field moves puffs at zoom 1): the highest puff
+    // is near where a puff rises in its whole 3.2 s life, far above the chimney.
+    const top = Math.min(...field.puffs().map((p) => p.y));
+    expect(e.y - top).toBeGreaterThan(40);
+    // Steady state, not a growing pile: a second later it is about the same size.
+    const first = field.active;
+    run(field, s, 1);
+    expect(Math.abs(field.active - first)).toBeLessThanOrEqual(3);
+  });
+
   it('the smoke dies away once the hearth goes out', () => {
     const field = new SmokeField(1);
     run(field, state({ buildings: [house(1, 98, 98, true)] }), 3);
