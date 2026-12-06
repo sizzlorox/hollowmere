@@ -1,0 +1,32 @@
+{
+  "id": "get-the-diffstat-for-a-change-without-gu-58fa9bdc",
+  "title": "Get the diffstat for a change without guessing SHAs",
+  "kind": "skill",
+  "body": "Use this when you need to know how much a branch or task changed.\n\nDo not paste a commit SHA from memory or from a log. Resolve the base first:\n\n  base=$(git merge-base HEAD main)\n  git diff --stat \"$base\"...HEAD | tail -n 20\n\nFor the summary line only: `git diff --shortstat \"$base\"...HEAD`.\nFor uncommitted work add `git diff --stat` (working tree vs index) and `git diff --stat --cached` (staged).\n\nChecks:\n- If git says \"bad revision\" or \"ambiguous argument\", the SHA was wrong. Re-run the merge-base line instead of editing the SHA by hand.\n- `tail -n N` needs a number; use a count large enough to show the total line.\n- Run from the repo root. On Windows use Git Bash, not PowerShell, so the $(...) form works.\n- Read-only: this command changes nothing.",
+  "trigger": {
+    "roles": [
+      "verifier"
+    ],
+    "files": []
+  },
+  "status": "kept",
+  "evidence": {
+    "calls": [
+      "bash: git diff NeNcNfdNeNeNdfNbeNeeNcNbNdaNaNbN --stat | tail -N"
+    ],
+    "runs": [
+      "2026-11-30T13-57-47-352Z-42048-verifier-edge-cases-and-invalid-input-purge-the-fake-art-pipeline-and-make-the-manifest-v",
+      "2026-11-30T13-55-10-550Z-42048-verifier-edge-cases-and-invalid-input-purge-the-fake-art-pipeline-and-make-the-manifest-v",
+      "2026-11-30T13-52-25-001Z-42048-verifier-edge-cases-and-invalid-input-purge-the-fake-art-pipeline-and-make-the-manifest-v",
+      "2026-11-30T13-45-36-265Z-34332-verifier-edge-cases-and-invalid-input-split-renderer-index-ts-and-renderer-ts-into-small-"
+    ],
+    "tasks": [
+      "plan-finish-hollowmere-close--eca58397-02",
+      "plan-finish-hollowmere-close--eca58397-03"
+    ],
+    "baselineTurns": 7
+  },
+  "created": "2026-11-30T15:31:26.187Z",
+  "reason": "matched runs took 3 turns (median) vs 7 before",
+  "decided": "2026-12-02T14:26:24.435Z"
+}

@@ -1,0 +1,37 @@
+{
+  "id": "navigate-src-ui-observer-ts-784-lines-wi-42df72fb",
+  "title": "Navigate src/ui/observer.ts (784 lines) without a full read",
+  "kind": "skill",
+  "body": "src/ui/observer.ts is 784 lines; agents re-read it whole each time. Map it first, then read only the section you need.\n\n1. Map it: Grep the file with pattern `^export|^  [a-zA-Z]\\w*\\(` (output_mode content, -n). Key anchors: header doc ~1-20, imports ~22-50, `RegionId` ~51, `ObserverContext` ~68, `ObserverSystem` ~109, `ObserverRegistry` ~116, `registry` ~126 (built-in systems register here), `class ObserverUI` ~464, re-exports at end ~784.\n2. Read by range: Read with offset/limit around the anchor (about 80 lines) instead of the whole file.\n3. UI behaviour goes in the registry as an ObserverSystem; do not add new behaviour to ObserverUI unless it is state or worker binding. The only god-power surface is debugTriggerFire; everything else is read-only.\n4. Line numbers drift; re-grep before editing.",
+  "trigger": {
+    "roles": [
+      "builder"
+    ],
+    "files": [
+      "src/ui/observer.ts"
+    ]
+  },
+  "status": "kept",
+  "evidence": {
+    "calls": [
+      "read: src/ui/observer.ts",
+      "read: src/ui/observer.ts:raw"
+    ],
+    "runs": [
+      "2026-11-27T09-26-08-431Z-34608-builder-make-click-to-inspect-reach-animals-not-just-villagers-buildings-and-trees",
+      "2026-11-27T06-57-34-195Z-13660-builder-extend-click-to-inspect-to-animals-buildings-and-trees",
+      "2026-11-27T05-06-16-748Z-38856-builder-make-src-ui-types-ts-a-registry-the-next-steps-plug-into",
+      "2026-11-27T04-09-14-773Z-38420-builder-wire-new-world-save-load-and-debug-disaster-menu"
+    ],
+    "tasks": [
+      "plan-read-brief-md-in-the-pro-fe2c7a5d-46",
+      "plan-read-brief-md-in-the-pro-fe2c7a5d-42",
+      "plan-read-brief-md-in-the-pro-fe2c7a5d-seam-acdf4233",
+      "plan-read-brief-md-in-the-pro-fe2c7a5d-39-s5"
+    ],
+    "baselineTurns": 107
+  },
+  "created": "2026-11-30T10:02:09.912Z",
+  "reason": "matched runs took 28 turns (median) vs 107 before",
+  "decided": "2026-11-30T13:33:51.654Z"
+}

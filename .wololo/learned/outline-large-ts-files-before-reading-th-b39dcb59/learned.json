@@ -1,0 +1,39 @@
+{
+  "id": "outline-large-ts-files-before-reading-th-b39dcb59",
+  "title": "Outline large TS files before reading them",
+  "kind": "script",
+  "body": "Before reading a large file in full, run `node {{script}} <file>` to list its top-level declarations with line numbers. Then use Read with offset and limit on only the ranges you need. If it lists no declarations, the file has no top-level structure, so read it directly.",
+  "trigger": {
+    "roles": [
+      "builder",
+      "verifier"
+    ],
+    "files": [
+      "src/ui/observer.ts",
+      "src/worker/index.ts"
+    ]
+  },
+  "status": "kept",
+  "evidence": {
+    "calls": [
+      "read: src/ui/observer.ts",
+      "read: src/worker/index.ts"
+    ],
+    "runs": [
+      "2026-11-27T09-42-28-201Z-34608-verifier-edge-cases-and-invalid-input-make-click-to-inspect-reach-animals-not-just-villag",
+      "2026-11-27T09-08-12-591Z-37692-builder-let-the-debug-disaster-menu-trigger-every-disastertype-not-only-fire",
+      "2026-11-27T04-41-27-873Z-34688-verifier-edge-cases-and-invalid-input-wire-overlays-follow-camera-and-speed-controls",
+      "2026-11-27T04-23-39-356Z-38420-verifier-edge-cases-and-invalid-input-wire-new-world-save-load-and-debug-disaster-menu"
+    ],
+    "tasks": [
+      "plan-read-brief-md-in-the-pro-fe2c7a5d-46",
+      "plan-read-brief-md-in-the-pro-fe2c7a5d-45",
+      "plan-read-brief-md-in-the-pro-fe2c7a5d-39-s4",
+      "plan-read-brief-md-in-the-pro-fe2c7a5d-39-s5"
+    ],
+    "baselineTurns": 63
+  },
+  "created": "2026-11-30T08:41:01.772Z",
+  "reason": "matched runs took 5 turns (median) vs 63 before",
+  "decided": "2026-11-30T13:33:51.645Z"
+}

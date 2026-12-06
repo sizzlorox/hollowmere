@@ -1,0 +1,33 @@
+{
+  "id": "find-src-files-and-their-tests-without-r-63152f4f",
+  "title": "Find src files and their tests without repeated grep",
+  "kind": "skill",
+  "body": "Locate code by file name, not content grep: use Glob (src/**/*.ts, tests/**/*.test.ts). Source is under src/sim (simulation), src/renderer (pixi), src/ui, src/worker. Tests are under tests/, mostly flat, some in tests/sim, tests/renderer, tests/worker.\n\nTo find the test for src/X/name.ts, glob tests/**/name.test.ts and tests/**/name-fuzz.test.ts. The layout is not fully mirrored (src/sim/haul.ts is tested by tests/haul.test.ts), so match by basename.\n\nRun one test file with: npx vitest run tests/<path>.test.ts. Run the suite with npm test. Typecheck with npm run typecheck. Only grep when you need a symbol's usages inside src; keep the pattern narrow.\n\nPitfall: npm test is slow and fails on wall time, not assertions. Run single files while iterating.",
+  "trigger": {
+    "roles": [],
+    "files": []
+  },
+  "status": "kept",
+  "evidence": {
+    "calls": [
+      "grep: tests",
+      "grep: src"
+    ],
+    "runs": [
+      "2026-11-27T09-26-08-431Z-34608-builder-make-click-to-inspect-reach-animals-not-just-villagers-buildings-and-trees",
+      "2026-11-27T06-46-29-837Z-31976-verifier-edge-cases-and-invalid-input-add-a-statistics-charts-panel-to-the-observer-ui",
+      "2026-11-27T05-06-17-435Z-4596-builder-track-deaths-by-cause-for-all-disaster-types",
+      "2026-11-27T05-06-16-748Z-38856-builder-make-src-ui-types-ts-a-registry-the-next-steps-plug-into"
+    ],
+    "tasks": [
+      "plan-read-brief-md-in-the-pro-fe2c7a5d-46",
+      "plan-read-brief-md-in-the-pro-fe2c7a5d-41",
+      "plan-read-brief-md-in-the-pro-fe2c7a5d-43",
+      "plan-read-brief-md-in-the-pro-fe2c7a5d-seam-acdf4233"
+    ],
+    "baselineTurns": 99
+  },
+  "created": "2026-11-30T11:58:34.096Z",
+  "reason": "matched runs took 5 turns (median) vs 99 before",
+  "decided": "2026-11-30T13:33:51.661Z"
+}
