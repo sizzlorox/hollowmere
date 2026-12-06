@@ -42,9 +42,9 @@ import { FrameRenderSystem } from './systems/frame-render.js';
 import { InputSystem } from './systems/input.js';
 import { OverlaySystem } from './systems/overlay.js';
 
+import { viewportSize } from './viewport.js';
+
 const WORLD_SEED = 42;
-const SCREEN_W = 960;
-const SCREEN_H = 640;
 
 // ============================================================================
 // Renderer registry — presentation systems plug in here.
@@ -132,8 +132,9 @@ export class Renderer implements RendererFeed {
       );
     }
 
-    const screenW = SCREEN_W;
-    const screenH = SCREEN_H;
+    const { width: screenW, height: screenH } = viewportSize(
+      typeof window === 'undefined' ? undefined : window,
+    );
     const camera = new Camera(screenW, screenH);
     camera.focus(Math.floor(world.width / 2), Math.floor(world.height / 2));
 
