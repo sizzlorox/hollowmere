@@ -97,6 +97,9 @@ export interface WorldState {
    *  wind, cold snaps). Must be restored on load or a saved town's weather
    *  diverges from a continuous run. */
   weatherRng: [number, number, number, number];
+  /** Lifecycle stream (marriage, newborn sex, infant death). Optional so saves
+   *  made before it existed still load; those keep the freshly seeded stream. */
+  lifecycleRng?: [number, number, number, number];
   /** Last game day an infant-death roll was made (once per day, not per tick). */
   lastInfantDeathDay: number;
   /** Construction weather cached for the current day (drawn from weatherRng once
@@ -1274,6 +1277,7 @@ export class Settlement {
       records: [...this.state.records],
       rng: this.rng.getState(),
       weatherRng: this.weatherRng.getState(),
+      lifecycleRng: this.lifecycle.getRngState(),
       lastInfantDeathDay: this.lifecycle.lastInfantDeathDay,
       constructionWeather: {
         day: this.constructionWeatherDay,
@@ -1647,6 +1651,11 @@ export class Settlement {
     const weatherRngState = Xoshiro128StarStar.validateState(
       readStateField(state, 'weatherRng') as [number, number, number, number],
     );
+    const lifecycleRngRaw = readStateField(state, 'lifecycleRng');
+    const lifecycleRngState =
+      lifecycleRngRaw === undefined
+        ? null
+        : Xoshiro128StarStar.validateState(lifecycleRngRaw as [number, number, number, number]);
 
     // Restore the disasters state before the economy so a rejected disasters
     // restore (e.g. an out-of-bounds burning index) leaves the economy — and
@@ -1707,6 +1716,7 @@ export class Settlement {
 
     this.rng.setState(rngState);
     this.weatherRng.setState(weatherRngState);
+    if (lifecycleRngState !== null) this.lifecycle.setRngState(lifecycleRngState);
     this.clock.ticks = ticks;
     // The day block (ageing + daily food consumption) ran at the first tick of
     // the current day, so at end of tick T that day is already processed.
@@ -2005,6 +2015,7 @@ export class Settlement {
         motherGenealogyId,
         fatherGenealogyId,
         ctx.tick,
+        v.sex,
       );
       this.genealogyToEntity.set(genealogyId, entity);
       this.entityToGenealogy.set(entity, genealogyId);

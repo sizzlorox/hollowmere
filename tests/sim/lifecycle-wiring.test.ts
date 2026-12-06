@@ -10,7 +10,8 @@ import {
   LifecycleSystem,
 } from '../../src/sim/lifecycle.js';
 import { Building } from '../../src/sim/building.js';
-import { TICKS_PER_YEAR } from '../../src/sim/config.js';
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
+import simData from '../../data/sim.json';
 import type { CouncilDecision } from '../../src/sim/council.js';
 
 function project(projectId: string, site?: { x: number; y: number }): CouncilDecision {
@@ -125,6 +126,21 @@ describe('settlement: lifecycle is the sole population driver', () => {
     expect(children.length).toBeGreaterThan(0); // a lifecycle birth actually occurred
     const child = children[0] as { mother: number | null };
     expect(child.mother).not.toBeNull();
+  });
+
+  it('a save keeps the sex of each newborn, so a load cannot turn a daughter into a son', () => {
+    // The genealogy is what a save stores. Seed 13 has three children by day 170,
+    // and its genealogy once drew their sexes from its own stream, so a load gave
+    // one of them the other sex (and the lifecycle then diverged).
+    const s = new Settlement(13);
+    for (let t = 0; t < 170 * TICKS_PER_DAY; t++) s.tick();
+    // Newborns have no needs/mind yet, so getVillagers() skips them; read the ECS.
+    const sexes = (x: Settlement) =>
+      [...(x as unknown as { world: World }).world.query(Villager)].map(([, v]) => `${v.sex}${v.dead ? '+' : ''}`);
+    expect(sexes(s).length).toBeGreaterThan(simData.settlement.startingPopulation);
+    const restored = new Settlement(13);
+    restored.setState(structuredClone(s.getState()));
+    expect(sexes(restored)).toEqual(sexes(s));
   });
 });
 
