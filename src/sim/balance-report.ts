@@ -16,6 +16,7 @@ import { generateWorld } from './worldgen.js';
 import { speciesCaps, SPECIES_COUNT } from './animal-population.js';
 import { ANIMAL_SPECIES } from './animals.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR } from './config.js';
+import type { BalanceReport } from './balance.js';
 
 /** One month-end sample of the ecology. */
 export interface EcologySample {
@@ -319,6 +320,16 @@ export function firstYearLosses(perSeed: ReadonlyArray<{ records: ReadonlyArray<
   };
 }
 
+/**
+ * True once a seed's M2 and M3 outcomes can no longer change: year one (and its
+ * winter) is over and the town has reached 40. Running further only adds cost,
+ * so `--stop-when-decided` ends the seed here. A seed that has not reached 40
+ * keeps running to the horizon.
+ */
+export function m2m3Decided(tickCount: number, yearReached40: number | null, ticksPerYear: number): boolean {
+  return tickCount >= ticksPerYear && yearReached40 !== null;
+}
+
 /** M2 and M3 verdicts against the brief's thresholds. */
 export function acceptanceLines(r: AcceptanceInput): string[] {
   const m2 = r.firstWinterSurvivalRate >= M2_FIRST_WINTER_SURVIVAL;
@@ -331,4 +342,36 @@ export function acceptanceLines(r: AcceptanceInput): string[] {
     `M3 growth: ${m3 ? 'PASS' : 'FAIL'} ${pct(r.reached40Rate)} of ${r.seeds} seeds reached 40+ (need >= ${pct(M3_REACHED_40_RATE)})`,
     `M3 reasons: ${reasons ? 'PASS' : 'FAIL'} ${r.totalDecisionsWithReason}/${r.totalCouncilDecisions} decisions logged with a reason (${r.totalChronicleEntries} chronicle entries)`,
   ];
+}
+
+/** The full text report `npm run balance` prints: verdicts, aggregates, then one CSV row per seed. */
+export function summaryLines(report: BalanceReport): string[] {
+  const { years } = report;
+  const causes = Object.keys(report.causesOfDeath) as Array<keyof BalanceReport['causesOfDeath']>;
+  const disasters = Object.keys(report.disasterCensus) as Array<keyof BalanceReport['disasterCensus']>;
+  const years40 = report.perSeed.flatMap((e) => (e.yearReached40 === null ? [] : [e.yearReached40]));
+  const median = years40.length ? [...years40].sort((a, b) => a - b)[Math.floor(years40.length / 2)] : 'n/a';
+  const stoppedEarly = report.perSeed.filter((e) => e.yearsRun < years).length;
+  const lines = [...acceptanceLines(report), firstYearLosses(report.perSeed).line];
+  lines.push(
+    `alive at end of run: ${pct(report.survivalRate)} (${report.survivedSeeds.length}/${report.seeds}); ` +
+      `median year reaching 40: ${median}; ${stoppedEarly} seed(s) stopped early once M2 and M3 were decided`,
+    `causes of death (all seeds): ${causes.map((c) => `${c}=${report.causesOfDeath[c]}`).join(', ')}`,
+    `disaster census (all seeds): ${disasters.map((d) => `${d}=${report.disasterCensus[d]}`).join(', ')} | ` +
+      `collapsed=${report.collapsedSeeds.length} recovered=${report.recoveredSeeds.length}`,
+    'average population by year (seeds still running): ' +
+      Array.from({ length: years }, (_, y) => {
+        const pops = report.perSeed.flatMap((e) => (e.records[y] ? [e.records[y].population] : []));
+        return pops.length ? `${y + 1}:${(pops.reduce((a, b) => a + b, 0) / pops.length).toFixed(1)}` : '';
+      }).filter(Boolean).join(' '),
+    `seed,population,peak,yearReached40,survivedFirstWinter,yearsRun,${causes.join(',')},food,farms,houses,councilDecisions`,
+  );
+  for (const e of report.perSeed) {
+    lines.push(
+      `${e.seed},${e.population},${e.peakPopulation},${e.yearReached40 ?? ''},${e.survivedFirstWinter ? 1 : 0},` +
+        `${e.yearsRun},${causes.map((c) => e.deathsByCause[c]).join(',')},` +
+        `${Math.round(e.food)},${e.farms},${e.houses},${e.councilDecisions}`,
+    );
+  }
+  return lines;
 }

@@ -7,6 +7,7 @@ import {
   runEcologyBaseline,
   acceptanceLines,
   firstYearLosses,
+  m2m3Decided,
   m1Summary,
   type EcologySample,
   type M1Verdict,
@@ -196,6 +197,20 @@ describe('firstYearLosses', () => {
   it('treats a seed with no year record as zero deaths and an empty list as zero', () => {
     expect(firstYearLosses([{ records: [] }]).seedsWithNoDeaths).toBe(1);
     expect(firstYearLosses([]).meanDeaths).toBe(0);
+  });
+});
+
+describe('m2m3Decided (early stop for --stop-when-decided)', () => {
+  const Y = 1000; // ticks per year, for readability
+  it('is false until year one has ended, even if the town already reached 40', () => {
+    expect(m2m3Decided(Y - 1, 1, Y)).toBe(false);
+  });
+  it('is false after year one while the town has not reached 40', () => {
+    expect(m2m3Decided(5 * Y, null, Y)).toBe(false);
+  });
+  it('is true once year one has ended and the town has reached 40', () => {
+    expect(m2m3Decided(Y, 1, Y)).toBe(true);
+    expect(m2m3Decided(3 * Y + 7, 3, Y)).toBe(true);
   });
 });
 

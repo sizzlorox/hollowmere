@@ -10,7 +10,7 @@
  * deterministic for a given seed list, and the CLI runs seeds in parallel on
  * worker threads (`--jobs`); the report is identical to a serial run.
  *
- * `npm run balance -- --seeds 50 --years 15`
+ * `npm run balance -- --seeds 50 --years 15 [--stop-when-decided]`
  * `npm run balance -- --m1 --seeds 50 --years 20 --svg docs/devlog/m1-cycles.svg`
  */
 import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
@@ -22,12 +22,12 @@ import { generateWorld } from './worldgen.js';
 import { buildSiteContext } from './site-context.js';
 import {
   auditReasons,
-  acceptanceLines,
-  firstYearLosses,
   judgeM1,
   m1Summary,
+  m2m3Decided,
   renderCyclesSvg,
   runEcologyBaseline,
+  summaryLines,
   type M1Verdict,
 } from './balance-report.js';
 
@@ -49,6 +49,7 @@ const DISASTERS: readonly DisasterType[] = [
 export interface PerSeedResult {
   seed: number;
   years: number;
+  yearsRun: number; // years actually simulated: less than `years` when stopped once M2/M3 were decided
   initialPopulation: number;
   initialFood: number;
   population: number; // final population
@@ -109,8 +110,11 @@ export interface BalanceReport {
 const tally = <K extends string>(keys: readonly K[]): Record<K, number> =>
   Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
 
-/** Run one seed's settlement (with its council) for `years` years. */
-export function runSeed(seed: number, years: number): PerSeedResult {
+/**
+ * Run one seed's settlement (with its council) for `years` years. With
+ * `stopWhenDecided`, stop as soon as the seed's M2 and M3 outcomes are fixed.
+ */
+export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: boolean } = {}): PerSeedResult {
   // The same generated world the worker builds, so the council can place buildings.
   const world = generateWorld(seed);
   const settlement = new Settlement(seed, world);
@@ -152,6 +156,7 @@ export function runSeed(seed: number, years: number): PerSeedResult {
     if (tickCount === TICKS_PER_YEAR) {
       survivedFirstWinter = pop > 0;
     }
+    if (opts.stopWhenDecided && m2m3Decided(tickCount, yearReached40, TICKS_PER_YEAR)) break;
   }
 
   const records = [...settlement.snapshot().records];
@@ -171,6 +176,7 @@ export function runSeed(seed: number, years: number): PerSeedResult {
   return {
     seed,
     years,
+    yearsRun: Math.ceil(settlement.getTickCount() / TICKS_PER_YEAR),
     initialPopulation,
     initialFood,
     population,
@@ -238,8 +244,9 @@ export function aggregate(perSeed: PerSeedResult[], years: number): BalanceRepor
 }
 
 /** Run the settlement (with its council) for every seed and aggregate a deterministic report. */
-export function runBalance(options: { seeds: readonly number[]; years: number }): BalanceReport {
-  return aggregate(options.seeds.map((seed) => runSeed(seed, options.years)), options.years);
+export function runBalance(options: { seeds: readonly number[]; years: number; stopWhenDecided?: boolean }): BalanceReport {
+  const { years, stopWhenDecided } = options;
+  return aggregate(options.seeds.map((seed) => runSeed(seed, years, { stopWhenDecided })), years);
 }
 
 /**
@@ -250,10 +257,11 @@ export async function runBalanceParallel(options: {
   seeds: readonly number[];
   years: number;
   jobs: number;
+  stopWhenDecided?: boolean;
   /** Called as each seed finishes (in completion order), e.g. for progress output. */
   onSeed?: (result: PerSeedResult) => void;
 }): Promise<BalanceReport> {
-  const { seeds, years } = options;
+  const { seeds, years, stopWhenDecided = false } = options;
   const jobs = Math.max(1, Math.min(options.jobs, seeds.length));
   const results = new Array<PerSeedResult>(seeds.length);
   const self = new URL(import.meta.url);
@@ -262,7 +270,7 @@ export async function runBalanceParallel(options: {
   let next = 0;
   const runWorker = (): Promise<void> =>
     new Promise((resolve, reject) => {
-      const worker = new Worker(self, { workerData: { balanceYears: years }, execArgv });
+      const worker = new Worker(self, { workerData: { balanceYears: years, stopWhenDecided }, execArgv });
       let current = -1;
       const feed = (): void => {
         if (next >= seeds.length) {
@@ -292,7 +300,8 @@ export async function runBalanceParallel(options: {
 if (!isMainThread && parentPort && typeof workerData?.balanceYears === 'number') {
   const port = parentPort;
   const years: number = workerData.balanceYears;
-  port.on('message', (seed: number) => port.postMessage(runSeed(seed, years)));
+  const stopWhenDecided = workerData.stopWhenDecided === true;
+  port.on('message', (seed: number) => port.postMessage(runSeed(seed, years, { stopWhenDecided })));
 }
 
 function parseArgs(args: string[]): Record<string, string> {
@@ -356,36 +365,16 @@ async function main(): Promise<void> {
   const started = Date.now();
   const onSeed = (e: PerSeedResult): void =>
     console.error(`seed ${e.seed} done: peak ${e.peakPopulation}, year40 ${e.yearReached40 ?? '-'}, winter ${e.survivedFirstWinter ? 'ok' : 'lost'}`);
-  const report = jobs > 1 ? await runBalanceParallel({ seeds, years, jobs, onSeed }) : runBalance({ seeds, years });
+  const stopWhenDecided = flags['stop-when-decided'] === 'true';
+  const report = jobs > 1
+    ? await runBalanceParallel({ seeds, years, jobs, stopWhenDecided, onSeed })
+    : runBalance({ seeds, years, stopWhenDecided });
 
   console.log(
     `Hollowmere balance — ${report.seeds} seed(s) x ${report.years} year(s), ${jobs} job(s), ` +
-      `${((Date.now() - started) / 1000).toFixed(0)} s`,
+      `${((Date.now() - started) / 1000).toFixed(0)} s${stopWhenDecided ? ', --stop-when-decided' : ''}`,
   );
-  for (const line of [...acceptanceLines(report), firstYearLosses(report.perSeed).line]) console.log(line);
-  const years40 = report.perSeed.flatMap((e) => (e.yearReached40 === null ? [] : [e.yearReached40]));
-  console.log(
-    `survived to year ${years}: ${(report.survivalRate * 100).toFixed(1)}% (${report.survivedSeeds.length}/${report.seeds}); ` +
-      `median year reaching 40: ${years40.length ? [...years40].sort((a, b) => a - b)[Math.floor(years40.length / 2)] : 'n/a'}`,
-  );
-  console.log(`causes of death (all seeds): ${CAUSES.map((c) => `${c}=${report.causesOfDeath[c]}`).join(', ')}`);
-  console.log(
-    `disaster census (all seeds): ${DISASTERS.map((d) => `${d}=${report.disasterCensus[d]}`).join(', ')} | ` +
-      `collapsed=${report.collapsedSeeds.length} recovered=${report.recoveredSeeds.length}`,
-  );
-  console.log('average population by year: ' +
-    Array.from({ length: years }, (_, y) => {
-      const pops = report.perSeed.map((e) => e.records[y]?.population ?? 0);
-      return `${y + 1}:${(pops.reduce((a, b) => a + b, 0) / Math.max(1, pops.length)).toFixed(1)}`;
-    }).join(' '));
-  console.log(`seed,population,peak,yearReached40,survivedFirstWinter,survived,${CAUSES.join(',')},food,farms,houses,councilDecisions`);
-  for (const e of report.perSeed) {
-    console.log(
-      `${e.seed},${e.population},${e.peakPopulation},${e.yearReached40 ?? ''},${e.survivedFirstWinter ? 1 : 0},` +
-        `${e.survived ? 1 : 0},${CAUSES.map((c) => e.deathsByCause[c]).join(',')},` +
-        `${Math.round(e.food)},${e.farms},${e.houses},${e.councilDecisions}`,
-    );
-  }
+  for (const line of summaryLines(report)) console.log(line);
 
   mkdirSync('out', { recursive: true });
   const outPath = join('out', `balance_seed${seedCount}_years${years}.json`);
