@@ -140,13 +140,13 @@ describe('renderer registry', () => {
     (globalThis.document as unknown) = undefined;
   });
 
-  it('constructs with a generated world and placed entities', () => {
+  it('constructs with a generated world and no entities of its own (the sim feed supplies them)', () => {
     const r = new Renderer(container, 7);
     const world = (r as unknown as { world: { seed: number; width: number } }).world;
     expect(world.seed).toBe(7);
     expect(world.width).toBeGreaterThan(0);
     const entities = (r as unknown as { entities: { length: number } }).entities;
-    expect(entities.length).toBe(220);
+    expect(entities.length).toBe(0);
   });
 
   it('runs a registered system\'s hooks without editing Renderer.ts', async () => {

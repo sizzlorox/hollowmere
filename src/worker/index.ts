@@ -36,7 +36,7 @@ export {
   world,
   getState,
 } from './handlers.js';
-export { renderState, villagerPosition, hitVillager, type SimRenderState } from './render-state.js';
+export { renderState, streamRenderState, villagerPosition, hitVillager, type SimRenderState } from './render-state.js';
 export { SAVE_SCHEMA_VERSION, jsonSerialize, save, load } from './save.js';
 
 attachWorkerBridge();

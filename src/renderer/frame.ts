@@ -32,6 +32,10 @@ export interface PlaceEntity {
   kind: EntityKind;
   tx: number;
   ty: number;
+  /** Tile the entity was on in the previous sim state (villagers), so the
+   *  renderer can interpolate a step from (prevTx, prevTy) to (tx, ty). */
+  prevTx?: number;
+  prevTy?: number;
   season: string;
   direction: number; // 0..7 (0 = south, clockwise)
   action: string; // 'idle' | 'walk' | 'carry' | 'chop' | ... ('' for non-actors)
@@ -75,99 +79,6 @@ export interface FrameOptions {
 export interface VisibleFrame {
   commands: DrawCommand[];
   spriteCount: number; // distinct sprites required this frame
-}
-
-/** Deterministic pseudo-random hash from (seed, a, b). */
-export function hash2(seed: number, a: number, b: number): number {
-  let h = (seed * 2654435761 + a * 1597334677 + b * 873456791) | 0;
-  h ^= h >>> 16;
-  h = (h * 2246822519) | 0;
-  h ^= h >>> 13;
-  h = (h * 3266489909) | 0;
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
-}
-
-export function pick<T>(seed: number, a: number, b: number, options: T[]): T {
-  return options[Math.floor(hash2(seed, a, b) * options.length)];
-}
-
-/**
- * Deterministic pseudo-random entity placement from (seed, tx, ty).
- * Roughly one entity per 4x4 tile block, capped at `count`.
- */
-export function placeEntities(world: World, seed: number, count: number): PlaceEntity[] {
-  const entities: PlaceEntity[] = [];
-  const actions = ['idle', 'walk', 'carry'];
-  const treeSpecies = ['oak', 'birch', 'pine', 'apple'];
-  const treeStages = ['sapling', 'young', 'mature', 'old'];
-  const buildingTypes = [
-    'tent',
-    'wooden_house',
-    'storehouse',
-    'woodcutter',
-    'hunters_lodge',
-    'fishers_hut',
-    'smithy',
-  ];
-  const buildingStages = [
-    'planned',
-    'cleared',
-    'materials',
-    'under-construction',
-    'active',
-    'damaged',
-  ];
-  let id = 0;
-  for (let ty = 0; ty < world.height; ty += 4) {
-    for (let tx = 0; tx < world.width; tx += 4) {
-      if (id >= count) break;
-      const tile = world.getTile(tx, ty);
-      if (!tile) continue;
-      const kind: EntityKind = pick(seed, tx * 7 + 1, ty * 7 + 2, [
-        'tree',
-        'animal',
-        'villager',
-        'building',
-      ]);
-      const season = pick(seed, tx * 3 + 5, ty * 3 + 6, SEASONS);
-      const direction = Math.floor(hash2(seed, tx * 11 + 9, ty * 11 + 10) * 8);
-      let action = '';
-      let species: string | undefined;
-      let stage: string | undefined;
-      let buildingType: string | undefined;
-      if (kind === 'villager') {
-        action = pick(seed, tx * 13 + 3, ty * 13 + 4, actions);
-      } else if (kind === 'tree') {
-        species = pick(seed, tx * 17 + 1, ty * 17 + 2, treeSpecies);
-        stage = pick(seed, tx * 17 + 3, ty * 17 + 4, treeStages);
-      } else if (kind === 'animal') {
-        species = pick(seed, tx * 19 + 1, ty * 19 + 2, [
-          'deer',
-          'boar',
-          'rabbit',
-          'wolf',
-        ]);
-      } else if (kind === 'building') {
-        buildingType = pick(seed, tx * 23 + 1, ty * 23 + 2, buildingTypes);
-        stage = pick(seed, tx * 23 + 3, ty * 23 + 4, buildingStages);
-      }
-      entities.push({
-        id: id++,
-        kind,
-        tx,
-        ty,
-        season,
-        direction,
-        action,
-        species,
-        stage,
-        buildingType,
-      });
-    }
-    if (id >= count) break;
-  }
-  return entities;
 }
 
 /** Resolve the manifest game id for a placed entity. */
@@ -382,7 +293,9 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
       screenW,
       screenH,
     );
-    const key = `${LAYER_ENTITY}:${e.tx}:${e.ty}:${e.id}`;
+    // One stable sprite per entity: ids are unique within a kind, and the key
+    // does not change when the entity moves.
+    const key = `${LAYER_ENTITY}:${e.kind}:${e.id}`;
 
     let texture: string;
     let frame: DrawCommand['frame'] = null;

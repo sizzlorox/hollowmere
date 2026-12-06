@@ -61,6 +61,20 @@ describe('computeVisibleFrame: headless per-frame compute', () => {
     expect(entities.some((c) => c.id === 1)).toBe(false);
   });
 
+  it('keys entity sprites by (kind, id): distinct kinds never share a sprite, and a move keeps it', () => {
+    const world = makeWorld();
+    const cx = Math.floor(world.width / 2);
+    const cy = Math.floor(world.height / 2);
+    const base = { id: 7, tx: cx, ty: cy, season: 'Summer', direction: 0, action: '' };
+    const kinds = ['villager', 'animal', 'tree', 'building'] as const;
+    const keysOf = (es: PlaceEntity[]) =>
+      computeVisibleFrame(makeOptions(world, es)).commands.filter((c) => c.kind === 'entity').map((c) => c.key);
+    const keys = keysOf(kinds.map((kind) => ({ ...base, kind })));
+    expect(new Set(keys).size).toBe(4);
+    const moved = keysOf([{ ...base, kind: 'villager', tx: cx + 1 }]);
+    expect(moved).toEqual([keysOf([{ ...base, kind: 'villager' }])[0]]);
+  });
+
   it('orders commands back-to-front by zIndex', () => {
     const world = makeWorld();
     const entities: PlaceEntity[] = [];
