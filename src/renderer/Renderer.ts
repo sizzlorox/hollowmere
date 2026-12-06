@@ -35,7 +35,6 @@ import {
   type DrawCommand,
   type FrameOptions,
   type PlaceEntity,
-  placeEntities,
 } from './frame.js';
 import { ArtLoadSystem } from './systems/art-load.js';
 import { FrameRenderSystem } from './systems/frame-render.js';
@@ -119,7 +118,10 @@ export class Renderer implements RendererFeed {
 
   constructor(container: HTMLElement, seed: number = WORLD_SEED) {
     const world = generateWorld(seed);
-    const entities = placeEntities(world, seed, 220);
+    // No entities of its own: every villager, animal, building and tree drawn
+    // comes from the sim worker (SimFeed). Until the first state arrives the
+    // renderer shows bare terrain.
+    const entities: PlaceEntity[] = [];
     const atlas = buildPlaceholderAtlas();
     const atlasTextures = new Map<string, PIXI.Texture>();
     for (const [name, f] of Object.entries(atlas.frames)) {

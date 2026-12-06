@@ -10,7 +10,7 @@ import {
   triggerDisaster,
   getDeathsByCause,
 } from './handlers.js';
-import { renderState } from './render-state.js';
+import { renderState, streamRenderState } from './render-state.js';
 import { save, load } from './save.js';
 
 /** A request from the renderer. Every request carries an optional `id` that
@@ -48,11 +48,13 @@ export async function handleMessage(data: WorkerRequest | null | undefined): Pro
     switch (kind) {
       case 'init': {
         const { ticksPerYear } = init(seed as number | undefined);
-        return reply({ type: 'initResult', ticksPerYear, seed, state: renderState() });
+        return reply({ type: 'initResult', ticksPerYear, seed, state: streamRenderState() });
       }
+      // init/tick replies are the render stream: full trees first, then
+      // per-day diffs (see streamRenderState). 'renderState' is a full resync.
       case 'tick': {
         const tickCount = tick();
-        return reply({ type: 'tickResult', tickCount, state: renderState() });
+        return reply({ type: 'tickResult', tickCount, state: streamRenderState() });
       }
       case 'renderState':
         return reply({ type: 'renderStateResult', state: renderState() });

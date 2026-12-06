@@ -1,7 +1,7 @@
 import type { Renderer } from './Renderer.js';
-import type { SimFeed, SimRenderState } from './sim-feed.js';
+import { TREE_STAGE_NAMES, type SimFeed, type SimRenderState } from './sim-feed.js';
 import { generateWorld, type World } from '../sim/worldgen.js';
-import { TICKS_PER_YEAR, type SimBindings } from '../ui/types.js';
+import { TICKS_PER_YEAR, type AnimalRecord, type SimBindings } from '../ui/types.js';
 import type { ChronicleEntry } from '../sim/council.js';
 import type { EcologyState } from '../sim/ecology.js';
 import type { ClimateSnapshot } from '../sim/climate.js';
@@ -11,19 +11,6 @@ import type { VillagerRecord } from '../sim/genealogy.js';
 import type { DisasterEvent } from '../worker/index.js';
 
 const WORLD_SEED = 42;
-/** Species names matching the ecology's per-species animal populations. */
-const ANIMAL_SPECIES: readonly string[] = ['rabbit', 'deer', 'boar', 'wolf'];
-/** Tree stage names, indexed by tree stage (0..5). */
-const TREE_STAGE_NAMES: readonly string[] = [
-  'seedling',
-  'sapling',
-  'young',
-  'mature',
-  'old',
-  'ancient',
-];
-/** No tree present at a tile (ecology treeStage sentinel). */
-const TREE_NONE = -1;
 
 // One simulation tick (= 1 game minute) per interval. Fast enough that
 // villagers move and stocks change each tick, slow enough to observe.
@@ -140,6 +127,14 @@ export function createSimClient(renderer: Renderer, feed: SimFeed): SimClient {
     return ecologyCache;
   }
 
+  /** Every individual animal from the latest render state (one record per
+   *  animal, id = ecology animal id). */
+  function animalList(): AnimalRecord[] {
+    return (
+      latest?.animals.map((a) => ({ id: a.id, species: a.species, count: 1, x: a.x, y: a.y, state: a.state })) ?? []
+    );
+  }
+
   function buildingList(): Array<{ id: number; x: number; y: number; typeId: string }> {
     return latest?.buildings.map((b, id) => ({ id, x: b.x, y: b.y, typeId: b.typeId })) ?? [];
   }
@@ -167,32 +162,16 @@ export function createSimClient(renderer: Renderer, feed: SimFeed): SimClient {
       const v = latest?.villagers.find((x) => x.id === id);
       return v ? { x: v.x, y: v.y } : null;
     },
-    animals: () =>
-      requireEcology().animalPop.map((count, id) => ({
-        id,
-        species: ANIMAL_SPECIES[id] ?? `species-${id}`,
-        count,
-      })),
-    animal: (id) =>
-      requireEcology()
-        .animalPop.map((count, i) => ({
-          id: i,
-          species: ANIMAL_SPECIES[i] ?? `species-${i}`,
-          count,
-        }))
-        .find((a) => a.id === id),
+    animals: () => animalList(),
+    animal: (id) => animalList().find((a) => a.id === id),
     buildings: () => buildingList(),
     building: (id) => buildingList().find((b) => b.id === id),
     buildingAt: (x, y) => buildingList().find((b) => b.x === x && b.y === y),
     treeAt: (x, y) => {
-      if (!ecologyCache || !worldCache) {
-        throw new Error('observer: ecology/world state not available yet; wait for init');
-      }
-      if (x < 0 || x >= worldCache.width || y < 0 || y >= worldCache.height) {
-        return undefined;
-      }
-      const stage = ecologyCache.treeStage[y * worldCache.width + x];
-      if (stage === TREE_NONE) {
+      // The streamed tree layer (full list on init, per-day diffs) is the
+      // renderer's copy of the ecology's trees.
+      const stage = feed.trees.stageAt(x, y);
+      if (stage === undefined) {
         return undefined;
       }
       return { x, y, stage, stageName: TREE_STAGE_NAMES[stage] ?? `stage-${stage}` };
@@ -263,6 +242,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed): SimClient {
       }
       case 'renderStateResult':
         latest = m.state;
+        feed.accept(latest);
         break;
       case 'villagersResult':
         villagersCache = m.villagers;

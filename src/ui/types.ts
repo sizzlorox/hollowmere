@@ -36,8 +36,7 @@ export interface SimBindings {
   /** World tile of a villager, for follow-camera on selection. Null until the
    *  sim has a position for the villager (or the villager is dead/off-map). */
   villagerPosition: (id: number) => { x: number; y: number } | null;
-  /** Animals: species-level populations from the ecology (aggregate counts, no
-   *  per-animal positions). */
+  /** Animals: every individual animal in the ecology, by ecology animal id. */
   animals: () => ReadonlyArray<AnimalRecord>;
   animal: (id: number) => AnimalRecord | undefined;
   /** Buildings: council-placed construction sites and completed buildings. */
@@ -140,12 +139,16 @@ export interface TileDetail {
   readonly meadow: boolean;
   readonly wildFood: boolean;
 }
-/** Animal record returned by the sim bindings: species-level population from
- *  the ecology (aggregate counts; animals have no per-animal positions). */
+/** Animal record returned by the sim bindings: one individual animal from the
+ *  ecology (`id` = ecology animal id, `count` = 1), with its tile and
+ *  behaviour state when the binding knows them. */
 export interface AnimalRecord {
   readonly id: number;
   readonly species: string;
   readonly count: number;
+  readonly x?: number;
+  readonly y?: number;
+  readonly state?: string;
 }
 
 /** Animal detail exposed to the inspector panel. */

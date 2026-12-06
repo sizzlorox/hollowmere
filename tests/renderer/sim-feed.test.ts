@@ -1,0 +1,105 @@
+import { describe, it, expect } from 'vitest';
+import { buildEntities, TreeLayer, type SimRenderState } from '../../src/renderer/sim-feed.js';
+import { init } from '../../src/worker/lifecycle.js';
+import { streamRenderState } from '../../src/worker/render-state.js';
+
+function state(partial: Partial<SimRenderState>): SimRenderState {
+  return {
+    tickCount: 0, season: 0, year: 0, month: 0, dayOfMonth: 0, timeOfDay: 0, population: 0, food: 0,
+    villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
+    ...partial,
+  };
+}
+
+const VILLAGER = { name: 'Ada', sex: 'female', ageYears: 30, dead: false, action: 'idle', direction: 0 };
+
+describe('buildEntities: the drawn world is the sim world', () => {
+  it('returns one entity per living villager, building, tree and animal at their sim tiles', () => {
+    const s = state({
+      villagers: [
+        { ...VILLAGER, id: 3, x: 40, y: 41, prevX: 39, prevY: 41 },
+        { ...VILLAGER, id: 4, x: 50, y: 52, prevX: 50, prevY: 52, dead: true },
+      ],
+      buildings: [{ id: 77, typeId: 'woodenHouse', x: 60, y: 61, stage: 'under construction', footprint: [{ dx: 0, dy: 0 }] }],
+      animals: [
+        { id: 9, species: 'deer', x: 70, y: 71, state: 'feed', direction: 3 },
+        { id: 10, species: 'wolf', x: 72, y: 73, state: 'wander', direction: 6 },
+      ],
+      trees: { full: true, tiles: [{ x: 80, y: 81, stage: 3 }, { x: 82, y: 83, stage: 0 }] },
+    });
+    const es = buildEntities(s, 'Summer');
+    const at = (kind: string) => es.filter((e) => e.kind === kind).map((e) => [e.tx, e.ty]);
+    expect(at('villager')).toEqual([[40, 41]]);
+    expect(at('building')).toEqual([[60, 61]]);
+    expect(at('animal')).toEqual([[70, 71], [72, 73]]);
+    expect(at('tree')).toEqual([[80, 81], [82, 83]]);
+    expect(es).toHaveLength(6);
+
+    const v = es.find((e) => e.kind === 'villager')!;
+    expect([v.prevTx, v.prevTy]).toEqual([39, 41]);
+    const deer = es.find((e) => e.species === 'deer')!;
+    expect(deer.direction).toBe(3);
+    expect(deer.action).toBe('feed');
+    const b = es.find((e) => e.kind === 'building')!;
+    expect(b.buildingType).toBe('woodenHouse');
+    expect(b.stage).toBe('under-construction');
+    const tree = es.find((e) => e.kind === 'tree' && e.tx === 80)!;
+    expect(tree.stage).toBe('mature');
+  });
+
+  it('places nothing at a hard-coded tile: no entity at (0..3, 0) unless the sim put one there', () => {
+    init(42);
+    const s = streamRenderState();
+    const es = buildEntities(s, 'Spring');
+    const living = s.villagers.filter((v) => !v.dead).length;
+    expect(es.filter((e) => e.kind === 'villager')).toHaveLength(living);
+    expect(es.filter((e) => e.kind === 'animal')).toHaveLength(s.animals.length);
+    expect(es.filter((e) => e.kind === 'tree')).toHaveLength(s.trees.tiles.length);
+    expect(es.filter((e) => e.kind === 'building')).toHaveLength(s.buildings.length);
+    expect(s.animals.length).toBeGreaterThan(0);
+    expect(s.trees.tiles.length).toBeGreaterThan(0);
+
+    const simTiles = new Set([
+      ...s.villagers.map((v) => `${v.x},${v.y}`),
+      ...s.animals.map((a) => `${a.x},${a.y}`),
+      ...s.buildings.map((b) => `${b.x},${b.y}`),
+      ...s.trees.tiles.map((t) => `${t.x},${t.y}`),
+    ]);
+    for (const e of es) expect(simTiles.has(`${e.tx},${e.ty}`)).toBe(true);
+    for (let x = 0; x <= 3; x++) {
+      if (!simTiles.has(`${x},0`)) expect(es.some((e) => e.tx === x && e.ty === 0)).toBe(false);
+    }
+  });
+
+  it('gives every entity a distinct (kind, id) so sprites never pool together', () => {
+    const s = state({
+      villagers: [{ ...VILLAGER, id: 1, x: 5, y: 5, prevX: 5, prevY: 5 }],
+      buildings: [{ id: 1, typeId: 'storehouse', x: 5, y: 5, stage: 'active', footprint: [{ dx: 0, dy: 0 }] }],
+      animals: [{ id: 1, species: 'boar', x: 5, y: 5, state: 'wander', direction: 0 }],
+      trees: { full: true, tiles: [{ x: 5, y: 5, stage: 2 }] },
+    });
+    const keys = buildEntities(s, 'Autumn').map((e) => `${e.kind}:${e.id}`);
+    expect(new Set(keys).size).toBe(4);
+  });
+});
+
+describe('TreeLayer: keeps the client tree copy from a full list and per-day diffs', () => {
+  it('replaces on a full list, patches on a diff, removes on stage < 0', () => {
+    const layer = new TreeLayer();
+    layer.apply({ full: true, tiles: [{ x: 1, y: 2, stage: 1 }, { x: 3, y: 4, stage: 2 }] });
+    expect(layer.stageAt(1, 2)).toBe(1);
+    layer.apply({ full: false, tiles: [{ x: 1, y: 2, stage: 2 }, { x: 3, y: 4, stage: -1 }, { x: 5, y: 6, stage: 0 }] });
+    expect(layer.stageAt(1, 2)).toBe(2);
+    expect(layer.stageAt(3, 4)).toBeUndefined();
+    expect(layer.stageAt(5, 6)).toBe(0);
+    expect(layer.list()).toHaveLength(2);
+    layer.apply({ full: true, tiles: [{ x: 9, y: 9, stage: 4 }] });
+    expect(layer.list()).toEqual([{ x: 9, y: 9, stage: 4 }]);
+  });
+
+  it('reports whether a message changed anything', () => {
+    const layer = new TreeLayer();
+    expect(layer.apply({ full: true, tiles: [] })).toBe(true);
+    expect(layer.apply({ full: false, tiles: [] })).toBe(false);
+  });
+});

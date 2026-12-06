@@ -49,32 +49,35 @@ export function ecologyState(): EcologyState {
   return ww.ecology.getState();
 }
 
-/** Species names for the ecology's per-species animal populations
- *  ([rabbit, deer, boar, wolf]). */
-const ANIMAL_SPECIES: readonly string[] = ['rabbit', 'deer', 'boar', 'wolf'];
-
-/** Species-level animal populations from the ecology. Animals are tracked as
- *  aggregate counts per species (no per-animal positions), so `id` is the
- *  species index. Used for click-to-inspect of animals. */
-export function animals(): ReadonlyArray<{
+/** One individual animal as exposed for click-to-inspect. `count` is always 1
+ *  (one record per animal). */
+type AnimalInfo = {
   readonly id: number;
   readonly species: string;
   readonly count: number;
-}> {
-  const pop = ecologyState().animalPop;
-  return pop.map((count, id) => ({
-    id,
-    species: ANIMAL_SPECIES[id] ?? `species-${id}`,
-    count,
+  readonly x: number;
+  readonly y: number;
+  readonly state: string;
+};
+
+/** Every individual animal in the ecology, with its position and behaviour.
+ *  `id` is the ecology's animal id. Used for click-to-inspect of animals. */
+export function animals(): ReadonlyArray<AnimalInfo> {
+  if (!ww.ecology) {
+    throw new Error('animals: ecology not initialized; call init() first');
+  }
+  return ww.ecology.animals().map((a) => ({
+    id: a.id,
+    species: a.species,
+    count: 1,
+    x: a.x,
+    y: a.y,
+    state: a.state,
   }));
 }
 
-/** One species' animal population, or undefined when the id is out of range. */
-export function animal(id: number): {
-  readonly id: number;
-  readonly species: string;
-  readonly count: number;
-} | undefined {
+/** One animal by ecology id, or undefined when it does not exist (or died). */
+export function animal(id: number): AnimalInfo | undefined {
   return animals().find((a) => a.id === id);
 }
 

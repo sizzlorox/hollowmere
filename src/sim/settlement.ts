@@ -1878,6 +1878,30 @@ export class Settlement {
     return out;
   }
 
+  /** Building entities (construction sites and finished buildings) with their
+   *  live state-machine stage and footprint, for the renderer feed. Pure read. */
+  getBuildingSites(): ReadonlyArray<{
+    readonly entity: number;
+    readonly typeId: string;
+    readonly x: number;
+    readonly y: number;
+    readonly state: string;
+    readonly footprint: ReadonlyArray<{ readonly dx: number; readonly dy: number }>;
+  }> {
+    const out = [];
+    for (const [entity, b, pos] of this.world.query(Building, Position)) {
+      out.push({
+        entity,
+        typeId: b.typeId,
+        x: pos.x,
+        y: pos.y,
+        state: b.state,
+        footprint: b.footprint.map((f) => ({ dx: f.dx, dy: f.dy })),
+      });
+    }
+    return out;
+  }
+
 
   private makeNeedsInput(
     _entity: Entity,
