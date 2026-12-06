@@ -29,6 +29,7 @@ export {
   climateSnapshot,
   triggerDisaster,
   disasterEvents,
+  fastForward,
   state,
   yearlyRecords,
   getDeathsByCause,

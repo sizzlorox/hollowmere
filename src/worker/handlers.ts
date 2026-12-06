@@ -7,6 +7,7 @@ import type { DeathCause } from '../sim/needs.js';
 import type { ChronicleEntry } from '../sim/council.js';
 import type { DisasterType } from '../sim/disasters.js';
 import { ww, type DisasterEvent } from './state.js';
+import { tick } from './lifecycle.js';
 
 // Per-message handlers: read-only queries and debug commands on the live
 // world. The router dispatches worker messages to these; Node callers (tests,
@@ -194,6 +195,30 @@ export function triggerDisaster(type: DisasterType): DisasterEvent {
 /** Disaster events triggered from the observer debug menu, newest last. */
 export function disasterEvents(): ReadonlyArray<DisasterEvent> {
   return ww.disasterEventLog;
+}
+
+/** Simulate headlessly up to tick `toTick`: every tick runs through the full
+ *  tick() (all systems, day and month hooks), none is skipped, so the world is
+ *  exactly what ticking one by one would give. No-op when `toTick` is not
+ *  ahead. Returns the tick count reached. Used by URL fast-forward and
+ *  `npm run screenshot`. */
+export function fastForward(toTick: number): number {
+  if (typeof toTick !== 'number' || !Number.isInteger(toTick) || toTick < 0) {
+    throw new TypeError(`fastForward: toTick must be a non-negative integer, got ${String(toTick)}`);
+  }
+  const settlement = ww.settlement;
+  if (!settlement) {
+    throw new Error('fastForward: settlement not initialized; call init() first');
+  }
+  let tickCount = settlement.getTickCount();
+  while (tickCount < toTick) {
+    const next = tick();
+    if (next <= tickCount) {
+      throw new Error(`fastForward: tick() did not advance past ${tickCount}`);
+    }
+    tickCount = next;
+  }
+  return tickCount;
 }
 
 export function state(): { tickCount: number } {

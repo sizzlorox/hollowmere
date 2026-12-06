@@ -21,6 +21,7 @@ type WorkerMessage = {
 } & (
   | { type: 'initResult'; ticksPerYear: number; seed: number; state: SimRenderState }
   | { type: 'tickResult'; tickCount: number; state: SimRenderState }
+  | { type: 'fastForwardResult'; tickCount: number; state: SimRenderState }
   | { type: 'renderStateResult'; state: SimRenderState }
   | { type: 'villagersResult'; villagers: ReadonlyArray<VillagerRecord> }
   | { type: 'chronicleResult'; chronicle: ReadonlyArray<ChronicleEntry> }
@@ -43,10 +44,34 @@ export interface SimClient {
   start(): void;
 }
 
+/** How the first world starts (from the page URL params, see url-params.ts). */
+export interface SimClientOptions {
+  /** World seed; default 42. */
+  readonly seed?: number;
+  /** Fast-forward the new world headlessly to this tick before live ticking
+   *  starts (every tick simulated). null/undefined: start at tick 0. */
+  readonly fastForwardToTick?: number | null;
+  /** Called once the first world is ready to watch (after any fast-forward)
+   *  with the tick it starts at. */
+  readonly onReady?: (tickCount: number) => void;
+}
+
 /** Build the worker-backed SimBindings. Worker replies update the caches the
  *  bindings read from and push render state into `feed`; the initial world is
  *  swapped into `renderer` once the worker reports its seed. */
-export function createSimClient(renderer: Renderer, feed: SimFeed): SimClient {
+export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimClientOptions = {}): SimClient {
+  const startSeed = options.seed ?? WORLD_SEED;
+  let pendingFastForward = options.fastForwardToTick ?? null;
+  let onReady = options.onReady;
+  /** The world is live: start the tick loop and tell the starter once. */
+  function becomeReady(): void {
+    ticking = true;
+    lastTick = performance.now();
+    refreshObserverCaches();
+    const ready = onReady;
+    onReady = undefined;
+    ready?.(latest?.tickCount ?? 0);
+  }
   // Caches of the live sim state. The renderer's tick loop drives the worker
   // (posting 'tick' every TICK_INTERVAL_MS); worker replies update these caches
   // asynchronously, and the observer bindings read from them. Mutation requests
@@ -230,9 +255,20 @@ export function createSimClient(renderer: Renderer, feed: SimFeed): SimClient {
         worldCache = generateWorld(m.seed);
         renderer.setWorld(worldCache);
         feed.accept(latest);
-        ticking = true;
-        lastTick = performance.now();
-        refreshObserverCaches();
+        if (pendingFastForward !== null && pendingFastForward > 0) {
+          // Hold live ticking until the worker has simulated up to the date.
+          worker?.postMessage({ kind: 'fastForward', id: ++nextMessageId, toTick: pendingFastForward });
+          pendingFastForward = null;
+          break;
+        }
+        pendingFastForward = null;
+        becomeReady();
+        break;
+      }
+      case 'fastForwardResult': {
+        latest = m.state;
+        feed.accept(latest);
+        becomeReady();
         break;
       }
       case 'tickResult': {
@@ -301,7 +337,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed): SimClient {
       console.error('sim worker error:', err);
       worker = null;
     };
-    worker.postMessage({ kind: 'init', id: ++nextMessageId, seed: WORLD_SEED });
+    worker.postMessage({ kind: 'init', id: ++nextMessageId, seed: startSeed });
   }
 
   function loop(now: number): void {

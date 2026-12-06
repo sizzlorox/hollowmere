@@ -5,6 +5,48 @@ import { registry } from './registry.js';
 import { SimFeed } from './sim-feed.js';
 import { ClickToInspectSystem, ClickToInspectTreeSystem } from './inspect.js';
 import { createSimClient } from './sim-client.js';
+import { parseUrlParams, targetTick, type UrlParams } from './url-params.js';
+import { TICKS_PER_DAY } from '../sim/config.js';
+
+/** What `window.Hollowmere.status()` reports, for `npm run screenshot`. */
+interface ScreenshotStatus {
+  /** The world is on screen at its start date (after any fast-forward). */
+  readonly ready: boolean;
+  readonly tickCount: number;
+  /** Game day (0-based) of the latest render state. */
+  readonly day: number;
+  /** Rejected URL params. */
+  readonly errors: readonly string[];
+}
+
+/** Merge into `window.Hollowmere` (index.html also puts the registry there). */
+function exposeOnWindow(fields: Record<string, unknown>): void {
+  if (typeof window === 'undefined') return;
+  const w = window as unknown as { Hollowmere?: Record<string, unknown> };
+  w.Hollowmere = Object.assign(w.Hollowmere ?? {}, fields);
+}
+
+/** Apply the URL selection, open panel and debug overlays once the world is
+ *  live. Panels are all rendered; "open" scrolls one into view and marks it
+ *  on <body data-panel> so styling and later panel toggles can key off it. */
+function applyUrlParams(ui: ObserverUI, params: UrlParams): void {
+  const s = params.select;
+  if (s && 'id' in s) {
+    if (s.kind === 'villager') ui.selectVillager(s.id);
+    else if (s.kind === 'animal') ui.selectAnimal(s.id);
+    else ui.selectBuilding(s.id);
+  } else if (s) {
+    if (s.kind === 'tile') ui.selectTile(s.x, s.y);
+    else ui.selectTree(s.x, s.y);
+  }
+  for (const id of params.debug) {
+    if (!ui.overlayActive(id)) ui.toggleOverlay(id);
+  }
+  if (params.panel) {
+    document.body.dataset.panel = params.panel;
+    document.getElementById(params.panel)?.scrollIntoView();
+  }
+}
 
 const app = document.getElementById('app');
 if (!app) {
@@ -33,7 +75,26 @@ export async function bootstrap(): Promise<void> {
     renderer.registerSystem(system);
   }
 
-  const sim = createSimClient(renderer, feed);
+  // URL params put the page into a reproducible state (seed, date, selection,
+  // panel, debug overlays); `npm run screenshot` reads `window.Hollowmere.status`
+  // to know when the requested date is on screen.
+  const { params, errors } = parseUrlParams(typeof location === 'undefined' ? '' : location.search);
+  for (const e of errors) console.error(e);
+  let ready = false;
+  const status = (): ScreenshotStatus => {
+    const tickCount = feed.latest?.tickCount ?? 0;
+    return { ready, tickCount, day: Math.floor(tickCount / TICKS_PER_DAY), errors };
+  };
+  exposeOnWindow({ urlParams: params, status });
+
+  const sim = createSimClient(renderer, feed, {
+    seed: params.seed,
+    fastForwardToTick: targetTick(params),
+    onReady: () => {
+      applyUrlParams(ui, params);
+      ready = true;
+    },
+  });
 
   const ui = new ObserverUI(sim.bindings);
   ui.mount(document.body);
