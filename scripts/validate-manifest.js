@@ -1,136 +1,182 @@
 #!/usr/bin/env node
 /**
- * validate-manifest.js
+ * validate-manifest.js: the provenance gate for Hollowmere art.
  *
- * Validates assets/manifest.json for the Hollowmere art pass.
+ *   node scripts/validate-manifest.js [--root <dir>]
  *
- * Checks:
- *  - version is 1
- *  - style lock present: ~32-colour earthy palette, view "high top-down",
- *    8 directions, foot-pivot anchor, 2:1 dimetric projection
- *  - seasons array present
- *  - assets map is non-empty and every entry has pixellabId, file, anchor
- *    (foot pivot [x, y]) and a well-formed frameData block
- *  - every verticalSlice entry resolves to an asset key
+ * Reads <root>/assets/manifest.json (root defaults to the cwd) and fails
+ * (exit 1) unless every asset entry:
+ *  - records how it was made: pixellab.tool (the PixelLab tool name),
+ *    pixellab.id (the real PixelLab job/asset UUID, never an invented pl_*
+ *    string) and pixellab.params (the generation parameters object);
+ *  - points at a file that exists and is a PNG;
+ *  - has a PNG whose decoded width/height matches its frame data, using the
+ *    renderer's sheet layout (src/renderer/art.ts frameRect): one row per
+ *    direction, frameCount / directions columns; a single frame is the
+ *    whole image;
+ *  - has a foot anchor [x, y] inside the frame.
  *
- * Exit code 0 on success, 1 on any failure.
+ * The style lock (style.palette + style.reference) is checked by
+ * style-lock.js: a ~32-colour palette and one PixelLab reference image drawn
+ * with it. An empty `assets` map is valid: the renderer draws placeholders.
  */
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
+import { checkStyleLock } from './style-lock.js';
 
-const ROOT = path.resolve(process.cwd());
-const MANIFEST_PATH = path.join(ROOT, 'assets', 'manifest.json');
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+// PixelLab job, character, object and tile ids are UUIDs.
+const PIXELLAB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-let errors = [];
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isPositiveInt = (v) => Number.isInteger(v) && v > 0;
+const isNonEmptyString = (v) => typeof v === 'string' && v.length > 0;
 
-function err(msg) {
-  errors.push(msg);
+/** Width/height from the PNG IHDR chunk, or null if the bytes are not a PNG. */
+function pngSize(bytes) {
+  if (bytes.length < 24 || !bytes.subarray(0, 8).equals(PNG_SIGNATURE)) return null;
+  if (bytes.toString('ascii', 12, 16) !== 'IHDR') return null;
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
-function isHexColour(v) {
-  return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
+/** Expected sheet size for frame data, mirroring frameRect in art.ts. */
+function sheetSize(fd) {
+  if (fd.frameCount <= 1) return { width: fd.frameWidth, height: fd.frameHeight };
+  return { width: (fd.frameCount / fd.directions) * fd.frameWidth, height: fd.directions * fd.frameHeight };
 }
 
-function isPositiveInt(v) {
-  return Number.isInteger(v) && v > 0;
+function checkPixellab(p, err) {
+  if (!isObject(p)) {
+    err('pixellab.tool, pixellab.id and pixellab.params are required (missing pixellab block)');
+    return;
+  }
+  if (!isNonEmptyString(p.tool)) err('pixellab.tool must name the PixelLab tool that made it');
+  if (!isNonEmptyString(p.id)) err('pixellab.id must be the PixelLab job/asset id');
+  else if (!PIXELLAB_ID.test(p.id)) err(`pixellab.id ${JSON.stringify(p.id)} is not a real PixelLab id (expected a UUID)`);
+  if (!isObject(p.params)) err('pixellab.params must be the generation parameters object');
 }
 
-function isAnchor(v) {
-  return (
-    Array.isArray(v) &&
-    v.length === 2 &&
-    typeof v[0] === 'number' &&
-    typeof v[1] === 'number' &&
-    Number.isFinite(v[0]) &&
-    Number.isFinite(v[1])
-  );
+function checkFrameData(fd, err) {
+  if (!isObject(fd)) {
+    err('frameData is missing');
+    return false;
+  }
+  let ok = true;
+  for (const k of ['frameWidth', 'frameHeight', 'frameCount']) {
+    if (!isPositiveInt(fd[k])) {
+      err(`frameData.${k} must be a positive integer`);
+      ok = false;
+    }
+  }
+  if (fd.directions !== 1 && fd.directions !== 8) {
+    err('frameData.directions must be 1 or 8');
+    ok = false;
+  } else if (isPositiveInt(fd.frameCount) && fd.frameCount > 1 && fd.frameCount % fd.directions !== 0) {
+    err(`frameData.frameCount ${fd.frameCount} is not a multiple of directions ${fd.directions}`);
+    ok = false;
+  }
+  if (fd.seasons !== 1) err('frameData.seasons must be 1 (one manifest entry per season)');
+  if (fd.animations !== undefined && !isObject(fd.animations)) err('frameData.animations must be an object');
+  return ok;
 }
 
-try {
-  const raw = fs.readFileSync(MANIFEST_PATH, 'utf8');
+function checkAnchor(anchor, fd, frameOk, err) {
+  const isPair =
+    Array.isArray(anchor) && anchor.length === 2 && anchor.every((n) => typeof n === 'number' && Number.isFinite(n));
+  if (!isPair) {
+    err('anchor (foot pivot [x, y]) is missing');
+    return;
+  }
+  if (!frameOk) return;
+  const [x, y] = anchor;
+  if (x < 0 || y < 0 || x > fd.frameWidth || y > fd.frameHeight) {
+    err(`anchor [${x}, ${y}] lies outside the ${fd.frameWidth}x${fd.frameHeight} frame`);
+  }
+}
+
+function checkFile(root, file, fd, frameOk, err) {
+  if (!isNonEmptyString(file)) {
+    err('file must be a path relative to the repo root');
+    return;
+  }
+  const full = path.resolve(root, file);
+  if (!fs.existsSync(full)) {
+    err(`file ${file} is missing`);
+    return;
+  }
+  let bytes;
+  try {
+    bytes = fs.readFileSync(full);
+  } catch {
+    bytes = Buffer.alloc(0); // a directory or unreadable file is not a PNG
+  }
+  const size = pngSize(bytes);
+  if (!size) {
+    err(`file ${file} is not a valid PNG`);
+    return;
+  }
+  if (!frameOk) return;
+  const want = sheetSize(fd);
+  if (size.width !== want.width || size.height !== want.height) {
+    err(`file ${file} is ${size.width}x${size.height} but frame data expects ${want.width}x${want.height}`);
+  }
+}
+
+/** Validate the manifest under root; returns a list of error strings. */
+function validateManifest(root) {
+  const errors = [];
+  const manifestPath = path.join(root, 'assets', 'manifest.json');
   let manifest;
   try {
-    manifest = JSON.parse(raw);
+    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   } catch (e) {
-    err(`manifest is not valid JSON: ${e.message}`);
-    process.exit(1);
+    return [`cannot read ${manifestPath}: ${e.message}`];
   }
 
-  // --- top-level ---
-  if (manifest.version !== 1) err(`manifest.version must be 1, got ${JSON.stringify(manifest.version)}`);
+  if (!isObject(manifest)) return ['manifest must be a JSON object'];
 
-  const style = manifest.style;
-  if (!style || typeof style !== 'object') {
-    err('manifest.style is missing');
-  } else {
-    if (!Array.isArray(style.palette) || style.palette.length < 24 || style.palette.length > 48) {
-      err(`style.palette must have ~32 colours, got ${style.palette && style.palette.length}`);
-    } else if (!style.palette.every(isHexColour)) {
-      err('style.palette entries must be #RRGGBB hex colours');
+  if (manifest.version !== 1) errors.push(`version must be 1, got ${JSON.stringify(manifest.version)}`);
+  if (!isObject(manifest.style)) errors.push('style is missing');
+  else {
+    if (manifest.style.anchor !== 'foot') {
+      errors.push(`style.anchor must be "foot", got ${JSON.stringify(manifest.style.anchor)}`);
     }
-    if (style.view !== 'high top-down') err(`style.view must be "high top-down", got ${JSON.stringify(style.view)}`);
-    if (style.directions !== 8) err(`style.directions must be 8, got ${JSON.stringify(style.directions)}`);
-    if (style.anchor !== 'foot') err(`style.anchor must be "foot", got ${JSON.stringify(style.anchor)}`);
-    if (style.projection !== '2:1 dimetric') err(`style.projection must be "2:1 dimetric", got ${JSON.stringify(style.projection)}`);
+    checkStyleLock(root, manifest.style, checkPixellab, errors);
   }
-
   if (!Array.isArray(manifest.seasons) || manifest.seasons.length === 0) {
-    err('manifest.seasons must be a non-empty array');
+    errors.push('seasons must be a non-empty array');
+  }
+  if (!isObject(manifest.assets)) {
+    errors.push('assets must be an object (use {} when there is no art yet)');
+    return errors;
   }
 
-  // --- assets ---
-  const assets = manifest.assets;
-  if (!assets || typeof assets !== 'object' || Array.isArray(assets) || Object.keys(assets).length === 0) {
-    err('manifest.assets must be a non-empty object');
-  } else {
-    const keys = Object.keys(assets);
-    for (const key of keys) {
-      const a = assets[key];
-      const prefix = `assets["${key}"]`;
-      if (!a || typeof a !== 'object') { err(`${prefix}: not an object`); continue; }
-      if (typeof a.pixellabId !== 'string' || a.pixellabId.length === 0) err(`${prefix}: pixellabId must be a non-empty string`);
-      if (typeof a.file !== 'string' || a.file.length === 0) err(`${prefix}: file must be a non-empty string`);
-      if (!isAnchor(a.anchor)) err(`${prefix}: anchor must be [x, y] numbers (foot pivot)`);
-      const fd = a.frameData;
-      if (!fd || typeof fd !== 'object') {
-        err(`${prefix}: frameData is missing`);
-      } else {
-        if (!isPositiveInt(fd.frameWidth)) err(`${prefix}: frameData.frameWidth must be a positive integer`);
-        if (!isPositiveInt(fd.frameHeight)) err(`${prefix}: frameData.frameHeight must be a positive integer`);
-        if (!isPositiveInt(fd.frameCount)) err(`${prefix}: frameData.frameCount must be a positive integer`);
-        if (fd.directions !== 1 && fd.directions !== 8) err(`${prefix}: frameData.directions must be 1 or 8`);
-        if (!isPositiveInt(fd.seasons)) err(`${prefix}: frameData.seasons must be a positive integer`);
-        if (fd.animations && typeof fd.animations !== 'object') err(`${prefix}: frameData.animations must be an object`);
-      }
-      if (a.category && typeof a.category !== 'string') err(`${prefix}: category must be a string`);
-      if (a.season && typeof a.season !== 'string') err(`${prefix}: season must be a string`);
-      if (a.variants && (!Array.isArray(a.variants) || !a.variants.every((v) => typeof v === 'string'))) {
-        err(`${prefix}: variants must be an array of strings`);
-      }
+  for (const [key, a] of Object.entries(manifest.assets)) {
+    const err = (msg) => errors.push(`assets["${key}"]: ${msg}`);
+    if (!isObject(a)) {
+      err('not an object');
+      continue;
     }
+    checkPixellab(a.pixellab, err);
+    const frameOk = checkFrameData(a.frameData, err);
+    checkAnchor(a.anchor, a.frameData, frameOk, err);
+    checkFile(root, a.file, a.frameData, frameOk, err);
   }
+  return errors;
+}
 
-  // --- vertical slice references must resolve ---
-  const vs = manifest.style && manifest.style.verticalSlice;
-  if (vs && assets) {
-    for (const group of Object.values(vs)) {
-      if (!Array.isArray(group)) continue;
-      for (const key of group) {
-        if (!assets[key]) err(`verticalSlice references missing asset key "${key}"`);
-      }
-    }
-  }
-
+function main(argv) {
+  const i = argv.indexOf('--root');
+  const root = path.resolve(i >= 0 && argv[i + 1] ? argv[i + 1] : process.cwd());
+  const errors = validateManifest(root);
   if (errors.length > 0) {
     console.error(`manifest INVALID (${errors.length} error(s)):`);
     for (const e of errors) console.error(`  - ${e}`);
-    process.exit(1);
+    return 1;
   }
-
-  const entryCount = assets ? Object.keys(assets).length : 0;
-  console.log(`manifest OK: version 1, ${entryCount} assets, ${manifest.seasons && manifest.seasons.length} seasons, style lock present`);
-  process.exit(0);
-} catch (e) {
-  console.error(`manifest validation failed: ${e.message}`);
-  process.exit(1);
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'assets', 'manifest.json'), 'utf8'));
+  console.log(`manifest OK: ${Object.keys(manifest.assets).length} asset(s), every entry traced to PixelLab`);
+  return 0;
 }
+
+process.exitCode = main(process.argv.slice(2));

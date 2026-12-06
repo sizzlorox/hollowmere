@@ -27,8 +27,15 @@ export interface FrameData {
   animations: Record<string, AnimationDef>;
 }
 
+/** Provenance of a generated asset; checked by `npm run validate-art`. */
+export interface PixelLabSource {
+  tool: string; // PixelLab tool that made it, e.g. 'create_isometric_tile'
+  id: string; // real PixelLab job/asset UUID
+  params: Record<string, unknown>; // generation parameters, for regeneration
+}
+
 export interface AssetEntry {
-  pixellabId: string;
+  pixellab: PixelLabSource;
   file: string;
   anchor: [number, number]; // foot pivot in pixels from the frame top-left
   frameData: FrameData;
@@ -38,17 +45,23 @@ export interface AssetEntry {
   variants?: string[];
 }
 
+/** The one style reference image every later PixelLab call is anchored to. */
+export interface StyleReference {
+  file: string; // e.g. 'assets/style/reference.png'
+  width: number;
+  height: number;
+  pixellab: PixelLabSource; // params.palette equals the locked palette
+}
+
 export interface Manifest {
   version: number;
+  // Conventions plus the style lock, checked by `npm run validate-art`.
   style: {
-    palette: string[];
     view: string;
-    viewAngleDegrees: number;
-    projection: string;
     tileSize: [number, number];
-    characterSize: [number, number];
-    directions: number;
     anchor: 'foot';
+    palette: string; // path to assets/style/palette.json ({ colors: hex[] })
+    reference: StyleReference;
     verticalSlice?: Record<string, string[]>;
   };
   seasons: string[];

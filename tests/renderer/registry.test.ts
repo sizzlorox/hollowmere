@@ -6,20 +6,12 @@ import {
   type RendererContext,
 } from '../../src/renderer/Renderer.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
+import { makeFake2dContext } from './fake-canvas.js';
 
 // ------ DOM stub (Node has no document/canvas/window) ------
 
 function makeFakeCanvas() {
-  const ctx = {
-    fillStyle: '',
-    beginPath: () => {},
-    moveTo: () => {},
-    lineTo: () => {},
-    closePath: () => {},
-    fill: () => {},
-    fillRect: () => {},
-    imageSmoothingEnabled: false,
-  };
+  const ctx = makeFake2dContext();
   return {
     width: 0,
     height: 0,
