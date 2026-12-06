@@ -42,9 +42,11 @@ const ID_KINDS = ['villager', 'animal', 'building'] as const;
 const TILE_KINDS = ['tile', 'tree'] as const;
 const HOURS_PER_DAY = 24;
 
-/** A non-negative decimal integer, or null. */
+/** A non-negative decimal integer that a double holds exactly, or null. */
 function nonNegativeInt(raw: string): number | null {
-  return /^\d+$/.test(raw) ? Number(raw) : null;
+  if (!/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) ? n : null;
 }
 
 function parseSelect(raw: string): UrlSelection | null {

@@ -49,6 +49,9 @@ describe('parseUrlParams', () => {
     ['select=tile:3', 'select'],
     ['panel=kitchen', 'panel'],
     ['debug=fertility,nonsense', 'debug'],
+    ['day=99999999999999999999999', 'day'],
+    [`day=${'9'.repeat(400)}`, 'day'],
+    ['seed=99999999999999999999999', 'seed'],
   ])('rejects %s with an error naming %s and falls back to the default', (query, key) => {
     const { params, errors } = parseUrlParams(query);
     expect(errors).toHaveLength(1);
