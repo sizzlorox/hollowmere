@@ -209,6 +209,7 @@ describe('click-to-inspect: drags and ids', () => {
       timeOfDay: 0,
       population: 1,
       food: 10,
+      climate: { sunrise: 360, sunset: 1080, temperature: 10, precipitation: 0, snowCover: 0 },
       villagers: [],
       buildings: [],
       animals: [{ id: 42, species: 'deer', x: 33, y: 31, state: 'feed', direction: 2 }],

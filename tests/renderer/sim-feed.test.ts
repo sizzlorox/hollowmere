@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { buildEntities, TreeLayer, type SimRenderState } from '../../src/renderer/sim-feed.js';
+import { buildEntities, SimFeed, TreeLayer, type SimRenderState } from '../../src/renderer/sim-feed.js';
+import type { RendererContext } from '../../src/renderer/Renderer.js';
 import { init } from '../../src/worker/lifecycle.js';
 import { streamRenderState } from '../../src/worker/render-state.js';
 
 function state(partial: Partial<SimRenderState>): SimRenderState {
   return {
     tickCount: 0, season: 0, year: 0, month: 0, dayOfMonth: 0, timeOfDay: 0, population: 0, food: 0,
+    climate: { sunrise: 360, sunset: 1080, temperature: 10, precipitation: 0, snowCover: 0 },
     villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
     ...partial,
   };
@@ -80,6 +82,27 @@ describe('buildEntities: the drawn world is the sim world', () => {
     });
     const keys = buildEntities(s, 'Autumn').map((e) => `${e.kind}:${e.id}`);
     expect(new Set(keys).size).toBe(4);
+  });
+});
+
+describe('SimFeed: the seasonal palette follows the sim season', () => {
+  function ctx(seasonIndex: number): RendererContext {
+    return { seasonIndex, entities: [] } as unknown as RendererContext;
+  }
+
+  it('switches the renderer season when the sim season changes, keeping a manual toggle in between', () => {
+    const feed = new SimFeed();
+    const c = ctx(0);
+    feed.accept(state({ season: 3 }));
+    feed.onFrame(c, []);
+    expect(c.seasonIndex).toBe(3); // winter tiles in winter
+    c.seasonIndex = 1; // the debug season key
+    feed.accept(state({ season: 3, tickCount: 5 }));
+    feed.onFrame(c, []);
+    expect(c.seasonIndex).toBe(1);
+    feed.accept(state({ season: 0, tickCount: 6 }));
+    feed.onFrame(c, []);
+    expect(c.seasonIndex).toBe(0);
   });
 });
 
