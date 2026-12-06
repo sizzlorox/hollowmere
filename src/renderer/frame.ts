@@ -20,9 +20,86 @@ import {
   visibleTileRange,
 } from './iso.js';
 import { animationFrame } from './art.js';
+import { buildingFootprint, placeholderFrameName, placeholderSpecs, type PlaceholderSpec } from './atlas.js';
 
 export const LAYER_FLOOR = 0;
 export const LAYER_ENTITY = 1;
+
+/** Every entity draws above every floor tile and cliff. */
+const ENTITY_DEPTH_BASE = depthKey(0, 0, LAYER_ENTITY);
+/** Draw order among entities whose foot rows tie: a villager on a tree's or a
+ *  building's front row stands in front of it. */
+const ENTITY_SUBLAYER: Record<EntityKind, number> = { building: 0, tree: 1, animal: 2, villager: 3 };
+const SUBLAYERS = 4;
+
+/** Placeholder specs by frame name (pure; the atlas draws the same specs). */
+const PLACEHOLDERS: ReadonlyMap<string, PlaceholderSpec> = new Map(placeholderSpecs().map((s) => [s.name, s]));
+
+/** Tint for a building that is no longer in good repair. */
+const BUILDING_STAGE_TINT: Readonly<Record<string, number>> = {
+  damaged: 0xd8b8a0,
+  abandoned: 0xa0a0a0,
+  ruin: 0x808080,
+};
+
+/**
+ * zIndex of an entity whose front-most foot tile is (fx, fy); fractional while
+ * gliding between tiles.
+ *
+ * Order is foot position, then layer: first the foot's screen row (fx + fy,
+ * the "y" of the foot on screen), then the entity layer, then the foot's
+ * screen column (fx - fy). The layer comes before the column on purpose: a 2x2
+ * house sorts on its front corner, and a villager beside its front face can
+ * share that corner's row while having a smaller column; the layer keeps it in
+ * front, as the brief requires. Objects on the same row never overlap, so the
+ * column only makes the order stable.
+ */
+export function entityDepth(fx: number, fy: number, kind: EntityKind): number {
+  const column = (fx - fy + 4096) / 8192; // 0..1
+  return ENTITY_DEPTH_BASE + (fx + fy) * SUBLAYERS + ENTITY_SUBLAYER[kind] + column * 0.5;
+}
+
+/** Front-most foot tile of an entity: a building sorts on its footprint's front edge. */
+function frontTile(e: PlaceEntity): { fx: number; fy: number } {
+  if (e.kind !== 'building') return { fx: e.tx, fy: e.ty };
+  const { w, h } = buildingFootprint(e.buildingType);
+  return { fx: e.tx + w - 1, fy: e.ty + h - 1 };
+}
+
+/**
+ * The same command drawn at the fractional tile (gx, gy) instead of its tile:
+ * shifts the sprite on screen and re-sorts it, so interpolated villagers and
+ * animals glide (see interpolate.ts). `zoom` is the camera's pixel scale.
+ */
+export function glideCommand(cmd: DrawCommand, gx: number, gy: number, zoom: number): DrawCommand {
+  const dx = gx - cmd.tx;
+  const dy = gy - cmd.ty;
+  const kind = cmd.entityKind ?? 'villager';
+  return {
+    ...cmd,
+    x: cmd.x + Math.round((dx - dy) * (TILE_WIDTH / 2) * zoom),
+    y: cmd.y + Math.round((dx + dy) * (TILE_HEIGHT / 2) * zoom),
+    zIndex: entityDepth(gx, gy, kind),
+  };
+}
+
+/** Where the camera should start: the centre of the camp's buildings, else
+ *  of its villagers; null before the sim has placed anyone. */
+export function campFocus(entities: ReadonlyArray<PlaceEntity>): { x: number; y: number } | null {
+  for (const kind of ['building', 'villager'] as const) {
+    let n = 0;
+    let sx = 0;
+    let sy = 0;
+    for (const e of entities) {
+      if (e.kind !== kind) continue;
+      n += 1;
+      sx += e.tx;
+      sy += e.ty;
+    }
+    if (n > 0) return { x: Math.round(sx / n), y: Math.round(sy / n) };
+  }
+  return null;
+}
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
 export type EntityKind = 'tree' | 'animal' | 'villager' | 'building';
@@ -42,6 +119,7 @@ export interface PlaceEntity {
   species?: string; // tree / animal species
   stage?: string; // tree age stage / building construction stage
   buildingType?: string;
+  child?: boolean; // villagers: drawn smaller
 }
 
 export interface DrawCommand {
@@ -60,6 +138,7 @@ export interface DrawCommand {
   alpha: number;
   kind: 'floor' | 'cliff' | 'entity';
   id?: number; // set for entities only
+  entityKind?: EntityKind; // set for entities only
 }
 
 export interface FrameOptions {
@@ -126,10 +205,6 @@ function frameForTile(terrain: string): string {
       return 'floor/stone';
   }
   return 'floor/grass';
-}
-
-function frameForEntity(kind: EntityKind): string {
-  return `entity/${kind}`;
 }
 
 /** World -> screen for a tile foot, matching Camera.toScreen (integer pixels). */
@@ -299,14 +374,22 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
 
     let texture: string;
     let frame: DrawCommand['frame'] = null;
-    const anchor: [number, number] = [0, 0];
-    let tint = 0xffffff;
+    let anchor: [number, number] = [0, 0];
+    let tint = (e.kind === 'building' && e.stage && BUILDING_STAGE_TINT[e.stage]) || 0xffffff;
 
-    const placeholder = frameForEntity(e.kind);
+    const placeholder = placeholderFrameName(e);
+    const spec = PLACEHOLDERS.get(placeholder);
+    // Placeholder pivot: the spec's foot pixel lands on the tile centre, which
+    // is half a tile right and down of the floor sprite's top-left.
+    const placeholderAnchor: [number, number] = spec
+      ? [spec.foot[0] - TILE_WIDTH / 2, spec.foot[1] - TILE_HEIGHT / 2]
+      : [0, 0];
+    anchor = placeholderAnchor;
     if (artReady) {
       const gameId = entityGameId(e);
       if (gameId) {
         texture = gameId;
+        anchor = [0, 0];
         const resolved = animationFrame(
           {
             frameWidth: 48,
@@ -334,6 +417,7 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
       texture = placeholder;
     }
 
+    const front = frontTile(e);
     commands.push({
       key,
       layer: LAYER_ENTITY,
@@ -341,7 +425,7 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
       ty: e.ty,
       x: footX,
       y: footY,
-      zIndex: depthKey(e.tx, e.ty, LAYER_ENTITY),
+      zIndex: entityDepth(front.fx, front.fy, e.kind),
       texture,
       placeholder,
       frame,
@@ -350,6 +434,7 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
       alpha: 1,
       kind: 'entity',
       id: e.id,
+      entityKind: e.kind,
     });
   }
 
