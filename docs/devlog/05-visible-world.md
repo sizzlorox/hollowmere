@@ -42,20 +42,27 @@ isometric placeholder that is readable by kind and subtype.
 
 ## What is visible in the screenshot
 
-- **Camp**: the planned settlement building at the top, drawn as an outline only,
+Recaptured at tick 31 with the unpanned opening camera (zoom 1, centred on the
+camp at (133,128)): the whole view is map, with no void at the edges.
+
+- **Camp**: the planned building in the centre of the view, drawn as an outline only,
   because it is still in the `planned` stage.
-- **8 villagers**: blue upright figures beside the camp.
+- **8 villagers**: blue upright figures. Seven stand in the spawn line beside the camp,
+  and one has already walked north toward the trees.
 - **Trees**: hundreds of trees in spring colour, at mixed heights (young trees are
-  visibly smaller).
-- **Animals**: rabbits, small pale shapes near the bottom left (a warren around tile
-  (36,36)).
+  visibly smaller), with a dense stand around a pond at the top.
+- **Animals**: brown deer on the left, and small pale rabbits near the top left and
+  bottom right.
+
+## Camp placement
+
+The founders used to spawn at `entity % 16` and the council's first site tied to
+tile (0,0), so the camp sat in the map's top corner and half the view was void.
+`src/sim/camp.ts` `campOrigin(world)` now picks the land tile nearest the map
+centre. Settlers spawn around it, and until there are homes the council scores
+sites by their distance to it (`tests/sim/camp-origin.test.ts`).
 
 ## Known issues (outside this step)
 
-- The camp sits at the map's top corner: the sim spawns founders at
-  `entity % 16` (src/sim/settlement.ts), not at a chosen camp site. The camera
-  correctly centres on it, but half the view is off the map.
-- At tick 133 the villagers are still standing in their spawn line. The glide is
-  unit-tested, but this capture does not show the villagers walking, because the
-  sim has not yet given them anywhere to go.
-- At zoom 1 the rabbits are only a few pixels across.
+- At zoom 1 the rabbits are only a few pixels across. Zooming in does not help yet:
+  at zoom >1 the sprites are not scaled (queued as a finding).

@@ -31,6 +31,7 @@ import type { DeathCause } from './needs.js';
 import simData from '../../data/sim.json';
 import { World, type Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
+import { campOrigin, type CampOrigin } from './camp.js';
 import {
   Clothing,
   NeedsComponent,
@@ -746,6 +747,9 @@ export class Settlement {
   private readonly tradeMigration = new TradeAndMigrationSystem();
   /** The town stockpile ECS entity that supplies construction materials (created lazily). */
   private townStockpile: Entity | null = null;
+  /** Where the founders camp: settlers spawn around it and the council treats
+   *  it as home until the town has homes. (0,0) when no world is bound. */
+  private readonly camp: CampOrigin;
 
   /** Construction weather for the current game day, computed once per day. */
   private constructionTemperature = 6;
@@ -758,6 +762,7 @@ export class Settlement {
    *   years with no settlers"). Must be a finite non-negative integer.
    */
   constructor(seed: number, world?: GameWorld, options?: { settlers?: number }) {
+    this.camp = world ? campOrigin(world) : { x: 0, y: 0 };
     let rawSettlers: unknown;
     try {
       rawSettlers = options?.settlers ?? tuning.startingPopulation;
@@ -1794,6 +1799,11 @@ export class Settlement {
     return this.state.buildings;
   }
 
+  /** The founders' camp tile (settlers spawn around it). */
+  getCamp(): CampOrigin {
+    return this.camp;
+  }
+
   /** Deaths this year, by cause (one bucket per DeathCause). Reset at each
    *  year boundary. */
   getDeathsByCause(): Readonly<Record<DeathCause, number>> {
@@ -2061,8 +2071,8 @@ export class Settlement {
     const genealogyIdToEntity = new Map<number, Entity>();
     for (const record of this.genealogy.getVillagers()) {
       const entity = this.world.createEntity();
-      const spawnX = entity % 16;
-      const spawnY = Math.floor(entity / 16);
+      const spawnX = this.camp.x + (entity % 16);
+      const spawnY = this.camp.y + Math.floor(entity / 16);
       // Assign a home matching the continuous run: founders are placed
       // round-robin at construction; a child is born into its mother's home
       // (LifecycleSystem.births sets home: mother.home). Genealogy records are
