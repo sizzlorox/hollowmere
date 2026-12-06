@@ -9,6 +9,7 @@ import {
   climateSnapshot,
   triggerDisaster,
   getDeathsByCause,
+  fastForward,
 } from './handlers.js';
 import { renderState, streamRenderState } from './render-state.js';
 import { save, load } from './save.js';
@@ -21,6 +22,7 @@ export interface WorkerRequest {
   readonly seed?: unknown;
   readonly type?: unknown;
   readonly bytes?: unknown;
+  readonly toTick?: unknown;
 }
 
 /**
@@ -29,6 +31,7 @@ export interface WorkerRequest {
  *    kind              request              reply fields
  *    'init'            { seed? }            'initResult' { ticksPerYear, seed, state }
  *    'tick'            {}                   'tickResult' { tickCount, state }
+ *    'fastForward'     { toTick }           'fastForwardResult' { tickCount, state }
  *    'renderState'     {}                   'renderStateResult' { state }
  *    'getVillagers'    {}                   'villagersResult' { villagers }
  *    'getChronicle'    {}                   'chronicleResult' { chronicle }
@@ -42,7 +45,7 @@ export interface WorkerRequest {
  *    'load'            { bytes }            'loadResult' {}
  */
 export async function handleMessage(data: WorkerRequest | null | undefined): Promise<Record<string, unknown>> {
-  const { kind, seed, type, id, bytes } = data ?? {};
+  const { kind, seed, type, id, bytes, toTick } = data ?? {};
   const reply = (payload: Record<string, unknown>): Record<string, unknown> => ({ ...payload, id });
   try {
     switch (kind) {
@@ -55,6 +58,12 @@ export async function handleMessage(data: WorkerRequest | null | undefined): Pro
       case 'tick': {
         const tickCount = tick();
         return reply({ type: 'tickResult', tickCount, state: streamRenderState() });
+      }
+      // Headless jump to a date: every tick simulated, then one stream message
+      // (tree diff against what the client last received).
+      case 'fastForward': {
+        const tickCount = fastForward(toTick as number);
+        return reply({ type: 'fastForwardResult', tickCount, state: streamRenderState() });
       }
       case 'renderState':
         return reply({ type: 'renderStateResult', state: renderState() });
