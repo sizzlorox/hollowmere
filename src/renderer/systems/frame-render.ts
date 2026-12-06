@@ -1,11 +1,19 @@
 import * as PIXI from 'pixi.js';
-import type { DrawCommand } from '../frame.js';
+import { campFocus, glideCommand, type DrawCommand } from '../frame.js';
+import { Glide } from '../interpolate.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 
+/** How long one villager/animal step takes to draw: about one sim tick
+ *  interval (sim-client posts a tick every 300 ms). */
+const GLIDE_MS = 300;
+
 /** Rebuilds the visible set of tiles and entities each frame, applying the
- *  draw commands from computeVisibleFrame() to pooled sprites. */
+ *  draw commands from computeVisibleFrame() to pooled sprites. Villagers and
+ *  animals glide between tick positions; the camera starts on the camp. */
 export class FrameRenderSystem implements RendererSystem {
   readonly name = 'frame-render';
+  private readonly glide = new Glide(GLIDE_MS);
+  private campFocused = false;
   private readonly atlasTextures: Map<string, PIXI.Texture>;
   private sprites = new Map<string, PIXI.Sprite>();
   private pool: PIXI.Sprite[] = [];
@@ -18,9 +26,18 @@ export class FrameRenderSystem implements RendererSystem {
   }
 
   onFrame(ctx: RendererContext, commands: DrawCommand[]): void {
+    this.focusOnCampOnce(ctx);
+    const now = typeof performance === 'undefined' ? Date.now() : performance.now();
+    const zoom = ctx.camera.state.zoom;
     const active = new Set<string>();
-    for (const command of commands) {
+    const gliding = new Set<string>();
+    for (let command of commands) {
       active.add(command.key);
+      if (command.entityKind === 'villager' || command.entityKind === 'animal') {
+        gliding.add(command.key);
+        const p = this.glide.at(command.key, command.tx, command.ty, now);
+        if (p.x !== command.tx || p.y !== command.ty) command = glideCommand(command, p.x, p.y, zoom);
+      }
       let sprite = this.sprites.get(command.key);
       if (!sprite) {
         sprite = this.takeSprite();
@@ -42,6 +59,17 @@ export class FrameRenderSystem implements RendererSystem {
         this.sprites.delete(key);
       }
     }
+    this.glide.prune(gliding);
+  }
+
+  /** The renderer starts on the map centre; once the sim has placed the camp,
+   *  move the camera there (one time only, so it never fights the player). */
+  private focusOnCampOnce(ctx: RendererContext): void {
+    if (this.campFocused) return;
+    const camp = campFocus(ctx.entities);
+    if (!camp) return;
+    ctx.camera.focus(camp.x, camp.y);
+    this.campFocused = true;
   }
 
   private textureFor(name: string): PIXI.Texture {

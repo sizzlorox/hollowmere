@@ -264,6 +264,9 @@ function runCouncil(tickCount: number, ctx: WorkerContext): void {
     if (category === 'housing') homes.push({ x: b.x, y: b.y });
     else if (category === 'storage') storage.push({ x: b.x, y: b.y });
   }
+  // Until the town has homes, the founders' camp is home: the first buildings
+  // go up beside the settlers instead of at the map's (0,0) corner.
+  if (homes.length === 0) homes.push({ ...settlement.getCamp() });
   const candidates: Tile[] = [];
   for (const tile of currentWorld.tiles) {
     if (
