@@ -201,6 +201,9 @@ describe('click-to-inspect: drags and ids', () => {
 
   it('a streamed animal round-trips: rendered with the offset id, selected by its ecology id', () => {
     const state: SimRenderState = {
+      fires: [],
+      fields: [],
+      wind: { dx: 0, dy: 0 },
       tickCount: 0,
       season: 1,
       year: 0,

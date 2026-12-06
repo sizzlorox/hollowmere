@@ -29,7 +29,7 @@ type Frame = { x: number; y: number; w: number; h: number };
 type Ctx = CanvasRenderingContext2D;
 type Pt = [number, number];
 
-export type PlaceholderShape = 'tile' | 'cliff' | 'marker' | 'box' | 'tent' | 'tree' | 'figure' | 'animal';
+export type PlaceholderShape = 'tile' | 'cliff' | 'marker' | 'box' | 'tent' | 'tree' | 'figure' | 'animal' | 'crop';
 
 export interface PlaceholderSpec {
   name: string;
@@ -176,6 +176,12 @@ export function placeholderFrameName(e: PlaceEntity): string {
     case 'building': {
       const type = e.buildingType && BUILDING_BY_ID.has(e.buildingType) ? e.buildingType : 'unknown';
       return `building/${type}/${buildingVariant(e.stage)}`;
+    }
+    case 'field': {
+      if (e.stage === 'fallow') return 'crop/fallow';
+      const crop = e.crop && CROPS.includes(e.crop) ? e.crop : 'grain';
+      const stage = CROP_STAGE_LOOK.some((l) => l.stage === e.stage) ? e.stage : 'sown';
+      return `crop/${crop}/${stage}`;
     }
   }
   return 'entity/building';
@@ -490,6 +496,66 @@ function treeSpecs(): PlaceholderSpec[] {
   return out;
 }
 
+/** Crop stalk height in pixels and colour per growth stage (render-state
+ *  CROP_STAGES); ripe colour per crop. */
+const CROP_STAGE_LOOK: ReadonlyArray<{ stage: string; stalk: number; colour: string }> = [
+  { stage: 'sown', stalk: 0, colour: '#9a8a5a' },
+  { stage: 'sprouting', stalk: 2, colour: '#8fc25a' },
+  { stage: 'growing', stalk: 5, colour: '#5e9a3a' },
+  { stage: 'ripe', stalk: 8, colour: '' },
+];
+const RIPE_COLOUR: Readonly<Record<string, string>> = { grain: '#d9b94a', vegetables: '#3f7a2e' };
+const CROPS: ReadonlyArray<string> = Object.keys(simData.agriculture.growingDegreeDaysToMature);
+const CROP_FRAME_HEADROOM = 10;
+const SOIL = '#6b4a2e';
+
+/** A field tile: a tilled soil diamond with furrows of stalks `stalk` px
+ *  tall (none when fallow or just sown). */
+function cropSpec(name: string, stalk: number, colour: string, soil: string): PlaceholderSpec {
+  const w = TILE_WIDTH;
+  const h = TILE_HEIGHT + CROP_FRAME_HEADROOM;
+  return {
+    name,
+    w,
+    h,
+    foot: [HALF_TW, h - HALF_TH],
+    colour,
+    shape: 'crop',
+    style: 'solid',
+    draw(ctx, ox, oy) {
+      const cy = oy + CROP_FRAME_HEADROOM + HALF_TH;
+      const cx = ox + HALF_TW;
+      poly(ctx, [[cx, cy - HALF_TH], [ox + w, cy], [cx, cy + HALF_TH], [ox, cy]], soil, shade(soil, -0.3));
+      // Furrows run along the tile's x axis (screen down-right).
+      for (let row = -2; row <= 2; row++) {
+        for (let k = -3; k <= 3; k++) {
+          const px = Math.round(cx + k * 4 - row * 4);
+          const py = Math.round(cy + k * 2 + row * 2);
+          // Stay inside the diamond.
+          if (Math.abs(px - cx) / HALF_TW + Math.abs(py - cy) / HALF_TH > 0.8) continue;
+          if (stalk === 0) {
+            rect(ctx, px, py, 1, 1, colour);
+          } else {
+            rect(ctx, px, py - stalk, 1, stalk, colour);
+            rect(ctx, px, py - stalk, 1, 1, shade(colour, 0.25));
+          }
+        }
+      }
+    },
+  };
+}
+
+function cropSpecs(): PlaceholderSpec[] {
+  const out = [cropSpec('crop/fallow', 0, '#7a8a4a', shade(SOIL, 0.12))];
+  for (const crop of CROPS) {
+    for (const look of CROP_STAGE_LOOK) {
+      const colour = look.colour || RIPE_COLOUR[crop] || '#d9b94a';
+      out.push(cropSpec(`crop/${crop}/${look.stage}`, look.stalk, colour, SOIL));
+    }
+  }
+  return out;
+}
+
 function figureSpec(name: string, w: number, h: number, tunic: string): PlaceholderSpec {
   return {
     name,
@@ -569,6 +635,7 @@ export function placeholderSpecs(): PlaceholderSpec[] {
     markerSpec('entity/water', '#4a8fa8', 20),
     ...buildingSpecs(),
     ...treeSpecs(),
+    ...cropSpecs(),
     figureSpec('villager/adult', 8, 20, '#3b6fb6'),
     figureSpec('villager/child', 6, 13, '#d9a43a'),
     ...[...ANIMAL_SPECIES, ...LIVESTOCK].filter((s) => s in ANIMAL_LOOK).map(animalSpec),

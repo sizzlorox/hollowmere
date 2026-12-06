@@ -144,6 +144,7 @@ describe('LightingSystem', () => {
     return {
       tickCount: 0, season, year: 0, month: 0, dayOfMonth: 0, timeOfDay, population: 0, food: 0,
       climate: EQUINOX, villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
+      fires: [], fields: [], wind: { dx: 0, dy: 0 },
     };
   }
 

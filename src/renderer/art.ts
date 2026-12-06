@@ -42,6 +42,9 @@ export interface AssetEntry {
   pixellab: PixelLabSource;
   file: string;
   anchor: [number, number]; // foot pivot in pixels from the frame top-left
+  /** Houses: chimney top in pixels from the frame top-left, where hearth
+   *  smoke starts (src/renderer/systems/effects.ts). */
+  chimney?: [number, number];
   frameData: FrameData;
   category?: string;
   season?: string;

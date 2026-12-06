@@ -6,7 +6,7 @@ import simData from '../../data/sim.json';
 /** Villagers younger than this are children and drawn smaller. */
 const CHILD_MAX_YEARS = simData.lifecycle.childMaxYears;
 
-export type { SimRenderState, RenderTree, RenderTrees } from '../worker/render-state.js';
+export type { SimRenderState, RenderTree, RenderTrees, RenderField, RenderFire } from '../worker/render-state.js';
 
 /** Building entity ids start at this offset. SimBindings.building() indexes
  *  buildings by array position (0, 1, 2…), so ClickToInspectSystem subtracts
@@ -157,6 +157,23 @@ export function buildEntities(
       action: a.state,
       species: a.species,
     });
+  }
+  // One ground-cover entity per field tile, keyed crop/<crop>/<stage>
+  // ('crop/fallow' when nothing grows); placeholders until crop art exists.
+  for (const f of state.fields) {
+    for (const t of f.tiles) {
+      entities.push({
+        id: treeKey(t.x, t.y),
+        kind: 'field',
+        tx: t.x,
+        ty: t.y,
+        season,
+        direction: 0,
+        action: '',
+        crop: f.crop ?? undefined,
+        stage: f.stage,
+      });
+    }
   }
   for (const t of trees) {
     if (t.stage < 0) continue;

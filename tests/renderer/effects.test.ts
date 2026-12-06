@@ -1,0 +1,178 @@
+import { describe, it, expect } from 'vitest';
+import {
+  chimneyEmitters,
+  fireEmitters,
+  flameShapes,
+  SmokeField,
+  MAX_SMOKE_PUFFS,
+  windToScreen,
+} from '../../src/renderer/systems/effects.js';
+import { buildEntities, BUILDING_ENTITY_ID_OFFSET, type SimRenderState } from '../../src/renderer/sim-feed.js';
+import { computeVisibleFrame, type DrawCommand } from '../../src/renderer/frame.js';
+import { generateWorld } from '../../src/sim/worldgen.js';
+import type { RenderBuilding } from '../../src/worker/render-state.js';
+import type { ArtManifest } from '../../src/renderer/art.js';
+
+const world = generateWorld(42);
+const CAMERA = { x: 100, y: 100 };
+const ZOOM = 2;
+
+function state(partial: Partial<SimRenderState>): SimRenderState {
+  return {
+    tickCount: 0, season: 3, year: 0, month: 9, dayOfMonth: 0, timeOfDay: 600, population: 8, food: 0,
+    climate: { sunrise: 360, sunset: 1080, temperature: -5, precipitation: 0, snowCover: 0 },
+    villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
+    fires: [], fields: [], wind: { dx: 1, dy: -1 },
+    ...partial,
+  };
+}
+
+function house(id: number, x: number, y: number, hearth: boolean, burning = false): RenderBuilding {
+  return {
+    id, typeId: 'woodenHouse', x, y, stage: 'active', hearth, burning,
+    footprint: [{ dx: 0, dy: 0 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 1, dy: 1 }],
+  };
+}
+
+/** The draw commands the renderer would produce for `s` (placeholder art). */
+function commandsFor(s: SimRenderState): DrawCommand[] {
+  return computeVisibleFrame({
+    cameraX: CAMERA.x, cameraY: CAMERA.y, zoom: ZOOM, world,
+    entities: buildEntities(s, 'Winter'), seasonIndex: 3, artReady: false,
+    screenW: 1280, screenH: 720, selected: null, renderTime: 0,
+  }).commands;
+}
+
+function buildingCommand(commands: DrawCommand[], index: number): DrawCommand {
+  return commands.find((c) => c.entityKind === 'building' && c.id === BUILDING_ENTITY_ID_OFFSET + index)!;
+}
+
+/** Run a smoke field for `seconds` at 60 fps. */
+function run(field: SmokeField, s: SimRenderState, seconds: number, art: ArtManifest | null = null): void {
+  const commands = commandsFor(s);
+  const emitters = chimneyEmitters(s, commands, ZOOM, art);
+  for (let i = 0; i < seconds * 60; i++) field.update(emitters, s.wind, 1000 / 60);
+}
+
+describe('chimney smoke: only while the hearth burns', () => {
+  it('emits one chimney per house whose hearth burns, none for a cold one', () => {
+    const s = state({ buildings: [house(1, 98, 98, true), house(2, 103, 99, false)] });
+    const commands = commandsFor(s);
+    const emitters = chimneyEmitters(s, commands, ZOOM, null);
+    expect(emitters).toHaveLength(1);
+    expect(emitters[0].key).toBe('chimney:1');
+    // The chimney rises above the house's foot, inside its sprite's width.
+    const cmd = buildingCommand(commands, 0);
+    expect(emitters[0].y).toBeLessThan(cmd.y);
+  });
+
+  it('a cold town has no smoke at all, however long it runs', () => {
+    const field = new SmokeField(1);
+    run(field, state({ buildings: [house(1, 98, 98, false), house(2, 103, 99, false)] }), 5);
+    expect(field.active).toBe(0);
+  });
+
+  it('a burning hearth puffs smoke that rises and drifts downwind', () => {
+    const field = new SmokeField(1);
+    const s = state({ buildings: [house(1, 98, 98, true)], wind: { dx: 1, dy: -1 } });
+    run(field, s, 3);
+    expect(field.active).toBeGreaterThan(5);
+    expect(field.active).toBeLessThanOrEqual(MAX_SMOKE_PUFFS);
+    const [e] = chimneyEmitters(s, commandsFor(s), ZOOM, null);
+    const puffs = field.puffs();
+    // Wind (1, -1) in world tiles blows screen-right.
+    expect(windToScreen(s.wind).x).toBeGreaterThan(0);
+    const meanDx = puffs.reduce((a, p) => a + (p.x - e.x), 0) / puffs.length;
+    const meanDy = puffs.reduce((a, p) => a + (p.y - e.y), 0) / puffs.length;
+    expect(meanDx).toBeGreaterThan(2);
+    expect(meanDy).toBeLessThan(-2);
+
+    // The opposite wind blows it the other way.
+    const west = new SmokeField(1);
+    run(west, { ...s, wind: { dx: -1, dy: 1 } }, 3);
+    const westDx = west.puffs().reduce((a, p) => a + (p.x - e.x), 0) / west.active;
+    expect(westDx).toBeLessThan(-2);
+  });
+
+  it('a hearth already burning when first seen shows a whole plume on the first frame', () => {
+    const field = new SmokeField(1);
+    const s = state({ buildings: [house(1, 98, 98, true)], wind: { dx: 0, dy: 0 } });
+    run(field, s, 1 / 60);
+    // A steady plume (about 6 puffs/s for 3.2 s), not one or two fresh puffs.
+    expect(field.active).toBeGreaterThanOrEqual(15);
+    const [e] = chimneyEmitters(s, commandsFor(s), ZOOM, null);
+    // Spread up the column (the field moves puffs at zoom 1): the highest puff
+    // is near where a puff rises in its whole 3.2 s life, far above the chimney.
+    const top = Math.min(...field.puffs().map((p) => p.y));
+    expect(e.y - top).toBeGreaterThan(40);
+    // Steady state, not a growing pile: a second later it is about the same size.
+    const first = field.active;
+    run(field, s, 1);
+    expect(Math.abs(field.active - first)).toBeLessThanOrEqual(3);
+  });
+
+  it('the smoke dies away once the hearth goes out', () => {
+    const field = new SmokeField(1);
+    run(field, state({ buildings: [house(1, 98, 98, true)] }), 3);
+    expect(field.active).toBeGreaterThan(0);
+    run(field, state({ buildings: [house(1, 98, 98, false)] }), 10);
+    expect(field.active).toBe(0);
+  });
+
+  it('starts at the manifest chimney anchor when the house has art with one', () => {
+    const s = state({ buildings: [house(1, 98, 98, true)] });
+    const commands = commandsFor(s).map((c) =>
+      c.entityKind === 'building' ? { ...c, texture: 'building/woodenHouse/active/Winter', anchor: [60, 102] as [number, number] } : c,
+    );
+    const art = {
+      entry: (id: string) => (id === 'building/woodenHouse/active/Winter' ? { anchor: [60, 102], chimney: [80, 20] } : null),
+    } as unknown as ArtManifest;
+    const [e] = chimneyEmitters(s, commands, ZOOM, art);
+    const cmd = buildingCommand(commands, 0);
+    expect(e.x).toBe(cmd.x + (80 - 60) * ZOOM);
+    expect(e.y).toBe(cmd.y + (20 - 102) * ZOOM);
+  });
+});
+
+describe('fire: only on burning tiles', () => {
+  it('has no flames when nothing burns', () => {
+    const s = state({ buildings: [house(1, 98, 98, true)] });
+    expect(fireEmitters(s, commandsFor(s), ZOOM)).toEqual([]);
+  });
+
+  it('puts one flame on every visible burning tile and nowhere else', () => {
+    const s = state({
+      buildings: [house(1, 98, 98, false, true), house(2, 103, 99, false)],
+      fires: [{ x: 98, y: 98 }, { x: 99, y: 98 }, { x: 101, y: 102 }],
+    });
+    const commands = commandsFor(s);
+    const flames = fireEmitters(s, commands, ZOOM);
+    expect(flames.map((f) => f.key).sort()).toEqual(['fire:101,102', 'fire:98,98', 'fire:99,98']);
+    // Each flame stands on its tile's centre.
+    for (const f of flames) {
+      const [tx, ty] = f.key.slice('fire:'.length).split(',').map(Number);
+      const floor = commands.find((c) => c.kind === 'floor' && c.tx === tx && c.ty === ty)!;
+      expect(f.x).toBe(floor.x + 32 * ZOOM);
+      expect(f.y).toBe(floor.y + 16 * ZOOM);
+    }
+  });
+
+  it('skips burning tiles off screen', () => {
+    const s = state({ fires: [{ x: 5, y: 5 }] });
+    expect(fireEmitters(s, commandsFor(s), ZOOM)).toEqual([]);
+  });
+
+  it('animates: flame shapes change over time but stay on their tile', () => {
+    const e = [{ key: 'fire:98,98', x: 400, y: 300 }];
+    const a = flameShapes(e, 0, ZOOM);
+    const b = flameShapes(e, 250, ZOOM);
+    expect(a.length).toBeGreaterThan(0);
+    expect(a).not.toEqual(b);
+    for (const f of [...a, ...b]) {
+      expect(Math.abs(f.x - 400)).toBeLessThanOrEqual(16 * ZOOM);
+      expect(f.y).toBeLessThanOrEqual(300 + 2 * ZOOM);
+      expect(f.height).toBeGreaterThan(0);
+    }
+    expect(flameShapes([], 0, ZOOM)).toEqual([]);
+  });
+});
