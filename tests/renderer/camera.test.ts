@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { Camera } from '../../src/renderer/camera.js';
+import { Camera, spritePlacement } from '../../src/renderer/camera.js';
+import { HALF_TH, HALF_TW } from '../../src/renderer/iso.js';
 
 describe('isometric camera', () => {
   const W = 960;
@@ -18,6 +19,72 @@ describe('isometric camera', () => {
     cam.zoomOut();
     cam.zoomOut();
     expect(cam.state.zoom).toBe(2);
+  });
+
+  it('zoom levels are always integers, whatever the input', () => {
+    const cam = new Camera(W, H);
+    for (const level of [1.5, 2.999, -3.2, 7.01, 0.4, 4]) {
+      cam.zoomTo(level);
+      expect(Number.isInteger(cam.state.zoom), `zoomTo(${level})`).toBe(true);
+    }
+    cam.zoomTo(2.6);
+    expect(cam.state.zoom).toBe(2);
+    for (let i = 0; i < 10; i++) {
+      cam.zoomIn();
+      expect(Number.isInteger(cam.state.zoom)).toBe(true);
+    }
+  });
+
+  it('sprites scale by the integer zoom and keep their foot pivot on the tile', () => {
+    // A sprite whose foot pixel is 4 px right and 18 px down of its top-left,
+    // drawn with that pivot on screen point (100, 200).
+    for (const zoom of [1, 2, 3]) {
+      const p = spritePlacement(100, 200, [4, 18], zoom);
+      expect(p.scale).toBe(zoom);
+      // the pivot pixel lands on (100, 200) at every zoom
+      expect(p.x + 4 * p.scale).toBe(100);
+      expect(p.y + 18 * p.scale).toBe(200);
+    }
+  });
+
+  it('dragging keeps the grabbed world point under the cursor, at every zoom', () => {
+    for (const zoom of [1, 2, 4]) {
+      const cam = new Camera(W, H);
+      cam.focus(100, 100);
+      cam.zoomTo(zoom);
+      const before = cam.toScreen(103, 98, 0);
+      const pans = cam.panCount;
+      cam.dragBy(48, -20);
+      const after = cam.toScreen(103, 98, 0);
+      expect(after.x - before.x).toBe(48);
+      expect(after.y - before.y).toBe(-20);
+      expect(cam.panCount).toBe(pans + 1); // a drag is a user pan
+    }
+  });
+
+  it('centreOnTile puts the middle of the drawn tile diamond on the screen centre', () => {
+    for (const zoom of [1, 2, 3]) {
+      const cam = new Camera(W, H);
+      cam.zoomTo(zoom);
+      cam.centreOnTile(10, 20);
+      // a floor sprite's top-left is toScreen(tile); its diamond centre is (HALF_TW, HALF_TH) in
+      const topLeft = cam.toScreen(10, 20, 0);
+      expect(topLeft.x + HALF_TW * zoom).toBe(W / 2);
+      expect(topLeft.y + HALF_TH * zoom).toBe(H / 2);
+      // a raised tile is drawn higher; centring on it accounts for the lift
+      cam.centreOnTile(10, 20, 0.75);
+      const raised = cam.toScreen(10, 20, 0.75);
+      expect(raised.x + HALF_TW * zoom).toBe(W / 2);
+      expect(raised.y + HALF_TH * zoom).toBe(H / 2);
+    }
+  });
+
+  it('programmatic moves are not user pans', () => {
+    const cam = new Camera(W, H);
+    cam.focus(3, 4);
+    cam.moveTo(5, 6);
+    cam.dragBy(0, 0);
+    expect(cam.panCount).toBe(0);
   });
 
   it('rejects non-finite zoom input instead of producing NaN zoom', () => {
