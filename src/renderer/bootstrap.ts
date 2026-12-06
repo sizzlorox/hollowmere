@@ -11,6 +11,9 @@ import { createSimClient } from './sim-client.js';
 import { parseUrlParams, targetTick, type UrlParams } from './url-params.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
 
+/** How often the inspector and chronicle re-read the worker caches. */
+const OBSERVER_REFRESH_MS = 1000;
+
 /** What `window.Hollowmere.status()` reports, for `npm run screenshot`. */
 interface ScreenshotStatus {
   /** The world is on screen at its start date (after any fast-forward). */
@@ -99,6 +102,18 @@ export async function bootstrap(): Promise<void> {
     onReady: () => {
       applyUrlParams(ui, params);
       ready = true;
+      // Keep the inspector and chronicle live: refresh the worker caches and
+      // re-render both panels while the world runs.
+      setInterval(() => {
+        sim.refresh();
+        ui.renderInspectorDetail();
+        ui.renderChronicle();
+      }, OBSERVER_REFRESH_MS);
+    },
+    // Observer data arrived (caches or on-demand detail): redraw the panels.
+    onObserverData: () => {
+      ui.renderInspectorDetail();
+      ui.renderChronicle();
     },
   });
 
@@ -108,6 +123,8 @@ export async function bootstrap(): Promise<void> {
   // Follows whatever the inspector selects (a click, the entity picker or the
   // URL's select=), so every way of selecting a villager or animal follows it.
   renderer.registerSystem(new FollowSystem(() => ui.getSelected()));
+  // Chronicle click-to-jump moves the renderer's camera.
+  renderer.registerSystem({ name: 'observer-camera', onInit: (ctx) => ui.attachCamera(ctx.camera) });
 
   await renderer.init();
   sim.start();
