@@ -164,10 +164,13 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
       if (lastCouncilMonth && year !== lastCouncilMonth.year) endOfYear(year);
       lastCouncilMonth = { year, month };
       const knowledge = settlement.getBoardKnowledge();
-      monthlyPopulation.push(settlement.getPopulation());
-      monthlyStocks.push(
-        Object.fromEntries(tracked.map((r) => [r, Math.round((knowledge.stocks.get(r) ?? 0) * 100) / 100])),
-      );
+      // The last tick lands on the first month after the horizon; it is not a month of the run.
+      if (year < years) {
+        monthlyPopulation.push(settlement.getPopulation());
+        monthlyStocks.push(
+          Object.fromEntries(tracked.map((r) => [r, Math.round((knowledge.stocks.get(r) ?? 0) * 100) / 100])),
+        );
+      }
       const forecasts = council.assess(knowledge);
       const problems = council.prioritise(forecasts, knowledge);
       const decisions = council.act(tickCount, knowledge, problems, buildSiteContext(settlement, world));
