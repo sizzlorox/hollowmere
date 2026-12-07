@@ -161,7 +161,7 @@ export function buildEntities(
     });
   }
   // One ground-cover entity per field tile, keyed crop/<crop>/<stage>
-  // ('crop/fallow' when nothing grows); placeholders until crop art exists.
+  // ('crop/fallow' when nothing grows); art in assets/manifest.d/crops-fire-smoke.json.
   for (const f of state.fields) {
     for (const t of f.tiles) {
       entities.push({

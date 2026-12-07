@@ -178,10 +178,10 @@ export function placeholderFrameName(e: PlaceEntity): string {
       return `building/${type}/${buildingVariant(e.stage)}`;
     }
     case 'field': {
-      if (e.stage === 'fallow') return 'crop/fallow';
+      if (e.stage === 'fallow') return 'field/fallow';
       const crop = e.crop && CROPS.includes(e.crop) ? e.crop : 'grain';
       const stage = CROP_STAGE_LOOK.some((l) => l.stage === e.stage) ? e.stage : 'sown';
-      return `crop/${crop}/${stage}`;
+      return `field/${crop}/${stage}`;
     }
   }
   return 'entity/building';
@@ -545,12 +545,15 @@ function cropSpec(name: string, stalk: number, colour: string, soil: string): Pl
   };
 }
 
+/** Placeholder frame names for fields live under `field/`, never under the
+ *  manifest's `crop/` keys: frame-render takes a texture named like its
+ *  placeholder to mean "no art", so a shared name would hide the crop art. */
 function cropSpecs(): PlaceholderSpec[] {
-  const out = [cropSpec('crop/fallow', 0, '#7a8a4a', shade(SOIL, 0.12))];
+  const out = [cropSpec('field/fallow', 0, '#7a8a4a', shade(SOIL, 0.12))];
   for (const crop of CROPS) {
     for (const look of CROP_STAGE_LOOK) {
       const colour = look.colour || RIPE_COLOUR[crop] || '#d9b94a';
-      out.push(cropSpec(`crop/${crop}/${look.stage}`, look.stalk, colour, SOIL));
+      out.push(cropSpec(`field/${crop}/${look.stage}`, look.stalk, colour, SOIL));
     }
   }
   return out;
