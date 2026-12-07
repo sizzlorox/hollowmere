@@ -96,6 +96,59 @@ a rule in the owning module plus a tuning number in `data/sim.json`:
   economy, which feeds the mill and the winter fodder. Empty stocks the town uses go
   on the board as 0, so the council can forecast them.
 
-ECONOMY_SECTION
+- `economy.ts` (livestock, bug 7 below): animals give their products every day, at
+  `livestock.species[].yieldPerAnimalPerDay` (a sheep 0.05 wool, a cow 4 milk, a hen
+  the same egg rate as before). Livestock disease (`disasters.livestock.diseaseChancePerDay`)
+  went from 0.006 to 0.0015 a day.
+
+7. **Wool and milk spoiled before they reached a batch.** Every animal gave a fixed,
+   hard-coded 0.5 units per season. Wool spoils about 1% a day and milk 15-40% a day,
+   so two sheep never held the 2 wool one cloth needs, and two cows never held the 5
+   milk one cheese needs. On the 1-seed, 10-year probe, wool peaked at 1.4, milk at
+   1.5, and neither chain ever ran. On top of that, livestock disease at 0.006 a day
+   meant about two outbreaks a year, each killing 35% of the herd. A diagnostic run
+   (`out/scratch/diag2.ts`) showed the founding 6 hens, 2 sheep and 2 cows down to a
+   single cow by month 18. After the fix, the same probe runs milk→cheese in year 1
+   (milk peaks at 45, cheese at 35), and wool reaches 6.8.
+   `tests/sim/economy-sources.test.ts` pins both: the daily yield matches the data,
+   and the founding herd alone makes cloth and cheese within one season once a
+   tailor and a dairy stand.
+
+8. **Nobody walked to a construction site.** After bug 7, M5 still failed on the
+   tailor's chain, wool→cloth. A site is cleared and built only while a villager
+   **stands on its tile** (`ConstructionSystem`), and nothing sent anyone there:
+   `MovementSystem.destinationFor` knew only `go home`, so "work at job" had no
+   destination. Haulers dropped their materials and left. A site that needs many
+   hauls (a house: logs in 7-unit chunks) kept haulers on its tile long enough to get
+   built. A tailor got all 10 of its planks in one haul, so it stayed `planned`
+   forever: `out/scratch/diag3.ts` at month 14 of seed 0 showed a herbalist and two
+   tailors with their materials delivered, no haul jobs left, and clearing
+   progress 0.00.
+   The fix is one rule in `movement.ts`: a "work at job" step walks the villager to
+   the nearest unfinished site (planned, cleared, materials delivered or under
+   construction). The villager stays there until their next plan step takes them
+   away. `tests/pathfind.test.ts` pins this. Standing buildings are skipped, the
+   nearest unfinished site wins, and a villager with no unfinished site stays put.
+   On the same 1-seed, 10-year probe (`out/probe-1x10-builders.txt`), wool→cloth
+   now first runs in year 2. Cloth peaks at 20 and wool is at zero in only 2.5% of
+   months. The town is also bigger: 66 people at year 10 instead of 42, because every
+   house gets built sooner. M2 and M3 still pass on that seed, with no deaths in
+   year one, against 2 before.
+
+### Still failing: the founding herd starves in its first winter
+
+leather→hide and hide+cloth→clothing still never run. The only source of leather
+is the autumn cull of sheep, cattle or pigs above `cullAbovePerSpecies`. On seed 0
+the herd falls to one animal of each species by month 12 and stays there
+(`out/scratch/diag2.ts`), because one animal cannot breed. The cause is winter
+fodder (`EconomySystem.tendPastures`). Grain is the only fodder, and it spoils 2-5%
+a day, so the 118 kg the settlers bring is gone by month 6. Winter starvation then
+kills `floor(count × shortfall)` of each species, which leaves one of each.
+
+I tried one rule: the mill must leave the herd's winter fodder in store. It did
+not help, because the grain spoils away whether it is milled or not, so I reverted
+it. The real fix is a fodder source: hay from the pasture, or a cull sized to the
+fodder in store. That is a new economy feature, not a tuning number, so it is
+queued (`wololo queue`, finding cd364e27).
 
 RUN_SECTION
