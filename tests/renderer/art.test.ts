@@ -318,9 +318,10 @@ describe('villagerAnimation', () => {
     expect(villagerAnimation({ ...v, prevTy: 6, action: 'work at job' })).toBe('walk');
   });
 
-  it('chops while standing at work, idles otherwise', () => {
-    expect(villagerAnimation({ ...v, action: 'work at job' })).toBe('chop');
-    expect(villagerAnimation({ ...v, action: 'chop' })).toBe('chop');
+  it('plays the work pose of its skill while standing at work, idles otherwise', () => {
+    expect(villagerAnimation({ ...v, action: 'work at job', work: 'woodcutting' })).toBe('chop');
+    expect(villagerAnimation({ ...v, action: 'work at job', work: 'building' })).toBe('build');
+    expect(villagerAnimation({ ...v, action: 'work at job' })).toBe('idle');
     expect(villagerAnimation({ ...v, action: 'sleep at home' })).toBe('idle');
     expect(villagerAnimation({ ...v, prevTx: undefined, prevTy: undefined })).toBe('idle');
   });
@@ -357,9 +358,9 @@ describe('entityArt', () => {
     expect(a.anchor).toEqual([24 - 32, 41 - 16]);
   });
 
-  it('a villager at work draws the chop sheet; frames advance with time', () => {
-    const at0 = entityArt(art, { ...v, action: 'work at job', direction: 6 }, 0)!;
-    const later = entityArt(art, { ...v, action: 'work at job', direction: 6 }, 250)!;
+  it('a woodcutter at work draws the chop sheet; frames advance with time', () => {
+    const at0 = entityArt(art, { ...v, action: 'work at job', work: 'woodcutting', direction: 6 }, 0)!;
+    const later = entityArt(art, { ...v, action: 'work at job', work: 'woodcutting', direction: 6 }, 250)!;
     expect(at0.gameId).toBe('animation/villager_base/chop');
     expect(at0.frame!.y).toBe(6 * 68);
     expect(later.frame!.x).not.toBe(at0.frame!.x);

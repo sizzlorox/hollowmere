@@ -127,6 +127,8 @@ export function buildEntities(
       season,
       direction: v.direction,
       action: v.action,
+      work: v.work,
+      carrying: v.carrying,
       child: v.ageYears < CHILD_MAX_YEARS,
       ageYears: v.ageYears,
       sex: v.sex,

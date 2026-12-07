@@ -20,6 +20,11 @@ export interface RenderVillager {
   prevX: number;
   prevY: number;
   action: string;
+  /** The skill practised at 'work at job' (game-id WORK_ANIMATION picks the
+   *  pose). Optional so older saved states and test fakes still type-check. */
+  work?: string;
+  /** True while carrying a haul load: drawn with the carry walk. */
+  carrying?: boolean;
   /** 0..7, 0 = screen south, clockwise. */
   direction: number;
 }
@@ -250,6 +255,8 @@ function build(trees: RenderTrees): SimRenderState {
       prevX,
       prevY,
       action: v.currentPlan.length > 0 ? v.currentPlan[0] : 'idle',
+      work: v.workSkill,
+      carrying: v.carrying,
       direction: directionOf(x - prevX, y - prevY, last?.direction ?? 0),
     };
   });
