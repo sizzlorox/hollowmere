@@ -5,14 +5,16 @@ import type { ArtManifest, AssetEntry } from '../art.js';
 import { placeholderSpecs, buildingFootprint } from '../atlas.js';
 import { HALF_TH, HALF_TW } from '../iso.js';
 import { BUILDING_ENTITY_ID_OFFSET } from '../sim-feed.js';
-import type { SimRenderState } from '../../worker/render-state.js';
-import type { RenderStateSource } from './lighting.js';
+import simData from '../../../data/sim.json';
+import type { RenderBuilding, RenderClimate, SimRenderState } from '../../worker/render-state.js';
+import { occupiedHouses, type RenderStateSource } from './lighting.js';
 
 /**
  * Chimney smoke and fire, drawn over the world from the live sim state.
  *
- * - Smoke: every house whose hearth burns today (render-state `hearth`) puffs
- *   smoke from its chimney: the manifest entry's `chimney` pixel when the
+ * - Smoke: every lived-in house (lighting.ts occupiedHouses) whose fire is in,
+ *   on a cold day or a day the town burned firewood (render-state `hearth`),
+ *   puffs smoke from its chimney: the manifest entry's `chimney` pixel when the
  *   house is drawn with art that has one, else a point on the placeholder
  *   roof. Puffs rise, drift with today's wind and fade; a cold hearth emits
  *   nothing and its last puffs die away. The pool is capped and reused.
@@ -83,16 +85,29 @@ function placeholderChimney(cmd: DrawCommand, typeId: string): [number, number] 
   return [Math.round(cx + HALF_TW * 0.35), Math.round(Math.min(spec.h - 1, 4 + (spec.wallHeight ?? 0) * 0.2))];
 }
 
-/** One chimney per visible building whose hearth burns today. */
+/** Below this outdoor temperature (C) a lived-in house keeps its fire in:
+ *  the villagers' comfort line (sim needs.warmth.comfortTemperature). */
+export const HEATING_BELOW_C: number = simData.needs.warmth.comfortTemperature;
+
+/** Whether house `b` smokes: someone lives in it (`occupied`, from
+ *  occupiedHouses) and its fire is in, because the day is cold or because
+ *  the town burned firewood today (render-state `hearth`). */
+export function chimneySmokes(b: RenderBuilding, occupied: ReadonlySet<number>, climate: RenderClimate): boolean {
+  if (!occupied.has(b.id)) return false;
+  return b.hearth || climate.temperature < HEATING_BELOW_C;
+}
+
+/** One chimney per visible house that smokes (chimneySmokes). */
 export function chimneyEmitters(
   state: SimRenderState,
   commands: ReadonlyArray<DrawCommand>,
   zoom: number,
   art: ArtManifest | null,
 ): Emitter[] {
+  const occupied = occupiedHouses(state);
   const lit = new Map<number, { id: number; typeId: string }>();
   state.buildings.forEach((b, index) => {
-    if (b.hearth) lit.set(BUILDING_ENTITY_ID_OFFSET + index, { id: b.id, typeId: b.typeId });
+    if (chimneySmokes(b, occupied, state.climate)) lit.set(BUILDING_ENTITY_ID_OFFSET + index, { id: b.id, typeId: b.typeId });
   });
   if (lit.size === 0) return [];
   const out: Emitter[] = [];

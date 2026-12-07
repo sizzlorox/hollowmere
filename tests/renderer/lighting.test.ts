@@ -9,9 +9,15 @@ import {
   daylight,
   lightPhase,
   lightTint,
+  litWindows,
+  occupiedHouses,
+  windowGlow,
 } from '../../src/renderer/systems/lighting.js';
 import type { RendererContext } from '../../src/renderer/Renderer.js';
-import type { SimRenderState } from '../../src/renderer/sim-feed.js';
+import { buildEntities, BUILDING_ENTITY_ID_OFFSET, type SimRenderState } from '../../src/renderer/sim-feed.js';
+import { computeVisibleFrame, type DrawCommand } from '../../src/renderer/frame.js';
+import { generateWorld } from '../../src/sim/worldgen.js';
+import type { RenderBuilding } from '../../src/worker/render-state.js';
 
 const NOON = 12 * 60;
 const MIDNIGHT = 0;
@@ -133,6 +139,127 @@ describe('render snapshot carries the live climate', () => {
     expect(s.climate.snowCover).toBe(snap.snowCover);
     expect(s.climate.sunset - s.climate.sunrise).toBeCloseTo(snap.daylightTicks, 0);
     expect(s.climate.sunrise).toBeLessThan(360);
+  });
+});
+
+describe('night windows: lived-in houses glow after dark', () => {
+  const world = generateWorld(42);
+  const ZOOM = 2;
+  function house(id: number, x: number, y: number, stage = 'active', typeId = 'woodenHouse'): RenderBuilding {
+    return {
+      id, typeId, x, y, stage, hearth: false, burning: false,
+      footprint: [{ dx: 0, dy: 0 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 1, dy: 1 }],
+    };
+  }
+  function town(timeOfDay: number, population: number, buildings: RenderBuilding[]): SimRenderState {
+    return {
+      tickCount: 0, season: 1, year: 0, month: 0, dayOfMonth: 0, timeOfDay, population, food: 0,
+      climate: EQUINOX, villagers: [], buildings, animals: [], trees: { full: true, tiles: [] },
+      fires: [], fields: [], wind: { dx: 0, dy: 0 },
+    };
+  }
+  function commandsFor(s: SimRenderState): DrawCommand[] {
+    return computeVisibleFrame({
+      cameraX: 100, cameraY: 100, zoom: ZOOM, world,
+      entities: buildEntities(s, 'Summer'), seasonIndex: 1, artReady: false,
+      screenW: 1280, screenH: 720, selected: null, renderTime: 0,
+    }).commands;
+  }
+  function lit(s: SimRenderState) {
+    return litWindows(s, commandsFor(s), ZOOM);
+  }
+
+  it('window glow is 0 in full day, full at night, and fades in through dusk', () => {
+    expect(windowGlow(NOON, EQUINOX)).toBe(0);
+    expect(windowGlow(MIDNIGHT, EQUINOX)).toBe(1);
+    const dusk = windowGlow(EQUINOX.sunset, EQUINOX);
+    expect(dusk).toBeGreaterThan(0);
+    expect(dusk).toBeLessThan(1);
+    expect(windowGlow(EQUINOX.sunset + 30, EQUINOX)).toBeGreaterThan(dusk);
+  });
+
+  it('19:00 windows are lit on a short winter day and dark on a long summer day', () => {
+    expect(windowGlow(19 * 60, climateOn(270))).toBeGreaterThan(0); // shortest day
+    expect(windowGlow(19 * 60, climateOn(90))).toBe(0); // longest day
+  });
+
+  it('lived-in houses fill in build order, capacity 4 each; sites and non-houses never count', () => {
+    const b = [house(1, 98, 98, 'under construction'), house(2, 103, 99), house(3, 96, 103, 'active', 'storehouse'), house(4, 101, 104), house(5, 106, 103, 'damaged')];
+    expect([...occupiedHouses(town(0, 0, b))]).toEqual([]);
+    expect([...occupiedHouses(town(0, 4, b))]).toEqual([2]);
+    expect([...occupiedHouses(town(0, 5, b))]).toEqual([2, 4]);
+    expect([...occupiedHouses(town(0, 99, b))]).toEqual([2, 4, 5]);
+  });
+
+  it('at midnight each lived-in 2x2 house shows two windows on its front walls; the empty one none', () => {
+    const s = town(MIDNIGHT, 4, [house(1, 98, 98), house(2, 103, 99)]);
+    const windows = lit(s);
+    expect(windows.map((w) => w.key)).toEqual(['window:1:0', 'window:1:1']);
+    const cmd = commandsFor(s).find((c) => c.entityKind === 'building' && c.id === BUILDING_ENTITY_ID_OFFSET)!;
+    const [left, right] = windows;
+    // One on the left wall, one on the right, both above the ground line of
+    // the footprint and below the roof (within one tile height above the foot).
+    expect(left.x).toBeLessThan(right.x);
+    for (const w of windows) {
+      expect(w.strength).toBe(1);
+      expect(w.y).toBeLessThan(cmd.y + 2 * 16 * ZOOM);
+      expect(w.y).toBeGreaterThan(cmd.y - 32 * ZOOM);
+      expect(Math.abs(w.x - cmd.x)).toBeLessThan(2 * 32 * ZOOM);
+    }
+  });
+
+  it('no windows glow at noon, and none in a town with nobody in it', () => {
+    expect(lit(town(NOON, 8, [house(1, 98, 98)]))).toEqual([]);
+    expect(lit(town(MIDNIGHT, 0, [house(1, 98, 98)]))).toEqual([]);
+  });
+
+  it('a window hidden behind something drawn in front of the house does not glow through it', () => {
+    const s = town(MIDNIGHT, 4, [house(1, 98, 98)]);
+    const commands = commandsFor(s);
+    const [left, right] = litWindows(s, commands, ZOOM);
+    // A 20x40 sprite (zoom 1) whose box covers the left window only.
+    const blocker = (zIndex: number): DrawCommand => ({
+      key: 'blocker', layer: 9, tx: 0, ty: 0, x: left.x, y: left.y + 10 * ZOOM, zIndex,
+      texture: 'x', placeholder: 'x', frame: { x: 0, y: 0, w: 20, h: 40 }, anchor: [10, 30],
+      tint: 0xffffff, alpha: 1, kind: 'entity', id: 999_999, entityKind: 'tree',
+    });
+    const houseCmd = commands.find((c) => c.entityKind === 'building')!;
+    // Drawn after the house (in front): the left window is covered, the right one is not.
+    const inFront = litWindows(s, [...commands, blocker(houseCmd.zIndex + 1)], ZOOM);
+    expect(inFront.map((w) => w.key)).toEqual([right.key]);
+    // The same sprite drawn before the house (behind it) hides nothing.
+    const behind = litWindows(s, [blocker(houseCmd.zIndex - 1), ...commands], ZOOM);
+    expect(behind.map((w) => w.key)).toEqual([left.key, right.key]);
+  });
+
+  it("only the occluder's opaque pixels hide a window, not its transparent box", () => {
+    const s = town(MIDNIGHT, 4, [house(1, 98, 98)]);
+    const commands = commandsFor(s);
+    const [left, right] = litWindows(s, commands, ZOOM);
+    const houseCmd = commands.find((c) => c.entityKind === 'building')!;
+    // A 20x40 sprite, opaque only in its left half (frame columns 0..9).
+    const blocker = (x: number): DrawCommand => ({
+      key: 'blocker', layer: 9, tx: 0, ty: 0, x, y: left.y, zIndex: houseCmd.zIndex + 1,
+      texture: 'x', placeholder: 'x', frame: { x: 0, y: 0, w: 20, h: 40 }, anchor: [0, 20],
+      tint: 0xffffff, alpha: 1, kind: 'entity', id: 999_999, entityKind: 'tree',
+    });
+    const seen: Array<[number, number]> = [];
+    const leftHalf = (cmd: DrawCommand, fx: number, fy: number) => {
+      seen.push([fx, fy]);
+      return cmd.key === 'blocker' && fx < 10;
+    };
+    // Window over frame column 10: transparent there, so it still glows.
+    const clear = litWindows(s, [...commands, blocker(left.x - 10 * ZOOM)], ZOOM, null, leftHalf);
+    expect(clear.map((w) => w.key)).toEqual([left.key, right.key]);
+    expect(seen).toContainEqual([10, 20]);
+    // One pixel further right the window falls on column 9: opaque, hidden.
+    const covered = litWindows(s, [...commands, blocker(left.x - 9 * ZOOM)], ZOOM, null, leftHalf);
+    expect(covered.map((w) => w.key)).toEqual([right.key]);
+  });
+
+  it('a tent glows at its door: one window', () => {
+    const tent: RenderBuilding = { ...house(7, 98, 98, 'active', 'tent'), footprint: [{ dx: 0, dy: 0 }] };
+    expect(lit(town(MIDNIGHT, 2, [tent])).map((w) => w.key)).toEqual(['window:7:0']);
   });
 });
 
