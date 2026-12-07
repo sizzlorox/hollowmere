@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Camera } from '../../src/renderer/camera.js';
 import { ObserverUI } from '../../src/ui/observer.js';
 import { chronicleHtml } from '../../src/ui/chronicle.js';
-import { CHRONICLE_CATEGORIES, type ChronicleFilter, type SimBindings } from '../../src/ui/types.js';
+import { CHRONICLE_CATEGORIES, type ChronicleFilter, type SimBindings, type VillagerDetail } from '../../src/ui/types.js';
 import type { VillagerRecord } from '../../src/sim/genealogy.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 
@@ -11,7 +11,7 @@ const DAY = TICKS_PER_DAY;
 function rec(id: number, name: string, extra: Partial<VillagerRecord> = {}): VillagerRecord {
   return {
     id, name, sex: 'female', ageDays: 9000, mother: null, father: null, spouse: null, children: [],
-    dead: false, causeOfDeath: null, ageAtDeath: null, bornTick: -9000 * DAY, ...extra,
+    dead: false, causeOfDeath: null, ageAtDeath: null, bornTick: -9000 * DAY, deathTick: null, ...extra,
   };
 }
 
@@ -21,7 +21,7 @@ function town(): SimBindings {
     rec(0, 'Alda', { spouse: 1, children: [2] }),
     rec(1, 'Bram', { sex: 'male', spouse: 0, children: [2] }),
     rec(2, 'Cora', { mother: 0, father: 1, ageDays: 40, bornTick: 100 * DAY }),
-    rec(3, 'Dunn', { dead: true, causeOfDeath: 'cold', ageAtDeath: 61, ageDays: 22_000, bornTick: -21_900 * DAY }),
+    rec(3, 'Dunn', { dead: true, causeOfDeath: 'cold', ageAtDeath: 61, ageDays: 22_000, bornTick: -21_900 * DAY, deathTick: 100 * DAY }),
   ];
   const positions: Record<number, { x: number; y: number }> = { 0: { x: 40, y: 41 }, 1: { x: 42, y: 43 }, 2: { x: 44, y: 45 }, 3: { x: 46, y: 47 } };
   return {
@@ -57,6 +57,58 @@ describe('chronicle: disaster duplicates', () => {
     const ui = new ObserverUI(sim);
     ui.setChronicleFilter('disasters');
     expect(ui.chronicleEntries().map((e) => e.decision)).toEqual(['Fire at the storehouse']);
+  });
+});
+
+describe('chronicle: death dates', () => {
+  // A founder, as the genealogy makes them: bornTick 0 (arrived with the cart)
+  // and ageDays their adult age. Deriving the death tick from bornTick + ageDays
+  // put 'Gareth dies' ~39 years in the future (24-final.md bug 1).
+  const now = 135 * DAY;
+  const gareth = rec(4, 'Gareth', {
+    sex: 'male', bornTick: 0, ageDays: 14_000, dead: true, causeOfDeath: 'starvation', ageAtDeath: 38.8, deathTick: 120 * DAY,
+  });
+  /** town() as it stands at day 135: the day-200 fire and the year-1 record have not happened yet. */
+  function withGareth(): SimBindings {
+    const base = town();
+    const people = [...base.villagers(), gareth];
+    return {
+      ...base,
+      villagers: () => people,
+      villager: (id: number) => people.find((p) => p.id === id),
+      townEvents: () => base.townEvents!().filter((e) => e.tick <= now),
+      yearlyRecords: () => [],
+    } as unknown as SimBindings;
+  }
+
+  it('dates a founder death on the tick the sim recorded', () => {
+    const ui = new ObserverUI(withGareth());
+    ui.setChronicleFilter('deaths');
+    const entry = ui.chronicleEntries().find((e) => e.decision.startsWith('Gareth dies'));
+    expect(entry?.tick).toBe(120 * DAY);
+  });
+
+  it('a founder death from an old save (no deathTick) is not dated in the future', () => {
+    const legacy = { ...gareth, deathTick: null };
+    const base = town();
+    const sim = { ...base, villagers: () => [...base.villagers(), legacy] } as unknown as SimBindings;
+    const ui = new ObserverUI(sim);
+    ui.setChronicleFilter('deaths');
+    const entry = ui.chronicleEntries().find((e) => e.decision.startsWith('Gareth dies'));
+    expect(entry).toBeDefined();
+    expect(entry!.tick).toBeLessThanOrEqual(now);
+  });
+
+  it('at day 135 no chronicle entry is dated after day 135', () => {
+    const ui = new ObserverUI(withGareth());
+    for (const e of ui.chronicleEntries()) expect(e.tick).toBeLessThanOrEqual(now);
+  });
+
+  it("the inspector's life history dates the death on the recorded tick", () => {
+    const ui = new ObserverUI(withGareth());
+    ui.selectVillager(4);
+    const detail = ui.inspector().detail as VillagerDetail;
+    expect(detail.lifeHistory.at(-1)).toEqual({ tick: 120 * DAY, event: 'Died (starvation)' });
   });
 });
 
