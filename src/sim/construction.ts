@@ -28,6 +28,7 @@ import {
   buildingType,
   DAMAGE_THRESHOLD,
 } from './building.js';
+import { skillSpeedFactor } from './skills-social.js';
 
 /** Weather snapshot supplied to the construction system each tick. */
 export interface Weather {
@@ -57,6 +58,14 @@ function materialsPresent(building: Building, pile: ItemPile | undefined): boole
 
 /** The best available builder at `pos`, or null. A builder is available when
  *  it is not already serving an active haul job. */
+/** A builder's work rate relative to a master (skill 1 = 1), from the shared skill
+ *  speed model. An unskilled villager still builds, at 1/(1 + speedFactorPerLevel)
+ *  of a master's rate; raw skill made their labour worth nothing. */
+function builderEffort(buildingSkill: number): number {
+  return skillSpeedFactor(buildingSkill) / skillSpeedFactor(1);
+}
+
+/** Tile -> best builder on it; `skill` is that builder's effort (builderEffort). */
 type BuilderIndex = Map<string, { entity: Entity; skill: number }>;
 
 /** Best available builder per tile, built in one pass over villagers and haul
@@ -77,7 +86,7 @@ function indexBuilders(world: World): BuilderIndex {
     const vpos = world.getComponent(entity, Position);
     if (!vpos) continue;
     const key = `${vpos.x},${vpos.y}`;
-    const skill = villager.skills.building;
+    const skill = builderEffort(villager.skills.building);
     const best = index.get(key);
     if (best === undefined || skill > best.skill) {
       index.set(key, { entity, skill });
