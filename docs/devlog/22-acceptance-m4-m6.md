@@ -9,10 +9,10 @@ the command that measures it, and the numbers it printed. Every judgement lives 
 | Criterion | Verdict | Evidence |
 | --- | --- | --- |
 | M4: plausible age pyramid, life expectancy, 3+ generations by year 40 | **PASS** (1 seed) | `out/final-1x40.txt`: 4 living generations, life expectancy 35.4 y, 401 people at year 40 |
-| M5: every BRIEF chain within 30 years, no resource stuck at zero or unbounded | **FAIL** | 11 of 13 chains run. leather→hide and hide+cloth→clothing never run; leather and hide sit at zero the whole time. Cause and the queued fix are in "Still failing" below |
-| M6: all 10 disasters across 50 seeds × 50 years | **not evidenced at full size** | 1 seed × 40 years: 8 of 10 types occurred (fire 13, disease 2278, cold 8, storm 308, wolf 9, blight 90, livestock 11, accident 10). Famine and flood did not occur |
-| M6: some towns collapse, some recover | **not evidenced** | 0 collapsed and 0 recovered. One seed cannot show both |
-| M2/M3 regression | **no regression** | M2 and M3 PASS on the same run, with 0 year-one deaths (2 before the builder fix) |
+| M5: every BRIEF chain within 30 years, no resource stuck at zero or unbounded | **PASS on 4 of 6 seeds** (needs all) | `out/final-6x10.txt`, 6 seeds × 10 years, after bugs 9 and 10: all 13 chains run on seed 0 by year 2 (`out/probe-1x10-effort.txt`). Across 6 seeds, wool/cloth/leather/hide are stuck at zero in 1 seed, clothing in 2, and food is unbounded in 1. Before bug 9, 11 of 13 chains ran and leather and hide were always at zero |
+| M6: all 10 disasters across 50 seeds × 50 years | **9 of 10 at 6 × 10** | `out/final-6x10.txt`: fire 25, disease 2629, cold 9, storm 444, flood 4, wolf 16, blight 136, livestock 39, accident 12. Flood appears once river worlds are in the sample (seeds 3 and 5; seed 0 has no river). Famine 0: food never fell below 1314 kg, against a 400 kg threshold |
+| M6: some towns collapse, some recover | **not evidenced** | 0 collapsed and 0 recovered at 6 × 10. Every town grew |
+| M2/M3 regression | **no regression** | 6 × 10: M2 PASS (6/6 survived, 5/6 lost nobody in year one), M3 PASS (6/6 reached 40, 474/474 decisions with a reason) |
 
 See "The runs" at the end for the commands, and for why the full 50 × 50 run was
 not done in this step.
@@ -203,6 +203,22 @@ All runs used one job on one shared core.
   (4208 s, 70 minutes). Population by year: 20, 24, 35, 41, 51 … 66 at year 10, a
   dip to 54 in year 16 (disease and infant deaths), then growth to 401 by year 40.
   Deaths: infant 64, disease 117, fire 2, accident 1, nothing else.
+
+- After bugs 9 and 10: `npm run balance -- --seeds 1 --years 10 --jobs 1` gives
+  `out/probe-1x10-hay.txt` (hay only; M5 still failing on the tanner) and
+  `out/probe-1x10-effort.txt` (both fixes; M5 PASS, 275 s). Then
+  `npm run balance -- --seeds 6 --years 10 --jobs 1` gives `out/final-6x10.txt`
+  (1790 s). Population averaged 18.8 at year 1, 42.7 at year 4 and 58.3 at year 10.
+
+**Still open after this step** (each is a finding for the next one):
+
+- M5 on 2 of 6 seeds: one seed loses its sheep (wool, cloth, leather and hide all
+  stuck), and clothing is stuck in two. 39 livestock-disease outbreaks across 6
+  seeds is the first suspect. Each one kills 35% of a herd, and a species that drops
+  below a pair cannot come back except by trader.
+- Famine: the threshold is a fixed 400 kg, while these towns hold more than 1300 kg
+  in their worst month. Whether famine happens naturally needs the 50 × 50 run, with
+  its bad-harvest years, before anyone tunes it.
 
 **What this does not show.** At 70 minutes for each 40-year seed, the brief's
 50 seeds × 50 years comes to about 90 CPU-hours. That does not fit in a builder
