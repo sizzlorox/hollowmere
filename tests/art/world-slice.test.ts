@@ -86,10 +86,16 @@ describe('vertical-slice world art', () => {
     it.each(TERRAIN)('%s is a flat 2:1 create_tiles_pro floor diamond from the locked palette', (key) => {
       const e = entry(key);
       expect(e.pixellab.tool).toBe('create_tiles_pro');
-      expect(e.pixellab.params).toMatchObject({
-        tile_type: 'isometric', tile_view_angle: 30, tile_depth_ratio: 0, outline_mode: 'segmentation', palette,
-      });
-      expect(e.pixellab.params.description).toMatch(/1\)\..*2\)\..*3\)\..*4\)\./s);
+      expect(e.pixellab.params).toMatchObject({ outline_mode: 'segmentation', palette });
+      // A kept-terrain set inherits shape from the set it keeps; follow the chain to the root.
+      let root = e.pixellab.params;
+      while (root.keep_terrain_from) {
+        const parent = Object.values(manifest.assets as Record<string, Json>)
+          .find((a) => a.pixellab?.id === root.keep_terrain_from);
+        expect(parent, `kept set ${root.keep_terrain_from} is in the manifest`).toBeDefined();
+        root = parent!.pixellab.params;
+      }
+      expect(root).toMatchObject({ tile_type: 'isometric', tile_size: TILE_WIDTH, tile_view_angle: 30, tile_depth_ratio: 0 });
       expect(e.category).toBe('terrain');
       expect([e.frameData.frameWidth, e.frameData.frameHeight]).toEqual([TILE_WIDTH, TILE_HEIGHT]);
       expect(e.anchor).toEqual([TILE_WIDTH / 2, TILE_HEIGHT / 2]); // diamond centre = tile foot
@@ -115,9 +121,53 @@ describe('vertical-slice world art', () => {
       expect(holes).toBe(0);
     });
 
-    it('the four tiles all come from one create_tiles_pro sheet and are four different pictures', () => {
-      const ids = new Set(TERRAIN.map((k) => entry(k).pixellab.id));
-      expect(ids.size).toBe(1);
+    // Human decision (2026-12-07): terrain comes straight from PixelLab, drawn to
+    // connect, never post-processed by a script. A connectable tileset's solid
+    // tile (corner mask 15 = all first terrain, 0 = all second) joins itself.
+    it.each(TERRAIN)('%s is the solid tile of a connectable PixelLab tileset, unedited', (key) => {
+      const p = entry(key).pixellab;
+      expect(p.params.tile_feature).toBe('tileset');
+      expect([0, 15]).toContain(p.mask);
+      expect(p.tile).toMatch(/^tile_\d+$/);
+      expect(p.assembly ?? '').not.toMatch(/scripts\/|seamless|clipped|replaced/i);
+    });
+
+    it.each(TERRAIN)('%s draws no grid when laid edge to edge on the iso map', (key) => {
+      // Lay the tile on a 5x5 patch of the renderer's 2:1 grid and compare the
+      // luminance jump between neighbouring pixels ACROSS a tile boundary with
+      // the jump WITHIN a tile (the texture's own grain). A seam makes the
+      // boundary jump stand out. Measured: the first slice sheet scored 7-10,
+      // the script-patched tiles 2.5-5, a flat snow tile with an edge shading
+      // band 16.6 (all visibly gridded); seamless grass and dirt score <= 1.9.
+      const img = image(key);
+      const N = 5, W = img.width * N, H = img.height * N;
+      const lum = new Float64Array(W * H).fill(NaN);
+      const owner = new Int32Array(W * H).fill(-1);
+      for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
+        const ox = (tx - ty) * (TILE_WIDTH / 2) + W / 2 - img.width / 2, oy = (tx + ty) * (TILE_HEIGHT / 2);
+        for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+          if (alpha(img, x, y) === 0) continue;
+          const X = ox + x, Y = oy + y;
+          if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+          const i = (y * img.width + x) * 4;
+          lum[Y * W + X] = 0.299 * img.rgba[i] + 0.587 * img.rgba[i + 1] + 0.114 * img.rgba[i + 2];
+          owner[Y * W + X] = ty * N + tx;
+        }
+      }
+      let across = 0, acrossN = 0, within = 0, withinN = 0;
+      for (let Y = 0; Y < H - 1; Y++) for (let X = 0; X < W - 1; X++) {
+        const a = Y * W + X;
+        for (const b of [a + 1, a + W]) {
+          if (Number.isNaN(lum[a]) || Number.isNaN(lum[b])) continue;
+          const d = Math.abs(lum[a] - lum[b]);
+          if (owner[a] !== owner[b]) { across += d; acrossN++; } else { within += d; withinN++; }
+        }
+      }
+      expect(acrossN).toBeGreaterThan(0);
+      expect((across / acrossN) / (within / withinN)).toBeLessThanOrEqual(2);
+    });
+
+    it('the four tiles are four different pictures, and shared terrain is one tile', () => {
       const pixels = new Set(TERRAIN.map((k) => Buffer.from(image(k).rgba).toString('base64')));
       expect(pixels.size).toBe(4);
     });

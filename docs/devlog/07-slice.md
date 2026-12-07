@@ -51,16 +51,35 @@ stays integer.
 
 ## Looking at it, and what I fixed
 
-- **Seams: fixed.** Each PixelLab tile has a lighter 1–3px edge band, and its
-  grass tufts poke past the diamond. Tiled together, they drew a beige grid over
-  the whole map. `scripts/seamless-tile.js` clips each tile to the exact 64x32
-  diamond and replaces the 3px edge band of each row with the pixels just inside
-  it. It copies pixels, never recolours, so tiles stay in the palette. I checked
-  every opaque pixel of the four tiles against `assets/style/palette.json`
-  before and after: zero off-palette colours. It is deterministic and idempotent, and
-  it is recorded in each tile's manifest `assembly`. Snow and dirt still show a
-  faint dotted line where the band was wider. Grass, the main ground tile, reads
-  as one surface.
+- **Seams: fixed by regenerating the terrain in PixelLab.** The first slice
+  sheet (`create_tiles_pro`, 16 independent tiles) gave every tile a lighter or
+  darker 1–3px edge band, and grass tufts poked past the diamond. Tiled
+  together, they drew a grid over the whole map. A first attempt patched the
+  pixels with a script. The human ruled that terrain comes straight from
+  PixelLab, so the script is deleted and the tiles were redone:
+  - Independent tiles are never drawn to join, so the new tiles are the
+    **solid tiles of connectable tilesets** (`tile_feature: "tileset"`, corner
+    rule). Grass and dirt are tile_15 and tile_0 of grass→dirt `ffe546c1`.
+    Water comes from grass→water `fbf7e2aa` and snow from snow→dirt `1eb9d508`,
+    and each set keeps the first set's grass or dirt pixel for pixel. So the
+    16-tile transition sets that later terrain steps need already join these
+    tiles.
+  - Every PNG is saved exactly as PixelLab's storage URL serves it: 64x32,
+    unedited. The real job id, tile and corner mask are in the manifest.
+  - **Measured, not eyeballed only.** `tests/art/world-slice.test.ts` lays each
+    tile on a 5x5 patch of the renderer's grid. It compares the brightness jump
+    across tile boundaries with the jump inside a tile. A seam makes the ratio
+    climb. The first sheet scored 7–10 and the script-patched tiles 2.5–5. The
+    new grass, dirt, water and snow score 1.86, 1.48, 1.59 and 0.00. The limit
+    is 2.
+  - The first water and snow sets (`113e288b`, `c6789eaa`) failed that check
+    and failed by eye too. The water had diagonal lines, and the snow tile was
+    flat white with blue-grey shading along its SE edge, which drew a grid.
+    Prompts that spread the texture evenly ("small even ripples spread over
+    the whole surface", "speckles … spread evenly") fixed both. Snow is now
+    very plain: a smooth field with a few faint speckles.
+  - Cost: 50 generations (3 sets, 2 redos), 1919 → 1869. Logged in
+    [art-budget.md](art-budget.md).
 - **Season: fixed.** Terrain used the season found when the art loaded (Spring,
   before any sim state had arrived). It now follows the sim's season.
 - **Art tiles are opaque and untinted.** The placeholder season wash and
@@ -76,10 +95,15 @@ stays integer.
 - **Scale: acceptable for the slice, with one rule for later art.** The villager
   body (~36px) is right for a 64px tile and about a third of a pine. But the
   PixelLab wooden house door is ~16px, half a villager. Building art steps
-  should size doors to the villager (queued as a finding). I did not regenerate
-  anything, so this step cost no PixelLab credits.
+  should size doors to the villager (queued as a finding).
+- **Placeholders: 4, all expected.** The probe read
+  `window.Hollowmere.placeholderCount = 4` on day 100. Selecting each
+  building showed two smithies and two tailors, which have no art yet (later
+  building steps). Terrain, villagers and trees draw no placeholders.
 
 ![Staged: the three slice buildings beside the real camp](07-slice-staged.png)
+
+(The staged shot predates the terrain redo, so its ground shows the old sheet's grid.)
 
 The sim never builds a tent, wooden house or storehouse: across seeds 42, 7 and
 1234 the camp only plans smithies and tailors (queued as a finding). To judge the
@@ -100,4 +124,5 @@ their footprints at the right depth.
 
 Verified with `tests/renderer/game-id.test.ts` (convention, fallbacks, frame
 integration), `tests/renderer/art.test.ts` (anchor, direction row, animation
-choice), `npm run typecheck`, `npm run validate-art`, and the screenshots above.
+choice), `tests/art/world-slice.test.ts` (terrain provenance and the seam
+ratio), `npm run typecheck`, `npm run validate-art`, and the screenshots above.
