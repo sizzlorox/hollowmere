@@ -168,8 +168,8 @@
     {"id":"plank","weightKg":1.5,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"charcoal","weightKg":0.5,"category":"fuel","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"hay","weightKg":1.0,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.003,0.003,0.003,0.001],"coldStorageMultiplier":1,"calories":0,"edible":false},
-    {"id":"grain","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.02,0.05,0.03,0.01],"coldStorageMultiplier":1,"calories":300,"edible":true},
-    {"id":"flour","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.03,0.08,0.04,0.015],"coldStorageMultiplier":0.5,"calories":280,"edible":true},
+    {"id":"grain","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.002,0.004,0.003,0.001],"coldStorageMultiplier":1,"calories":300,"edible":true},
+    {"id":"flour","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.003,0.006,0.004,0.002],"coldStorageMultiplier":0.5,"calories":280,"edible":true},
     {"id":"bread","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.10,0.25,0.15,0.05],"coldStorageMultiplier":0.4,"calories":250,"edible":true},
     {"id":"driedFood","weightKg":0.3,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.01,0.02,0.015,0.005],"coldStorageMultiplier":0.5,"calories":200,"edible":true},
     {"id":"milk","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.15,0.40,0.20,0.05],"coldStorageMultiplier":0.25,"calories":60,"edible":true},
@@ -179,7 +179,7 @@
     {"id":"wool","weightKg":0.2,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.01,0.02,0.01,0.005],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"leather","weightKg":0.5,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.02,0.05,0.02,0.01],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"cloth","weightKg":0.1,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
-    {"id":"hide","weightKg":0.3,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.02,0.05,0.02,0.01],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"hide","weightKg":0.3,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.0005,0.001,0.0005,0.0002],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"clothing","weightKg":0.3,"category":"clothing","wearsOut":true,"durabilityTicks":43800,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"clay","weightKg":1.0,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"pottery","weightKg":0.5,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
@@ -318,7 +318,9 @@
       "clay": {"building": "potter", "stockCap": 200},
       "herbs": {"building": "herbalist", "stockCap": 100}
     },
-    "toolRequirementMultiplier": 0.25
+    "toolRequirementMultiplier": 0.25,
+    "foodPoolSpoilagePerDay": [0.0005, 0.001, 0.00075, 0.00025],
+    "foodPoolCellarMultiplier": 0.5
   },
   "agriculture": {
     "plantingWindow": {"grain": [3, 4], "vegetables": [3, 4, 5]},
@@ -328,6 +330,7 @@
     "soilDepletionPerHarvest": 0.1,
     "fallowRestorePerYear": 0.25,
     "replantFertility": 0.5,
+    "fieldYieldKg": 100,
     "harvestLabourPerField": 2,
     "pestBlightChancePerYear": 0.08,
     "orchardYearsToMature": 4,

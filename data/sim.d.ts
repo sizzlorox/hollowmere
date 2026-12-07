@@ -208,6 +208,11 @@ export interface SimEconomy {
   /** Workshops idle once their output stock covers `targetMonths` of demand (at least `minUnits`). */
   workshopStock: { targetMonths: number; minUnits: number };
   toolRequirementMultiplier: number;
+  /** Fraction of the settlement's food pool that rots per day, by season (4 entries):
+   *  the pool's sink besides eating, so a glut cannot pile up forever. */
+  foodPoolSpoilagePerDay: number[];
+  /** Multiplier on that loss while a cellar (cold storage) stands. */
+  foodPoolCellarMultiplier: number;
 }
 
 export interface SimAgriculture {
@@ -219,6 +224,8 @@ export interface SimAgriculture {
   fallowRestorePerYear: number;
   /** A fallow field is sown again in spring once its fertility reaches this. */
   replantFertility: number;
+  /** Grain (kg) one field gives at each harvest at full fertility (scaled by fertility). */
+  fieldYieldKg: number;
   harvestLabourPerField: number;
   pestBlightChancePerYear: number;
   orchardYearsToMature: number;

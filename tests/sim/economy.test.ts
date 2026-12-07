@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { EconomySystem } from '../../src/sim/economy.js';
 import type { EconomyState } from '../../src/sim/economy.js';
-import { Settlement } from '../../src/sim/settlement.js';
+import { Settlement, FoodSpoilageSystem } from '../../src/sim/settlement.js';
 import { TICKS_PER_YEAR, TICKS_PER_DAY } from '../../src/sim/config.js';
+import simData from '../../data/sim.json';
 describe('economy: production chains', () => {
   /** Advance the economy for several days so at least one batch of each recipe completes. */
   function runDays(econ: EconomySystem, days: number, season = 0, population = 0): void {
@@ -451,5 +452,163 @@ describe('economy: removeAnimals removes the requested count (M6)', () => {
       econ.removeAnimals(bad as number);
     }
     expect(econ.getTotalAnimals()).toBe(10);
+  });
+});
+
+describe('economy: stored food has a sink (M5: food must not grow unbounded)', () => {
+  it('the food pool spoils every day, fastest in summer and slowest in winter', () => {
+    const econ = new EconomySystem(1);
+    const bySeason = [0, 1, 2, 3].map((s) => econ.foodPoolSpoilageKg(10_000, s));
+    for (const kg of bySeason) expect(kg).toBeGreaterThan(0);
+    expect(bySeason[1]).toBeGreaterThan(bySeason[0]);
+    expect(bySeason[3]).toBeLessThan(bySeason[0]);
+    // Proportional to the stock: a store twice the size loses twice as much.
+    expect(econ.foodPoolSpoilageKg(20_000, 1)).toBeCloseTo(2 * bySeason[1], 6);
+  });
+
+  it('a cellar (cold storage) slows the loss', () => {
+    const without = new EconomySystem(1);
+    const withCellar = new EconomySystem(1);
+    withCellar.addBuilding('cellar');
+    expect(withCellar.foodPoolSpoilageKg(10_000, 1)).toBeLessThan(without.foodPoolSpoilageKg(10_000, 1));
+  });
+
+  it('never loses more than the store holds, and nothing from an empty or bad store', () => {
+    const econ = new EconomySystem(1);
+    for (const bad of [0, -5, NaN, Infinity]) expect(econ.foodPoolSpoilageKg(bad, 1)).toBe(0);
+    expect(econ.foodPoolSpoilageKg(0.001, 1)).toBeLessThanOrEqual(0.001);
+  });
+
+  it("the settlement's daily spoilage step applies the rot to the pool the town eats from", () => {
+    const economy = new EconomySystem(1);
+    const state = { population: 0, food: 10_000 };
+    const ctx = { state, economy, clock: { season: 1 } };
+    new FoodSpoilageSystem().onDay(ctx as unknown as Parameters<FoodSpoilageSystem['onDay']>[0]);
+    expect(state.food).toBeCloseTo(10_000 - economy.foodPoolSpoilageKg(10_000, 1), 6);
+    expect(state.food).toBeLessThan(10_000);
+  });
+
+  it("the council's board counts the rot as food consumption, so it plans farms for it", () => {
+    const settlement = new Settlement(5);
+    const board = settlement.getBoardKnowledge();
+    const eaten = settlement.getPopulation() * simData.settlement.foodPerPersonPerDay * 30;
+    const rot = new EconomySystem(5).foodPoolSpoilageKg(settlement.getFood(), board.season) * 30;
+    expect(rot).toBeGreaterThan(0);
+    expect(board.consumptionPerMonth.get('food')).toBeCloseTo(eaten + rot, 6);
+  });
+
+  it('a year in store with nobody eating loses a share of the food, not all of it', () => {
+    const econ = new EconomySystem(1);
+    let food = 10_000;
+    for (let day = 0; day < 360; day++) food -= econ.foodPoolSpoilageKg(food, Math.floor(day / 90));
+    expect(food).toBeLessThan(9_000);
+    expect(food).toBeGreaterThan(3_000);
+  });
+});
+
+describe('economy: dry and tanned goods keep (BRIEF: dry goods last)', () => {
+  function storeFor(id: string, qty: number, days: number, season: number): number {
+    const econ = new EconomySystem(2, new Map([[id, qty]]));
+    for (let t = 0; t < days * TICKS_PER_DAY; t++) econ.tick(t, season, 0, t % TICKS_PER_DAY === 0);
+    return econ.getStock(id);
+  }
+
+  it('grain and flour keep most of their weight through a summer in store', () => {
+    // A harvest must last until it is milled or fed to the herd in winter.
+    expect(storeFor('grain', 100, 90, 1)).toBeGreaterThan(50);
+    expect(storeFor('flour', 100, 90, 1)).toBeGreaterThan(50);
+  });
+
+  it('tanned hide keeps from one autumn cull to the next, so the tailor can match it with cloth', () => {
+    expect(storeFor('hide', 20, 90, 1)).toBeGreaterThan(18);
+  });
+
+  it('raw leather and milk still rot (only cured and dry goods keep)', () => {
+    expect(storeFor('leather', 20, 90, 1)).toBeLessThan(10);
+    expect(storeFor('milk', 20, 30, 1)).toBeLessThan(1);
+  });
+});
+
+describe('economy: a grain field yields the data/sim.json harvest', () => {
+  it('a field at full fertility harvests agriculture.fieldYieldKg of grain', () => {
+    const econ = new EconomySystem(3);
+    econ.addField('grain');
+    const state = econ.getState();
+    econ.setState({ ...state, fields: [{ crop: 'grain', growth: 0.999, fertility: 1, plantedDay: null }] });
+    // One summer day finishes the crop; nothing consumes grain here, and the
+    // same day's spoilage takes under 1%.
+    econ.tick(0, 1, 0, true);
+    const yieldKg = simData.agriculture.fieldYieldKg;
+    expect(econ.getStock('grain')).toBeGreaterThan(yieldKg * 0.99);
+    expect(econ.getStock('grain')).toBeLessThanOrEqual(yieldKg);
+    // The council's forecast uses the same yield.
+    expect(econ.getProductionPerMonth().get('grain') ?? 0).toBeGreaterThan(0);
+  });
+});
+
+describe('economy: traders restock the species the town is short of (M5)', () => {
+  /** species id -> head count across every pasture. */
+  function herd(econ: EconomySystem): Map<string, number> {
+    const out = new Map<string, number>();
+    for (const p of econ.getState().pastures) {
+      for (const [s, c] of p.animals) out.set(s, (out.get(s) ?? 0) + c);
+    }
+    return out;
+  }
+
+  it('every trader livestock delivery goes to a species with the fewest head', () => {
+    // A town that lost its sheep and cattle (wolves, livestock disease) keeps
+    // only pigs and hens. A species below a pair cannot breed back, so the
+    // wool and milk chains depend on what the trader brings.
+    const econ = new EconomySystem(9);
+    econ.addPasture();
+    econ.addAnimals('pig', 6);
+    econ.addAnimals('chicken', 6);
+    let deliveries = 0;
+    let arrivalsWhileShort = 0;
+    let deliveriesWhileShort = 0;
+    for (let month = 0; month < 600 && deliveries < 12; month++) {
+      const before = herd(econ);
+      const short = simData.livestock.species.some((s) => (before.get(s.id) ?? 0) < 2);
+      if (!econ.traderVisit(month % 4)) continue;
+      if (short) arrivalsWhileShort++;
+      const after = herd(econ);
+      const grew = [...after].filter(([s, c]) => c > (before.get(s) ?? 0)).map(([s]) => s);
+      if (grew.length === 0) continue;
+      deliveries++;
+      if (short) deliveriesWhileShort++;
+      const fewest = Math.min(...simData.livestock.species.map((s) => before.get(s.id) ?? 0));
+      for (const s of grew) expect(before.get(s) ?? 0, `delivered ${s}`).toBe(fewest);
+    }
+    expect(deliveries).toBeGreaterThanOrEqual(6);
+    // Every arriving trader brought animals while a species lacked a pair.
+    // (Without that rule only ~40% of visits carry livestock, and a lost
+    // species waits years for one.)
+    expect(deliveriesWhileShort).toBe(arrivalsWhileShort);
+    // The lost species are back as breeding pairs.
+    expect(herd(econ).get('sheep') ?? 0).toBeGreaterThanOrEqual(2);
+    expect(herd(econ).get('cattle') ?? 0).toBeGreaterThanOrEqual(2);
+  });
+
+  it('a trader always brings animals while some species lacks a breeding pair', () => {
+    // Across many towns that have lost a species, count trader arrivals and
+    // the ones that brought livestock. A 40% roll would leave most empty-handed.
+    let arrivals = 0;
+    let delivered = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const econ = new EconomySystem(seed);
+      econ.addPasture();
+      econ.addAnimals('pig', 6);
+      for (let month = 0; month < 240; month++) {
+        const before = econ.getTotalAnimals();
+        const lacking = simData.livestock.species.some((s) => (herd(econ).get(s.id) ?? 0) < 2);
+        if (!lacking) break;
+        if (!econ.traderVisit(month % 4)) continue;
+        arrivals++;
+        if (econ.getTotalAnimals() > before) delivered++;
+      }
+    }
+    expect(arrivals).toBeGreaterThanOrEqual(15);
+    expect(delivered).toBe(arrivals);
   });
 });

@@ -486,6 +486,15 @@ class GenealogyAgeingSystem implements SimSystem {
   }
 }
 
+/** Stored food rots a little every day, by season, slower with a cellar
+ *  (EconomySystem.foodPoolSpoilageKg). Runs just before FoodSystem. */
+export class FoodSpoilageSystem implements SimSystem {
+  readonly name = 'food-spoilage';
+  onDay(ctx: SimContext): void {
+    ctx.state.food -= ctx.economy.foodPoolSpoilageKg(ctx.state.food, ctx.clock.season);
+  }
+}
+
 /** Consume one day of food for the whole population, run once per game day. */
 export class FoodSystem implements SimSystem {
   readonly name = 'food';
@@ -934,6 +943,7 @@ export class Settlement {
     // steps register additional systems via registerSystem(); none of them
     // edit this file.
     this.registerSystem(new GenealogyAgeingSystem());
+    this.registerSystem(new FoodSpoilageSystem());
     this.registerSystem(new FoodSystem());
     this.registerSystem(new DisastersDaySystem());
     this.registerSystem(new YearFlushSystem());
@@ -2416,7 +2426,10 @@ export class Settlement {
   getBoardKnowledge(): TownBoardKnowledge {
     const population = this.state.population;
     const food = this.state.food;
-    const consumptionPerMonth = population * tuning.foodPerPersonPerDay * 30;
+    // What the town eats plus what rots in store (FoodSpoilageSystem), so the
+    // council forecasts the real drain on the food pool.
+    const consumptionPerMonth =
+      population * tuning.foodPerPersonPerDay * 30 + this.economy.foodPoolSpoilageKg(food, this.clock.season) * 30;
     const productionPerMonth = (this.state.farms * tuning.farmYieldPerYear) / 12;
     const stocks = new Map<string, number>([['food', food]]);
     for (const [id, qty] of this.economy.getStocks()) {

@@ -107,7 +107,7 @@ export interface EconomyState {
 const SEASON_GROWTH = [0.8, 1.0, 0.4, 0.0];
 
 /** Grain from one harvest of a field at full fertility (kg). */
-const FIELD_YIELD_KG = 100;
+const FIELD_YIELD_KG = agricultureData.fieldYieldKg;
 
 /** Cap on batches a single recipe may complete in one tick, so a corrupted
  *  recipeProgress cannot run an unbounded production loop. */
@@ -469,8 +469,17 @@ export class EconomySystem {
     }
   }
 
-  /** Production: each recipe advances toward a batch; when ready it consumes
-   *  inputs and emits its output, limited by available inputs and tools. */
+  /** Kilograms the settlement's food pool (`foodKg`, the aggregate store the
+   *  town eats from) loses to rot today: `foodPoolSpoilagePerDay[season]` of it,
+   *  times `foodPoolCellarMultiplier` while a cellar stands. The pool's only sink
+   *  besides eating, so a glut of harvests decays instead of piling up. */
+  foodPoolSpoilageKg(foodKg: number, season: number): number {
+    if (!Number.isFinite(foodKg) || foodKg <= 0) return 0;
+    const base = economyData.foodPoolSpoilagePerDay[season] ?? 0;
+    const rate = this.hasBuilding('cellar') ? base * economyData.foodPoolCellarMultiplier : base;
+    return Math.min(foodKg, foodKg * Math.max(0, rate));
+  }
+
   /** Stock each workshop works up to: `targetMonths` of the town's demand for
    *  its output (winter heating included), never below `minUnits`. Derived
    *  from population and building counts only, so it needs no saved state. */
@@ -863,13 +872,14 @@ export class EconomySystem {
 
     // The trader brings a small selection of goods.
     const brought: string[] = [];
+    // A trader who hears the town lacks a breeding pair of some species always
+    // brings animals; otherwise each good is a 40% chance.
+    const lacksPair = this.herdCount(this.scarcestSpecies()) < 2;
     for (const good of traderData.goods) {
-      if (this.rng.nextBoolean(0.4)) {
+      const roll = this.rng.nextBoolean(0.4);
+      if (roll || (good === 'livestock' && lacksPair)) {
         if (good === 'seeds') this.add('grain', 40);
-        else if (good === 'livestock') {
-          const species = livestockData.species;
-          this.addAnimals(species[Math.min(species.length - 1, Math.floor(this.rng.nextFloat() * species.length))].id, 4);
-        }
+        else if (good === 'livestock') this.addAnimals(this.scarcestSpecies(), 4);
         else if (good === 'rareTools') this.add('tool', 2);
         brought.push(good);
       }
@@ -887,6 +897,24 @@ export class EconomySystem {
     this.reputation = Math.min(1, this.reputation + 0.05);
     this.log(`economy: trader arrived (season ${seasonName}), bartered ${barteredKg.toFixed(1)} kg`);
     return true;
+  }
+
+  /** The species with the fewest head across every pasture (data order breaks
+   *  ties). A trader sells what the town lacks: a species that wolves or
+   *  disease took below a breeding pair can only come back this way. */
+  private scarcestSpecies(): string {
+    let best = livestockData.species[0].id;
+    for (const species of livestockData.species) {
+      if (this.herdCount(species.id) < this.herdCount(best)) best = species.id;
+    }
+    return best;
+  }
+
+  /** Head of `speciesId` across every pasture. */
+  private herdCount(speciesId: string): number {
+    let total = 0;
+    for (const pasture of this.pastures) total += pasture.animals.get(speciesId) ?? 0;
+    return total;
   }
 
   /** Migrant group admitted: adds grain/tools and a disease risk.
