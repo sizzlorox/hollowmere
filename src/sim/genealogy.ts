@@ -47,6 +47,14 @@ export interface VillagerRecord {
   ageAtDeath: number | null;
   /** Tick on which the villager was born. */
   bornTick: number;
+  /** Tick on which the villager died, from the sim clock; null while alive
+   *  (and for deaths loaded from a save made before this was recorded).
+   *  The Genealogy always sets it; optional only for hand-built records. */
+  deathTick?: number | null;
+}
+
+function isTick(x: unknown): x is number {
+  return typeof x === 'number' && Number.isFinite(x) && Math.floor(x) === x && x >= 0;
 }
 
 function ageYears(days: number): number {
@@ -194,6 +202,8 @@ function parseVillagerRecord(raw: unknown): VillagerRecord {
   const causeOfDeath = record['causeOfDeath'];
   const ageAtDeath = record['ageAtDeath'];
   const bornTick = record['bornTick'];
+  // Absent in saves from before death ticks were recorded: load as unknown.
+  const deathTick = record['deathTick'] ?? null;
   if (
     typeof id !== 'number' || !Number.isFinite(id) || Math.floor(id) !== id || id < 0 ||
     typeof name !== 'string' ||
@@ -207,7 +217,8 @@ function parseVillagerRecord(raw: unknown): VillagerRecord {
     (causeOfDeath !== null && !VALID_DEATH_CAUSES.has(causeOfDeath as DeathCause)) ||
     (ageAtDeath !== null &&
       (typeof ageAtDeath !== 'number' || !Number.isFinite(ageAtDeath) || ageAtDeath < 0)) ||
-    typeof bornTick !== 'number' || !Number.isFinite(bornTick) || Math.floor(bornTick) !== bornTick || bornTick < 0
+    !isTick(bornTick) ||
+    (deathTick !== null && !isTick(deathTick))
   ) {
     throw new RangeError(`genealogy: invalid villager record, got ${safeRecord(record)}`);
   }
@@ -231,6 +242,7 @@ function parseVillagerRecord(raw: unknown): VillagerRecord {
     causeOfDeath: causeOfDeath === null ? null : (causeOfDeath as DeathCause),
     ageAtDeath,
     bornTick,
+    deathTick,
   };
 }
 
@@ -253,7 +265,12 @@ export class Genealogy {
   private readonly villagers: VillagerRecord[] = [];
   private nextId = 0;
 
-  constructor(seed: number) {
+  /**
+   * @param now the sim clock (current tick), read when a villager dies so the
+   *   record carries its real death tick. Without one, deaths record
+   *   deathTick null (unknown) rather than a guessed date.
+   */
+  constructor(seed: number, private readonly now: (() => number) | null = null) {
     // A separate stream from the settlement's: only "who" decisions (which
     // couple bears a child, which villager dies) are drawn here, so the
     // aggregate birth/death counts stay exactly as the settlement decides.
@@ -280,6 +297,7 @@ export class Genealogy {
         causeOfDeath: null,
         ageAtDeath: null,
         bornTick: 0,
+        deathTick: null,
       });
     }
     this.pairUp();
@@ -305,6 +323,7 @@ export class Genealogy {
     v.dead = true;
     v.causeOfDeath = cause;
     v.ageAtDeath = ageYears(v.ageDays);
+    v.deathTick = this.now === null ? null : this.now();
   }
 
   /** Pair unpaired adults into couples: opposite sex, not relatives, similar age. */
@@ -369,6 +388,7 @@ export class Genealogy {
       causeOfDeath: null,
       ageAtDeath: null,
       bornTick: tick,
+      deathTick: null,
     };
     this.villagers.push(child);
     mother.children.push(id);
@@ -392,6 +412,7 @@ export class Genealogy {
       causeOfDeath: null,
       ageAtDeath: null,
       bornTick: tick,
+      deathTick: null,
     };
     this.villagers.push(child);
     return id;
@@ -511,6 +532,7 @@ export class Genealogy {
       causeOfDeath: null,
       ageAtDeath: null,
       bornTick: tick,
+      deathTick: null,
     };
     this.villagers.push(child);
     mother.children.push(id);
@@ -559,6 +581,7 @@ export class Genealogy {
       causeOfDeath: v.causeOfDeath,
       ageAtDeath: v.ageAtDeath,
       bornTick: v.bornTick,
+      deathTick: v.deathTick ?? null,
     }));
   }
 
