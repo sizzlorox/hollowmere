@@ -1,0 +1,199 @@
+/**
+ * Jobs: which villager works where, and where they stand to do it.
+ *
+ * BRIEF: an emergent labour market, not hard job slots. The council's orders
+ * (unfinished building sites) are the top-priority demand; every finished
+ * workshop, field or lodge posts a couple of jobs. Villagers choose by skill
+ * and by distance from home. Children do not work.
+ *
+ * The assignment is a pure function of the world (buildings, villagers'
+ * skills, ages and home tiles), recomputed on a fixed schedule, so a loaded
+ * town assigns exactly as a continuous run does and nothing extra needs
+ * saving. Deterministic: entity order everywhere, no Math.random.
+ */
+
+import type { Entity, World } from './ecs.js';
+import { Building, type BuildingState } from './building.js';
+import { Position } from './position.js';
+import { Villager } from './villager.js';
+import type { SkillId } from './skills-social.js';
+import simData from '../../data/sim.json';
+
+type Pt = [number, number];
+
+/** The skill each kind of finished workplace trains. Buildings not listed
+ *  (houses, storage, the well, the trading post) post no job. */
+const JOB_SKILL: Readonly<Record<string, SkillId>> = {
+  woodcutter: 'woodcutting',
+  forester: 'woodcutting',
+  charcoalKiln: 'woodcutting',
+  field: 'farming',
+  orchard: 'farming',
+  pasture: 'farming',
+  dairy: 'farming',
+  foragerHut: 'farming',
+  mill: 'crafting',
+  bakery: 'crafting',
+  bloomery: 'crafting',
+  smithy: 'crafting',
+  tanner: 'crafting',
+  tailor: 'crafting',
+  potter: 'crafting',
+  smokehouse: 'crafting',
+  quarry: 'building',
+  mine: 'building',
+  herbalist: 'healing',
+  hunterLodge: 'hunting',
+  fisherHut: 'hunting',
+};
+
+/** States between the council's order and completion: a builder's job. */
+const UNFINISHED: ReadonlySet<BuildingState> = new Set<BuildingState>([
+  'planned',
+  'cleared',
+  'materials delivered',
+  'under construction',
+]);
+/** States a finished workplace still works in (damaged works until repaired or ruined). */
+const WORKING: ReadonlySet<BuildingState> = new Set<BuildingState>(['active', 'damaged']);
+
+/** Workers a finished workplace takes. */
+export const WORKERS_PER_WORKPLACE = 2;
+/** Builders an unfinished site takes: construction advances with one villager
+ *  on the site tile (construction.ts), and only one can stand there. */
+const BUILDERS_PER_SITE = 1;
+/** Tiles of walking from home worth one full skill level when choosing a job. */
+const TILES_PER_SKILL_LEVEL = 40;
+/** Villagers younger than this are children and do not work. */
+const CHILD_MAX_YEARS: number = simData.lifecycle.childMaxYears;
+
+/** The skill a building of `typeId` in `state` trains its worker in, or null
+ *  when it posts no job (a house, a ruin, the well). */
+export function jobSkillOf(typeId: string, state: BuildingState | string): SkillId | null {
+  if (UNFINISHED.has(state as BuildingState)) return 'building';
+  if (!WORKING.has(state as BuildingState)) return null;
+  return JOB_SKILL[typeId] ?? null;
+}
+
+/** One villager's job: the building, the skill it trains, the tile to stand on. */
+export interface Job {
+  readonly workplace: Entity;
+  readonly skill: SkillId;
+  readonly tile: Pt;
+}
+
+interface Opening {
+  readonly entity: Entity;
+  readonly skill: SkillId;
+  readonly origin: Pt;
+  readonly unfinished: boolean;
+  /** Tiles workers stand on, slot by slot. */
+  readonly tiles: readonly Pt[];
+  filled: number;
+}
+
+/**
+ * Tiles around a finished building's footprint where its workers stand, in a
+ * fixed order: the row in front (south) first, then the sides and the back.
+ * Skips tiles under any building and tiles `walkable` rejects.
+ */
+function workTiles(origin: Pt, footprint: readonly { dx: number; dy: number }[], blocked: ReadonlySet<string>, walkable: (x: number, y: number) => boolean): Pt[] {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const f of footprint) {
+    minX = Math.min(minX, origin[0] + f.dx);
+    maxX = Math.max(maxX, origin[0] + f.dx);
+    minY = Math.min(minY, origin[1] + f.dy);
+    maxY = Math.max(maxY, origin[1] + f.dy);
+  }
+  const ring: Pt[] = [];
+  for (let x = minX - 1; x <= maxX + 1; x++) ring.push([x, maxY + 1]);
+  for (let y = maxY; y >= minY; y--) ring.push([maxX + 1, y], [minX - 1, y]);
+  for (let x = minX - 1; x <= maxX + 1; x++) ring.push([x, minY - 1]);
+  return ring.filter(([x, y]) => !blocked.has(`${x},${y}`) && walkable(x, y));
+}
+
+/**
+ * Assign every working-age villager a job. Unfinished sites are filled first,
+ * each by the best builder (building skill, then nearest home, then lowest
+ * id); everyone else, in entity order, takes the open job that best trades
+ * skill against walking distance. A villager with no open job stays
+ * unemployed (workplace null). Writes `Villager.workplace`; returns each
+ * worker's job.
+ */
+export function assignJobs(world: World, walkable: (x: number, y: number) => boolean): Map<Entity, Job> {
+  const blocked = new Set<string>();
+  const buildings: [Entity, Building, Position][] = [];
+  for (const [entity, b, pos] of world.query(Building, Position)) {
+    buildings.push([entity, b, pos]);
+    for (const f of b.footprint) blocked.add(`${pos.x + f.dx},${pos.y + f.dy}`);
+  }
+  const openings: Opening[] = [];
+  for (const [entity, b, pos] of buildings) {
+    const skill = jobSkillOf(b.typeId, b.state);
+    if (skill === null) continue;
+    const origin: Pt = [pos.x, pos.y];
+    const unfinished = UNFINISHED.has(b.state);
+    const tiles = unfinished
+      ? [origin].slice(0, BUILDERS_PER_SITE)
+      : workTiles(origin, b.footprint, blocked, walkable).slice(0, WORKERS_PER_WORKPLACE);
+    if (tiles.length === 0) continue;
+    // Neighbouring workshops share ring tiles; the first claims it.
+    for (const [x, y] of tiles) blocked.add(`${x},${y}`);
+    openings.push({ entity, skill, origin, unfinished, tiles, filled: 0 });
+  }
+
+  const workers: [Entity, Villager][] = [];
+  for (const [entity, v] of world.query(Villager)) {
+    if (v.dead) continue;
+    if (v.ageYears >= CHILD_MAX_YEARS) workers.push([entity, v]);
+    else v.workplace = null;
+  }
+
+  const jobs = new Map<Entity, Job>();
+  const distance = (v: Villager, to: Pt): number => Math.abs(v.homeTile[0] - to[0]) + Math.abs(v.homeTile[1] - to[1]);
+  const take = (entity: Entity, v: Villager, o: Opening): void => {
+    v.workplace = o.entity;
+    jobs.set(entity, { workplace: o.entity, skill: o.skill, tile: o.tiles[o.filled] });
+    o.filled++;
+  };
+
+  // The council's orders come first: one builder per unfinished site.
+  for (const o of openings) {
+    if (!o.unfinished) continue;
+    while (o.filled < o.tiles.length) {
+      let best: [Entity, Villager] | null = null;
+      for (const w of workers) {
+        if (jobs.has(w[0])) continue;
+        if (best === null) {
+          best = w;
+          continue;
+        }
+        const ds = w[1].skills.building - best[1].skills.building;
+        if (ds > 0 || (ds === 0 && distance(w[1], o.origin) < distance(best[1], o.origin))) best = w;
+      }
+      if (best === null) break;
+      take(best[0], best[1], o);
+    }
+  }
+
+  // Everyone else picks the open job that suits them best.
+  for (const [entity, v] of workers) {
+    if (jobs.has(entity)) continue;
+    let best: Opening | null = null;
+    let bestScore = -Infinity;
+    for (const o of openings) {
+      if (o.filled >= o.tiles.length) continue;
+      const score = v.skills[o.skill] - distance(v, o.origin) / TILES_PER_SKILL_LEVEL;
+      if (score > bestScore) {
+        best = o;
+        bestScore = score;
+      }
+    }
+    if (best === null) v.workplace = null;
+    else take(entity, v, best);
+  }
+  return jobs;
+}

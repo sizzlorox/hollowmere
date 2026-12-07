@@ -37,6 +37,7 @@ import {
   NeedsComponent,
   NeedsSystem,
   Villager,
+  Movement,
   type Needs,
   type Sex,
   type SkillSet,
@@ -54,7 +55,8 @@ import { StorageSystem, Stockpile } from './storage.js';
 import { itemType } from './items.js';
 import { ConstructionSystem, type Weather } from './construction.js';
 import { Building, buildingType } from './building.js';
-import { SkillSocialSystem, ALL_SKILLS, type SkillId } from './skills-social.js';
+import { SkillSocialSystem, type SkillId } from './skills-social.js';
+import { assignJobs, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
 
 export interface SettlementRecord {
@@ -797,6 +799,10 @@ export class Settlement {
   private readonly moveGrid: CostGrid | null = null;
   /** Moves villagers toward their destination each tick (null when no world is bound). */
   private readonly movement: MovementSystem | null = null;
+  /** Each working villager's job (workplace, skill, tile), reassigned hourly. */
+  private jobs = new Map<Entity, Job>();
+  /** The game hour `jobs` was assigned in; -1 forces an assignment. */
+  private jobsHour = -1;
   /** Hauls items between stockpiles and item piles each tick (no-op until haul
    *  jobs and item piles exist in the world; construction creates those later). */
   private readonly haulSystem = new HaulSystem();
@@ -922,7 +928,7 @@ export class Settlement {
     this.rebuildWorldFromGenealogy();
     if (world) {
       this.moveGrid = buildCostGrid(world);
-      this.movement = new MovementSystem(this.moveGrid);
+      this.movement = new MovementSystem(this.moveGrid, (entity) => this.jobs.get(entity)?.tile ?? null);
     }
     // Register the built-in behaviour as systems, in tick order. Integration
     // steps register additional systems via registerSystem(); none of them
@@ -942,8 +948,8 @@ export class Settlement {
       name: 'needs',
       onTick: (ctx: SimContext): void => {
         this.foodAvailable = ctx.state.food > 0;
-        const stocks = ctx.economy.getStocks();
-        this.firewoodAvailable = (stocks.get('firewood') ?? 0) > 0;
+        // One read, not a copy of every stock each tick.
+        this.firewoodAvailable = ctx.economy.getStock('firewood') > 0;
         this.needsDeathsThisTick.length = 0;
         for (const { cause, entity } of this.needsSystem.tick(
           this.world,
@@ -980,6 +986,20 @@ export class Settlement {
       },
     });
 
+    // The labour market: once per game hour every working-age villager takes
+    // a job (a site to build, a workshop, a field), so 'work at job' leads
+    // somewhere once the founding sites are finished.
+    this.registerSystem({
+      name: 'jobs',
+      onTick: (ctx: SimContext): void => {
+        const hour = Math.floor(ctx.clock.ticks / 60);
+        if (hour === this.jobsHour) return;
+        this.jobsHour = hour;
+        const grid = this.moveGrid;
+        this.jobs = assignJobs(this.world, (x, y) => grid === null || grid.cost(x, y).walkable);
+      },
+    });
+
     // Wire utility AI and the GOAP planner into the tick. Every thinking
     // villager scores goals from needs, job duties, time of day, weather and
     // personality, then the planner produces an action plan for the chosen
@@ -991,9 +1011,8 @@ export class Settlement {
         // Thinking is staggered: on most ticks nobody is due, so skip building
         // the per-tick context (a stocks copy and a closure set) entirely.
         if (!this.anyMindDue(tick)) return;
-        const stocks = ctx.economy.getStocks();
-        const foodStock = stocks.get('food') ?? 0;
-        const firewoodStock = stocks.get('firewood') ?? 0;
+        const foodStock = ctx.economy.getStock('food');
+        const firewoodStock = ctx.economy.getStock('firewood');
         const timeOfDay = ctx.clock.timeOfDay;
         const season = ctx.clock.season;
         const temperature = this.currentTemperature;
@@ -1138,14 +1157,15 @@ export class Settlement {
           const knowledge = this.world.getComponent(entity, KnowledgeComponent);
           if (!knowledge) continue;
 
-          // A villager at work practices their trade's skill.
+          // A villager standing at their job practices that job's skill.
           if (mind.currentGoalId === 'work') {
-            this.skills.practice(
-              this.world,
-              entity,
-              this.skillForVillager(entity),
-              tick,
-            );
+            const job = this.jobs.get(entity);
+            const pos = this.world.getComponent(entity, Position);
+            // With no map bound there is no travel: a worker is at their job.
+            const atJob = this.movement === null || (pos !== undefined && pos.x === job?.tile[0] && pos.y === job.tile[1]);
+            if (job && atJob) {
+              this.skills.practice(this.world, entity, job.skill, tick);
+            }
           }
           // Villagers seeking company meet and exchange gossip.
           if (mind.currentGoalId === 'socialize') {
@@ -1338,12 +1358,10 @@ export class Settlement {
       }
     }
   }
-  /** The skill `entity` practices when working: derived deterministically from
-   *  the villager so practice is per-skill and stable across ticks. A workplace
-   *  -> skill mapping can be added here once jobs are assigned to buildings.
-   */
-  private skillForVillager(entity: Entity): SkillId {
-    return ALL_SKILLS[entity % ALL_SKILLS.length];
+  /** The skill `entity` works at: their job's (src/sim/jobs.ts), or null
+   *  while unemployed (drawn idle, not in some trade's pose). */
+  private skillForVillager(entity: Entity): SkillId | null {
+    return this.jobs.get(entity)?.skill ?? null;
   }
 
   /** True while `entity` serves a haul job that is past pickup (carrying). */
@@ -1955,8 +1973,9 @@ export class Settlement {
     currentGoalId: string | null;
     /** The ids of the actions in the villager's current plan. */
     currentPlan: string[];
-    /** The skill the villager practises at 'work at job' (what its work looks like). */
-    workSkill: SkillId;
+    /** The skill the villager practises at 'work at job' (what its work
+     *  looks like); null while unemployed. */
+    workSkill: SkillId | null;
     /** True while the villager carries a haul load to its destination. */
     carrying: boolean;
   }> {
@@ -1977,7 +1996,7 @@ export class Settlement {
       mood: number;
       currentGoalId: string | null;
       currentPlan: string[];
-      workSkill: SkillId;
+      workSkill: SkillId | null;
       carrying: boolean;
     }> = [];
     for (const [entity, villager, needs, mind] of this.world.query(
@@ -2279,6 +2298,8 @@ export class Settlement {
   private rebuildWorldFromGenealogy(savedNeeds?: Needs[]): void {
     this.world = new World();
     this.homesKey = null; // the first lifecycle tick re-spreads homes, as a continuous run has
+    this.jobs = new Map(); // entities are new: the next tick reassigns jobs
+    this.jobsHour = -1;
     this.lifeMood = null; // recomputed from the restored genealogy on the next tick
 
     const weightLimitKg = simData.villager.weightLimitKg;
@@ -2354,6 +2375,9 @@ export class Settlement {
       this.world.addComponent(entity, KnowledgeComponent);
       this.world.addComponent(entity, Hauling);
       this.world.addComponent(entity, MindComponent, MIND_THINK_INTERVAL);
+      // Without it the movement system never walks the villager anywhere:
+      // not home, not to work (devlog 24 bug 2).
+      this.world.addComponent(entity, Movement);
       if (record.dead) {
         const villager = this.world.getComponent(entity, Villager);
         if (villager) {

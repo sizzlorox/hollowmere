@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { World } from '../src/sim/ecs.js';
 import { Villager } from '../src/sim/villager.js';
 import { Settlement } from '../src/sim/settlement.js';
+import { init as initWorker, tick as tickWorker } from '../src/worker/lifecycle.js';
+import { ww } from '../src/worker/state.js';
 import { TICKS_PER_DAY } from '../src/sim/config.js';
 import {
   SkillSocialSystem,
@@ -172,11 +174,14 @@ describe('mood', () => {
   });
 describe('settlement wiring: skills, mood and relationships are stepped each tick', () => {
   it('skills rise with work practice across settlement ticks and mood is computed', () => {
-    const settlement = new Settlement(42);
+    // The full worker town: its council builds workplaces on the map and
+    // villagers walk to them. A worker practises only at a job (src/sim/jobs.ts).
+    initWorker(42);
     const ticks = 30 * TICKS_PER_DAY; // one month of game minutes
     for (let t = 0; t < ticks; t++) {
-      settlement.tick();
+      tickWorker();
     }
+    const settlement = ww.settlement!;
     const villagers = settlement.getVillagers();
     expect(villagers.length).toBeGreaterThan(0);
     // Every living villager exposes a full skill record and a mood score.

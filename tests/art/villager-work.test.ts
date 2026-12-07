@@ -35,7 +35,8 @@ import {
 import { villagerAnimation } from '../../src/renderer/art.js';
 import type { PlaceEntity } from '../../src/renderer/frame.js';
 import { buildEntities } from '../../src/renderer/sim-feed.js';
-import { init } from '../../src/worker/lifecycle.js';
+import { init, tick } from '../../src/worker/lifecycle.js';
+import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { streamRenderState } from '../../src/worker/render-state.js';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -122,15 +123,20 @@ describe('villagerAnimation picks the pose from the sim state', () => {
 describe('the worker streams what villagers do to the renderer', () => {
   it('each villager carries its plan action, work skill and load, and the feed keeps them', () => {
     init(42);
+    // A fresh camp has no buildings, so no jobs. By day 40 seed 42 has a
+    // bakery and a dairy standing, and their workers have trades.
+    for (let t = 0; t < 40 * TICKS_PER_DAY; t++) tick();
     const s = streamRenderState();
     expect(s.villagers.length).toBeGreaterThan(0);
     for (const v of s.villagers) {
       expect([...MIND_ACTION_IDS, 'idle']).toContain(v.action);
-      expect(ALL_SKILLS).toContain(v.work);
+      // the job's skill, or none while unemployed (drawn idle)
+      if (v.work !== undefined) expect(ALL_SKILLS).toContain(v.work);
       expect(typeof v.carrying).toBe('boolean');
     }
-    // founders are spread over skills, so a fresh town shows several work poses
-    expect(new Set(s.villagers.map((v) => v.work)).size).toBeGreaterThan(1);
+    // the town has several kinds of job, so it shows several work poses
+    const trades = new Set(s.villagers.map((v) => v.work).filter((w) => w !== undefined));
+    expect(trades.size).toBeGreaterThan(1);
     const [v] = s.villagers;
     const e = buildEntities(s, 'Summer').find((x) => x.id === v.id)!;
     expect(e.work).toBe(v.work);
