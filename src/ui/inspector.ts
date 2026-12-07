@@ -306,7 +306,7 @@ export function inspectorHtml(ctx: Pick<ObserverContext, 'sim' | 'selection'>): 
 }
 
 const STYLE = `
-.shell.inspector{position:fixed;top:56px;right:8px;width:300px;max-height:calc(100% - 72px);overflow:auto;background:rgba(20,18,14,.88);color:#e8e0cc;font:12px/1.35 monospace;padding:6px 10px;border:1px solid #5a4e3a;border-radius:4px;z-index:5}
+.shell.inspector{position:fixed;top:62px;right:8px;width:300px;max-height:calc(100% - 78px);overflow:auto;background:rgba(20,18,14,.88);color:#e8e0cc;font:12px/1.35 monospace;padding:6px 10px;border:1px solid #5a4e3a;border-radius:4px;z-index:5}
 .shell.inspector:empty{display:none}
 .shell.inspector h2{font-size:13px;margin:2px 0 4px}.shell.inspector h3{font-size:14px;margin:4px 0}.shell.inspector h4{margin:6px 0 2px;color:#c9b27c}
 .shell.inspector p{margin:2px 0}
