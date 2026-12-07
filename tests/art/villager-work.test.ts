@@ -258,7 +258,33 @@ describe('villager work art', () => {
     }
   });
 
-  it('build and farm (both from the chop swing) differ from each other', () => {
-    expect(difference(sheet(`animation/${BASE_VILLAGER}/build`), sheet(`animation/${BASE_VILLAGER}/farm`))).toBeGreaterThan(0.15);
+  it('build and gather (both from the idle) differ from each other', () => {
+    const [a, b] = [sheet(`animation/${BASE_VILLAGER}/build`), sheet(`animation/${BASE_VILLAGER}/gather`)];
+    expect([a.width, a.height]).toEqual([b.width, b.height]);
+    expect(difference(a, b)).toBeGreaterThan(0.15);
+  });
+
+  it('build is its own hammer stroke, not the axe swing: from idle, with the hammer moving frame to frame', () => {
+    const key = `animation/${BASE_VILLAGER}/build`;
+    const e = entry(key);
+    expect(e.derivation.from).toBe(`animation/${BASE_VILLAGER}/idle`);
+    const fd = e.frameData;
+    const s = sheet(key);
+    const cols = fd.frameCount / fd.directions;
+    // Every frame of a direction differs from the next: raised, level, strike.
+    for (let r = 0; r < fd.directions; r++) {
+      for (let c = 0; c < cols; c++) {
+        let changed = 0;
+        const n = (c + 1) % cols;
+        for (let y = 0; y < fd.frameHeight; y++) {
+          for (let x = 0; x < fd.frameWidth; x++) {
+            const i = ((r * fd.frameHeight + y) * s.width + c * fd.frameWidth + x) * 4;
+            const j = ((r * fd.frameHeight + y) * s.width + n * fd.frameWidth + x) * 4;
+            if (s.rgba[i + 3] !== s.rgba[j + 3] || s.rgba[i] !== s.rgba[j]) changed++;
+          }
+        }
+        expect(changed, `direction ${r} frame ${c} -> ${n}`).toBeGreaterThanOrEqual(15);
+      }
+    }
   });
 });

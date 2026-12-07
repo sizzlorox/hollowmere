@@ -2,35 +2,51 @@
   "assets": {
     "animation/villager_base/build": {
       "file": "assets/characters/villager/villager_build.png",
-      "anchor": [34, 53],
+      "anchor": [24, 41],
       "frameData": {
-        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
         "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "build": { "framesPerDirection": 8, "fps": 10, "loop": true, "directionRows": true } }
+        "animations": { "build": { "framesPerDirection": 4, "fps": 6, "loop": true, "directionRows": true } }
       },
       "derivation": {
         "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/chop",
-        "why": "hammering: the PixelLab overhead swing with the steel axe head turned into a wooden mallet head, crouched 5 rows low over the work (a builder driving pegs and joints)",
+        "from": "animation/villager_base/idle",
+        "why": "hammering: the PixelLab idle crouched over a beam with a peg in it, in front of the feet; an iron sledge held up overhead, swung forward and struck straight down on the peg, then forward again (a vertical stroke in front of the body, not chop's swing out to the side)",
         "ops": [
           {
-            "op": "map", "beyond": 13,
-            "colours": {
-              "#ece2cc": "#c79f6e", "#d4c4a8": "#a97b52", "#b5a28a": "#8a5c3c", "#988470": "#6b4430", "#7a6857": "#4a2f22",
-              "#a4a8a6": "#a97b52", "#7e8486": "#8a5c3c", "#5a6066": "#6b4430"
-            }
+            "op": "stamp",
+            "top": 31, "front": 12, "side": 12,
+            "colours": { "O": "#1e1a17", "L": "#c79f6e", "M": "#a97b52", "c": "#6b4430" },
+            "rows": [
+              ".....OO.....",
+              "....OcLO....",
+              "OOOOOOOOOOOO",
+              "OLLLLLLLLMMO",
+              "OMMMMMMMcccO",
+              "OOOOOOOOOOOO"
+            ]
           },
-          { "op": "sink", "above": 16, "by": 6, "lean": 0 }
+          {
+            "op": "stamp",
+            "colours": { "O": "#1e1a17", "W": "#8a5c3c", "H": "#5a6066", "h": "#a4a8a6", "k": "#3a3f44" },
+            "frames": [
+              { "top": -4, "front": 10, "side": 7, "rows": ["OOOOOOO", "OhhhhHO", "OHHHHkO", "OkkkkkO", "OOOWOOO", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OOO.."] },
+              { "top": 6, "front": 9, "side": 9, "rows": [".......OOOO", "......OhhHO", ".....OOHHkO", "....OWOkkkO", "...OWO.OOOO", "..OWO......", ".OWO.......", "OWO........", "OO........."] },
+              { "top": 22, "front": 9, "side": 9, "rows": ["OO.........", "OWO........", ".OWO.......", "..OWO......", "...OWOOOOO.", "....OOhhHO.", ".....OHHkO.", ".....OkkkO.", ".....OOOOO."] },
+              { "top": 6, "front": 9, "side": 9, "rows": [".......OOOO", "......OhhHO", ".....OOHHkO", "....OWOkkkO", "...OWO.OOOO", "..OWO......", ".OWO.......", "OWO........", "OO........."] }
+            ]
+          },
+          { "op": "sink", "above": 16, "by": 0, "byFrame": [4, 4, 6, 4], "lean": 2 }
         ]
       },
       "pixellab": {
         "tool": "animate_character",
-        "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a",
+        "id": "5d5f8c33-9c65-4578-840f-e678f32a894c",
         "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
         "chargedGenerations": 0,
         "createdAt": "2026-12-07",
-        "params": { "mode": "v3", "action_description": "chopping wood with an axe: raises a woodcutter's axe overhead with both hands and swings it down hard, then lifts it again", "animation_name": "chop", "frame_count": 8 },
-        "notes": "derived from the base villager chop (see derivation); no new generation: the art budget is at its 400-generation floor (docs/devlog/art-budget.md). Queued for a human: animate_character v3 'hammering a wooden peg with a mallet, kneeling', 5 directions + mirror_animation"
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "derived from the base villager idle (see derivation); no new generation: the art budget is at its 400-generation floor (docs/devlog/art-budget.md). Queued for a human: animate_character v3 'hammering a wooden peg with a mallet, kneeling', 5 directions + mirror_animation"
       }
     },
     "animation/villager_base/farm": {
@@ -133,11 +149,11 @@
 
     "animation/villager_moss/build": {
       "file": "assets/characters/villager/villager_moss_build.png",
-      "anchor": [34, 53],
+      "anchor": [24, 41],
       "frameData": {
-        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
         "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "build": { "framesPerDirection": 8, "fps": 10, "loop": true, "directionRows": true } }
+        "animations": { "build": { "framesPerDirection": 4, "fps": 6, "loop": true, "directionRows": true } }
       },
       "derivation": {
         "script": "scripts/derive-villager-variant.js",
@@ -146,10 +162,10 @@
         "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#9aa86c", "#b5a28a": "#7a8f55", "#988470": "#5c7444", "#7a6857": "#445a37" } }]
       },
       "pixellab": {
-        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
         "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
-        "notes": "derived from the base villager build, itself derived from the PixelLab chop; no new generation (budget floor)"
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "derived from the base villager build, itself derived from the PixelLab idle; no new generation (budget floor)"
       }
     },
     "animation/villager_moss/farm": {
@@ -218,11 +234,11 @@
 
     "animation/villager_woad/build": {
       "file": "assets/characters/villager/villager_woad_build.png",
-      "anchor": [34, 53],
+      "anchor": [24, 41],
       "frameData": {
-        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
         "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "build": { "framesPerDirection": 8, "fps": 10, "loop": true, "directionRows": true } }
+        "animations": { "build": { "framesPerDirection": 4, "fps": 6, "loop": true, "directionRows": true } }
       },
       "derivation": {
         "script": "scripts/derive-villager-variant.js",
@@ -231,10 +247,10 @@
         "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a9bfc8", "#b5a28a": "#7590a0", "#988470": "#4a6273", "#7a6857": "#2c3d4c" } }]
       },
       "pixellab": {
-        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
         "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
-        "notes": "derived from the base villager build, itself derived from the PixelLab chop; no new generation (budget floor)"
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "derived from the base villager build, itself derived from the PixelLab idle; no new generation (budget floor)"
       }
     },
     "animation/villager_woad/farm": {
@@ -303,11 +319,11 @@
 
     "animation/villager_madder/build": {
       "file": "assets/characters/villager/villager_madder_build.png",
-      "anchor": [34, 53],
+      "anchor": [24, 41],
       "frameData": {
-        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
         "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "build": { "framesPerDirection": 8, "fps": 10, "loop": true, "directionRows": true } }
+        "animations": { "build": { "framesPerDirection": 4, "fps": 6, "loop": true, "directionRows": true } }
       },
       "derivation": {
         "script": "scripts/derive-villager-variant.js",
@@ -316,10 +332,10 @@
         "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a3562a", "#b5a28a": "#a3562a", "#988470": "#7d2f26", "#7a6857": "#4a2f22" } }]
       },
       "pixellab": {
-        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
         "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
-        "notes": "derived from the base villager build, itself derived from the PixelLab chop; no new generation (budget floor)"
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "derived from the base villager build, itself derived from the PixelLab idle; no new generation (budget floor)"
       }
     },
     "animation/villager_madder/farm": {
@@ -412,26 +428,43 @@
     },
     "animation/villager_elder/build": {
       "file": "assets/characters/villager/villager_elder_build.png",
-      "anchor": [34, 53],
+      "anchor": [24, 41],
       "frameData": {
-        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
         "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "build": { "framesPerDirection": 8, "fps": 8, "loop": true, "directionRows": true } }
+        "animations": { "build": { "framesPerDirection": 4, "fps": 5, "loop": true, "directionRows": true } }
       },
       "derivation": {
         "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/build",
-        "why": "elder recipe on the base build, a slower stroke",
+        "from": "animation/villager_base/idle",
+        "why": "elder recipe (grey hair, stooped) on the base idle first, then the base build's beam, sledge and crouch, a slower stroke (greyed before the sledge goes on, so the raised sledge never stands in for the top of the head)",
         "ops": [
           { "op": "map", "fromTop": [0, 8], "interior": true, "colours": { "#1e1a17": "#7e8486", "#2e2722": "#a4a8a6" } },
-          { "op": "sink", "above": 21, "by": 3, "lean": 2 }
+          { "op": "sink", "above": 21, "by": 3, "lean": 2 },
+          {
+            "op": "stamp",
+            "top": 31, "front": 12, "side": 12,
+            "colours": { "O": "#1e1a17", "L": "#c79f6e", "M": "#a97b52", "c": "#6b4430" },
+            "rows": [".....OO.....", "....OcLO....", "OOOOOOOOOOOO", "OLLLLLLLLMMO", "OMMMMMMMcccO", "OOOOOOOOOOOO"]
+          },
+          {
+            "op": "stamp",
+            "colours": { "O": "#1e1a17", "W": "#8a5c3c", "H": "#5a6066", "h": "#a4a8a6", "k": "#3a3f44" },
+            "frames": [
+              { "top": -4, "front": 10, "side": 7, "rows": ["OOOOOOO", "OhhhhHO", "OHHHHkO", "OkkkkkO", "OOOWOOO", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OOO.."] },
+              { "top": 6, "front": 9, "side": 9, "rows": [".......OOOO", "......OhhHO", ".....OOHHkO", "....OWOkkkO", "...OWO.OOOO", "..OWO......", ".OWO.......", "OWO........", "OO........."] },
+              { "top": 22, "front": 9, "side": 9, "rows": ["OO.........", "OWO........", ".OWO.......", "..OWO......", "...OWOOOOO.", "....OOhhHO.", ".....OHHkO.", ".....OkkkO.", ".....OOOOO."] },
+              { "top": 6, "front": 9, "side": 9, "rows": [".......OOOO", "......OhhHO", ".....OOHHkO", "....OWOkkkO", "...OWO.OOOO", "..OWO......", ".OWO.......", "OWO........", "OO........."] }
+            ]
+          },
+          { "op": "sink", "above": 16, "by": 0, "byFrame": [4, 4, 6, 4], "lean": 2 }
         ]
       },
       "pixellab": {
-        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
         "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
-        "notes": "derived from the base villager build, itself derived from the PixelLab chop; no new generation (budget floor)"
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "derived from the base villager build, itself derived from the PixelLab idle; no new generation (budget floor)"
       }
     },
     "animation/villager_elder/farm": {

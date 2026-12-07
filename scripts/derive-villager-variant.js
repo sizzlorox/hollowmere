@@ -30,7 +30,9 @@
  *       rows below the cell's top opaque row, centred `front` px right of the
  *       foot in south/north views, `side` px towards the facing in side
  *       views (negative: behind the back), mirrored when facing west. '.'
- *       is transparent.
+ *       is transparent. frames: [{ rows?, top?, front?, side? }, ...]
+ *       overrides those for frame c by frames[c % length] (a hammer raised,
+ *       then struck down).
  *   { op: 'scale', factor: f }
  *       shrink the body about the foot anchor (nearest pixel), then outline
  *       its edge with the base outline colour.
@@ -94,7 +96,8 @@ function mapColours(cell, w, h, footX, foot, op) {
   return out;
 }
 
-function stamp(cell, w, h, footX, facing, op) {
+function stamp(cell, w, h, footX, facing, base, frame) {
+  const op = base.frames ? { ...base, ...base.frames[frame % base.frames.length] } : base;
   const sw = op.rows[0].length;
   const top = topRow(cell, w, h) + op.top;
   const centre = footX + (facing === 0 ? op.front : op.side * facing);
@@ -175,7 +178,7 @@ export function deriveSheet(src, frameData, anchor, ops) {
       for (const op of ops) {
         if (op.op === 'map') cell = mapColours(cell, w, h, footX, foot, op);
         else if (op.op === 'sink') cell = sink(cell, w, h, foot, facing, op, c);
-        else if (op.op === 'stamp') cell = stamp(cell, w, h, footX, facing, op);
+        else if (op.op === 'stamp') cell = stamp(cell, w, h, footX, facing, op, c);
         else if (op.op === 'scale') cell = scale(cell, w, h, footX, foot, op);
         else throw new Error(`derive-villager-variant: unknown op ${JSON.stringify(op.op)}`);
       }
