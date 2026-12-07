@@ -296,6 +296,10 @@ export class LifecycleSystem {
         skills: { ...mother.skills },
         weightLimitKg: 15,
         home: mother.home,
+        // Raised in the mother's home, so it shares her home tile (its own copy).
+        // A mother with no tile (bare-ECS fixtures) gives (0,0), the camp
+        // origin the settlement uses when no world is bound.
+        homeTile: mother.homeTile ? [mother.homeTile[0], mother.homeTile[1]] : [0, 0],
         workplace: null,
       });
       world.addComponent(childId, LifeStageComponent, { stage: 'infant' });

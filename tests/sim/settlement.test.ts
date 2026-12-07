@@ -468,7 +468,9 @@ describe('settlement: farms, houses and board knowledge (M3)', () => {
     const s = new Settlement(7);
     const kb = s.getBoardKnowledge();
     expect(kb.stocks.get('food')).toBe(2000);
-    expect(kb.consumptionPerMonth.get('food')).toBe(8 * 0.1 * 30);
+    // Eaten (8 people x 0.1 kg x 30 days) plus a month of rot on the 2000 kg
+    // store in spring (economy.foodPoolSpoilagePerDay[0]).
+    expect(kb.consumptionPerMonth.get('food')).toBeCloseTo(8 * 0.1 * 30 + 2000 * 0.0005 * 30, 6);
     expect(kb.productionPerMonth.get('food')).toBeCloseTo((2 * 400) / 12);
     expect(kb.housingCapacity).toBe(12);
     expect(kb.housingOccupied).toBe(8);

@@ -170,6 +170,31 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     }
   });
 
+  it("a newborn takes its mother's home tile (jobs and movement read it once the child grows up)", () => {
+    // Bug: children were created without homeTile. At working age assignJobs
+    // read homeTile[0] and threw, killing a 30-year balance run at year ~15.
+    const world = new World();
+    const system = new LifecycleSystem(42);
+    const husband = spawn(world, 'Hagen', 'male', 30);
+    const wife = spawn(world, 'Freya', 'female', 28);
+    const house = world.createEntity();
+    world.addComponent(house, Building, { typeId: 'woodenHouse', state: 'active' });
+    for (const id of [husband, wife]) {
+      const v = world.getComponent(id, Villager)!;
+      v.home = house;
+      v.homeTile = [4, 7];
+    }
+    let child: [number, Villager] | undefined;
+    for (let year = 0; year < 6 && !child; year++) {
+      runTicks(world, system, Math.floor(0.25 * TICKS_PER_YEAR));
+      child = Array.from(world.query(Villager)).find(([, v]) => v.mother === wife);
+    }
+    expect(child).toBeDefined();
+    expect(child![1].homeTile).toEqual([4, 7]);
+    // Its own copy: moving the mother does not move the child.
+    expect(child![1].homeTile).not.toBe(world.getComponent(wife, Villager)!.homeTile);
+  });
+
   it('marriage does not occur between close relatives', () => {
     const world = new World();
     const system = new LifecycleSystem(7);
