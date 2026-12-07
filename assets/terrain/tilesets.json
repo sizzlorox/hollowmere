@@ -92,6 +92,34 @@
    "cliffTiles": { "1": 1, "2": 2, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, "11": 11, "12": 12, "13": 13, "14": 14 }
   },
   {
+   "dir": "cliff-winter", "kind": "cliff", "season": "Winter",
+   "tool": "create_tiles_pro", "id": "4e328ec2-9889-4570-8bdc-8aca28a0c1a3", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable snow terrace tileset (corner rule, set bit = raised terrace corner), keeps the plain snow of 29fa1c87 as the low ground",
+   "params": { "description": "plain smooth pure white snow on a raised terrace with a steep brown earth and grey rock bank lightly dusted with snow to plain smooth pure white snow, completely uniform flat white, no speckles, no drifts, no shading", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 },
+   "cliffTiles": { "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, "11": 11, "12": 12, "13": 13, "14": 14 }
+  },
+  {
+   "dir": "cliff-autumn", "kind": "cliff", "season": "Autumn",
+   "tool": "create_tiles_pro", "id": "260e540e-fb10-42d5-9675-28606e4defa8", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable autumn terrace tileset (corner rule, set bit = raised terrace corner), keeps the autumn grass of 34958862 as the high ground",
+   "params": { "description": "dry golden-orange autumn meadow grass with scattered fallen russet leaves to dry golden-orange autumn meadow grass one terrace level lower, below a steep brown earth and grey rock bank", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 },
+   "cliffTiles": { "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, "11": 11, "12": 12, "13": 13, "14": 14 }
+  },
+  {
+   "dir": "road-winter", "kind": "road", "season": "Winter", "anchor": [32, 32],
+   "tool": "create_path_tiles", "id": "dc60527d-d577-4669-9a7d-4cd8b51f6fe2", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "isometric path tileset over snow (edge rule, bit0=N top-right, bit1=E bottom-right, bit2=S bottom-left, bit3=W top-left; set bit = road crosses that edge), 64x64 with the 64x32 diamond centred",
+   "params": { "description": "plain smooth pure white snow, completely uniform flat white, with a packed brown dirt cart road with faint wheel ruts and a light dusting of snow at its edges. Earthy muted cold northern frontier, soft daylight from top-left", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 },
+   "roadTiles": { "0": 0, "1": 2, "2": 3, "4": 4, "8": 5, "10": 6, "5": 7, "6": 8, "12": 9, "3": 10, "9": 11, "14": 12, "13": 13, "11": 14, "7": 15, "15": 16 }
+  },
+  {
+   "dir": "road-autumn", "kind": "road", "season": "Autumn", "anchor": [32, 32],
+   "tool": "create_path_tiles", "id": "c6ed7cea-52b5-4b3c-aefd-881c6bcdb83e", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "isometric path tileset over autumn grass (edge rule, bit0=N top-right, bit1=E bottom-right, bit2=S bottom-left, bit3=W top-left; set bit = road crosses that edge), 64x64 with the 64x32 diamond centred",
+   "params": { "description": "dry golden-orange autumn meadow grass with scattered fallen russet leaves with a packed brown dirt cart road with faint wheel ruts and a few dry leaves. Earthy muted cold northern frontier, soft daylight from top-left", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 },
+   "roadTiles": { "0": 0, "1": 2, "2": 3, "4": 4, "8": 5, "10": 6, "5": 7, "6": 8, "12": 9, "3": 10, "9": 11, "14": 12, "13": 13, "11": 14, "7": 15, "15": 16 }
+  },
+  {
    "dir": "road-summer", "kind": "road", "season": "Summer", "anchor": [32, 32],
    "tool": "create_path_tiles", "id": "985d3350-26ed-4a07-85b1-5968a9dc7bc7", "chargedGenerations": 10, "createdAt": "2026-12-07",
    "assembly": "isometric path tileset (edge rule, bit0=N top-right, bit1=E bottom-right, bit2=S bottom-left, bit3=W top-left; set bit = road crosses that edge), 64x64 with the 64x32 diamond centred",
