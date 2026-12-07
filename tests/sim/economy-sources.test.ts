@@ -64,6 +64,44 @@ describe('economy: livestock give leather when the herd is culled in autumn', ()
   });
 });
 
+describe('economy: the founding herd feeds the tailor and the dairy', () => {
+  const herd = simData.livestock.startingHerd as Record<string, number>;
+  function founded(seed: number): EconomySystem {
+    const econ = new EconomySystem(seed);
+    econ.addPasture();
+    for (const [species, count] of Object.entries(herd)) econ.addAnimals(species, count);
+    return econ;
+  }
+
+  it('sheep and cattle yield wool and milk every day at the data/sim.json rate', () => {
+    const econ = founded(11);
+    run(econ, 1 * TICKS_PER_DAY + 1);
+    const yields = (id: string): Record<string, number> =>
+      (simData.livestock.species.find((s) => s.id === id)?.yieldPerAnimalPerDay ?? {}) as Record<string, number>;
+    // The pasture breeds on its first tick, so count the herd as it stands now.
+    const animals = new Map(econ.getState().pastures[0].animals as Iterable<[string, number]>);
+    const sheep = animals.get('sheep') ?? 0;
+    const cattle = animals.get('cattle') ?? 0;
+    expect(sheep).toBeGreaterThanOrEqual(herd.sheep);
+    // Two daily collections (tick 0 and the next day), less spoilage.
+    expect(econ.getStock('wool')).toBeGreaterThan(sheep * yields('sheep').wool);
+    expect(econ.getStock('wool')).toBeLessThanOrEqual(sheep * yields('sheep').wool * 2 + 1e-9);
+    expect(econ.getStock('milk')).toBeGreaterThan(cattle * yields('cattle').milk);
+    expect(econ.getStock('milk')).toBeLessThanOrEqual(cattle * yields('cattle').milk * 2 + 1e-9);
+  });
+
+  it('with a tailor and a dairy standing, the founding herd alone makes cloth and cheese within a season', () => {
+    // The old fixed yield (half a unit per animal per season) spoiled away before it
+    // reached a batch: 2 wool for cloth, 5 milk for cheese. Neither chain ever ran.
+    const econ = founded(12);
+    econ.setBuildingCounts(new Map([['tailor', 1], ['dairy', 1]]));
+    run(econ, SEASON_TICKS, 20);
+    const ran = new Set(econ.exercised());
+    expect(ran).toContain('chain: wool→cloth');
+    expect(ran).toContain('chain: milk→cheese');
+  });
+});
+
 describe('economy: traders bring more than chickens', () => {
   it('trader livestock is drawn from every species in data/sim.json', () => {
     const seen = new Set<string>();

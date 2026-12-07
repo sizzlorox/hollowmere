@@ -405,6 +405,9 @@ export class EconomySystem {
       }
     }
 
+    // Livestock: wool, milk and eggs, every day (spoilage below eats what is left).
+    this.collectAnimalProducts();
+
     // Wear: tools and clothing degrade with use.
     this.wear(population, events);
 
@@ -605,22 +608,7 @@ export class EconomySystem {
             events.push(`economy: ${added} ${species.id}(s) born`);
           }
         }
-        // Products: sheep→wool, cattle→milk, chicken→eggs(driedFood), pig→nothing.
-        // Produced once per season, not every tick.
-        for (const [speciesId, count] of pasture.animals) {
-          const species = livestockData.species.find((s) => s.id === speciesId);
-          if (!species) continue;
-          for (const product of species.products) {
-            const qty = count * 0.5; // units per animal per season
-            if (product === 'wool') {
-              this.add('wool', qty);
-            } else if (product === 'milk') {
-              this.add('milk', qty);
-            } else if (product === 'eggs') {
-              this.add('driedFood', qty * 0.5); // eggs as preserved food
-            }
-          }
-        }
+        // Products (wool, milk, eggs) are collected daily in collectAnimalProducts.
         const summary = [...pasture.animals.entries()]
           .map(([s, c]) => c + ' ' + s)
           .join(', ');
@@ -647,6 +635,20 @@ export class EconomySystem {
             }
           }
           events.push(`economy: winter fodder short ${(fodderNeed - fodderTaken).toFixed(1)} kg`);
+        }
+      }
+    }
+  }
+
+  /** Daily yield of every pasture animal (`yieldPerAnimalPerDay` in data/sim.json).
+   *  Eggs go into the preserved-food store. */
+  private collectAnimalProducts(): void {
+    for (const pasture of this.pastures) {
+      for (const [speciesId, count] of pasture.animals) {
+        const species = livestockData.species.find((s) => s.id === speciesId);
+        if (!species) continue;
+        for (const [product, perDay] of Object.entries(species.yieldPerAnimalPerDay)) {
+          this.add(product === 'eggs' ? 'driedFood' : product, count * perDay);
         }
       }
     }

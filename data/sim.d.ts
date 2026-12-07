@@ -229,6 +229,8 @@ export interface SimLivestockSpecies {
   fodderPerWinter: number;
   meatPerSlaughter: number;
   leatherPerSlaughter: number;
+  /** product id -> units each animal yields per day (eggs go to driedFood). */
+  yieldPerAnimalPerDay: Record<string, number>;
 }
 
 export interface SimLivestock {

@@ -320,10 +320,10 @@
   },
   "livestock": {
     "species": [
-      {"id":"sheep","products":["wool","meat"],"breedChancePerSeason":0.25,"fodderPerWinter":2.0,"meatPerSlaughter":8,"leatherPerSlaughter":2},
-      {"id":"cattle","products":["milk","meat"],"breedChancePerSeason":0.15,"fodderPerWinter":4.0,"meatPerSlaughter":40,"leatherPerSlaughter":6},
-      {"id":"chicken","products":["eggs","meat"],"breedChancePerSeason":0.4,"fodderPerWinter":0.3,"meatPerSlaughter":1,"leatherPerSlaughter":0},
-      {"id":"pig","products":["meat"],"breedChancePerSeason":0.3,"fodderPerWinter":1.5,"meatPerSlaughter":15,"leatherPerSlaughter":3}
+      {"id":"sheep","products":["wool","meat"],"breedChancePerSeason":0.25,"fodderPerWinter":2.0,"meatPerSlaughter":8,"leatherPerSlaughter":2,"yieldPerAnimalPerDay":{"wool":0.05}},
+      {"id":"cattle","products":["milk","meat"],"breedChancePerSeason":0.15,"fodderPerWinter":4.0,"meatPerSlaughter":40,"leatherPerSlaughter":6,"yieldPerAnimalPerDay":{"milk":4}},
+      {"id":"chicken","products":["eggs","meat"],"breedChancePerSeason":0.4,"fodderPerWinter":0.3,"meatPerSlaughter":1,"leatherPerSlaughter":0,"yieldPerAnimalPerDay":{"eggs":0.0028}},
+      {"id":"pig","products":["meat"],"breedChancePerSeason":0.3,"fodderPerWinter":1.5,"meatPerSlaughter":15,"leatherPerSlaughter":3,"yieldPerAnimalPerDay":{}}
     ],
     "cullAbovePerSpecies": 6,
     "startingHerd": {"chicken": 6, "sheep": 2, "cattle": 2},
@@ -378,7 +378,7 @@
     "flood": { "floodChancePerDay": 0.01, "riverOverflowRainMm": 4 },
     "wolf": { "attackChancePerDay": 0.001, "wolfPopThreshold": 8 },
     "blight": { "blightChancePerDay": 0.006, "cropLossFraction": 0.5 },
-    "livestock": { "diseaseChancePerDay": 0.006, "herdLossFraction": 0.35 },
+    "livestock": { "diseaseChancePerDay": 0.0015, "herdLossFraction": 0.35 },
     "accident": { "accidentChancePerDay": 0.0005 }
   }
 }
