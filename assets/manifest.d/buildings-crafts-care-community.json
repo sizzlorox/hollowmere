@@ -275,13 +275,13 @@
       },
       "pixellab": {
         "tool": "pixelart_workbench",
-        "id": "bbcb2f49-d706-4440-ac1a-b6f9bd2f790b",
+        "id": "d157356b-ae72-42bd-a8d5-717a5c0b9861",
         "chargedGenerations": 0,
         "createdAt": "2026-12-07",
         "assembly": "the PNG the pixel tools returned, saved unchanged",
         "params": {
           "source": "object:c750ef9c-d485-4959-905e-d97ad9395848:unknown",
-          "edit": "ruin: roof, chimney and everything above the wall stumps (row 68) erased, the remaining timber and plaster mapped to charred darks",
+          "edit": "ruin: roof and chimney erased above a jagged break around row 68; the fallen roof heaped inside the walls as ash, stone and charred timber; walls scorched black only at the break, their own colours below; charred posts left standing and fallen beams across the heap",
           "palette_name": "Hollowmere Frontier",
           "palette": "assets/style/palette.json"
         }
@@ -585,13 +585,13 @@
       },
       "pixellab": {
         "tool": "pixelart_workbench",
-        "id": "0ec9f218-cf5c-4ad5-a18e-3d3ca5935c1a",
+        "id": "31765d34-16c7-42be-959f-fec425861f1c",
         "chargedGenerations": 0,
         "createdAt": "2026-12-07",
         "assembly": "the PNG the pixel tools returned, saved unchanged",
         "params": {
           "source": "object:9befd078-bd54-4992-b596-865974ec92fa:unknown",
-          "edit": "ruin: roof and everything above row 60 erased, the remaining posts, counter and crates mapped to charred darks",
+          "edit": "ruin: roof erased above a jagged break around row 60; the fallen roof heaped inside as ash, stone and charred timber; posts, counter and crates scorched only at the break; charred posts left standing and fallen beams across the heap",
           "palette_name": "Hollowmere Frontier",
           "palette": "assets/style/palette.json"
         }
@@ -903,13 +903,13 @@
       },
       "pixellab": {
         "tool": "pixelart_workbench",
-        "id": "2252eb7d-b34a-44fb-8ca8-3e5bcd87483d",
+        "id": "a646932d-746b-48d5-a256-2b2d82280e52",
         "chargedGenerations": 0,
         "createdAt": "2026-12-07",
         "assembly": "the PNG the pixel tools returned, saved unchanged",
         "params": {
           "source": "object:be72a675-eed5-4f82-98d7-984252581ab4:unknown",
-          "edit": "ruin: the shed roof and the furnace stack above row 58 erased, the stumps, ore and furnace base mapped to charred darks",
+          "edit": "ruin: shed roof and furnace stack erased above a jagged break; the fallen roof and stack heaped as ash, stone and charred timber; scorched only at the break, the furnace base and ore keep their colours; charred posts and fallen beams",
           "palette_name": "Hollowmere Frontier",
           "palette": "assets/style/palette.json"
         }
@@ -1225,13 +1225,13 @@
       },
       "pixellab": {
         "tool": "pixelart_workbench",
-        "id": "4891c715-4e57-4f3c-9d3e-4c13f86c1f27",
+        "id": "ae5320d6-40e3-40be-a614-c37d372c4efe",
         "chargedGenerations": 0,
         "createdAt": "2026-12-07",
         "assembly": "the PNG the pixel tools returned, saved unchanged",
         "params": {
           "source": "object:380843bd-c2b8-4e81-b59f-96e8ebb385ec:unknown",
-          "edit": "ruin: roof and everything above row 70 erased, the remaining walls, churns and fence mapped to charred darks",
+          "edit": "ruin: roof and chimney erased above a jagged break around row 70; the fallen roof heaped inside as ash, stone and charred timber; walls, churns and fence scorched only at the break; charred posts and fallen beams",
           "palette_name": "Hollowmere Frontier",
           "palette": "assets/style/palette.json"
         }
@@ -1535,13 +1535,13 @@
       },
       "pixellab": {
         "tool": "pixelart_workbench",
-        "id": "6e0b8fbb-84b8-43f8-9cc1-432759f1b72b",
+        "id": "0a66ab1c-0f62-4c3d-b34d-597fdffbe85a",
         "chargedGenerations": 0,
         "createdAt": "2026-12-07",
         "assembly": "the PNG the pixel tools returned, saved unchanged",
         "params": {
           "source": "object:4ac8cf5d-6654-4d3b-9082-2e1824cc7fb4:unknown",
-          "edit": "ruin: thatch and everything above row 36 erased, the remaining wall stumps mapped to charred darks",
+          "edit": "ruin: thatch erased above a jagged break around row 36; the fallen thatch heaped inside as ash and charred timber; walls scorched black at the break, a soot band below, their own colours lower down; two charred posts and a fallen beam",
           "palette_name": "Hollowmere Frontier",
           "palette": "assets/style/palette.json"
         }
@@ -1853,13 +1853,13 @@
       },
       "pixellab": {
         "tool": "pixelart_workbench",
-        "id": "bcf3f389-4dd6-4c3e-9818-9d945fd9db38",
+        "id": "0cce04da-1a54-44b3-90b1-6b9f39e9a594",
         "chargedGenerations": 0,
         "createdAt": "2026-12-07",
         "assembly": "the PNG the pixel tools returned, saved unchanged",
         "params": {
           "source": "object:07046fb1-6e47-4bea-93e2-dddee411240a:unknown",
-          "edit": "ruin: the roof, the kiln dome and everything above row 34 erased, the shelf, pots and stumps mapped to charred darks",
+          "edit": "ruin: roof and kiln dome erased above a jagged break around row 34; the fallen roof and dome heaped as ash, stone and charred timber; shelf, pots and walls scorched only at the break; two charred posts and a fallen beam",
           "palette_name": "Hollowmere Frontier",
           "palette": "assets/style/palette.json"
         }
@@ -2175,13 +2175,13 @@
       },
       "pixellab": {
         "tool": "pixelart_workbench",
-        "id": "d1ddde8f-cfa6-4c9b-a3e1-1f58d45c9b02",
+        "id": "040b196e-6f99-4222-a217-7f5162e29075",
         "chargedGenerations": 0,
         "createdAt": "2026-12-07",
         "assembly": "the PNG the pixel tools returned, saved unchanged",
         "params": {
           "source": "object:fd3f6a0e-7e26-42cd-ab0a-170d3c8ee345:unknown",
-          "edit": "ruin: thatch and everything above row 38 erased, the stumps charred and the herb bed withered to dark",
+          "edit": "ruin: thatch and chimney erased above a jagged break around row 38; the fallen thatch heaped inside as ash and charred timber; walls scorched only at the break, the herb bed below keeps its green; two charred posts and a fallen beam",
           "palette_name": "Hollowmere Frontier",
           "palette": "assets/style/palette.json"
         }
@@ -2485,13 +2485,13 @@
       },
       "pixellab": {
         "tool": "pixelart_workbench",
-        "id": "5738b49e-500e-4cdb-bee0-78ff696165f7",
+        "id": "bae60c6f-8a8b-4d76-b7c9-cdceb5b14bfe",
         "chargedGenerations": 0,
         "createdAt": "2026-12-07",
         "assembly": "the PNG the pixel tools returned, saved unchanged",
         "params": {
           "source": "object:874030d5-f1bf-4d4f-bed1-adebb0c36a6a:unknown",
-          "edit": "ruin: roof, posts and winch erased above row 38, the stone ring blackened and the wood charred",
+          "edit": "ruin: roof, posts and winch erased above a jagged break around row 38; the fallen roof heaped on the ring as ash, stone and charred timber; the stone ring scorched only at the break; one post stump and a fallen beam",
           "palette_name": "Hollowmere Frontier",
           "palette": "assets/style/palette.json"
         }
@@ -2791,13 +2791,13 @@
       },
       "pixellab": {
         "tool": "pixelart_workbench",
-        "id": "c5f0805d-4508-4b9c-a054-d66ab78b1c9c",
+        "id": "934eb01e-cfda-45eb-a6f9-ae3ce9c4ef3c",
         "chargedGenerations": 0,
         "createdAt": "2026-12-07",
         "assembly": "the PNG the pixel tools returned, saved unchanged",
         "params": {
           "source": "object:7ae3e6a1-c7f4-4d72-86ae-9a30b6c5eb55:unknown",
-          "edit": "ruin: roof and everything above row 36 erased, the posts, vats and hide frames mapped to charred darks",
+          "edit": "ruin: roof erased above a jagged break around row 36; the fallen roof heaped inside as ash, stone and charred timber; posts, vats and hide frames scorched only at the break; two charred posts and a fallen beam",
           "palette_name": "Hollowmere Frontier",
           "palette": "assets/style/palette.json"
         }

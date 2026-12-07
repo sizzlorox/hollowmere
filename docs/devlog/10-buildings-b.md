@@ -29,8 +29,13 @@ The pool was at **453.5**, only 53.5 above the 400 floor. At part A's rate
     well is a stone ring with two bare posts);
   - damaged: the weather half of the roof goes a shade darker and dark holes
     are brushed through it (the bloomery goes cold, the well loses planks);
-  - ruin: the roof and everything above the wall stumps is erased, and what
-    stands is charred.
+  - ruin (the generated nine): the roof is erased above a jagged break, with
+    a few charred posts still standing. The fallen roof lies heaped inside the
+    walls as ash, stone and charred timber; its own pixel pattern is
+    colour-mapped, so the heap has texture. The walls are burnt black only at
+    the break and keep their own colours below, the way part A's ruins read.
+    The first pass charred the whole stump, and in the game it drew as a
+    black rectangle.
 - **charcoalKiln and field (free):** no room was left for a paid active, so
   both are drawn with locked-palette brushes from a blank canvas. The kiln is a
   turf-covered earth clamp with a vent, an ember glow, a log stack and a
@@ -56,15 +61,11 @@ The script now also takes `tool: "pixelart_workbench"` entries.
 The screenshots come from a scratch Playwright script, not shipped. It
 appends one of each new type, plus a row of stages, to the render state the
 worker streams, beside the real seed 42 camp. The sim itself is unchanged.
-`placeholderCount` was 0 on day 200 and in winter. The summer shot reports 6,
-from the crop ground cover still waiting on crop art. The new art fixes the
+`placeholderCount` is 0 in both shots (day 120 and day 290). The new art fixes the
 two placeholders part A left in the real camp, the smithy and tailor sites.
 
 ## Still open (queued)
 
-- Ruins are cut level along one row: charred wall stumps with a straight top.
-  A `create_object_state` ruin with rubble would read better. That needs the
-  budget below.
 - Stages are pixel-tool edits, not `create_object_state` as the brief asks.
   Regenerating them (~440) and making real actives for the kiln and field (10)
   needs a human to raise the floor or wait for the 2026-12-21 reset.
