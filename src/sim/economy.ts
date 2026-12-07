@@ -504,8 +504,7 @@ export class EconomySystem {
         // Check inputs.
         let feasible = true;
         for (const [inputId, inputQty] of recipe.inputs) {
-          const usable = (this.stocks.get(inputId) ?? 0) - this.reservedStock(inputId);
-          if (usable < inputQty * efficiency) {
+          if ((this.stocks.get(inputId) ?? 0) < inputQty * efficiency) {
             feasible = false;
             break;
           }
@@ -690,20 +689,6 @@ export class EconomySystem {
     if (id === 'ironOre') this.ironOreKg = kg;
     else if (id === 'clay') this.clayKg = kg;
     else if (id === 'herbs') this.herbsKg = kg;
-  }
-
-  /** Stock a workshop may not use up: grain doubles as winter fodder, so the
-   *  mill leaves what the herd will eat this winter. */
-  private reservedStock(id: string): number {
-    if (id !== 'grain') return 0;
-    let need = 0;
-    for (const pasture of this.pastures) {
-      for (const [speciesId, count] of pasture.animals) {
-        const species = livestockData.species.find((s) => s.id === speciesId);
-        if (species) need += count * species.fodderPerWinter;
-      }
-    }
-    return need;
   }
 
   /** Autumn slaughter: each species above the breeding stock is culled down to
