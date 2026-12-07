@@ -159,3 +159,16 @@ describe('economy: households use up crafted goods, and workshops demand their i
     expect(demand.get('cheese')).toBeGreaterThan(0);
   });
 });
+
+describe('settlement: the settlers bring a mixed herd', () => {
+  it('the founding pasture holds the starting herd from data/sim.json, so wool, milk and leather have a source', async () => {
+    const { Settlement } = await import('../../src/sim/settlement.js');
+    const herd = simData.livestock.startingHerd as Record<string, number>;
+    const animals = new Settlement(3).getState().economy.pastures[0].animals;
+    for (const [species, count] of Object.entries(herd)) expect(animals.get(species)).toBe(count);
+    // A species is a source only if it can breed (a pair) and its product is a recipe input.
+    const breeders = Object.keys(herd).filter((s) => herd[s] >= 2).map((s) => simData.livestock.species.find((x) => x.id === s)!);
+    expect(breeders.flatMap((s) => s.products)).toEqual(expect.arrayContaining(['wool', 'milk']));
+    expect(breeders.some((s) => s.leatherPerSlaughter > 0)).toBe(true);
+  });
+});

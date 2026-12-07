@@ -235,6 +235,8 @@ export interface SimLivestock {
   species: SimLivestockSpecies[];
   /** Each autumn every species is culled down to this breeding stock. */
   cullAbovePerSpecies: number;
+  /** species id -> animals the settlers bring to the founding pasture. */
+  startingHerd: Record<string, number>;
   diseaseChancePerYear: number;
   maxAnimalsPerPasture: number;
 }

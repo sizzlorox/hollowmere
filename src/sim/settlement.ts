@@ -839,8 +839,12 @@ export class Settlement {
     // Seed a small pasture so the livestock and wolf disasters have a natural
     // herd to act upon. The economy manages breeding, winter fodder and products
     // from here on; nothing about this is scripted.
+    // The settlers' herd (data/sim.json livestock.startingHerd) is the only
+    // source of wool, milk and leather until a trader brings more.
     this.economy.addPasture();
-    this.economy.addAnimals('chicken', 6);
+    for (const [species, count] of Object.entries(simData.livestock.startingHerd)) {
+      this.economy.addAnimals(species, count);
+    }
     // Disaster geography: a small fixed grid representing the town layout.
     // Wooden structures are flammable so fire can ignite and spread naturally;
     // the well lets bucket lines extinguish flames. The river flag enables

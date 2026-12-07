@@ -326,6 +326,7 @@
       {"id":"pig","products":["meat"],"breedChancePerSeason":0.3,"fodderPerWinter":1.5,"meatPerSlaughter":15,"leatherPerSlaughter":3}
     ],
     "cullAbovePerSpecies": 6,
+    "startingHerd": {"chicken": 6, "sheep": 2, "cattle": 2},
     "diseaseChancePerYear": 0.06,
     "maxAnimalsPerPasture": 20
   },
