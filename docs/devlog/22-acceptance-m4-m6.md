@@ -161,6 +161,23 @@ a rule in the owning module plus a tuning number in `data/sim.json`:
    6 leather in store. Before the fix it was one of each by month 12. The council
    ordered a tanner by month 18.
 
+10. **Only the town's builder could build.** After bug 9, leather was in store (it
+    peaked at 47 on the 1-seed, 10-year run, `out/probe-1x10-hay.txt`), but
+    leather→hide still never ran. The tanner was never built. On seed 0 at month 30
+    (`out/scratch/diag4.ts`), two tailors, three tanners, a herbalist, a charcoal kiln
+    and a house all sat at `planned` with progress 0.00. There were no open haul jobs,
+    and villagers were **standing on** the tanner and house tiles. Clearing and
+    building added `skills.building × rate`, and only a villager whose trade is
+    building ever practises that skill. Seven of the eight founders had building skill
+    0, so their labour counted for nothing, and a site got built only when the one
+    skilled founder happened to be the nearest worker.
+    The fix: `construction.ts` now uses the skill speed model the rest of the sim
+    already uses (`skillSpeedFactor`, `skills.speedFactorPerLevel` = 0.5). It is
+    normalised so a master (skill 1) keeps the old rate, and an unskilled villager
+    works at 2/3 of it instead of 0. `tests/construction.test.ts` pins it: a skill-0
+    villager clears a planned tanner (this failed before the fix), and a skilled one
+    clears it faster. At month 30 on seed 0, no site is stuck at `planned` any more.
+
 #### Notes from the previous step: the founding herd starves in its first winter
 
 leather→hide and hide+cloth→clothing still never run. The only source of leather
@@ -174,8 +191,7 @@ kills `floor(count × shortfall)` of each species, which leaves one of each.
 I tried one rule: the mill must leave the herd's winter fodder in store. It did
 not help, because the grain spoils away whether it is milled or not, so I reverted
 it. The real fix is a fodder source: hay from the pasture, or a cull sized to the
-fodder in store. That is a new economy feature, not a tuning number, so it is
-queued (`wololo queue`, finding cd364e27).
+fodder in store. It was queued as finding cd364e27, and is now fixed as bug 9 above.
 
 ## The runs
 
