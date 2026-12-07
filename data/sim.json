@@ -30,7 +30,7 @@
     "deathChancePerTick": 0.00000001,
     "winterDeathChancePerTick": 0.00000002,
     "birthMinFood": 400,
-    "starvationGraceDays": 40
+    "starvationGraceDays": 80
   },
   "ecology": {
     "tree": {
