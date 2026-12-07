@@ -246,6 +246,31 @@ describe('construction: weather gates progress', () => {
   });
 });
 
+describe('construction: an unskilled villager still builds, only slower', () => {
+  // Progress was skill x rate, and only a builder by trade ever gains building
+  // skill, so a farmer standing on a site added nothing. On seed 0 two tailors and
+  // three tanners sat at 'planned' for years with workers on their tiles (devlog 22).
+  function clearingTicks(skill: number): number {
+    const world = makeWorld();
+    const site = addBuilding(world, 'tanner', 10, 10);
+    addVillager(world, 10, 10, { buildingSkill: skill });
+    const construction = new ConstructionSystem();
+    for (let t = 1; t <= 1000; t++) {
+      construction.tick(world, CLEAR);
+      if (stateOf(world, site) !== 'planned') return t;
+    }
+    return Infinity;
+  }
+
+  it('a villager with no building skill clears a planned site', () => {
+    expect(clearingTicks(0)).toBeLessThan(1000);
+  });
+
+  it('a skilled builder clears it faster than an unskilled one', () => {
+    expect(clearingTicks(1)).toBeLessThan(clearingTicks(0));
+  });
+});
+
 describe('construction: condition decays and is repaired', () => {
   it('an unrepaired active building decays until damaged', () => {
     const world = makeWorld();

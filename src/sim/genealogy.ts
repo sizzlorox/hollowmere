@@ -126,10 +126,12 @@ export const genealogyAnalysis = {
     for (const r of records) {
       if (r.dead) continue;
       const age = ageYears(r.ageDays);
+      // The bucket whose lower bound is the last one at or below the age
+      // (ages 0-4 in bucket 0); everyone 80 and over shares the last bucket.
       let i = buckets.length - 1;
-      for (let b = 0; b < buckets.length; b++) {
+      for (let b = 1; b < buckets.length; b++) {
         if (age < buckets[b]) {
-          i = b;
+          i = b - 1;
           break;
         }
       }
@@ -485,13 +487,13 @@ export class Genealogy {
         `genealogy: mother ${motherGenealogyId} is missing or dead`,
       );
     }
+    // A father who died during gestation is still the child's father, so a
+    // dead father is linked; only a missing one is rejected.
     let father: VillagerRecord | null = null;
     if (fatherGenealogyId !== null) {
       father = this.villagers[fatherGenealogyId];
-      if (!father || father.dead) {
-        throw new RangeError(
-          `genealogy: father ${fatherGenealogyId} is missing or dead`,
-        );
+      if (!father) {
+        throw new RangeError(`genealogy: father ${fatherGenealogyId} is missing`);
       }
     }
     const drawnSex: 'male' | 'female' = this.rng.nextBoolean() ? 'male' : 'female';

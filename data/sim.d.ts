@@ -160,6 +160,8 @@ export interface SimBuildingType {
 export interface SimCouncil {
   forecastHorizonMonths: number;
   planningBudgetPerMonth: number;
+  /** The council orders no more of a workshop type while this many are unfinished. */
+  maxUnfinishedPerType: number;
   projectCost: Record<string, number>;
   foodShortfallRiskThreshold: number;
   housingOccupancyThreshold: number;
@@ -194,7 +196,14 @@ export interface SimRecipe {
 export interface SimEconomy {
   recipes: SimRecipe[];
   consumptionPerPersonPerDay: { foodCalories: number; firewoodKg: number };
-  wearPerPersonPerMonth: { tool: number; clothing: number };
+  /** Goods each person uses up per month (item id → units). */
+  wearPerPersonPerMonth: Record<string, number>;
+  /** Prepared foods each person would eat per month if stocked: the demand the council forecasts. */
+  foodDemandPerPersonPerMonth: Record<string, number>;
+  /** Raw inputs gathered while the workshop that uses them stands, up to a stock cap. */
+  naturalSources: Record<string, { building: string; stockCap: number }>;
+  /** Workshops idle once their output stock covers `targetMonths` of demand (at least `minUnits`). */
+  workshopStock: { targetMonths: number; minUnits: number };
   toolRequirementMultiplier: number;
 }
 
@@ -205,6 +214,8 @@ export interface SimAgriculture {
   frostKillChance: number;
   soilDepletionPerHarvest: number;
   fallowRestorePerYear: number;
+  /** A fallow field is sown again in spring once its fertility reaches this. */
+  replantFertility: number;
   harvestLabourPerField: number;
   pestBlightChancePerYear: number;
   orchardYearsToMature: number;
@@ -217,12 +228,22 @@ export interface SimLivestockSpecies {
   breedChancePerSeason: number;
   fodderPerWinter: number;
   meatPerSlaughter: number;
+  leatherPerSlaughter: number;
+  /** product id -> units each animal yields per day (eggs go to driedFood). */
+  yieldPerAnimalPerDay: Record<string, number>;
 }
 
 export interface SimLivestock {
   species: SimLivestockSpecies[];
+  /** Each autumn every species is culled down to this breeding stock. */
+  cullAbovePerSpecies: number;
+  /** species id -> animals the settlers bring to the founding pasture. */
+  startingHerd: Record<string, number>;
   diseaseChancePerYear: number;
   maxAnimalsPerPasture: number;
+  /** Each summer every pasture is mown and the hay store topped up to this many kg
+   *  per pasture. Winter fodder comes out of hay first, then grain. */
+  hayPerPasturePerSummer: number;
 }
 
 export interface SimTrader {
@@ -262,6 +283,8 @@ export interface SimDisasters {
     crowdingMultiplier: number;
     quarantineReduction: number;
     healerReduction: number;
+    /** Chance each infected villager dies on a given day of illness. */
+    caseFatalityPerDay: number;
   };
   famine: { foodStockThresholdKg: number };
   cold: { temperatureThresholdC: number };

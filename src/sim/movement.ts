@@ -22,6 +22,7 @@ import { Position } from './position.js';
 import { Villager, Movement } from './villager.js';
 import { MindComponent, advance } from './mind.js';
 import { CostGrid, hpaFindPath } from './pathfind.js';
+import { Building, type BuildingState } from './building.js';
 
 type Pt = [number, number];
 
@@ -73,13 +74,17 @@ export class MovementSystem {
       occupied.add(`${entry[1].x},${entry[1].y}`);
     }
 
+    // Unfinished building sites, gathered at most once per tick.
+    let sites: Pt[] | null = null;
+    const unfinished = (): Pt[] => (sites ??= unfinishedSites(world));
+
     for (const [, pos, move, villager, mind] of entries) {
       if (villager.dead) continue;
 
       // Resolve a destination from the current plan step when none is set.
       if (move.destination === null) {
         const step = mind.currentPlan[mind.planStepIndex];
-        const dest = step ? this.destinationFor(step.actionId, villager) : null;
+        const dest = step ? this.destinationFor(unfinished, step.actionId, villager, pos) : null;
         if (dest === null) continue; // nothing to travel to this tick
         move.destination = dest;
         move.path = [];
@@ -125,8 +130,45 @@ export class MovementSystem {
     }
   }
 
-  private destinationFor(actionId: string, villager: Villager): Pt | null {
+  private destinationFor(unfinished: () => Pt[], actionId: string, villager: Villager, from: Position): Pt | null {
     if (actionId === 'go home') return villager.homeTile;
+    // Construction only advances while a villager stands on the site, so a
+    // worker with no other destination goes and builds.
+    if (actionId === 'work at job') return nearest(unfinished(), from);
     return null;
   }
+}
+
+/** Building states between the council's order and completion. */
+const UNFINISHED: ReadonlySet<BuildingState> = new Set<BuildingState>([
+  'planned',
+  'cleared',
+  'materials delivered',
+  'under construction',
+]);
+
+/** Tiles of every unfinished building site, in entity order. */
+function unfinishedSites(world: World): Pt[] {
+  const out: Pt[] = [];
+  for (const [entity, building] of world.query(Building)) {
+    if (!UNFINISHED.has(building.state)) continue;
+    const pos = world.getComponent(entity, Position);
+    if (pos) out.push([pos.x, pos.y]);
+  }
+  return out;
+}
+
+/** The nearest tile to `from` (Manhattan; ties keep the first, i.e. the
+ *  lowest entity id), or null when there are none. */
+function nearest(tiles: readonly Pt[], from: Position): Pt | null {
+  let best: Pt | null = null;
+  let bestDist = Infinity;
+  for (const tile of tiles) {
+    const dist = Math.abs(tile[0] - from.x) + Math.abs(tile[1] - from.y);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = tile;
+    }
+  }
+  return best;
 }
