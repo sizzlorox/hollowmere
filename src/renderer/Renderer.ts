@@ -161,8 +161,19 @@ export class Renderer implements RendererFeed {
     overlay.style.fontFamily = 'monospace, sans-serif';
     overlay.style.fontSize = '13px';
     overlay.style.background = 'rgba(0,0,0,0.6)';
-    overlay.style.padding = '8px 12px';
+    // Vertical inset is a transparent border, not padding: overflow clips at
+    // the padding edge, so padding would show a sliver of the third line.
+    overlay.style.padding = '0 12px';
+    overlay.style.border = '6px solid transparent';
     overlay.style.borderRadius = '4px';
+    // At most two lines, clear of the toolbar (top 78px) and the inspector
+    // (top 56px); the clipped tail is debug detail.
+    overlay.style.right = '10px';
+    overlay.style.lineHeight = '16px';
+    overlay.style.display = '-webkit-box';
+    overlay.style.webkitBoxOrient = 'vertical';
+    overlay.style.webkitLineClamp = '2';
+    overlay.style.overflow = 'hidden';
     overlay.style.pointerEvents = 'none';
     container.appendChild(overlay);
 
