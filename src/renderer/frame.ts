@@ -21,6 +21,7 @@ import {
 } from './iso.js';
 import { entityArt, terrainArt, type ArtLookup } from './art.js';
 import { buildingFootprint, placeholderFrameName, placeholderSpecs, type PlaceholderSpec } from './atlas.js';
+import { pickTerrain, worldGroundGrid } from './terrain-tiles.js';
 
 export const LAYER_FLOOR = 0;
 export const LAYER_ENTITY = 1;
@@ -123,6 +124,13 @@ export interface PlaceEntity {
   crop?: string; // fields: crop id (unset when fallow; stage is then 'fallow')
   buildingType?: string;
   child?: boolean; // villagers: drawn smaller
+  // Villagers: what picks the art variant (game-id.ts villagerVariant).
+  ageYears?: number;
+  sex?: string;
+  health?: number; // needs.health, 0..1
+  // Villagers: what their work looks like (game-id.ts villagerAnimation inputs).
+  work?: string; // skill practised at 'work at job'
+  carrying?: boolean; // hauling a load
 }
 
 export interface DrawCommand {
@@ -159,7 +167,13 @@ export interface FrameOptions {
   screenH: number;
   selected: { tx: number; ty: number } | null;
   renderTime: number; // ms, drives animation frame cycling
+  /** Climate snow cover: snow lies on the ground above snowLine() (terrain-tiles.ts). */
+  snowCover?: number;
+  /** Road tiles as "x,y" (sim council roads). */
+  roads?: ReadonlySet<string>;
 }
+
+const NO_ROADS: ReadonlySet<string> = new Set();
 
 export interface VisibleFrame {
   commands: DrawCommand[];
@@ -244,15 +258,27 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
 
   const commands: DrawCommand[] = [];
 
+  // With art, the ground is autotiled (transitions, terrace banks, roads) on
+  // the flat 2:1 grid: terrace tiles paint height inside their own diamond,
+  // so floor and everything standing on it is drawn unlifted.
+  const ground = art
+    ? worldGroundGrid(world, { season, snowCover: options.snowCover ?? 0, entities, roads: options.roads ?? NO_ROADS })
+    : null;
+  const hasArt = (key: string): boolean => art!.entry(key) !== null;
+  const standElevation = (elevation: number): number => (ground ? 0 : elevation);
+  /** Tiles drawn by terrain art: no placeholder cliff sides there. */
+  const tiledFloor = new Set<string>();
+
   // Floor tiles for visible chunks (culled to the viewport range).
   for (let ty = range.minTy; ty <= range.maxTy; ty++) {
     for (let tx = range.minTx; tx <= range.maxTx; tx++) {
       const tile = world.getTile(tx, ty);
       if (!tile) continue;
+      const pick = ground ? pickTerrain(ground, tx, ty, season, hasArt) : null;
       const { x, y } = worldToScreenFoot(
         tx,
         ty,
-        tile.elevation,
+        standElevation(tile.elevation),
         cameraX,
         cameraY,
         zoom,
@@ -260,7 +286,11 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
         screenH,
       );
       const floorPlaceholder = frameForTile(tile.terrain);
-      const floorArt = art ? terrainArt(art, tile.terrain, season) : null;
+      const pickEntry = pick ? art!.entry(pick.key) : null;
+      const floorArt = pick && pickEntry
+        ? { gameId: pick.key, frame: null, anchor: pickEntry.anchor }
+        : art ? terrainArt(art, tile.terrain, season) : null;
+      if (floorArt) tiledFloor.add(`${tx},${ty}`);
       const isSelected = selected?.tx === tx && selected?.ty === ty;
       commands.push({
         key: `${LAYER_FLOOR}:${tx}:${ty}`,
@@ -293,7 +323,7 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
   for (let ty = range.minTy; ty <= range.maxTy; ty++) {
     for (let tx = range.minTx; tx <= range.maxTx; tx++) {
       const tile = world.getTile(tx, ty);
-      if (!tile) continue;
+      if (!tile || tiledFloor.has(`${tx},${ty}`)) continue;
       for (let sideIdx = 0; sideIdx < sides.length; sideIdx++) {
         const [dx, dy] = sides[sideIdx];
         const nb = world.getTile(tx + dx, ty + dy);
@@ -346,7 +376,7 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
     const { x: footX, y: footY } = worldToScreenFoot(
       e.tx,
       e.ty,
-      tile.elevation,
+      standElevation(tile.elevation),
       cameraX,
       cameraY,
       zoom,

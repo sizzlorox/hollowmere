@@ -1,0 +1,1098 @@
+{
+  "assets": {
+    "animal/wolf/walk": {
+      "file": "assets/animals/wolf/wolf_walk.png",
+      "anchor": [24, 42],
+      "frameData": {
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "walk": {
+            "framesPerDirection": 6,
+            "fps": 10,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "88dfb53a-31b8-4483-bead-c6538e044146",
+        "characterId": "1eefca7c-3e4b-4ab8-b0ef-fc9774b396dd",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> wolf assets/style/palette.json --base-colours --drop #1f2a1e; 1233 drifted pixels snapped to the nearest locked colour the character's own rotations use; 1966 pixels of the ground shadow PixelLab baked in removed",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "walk-6-frames",
+          "animation_name": "walk"
+        },
+        "jobs": {
+          "south": "3748edc5-b235-4cc5-83de-1c61c5e1c3cc",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "99066f25-7f84-46fc-8bf3-d4f2baeb9d4e",
+          "north-east": "d2960bf4-50f7-41d7-a3ee-ceb5b4b4a18e",
+          "east": "f06d8398-28a3-4940-83dc-23dedbc6f185",
+          "south-east": "066143a2-16aa-468d-b598-0d3b41971d9d"
+        },
+        "character": {
+          "tool": "create_character",
+          "id": "1eefca7c-3e4b-4ab8-b0ef-fc9774b396dd",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "pro",
+            "body_type": "quadruped",
+            "template": "dog",
+            "view": "high top-down",
+            "size": 48,
+            "name": "Hollowmere wolf",
+            "description": "grey timber wolf, lean wild frontier wolf, shaggy grey-brown fur, pale belly, bushy tail, pointed ears, four legs, standing, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"],
+            "style_image": "assets/style/reference.png",
+            "style_image_note": "sent as style_image_base64: the centre 48x48 crop of the reference"
+          }
+        }
+      }
+    },
+    "animal/wolf/idle": {
+      "file": "assets/animals/wolf/wolf_idle.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "frameCount": 64,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "idle": {
+            "framesPerDirection": 8,
+            "fps": 6,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "5db89fa2-ed90-4ecc-9e9d-0a80ca089371",
+        "characterId": "1eefca7c-3e4b-4ab8-b0ef-fc9774b396dd",
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> wolf assets/style/palette.json --base-colours --drop #1f2a1e; 442 drifted pixels snapped to the nearest locked colour the character's own rotations use; 2258 pixels of the ground shadow PixelLab baked in removed",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "idle",
+          "animation_name": "idle"
+        },
+        "jobs": {
+          "south": "fc4e0f40-717e-48fa-a4d1-f3aae8de2ff0",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "85f0d7a3-67ec-4d95-8dad-e6bc2b7f4b73",
+          "north-east": "f216e686-0f16-4c4a-8f3c-2816fc754253",
+          "east": "679861fe-83c2-4cab-8faa-c395259f9066",
+          "south-east": "b712cee6-67b6-4205-b5f0-86fd3e506b1e"
+        },
+        "notes": "north-east regenerated (job f216e686) after the first (cdca107e-c82b-4273-8e95-71f67af24e9b) showed a ground shadow; the redo kept it (it is in the base north-east rotation), so the assembly drops it",
+        "character": {
+          "tool": "create_character",
+          "id": "1eefca7c-3e4b-4ab8-b0ef-fc9774b396dd",
+          "chargedGenerations": 0,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "pro",
+            "body_type": "quadruped",
+            "template": "dog",
+            "view": "high top-down",
+            "size": 48,
+            "name": "Hollowmere wolf",
+            "description": "grey timber wolf, lean wild frontier wolf, shaggy grey-brown fur, pale belly, bushy tail, pointed ears, four legs, standing, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"],
+            "style_image": "assets/style/reference.png",
+            "style_image_note": "sent as style_image_base64: the centre 48x48 crop of the reference"
+          },
+          "chargeCountedIn": "animal/wolf/walk"
+        }
+      }
+    },
+    "animal/deer/walk": {
+      "file": "assets/animals/deer/deer_walk.png",
+      "anchor": [31, 51],
+      "frameData": {
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "walk": {
+            "framesPerDirection": 6,
+            "fps": 10,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "1ce36dd1-7e5d-45a6-8aba-ef2482e22fa2",
+        "characterId": "cfd9fbc4-e704-449f-b569-66a759ed2694",
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> deer assets/style/palette.json --base-colours; 5077 drifted pixels snapped to the nearest locked colour the character's own rotations use",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "walk-6-frames",
+          "animation_name": "walk"
+        },
+        "jobs": {
+          "south": "c1721911-6d8f-4a66-b533-90db3db8f876",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "bb55ff7f-2278-4752-a181-eaabeea4f008",
+          "north-east": "276b67bc-6be5-47e6-aa19-a1c47cee70be",
+          "east": "f8fb9d23-3fcd-4a7d-b062-362586709dce",
+          "south-east": "dcd11100-5b83-4ec0-9e04-f99d1a661976"
+        },
+        "notes": "south-east regenerated (job dcd11100) after the first (b3da0d88-6555-49ce-8ad7-e06a9a6a16b1) lost the antlers for four of six frames",
+        "character": {
+          "tool": "create_character",
+          "id": "cfd9fbc4-e704-449f-b569-66a759ed2694",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "pro",
+            "body_type": "quadruped",
+            "template": "horse",
+            "view": "high top-down",
+            "size": 64,
+            "name": "Hollowmere deer",
+            "description": "red deer stag, wild forest deer, slender legs, reddish-brown coat, pale rump and belly, small branching antlers, four legs, standing, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"],
+            "style_image": "assets/style/reference.png",
+            "style_image_note": "sent as style_image_base64: the centre 64x64 crop of the reference"
+          }
+        }
+      }
+    },
+    "animal/deer/idle": {
+      "file": "assets/animals/deer/deer_idle.png",
+      "anchor": [32, 57],
+      "frameData": {
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 88,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "idle": {
+            "framesPerDirection": 11,
+            "fps": 6,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "32568692-623e-4752-b512-49aaf7ee10a7",
+        "characterId": "cfd9fbc4-e704-449f-b569-66a759ed2694",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> deer assets/style/palette.json --base-colours; 9947 drifted pixels snapped to the nearest locked colour the character's own rotations use",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "idle-shaking-head",
+          "animation_name": "idle"
+        },
+        "jobs": {
+          "south": "ba3f78da-6062-4aab-a08f-5c4692f45f4e",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "8ba6ec41-aaa5-4c3e-9106-63518b1534b8",
+          "north-east": "1941031b-774f-46b1-868a-e223af3483a5",
+          "east": "fa701e7f-9f54-460b-abc2-55a541cc02b5",
+          "south-east": "0f6d68cb-9d05-4010-9465-459752f04190"
+        },
+        "character": {
+          "tool": "create_character",
+          "id": "cfd9fbc4-e704-449f-b569-66a759ed2694",
+          "chargedGenerations": 0,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "pro",
+            "body_type": "quadruped",
+            "template": "horse",
+            "view": "high top-down",
+            "size": 64,
+            "name": "Hollowmere deer",
+            "description": "red deer stag, wild forest deer, slender legs, reddish-brown coat, pale rump and belly, small branching antlers, four legs, standing, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"],
+            "style_image": "assets/style/reference.png",
+            "style_image_note": "sent as style_image_base64: the centre 64x64 crop of the reference"
+          },
+          "chargeCountedIn": "animal/deer/walk"
+        }
+      }
+    },
+    "animal/boar/walk": {
+      "file": "assets/animals/boar/boar_walk.png",
+      "anchor": [23, 40],
+      "frameData": {
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "walk": {
+            "framesPerDirection": 6,
+            "fps": 10,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "f3d33256-16a9-48f4-9302-d3cdab5eee5b",
+        "characterId": "33d073a9-d764-45d6-8c67-2cdcf2d11029",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> boar assets/style/palette.json --base-colours; 1298 drifted pixels snapped to the nearest locked colour the character's own rotations use",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "walk-6-frames",
+          "animation_name": "walk"
+        },
+        "jobs": {
+          "south": "5747c78e-9487-4dbe-afb2-c2aa58fc8c09",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "7cfb65be-3cca-4567-abef-082844a51f0e",
+          "north-east": "4334a86e-3d61-44f2-9c4c-feb89466304a",
+          "east": "840fac26-8d44-4be9-bced-1182d28ef893",
+          "south-east": "251b54d2-5aa8-4db2-b085-828b289d1500"
+        },
+        "character": {
+          "tool": "create_character",
+          "id": "33d073a9-d764-45d6-8c67-2cdcf2d11029",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "pro",
+            "body_type": "quadruped",
+            "template": "bear",
+            "view": "high top-down",
+            "size": 48,
+            "name": "Hollowmere boar",
+            "description": "wild boar, stocky bristly dark brown-grey hog, coarse ridge of hair along the back, long snout, small curved white tusks, short sturdy legs, four legs, standing, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"],
+            "style_image": "assets/style/reference.png",
+            "style_image_note": "sent as style_image_base64: the centre 48x48 crop of the reference"
+          }
+        }
+      }
+    },
+    "animal/boar/idle": {
+      "file": "assets/animals/boar/boar_idle.png",
+      "anchor": [24, 39],
+      "frameData": {
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "frameCount": 120,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "idle": {
+            "framesPerDirection": 15,
+            "fps": 6,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "4a4bdb34-6d25-4720-90e8-66050dacd698",
+        "characterId": "33d073a9-d764-45d6-8c67-2cdcf2d11029",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> boar assets/style/palette.json --base-colours; 2276 drifted pixels snapped to the nearest locked colour the character's own rotations use",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "idle-long",
+          "animation_name": "idle"
+        },
+        "jobs": {
+          "south": "7243ae43-020d-4f83-b82f-6ed16436a4e4",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "77e3f2db-69b2-413c-b462-4540f03ab51f",
+          "north-east": "24e54fb2-2aa0-4a51-a82f-0fca65635cf5",
+          "east": "fbfb8337-53d2-442f-8b82-028c5c1bc0cf",
+          "south-east": "71fe69c7-6223-481c-9d56-bace247b33eb"
+        },
+        "character": {
+          "tool": "create_character",
+          "id": "33d073a9-d764-45d6-8c67-2cdcf2d11029",
+          "chargedGenerations": 0,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "pro",
+            "body_type": "quadruped",
+            "template": "bear",
+            "view": "high top-down",
+            "size": 48,
+            "name": "Hollowmere boar",
+            "description": "wild boar, stocky bristly dark brown-grey hog, coarse ridge of hair along the back, long snout, small curved white tusks, short sturdy legs, four legs, standing, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"],
+            "style_image": "assets/style/reference.png",
+            "style_image_note": "sent as style_image_base64: the centre 48x48 crop of the reference"
+          },
+          "chargeCountedIn": "animal/boar/walk"
+        }
+      }
+    },
+    "animal/rabbit/walk": {
+      "file": "assets/animals/rabbit/rabbit_walk.png",
+      "anchor": [16, 24],
+      "frameData": {
+        "frameWidth": 32,
+        "frameHeight": 32,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "walk": {
+            "framesPerDirection": 6,
+            "fps": 10,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "78c07b74-0a1e-4e1d-8f3a-46bfa971bf43",
+        "characterId": "cb853f20-09d0-44b0-bfc7-71fbc25bd45d",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> rabbit assets/style/palette.json --base-colours; 1389 drifted pixels snapped to the nearest locked colour the character's own rotations use",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "walk-6-frames",
+          "animation_name": "walk"
+        },
+        "jobs": {
+          "south": "2dc3c3b5-0a36-496e-8870-1339da438a9e",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "ab36cd88-941b-4ef0-a7b4-b804b69d7ecd",
+          "north-east": "8aec2334-1063-41f1-953b-0b2c913127f4",
+          "east": "9157aa6d-6085-422a-a4bf-b1ecca18c2ce",
+          "south-east": "acc578f0-1073-4237-afeb-f5fd66297338"
+        },
+        "character": {
+          "tool": "create_character",
+          "id": "cb853f20-09d0-44b0-bfc7-71fbc25bd45d",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "pro",
+            "body_type": "quadruped",
+            "template": "cat",
+            "view": "high top-down",
+            "size": 32,
+            "name": "Hollowmere rabbit",
+            "description": "wild brown hare rabbit, small, sandy grey-brown fur, long upright ears, white cotton tail, pale belly, crouched on four legs, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"],
+            "style_image": "assets/style/reference.png",
+            "style_image_note": "sent as style_image_base64: the centre 32x32 crop of the reference"
+          }
+        }
+      }
+    },
+    "animal/rabbit/idle": {
+      "file": "assets/animals/rabbit/rabbit_idle.png",
+      "anchor": [16, 28],
+      "frameData": {
+        "frameWidth": 32,
+        "frameHeight": 32,
+        "frameCount": 64,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "idle": {
+            "framesPerDirection": 8,
+            "fps": 6,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "b2dbc991-9329-4fd0-9260-632aad951e04",
+        "characterId": "cb853f20-09d0-44b0-bfc7-71fbc25bd45d",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> rabbit assets/style/palette.json --base-colours; 1143 drifted pixels snapped to the nearest locked colour the character's own rotations use",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "idle",
+          "animation_name": "idle"
+        },
+        "jobs": {
+          "south": "0382f813-f424-4c61-9ca3-df14f523329d",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "92b710a3-d0f5-4f35-9331-06705e9b7d4f",
+          "north-east": "6bcc31ff-18c2-4e3b-8e70-a8b343df8073",
+          "east": "cc504bca-c87f-4839-a507-5da012a57211",
+          "south-east": "c3ba055d-43f0-4882-96d3-460aaecfea9d"
+        },
+        "character": {
+          "tool": "create_character",
+          "id": "cb853f20-09d0-44b0-bfc7-71fbc25bd45d",
+          "chargedGenerations": 0,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "pro",
+            "body_type": "quadruped",
+            "template": "cat",
+            "view": "high top-down",
+            "size": 32,
+            "name": "Hollowmere rabbit",
+            "description": "wild brown hare rabbit, small, sandy grey-brown fur, long upright ears, white cotton tail, pale belly, crouched on four legs, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"],
+            "style_image": "assets/style/reference.png",
+            "style_image_note": "sent as style_image_base64: the centre 32x32 crop of the reference"
+          },
+          "chargeCountedIn": "animal/rabbit/walk"
+        }
+      }
+    },
+    "animal/sheep/walk": {
+      "file": "assets/animals/sheep/sheep_walk.png",
+      "anchor": [23, 38],
+      "frameData": {
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "walk": {
+            "framesPerDirection": 6,
+            "fps": 10,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "bfcf8fdd-c042-47a0-aa3b-393a1892cd95",
+        "characterId": "ebbb529e-3dce-4b1c-ba24-f277d816bd14",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> sheep assets/style/palette.json --base-colours --drop #1f2a1e,#2f3f2a,#445a37,#5c7444,#7a8f55,#9aa86c,#5a6066 --largest; 12464 drifted pixels snapped to the nearest locked colour the character's own rotations use; 8768 pixels of the ground patch PixelLab baked in (its fill colours, then its stray outline) removed",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "walk-6-frames",
+          "animation_name": "walk"
+        },
+        "jobs": {
+          "south": "fc4ff73d-f09b-4e2f-ae3d-8be3921fdd66",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "25594f18-867f-49db-be2c-bc7fa8c13a57",
+          "north-east": "40054c2e-2497-48e0-8bed-2fcedc23f2c4",
+          "east": "4d90568a-fa56-4565-bcb4-5351954a6189",
+          "south-east": "16031a70-09a8-4c20-b241-4efc2263cb47"
+        },
+        "character": {
+          "tool": "create_character",
+          "id": "ebbb529e-3dce-4b1c-ba24-f277d816bd14",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "pro",
+            "body_type": "quadruped",
+            "template": "dog",
+            "view": "high top-down",
+            "size": 48,
+            "name": "Hollowmere sheep",
+            "description": "domestic sheep, fluffy off-white wool fleece, dark grey face and legs, small ears, short tail, plump body, four legs, standing, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"],
+            "style_image": "assets/style/reference.png",
+            "style_image_note": "sent as style_image_base64: the centre 48x48 crop of the reference"
+          }
+        }
+      }
+    },
+    "animal/sheep/idle": {
+      "file": "assets/animals/sheep/sheep_idle.png",
+      "anchor": [24, 35],
+      "frameData": {
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "frameCount": 64,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "idle": {
+            "framesPerDirection": 8,
+            "fps": 6,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "acf10dc4-f627-4e9e-b23e-9a8bb234a93e",
+        "characterId": "ebbb529e-3dce-4b1c-ba24-f277d816bd14",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> sheep assets/style/palette.json --base-colours --drop #1f2a1e,#2f3f2a,#445a37,#5c7444,#7a8f55,#9aa86c,#5a6066 --largest; 4109 drifted pixels snapped to the nearest locked colour the character's own rotations use; 6761 pixels of the ground patch PixelLab baked in (its fill colours, then its stray outline) removed",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "idle",
+          "animation_name": "idle"
+        },
+        "jobs": {
+          "south": "dccf35e2-4e1d-44ff-a163-e366f1cfc62f",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "29d777e6-5f98-409c-b412-4f0032e210fc",
+          "north-east": "b5c9b1c0-f909-4737-bb1b-f768d0ca367d",
+          "east": "0933d560-3781-48c9-a39f-ecc5f787776d",
+          "south-east": "d76bdf1b-b438-49d3-814b-de0145bb10b8"
+        },
+        "character": {
+          "tool": "create_character",
+          "id": "ebbb529e-3dce-4b1c-ba24-f277d816bd14",
+          "chargedGenerations": 0,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "pro",
+            "body_type": "quadruped",
+            "template": "dog",
+            "view": "high top-down",
+            "size": 48,
+            "name": "Hollowmere sheep",
+            "description": "domestic sheep, fluffy off-white wool fleece, dark grey face and legs, small ears, short tail, plump body, four legs, standing, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"],
+            "style_image": "assets/style/reference.png",
+            "style_image_note": "sent as style_image_base64: the centre 48x48 crop of the reference"
+          },
+          "chargeCountedIn": "animal/sheep/walk"
+        }
+      }
+    },
+    "animal/pig/walk": {
+      "file": "assets/animals/pig/pig_walk.png",
+      "anchor": [24, 40],
+      "frameData": {
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "walk": {
+            "framesPerDirection": 6,
+            "fps": 10,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "3829fbe5-d6f5-4362-bb79-abacb88eef84",
+        "characterId": "0c358ff7-cb4b-475b-86c8-f59258a80d74",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> pig assets/style/palette.json --base-colours; 1295 drifted pixels snapped to the nearest locked colour the character's own rotations use",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "walk-6-frames",
+          "animation_name": "walk"
+        },
+        "jobs": {
+          "south": "edbc8d55-ba53-4948-b1a2-8c3242c894c6",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "609f347f-2446-4a14-b343-81568a0fdf3e",
+          "north-east": "7dda2520-85ed-4434-aab9-8fc8080e0ed5",
+          "east": "cfa0f9e0-c500-4948-8753-4ed826ee23c0",
+          "south-east": "fea041f9-e0ee-4c8f-92a9-2d1bf263e103"
+        },
+        "character": {
+          "tool": "create_character",
+          "id": "0c358ff7-cb4b-475b-86c8-f59258a80d74",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "pro",
+            "body_type": "quadruped",
+            "template": "bear",
+            "view": "high top-down",
+            "size": 48,
+            "name": "Hollowmere pig",
+            "description": "domestic farm pig, pinkish-tan hide with muddy brown patches, round body, flat snout, floppy ears, curly tail, short legs, four legs, standing, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"],
+            "style_image": "assets/style/reference.png",
+            "style_image_note": "sent as style_image_base64: the centre 48x48 crop of the reference"
+          }
+        }
+      }
+    },
+    "animal/pig/idle": {
+      "file": "assets/animals/pig/pig_idle.png",
+      "anchor": [24, 40],
+      "frameData": {
+        "frameWidth": 48,
+        "frameHeight": 48,
+        "frameCount": 120,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "idle": {
+            "framesPerDirection": 15,
+            "fps": 6,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "9344bb2f-af9d-4e4a-af6a-4d759d1ebeae",
+        "characterId": "0c358ff7-cb4b-475b-86c8-f59258a80d74",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> pig assets/style/palette.json --base-colours; 23415 drifted pixels snapped to the nearest locked colour the character's own rotations use",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "idle-long",
+          "animation_name": "idle"
+        },
+        "jobs": {
+          "south": "9aea5810-7785-4653-9778-5d7152b0a177",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "7b21804e-3582-4a4a-b005-6e734522ff72",
+          "north-east": "94749f03-f597-406b-ac64-4929ea32287f",
+          "east": "66bbf987-feee-4342-86b9-1bf814049350",
+          "south-east": "d1ffad4c-1c53-427f-837c-11f40a123bf8"
+        },
+        "character": {
+          "tool": "create_character",
+          "id": "0c358ff7-cb4b-475b-86c8-f59258a80d74",
+          "chargedGenerations": 0,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "pro",
+            "body_type": "quadruped",
+            "template": "bear",
+            "view": "high top-down",
+            "size": 48,
+            "name": "Hollowmere pig",
+            "description": "domestic farm pig, pinkish-tan hide with muddy brown patches, round body, flat snout, floppy ears, curly tail, short legs, four legs, standing, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"],
+            "style_image": "assets/style/reference.png",
+            "style_image_note": "sent as style_image_base64: the centre 48x48 crop of the reference"
+          },
+          "chargeCountedIn": "animal/pig/walk"
+        }
+      }
+    },
+    "animal/cattle/walk": {
+      "file": "assets/animals/cattle/cattle_walk.png",
+      "anchor": [28, 54],
+      "frameData": {
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "walk": {
+            "framesPerDirection": 6,
+            "fps": 8,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "28c9d5dd-b34c-48c5-9d0e-fad8ce74a864",
+        "characterId": "1fbeabca-d2c9-491e-8827-aa928787b060",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> cattle assets/style/palette.json --base-colours; 1683 drifted pixels snapped to the nearest locked colour the character's own rotations use",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "walk-6-frames",
+          "animation_name": "walk"
+        },
+        "jobs": {
+          "south": "0e08cbf9-1a40-4958-827e-5efed9201f71",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "e5dbbe6b-c3a2-4e8f-a5c5-52c3e046620d",
+          "north-east": "6dc1b4a9-38b5-4d28-a81c-368359d7fa78",
+          "east": "61826162-c274-4d95-9363-c18368aae295",
+          "south-east": "4e5ef7e1-4936-44ab-a94a-ca715ac677d4"
+        },
+        "character": {
+          "tool": "create_character",
+          "id": "1fbeabca-d2c9-491e-8827-aa928787b060",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "pro",
+            "body_type": "quadruped",
+            "template": "horse",
+            "view": "high top-down",
+            "size": 64,
+            "name": "Hollowmere cattle",
+            "description": "domestic dairy cow cattle, sturdy, brown and cream patched hide, short curved horns, pink-tan muzzle, long tail with tuft, heavy body, four legs, standing, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"],
+            "style_image": "assets/style/reference.png",
+            "style_image_note": "sent as style_image_base64: the centre 64x64 crop of the reference"
+          }
+        }
+      }
+    },
+    "animal/cattle/idle": {
+      "file": "assets/animals/cattle/cattle_idle.png",
+      "anchor": [29, 51],
+      "frameData": {
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 88,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "idle": {
+            "framesPerDirection": 11,
+            "fps": 6,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "e4c6a3f4-ccc1-4161-87d7-79af660dd439",
+        "characterId": "1fbeabca-d2c9-491e-8827-aa928787b060",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> cattle assets/style/palette.json --base-colours; 2269 drifted pixels snapped to the nearest locked colour the character's own rotations use",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "idle-shaking-head",
+          "animation_name": "idle"
+        },
+        "jobs": {
+          "south": "a285cbcd-c8e1-46b2-a92c-c8b1a7c11005",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "f9041191-c94e-467d-9c1c-8c10f4021c79",
+          "north-east": "d34e8601-49c5-4cb6-886e-b7ca324796ba",
+          "east": "860198d9-950a-4a27-8393-7499afffdc5a",
+          "south-east": "e10d2ce8-5596-457e-b174-2479948d48f1"
+        },
+        "character": {
+          "tool": "create_character",
+          "id": "1fbeabca-d2c9-491e-8827-aa928787b060",
+          "chargedGenerations": 0,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "pro",
+            "body_type": "quadruped",
+            "template": "horse",
+            "view": "high top-down",
+            "size": 64,
+            "name": "Hollowmere cattle",
+            "description": "domestic dairy cow cattle, sturdy, brown and cream patched hide, short curved horns, pink-tan muzzle, long tail with tuft, heavy body, four legs, standing, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"],
+            "style_image": "assets/style/reference.png",
+            "style_image_note": "sent as style_image_base64: the centre 64x64 crop of the reference"
+          },
+          "chargeCountedIn": "animal/cattle/walk"
+        }
+      }
+    },
+    "animal/chicken/walk": {
+      "file": "assets/animals/chicken/chicken_walk.png",
+      "anchor": [16, 26],
+      "frameData": {
+        "frameWidth": 32,
+        "frameHeight": 32,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "walk": {
+            "framesPerDirection": 6,
+            "fps": 10,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "a98cb693-1821-4d45-b72e-ecbb122d31dc",
+        "characterId": "4179823c-e9ec-42dc-a439-5f6008e67e8b",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> chicken assets/style/palette.json; 4322 drifted pixels snapped to the nearest locked colour",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "walking-6-frames",
+          "animation_name": "walk"
+        },
+        "jobs": {
+          "south": "1ddda221-8b41-4320-a21a-21176046a99d",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "25b3f800-74a0-4bb2-b859-9bfe39cc95e5",
+          "north-east": "52ae1507-a725-4e29-abd7-b476dcae965e",
+          "east": "abbeffb6-2157-4ae8-a9e6-ec8cfec7f1fb",
+          "south-east": "4d77de67-0a17-4667-aa4f-4cccff86eb95"
+        },
+        "character": {
+          "tool": "create_character",
+          "id": "4179823c-e9ec-42dc-a439-5f6008e67e8b",
+          "chargedGenerations": 1,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "v3",
+            "view": "high top-down",
+            "size": 32,
+            "name": "Hollowmere chicken",
+            "description": "farmyard hen chicken, cream-white feathers, small red comb and wattle, ochre beak and legs, plump round body, two legs, standing",
+            "reference_image": "https://api.pixellab.ai/mcp/pixel-tools/c698cde7-5f88-4ac1-a351-26f8aa0c2743/assets/south/full.png",
+            "reference_file": "assets/animals/chicken/chicken_reference.png",
+            "reference_note": "a 32x32 south-facing hen drawn free with pixelart_workbench (drawing c698cde7) in locked-palette colours only; no quadruped template fits a bird, and v3 rotates a reference for 1 generation but takes no palette, so the sheets are snapped onto the palette at assembly",
+            "reference_palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"]
+          }
+        }
+      }
+    },
+    "animal/chicken/idle": {
+      "file": "assets/animals/chicken/chicken_idle.png",
+      "anchor": [16, 25],
+      "frameData": {
+        "frameWidth": 32,
+        "frameHeight": 32,
+        "frameCount": 32,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": {
+          "idle": {
+            "framesPerDirection": 4,
+            "fps": 5,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "2ed2ba48-5501-455b-9ace-4734497e46a3",
+        "characterId": "4179823c-e9ec-42dc-a439-5f6008e67e8b",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-07",
+        "assembly": "node scripts/assemble-character-sheet.js <unzipped /download ZIP> Idle <out> chicken assets/style/palette.json; 982 drifted pixels snapped to the nearest locked colour",
+        "params": {
+          "mode": "template",
+          "template_animation_id": "breathing-idle",
+          "animation_name": "idle"
+        },
+        "jobs": {
+          "south": "f518ecf7-9266-4ae9-a71d-b55c4eed47a6",
+          "south-west": {
+            "mirroredFrom": "south-east"
+          },
+          "west": {
+            "mirroredFrom": "east"
+          },
+          "north-west": {
+            "mirroredFrom": "north-east"
+          },
+          "north": "4ef92b61-0dd7-406c-b116-8709feaf0776",
+          "north-east": "2ff20f5c-b3bf-4767-92d5-4d33a92169a7",
+          "east": "79358890-c810-47b5-b40a-4023e18e1a25",
+          "south-east": "8b5c597a-25d4-47ad-b90e-2db1d3cd16a5"
+        },
+        "character": {
+          "tool": "create_character",
+          "id": "4179823c-e9ec-42dc-a439-5f6008e67e8b",
+          "chargedGenerations": 0,
+          "createdAt": "2026-12-07",
+          "params": {
+            "mode": "v3",
+            "view": "high top-down",
+            "size": 32,
+            "name": "Hollowmere chicken",
+            "description": "farmyard hen chicken, cream-white feathers, small red comb and wattle, ochre beak and legs, plump round body, two legs, standing",
+            "reference_image": "https://api.pixellab.ai/mcp/pixel-tools/c698cde7-5f88-4ac1-a351-26f8aa0c2743/assets/south/full.png",
+            "reference_file": "assets/animals/chicken/chicken_reference.png",
+            "reference_note": "a 32x32 south-facing hen drawn free with pixelart_workbench (drawing c698cde7) in locked-palette colours only; no quadruped template fits a bird, and v3 rotates a reference for 1 generation but takes no palette, so the sheets are snapped onto the palette at assembly",
+            "reference_palette": ["#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc", "#1f2a1e", "#2f3f2a", "#445a37", "#5c7444", "#7a8f55", "#9aa86c", "#4a2f22", "#6b4430", "#8a5c3c", "#a97b52", "#c79f6e", "#3a3f44", "#5a6066", "#7e8486", "#a4a8a6", "#2c3d4c", "#4a6273", "#7590a0", "#a9bfc8", "#7d2f26", "#a3562a", "#b8862f", "#e6eae6"]
+          },
+          "chargeCountedIn": "animal/chicken/walk"
+        }
+      }
+    }
+  }
+}

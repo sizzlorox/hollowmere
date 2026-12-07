@@ -201,6 +201,9 @@ const mindActions: readonly Action[] = Object.freeze([
   { id: 'work at job', cost: 1, isApplicable: (s: PlanWorldState) => !s.worked, apply: (s: PlanWorldState) => ({ ...s, worked: true }) },
   { id: 'visit friends', cost: 1, isApplicable: (s: PlanWorldState) => !s.socialized, apply: (s: PlanWorldState) => ({ ...s, socialized: true }) },
 ]);
+/** Every plan action id a villager can carry (getVillagers().currentPlan):
+ *  the renderer must map each one to an animation (game-id ACTION_ANIMATION). */
+export const MIND_ACTION_IDS: readonly string[] = Object.freeze(mindActions.map((a) => a.id));
 
 /** Goal for each motive. A goal is satisfied when its done fact is true or
  *  the underlying need has recovered above the satisfaction threshold. */
@@ -1277,6 +1280,13 @@ export class Settlement {
     return ALL_SKILLS[entity % ALL_SKILLS.length];
   }
 
+  /** True while `entity` serves a haul job that is past pickup (carrying). */
+  private isCarrying(entity: Entity): boolean {
+    const job = this.world.getComponent(entity, Hauling)?.jobEntity;
+    if (job === null || job === undefined) return false;
+    return this.world.getComponent(job, HaulJob)?.state === 'carrying';
+  }
+
   /** Game minutes elapsed since the world started. */
   getTickCount(): number {
     return this.clock.ticks;
@@ -1879,6 +1889,10 @@ export class Settlement {
     currentGoalId: string | null;
     /** The ids of the actions in the villager's current plan. */
     currentPlan: string[];
+    /** The skill the villager practises at 'work at job' (what its work looks like). */
+    workSkill: SkillId;
+    /** True while the villager carries a haul load to its destination. */
+    carrying: boolean;
   }> {
     const out: Array<{
       entity: Entity;
@@ -1897,6 +1911,8 @@ export class Settlement {
       mood: number;
       currentGoalId: string | null;
       currentPlan: string[];
+      workSkill: SkillId;
+      carrying: boolean;
     }> = [];
     for (const [entity, villager, needs, mind] of this.world.query(
       Villager,
@@ -1920,6 +1936,8 @@ export class Settlement {
         mood: needs.mood,
         currentGoalId: mind.currentGoalId,
         currentPlan: mind.currentPlan.map((step) => step.actionId),
+        workSkill: this.skillForVillager(entity),
+        carrying: this.isCarrying(entity),
       });
     }
     return out;

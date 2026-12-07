@@ -1,0 +1,32 @@
+{
+  "id": "list-node-exe-processes-with-command-lin-8a1245e7",
+  "title": "List node.exe processes with command lines on Windows",
+  "kind": "skill",
+  "body": "To list running node.exe processes and their command lines on Windows, run this from the Bash tool (Git Bash) with the whole PowerShell command in single quotes: powershell -NoProfile -Command 'Get-CimInstance Win32_Process | Where-Object { $_.Name -eq \"node.exe\" } | Select-Object ProcessId,CommandLine | Format-List'. Pitfalls: Git Bash mangles double-quoted $_ and nested quotes, so do not hand-escape a long one-liner in double quotes; do not put single quotes inside the single-quoted block. Use Win32_Process, not Get-Process, because only CimInstance exposes CommandLine. An empty result means no node.exe is running; that is not an error. Do not kill processes you did not start to clear them; report the PIDs to the human first.",
+  "trigger": {
+    "roles": [
+      "builder"
+    ],
+    "files": []
+  },
+  "status": "retired",
+  "evidence": {
+    "calls": [
+      "bash: powershell -NoProfile -Command \"Get-CimInstance WinN_Process -Filter /\"Name='node.exe'/\" | Where-Object { /$_.CommandLin"
+    ],
+    "runs": [
+      "2026-12-07T02-31-16-357Z-36576-builder-evidence-and-fix-m4-m6-acceptance-with-npm-run-balance",
+      "2026-12-07T01-00-27-233Z-36576-builder-evidence-and-fix-m4-m6-acceptance-with-npm-run-balance",
+      "2026-12-06T21-41-41-155Z-14224-builder-evidence-and-fix-m0-m3-acceptance-with-npm-run-balance",
+      "2026-12-06T20-11-31-938Z-14224-builder-evidence-and-fix-m0-m3-acceptance-with-npm-run-balance"
+    ],
+    "tasks": [
+      "plan-finish-hollowmere-close--eca58397-28",
+      "plan-finish-hollowmere-close--eca58397-27"
+    ],
+    "baselineTurns": 71.5
+  },
+  "created": "2026-12-07T04:41:47.750Z",
+  "reason": "no gain: matched runs took 87 turns (median) vs 71.5 before",
+  "decided": "2026-12-07T05:34:24.075Z"
+}

@@ -11,7 +11,7 @@
       "data/sim.json"
     ]
   },
-  "status": "trial",
+  "status": "kept",
   "evidence": {
     "calls": [
       "read: data/sim.json",
@@ -28,5 +28,7 @@
     ],
     "baselineTurns": 117
   },
-  "created": "2026-12-07T02:35:54.057Z"
+  "created": "2026-12-07T02:35:54.057Z",
+  "reason": "matched runs took 16 turns (median) vs 117 before",
+  "decided": "2026-12-07T05:34:23.844Z"
 }

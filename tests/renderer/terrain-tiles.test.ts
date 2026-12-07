@@ -1,0 +1,196 @@
+/**
+ * The terrain autotile picker: which manifest tile a floor tile draws, from
+ * the ground on and around it (corner rule), its terrace level (cliffs) and
+ * road neighbours. Pure: a fake grid and a fake key set, no PixiJS.
+ */
+import { describe, it, expect } from 'vitest';
+import {
+  LEVEL_STEP,
+  ROAD_NEIGHBOURS,
+  cornerMask,
+  pickTerrain,
+  snowLine,
+  terrainLevels,
+  vertexGround,
+  type Ground,
+  type GroundGrid,
+} from '../../src/renderer/terrain-tiles';
+
+/** Grid from rows of letters: g grass, d dirt, w water, s snow, t tilled, p planted; R marks a road on grass. */
+function grid(rows: string[], levels?: number[][]): GroundGrid {
+  const G: Record<string, Ground> = { g: 'grass', d: 'dirt', w: 'water', s: 'snow', t: 'tilled', p: 'planted', R: 'grass' };
+  return {
+    width: rows[0].length,
+    height: rows.length,
+    ground: (x, y) => (rows[y]?.[x] === undefined ? null : G[rows[y][x]]),
+    level: (x, y) => levels?.[y]?.[x] ?? 0,
+    road: (x, y) => rows[y]?.[x] === 'R',
+  };
+}
+
+/** Every key a fully drawn season would have, for the given pairs. */
+function keys(season: string, grounds: string[], pairs: string[], extra: string[] = []): (k: string) => boolean {
+  const set = new Set<string>(extra);
+  for (const g of grounds) set.add(`terrain/${g}/${season}`);
+  for (const p of pairs) for (let m = 0; m < 16; m++) set.add(`terrain-edge/${p}/${season}/${m}`);
+  return (k) => set.has(k);
+}
+
+const SUMMER = keys('Summer', ['grass', 'dirt', 'water'], ['grass-dirt', 'grass-water']);
+
+describe('vertexGround: the ground a tile corner shows', () => {
+  it('water wins a corner over any land, so every tile touching water gets a shore', () => {
+    const g = grid(['gw', 'dg']);
+    expect(vertexGround(g, 1, 1)).toBe('water'); // shared by all four tiles
+    expect(vertexGround(g, 0, 0)).toBe('grass'); // only the grass tile (0,0)
+  });
+
+  it('dirt wins over grass, so a lone dirt tile is drawn whole', () => {
+    const g = grid(['ggg', 'gdg', 'ggg']);
+    for (const [vx, vy] of [[1, 1], [2, 1], [1, 2], [2, 2]]) expect(vertexGround(g, vx, vy)).toBe('dirt');
+    expect(vertexGround(g, 0, 0)).toBe('grass');
+  });
+
+  it('a corner on the map edge reads only the tiles that exist', () => {
+    expect(vertexGround(grid(['d']), 0, 0)).toBe('dirt');
+    expect(vertexGround(grid(['d']), 1, 1)).toBe('dirt');
+  });
+});
+
+describe('cornerMask: NW<<3 | NE<<2 | SW<<1 | SE, set bit = the first terrain', () => {
+  it('orders the bits as PixelLab does', () => {
+    expect(cornerMask(['grass', 'dirt', 'dirt', 'dirt'], 'grass')).toBe(8);
+    expect(cornerMask(['dirt', 'grass', 'dirt', 'dirt'], 'grass')).toBe(4);
+    expect(cornerMask(['dirt', 'dirt', 'grass', 'dirt'], 'grass')).toBe(2);
+    expect(cornerMask(['dirt', 'dirt', 'dirt', 'grass'], 'grass')).toBe(1);
+  });
+});
+
+describe('pickTerrain: ground transitions', () => {
+  it('a tile with one ground all round draws that ground solid', () => {
+    expect(pickTerrain(grid(['ggg', 'ggg', 'ggg']), 1, 1, 'Summer', SUMMER)).toEqual({ key: 'terrain/grass/Summer', kind: 'full' });
+  });
+
+  it('a grass tile beside water draws the grass-to-water edge with water on the shared corners', () => {
+    // water east of (0,0): corners NE and SE of (0,0) are water, NW and SW grass.
+    const pick = pickTerrain(grid(['gw', 'gw']), 0, 0, 'Summer', SUMMER);
+    expect(pick).toEqual({ key: 'terrain-edge/grass-water/Summer/10', kind: 'edge' });
+  });
+
+  it('finds a pair registered in the other order and flips the mask', () => {
+    const has = keys('Summer', ['grass', 'water'], ['water-grass']);
+    expect(pickTerrain(grid(['gw', 'gw']), 0, 0, 'Summer', has)?.key).toBe('terrain-edge/water-grass/Summer/5');
+  });
+
+  it('dirt meeting water has no tileset: the dirt folds into grass (a grassy bank)', () => {
+    // (1,1) is grass with dirt to its west and water to its east.
+    const pick = pickTerrain(grid(['dgw', 'dgw', 'dgw']), 1, 1, 'Summer', SUMMER);
+    expect(pick?.key).toBe('terrain-edge/grass-water/Summer/10');
+  });
+
+  it('a pair with no tileset in this season folds the mergeable ground (fields keep a hard edge in spring)', () => {
+    const spring = keys('Spring', ['grass'], ['grass-dirt']);
+    const summerSoil = (k: string) => spring(k) || k === 'terrain/tilled/Summer';
+    const g = grid(['ggg', 'gtg', 'ggg']);
+    expect(pickTerrain(g, 0, 1, 'Spring', summerSoil)?.key).toBe('terrain/grass/Spring');
+    // the field itself borrows summer soil: bare soil looks the same all year.
+    expect(pickTerrain(g, 1, 1, 'Spring', summerSoil)?.key).toBe('terrain/tilled/Summer');
+  });
+
+  it('never mixes seasons in a transition: a summer edge is not drawn in autumn', () => {
+    const has = (k: string) => SUMMER(k) || k === 'terrain/grass/Autumn' || k === 'terrain/water/Autumn';
+    // No autumn grass-water set: the bank draws its own ground solid.
+    expect(pickTerrain(grid(['gw', 'gw']), 0, 0, 'Autumn', has)?.key).toBe('terrain/grass/Autumn');
+  });
+
+  it('snow with no snow tile this season (winter grass already is snow) folds into grass', () => {
+    const winter = keys('Winter', ['grass', 'water'], ['grass-water']);
+    expect(pickTerrain(grid(['sss', 'sss', 'sss']), 1, 1, 'Winter', winter)?.key).toBe('terrain/grass/Winter');
+    expect(pickTerrain(grid(['sw', 'sw']), 0, 0, 'Winter', winter)?.key).toBe('terrain-edge/grass-water/Winter/10');
+  });
+
+  it('returns null when nothing at all is registered (the renderer draws its placeholder)', () => {
+    expect(pickTerrain(grid(['g']), 0, 0, 'Summer', () => false)).toBeNull();
+  });
+});
+
+describe('pickTerrain: terraces and cliffs', () => {
+  const CLIFFS = (k: string) => SUMMER(k) || /^terrain-cliff\/Summer\/\d+$/.test(k);
+
+  it('a tile whose front corners drop a level draws the cliff tile one level down', () => {
+    // (0,0) at level 1, its east and south neighbours at 0: only its NW corner stays high.
+    const g = grid(['gg', 'gg'], [[1, 0], [0, 0]]);
+    expect(pickTerrain(g, 0, 0, 'Summer', CLIFFS)).toEqual({ key: 'terrain-cliff/Summer/8', kind: 'cliff' });
+    // the low tiles stay flat at their own level.
+    expect(pickTerrain(g, 1, 1, 'Summer', CLIFFS)).toEqual({ key: 'terrain/grass/Summer', kind: 'full' });
+  });
+
+  it('a season without cliff art borrows the summer cliff rather than a gap', () => {
+    const has = (k: string) => CLIFFS(k) || k === 'terrain/grass/Winter';
+    const g = grid(['gg', 'gg'], [[1, 0], [0, 0]]);
+    expect(pickTerrain(g, 0, 0, 'Winter', has)?.key).toBe('terrain-cliff/Summer/8');
+  });
+
+  it('without any cliff art the tile is drawn as plain ground', () => {
+    const g = grid(['gg', 'gg'], [[1, 0], [0, 0]]);
+    expect(pickTerrain(g, 0, 0, 'Summer', SUMMER)).toEqual({ key: 'terrain/grass/Summer', kind: 'full' });
+  });
+
+  it('a terrace mask the set lacks (PixelLab gave no mask-3 tile) is drawn as plain ground', () => {
+    // (0,1) sits a level above the row behind it: only its SW and SE corners stay high -> mask 3.
+    const g = grid(['gg', 'gg', 'gg'], [[0, 0], [1, 1], [1, 1]]);
+    expect(pickTerrain(g, 0, 1, 'Summer', CLIFFS)?.key).toBe('terrain-cliff/Summer/3');
+    const noMask3 = (k: string) => CLIFFS(k) && k !== 'terrain-cliff/Summer/3';
+    expect(pickTerrain(g, 0, 1, 'Summer', noMask3)).toEqual({ key: 'terrain/grass/Summer', kind: 'full' });
+  });
+});
+
+describe('pickTerrain: roads', () => {
+  const ROADS = (k: string) => SUMMER(k) || /^terrain-road\/Summer\/\d+$/.test(k);
+
+  it('a road tile picks the piece joining its road neighbours (edge bits N1 E2 S4 W8)', () => {
+    const g = grid(['gRg', 'RRR', 'gRg']);
+    expect(pickTerrain(g, 1, 1, 'Summer', ROADS)).toEqual({ key: 'terrain-road/Summer/15', kind: 'road' });
+    const bits = ROAD_NEIGHBOURS.map(([dx, dy], i) => (g.road(1 + dx, 1 + dy) ? 1 << i : 0));
+    expect(bits.reduce((a, b) => a | b, 0)).toBe(15);
+  });
+
+  it('a straight road and a dead end get different pieces', () => {
+    const g = grid(['gRg', 'gRg', 'gRg']);
+    const mid = pickTerrain(g, 1, 1, 'Summer', ROADS)!.key;
+    const end = pickTerrain(g, 1, 0, 'Summer', ROADS)!.key;
+    expect(mid).not.toBe(end);
+  });
+
+  it('a road in a season without road art borrows the summer road', () => {
+    const has = (k: string) => ROADS(k) || k === 'terrain/grass/Winter';
+    expect(pickTerrain(grid(['R']), 0, 0, 'Winter', has)?.key).toBe('terrain-road/Summer/0');
+  });
+});
+
+describe('terrainLevels: elevation in terrace steps', () => {
+  it('quantises elevation by LEVEL_STEP', () => {
+    const lv = terrainLevels([0, LEVEL_STEP * 1.5, LEVEL_STEP * 2.2], 3, 1);
+    expect([...lv]).toEqual([0, 1, 2]);
+  });
+
+  it('never lets two neighbours (diagonals too) differ by more than one level', () => {
+    const elev = [0, 0, 0, 0, 0.99, 0, 0, 0, 0];
+    const lv = terrainLevels(elev, 3, 3);
+    expect(lv[4]).toBe(1); // a spike is cut down to one step above its neighbours
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx > 2 || ny > 2) continue;
+      expect(Math.abs(lv[y * 3 + x] - lv[ny * 3 + nx])).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('snowLine: where snow lies, from the climate snow cover', () => {
+  it('no snow cover means no snow anywhere; deep cover reaches the valleys', () => {
+    expect(snowLine(0)).toBeGreaterThan(1);
+    expect(snowLine(0.5)).toBeLessThan(1);
+    expect(snowLine(0.5)).toBeGreaterThan(snowLine(1.5));
+    expect(snowLine(100)).toBeLessThanOrEqual(0);
+  });
+});

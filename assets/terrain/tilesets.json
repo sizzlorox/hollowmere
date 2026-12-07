@@ -1,0 +1,130 @@
+{
+ "#": "PixelLab connectable tilesets behind assets/manifest.d/terrain-transitions.json (node scripts/terrain-manifest.js). pair = [first, second] terrain of the set: a set mask bit means the first terrain holds that corner. Winter sets are registered as grass-* because winter grass is snow (terrain/grass/Winter). chargedGenerations 0 = already charged in world-slice.json.",
+ "sets": [
+  {
+   "dir": "grass-dirt-summer", "kind": "edge", "pair": ["grass", "dirt"], "season": "Summer",
+   "tool": "create_tiles_pro", "id": "ffe546c1-7eaf-4e78-bcaf-54f0f3dd73ea", "chargedGenerations": 0, "createdAt": "2026-12-07",
+   "assembly": "connectable grass-to-dirt tileset (corner rule, set bit = grass)",
+   "params": { "description": "short muted green meadow grass to bare brown packed dirt. Earthy muted cold northern frontier, soft daylight from top-left", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 }
+  },
+  {
+   "dir": "grass-water-summer", "kind": "edge", "pair": ["grass", "water"], "season": "Summer",
+   "tool": "create_tiles_pro", "id": "fbf7e2aa-8be9-41ab-bd11-8c7409c63922", "chargedGenerations": 0, "createdAt": "2026-12-07",
+   "assembly": "connectable grass-to-water tileset (corner rule, set bit = grass), keeps the grass of ffe546c1",
+   "params": { "description": "short muted green meadow grass to dark blue-grey lake water, small even ripples spread over the whole surface", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 2207 }
+  },
+  {
+   "dir": "grass-tilled-summer", "kind": "edge", "pair": ["grass", "tilled"], "season": "Summer",
+   "tool": "create_tiles_pro", "id": "dfc39e7e-5647-473f-9728-71eb2914c065", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable grass-to-tilled-soil tileset (corner rule, set bit = grass), keeps the grass of ffe546c1",
+   "params": { "description": "short muted green meadow grass to dark brown freshly tilled field soil with even ploughed furrows. Earthy muted cold northern frontier, soft daylight from top-left", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 2207 },
+   "solid": { "tilled": 0 }
+  },
+  {
+   "dir": "planted-tilled-summer", "kind": "edge", "pair": ["planted", "tilled"], "season": "Summer",
+   "tool": "create_tiles_pro", "id": "9787bf73-079f-4dd2-86ff-53fe8af8e422", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable sown-to-tilled soil tileset (corner rule, set bit = sown), keeps the tilled soil of dfc39e7e",
+   "params": { "description": "sown field soil with neat rows of tiny green seedlings along the furrows to dark brown freshly tilled field soil with even ploughed furrows", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 2207 },
+   "solid": { "planted": 15 }
+  },
+  {
+   "dir": "grass-dirt-spring", "kind": "edge", "pair": ["grass", "dirt"], "season": "Spring",
+   "tool": "create_tiles_pro", "id": "657e2f3d-c837-4c60-ae6a-a6cb9f81d895", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable spring grass-to-dirt tileset (corner rule, set bit = grass), keeps the summer dirt of ffe546c1",
+   "params": { "description": "short fresh light green spring meadow grass to bare brown packed dirt. Earthy muted cold northern frontier, soft daylight from top-left", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 },
+   "solid": { "grass": 15 }
+  },
+  {
+   "dir": "grass-water-spring", "kind": "edge", "pair": ["grass", "water"], "season": "Spring",
+   "tool": "create_tiles_pro", "id": "bf945274-1e52-4a7d-8572-074132d4e685", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable spring grass-to-water tileset (corner rule, set bit = grass), keeps the spring grass of 657e2f3d (redo of 1aa5a354, whose water drew a grid)",
+   "params": { "description": "short fresh light green spring meadow grass to dark blue-grey lake water, small even ripples spread uniformly over the whole surface, same tone everywhere", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 4407 },
+   "solid": { "water": 0 }
+  },
+  {
+   "dir": "grass-snow-spring", "kind": "edge", "pair": ["grass", "snow"], "season": "Spring",
+   "tool": "create_tiles_pro", "id": "29fa1c87-a9c7-4aeb-a55f-b05ff64f91c4", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable spring grass-to-snow tileset (corner rule, set bit = grass), keeps the spring grass of 657e2f3d (third try: 49852588 and 0bf6769b speckled the snow along its tile edges, drawing a grid)",
+   "params": { "description": "short fresh light green spring meadow grass to plain smooth pure white snow, completely uniform flat white, no speckles, no drifts, no shading", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 2207 },
+   "solid": { "snow": 0 }
+  },
+  {
+   "dir": "grass-dirt-autumn", "kind": "edge", "pair": ["grass", "dirt"], "season": "Autumn",
+   "tool": "create_tiles_pro", "id": "34958862-9167-4248-9b9e-9c70e480fd9d", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable autumn grass-to-dirt tileset (corner rule, set bit = grass)",
+   "params": { "description": "dry golden-orange autumn meadow grass with scattered fallen russet leaves to bare brown packed dirt with a few dry leaves. Earthy muted cold northern frontier, soft daylight from top-left", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 },
+   "solid": { "grass": 15, "dirt": 0 }
+  },
+  {
+   "dir": "grass-water-autumn", "kind": "edge", "pair": ["grass", "water"], "season": "Autumn",
+   "tool": "create_tiles_pro", "id": "b23db767-76ed-4b29-8176-567bbe84250e", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable autumn grass-to-water tileset (corner rule, set bit = grass), keeps the autumn grass of 34958862",
+   "params": { "description": "dry golden-orange autumn meadow grass with scattered fallen russet leaves to dark blue-grey lake water, small even ripples spread over the whole surface", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 3307 },
+   "solid": { "water": 0 }
+  },
+  {
+   "dir": "grass-snow-autumn", "kind": "edge", "pair": ["grass", "snow"], "season": "Autumn",
+   "tool": "create_tiles_pro", "id": "d541db62-b616-4874-9af6-de4fd58dc848", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable autumn grass-to-snow tileset (corner rule, set bit = grass), keeps the autumn grass of 34958862 (third try: c8cc4a46 and a991a88f speckled the snow along its tile edges, drawing a grid)",
+   "params": { "description": "dry golden-orange autumn meadow grass with scattered fallen russet leaves to plain smooth pure white snow, completely uniform flat white, no speckles, no drifts, no shading", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 2207 },
+   "solid": { "snow": 0 }
+  },
+  {
+   "dir": "snow-dirt-winter", "kind": "edge", "pair": ["grass", "dirt"], "season": "Winter",
+   "tool": "create_tiles_pro", "id": "1eb9d508-f17f-4321-8dd7-11e408e3bf40", "chargedGenerations": 0, "createdAt": "2026-12-07",
+   "assembly": "connectable snow-to-dirt tileset (corner rule, set bit = snow, which is winter grass), keeps the summer dirt of ffe546c1",
+   "note": "Winter grass is snow: the set's first terrain is snow.",
+   "params": { "description": "fresh white snow with scattered small blue-grey speckles and tiny drifts spread evenly over the whole surface to bare brown packed dirt", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 2207 }
+  },
+  {
+   "dir": "snow-water-winter", "kind": "edge", "pair": ["grass", "water"], "season": "Winter",
+   "tool": "create_tiles_pro", "id": "721eb4d9-a127-4085-9bc6-e05b729f02a5", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable snow-to-winter-water tileset (corner rule, set bit = snow, which is winter grass), keeps the snow of 1eb9d508",
+   "note": "Winter grass is snow: the set's first terrain is snow.",
+   "params": { "description": "fresh white snow with scattered small blue-grey speckles and tiny drifts spread evenly over the whole surface to dark cold blue-grey winter lake water with thin pale ice floes and small even ripples", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 2207 },
+   "solid": { "water": 0 }
+  },
+  {
+   "dir": "cliff-summer", "kind": "cliff", "season": "Summer",
+   "tool": "create_tiles_pro", "id": "4272aaa9-dd76-4d33-91f7-479793ba049f", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable terrace tileset (corner rule, set bit = raised terrace corner); PixelLab placed tile_3 at mask 15, so there is no mask-3 tile",
+   "params": { "description": "short muted green meadow grass on a raised terrace with a steep brown earth and grey rock bank to short muted green meadow grass below. Earthy muted cold northern frontier, soft daylight from top-left", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 },
+   "cliffTiles": { "1": 1, "2": 2, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, "11": 11, "12": 12, "13": 13, "14": 14 }
+  },
+  {
+   "dir": "cliff-winter", "kind": "cliff", "season": "Winter",
+   "tool": "create_tiles_pro", "id": "4e328ec2-9889-4570-8bdc-8aca28a0c1a3", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable snow terrace tileset (corner rule, set bit = raised terrace corner), keeps the plain snow of 29fa1c87 as the low ground",
+   "params": { "description": "plain smooth pure white snow on a raised terrace with a steep brown earth and grey rock bank lightly dusted with snow to plain smooth pure white snow, completely uniform flat white, no speckles, no drifts, no shading", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 },
+   "cliffTiles": { "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, "11": 11, "12": 12, "13": 13, "14": 14 }
+  },
+  {
+   "dir": "cliff-autumn", "kind": "cliff", "season": "Autumn",
+   "tool": "create_tiles_pro", "id": "260e540e-fb10-42d5-9675-28606e4defa8", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable autumn terrace tileset (corner rule, set bit = raised terrace corner), keeps the autumn grass of 34958862 as the high ground",
+   "params": { "description": "dry golden-orange autumn meadow grass with scattered fallen russet leaves to dry golden-orange autumn meadow grass one terrace level lower, below a steep brown earth and grey rock bank", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 },
+   "cliffTiles": { "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, "11": 11, "12": 12, "13": 13, "14": 14 }
+  },
+  {
+   "dir": "road-winter", "kind": "road", "season": "Winter", "anchor": [32, 32],
+   "tool": "create_path_tiles", "id": "dc60527d-d577-4669-9a7d-4cd8b51f6fe2", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "isometric path tileset over snow (edge rule, bit0=N top-right, bit1=E bottom-right, bit2=S bottom-left, bit3=W top-left; set bit = road crosses that edge), 64x64 with the 64x32 diamond centred",
+   "params": { "description": "plain smooth pure white snow, completely uniform flat white, with a packed brown dirt cart road with faint wheel ruts and a light dusting of snow at its edges. Earthy muted cold northern frontier, soft daylight from top-left", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 },
+   "roadTiles": { "0": 0, "1": 2, "2": 3, "4": 4, "8": 5, "10": 6, "5": 7, "6": 8, "12": 9, "3": 10, "9": 11, "14": 12, "13": 13, "11": 14, "7": 15, "15": 16 }
+  },
+  {
+   "dir": "road-autumn", "kind": "road", "season": "Autumn", "anchor": [32, 32],
+   "tool": "create_path_tiles", "id": "c6ed7cea-52b5-4b3c-aefd-881c6bcdb83e", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "isometric path tileset over autumn grass (edge rule, bit0=N top-right, bit1=E bottom-right, bit2=S bottom-left, bit3=W top-left; set bit = road crosses that edge), 64x64 with the 64x32 diamond centred",
+   "params": { "description": "dry golden-orange autumn meadow grass with scattered fallen russet leaves with a packed brown dirt cart road with faint wheel ruts and a few dry leaves. Earthy muted cold northern frontier, soft daylight from top-left", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 },
+   "roadTiles": { "0": 0, "1": 2, "2": 3, "4": 4, "8": 5, "10": 6, "5": 7, "6": 8, "12": 9, "3": 10, "9": 11, "14": 12, "13": 13, "11": 14, "7": 15, "15": 16 }
+  },
+  {
+   "dir": "road-summer", "kind": "road", "season": "Summer", "anchor": [32, 32],
+   "tool": "create_path_tiles", "id": "985d3350-26ed-4a07-85b1-5968a9dc7bc7", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "isometric path tileset (edge rule, bit0=N top-right, bit1=E bottom-right, bit2=S bottom-left, bit3=W top-left; set bit = road crosses that edge), 64x64 with the 64x32 diamond centred",
+   "params": { "description": "short muted green meadow grass with a packed brown dirt cart road with faint wheel ruts. Earthy muted cold northern frontier, soft daylight from top-left", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 },
+   "roadTiles": { "0": 0, "1": 2, "2": 3, "4": 4, "8": 5, "10": 6, "5": 7, "6": 8, "12": 9, "3": 10, "9": 11, "14": 12, "13": 13, "11": 14, "7": 15, "15": 16 }
+  }
+ ]
+}

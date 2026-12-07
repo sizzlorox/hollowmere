@@ -25,6 +25,7 @@
  * Pure: no PixiJS, no DOM.
  */
 import type { PlaceEntity } from './frame.js';
+import simData from '../../data/sim.json';
 
 export type ArtSubject =
   | { kind: 'terrain'; type: string; season: string }
@@ -116,8 +117,13 @@ export function candidateKeys(s: ArtSubject): string[] {
     case 'character':
     case 'fallow':
       return [gameIdOf(s)];
-    case 'animation':
-      return [gameIdOf(s), gameIdOf({ kind: 'character', variant: s.variant })];
+    case 'animation': {
+      // A variant's own body beats the base's action: a child that has no chop
+      // stands as a child rather than chopping as an adult.
+      const keys = [gameIdOf(s), gameIdOf({ ...s, action: 'idle' }), gameIdOf({ ...s, variant: BASE_VILLAGER })];
+      keys.push(gameIdOf({ kind: 'character', variant: s.variant }), gameIdOf({ kind: 'character', variant: BASE_VILLAGER }));
+      return [...new Set(keys)];
+    }
     case 'animal':
       return s.action === 'idle' ? [gameIdOf(s)] : [gameIdOf(s), gameIdOf({ ...s, action: 'idle' })];
   }
@@ -129,12 +135,124 @@ export function resolveGameId(has: (key: string) => boolean, s: ArtSubject): str
   return null;
 }
 
+/** Animal behaviours (src/sim/animals.ts ANIMAL_BEHAVIOURS) that move the
+ *  animal across tiles; every other behaviour stands still. */
+const MOVING_BEHAVIOURS: ReadonlySet<string> = new Set(['wander', 'flee']);
+
+/** The animation an animal plays for its sim behaviour (PlaceEntity.action):
+ *  walk while it wanders or flees, idle while it feeds, breeds or does
+ *  anything the renderer does not know yet. */
+export function animalAnimation(behaviour: string): 'walk' | 'idle' {
+  return MOVING_BEHAVIOURS.has(behaviour) ? 'walk' : 'idle';
+}
+
+/** Animations a villager plays while working; each has art for the base
+ *  villager and every working variant (assets/manifest.d/villager-work.json,
+ *  chop in villager-slice/villager-variants). */
+export const WORK_ANIMATIONS = ['chop', 'build', 'farm', 'gather', 'carry'] as const;
+export type WorkAnimation = (typeof WORK_ANIMATIONS)[number];
+export type VillagerAnimation = WorkAnimation | 'walk' | 'idle';
+
+/** Marks the plan action whose look depends on the villager's work skill. */
+export const BY_WORK_SKILL = 'by-work-skill';
+
+/**
+ * What a villager standing still looks like for every plan action id the sim
+ * emits (src/sim/settlement.ts MIND_ACTION_IDS), plus the feed's 'idle' for an
+ * empty plan. 'idle' here is a decision, not a gap: the action has no visible
+ * work (eating, sleeping, travel that has not started). Moving villagers walk
+ * (or carry) whatever the action. tests/art/villager-work.test.ts fails when
+ * the sim gains an action this map does not decide.
+ */
+export const ACTION_ANIMATION: Readonly<Record<string, VillagerAnimation | typeof BY_WORK_SKILL>> = {
+  idle: 'idle',
+  'go home': 'idle',
+  'eat stored food': 'idle',
+  'forage for food': 'gather',
+  'drink water': 'idle',
+  'warm by hearth': 'idle',
+  'find shelter': 'idle',
+  'sleep at home': 'idle',
+  'rest where you stand': 'idle',
+  'work at job': BY_WORK_SKILL,
+  'visit friends': 'idle',
+};
+
+/**
+ * The pose of 'work at job' by the skill practised (src/sim/skills-social.ts
+ * ALL_SKILLS). Crafting is bench hammering; healing is gathering herbs.
+ * Hunting and teaching have no work pose of their own yet: explicit idle.
+ */
+export const WORK_ANIMATION: Readonly<Record<string, VillagerAnimation>> = {
+  farming: 'farm',
+  woodcutting: 'chop',
+  building: 'build',
+  hunting: 'idle',
+  crafting: 'build',
+  healing: 'gather',
+  teaching: 'idle',
+};
+
+/** The animation for a villager standing at a plan action, practising `work`
+ *  at 'work at job'. Anything unknown stands idle. */
+export function actionAnimation(action: string, work?: string): VillagerAnimation {
+  const a = ACTION_ANIMATION[action];
+  if (a === undefined) return 'idle';
+  if (a === BY_WORK_SKILL) return (work !== undefined && WORK_ANIMATION[work]) || 'idle';
+  return a;
+}
+
+/** The base villager every variant derives from (assets/manifest.d/villager-slice.json). */
+export const BASE_VILLAGER = 'villager_base';
+/** Villagers younger than this are children (data/sim.json lifecycle). */
+export const CHILD_MAX_YEARS: number = simData.lifecycle.childMaxYears;
+/** Villagers this old or older are elders (data/sim.json lifecycle). */
+export const ELDER_MIN_YEARS: number = simData.lifecycle.elderMinYears;
+/** Below this health (needs.health, 0..1) a villager is drawn sick. */
+export const SICK_HEALTH = 0.35;
+
+/** Adult outfits by sex (assets/manifest.d/villager-variants.json). The
+ *  sexes never share an outfit, so clothing tells men and women apart until a
+ *  dedicated female body is generated. */
+export const VILLAGER_OUTFITS = {
+  male: [BASE_VILLAGER, 'villager_moss'],
+  female: ['villager_woad', 'villager_madder'],
+} as const satisfies Record<'male' | 'female', readonly string[]>;
+
+/** What decides a villager's look: PlaceEntity's villager fields. */
+export interface VillagerLook {
+  id: number;
+  ageYears?: number;
+  sex?: string;
+  health?: number;
+  /** Set by older feeds that only know "child or not". */
+  child?: boolean;
+}
+
+/** The art variant of a villager, most visible trait first: child (smaller),
+ *  sick (pale, slower), elder (stooped, grey), else an adult outfit of the
+ *  villager's sex, fixed per villager by id. No look data: the base villager. */
+export function villagerVariant(v: VillagerLook): string {
+  if (v.child || (v.ageYears !== undefined && v.ageYears < CHILD_MAX_YEARS)) return 'villager_child';
+  if (v.health !== undefined && v.health < SICK_HEALTH) return 'villager_sick';
+  if (v.ageYears !== undefined && v.ageYears >= ELDER_MIN_YEARS) return 'villager_elder';
+  if (v.sex !== 'male' && v.sex !== 'female') return BASE_VILLAGER;
+  const outfits = VILLAGER_OUTFITS[v.sex];
+  return outfits[outfitHash(v.id) % outfits.length];
+}
+
+/** Spreads villager ids over outfits. Not id parity: the founders alternate
+ *  sex by id, so parity would dress every man alike and every woman alike. */
+function outfitHash(id: number): number {
+  return (Math.imul(Math.floor(id), 0x9e3779b1) >>> 0) >>> 16;
+}
+
 /** The art subject of a placed entity. `animation` is the villager animation
  *  (art.ts villagerAnimation) or the animal's action. */
 export function entitySubject(e: PlaceEntity, animation: string): ArtSubject {
   switch (e.kind) {
     case 'villager':
-      return { kind: 'animation', variant: e.child ? 'villager_child' : 'villager_base', action: animation };
+      return { kind: 'animation', variant: villagerVariant(e), action: animation };
     case 'animal':
       return { kind: 'animal', species: e.species ?? 'unknown', action: animation || 'idle' };
     case 'tree':

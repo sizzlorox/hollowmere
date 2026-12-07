@@ -1,10 +1,7 @@
 import type { RendererContext, RendererSystem } from './Renderer.js';
 import { SEASONS, type DrawCommand, type PlaceEntity } from './frame.js';
 import type { RenderTree, RenderTrees, SimRenderState } from '../worker/render-state.js';
-import simData from '../../data/sim.json';
-
-/** Villagers younger than this are children and drawn smaller. */
-const CHILD_MAX_YEARS = simData.lifecycle.childMaxYears;
+import { CHILD_MAX_YEARS } from './game-id.js';
 
 export type { SimRenderState, RenderTree, RenderTrees, RenderField, RenderFire } from '../worker/render-state.js';
 
@@ -130,7 +127,12 @@ export function buildEntities(
       season,
       direction: v.direction,
       action: v.action,
+      work: v.work,
+      carrying: v.carrying,
       child: v.ageYears < CHILD_MAX_YEARS,
+      ageYears: v.ageYears,
+      sex: v.sex,
+      health: v.health,
     });
   }
   state.buildings.forEach((b, index) => {
@@ -159,7 +161,7 @@ export function buildEntities(
     });
   }
   // One ground-cover entity per field tile, keyed crop/<crop>/<stage>
-  // ('crop/fallow' when nothing grows); placeholders until crop art exists.
+  // ('crop/fallow' when nothing grows); art in assets/manifest.d/crops-fire-smoke.json.
   for (const f of state.fields) {
     for (const t of f.tiles) {
       entities.push({

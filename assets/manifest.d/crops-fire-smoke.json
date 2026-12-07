@@ -1,0 +1,249 @@
+{
+  "assets": {
+    "crop/grain/sown": {
+      "file": "assets/crops/grain_sown.png",
+      "category": "crop", "stage": "sown",
+      "anchor": [32, 32],
+      "anchorNote": "tile centre: the 64x32 field diamond spans rows 16..47, its centre at (32, 32); the field's own planted soil tile is drawn under it by the terrain",
+      "frameData": { "frameWidth": 64, "frameHeight": 48, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "pixelart_workbench",
+        "id": "95905c64-c155-4097-aa17-2815e40e90af",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "draw --recipe on a blank transparent 64x48 canvas; the PNG the pixel tools returned (assets/south/full.png), saved unchanged",
+        "params": {
+          "recipe": "one grid layer of locked-palette stamps on the furrow rows of the tile diamond (5 rows x 5): a raked dark soil ridge with pale seed specks along it (drilled grain, nothing up yet)",
+          "recipeUrl": "https://api.pixellab.ai/mcp/pixel-tools/95905c64-c155-4097-aa17-2815e40e90af/recipe.json",
+          "canvas": [64, 48],
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "crop/grain/sprouting": {
+      "file": "assets/crops/grain_sprouting.png",
+      "category": "crop", "stage": "sprouting",
+      "anchor": [32, 32],
+      "anchorNote": "tile centre (see crop/grain/sown)",
+      "frameData": { "frameWidth": 64, "frameHeight": 48, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "pixelart_workbench",
+        "id": "4b6384c7-8230-4843-b0e9-766e2e5f4df2",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "draw --recipe on a blank transparent 64x48 canvas; the PNG the pixel tools returned (assets/south/full.png), saved unchanged",
+        "params": {
+          "recipe": "one grid layer of locked-palette stamps on the furrow rows of the tile diamond (5 rows x 6): three-pixel-tall fresh green grain shoots, two or three blades each",
+          "recipeUrl": "https://api.pixellab.ai/mcp/pixel-tools/4b6384c7-8230-4843-b0e9-766e2e5f4df2/recipe.json",
+          "canvas": [64, 48],
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "crop/grain/growing": {
+      "file": "assets/crops/grain_growing.png",
+      "category": "crop", "stage": "growing",
+      "anchor": [32, 32],
+      "anchorNote": "tile centre (see crop/grain/sown)",
+      "frameData": { "frameWidth": 64, "frameHeight": 48, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "pixelart_workbench",
+        "id": "0d6a71dd-37d6-4154-ab7c-c61dd257ec5f",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "draw --recipe on a blank transparent 64x48 canvas; the PNG the pixel tools returned (assets/south/full.png), saved unchanged",
+        "params": {
+          "recipe": "one grid layer of locked-palette stamps on the furrow rows of the tile diamond (5 rows x 6): knee-high green grain tufts, 6-7 px, light blade tips over darker stems",
+          "recipeUrl": "https://api.pixellab.ai/mcp/pixel-tools/0d6a71dd-37d6-4154-ab7c-c61dd257ec5f/recipe.json",
+          "canvas": [64, 48],
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "crop/grain/ripe": {
+      "file": "assets/crops/grain_ripe.png",
+      "category": "crop", "stage": "ripe",
+      "anchor": [32, 32],
+      "anchorNote": "tile centre (see crop/grain/sown)",
+      "frameData": { "frameWidth": 64, "frameHeight": 48, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "pixelart_workbench",
+        "id": "491d446d-430f-43e4-bd2b-d1990df77b50",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "draw --recipe on a blank transparent 64x48 canvas; the PNG the pixel tools returned (assets/south/full.png), saved unchanged",
+        "params": {
+          "recipe": "one grid layer of locked-palette stamps on the furrow rows of the tile diamond (5 rows x 6): tall golden grain, 10-11 px, ochre and straw ears over brown stalks with a dark foot",
+          "recipeUrl": "https://api.pixellab.ai/mcp/pixel-tools/491d446d-430f-43e4-bd2b-d1990df77b50/recipe.json",
+          "canvas": [64, 48],
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "crop/vegetables/sown": {
+      "file": "assets/crops/vegetables_sown.png",
+      "category": "crop", "stage": "sown",
+      "anchor": [32, 32],
+      "anchorNote": "tile centre (see crop/grain/sown)",
+      "frameData": { "frameWidth": 64, "frameHeight": 48, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "pixelart_workbench",
+        "id": "5309607f-3f48-41d6-992c-37ce77566d30",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "draw --recipe on a blank transparent 64x48 canvas; the PNG the pixel tools returned (assets/south/full.png), saved unchanged",
+        "params": {
+          "recipe": "one grid layer of locked-palette stamps on the furrow rows of the tile diamond (4 rows x 5): low raised soil mounds, each with a dark dibbled planting hole (vegetables set in hills, nothing up yet)",
+          "recipeUrl": "https://api.pixellab.ai/mcp/pixel-tools/5309607f-3f48-41d6-992c-37ce77566d30/recipe.json",
+          "canvas": [64, 48],
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "crop/vegetables/sprouting": {
+      "file": "assets/crops/vegetables_sprouting.png",
+      "category": "crop", "stage": "sprouting",
+      "anchor": [32, 32],
+      "anchorNote": "tile centre (see crop/grain/sown)",
+      "frameData": { "frameWidth": 64, "frameHeight": 48, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "pixelart_workbench",
+        "id": "ddeed76f-1fe3-494f-8a19-41b09d54bc04",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "draw --recipe on a blank transparent 64x48 canvas; the PNG the pixel tools returned (assets/south/full.png), saved unchanged",
+        "params": {
+          "recipe": "one grid layer of locked-palette stamps on the furrow rows of the tile diamond (4 rows x 5): two-leaf seedlings with a short stem, set wider apart than grain",
+          "recipeUrl": "https://api.pixellab.ai/mcp/pixel-tools/ddeed76f-1fe3-494f-8a19-41b09d54bc04/recipe.json",
+          "canvas": [64, 48],
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "crop/vegetables/growing": {
+      "file": "assets/crops/vegetables_growing.png",
+      "category": "crop", "stage": "growing",
+      "anchor": [32, 32],
+      "anchorNote": "tile centre (see crop/grain/sown)",
+      "frameData": { "frameWidth": 64, "frameHeight": 48, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "pixelart_workbench",
+        "id": "15755c8a-d50e-4566-9c40-9fa3d2d3a38d",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "draw --recipe on a blank transparent 64x48 canvas; the PNG the pixel tools returned (assets/south/full.png), saved unchanged",
+        "params": {
+          "recipe": "one grid layer of locked-palette stamps on the furrow rows of the tile diamond (4 rows x 5): round leafy rosettes, light leaf edges over a dark heart",
+          "recipeUrl": "https://api.pixellab.ai/mcp/pixel-tools/15755c8a-d50e-4566-9c40-9fa3d2d3a38d/recipe.json",
+          "canvas": [64, 48],
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "crop/vegetables/ripe": {
+      "file": "assets/crops/vegetables_ripe.png",
+      "category": "crop", "stage": "ripe",
+      "anchor": [32, 32],
+      "anchorNote": "tile centre (see crop/grain/sown)",
+      "frameData": { "frameWidth": 64, "frameHeight": 48, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "pixelart_workbench",
+        "id": "641a3f58-2f92-481a-8a91-701023acc8e4",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "draw --recipe on a blank transparent 64x48 canvas; the PNG the pixel tools returned (assets/south/full.png), saved unchanged",
+        "params": {
+          "recipe": "one grid layer of locked-palette stamps on the furrow rows of the tile diamond (4 rows x 4), outlined: pale cabbage heads in their outer leaves, beets showing red shoulders, carrots showing orange shoulders under feathery tops",
+          "recipeUrl": "https://api.pixellab.ai/mcp/pixel-tools/641a3f58-2f92-481a-8a91-701023acc8e4/recipe.json",
+          "canvas": [64, 48],
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "crop/fallow": {
+      "file": "assets/crops/fallow.png",
+      "category": "crop", "stage": "fallow",
+      "anchor": [32, 32],
+      "anchorNote": "tile centre (see crop/grain/sown); drawn over the field's tilled soil tile",
+      "stageNote": "the sim has no separate harvested-stubble or frost-damaged state (src/sim/economy.ts growFields: a harvest resets growth to 0, so the field draws as sown again; a frost kill or worn-out soil clears the crop to fallow), so fallow carries the old stubble and weeds",
+      "frameData": { "frameWidth": 64, "frameHeight": 48, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "pixelart_workbench",
+        "id": "8be5dcca-aba2-4b4c-b751-e2586ae83e96",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "draw --recipe on a blank transparent 64x48 canvas; the PNG the pixel tools returned (assets/south/full.png), saved unchanged",
+        "params": {
+          "recipe": "one grid layer of locked-palette stamps scattered patchily over the tile diamond: grey-brown cut stubble pairs left from the last harvest and small green weed tufts",
+          "recipeUrl": "https://api.pixellab.ai/mcp/pixel-tools/8be5dcca-aba2-4b4c-b751-e2586ae83e96/recipe.json",
+          "canvas": [64, 48],
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "effect/fire": {
+      "file": "assets/effects/fire.png",
+      "category": "effect",
+      "anchor": [19, 34],
+      "anchorNote": "the effect's origin as exported (hollowmere-tile-fire.json pivot 0.5, 0.872): the flames' hot bed, placed on the burning tile's centre",
+      "frameData": {
+        "frameWidth": 38, "frameHeight": 39, "frameCount": 8, "directions": 1, "seasons": 1,
+        "animations": { "burn": { "framesPerDirection": 8, "fps": 12, "loop": true } }
+      },
+      "pixellab": {
+        "tool": "vfx_workbench",
+        "id": "12fec6fc-bb92-4861-899a-f5b53dcb3ccb",
+        "effectId": "12fec6fc-bb92-4861-899a-f5b53dcb3ccb",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "vfx_workbench export (image 8cc42949-3c34-4bf5-b762-1579458676f7, a 3x3 sheet); pixelart_workbench edit d7d7e7cc-166a-43d8-9df3-24f58e71328d mapped its one off-palette outline colour #1b0404 to #1e1a17 (778 px); pixelart_workbench join a3a87bcb-0df5-4960-9106-ba0c6b29e3e1 laid the 8 frames out as one row; saved unchanged",
+        "params": {
+          "part": "campfire",
+          "around": "canvas",
+          "colour": ["#1e1a17", "#7d2f26", "#a3562a", "#b8862f", "#d4c4a8", "#ece2cc"],
+          "light": false,
+          "fps": 12,
+          "loop": true,
+          "name": "Hollowmere tile fire"
+        }
+      }
+    },
+    "effect/smoke": {
+      "file": "assets/effects/smoke_puff.png",
+      "category": "effect",
+      "anchor": [11, 11],
+      "anchorNote": "the effect's origin as exported (puff centre): placed on each live chimney puff",
+      "frameData": {
+        "frameWidth": 23, "frameHeight": 23, "frameCount": 8, "directions": 1, "seasons": 1,
+        "animations": { "puff": { "framesPerDirection": 8, "fps": 10, "loop": false } }
+      },
+      "pixellab": {
+        "tool": "vfx_workbench",
+        "id": "c1acb9b8-8713-4ff4-bd03-935499fe2a17",
+        "effectId": "c1acb9b8-8713-4ff4-bd03-935499fe2a17",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "vfx_workbench export (image 3f9b0407-8fa8-42be-ba55-07a07954c5e6); pixelart_workbench join d1a0344a-3048-4b4f-998c-52c88c77e9e4 laid the 8 frames out as one row; edit 1ad1b6ae-ea40-4397-ba1b-d462feeffe34 mapped its one off-palette outline colour #120f19 to the soft stone grey #5a6066 (240 px); saved unchanged. The renderer picks the frame from each puff's age (src/renderer/systems/effects.ts smokeSprites)",
+        "params": {
+          "part": "smoke_puff",
+          "around": "canvas",
+          "colour": ["#5a6066", "#7e8486", "#a4a8a6", "#d4c4a8", "#e6eae6"],
+          "patch": [{ "op": "scale", "factor": 0.45 }, { "op": "retime", "frames": 8 }],
+          "fit_canvas": true,
+          "fps": 10,
+          "loop": false,
+          "name": "Hollowmere chimney smoke puff"
+        }
+      }
+    }
+  }
+}

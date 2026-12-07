@@ -52,6 +52,31 @@ describe('buildEntities: the drawn world is the sim world', () => {
     expect(tree.stage).toBe('mature');
   });
 
+  it('a villager carries the age, sex and health that pick its art variant', () => {
+    const s = state({
+      villagers: [
+        { ...VILLAGER, id: 1, x: 1, y: 1, prevX: 1, prevY: 1, ageYears: 5, health: 1 },
+        { ...VILLAGER, id: 2, x: 2, y: 2, prevX: 2, prevY: 2, ageYears: 71, health: 1 },
+        { ...VILLAGER, id: 3, x: 3, y: 3, prevX: 3, prevY: 3, ageYears: 30, health: 0.1 },
+      ],
+    });
+    const ids = buildEntities(s, 'Summer').map((e) => entityGameId(e, 'walk'));
+    expect(ids).toEqual(['animation/villager_child/walk', 'animation/villager_elder/walk', 'animation/villager_sick/walk']);
+  });
+
+  it('the worker streams each villager health (needs.health) to the renderer', () => {
+    init(42);
+    const s = streamRenderState();
+    expect(s.villagers.length).toBeGreaterThan(0);
+    for (const v of s.villagers) {
+      expect(v.health).toBeGreaterThanOrEqual(0);
+      expect(v.health).toBeLessThanOrEqual(1);
+    }
+    const e = buildEntities(s, 'Summer').find((x) => x.kind === 'villager')!;
+    expect(e.health).toBe(s.villagers.find((v) => v.id === e.id)!.health);
+    expect(e.sex).toMatch(/^(male|female)$/);
+  });
+
   it('places nothing at a hard-coded tile: no entity at (0..3, 0) unless the sim put one there', () => {
     init(42);
     const s = streamRenderState();
@@ -88,7 +113,7 @@ describe('buildEntities: the drawn world is the sim world', () => {
     expect(new Set(keys).size).toBe(5);
   });
 
-  it('draws one field entity per field tile, keyed crop/<crop>/<stage>, placeholder until crop art exists', () => {
+  it('draws one field entity per field tile, keyed crop/<crop>/<stage>, with a field/ placeholder for when art is missing', () => {
     const s = state({
       fields: [
         { index: 0, crop: 'grain', growth: 0.8, stage: 'ripe', fallow: false, tiles: [{ x: 10, y: 11 }, { x: 11, y: 11 }] },
@@ -99,10 +124,10 @@ describe('buildEntities: the drawn world is the sim world', () => {
     const fields = buildEntities(s, 'Summer').filter((e) => e.kind === 'field');
     expect(fields.map((e) => [e.tx, e.ty])).toEqual([[10, 11], [11, 11], [20, 21]]);
     expect(fields.map((e) => entityGameId(e))).toEqual(['crop/grain/ripe', 'crop/grain/ripe', 'crop/fallow']);
-    // No crop art yet: each stage has its own placeholder frame.
+    // Without art each stage has its own placeholder frame, named apart from the art key.
     const names = new Set(placeholderSpecs().map((p) => p.name));
     for (const e of fields) expect(names.has(placeholderFrameName(e)), placeholderFrameName(e)).toBe(true);
-    expect(placeholderFrameName(fields[0])).toBe('crop/grain/ripe');
+    expect(placeholderFrameName(fields[0])).toBe('field/grain/ripe');
     const stages = ['sown', 'sprouting', 'growing', 'ripe'].map((stage) =>
       placeholderFrameName({ ...fields[0], stage }));
     expect(new Set(stages).size).toBe(4);

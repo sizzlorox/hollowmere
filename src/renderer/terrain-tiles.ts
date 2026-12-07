@@ -1,0 +1,273 @@
+/**
+ * Terrain autotile picker: which manifest tile a floor tile draws.
+ *
+ * Ground (assets/manifest.d/terrain-transitions.json, PixelLab connectable
+ * tilesets) follows PixelLab's corner rule: every tile CORNER shows one
+ * ground, and a tile whose corners differ draws the transition tile with that
+ * corner mask, NW<<3 | NE<<2 | SW<<1 | SE (set bit = the pair's first ground).
+ * A corner shows the highest-ranked ground of the (up to) four tiles sharing
+ * it (GROUND_RANK), so water always gets a shore and a lone dirt or field tile
+ * is drawn whole.
+ *
+ * Keys (game-id.ts convention, extended here):
+ *
+ *   terrain/<ground>/<season>                  solid tile
+ *   terrain-edge/<first>-<second>/<season>/<m>  corner transition, mask m
+ *   terrain-cliff/<season>/<m>                  terrace edge, set bit = high corner
+ *   terrain-road/<season>/<m>                   road piece, edge bits N1 E2 S4 W8
+ *
+ * When a pair has no tileset in this season, the lower-ranked mergeable ground
+ * folds into its MERGE_INTO target (dirt beside water becomes a grassy bank;
+ * snow where the season has no snow tile becomes that season's grass, which
+ * in winter already is snow). A transition is never borrowed from another
+ * season; a solid tile, cliff or road may fall back to Summer.
+ *
+ * Elevation is drawn in terraces of LEVEL_STEP (terrainLevels): neighbouring
+ * tiles differ by at most one level, and a tile with some corners lower than
+ * itself draws the terrace tile for that mask (set bit = high corner). The
+ * PixelLab terrace set paints both levels and the bank between them inside
+ * one flat diamond, so nothing is lifted on screen. A mask the set lacks
+ * (PixelLab returned no mask-3 tile) is drawn as plain ground.
+ *
+ * Pure: no PixiJS, no DOM.
+ */
+import type { World } from '../sim/worldgen.js';
+import type { PlaceEntity } from './frame.js';
+
+export type Ground = 'grass' | 'dirt' | 'water' | 'snow' | 'tilled' | 'planted';
+
+/** Which ground wins a shared corner: higher wins. */
+export const GROUND_RANK: Readonly<Record<Ground, number>> = {
+  grass: 0,
+  dirt: 1,
+  tilled: 2,
+  planted: 3,
+  snow: 4,
+  water: 5,
+};
+
+/** Where a ground folds when its transition is missing (water and grass never fold). */
+export const MERGE_INTO: Readonly<Partial<Record<Ground, Ground>>> = {
+  planted: 'tilled',
+  tilled: 'grass',
+  dirt: 'grass',
+  snow: 'grass',
+};
+
+/** Elevation (0..1) per terrace level. */
+export const LEVEL_STEP = 0.125;
+
+/** Road edge bits N1 E2 S4 W8 as tile offsets. PixelLab's isometric path set
+ *  names its diamond edges by compass with north at the top-right edge, which
+ *  is the -ty neighbour on our grid (see the manifest's road entries). */
+export const ROAD_NEIGHBOURS: ReadonlyArray<readonly [number, number]> = [
+  [0, -1], // N: top-right edge
+  [1, 0], // E: bottom-right edge
+  [0, 1], // S: bottom-left edge
+  [-1, 0], // W: top-left edge
+];
+
+/** Snow cover (climate units) at which snow reaches elevation 0. */
+const SNOW_FULL = 2;
+
+const FALLBACK_SEASON = 'Summer';
+
+export interface GroundGrid {
+  readonly width: number;
+  readonly height: number;
+  /** Ground of a tile, null outside the map. */
+  ground(tx: number, ty: number): Ground | null;
+  /** Terrace level of a tile (terrainLevels). */
+  level(tx: number, ty: number): number;
+  road(tx: number, ty: number): boolean;
+}
+
+/** Every pick is drawn on the flat 2:1 grid: a PixelLab terrace tile draws
+ *  both levels and the bank between them inside its own diamond. */
+export interface TerrainPick {
+  key: string;
+  kind: 'full' | 'edge' | 'cliff' | 'road';
+}
+
+type Corners = [Ground, Ground, Ground, Ground]; // NW, NE, SW, SE
+
+/** Elevation at or above which snow lies, for the climate's snow cover. */
+export function snowLine(snowCover: number): number {
+  return snowCover <= 0 ? Infinity : 1 - snowCover / SNOW_FULL;
+}
+
+/** Terrace level per tile: elevation / LEVEL_STEP, then cut down so no two
+ *  neighbours (diagonals included) differ by more than one level. */
+export function terrainLevels(elevation: ArrayLike<number>, width: number, height: number): Int8Array {
+  const lv = new Int8Array(width * height);
+  for (let i = 0; i < lv.length; i++) lv[i] = Math.max(0, Math.floor(elevation[i] / LEVEL_STEP));
+  // Lowering only: repeat forward and backward sweeps until stable (two
+  // passes settle any map whose relief is a few levels).
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let k = 0; k < lv.length; k++) {
+        const i = pass === 0 ? k : lv.length - 1 - k;
+        const x = i % width;
+        const y = (i - x) / width;
+        let cap: number = lv[i];
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx;
+            const ny = y + dy;
+            if ((dx === 0 && dy === 0) || nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+            cap = Math.min(cap, lv[ny * width + nx] + 1);
+          }
+        }
+        if (cap < lv[i]) {
+          lv[i] = cap;
+          changed = true;
+        }
+      }
+    }
+  }
+  return lv;
+}
+
+/** Ground shown at vertex (vx, vy), the top (NW) corner of tile (vx, vy). */
+export function vertexGround(g: GroundGrid, vx: number, vy: number): Ground {
+  let best: Ground | null = null;
+  for (const [tx, ty] of [[vx - 1, vy - 1], [vx, vy - 1], [vx - 1, vy], [vx, vy]]) {
+    const ground = g.ground(tx, ty);
+    if (ground && (best === null || GROUND_RANK[ground] > GROUND_RANK[best])) best = ground;
+  }
+  return best ?? 'grass';
+}
+
+/** Corner mask with a set bit wherever `first` is: NW<<3 | NE<<2 | SW<<1 | SE. */
+export function cornerMask(corners: readonly Ground[], first: Ground): number {
+  return corners.reduce((m, c, i) => (c === first ? m | (8 >> i) : m), 0);
+}
+
+/** Lowest corner level of the vertex (vx, vy). */
+function vertexLevel(g: GroundGrid, vx: number, vy: number): number {
+  let low = Infinity;
+  for (const [tx, ty] of [[vx - 1, vy - 1], [vx, vy - 1], [vx - 1, vy], [vx, vy]]) {
+    if (g.ground(tx, ty) !== null) low = Math.min(low, g.level(tx, ty));
+  }
+  return low;
+}
+
+function seasonal(has: (key: string) => boolean, season: string, make: (s: string) => string): string | null {
+  for (const s of season === FALLBACK_SEASON ? [season] : [season, FALLBACK_SEASON]) {
+    if (has(make(s))) return make(s);
+  }
+  return null;
+}
+
+/** Solid tile of a ground, folding it while the season has no tile for it. */
+function solid(has: (key: string) => boolean, ground: Ground, season: string): string | null {
+  for (let g: Ground | undefined = ground; g; g = MERGE_INTO[g]) {
+    const key = seasonal(has, season, (s) => `terrain/${g}/${s}`);
+    if (key) return key;
+  }
+  return null;
+}
+
+function groundPick(has: (key: string) => boolean, own: Ground, start: Corners, season: string): TerrainPick | null {
+  const corners = [...start] as Corners;
+  for (;;) {
+    const kinds = [...new Set(corners)];
+    if (kinds.length === 1) {
+      const key = solid(has, kinds[0], season);
+      return key ? { key, kind: 'full' } : null;
+    }
+    if (kinds.length === 2) {
+      const [a, b] = kinds;
+      for (const [first, second] of [[a, b], [b, a]]) {
+        const key = `terrain-edge/${first}-${second}/${season}/${cornerMask(corners, first)}`;
+        if (has(key)) return { key, kind: 'edge' };
+      }
+    }
+    // Fold the lowest-ranked ground that can fold, then try again.
+    const foldable = kinds.filter((k) => MERGE_INTO[k]).sort((x, y) => GROUND_RANK[x] - GROUND_RANK[y]);
+    if (foldable.length === 0) {
+      const key = solid(has, own, season);
+      return key ? { key, kind: 'full' } : null;
+    }
+    const from = foldable[0];
+    const to = MERGE_INTO[from]!;
+    for (let i = 0; i < 4; i++) if (corners[i] === from) corners[i] = to;
+  }
+}
+
+/** The tile to draw at (tx, ty), or null to draw the placeholder. */
+export function pickTerrain(g: GroundGrid, tx: number, ty: number, season: string, has: (key: string) => boolean): TerrainPick | null {
+  const own = g.ground(tx, ty);
+  if (own === null) return null;
+  const level = g.level(tx, ty);
+
+  // Terraces: a tile with some corners lower than itself is a terrace edge.
+  // (All corners lower is a one-tile knoll: drawn as plain ground.)
+  const vertices: [number, number][] = [[tx, ty], [tx + 1, ty], [tx, ty + 1], [tx + 1, ty + 1]];
+  const high = vertices.map(([vx, vy]) => vertexLevel(g, vx, vy) >= level);
+  const cliffMask = high.reduce((m, h, i) => (h ? m | (8 >> i) : m), 0);
+  if (cliffMask !== 0 && cliffMask !== 15) {
+    const key = seasonal(has, season, (s) => `terrain-cliff/${s}/${cliffMask}`);
+    if (key) return { key, kind: 'cliff' };
+  }
+
+  if (g.road(tx, ty)) {
+    const mask = ROAD_NEIGHBOURS.reduce((m, [dx, dy], i) => (g.road(tx + dx, ty + dy) ? m | (1 << i) : m), 0);
+    const key = seasonal(has, season, (s) => `terrain-road/${s}/${mask}`);
+    if (key) return { key, kind: 'road' };
+  }
+
+  const corners = vertices.map(([vx, vy]) => vertexGround(g, vx, vy)) as Corners;
+  return groundPick(has, own, corners, season);
+}
+
+/** Terrace levels per world, computed once (worlds are immutable terrain). */
+const LEVELS = new WeakMap<World, Int8Array>();
+
+function worldLevels(world: World): Int8Array {
+  let lv = LEVELS.get(world);
+  if (!lv) {
+    const elev = new Float64Array(world.width * world.height);
+    for (let y = 0; y < world.height; y++) {
+      for (let x = 0; x < world.width; x++) elev[y * world.width + x] = world.getTile(x, y)?.elevation ?? 0;
+    }
+    lv = terrainLevels(elev, world.width, world.height);
+    LEVELS.set(world, lv);
+  }
+  return lv;
+}
+
+export interface WorldGroundOptions {
+  season: string;
+  /** Climate snow cover (render state); snow lies above snowLine(snowCover). */
+  snowCover: number;
+  /** Field tiles: fallow fields are tilled soil, sown ones planted. */
+  entities: ReadonlyArray<PlaceEntity>;
+  /** Road tiles as "x,y". */
+  roads: ReadonlySet<string>;
+}
+
+/** The ground grid the renderer draws for a world, its fields, roads and snow. */
+export function worldGroundGrid(world: World, opts: WorldGroundOptions): GroundGrid {
+  const lv = worldLevels(world);
+  const fields = new Map<string, Ground>();
+  for (const e of opts.entities) {
+    if (e.kind === 'field') fields.set(`${e.tx},${e.ty}`, !e.crop || e.stage === 'fallow' ? 'tilled' : 'planted');
+  }
+  const line = opts.season === 'Summer' ? Infinity : snowLine(opts.snowCover);
+  return {
+    width: world.width,
+    height: world.height,
+    ground(tx, ty) {
+      const tile = world.getTile(tx, ty);
+      if (!tile) return null;
+      if (tile.terrain === 'water') return 'water';
+      if (tile.elevation >= line) return 'snow';
+      return fields.get(`${tx},${ty}`) ?? tile.terrain;
+    },
+    level: (tx, ty) => (tx < 0 || ty < 0 || tx >= world.width || ty >= world.height ? 0 : lv[ty * world.width + tx]),
+    road: (tx, ty) => opts.roads.has(`${tx},${ty}`),
+  };
+}

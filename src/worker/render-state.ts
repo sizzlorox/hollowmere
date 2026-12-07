@@ -11,12 +11,20 @@ export interface RenderVillager {
   name: string;
   sex: string;
   ageYears: number;
+  /** needs.health, 0..1: low health draws the sick variant. Optional so test
+   *  fakes and older saved states without it still type-check. */
+  health?: number;
   dead: boolean;
   x: number;
   y: number;
   prevX: number;
   prevY: number;
   action: string;
+  /** The skill practised at 'work at job' (game-id WORK_ANIMATION picks the
+   *  pose). Optional so older saved states and test fakes still type-check. */
+  work?: string;
+  /** True while carrying a haul load: drawn with the carry walk. */
+  carrying?: boolean;
   /** 0..7, 0 = screen south, clockwise. */
   direction: number;
 }
@@ -147,6 +155,9 @@ export interface SimRenderState {
   fires: RenderFire[];
   /** Every economy field, in economy order. */
   fields: RenderField[];
+  /** Road tiles laid by the council, as "x,y", sorted. Optional so older
+   *  saved states and test fakes without roads still type-check. */
+  roads?: string[];
   /** Today's wind in world tiles (each component -1..1; 0,0 = calm): smoke
    *  drifts along it. */
   wind: { dx: number; dy: number };
@@ -237,12 +248,15 @@ function build(trees: RenderTrees): SimRenderState {
       name: v.name,
       sex: v.sex,
       ageYears: v.ageYears,
+      health: v.health,
       dead: v.dead,
       x,
       y,
       prevX,
       prevY,
       action: v.currentPlan.length > 0 ? v.currentPlan[0] : 'idle',
+      work: v.workSkill,
+      carrying: v.carrying,
       direction: directionOf(x - prevX, y - prevY, last?.direction ?? 0),
     };
   });
@@ -294,6 +308,7 @@ function build(trees: RenderTrees): SimRenderState {
     fires,
     wind: settlement.getWind(),
     fields,
+    roads: [...settlement.getRoadTiles()].sort(),
   };
 }
 
