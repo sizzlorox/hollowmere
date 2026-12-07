@@ -21,6 +21,7 @@ import {
   actionAnimation,
   animalAnimation,
   entitySubject,
+  gameIdOf,
   resolveGameId,
   type ArtSubject,
   type VillagerAnimation,
@@ -186,6 +187,26 @@ export interface SpriteArt {
 /** Offsets each entity's animation clock so a crowd does not move in step. */
 const PHASE_MS_PER_ID = 137;
 
+/** Resolved manifest key per subject key, per manifest. Manifest entries never
+ *  change, and building the fallback chain for every entity every frame was
+ *  a visible share of the frame. */
+const RESOLVED = new WeakMap<ArtLookup, Map<string, string | null>>();
+
+function resolveCached(art: ArtLookup, subject: ArtSubject): string | null {
+  let byKey = RESOLVED.get(art);
+  if (!byKey) {
+    byKey = new Map();
+    RESOLVED.set(art, byKey);
+  }
+  const key = gameIdOf(subject);
+  let gameId = byKey.get(key);
+  if (gameId === undefined) {
+    gameId = resolveGameId((k) => art.entry(k) !== null, subject);
+    byKey.set(key, gameId);
+  }
+  return gameId;
+}
+
 function spriteArt(
   art: ArtLookup,
   subject: ArtSubject,
@@ -194,7 +215,7 @@ function spriteArt(
   elapsedMs: number,
   footprint?: { w: number; h: number },
 ): SpriteArt | null {
-  const gameId = resolveGameId((k) => art.entry(k) !== null, subject);
+  const gameId = resolveCached(art, subject);
   if (gameId === null) return null;
   const entry = art.entry(gameId)!;
   const row = directionRow(entry.frameData, direction);

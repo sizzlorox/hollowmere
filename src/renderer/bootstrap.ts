@@ -10,6 +10,7 @@ import { EffectsSystem } from './systems/effects.js';
 import { ClickToInspectSystem } from './inspect.js';
 import { FollowSystem } from './follow.js';
 import { OverlayLayerSystem } from './systems/overlays.js';
+import { FpsSystem } from './systems/fps.js';
 import { OVERLAY_IDS } from '../ui/types.js';
 import { createSimClient } from './sim-client.js';
 import { parseUrlParams, targetTick, type UrlParams } from './url-params.js';
@@ -109,11 +110,18 @@ export async function bootstrap(): Promise<void> {
     (params.panel !== 'statistics' || !!sim.bindings.statsHistory?.());
   exposeOnWindow({ urlParams: params, status });
 
+  // ?bench=N (dev builds only): an N-villager world and the fps counter, for
+  // the M8 performance target (docs/devlog/23-performance.md).
+  const bench = import.meta.env?.DEV ? params.bench : null;
+  if (params.bench !== null && bench === null) console.warn('url param bench is ignored outside dev builds');
+  if (bench !== null) renderer.registerSystem(new FpsSystem(`bench ${bench}`));
+
   // A requested date (?day=/?hour=) opens paused on that date so a screenshot
   // shows it; otherwise the world runs at 1×.
   const startSpeed = targetTick(params) === null ? 1 : 0;
   const sim = createSimClient(renderer, feed, {
     seed: params.seed,
+    settlers: bench,
     fastForwardToTick: targetTick(params),
     startSpeed,
     onReady: () => {

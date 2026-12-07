@@ -354,6 +354,133 @@ export function streamRenderState(): SimRenderState {
   return out;
 }
 
+/** Villagers or animals as a diff against the receiver's copy: the entries
+ *  that differ from what was last sent, plus the full id order when the set
+ *  or order of ids changed (absent: same ids, same order). */
+export interface ListDelta<T> {
+  ids?: number[];
+  changed: T[];
+}
+
+type StreamBase = Omit<SimRenderState, 'villagers' | 'animals'>;
+
+/** One render-stream message on the wire: every list in full (the first
+ *  message of a world), or villagers and animals as diffs. */
+export type StreamPacket =
+  | SimRenderState
+  | (StreamBase & { villagerDelta: ListDelta<RenderVillager>; animalDelta: ListDelta<RenderAnimal> });
+
+/** Shallow equality of two flat records (render entries hold primitives). */
+function sameEntry(a: object, b: object): boolean {
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  for (const k of ka) {
+    if (!Object.is((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])) return false;
+  }
+  return true;
+}
+
+/** Sender side of one entity list's diff. */
+class ListEncoder<T extends { id: number }> {
+  private last = new Map<number, T>();
+  private order: number[] = [];
+
+  reset(list: readonly T[]): void {
+    this.last = new Map(list.map((e) => [e.id, e]));
+    this.order = list.map((e) => e.id);
+  }
+
+  encode(list: readonly T[]): ListDelta<T> {
+    const changed: T[] = [];
+    for (const e of list) {
+      const before = this.last.get(e.id);
+      if (!before || !sameEntry(before, e)) changed.push(e);
+    }
+    const ids = list.map((e) => e.id);
+    const sameOrder = ids.length === this.order.length && ids.every((id, i) => id === this.order[i]);
+    this.reset(list);
+    return sameOrder ? { changed } : { ids, changed };
+  }
+}
+
+/** Receiver side of one entity list's diff. */
+class ListDecoder<T extends { id: number }> {
+  private byId = new Map<number, T>();
+  private order: number[] = [];
+
+  reset(list: readonly T[]): T[] {
+    this.byId = new Map(list.map((e) => [e.id, e]));
+    this.order = list.map((e) => e.id);
+    return [...list];
+  }
+
+  apply(delta: ListDelta<T>): T[] {
+    for (const e of delta.changed) this.byId.set(e.id, e);
+    if (delta.ids) {
+      this.order = delta.ids;
+      const keep = new Set(delta.ids);
+      for (const id of [...this.byId.keys()]) if (!keep.has(id)) this.byId.delete(id);
+    }
+    return this.order.map((id) => {
+      const e = this.byId.get(id);
+      if (!e) throw new Error(`render stream: no entry for id ${id}`);
+      return e;
+    });
+  }
+}
+
+/**
+ * Worker side of the render stream's wire format. The worker posts a state
+ * up to 60 times a second; with 500 villagers and hundreds of animals the
+ * full lists were ~170 KB per message to structured-clone, though most
+ * entries are unchanged from the previous message. `encode(state, true)`
+ * sends everything and makes it the baseline (a new world, load,
+ * fast-forward); `encode(state, false)` sends villagers and animals as diffs.
+ * Packets must reach the StreamDecoder in order.
+ */
+export class StreamEncoder {
+  private readonly villagers = new ListEncoder<RenderVillager>();
+  private readonly animals = new ListEncoder<RenderAnimal>();
+  private primed = false;
+
+  encode(state: SimRenderState, full: boolean): StreamPacket {
+    if (full || !this.primed) {
+      this.villagers.reset(state.villagers);
+      this.animals.reset(state.animals);
+      this.primed = true;
+      return state;
+    }
+    const { villagers, animals, ...rest } = state;
+    return { ...rest, villagerDelta: this.villagers.encode(villagers), animalDelta: this.animals.encode(animals) };
+  }
+}
+
+/** Client side of the render stream: turns packets back into full states. */
+export class StreamDecoder {
+  private readonly villagers = new ListDecoder<RenderVillager>();
+  private readonly animals = new ListDecoder<RenderAnimal>();
+  private primed = false;
+
+  decode(packet: StreamPacket): SimRenderState {
+    if ('villagers' in packet) {
+      this.primed = true;
+      return { ...packet, villagers: this.villagers.reset(packet.villagers), animals: this.animals.reset(packet.animals) };
+    }
+    if (!this.primed) throw new Error('render stream: a diff arrived before any full state');
+    const { villagerDelta, animalDelta, ...rest } = packet;
+    return { ...rest, villagers: this.villagers.apply(villagerDelta), animals: this.animals.apply(animalDelta) };
+  }
+}
+
+/** The render stream encoder of this worker (router.ts posts through it). */
+const streamEncoder = new StreamEncoder();
+
+/** The next render-stream message as a wire packet: `full` for the first
+ *  message of a world (init, load, fast-forward), diffs otherwise. */
+export function streamPacket(full: boolean): StreamPacket {
+  return streamEncoder.encode(streamRenderState(), full);
+}
+
 /** The world tile `(x, y)` of a villager, or null when the villager has no
  *  known position (not yet initialised, dead, or off-map). Used by the
  *  Observer UI to follow the camera on a selected villager. */

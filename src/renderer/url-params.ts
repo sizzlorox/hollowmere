@@ -8,6 +8,7 @@ import type { RegionId } from '../ui/observer.js';
 // are on. `npm run screenshot` drives the game through these.
 //
 //   ?seed=42&day=200&hour=12&select=villager:3&panel=statistics&debug=fertility,disease
+//   ?bench=500   (dev builds) a 500-villager world with the fps counter
 //
 // An invalid value never breaks the page: it is reported in `errors` and the
 // default is used instead.
@@ -29,6 +30,9 @@ export interface UrlParams {
   readonly panel: RegionId | null;
   /** Debug overlays to switch on. */
   readonly debug: readonly OverlayId[];
+  /** Performance bench (dev builds only): found the world with this many
+   *  villagers and show the fps counter. null: a normal world. */
+  readonly bench: number | null;
 }
 
 export interface ParsedUrlParams {
@@ -41,6 +45,8 @@ const PANELS: readonly RegionId[] = ['inspector', 'chronicle', 'overlays', 'cont
 const ID_KINDS = ['villager', 'animal', 'building'] as const;
 const TILE_KINDS = ['tile', 'tree'] as const;
 const HOURS_PER_DAY = 24;
+/** Largest bench world: 10x the M8 target, so a typo cannot hang the page. */
+export const MAX_BENCH_VILLAGERS = 5000;
 
 /** A non-negative decimal integer that a double holds exactly, or null. */
 function nonNegativeInt(raw: string): number | null {
@@ -111,6 +117,15 @@ export function parseUrlParams(search: string): ParsedUrlParams {
       PANELS.join(', '),
     ),
     debug: read('debug', parseDebug, [], `"all" or a comma list of ${OVERLAY_IDS.join(', ')}`),
+    bench: read(
+      'bench',
+      (raw) => {
+        const n = nonNegativeInt(raw);
+        return n !== null && n >= 1 && n <= MAX_BENCH_VILLAGERS ? n : null;
+      },
+      null,
+      `a villager count 1..${MAX_BENCH_VILLAGERS}`,
+    ),
   };
   return { params, errors };
 }

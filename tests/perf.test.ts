@@ -1,0 +1,42 @@
+import { describe, it, expect } from 'vitest';
+import { init, tick, villagers } from '../src/worker/index.js';
+import { TICKS_PER_YEAR } from '../src/sim/config.js';
+
+/**
+ * M8 acceptance (BRIEF milestone 9): one game-year headless in under 10 s.
+ *
+ * Measures the CPU time (user + system, this process only) of `init` plus one
+ * year of ticks for seed 42, the same work `npm run sim -- --seed 42 --years 1`
+ * does. CPU time rather than wall time, because the merge gate runs test files
+ * side by side on shared cores: wall time there measures the neighbours, CPU
+ * time measures this simulation.
+ *
+ * Margin: on the dev machine (docs/devlog/23-performance.md) a year costs
+ * about 5 s, so the 10 s budget leaves 2x for a slower CI core. Before the
+ * M8 optimisations it cost 17.8 s and this test failed.
+ */
+const BUDGET_MS = 10_000;
+
+function cpuMs(): number {
+  const { user, system } = process.cpuUsage();
+  return (user + system) / 1000;
+}
+
+describe('M8 performance: one headless game-year', () => {
+  it(`simulates seed 42 for a full year in under ${BUDGET_MS / 1000} s of CPU`, () => {
+    const startCpu = cpuMs();
+    const startWall = performance.now();
+    init(42);
+    let last = 0;
+    for (let t = 0; t < TICKS_PER_YEAR; t++) last = tick();
+    const cpu = cpuMs() - startCpu;
+    const wall = performance.now() - startWall;
+    console.log(`perf: 1 game-year (${TICKS_PER_YEAR} ticks) cpu ${(cpu / 1000).toFixed(2)} s, wall ${(wall / 1000).toFixed(2)} s`);
+
+    // The year really ran: the clock reached the year boundary and the town lived.
+    expect(last).toBe(TICKS_PER_YEAR);
+    expect(villagers().filter((v) => !v.dead).length).toBeGreaterThan(0);
+
+    expect(cpu).toBeLessThan(BUDGET_MS);
+  });
+});

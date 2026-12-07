@@ -36,6 +36,7 @@ import {
   type FrameOptions,
   type PlaceEntity,
 } from './frame.js';
+import { FrameCache } from './frame-cache.js';
 import { ArtLoadSystem } from './systems/art-load.js';
 import { FrameRenderSystem } from './systems/frame-render.js';
 import { InputSystem } from './systems/input.js';
@@ -118,6 +119,8 @@ export class Renderer implements RendererFeed {
   private tickerCb: ((ticker: PIXI.Ticker) => void) | null = null;
   private readonly canvas: HTMLCanvasElement;
   private readonly frameRender: FrameRenderSystem;
+  /** Floor chunks kept across frames (culling.ts). */
+  private readonly frameCache = new FrameCache();
 
   constructor(container: HTMLElement, seed: number = WORLD_SEED) {
     const world = generateWorld(seed);
@@ -279,6 +282,7 @@ export class Renderer implements RendererFeed {
       renderTime: this.renderTime,
       snowCover: ctx.ground?.snowCover,
       roads: ctx.ground?.roads,
+      cache: this.frameCache,
     };
     const { commands } = computeVisibleFrame(options);
 

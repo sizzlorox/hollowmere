@@ -555,16 +555,18 @@ export class Council {
   ): { x: number; y: number } | null {
     const purpose = this.projectPurpose(projectId);
     let best: { x: number; y: number; score: number } | null = null;
+    const siteContext = { ...context, purpose };
+    const roads = roadPoints(context.roads);
     for (const tile of context.candidates) {
-      const scored = this.scoreSite(tile, { ...context, purpose });
-      if (scored.score <= 0) continue;
+      const score = siteScore(tile, siteContext, roads, null);
+      if (score <= 0) continue;
       if (
         !best ||
-        scored.score > best.score ||
-        (scored.score === best.score &&
+        score > best.score ||
+        (score === best.score &&
           (tile.x < best.x || (tile.x === best.x && tile.y < best.y)))
       ) {
-        best = { x: tile.x, y: tile.y, score: scored.score };
+        best = { x: tile.x, y: tile.y, score };
       }
     }
     return best ? { x: best.x, y: best.y } : null;
@@ -714,76 +716,93 @@ export class Council {
   /** Score a candidate building site. 0 = unusable, 1 = ideal. */
   scoreSite(tile: Tile, context: SiteContext): SiteScore {
     const reasons: string[] = [];
-    let score = 1.0;
-
-    // Water is never buildable.
-    if (tile.terrain === 'water' || tile.river || tile.lake) {
-      score = 0;
-      reasons.push('tile is water — not buildable');
-      return { score, reasons };
-    }
-
-    // Distance to homes: closer is better (up to a cap).
-    const homeDist = context.homes.length
-      ? nearest({ x: tile.x, y: tile.y }, context.homes)
-      : 5;
-    const homeScore = Math.max(0, 1 - homeDist / 20);
-    score *= 0.5 + 0.5 * homeScore;
-    reasons.push(`${homeDist} tile(s) to the nearest home (scored ${homeScore.toFixed(2)})`);
-
-    // Distance to storage.
-    const storageDist = context.storage.length
-      ? nearest({ x: tile.x, y: tile.y }, context.storage)
-      : 5;
-    const storageScore = Math.max(0, 1 - storageDist / 15);
-    score *= 0.7 + 0.3 * storageScore;
-    reasons.push(`${storageDist} tile(s) to the nearest storage (scored ${storageScore.toFixed(2)})`);
-
-    // Fertility matters most for fields.
-    if (context.purpose === 'field') {
-      const fert = tile.fertility;
-      score *= 0.4 + 0.6 * fert;
-      reasons.push(`fertile soil: fertility ${fert.toFixed(2)}`);
-    } else {
-      reasons.push(`fertility ${tile.fertility.toFixed(2)} (minor for ${context.purpose})`);
-    }
-
-    // Fire spacing: penalise sites right next to existing buildings.
-    const buildingDist = context.buildings.length
-      ? nearest({ x: tile.x, y: tile.y }, context.buildings)
-      : 10;
-    if (buildingDist < 3) {
-      score *= 0.6;
-      reasons.push(`only ${buildingDist} tile(s) from the nearest building — tight fire spacing`);
-    } else {
-      reasons.push(`${buildingDist} tile(s) from the nearest building — acceptable fire spacing`);
-    }
-
-    // Road access: roads nearby speed hauling.
-    const onRoad = context.roads.has(`${tile.x},${tile.y}`);
-    const nearRoad = [...context.roads].some((key) => {
-      const [rx, ry] = key.split(',').map(Number);
-      return Math.abs(rx - tile.x) + Math.abs(ry - tile.y) <= 2;
-    });
-    if (onRoad) {
-      score *= 1.1;
-      reasons.push('tile is on a road — good hauling access');
-    } else if (nearRoad) {
-      reasons.push('within 2 tiles of a road');
-    } else {
-      score *= 0.9;
-      reasons.push('no road access — hauling will be slow');
-    }
-
-    // Elevation: avoid extreme slopes.
-    if (tile.elevation > 0.8) {
-      score *= 0.7;
-      reasons.push(`steep elevation ${tile.elevation.toFixed(2)} — costly to build`);
-    } else {
-      reasons.push(`elevation ${tile.elevation.toFixed(2)}`);
-    }
-
-    score = Math.min(1, Math.max(0, score));
+    const score = siteScore(tile, context, roadPoints(context.roads), reasons);
     return { score, reasons };
   }
+}
+
+/** The "x,y" road keys as points, parsed once per site search. */
+function roadPoints(roads: ReadonlySet<string>): ReadonlyArray<{ x: number; y: number }> {
+  return [...roads].map((key) => {
+    const [x, y] = key.split(',').map(Number);
+    return { x, y };
+  });
+}
+
+/**
+ * The site score behind `scoreSite`. `reasons` is null when only the number
+ * is wanted (site search scores every candidate tile): `reasons?.push(...)`
+ * then skips building the reason strings, the bulk of the cost.
+ */
+function siteScore(
+  tile: Tile,
+  context: SiteContext,
+  roads: ReadonlyArray<{ x: number; y: number }>,
+  reasons: string[] | null,
+): number {
+  let score = 1.0;
+
+  // Water is never buildable.
+  if (tile.terrain === 'water' || tile.river || tile.lake) {
+    reasons?.push('tile is water — not buildable');
+    return 0;
+  }
+
+  // Distance to homes: closer is better (up to a cap).
+  const homeDist = context.homes.length
+    ? nearest({ x: tile.x, y: tile.y }, context.homes)
+    : 5;
+  const homeScore = Math.max(0, 1 - homeDist / 20);
+  score *= 0.5 + 0.5 * homeScore;
+  reasons?.push(`${homeDist} tile(s) to the nearest home (scored ${homeScore.toFixed(2)})`);
+
+  // Distance to storage.
+  const storageDist = context.storage.length
+    ? nearest({ x: tile.x, y: tile.y }, context.storage)
+    : 5;
+  const storageScore = Math.max(0, 1 - storageDist / 15);
+  score *= 0.7 + 0.3 * storageScore;
+  reasons?.push(`${storageDist} tile(s) to the nearest storage (scored ${storageScore.toFixed(2)})`);
+
+  // Fertility matters most for fields.
+  if (context.purpose === 'field') {
+    const fert = tile.fertility;
+    score *= 0.4 + 0.6 * fert;
+    reasons?.push(`fertile soil: fertility ${fert.toFixed(2)}`);
+  } else {
+    reasons?.push(`fertility ${tile.fertility.toFixed(2)} (minor for ${context.purpose})`);
+  }
+
+  // Fire spacing: penalise sites right next to existing buildings.
+  const buildingDist = context.buildings.length
+    ? nearest({ x: tile.x, y: tile.y }, context.buildings)
+    : 10;
+  if (buildingDist < 3) {
+    score *= 0.6;
+    reasons?.push(`only ${buildingDist} tile(s) from the nearest building — tight fire spacing`);
+  } else {
+    reasons?.push(`${buildingDist} tile(s) from the nearest building — acceptable fire spacing`);
+  }
+
+  // Road access: roads nearby speed hauling.
+  const onRoad = context.roads.has(`${tile.x},${tile.y}`);
+  if (onRoad) {
+    score *= 1.1;
+    reasons?.push('tile is on a road — good hauling access');
+  } else if (roads.some((r) => Math.abs(r.x - tile.x) + Math.abs(r.y - tile.y) <= 2)) {
+    reasons?.push('within 2 tiles of a road');
+  } else {
+    score *= 0.9;
+    reasons?.push('no road access — hauling will be slow');
+  }
+
+  // Elevation: avoid extreme slopes.
+  if (tile.elevation > 0.8) {
+    score *= 0.7;
+    reasons?.push(`steep elevation ${tile.elevation.toFixed(2)} — costly to build`);
+  } else {
+    reasons?.push(`elevation ${tile.elevation.toFixed(2)}`);
+  }
+
+  return Math.min(1, Math.max(0, score));
 }
