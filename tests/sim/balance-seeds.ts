@@ -6,7 +6,9 @@
  */
 
 /**
- * Loses a villager in year one and none in year two. Re-measured after the M0-M3
- * merge changed the sim: seed 1 went to 1,2 deaths; seed 7 is the lowest with 1,0.
+ * Loses a villager in year one, so a tally wiped at the year boundary shows.
+ * Re-measured when the settlers' mixed herd (M5, docs/devlog/22-acceptance-m4-m6.md)
+ * changed the sim: seeds 0-17 over two years, only 1 (1,2), 8 (1,1) and 14 (1,2) lose
+ * anyone in year one; seed 7 went to 0,0. Seed 8 is the lowest not already in FIVE_SEEDS.
  */
-export const DEATH_IN_FIRST_YEAR_SEED = 7;
+export const DEATH_IN_FIRST_YEAR_SEED = 8;
