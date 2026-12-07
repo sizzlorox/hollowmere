@@ -4,7 +4,18 @@ Same method as [21-acceptance-m0-m3.md](21-acceptance-m0-m3.md): each BRIEF crit
 the command that measures it, and the numbers it printed. Every judgement lives in
 `src/sim/balance-report.ts`, and every tuning number lives in `data/sim.json`. No event is scripted.
 
-RESULTS_TABLE
+## Results
+
+| Criterion | Verdict | Evidence |
+| --- | --- | --- |
+| M4: plausible age pyramid, life expectancy, 3+ generations by year 40 | **PASS** (1 seed) | `out/final-1x40.txt`: 4 living generations, life expectancy 35.4 y, 401 people at year 40 |
+| M5: every BRIEF chain within 30 years, no resource stuck at zero or unbounded | **FAIL** | 11 of 13 chains run. leather→hide and hide+cloth→clothing never run; leather and hide sit at zero the whole time. Cause and the queued fix are in "Still failing" below |
+| M6: all 10 disasters across 50 seeds × 50 years | **not evidenced at full size** | 1 seed × 40 years: 8 of 10 types occurred (fire 13, disease 2278, cold 8, storm 308, wolf 9, blight 90, livestock 11, accident 10). Famine and flood did not occur |
+| M6: some towns collapse, some recover | **not evidenced** | 0 collapsed and 0 recovered. One seed cannot show both |
+| M2/M3 regression | **no regression** | M2 and M3 PASS on the same run, with 0 year-one deaths (2 before the builder fix) |
+
+See "The runs" at the end for the commands, and for why the full 50 × 50 run was
+not done in this step.
 
 ## What `npm run balance` now reports
 
@@ -151,4 +162,26 @@ it. The real fix is a fodder source: hay from the pasture, or a cull sized to th
 fodder in store. That is a new economy feature, not a tuning number, so it is
 queued (`wololo queue`, finding cd364e27).
 
-RUN_SECTION
+## The runs
+
+All runs used one job on one shared core.
+
+- `npm run balance -- --seeds 1 --years 10` before and after the builder fix:
+  `out/probe-1x10-herd.txt`, then `out/probe-1x10-builders.txt` (464 s).
+- `npm run balance -- --seeds 1 --years 40 --jobs 1`: `out/final-1x40.txt`
+  (4208 s, 70 minutes). Population by year: 20, 24, 35, 41, 51 … 66 at year 10, a
+  dip to 54 in year 16 (disease and infant deaths), then growth to 401 by year 40.
+  Deaths: infant 64, disease 117, fire 2, accident 1, nothing else.
+
+**What this does not show.** At 70 minutes for each 40-year seed, the brief's
+50 seeds × 50 years comes to about 90 CPU-hours. That does not fit in a builder
+step on one core. Until the M8 performance step makes a headless year take under
+10 s, these remain open:
+
+- famine and flood occurring naturally somewhere in the 50 × 50 census;
+- at least one town collapsing and one recovering;
+- M4's 90% pass rate across many seeds. One seed passing is evidence that the
+  rules work, not that the rate is met.
+
+Re-run with `npm run balance -- --seeds 50 --years 50` once M8 lands. The report
+already prints every number these criteria need.
