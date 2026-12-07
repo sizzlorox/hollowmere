@@ -100,6 +100,18 @@ describe('economy: the founding herd feeds the tailor and the dairy', () => {
     expect(ran).toContain('chain: wool→cloth');
     expect(ran).toContain('chain: milk→cheese');
   });
+
+  it('the pasture lays up hay in summer, so the herd outlives a winter with no grain in store', () => {
+    // Grain was the only fodder, and the settlers' grain spoils away by month 6, so
+    // winter starvation left one animal of each species: no pair could breed, no cull
+    // ever ran, and leather never had a source (M5, devlog 22).
+    const econ = founded(13);
+    run(econ, TICKS_PER_YEAR, 20);
+    expect(econ.getStock('grain')).toBe(0);
+    const animals = new Map(econ.getState().pastures[0].animals as Iterable<[string, number]>);
+    expect(animals.get('sheep') ?? 0).toBeGreaterThanOrEqual(2);
+    expect(animals.get('cattle') ?? 0).toBeGreaterThanOrEqual(2);
+  });
 });
 
 describe('economy: traders bring more than chickens', () => {

@@ -155,6 +155,7 @@
     {"id":"log","weightKg":2.0,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"plank","weightKg":1.5,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"charcoal","weightKg":0.5,"category":"fuel","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"hay","weightKg":1.0,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.003,0.003,0.003,0.001],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"grain","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.02,0.05,0.03,0.01],"coldStorageMultiplier":1,"calories":300,"edible":true},
     {"id":"flour","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.03,0.08,0.04,0.015],"coldStorageMultiplier":0.5,"calories":280,"edible":true},
     {"id":"bread","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.10,0.25,0.15,0.05],"coldStorageMultiplier":0.4,"calories":250,"edible":true},
@@ -328,7 +329,8 @@
     "cullAbovePerSpecies": 6,
     "startingHerd": {"chicken": 6, "sheep": 2, "cattle": 2},
     "diseaseChancePerYear": 0.06,
-    "maxAnimalsPerPasture": 20
+    "maxAnimalsPerPasture": 20,
+    "hayPerPasturePerSummer": 80
   },
   "trader": {
     "arrivalChancePerMonth": {"Spring":0.1,"Summer":0.15,"Autumn":0.2,"Winter":0.05},

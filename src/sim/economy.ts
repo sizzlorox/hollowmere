@@ -613,6 +613,7 @@ export class EconomySystem {
           .map(([s, c]) => c + ' ' + s)
           .join(', ');
         this.exercise('pasture→products', `pasture with ${summary}`);
+        if (season === 1) this.makeHay(events);
         if (season === 2) this.cullHerd(pasture, events);
       }
 
@@ -624,7 +625,9 @@ export class EconomySystem {
           const species = livestockData.species.find((s) => s.id === speciesId);
           if (species) fodderNeed += count * species.fodderPerWinter;
         }
-        const fodderTaken = this.take('grain', fodderNeed); // grain doubles as winter fodder
+        // Hay first; grain doubles as winter fodder when the hay runs out.
+        const hayTaken = this.take('hay', fodderNeed);
+        const fodderTaken = hayTaken + this.take('grain', fodderNeed - hayTaken);
         if (fodderTaken < fodderNeed) {
           const shortfallRatio = 1 - fodderTaken / Math.max(fodderNeed, 1);
           for (const [speciesId, count] of [...pasture.animals]) {
@@ -638,6 +641,18 @@ export class EconomySystem {
         }
       }
     }
+  }
+
+  /** Summer mowing: each pasture tops the hay store up to
+   *  `livestock.hayPerPasturePerSummer` kg, so the store stays bounded. Called once
+   *  per pasture, so each call adds at most one pasture's share. */
+  private makeHay(events: string[]): void {
+    const perPasture = livestockData.hayPerPasturePerSummer;
+    const target = perPasture * this.pastures.length;
+    const mown = Math.min(perPasture, target - this.getStock('hay'));
+    if (mown <= 0) return;
+    this.add('hay', mown);
+    events.push(`economy: ${mown.toFixed(0)} kg of hay mown`);
   }
 
   /** Daily yield of every pasture animal (`yieldPerAnimalPerDay` in data/sim.json).

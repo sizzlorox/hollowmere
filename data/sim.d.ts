@@ -241,6 +241,9 @@ export interface SimLivestock {
   startingHerd: Record<string, number>;
   diseaseChancePerYear: number;
   maxAnimalsPerPasture: number;
+  /** Each summer every pasture is mown and the hay store topped up to this many kg
+   *  per pasture. Winter fodder comes out of hay first, then grain. */
+  hayPerPasturePerSummer: number;
 }
 
 export interface SimTrader {
