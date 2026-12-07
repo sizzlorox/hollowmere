@@ -1,0 +1,325 @@
+{
+  "assets": {
+    "tree/pine/seedling/Summer": {
+      "file": "assets/trees/pine_seedling_summer.png",
+      "category": "tree", "stage": "seedling", "season": "Summer",
+      "anchor": [15, 27],
+      "anchorNote": "stem base: bottom opaque row, centre of the stem 2 rows above it",
+      "frameData": { "frameWidth": 32, "frameHeight": 32, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_map_object",
+        "id": "271d379a-525d-4b2d-9bc6-dca11184d284",
+        "chargedGenerations": 1,
+        "createdAt": "2026-12-07",
+        "speciesNote": "pine: the sim has no tree species (src/sim/ecology-trees.ts tracks stage only); the renderer draws every tree as DEFAULT_TREE_SPECIES",
+        "assembly": "basic-mode PNG, then put on the locked palette by PixelLab reduce_colors (paletteLock); no local edits",
+        "paletteLock": { "tool": "reduce_colors", "jobId": "5ca131f2-4f0c-472e-8ab3-b003fb08f1e7", "chargedGenerations": 0.1, "palette_image": "assets/style/palette.json as a 32x1 strip", "dithering": "none" },
+        "params": {
+          "description": "one tiny northern Scots pine seedling in summer: a thin reddish-brown stem with a few small tufts of fresh dark green needles, base of the stem visible at the bottom centre, standing alone, no ground, no grass, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 32, "height": 32, "view": "high top-down", "outline": "single color outline", "shading": "medium shading", "detail": "medium detail"
+        }
+      }
+    },
+    "tree/pine/sapling/Summer": {
+      "file": "assets/trees/pine_sapling_summer.png",
+      "category": "tree", "stage": "sapling", "season": "Summer",
+      "anchor": [16, 45],
+      "anchorNote": "trunk base: bottom opaque row, centre of the trunk 2 rows above it",
+      "frameData": { "frameWidth": 32, "frameHeight": 48, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_map_object",
+        "id": "7348422f-309b-49a5-a870-117d317167a4",
+        "chargedGenerations": 1,
+        "createdAt": "2026-12-07",
+        "assembly": "basic-mode PNG, then put on the locked palette by PixelLab reduce_colors (paletteLock); no local edits",
+        "paletteLock": { "tool": "reduce_colors", "jobId": "7651a220-6dbd-43bf-a4f8-90e8dc8a57c5", "chargedGenerations": 0.1, "palette_image": "assets/style/palette.json as a 32x1 strip", "dithering": "none" },
+        "params": {
+          "description": "one small young northern Scots pine sapling in summer: a slender reddish-brown trunk, a narrow cone of dark green needle tiers about knee to shoulder height, trunk base visible at the bottom centre, standing alone, no ground, no grass, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 32, "height": 48, "view": "high top-down", "outline": "single color outline", "shading": "medium shading", "detail": "medium detail"
+        }
+      }
+    },
+    "tree/pine/young/Summer": {
+      "file": "assets/trees/pine_young_summer.png",
+      "category": "tree", "stage": "young", "season": "Summer",
+      "anchor": [24, 60],
+      "anchorNote": "trunk base: bottom opaque row, centre of the trunk 2 rows above it",
+      "frameData": { "frameWidth": 48, "frameHeight": 64, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_map_object",
+        "id": "204be1b8-3c5b-4ba4-b744-0fc7e7d5a881",
+        "chargedGenerations": 1,
+        "createdAt": "2026-12-07",
+        "assembly": "basic-mode PNG, then put on the locked palette by PixelLab reduce_colors (paletteLock); no local edits",
+        "paletteLock": { "tool": "reduce_colors", "jobId": "862f3e9d-6d59-46e0-a258-781d8411c622", "chargedGenerations": 0.1, "palette_image": "assets/style/palette.json as a 32x1 strip", "dithering": "none" },
+        "params": {
+          "description": "one young northern Scots pine tree in summer: straight thin reddish-brown trunk, a dense dark green needle crown in layered tiers tapering to a point, smaller and slimmer than a full grown tree, trunk base visible at the bottom centre, standing alone, no ground, no grass, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 48, "height": 64, "view": "high top-down", "outline": "single color outline", "shading": "medium shading", "detail": "medium detail"
+        }
+      }
+    },
+    "tree/pine/old/Summer": {
+      "file": "assets/trees/pine_old_summer.png",
+      "category": "tree", "stage": "old", "season": "Summer",
+      "anchor": [32, 91],
+      "anchorNote": "trunk base: bottom opaque row (a small root flare), centre of it",
+      "frameData": { "frameWidth": 64, "frameHeight": 96, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_map_object",
+        "id": "3e71efb7-7c7b-4f38-83a6-6f0919e0edc5",
+        "chargedGenerations": 1,
+        "createdAt": "2026-12-07",
+        "assembly": "basic-mode PNG, then put on the locked palette by PixelLab reduce_colors (paletteLock); no local edits",
+        "paletteLock": { "tool": "reduce_colors", "jobId": "e10b9fd4-c9c5-4a4f-bacb-0d24e9ed5d15", "chargedGenerations": 0.1, "palette_image": "assets/style/palette.json as a 32x1 strip", "dithering": "none" },
+        "params": {
+          "description": "one old tall northern Scots pine tree in summer: thick straight reddish-brown flaky trunk, a broad flat-topped irregular dark green needle crown with a few gaps and one bare dead branch, trunk base visible at the bottom centre, standing alone, no ground, no grass, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 96, "view": "high top-down", "outline": "single color outline", "shading": "medium shading", "detail": "medium detail"
+        }
+      }
+    },
+    "tree/pine/ancient/Summer": {
+      "file": "assets/trees/pine_ancient_summer.png",
+      "category": "tree", "stage": "ancient", "season": "Summer",
+      "anchor": [49, 122],
+      "anchorNote": "trunk base: bottom opaque row, centre of the trunk between the roots 2 rows above it",
+      "frameData": { "frameWidth": 96, "frameHeight": 128, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_map_object",
+        "id": "8be6e7b9-c9d5-44e0-9a1d-d11e9aeeeab3",
+        "chargedGenerations": 1,
+        "createdAt": "2026-12-07",
+        "assembly": "basic-mode PNG, then put on the locked palette by PixelLab reduce_colors (paletteLock); no local edits",
+        "paletteLock": { "tool": "reduce_colors", "jobId": "24c59a82-4647-4846-a0dc-4222c076eb9e", "chargedGenerations": 0.1, "palette_image": "assets/style/palette.json as a 32x1 strip", "dithering": "none" },
+        "params": {
+          "description": "one huge ancient northern Scots pine tree in summer: very thick straight reddish-orange flaky pine bark trunk with a few exposed roots at the base, bare lower trunk, high up a broad flat-topped crown made of several separate dark green pine needle clumps on long crooked horizontal branches, conifer needles not leaves, trunk base visible at the bottom centre, standing alone, no ground, no grass, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 96, "height": 128, "view": "high top-down", "outline": "single color outline", "shading": "medium shading", "detail": "medium detail"
+        },
+        "notes": "first attempt 220fd02f-a8dd-4409-8e13-42fe92a522bb drew a broad leafy oak-like crown, not a pine; discarded, its 1 generation is counted"
+      }
+    },
+
+    "tree/pine/seedling/Spring": {
+      "file": "assets/trees/pine_seedling_spring.png",
+      "category": "tree", "stage": "seedling", "season": "Spring",
+      "anchor": [15, 27],
+      "frameData": { "frameWidth": 32, "frameHeight": 32, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "89655447-1fe7-45a5-83eb-d4336599ae3d", "sourceId": "271d379a-525d-4b2d-9bc6-dca11184d284",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same pine seedling in spring: bright fresh light green new shoots at the tip of every needle tuft, lighter yellow-green colour overall, same size, same shape, same position, transparent background, no ground", "state_name": "Spring", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+    "tree/pine/sapling/Spring": {
+      "file": "assets/trees/pine_sapling_spring.png",
+      "category": "tree", "stage": "sapling", "season": "Spring",
+      "anchor": [16, 45],
+      "frameData": { "frameWidth": 32, "frameHeight": 48, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "df19e593-1839-40a9-a6b7-c297a0e436cb", "sourceId": "7348422f-309b-49a5-a870-117d317167a4",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same pine sapling in spring: bright fresh light yellow-green new growth candles at the tip of every branch, the crown a lighter fresher green, same size, same shape, same position, transparent background, no ground", "state_name": "Spring", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+    "tree/pine/young/Spring": {
+      "file": "assets/trees/pine_young_spring.png",
+      "category": "tree", "stage": "young", "season": "Spring",
+      "anchor": [24, 60],
+      "frameData": { "frameWidth": 48, "frameHeight": 64, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "c55aa254-f309-4bbb-80b2-2878a5f234d6", "sourceId": "204be1b8-3c5b-4ba4-b744-0fc7e7d5a881",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same young pine tree in spring: bright fresh light yellow-green new growth candles at the tip of every branch, the crown a lighter fresher green, same size, same shape, same position, transparent background, no ground", "state_name": "Spring", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+    "tree/pine/mature/Spring": {
+      "file": "assets/trees/pine_mature_spring.png",
+      "category": "tree", "stage": "mature", "season": "Spring",
+      "anchor": [32, 80],
+      "frameData": { "frameWidth": 64, "frameHeight": 96, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "61b7215a-459d-474d-9b79-7b38e660978a", "sourceId": "f2095ccb-d7dd-4591-9eea-d9f309d085dd",
+        "sourceNote": "state of the vertical slice's tree/pine/mature/Summer (world-slice.json)",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same mature pine tree in spring: bright fresh light yellow-green new growth candles at the tip of every branch, the crown a lighter fresher green, same size, same shape, same position, transparent background, no ground", "state_name": "Spring", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+    "tree/pine/old/Spring": {
+      "file": "assets/trees/pine_old_spring.png",
+      "category": "tree", "stage": "old", "season": "Spring",
+      "anchor": [32, 91],
+      "frameData": { "frameWidth": 64, "frameHeight": 96, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "355bf6c2-a126-4c3b-9570-7f94f77cf866", "sourceId": "3e71efb7-7c7b-4f38-83a6-6f0919e0edc5",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same old pine tree in spring: bright fresh light yellow-green new growth candles at the tip of every branch and needle clump, the crown a lighter fresher green, same size, same shape, same position, transparent background, no ground", "state_name": "Spring", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+    "tree/pine/ancient/Spring": {
+      "file": "assets/trees/pine_ancient_spring.png",
+      "category": "tree", "stage": "ancient", "season": "Spring",
+      "anchor": [49, 122],
+      "frameData": { "frameWidth": 96, "frameHeight": 128, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "d0268d1a-b854-495b-a0d6-73cfa86f6c3f", "sourceId": "8be6e7b9-c9d5-44e0-9a1d-d11e9aeeeab3",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same ancient pine tree in spring: bright fresh light yellow-green new growth candles at the tip of every needle clump, the crown a lighter fresher green, same size, same shape, same position, transparent background, no ground", "state_name": "Spring", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+
+    "tree/pine/seedling/Autumn": {
+      "file": "assets/trees/pine_seedling_autumn.png",
+      "category": "tree", "stage": "seedling", "season": "Autumn",
+      "anchor": [15, 27],
+      "frameData": { "frameWidth": 32, "frameHeight": 32, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "d8ab4963-42ff-4164-9398-280c210bef01", "sourceId": "271d379a-525d-4b2d-9bc6-dca11184d284",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "seasonNote": "pine is evergreen: autumn is the shedding of its older inner needles, which yellow before they drop, not a full colour change",
+        "params": { "edit_description": "same pine seedling in autumn: many of its needles turned yellow-ochre and rusty orange-brown, only a little dull green left, same size, same shape, same position, transparent background, no ground", "state_name": "Autumn", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+    "tree/pine/sapling/Autumn": {
+      "file": "assets/trees/pine_sapling_autumn.png",
+      "category": "tree", "stage": "sapling", "season": "Autumn",
+      "anchor": [16, 45],
+      "frameData": { "frameWidth": 32, "frameHeight": 48, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "3688436c-d972-4a85-adff-0247f139ab70", "sourceId": "7348422f-309b-49a5-a870-117d317167a4",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same pine sapling in autumn: the inner and lower needles turned yellow-ochre and rusty orange-brown, the outer needles a duller darker green, same size, same shape, same position, transparent background, no ground", "state_name": "Autumn", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+    "tree/pine/young/Autumn": {
+      "file": "assets/trees/pine_young_autumn.png",
+      "category": "tree", "stage": "young", "season": "Autumn",
+      "anchor": [24, 60],
+      "frameData": { "frameWidth": 48, "frameHeight": 64, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "ce44b269-3b6f-4b8d-9d7e-8eae9210b3a5", "sourceId": "204be1b8-3c5b-4ba4-b744-0fc7e7d5a881",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same young pine tree in autumn: the inner and lower needles turned yellow-ochre and rusty orange-brown, the outer needles a duller darker green, same size, same shape, same position, transparent background, no ground", "state_name": "Autumn", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+    "tree/pine/mature/Autumn": {
+      "file": "assets/trees/pine_mature_autumn.png",
+      "category": "tree", "stage": "mature", "season": "Autumn",
+      "anchor": [32, 80],
+      "frameData": { "frameWidth": 64, "frameHeight": 96, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "2d81b4e2-5279-478c-ae81-b354e00bd7e2", "sourceId": "f2095ccb-d7dd-4591-9eea-d9f309d085dd",
+        "sourceNote": "state of the vertical slice's tree/pine/mature/Summer (world-slice.json)",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same mature pine tree in autumn: the inner and lower needles turned yellow-ochre and rusty orange-brown, the outer needles a duller darker green, same size, same shape, same position, transparent background, no ground", "state_name": "Autumn", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+    "tree/pine/old/Autumn": {
+      "file": "assets/trees/pine_old_autumn.png",
+      "category": "tree", "stage": "old", "season": "Autumn",
+      "anchor": [32, 91],
+      "frameData": { "frameWidth": 64, "frameHeight": 96, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "b5daea3e-2459-4a22-a30d-339633a3ee42", "sourceId": "3e71efb7-7c7b-4f38-83a6-6f0919e0edc5",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same old pine tree in autumn: the inner needles of every clump turned yellow-ochre and rusty orange-brown, the outer needles a duller darker green, same size, same shape, same position, transparent background, no ground", "state_name": "Autumn", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+    "tree/pine/ancient/Autumn": {
+      "file": "assets/trees/pine_ancient_autumn.png",
+      "category": "tree", "stage": "ancient", "season": "Autumn",
+      "anchor": [49, 122],
+      "frameData": { "frameWidth": 96, "frameHeight": 128, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "058563d5-c27e-42e3-8f07-39baa19a7548", "sourceId": "8be6e7b9-c9d5-44e0-9a1d-d11e9aeeeab3",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same ancient pine tree in autumn: the inner needles of every clump turned yellow-ochre and rusty orange-brown, the outer needles a duller darker green, same size, same shape, same position, transparent background, no ground", "state_name": "Autumn", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+
+    "tree/pine/seedling/Winter": {
+      "file": "assets/trees/pine_seedling_winter.png",
+      "category": "tree", "stage": "seedling", "season": "Winter",
+      "anchor": [15, 27],
+      "frameData": { "frameWidth": 32, "frameHeight": 32, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "a43fc304-6275-4efb-8436-32830369d3c6", "sourceId": "271d379a-525d-4b2d-9bc6-dca11184d284",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same pine seedling buried in deep winter snow: thick white snow covering the top of every needle tuft so the little plant is mostly white with dark green showing underneath, same size, same shape, same position, transparent background, no ground", "state_name": "Winter", "seed": 2207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] },
+        "notes": "first attempt b670f9b2-a6bb-42c2-bf99-94f18aca59cc (seed 1207, 'small caps of white snow') came back with almost no snow; replaced, its 10 generations are counted"
+      }
+    },
+    "tree/pine/sapling/Winter": {
+      "file": "assets/trees/pine_sapling_winter.png",
+      "category": "tree", "stage": "sapling", "season": "Winter",
+      "anchor": [16, 45],
+      "frameData": { "frameWidth": 32, "frameHeight": 48, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "67286487-ccda-4861-b1e4-f172445a9d1a", "sourceId": "7348422f-309b-49a5-a870-117d317167a4",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same pine sapling in deep winter: heavy white snow laden on top of every needle tier, needles a darker cold green showing beneath the snow, same size, same shape, same position, transparent background, no ground", "state_name": "Winter", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+    "tree/pine/young/Winter": {
+      "file": "assets/trees/pine_young_winter.png",
+      "category": "tree", "stage": "young", "season": "Winter",
+      "anchor": [24, 60],
+      "frameData": { "frameWidth": 48, "frameHeight": 64, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "85d0c884-483a-496e-b7e6-1c05b7e786b5", "sourceId": "204be1b8-3c5b-4ba4-b744-0fc7e7d5a881",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same young pine tree in deep winter: heavy white snow laden on top of every needle tier, needles a darker cold green showing beneath the snow, same size, same shape, same position, transparent background, no ground", "state_name": "Winter", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+    "tree/pine/mature/Winter": {
+      "file": "assets/trees/pine_mature_winter.png",
+      "category": "tree", "stage": "mature", "season": "Winter",
+      "anchor": [32, 80],
+      "frameData": { "frameWidth": 64, "frameHeight": 96, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "7075dcb9-53df-4076-ba90-8d53c7a42317", "sourceId": "f2095ccb-d7dd-4591-9eea-d9f309d085dd",
+        "sourceNote": "state of the vertical slice's tree/pine/mature/Summer (world-slice.json)",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same mature pine tree in deep winter: heavy white snow laden on top of every needle tier, needles a darker cold green showing beneath the snow, same size, same shape, same position, transparent background, no ground", "state_name": "Winter", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+    "tree/pine/old/Winter": {
+      "file": "assets/trees/pine_old_winter.png",
+      "category": "tree", "stage": "old", "season": "Winter",
+      "anchor": [32, 91],
+      "frameData": { "frameWidth": 64, "frameHeight": 96, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "b32b3145-7c22-4c3f-aac7-063cf2628596", "sourceId": "3e71efb7-7c7b-4f38-83a6-6f0919e0edc5",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same old pine tree in deep winter: heavy white snow laden on top of every needle clump and branch, needles a darker cold green showing beneath the snow, same size, same shape, same position, transparent background, no ground", "state_name": "Winter", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    },
+    "tree/pine/ancient/Winter": {
+      "file": "assets/trees/pine_ancient_winter.png",
+      "category": "tree", "stage": "ancient", "season": "Winter",
+      "anchor": [49, 122],
+      "frameData": { "frameWidth": 96, "frameHeight": 128, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_object_state", "id": "3b85c159-63fd-405e-86d8-72e14dfa92dc", "sourceId": "8be6e7b9-c9d5-44e0-9a1d-d11e9aeeeab3",
+        "chargedGenerations": 10, "createdAt": "2026-12-07", "assembly": "the one-direction PNG saved unchanged",
+        "params": { "edit_description": "same ancient pine tree in deep winter: heavy white snow laden on top of every needle clump and long branch, needles a darker cold green showing beneath the snow, same size, same shape, same position, transparent background, no ground", "state_name": "Winter", "seed": 1207, "palette_name": "Hollowmere Frontier",
+          "palette": ["#1e1a17","#2e2722","#453a31","#5e4f42","#7a6857","#988470","#b5a28a","#d4c4a8","#ece2cc","#1f2a1e","#2f3f2a","#445a37","#5c7444","#7a8f55","#9aa86c","#4a2f22","#6b4430","#8a5c3c","#a97b52","#c79f6e","#3a3f44","#5a6066","#7e8486","#a4a8a6","#2c3d4c","#4a6273","#7590a0","#a9bfc8","#7d2f26","#a3562a","#b8862f","#e6eae6"] }
+      }
+    }
+  }
+}
