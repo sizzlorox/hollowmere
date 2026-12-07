@@ -8,6 +8,7 @@ import { lineChart, barChart, stackedChart, pyramidChart } from '../src/ui/chart
 import { ObserverUI } from '../src/ui/observer.js';
 import { Camera } from '../src/renderer/camera.js';
 import * as worker from '../src/worker/index.js';
+import { ww } from '../src/worker/state.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../src/sim/config.js';
 
 // ---- helpers ---------------------------------------------------------------
@@ -119,9 +120,42 @@ describe('statistics from a live worker run', () => {
       climateSnapshot: () => worker.climateSnapshot(),
       ecologyState: () => worker.ecologyState(),
       statsHistory: () => worker.statsHistory(),
+      animals: () => worker.animals(),
     } as unknown as SimBindings;
     charts = gatherAll(sim);
   }, 60_000);
+
+  it('mood follows how well the living villagers\' needs are met, not a flat 50%', () => {
+    // No mood events have happened, so each villager's mood is the mean of
+    // their seven felt needs; read them straight from the settlement state.
+    const { needs } = ww.settlement!.getState();
+    const living = worker
+      .villagers()
+      .map((v, i) => ({ dead: v.dead, n: needs[i] }))
+      .filter((v) => !v.dead);
+    expect(living.length).toBe(worker.getState().population);
+    const meanNeed =
+      living
+        .map(({ n }) => (n.hunger + n.thirst + n.warmth + n.rest + n.social + n.safety + n.purpose) / 7)
+        .reduce((a, b) => a + b, 0) / living.length;
+    const live = h.samples[h.samples.length - 1];
+    expect(Math.abs(meanNeed - 0.5)).toBeGreaterThan(0.02); // the check can tell 50% apart
+    expect(live.avgMood).toBeCloseTo(meanNeed, 6);
+    const moodLine = byId(charts, 'mood').series![0].points;
+    expect(moodLine[moodLine.length - 1].y).toBeCloseTo(meanNeed * 100, 4);
+  });
+
+  it('the wildlife chart counts every animal the HUD counts', () => {
+    const p = byId(charts, 'ecology');
+    const hud = worker.animals().length; // the HUD shows the render state's animal list length
+    expect(hud).toBeGreaterThan(0);
+    expect(p.bars!.reduce((n, b) => n + b.value, 0)).toBe(hud);
+    expect(p.value).toBe(hud);
+    for (const species of new Set(worker.animals().map((a) => a.species))) {
+      const bar = p.bars!.find((b) => b.label === species);
+      expect(bar?.value, species).toBe(worker.animals().filter((a) => a.species === species).length);
+    }
+  });
 
   it('the worker records a monthly sample and a live one', () => {
     expect(h.samples.length).toBe(2);
