@@ -1,0 +1,72 @@
+# Season shots and the provenance audit
+
+Two repeatable checks behind [24-final.md](24-final.md).
+
+## `npm run season-shots`
+
+Captures the frames in `scripts/season-shots-plan.js` into `docs/devlog/24-seasons/`
+through the screenshot harness (`scripts/screenshot.mjs`, one dev server and one browser
+for all frames), then fails if `window.Hollowmere.placeholderCount` is non-zero, or not
+reported, in any frame. A full run takes about 2 minutes.
+
+```
+npm run season-shots                                   # all 10 frames
+npm run season-shots -- --only night,panel-chronicle   # a subset
+npm run season-shots -- --out out/shots                # elsewhere
+```
+
+| Frame | Date (seed 42) | What it shows |
+|---|---|---|
+| `season-spring.png` | day 405, 12:00 | spring at midday, year 1 |
+| `season-summer.png` | day 495, 12:00 | summer at midday |
+| `season-autumn.png` | day 585, 12:00 | autumn at midday |
+| `season-winter.png` | day 675, 12:00 | winter at midday, snow on the ground |
+| `night.png` | day 495, 23:00 | night lighting |
+| `villagers-working.png` | day 135, 10:00, `--select villager:4 --zoom 3` | Elric at the herbalist, close up |
+| `panel-inspector.png` | day 495, 12:00, `--select villager:3` | the inspector on Doireann |
+| `panel-chronicle.png` | day 495, 12:00, `--panel chronicle` | the chronicle |
+| `panel-statistics.png` | day 495, 12:00, `--panel statistics` | the statistics charts |
+| `panel-overlay-fertility.png` | day 495, 12:00, `--debug fertility` | the fertility overlay |
+
+The working-villager frame is in year 0 because in year 1 no villager is visible out at
+work (bug 2 in 24-final.md).
+
+`npm run screenshot` gained `--zoom Z`. It wheels the camera to integer zoom Z over the canvas
+centre before the capture. Every capture now also prints the frame's placeholder count.
+
+**The check fails when it should.** I took `assets/manifest.d/animals.json` out and ran
+`--only villagers-working`: `villagers-working: 3 placeholders drawn`, exit 1. With
+`trees.json` taken out instead, the count stayed 0. Every tree on seed 42's map is a pine,
+and the slice's `tree/pine/mature/Summer` covers every pine stage and season through the
+stage and season fallbacks (`src/renderer/game-id.ts`). So a zero means no entity lacks art
+after fallbacks. It does not mean every stage and season has its own art.
+
+## `npm run audit-provenance`
+
+1. Every manifest entry's `pixellab.id`, and the style reference's, must appear in one of
+   two places:
+   - `docs/devlog/art-budget.md`, in full or as the 8-character id the ledger writes, as a
+     whole word;
+   - an `mcp__pixellab__*` tool call or its result in a session transcript: the `*.jsonl`
+     files under `~/.claude/projects/*v-sim-v2*`, or `--transcripts <dir>`.
+
+   An id mentioned anywhere else in a transcript, such as an agent reading
+   `manifest.json`, does not count (`scripts/provenance.js`, `tests/art/provenance.test.ts`).
+2. `npm run validate-art` must pass.
+
+```
+audit-provenance: 260 transcripts under C:\Users\…\.claude\projects (*v-sim-v2*), 671 ids in PixelLab calls
+audit-provenance: 649 entries: 388 named in docs/devlog/art-budget.md, 261 more found in PixelLab calls, 0 unproven
+audit-provenance: validate-art passed
+  manifest OK: 648 asset(s), every entry traced to PixelLab
+audit-provenance: PASS
+```
+
+That is the run after the damaged/Winter art (24-final.md, "Art gaps fixed"): 24 new entries,
+all named in the ledger. The ledger alone names 388 of the 649. The other 261 are animation and state job ids that
+the ledger only summarises ("ids in `buildings-a.spec.json`"). Without the transcripts, for
+example on CI, those 261 fail. That is deliberate: no other record proves them.
+
+Derived entries (villager variants and work sheets, `chargedGenerations: 0`) carry the id of
+the PixelLab sheet they were derived from. The audit proves that the source sheet is real;
+`validate-art` checks the derivation recipe.

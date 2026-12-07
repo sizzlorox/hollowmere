@@ -286,11 +286,12 @@ function renderChart(p: StatisticsPayload): string {
 }
 
 const STYLE = `
-.shell.statistics { position: fixed; left: 440px; bottom: 8px; width: 480px; max-height: 38%; overflow-y: auto; z-index: 5;
+.shell.statistics { position: fixed; left: 460px; bottom: 8px; width: 480px; max-height: 38%; overflow-y: auto; z-index: 5;
   background: rgba(20, 18, 14, 0.9); color: #e8e0cc; font: 12px monospace; border: 1px solid #5a4e3a; border-radius: 4px; }
 .shell.statistics:empty { display: none; }
-body[data-panel="statistics"] .shell.statistics { left: 8px; right: 340px; width: auto; top: 64px; bottom: 8px; max-height: none; z-index: 6;
+body[data-panel="statistics"] .shell.statistics { left: 8px; right: 340px; width: auto; top: 118px; bottom: 8px; max-height: none; z-index: 6;
   background: rgb(20, 18, 14); }
+body[data-panel="statistics"] .shell.overlays { display: none; }
 body[data-panel="statistics"] .observer-charts { grid-template-columns: 1fr 1fr 1fr; }
 .observer-statistics { padding: 8px 10px; }
 .observer-statistics h2 { margin: 0 0 6px; font-size: 13px; }

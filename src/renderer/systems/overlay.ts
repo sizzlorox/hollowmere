@@ -8,7 +8,7 @@ export class OverlaySystem implements RendererSystem {
   onOverlay(ctx: RendererContext, commands: DrawCommand[]): string[] {
     const s = ctx.camera.state;
     const tile = ctx.selected ? ctx.world.getTile(ctx.selected.tx, ctx.selected.ty) : undefined;
-    const artMode = ctx.artReady ? 'art' : 'placeholder';
+    const artMode = ctx.artReady ? 'loaded' : 'placeholder';
     // Count visible tiles from the commands.
     let visibleTiles = 0;
     for (const c of commands) {
