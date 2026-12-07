@@ -154,7 +154,8 @@ export interface SimBuildingType {
   category: string;
   materials: Record<string, number>;
   labourTicks: number;
-  conditionDecayPerTick: number;
+  /** Condition (0..1) an active building loses per game day in clear weather. */
+  conditionDecayPerDay: number;
   footprint: { dx: number; dy: number }[];
 };
 export interface SimCouncil {
@@ -162,6 +163,8 @@ export interface SimCouncil {
   planningBudgetPerMonth: number;
   /** The council orders no more of a workshop type while this many are unfinished. */
   maxUnfinishedPerType: number;
+  /** Most of the monthly planning budget (0..1) the council spends on repairs, before new projects. */
+  repairBudgetShare: number;
   projectCost: Record<string, number>;
   foodShortfallRiskThreshold: number;
   housingOccupancyThreshold: number;

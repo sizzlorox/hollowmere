@@ -22,7 +22,7 @@ import { Position } from './position.js';
 import { Villager, Movement } from './villager.js';
 import { MindComponent, advance } from './mind.js';
 import { CostGrid, PathCache, hpaFindPath, syncAst, type PathResult } from './pathfind.js';
-import { Building, type BuildingState } from './building.js';
+import { Building } from './building.js';
 import { Hauling } from './haul.js';
 
 type Pt = [number, number];
@@ -207,19 +207,12 @@ export class MovementSystem {
   }
 }
 
-/** Building states between the council's order and completion. */
-const UNFINISHED: ReadonlySet<BuildingState> = new Set<BuildingState>([
-  'planned',
-  'cleared',
-  'materials delivered',
-  'under construction',
-]);
-
-/** Tiles of every unfinished building site, in entity order. */
+/** Tiles of every site with builder work (unfinished, or damaged with a
+ *  repair order), in entity order. */
 function unfinishedSites(world: World): Pt[] {
   const out: Pt[] = [];
   for (const [entity, building] of world.query(Building)) {
-    if (!UNFINISHED.has(building.state)) continue;
+    if (!building.wantsBuilder()) continue;
     const pos = world.getComponent(entity, Position);
     if (pos) out.push([pos.x, pos.y]);
   }

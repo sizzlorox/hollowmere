@@ -197,9 +197,11 @@ describe('renderState: hearths burn while firewood is consumed today', () => {
     expect(settlement.hearthBurning('woodenHouse', 'planned')).toBe(false);
     expect(settlement.hearthBurning('woodenHouse', 'under construction')).toBe(false);
     expect(settlement.hearthBurning('smithy', 'active')).toBe(false);
+    // The house placed in spring was built by the settlers and still stands
+    // (condition decays per day, so a new house does not rot by winter): lit.
     const house = winter.buildings.find((b) => b.x === site.x && b.y === site.y)!;
-    expect(house.stage).not.toBe('active');
-    expect(house.hearth).toBe(false);
+    expect(house.stage).toBe('active');
+    expect(house.hearth).toBe(true);
     for (const b of winter.buildings) expect(b.hearth, `${b.typeId} ${b.stage}`).toBe(settlement.hearthBurning(b.typeId, b.stage));
     // Today's wind (for smoke drift) is the sim's, and not calm by default.
     expect(winter.wind).toEqual(settlement.getWind());

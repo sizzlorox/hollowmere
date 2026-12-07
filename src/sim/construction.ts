@@ -8,8 +8,9 @@
  * - under construction -> active: the builder works; progress depends on
  *   builder skill and weather (no building in deep winter, slower in rain),
  *   and materials are consumed from the site pile as work proceeds.
- * - active -> damaged: condition decays each tick.
- * - damaged -> active: a builder at the site repairs it.
+ * - active -> damaged: condition decays (tuned per game day) and storms hit it.
+ * - damaged -> active: once the council orders a repair (`Building.orderRepair`)
+ *   and its materials are hauled to the site pile, a builder there repairs it.
  * - abandoned / ruin: condition decays to zero.
  *
  * Weather is supplied by the caller (the climate snapshot), so this system is
@@ -29,6 +30,7 @@ import {
   DAMAGE_THRESHOLD,
 } from './building.js';
 import { skillSpeedFactor } from './skills-social.js';
+import { TICKS_PER_DAY } from './config.js';
 
 /** Weather snapshot supplied to the construction system each tick. */
 export interface Weather {
@@ -168,17 +170,7 @@ export class ConstructionSystem {
           break;
 
         case 'damaged':
-          const repairer = findBuilderAt(builders(), pos);
-          if (repairer) {
-            building.condition = Math.min(
-              1,
-              building.condition + REPAIR_RATE_PER_TICK * repairer.skill * multiplier,
-            );
-          }
-          if (building.condition >= 1) {
-            building.state = 'active';
-            building.condition = 1;
-          }
+          repairTick(building, pile, () => findBuilderAt(builders(), pos), multiplier);
           break;
 
         case 'abandoned':
@@ -234,9 +226,38 @@ function buildTick(
 
 }
 
+/** One tick of a damaged building. Only a council repair order fixes it: once
+ *  every ordered material is on the site pile they are taken into the repair,
+ *  then a builder on site restores condition (weather-gated like building) and
+ *  the building is active again at full condition. */
+function repairTick(
+  building: Building,
+  pile: ItemPile | undefined,
+  repairer: () => { skill: number } | null,
+  multiplier: number,
+): void {
+  const order = building.repair;
+  if (!order) return;
+  if (!order.stocked) {
+    for (const [typeId, qty] of order.materials) {
+      if ((pile?.quantityOf(typeId) ?? 0) < qty) return; // still being hauled
+    }
+    for (const [typeId, qty] of order.materials) pile!.take(typeId, qty);
+    order.stocked = true;
+  }
+  const builder = repairer();
+  if (!builder) return;
+  building.condition = Math.min(1, building.condition + REPAIR_RATE_PER_TICK * builder.skill * multiplier);
+  if (building.condition >= 1) {
+    building.state = 'active';
+    building.condition = 1;
+    building.repair = null;
+  }
+}
+
 function decayCondition(building: Building, weather: Weather): void {
   const type = buildingType(building.typeId);
-  let rate = type.conditionDecayPerTick;
+  let rate = type.conditionDecayPerDay / TICKS_PER_DAY;
   if (weather.precipitation > 0) rate *= 1.5; // rain accelerates decay
   if (weather.season === 3 && weather.temperature <= 0) rate *= 2; // deep winter is harsh
   building.condition = Math.max(0, building.condition - rate);

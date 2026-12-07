@@ -132,10 +132,12 @@ export function assignJobs(world: World, walkable: (x: number, y: number) => boo
   }
   const openings: Opening[] = [];
   for (const [entity, b, pos] of buildings) {
-    const skill = jobSkillOf(b.typeId, b.state);
+    // A damaged building under a repair order is a builder's job, like an
+    // unfinished site, until the repair is done.
+    const unfinished = b.wantsBuilder();
+    const skill = unfinished ? 'building' : jobSkillOf(b.typeId, b.state);
     if (skill === null) continue;
     const origin: Pt = [pos.x, pos.y];
-    const unfinished = UNFINISHED.has(b.state);
     const tiles = unfinished
       ? [origin].slice(0, BUILDERS_PER_SITE)
       : workTiles(origin, b.footprint, blocked, walkable).slice(0, WORKERS_PER_WORKPLACE);

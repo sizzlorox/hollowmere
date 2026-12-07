@@ -22,7 +22,7 @@
 import simData from '../../data/sim.json';
 import type { SimCouncil } from '../../data/sim.d.js';
 import type { Tile } from './worldgen.js';
-import { BUILDING_TYPES, buildingType } from './building.js';
+import { BUILDING_TYPES, buildingType, repairMaterials } from './building.js';
 
 /** A resource the town board tracks: id, current stock, monthly flow. */
 export interface ResourceKnowledge {
@@ -49,6 +49,19 @@ export interface TownBoardKnowledge {
   readonly housingOccupied: number;
   /** building type id -> buildings of that type ordered but not yet finished. */
   readonly underway?: ReadonlyMap<string, number>;
+  /** Every damaged building the board can see, with whether a repair is ordered. */
+  readonly damagedBuildings?: ReadonlyArray<DamagedBuildingKnowledge>;
+}
+
+/** A damaged building on the town board. */
+export interface DamagedBuildingKnowledge {
+  readonly x: number;
+  readonly y: number;
+  readonly typeId: string;
+  /** 0..1. */
+  readonly condition: number;
+  /** True once a repair order is open (materials on their way or work started). */
+  readonly repairOrdered: boolean;
 }
 
 export interface ResourceForecast {
@@ -370,6 +383,14 @@ export class Council {
 
     const activeProjectIds = new Set(this.activeProjects.keys());
 
+    // Repairs come first: a standing town is worth more than a new one, but
+    // they take at most the repair share of the month's budget.
+    const repairs = this.orderRepairs(tick, board, budget);
+    for (const repair of repairs) {
+      budget -= repair.budgetSpent;
+      decisions.push(repair);
+    }
+
     for (const problem of problems) {
       if (budget <= 0) {
         decisions.push({
@@ -452,7 +473,8 @@ export class Council {
       siteContext &&
       siteContext.buildings.length > 0 &&
       budget > 0 &&
-      problems.length === 0
+      problems.length === 0 &&
+      repairs.length === 0
     ) {
       const cost = this.tuning.projectCost.get('demolish') ?? 1;
       if (cost <= budget) {
@@ -493,6 +515,49 @@ export class Council {
     }
 
     return decisions;
+  }
+
+  /** Repair orders for this month: damaged buildings with no repair under way,
+   *  housing first, then the worst condition (ties by tile), while the repair
+   *  share of `budget` lasts. Each is logged to the chronicle with its reasons. */
+  private orderRepairs(tick: number, board: TownBoardKnowledge, budget: number): CouncilDecision[] {
+    const cost = this.tuning.projectCost.get('repair');
+    if (cost === undefined) return [];
+    const isHousing = (typeId: string): number => (buildingType(typeId).category === 'housing' ? 0 : 1);
+    const queue = (board.damagedBuildings ?? [])
+      .filter((b) => !b.repairOrdered)
+      .sort(
+        (a, b) =>
+          isHousing(a.typeId) - isHousing(b.typeId) ||
+          a.condition - b.condition ||
+          a.x - b.x ||
+          a.y - b.y,
+      );
+    let repairBudget = Math.min(budget, this.tuning.planningBudgetPerMonth * councilData.repairBudgetShare);
+    const out: CouncilDecision[] = [];
+    for (const target of queue) {
+      if (cost > repairBudget) break;
+      repairBudget -= cost;
+      const materials = [...repairMaterials(target.typeId, target.condition)]
+        .map(([id, qty]) => `${qty} ${id}`)
+        .join(', ');
+      const decision: CouncilDecision = {
+        decision: `Council orders repair of ${target.typeId} at ${target.x},${target.y}`,
+        type: 'project',
+        projectId: 'repair',
+        site: { x: target.x, y: target.y },
+        buildingTypeId: target.typeId,
+        budgetSpent: cost,
+        reasons: [
+          `${target.typeId} at ${target.x},${target.y} is damaged: condition ${Math.round(target.condition * 100)}%`,
+          materials ? `repair hauls ${materials} to the site` : 'repair needs labour only, no materials',
+          `costs ${cost} budget`,
+        ],
+      };
+      out.push(decision);
+      this.logEntry(tick, board, decision);
+    }
+    return out;
   }
 
   private projectForProblem(
