@@ -4,12 +4,14 @@ import {
   resolveGameId,
   entitySubject,
   entityGameId,
+  animalAnimation,
   PlaceholderTally,
   type ArtSubject,
 } from '../../src/renderer/game-id.js';
 import { computeVisibleFrame, type PlaceEntity } from '../../src/renderer/frame.js';
 import type { AssetEntry } from '../../src/renderer/art.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
+import { ANIMAL_BEHAVIOURS } from '../../src/sim/animals.js';
 
 const has = (...keys: string[]) => {
   const set = new Set(keys);
@@ -108,6 +110,17 @@ describe('entitySubject', () => {
     expect(gameIdOf(entitySubject(b, ''))).toBe('building/tent/active/Summer');
     const a: PlaceEntity = { ...base, kind: 'animal', species: 'deer', action: 'wander' };
     expect(gameIdOf(entitySubject(a, 'wander'))).toBe('animal/deer/wander');
+  });
+
+  it('an animal walks while it wanders or flees and stands idle while it feeds or breeds', () => {
+    expect(ANIMAL_BEHAVIOURS.map((b) => [b, animalAnimation(b)])).toEqual([
+      ['wander', 'walk'],
+      ['feed', 'idle'],
+      ['flee', 'walk'],
+      ['breed', 'idle'],
+    ]);
+    expect(animalAnimation('')).toBe('idle');
+    expect(animalAnimation('something-new')).toBe('idle');
   });
 
   it('a field tile asks for crop/<crop>/<stage>; a fallow field for crop/fallow', () => {

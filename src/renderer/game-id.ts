@@ -129,6 +129,17 @@ export function resolveGameId(has: (key: string) => boolean, s: ArtSubject): str
   return null;
 }
 
+/** Animal behaviours (src/sim/animals.ts ANIMAL_BEHAVIOURS) that move the
+ *  animal across tiles; every other behaviour stands still. */
+const MOVING_BEHAVIOURS: ReadonlySet<string> = new Set(['wander', 'flee']);
+
+/** The animation an animal plays for its sim behaviour (PlaceEntity.action):
+ *  walk while it wanders or flees, idle while it feeds, breeds or does
+ *  anything the renderer does not know yet. */
+export function animalAnimation(behaviour: string): 'walk' | 'idle' {
+  return MOVING_BEHAVIOURS.has(behaviour) ? 'walk' : 'idle';
+}
+
 /** The art subject of a placed entity. `animation` is the villager animation
  *  (art.ts villagerAnimation) or the animal's action. */
 export function entitySubject(e: PlaceEntity, animation: string): ArtSubject {

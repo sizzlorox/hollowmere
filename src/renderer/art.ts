@@ -17,7 +17,7 @@
 import * as PIXI from 'pixi.js';
 import { composeManifest, type ManifestFragment } from '../../scripts/manifest-compose.js';
 import { buildingFootprint } from './atlas.js';
-import { entitySubject, resolveGameId, type ArtSubject } from './game-id.js';
+import { animalAnimation, entitySubject, resolveGameId, type ArtSubject } from './game-id.js';
 import type { PlaceEntity } from './frame.js';
 import { TILE_HEIGHT, TILE_WIDTH } from './iso.js';
 import { bundledManifestFragments } from './manifest-fragments.js';
@@ -207,7 +207,8 @@ function spriteArt(
 
 /** Art for a placed entity, or null to draw its placeholder. */
 export function entityArt(art: ArtLookup, e: PlaceEntity, renderTimeMs: number): SpriteArt | null {
-  const action = e.kind === 'villager' ? villagerAnimation(e) : e.action;
+  const action =
+    e.kind === 'villager' ? villagerAnimation(e) : e.kind === 'animal' ? animalAnimation(e.action) : e.action;
   const footprint = e.kind === 'building' ? buildingFootprint(e.buildingType) : undefined;
   return spriteArt(art, entitySubject(e, action), e.direction, action, renderTimeMs + e.id * PHASE_MS_PER_ID, footprint);
 }
