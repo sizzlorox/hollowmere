@@ -113,7 +113,7 @@ describe('buildEntities: the drawn world is the sim world', () => {
     expect(new Set(keys).size).toBe(5);
   });
 
-  it('draws one field entity per field tile, keyed crop/<crop>/<stage>, placeholder until crop art exists', () => {
+  it('draws one field entity per field tile, keyed crop/<crop>/<stage>, with a field/ placeholder for when art is missing', () => {
     const s = state({
       fields: [
         { index: 0, crop: 'grain', growth: 0.8, stage: 'ripe', fallow: false, tiles: [{ x: 10, y: 11 }, { x: 11, y: 11 }] },
@@ -124,10 +124,10 @@ describe('buildEntities: the drawn world is the sim world', () => {
     const fields = buildEntities(s, 'Summer').filter((e) => e.kind === 'field');
     expect(fields.map((e) => [e.tx, e.ty])).toEqual([[10, 11], [11, 11], [20, 21]]);
     expect(fields.map((e) => entityGameId(e))).toEqual(['crop/grain/ripe', 'crop/grain/ripe', 'crop/fallow']);
-    // No crop art yet: each stage has its own placeholder frame.
+    // Without art each stage has its own placeholder frame, named apart from the art key.
     const names = new Set(placeholderSpecs().map((p) => p.name));
     for (const e of fields) expect(names.has(placeholderFrameName(e)), placeholderFrameName(e)).toBe(true);
-    expect(placeholderFrameName(fields[0])).toBe('crop/grain/ripe');
+    expect(placeholderFrameName(fields[0])).toBe('field/grain/ripe');
     const stages = ['sown', 'sprouting', 'growing', 'ripe'].map((stage) =>
       placeholderFrameName({ ...fields[0], stage }));
     expect(new Set(stages).size).toBe(4);

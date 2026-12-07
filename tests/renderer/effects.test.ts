@@ -6,7 +6,16 @@ import {
   SmokeField,
   MAX_SMOKE_PUFFS,
   windToScreen,
+  fireSprites,
+  smokeSprites,
+  FIRE_ART,
+  SMOKE_ART,
 } from '../../src/renderer/systems/effects.js';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { composeManifest } from '../../scripts/manifest-compose.js';
+import { ArtManifest as RealArtManifest, type Manifest } from '../../src/renderer/art.js';
+import { bundledManifestFragments } from '../../src/renderer/manifest-fragments.js';
 import { buildEntities, BUILDING_ENTITY_ID_OFFSET, type SimRenderState } from '../../src/renderer/sim-feed.js';
 import { computeVisibleFrame, type DrawCommand } from '../../src/renderer/frame.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
@@ -174,5 +183,71 @@ describe('fire: only on burning tiles', () => {
       expect(f.height).toBeGreaterThan(0);
     }
     expect(flameShapes([], 0, ZOOM)).toEqual([]);
+  });
+});
+
+describe('effect sprites: fire and smoke drawn from the manifest art', () => {
+  const ROOT: unknown = JSON.parse(readFileSync(resolve(__dirname, '..', '..', 'assets', 'manifest.json'), 'utf8'));
+  const art = new RealArtManifest(composeManifest(ROOT, bundledManifestFragments()).manifest as Manifest);
+  const fire = art.entry(FIRE_ART)!;
+  const smoke = art.entry(SMOKE_ART)!;
+
+  it('the bundled manifest has fire and smoke art', () => {
+    expect(fire).not.toBeNull();
+    expect(smoke).not.toBeNull();
+  });
+
+  it('no art, no sprites: the drawn fallback stays in charge', () => {
+    const field = new SmokeField(1);
+    run(field, state({ buildings: [house(1, 98, 98, true)] }), 1);
+    expect(fireSprites(null, [{ key: 'fire:1,1', x: 0, y: 0 }], 0)).toEqual([]);
+    expect(smokeSprites(null, field)).toEqual([]);
+  });
+
+  it('one flame sprite per burning tile, its foot on the tile centre, cycling through the burn frames', () => {
+    const emitters = [{ key: 'fire:98,98', x: 400, y: 300 }, { key: 'fire:99,98', x: 432, y: 316 }];
+    const frames = new Set<string>();
+    for (let t = 0; t < 1000; t += 40) {
+      const sprites = fireSprites(fire, emitters, t);
+      expect(sprites).toHaveLength(2);
+      sprites.forEach((s, i) => {
+        expect([s.x, s.y]).toEqual([emitters[i].x, emitters[i].y]);
+        expect(s.anchor).toEqual(fire.anchor);
+        expect(s.frame.w).toBe(fire.frameData.frameWidth);
+        expect(s.frame.h).toBe(fire.frameData.frameHeight);
+        frames.add(`${i}:${s.frame.x}`);
+      });
+    }
+    // Over a second each tile shows every frame of the loop.
+    expect(frames.size).toBe(2 * fire.frameData.frameCount);
+  });
+
+  it('neighbouring fires do not flicker in step', () => {
+    const emitters = Array.from({ length: 6 }, (_, i) => ({ key: `fire:${90 + i},98`, x: i * 32, y: 0 }));
+    const sprites = fireSprites(fire, emitters, 0);
+    expect(new Set(sprites.map((s) => s.frame.x)).size).toBeGreaterThan(1);
+  });
+
+  it('one smoke sprite per live puff, at the puff, its frame following the puff from birth to gone', () => {
+    const field = new SmokeField(7);
+    run(field, state({ buildings: [house(1, 98, 98, true)] }), 2);
+    const puffs = field.puffs();
+    const sprites = smokeSprites(smoke, field);
+    expect(sprites).toHaveLength(puffs.length);
+    const fw = smoke.frameData.frameWidth;
+    const n = smoke.frameData.frameCount;
+    const lifeOf = (p: { age: number }) => p.age / puffs.reduce((m, q) => Math.max(m, q.age), 0);
+    sprites.forEach((s, i) => {
+      expect([s.x, s.y]).toEqual([puffs[i].x, puffs[i].y]);
+      expect(s.anchor).toEqual(smoke.anchor);
+      expect(s.frame.x % fw).toBe(0);
+      expect(s.frame.x / fw).toBeLessThan(n);
+    });
+    // The youngest puff draws an earlier frame than the oldest.
+    const youngest = puffs.reduce((b, p, i) => (p.age < puffs[b].age ? i : b), 0);
+    const oldest = puffs.reduce((b, p, i) => (p.age > puffs[b].age ? i : b), 0);
+    expect(lifeOf(puffs[youngest])).toBeLessThan(lifeOf(puffs[oldest]));
+    expect(sprites[youngest].frame.x).toBeLessThan(sprites[oldest].frame.x);
+    expect(sprites[youngest].frame.x).toBe(0);
   });
 });

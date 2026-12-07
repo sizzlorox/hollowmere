@@ -1,7 +1,7 @@
 import * as PIXI from 'pixi.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 import type { DrawCommand } from '../frame.js';
-import type { ArtManifest } from '../art.js';
+import type { ArtManifest, AssetEntry } from '../art.js';
 import { placeholderSpecs, buildingFootprint } from '../atlas.js';
 import { HALF_TH, HALF_TW } from '../iso.js';
 import { BUILDING_ENTITY_ID_OFFSET } from '../sim-feed.js';
@@ -18,6 +18,10 @@ import type { RenderStateSource } from './lighting.js';
  *   nothing and its last puffs die away. The pool is capped and reused.
  * - Fire: an animated flame cluster on every visible burning tile
  *   (render-state `fires`, which also covers burning buildings' footprints).
+ *
+ * Both draw from PixelLab art (manifest effect/fire, a looping flame strip,
+ * and effect/smoke, one puff from birth to gone whose frame follows each
+ * puff's age) once it is loaded; the drawn shapes only stand in without it.
  *
  * Emitters are recomputed from the frame's draw commands, so effects follow
  * the camera exactly. Pure presentation: reads the latest state, mutates no
@@ -259,6 +263,55 @@ export function flameShapes(emitters: ReadonlyArray<Emitter>, timeMs: number, zo
   return out;
 }
 
+/** Manifest keys of the effect art (assets/manifest.d/crops-fire-smoke.json). */
+export const FIRE_ART = 'effect/fire';
+export const SMOKE_ART = 'effect/smoke';
+
+/** One effect sprite to draw: which frame of the art's sheet, whose `anchor`
+ *  pixel lands on (x, y) in screen px. */
+export interface EffectSprite {
+  gameId: string;
+  x: number;
+  y: number;
+  frame: { x: number; y: number; w: number; h: number };
+  anchor: [number, number];
+  alpha: number;
+}
+
+/** Sheet rectangle of frame `f` of a one-row effect strip. */
+function stripFrame(entry: AssetEntry, f: number): EffectSprite['frame'] {
+  const { frameWidth: w, frameHeight: h, frameCount } = entry.frameData;
+  const i = Math.max(0, Math.min(Math.max(1, frameCount) - 1, f));
+  return { x: i * w, y: 0, w, h };
+}
+
+/** A looping flame sprite on every fire emitter, its foot on the tile centre;
+ *  each tile starts its loop at its own phase so a blaze does not flicker in
+ *  step. Empty without fire art (the drawn flames stand in). */
+export function fireSprites(entry: AssetEntry | null, emitters: ReadonlyArray<Emitter>, timeMs: number): EffectSprite[] {
+  const burn = entry?.frameData.animations?.burn;
+  if (!entry || !burn) return [];
+  const n = Math.max(1, burn.framesPerDirection);
+  const loopMs = (n * 1000) / burn.fps;
+  return emitters.map((e) => {
+    const t = timeMs + phaseOf(e.key) * loopMs;
+    return { gameId: FIRE_ART, x: e.x, y: e.y, frame: stripFrame(entry, Math.floor((t / 1000) * burn.fps) % n), anchor: entry.anchor, alpha: 1 };
+  });
+}
+
+/** A smoke sprite on every live puff, at the puff, showing the frame of the
+ *  puff's own life (born small and dense, swelling, thinning away). Empty
+ *  without smoke art (the drawn puffs stand in). */
+export function smokeSprites(entry: AssetEntry | null, field: SmokeField): EffectSprite[] {
+  if (!entry || !entry.frameData.animations?.puff) return [];
+  const n = Math.max(1, entry.frameData.frameCount);
+  const out: EffectSprite[] = [];
+  field.forEachLive((p, life) => {
+    out.push({ gameId: SMOKE_ART, x: p.x, y: p.y, frame: stripFrame(entry, Math.floor(life * n)), anchor: entry.anchor, alpha: 0.9 });
+  });
+  return out;
+}
+
 /** Pale grey: reads against dark roofs, grass and snow alike. */
 const SMOKE_COLOUR = 0xcfcfcf;
 /** Above every entity (entity depth is far below this). */
@@ -269,6 +322,11 @@ export class EffectsSystem implements RendererSystem {
   readonly name = 'effects';
   readonly smoke = new SmokeField(0x5a0e);
   private graphics: PIXI.Graphics | null = null;
+  /** Effect art sprites (fire, smoke), above the drawn fallback. */
+  private layer: PIXI.Container | null = null;
+  private readonly sprites: PIXI.Sprite[] = [];
+  /** Sub-frame textures by `<gameId>:<frame x>`, made once each. */
+  private readonly frames = new Map<string, PIXI.Texture>();
   private timeMs = 0;
   private chimneys = 0;
   private flames = 0;
@@ -280,6 +338,47 @@ export class EffectsSystem implements RendererSystem {
     this.graphics.eventMode = 'none';
     this.graphics.zIndex = EFFECTS_Z;
     ctx.worldContainer.addChild(this.graphics);
+    this.layer = new PIXI.Container();
+    this.layer.eventMode = 'none';
+    this.layer.zIndex = EFFECTS_Z;
+    ctx.worldContainer.addChild(this.layer);
+  }
+
+  /** The art entry for `gameId` when its texture is loaded, else null. */
+  private loaded(ctx: RendererContext, gameId: string): AssetEntry | null {
+    if (!ctx.artReady || !ctx.art) return null;
+    return ctx.art.textureSync(gameId) ? ctx.art.entry(gameId) : null;
+  }
+
+  private frameTexture(ctx: RendererContext, s: EffectSprite): PIXI.Texture {
+    const k = `${s.gameId}:${s.frame.x},${s.frame.y}`;
+    let t = this.frames.get(k);
+    if (!t) {
+      const sheet = ctx.art!.textureSync(s.gameId)!;
+      t = new PIXI.Texture({ source: sheet.source, frame: new PIXI.Rectangle(s.frame.x, s.frame.y, s.frame.w, s.frame.h) });
+      this.frames.set(k, t);
+    }
+    return t;
+  }
+
+  /** Show exactly `list`, reusing pooled sprites, scaled by the camera zoom. */
+  private drawSprites(ctx: RendererContext, list: EffectSprite[], zoom: number): void {
+    const layer = this.layer!;
+    while (this.sprites.length < list.length) {
+      const s = new PIXI.Sprite();
+      s.eventMode = 'none';
+      this.sprites.push(s);
+      layer.addChild(s);
+    }
+    this.sprites.forEach((sprite, i) => {
+      const s = list[i];
+      sprite.visible = s !== undefined;
+      if (!s) return;
+      sprite.texture = this.frameTexture(ctx, s);
+      sprite.scale.set(zoom);
+      sprite.position.set(Math.round(s.x - s.anchor[0] * zoom), Math.round(s.y - s.anchor[1] * zoom));
+      sprite.alpha = s.alpha;
+    });
   }
 
   onFrame(ctx: RendererContext, commands: DrawCommand[]): void {
@@ -295,14 +394,23 @@ export class EffectsSystem implements RendererSystem {
     this.flames = fires.length;
     this.smoke.update(chimneys, s.wind, dt, zoom);
     g.clear();
-    for (const f of flameShapes(fires, this.timeMs, zoom)) {
-      g.poly([f.x - f.width / 2, f.y, f.x + f.width / 2, f.y, f.x, f.y - f.height]);
-      g.fill({ color: f.colour, alpha: 0.9 });
+    // PixelLab art when it is loaded; the drawn shapes only stand in without it.
+    const fireArt = this.loaded(ctx, FIRE_ART);
+    const smokeArt = this.loaded(ctx, SMOKE_ART);
+    if (!fireArt) {
+      for (const f of flameShapes(fires, this.timeMs, zoom)) {
+        g.poly([f.x - f.width / 2, f.y, f.x + f.width / 2, f.y, f.x, f.y - f.height]);
+        g.fill({ color: f.colour, alpha: 0.9 });
+      }
     }
-    this.smoke.forEachLive((p, life) => {
-      g.circle(p.x, p.y, p.size * (1 + life * 1.5));
-      g.fill({ color: SMOKE_COLOUR, alpha: 0.75 * (1 - life) });
-    });
+    if (!smokeArt) {
+      this.smoke.forEachLive((p, life) => {
+        g.circle(p.x, p.y, p.size * (1 + life * 1.5));
+        g.fill({ color: SMOKE_COLOUR, alpha: 0.75 * (1 - life) });
+      });
+    }
+    // Fire first, smoke over it.
+    this.drawSprites(ctx, [...fireSprites(fireArt, fires, this.timeMs), ...smokeSprites(smokeArt, this.smoke)], zoom);
   }
 
   onOverlay(): string[] {
@@ -313,5 +421,10 @@ export class EffectsSystem implements RendererSystem {
   onDestroy(): void {
     this.graphics?.destroy();
     this.graphics = null;
+    for (const t of this.frames.values()) t.destroy(false);
+    this.frames.clear();
+    this.layer?.destroy({ children: true });
+    this.layer = null;
+    this.sprites.length = 0;
   }
 }
