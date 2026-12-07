@@ -47,6 +47,8 @@ export interface TownBoardKnowledge {
   readonly productionPerMonth: Map<string, number>;
   readonly housingCapacity: number;
   readonly housingOccupied: number;
+  /** building type id -> buildings of that type ordered but not yet finished. */
+  readonly underway?: ReadonlyMap<string, number>;
 }
 
 export interface ResourceForecast {
@@ -226,7 +228,11 @@ export class Council {
 
       const projected = stock + netPerMonth * horizon;
       const need = consumption * horizon * this.tuning.safetyMarginMultiplier;
-      const shortfallKg = Math.max(0, need - stock);
+      // Workshops produce every day, so what they will make over the horizon
+      // counts against the need. Food keeps the stock-only forecast: fields
+      // yield at harvest, and the council cannot eat next autumn's grain now.
+      const expected = resourceId === 'food' ? 0 : production * horizon;
+      const shortfallKg = Math.max(0, need - stock - expected);
       const ratio = need > 0 ? shortfallKg / need : 0;
 
       let monthsUntilDepletion: number | null = null;
@@ -385,6 +391,14 @@ export class Council {
       if (activeProjectIds.has(project.projectId)) {
         continue; // already working on this problem; don't duplicate
       }
+      const orderedType = this.projectToBuildingType(project.projectId);
+      if (
+        orderedType &&
+        orderedType !== 'woodenHouse' &&
+        (board.underway?.get(orderedType) ?? 0) >= councilData.maxUnfinishedPerType
+      ) {
+        continue; // enough of these are already being built; wait for them
+      }
 
       const cost = this.tuning.projectCost.get(project.projectId) ?? 0;
       if (cost > budget) {
@@ -494,6 +508,7 @@ export class Council {
       clothing: 'tailor',
       plank: 'woodcutter',
       charcoal: 'charcoalKiln',
+      flour: 'mill',
       iron: 'bloomery',
       cloth: 'tailor',
       hide: 'tanner',

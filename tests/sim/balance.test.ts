@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { runBalance, runBalanceParallel, type BalanceReport } from '../../src/sim/balance.js';
+import { summaryLines, trackedResources } from '../../src/sim/balance-report.js';
 import type { DeathCause } from '../../src/sim/needs.js';
 import { DEATH_IN_FIRST_YEAR_SEED } from './balance-seeds.js';
 import simData from '../../data/sim.json';
@@ -106,6 +107,32 @@ describe('balance harness (M2)', () => {
       expect(entry.houses).toBeGreaterThanOrEqual(startingHouses);
     }
     expect(fiveSeeds.perSeed.some((e) => e.houses > startingHouses)).toBe(true);
+  });
+
+  it('records the M4-M6 evidence per seed: monthly samples, chain dates, genealogy, collapse', () => {
+    const tracked = trackedResources();
+    for (const entry of fiveSeeds.perSeed) {
+      // One sample at the start of every month of the year.
+      expect(entry.monthlyPopulation).toHaveLength(12);
+      expect(entry.monthlyPopulation[0]).toBe(entry.initialPopulation);
+      expect(entry.monthlyStocks).toHaveLength(12);
+      for (const sample of entry.monthlyStocks) expect(Object.keys(sample).sort()).toEqual([...tracked].sort());
+      // The settler cart's food is on the board in month one.
+      expect(entry.monthlyStocks[0].food).toBeGreaterThan(0);
+      // Chains are dated by the year they first ran; a one-year run can only say year 1.
+      for (const year of Object.values(entry.chainsFirstYear)) expect(year).toBe(1);
+      // The M4 snapshot is the genealogy at the end of the run's last year (the horizon is under 40).
+      expect(entry.m4?.year).toBe(1);
+      expect(entry.m4?.population).toBe(entry.population);
+      expect(entry.m5.years).toBe(1);
+      expect(entry.m5.stats.map((s) => s.resource)).toEqual(tracked);
+      // Founders growing into a town is not a recovery; no town of 8 collapses in year one here.
+      expect(entry.recovered).toBe(false);
+    }
+    const lines = summaryLines(fiveSeeds);
+    expect(lines.some((l) => /^M4 lifecycle: (PASS|FAIL) \d+\/5 seeds plausible at year 1/.test(l))).toBe(true);
+    expect(lines.some((l) => /^M5 economy: (PASS|FAIL) \d+\/5 seeds/.test(l))).toBe(true);
+    expect(lines.some((l) => /^M6 disasters: (PASS|FAIL) \d+\/10 types occurred across 5 seeds x 1 years, below/.test(l))).toBe(true);
   });
 
   it('gives the same report when seeds run in parallel on worker threads', async () => {

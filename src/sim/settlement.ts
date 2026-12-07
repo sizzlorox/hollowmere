@@ -21,12 +21,12 @@
 import { GameClock } from './clock.js';
 import { Xoshiro128StarStar } from './rng.js';
 import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
-import { Genealogy } from './genealogy.js';
+import { Genealogy, type VillagerRecord } from './genealogy.js';
 import { LifecycleSystem, PregnancyComponent } from './lifecycle.js';
 import { EconomySystem } from './economy.js';
 import type { TownBoardKnowledge, CouncilDecision } from './council.js';
 import type { EconomyState } from './economy.js';
-import { Disasters, type DisasterEvent, type DisasterOutcome } from './disasters.js';
+import { Disasters, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome } from './disasters.js';
 import type { DeathCause } from './needs.js';
 import simData from '../../data/sim.json';
 import { World, type Entity } from './ecs.js';
@@ -180,6 +180,10 @@ const DISASTER_GRID_CENTRE = 6;
 /** Building states in which a building stands finished and in use. Not
  *  'damaged': fire can mark a site that was never built 'damaged'. */
 const STANDING_STATES: ReadonlySet<string> = new Set(['active']);
+/** Building states a workshop still produces in: a damaged building works until it is repaired or ruined. */
+const WORKING_STATES: ReadonlySet<string> = new Set(['active', 'damaged']);
+/** Building states between the council's order and completion. */
+const UNFINISHED_STATES: ReadonlySet<string> = new Set(['planned', 'cleared', 'materials delivered', 'under construction']);
 /** A need above this value is considered satisfied and is not a motive. */
 const NEED_SATISFIED = 0.6;
 /** Cheapest-first GOAP actions available to every villager. Fallback actions
@@ -838,8 +842,12 @@ export class Settlement {
     // Seed a small pasture so the livestock and wolf disasters have a natural
     // herd to act upon. The economy manages breeding, winter fodder and products
     // from here on; nothing about this is scripted.
+    // The settlers' herd (data/sim.json livestock.startingHerd) is the only
+    // source of wool, milk and leather until a trader brings more.
     this.economy.addPasture();
-    this.economy.addAnimals('chicken', 6);
+    for (const [species, count] of Object.entries(simData.livestock.startingHerd)) {
+      this.economy.addAnimals(species, count);
+    }
     // Disaster geography: a small fixed grid representing the town layout.
     // Wooden structures are flammable so fire can ignite and spread naturally;
     // the well lets bucket lines extinguish flames. The river flag enables
@@ -1054,6 +1062,9 @@ export class Settlement {
       name: 'construction',
       onTick: (ctx: SimContext): void => {
         this.construction.tick(this.world, this.constructionWeather(ctx));
+        // Once a day the economy learns which workshops stand (active or
+        // damaged), so a finished smithy smiths and a burned one stops.
+        if (ctx.dayChanged) this.economy.setBuildingCounts(this.workingBuildingCounts());
       },
     });
     // Wire skills, relationships, mood and gossip into the tick. Runs after the
@@ -1220,7 +1231,9 @@ export class Settlement {
     let diseaseDeaths = 0;
     for (const event of outcome.events) {
       if (event.type === 'disease') {
-        diseaseDeaths += Math.max(0, Math.round(event.severity * 0.1));
+        // Severity is the infected share of the town (disasters.ts processDisease).
+        const infected = event.severity * Math.max(1, this.state.population);
+        diseaseDeaths += diseaseDeathsToday(infected, simData.disasters.disease.caseFatalityPerDay, this.rng.nextFloat());
       }
     }
     this.applyKill(diseaseDeaths, 'disease');
@@ -2137,17 +2150,10 @@ export class Settlement {
       if (!v || v.dead) continue; // stillborn: not counted
       const motherGenealogyId =
         v.mother === null ? null : (this.entityToGenealogy.get(v.mother) ?? null);
-      let fatherGenealogyId: number | null = null;
-      if (v.father !== null) {
-        const fgid = this.entityToGenealogy.get(v.father) ?? null;
-        // A father can die during gestation; a dead father cannot be the
-        // recorded parent, so fall back to a fatherless child record rather
-        // than dropping the birth.
-        if (fgid !== null) {
-          const frec = ctx.genealogy.getVillagers()[fgid];
-          if (frec && !frec.dead) fatherGenealogyId = fgid;
-        }
-      }
+      // A father who died during gestation keeps his link: the genealogy
+      // records a posthumous child with both parents.
+      const fatherGenealogyId =
+        v.father === null ? null : (this.entityToGenealogy.get(v.father) ?? null);
       if (motherGenealogyId === null) continue; // cannot attribute: skip
       const genealogyId = ctx.genealogy.recordChild(
         motherGenealogyId,
@@ -2319,6 +2325,11 @@ export class Settlement {
     for (const [id, qty] of economyProduction) {
       fullProduction.set(id, (fullProduction.get(id) ?? 0) + qty);
     }
+    // An empty stock the town still uses is on the board as 0, so the council
+    // can forecast it (the economy drops empty stacks from its stock map).
+    for (const id of fullConsumption.keys()) {
+      if (!stocks.has(id)) stocks.set(id, 0);
+    }
     return {
       tick: this.clock.ticks,
       year: this.clock.year,
@@ -2330,7 +2341,17 @@ export class Settlement {
       productionPerMonth: fullProduction,
       housingCapacity: this.state.houses * tuning.houseCapacity,
       housingOccupied: population,
+      underway: this.unfinishedBuildingCounts(),
     };
+  }
+
+  /** Buildings by type that are ordered but not finished yet (planned up to under construction). */
+  private unfinishedBuildingCounts(): Map<string, number> {
+    const counts = new Map<string, number>();
+    for (const [, b] of this.world.query(Building)) {
+      if (UNFINISHED_STATES.has(b.state)) counts.set(b.typeId, (counts.get(b.typeId) ?? 0) + 1);
+    }
+    return counts;
   }
   /** Spread the living round-robin over the houses; dead villagers lose their home. */
   private rebalanceHomes(): void {
@@ -2377,6 +2398,9 @@ export class Settlement {
     if (!decision.projectId) return false;
     if (decision.projectId === 'expand-farming') {
       this.state.farms += 1;
+      // The new farm is also a grain field in the economy: its harvest feeds
+      // the mill (grain → flour → bread) and winter fodder.
+      this.economy.addField('grain');
       return true;
     }
     if (decision.projectId === 'demolish' && decision.site) {
@@ -2506,5 +2530,24 @@ export class Settlement {
   /** Disaster census: one entry per naturally-occurring disaster event, newest last. */
   getDisasterEvents(): ReadonlyArray<DisasterEvent> {
     return [...this.disasterEvents];
+  }
+
+  /** Buildings by type that can be worked: finished, possibly damaged, not ruined. */
+  private workingBuildingCounts(): Map<string, number> {
+    const counts = new Map<string, number>();
+    for (const [, b] of this.world.query(Building)) {
+      if (WORKING_STATES.has(b.state)) counts.set(b.typeId, (counts.get(b.typeId) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  /** Production chains the economy has run at least once (its audit names). Pure read. */
+  getExercisedChains(): string[] {
+    return [...this.economy.exercised()];
+  }
+
+  /** Every villager record, living and dead, for genealogy analysis. Pure read. */
+  getGenealogyRecords(): ReadonlyArray<VillagerRecord> {
+    return this.genealogy.getVillagers();
   }
 }

@@ -155,6 +155,7 @@
     {"id":"log","weightKg":2.0,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"plank","weightKg":1.5,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"charcoal","weightKg":0.5,"category":"fuel","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"hay","weightKg":1.0,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.003,0.003,0.003,0.001],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"grain","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.02,0.05,0.03,0.01],"coldStorageMultiplier":1,"calories":300,"edible":true},
     {"id":"flour","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.03,0.08,0.04,0.015],"coldStorageMultiplier":0.5,"calories":280,"edible":true},
     {"id":"bread","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.10,0.25,0.15,0.05],"coldStorageMultiplier":0.4,"calories":250,"edible":true},
@@ -188,6 +189,7 @@
   "council": {
     "forecastHorizonMonths": 6,
     "planningBudgetPerMonth": 10,
+    "maxUnfinishedPerType": 3,
     "projectCost": {
       "expand-farming": 4,
       "build-house": 6,
@@ -294,7 +296,14 @@
       {"outputId":"pottery","outputQuantity":1,"inputs":{"clay":2},"building":"potter","ticksPerBatch":150,"season":null,"requiresTool":false}
     ],
     "consumptionPerPersonPerDay": {"foodCalories": 900, "firewoodKg": 0.1},
-    "wearPerPersonPerMonth": {"tool": 0.02, "clothing": 0.01},
+    "wearPerPersonPerMonth": {"tool": 0.02, "clothing": 0.01, "pottery": 0.01, "remedies": 0.005},
+    "foodDemandPerPersonPerMonth": {"bread": 0.25, "cheese": 0.25},
+    "workshopStock": {"targetMonths": 6, "minUnits": 20},
+    "naturalSources": {
+      "ironOre": {"building": "bloomery", "stockCap": 200},
+      "clay": {"building": "potter", "stockCap": 200},
+      "herbs": {"building": "herbalist", "stockCap": 100}
+    },
     "toolRequirementMultiplier": 0.25
   },
   "agriculture": {
@@ -304,6 +313,7 @@
     "frostKillChance": 0.15,
     "soilDepletionPerHarvest": 0.1,
     "fallowRestorePerYear": 0.25,
+    "replantFertility": 0.5,
     "harvestLabourPerField": 2,
     "pestBlightChancePerYear": 0.08,
     "orchardYearsToMature": 4,
@@ -311,13 +321,16 @@
   },
   "livestock": {
     "species": [
-      {"id":"sheep","products":["wool","meat"],"breedChancePerSeason":0.25,"fodderPerWinter":2.0,"meatPerSlaughter":8},
-      {"id":"cattle","products":["milk","meat"],"breedChancePerSeason":0.15,"fodderPerWinter":4.0,"meatPerSlaughter":40},
-      {"id":"chicken","products":["eggs","meat"],"breedChancePerSeason":0.4,"fodderPerWinter":0.3,"meatPerSlaughter":1},
-      {"id":"pig","products":["meat"],"breedChancePerSeason":0.3,"fodderPerWinter":1.5,"meatPerSlaughter":15}
+      {"id":"sheep","products":["wool","meat"],"breedChancePerSeason":0.25,"fodderPerWinter":2.0,"meatPerSlaughter":8,"leatherPerSlaughter":2,"yieldPerAnimalPerDay":{"wool":0.05}},
+      {"id":"cattle","products":["milk","meat"],"breedChancePerSeason":0.15,"fodderPerWinter":4.0,"meatPerSlaughter":40,"leatherPerSlaughter":6,"yieldPerAnimalPerDay":{"milk":4}},
+      {"id":"chicken","products":["eggs","meat"],"breedChancePerSeason":0.4,"fodderPerWinter":0.3,"meatPerSlaughter":1,"leatherPerSlaughter":0,"yieldPerAnimalPerDay":{"eggs":0.0028}},
+      {"id":"pig","products":["meat"],"breedChancePerSeason":0.3,"fodderPerWinter":1.5,"meatPerSlaughter":15,"leatherPerSlaughter":3,"yieldPerAnimalPerDay":{}}
     ],
+    "cullAbovePerSpecies": 6,
+    "startingHerd": {"chicken": 6, "sheep": 2, "cattle": 2},
     "diseaseChancePerYear": 0.06,
-    "maxAnimalsPerPasture": 20
+    "maxAnimalsPerPasture": 20,
+    "hayPerPasturePerSummer": 80
   },
   "trader": {
     "arrivalChancePerMonth": {"Spring":0.1,"Summer":0.15,"Autumn":0.2,"Winter":0.05},
@@ -354,7 +367,8 @@
       "coldMultiplier": 1.3,
       "crowdingMultiplier": 1.4,
       "quarantineReduction": 0.5,
-      "healerReduction": 0.4
+      "healerReduction": 0.4,
+      "caseFatalityPerDay": 0.0025
     },
     "famine": { "foodStockThresholdKg": 400 },
     "cold": { "temperatureThresholdC": -15 },
@@ -366,7 +380,7 @@
     "flood": { "floodChancePerDay": 0.01, "riverOverflowRainMm": 4 },
     "wolf": { "attackChancePerDay": 0.001, "wolfPopThreshold": 8 },
     "blight": { "blightChancePerDay": 0.006, "cropLossFraction": 0.5 },
-    "livestock": { "diseaseChancePerDay": 0.006, "herdLossFraction": 0.35 },
+    "livestock": { "diseaseChancePerDay": 0.0015, "herdLossFraction": 0.35 },
     "accident": { "accidentChancePerDay": 0.0005 }
   }
 }

@@ -75,6 +75,12 @@ const clamp = (value: number, min: number, max: number): number =>
 
 const clamp01 = (value: number): number => clamp(value, 0, 1);
 
+/** Work speed multiplier (>= 1) for skill `level` in 0..1: an unskilled villager
+ *  works at 1, a master at 1 + `skills.speedFactorPerLevel`. */
+export function skillSpeedFactor(level: number): number {
+  return 1 + clamp01(level) * skills.speedFactorPerLevel;
+}
+
 /** Zeroed skill record for a fresh villager. */
 function zeroSkills(): Record<SkillId, number> {
   return {
@@ -218,7 +224,7 @@ export class SkillSocialSystem {
 
   /** Work speed multiplier (>= 1) for skill `level`; educated adults work faster. */
   speedFactor(level: number, educated = false): number {
-    const factor = 1 + clamp01(level) * skills.speedFactorPerLevel;
+    const factor = skillSpeedFactor(level);
     return educated ? factor * (1 + skills.educationSpeedBonus) : factor;
   }
 

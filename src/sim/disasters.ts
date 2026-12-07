@@ -107,6 +107,7 @@ interface DisasterTuning extends SimDisasters {
     crowdingMultiplier: number;
     quarantineReduction: number;
     healerReduction: number;
+    caseFatalityPerDay: number;
   };
   famine: { foodStockThresholdKg: number };
   cold: { temperatureThresholdC: number };
@@ -123,6 +124,15 @@ interface DisasterTuning extends SimDisasters {
 }
 
 const tuning = simData.disasters as unknown as DisasterTuning;
+
+/** Deaths among `infected` villagers today at `caseFatalityPerDay` each. The
+ *  fractional part of the expected deaths becomes one more death when `roll`
+ *  (uniform in [0, 1)) falls below it, so small outbreaks kill on average too. */
+export function diseaseDeathsToday(infected: number, caseFatalityPerDay: number, roll: number): number {
+  const expected = Math.max(0, infected) * caseFatalityPerDay;
+  const whole = Math.floor(expected);
+  return whole + (roll < expected - whole ? 1 : 0);
+}
 
 const TICKS_PER_YEAR = 360;
 
