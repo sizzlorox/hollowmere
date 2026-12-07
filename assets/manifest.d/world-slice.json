@@ -124,6 +124,8 @@
       "season": "Summer",
       "anchor": [32, 61],
       "anchorNote": "front corner of the 1x1 footprint: centre of the drawing's opaque width, on its lowest opaque row",
+      "chimney": [31, 3],
+      "chimneyNote": "smoke hole at the ridge-pole peak (the tent has no chimney); added by buildings-housing-storage-food",
       "frameData": { "frameWidth": 64, "frameHeight": 64, "frameCount": 1, "directions": 1, "seasons": 1 },
       "pixellab": {
         "tool": "create_object_pro_flash",
@@ -149,6 +151,8 @@
       "season": "Summer",
       "anchor": [60, 102],
       "anchorNote": "front corner of the 2x2 footprint: centre of the drawing's opaque width, on its lowest opaque row",
+      "chimney": [81, 24],
+      "chimneyNote": "top of the stone chimney; added by buildings-housing-storage-food",
       "frameData": { "frameWidth": 128, "frameHeight": 128, "frameCount": 1, "directions": 1, "seasons": 1 },
       "pixellab": {
         "tool": "create_object_pro_flash",

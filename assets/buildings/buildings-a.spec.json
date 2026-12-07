@@ -1,0 +1,507 @@
+{
+  "note": "What PixelLab made for building art part A (housing, storage, wood/stone, food). scripts/building-manifest.js turns it into the fragment below; edit this, then run: node scripts/building-manifest.js assets/buildings/buildings-a.spec.json",
+  "fragment": "assets/manifest.d/buildings-housing-storage-food.json",
+  "styleImageNote": "sent as style_image.url (upload of the 64x64 crop at (24,16) of assets/style/reference.png, the same crop the slice buildings used); usage_description 'art style only: palette, outline, shading and detail of this frontier settlement'",
+  "stakes": {
+    "1": {
+      "file": "assets/buildings/stakes_1x1.png",
+      "id": "a586af48-825d-41f6-b642-22bdc386ca31",
+      "jobId": "802064b9-cacb-45b3-986e-77074095b67b",
+      "chargedGenerations": 5,
+      "createdAt": "2026-12-07",
+      "params": {
+        "description": "Pixel art game sprite, high top-down view looking down at about 35 degrees: a pegged-out building plot for a small frontier hut, a square patch of bare cleared brown earth seen as a flat diamond, a wooden stake with a little cloth flag at each of its four corners joined by a taut string line, a couple of stones and a shovel lying on the dirt. Flat on the ground, filling most of the canvas width, isolated on a transparent background, no building, no people, no grass, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+        "width": 64, "height": 64, "seed": 1207
+      }
+    },
+    "2": {
+      "file": "assets/buildings/stakes_2x2.png",
+      "id": "b760fc67-f430-42af-ac43-e18d9dc460ae",
+      "jobId": "f075e26a-52c6-4ed1-a9aa-053322e04c67",
+      "chargedGenerations": 6,
+      "createdAt": "2026-12-07",
+      "params": {
+        "description": "Pixel art game sprite, high top-down view looking down at about 35 degrees: a pegged-out building plot for a large frontier house, a wide square patch of bare cleared brown earth seen as a flat diamond, wooden stakes with little cloth flags at its corners and along its edges joined by taut string lines, a few stones, a shovel and a small pile of cut logs waiting on the dirt. Flat on the ground, filling most of the canvas width, isolated on a transparent background, no building, no people, no grass, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+        "width": 128, "height": 128, "seed": 2207
+      }
+    }
+  },
+  "buildings": [
+    {
+      "id": "tent",
+      "footprint": 1,
+      "active": { "external": true },
+      "states": {
+        "active/Winter": {
+          "file": "assets/buildings/tent_active_winter.png",
+          "chimney": [31, 3],
+          "id": "108b5190-b9e2-40f3-9e51-c6a348dc748a",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same tent in deep winter: a thick layer of fresh white snow lying on top of the tent roof and ridge pole, snow drifted against its sides and on the pegs, small icicles on the front edge"
+        }
+      }
+    },
+    {
+      "id": "woodenHouse",
+      "footprint": 2,
+      "active": { "external": true },
+      "states": {
+        "active/Winter": {
+          "file": "assets/buildings/woodenHouse_active_winter.png",
+          "chimney": [82, 20],
+          "id": "c396a78f-c211-43f8-b84b-72aa88559bba",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same log cabin in deep winter: a thick layer of fresh white snow covering the whole thatched roof, snow on the chimney top and window sills, small icicles hanging from the eaves, snow drifted against the base of the walls"
+        }
+      }
+    },
+    {
+      "id": "stoneHouse",
+      "footprint": 2,
+      "active": {
+        "file": "assets/buildings/stoneHouse_active_summer.png",
+        "chimney": [63, 12],
+        "id": "227ce9a0-9305-4935-9206-cedbf738192c",
+        "jobId": "2138dc48-4337-4f72-81d0-e44a9aef9152",
+        "chargedGenerations": 6, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier stone house, the building only. Thick walls of rough grey fieldstone with mortar, a steep dark wooden shingle roof covering most of the image, a tall grey stone chimney rising from the roof ridge, a heavy plank door and two small shuttered windows on the front wall. Square house footprint, wider than tall, filling most of the canvas width, isolated on a transparent background, no people, no characters, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 128, "height": 128, "seed": 2207
+        }
+      },
+      "states": {
+        "active/Winter": {
+          "file": "assets/buildings/stoneHouse_active_winter.png",
+          "chimney": [61, 13],
+          "id": "b907aeee-365d-468b-908b-9dbd2db63c8f",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same stone house in deep winter: a thick layer of fresh white snow covering the whole roof, snow on the chimney top and window sills, small icicles hanging from the eaves, snow drifted against the base of the walls"
+        }
+      }
+    },
+    {
+      "id": "stockpileYard",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/stockpileYard_active_summer.png",
+        "id": "a33cc4a6-abfd-469d-abb8-fd72971f57d8",
+        "jobId": "8f956419-0494-4f9b-bd25-64ab8ccfe520",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier stockpile yard, an open square timber platform of rough planks with a low log rail fence around it, neat stacks of firewood logs, a few stone blocks and two grain sacks piled on it, no roof. Square footprint seen as a diamond, filling most of the canvas width, isolated on a transparent background, no people, no grass, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 1207
+        }
+      },
+      "states": {
+        "active/Winter": {
+          "file": "assets/buildings/stockpileYard_active_winter.png",
+          "id": "30205bee-1dbf-4775-96c8-2f7e3fe3cd01",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same stockpile yard in deep winter: fresh white snow lying on the plank platform, on top of the log stacks, stone blocks, sacks and fence rails, snow drifted in the corners"
+        }
+      }
+    },
+    {
+      "id": "storehouse",
+      "footprint": 2,
+      "active": { "external": true },
+      "states": {
+        "active/Winter": {
+          "file": "assets/buildings/storehouse_active_winter.png",
+          "id": "3a2aa52c-2526-4fd8-bf3c-e2f707940804",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same storehouse in deep winter: a thick layer of fresh white snow covering the whole roof, snow on the sacks and barrel, small icicles hanging from the eaves, snow drifted against the base of the walls"
+        }
+      }
+    },
+    {
+      "id": "cellar",
+      "footprint": 2,
+      "active": {
+        "file": "assets/buildings/cellar_active_summer.png",
+        "id": "5e183632-fde9-48fa-b47a-c0b425db95ba",
+        "jobId": "1a48d1ec-c486-41d0-8f13-88b128dc6980",
+        "chargedGenerations": 6, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier root cellar and barn, the building only, a long wide low barn of dark weathered planks on a grey stone base, a broad steep thatched roof, a sloping stone-framed cellar door set into an earth mound at the front, wide barn doors, a few barrels and turnip crates by the doors. Much wider than tall, filling most of the canvas width, isolated on a transparent background, no people, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 128, "height": 128, "seed": 2207
+        }
+      },
+      "states": {
+        "active/Winter": {
+          "file": "assets/buildings/cellar_active_winter.png",
+          "id": "4eff0397-3f93-40d6-a5c6-2d7e90b802fb",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same cellar barn in deep winter: a thick layer of fresh white snow covering the whole thatched roof and the earth mound over the cellar door, snow on the barrels and crates, small icicles hanging from the eaves, snow drifted against the base of the walls"
+        }
+      }
+    },
+    {
+      "id": "woodcutter",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/woodcutter_active_summer.png",
+        "id": "95ae0462-8768-4e25-8527-21f2699ec401",
+        "jobId": "080b07cf-c16b-4e15-95ca-7f7dc9d870ae",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier woodcutter's lodge, a small log hut with a sloped bark-shingle roof, a chopping block with an axe stuck in it and a tall stack of split firewood against the side wall, a sawhorse by the door. Square footprint, filling most of the canvas width, isolated on a transparent background, no people, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 1207
+        }
+      },
+      "states": {
+        "active/Winter": {
+          "file": "assets/buildings/woodcutter_active_winter.png",
+          "id": "29288a31-fa70-4bf2-8983-c92accddc4b3",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same woodcutter's lodge in deep winter: a thick layer of fresh white snow covering the whole roof, snow on the chimney top, the woodpile and the chopping block, small icicles hanging from the eaves, snow drifted against the base of the walls"
+        }
+      }
+    },
+    {
+      "id": "forester",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/forester_active_summer.png",
+        "id": "d9aaf7e8-fb36-4538-ab87-e44c4825e194",
+        "jobId": "a6de1229-5b89-4cac-a2ad-136cc2d7ff0c",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier forester's hut, a small timber hut with a mossy turf roof, rows of tiny pine saplings in wooden planter boxes beside it, a watering bucket and a spade leaning on the wall. Square footprint, filling most of the canvas width, isolated on a transparent background, no people, no ground, no big trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 1207
+        }
+      },
+      "states": {
+        "active/Winter": {
+          "file": "assets/buildings/forester_active_winter.png",
+          "id": "7fd67328-1627-48e6-9a74-ac029eae1cdf",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same forester's hut in deep winter: a thick layer of fresh white snow covering the whole turf roof, snow on the chimney top and on the little pine saplings in their planter boxes, small icicles hanging from the eaves, snow drifted against the base of the walls"
+        }
+      }
+    },
+    {
+      "id": "quarry",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/quarry_active_summer.png",
+        "id": "6d5aa1ca-932e-4a91-9277-166700b7c6d4",
+        "jobId": "ad390fca-8376-491a-b46a-040937980df6",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier stone quarry, a stepped open pit cut into grey rock with squared stone blocks stacked at its edge, a wooden hand crane with a rope and a small lean-to shelter. Square footprint seen as a diamond, filling most of the canvas width, isolated on a transparent background, no people, no grass, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 1207
+        }
+      },
+      "states": {
+        "active/Winter": {
+          "file": "assets/buildings/quarry_active_winter.png",
+          "id": "61903481-7134-42f2-915d-7833b0259c52",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same stone quarry in deep winter: fresh white snow lying on every rock ledge and step of the pit, on top of the stacked stone blocks, the crane beam and the lean-to roof"
+        }
+      }
+    },
+    {
+      "id": "mine",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/mine_active_summer.png",
+        "id": "d762b14c-ddec-4fd7-a3a1-a796d81f831d",
+        "jobId": "5fd27051-0f35-4f40-8dee-94132964a5e6",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier mine entrance, a dark tunnel mouth in a small rocky grey hillock braced with a heavy timber frame, a wooden ore cart on short rails coming out of it, a pile of dark ore rocks beside it. Square footprint, filling most of the canvas width, isolated on a transparent background, no people, no grass, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 1207
+        }
+      },
+      "states": {
+        "active/Winter": {
+          "file": "assets/buildings/mine_active_winter.png",
+          "id": "932baeae-5e0d-48c8-a9e4-276a7f284fa5",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same mine entrance in deep winter: a thick layer of fresh white snow covering the rocky hillock and the top of the timber frame, snow on the ore pile and the cart, small icicles hanging from the lintel beam"
+        }
+      }
+    },
+    {
+      "id": "orchard",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/orchard_active_summer.png",
+        "id": "18e4f884-219c-4ea9-b826-728b09be70e8",
+        "jobId": "4090df79-6a4d-42a2-83bf-b2ea69d70fbb",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier orchard plot, four small round apple trees with red apples planted in a neat two by two grid, a low split-rail wooden fence around the square plot, a ladder and a woven basket. Square footprint seen as a diamond, filling most of the canvas width, isolated on a transparent background, no people, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 1207
+        }
+      },
+      "states": {
+        "active/Winter": {
+          "file": "assets/buildings/orchard_active_winter.png",
+          "id": "aec5c14c-93be-4739-b500-80dc72ad3e61",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same orchard in deep winter: the four apple trees bare and leafless with dark twiggy branches dusted with white snow, no apples, fresh white snow covering the ground inside the fence and lying on the fence rails, the ladder and the basket"
+        },
+        "active/Autumn": {
+          "file": "assets/buildings/orchard_active_autumn.png",
+          "id": "ce85baef-b896-4a44-a00b-98eb38740a35",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same orchard in autumn at harvest: the four apple trees with orange, rust and golden yellow autumn leaves, heavy with ripe red apples, a few fallen leaves and apples on the ground under them, the woven basket full of apples"
+        }
+      }
+    },
+    {
+      "id": "pasture",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/pasture_active_summer.png",
+        "id": "7b3abd52-29b8-4c6f-8404-8483fe381719",
+        "jobId": "90b861bf-037c-4126-9b07-08bdb2b1ce51",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "notes": "first attempt f688066f-158c-40b2-ac4e-9a5237a28c41 (seed 1207, thin grass-filled pen) failed: background removal erased the whole image; not charged",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier livestock pen, a sturdy square corral of thick dark log rails on posts with a plank gate, a solid wooden water trough and a big golden hay stack inside, bare packed brown earth floor inside the fence, no animals. Solid chunky shapes with space around them, square footprint seen as a diamond, isolated on a transparent background, no people, no animals, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 2207
+        }
+      },
+      "states": {
+        "active/Winter": {
+          "file": "assets/buildings/pasture_active_winter.png",
+          "id": "140def96-cf26-4e90-b376-ee47bbf5c203",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same livestock pen in deep winter: fresh white snow covering the ground inside the corral, lying on top of the log rails, the gate and the hay stack, a thin sheet of pale ice in the water trough"
+        }
+      }
+    },
+    {
+      "id": "hunterLodge",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/hunterLodge_active_summer.png",
+        "id": "8250bcaf-ba40-40d3-84f2-b03d21072ceb",
+        "jobId": "97bb275f-7103-472f-8d53-544350eb11e4",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier hunter's lodge, a small log cabin with a steep thatched roof, deer antlers mounted over the door, animal hides stretched on a wooden drying frame beside it, a bow and quiver leaning on the wall. Square footprint, filling most of the canvas width, isolated on a transparent background, no people, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 1207
+        }
+      },
+      "states": {
+        "active/Winter": {
+          "file": "assets/buildings/hunterLodge_active_winter.png",
+          "id": "9f5bda82-17b2-4330-8043-2bf9a9b821c5",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same hunter's lodge in deep winter: a thick layer of fresh white snow covering the whole thatched roof, snow on the antlers and the hide drying frame, small icicles hanging from the eaves, snow drifted against the base of the walls"
+        }
+      }
+    },
+    {
+      "id": "fisherHut",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/fisherHut_active_summer.png",
+        "id": "ea8309e1-67fc-4ac8-bfe1-fe1d64981a84",
+        "jobId": "e29f0e73-0a05-4428-898c-239bcfabfa47",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier fisher's hut, a small weathered plank shack on short wooden stilts with a sloped reed roof, fishing nets hanging to dry on poles beside it, a rack of drying fish, an upturned small rowing boat and oars. Square footprint, filling most of the canvas width, isolated on a transparent background, no people, no water, no ground, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 1207
+        }
+      },
+      "states": {
+        "active/Winter": {
+          "file": "assets/buildings/fisherHut_active_winter.png",
+          "id": "0a0ef714-83ae-4497-bee5-a14d05701897",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same fisher's hut in deep winter: a thick layer of fresh white snow covering the whole reed roof and the upturned boat, snow on the net poles and the fish rack, small icicles hanging from the eaves, snow drifted around the stilts"
+        }
+      }
+    },
+    {
+      "id": "foragerHut",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/foragerHut_active_summer.png",
+        "id": "67522b94-b702-4ced-8091-ef83901b0f14",
+        "jobId": "ae869669-7d18-4b4e-8f1b-43c422b2ddc1",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier forager's hut, a small round wattle-and-daub hut with a conical thatched roof, woven baskets full of berries, mushrooms and herbs by the door, bundles of herbs hanging from the eaves. Square footprint, filling most of the canvas width, isolated on a transparent background, no people, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 1207
+        }
+      },
+      "states": {
+        "active/Winter": {
+          "file": "assets/buildings/foragerHut_active_winter.png",
+          "id": "a6582e11-ead7-49bf-99b0-c3b9b22ec478",
+          "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+          "edit": "the same forager's hut in deep winter: a thick layer of fresh white snow covering the whole conical thatched roof, snow on the baskets by the door, small icicles hanging from the eaves, snow drifted against the base of the walls"
+        }
+      }
+    },
+    {
+      "id": "mill",
+      "footprint": 2,
+      "active": {
+        "file": "assets/buildings/mill_active_summer.png",
+        "id": "a7ecf7ff-17c8-4455-8337-90f092fb9f5b",
+        "jobId": "54651ce2-7f85-44c8-b83d-30388bc719be",
+        "chargedGenerations": 6, "createdAt": "2026-12-07",
+        "notes": "first attempt d82421f7-9993-41cf-bf51-a07b88c9e14e (seed 2207, a lone windmill tower) was only 67 px wide, under 60% of the 128 px 2x2 footprint; replaced, its 6 generations are counted",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier grain mill, the building only, a broad low timber mill house with a wooden shingle roof and a squat round stone tower at one end topped by four big lattice windmill sails of timber and canvas, flour sacks and a handcart by the wide plank door. Wide building that fills most of the canvas width, wider than tall, isolated on a transparent background, no people, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 128, "height": 128, "seed": 3207
+        }
+      },
+      "states": {}
+    },
+    {
+      "id": "bakery",
+      "footprint": 2,
+      "active": {
+        "file": "assets/buildings/bakery_active_summer.png",
+        "id": "d5cb8958-4ad5-41bd-87f2-042a8f20845f",
+        "jobId": "c68d12e6-fefd-4077-8ba4-43423a95a5ee",
+        "chargedGenerations": 6, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier bakery, the building only. Half-timbered walls with pale daub panels between dark beams, a steep straw thatched roof, a big domed clay bread oven built onto the side wall with its own short stone chimney, a wooden sign with a loaf, a bench with round loaves and a stack of firewood by the door. Square footprint, wider than tall, filling most of the canvas width, isolated on a transparent background, no people, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 128, "height": 128, "seed": 2207
+        }
+      },
+      "states": {}
+    },
+    {
+      "id": "smokehouse",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/smokehouse_active_summer.png",
+        "id": "f9d15c7f-7fc7-4615-86c7-24cee10d1eb4",
+        "jobId": "6ed829d8-2378-4a27-b798-1d5c75fe2ad9",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier smokehouse, a small squat building of grey fieldstone lower walls and dark timber upper walls with a steep wooden shingle roof, a stout stone chimney, a vent gap under the eaves with a faint grey haze, strings of fish and hams hanging under a small porch, a stack of firewood. Square footprint, filling most of the canvas width, isolated on a transparent background, no people, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 1207
+        }
+      },
+      "states": {}
+    }
+  ],
+  "states": [
+    { "building": "mill", "state": "active/Winter", "file": "assets/buildings/mill_active_winter.png", "id": "7de30fdb-80cc-43aa-a3f3-1a129219e59f", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same grain mill in deep winter: a thick layer of fresh white snow covering the whole roof and the top of the stone tower, snow lying along the windmill sails, on the flour sacks and the handcart, small icicles hanging from the eaves, snow drifted against the base of the walls" },
+    { "building": "bakery", "state": "active/Winter", "file": "assets/buildings/bakery_active_winter.png", "id": "c2d9390f-bbf4-479a-989d-5c8ba8bfde7e", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same bakery in deep winter: a thick layer of fresh white snow covering the whole thatched roof and the top of the domed clay oven, snow on the chimney tops, the sign and the bench, small icicles hanging from the eaves, snow drifted against the base of the walls" },
+    { "building": "smokehouse", "state": "active/Winter", "file": "assets/buildings/smokehouse_active_winter.png", "id": "cbddc96f-fb2d-481e-9cdd-78d3102e08c4", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same smokehouse in deep winter: a thick layer of fresh white snow covering the whole shingle roof, snow on the chimney top, the porch and the firewood stack, small icicles hanging from the eaves, snow drifted against the base of the walls" },
+    { "building": "tent", "state": "under-construction", "file": "assets/buildings/tent_under-construction.png", "id": "2a85943a-3a39-48d3-8be9-54f2869a383e", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same tent being put up: only the bare timber pole frame standing, the ridge pole and a few ropes tied on, the hide and canvas cover still folded in a bundle on the ground beside it, a few pegs and a mallet lying nearby" },
+    { "building": "woodenHouse", "state": "under-construction", "file": "assets/buildings/woodenHouse_under-construction.png", "id": "5521c25a-8e33-452e-8c8e-d583cf650897", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same log cabin half built: the bottom courses of log walls laid, the rest an open timber frame with wooden scaffolding poles and a ladder, the roof only bare rafters with no thatch yet, the chimney half stacked, a pile of logs and a bundle of straw beside it" },
+    { "building": "stoneHouse", "state": "under-construction", "file": "assets/buildings/stoneHouse_under-construction.png", "id": "1e617b54-1282-4488-9b17-3345519d1c0c", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same stone house half built: fieldstone walls only waist high with ragged unfinished tops, wooden scaffolding poles and a ladder around them, the roof only a few bare rafters with no shingles yet, the chimney half stacked, a pile of stones and planks beside it" },
+    { "building": "stockpileYard", "state": "under-construction", "file": "assets/buildings/stockpileYard_under-construction.png", "id": "ef90c73e-ad32-4033-9216-c13c47f6c059", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same stockpile yard being built: only half of the plank platform laid on bare log joists, the fence posts set but most rails missing, a stack of loose planks and a mallet waiting on the joists, nothing stored yet" },
+    { "building": "storehouse", "state": "under-construction", "file": "assets/buildings/storehouse_under-construction.png", "id": "5b4063ed-9173-4c81-a220-3969395845a1", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same storehouse half built: the stone footings and the lower planks of the walls in place, the rest an open timber frame with wooden scaffolding poles and a ladder, the roof only bare rafters with no shingles yet, a pile of planks beside it" },
+    { "building": "cellar", "state": "under-construction", "file": "assets/buildings/cellar_under-construction.png", "id": "0975b5da-7988-4d26-9a8b-1703bd845e8a", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same cellar barn half built: the stone base and the cellar door frame in place, the plank walls only half up with an open timber frame above, wooden scaffolding poles and a ladder, the roof only bare rafters with no thatch yet, a pile of planks and stones beside it" },
+    { "building": "woodcutter", "state": "under-construction", "file": "assets/buildings/woodcutter_under-construction.png", "id": "95ba9212-6f59-40b2-a349-38307f95372f", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same woodcutter's lodge half built: the bottom log courses of the walls laid, the rest an open timber frame with a ladder leaning on it, the roof only bare rafters with no shingles yet, no woodpile yet, a pile of logs beside it" },
+    { "building": "forester", "state": "under-construction", "file": "assets/buildings/forester_under-construction.png", "id": "2e07832a-43d2-4cf0-a374-42d53aa3c977", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same forester's hut half built: the lower timber walls up, the rest an open frame with a ladder leaning on it, the roof only bare rafters with no turf yet, the planter boxes empty, a pile of planks beside it" },
+    { "building": "quarry", "state": "under-construction", "file": "assets/buildings/quarry_under-construction.png", "id": "d23b250f-9108-4762-985e-63aeea38e66e", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same quarry just being opened: only a shallow first cut in the grey rock with rough broken stones, the wooden crane only a bare upright post without its beam, the lean-to shelter just a frame of poles, a few tools lying on the rock" },
+    { "building": "mine", "state": "under-construction", "file": "assets/buildings/mine_under-construction.png", "id": "4e3f33ce-c250-4d9b-8c52-aef4b530315c", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same mine entrance being dug: a shallow rough hole just started in the rocky hillock, the timber frame only two bare upright posts with no lintel, no rails and no cart yet, a pile of loose rubble, a pick and a shovel" },
+    { "building": "orchard", "state": "under-construction", "file": "assets/buildings/orchard_under-construction.png", "id": "bc3ac7b3-cc47-4e21-b00b-d1dc03dd7c7f", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same orchard being planted: four thin young apple saplings just planted and tied to support stakes, small mounds of fresh dug earth at their feet, the fence posts set but most rails missing, a spade and a stack of rails lying on the ground" },
+    { "building": "pasture", "state": "under-construction", "file": "assets/buildings/pasture_under-construction.png", "id": "d551b3ad-2698-43d3-a6f5-361dc48e6b49", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same livestock pen being built: only the fence posts set in the ground around the square, most log rails not yet fixed and lying in a pile, no gate yet, the water trough not yet there, no hay, a mallet on the bare earth" },
+    { "building": "hunterLodge", "state": "under-construction", "file": "assets/buildings/hunterLodge_under-construction.png", "id": "e615e8ee-9eb6-44ba-a441-c9b806aee2ab", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same hunter's lodge half built: the bottom log courses of the walls laid, the rest an open timber frame with a ladder leaning on it, the roof only bare rafters with no thatch yet, no antlers or hides yet, a pile of logs beside it" },
+    { "building": "fisherHut", "state": "under-construction", "file": "assets/buildings/fisherHut_under-construction.png", "id": "5411f737-3ea3-45ba-9176-4f3a22ec66da", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same fisher's hut half built: the wooden stilts and floor platform in place, the plank walls only partly up with an open frame above, the roof only bare rafters with no reeds yet, no nets or boat yet, a pile of planks beside it" },
+    { "building": "foragerHut", "state": "under-construction", "file": "assets/buildings/foragerHut_under-construction.png", "id": "10a4b264-bd9e-4625-8602-d27fb4505173", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same forager's hut half built: a ring of upright wooden stakes woven with wattle only halfway up, the conical roof only a bare cone of poles with no thatch yet, no baskets yet, a bundle of straw and a pile of sticks beside it" },
+    { "building": "mill", "state": "under-construction", "file": "assets/buildings/mill_under-construction.png", "id": "240689aa-2d38-41bb-80bd-c81c013b2dfb", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same grain mill half built: the stone tower only half its height with a ragged top and no sails yet, the mill house an open timber frame with wooden scaffolding and a ladder, the roof only bare rafters, the sail arms lying on the ground beside a pile of planks and stones" },
+    { "building": "bakery", "state": "under-construction", "file": "assets/buildings/bakery_under-construction.png", "id": "6f731cc6-ed6d-4a29-9066-d749024dd444", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same bakery half built: the timber frame standing with only some daub panels filled in, wooden scaffolding and a ladder, the roof only bare rafters with no thatch yet, the clay oven a low unfinished dome, a pile of planks and stones beside it" },
+    { "building": "smokehouse", "state": "under-construction", "file": "assets/buildings/smokehouse_under-construction.png", "id": "4ded27e1-ed60-400a-88e8-345a10d1ffa8", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same smokehouse half built: the grey fieldstone lower walls laid, the timber upper walls only an open frame, the roof only bare rafters with no shingles yet, the chimney half stacked, no meat or fish hanging yet, a pile of stones and logs beside it" },
+    { "building": "tent", "state": "damaged", "file": "assets/buildings/tent_damaged.png", "chimney": [31, 3],"id": "e8a361b3-91f1-452d-89f2-3c44deeb7c8b", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same tent worn and damaged: the hide and canvas cover torn with ragged holes and patches, sagging on one side where a pole leans, a loose flapping rope and a pulled-out peg" },
+    { "building": "woodenHouse", "state": "damaged", "file": "assets/buildings/woodenHouse_damaged.png", "chimney": [80, 25],"id": "a164e5f5-3ba4-4eb0-b5c4-16a2f07cf08a", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same log cabin damaged and in disrepair: ragged holes torn in the thatched roof showing bare rafters, a broken hanging shutter, a few logs cracked and split, moss on the walls, a few loose stones fallen from the chimney top" },
+    { "building": "stoneHouse", "state": "damaged", "file": "assets/buildings/stoneHouse_damaged.png", "chimney": [63, 13],"id": "f2d4e68c-513f-4126-8e7f-4178bd26ed7a", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same stone house damaged and in disrepair: a ragged hole in the shingle roof showing bare rafters, missing shingles, a crack running down the stone wall with a few fallen stones at its foot, a broken hanging shutter, moss on the stones" },
+    { "building": "stockpileYard", "state": "damaged", "file": "assets/buildings/stockpileYard_damaged.png", "id": "e8a46e2c-3c29-46a6-a376-2cb98c3e5dc4", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same stockpile yard damaged and neglected: several platform planks broken and missing, the fence rails cracked with one fallen off, the log stacks toppled and scattered, a split grain sack spilling, moss on the wood" },
+    { "building": "storehouse", "state": "damaged", "file": "assets/buildings/storehouse_damaged.png", "id": "e0d5ca7f-fb62-423e-8bf6-15b66b34a598", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same storehouse damaged and in disrepair: a ragged hole in the shingle roof showing bare rafters, missing shingles, a few wall planks broken off, one door hanging crooked, moss on the stone footings" },
+    { "building": "cellar", "state": "damaged", "file": "assets/buildings/cellar_damaged.png", "id": "55241ad9-ce3d-4518-b898-f3341ac8e152", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same cellar barn damaged and in disrepair: ragged holes torn in the thatched roof showing bare rafters, a few wall planks broken off, one barn door hanging crooked, a crack in the stone cellar frame, broken crates, moss on the stones" },
+    { "building": "woodcutter", "state": "damaged", "file": "assets/buildings/woodcutter_damaged.png", "id": "8f9a58a8-1a23-4971-82cc-c62b072727bb", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same woodcutter's lodge damaged and in disrepair: a ragged hole in the bark-shingle roof showing bare rafters, a few logs cracked and split, the door hanging crooked, the woodpile collapsed and scattered, moss on the walls" },
+    { "building": "forester", "state": "damaged", "file": "assets/buildings/forester_damaged.png", "id": "e938c768-ce35-4ee6-96e1-26d4ed00a7b0", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same forester's hut damaged and in disrepair: a ragged hole in the turf roof showing bare rafters, a few wall planks broken off, the door hanging crooked, the saplings in the planter boxes withered brown, moss on the walls" },
+    { "building": "quarry", "state": "damaged", "file": "assets/buildings/quarry_damaged.png", "id": "88a152e8-511c-4c0f-9117-bf10a21716c6", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same stone quarry damaged and neglected: a rockfall of loose broken stones half filling the pit, the wooden crane beam snapped and hanging, the lean-to roof caved in, weeds and moss growing on the ledges" },
+    { "building": "mine", "state": "damaged", "file": "assets/buildings/mine_damaged.png", "id": "018e859e-6502-41f6-bb60-c4cf71d6510c", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same mine entrance damaged and neglected: the timber frame cracked and sagging with the lintel beam split, loose rocks fallen across the tunnel mouth, the ore cart tipped over off the bent rails, moss and weeds on the rocks" },
+    { "building": "orchard", "state": "damaged", "file": "assets/buildings/orchard_damaged.png", "id": "5c870f94-b2de-499e-9b1a-43919481de54", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same orchard damaged and neglected: two of the apple trees broken with snapped branches hanging, the others sparse and sickly with few leaves and no apples, fence rails fallen and broken, weeds growing on the ground, the ladder lying on its side" },
+    { "building": "pasture", "state": "damaged", "file": "assets/buildings/pasture_damaged.png", "id": "6950ffe0-b3c7-41c4-9685-3142e4ad7f68", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same livestock pen damaged and neglected: several log rails broken and fallen leaving gaps in the fence, one post leaning, the gate hanging off one hinge, the water trough cracked and dry, the hay stack rotten and flattened, weeds on the earth" },
+    { "building": "hunterLodge", "state": "damaged", "file": "assets/buildings/hunterLodge_damaged.png", "id": "2b940e19-6e98-4560-a633-b946b8d71ccf", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same hunter's lodge damaged and in disrepair: ragged holes torn in the thatched roof showing bare rafters, a few logs cracked, the door hanging crooked, the hide drying frame broken and the hides torn, moss on the walls" },
+    { "building": "fisherHut", "state": "damaged", "file": "assets/buildings/fisherHut_damaged.png", "id": "a18e5c38-7b81-4100-b072-87d3358aa663", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same fisher's hut damaged and in disrepair: ragged holes in the reed roof showing bare rafters, a few wall planks broken off, one stilt leaning, the nets torn and tangled, the boat cracked, moss on the wood" },
+    { "building": "foragerHut", "state": "damaged", "file": "assets/buildings/foragerHut_damaged.png", "id": "d544fd75-ba62-4613-8ff2-a4109d4d11da", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same forager's hut damaged and in disrepair: ragged holes torn in the conical thatched roof showing bare poles, chunks of daub fallen off the wattle walls, the baskets tipped over and broken, moss on the walls" },
+    { "building": "mill", "state": "damaged", "file": "assets/buildings/mill_damaged.png", "id": "f3e788c1-6d48-47cb-8590-96b7393a80a5", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same grain mill damaged and in disrepair: two windmill sails broken with torn canvas hanging, a ragged hole in the mill house roof showing bare rafters, a crack in the stone tower, the handcart missing a wheel, moss on the stones" },
+    { "building": "bakery", "state": "damaged", "file": "assets/buildings/bakery_damaged.png", "id": "eca1d610-f3e4-49ae-8712-809e6239b390", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same bakery damaged and in disrepair: ragged holes torn in the thatched roof showing bare rafters, some daub panels cracked and fallen out, a crack in the clay oven dome, the sign hanging by one chain, moss on the walls" },
+    { "building": "smokehouse", "state": "damaged", "file": "assets/buildings/smokehouse_damaged.png", "id": "3503f62b-7a4b-4459-a1b9-269308a0798b", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same smokehouse damaged and in disrepair: a ragged hole in the shingle roof showing bare rafters, a few stones fallen from the chimney top and the wall, the porch post leaning, the hanging racks empty and broken, moss on the stones" },
+    { "building": "tent", "state": "ruin", "file": "assets/buildings/tent_ruin.png", "id": "1be94089-32cd-4a79-8e1e-3934a83347d7", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same tent as an abandoned collapsed ruin: the cover burnt and gone except a few charred blackened scraps, the poles fallen flat and broken on the ground, a ring of ash and a few scattered pegs, nothing left standing, everything low on the ground" },
+    { "building": "woodenHouse", "state": "ruin", "file": "assets/buildings/woodenHouse_ruin.png", "id": "253715a1-3391-499c-aac5-18f2c2bd7dad", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same log cabin as a burnt-out collapsed ruin: no roof at all, only low charred stumps of the log walls a few logs high, fallen blackened beams lying across the floor, the stone chimney broken down to a short stub, rubble and ash, much lower than the house" },
+    { "building": "stoneHouse", "state": "ruin", "file": "assets/buildings/stoneHouse_ruin.png", "id": "e27abc74-5b69-4fb5-96e0-1ffba6196dcb", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same stone house as an abandoned roofless ruin: no roof at all, the fieldstone walls broken down to low jagged stumps, charred fallen beams inside, the chimney broken down to a short stub, piles of fallen stones and weeds, much lower than the house" },
+    { "building": "stockpileYard", "state": "ruin", "file": "assets/buildings/stockpileYard_ruin.png", "id": "6295c545-fe60-46f8-a01e-1f523b3ea8cb", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same stockpile yard as a burnt abandoned ruin: the plank platform charred black with gaping holes, the fence burnt down to short blackened stubs, only ash and a few charred log ends left, nothing stored, everything low on the ground" },
+    { "building": "storehouse", "state": "ruin", "file": "assets/buildings/storehouse_ruin.png", "id": "560c0cb4-3490-4a51-af58-36518ff8398b", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same storehouse as a burnt-out collapsed ruin: no roof at all, only the grey stone footings and low charred stumps of the plank walls, fallen blackened beams across the floor, rubble and ash, a burst sack, much lower than the building" },
+    { "building": "cellar", "state": "ruin", "file": "assets/buildings/cellar_ruin.png", "id": "711be670-7a0c-4469-9665-3550cf622bb7", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same cellar barn as a burnt-out collapsed ruin: no roof at all, only the grey stone base and low charred stumps of the plank walls, fallen blackened beams, the cellar door frame caved in under rubble, ash and broken barrels, much lower than the building" },
+    { "building": "woodcutter", "state": "ruin", "file": "assets/buildings/woodcutter_ruin.png", "id": "feaa7e07-3508-4ad5-82e7-340a6f178f52", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same woodcutter's lodge as a burnt-out collapsed ruin: no roof at all, only low charred stumps of the log walls, fallen blackened beams, the woodpile burnt to ash, the chopping block charred, rubble and ash, much lower than the lodge" },
+    { "building": "forester", "state": "ruin", "file": "assets/buildings/forester_ruin.png", "id": "20527806-ce71-4d76-a401-5f8e65117d2a", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same forester's hut as an abandoned collapsed ruin: no roof at all, only low charred stumps of the timber walls, the turf roof fallen in as a dark mound, the planter boxes broken with dead saplings, rubble and weeds, much lower than the hut" },
+    { "building": "quarry", "state": "ruin", "file": "assets/buildings/quarry_ruin.png", "id": "24cebf1a-e7af-4338-9d0f-386a6f89aa35", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same stone quarry long abandoned and ruined: the pit half buried by collapsed rock and rubble, the wooden crane fallen down and broken flat on the stones, the lean-to gone except a few rotten poles, weeds and moss everywhere, nothing standing tall" },
+    { "building": "mine", "state": "ruin", "file": "assets/buildings/mine_ruin.png", "id": "305da420-0ac8-43e7-8a3f-013caf8a6aeb", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same mine entrance long abandoned and ruined: the tunnel mouth caved in and blocked by a heap of fallen rocks, the timber frame collapsed into broken beams lying on the rubble, the rails twisted and the cart smashed, weeds and moss, lower than before" },
+    { "building": "orchard", "state": "ruin", "file": "assets/buildings/orchard_ruin.png", "id": "7138b26c-9d9f-4917-8c1e-193a917109e8", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same orchard long abandoned and ruined: the apple trees dead, broken and fallen into low stumps and dry branches lying on the ground, the fence rotted down to a few short leaning posts, weeds and brambles over everything, nothing standing tall" },
+    { "building": "pasture", "state": "ruin", "file": "assets/buildings/pasture_ruin.png", "id": "2abf1a05-499f-4a8e-b0e9-6dbc2abed043", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same livestock pen long abandoned and ruined: the fence rotted and fallen flat with only a few short broken posts left, the trough smashed, the hay gone, weeds and brambles over the earth, everything low on the ground" },
+    { "building": "hunterLodge", "state": "ruin", "file": "assets/buildings/hunterLodge_ruin.png", "id": "7e701b86-3ba4-46ad-a502-8b8fd309a1eb", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same hunter's lodge as a burnt-out collapsed ruin: no roof at all, only low charred stumps of the log walls, fallen blackened beams, the hide frame burnt, rubble and ash, much lower than the lodge" },
+    { "building": "fisherHut", "state": "ruin", "file": "assets/buildings/fisherHut_ruin.png", "id": "9eafb222-101e-4898-a29f-e8e3e75b98b0", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same fisher's hut as a collapsed ruin: the shack fallen off its broken stilts into a low heap of charred planks, no roof, the net poles fallen, the boat smashed, rubble and ash, much lower than the hut" },
+    { "building": "foragerHut", "state": "ruin", "file": "assets/buildings/foragerHut_ruin.png", "id": "efaf902c-828c-4070-a54a-b24cf997073c", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same forager's hut as a burnt-out collapsed ruin: no roof at all, only a low ring of charred wattle wall stumps, the thatch burnt to ash inside, broken baskets, rubble and weeds, much lower than the hut" },
+    { "building": "mill", "state": "ruin", "file": "assets/buildings/mill_ruin.png", "id": "1d6887b7-320c-4ec3-a0b8-06334db84c54", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same grain mill as a burnt-out collapsed ruin: no roof at all, the mill house only low charred wall stumps with fallen blackened beams, the stone tower broken down to a short jagged stub, the sails fallen and burnt on the ground, rubble and ash, much lower than the mill" },
+    { "building": "bakery", "state": "ruin", "file": "assets/buildings/bakery_ruin.png", "id": "e6ded8ae-9d69-4bf4-a3bb-11d2eb56b061", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same bakery as a burnt-out collapsed ruin: no roof at all, only low charred stumps of the timber frame walls, fallen blackened beams, the clay oven cracked open and broken down low, the chimney a short stub, rubble and ash, much lower than the bakery" },
+    { "building": "smokehouse", "state": "ruin", "file": "assets/buildings/smokehouse_ruin.png", "id": "071b7eda-7f19-4b01-811b-d42c7b445dad", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207,
+      "edit": "the same smokehouse as a burnt-out collapsed ruin: no roof at all, only the low grey fieldstone wall stumps blackened by fire, fallen charred beams, the chimney broken down to a short stub, rubble and ash, much lower than the smokehouse" }
+  ]
+}
