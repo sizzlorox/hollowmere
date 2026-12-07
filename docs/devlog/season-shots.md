@@ -55,14 +55,15 @@ after fallbacks. It does not mean every stage and season has its own art.
 2. `npm run validate-art` must pass.
 
 ```
-audit-provenance: 255 transcripts under C:\Users\…\.claude\projects (*v-sim-v2*), 642 ids in PixelLab calls
-audit-provenance: 625 entries: 364 named in docs/devlog/art-budget.md, 261 more found in PixelLab calls, 0 unproven
+audit-provenance: 260 transcripts under C:\Users\…\.claude\projects (*v-sim-v2*), 671 ids in PixelLab calls
+audit-provenance: 649 entries: 388 named in docs/devlog/art-budget.md, 261 more found in PixelLab calls, 0 unproven
 audit-provenance: validate-art passed
-  manifest OK: 624 asset(s), every entry traced to PixelLab
+  manifest OK: 648 asset(s), every entry traced to PixelLab
 audit-provenance: PASS
 ```
 
-The ledger alone names 364 of the 625. The other 261 are animation and state job ids that
+That is the run after the damaged/Winter art (24-final.md, "Art gaps fixed"): 24 new entries,
+all named in the ledger. The ledger alone names 388 of the 649. The other 261 are animation and state job ids that
 the ledger only summarises ("ids in `buildings-a.spec.json`"). Without the transcripts, for
 example on CI, those 261 fail. That is deliberate: no other record proves them.
 

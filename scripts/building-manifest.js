@@ -15,6 +15,7 @@
  *   materials                    -> the under-construction (scaffold) state
  *   under-construction, damaged, ruin, active/Winter, active/Autumn -> its own state
  *   abandoned                    -> the damaged state
+ *   damaged/Winter (optional)    -> damaged and abandoned in winter
  *   active/Summer                -> the active object (skipped when `external`:
  *                                   another fragment already registers it)
  *
@@ -190,6 +191,10 @@ for (const b of spec.buildings) {
   put(key('ruin'), stateEntry('ruin', 'ruin', 'Summer'));
   for (const season of ['Spring', 'Autumn', 'Winter']) {
     if (states[`active/${season}`]) put(key('active', season), stateEntry(`active/${season}`, 'active', season));
+  }
+  if (states['damaged/Winter']) {
+    put(key('damaged', 'Winter'), stateEntry('damaged/Winter', 'damaged', 'Winter'));
+    put(key('abandoned', 'Winter'), stateEntry('damaged/Winter', 'abandoned', 'Winter', 'abandoned: the damaged state'));
   }
 }
 

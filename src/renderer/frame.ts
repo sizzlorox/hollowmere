@@ -45,6 +45,23 @@ const BUILDING_STAGE_TINT: Readonly<Record<string, number>> = {
   ruin: 0x808080,
 };
 
+/** Stages whose manifest key is an alias of another stage's picture
+ *  (building-manifest.js: abandoned is the damaged state), so only the tint
+ *  tells them apart. */
+const ALIASED_STAGES: ReadonlySet<string> = new Set(['abandoned']);
+
+/**
+ * Tint for a building at `stage` drawn with manifest key `gameId` (null: the
+ * placeholder). Disrepair is tinted only where the art does not show it: on a
+ * placeholder, on art borrowed from another stage, or on an aliased stage.
+ */
+export function buildingStageTint(stage: string, gameId: string | null): number {
+  const tint = BUILDING_STAGE_TINT[stage];
+  if (tint === undefined) return 0xffffff;
+  const ownArt = gameId !== null && gameId.split('/')[2] === stage && !ALIASED_STAGES.has(stage);
+  return ownArt ? 0xffffff : tint;
+}
+
 /**
  * zIndex of an entity whose front-most foot tile is (fx, fy); fractional while
  * gliding between tiles.
@@ -437,8 +454,6 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
     // does not change when the entity moves.
     const key = `${LAYER_ENTITY}:${e.kind}:${e.id}`;
 
-    // Damaged/abandoned/ruined buildings keep their tint over borrowed art.
-    const stageTint = (e.kind === 'building' && e.stage && BUILDING_STAGE_TINT[e.stage]) || 0xffffff;
     const placeholder = placeholderFrameName(e);
     const spec = PLACEHOLDERS.get(placeholder);
     // Placeholder pivot: the spec's foot pixel lands on the tile centre, which
@@ -450,6 +465,8 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
     const texture = sprite?.gameId ?? placeholder;
     const frame = sprite?.frame ?? null;
     const anchor = sprite?.anchor ?? placeholderAnchor;
+    // Disrepair keeps its tint only where the art does not show it.
+    const stageTint = e.kind === 'building' && e.stage ? buildingStageTint(e.stage, sprite?.gameId ?? null) : 0xffffff;
     const tint = sprite && selected && selected.tx === e.tx && selected.ty === e.ty ? 0xffaa00 : stageTint;
 
     const front = frontTile(e);

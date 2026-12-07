@@ -322,6 +322,79 @@
         }
       }
     },
+    "building/smithy/damaged/Winter": {
+      "file": "assets/buildings/smithy_damaged_winter.png",
+      "category": "building",
+      "stage": "damaged",
+      "season": "Winter",
+      "anchor": [
+        61,
+        104
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "chimney": [
+        64,
+        18
+      ],
+      "frameData": {
+        "frameWidth": 128,
+        "frameHeight": 128,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "create_object_state",
+        "id": "aad7774a-a043-4819-b7ac-e3b72108f58e",
+        "chargedGenerations": 10,
+        "createdAt": "2026-12-07",
+        "assembly": "the one-direction PNG saved unchanged",
+        "params": {
+          "object_id": "c750ef9c-d485-4959-905e-d97ad9395848",
+          "edit_description": "the same smithy damaged and in disrepair in deep winter: a thick layer of fresh white snow covering the wooden shingle roof, ragged holes torn through the snowy shingles showing bare dark rafters, soot streaks on the walls, a few fieldstones fallen from the wall, the forge chimney stays bare dark stone, snow drifted against the base of the walls",
+          "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "building/smithy/abandoned/Winter": {
+      "file": "assets/buildings/smithy_damaged_winter.png",
+      "category": "building",
+      "stage": "abandoned",
+      "season": "Winter",
+      "anchor": [
+        61,
+        104
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "chimney": [
+        64,
+        18
+      ],
+      "note": "abandoned: the damaged state",
+      "frameData": {
+        "frameWidth": 128,
+        "frameHeight": 128,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "create_object_state",
+        "id": "aad7774a-a043-4819-b7ac-e3b72108f58e",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "the one-direction PNG saved unchanged",
+        "params": {
+          "object_id": "c750ef9c-d485-4959-905e-d97ad9395848",
+          "edit_description": "the same smithy damaged and in disrepair in deep winter: a thick layer of fresh white snow covering the wooden shingle roof, ragged holes torn through the snowy shingles showing bare dark rafters, soot streaks on the walls, a few fieldstones fallen from the wall, the forge chimney stays bare dark stone, snow drifted against the base of the walls",
+          "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
     "building/tradingPost/active/Summer": {
       "file": "assets/buildings/tradingPost_active_summer.png",
       "category": "building",
@@ -950,6 +1023,79 @@
         }
       }
     },
+    "building/bloomery/damaged/Winter": {
+      "file": "assets/buildings/bloomery_damaged_winter.png",
+      "category": "building",
+      "stage": "damaged",
+      "season": "Winter",
+      "anchor": [
+        59,
+        100
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "chimney": [
+        80,
+        31
+      ],
+      "frameData": {
+        "frameWidth": 128,
+        "frameHeight": 128,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "create_object_state",
+        "id": "78abdbff-815e-42bd-a72c-24bf95ca8896",
+        "chargedGenerations": 10,
+        "createdAt": "2026-12-07",
+        "assembly": "the one-direction PNG saved unchanged",
+        "params": {
+          "object_id": "be72a675-eed5-4f82-98d7-984252581ab4",
+          "edit_description": "the same bloomery damaged and cold in deep winter: no smoke and no glow, the furnace mouth dark and cold, a thick layer of fresh white snow covering the shed roof and the top of the round furnace stack, two ragged holes through the snowy shed roof showing bare dark rafters, a crack down the clay furnace, snow on the ore and charcoal heaps, snow drifted against the base",
+          "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "building/bloomery/abandoned/Winter": {
+      "file": "assets/buildings/bloomery_damaged_winter.png",
+      "category": "building",
+      "stage": "abandoned",
+      "season": "Winter",
+      "anchor": [
+        59,
+        100
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "chimney": [
+        80,
+        31
+      ],
+      "note": "abandoned: the damaged state",
+      "frameData": {
+        "frameWidth": 128,
+        "frameHeight": 128,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "create_object_state",
+        "id": "78abdbff-815e-42bd-a72c-24bf95ca8896",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "the one-direction PNG saved unchanged",
+        "params": {
+          "object_id": "be72a675-eed5-4f82-98d7-984252581ab4",
+          "edit_description": "the same bloomery damaged and cold in deep winter: no smoke and no glow, the furnace mouth dark and cold, a thick layer of fresh white snow covering the shed roof and the top of the round furnace stack, two ragged holes through the snowy shed roof showing bare dark rafters, a crack down the clay furnace, snow on the ore and charcoal heaps, snow drifted against the base",
+          "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
     "building/dairy/active/Summer": {
       "file": "assets/buildings/dairy_active_summer.png",
       "category": "building",
@@ -1272,6 +1418,79 @@
         }
       }
     },
+    "building/dairy/damaged/Winter": {
+      "file": "assets/buildings/dairy_damaged_winter.png",
+      "category": "building",
+      "stage": "damaged",
+      "season": "Winter",
+      "anchor": [
+        63,
+        103
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "chimney": [
+        78,
+        22
+      ],
+      "frameData": {
+        "frameWidth": 128,
+        "frameHeight": 128,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "create_object_state",
+        "id": "79e75aae-36f3-4ec2-a2f2-9cc8d1c7b99f",
+        "chargedGenerations": 10,
+        "createdAt": "2026-12-07",
+        "assembly": "the one-direction PNG saved unchanged",
+        "params": {
+          "object_id": "380843bd-c2b8-4e81-b59f-96e8ebb385ec",
+          "edit_description": "the same dairy barn damaged and in disrepair in deep winter: a thick layer of fresh white snow covering the shingle roof, ragged holes torn through the snowy roof showing bare dark rafters, some whitewash peeled and a few planks cracked, a door hanging crooked, snow drifted against the base of the walls",
+          "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "building/dairy/abandoned/Winter": {
+      "file": "assets/buildings/dairy_damaged_winter.png",
+      "category": "building",
+      "stage": "abandoned",
+      "season": "Winter",
+      "anchor": [
+        63,
+        103
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "chimney": [
+        78,
+        22
+      ],
+      "note": "abandoned: the damaged state",
+      "frameData": {
+        "frameWidth": 128,
+        "frameHeight": 128,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "create_object_state",
+        "id": "79e75aae-36f3-4ec2-a2f2-9cc8d1c7b99f",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "the one-direction PNG saved unchanged",
+        "params": {
+          "object_id": "380843bd-c2b8-4e81-b59f-96e8ebb385ec",
+          "edit_description": "the same dairy barn damaged and in disrepair in deep winter: a thick layer of fresh white snow covering the shingle roof, ragged holes torn through the snowy roof showing bare dark rafters, some whitewash peeled and a few planks cracked, a door hanging crooked, snow drifted against the base of the walls",
+          "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
     "building/tailor/active/Summer": {
       "file": "assets/buildings/tailor_active_summer.png",
       "category": "building",
@@ -1573,6 +1792,71 @@
         "params": {
           "source": "object:4ac8cf5d-6654-4d3b-9082-2e1824cc7fb4:unknown",
           "edit": "snow: inside the thatch outline the light thatch mapped to snow white #e6eae6, its darker strands to snow shade #a9bfc8 and #7590a0",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "building/tailor/damaged/Winter": {
+      "file": "assets/buildings/tailor_damaged_winter.png",
+      "category": "building",
+      "stage": "damaged",
+      "season": "Winter",
+      "anchor": [
+        31,
+        62
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "frameData": {
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "create_object_state",
+        "id": "fb56718e-ebd7-420b-9670-27ff6f265a4a",
+        "chargedGenerations": 10,
+        "createdAt": "2026-12-07",
+        "assembly": "the one-direction PNG saved unchanged",
+        "params": {
+          "object_id": "4ac8cf5d-6654-4d3b-9082-2e1824cc7fb4",
+          "edit_description": "the same tailor's cottage damaged and in disrepair in deep winter: a thick layer of fresh white snow covering the thatched roof, ragged holes torn through the snowy thatch showing bare dark rafters, some daub panels cracked and fallen out, the scissors sign hanging crooked, snow on the window sill, snow drifted against the base of the walls",
+          "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "building/tailor/abandoned/Winter": {
+      "file": "assets/buildings/tailor_damaged_winter.png",
+      "category": "building",
+      "stage": "abandoned",
+      "season": "Winter",
+      "anchor": [
+        31,
+        62
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "note": "abandoned: the damaged state",
+      "frameData": {
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "create_object_state",
+        "id": "fb56718e-ebd7-420b-9670-27ff6f265a4a",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "the one-direction PNG saved unchanged",
+        "params": {
+          "object_id": "4ac8cf5d-6654-4d3b-9082-2e1824cc7fb4",
+          "edit_description": "the same tailor's cottage damaged and in disrepair in deep winter: a thick layer of fresh white snow covering the thatched roof, ragged holes torn through the snowy thatch showing bare dark rafters, some daub panels cracked and fallen out, the scissors sign hanging crooked, snow on the window sill, snow drifted against the base of the walls",
+          "seed": 1207,
           "palette_name": "Hollowmere Frontier",
           "palette": "assets/style/palette.json"
         }
@@ -1900,6 +2184,79 @@
         }
       }
     },
+    "building/potter/damaged/Winter": {
+      "file": "assets/buildings/potter_damaged_winter.png",
+      "category": "building",
+      "stage": "damaged",
+      "season": "Winter",
+      "anchor": [
+        32,
+        61
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "chimney": [
+        48,
+        7
+      ],
+      "frameData": {
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "create_object_state",
+        "id": "6ad8a557-6713-4b7a-b654-704c34242fbd",
+        "chargedGenerations": 10,
+        "createdAt": "2026-12-07",
+        "assembly": "the one-direction PNG saved unchanged",
+        "params": {
+          "object_id": "07046fb1-6e47-4bea-93e2-dddee411240a",
+          "edit_description": "the same potter's workshop damaged and in disrepair in deep winter: a thick layer of fresh white snow covering the plank roof and the top of the domed clay kiln, a ragged hole through the snowy roof showing bare dark rafters, a crack in the kiln dome, a few pots broken on the shelf, snow drifted against the base of the walls",
+          "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "building/potter/abandoned/Winter": {
+      "file": "assets/buildings/potter_damaged_winter.png",
+      "category": "building",
+      "stage": "abandoned",
+      "season": "Winter",
+      "anchor": [
+        32,
+        61
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "chimney": [
+        48,
+        7
+      ],
+      "note": "abandoned: the damaged state",
+      "frameData": {
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "create_object_state",
+        "id": "6ad8a557-6713-4b7a-b654-704c34242fbd",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "the one-direction PNG saved unchanged",
+        "params": {
+          "object_id": "07046fb1-6e47-4bea-93e2-dddee411240a",
+          "edit_description": "the same potter's workshop damaged and in disrepair in deep winter: a thick layer of fresh white snow covering the plank roof and the top of the domed clay kiln, a ragged hole through the snowy roof showing bare dark rafters, a crack in the kiln dome, a few pots broken on the shelf, snow drifted against the base of the walls",
+          "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
     "building/herbalist/active/Summer": {
       "file": "assets/buildings/herbalist_active_summer.png",
       "category": "building",
@@ -2217,6 +2574,79 @@
         "params": {
           "source": "object:fd3f6a0e-7e26-42cd-ab0a-170d3c8ee345:unknown",
           "edit": "snow: inside the thatch outline the thatch and its moss mapped to snow white #e6eae6, darker strands to snow shade #a9bfc8 / #7590a0",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "building/herbalist/damaged/Winter": {
+      "file": "assets/buildings/herbalist_damaged_winter.png",
+      "category": "building",
+      "stage": "damaged",
+      "season": "Winter",
+      "anchor": [
+        32,
+        61
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "chimney": [
+        48,
+        4
+      ],
+      "frameData": {
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "create_object_state",
+        "id": "f4421b8e-d5e5-452e-8b4d-7e7f6805e177",
+        "chargedGenerations": 10,
+        "createdAt": "2026-12-07",
+        "assembly": "the one-direction PNG saved unchanged",
+        "params": {
+          "object_id": "fd3f6a0e-7e26-42cd-ab0a-170d3c8ee345",
+          "edit_description": "the same herbalist's hut damaged and in disrepair in deep winter: a thick layer of fresh white snow covering the thatched roof, ragged holes torn through the snowy thatch showing bare dark rafters, the herb bundles under the eaves withered, a clay jar broken by the door, the herb bed buried in snow, snow drifted against the base of the walls",
+          "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "building/herbalist/abandoned/Winter": {
+      "file": "assets/buildings/herbalist_damaged_winter.png",
+      "category": "building",
+      "stage": "abandoned",
+      "season": "Winter",
+      "anchor": [
+        32,
+        61
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "chimney": [
+        48,
+        4
+      ],
+      "note": "abandoned: the damaged state",
+      "frameData": {
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "create_object_state",
+        "id": "f4421b8e-d5e5-452e-8b4d-7e7f6805e177",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "the one-direction PNG saved unchanged",
+        "params": {
+          "object_id": "fd3f6a0e-7e26-42cd-ab0a-170d3c8ee345",
+          "edit_description": "the same herbalist's hut damaged and in disrepair in deep winter: a thick layer of fresh white snow covering the thatched roof, ragged holes torn through the snowy thatch showing bare dark rafters, the herb bundles under the eaves withered, a clay jar broken by the door, the herb bed buried in snow, snow drifted against the base of the walls",
+          "seed": 1207,
           "palette_name": "Hollowmere Frontier",
           "palette": "assets/style/palette.json"
         }
@@ -2834,6 +3264,71 @@
         }
       }
     },
+    "building/tanner/damaged/Winter": {
+      "file": "assets/buildings/tanner_damaged_winter.png",
+      "category": "building",
+      "stage": "damaged",
+      "season": "Winter",
+      "anchor": [
+        32,
+        59
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "frameData": {
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "create_object_state",
+        "id": "f67e55a6-5a32-438a-be52-0831bf65dfe9",
+        "chargedGenerations": 10,
+        "createdAt": "2026-12-07",
+        "assembly": "the one-direction PNG saved unchanged",
+        "params": {
+          "object_id": "7ae3e6a1-c7f4-4d72-86ae-9a30b6c5eb55",
+          "edit_description": "the same tannery damaged and in disrepair in deep winter: a thick layer of fresh white snow covering the sagging plank roof, a ragged hole through the snowy roof showing bare dark rafters, a hide frame fallen over, the soaking vats frozen with snow on their rims, snow drifted against the posts and frames",
+          "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "building/tanner/abandoned/Winter": {
+      "file": "assets/buildings/tanner_damaged_winter.png",
+      "category": "building",
+      "stage": "abandoned",
+      "season": "Winter",
+      "anchor": [
+        32,
+        59
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "note": "abandoned: the damaged state",
+      "frameData": {
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "create_object_state",
+        "id": "f67e55a6-5a32-438a-be52-0831bf65dfe9",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "the one-direction PNG saved unchanged",
+        "params": {
+          "object_id": "7ae3e6a1-c7f4-4d72-86ae-9a30b6c5eb55",
+          "edit_description": "the same tannery damaged and in disrepair in deep winter: a thick layer of fresh white snow covering the sagging plank roof, a ragged hole through the snowy roof showing bare dark rafters, a hide frame fallen over, the soaking vats frozen with snow on their rims, snow drifted against the posts and frames",
+          "seed": 1207,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
     "building/charcoalKiln/active/Summer": {
       "file": "assets/buildings/charcoalKiln_active_summer.png",
       "category": "building",
@@ -3145,6 +3640,77 @@
         "params": {
           "source": "c99b5ba6-fd84-42ba-a681-eb6a1bb3cafb",
           "edit": "snow: the upper face of the mound mapped to snow white #e6eae6 and snow shade #a9bfc8, snow on the top log",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "building/charcoalKiln/damaged/Winter": {
+      "file": "assets/buildings/charcoalKiln_damaged_winter.png",
+      "category": "building",
+      "stage": "damaged",
+      "season": "Winter",
+      "anchor": [
+        32,
+        61
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "chimney": [
+        30,
+        27
+      ],
+      "frameData": {
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "pixelart_workbench",
+        "id": "053fef90-657d-44da-a65c-ee9d1a13adf4",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "the PNG the pixel tools returned, saved unchanged",
+        "params": {
+          "source": "a2037c25-05c0-4fbd-b4ef-f92fa65a0ac3",
+          "edit": "snow: on the damaged kiln, above row 47 the mound colours #5e4f42 and #453a31 mapped to snow white #e6eae6, the turf and broken earth (#2f3f2a, #6b4430) to snow shade #a9bfc8, the dark hollow left dark; the top log of the pile mapped to snow white, as on the active winter kiln",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "building/charcoalKiln/abandoned/Winter": {
+      "file": "assets/buildings/charcoalKiln_damaged_winter.png",
+      "category": "building",
+      "stage": "abandoned",
+      "season": "Winter",
+      "anchor": [
+        32,
+        61
+      ],
+      "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "chimney": [
+        30,
+        27
+      ],
+      "note": "abandoned: the damaged state",
+      "frameData": {
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "directions": 1,
+        "seasons": 1
+      },
+      "pixellab": {
+        "tool": "pixelart_workbench",
+        "id": "053fef90-657d-44da-a65c-ee9d1a13adf4",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "assembly": "the PNG the pixel tools returned, saved unchanged",
+        "params": {
+          "source": "a2037c25-05c0-4fbd-b4ef-f92fa65a0ac3",
+          "edit": "snow: on the damaged kiln, above row 47 the mound colours #5e4f42 and #453a31 mapped to snow white #e6eae6, the turf and broken earth (#2f3f2a, #6b4430) to snow shade #a9bfc8, the dark hollow left dark; the top log of the pile mapped to snow white, as on the active winter kiln",
           "palette_name": "Hollowmere Frontier",
           "palette": "assets/style/palette.json"
         }

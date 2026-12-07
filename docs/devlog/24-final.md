@@ -22,15 +22,16 @@ the performance work.
 | M6: each disaster occurs naturally across 50 seeds × 50 years | **9 of 10** at 6 × 10 | 22: famine 0 (food never below 1314 kg vs a 400 kg threshold) |
 | M6: some towns collapse and some recover | **not evidenced** | 22: 0 collapsed, 0 recovered at 6 × 10 |
 | M7: screenshot set across all four seasons | **PASS** | `npm run season-shots`, exit 0: [spring](24-seasons/season-spring.png), [summer](24-seasons/season-summer.png), [autumn](24-seasons/season-autumn.png), [winter](24-seasons/season-winter.png), plus [night](24-seasons/night.png) and [a villager at work](24-seasons/villagers-working.png) |
-| M7: no placeholders left | **PASS** (0 in 10 of 10 frames, after fallbacks) | season-shots table below; the check fails with 3 placeholders when the animal art is removed. Fallbacks still stand in for art never generated: bugs 4 and 5 |
-| M7: art comes from PixelLab (art pipeline) | **PASS** (625 of 625 ids traced) | `npm run audit-provenance`: 364 in [art-budget.md](art-budget.md), 261 more in PixelLab tool calls in the session transcripts; `npm run validate-art` passes (624 assets) |
+| M7: no placeholders left | **PASS** (0 in 10 of 10 frames, after fallbacks) | season-shots table below; the check fails with 3 placeholders when the animal art is removed. Every building seed 42 shows damaged now has its own winter art ("Art gaps fixed"); the fallbacks that remain are listed in bug 5 |
+| M7: art comes from PixelLab (art pipeline) | **PASS** (649 of 649 ids traced) | `npm run audit-provenance`: 388 in [art-budget.md](art-budget.md), 261 more in PixelLab tool calls in the session transcripts; `npm run validate-art` passes (648 assets) |
 | M8: inspector, chronicle, charts, overlays, follow camera | **PASS** (each drawn) | [inspector](24-seasons/panel-inspector.png), [chronicle](24-seasons/panel-chronicle.png), [statistics](24-seasons/panel-statistics.png), [fertility overlay](24-seasons/panel-overlay-fertility.png); follow and selection centre the camera ([villagers-working](24-seasons/villagers-working.png)). Bugs 1 and 3 are visible in these frames |
 | M8: 500 villagers at 60 fps on mid-range hardware | **PASS on a high-end GPU; not evidenced on mid-range** | this step: `npm run screenshot -- --bench 500 --fps 10 --gpu hardware`: **321.0 fps** average, worst frame 14 ms, RTX 4090 ([bench-500.png](24-seasons/bench-500.png)). Software GL on 1 shared core: 36.1 fps (23). No mid-range machine was measured |
 | M8: 1 game-year headless in under 10 s | **PASS** | this step: `npm run sim -- --seed 42 --years 1`, **6.5 s** wall including tsx start-up; 23: 6.0 s wall, 4.9 s tick loop |
 
 ## The season-shots run
 
-`npm run season-shots`, full run, 1 min 49 s, exit 0:
+`npm run season-shots`, full run after the new art, 5 min 2 s (other agents shared the 4
+cores; 1 min 49 s alone), exit 0:
 
 ```
 season-shots: frame | placeholders
@@ -49,10 +50,46 @@ season-shots: PASS, 10 frames in docs/devlog/24-seasons, zero placeholders
 
 I looked at every frame. All four seasons are clearly different (green grass with pines;
 autumn ochre; winter snow with snow-laden pines and a winter road). Buildings sit on their
-tiles at every stage, and none is a placeholder. The bugs below are what is still wrong.
-None of them can be fixed by regenerating art within the budget rules: the ledger is at
-404.5 generations, 4.5 above the 400 floor (art-budget.md, stop rule 3), so no PixelLab
-batch was run in this step. Each bug is queued.
+tiles at every stage, and none is a placeholder. In winter every roof in town now carries
+white snow, holes and all. The bugs below are what is still wrong; each is queued.
+
+## Art gaps fixed
+
+A human lifted the 400-generation floor for this step (art-budget.md, stop rule 3) to fix the
+art gaps found here, most visible first. To rank them by visibility I ran seed 42 headless to
+each season-shot date and counted building type × stage. 11 to 14 of the town's 15 buildings
+are **damaged** on every date from day 405 on. (Storms damage them and nothing repairs them:
+a sim finding, queued.) damaged had no winter art, so the whole winter town drew summer
+roofs. That was the biggest gap on screen, so it went first:
+
+- **damaged/Winter for all 12 types seed 42 shows damaged:** woodenHouse, mill, bakery,
+  dairy, smithy, woodcutter, potter, herbalist, tailor, tanner and bloomery as
+  `create_object_state` of each building's own PixelLab object (3 batches: 50, 50 and 10,
+  each with `get_balance` before it, charged as quoted, 404.5 → 294.5). The charcoal kiln has
+  no PixelLab object, so it got a free `pixelart_workbench` snow edit of its damaged picture.
+  abandoned/Winter reuses each of them. `tests/art/buildings-damaged-winter.test.ts` (36
+  tests, red before the art) checks that each one resolves exactly, comes from its own
+  building, carries clearly more snow than damaged/Summer, and stands on the active anchor.
+- **The damaged tint is gone from art that shows the damage.** `frame.ts` multiplied every
+  damaged building by a brown tint, which made the new snow beige next to the white ground.
+  Its comment said the tint was for borrowed art. `buildingStageTint()` now tints only a
+  placeholder, art borrowed from another stage, or abandoned (its picture is the damaged one,
+  so the tint is all that tells them apart). Tested in `tests/renderer/stage-tint.test.ts`.
+
+The new winter frame, at zoom 3, has each building standing on its footprint, with drifts at
+the walls and holes in the snowy roofs.
+
+**Not spent, on purpose: 294.5 generations left.** No other missing art shows in any of the
+ten frames. Trees are not a gap: every pine has its own art at all 6 stages and 4 seasons
+(24 files), and the sim has no other species. The art still missing, priced, for whoever
+picks it up next:
+
+| Gap | Seen on seed 42? | Price |
+| --- | --- | --- |
+| real child, elder, sick and female villager states (now derived from the base) | children yes, at about 16 px; never close up | ~80 |
+| real build, farm, gather and carry animations (now derived from chop, walk and idle) | no: no villager is seen working in year 1 (bug 2) | ~20 |
+| winter under-construction, ruin and site art for every building | no: no building is in these stages in winter on seed 42 | ~10 a state |
+| stages for the 11 part B buildings as real states (now pixel-tool edits) | the damaged ones, in summer | ~10 a state |
 
 ## Bugs found
 
@@ -67,20 +104,25 @@ batch was run in this step. Each bug is queued.
 3. **The speed bar covers the statistics panel**, hiding the Age pyramid and Food chart
    titles ([panel-statistics.png](24-seasons/panel-statistics.png)). The HUD line at the
    top runs under the Inspector box in every frame.
-4. **The winter town shows storm-damaged roofs without snow, and no chimney smoke** at
-   −4.9 °C ([season-winter.png](24-seasons/season-winter.png)). damaged/Winter art was
-   priced but never generated (art-budget.md row "Buildings A: not generated"), so it falls
-   back to damaged/Summer.
-5. **Fallbacks hide missing stages.** Every tree on seed 42 is a pine, and removing all of
-   `trees.json` still draws 0 placeholders, because `tree/pine/mature/Summer` from the slice
-   covers every stage and season. The placeholder count proves no entity is drawn without
-   art. It does not prove every stage and season has its own art.
+4. **No chimney smoke in the winter town** at −4.9 °C
+   ([season-winter.png](24-seasons/season-winter.png)). The snowless damaged roofs are
+   **fixed** (see "Art gaps fixed"). The smoke is a sim matter: a hearth only burns on a day
+   firewood is burned. And the town stays damaged all year, because nothing repairs storm
+   damage.
+5. **Fallbacks can hide missing stages.** Removing all of `trees.json` still draws 0
+   placeholders, because `tree/pine/mature/Summer` from the slice covers every stage and
+   season. The placeholder count proves no entity is drawn without art. It does not prove
+   every stage and season has its own art. Trees do have it (24 files). The building
+   fallbacks still in use are listed in the table under "Art gaps fixed".
 6. **Statistics oddities:** mood is flat at 50% for 18 months, the wildlife chart totals 96
    against the HUD's 332 animals, and the night frame has no lit windows.
 
 ## Runs
 
-- `npm run season-shots` (10 frames, 1 min 49 s) and `npm run audit-provenance`, both full.
+- `npm run season-shots` (10 frames) and `npm run audit-provenance`, both full, re-run after
+  the new art.
+- Building stages per date: seed 42 headless to days 135, 405, 495, 585 and 675 at 12:00,
+  counting `renderState().buildings` by type and stage (a scratch probe, not checked in).
 - Bench: 10 s at `--gpu hardware`, not 30 s as in 23; both runs agree (321.0 vs 327.2 fps).
 - M0 to M6 were not re-run. Their full runs are minutes to hours, this step changed no sim
   code, and the merge gate runs the test suite. Their verdicts are carried over from 21 and
