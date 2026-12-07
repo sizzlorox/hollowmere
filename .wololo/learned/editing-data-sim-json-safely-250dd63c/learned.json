@@ -1,0 +1,32 @@
+{
+  "id": "editing-data-sim-json-safely-250dd63c",
+  "title": "Editing data/sim.json safely",
+  "kind": "skill",
+  "body": "data/sim.json is hand-edited simulation data (calendar, seasons, climate arrays), not generated. Its schema is data/sim.d.ts: read that first to learn the field types and units before changing values.\n\nRead the file once, then change it with the Edit tool on exact lines. Do not rewrite the whole file or use a shell/sed/heredoc script to write it.\n\nKeep array lengths matching the schema: seasons and seasonTemperatureMin/Max have 4 entries, one per season.\n\nAfter the edit, run: node -e \"JSON.parse(require('fs').readFileSync('data/sim.json','utf8'))\" and confirm it exits 0. Then run wololo verify.\n\nDo not change data/sim.d.ts or tests to fit a new value. If a value conflicts with the type, fix the value.",
+  "trigger": {
+    "roles": [
+      "builder"
+    ],
+    "files": [
+      "data/sim.json"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "read: data/sim.json",
+      "edit: data/sim.json"
+    ],
+    "runs": [
+      "2026-12-07T01-00-27-233Z-36576-builder-evidence-and-fix-m4-m6-acceptance-with-npm-run-balance",
+      "2026-12-06T16-42-45-865Z-50352-builder-evidence-and-fix-m0-m3-acceptance-with-npm-run-balance",
+      "2026-12-06T15-18-23-008Z-50352-builder-evidence-and-fix-m0-m3-acceptance-with-npm-run-balance"
+    ],
+    "tasks": [
+      "plan-finish-hollowmere-close--eca58397-28",
+      "plan-finish-hollowmere-close--eca58397-27"
+    ],
+    "baselineTurns": 117
+  },
+  "created": "2026-12-07T02:35:54.057Z"
+}

@@ -33,7 +33,7 @@
         }
       }
     },
-    "character/villager_base/walk": {
+    "animation/villager_base/walk": {
       "file": "assets/characters/villager/villager_walk.png",
       "anchor": [24, 41],
       "frameData": {
@@ -62,7 +62,7 @@
         "notes": "north regenerated (job 2fe70d7e) after the first run (bd5ee3c5-fd4d-4881-86f9-500861d0b14e) drew a ground shadow on north only"
       }
     },
-    "character/villager_base/idle": {
+    "animation/villager_base/idle": {
       "file": "assets/characters/villager/villager_idle.png",
       "anchor": [24, 41],
       "frameData": {
@@ -90,7 +90,7 @@
         }
       }
     },
-    "character/villager_base/chop": {
+    "animation/villager_base/chop": {
       "file": "assets/characters/villager/villager_chop.png",
       "anchor": [34, 53],
       "frameData": {

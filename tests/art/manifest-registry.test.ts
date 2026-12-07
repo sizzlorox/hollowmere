@@ -129,7 +129,7 @@ describe('the checked-in registry', () => {
   it('composes the vertical slice from its fragments', () => {
     const r = readManifest(REPO);
     expect(r.errors).toEqual([]);
-    expect(r.sources['character/villager_base/walk']).toBe('villager-slice.json');
+    expect(r.sources['animation/villager_base/walk']).toBe('villager-slice.json');
     expect(r.sources['building/tent/active/Summer']).toBe('world-slice.json');
     expect(Object.keys(r.manifest?.assets ?? {})).toHaveLength(12);
   });

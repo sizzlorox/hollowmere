@@ -1,0 +1,194 @@
+import { describe, it, expect } from 'vitest';
+import {
+  gameIdOf,
+  resolveGameId,
+  entitySubject,
+  entityGameId,
+  PlaceholderTally,
+  type ArtSubject,
+} from '../../src/renderer/game-id.js';
+import { computeVisibleFrame, type PlaceEntity } from '../../src/renderer/frame.js';
+import type { AssetEntry } from '../../src/renderer/art.js';
+import { generateWorld } from '../../src/sim/worldgen.js';
+
+const has = (...keys: string[]) => {
+  const set = new Set(keys);
+  return (k: string) => set.has(k);
+};
+
+describe('gameIdOf: the manifest key convention', () => {
+  const cases: Array<[ArtSubject, string]> = [
+    [{ kind: 'terrain', type: 'grass', season: 'Autumn' }, 'terrain/grass/Autumn'],
+    [{ kind: 'building', type: 'woodenHouse', stage: 'active', season: 'Winter' }, 'building/woodenHouse/active/Winter'],
+    [{ kind: 'tree', species: 'pine', stage: 'old', season: 'Spring' }, 'tree/pine/old/Spring'],
+    [{ kind: 'character', variant: 'villager_base' }, 'character/villager_base'],
+    [{ kind: 'animation', variant: 'villager_base', action: 'chop' }, 'animation/villager_base/chop'],
+    [{ kind: 'animal', species: 'deer', action: 'flee' }, 'animal/deer/flee'],
+    [{ kind: 'crop', crop: 'grain', stage: 'ripe' }, 'crop/grain/ripe'],
+  ];
+  for (const [subject, key] of cases) {
+    it(`${subject.kind} -> ${key}`, () => expect(gameIdOf(subject)).toBe(key));
+  }
+});
+
+describe('resolveGameId: fallbacks', () => {
+  it('returns the exact key when the manifest has it', () => {
+    const s: ArtSubject = { kind: 'terrain', type: 'grass', season: 'Winter' };
+    expect(resolveGameId(has('terrain/grass/Winter', 'terrain/grass/Summer'), s)).toBe('terrain/grass/Winter');
+  });
+
+  it('a missing season falls back to Summer', () => {
+    const s: ArtSubject = { kind: 'building', type: 'tent', stage: 'active', season: 'Autumn' };
+    expect(resolveGameId(has('building/tent/active/Summer'), s)).toBe('building/tent/active/Summer');
+  });
+
+  it('a missing stage falls back to the nearest stage that exists', () => {
+    const keys = has('tree/pine/sapling/Summer', 'tree/pine/old/Summer');
+    // young is one step from sapling and two from old
+    expect(resolveGameId(keys, { kind: 'tree', species: 'pine', stage: 'young', season: 'Summer' })).toBe(
+      'tree/pine/sapling/Summer',
+    );
+    // ancient is one step from old
+    expect(resolveGameId(keys, { kind: 'tree', species: 'pine', stage: 'ancient', season: 'Summer' })).toBe(
+      'tree/pine/old/Summer',
+    );
+  });
+
+  it('nearest stage keeps the requested season before falling back to Summer', () => {
+    const keys = has('tree/pine/mature/Winter', 'tree/pine/young/Summer');
+    expect(resolveGameId(keys, { kind: 'tree', species: 'pine', stage: 'old', season: 'Winter' })).toBe(
+      'tree/pine/mature/Winter',
+    );
+  });
+
+  it('a damaged building borrows the active art; a pegged-out site never shows a finished building', () => {
+    const keys = has('building/woodenHouse/active/Summer');
+    expect(
+      resolveGameId(keys, { kind: 'building', type: 'woodenHouse', stage: 'damaged', season: 'Summer' }),
+    ).toBe('building/woodenHouse/active/Summer');
+    expect(
+      resolveGameId(keys, { kind: 'building', type: 'woodenHouse', stage: 'planned', season: 'Summer' }),
+    ).toBeNull();
+  });
+
+  it('a missing animation falls back to the static character, then to the placeholder', () => {
+    const s: ArtSubject = { kind: 'animation', variant: 'villager_base', action: 'fish' };
+    expect(resolveGameId(has('character/villager_base'), s)).toBe('character/villager_base');
+    expect(resolveGameId(has(), s)).toBeNull();
+  });
+
+  it('a missing animal action falls back to idle', () => {
+    const s: ArtSubject = { kind: 'animal', species: 'deer', action: 'flee' };
+    expect(resolveGameId(has('animal/deer/idle'), s)).toBe('animal/deer/idle');
+  });
+
+  it('a missing key resolves to null (placeholder)', () => {
+    expect(resolveGameId(has('terrain/grass/Summer'), { kind: 'terrain', type: 'stone', season: 'Summer' })).toBeNull();
+    expect(
+      resolveGameId(has('building/tent/active/Summer'), { kind: 'building', type: 'mill', stage: 'active', season: 'Summer' }),
+    ).toBeNull();
+  });
+});
+
+describe('entitySubject', () => {
+  const base: PlaceEntity = { id: 1, kind: 'villager', tx: 0, ty: 0, season: 'Summer', direction: 0, action: 'idle' };
+
+  it('a villager asks for its animation; a child asks for the child variant', () => {
+    expect(gameIdOf(entitySubject(base, 'walk'))).toBe('animation/villager_base/walk');
+    expect(gameIdOf(entitySubject({ ...base, child: true }, 'idle'))).toBe('animation/villager_child/idle');
+  });
+
+  it('a tree with no species is drawn as a pine (the sim does not model species yet)', () => {
+    const tree: PlaceEntity = { ...base, kind: 'tree', stage: 'mature', season: 'Autumn', action: '' };
+    expect(gameIdOf(entitySubject(tree, ''))).toBe('tree/pine/mature/Autumn');
+  });
+
+  it('a building and an animal use their type, stage and action', () => {
+    const b: PlaceEntity = { ...base, kind: 'building', buildingType: 'tent', stage: 'active', action: '' };
+    expect(gameIdOf(entitySubject(b, ''))).toBe('building/tent/active/Summer');
+    const a: PlaceEntity = { ...base, kind: 'animal', species: 'deer', action: 'wander' };
+    expect(gameIdOf(entitySubject(a, 'wander'))).toBe('animal/deer/wander');
+  });
+
+  it('a field tile asks for crop/<crop>/<stage>; a fallow field for crop/fallow', () => {
+    const f: PlaceEntity = { ...base, kind: 'field', crop: 'grain', stage: 'growing', action: '' };
+    expect(gameIdOf(entitySubject(f, ''))).toBe('crop/grain/growing');
+    expect(gameIdOf(entitySubject({ ...f, crop: undefined, stage: 'fallow' }, ''))).toBe('crop/fallow');
+  });
+
+  it('a fallow field never borrows a growing crop, and a missing crop stage takes the nearest', () => {
+    const keys = has('crop/grain/ripe', 'crop/grain/sown');
+    const fallow: PlaceEntity = { ...base, kind: 'field', stage: 'fallow', action: '' };
+    expect(resolveGameId(keys, entitySubject(fallow, ''))).toBeNull();
+    const growing: PlaceEntity = { ...fallow, crop: 'grain', stage: 'growing' };
+    expect(resolveGameId(keys, entitySubject(growing, ''))).toBe('crop/grain/ripe');
+  });
+
+  it('entityGameId is the exact key of an entity (villagers default to idle)', () => {
+    expect(entityGameId(base)).toBe('animation/villager_base/idle');
+    expect(entityGameId({ ...base, kind: 'field', crop: 'grain', stage: 'ripe', action: '' })).toBe('crop/grain/ripe');
+  });
+});
+
+describe('PlaceholderTally', () => {
+  it('counts placeholder draws per frame and publishes them on the target', () => {
+    const target: Record<string, unknown> = {};
+    const tally = new PlaceholderTally();
+    tally.begin();
+    tally.hit();
+    tally.hit();
+    tally.publish(target);
+    expect(target.placeholderCount).toBe(2);
+    tally.begin(); // a new frame starts from zero
+    tally.hit();
+    tally.publish(target);
+    expect(target.placeholderCount).toBe(1);
+  });
+});
+
+describe('computeVisibleFrame with manifest art', () => {
+  const world = generateWorld(42);
+  const cx = Math.floor(world.width / 2);
+  const cy = Math.floor(world.height / 2);
+  const entry = (anchor: [number, number], w = 64, h = 32): AssetEntry => ({
+    pixellab: { tool: 't', id: 'x', params: {} },
+    file: 'f.png',
+    anchor,
+    frameData: { frameWidth: w, frameHeight: h, frameCount: 1, directions: 1, seasons: 1, animations: {} },
+  });
+  const assets: Record<string, AssetEntry> = {
+    'terrain/grass/Summer': entry([32, 16]),
+    'terrain/dirt/Summer': entry([32, 16]),
+    'terrain/water/Summer': entry([32, 16]),
+    'terrain/stone/Summer': entry([32, 16]),
+    'building/tent/active/Summer': entry([32, 61], 64, 64),
+  };
+  const art = { entry: (k: string) => assets[k] ?? null };
+
+  function frame(entities: PlaceEntity[], seasonIndex = 1) {
+    return computeVisibleFrame({
+      cameraX: cx, cameraY: cy, zoom: 1, world, entities, seasonIndex, artReady: true, art,
+      screenW: 640, screenH: 480, selected: null, renderTime: 0,
+    });
+  }
+
+  it('floors use the terrain key of the current season, with Summer as the fallback', () => {
+    const floors = frame([], 3).commands.filter((c) => c.kind === 'floor');
+    expect(floors.length).toBeGreaterThan(0);
+    for (const c of floors) expect(c.texture).toMatch(/^terrain\/[a-z]+\/Summer$/);
+  });
+
+  it('an entity with art uses its manifest key and foot anchor; one without keeps its placeholder', () => {
+    const tent: PlaceEntity = {
+      id: 7, kind: 'building', tx: cx, ty: cy, season: 'Autumn', direction: 0, action: '', buildingType: 'tent', stage: 'active',
+    };
+    const mill: PlaceEntity = { ...tent, id: 8, buildingType: 'mill' };
+    const cmds = frame([tent, mill]).commands.filter((c) => c.kind === 'entity');
+    const t = cmds.find((c) => c.id === 7)!;
+    const m = cmds.find((c) => c.id === 8)!;
+    expect(t.texture).toBe('building/tent/active/Summer');
+    // foot pixel (32, 61) lands on the tile centre, half a tile right/down of (x, y)
+    expect(t.anchor).toEqual([0, 45]);
+    expect(m.texture).toBe(m.placeholder);
+  });
+});

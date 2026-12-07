@@ -248,7 +248,7 @@ export class Renderer implements RendererFeed {
     }
 
     this.tickerCb = (ticker: PIXI.Ticker) => {
-      this.renderTime += ticker.deltaTime;
+      this.renderTime += ticker.deltaMS; // ms: animation fps are per second
       this.renderFrame();
     };
     this.context.app.ticker.add(this.tickerCb);
@@ -269,6 +269,7 @@ export class Renderer implements RendererFeed {
       entities: ctx.entities,
       seasonIndex: ctx.seasonIndex,
       artReady: ctx.artReady,
+      art: ctx.art,
       screenW: ctx.screenW,
       screenH: ctx.screenH,
       selected: ctx.selected,

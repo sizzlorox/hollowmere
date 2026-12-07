@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildEntities, SimFeed, TreeLayer, type SimRenderState } from '../../src/renderer/sim-feed.js';
 import type { RendererContext } from '../../src/renderer/Renderer.js';
-import { entityGameId } from '../../src/renderer/frame.js';
+import { entityGameId } from '../../src/renderer/game-id.js';
 import { placeholderFrameName, placeholderSpecs } from '../../src/renderer/atlas.js';
 import { init } from '../../src/worker/lifecycle.js';
 import { streamRenderState } from '../../src/worker/render-state.js';

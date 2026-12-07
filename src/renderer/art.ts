@@ -7,13 +7,19 @@
  * its own assets/manifest.d/<piece>.json fragment. Resolves textures and computes
  * source rectangles for directional / animated sprites.
  *
- * Until PixelLab art files exist, every resolver returns null and the renderer
- * keeps drawing its coloured isometric placeholders. The renderer never throws
- * when art is missing: placeholder is the deliberate fallback.
+ * Which key an entity draws is decided by the convention in game-id.ts; this
+ * module turns that key into a source rectangle (direction row, animation
+ * frame) and a foot anchor. Where no key resolves, the renderer draws its
+ * coloured isometric placeholder: the renderer never throws when art is
+ * missing.
  */
 
 import * as PIXI from 'pixi.js';
 import { composeManifest, type ManifestFragment } from '../../scripts/manifest-compose.js';
+import { buildingFootprint } from './atlas.js';
+import { entitySubject, resolveGameId, type ArtSubject } from './game-id.js';
+import type { PlaceEntity } from './frame.js';
+import { TILE_HEIGHT, TILE_WIDTH } from './iso.js';
 import { bundledManifestFragments } from './manifest-fragments.js';
 
 export interface AnimationDef {
@@ -29,6 +35,8 @@ export interface FrameData {
   directions: number; // 1 or 8
   seasons: number; // 1 or 4
   animations: Record<string, AnimationDef>;
+  /** Direction name of each sheet row, e.g. ['south', 'south-west', ...]. */
+  directionOrder?: string[];
 }
 
 /** Provenance of a generated asset; checked by `npm run validate-art`. */
@@ -120,6 +128,95 @@ export function animationFrame(
   return { rect: frameRect(fd, direction, frameIndex), frameIndex };
 }
 
+/** Game direction names: index = PlaceEntity.direction (0 = screen south,
+ *  clockwise), as computed from movement by worker render-state directionOf. */
+export const GAME_DIRECTIONS = [
+  'south', 'south-west', 'west', 'north-west', 'north', 'north-east', 'east', 'south-east',
+] as const;
+
+/** The sheet row that draws game direction `direction`: the row whose
+ *  directionOrder name matches, else the index itself; 0 for 1-dir sheets. */
+export function directionRow(fd: FrameData, direction: number): number {
+  if (fd.directions <= 1) return 0;
+  const d = ((Math.floor(direction) % 8) + 8) % 8;
+  const row = fd.directionOrder?.indexOf(GAME_DIRECTIONS[d]) ?? -1;
+  return row >= 0 ? row : Math.min(d, fd.directions - 1);
+}
+
+/**
+ * Sprite pivot for a manifest foot anchor, relative to a draw command's
+ * (x, y): the tile's top-left, so the tile centre is half a tile right and
+ * down. The foot lands on the centre of the entity's footprint (the tile
+ * centre for 1x1; for a w x h building, the middle of its ground diamond).
+ */
+export function footAnchor(anchor: readonly [number, number], footprint = { w: 1, h: 1 }): [number, number] {
+  const offX = ((footprint.w - 1) - (footprint.h - 1)) * (TILE_WIDTH / 4);
+  const offY = ((footprint.w - 1) + (footprint.h - 1)) * (TILE_HEIGHT / 4);
+  return [anchor[0] - TILE_WIDTH / 2 - offX, anchor[1] - TILE_HEIGHT / 2 - offY];
+}
+
+/** Plan steps drawn with the chop animation. The sim has no woodcutting
+ *  action of its own yet ('work at job' is every job), so work is drawn as
+ *  chopping until the render state carries the villager's job. */
+const CHOP_ACTIONS: ReadonlySet<string> = new Set(['chop', 'work at job']);
+
+/** The animation a villager plays: walk while it moved since the last sim
+ *  state, chop while standing at work, idle otherwise. */
+export function villagerAnimation(e: PlaceEntity): 'walk' | 'chop' | 'idle' {
+  const moved =
+    (e.prevTx !== undefined && e.prevTx !== e.tx) || (e.prevTy !== undefined && e.prevTy !== e.ty);
+  if (moved) return 'walk';
+  return CHOP_ACTIONS.has(e.action) ? 'chop' : 'idle';
+}
+
+/** What the pure frame compute needs from the manifest. */
+export interface ArtLookup {
+  entry(gameId: string): AssetEntry | null;
+}
+
+/** Resolved art for one sprite: manifest key, source rect, pivot. */
+export interface SpriteArt {
+  gameId: string;
+  frame: { x: number; y: number; w: number; h: number } | null;
+  anchor: [number, number];
+}
+
+/** Offsets each entity's animation clock so a crowd does not move in step. */
+const PHASE_MS_PER_ID = 137;
+
+function spriteArt(
+  art: ArtLookup,
+  subject: ArtSubject,
+  direction: number,
+  action: string,
+  elapsedMs: number,
+  footprint?: { w: number; h: number },
+): SpriteArt | null {
+  const gameId = resolveGameId((k) => art.entry(k) !== null, subject);
+  if (gameId === null) return null;
+  const entry = art.entry(gameId)!;
+  const row = directionRow(entry.frameData, direction);
+  const animated = animationFrame(entry.frameData, action, row, elapsedMs);
+  const rect = animated ? animated.rect : frameRect(entry.frameData, row, 0);
+  return {
+    gameId,
+    frame: rect ? { x: rect.x, y: rect.y, w: rect.width, h: rect.height } : null,
+    anchor: footAnchor(entry.anchor, footprint),
+  };
+}
+
+/** Art for a placed entity, or null to draw its placeholder. */
+export function entityArt(art: ArtLookup, e: PlaceEntity, renderTimeMs: number): SpriteArt | null {
+  const action = e.kind === 'villager' ? villagerAnimation(e) : e.action;
+  const footprint = e.kind === 'building' ? buildingFootprint(e.buildingType) : undefined;
+  return spriteArt(art, entitySubject(e, action), e.direction, action, renderTimeMs + e.id * PHASE_MS_PER_ID, footprint);
+}
+
+/** Art for a terrain tile in a season, or null to draw its placeholder. */
+export function terrainArt(art: ArtLookup, terrain: string, season: string): SpriteArt | null {
+  return spriteArt(art, { kind: 'terrain', type: terrain, season }, 0, '', 0);
+}
+
 /**
  * Manifest-backed art resolver. Texture loading is lazy and cached by default:
  * the first texture() call for a key loads it (first miss) and the result is
@@ -188,9 +285,10 @@ export class ArtManifest {
     const entry = this.entry(gameId);
     if (!entry) return null;
     try {
-      // Crisp pixel art: nearest-neighbour filtering, no premultiply alpha.
-      const texture = await PIXI.Texture.from(entry.file);
-      texture.baseTexture.scaleMode = PIXI.SCALE_MODES.NEAREST;
+      // Pixi v8 loads URLs through Assets (Texture.from only reads its cache).
+      // Crisp pixel art at every integer zoom: nearest-neighbour filtering.
+      const texture = (await PIXI.Assets.load(entry.file)) as PIXI.Texture;
+      texture.source.scaleMode = 'nearest';
       return texture;
     } catch {
       return null;
