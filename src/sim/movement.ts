@@ -21,10 +21,36 @@ import { Entity, World } from './ecs.js';
 import { Position } from './position.js';
 import { Villager, Movement } from './villager.js';
 import { MindComponent, advance } from './mind.js';
-import { CostGrid, hpaFindPath } from './pathfind.js';
+import { CostGrid, PathCache, hpaFindPath, syncAst, type PathResult } from './pathfind.js';
 import { Building, type BuildingState } from './building.js';
+import { Hauling } from './haul.js';
 
 type Pt = [number, number];
+
+/** Ticks a villager waits behind another before squeezing past. */
+const BLOCKED_PATIENCE = 3;
+/** One number per tile (grids are far narrower than 65536 tiles). */
+function tileKey(x: number, y: number): number {
+  return x * 65536 + y;
+}
+
+/** Count one more villager on tile (x, y). */
+function enter(occupied: Map<number, number>, x: number, y: number): void {
+  const key = tileKey(x, y);
+  occupied.set(key, (occupied.get(key) ?? 0) + 1);
+}
+
+/** Count one villager fewer on tile (x, y). */
+function leave(occupied: Map<number, number>, x: number, y: number): void {
+  const key = tileKey(x, y);
+  const n = (occupied.get(key) ?? 1) - 1;
+  if (n > 0) occupied.set(key, n);
+  else occupied.delete(key);
+}
+/** Trips up to this many tiles (Manhattan) use flat A* rather than HPA*. */
+const SHORT_TRIP_TILES = 32;
+/** Bound on remembered paths; past it the cache starts over. */
+const MAX_CACHED_PATHS = 20000;
 
 /** World-shape needed to build a cost grid: width, height and tile lookup. */
 interface WorldTiles {
@@ -59,32 +85,64 @@ export function buildCostGrid(world: WorldTiles): CostGrid {
 export class MovementSystem {
   readonly name = 'movement';
   private readonly grid: CostGrid;
+  /** The tile `entity` stands on at its job (src/sim/jobs.ts), or null. */
+  private readonly workTile: (entity: Entity) => Pt | null;
+  /** Ticks each villager has waited behind an occupied tile. */
+  private readonly waited = new Map<Entity, number>();
+  /** Villagers walk the same routes (home, job) every day. Nothing edits the
+   *  grid after construction (no setTile), so cached paths stay valid. */
+  private readonly paths: PathCache;
+  /** Unfinished building sites this tick, gathered on first need. */
+  private sites: Pt[] | null = null;
 
-  constructor(grid: CostGrid) {
+  constructor(grid: CostGrid, workTile: (entity: Entity) => Pt | null = () => null) {
     this.grid = grid;
+    this.workTile = workTile;
+    this.paths = new PathCache((from, to) => this.search(from, to));
+  }
+
+  /** A path from `from` to `to`. HPA* rebuilds its portal graph over the
+   *  whole map on every search, which dwarfs a walk across town; short trips
+   *  take flat A* (exact) instead. */
+  private search(from: Pt, to: Pt): PathResult | null {
+    const trip = Math.abs(from[0] - to[0]) + Math.abs(from[1] - to[1]);
+    return trip <= SHORT_TRIP_TILES ? syncAst(this.grid, from, to) : hpaFindPath(this.grid, from, to);
   }
 
   tick(world: World): void {
     // Occupied tiles: every villager's current position, refreshed as we move
     // so later villagers in the same tick see the updated positions.
-    const occupied = new Set<string>();
+    // Counted, because a villager squeezing past shares a tile for a tick.
+    const occupied = new Map<number, number>();
     const entries: [Entity, Position, Movement, Villager, MindComponent][] = [];
     for (const entry of world.query(Position, Movement, Villager, MindComponent)) {
       entries.push(entry);
-      occupied.add(`${entry[1].x},${entry[1].y}`);
+      enter(occupied, entry[1].x, entry[1].y);
     }
 
     // Unfinished building sites, gathered at most once per tick.
-    let sites: Pt[] | null = null;
-    const unfinished = (): Pt[] => (sites ??= unfinishedSites(world));
+    this.sites = null;
 
-    for (const [, pos, move, villager, mind] of entries) {
+    for (const [entity, pos, move, villager, mind] of entries) {
       if (villager.dead) continue;
+      // A hauler is walked by the haul system; two systems stepping one
+      // villager would move it two tiles a tick.
+      const haulJob = world.getComponent(entity, Hauling)?.jobEntity;
+      if (haulJob !== null && haulJob !== undefined) continue;
+
+      const step = mind.currentPlan[mind.planStepIndex];
+      // Jobs are reassigned hourly: a worker walking to a tile that is no
+      // longer their job turns toward the new one.
+      if (move.destination !== null && step?.actionId === 'work at job') {
+        const job = this.workTile(entity);
+        if (job !== null && (job[0] !== move.destination[0] || job[1] !== move.destination[1])) {
+          move.destination = null;
+        }
+      }
 
       // Resolve a destination from the current plan step when none is set.
       if (move.destination === null) {
-        const step = mind.currentPlan[mind.planStepIndex];
-        const dest = step ? this.destinationFor(unfinished, step.actionId, villager, pos) : null;
+        const dest = step ? this.destinationFor(world, step.actionId, entity, villager, pos) : null;
         if (dest === null) continue; // nothing to travel to this tick
         move.destination = dest;
         move.path = [];
@@ -102,8 +160,9 @@ export class MovementSystem {
 
       // Ensure we have a path to the destination.
       if (move.path.length === 0 || move.pathIndex >= move.path.length) {
-        const result = hpaFindPath(this.grid, [pos.x, pos.y], move.destination!);
-        if (!result || !result.found || result.path.length < 2) {
+        if (this.paths.size() > MAX_CACHED_PATHS) this.paths.invalidateAll();
+        const result = this.paths.get([pos.x, pos.y], move.destination!);
+        if (!result.found || result.path.length < 2) {
           // Unreachable or already there: wait rather than walk off-grid.
           move.destination = null;
           move.path = [];
@@ -116,25 +175,34 @@ export class MovementSystem {
 
       // Step one tile along the path. The intended tile is adjacent to the
       // villager's current tile, so stepping onto it is always exactly one
-      // tile per tick. A villager never steps onto an occupied tile or an
-      // off-path alternative: either would let it jump multiple tiles or
-      // bypass a blocker in a single tick. When blocked it waits (no
-      // stacking), keeping the path valid for the next tick.
+      // tile per tick. A villager never steps onto an off-path alternative:
+      // that would let it jump multiple tiles or bypass a blocker in a
+      // single tick. When the next tile is occupied it waits, keeping the
+      // path valid; a villager who stands still there (at work, at home)
+      // would block it forever, so after BLOCKED_PATIENCE ticks it squeezes
+      // past onto the shared tile, still one tile per tick.
       const intended = move.path[move.pathIndex];
-      if (occupied.has(`${intended[0]},${intended[1]}`)) continue;
-      occupied.delete(`${pos.x},${pos.y}`);
+      if (occupied.has(tileKey(intended[0], intended[1]))) {
+        const waited = (this.waited.get(entity) ?? 0) + 1;
+        if (waited <= BLOCKED_PATIENCE) {
+          this.waited.set(entity, waited);
+          continue;
+        }
+      }
+      this.waited.delete(entity);
+      leave(occupied, pos.x, pos.y);
       pos.x = intended[0];
       pos.y = intended[1];
-      occupied.add(`${pos.x},${pos.y}`);
+      enter(occupied, pos.x, pos.y);
       move.pathIndex++;
     }
   }
 
-  private destinationFor(unfinished: () => Pt[], actionId: string, villager: Villager, from: Position): Pt | null {
+  private destinationFor(world: World, actionId: string, entity: Entity, villager: Villager, from: Position): Pt | null {
     if (actionId === 'go home') return villager.homeTile;
-    // Construction only advances while a villager stands on the site, so a
-    // worker with no other destination goes and builds.
-    if (actionId === 'work at job') return nearest(unfinished(), from);
+    // A worker goes to their job. Construction only advances while a
+    // villager stands on the site, so one with no job goes and builds.
+    if (actionId === 'work at job') return this.workTile(entity) ?? nearest((this.sites ??= unfinishedSites(world)), from);
     return null;
   }
 }
