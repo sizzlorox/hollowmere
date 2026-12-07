@@ -206,6 +206,7 @@
     "projectCost": {
       "repair": 1,
       "expand-farming": 4,
+      "sow-grain": 4,
       "build-house": 6,
       "assign-woodcutters": 3,
       "woodcutter": 5,
@@ -319,7 +320,7 @@
       "herbs": {"building": "herbalist", "stockCap": 100}
     },
     "toolRequirementMultiplier": 0.25,
-    "foodPoolSpoilagePerDay": [0.002, 0.004, 0.003, 0.001],
+    "foodPoolSpoilagePerDay": [0.0005, 0.001, 0.00075, 0.00025],
     "foodPoolCellarMultiplier": 0.5
   },
   "agriculture": {

@@ -2433,10 +2433,11 @@ export class Settlement {
   getBoardKnowledge(): TownBoardKnowledge {
     const population = this.state.population;
     const food = this.state.food;
-    // What the town eats plus what rots in store (FoodSpoilageSystem), so the
-    // council forecasts the real drain on the food pool.
-    const consumptionPerMonth =
-      population * tuning.foodPerPersonPerDay * 30 + this.economy.foodPoolSpoilageKg(food, this.clock.season) * 30;
+    // What the town eats. Not what rots in store (FoodSpoilageSystem): rot
+    // scales with the store, so counting it made a full granary forecast a
+    // shortfall, the council built farms without end and famine could never
+    // happen. The council plans fields for mouths.
+    const consumptionPerMonth = population * tuning.foodPerPersonPerDay * 30;
     const productionPerMonth = (this.state.farms * tuning.farmYieldPerYear) / 12;
     const stocks = new Map<string, number>([['food', food]]);
     for (const [id, qty] of this.economy.getStocks()) {
@@ -2543,6 +2544,12 @@ export class Settlement {
       this.state.farms += 1;
       // The new farm is also a grain field in the economy: its harvest feeds
       // the mill (grain → flour → bread) and winter fodder.
+      this.economy.addField('grain');
+      return true;
+    }
+    if (decision.projectId === 'sow-grain') {
+      // Grain for the economy (mill, winter fodder) only: the town's food
+      // pool grows with farms, which the council orders for food.
       this.economy.addField('grain');
       return true;
     }

@@ -567,7 +567,9 @@ export class Council {
     // Map each resource shortfall to the building project that produces it.
     const projectByResource: Record<string, string> = {
       food: 'expand-farming',
-      grain: 'expand-farming',
+      // A grain field for the mill and fodder, not a farm that feeds the town:
+      // ordering a food farm for grain filled the store for a decade (M6).
+      grain: 'sow-grain',
       firewood: 'woodcutter',
       tool: 'smithy',
       clothing: 'tailor',
