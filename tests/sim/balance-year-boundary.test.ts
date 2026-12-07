@@ -25,6 +25,8 @@ describe('balance harness: deaths across year boundaries', () => {
     expect(entry.records).toHaveLength(2);
     // Year one's deaths are what a tally wiped at the boundary would lose.
     expect(entry.records[0].deaths).toBeGreaterThan(0);
+    // A tally wiped at the boundary would hold year two's deaths alone.
+    expect(total(entry.deathsByCause)).toBeGreaterThan(entry.records[1].deaths);
   });
 
   it('keeps every year of deaths in the per-seed tally, not just the final year', () => {
