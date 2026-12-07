@@ -1,13 +1,26 @@
 # 14: Work animations wired to villager actions
 
-![villagers at work in the running game, 3x crops](14-work.png)
+![in-game crops, 5x, one villager per pose: chop, build, build, farm, carry, idle](14-work.png)
 
-Left: `npm run screenshot -- --day 0 --hour 11 --select villager:4` (seed 42), the founders at
-`work at job` in town. Right: `npm run screenshot -- --day 0 --hour 7 --select villager:1`,
-villager 1 hauling with a sack on her shoulder (her haul job is in its `carrying` state from
-04:30 to 08:30 on day 0). Both crops are nearest-neighbour 3x from the full 1280x720 captures
-(the town one is kept as [14-work-town.png](14-work-town.png)); the renderer has no zoom URL
-parameter.
+Every tile is a nearest-neighbour 5x crop of a full 1280x720 `npm run screenshot` capture
+(seed 42). The renderer has no zoom URL parameter. Each label gives the pose, the villager id
+and the sim's `work` for that villager. All six are at plan action `work at job`:
+
+| Tile | Capture | Villager |
+|---|---|---|
+| chop | `--day 4 --hour 11` ([14-work-day4.png](14-work-day4.png)) | v8 woodcutting, axe swung out to its side, partly behind a sapling |
+| build | same capture | v2 building, crouched about 6 rows lower than chop, mallet held out |
+| build | `--day 0 --hour 11` ([14-work-town.png](14-work-town.png)) | v4 crafting, crouched with mallet |
+| farm | same capture | v7 farming, bent forward with the hoe's iron head in front of the chest |
+| carry | `--day 0 --hour 7 --select villager:1` | v1 hauling, sack on the shoulder (her haul job is `carrying` from 04:30 to 08:30). The gold tint is the selection highlight; selecting her centres the camera on her |
+| idle | `--day 0 --hour 11` | v3 hunting, which is explicit idle: upright, no tool |
+
+I matched ids to sprites with `--select villager:2` and `--select villager:7` captures. The
+camera centres on the selected villager, and the founders stand in a fixed row
+(x = 130..136, y = 128). The founders stand still facing south, so the swing reads only on some
+frames. The animation phase depends on wall-clock time, so each capture lands on a different
+frame. In-game, chop and build look most alike: build is told apart by its crouch, more than
+by the mallet's colour.
 
 ![base villager facing east: idle, walk, carry, chop, build, farm, gather](14-work-lineup.png)
 
