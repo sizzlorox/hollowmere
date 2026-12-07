@@ -468,14 +468,16 @@ export class Genealogy {
    * the child's genealogy id. Used by the settlement's lifecycle wiring so the
    * ECS-born child is mirrored into the genealogy with its real parents.
    *
-   * The child's sex is drawn from this genealogy's own seeded stream, so the
-   * aggregate birth count (decided by the settlement) is unaffected by which
-   * specific couple bears the child.
+   * `sex` is the sex the lifecycle gave the ECS child; the record must carry it,
+   * because a save stores the genealogy and a load rebuilds villagers from it.
+   * Without it the sex is drawn from this genealogy's own seeded stream. The
+   * draw is made either way, so the stream advances the same in both cases.
    */
   recordChild(
     motherGenealogyId: number,
     fatherGenealogyId: number | null,
     tick: number,
+    sex?: 'male' | 'female',
   ): number {
     const mother = this.villagers[motherGenealogyId];
     if (!mother || mother.dead) {
@@ -492,12 +494,12 @@ export class Genealogy {
         );
       }
     }
-    const sex: 'male' | 'female' = this.rng.nextBoolean() ? 'male' : 'female';
+    const drawnSex: 'male' | 'female' = this.rng.nextBoolean() ? 'male' : 'female';
     const id = this.nextId++;
     const child: VillagerRecord = {
       id,
       name: founderNames[id % founderNames.length],
-      sex,
+      sex: sex ?? drawnSex,
       ageDays: 0,
       mother: mother.id,
       father: father?.id ?? null,

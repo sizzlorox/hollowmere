@@ -98,6 +98,9 @@ export interface WorldState {
    *  wind, cold snaps). Must be restored on load or a saved town's weather
    *  diverges from a continuous run. */
   weatherRng: [number, number, number, number];
+  /** Lifecycle stream (marriage, newborn sex, infant death). Optional so saves
+   *  made before it existed still load; those keep the freshly seeded stream. */
+  lifecycleRng?: [number, number, number, number];
   /** Last game day an infant-death roll was made (once per day, not per tick). */
   lastInfantDeathDay: number;
   /** Construction weather cached for the current day (drawn from weatherRng once
@@ -719,6 +722,8 @@ export class Settlement {
   private readonly systems: SimSystem[] = [];
   /** ECS world holding the settlers as Villager entities with Needs components. */
   private world!: World;
+  /** "population:houses" at the last home rebalance; null forces one (fresh or restored world). */
+  private homesKey: string | null = null;
   /** Steps every villager's needs each tick and reports needs-driven deaths. */
   private readonly needsSystem: NeedsSystem;
   /** The lifecycle system: aging, courtship, conception, birth, death, burial, grief. */
@@ -903,12 +908,18 @@ export class Settlement {
         this.rebuildLifecycleMap(this.world);
       },
       onTick: (_ctx: SimContext): void => {
+        // A mother conceives and gives birth only with a free slot in her own home,
+        // so homes must be spread evenly over the living whenever anyone was born or
+        // died (by any cause) or a house was added. Only the lifecycle reads homes.
+        const homesKey = `${_ctx.state.population}:${_ctx.state.houses}`;
+        if (homesKey !== this.homesKey) this.rebalanceHomes();
         const { births, deaths } = this.lifecycle.tick(this.world, _ctx.tick, {
           totalHouses: _ctx.state.houses,
           houseCapacity: _ctx.tuning.houseCapacity,
           population: _ctx.state.population,
         });
         this.reconcileLifecycle(_ctx, births, deaths);
+        if (births.length > 0 || deaths.length > 0) this.rebalanceHomes();
       },
     });
 
@@ -1279,6 +1290,7 @@ export class Settlement {
       records: [...this.state.records],
       rng: this.rng.getState(),
       weatherRng: this.weatherRng.getState(),
+      lifecycleRng: this.lifecycle.getRngState(),
       lastInfantDeathDay: this.lifecycle.lastInfantDeathDay,
       constructionWeather: {
         day: this.constructionWeatherDay,
@@ -1652,6 +1664,11 @@ export class Settlement {
     const weatherRngState = Xoshiro128StarStar.validateState(
       readStateField(state, 'weatherRng') as [number, number, number, number],
     );
+    const lifecycleRngRaw = readStateField(state, 'lifecycleRng');
+    const lifecycleRngState =
+      lifecycleRngRaw === undefined
+        ? null
+        : Xoshiro128StarStar.validateState(lifecycleRngRaw as [number, number, number, number]);
 
     // Restore the disasters state before the economy so a rejected disasters
     // restore (e.g. an out-of-bounds burning index) leaves the economy — and
@@ -1712,6 +1729,7 @@ export class Settlement {
 
     this.rng.setState(rngState);
     this.weatherRng.setState(weatherRngState);
+    if (lifecycleRngState !== null) this.lifecycle.setRngState(lifecycleRngState);
     this.clock.ticks = ticks;
     // The day block (ageing + daily food consumption) ran at the first tick of
     // the current day, so at end of tick T that day is already processed.
@@ -1798,6 +1816,15 @@ export class Settlement {
     return this.state.houses * tuning.houseCapacity;
   }
   /** Road tiles ("x,y") laid by the council, for the worker to build site context. */
+  /** Living villagers per home slot (index == home id); unhoused villagers are not counted. */
+  getHomeOccupancy(): number[] {
+    const occupancy = new Array<number>(this.state.houses).fill(0);
+    for (const [, v] of this.world.query(Villager)) {
+      if (!v.dead && v.home !== null && v.home < occupancy.length) occupancy[v.home] += 1;
+    }
+    return occupancy;
+  }
+
   getRoadTiles(): ReadonlySet<string> {
     return this.state.roadTiles;
   }
@@ -2108,6 +2135,7 @@ export class Settlement {
         motherGenealogyId,
         fatherGenealogyId,
         ctx.tick,
+        v.sex,
       );
       this.genealogyToEntity.set(genealogyId, entity);
       this.entityToGenealogy.set(entity, genealogyId);
@@ -2146,6 +2174,8 @@ export class Settlement {
    */
   private rebuildWorldFromGenealogy(savedNeeds?: Needs[]): void {
     this.world = new World();
+    this.homesKey = null; // the first lifecycle tick re-spreads homes, as a continuous run has
+
     const weightLimitKg = simData.villager.weightLimitKg;
     const daysPerYear = DAYS_PER_MONTH * MONTHS_PER_YEAR;
     const houseCapacity = tuning.houseCapacity;
@@ -2284,7 +2314,9 @@ export class Settlement {
       housingOccupied: population,
     };
   }
+  /** Spread the living round-robin over the houses; dead villagers lose their home. */
   private rebalanceHomes(): void {
+    this.homesKey = `${this.state.population}:${this.state.houses}`;
     const houseCapacity = tuning.houseCapacity;
     const numHouses = this.state.houses;
     const occupants = new Array(numHouses > 0 ? numHouses : 1).fill(0);

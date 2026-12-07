@@ -72,6 +72,7 @@ export function updateTrees(
   const oldAgeChance = tuning.oldAgeDeathChance ?? 0.0002;
   const winterChance = tuning.winterDeathChance ?? 0.0001;
   const maxDensity = tuning.maxForestDensity ?? 0.6;
+  const crowding = tuning.crowdingNeighbours ?? 4;
   const { width, height, tiles } = grid;
   const size = tiles.length;
   const result: TreeDayResult = { births: 0, deaths: 0 };
@@ -101,7 +102,7 @@ export function updateTrees(
     }
     // Competition: crowded neighbourhoods thin the forest.
     if (rng.nextFloat() < competeChance) {
-      if (countTreesNearby(grid, stages, i, seedDistance) > 4) {
+      if (countTreesNearby(grid, stages, i, seedDistance) > crowding) {
         stages[i] = TREE_NONE;
         result.deaths += 1;
         continue;

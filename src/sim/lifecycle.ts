@@ -121,6 +121,15 @@ export class LifecycleSystem {
     this.rng = new Xoshiro128StarStar(seed);
   }
 
+  /** The courtship/birth/infant-death stream, saved so a loaded town draws the
+   *  same marriages and children as a continuous run. */
+  getRngState(): [number, number, number, number] {
+    return this.rng.getState();
+  }
+  setRngState(state: [number, number, number, number]): void {
+    this.rng.setState(state);
+  }
+
   /**
    * One tick of lifecycle processing. Returns the entities born and died this
    * tick so the settlement can reconcile them with population and genealogy

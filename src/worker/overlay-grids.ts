@@ -13,7 +13,8 @@ import type { World } from '../sim/worldgen.js';
 import type { Settlement } from '../sim/settlement.js';
 import { Building, buildingType } from '../sim/building.js';
 import { Villager } from '../sim/villager.js';
-import { buildSiteContext, registerSystem } from './lifecycle.js';
+import { buildSiteContext } from '../sim/site-context.js';
+import { registerSystem } from './lifecycle.js';
 import { ww } from './state.js';
 
 /** One overlay's grid. `scale: 'log'` asks the renderer to normalise on

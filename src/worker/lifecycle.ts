@@ -1,10 +1,10 @@
 import { TICKS_PER_DAY, TICKS_PER_YEAR, DAYS_PER_MONTH } from '../sim/config.js';
 import { Settlement } from '../sim/settlement.js';
-import { generateWorld, type World, type Tile } from '../sim/worldgen.js';
+import { generateWorld, type World } from '../sim/worldgen.js';
 import { Climate } from '../sim/climate.js';
 import { Ecology } from '../sim/ecology.js';
-import { buildingType } from '../sim/building.js';
-import { Council, type CouncilDecision, type SiteContext } from '../sim/council.js';
+import { Council, type CouncilDecision } from '../sim/council.js';
+import { buildSiteContext } from '../sim/site-context.js';
 import { ww } from './state.js';
 
 // ============================================================================
@@ -249,7 +249,6 @@ function runCouncil(tickCount: number, ctx: WorkerContext): void {
   const forecasts = council.assess(knowledge);
   const problems = council.prioritise(forecasts, knowledge);
   const siteContext = buildSiteContext(settlement, currentWorld);
-
   const decisions = council.act(tickCount, knowledge, problems, siteContext);
   // Dispatch each decision to every registered decision applier. Each applier
   // decides which decision types it handles; the built-in 'council-projects'
@@ -259,50 +258,4 @@ function runCouncil(tickCount: number, ctx: WorkerContext): void {
       system.onCouncilDecision?.(decision, ctx);
     }
   }
-}
-
-/** The council's site-scoring context: the world and the settlement's
- *  council-placed buildings and roads. Candidates are buildable tiles that are
- *  not already occupied by a building. Pure read; the monthly council and the
- *  site-scoring debug overlay both use it, so the overlay shows what the
- *  council actually weighs. */
-export function buildSiteContext(settlement: Settlement, currentWorld: World): SiteContext {
-  const occupied = new Set<string>();
-  for (const b of settlement.getBuildings()) {
-    occupied.add(`${b.x},${b.y}`);
-  }
-  const homes: Array<{ x: number; y: number }> = [];
-  const storage: Array<{ x: number; y: number }> = [];
-  const buildings: Array<{ x: number; y: number }> = [];
-  for (const b of settlement.getBuildings()) {
-    buildings.push({ x: b.x, y: b.y });
-    const category = buildingType(b.typeId).category;
-    if (category === 'housing') homes.push({ x: b.x, y: b.y });
-    else if (category === 'storage') storage.push({ x: b.x, y: b.y });
-  }
-  // Until the town has homes, the founders' camp is home: the first buildings
-  // go up beside the settlers instead of at the map's (0,0) corner.
-  if (homes.length === 0) homes.push({ ...settlement.getCamp() });
-  const candidates: Tile[] = [];
-  for (const tile of currentWorld.tiles) {
-    if (
-      tile.terrain === 'water' ||
-      tile.river ||
-      tile.lake ||
-      occupied.has(`${tile.x},${tile.y}`)
-    ) {
-      continue;
-    }
-    candidates.push(tile);
-  }
-
-  return {
-    homes,
-    storage,
-    resources: [],
-    roads: settlement.getRoadTiles(),
-    buildings,
-    purpose: 'workshop',
-    candidates,
-  };
 }

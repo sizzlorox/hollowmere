@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { runBalance, type BalanceReport } from '../../src/sim/balance.js';
+import { runBalance, runBalanceParallel, type BalanceReport } from '../../src/sim/balance.js';
 import type { DeathCause } from '../../src/sim/needs.js';
 import { DEATH_IN_FIRST_YEAR_SEED } from './balance-seeds.js';
+import simData from '../../data/sim.json';
 
 // Cost model: one seed-year is ~15 s of headless sim (TICKS_PER_YEAR ticks plus the
 // monthly council), measured in docs/devlog/04-test-budget.md. This file budgets
@@ -32,12 +33,15 @@ const CAUSES: DeathCause[] = [
 
 const sortedCauses = [...CAUSES].sort();
 
+// The pinned seed rides along so the death-attribution test always has a death to find.
+const FIVE_SEEDS = [0, 1, 2, 3, DEATH_IN_FIRST_YEAR_SEED];
+
 describe('balance harness (M2)', () => {
   // Five seeds x one year: shared by well-formedness, survival and death attribution (5 seed-years).
   let fiveSeeds: BalanceReport;
 
   beforeAll(() => {
-    fiveSeeds = runBalance({ seeds: [0, 1, 2, 3, 4], years: 1 });
+    fiveSeeds = runBalance({ seeds: FIVE_SEEDS, years: 1 });
   }, 10 * 60_000);
 
   it('produces a well-formed report for several seeds', () => {
@@ -74,10 +78,53 @@ describe('balance harness (M2)', () => {
     expect(report.survivalRate).toBeCloseTo(survivedCount / report.seeds);
   });
 
+  it('reports first-winter survival (M2) and the logged-reason audit (M3) per seed', () => {
+    const report = fiveSeeds;
+    for (const entry of report.perSeed) {
+      // A one-year run ends with the first winter, so the two survival flags coincide.
+      expect(entry.survivedFirstWinter).toBe(entry.survived);
+      expect(entry.decisionsWithReason).toBeLessThanOrEqual(entry.chronicleEntries);
+      expect(entry.peakPopulation).toBeGreaterThanOrEqual(Math.max(entry.population, entry.initialPopulation));
+      expect(entry.reached40).toBe(entry.yearReached40 !== null);
+    }
+    expect(report.firstWinterSurvivalRate).toBeCloseTo(
+      report.perSeed.filter((e) => e.survivedFirstWinter).length / report.seeds,
+    );
+    expect(report.totalCouncilDecisions).toBeGreaterThan(0);
+    expect(report.totalDecisionsWithReason).toBe(
+      report.perSeed.reduce((n, e) => n + e.decisionsWithReason, 0),
+    );
+    // Every council decision carries a reason.
+    expect(report.totalDecisionsWithReason).toBe(report.totalCouncilDecisions);
+  });
+
+  it('builds the houses the council orders, so housing can grow past the starting camp', () => {
+    // The council needs a site context to place a house; without one its build-house
+    // orders carry no site and the settlement never gains a house (M3 growth stalls).
+    const startingHouses = simData.settlement.startingHouses;
+    for (const entry of fiveSeeds.perSeed) {
+      expect(entry.houses).toBeGreaterThanOrEqual(startingHouses);
+    }
+    expect(fiveSeeds.perSeed.some((e) => e.houses > startingHouses)).toBe(true);
+  });
+
+  it('gives the same report when seeds run in parallel on worker threads', async () => {
+    const progress: number[] = [];
+    const parallel = await runBalanceParallel({
+      seeds: FIVE_SEEDS,
+      years: 1,
+      jobs: 5,
+      onSeed: (e) => progress.push(e.seed),
+    });
+    expect(parallel).toEqual(fiveSeeds);
+    // Progress reports each seed exactly once, as it finishes.
+    expect([...progress].sort((a, b) => a - b)).toEqual([...FIVE_SEEDS].sort((a, b) => a - b));
+  }, 5 * 60_000);
+
   it('attributes deaths to their real cause and aggregates them across seeds', () => {
     // Deaths are rare (~1 per 6 seed-years), so this used to run 50 seeds x 3 years
-    // (~37 min) to make one near-certain. The sim is deterministic and seed 1 loses
-    // a villager in its first year, so the five-seed report always holds a death.
+    // (~37 min) to make one near-certain. The sim is deterministic and the pinned
+    // seed loses a villager in its first year, so the five-seed report always holds a death.
     const report = fiveSeeds;
     expect(report.perSeed).toHaveLength(5);
     let total = 0;
@@ -92,7 +139,7 @@ describe('balance harness (M2)', () => {
       }
     }
     expect(total).toBeGreaterThan(0);
-    // The death is seed 1's, as pinned in balance-seeds.ts.
+    // The pinned seed (balance-seeds.ts) contributes a death.
     const pinned = report.perSeed.find((e) => e.seed === DEATH_IN_FIRST_YEAR_SEED);
     expect(CAUSES.reduce((n, cause) => n + (pinned?.deathsByCause[cause] ?? 0), 0)).toBeGreaterThan(0);
     // The aggregate tally is the sum of per-seed tallies.
