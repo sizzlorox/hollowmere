@@ -14,13 +14,14 @@ import { composeManifest } from '../../scripts/manifest-compose.js';
 import { ArtManifest, entityArt, type Manifest } from '../../src/renderer/art.js';
 import { bundledManifestFragments } from '../../src/renderer/manifest-fragments.js';
 import { SEASONS, type PlaceEntity } from '../../src/renderer/frame.js';
+import { placeholderFrameName, placeholderSpecs } from '../../src/renderer/atlas.js';
 import { DEFAULT_TREE_SPECIES, resolveGameId } from '../../src/renderer/game-id.js';
 import { ANIMAL_SPECIES } from '../../src/sim/animals.js';
 import simData from '../../data/sim.json';
 import { TREE_STAGE_NAMES, buildEntities } from '../../src/renderer/sim-feed.js';
 import { TREE_STAGE_COUNT } from '../../src/sim/ecology-trees.js';
 import type { BuildingState } from '../../src/sim/building.js';
-import type { RenderBuilding, SimRenderState } from '../../src/worker/render-state.js';
+import { CROP_STAGES, cropStage, type RenderBuilding, type RenderField, type SimRenderState } from '../../src/worker/render-state.js';
 
 const REPO = resolve(__dirname, '..', '..');
 const root: unknown = JSON.parse(readFileSync(join(REPO, 'assets', 'manifest.json'), 'utf8'));
@@ -36,6 +37,18 @@ function resolvedKey(e: Partial<PlaceEntity> & Pick<PlaceEntity, 'kind' | 'seaso
 describe('bundled manifest composes', () => {
   it('has no registry errors', () => {
     expect(composed.errors).toEqual([]);
+  });
+
+  it('no placeholder atlas frame is named like a manifest key (the renderer would take the art for the placeholder)', () => {
+    // frame-render draws art only when a command's texture differs from its
+    // placeholder name; a shared name silently draws the placeholder forever.
+    const keys = new Set(art.keys());
+    expect(placeholderSpecs().map((s) => s.name).filter((n) => keys.has(n))).toEqual([]);
+  });
+
+  it('a field tile with crop art draws a texture other than its placeholder', () => {
+    const entity: PlaceEntity = { id: 1, tx: 0, ty: 0, direction: 0, action: '', kind: 'field', crop: 'grain', stage: 'ripe', season: 'Summer' };
+    expect(entityArt(art, entity, 0)?.gameId).not.toBe(placeholderFrameName(entity));
   });
 });
 
@@ -133,6 +146,59 @@ describe('buildings A (housing, storage, wood/stone, food): every sim state has 
 
   it.each(TYPES)('%s, active in winter, draws its own winter art', (type) => {
     expect(drawnKey(type, 'active', 'Winter')).toBe(`building/${type}/active/Winter`);
+  });
+});
+
+describe('crops: every crop in data/sim.json x every growth stage has its own art', () => {
+  // Read from the sim's own data: a crop added to data/sim.json fails here
+  // until it has a manifest key for every stage the renderer is fed.
+  const SIM_CROPS: string[] = Object.keys(
+    (JSON.parse(readFileSync(join(REPO, 'data', 'sim.json'), 'utf8')).agriculture as { growingDegreeDaysToMature: Record<string, number> })
+      .growingDegreeDaysToMature,
+  );
+
+  /** The manifest key the renderer draws for one tile of a sim field, through
+   *  the real growth -> render-state stage -> entity -> art lookup. */
+  function drawnKey(crop: string | null, growth: number): string | null {
+    const field: RenderField = { index: 0, crop, growth, stage: cropStage(crop, growth), fallow: crop === null, tiles: [{ x: 3, y: 4 }] };
+    const state = { villagers: [], buildings: [], animals: [], fields: [field], trees: { full: true, tiles: [] } } as unknown as SimRenderState;
+    return resolvedKey(buildEntities(state, 'Summer').find((e) => e.kind === 'field')!);
+  }
+
+  it('the sim grows at least two crops', () => {
+    expect(SIM_CROPS.length).toBeGreaterThanOrEqual(2);
+  });
+
+  // Growth at the middle of each stage's quarter, so the stage comes from the sim's own growth value.
+  const cases = SIM_CROPS.flatMap((crop) => CROP_STAGES.map((stage, i) => ({ crop, stage, growth: (i + 0.5) / CROP_STAGES.length })));
+
+  it.each(cases)('a $crop field at growth $growth draws crop/$crop/$stage, file on disk', ({ crop, stage, growth }) => {
+    const key = drawnKey(crop, growth);
+    expect(key).toBe(`crop/${crop}/${stage}`);
+    expect(existsSync(join(REPO, art.entry(key!)!.file))).toBe(true);
+  });
+
+  it.each(SIM_CROPS)('a %s field just harvested (growth 0) draws its own sown art', (crop) => {
+    expect(drawnKey(crop, 0)).toBe(`crop/${crop}/sown`);
+  });
+
+  it('a fallow field (no crop, as after a frost kill) draws crop/fallow, file on disk', () => {
+    expect(drawnKey(null, 0)).toBe('crop/fallow');
+    expect(existsSync(join(REPO, art.entry('crop/fallow')!.file))).toBe(true);
+  });
+
+  it('no two crop keys share one image file', () => {
+    const keys = [...cases.map(({ crop, stage }) => `crop/${crop}/${stage}`), 'crop/fallow'];
+    expect(new Set(keys.map((k) => art.entry(k)?.file)).size).toBe(keys.length);
+  });
+});
+
+describe('effects: fire and chimney smoke draw from art', () => {
+  it.each(['effect/fire', 'effect/smoke'])('%s is an animated manifest entry with its file on disk', (key) => {
+    const e = art.entry(key);
+    expect(e).not.toBeNull();
+    expect(e!.frameData.frameCount).toBeGreaterThan(1);
+    expect(existsSync(join(REPO, e!.file))).toBe(true);
   });
 });
 
