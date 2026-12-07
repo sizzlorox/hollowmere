@@ -25,10 +25,13 @@ function bindings(): SimBindings {
 const NEEDS = ['hunger', 'thirst', 'warmth', 'rest', 'health', 'social', 'safety', 'mood'];
 /** One game month: the council has run and needs have moved off their start values. */
 const MONTH = 43_200;
+/** Sample at midday, not at the month's midnight: villagers sleep the night
+ *  through, so rest is back at 1 by midnight and only drains in daylight. */
+const HALF_DAY = 720;
 
 beforeAll(() => {
   init(42);
-  for (let t = 0; t < MONTH; t++) tick();
+  for (let t = 0; t < MONTH + HALF_DAY; t++) tick();
 }, 120_000);
 
 describe('inspector: villager', () => {

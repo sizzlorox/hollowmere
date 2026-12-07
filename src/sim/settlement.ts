@@ -55,6 +55,7 @@ import { itemType } from './items.js';
 import { ConstructionSystem, type Weather } from './construction.js';
 import { Building, buildingType } from './building.js';
 import { SkillSocialSystem, ALL_SKILLS, type SkillId } from './skills-social.js';
+import { lifeEventMood, villagerMood } from './mood.js';
 
 export interface SettlementRecord {
   year: number;
@@ -773,6 +774,9 @@ export class Settlement {
   private world!: World;
   /** "population:houses" at the last home rebalance; null forces one (fresh or restored world). */
   private homesKey: string | null = null;
+  /** Cached grief/joy mood offsets and the key they were computed for (lifeEventMoodNow). */
+  private lifeMood: Float64Array | null = null;
+  private lifeMoodKey = '';
   /** Steps every villager's needs each tick and reports needs-driven deaths. */
   private readonly needsSystem: NeedsSystem;
   /** The lifecycle system: aging, courtship, conception, birth, death, burial, grief. */
@@ -1122,6 +1126,7 @@ export class Settlement {
         const tick = ctx.clock.ticks;
         // Skills practiced this tick are spared; everything else decays slowly.
         this.skills.decay(this.world, tick);
+        const lifeMood = this.lifeEventMoodNow(ctx);
 
         const socializers: Entity[] = [];
         for (const [entity, villager, needs, mind] of this.world.query(
@@ -1147,8 +1152,13 @@ export class Settlement {
             socializers.push(entity);
           }
 
-          // Mood: event/relationship-driven score, written to the mood need.
-          needs.mood = this.skills.moodScore(this.world, entity, tick);
+          // Mood: felt needs, moved by grief/joy and recorded mood events.
+          const gid = this.entityToGenealogy.get(entity);
+          needs.mood = villagerMood(
+            needs,
+            gid === undefined ? 0 : (lifeMood[gid] ?? 0),
+            this.skills.moodScore(this.world, entity, tick),
+          );
         }
 
         // Pair socializers in entity-id order; each pair meets and gossips.
@@ -2113,6 +2123,20 @@ export class Settlement {
     };
   }
 
+  /** Grief/joy mood offset per genealogy id (mood.ts lifeEventMood). It only
+   *  changes with the day, a birth or a death, so it is recomputed when
+   *  (day, record count, population) changes; a pure function of saved state,
+   *  so a loaded game gets the same values. */
+  private lifeEventMoodNow(ctx: SimContext): Float64Array {
+    const records = this.genealogy.getVillagers();
+    const key = `${Math.floor(ctx.clock.ticks / TICKS_PER_DAY)}:${records.length}:${ctx.state.population}`;
+    if (this.lifeMood === null || key !== this.lifeMoodKey) {
+      this.lifeMood = lifeEventMood(records, ctx.clock.ticks);
+      this.lifeMoodKey = key;
+    }
+    return this.lifeMood;
+  }
+
   private makeNeedsInput(
     _entity: Entity,
     villager: Villager,
@@ -2255,6 +2279,7 @@ export class Settlement {
   private rebuildWorldFromGenealogy(savedNeeds?: Needs[]): void {
     this.world = new World();
     this.homesKey = null; // the first lifecycle tick re-spreads homes, as a continuous run has
+    this.lifeMood = null; // recomputed from the restored genealogy on the next tick
 
     const weightLimitKg = simData.villager.weightLimitKg;
     const daysPerYear = DAYS_PER_MONTH * MONTHS_PER_YEAR;
