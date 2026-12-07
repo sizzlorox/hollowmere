@@ -2,12 +2,20 @@
 /**
  * npm run screenshot -- --day 200 [--seed 42] [--hour 12] --out docs/devlog/x.png
  *                       [--select villager:3] [--panel statistics] [--debug fertility,disease]
- *                       [--timeout 180] [--width 1280] [--height 720]
+ *                       [--timeout 180] [--width 1280] [--height 720] [--zoom 3]
  * npm run screenshot -- --bench 500 --fps 30 [--gpu hardware] --out docs/devlog/23-bench.png
  *
  * --bench N opens the dev-only N-villager bench world; --fps S then records
  * the fps counter's average over S seconds of live play before the capture.
  * --gpu hardware uses the machine's GPU instead of software GL (swiftshader).
+ * --zoom Z wheels the camera to integer zoom Z before the capture (the camera
+ * centres on a --select'ed entity, so this is a close-up of it).
+ *
+ * The capture prints window.Hollowmere.placeholderCount: how many entities the
+ * frame drew as placeholders because their art is missing.
+ *
+ * Other scripts reuse one dev server and browser for many frames with
+ * openHarness() + captureShot() (scripts/season-shots.mjs).
  *
  * Repeatable evidence of the running game at any date. Starts the Vite dev
  * server, opens the page in headless Chromium with URL params (parsed by
@@ -21,6 +29,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { decodePng } from './png-pixels.js';
@@ -38,7 +47,7 @@ const MIN_FILLED_SHARE = 0.1;
 
 /** Flags passed straight through to the page as URL params. */
 const URL_FLAGS = ['seed', 'day', 'hour', 'select', 'panel', 'debug', 'bench'];
-const SCRIPT_FLAGS = ['out', 'timeout', 'width', 'height', 'fps', 'gpu'];
+const SCRIPT_FLAGS = ['out', 'timeout', 'width', 'height', 'fps', 'gpu', 'zoom'];
 
 function fail(message) {
   console.error(`screenshot: ${message}`);
@@ -46,7 +55,7 @@ function fail(message) {
 }
 
 /** `--key value` pairs; throws on an unknown flag or a missing value. */
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i += 2) {
     const flag = argv[i];
@@ -65,7 +74,7 @@ function parseArgs(argv) {
   if (args.gpu !== undefined && !['software', 'hardware'].includes(args.gpu)) {
     throw new Error(`--gpu must be software or hardware, got ${args.gpu}`);
   }
-  for (const key of ['timeout', 'width', 'height', 'day', 'hour', 'fps', 'bench']) {
+  for (const key of ['timeout', 'width', 'height', 'day', 'hour', 'fps', 'bench', 'zoom']) {
     if (args[key] !== undefined && !/^\d+$/.test(args[key])) {
       throw new Error(`--${key} must be a non-negative integer, got ${args[key]}`);
     }
@@ -89,14 +98,47 @@ function filledShare(png) {
   return filled / (width * height);
 }
 
-async function main() {
-  let args;
+/**
+ * Start the Vite dev server and a headless Chromium once; capture many frames
+ * with captureShot(). Software GL by default (works anywhere, deterministic
+ * pixels); gpu 'hardware' renders on the machine's GPU, for fps measurements.
+ * @param {{ gpu?: 'software' | 'hardware' }} [options]
+ */
+export async function openHarness({ gpu = 'software' } = {}) {
+  const server = await createServer({ server: { port: 5173, strictPort: false }, logLevel: 'error' });
+  let browser;
   try {
-    args = parseArgs(process.argv.slice(2));
+    await server.listen();
+    const base = server.resolvedUrls?.local[0];
+    if (!base) throw new Error('vite dev server did not report a local URL');
+    const gl = gpu === 'hardware'
+      ? ['--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit']
+      : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+    browser = await chromium.launch({ args: gl });
+    return {
+      base,
+      browser,
+      async close() {
+        await browser.close();
+        await server.close();
+      },
+    };
   } catch (err) {
-    fail(err.message);
-    return;
+    await browser?.close();
+    await server.close();
+    throw err;
   }
+}
+
+/**
+ * Open one page at the args' date, wait for the live world, capture it to
+ * args.out. Throws on any failure (see the header for the checks).
+ * @param {{ base: string, browser: import('playwright').Browser }} harness
+ * @param {Record<string, string>} args parsed flags, as from parseArgs()
+ * @returns {Promise<{ out: string, day: number, tickCount: number, share: number,
+ *   placeholderCount: number | undefined, fps: object | null }>}
+ */
+export async function captureShot({ base, browser }, args) {
   const timeoutMs = Number(args.timeout ?? 180) * 1000;
   const deadline = Date.now() + timeoutMs;
   const remaining = () => Math.max(1, deadline - Date.now());
@@ -108,24 +150,12 @@ async function main() {
   const wantTick =
     wantDay === null ? 0 : wantDay * TICKS_PER_DAY + (Number(args.hour ?? 0) * TICKS_PER_DAY) / HOURS_PER_DAY;
 
-  const server = await createServer({ server: { port: 5173, strictPort: false }, logLevel: 'error' });
-  let browser;
+  const url = `${base}?${query.toString()}`;
+  console.log(`screenshot: opening ${url}`);
+  const page = await browser.newPage({
+    viewport: { width: Number(args.width ?? 1280), height: Number(args.height ?? 720) },
+  });
   try {
-    await server.listen();
-    const base = server.resolvedUrls?.local[0];
-    if (!base) throw new Error('vite dev server did not report a local URL');
-    const url = `${base}?${query.toString()}`;
-    console.log(`screenshot: opening ${url}`);
-
-    // Software GL by default (works anywhere, deterministic pixels); --gpu
-    // hardware renders on the machine's GPU, for fps measurements.
-    const gl = args.gpu === 'hardware'
-      ? ['--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit']
-      : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-    browser = await chromium.launch({ args: gl });
-    const page = await browser.newPage({
-      viewport: { width: Number(args.width ?? 1280), height: Number(args.height ?? 720) },
-    });
     const pageErrors = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
     page.on('console', (msg) => {
@@ -169,6 +199,19 @@ async function main() {
     }
     if (pageErrors.length > 0) throw new Error(`page reported errors:\n  ${pageErrors.join('\n  ')}`);
 
+    // 2a. --zoom Z: wheel up to integer zoom Z over the canvas centre (one notch
+    // is one zoom step; the camera starts at 1x), then let a frame draw.
+    if (args.zoom !== undefined) {
+      const box = await canvas.boundingBox();
+      if (!box) throw new Error('--zoom: the game canvas has no bounding box');
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      for (let z = 1; z < Number(args.zoom); z++) {
+        await page.mouse.wheel(0, -100);
+        await page.waitForTimeout(50);
+      }
+      await page.waitForTimeout(500);
+    }
+
     // 2b. --fps S: the bench's average frame rate over S seconds of live play.
     let fps = null;
     if (args.fps !== undefined) {
@@ -195,15 +238,37 @@ async function main() {
     const out = resolve(args.out);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, await page.screenshot());
+    // Read right after the capture: the count of the frame just saved (or of a
+    // frame drawn since; the world on screen is the same).
+    const placeholderCount = await page.evaluate(() => window.Hollowmere.placeholderCount);
+    if (pageErrors.length > 0) throw new Error(`page reported errors:\n  ${pageErrors.join('\n  ')}`);
     console.log(
-      `screenshot: saved ${args.out} (day ${final.day}, tick ${final.tickCount}, ${(share * 100).toFixed(1)}% of canvas drawn)`,
+      `screenshot: saved ${args.out} (day ${final.day}, tick ${final.tickCount}, ${(share * 100).toFixed(1)}% of canvas drawn, ` +
+        `${placeholderCount ?? 'unreported'} placeholders)`,
     );
-  } catch (err) {
-    fail(err instanceof Error ? err.message : String(err));
+    return { out: args.out, day: final.day, tickCount: final.tickCount, share, placeholderCount, fps };
   } finally {
-    await browser?.close();
-    await server.close();
+    await page.close();
   }
 }
 
-await main();
+async function main() {
+  let args;
+  try {
+    args = parseArgs(process.argv.slice(2));
+  } catch (err) {
+    fail(err.message);
+    return;
+  }
+  let harness;
+  try {
+    harness = await openHarness({ gpu: args.gpu });
+    await captureShot(harness, args);
+  } catch (err) {
+    fail(err instanceof Error ? err.message : String(err));
+  } finally {
+    await harness?.close();
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await main();
