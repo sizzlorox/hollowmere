@@ -350,6 +350,8 @@ describe('settlement: per-villager needs wired into the tick (M2)', () => {
     state.food = 0;
     s.setState(state);
     for (let t = 0; t < 4 * TICKS_PER_DAY; t++) s.tick();
+    // Rations are the famine's doing: the empty store was declared one.
+    expect(s.getDisasterEvents().some((e) => e.type === 'famine')).toBe(true);
     const alive = s.getVillagers().filter((v) => !v.dead);
     expect(alive.length).toBeGreaterThan(0);
     for (const v of alive) expect(v.hunger).toBeGreaterThan(0.2);
