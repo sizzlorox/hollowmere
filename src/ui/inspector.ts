@@ -32,9 +32,17 @@ import {
 // Detail builders (registered into inspectorRegistry)
 // ============================================================================
 
-/** Tick a dead villager died: born tick plus the days they lived. */
+/**
+ * Tick a dead villager died, as the sim recorded it. Only saves from before
+ * the sim recorded death ticks lack it: a villager born in town is then dated
+ * born tick + days lived; a founder (bornTick is their arrival, ageDays their
+ * whole adult age) cannot be dated, so they sit at arrival rather than decades
+ * in the future.
+ */
 export function deathTick(v: VillagerRecord): number {
-  return v.bornTick + Math.floor(v.ageDays) * TICKS_PER_DAY;
+  if (v.deathTick != null) return v.deathTick;
+  const founder = v.mother === null && v.father === null;
+  return founder ? v.bornTick : v.bornTick + Math.floor(v.ageDays) * TICKS_PER_DAY;
 }
 
 function lifeHistory(v: VillagerRecord, byId: Map<number, VillagerRecord>, sim: SimBindings): VillagerDetail['lifeHistory'] {

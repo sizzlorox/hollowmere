@@ -868,7 +868,7 @@ export class Settlement {
       buildings: [],
       wolfPop: 4,
     };
-    this.genealogy = new Genealogy(seed);
+    this.genealogy = new Genealogy(seed, () => this.clock.ticks);
     this.genealogy.init(settlers);
     this.needsSystem = new NeedsSystem();
     this.lifecycle = new LifecycleSystem(seed);
