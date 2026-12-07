@@ -83,6 +83,9 @@ export interface RendererContext {
   readonly systems: RendererSystem[];
   art: ArtManifest | null;
   artReady: boolean;
+  /** Ground state the terrain autotiler reads (systems/terrain-state.ts):
+   *  climate snow cover and council roads. Absent: no snow, no roads. */
+  ground?: { snowCover: number; roads: ReadonlySet<string> };
 }
 
 /** A presentation system that plugs into the Renderer. */
@@ -274,6 +277,8 @@ export class Renderer implements RendererFeed {
       screenH: ctx.screenH,
       selected: ctx.selected,
       renderTime: this.renderTime,
+      snowCover: ctx.ground?.snowCover,
+      roads: ctx.ground?.roads,
     };
     const { commands } = computeVisibleFrame(options);
 
