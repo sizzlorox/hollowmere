@@ -1,0 +1,33 @@
+{
+  "id": "write-an-acceptance-devlog-table-evidenc-95a102f1",
+  "title": "Write an acceptance devlog: table, evidence, verdicts",
+  "kind": "skill",
+  "body": "Acceptance devlogs (docs/devlog/N-acceptance-mA-mB.md) follow the format of 21 and 22: a results table with one row per BRIEF criterion (Criterion | Verdict | Evidence), then a section on what the balance report prints, then the numbered bugs found.\n\nSteps:\n1. Read the previous acceptance doc and the BRIEF criteria for these milestones. Reuse its table shape; do not invent columns.\n2. Take every number from run output (out/*.txt or npm run balance), never from memory. Name the output file in the Evidence column.\n3. Verdicts: PASS, PASS on X of N seeds (state the gate, e.g. needs all), 9 of 10, or not evidenced when no run measured it. Never round a failure into a pass. Bold the verdict.\n4. State the run size used, and why a full run was or was not done.\n5. Link the previous acceptance doc, and number the bugs found this round.\n\nPitfalls: do not change code, data or tests to make a verdict pass. After editing, re-check each number against its output file.",
+  "trigger": {
+    "roles": [
+      "builder"
+    ],
+    "files": [
+      "docs/devlog/"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "read: docs/devlog/N-acceptance-mN-mN.md",
+      "edit: docs/devlog/N-acceptance-mN-mN.md"
+    ],
+    "runs": [
+      "2026-12-07T11-47-32-004Z-28700-builder-evidence-and-fix-m4-m6-acceptance-with-npm-run-balance",
+      "2026-12-07T10-17-29-286Z-28700-builder-evidence-and-fix-m4-m6-acceptance-with-npm-run-balance",
+      "2026-12-07T02-31-16-357Z-36576-builder-evidence-and-fix-m4-m6-acceptance-with-npm-run-balance",
+      "2026-12-06T21-41-41-155Z-14224-builder-evidence-and-fix-m0-m3-acceptance-with-npm-run-balance"
+    ],
+    "tasks": [
+      "plan-finish-hollowmere-close--eca58397-28",
+      "plan-finish-hollowmere-close--eca58397-27"
+    ],
+    "baselineTurns": 89
+  },
+  "created": "2026-12-07T13:46:50.937Z"
+}
