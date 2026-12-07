@@ -1,0 +1,55 @@
+year 1: pop 15 children 8 dead 1 educated 0 bridgeSite {"x":119,"y":111} | townBoard@128,128:active  burialGround@132,128:active  school@130,123:active
+year 2: pop 23 children 16 dead 2 educated 0 bridgeSite {"x":119,"y":111} | townBoard@128,128:active  burialGround@132,128:active  school@130,123:active  bridge@119,111:active  chapel@131,120:active
+year 3: pop 30 children 23 dead 5 educated 0 bridgeSite {"x":119,"y":111} | townBoard@128,128:active  burialGround@132,128:active  school@130,123:active  bridge@119,111:active  chapel@131,120:active
+year 4: pop 38 children 31 dead 6 educated 0 bridgeSite {"x":119,"y":111} | townBoard@128,128:active  burialGround@132,128:active  school@130,123:active  bridge@119,111:active  chapel@131,120:active
+year 5: pop 43 children 36 dead 8 educated 0 bridgeSite {"x":119,"y":111} | townBoard@128,128:active  burialGround@132,128:active  school@130,123:active  bridge@119,111:active  chapel@131,120:active
+year 6: pop 47 children 40 dead 9 educated 0 bridgeSite {"x":119,"y":111} | townBoard@128,128:active  burialGround@132,128:active  school@130,123:active  bridge@119,111:active  chapel@131,120:active
+year 7: pop 51 children 44 dead 10 educated 7 bridgeSite {"x":119,"y":111} | townBoard@128,128:active  burialGround@132,128:active  school@130,123:active  bridge@119,111:active  chapel@131,120:active
+year 8: pop 55 children 48 dead 11 educated 14 bridgeSite {"x":119,"y":111} | townBoard@128,128:active  burialGround@132,128:damaged  school@130,123:active  bridge@119,111:active  chapel@131,120:damaged
+year 9: pop 56 children 49 dead 13 educated 22 bridgeSite {"x":119,"y":111} | townBoard@128,128:damaged  burialGround@132,128:active  school@130,123:damaged  bridge@119,111:damaged  chapel@131,120:active
+year 10: pop 58 children 51 dead 15 educated 29 bridgeSite {"x":119,"y":111} | townBoard@128,128:active  burialGround@132,128:active  school@130,123:active  bridge@119,111:active  chapel@131,120:active
+year 11: pop 59 children 53 dead 18 educated 32 bridgeSite {"x":119,"y":111} | townBoard@128,128:damaged  burialGround@132,128:active  school@130,123:damaged  bridge@119,111:damaged  chapel@131,120:active
+year 12: pop 58 children 52 dead 22 educated 33 bridgeSite {"x":119,"y":111} | townBoard@128,128:active  burialGround@132,128:active  school@130,123:active  bridge@119,111:active  chapel@131,120:active
+year 13: pop 59 children 53 dead 23 educated 37 bridgeSite {"x":119,"y":111} | townBoard@128,128:active  burialGround@132,128:active  school@130,123:active  bridge@119,111:active  chapel@131,120:active
+year 14: pop 60 children 49 dead 24 educated 39 bridgeSite {"x":119,"y":111} | townBoard@128,128:active  burialGround@132,128:active  school@130,123:active  bridge@119,111:active  chapel@131,120:active
+year 15: pop 59 children 43 dead 27 educated 39 bridgeSite {"x":119,"y":111} | townBoard@128,128:active  burialGround@132,128:active  school@130,123:active  bridge@119,111:active  chapel@131,120:active
+council civic orders:
+  y0 Council orders townBoard: 8 people need a town board to post stock levels (from 8) at 128,128 | 8 people need a town board to post stock levels (from 8)
+  y0 Council orders burialGround: 1 dead and no burial ground: the town mourns until they are buried at 132,128 | 1 dead and no burial ground: the town mourns until they are buried
+  y0 Council orders school: 6 children and no school (from 3); educated adults work faster at 130,123 | 6 children and no school (from 3); educated adults work faster
+  y1 Council orders bridge: the river at 119,111 cuts the land; 16 people need a crossing (from 15) at 119,111 | the river at 119,111 cuts the land; 16 people need a crossing (from 15)
+  y1 Council orders repair of townBoard at 128,128 | townBoard at 128,128 is damaged: condition 34%
+  y1 Council orders chapel: 20 people and no gathering hall (from 20) at 131,120 | 20 people and no gathering hall (from 20)
+  y2 Council orders repair of burialGround at 132,128 | burialGround at 132,128 is damaged: condition 20%
+  y2 Council orders repair of school at 130,123 | school at 130,123 is damaged: condition 4%
+  y2 Council orders repair of bridge at 119,111 | bridge at 119,111 is damaged: condition 5%
+  y2 Council orders repair of townBoard at 128,128 | townBoard at 128,128 is damaged: condition 34%
+  y2 Council orders repair of chapel at 131,120 | chapel at 131,120 is damaged: condition 40%
+  y3 Council orders repair of burialGround at 132,128 | burialGround at 132,128 is damaged: condition 34%
+  y4 Council orders repair of bridge at 119,111 | bridge at 119,111 is damaged: condition 40%
+  y4 Council orders repair of school at 130,123 | school at 130,123 is damaged: condition 40%
+  y4 Council orders repair of townBoard at 128,128 | townBoard at 128,128 is damaged: condition 40%
+  y5 Council orders repair of chapel at 131,120 | chapel at 131,120 is damaged: condition 40%
+  y7 Council orders repair of school at 130,123 | school at 130,123 is damaged: condition 19%
+  y7 Council orders repair of bridge at 119,111 | bridge at 119,111 is damaged: condition 19%
+  y7 Council orders repair of townBoard at 128,128 | townBoard at 128,128 is damaged: condition 19%
+  y7 Council orders repair of chapel at 131,120 | chapel at 131,120 is damaged: condition 40%
+  y8 Council orders repair of burialGround at 132,128 | burialGround at 132,128 is damaged: condition 22%
+  y9 Council orders repair of school at 130,123 | school at 130,123 is damaged: condition 40%
+  y9 Council orders repair of townBoard at 128,128 | townBoard at 128,128 is damaged: condition 40%
+  y9 Council orders repair of bridge at 119,111 | bridge at 119,111 is damaged: condition 40%
+  y10 Council orders repair of chapel at 131,120 | chapel at 131,120 is damaged: condition 30%
+  y11 Council orders repair of townBoard at 128,128 | townBoard at 128,128 is damaged: condition 40%
+  y11 Council orders repair of school at 130,123 | school at 130,123 is damaged: condition 40%
+  y11 Council orders repair of bridge at 119,111 | bridge at 119,111 is damaged: condition 40%
+  y11 Council orders repair of burialGround at 132,128 | burialGround at 132,128 is damaged: condition 25%
+  y12 Council orders repair of townBoard at 128,128 | townBoard at 128,128 is damaged: condition 40%
+  y12 Council orders repair of bridge at 119,111 | bridge at 119,111 is damaged: condition 28%
+  y12 Council orders repair of school at 130,123 | school at 130,123 is damaged: condition 28%
+  y12 Council orders repair of chapel at 131,120 | chapel at 131,120 is damaged: condition 30%
+  y13 Council orders repair of burialGround at 132,128 | burialGround at 132,128 is damaged: condition 25%
+  y13 Council orders repair of townBoard at 128,128 | townBoard at 128,128 is damaged: condition 40%
+  y14 Council orders repair of school at 130,123 | school at 130,123 is damaged: condition 18%
+  y14 Council orders repair of bridge at 119,111 | bridge at 119,111 is damaged: condition 18%
+  y14 Council orders repair of chapel at 131,120 | chapel at 131,120 is damaged: condition 27%
+took 110.4 s

@@ -32,6 +32,7 @@ import simData from '../../data/sim.json';
 import { World, type Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
 import { campOrigin, type CampOrigin } from './camp.js';
+import { CivicSystem, civicTuning, findBridgeSite } from './civic.js';
 import {
   Clothing,
   NeedsComponent,
@@ -822,6 +823,13 @@ export class Settlement {
   private readonly construction = new ConstructionSystem();
   /** Skills, relationships, mood and gossip for every villager, stepped each tick. */
   private readonly skills = new SkillSocialSystem();
+  /** What the civic buildings do once standing (town board, burial ground,
+   *  school, chapel, bridge), stepped once a day. A bridge opens its water tile. */
+  private readonly civic = new CivicSystem(this.skills, (x, y, open) =>
+    this.movement?.setTile(x, y, open ? { walkable: true, cost: civicTuning.bridgeMoveCost } : { walkable: false, cost: 0 }),
+  );
+  /** The nearest one-tile water crossing to the camp (null without a map). */
+  private readonly bridgeSite: { x: number; y: number } | null;
   /** Monthly trader visits and council migrant intake (trading post, migration). */
   private readonly tradeMigration = new TradeAndMigrationSystem();
   /** The town stockpile ECS entity that supplies construction materials (created lazily). */
@@ -842,6 +850,7 @@ export class Settlement {
    */
   constructor(seed: number, world?: GameWorld, options?: { settlers?: number }) {
     this.camp = world ? campOrigin(world) : { x: 0, y: 0 };
+    this.bridgeSite = world ? findBridgeSite(world, this.camp, civicTuning.bridgeMaxDistance) : null;
     let rawSettlers: unknown;
     try {
       rawSettlers = options?.settlers ?? tuning.startingPopulation;
@@ -1146,6 +1155,22 @@ export class Settlement {
         if (ctx.dayChanged) this.economy.setBuildingCounts(this.workingBuildingCounts());
       },
     });
+    // Civic buildings act once a day, before skills reads the gathering place
+    // and the burial mood penalty they set.
+    this.registerSystem({
+      name: 'civic',
+      onTick: (ctx: SimContext): void => {
+        if (!ctx.dayChanged) return;
+        const stocks = new Map<string, number>([['food', ctx.state.food]]);
+        for (const [id, qty] of this.economy.getStocks()) stocks.set(id, qty);
+        this.civic.onDay(this.world, {
+          tick: ctx.clock.ticks,
+          day: Math.floor(ctx.clock.ticks / TICKS_PER_DAY),
+          stocks,
+          dead: this.deadCount(),
+        });
+      },
+    });
     // Wire skills, relationships, mood and gossip into the tick. Runs after the
     // mind system so it sees each villager's chosen goal, and after the needs
     // system so it can write the computed mood into needs.mood.
@@ -1156,6 +1181,7 @@ export class Settlement {
         // Skills practiced this tick are spared; everything else decays slowly.
         this.skills.decay(this.world, tick);
         const lifeMood = this.lifeEventMoodNow(ctx);
+        const mourning = this.civic.burialMoodPenalty();
 
         const socializers: Entity[] = [];
         for (const [entity, villager, needs, mind] of this.world.query(
@@ -1186,7 +1212,7 @@ export class Settlement {
           const gid = this.entityToGenealogy.get(entity);
           needs.mood = villagerMood(
             needs,
-            gid === undefined ? 0 : (lifeMood[gid] ?? 0),
+            (gid === undefined ? 0 : (lifeMood[gid] ?? 0)) - mourning,
             this.skills.moodScore(this.world, entity, tick),
           );
         }
@@ -1197,7 +1223,7 @@ export class Settlement {
           const b = socializers[i + 1];
           const knowA = this.world.getComponent(a, KnowledgeComponent)!;
           const knowB = this.world.getComponent(b, KnowledgeComponent)!;
-          this.skills.meet(this.world, a, b, tick, false);
+          this.skills.meet(this.world, a, b, tick, this.civic.atGatheringPlace());
           this.skills.exchangeGossip(knowA, knowB, tick);
         }
       },
@@ -2468,7 +2494,27 @@ export class Settlement {
       housingOccupied: population,
       underway: this.unfinishedBuildingCounts(),
       damagedBuildings: this.damagedBuildings(),
+      standing: this.workingBuildingCounts(),
+      children: this.childCount(),
+      dead: this.deadCount(),
+      bridgeSite: this.bridgeSite,
     };
+  }
+
+  /** Living villagers younger than adulthood. */
+  private childCount(): number {
+    let n = 0;
+    for (const [, v] of this.world.query(Villager)) {
+      if (!v.dead && v.ageYears < simData.lifecycle.childMaxYears) n++;
+    }
+    return n;
+  }
+
+  /** Villagers who have died in this town (genealogy: survives save/load). */
+  private deadCount(): number {
+    let n = 0;
+    for (const r of this.genealogy.getVillagers()) if (r.dead) n++;
+    return n;
   }
 
   /** Every damaged building, in entity order, for the council's repair orders. */

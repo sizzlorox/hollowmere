@@ -1,0 +1,292 @@
+{
+  "note": "What PixelLab made for the brief's civic buildings (school, chapel or gathering hall, burial ground, town board, bridge; src/sim/civic.ts). scripts/building-manifest.js turns it into the fragment below; edit this, then run: node scripts/building-manifest.js assets/buildings/buildings-civic.spec.json. Actives are create_object_pro_flash objects (28 generations); every stage and winter is a create_object_state of its own active (20 states x 10 = 200), all on the locked palette. Ledger: docs/devlog/art-budget.md, 2026-12-08.",
+  "fragment": "assets/manifest.d/buildings-civic.json",
+  "styleImageNote": "sent as style_image.url (upload of the 64x64 crop at (24,16) of assets/style/reference.png, the same crop the slice and part A buildings used); usage_description 'art style only: palette, outline, shading and detail of this frontier settlement'",
+  "stakes": {
+    "1": {
+      "file": "assets/buildings/stakes_1x1.png",
+      "id": "a586af48-825d-41f6-b642-22bdc386ca31",
+      "jobId": "802064b9-cacb-45b3-986e-77074095b67b",
+      "chargedGenerations": 0,
+      "chargeNote": "made and paid for by building art part A (buildings-a.spec.json); reused here",
+      "createdAt": "2026-12-07",
+      "params": {
+        "description": "Pixel art game sprite, high top-down view looking down at about 35 degrees: a pegged-out building plot for a small frontier hut, a square patch of bare cleared brown earth seen as a flat diamond, a wooden stake with a little cloth flag at each of its four corners joined by a taut string line, a couple of stones and a shovel lying on the dirt. Flat on the ground, filling most of the canvas width, isolated on a transparent background, no building, no people, no grass, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+        "width": 64,
+        "height": 64,
+        "seed": 1207
+      }
+    },
+    "2": {
+      "file": "assets/buildings/stakes_2x2.png",
+      "id": "b760fc67-f430-42af-ac43-e18d9dc460ae",
+      "jobId": "f075e26a-52c6-4ed1-a9aa-053322e04c67",
+      "chargedGenerations": 0,
+      "chargeNote": "made and paid for by building art part A (buildings-a.spec.json); reused here",
+      "createdAt": "2026-12-07",
+      "params": {
+        "description": "Pixel art game sprite, high top-down view looking down at about 35 degrees: a pegged-out building plot for a large frontier house, a wide square patch of bare cleared brown earth seen as a flat diamond, wooden stakes with little cloth flags at its corners and along its edges joined by taut string lines, a few stones, a shovel and a small pile of cut logs waiting on the dirt. Flat on the ground, filling most of the canvas width, isolated on a transparent background, no building, no people, no grass, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+        "width": 128,
+        "height": 128,
+        "seed": 2207
+      }
+    }
+  },
+  "buildings": [
+    {
+      "id": "townBoard",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/townBoard_active_summer.png",
+        "id": "a341151e-6bf1-4722-bcb8-9011f47d788a",
+        "jobId": "122962ea-13fb-43e0-ab8a-13aed6c6ac81",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-08",
+        "params": {
+          "description": "Pixel art game sprite, high top-down view looking down at about 35 degrees: a medieval frontier village town notice board, a wide wooden plank board on two sturdy posts under a small peaked shingle roof, pinned parchment notices and a tally chart nailed to it, a small wooden bench at its foot. Seen as a compact object filling most of the canvas width, isolated on a transparent background, no people, no ground, no grass, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64,
+          "height": 64,
+          "seed": 1207
+        }
+      },
+      "states": {
+        "under-construction": {
+          "file": "assets/buildings/townBoard_under-construction.png",
+          "id": "866052df-3cfd-44f9-aee3-19f156f1a7a6",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same notice board being put up: only the two bare posts standing with a crossbeam, the plank board and the little roof not yet on, a couple of planks and a hammer lying at the foot of the posts, no notices"
+        },
+        "active/Winter": {
+          "file": "assets/buildings/townBoard_active_winter.png",
+          "id": "252566e5-8312-47e9-901d-634d78857bdd",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same notice board in deep winter: a thick cap of fresh white snow on the little roof, snow lying on the bench and drifted at the foot of the posts, a few icicles hanging from the roof edge, the notices still pinned on"
+        },
+        "damaged": {
+          "file": "assets/buildings/townBoard_damaged.png",
+          "id": "fca22eaf-7aad-443d-9712-14f3e6285488",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same notice board worn and storm damaged: the little roof missing half its shingles, one board plank split and hanging, most notices torn off with ragged scraps left, the bench broken on one end"
+        },
+        "ruin": {
+          "file": "assets/buildings/townBoard_ruin.png",
+          "id": "6a97f7c0-db74-4146-b469-1a476816cc74",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same notice board as a collapsed ruin: the board and roof fallen flat on the ground broken and charred, only two short broken post stumps still standing, scattered splintered planks and ash, everything low on the ground"
+        }
+      }
+    },
+    {
+      "id": "burialGround",
+      "footprint": 2,
+      "active": {
+        "file": "assets/buildings/burialGround_active_summer.png",
+        "id": "f95c2448-0744-4b05-b0b3-603e2d7aa81b",
+        "jobId": "62871532-1bfd-4e21-891a-bd9a1454d00c",
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-08",
+        "params": {
+          "description": "Pixel art game sprite, high top-down view looking down at about 35 degrees: a small frontier village burial ground, a square plot seen as a flat diamond enclosed by a low split-rail wooden fence with a simple wooden gate, inside it six low grave mounds of brown earth in two rows, each with a plain wooden marker post or a small grey headstone, a few wildflowers. Flat on the ground, filling most of the canvas width, isolated on a transparent background, no people, no grass outside the fence, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 128,
+          "height": 128,
+          "seed": 2207
+        }
+      },
+      "states": {
+        "under-construction": {
+          "file": "assets/buildings/burialGround_under-construction.png",
+          "id": "b024b531-c07e-437f-a9d7-d6b28008cb2e",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same burial ground being laid out: the fence only half built with some rails missing and loose rails lying on the ground, no grave mounds or markers yet, just bare dug earth, a shovel and a pick stuck in the soil and a small pile of stones by the gate"
+        },
+        "active/Winter": {
+          "file": "assets/buildings/burialGround_active_winter.png",
+          "id": "28631c00-61db-4b05-9500-615b6cb4620c",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same burial ground in deep winter: the whole plot covered in a smooth layer of fresh white snow, the grave mounds as soft white humps, snow capping every marker post, headstone and fence rail, no grass or flowers showing"
+        },
+        "damaged": {
+          "file": "assets/buildings/burialGround_damaged.png",
+          "id": "0438179f-f840-4827-b5f5-7edefbca9b3d",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same burial ground neglected and storm damaged: several fence rails broken and fallen, the gate hanging off one hinge, two wooden grave markers knocked over, weeds and long grass grown over the mounds"
+        },
+        "ruin": {
+          "file": "assets/buildings/burialGround_ruin.png",
+          "id": "15c6373a-4303-4d66-83a8-091e39a3e93a",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same burial ground long abandoned: the fence almost all fallen and rotted with only a few leaning posts left, the gate gone, grave markers toppled and broken, the mounds sunken and overgrown with tall weeds and brambles"
+        }
+      }
+    },
+    {
+      "id": "school",
+      "footprint": 2,
+      "active": {
+        "file": "assets/buildings/school_active_summer.png",
+        "id": "18dfcaaa-0f60-410e-afd0-0768c97724ea",
+        "jobId": "1342c778-df15-4c40-bd88-fc1255f4a6f9",
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-08",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier village schoolhouse, the building only. A one-room timber schoolhouse of planks on a low fieldstone base, a steep dark wooden shingle roof with a small open bell cot holding a little bronze bell on the ridge, a front door with two steps, two shuttered windows, a slate board leaning by the door. Square building footprint, wider than tall, filling most of the canvas width, isolated on a transparent background, no people, no characters, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 128,
+          "height": 128,
+          "seed": 2207
+        }
+      },
+      "states": {
+        "under-construction": {
+          "file": "assets/buildings/school_under-construction.png",
+          "id": "d1ccd393-1fd0-4e77-9add-627ff7addec7",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same schoolhouse half built: only the fieldstone base and the bare timber wall frame and roof rafters standing, no roof shingles yet, a wooden scaffold and a ladder against one wall, a stack of planks and a sawhorse beside it"
+        },
+        "active/Winter": {
+          "file": "assets/buildings/school_active_winter.png",
+          "id": "f34ad233-6664-4839-8fc0-1ecf600f3516",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same schoolhouse in deep winter: a thick layer of fresh white snow lying on the whole roof and on the bell cot, snow drifted against the stone base and on the door steps and window sills, small icicles hanging from the roof edge"
+        },
+        "damaged": {
+          "file": "assets/buildings/school_damaged.png",
+          "id": "9d4bd8c8-781d-48ef-912a-7e8e42144165",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same schoolhouse worn and storm damaged: several roof shingles torn off leaving dark holes and bare rafters, one shutter hanging loose, a cracked wall plank, the little bell cot leaning, a few broken shingles lying at the foot of the wall"
+        },
+        "ruin": {
+          "file": "assets/buildings/school_ruin.png",
+          "id": "11e084aa-5c3f-425c-aaa4-db3eb6bf2592",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same schoolhouse as an abandoned burnt ruin: the roof and upper walls gone, only the low fieldstone base and a few charred wall posts and stumps standing, collapsed blackened beams and ash heaped inside, the bell lying on the ground, everything low"
+        }
+      }
+    },
+    {
+      "id": "chapel",
+      "footprint": 2,
+      "active": {
+        "file": "assets/buildings/chapel_active_summer.png",
+        "id": "d8eba479-ad1e-4b0c-9172-22405fac835a",
+        "jobId": "f637a68d-e92b-4a76-8f7e-c88dff29616c",
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-08",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier village chapel and gathering hall, the building only. A small fieldstone hall with a steep dark wooden shingle roof, a short square timber bell tower at the front gable with a plain wooden cross-free finial, a tall arched wooden double door, narrow arched windows along the side, a wooden bench beside the door. Square building footprint, wider than tall, filling most of the canvas width, isolated on a transparent background, no people, no characters, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 128,
+          "height": 128,
+          "seed": 2207
+        }
+      },
+      "states": {
+        "under-construction": {
+          "file": "assets/buildings/chapel_under-construction.png",
+          "id": "d497c78f-0812-48e8-9cfb-46f1522675e5",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same chapel half built: fieldstone walls only waist to chest high with gaps for the door and windows, bare timber roof rafters and the bell tower frame without boards, a wooden scaffold along one wall, a pile of cut stones and a mortar tub beside it"
+        },
+        "active/Winter": {
+          "file": "assets/buildings/chapel_active_winter.png",
+          "id": "9a9a4bb3-d229-4824-bec7-411be775e320",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same chapel in deep winter: a thick layer of fresh white snow lying on the whole roof and on top of the bell tower, snow drifted against the stone walls, on the bench and on the window ledges, small icicles hanging from the roof edge"
+        },
+        "damaged": {
+          "file": "assets/buildings/chapel_damaged.png",
+          "id": "5b6e6e6b-be36-437d-9a2f-5d793752c17b",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same chapel worn and storm damaged: a patch of roof shingles torn away leaving a dark hole and bare rafters, a cracked and broken arched window, a few stones fallen from one wall corner lying on the ground, the bell tower boards splintered"
+        },
+        "ruin": {
+          "file": "assets/buildings/chapel_ruin.png",
+          "id": "dd261425-d7db-4c29-948d-c5d01a76b161",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same chapel as an abandoned ruin: the roof and bell tower fallen in and gone, only jagged broken fieldstone walls about waist high standing with an empty arched doorway, charred roof beams and rubble heaped inside, everything much lower than the building"
+        }
+      }
+    },
+    {
+      "id": "bridge",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/bridge_active_summer.png",
+        "id": "a099e009-6797-425a-b6d3-100ae9ea538f",
+        "jobId": "bddc8a88-9727-489a-9d4a-753cdb3f0b44",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-08",
+        "params": {
+          "description": "Pixel art game sprite, high top-down view looking down at about 35 degrees: a short medieval frontier wooden footbridge, a low arched deck of rough planks laid across two log beams, a simple wooden handrail on each side on short posts, running diagonally from the lower left to the upper right like an isometric tile crossing. The bridge only, filling most of the canvas width, isolated on a transparent background, no water, no river banks, no people, no grass, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64,
+          "height": 64,
+          "seed": 1207
+        }
+      },
+      "states": {
+        "under-construction": {
+          "file": "assets/buildings/bridge_under-construction.png",
+          "id": "23c9d1f7-12b4-426f-9a6e-810db5a3b3f6",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same footbridge being built: only the two bare log beams laid across, a few deck planks nailed on at one end and the rest missing, no handrails yet, a small stack of planks at the near end"
+        },
+        "active/Winter": {
+          "file": "assets/buildings/bridge_active_winter.png",
+          "id": "7815e53c-11a0-40da-a1c5-776e144655dd",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same footbridge in deep winter: a layer of fresh white snow lying along the plank deck with a trodden path down the middle, snow capping both handrails and the post tops, small icicles hanging under the edge of the deck"
+        },
+        "damaged": {
+          "file": "assets/buildings/bridge_damaged.png",
+          "id": "9c9c5776-bf04-4a9d-9a5a-7240cb955d63",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same footbridge worn and storm damaged: two deck planks missing leaving gaps, one handrail broken and dangling, the remaining planks weathered dark and cracked"
+        },
+        "ruin": {
+          "file": "assets/buildings/bridge_ruin.png",
+          "id": "03cb3640-0098-4b7a-8b07-935aa1e07498",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-08",
+          "seed": 1207,
+          "edit": "the same footbridge as a collapsed ruin: the deck broken through in the middle with both halves sagging down, most planks gone, the handrails fallen away, only the two snapped log beam ends and a few charred planks left, everything low"
+        }
+      }
+    }
+  ]
+}
