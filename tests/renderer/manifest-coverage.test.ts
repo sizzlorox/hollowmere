@@ -17,8 +17,10 @@ import { SEASONS, type PlaceEntity } from '../../src/renderer/frame.js';
 import { DEFAULT_TREE_SPECIES, resolveGameId } from '../../src/renderer/game-id.js';
 import { ANIMAL_SPECIES } from '../../src/sim/animals.js';
 import simData from '../../data/sim.json';
-import { TREE_STAGE_NAMES } from '../../src/renderer/sim-feed.js';
+import { TREE_STAGE_NAMES, buildEntities } from '../../src/renderer/sim-feed.js';
 import { TREE_STAGE_COUNT } from '../../src/sim/ecology-trees.js';
+import type { BuildingState } from '../../src/sim/building.js';
+import type { RenderBuilding, SimRenderState } from '../../src/worker/render-state.js';
 
 const REPO = resolve(__dirname, '..', '..');
 const root: unknown = JSON.parse(readFileSync(join(REPO, 'assets', 'manifest.json'), 'utf8'));
@@ -91,5 +93,45 @@ describe('animals: every species walks and idles with its own animated art', () 
   it('no two animal keys share one image file', () => {
     const keys = [...wild, ...stock].map(({ species, anim }) => `animal/${species}/${anim}`);
     expect(new Set(keys.map((k) => art.entry(k)?.file)).size).toBe(keys.length);
+  });
+});
+
+describe('buildings A (housing, storage, wood/stone, food): every sim state has its own art', () => {
+  // Every state of the sim's building state machine (src/sim/building.ts). The
+  // `satisfies` makes a new BuildingState a type error here until it gets art.
+  const SIM_STATES = Object.keys({
+    planned: 1, cleared: 1, 'materials delivered': 1, 'under construction': 1,
+    active: 1, damaged: 1, abandoned: 1, ruin: 1,
+  } satisfies Record<BuildingState, 1>) as BuildingState[];
+  const TYPES = [
+    'tent', 'woodenHouse', 'stoneHouse', 'stockpileYard', 'storehouse', 'cellar',
+    'woodcutter', 'forester', 'quarry', 'mine',
+    'orchard', 'pasture', 'hunterLodge', 'fisherHut', 'foragerHut', 'mill', 'bakery', 'smokehouse',
+  ];
+
+  /** The manifest key the renderer draws for a sim building, through the real
+   *  sim-state -> entity -> art lookup. */
+  function drawnKey(typeId: string, simState: string, season: string): string | null {
+    const building: RenderBuilding = { id: 1, typeId, x: 0, y: 0, stage: simState, footprint: [], hearth: false, burning: false };
+    const state = { villagers: [], buildings: [building], animals: [], fields: [], trees: { full: true, tiles: [] } } as unknown as SimRenderState;
+    const entity = buildEntities(state, season).find((e) => e.kind === 'building')!;
+    return resolvedKey(entity);
+  }
+
+  const cases = TYPES.flatMap((type) => SIM_STATES.map((simState) => ({ type, simState })));
+
+  it.each(cases)('$type in state "$simState" draws its own $type art for that stage, not a fallback', ({ type, simState }) => {
+    const key = drawnKey(type, simState, 'Summer');
+    expect(key).not.toBeNull();
+    const [, drawnType, stage, season] = key!.split('/');
+    expect(drawnType).toBe(type);
+    expect(season).toBe('Summer');
+    // The drawn stage is the sim state itself (in manifest spelling), so no state borrows another's art key.
+    expect(stage.replace('-', ' ')).toBe(simState === 'materials delivered' ? 'materials' : simState);
+    expect(existsSync(join(REPO, art.entry(key!)!.file))).toBe(true);
+  });
+
+  it.each(TYPES)('%s, active in winter, draws its own winter art', (type) => {
+    expect(drawnKey(type, 'active', 'Winter')).toBe(`building/${type}/active/Winter`);
   });
 });
