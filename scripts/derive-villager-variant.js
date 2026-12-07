@@ -18,10 +18,19 @@
  *       the cell's top opaque row); interior: only pixels whose 4 neighbours
  *       are opaque (hair that shares the outline colour, never the outline);
  *       halfWidth: only columns within that many pixels of the foot (the
- *       tunic, not an axe held out).
+ *       tunic, not an axe held out); beyond: only columns MORE than that
+ *       many pixels from the foot (the axe held out, not the tunic).
  *   { op: 'sink', above: n, by: k, lean: dx }
  *       move everything above row foot-n down k rows (and dx pixels towards
  *       the facing, side views only): a stoop, or a shorter torso.
+ *       byFrame: [k0, k1, ...] sinks frame c by byFrame[c % length] instead
+ *       of `by` (a bend that goes down and comes up again).
+ *   { op: 'stamp', rows: ['..OO..', ...], colours: { O: '#hex' }, top, front, side }
+ *       draw a small sprite (a carried sack) over the cell: its top `top`
+ *       rows below the cell's top opaque row, centred `front` px right of the
+ *       foot in south/north views, `side` px towards the facing in side
+ *       views (negative: behind the back), mirrored when facing west. '.'
+ *       is transparent.
  *   { op: 'scale', factor: f }
  *       shrink the body about the foot anchor (nearest pixel), then outline
  *       its edge with the base outline colour.
@@ -69,9 +78,11 @@ function mapColours(cell, w, h, footX, foot, op) {
     [y0, y1] = [top + op.fromTop[0], top + op.fromTop[1]];
   }
   const half = op.halfWidth ?? w;
+  const beyond = op.beyond ?? -1;
   const out = cell.slice();
   for (let y = Math.max(0, y0); y <= Math.min(h - 1, y1); y++) {
     for (let x = Math.max(0, footX - half); x <= Math.min(w - 1, footX + half); x++) {
+      if (Math.abs(x - footX) <= beyond) continue;
       const i = (y * w + x) * 4;
       if (cell[i + 3] === 0) continue;
       const to = table.get(keyOf(cell, i));
@@ -83,14 +94,34 @@ function mapColours(cell, w, h, footX, foot, op) {
   return out;
 }
 
-function sink(cell, w, h, foot, facing, op) {
+function stamp(cell, w, h, footX, facing, op) {
+  const sw = op.rows[0].length;
+  const top = topRow(cell, w, h) + op.top;
+  const centre = footX + (facing === 0 ? op.front : op.side * facing);
+  const left = centre - Math.floor(sw / 2);
+  const colours = Object.fromEntries(Object.entries(op.colours).map(([ch, c]) => [ch, [...parseHex(c), 255]]));
+  const out = cell.slice();
+  op.rows.forEach((row, sy) => {
+    for (let sx = 0; sx < sw; sx++) {
+      const ch = row[facing < 0 ? sw - 1 - sx : sx];
+      if (ch === '.') continue;
+      const x = left + sx, y = top + sy;
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      out.set(colours[ch], (y * w + x) * 4);
+    }
+  });
+  return out;
+}
+
+function sink(cell, w, h, foot, facing, op, frame) {
   const cut = foot - op.above; // rows < cut move
-  const dx = (op.lean ?? 0) * facing;
+  const by = op.byFrame ? op.byFrame[frame % op.byFrame.length] : op.by;
+  const dx = by > 0 ? (op.lean ?? 0) * facing : 0; // an upright frame does not lean
   const out = cell.slice();
   // Clear the moving part, then draw it k rows lower (over the cut band).
   for (let y = 0; y < cut; y++) out.fill(0, y * w * 4, (y + 1) * w * 4);
   for (let y = 0; y < cut; y++) {
-    const ty = y + op.by;
+    const ty = y + by;
     if (ty >= h) continue;
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
@@ -143,7 +174,8 @@ export function deriveSheet(src, frameData, anchor, ops) {
       let cell = readCell(src, c * w, r * h, w, h);
       for (const op of ops) {
         if (op.op === 'map') cell = mapColours(cell, w, h, footX, foot, op);
-        else if (op.op === 'sink') cell = sink(cell, w, h, foot, facing, op);
+        else if (op.op === 'sink') cell = sink(cell, w, h, foot, facing, op, c);
+        else if (op.op === 'stamp') cell = stamp(cell, w, h, footX, facing, op);
         else if (op.op === 'scale') cell = scale(cell, w, h, footX, foot, op);
         else throw new Error(`derive-villager-variant: unknown op ${JSON.stringify(op.op)}`);
       }

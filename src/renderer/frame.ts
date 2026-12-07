@@ -128,6 +128,9 @@ export interface PlaceEntity {
   ageYears?: number;
   sex?: string;
   health?: number; // needs.health, 0..1
+  // Villagers: what their work looks like (game-id.ts villagerAnimation inputs).
+  work?: string; // skill practised at 'work at job'
+  carrying?: boolean; // hauling a load
 }
 
 export interface DrawCommand {

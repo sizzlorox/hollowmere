@@ -146,6 +146,62 @@ export function animalAnimation(behaviour: string): 'walk' | 'idle' {
   return MOVING_BEHAVIOURS.has(behaviour) ? 'walk' : 'idle';
 }
 
+/** Animations a villager plays while working; each has art for the base
+ *  villager and every working variant (assets/manifest.d/villager-work.json,
+ *  chop in villager-slice/villager-variants). */
+export const WORK_ANIMATIONS = ['chop', 'build', 'farm', 'gather', 'carry'] as const;
+export type WorkAnimation = (typeof WORK_ANIMATIONS)[number];
+export type VillagerAnimation = WorkAnimation | 'walk' | 'idle';
+
+/** Marks the plan action whose look depends on the villager's work skill. */
+export const BY_WORK_SKILL = 'by-work-skill';
+
+/**
+ * What a villager standing still looks like for every plan action id the sim
+ * emits (src/sim/settlement.ts MIND_ACTION_IDS), plus the feed's 'idle' for an
+ * empty plan. 'idle' here is a decision, not a gap: the action has no visible
+ * work (eating, sleeping, travel that has not started). Moving villagers walk
+ * (or carry) whatever the action. tests/art/villager-work.test.ts fails when
+ * the sim gains an action this map does not decide.
+ */
+export const ACTION_ANIMATION: Readonly<Record<string, VillagerAnimation | typeof BY_WORK_SKILL>> = {
+  idle: 'idle',
+  'go home': 'idle',
+  'eat stored food': 'idle',
+  'forage for food': 'gather',
+  'drink water': 'idle',
+  'warm by hearth': 'idle',
+  'find shelter': 'idle',
+  'sleep at home': 'idle',
+  'rest where you stand': 'idle',
+  'work at job': BY_WORK_SKILL,
+  'visit friends': 'idle',
+};
+
+/**
+ * The pose of 'work at job' by the skill practised (src/sim/skills-social.ts
+ * ALL_SKILLS). Crafting is bench hammering; healing is gathering herbs.
+ * Hunting and teaching have no work pose of their own yet: explicit idle.
+ */
+export const WORK_ANIMATION: Readonly<Record<string, VillagerAnimation>> = {
+  farming: 'farm',
+  woodcutting: 'chop',
+  building: 'build',
+  hunting: 'idle',
+  crafting: 'build',
+  healing: 'gather',
+  teaching: 'idle',
+};
+
+/** The animation for a villager standing at a plan action, practising `work`
+ *  at 'work at job'. Anything unknown stands idle. */
+export function actionAnimation(action: string, work?: string): VillagerAnimation {
+  const a = ACTION_ANIMATION[action];
+  if (a === undefined) return 'idle';
+  if (a === BY_WORK_SKILL) return (work !== undefined && WORK_ANIMATION[work]) || 'idle';
+  return a;
+}
+
 /** The base villager every variant derives from (assets/manifest.d/villager-slice.json). */
 export const BASE_VILLAGER = 'villager_base';
 /** Villagers younger than this are children (data/sim.json lifecycle). */

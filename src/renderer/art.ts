@@ -17,7 +17,14 @@
 import * as PIXI from 'pixi.js';
 import { composeManifest, type ManifestFragment } from '../../scripts/manifest-compose.js';
 import { buildingFootprint } from './atlas.js';
-import { animalAnimation, entitySubject, resolveGameId, type ArtSubject } from './game-id.js';
+import {
+  actionAnimation,
+  animalAnimation,
+  entitySubject,
+  resolveGameId,
+  type ArtSubject,
+  type VillagerAnimation,
+} from './game-id.js';
 import type { PlaceEntity } from './frame.js';
 import { TILE_HEIGHT, TILE_WIDTH } from './iso.js';
 import { bundledManifestFragments } from './manifest-fragments.js';
@@ -155,18 +162,13 @@ export function footAnchor(anchor: readonly [number, number], footprint = { w: 1
   return [anchor[0] - TILE_WIDTH / 2 - offX, anchor[1] - TILE_HEIGHT / 2 - offY];
 }
 
-/** Plan steps drawn with the chop animation. The sim has no woodcutting
- *  action of its own yet ('work at job' is every job), so work is drawn as
- *  chopping until the render state carries the villager's job. */
-const CHOP_ACTIONS: ReadonlySet<string> = new Set(['chop', 'work at job']);
-
-/** The animation a villager plays: walk while it moved since the last sim
- *  state, chop while standing at work, idle otherwise. */
-export function villagerAnimation(e: PlaceEntity): 'walk' | 'chop' | 'idle' {
+/** The animation a villager plays: carry (or walk) while it moved since the
+ *  last sim state, else its plan action's pose (game-id actionAnimation). */
+export function villagerAnimation(e: PlaceEntity): VillagerAnimation {
   const moved =
     (e.prevTx !== undefined && e.prevTx !== e.tx) || (e.prevTy !== undefined && e.prevTy !== e.ty);
-  if (moved) return 'walk';
-  return CHOP_ACTIONS.has(e.action) ? 'chop' : 'idle';
+  if (moved) return e.carrying ? 'carry' : 'walk';
+  return actionAnimation(e.action, e.work);
 }
 
 /** What the pure frame compute needs from the manifest. */

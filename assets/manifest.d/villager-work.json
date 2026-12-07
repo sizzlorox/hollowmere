@@ -1,0 +1,510 @@
+{
+  "assets": {
+    "animation/villager_base/build": {
+      "file": "assets/characters/villager/villager_build.png",
+      "anchor": [34, 53],
+      "frameData": {
+        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "build": { "framesPerDirection": 8, "fps": 10, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/chop",
+        "why": "hammering: the PixelLab overhead swing with the steel axe head turned into a wooden mallet head, crouched 5 rows low over the work (a builder driving pegs and joints)",
+        "ops": [
+          {
+            "op": "map", "beyond": 13,
+            "colours": {
+              "#ece2cc": "#c79f6e", "#d4c4a8": "#a97b52", "#b5a28a": "#8a5c3c", "#988470": "#6b4430", "#7a6857": "#4a2f22",
+              "#a4a8a6": "#a97b52", "#7e8486": "#8a5c3c", "#5a6066": "#6b4430"
+            }
+          },
+          { "op": "sink", "above": 16, "by": 6, "lean": 0 }
+        ]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "v3", "action_description": "chopping wood with an axe: raises a woodcutter's axe overhead with both hands and swings it down hard, then lifts it again", "animation_name": "chop", "frame_count": 8 },
+        "notes": "derived from the base villager chop (see derivation); no new generation: the art budget is at its 400-generation floor (docs/devlog/art-budget.md). Queued for a human: animate_character v3 'hammering a wooden peg with a mallet, kneeling', 5 directions + mirror_animation"
+      }
+    },
+    "animation/villager_base/farm": {
+      "file": "assets/characters/villager/villager_farm.png",
+      "anchor": [34, 53],
+      "frameData": {
+        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "farm": { "framesPerDirection": 8, "fps": 8, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/chop",
+        "why": "hoeing: the PixelLab overhead swing with the axe head turned dark iron (a hoe blade), the body bent 2 rows and leaning 3 px forward over the soil, a slower stroke",
+        "ops": [
+          {
+            "op": "map", "beyond": 13,
+            "colours": {
+              "#ece2cc": "#a4a8a6", "#d4c4a8": "#7e8486", "#b5a28a": "#5a6066", "#988470": "#3a3f44", "#7a6857": "#3a3f44",
+              "#a4a8a6": "#5a6066", "#7e8486": "#3a3f44", "#5a6066": "#2e2722"
+            }
+          },
+          { "op": "sink", "above": 16, "by": 3, "lean": 3 }
+        ]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "v3", "action_description": "chopping wood with an axe: raises a woodcutter's axe overhead with both hands and swings it down hard, then lifts it again", "animation_name": "chop", "frame_count": 8 },
+        "notes": "derived from the base villager chop (see derivation); no new generation (budget floor). Queued for a human: animate_character v3 'hoeing the soil, bent forward, chopping the hoe down in front of the feet', 5 directions + mirror_animation"
+      }
+    },
+    "animation/villager_base/gather": {
+      "file": "assets/characters/villager/villager_gather.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "gather": { "framesPerDirection": 4, "fps": 4, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/idle",
+        "why": "harvesting and foraging: the PixelLab idle bending down to the ground and up again (head and torso sink 2, 5, 7, 5 rows, leaning 2 px forward), picking from the crop or the bushes",
+        "ops": [{ "op": "sink", "above": 16, "by": 0, "byFrame": [2, 5, 7, 5], "lean": 2 }]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "5d5f8c33-9c65-4578-840f-e678f32a894c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "derived from the base villager idle (see derivation); no new generation (budget floor). Queued for a human: animate_character v3 'bending down to pick crops with both hands and standing up', 5 directions + mirror_animation"
+      }
+    },
+    "animation/villager_base/carry": {
+      "file": "assets/characters/villager/villager_carry.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "carry": { "framesPerDirection": 6, "fps": 8, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/walk",
+        "why": "carrying a sack: the PixelLab walk with a burlap sack (locked palette browns) slung over the shoulder, riding the walk's bob; on the back shoulder side-on, a slower laden step",
+        "ops": [
+          {
+            "op": "stamp",
+            "top": 12, "front": 7, "side": -6,
+            "colours": { "O": "#1e1a17", "L": "#c79f6e", "M": "#a97b52", "S": "#8a5c3c", "c": "#6b4430" },
+            "rows": [
+              "..OOOOO..",
+              ".OLLcLLO.",
+              "OLLLLLMMO",
+              "OLLLLLMMO",
+              "OLLLLMMMO",
+              "OLMMMMMSO",
+              "OMMMSSSSO",
+              ".OOOOOOO."
+            ]
+          }
+        ]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
+        "notes": "derived from the base villager walk (see derivation); no new generation (budget floor). Queued for a human: animate_character v3 'walking while carrying a heavy sack over one shoulder', 5 directions + mirror_animation"
+      }
+    },
+
+    "animation/villager_moss/build": {
+      "file": "assets/characters/villager/villager_moss_build.png",
+      "anchor": [34, 53],
+      "frameData": {
+        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "build": { "framesPerDirection": 8, "fps": 10, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/build",
+        "why": "moss outfit: the villager_moss tunic recolour (villager-variants.json) on the base build",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#9aa86c", "#b5a28a": "#7a8f55", "#988470": "#5c7444", "#7a6857": "#445a37" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
+        "notes": "derived from the base villager build, itself derived from the PixelLab chop; no new generation (budget floor)"
+      }
+    },
+    "animation/villager_moss/farm": {
+      "file": "assets/characters/villager/villager_moss_farm.png",
+      "anchor": [34, 53],
+      "frameData": {
+        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "farm": { "framesPerDirection": 8, "fps": 8, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/farm",
+        "why": "moss outfit on the base farm",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#9aa86c", "#b5a28a": "#7a8f55", "#988470": "#5c7444", "#7a6857": "#445a37" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
+        "notes": "derived from the base villager farm, itself derived from the PixelLab chop; no new generation (budget floor)"
+      }
+    },
+    "animation/villager_moss/gather": {
+      "file": "assets/characters/villager/villager_moss_gather.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "gather": { "framesPerDirection": 4, "fps": 4, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/gather",
+        "why": "moss outfit on the base gather",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#9aa86c", "#b5a28a": "#7a8f55", "#988470": "#5c7444", "#7a6857": "#445a37" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "derived from the base villager gather, itself derived from the PixelLab idle; no new generation (budget floor)"
+      }
+    },
+    "animation/villager_moss/carry": {
+      "file": "assets/characters/villager/villager_moss_carry.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "carry": { "framesPerDirection": 6, "fps": 8, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/carry",
+        "why": "moss outfit on the base carry",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#9aa86c", "#b5a28a": "#7a8f55", "#988470": "#5c7444", "#7a6857": "#445a37" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
+        "notes": "derived from the base villager carry, itself derived from the PixelLab walk; no new generation (budget floor)"
+      }
+    },
+
+    "animation/villager_woad/build": {
+      "file": "assets/characters/villager/villager_woad_build.png",
+      "anchor": [34, 53],
+      "frameData": {
+        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "build": { "framesPerDirection": 8, "fps": 10, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/build",
+        "why": "woad outfit: the villager_woad tunic recolour (villager-variants.json) on the base build",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a9bfc8", "#b5a28a": "#7590a0", "#988470": "#4a6273", "#7a6857": "#2c3d4c" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
+        "notes": "derived from the base villager build, itself derived from the PixelLab chop; no new generation (budget floor)"
+      }
+    },
+    "animation/villager_woad/farm": {
+      "file": "assets/characters/villager/villager_woad_farm.png",
+      "anchor": [34, 53],
+      "frameData": {
+        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "farm": { "framesPerDirection": 8, "fps": 8, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/farm",
+        "why": "woad outfit on the base farm",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a9bfc8", "#b5a28a": "#7590a0", "#988470": "#4a6273", "#7a6857": "#2c3d4c" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
+        "notes": "derived from the base villager farm, itself derived from the PixelLab chop; no new generation (budget floor)"
+      }
+    },
+    "animation/villager_woad/gather": {
+      "file": "assets/characters/villager/villager_woad_gather.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "gather": { "framesPerDirection": 4, "fps": 4, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/gather",
+        "why": "woad outfit on the base gather",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a9bfc8", "#b5a28a": "#7590a0", "#988470": "#4a6273", "#7a6857": "#2c3d4c" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "derived from the base villager gather, itself derived from the PixelLab idle; no new generation (budget floor)"
+      }
+    },
+    "animation/villager_woad/carry": {
+      "file": "assets/characters/villager/villager_woad_carry.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "carry": { "framesPerDirection": 6, "fps": 8, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/carry",
+        "why": "woad outfit on the base carry",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a9bfc8", "#b5a28a": "#7590a0", "#988470": "#4a6273", "#7a6857": "#2c3d4c" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
+        "notes": "derived from the base villager carry, itself derived from the PixelLab walk; no new generation (budget floor)"
+      }
+    },
+
+    "animation/villager_madder/build": {
+      "file": "assets/characters/villager/villager_madder_build.png",
+      "anchor": [34, 53],
+      "frameData": {
+        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "build": { "framesPerDirection": 8, "fps": 10, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/build",
+        "why": "madder outfit: the villager_madder tunic recolour (villager-variants.json) on the base build",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a3562a", "#b5a28a": "#a3562a", "#988470": "#7d2f26", "#7a6857": "#4a2f22" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
+        "notes": "derived from the base villager build, itself derived from the PixelLab chop; no new generation (budget floor)"
+      }
+    },
+    "animation/villager_madder/farm": {
+      "file": "assets/characters/villager/villager_madder_farm.png",
+      "anchor": [34, 53],
+      "frameData": {
+        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "farm": { "framesPerDirection": 8, "fps": 8, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/farm",
+        "why": "madder outfit on the base farm",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a3562a", "#b5a28a": "#a3562a", "#988470": "#7d2f26", "#7a6857": "#4a2f22" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
+        "notes": "derived from the base villager farm, itself derived from the PixelLab chop; no new generation (budget floor)"
+      }
+    },
+    "animation/villager_madder/gather": {
+      "file": "assets/characters/villager/villager_madder_gather.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "gather": { "framesPerDirection": 4, "fps": 4, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/gather",
+        "why": "madder outfit on the base gather",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a3562a", "#b5a28a": "#a3562a", "#988470": "#7d2f26", "#7a6857": "#4a2f22" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "derived from the base villager gather, itself derived from the PixelLab idle; no new generation (budget floor)"
+      }
+    },
+    "animation/villager_madder/carry": {
+      "file": "assets/characters/villager/villager_madder_carry.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "carry": { "framesPerDirection": 6, "fps": 8, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/carry",
+        "why": "madder outfit on the base carry",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a3562a", "#b5a28a": "#a3562a", "#988470": "#7d2f26", "#7a6857": "#4a2f22" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
+        "notes": "derived from the base villager carry, itself derived from the PixelLab walk; no new generation (budget floor)"
+      }
+    },
+
+    "animation/villager_elder/chop": {
+      "file": "assets/characters/villager/villager_elder_chop.png",
+      "anchor": [34, 53],
+      "frameData": {
+        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "chop": { "framesPerDirection": 8, "fps": 8, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/chop",
+        "why": "elder: the villager_elder recipe (grey hair, stooped; villager-variants.json) on the base chop, a slower swing",
+        "ops": [
+          { "op": "map", "fromTop": [0, 8], "interior": true, "colours": { "#1e1a17": "#7e8486", "#2e2722": "#a4a8a6" } },
+          { "op": "sink", "above": 21, "by": 3, "lean": 2 }
+        ]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
+        "notes": "derived from the PixelLab base villager chop; no new generation (budget floor)"
+      }
+    },
+    "animation/villager_elder/build": {
+      "file": "assets/characters/villager/villager_elder_build.png",
+      "anchor": [34, 53],
+      "frameData": {
+        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "build": { "framesPerDirection": 8, "fps": 8, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/build",
+        "why": "elder recipe on the base build, a slower stroke",
+        "ops": [
+          { "op": "map", "fromTop": [0, 8], "interior": true, "colours": { "#1e1a17": "#7e8486", "#2e2722": "#a4a8a6" } },
+          { "op": "sink", "above": 21, "by": 3, "lean": 2 }
+        ]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
+        "notes": "derived from the base villager build, itself derived from the PixelLab chop; no new generation (budget floor)"
+      }
+    },
+    "animation/villager_elder/farm": {
+      "file": "assets/characters/villager/villager_elder_farm.png",
+      "anchor": [34, 53],
+      "frameData": {
+        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "farm": { "framesPerDirection": 8, "fps": 6, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/farm",
+        "why": "elder recipe on the base farm, a slower stroke",
+        "ops": [
+          { "op": "map", "fromTop": [0, 8], "interior": true, "colours": { "#1e1a17": "#7e8486", "#2e2722": "#a4a8a6" } },
+          { "op": "sink", "above": 21, "by": 3, "lean": 2 }
+        ]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
+        "notes": "derived from the base villager farm, itself derived from the PixelLab chop; no new generation (budget floor)"
+      }
+    },
+    "animation/villager_elder/gather": {
+      "file": "assets/characters/villager/villager_elder_gather.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "gather": { "framesPerDirection": 4, "fps": 3, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/gather",
+        "why": "elder recipe on the base gather, slower",
+        "ops": [
+          { "op": "map", "fromTop": [0, 8], "interior": true, "colours": { "#1e1a17": "#7e8486", "#2e2722": "#a4a8a6" } },
+          { "op": "sink", "above": 21, "by": 3, "lean": 2 }
+        ]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "derived from the base villager gather, itself derived from the PixelLab idle; no new generation (budget floor)"
+      }
+    },
+    "animation/villager_elder/carry": {
+      "file": "assets/characters/villager/villager_elder_carry.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "carry": { "framesPerDirection": 6, "fps": 6, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/carry",
+        "why": "elder recipe on the base carry, a slower laden step",
+        "ops": [
+          { "op": "map", "fromTop": [0, 8], "interior": true, "colours": { "#1e1a17": "#7e8486", "#2e2722": "#a4a8a6" } },
+          { "op": "sink", "above": 21, "by": 3, "lean": 2 }
+        ]
+      },
+      "pixellab": {
+        "tool": "animate_character", "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
+        "notes": "derived from the base villager carry, itself derived from the PixelLab walk; no new generation (budget floor)"
+      }
+    }
+  }
+}
