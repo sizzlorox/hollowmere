@@ -14,7 +14,9 @@ import { composeManifest } from '../../scripts/manifest-compose.js';
 import { ArtManifest, entityArt, type Manifest } from '../../src/renderer/art.js';
 import { bundledManifestFragments } from '../../src/renderer/manifest-fragments.js';
 import { SEASONS, type PlaceEntity } from '../../src/renderer/frame.js';
-import { DEFAULT_TREE_SPECIES } from '../../src/renderer/game-id.js';
+import { DEFAULT_TREE_SPECIES, resolveGameId } from '../../src/renderer/game-id.js';
+import { ANIMAL_SPECIES } from '../../src/sim/animals.js';
+import simData from '../../data/sim.json';
 import { TREE_STAGE_NAMES } from '../../src/renderer/sim-feed.js';
 import { TREE_STAGE_COUNT } from '../../src/sim/ecology-trees.js';
 
@@ -58,5 +60,36 @@ describe('trees: every species x stage x season has its own art', () => {
   it('no two tree keys share one image file', () => {
     const files = cases.map(({ species, stage, season }) => art.entry(`tree/${species}/${stage}/${season}`)?.file);
     expect(new Set(files).size).toBe(cases.length);
+  });
+});
+
+describe('animals: every species walks and idles with its own animated art', () => {
+  // Wild animals are placed entities (sim-feed, action = behaviour); livestock
+  // live in pastures and have art keyed the same way for when they are drawn.
+  const LIVESTOCK: string[] = (simData.livestock.species as Array<{ id: string }>).map((s) => s.id);
+  const WILD = [...ANIMAL_SPECIES];
+  const actionOf = { walk: 'wander', idle: 'feed' } as const;
+
+  const wild = WILD.flatMap((species) => (['walk', 'idle'] as const).map((anim) => ({ species, anim })));
+  it.each(wild)('a $species that should $anim draws animal/$species/$anim, animated, file on disk', ({ species, anim }) => {
+    const key = `animal/${species}/${anim}`;
+    const entity: PlaceEntity = { id: 1, tx: 0, ty: 0, direction: 2, action: actionOf[anim], kind: 'animal', species, season: 'Summer' };
+    const a = entityArt(art, entity, 0)!;
+    expect(a?.gameId).toBe(key);
+    const later = entityArt(art, entity, 400)!;
+    expect(later.frame, 'the clock moves the frame').not.toEqual(a.frame);
+    expect(existsSync(join(REPO, art.entry(key)!.file))).toBe(true);
+  });
+
+  const stock = LIVESTOCK.flatMap((species) => ['walk', 'idle'].map((anim) => ({ species, anim })));
+  it.each(stock)('livestock animal/$species/$anim resolves to itself with its file on disk', ({ species, anim }) => {
+    const key = `animal/${species}/${anim}`;
+    expect(resolveGameId((k) => art.entry(k) !== null, { kind: 'animal', species, action: anim })).toBe(key);
+    expect(existsSync(join(REPO, art.entry(key)!.file))).toBe(true);
+  });
+
+  it('no two animal keys share one image file', () => {
+    const keys = [...wild, ...stock].map(({ species, anim }) => `animal/${species}/${anim}`);
+    expect(new Set(keys.map((k) => art.entry(k)?.file)).size).toBe(keys.length);
   });
 });

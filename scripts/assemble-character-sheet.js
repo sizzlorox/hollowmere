@@ -81,8 +81,86 @@ export function snapToPalette(rgba, palette) {
   return changed;
 }
 
-/** Lay out rows[direction] = [frame file, ...] as one sheet; snap to palette when given. */
-export function assemble(rows, palette = null) {
+/**
+ * The palette colours the character's own rotations (RGBA buffers) draw, in
+ * palette order. Snapping an animation to these instead of the whole palette
+ * pulls a drifted shade back to the character's colour, not to a nearer
+ * colour the character never wears.
+ */
+export function subjectPalette(rotations, palette) {
+  const used = new Set();
+  for (const rgba of rotations) {
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (rgba[i + 3] > 0) used.add((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]);
+    }
+  }
+  return palette.filter((h) => used.has(parseInt(h.slice(1), 16)));
+}
+
+/**
+ * Make every opaque pixel of one of `colours` (#rrggbb) transparent. Strips a
+ * ground shadow PixelLab baked into some rotations in a single colour the
+ * subject never uses. Returns the number of pixels dropped.
+ */
+export function dropColours(rgba, colours) {
+  const drop = new Set(colours.map((h) => parseInt(h.slice(1), 16)));
+  let dropped = 0;
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i + 3] === 0 || !drop.has((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2])) continue;
+    rgba[i + 3] = 0;
+    dropped++;
+  }
+  return dropped;
+}
+
+/**
+ * Within one cell (x0, y0, w, h) of a sheet `sheetW` pixels wide, clear every
+ * opaque pixel that is not 8-connected to the cell's largest opaque shape:
+ * the leftover outline of a ground patch once its fill colours are dropped.
+ * Returns the number of pixels cleared.
+ */
+export function keepLargestShape(rgba, sheetW, x0, y0, w, h) {
+  const label = new Int32Array(w * h).fill(-1);
+  const sizes = [];
+  const isOpaque = (x, y) => rgba[((y0 + y) * sheetW + x0 + x) * 4 + 3] > 0;
+  for (let start = 0; start < w * h; start++) {
+    if (label[start] >= 0 || !isOpaque(start % w, Math.floor(start / w))) continue;
+    const id = sizes.length;
+    let size = 0;
+    const stack = [start];
+    label[start] = id;
+    while (stack.length) {
+      const p = stack.pop();
+      size++;
+      const px = p % w, py = Math.floor(p / w);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = px + dx, ny = py + dy;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          const q = ny * w + nx;
+          if (label[q] >= 0 || !isOpaque(nx, ny)) continue;
+          label[q] = id;
+          stack.push(q);
+        }
+      }
+    }
+    sizes.push(size);
+  }
+  if (sizes.length < 2) return 0;
+  const keep = sizes.indexOf(Math.max(...sizes));
+  let cleared = 0;
+  for (let p = 0; p < w * h; p++) {
+    if (label[p] < 0 || label[p] === keep) continue;
+    rgba[((y0 + Math.floor(p / w)) * sheetW + x0 + (p % w)) * 4 + 3] = 0;
+    cleared++;
+  }
+  return cleared;
+}
+
+/** Lay out rows[direction] = [frame file, ...] as one sheet; snap to palette
+ *  when given, then drop `drop` colours and keep only each frame's largest
+ *  shape when `largest`. */
+export function assemble(rows, palette = null, drop = [], largest = false) {
   const frames = DIRECTION_ORDER.map((dir) => {
     if (!rows[dir] || rows[dir].length === 0) throw new Error(`no frames for direction ${dir}`);
     return rows[dir].map((file) => decodePng(fs.readFileSync(file)));
@@ -99,7 +177,14 @@ export function assemble(rows, palette = null) {
       rgba.set(f.rgba.subarray(y * f.width * 4, (y + 1) * f.width * 4), ((oy + y) * sheetW + ox) * 4);
     }
   }));
+  // Snap first, so a drifted shade of a dropped colour is dropped with it.
   const snapped = palette ? snapToPalette(rgba, palette) : 0;
+  let dropped = dropColours(rgba, drop);
+  if (largest) {
+    for (let r = 0; r < DIRECTION_ORDER.length; r++) {
+      for (let c = 0; c < cols; c++) dropped += keepLargestShape(rgba, sheetW, c * cell, r * cell, cell, cell);
+    }
+  }
   const box = cellBox(rgba, sheetW, 0, 0, cell, cell);
   if (!box) throw new Error('south frame 0 is blank');
   const anchor = [Math.round((box.minX + box.maxX) / 2), box.maxY];
@@ -109,19 +194,34 @@ export function assemble(rows, palette = null) {
     framesPerDirection: cols,
     anchor,
     snapped,
+    dropped,
   };
 }
 
-function main([dir, state, outDir, prefix, paletteFile]) {
+function main(argv) {
+  const args = [...argv];
+  const largest = args.includes('--largest');
+  if (largest) args.splice(args.indexOf('--largest'), 1);
+  const baseColours = args.includes('--base-colours');
+  if (baseColours) args.splice(args.indexOf('--base-colours'), 1);
+  const at = args.indexOf('--drop');
+  const drop = at >= 0 ? (args[at + 1] ?? '').split(',').filter(Boolean) : [];
+  if (at >= 0) args.splice(at, 2);
+  const [dir, state, outDir, prefix, paletteFile] = args;
   if (!dir || !state || !outDir || !prefix) {
-    console.error('usage: node scripts/assemble-character-sheet.js <unzipped-dir> <state> <out-dir> <prefix> [palette.json]');
+    console.error('usage: node scripts/assemble-character-sheet.js <unzipped-dir> <state> <out-dir> <prefix> [palette.json] [--drop #rrggbb,...] [--largest] [--base-colours]');
     return 2;
   }
-  const palette = paletteFile ? JSON.parse(fs.readFileSync(paletteFile, 'utf8')).colors : null;
   const meta = JSON.parse(fs.readFileSync(path.join(dir, 'metadata.json'), 'utf8'));
   const st = meta.states.find((s) => s.folder === state || s.character.name === state);
   if (!st) throw new Error(`state ${state} not in metadata.json`);
   const abs = (files) => files.map((f) => path.join(dir, f));
+  let palette = paletteFile ? JSON.parse(fs.readFileSync(paletteFile, 'utf8')).colors : null;
+  if (palette && baseColours) {
+    const rotations = abs(Object.values(st.frames.rotations)).map((f) => decodePng(fs.readFileSync(f)).rgba);
+    palette = subjectPalette(rotations, palette);
+    if (palette.length === 0) throw new Error('--base-colours: the rotations draw no palette colour');
+  }
   const sheets = { base: Object.fromEntries(Object.entries(st.frames.rotations).map(([d, f]) => [d, abs([f])])) };
   for (const [name, byDir] of Object.entries(st.frames.animations ?? {})) {
     sheets[name] = Object.fromEntries(Object.entries(byDir).map(([d, files]) => [d, abs(files)]));
@@ -129,7 +229,7 @@ function main([dir, state, outDir, prefix, paletteFile]) {
   fs.mkdirSync(outDir, { recursive: true });
   const report = {};
   for (const [name, rows] of Object.entries(sheets)) {
-    const { png, ...info } = assemble(rows, palette);
+    const { png, ...info } = assemble(rows, palette, drop, largest);
     const file = path.join(outDir, `${prefix}_${name}.png`);
     fs.writeFileSync(file, png);
     report[name] = { file: file.split(path.sep).join('/'), ...info };
