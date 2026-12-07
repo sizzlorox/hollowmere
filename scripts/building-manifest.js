@@ -21,7 +21,9 @@
  * The anchor is the footprint's front corner: the centre of the drawing's
  * opaque width, on its lowest opaque row (the world-slice convention).
  * `chimney` (houses; hearth smoke, src/renderer/systems/effects.ts) is given
- * per file in the spec. An image's charge sits on its first key (0 on reuses);
+ * per file in the spec. An active or state with `tool: "pixelart_workbench"`
+ * was drawn or edited with PixelLab's free pixel tools: its `edit` says what
+ * was done and a state's `source` defaults to its active picture. An image's charge sits on its first key (0 on reuses);
  * the ledger is docs/devlog/art-budget.md.
  * --check exits 1 when the fragment on disk differs from what would be written.
  */
@@ -96,12 +98,30 @@ function makeEntry({ file, stage, season, footprint, pixellab, chimney, note, sa
   };
 }
 
+/** A picture made or edited with PixelLab's free pixel tools
+ *  (pixelart_workbench): `edit` says what was drawn, `source` what it edited. */
+const WORKBENCH = 'pixelart_workbench';
+function workbenchSource(o, source) {
+  const { file, chimney, edit, tool, ...rest } = o; // eslint-disable-line no-unused-vars
+  return {
+    tool,
+    ...rest,
+    assembly: 'the PNG the pixel tools returned, saved unchanged',
+    params: { ...(source ? { source } : {}), edit, palette_name: 'Hollowmere Frontier', palette: PALETTE },
+  };
+}
+
 function objectSource(o) {
+  if (o.tool === WORKBENCH) return workbenchSource(o, o.source);
   const { file, chimney, params, ...rest } = o; // eslint-disable-line no-unused-vars
   return { tool: 'create_object_pro_flash', ...rest, assembly: 'the one-direction PNG saved unchanged', params: objectParams(params) };
 }
 
-function stateSource(s, activeId) {
+function stateSource(s, activeId, activeTool) {
+  if (s.tool === WORKBENCH) {
+    const { source, ...rest } = s;
+    return workbenchSource(rest, source ?? (activeTool === WORKBENCH ? activeId : `object:${activeId}:unknown`));
+  }
   const { file, chimney, edit, seed, ...rest } = s; // eslint-disable-line no-unused-vars
   return {
     tool: 'create_object_state',
@@ -161,7 +181,7 @@ for (const b of spec.buildings) {
   const stateEntry = (name, stage, season, note) => {
     const s = states[name];
     if (!s) throw new Error(`${b.id} has no ${name} state`);
-    return makeEntry({ file: s.file, stage, season, footprint: n, pixellab: stateSource(s, activeId), chimney: chimneyOf(s), note, sameAnchorAs: activeAnchor });
+    return makeEntry({ file: s.file, stage, season, footprint: n, pixellab: stateSource(s, activeId, b.active.tool), chimney: chimneyOf(s), note, sameAnchorAs: activeAnchor });
   };
   put(key('under-construction'), stateEntry('under-construction', 'under-construction', 'Summer'));
   put(key('materials'), stateEntry('under-construction', 'materials', 'Summer', 'materials delivered: the scaffold state'));
