@@ -365,7 +365,8 @@
       "coldMultiplier": 1.3,
       "crowdingMultiplier": 1.4,
       "quarantineReduction": 0.5,
-      "healerReduction": 0.4
+      "healerReduction": 0.4,
+      "caseFatalityPerDay": 0.0025
     },
     "famine": { "foodStockThresholdKg": 400 },
     "cold": { "temperatureThresholdC": -15 },

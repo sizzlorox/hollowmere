@@ -278,6 +278,8 @@ export interface SimDisasters {
     crowdingMultiplier: number;
     quarantineReduction: number;
     healerReduction: number;
+    /** Chance each infected villager dies on a given day of illness. */
+    caseFatalityPerDay: number;
   };
   famine: { foodStockThresholdKg: number };
   cold: { temperatureThresholdC: number };

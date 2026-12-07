@@ -26,7 +26,7 @@ import { LifecycleSystem, PregnancyComponent } from './lifecycle.js';
 import { EconomySystem } from './economy.js';
 import type { TownBoardKnowledge, CouncilDecision } from './council.js';
 import type { EconomyState } from './economy.js';
-import { Disasters, type DisasterEvent, type DisasterOutcome } from './disasters.js';
+import { Disasters, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome } from './disasters.js';
 import type { DeathCause } from './needs.js';
 import simData from '../../data/sim.json';
 import { World, type Entity } from './ecs.js';
@@ -1228,7 +1228,9 @@ export class Settlement {
     let diseaseDeaths = 0;
     for (const event of outcome.events) {
       if (event.type === 'disease') {
-        diseaseDeaths += Math.max(0, Math.round(event.severity * 0.1));
+        // Severity is the infected share of the town (disasters.ts processDisease).
+        const infected = event.severity * Math.max(1, this.state.population);
+        diseaseDeaths += diseaseDeathsToday(infected, simData.disasters.disease.caseFatalityPerDay, this.rng.nextFloat());
       }
     }
     this.applyKill(diseaseDeaths, 'disease');
