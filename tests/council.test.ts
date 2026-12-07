@@ -519,3 +519,90 @@ describe('council: act with site selection — scores a candidate and lays roads
     expect(demolish!.reasons.length).toBeGreaterThan(0);
   });
 });
+
+describe('council: act — repairs damaged buildings', () => {
+  const repairTuning: CouncilTuning = {
+    ...TUNING,
+    projectCost: new Map([...TUNING.projectCost, ['repair', 1]]),
+  };
+  const damaged = (
+    x: number,
+    typeId: string,
+    condition: number,
+    repairOrdered = false,
+  ): NonNullable<TownBoardKnowledge['damagedBuildings']>[number] => ({ x, y: 5, typeId, condition, repairOrdered });
+
+  it('orders a repair of a damaged building at its tile, logged in the chronicle with the condition and materials', () => {
+    const council = new Council(7, repairTuning);
+    const board: TownBoardKnowledge = { ...healthyBoard(), damagedBuildings: [damaged(3, 'woodenHouse', 0.3)] };
+    const decisions = council.act(board.tick, board, []);
+
+    const repairs = decisions.filter((d) => d.projectId === 'repair');
+    expect(repairs).toHaveLength(1);
+    expect(repairs[0].type).toBe('project');
+    expect(repairs[0].site).toEqual({ x: 3, y: 5 });
+    expect(repairs[0].buildingTypeId).toBe('woodenHouse');
+    expect(repairs[0].budgetSpent).toBe(1);
+    const reasons = repairs[0].reasons.join(' | ');
+    expect(reasons).toContain('condition 30%');
+    expect(reasons).toMatch(/\d+ log/);
+    expect(reasons).toMatch(/\d+ plank/);
+
+    const entry = council.chronicle().find((e) => e.projectId === 'repair');
+    expect(entry).toBeDefined();
+    expect(entry!.decision).toBe(repairs[0].decision);
+    expect(entry!.reasons).toEqual(repairs[0].reasons);
+  });
+
+  it('does not order a second repair for a building whose repair is already under way', () => {
+    const council = new Council(7, repairTuning);
+    const board: TownBoardKnowledge = { ...healthyBoard(), damagedBuildings: [damaged(3, 'woodenHouse', 0.3, true)] };
+    expect(council.act(board.tick, board, []).filter((d) => d.projectId === 'repair')).toHaveLength(0);
+  });
+
+  it('repairs housing first, then the worst condition, and spends at most its repair share of the budget', () => {
+    const council = new Council(7, repairTuning);
+    const board: TownBoardKnowledge = {
+      ...healthyBoard(),
+      damagedBuildings: [
+        damaged(1, 'mill', 0.35),
+        damaged(2, 'bakery', 0.1),
+        damaged(3, 'woodenHouse', 0.38),
+        damaged(4, 'tailor', 0.2),
+        damaged(5, 'potter', 0.3),
+        damaged(6, 'smithy', 0.25),
+        damaged(7, 'tanner', 0.15),
+      ],
+    };
+    const repairs = council.act(board.tick, board, []).filter((d) => d.projectId === 'repair');
+    const spent = repairs.reduce((sum, d) => sum + d.budgetSpent, 0);
+    expect(repairs.length).toBeGreaterThan(1);
+    expect(spent).toBeLessThanOrEqual(repairTuning.planningBudgetPerMonth / 2);
+    expect(repairs.map((d) => d.site!.x)).toEqual([3, 2, 7, 4, 6].slice(0, repairs.length));
+  });
+
+  it('does not demolish a building in a month it orders repairs', () => {
+    const council = new Council(7, repairTuning);
+    const board: TownBoardKnowledge = { ...healthyBoard(), damagedBuildings: [damaged(50, 'mill', 0.3)] };
+    const context: SiteContext = {
+      homes: [{ x: 0, y: 0 }],
+      storage: [],
+      resources: [],
+      roads: new Set(),
+      buildings: [{ x: 50, y: 5 }],
+      purpose: 'house',
+      candidates: [],
+    };
+    // Same board without the damaged building: the council would demolish it.
+    expect(new Council(7, repairTuning).act(board.tick, healthyBoard(), [], context).some((d) => d.projectId === 'demolish')).toBe(true);
+    const decisions = council.act(board.tick, board, [], context);
+    expect(decisions.some((d) => d.projectId === 'repair')).toBe(true);
+    expect(decisions.some((d) => d.projectId === 'demolish')).toBe(false);
+  });
+
+  it('orders no repair when the tuning has no repair project cost', () => {
+    const council = new Council(7, TUNING);
+    const board: TownBoardKnowledge = { ...healthyBoard(), damagedBuildings: [damaged(3, 'woodenHouse', 0.3)] };
+    expect(council.act(board.tick, board, []).filter((d) => d.projectId === 'repair')).toHaveLength(0);
+  });
+});

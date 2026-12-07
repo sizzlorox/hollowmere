@@ -30,6 +30,7 @@ import {
   type Weather,
 } from '../src/sim/construction.js';
 import type { CouncilDecision } from '../src/sim/council.js';
+import { assignJobs } from '../src/sim/jobs.js';
 
 const CLEAR: Weather = { season: 1, temperature: 18, precipitation: 0 }; // summer, dry
 function buildHouseDecision(site?: { x: number; y: number }): CouncilDecision {
@@ -80,6 +81,7 @@ function addVillager(
     skills,
     weightLimitKg: props.weightLimitKg ?? 40,
     home: null,
+    homeTile: [x, y],
     workplace: null,
   });
   world.addComponent(e, Hauling);
@@ -275,28 +277,187 @@ describe('construction: condition decays and is repaired', () => {
   it('an unrepaired active building decays until damaged', () => {
     const world = makeWorld();
     const tent = addBuilding(world, 'tent', 10, 10, 'active');
+    world.getComponent(tent, Building)!.condition = 0.45;
     const haul = new HaulSystem();
     const construction = new ConstructionSystem();
 
-    runTicks(world, haul, construction, 100, CLEAR);
+    // A tent loses 0.001 condition a day: 40 days leave it above the 0.4 damage line.
+    runTicks(world, haul, construction, 40 * TICKS_PER_DAY, CLEAR);
     expect(stateOf(world, tent)).toBe('active');
-    expect(world.getComponent(tent, Building)!.condition).toBeLessThan(1);
+    expect(world.getComponent(tent, Building)!.condition).toBeLessThan(0.45);
 
-    runTicks(world, haul, construction, 900, CLEAR); // 1000 ticks total
+    runTicks(world, haul, construction, 20 * TICKS_PER_DAY, CLEAR); // 60 days total
     expect(stateOf(world, tent)).toBe('damaged');
   });
 
-  it('a builder at the site repairs a damaged building back to active', () => {
+  it('condition decays per game day, not per tick: a new house is still sound after two days', () => {
     const world = makeWorld();
-    const tent = addBuilding(world, 'tent', 10, 10, 'damaged');
-    world.getComponent(tent, Building)!.condition = 0.5;
-    addVillager(world, 10, 10, { buildingSkill: 1, weightLimitKg: 5 });
+    const house = addBuilding(world, 'woodenHouse', 10, 10, 'active');
     const haul = new HaulSystem();
     const construction = new ConstructionSystem();
 
-    runTicks(world, haul, construction, 200, CLEAR);
-    expect(stateOf(world, tent)).toBe('active');
-    expect(world.getComponent(tent, Building)!.condition).toBeGreaterThanOrEqual(0.9);
+    runTicks(world, haul, construction, 2 * TICKS_PER_DAY, CLEAR);
+    expect(stateOf(world, house)).toBe('active');
+    const perDay = buildingType('woodenHouse').conditionDecayPerDay;
+    expect(world.getComponent(house, Building)!.condition).toBeCloseTo(1 - 2 * perDay, 6);
+  });
+
+  it('a builder standing at a damaged building does not repair it without a repair order', () => {
+    const world = makeWorld();
+    const tent = addBuilding(world, 'tent', 10, 10, 'damaged');
+    world.getComponent(tent, Building)!.condition = 0.3;
+    addVillager(world, 10, 10, { buildingSkill: 1, weightLimitKg: 5 });
+
+    runTicks(world, new HaulSystem(), new ConstructionSystem(), 2 * TICKS_PER_DAY, CLEAR);
+    expect(stateOf(world, tent)).toBe('damaged');
+    expect(world.getComponent(tent, Building)!.condition).toBe(0.3);
+  });
+
+  it('a repair order waits for its materials: no repair while the site pile is empty', () => {
+    const world = makeWorld();
+    const house = addBuilding(world, 'woodenHouse', 10, 10, 'damaged');
+    const building = world.getComponent(house, Building)!;
+    building.condition = 0.3;
+    expect(building.orderRepair()).not.toBeNull();
+    addVillager(world, 10, 10, { buildingSkill: 1, weightLimitKg: 5 });
+
+    runTicks(world, new HaulSystem(), new ConstructionSystem(), 2 * TICKS_PER_DAY, CLEAR);
+    expect(stateOf(world, house)).toBe('damaged');
+    expect(building.condition).toBe(0.3);
+  });
+
+  it('a repair order with its materials hauled to the site returns the building to active within a day', () => {
+    const world = makeWorld();
+    const house = addBuilding(world, 'woodenHouse', 10, 10, 'damaged');
+    const building = world.getComponent(house, Building)!;
+    building.condition = 0.3;
+    const materials = building.orderRepair()!;
+    // Repair takes a share of the build materials, scaled by the damage (70% here).
+    expect(materials.get('log')).toBeGreaterThan(0);
+    expect(materials.get('log')).toBeLessThan(20);
+    expect(materials.get('plank')).toBeGreaterThan(0);
+    expect(materials.get('plank')).toBeLessThan(10);
+    expect(building.orderRepair()).toBeNull(); // one order at a time
+
+    const stacks = Object.fromEntries(materials);
+    const stockpile = addStockpile(world, 9, 10, stacks);
+    for (const [typeId, qty] of materials) addHaulJob(world, stockpile, house, typeId, qty);
+    addVillager(world, 10, 10, { buildingSkill: 0.5, weightLimitKg: 5 }); // builder on site
+    addVillager(world, 9, 10, { buildingSkill: 0, weightLimitKg: 40 }); // hauler at the stockpile
+
+    const haul = new HaulSystem();
+    const construction = new ConstructionSystem();
+    let ticks = 0;
+    while (stateOf(world, house) === 'damaged' && ticks < TICKS_PER_DAY) {
+      haul.tick(world);
+      construction.tick(world, CLEAR);
+      ticks++;
+    }
+    expect(stateOf(world, house)).toBe('active');
+    expect(building.condition).toBe(1);
+    expect(building.repair).toBeNull();
+    // The hauled materials went into the repair, not left on the site pile.
+    expect(world.getComponent(house, ItemPile)!.stacks.size).toBe(0);
+    expect(world.getComponent(stockpile, Stockpile)!.stacks.size).toBe(0);
+  });
+
+  it('a building with a repair order calls for a builder; a damaged one without an order does not', () => {
+    const building = new Building({ typeId: 'woodenHouse', state: 'damaged', condition: 0.3 });
+    expect(building.wantsBuilder()).toBe(false);
+    building.orderRepair();
+    expect(building.wantsBuilder()).toBe(true);
+    expect(new Building({ typeId: 'woodenHouse', state: 'planned' }).wantsBuilder()).toBe(true);
+    expect(new Building({ typeId: 'woodenHouse', state: 'active' }).wantsBuilder()).toBe(false);
+  });
+});
+
+describe('repair: the job market staffs repair orders', () => {
+  it('a damaged building with a repair order gets one builder on its tile; without an order it posts no builder job', () => {
+    const world = makeWorld();
+    const mill = addBuilding(world, 'mill', 10, 10, 'damaged');
+    world.getComponent(mill, Building)!.condition = 0.3;
+    const mason = addVillager(world, 30, 30, { buildingSkill: 0.9 });
+    const walkable = (): boolean => true;
+
+    const before = assignJobs(world, walkable).get(mason);
+    expect(before?.skill).not.toBe('building'); // a damaged mill still mills; no repair job yet
+
+    world.getComponent(mill, Building)!.orderRepair();
+    const job = assignJobs(world, walkable).get(mason);
+    expect(job).toEqual({ workplace: mill, skill: 'building', tile: [10, 10] });
+  });
+});
+
+describe('repair: wired into the settlement', () => {
+  /** A finished house in a fresh seed-42 settlement, built by its own settlers. */
+  function settlementWithHouse(): { s: Settlement; world: World; site: number; building: Building } {
+    const s = new Settlement(42);
+    s.applyProject(buildHouseDecision());
+    const world = (s as unknown as { world: World }).world;
+    const [site, building] = [...world.query(Building)][0];
+    for (let t = 0; t < 4000 && building.state !== 'active'; t++) s.tick();
+    expect(building.state).toBe('active');
+    return { s, world, site, building };
+  }
+
+  it('the board lists a damaged building, a repair order hauls materials, and it is active again within 3 days', () => {
+    const { s, world, site, building } = settlementWithHouse();
+    building.state = 'damaged';
+    building.condition = 0.3;
+    const listed = s.getBoardKnowledge().damagedBuildings ?? [];
+    expect(listed).toEqual([{ x: 10, y: 10, typeId: 'woodenHouse', condition: 0.3, repairOrdered: false }]);
+
+    const jobsBefore = [...world.query(HaulJob)].length;
+    const repair: CouncilDecision = {
+      decision: 'Council orders repair of woodenHouse at 10,10',
+      type: 'project',
+      projectId: 'repair',
+      site: { x: 10, y: 10 },
+      buildingTypeId: 'woodenHouse',
+      budgetSpent: 1,
+      reasons: ['damaged'],
+    };
+    expect(s.applyProject(repair)).toBe(true);
+    expect(building.repair).not.toBeNull();
+    expect([...world.query(HaulJob)].length).toBeGreaterThan(jobsBefore);
+    expect(s.getBoardKnowledge().damagedBuildings![0].repairOrdered).toBe(true);
+    expect(s.applyProject(repair)).toBe(false); // already under repair: nothing new posted
+
+    let ticks = 0;
+    while (building.state === 'damaged' && ticks < 3 * TICKS_PER_DAY) {
+      s.tick();
+      ticks++;
+    }
+    expect(building.state).toBe('active');
+    expect(building.condition).toBeGreaterThan(0.99);
+    // The repair materials went into the building (the pile may hold float
+    // dust left by construction, never a real quantity).
+    expect(world.getComponent(site, ItemPile)!.weightKg()).toBeLessThan(1e-6);
+    expect(s.getBoardKnowledge().damagedBuildings ?? []).toEqual([]);
+  });
+
+  it('a repair order for a tile with no damaged building is refused', () => {
+    const { s } = settlementWithHouse();
+    expect(
+      s.applyProject({
+        decision: 'repair',
+        type: 'project',
+        projectId: 'repair',
+        site: { x: 10, y: 10 },
+        budgetSpent: 1,
+        reasons: ['x'],
+      }),
+    ).toBe(false);
+  });
+
+  it('a storm that damages buildings lowers the condition of every standing building', () => {
+    const { s, building } = settlementWithHouse();
+    const before = building.condition;
+    (s as unknown as { applyDisasterEffects(o: unknown): void }).applyDisasterEffects({
+      events: [],
+      effects: [{ kind: 'damageBuilding', target: 'building', x: 0, y: 0, amount: 1 }],
+    });
+    expect(building.condition).toBeCloseTo(before - 0.3, 6);
   });
 });
 describe('construction: a building under construction requires materials to progress', () => {

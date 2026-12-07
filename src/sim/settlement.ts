@@ -24,7 +24,7 @@ import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from '
 import { Genealogy, type VillagerRecord } from './genealogy.js';
 import { LifecycleSystem, PregnancyComponent } from './lifecycle.js';
 import { EconomySystem } from './economy.js';
-import type { TownBoardKnowledge, CouncilDecision } from './council.js';
+import type { TownBoardKnowledge, CouncilDecision, DamagedBuildingKnowledge } from './council.js';
 import type { EconomyState } from './economy.js';
 import { Disasters, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome } from './disasters.js';
 import type { DeathCause } from './needs.js';
@@ -1343,10 +1343,17 @@ export class Settlement {
         case 'animalLoss':
           this.economy.removeAnimals(Math.max(0, Math.round(effect.amount)));
           break;
-        case 'burnBuilding':
         case 'damageBuilding':
-          // Buildings are tracked by the economy; the disaster itself is
-          // recorded in the census regardless.
+          // Storms and floods strike the whole town: every standing building
+          // loses condition, and one pushed past the damage line is damaged
+          // until the council orders it repaired.
+          for (const [, b] of this.world.query(Building)) {
+            b.applyDisasterEffect('damageBuilding', effect.amount);
+          }
+          break;
+        case 'burnBuilding':
+          // Fire burns tiles on the disaster grid; the event is recorded in
+          // the census regardless.
           break;
         case 'infect':
         case 'recover':
@@ -2447,7 +2454,18 @@ export class Settlement {
       housingCapacity: this.state.houses * tuning.houseCapacity,
       housingOccupied: population,
       underway: this.unfinishedBuildingCounts(),
+      damagedBuildings: this.damagedBuildings(),
     };
+  }
+
+  /** Every damaged building, in entity order, for the council's repair orders. */
+  private damagedBuildings(): DamagedBuildingKnowledge[] {
+    const out: DamagedBuildingKnowledge[] = [];
+    for (const [, b, pos] of this.world.query(Building, Position)) {
+      if (b.state !== 'damaged') continue;
+      out.push({ x: pos.x, y: pos.y, typeId: b.typeId, condition: b.condition, repairOrdered: b.repair !== null });
+    }
+    return out;
   }
 
   /** Buildings by type that are ordered but not finished yet (planned up to under construction). */
@@ -2508,6 +2526,9 @@ export class Settlement {
       this.economy.addField('grain');
       return true;
     }
+    if (decision.projectId === 'repair') {
+      return decision.site !== undefined && this.startRepair(decision.site, decision.buildingTypeId);
+    }
     if (decision.projectId === 'demolish' && decision.site) {
       const idx = this.state.buildings.findIndex(
         (b) => b.x === decision.site!.x && b.y === decision.site!.y,
@@ -2554,10 +2575,39 @@ export class Settlement {
     typeId: string,
     site: { x: number; y: number },
   ): void {
-    const type = buildingType(typeId);
-    const weightLimitKg = simData.villager.weightLimitKg;
+    // The stockpile predates the site, as it always has (stable entity ids).
+    this.ensureTownStockpile();
+    // Create the construction site: a Position, an (empty) site pile and a
+    // Building. The site is placed at the council-scored tile.
+    const siteEntity = this.world.createEntity();
+    this.world.addComponent(siteEntity, Position, { x: site.x, y: site.y });
+    this.world.addComponent(siteEntity, ItemPile);
+    this.world.addComponent(siteEntity, Building, { typeId });
+    this.supplySite(siteEntity, buildingType(typeId).materials);
+  }
 
-    // Ensure a town stockpile exists to supply construction materials.
+  /**
+   * Open a repair order on the damaged building standing at `site` (of
+   * `typeId`, when given: two buildings can share a tile): post haul jobs for
+   * its repair materials, which builders bring and then work on site
+   * (ConstructionSystem). False when no such damaged building stands there or
+   * its repair is already under way.
+   */
+  private startRepair(site: { x: number; y: number }, typeId?: string): boolean {
+    for (const [entity, building, pos] of this.world.query(Building, Position)) {
+      if (pos.x !== site.x || pos.y !== site.y) continue;
+      if (typeId !== undefined && building.typeId !== typeId) continue;
+      const materials = building.orderRepair();
+      if (!materials) continue;
+      if (!this.world.hasComponent(entity, ItemPile)) this.world.addComponent(entity, ItemPile);
+      this.supplySite(entity, materials);
+      return true;
+    }
+    return false;
+  }
+
+  /** The town stockpile that supplies construction materials, created on first need. */
+  private ensureTownStockpile(): Entity {
     if (!this.townStockpile) {
       this.townStockpile = this.world.createEntity();
       this.world.addComponent(this.townStockpile, Position, { x: 0, y: 0 });
@@ -2567,26 +2617,29 @@ export class Settlement {
         coldStorage: false,
       });
     }
-    const stockpile = this.world.getComponent(this.townStockpile, Stockpile)!;
+    return this.townStockpile;
+  }
+
+  /**
+   * Stock `materials` at the town stockpile and post haul jobs that move them
+   * to `siteEntity`'s pile, split into chunks a single settler can carry.
+   */
+  private supplySite(siteEntity: Entity, materials: ReadonlyMap<string, number>): void {
+    const weightLimitKg = simData.villager.weightLimitKg;
+    const source = this.ensureTownStockpile();
+    const stockpile = this.world.getComponent(source, Stockpile)!;
 
     // Stock the required materials at the town stockpile so haulers can fetch
     // them.
-    for (const [matId, qty] of type.materials) {
+    for (const [matId, qty] of materials) {
       const cur = stockpile.stacks.get(matId)?.quantity ?? 0;
       // Stock this project's materials on top of what is already stored, so
       // concurrent build projects each get their own haulable quantity.
       stockpile.stacks.set(matId, { quantity: cur + qty, spoilageTicks: 0 });
     }
 
-    // Create the construction site: a Position, an (empty) site pile and a
-    // Building. The site is placed at the council-scored tile.
-    const siteEntity = this.world.createEntity();
-    this.world.addComponent(siteEntity, Position, { x: site.x, y: site.y });
-    this.world.addComponent(siteEntity, ItemPile);
-    this.world.addComponent(siteEntity, Building, { typeId });
-
     // Post one haul job per material, split into carryable chunks.
-    for (const [matId, qty] of type.materials) {
+    for (const [matId, qty] of materials) {
       const weightKg = itemType(matId).weightKg;
       const chunk = Math.max(1, Math.floor(weightLimitKg / weightKg));
       let remaining = qty;

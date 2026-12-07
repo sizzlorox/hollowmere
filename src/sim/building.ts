@@ -41,8 +41,8 @@ export interface BuildingType {
   readonly materials: ReadonlyMap<string, number>;
   /** Builder ticks at skill 1.0 in clear weather to complete the build. */
   readonly labourTicks: number;
-  /** Active condition loss per tick in clear weather. */
-  readonly conditionDecayPerTick: number;
+  /** Active condition loss per game day in clear weather. */
+  readonly conditionDecayPerDay: number;
   readonly footprint: ReadonlyArray<BuildingFootprintTile>;
 }
 
@@ -66,7 +66,7 @@ export const BUILDING_TYPES: ReadonlyMap<string, BuildingType> = ((): Map<string
       category: raw.category,
       materials,
       labourTicks: raw.labourTicks,
-      conditionDecayPerTick: raw.conditionDecayPerTick,
+      conditionDecayPerDay: raw.conditionDecayPerDay,
       footprint: (raw.footprint ?? [{ dx: 0, dy: 0 }]).map((f) => ({ dx: f.dx, dy: f.dy })),
     });
   }
@@ -87,6 +87,38 @@ export const DAMAGE_THRESHOLD = 0.4;
 
 /** Condition at which a decaying abandoned/ruin building is fully collapsed. */
 export const RUIN_THRESHOLD = 0;
+
+/** Share of a building's construction materials a repair from condition 0
+ *  needs; a repair needs this share scaled by the condition missing. */
+export const REPAIR_MATERIAL_SHARE = 0.5;
+
+/** States between the council's order and completion: a builder works there. */
+const UNFINISHED_STATES: ReadonlySet<BuildingState> = new Set<BuildingState>([
+  'planned',
+  'cleared',
+  'materials delivered',
+  'under construction',
+]);
+
+/** Whole units of each material needed to repair a `typeId` building from
+ *  `condition` back to 1: REPAIR_MATERIAL_SHARE of its build materials, scaled
+ *  by the missing condition, at least 1 of each material it is built from. */
+export function repairMaterials(typeId: string, condition: number): Map<string, number> {
+  const missing = 1 - Math.min(1, Math.max(0, condition));
+  const out = new Map<string, number>();
+  for (const [matId, qty] of buildingType(typeId).materials) {
+    if (qty <= 0) continue;
+    out.set(matId, Math.max(1, Math.ceil(qty * REPAIR_MATERIAL_SHARE * missing)));
+  }
+  return out;
+}
+
+/** A council repair order: what must reach the site pile before builders can
+ *  work, and whether it has (the materials are taken into the repair then). */
+export interface RepairOrder {
+  readonly materials: ReadonlyMap<string, number>;
+  stocked: boolean;
+}
 
 export interface BuildingProps {
   typeId: string;
@@ -109,6 +141,8 @@ export class Building {
   materialsDelivered = false;
   /** Quantity of each material already consumed into the build. */
   consumed: Map<string, number> = new Map();
+  /** The open repair order while damaged and ordered repaired; null otherwise. */
+  repair: RepairOrder | null = null;
   footprint: BuildingFootprintTile[];
 
   constructor(...args: unknown[]) {
@@ -129,6 +163,22 @@ export class Building {
   /** Quantity required of `typeId` (zero when the type is not required). */
   required(typeId: string): number {
     return buildingType(this.typeId).materials.get(typeId) ?? 0;
+  }
+
+  /** Open a repair order on a damaged building and return the materials it
+   *  needs hauled to the site. Null when the building is not damaged or a
+   *  repair is already under way (one order at a time). */
+  orderRepair(): ReadonlyMap<string, number> | null {
+    if (this.state !== 'damaged' || this.repair !== null) return null;
+    const materials = repairMaterials(this.typeId, this.condition);
+    this.repair = { materials, stocked: false };
+    return materials;
+  }
+
+  /** True while a builder has work here: an unfinished site, or a damaged
+   *  building with an open repair order. */
+  wantsBuilder(): boolean {
+    return UNFINISHED_STATES.has(this.state) || (this.state === 'damaged' && this.repair !== null);
   }
   /** Apply a disaster effect to this building. Returns true when the building state changed. */
   applyDisasterEffect(kind: DisasterEffect['kind'], severity: number): boolean {
