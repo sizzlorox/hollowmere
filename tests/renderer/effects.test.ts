@@ -26,19 +26,26 @@ const world = generateWorld(42);
 const CAMERA = { x: 100, y: 100 };
 const ZOOM = 2;
 
+/** Mild weather (above the 10 C comfort line) unless a test says otherwise:
+ *  then only a burning hearth (a firewood day) smokes. */
 function state(partial: Partial<SimRenderState>): SimRenderState {
   return {
     tickCount: 0, season: 3, year: 0, month: 9, dayOfMonth: 0, timeOfDay: 600, population: 8, food: 0,
-    climate: { sunrise: 360, sunset: 1080, temperature: -5, precipitation: 0, snowCover: 0 },
+    climate: weather(15),
     villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
     fires: [], fields: [], wind: { dx: 1, dy: -1 },
     ...partial,
   };
 }
 
-function house(id: number, x: number, y: number, hearth: boolean, burning = false): RenderBuilding {
+/** Climate at `temperature` C on an equinox-like dry day. */
+function weather(temperature: number): SimRenderState['climate'] {
+  return { sunrise: 360, sunset: 1080, temperature, precipitation: 0, snowCover: 0 };
+}
+
+function house(id: number, x: number, y: number, hearth: boolean, burning = false, stage = 'active', typeId = 'woodenHouse'): RenderBuilding {
   return {
-    id, typeId: 'woodenHouse', x, y, stage: 'active', hearth, burning,
+    id, typeId, x, y, stage, hearth, burning,
     footprint: [{ dx: 0, dy: 0 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 1, dy: 1 }],
   };
 }
@@ -62,6 +69,48 @@ function run(field: SmokeField, s: SimRenderState, seconds: number, art: ArtMani
   const emitters = chimneyEmitters(s, commands, ZOOM, art);
   for (let i = 0; i < seconds * 60; i++) field.update(emitters, s.wind, 1000 / 60);
 }
+
+function smokingKeys(s: SimRenderState): string[] {
+  return chimneyEmitters(s, commandsFor(s), ZOOM, null).map((e) => e.key).sort();
+}
+
+describe('chimney smoke: lived-in houses are heated in cold weather', () => {
+  it('a cold day smokes from every lived-in house even when no firewood day was logged', () => {
+    const s = state({ climate: weather(-5), buildings: [house(1, 98, 98, false), house(2, 103, 99, false)] });
+    expect(smokingKeys(s)).toEqual(['chimney:1', 'chimney:2']);
+  });
+
+  it('a warm day without a burning hearth has no smoke', () => {
+    const s = state({ climate: weather(18), buildings: [house(1, 98, 98, false), house(2, 103, 99, false)] });
+    expect(smokingKeys(s)).toEqual([]);
+  });
+
+  it("the cold line is the villagers' comfort temperature (10 C): 9 C smokes, 11 C does not", () => {
+    const b = [house(1, 98, 98, false)];
+    expect(smokingKeys(state({ climate: weather(9), buildings: b }))).toEqual(['chimney:1']);
+    expect(smokingKeys(state({ climate: weather(11), buildings: b }))).toEqual([]);
+  });
+
+  it('empty houses stay cold: 4 villagers fill one house (capacity 4), the second has no smoke', () => {
+    const s = state({ population: 4, climate: weather(-5), buildings: [house(1, 98, 98, true), house(2, 103, 99, true)] });
+    expect(smokingKeys(s)).toEqual(['chimney:1']);
+    expect(smokingKeys({ ...s, population: 5 })).toEqual(['chimney:1', 'chimney:2']);
+    expect(smokingKeys({ ...s, population: 0 })).toEqual([]);
+  });
+
+  it('only standing houses smoke: no chimney on a construction site or a storehouse', () => {
+    const s = state({
+      climate: weather(-5),
+      buildings: [house(1, 98, 98, true, false, 'under construction'), house(2, 103, 99, true, false, 'active', 'storehouse')],
+    });
+    expect(smokingKeys(s)).toEqual([]);
+  });
+
+  it('a storm-damaged house is still lived in and still heated', () => {
+    const s = state({ climate: weather(-5), buildings: [house(1, 98, 98, false, false, 'damaged')] });
+    expect(smokingKeys(s)).toEqual(['chimney:1']);
+  });
+});
 
 describe('chimney smoke: only while the hearth burns', () => {
   it('emits one chimney per house whose hearth burns, none for a cold one', () => {
