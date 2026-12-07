@@ -102,6 +102,42 @@ describe('economy: the founding herd feeds the tailor and the dairy', () => {
   });
 });
 
+describe('economy: the mill leaves the winter fodder in store', () => {
+  // On seed 0 the mill ground every grain by month 6, the first winter starved the
+  // founding herd to one animal of each species, and with no breeding pair left the
+  // autumn cull never yielded leather (docs/devlog/22-acceptance-m4-m6.md, bug 8).
+  const herd = simData.livestock.startingHerd as Record<string, number>;
+  const species = simData.livestock.species as { id: string; fodderPerWinter: number }[];
+  const fodderNeed = Object.entries(herd).reduce(
+    (sum, [id, n]) => sum + n * (species.find((s) => s.id === id)?.fodderPerWinter ?? 0),
+    0,
+  );
+  function milling(withHerd: boolean, grain: number): EconomySystem {
+    const econ = new EconomySystem(21, new Map([['grain', grain]]));
+    if (withHerd) {
+      econ.addPasture();
+      for (const [id, n] of Object.entries(herd)) econ.addAnimals(id, n);
+    }
+    econ.setBuildingCounts(new Map([['mill', 1]]));
+    run(econ, 2 * TICKS_PER_DAY, 20);
+    return econ;
+  }
+
+  it('grinds nothing while the grain is all needed as fodder', () => {
+    expect(fodderNeed).toBeGreaterThan(4); // the founding herd eats grain in winter
+    expect(milling(true, Math.floor(fodderNeed)).getStock('flour')).toBe(0);
+  });
+
+  it('still grinds the same grain when there is no herd to feed', () => {
+    expect(milling(false, Math.floor(fodderNeed)).getStock('flour')).toBeGreaterThan(0);
+  });
+
+  it('grinds the surplus above the fodder reserve', () => {
+    const econ = milling(true, Math.floor(fodderNeed) + 40);
+    expect(econ.getStock('flour')).toBeGreaterThan(0);
+  });
+});
+
 describe('economy: traders bring more than chickens', () => {
   it('trader livestock is drawn from every species in data/sim.json', () => {
     const seen = new Set<string>();
