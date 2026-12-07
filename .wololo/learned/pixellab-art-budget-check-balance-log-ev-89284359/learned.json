@@ -1,0 +1,38 @@
+{
+  "id": "pixellab-art-budget-check-balance-log-ev-89284359",
+  "title": "PixelLab art budget: check balance, log every batch",
+  "kind": "skill",
+  "body": "Art budget ledger: docs/devlog/art-budget.md. Do not re-read the whole file. Read the Stop rules section (top ~40 lines) and the last 5 Ledger rows; that is all you need to start. Before any PixelLab paid batch, call get_balance and price the batch with docs/art/pixellab-tools.md (free pixelart_workbench and vfx_workbench cost 0). Stop and block for a human if a batch is over 50 generations, or if it would leave the balance under the 400 floor (unless the ledger says the floor was lifted for your task). Block with: wololo task block <id> --on human --reason with the batch size and what it is. After the batch, append ONE row at the end of the Ledger table, with the balance read back from get_balance after the batch (not your estimate). Note any charge that differs from the quote. Add the row with the Edit tool, anchored on the last row, not sed or a script. Keep the same column count and do not put raw pipe characters in cell text.",
+  "trigger": {
+    "roles": [
+      "builder",
+      "merger"
+    ],
+    "files": [
+      "docs/devlog/art-budget.md"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "read: docs/devlog/art-budget.md",
+      "edit: docs/devlog/art-budget.md"
+    ],
+    "runs": [
+      "2026-12-07T15-14-57-697Z-49372-builder-four-season-screenshot-set-zero-placeholders-manifest-provenance-audit",
+      "2026-12-07T06-30-14-679Z-21168-merger-art-wild-animals-and-livestock-with-walk-and-idle-animations",
+      "2026-12-07T06-30-14-189Z-8812-builder-art-crafts-care-community-and-other-buildings-with-stages-and-seasons",
+      "2026-12-07T05-04-09-232Z-27560-builder-art-housing-storage-wood-stone-and-food-buildings-with-stages-and-seasons",
+      "2026-12-07T01-00-27-222Z-9452-builder-wire-the-vertical-slice-into-the-renderer-and-fix-the-look-in-engine"
+    ],
+    "tasks": [
+      "plan-finish-hollowmere-close--eca58397-30",
+      "2026-12-07T06-30-14-679Z-21168-merger-art-wild-animals-and-livestock-with-walk-and-idle-animations",
+      "plan-finish-hollowmere-close--eca58397-16",
+      "plan-finish-hollowmere-close--eca58397-15",
+      "plan-finish-hollowmere-close--eca58397-13"
+    ],
+    "baselineTurns": 90
+  },
+  "created": "2026-12-07T15:59:08.980Z"
+}
