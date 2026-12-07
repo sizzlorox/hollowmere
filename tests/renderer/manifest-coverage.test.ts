@@ -103,3 +103,38 @@ describe('buildings A (housing, storage, wood/stone, food): every sim state has 
     expect(drawnKey(type, 'active', 'Winter')).toBe(`building/${type}/active/Winter`);
   });
 });
+
+describe('every building type in data/sim.json has its own art for every state the sim uses', () => {
+  // Read from the sim's own data, not a hand-kept list: a building type added
+  // to data/sim.json fails here until it has manifest keys for every state.
+  const SIM_TYPES: string[] = (JSON.parse(readFileSync(join(REPO, 'data', 'sim.json'), 'utf8')).buildings as Array<{ id: string }>).map((b) => b.id);
+  const SIM_STATES = Object.keys({
+    planned: 1, cleared: 1, 'materials delivered': 1, 'under construction': 1,
+    active: 1, damaged: 1, abandoned: 1, ruin: 1,
+  } satisfies Record<BuildingState, 1>) as BuildingState[];
+
+  function drawnKey(typeId: string, simState: string, season: string): string | null {
+    const building: RenderBuilding = { id: 1, typeId, x: 0, y: 0, stage: simState, footprint: [], hearth: false, burning: false };
+    const state = { villagers: [], buildings: [building], animals: [], fields: [], trees: { full: true, tiles: [] } } as unknown as SimRenderState;
+    return resolvedKey(buildEntities(state, season).find((e) => e.kind === 'building')!);
+  }
+  const stageKey = (simState: string) => (simState === 'materials delivered' ? 'materials' : simState.replace(' ', '-'));
+
+  it('the sim defines building types', () => {
+    expect(SIM_TYPES.length).toBeGreaterThan(20);
+  });
+
+  const cases = SIM_TYPES.flatMap((type) => SIM_STATES.map((simState) => ({ type, simState })));
+
+  it.each(cases)('$type in state "$simState" resolves to building/$type/<that stage>/Summer, file on disk', ({ type, simState }) => {
+    const key = drawnKey(type, simState, 'Summer');
+    expect(key).toBe(`building/${type}/${stageKey(simState)}/Summer`);
+    expect(existsSync(join(REPO, art.entry(key!)!.file))).toBe(true);
+  });
+
+  it.each(SIM_TYPES)('%s, active in winter, draws its own winter art', (type) => {
+    const key = drawnKey(type, 'active', 'Winter');
+    expect(key).toBe(`building/${type}/active/Winter`);
+    expect(existsSync(join(REPO, art.entry(key!)!.file))).toBe(true);
+  });
+});

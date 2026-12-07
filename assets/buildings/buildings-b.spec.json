@@ -1,0 +1,255 @@
+{
+  "note": "What PixelLab made for building art part B (crafts, care, community and every other data/sim.json building part A did not draw). scripts/building-manifest.js turns it into the fragment below; edit this, then run: node scripts/building-manifest.js assets/buildings/buildings-b.spec.json. Actives are create_object_pro_flash objects (49 generations, the last room above the 400 floor); stages and winter are pixelart_workbench edits (free) of each building's own active picture, because create_object_state at 10 a state would have cost ~450. charcoalKiln and field were drawn with the pixel tools from a blank canvas.",
+  "fragment": "assets/manifest.d/buildings-crafts-care-community.json",
+  "styleImageNote": "sent as style_image.url (upload of the 64x64 crop at (24,16) of assets/style/reference.png, the same crop the slice and part A buildings used); usage_description 'art style only: palette, outline, shading and detail of this frontier settlement'",
+  "stakes": {
+    "1": {
+      "file": "assets/buildings/stakes_1x1.png",
+      "id": "a586af48-825d-41f6-b642-22bdc386ca31",
+      "jobId": "802064b9-cacb-45b3-986e-77074095b67b",
+      "chargedGenerations": 0,
+      "chargeNote": "made and paid for by building art part A (buildings-a.spec.json); reused here",
+      "createdAt": "2026-12-07",
+      "params": {
+        "description": "Pixel art game sprite, high top-down view looking down at about 35 degrees: a pegged-out building plot for a small frontier hut, a square patch of bare cleared brown earth seen as a flat diamond, a wooden stake with a little cloth flag at each of its four corners joined by a taut string line, a couple of stones and a shovel lying on the dirt. Flat on the ground, filling most of the canvas width, isolated on a transparent background, no building, no people, no grass, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+        "width": 64, "height": 64, "seed": 1207
+      }
+    },
+    "2": {
+      "file": "assets/buildings/stakes_2x2.png",
+      "id": "b760fc67-f430-42af-ac43-e18d9dc460ae",
+      "jobId": "f075e26a-52c6-4ed1-a9aa-053322e04c67",
+      "chargedGenerations": 0,
+      "chargeNote": "made and paid for by building art part A (buildings-a.spec.json); reused here",
+      "createdAt": "2026-12-07",
+      "params": {
+        "description": "Pixel art game sprite, high top-down view looking down at about 35 degrees: a pegged-out building plot for a large frontier house, a wide square patch of bare cleared brown earth seen as a flat diamond, wooden stakes with little cloth flags at its corners and along its edges joined by taut string lines, a few stones, a shovel and a small pile of cut logs waiting on the dirt. Flat on the ground, filling most of the canvas width, isolated on a transparent background, no building, no people, no grass, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+        "width": 128, "height": 128, "seed": 2207
+      }
+    }
+  },
+  "buildings": [
+    {
+      "id": "smithy",
+      "footprint": 2,
+      "active": {
+        "file": "assets/buildings/smithy_active_summer.png",
+        "chimney": [64, 18],
+        "id": "c750ef9c-d485-4959-905e-d97ad9395848",
+        "jobId": "2bbdb1e2-1358-45c8-be39-3808c3b48deb",
+        "chargedGenerations": 6, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier blacksmith's smithy, the building only. Rough timber and fieldstone walls, a dark wooden shingle roof, a squat stone forge chimney rising from the back of the roof, an open front lean-to with an anvil on a stump and a glowing orange forge hearth, a few iron tools hanging on the wall. Square building footprint, wider than tall, filling most of the canvas width, isolated on a transparent background, no people, no characters, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 128, "height": 128, "seed": 2207
+        }
+      },
+      "states": {
+        "active/Winter": { "tool": "pixelart_workbench", "file": "assets/buildings/smithy_active_winter.png", "chimney": [64, 18], "id": "0f406f36-f310-4d52-b3bd-a4ef17a9c47f", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "snow: inside the shingle roof outline every roof colour mapped to snow white #e6eae6, the darkest shade to snow shadow #a9bfc8; the forge chimney stays bare stone" },
+        "under-construction": { "tool": "pixelart_workbench", "file": "assets/buildings/smithy_under-construction.png", "id": "d7c4daf7-04c8-4a73-9ee5-8bdb1289d8eb", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "under construction: the roof erased inside its outline, a purlin beam and bare rafters every 8 px brushed in its place over the standing walls and forge" },
+        "damaged": { "tool": "pixelart_workbench", "file": "assets/buildings/smithy_damaged.png", "chimney": [64, 18], "id": "fb3d7cd3-0334-4430-ae12-212f9cf0fa35", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "damaged: the weather half of the roof mapped a shade darker (soot, rot) and three dark holes brushed through the shingles" },
+        "ruin": { "tool": "pixelart_workbench", "file": "assets/buildings/smithy_ruin.png", "id": "bbcb2f49-d706-4440-ac1a-b6f9bd2f790b", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "ruin: roof, chimney and everything above the wall stumps (row 68) erased, the remaining timber and plaster mapped to charred darks" }
+      }
+    },
+    {
+      "id": "tradingPost",
+      "footprint": 2,
+      "active": {
+        "file": "assets/buildings/tradingPost_active_summer.png",
+        "id": "9befd078-bd54-4992-b596-865974ec92fa",
+        "jobId": "bfc3d8f3-6f1c-42a1-82e6-02829b327d2c",
+        "chargedGenerations": 6, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier trading post, the building only. A long log-and-plank building with a wide covered front porch, a plank counter under the porch roof, stacked crates, barrels and bundled furs on the porch, a wooden sign board above the door, a dark wooden shingle roof. Square building footprint, wider than tall, filling most of the canvas width, isolated on a transparent background, no people, no characters, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 128, "height": 128, "seed": 2207
+        }
+      },
+      "states": {
+        "active/Winter": { "tool": "pixelart_workbench", "file": "assets/buildings/tradingPost_active_winter.png", "id": "ca192141-4b67-4744-91a1-5b23375fbef9", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "snow: inside the roof outline (ridge rail included) every roof colour mapped to snow white #e6eae6, the darkest shade to snow shadow #a9bfc8" },
+        "under-construction": { "tool": "pixelart_workbench", "file": "assets/buildings/tradingPost_under-construction.png", "id": "70b7b730-c5c2-4238-82a3-5462323a57f8", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "under construction: the roof erased inside its outline, a ridge beam, a purlin and bare rafters every 10 px brushed over the porch posts and walls" },
+        "damaged": { "tool": "pixelart_workbench", "file": "assets/buildings/tradingPost_damaged.png", "id": "54a5a90f-2947-4946-bee6-0694523b59e8", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "damaged: the left half of the roof mapped a shade darker (soot, rot) and three dark holes brushed through the shingles" },
+        "ruin": { "tool": "pixelart_workbench", "file": "assets/buildings/tradingPost_ruin.png", "id": "0ec9f218-cf5c-4ad5-a18e-3d3ca5935c1a", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "ruin: roof and everything above row 60 erased, the remaining posts, counter and crates mapped to charred darks" }
+      }
+    },
+    {
+      "id": "bloomery",
+      "footprint": 2,
+      "active": {
+        "file": "assets/buildings/bloomery_active_summer.png",
+        "chimney": [80, 31],
+        "id": "be72a675-eed5-4f82-98d7-984252581ab4",
+        "jobId": "07c93286-4c82-4219-b734-fcd0d4ccea6c",
+        "chargedGenerations": 6, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier bloomery, the building only. A tall squat round furnace stack of clay and fieldstone with a glowing orange mouth at its base and smoke vent on top, beside a small open-sided timber shed with a plank roof sheltering leather bellows, a pile of dark iron ore and a heap of charcoal. Square footprint, wider than tall, filling most of the canvas width, isolated on a transparent background, no people, no characters, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 128, "height": 128, "seed": 2207
+        }
+      },
+      "states": {
+        "active/Winter": { "tool": "pixelart_workbench", "file": "assets/buildings/bloomery_active_winter.png", "chimney": [80, 31], "id": "96f4e9c3-c163-4660-af93-526288481388", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "snow: the shed roof and the furnace shoulders (rows 28-40) mapped to snow white #e6eae6 and snow shadow #a9bfc8" },
+        "under-construction": { "tool": "pixelart_workbench", "file": "assets/buildings/bloomery_under-construction.png", "id": "141f5edb-e5a5-4b66-86e8-72eb8b91ffd9", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "under construction: the shed roof erased and replaced by bare rafters and a purlin; the furnace stack above row 44 erased (half built, no smoke yet)" },
+        "damaged": { "tool": "pixelart_workbench", "file": "assets/buildings/bloomery_damaged.png", "chimney": [80, 31], "id": "3d3f7e2f-983b-4b00-ad63-6543a482e2f2", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "damaged: the smoke erased (furnace cold), the furnace mouth glow mapped to dark, the shed roof weathered a shade darker with two holes brushed through" },
+        "ruin": { "tool": "pixelart_workbench", "file": "assets/buildings/bloomery_ruin.png", "id": "2252eb7d-b34a-44fb-8ca8-3e5bcd87483d", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "ruin: the shed roof and the furnace stack above row 58 erased, the stumps, ore and furnace base mapped to charred darks" }
+      }
+    },
+    {
+      "id": "dairy",
+      "footprint": 2,
+      "active": {
+        "file": "assets/buildings/dairy_active_summer.png",
+        "chimney": [78, 22],
+        "id": "380843bd-c2b8-4e81-b59f-96e8ebb385ec",
+        "jobId": "be40c9a1-bd6c-4cf9-ad31-59eb3811bc22",
+        "chargedGenerations": 6, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier dairy, the building only. A low whitewashed timber-framed cow barn with a wide dark wooden shingle roof, a big open barn door, wooden milk churns and pails stacked by the door, a round cheese wheel on a bench, a small fenced milking yard along one side. Square building footprint, wider than tall, filling most of the canvas width, isolated on a transparent background, no people, no animals, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 128, "height": 128, "seed": 2207
+        }
+      },
+      "states": {
+        "active/Winter": { "tool": "pixelart_workbench", "file": "assets/buildings/dairy_active_winter.png", "chimney": [78, 22], "id": "9ce75150-830a-4ef4-9ed5-5e85ecb994ab", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "snow: inside the barn roof and the milking-yard lean-to every roof colour mapped to snow white #e6eae6, the darkest shade to snow shadow #a9bfc8" },
+        "under-construction": { "tool": "pixelart_workbench", "file": "assets/buildings/dairy_under-construction.png", "id": "6a2cac7f-5248-498a-a47a-215b98336d72", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "under construction: the barn roof erased inside its outline, a ridge beam, a purlin and bare rafters every 10 px brushed over the walls" },
+        "damaged": { "tool": "pixelart_workbench", "file": "assets/buildings/dairy_damaged.png", "chimney": [78, 22], "id": "7e4c129c-1fce-486c-8b85-0ead65557bec", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "damaged: the left half of the roof mapped a shade darker (soot, rot) and three dark holes brushed through the shingles" },
+        "ruin": { "tool": "pixelart_workbench", "file": "assets/buildings/dairy_ruin.png", "id": "4891c715-4e57-4f3c-9d3e-4c13f86c1f27", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "ruin: roof and everything above row 70 erased, the remaining walls, churns and fence mapped to charred darks" }
+      }
+    },
+    {
+      "id": "tailor",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/tailor_active_summer.png",
+        "id": "4ac8cf5d-6654-4d3b-9082-2e1824cc7fb4",
+        "jobId": "8e614eac-d383-46c5-8fa5-75117c8d29db",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a small medieval frontier tailor's cottage, the building only. Pale wattle-and-daub walls with dark timber framing, a thatched roof, a small window with a bolt of dyed cloth and a spool of thread on the sill, a wooden sign with scissors over the door. Square footprint seen as a diamond, filling most of the canvas width, isolated on a transparent background, no people, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 1207
+        }
+      },
+      "states": {
+        "active/Winter": { "tool": "pixelart_workbench", "file": "assets/buildings/tailor_active_winter.png", "id": "e948d8e8-3678-4841-9045-4902d4c267ce", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "snow: inside the thatch outline the light thatch mapped to snow white #e6eae6, its darker strands to snow shade #a9bfc8 and #7590a0" },
+        "under-construction": { "tool": "pixelart_workbench", "file": "assets/buildings/tailor_under-construction.png", "id": "923649ee-d1a8-4cf6-9dd7-8025d6fcc867", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "under construction: the thatch erased, a ridge post, six bare rafters and a wall plate brushed over the timber-framed walls" },
+        "damaged": { "tool": "pixelart_workbench", "file": "assets/buildings/tailor_damaged.png", "id": "44722dd1-90ee-4e11-9b86-2b9fe3813686", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "damaged: the left slope of the thatch mapped a shade darker (soot, rot) and two dark holes brushed through it" },
+        "ruin": { "tool": "pixelart_workbench", "file": "assets/buildings/tailor_ruin.png", "id": "6e0b8fbb-84b8-43f8-9cc1-432759f1b72b", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "ruin: thatch and everything above row 36 erased, the remaining wall stumps mapped to charred darks" }
+      }
+    },
+    {
+      "id": "potter",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/potter_active_summer.png",
+        "chimney": [48, 7],
+        "id": "07046fb1-6e47-4bea-93e2-dddee411240a",
+        "jobId": "cda65f35-8f40-4600-b5ab-b661a7dc7ee5",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a small medieval frontier potter's workshop, the building only. A low timber hut with a plank roof, a round domed clay kiln beside it with a small chimney vent, a kick wheel under the eave, rows of brown clay pots and jugs drying on a shelf. Square footprint seen as a diamond, filling most of the canvas width, isolated on a transparent background, no people, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 1207
+        }
+      },
+      "states": {
+        "active/Winter": { "tool": "pixelart_workbench", "file": "assets/buildings/potter_active_winter.png", "chimney": [48, 7], "id": "429d1568-bdf6-4011-9e2f-fdddeb032579", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "snow: the plank roof and the top of the kiln dome mapped to snow white #e6eae6 and snow shade #a9bfc8 / #7590a0" },
+        "under-construction": { "tool": "pixelart_workbench", "file": "assets/buildings/potter_under-construction.png", "id": "4563ae73-6016-4239-98f6-006e87cda0e9", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "under construction: the plank roof erased, a ridge beam, five bare rafters and a wall plate brushed over the hut beside the kiln" },
+        "damaged": { "tool": "pixelart_workbench", "file": "assets/buildings/potter_damaged.png", "chimney": [48, 7], "id": "3f6236f3-2c97-4397-8051-edc6e8aa0485", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "damaged: the weather side of the plank roof mapped a shade darker (rot) and two dark holes brushed through it" },
+        "ruin": { "tool": "pixelart_workbench", "file": "assets/buildings/potter_ruin.png", "id": "bcf3f389-4dd6-4c3e-9818-9d945fd9db38", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "ruin: the roof, the kiln dome and everything above row 34 erased, the shelf, pots and stumps mapped to charred darks" }
+      }
+    },
+    {
+      "id": "herbalist",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/herbalist_active_summer.png",
+        "chimney": [48, 4],
+        "id": "fd3f6a0e-7e26-42cd-ab0a-170d3c8ee345",
+        "jobId": "d5170291-8a26-4823-b7bd-02f00285bafe",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a small medieval frontier herbalist and healer's hut, the building only. A low timber cottage with a mossy thatched roof, bundles of dried herbs and flowers hanging under the eaves, clay jars and a mortar on a bench by the door, a small raised herb bed with green plants against the wall. Square footprint seen as a diamond, filling most of the canvas width, isolated on a transparent background, no people, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 1207
+        }
+      },
+      "states": {
+        "active/Winter": { "tool": "pixelart_workbench", "file": "assets/buildings/herbalist_active_winter.png", "chimney": [48, 4], "id": "e6b19fb0-42c0-4d5c-99f3-1487920240a7", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "snow: inside the thatch outline the thatch and its moss mapped to snow white #e6eae6, darker strands to snow shade #a9bfc8 / #7590a0" },
+        "under-construction": { "tool": "pixelart_workbench", "file": "assets/buildings/herbalist_under-construction.png", "id": "0f947ad4-5242-413b-b299-d51e84eb328f", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "under construction: the thatch erased, a ridge post, six bare rafters and a wall plate brushed over the walls" },
+        "damaged": { "tool": "pixelart_workbench", "file": "assets/buildings/herbalist_damaged.png", "chimney": [48, 4], "id": "fd78d0f9-1e43-4e72-92f5-54eb3c2be310", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "damaged: the left slope of the thatch mapped a shade darker (rot) and two dark holes brushed through it" },
+        "ruin": { "tool": "pixelart_workbench", "file": "assets/buildings/herbalist_ruin.png", "id": "d1ddde8f-cfa6-4c9b-a3e1-1f58d45c9b02", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "ruin: thatch and everything above row 38 erased, the stumps charred and the herb bed withered to dark" }
+      }
+    },
+    {
+      "id": "well",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/well_active_summer.png",
+        "id": "874030d5-f1bf-4d4f-bed1-adebb0c36a6a",
+        "jobId": "74dd0198-da43-41dc-9983-a69fda3b4861",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game sprite, high top-down view looking down at about 35 degrees: a medieval frontier village well, a round low wall of grey fieldstone around a dark water shaft, two wooden posts holding a small peaked plank roof over a wooden crank winch with a rope and a wooden bucket, a second bucket on the rim. Seen as a compact object filling most of the canvas width, isolated on a transparent background, no people, no ground, no grass, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 1207
+        }
+      },
+      "states": {
+        "active/Winter": { "tool": "pixelart_workbench", "file": "assets/buildings/well_active_winter.png", "id": "68f7732a-0c64-4e03-beda-bc60a2c2ccf1", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "snow: the plank roof and the top of the stone rim mapped to snow white #e6eae6 and snow shade #a9bfc8 / #7590a0" },
+        "under-construction": { "tool": "pixelart_workbench", "file": "assets/buildings/well_under-construction.png", "id": "40ec25f5-573d-441b-9b7f-1bf0cec9282d", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "under construction: roof, posts and winch erased above row 34 (only the stone ring is laid), two bare posts and a crossbar brushed in" },
+        "damaged": { "tool": "pixelart_workbench", "file": "assets/buildings/well_damaged.png", "id": "e0528ca2-3617-46df-ba2e-ceba30ccdf87", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "damaged: the roof planks weathered a shade darker, a gap erased where planks fell off, a hole brushed through, a loose stone fallen from the rim" },
+        "ruin": { "tool": "pixelart_workbench", "file": "assets/buildings/well_ruin.png", "id": "5738b49e-500e-4cdb-bee0-78ff696165f7", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "ruin: roof, posts and winch erased above row 38, the stone ring blackened and the wood charred" }
+      }
+    },
+    {
+      "id": "tanner",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/tanner_active_summer.png",
+        "id": "7ae3e6a1-c7f4-4d72-86ae-9a30b6c5eb55",
+        "jobId": "6cf6db4a-81ef-4c57-9e1c-8bb8908ede1e",
+        "chargedGenerations": 5, "createdAt": "2026-12-07",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a small medieval frontier tannery, the building only. A low open-sided timber shed with a sagging plank roof, animal hides stretched on wooden frames beside it, two round wooden soaking vats of brown liquid, a scraping beam. Square footprint seen as a diamond, filling most of the canvas width, isolated on a transparent background, no people, no animals, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64, "height": 64, "seed": 1207
+        }
+      },
+      "states": {
+        "active/Winter": { "tool": "pixelart_workbench", "file": "assets/buildings/tanner_active_winter.png", "id": "d34e0336-f45b-4467-828f-0a8933e5c187", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "snow: inside the plank roof outline the light planks mapped to snow white #e6eae6, darker planks to snow shade #a9bfc8 / #7590a0" },
+        "under-construction": { "tool": "pixelart_workbench", "file": "assets/buildings/tanner_under-construction.png", "id": "4f180b10-7753-4612-8217-29b76182c948", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "under construction: the plank roof erased, a ridge beam, five bare rafters and a wall plate brushed over the shed posts, vats and hide frames" },
+        "damaged": { "tool": "pixelart_workbench", "file": "assets/buildings/tanner_damaged.png", "id": "dc6f599c-036e-4386-bd8a-6446f5795f9a", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "damaged: the weather side of the plank roof mapped a shade darker (rot) and two dark holes brushed through it" },
+        "ruin": { "tool": "pixelart_workbench", "file": "assets/buildings/tanner_ruin.png", "id": "c5f0805d-4508-4b9c-a054-d66ab78b1c9c", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "ruin: roof and everything above row 36 erased, the posts, vats and hide frames mapped to charred darks" }
+      }
+    },
+    {
+      "id": "charcoalKiln",
+      "footprint": 1,
+      "active": {
+        "tool": "pixelart_workbench",
+        "file": "assets/buildings/charcoalKiln_active_summer.png",
+        "chimney": [30, 27],
+        "id": "c99b5ba6-fd84-42ba-a681-eb6a1bb3cafb",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "source": "a blank transparent 64x64 canvas",
+        "edit": "drawn with locked-palette brushes: a domed earth-and-turf charcoal clamp (dark earth body, shaded lower right, sunlit turf sods on top-left), a smoke vent on top, a stoking opening glowing with embers at its base, a stack of split logs to its right and a heap of finished charcoal to its left"
+      },
+      "states": {
+        "active/Winter": { "tool": "pixelart_workbench", "file": "assets/buildings/charcoalKiln_active_winter.png", "chimney": [30, 27], "id": "84a0ecec-0410-4fa2-a8a7-ca045409992a", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "snow: the upper face of the mound mapped to snow white #e6eae6 and snow shade #a9bfc8, snow on the top log" },
+        "under-construction": { "tool": "pixelart_workbench", "file": "assets/buildings/charcoalKiln_under-construction.png", "id": "cc8d9c83-3f1d-4c86-8f75-5e2379c1909d", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "under construction: the mound mapped to wood colours with dark gaps radiating from the top (a cone of upright split logs not yet covered, unlit), a pile of cut turf sods waiting beside it" },
+        "damaged": { "tool": "pixelart_workbench", "file": "assets/buildings/charcoalKiln_damaged.png", "chimney": [30, 27], "id": "a2037c25-05c0-4fbd-b4ef-f92fa65a0ac3", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "damaged: one side of the dome erased where it caved in, a dark hollow and broken earth brushed along the collapse, the embers out and the turf died back" },
+        "ruin": { "tool": "pixelart_workbench", "file": "assets/buildings/charcoalKiln_ruin.png", "id": "6dde1c4e-1406-4416-949b-a60ab1256092", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "ruin: the dome erased above row 46 (burnt through and fallen in), the base ring and logs charred, ash brushed on the ring" }
+      }
+    },
+    {
+      "id": "field",
+      "footprint": 1,
+      "active": {
+        "tool": "pixelart_workbench",
+        "file": "assets/buildings/field_active_summer.png",
+        "id": "a8264015-24f3-4ba7-9bd0-bd342d0ca532",
+        "chargedGenerations": 0, "createdAt": "2026-12-07",
+        "source": "a blank transparent 64x64 canvas",
+        "edit": "drawn with locked-palette brushes: the plot marker that stands over a field's own tilled soil and crops (src/renderer/terrain-tiles.ts, crop art): a boundary string around the tile diamond on three corner pegs, and a scarecrow in an old red coat and hat on its pole at the back corner; the soil itself is left transparent"
+      },
+      "states": {
+        "active/Winter": { "tool": "pixelart_workbench", "file": "assets/buildings/field_active_winter.png", "id": "a6e065cb-7517-4a35-bfda-23f99431cdff", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "snow: the scarecrow's hat, shoulders and arms and the peg tops mapped to snow white #e6eae6, frost #a9bfc8 on the string" },
+        "under-construction": { "tool": "pixelart_workbench", "file": "assets/buildings/field_under-construction.png", "id": "ed4aece4-2d4f-46a5-a14d-e43800cf092a", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "being laid out: the scarecrow erased (none yet), a back corner peg, a hoe lying on the plot and a few freshly turned clods brushed in" },
+        "damaged": { "tool": "pixelart_workbench", "file": "assets/buildings/field_damaged.png", "id": "4097081b-0c13-4f18-b125-789880d4b108", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "damaged: the hat blown off onto the ground, one arm snapped, the string broken with a loose end, the coat faded and the straw grey" },
+        "ruin": { "tool": "pixelart_workbench", "file": "assets/buildings/field_ruin.png", "id": "41753d5c-08b9-4864-a1f5-8091dc763815", "chargedGenerations": 0, "createdAt": "2026-12-07", "edit": "ruin: scarecrow, back string and right pegs erased, the stumps rotted black, the string grey and frayed, weeds and the snapped pole brushed in" }
+      }
+    }
+  ]
+}
