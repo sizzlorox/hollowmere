@@ -7,6 +7,7 @@
 import type { ObserverContext, ObserverSystem } from './observer-context.js';
 import { DEFAULT_SEED, OVERLAY_IDS, SPEEDS, type OverlayId, type Speed } from './types.js';
 import { injectStyle } from './html.js';
+import { publishBottom } from './layout.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
 import { DEBUG_DISASTERS, debugMenuHtml, disasterFromClick } from './debug-menu.js';
 
@@ -144,7 +145,7 @@ function renderControlsShell(ctx: ObserverContext, status: string): string {
 }
 
 const CONTROLS_STYLE = `
-.shell.controls{position:fixed;top:78px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 520px);z-index:7;background:rgba(20,18,14,.9);color:#e8e0cc;font:12px monospace;padding:4px 8px;border:1px solid #5a4e3a;border-radius:4px}
+.shell.controls{position:fixed;top:78px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 680px);z-index:7;background:rgba(20,18,14,.9);color:#e8e0cc;font:12px monospace;padding:4px 8px;border:1px solid #5a4e3a;border-radius:4px}
 .shell.controls .control-bar{display:flex;flex-direction:column;align-items:center;gap:4px}
 .shell.controls .control-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
 .shell.controls h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
@@ -170,6 +171,10 @@ export class ControlsSystem implements ObserverSystem {
     injectStyle('observer-controls-style', CONTROLS_STYLE);
     this.render(ctx);
     this.wire(ctx);
+    // The full statistics panel starts below the bar, however tall it grows.
+    const bar = typeof document === 'undefined' ? null : document.getElementById('controls');
+    const root = typeof document === 'undefined' ? undefined : document.documentElement;
+    if (bar && root?.style && typeof bar.getBoundingClientRect === 'function') publishBottom(bar, '--controls-bottom', root);
   }
 
   render(ctx: ObserverContext): void {
