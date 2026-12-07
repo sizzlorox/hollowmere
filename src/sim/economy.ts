@@ -213,7 +213,11 @@ export class EconomySystem {
   private firewoodBurnedTodayKg = 0;
   /** Cached workshop stock targets (see stockTarget); derived, never saved. */
   private stockTargets = new Map<string, number>();
-  private stockTargetsKey = '';
+  /** Population and buildingsVersion the cached targets were derived for. */
+  private stockTargetsPopulation = -1;
+  private stockTargetsVersion = -1;
+  /** Bumped whenever buildingCounts changes, so derived caches know to rebuild. */
+  private buildingsVersion = 0;
 
   constructor(seed: number, startingStocks: ReadonlyMap<string, number> = new Map()) {
     // Derive the economy stream from the master seed so the whole run is
@@ -268,6 +272,7 @@ export class EconomySystem {
   addBuilding(buildingId: string, count = 1): void {
     if (!Number.isFinite(count) || count <= 0) return;
     this.buildingCounts.set(buildingId, (this.buildingCounts.get(buildingId) ?? 0) + count);
+    this.buildingsVersion++;
     this.log(`economy: ${buildingId} built (now ${this.buildingCounts.get(buildingId)})`);
   }
 
@@ -281,7 +286,10 @@ export class EconomySystem {
     }
     for (const id of new Set([...before.keys(), ...this.buildingCounts.keys()])) {
       const now = this.buildingCounts.get(id) ?? 0;
-      if (now !== (before.get(id) ?? 0)) this.log(`economy: ${id} standing ${now}`);
+      if (now !== (before.get(id) ?? 0)) {
+        this.buildingsVersion++;
+        this.log(`economy: ${id} standing ${now}`);
+      }
     }
   }
 
@@ -467,9 +475,9 @@ export class EconomySystem {
    *  its output (winter heating included), never below `minUnits`. Derived
    *  from population and building counts only, so it needs no saved state. */
   private stockTarget(outputId: string, population: number): number {
-    const key = `${population}|${[...this.buildingCounts].join(';')}`;
-    if (key !== this.stockTargetsKey) {
-      this.stockTargetsKey = key;
+    if (population !== this.stockTargetsPopulation || this.buildingsVersion !== this.stockTargetsVersion) {
+      this.stockTargetsPopulation = population;
+      this.stockTargetsVersion = this.buildingsVersion;
       this.stockTargets = this.getConsumptionPerMonth(population, true);
     }
     const { targetMonths, minUnits } = economyData.workshopStock;
@@ -1134,6 +1142,7 @@ export class EconomySystem {
     for (const [id, qty] of stocks) this.stocks.set(id, qty);
     this.buildingCounts.clear();
     for (const [id, n] of buildingCounts) this.buildingCounts.set(id, n);
+    this.buildingsVersion++;
     this.recipeProgress.clear();
     for (const [id, p] of recipeProgress) this.recipeProgress.set(id, p);
     this.fields.length = 0;

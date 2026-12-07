@@ -50,6 +50,28 @@ Where the 13 s went (CPU profile of an esbuild bundle, seed 42):
    no villager was due to think (most ticks). Skill decay no longer rewrites skills that are
    already at the floor.
 
+### Regression after the M4-M6 merge, and its fix
+
+Merging the M4-M6 acceptance work (hay, workshop stock targets) put the year back to
+**11.2 s CPU**, and `tests/perf.test.ts` failed, which is its job. Profile: 4.9 s of the 10 s
+tick loop was in `economy.ts stockTarget`. It cached the targets correctly, but it built its
+cache key by joining the whole building-count map into a string, for every recipe on every
+tick (13 recipes × 518,400 ticks). The key is now a number, `buildingsVersion`, that goes up
+only when a building count changes (`addBuilding`, `setBuildingCounts` on a real change,
+`setState`), plus the population.
+
+| | tick loop (esbuild bundle) | `npm run sim` wall | perf test CPU |
+|---|---|---|---|
+| after the merge | 9.87 s | — | 11.17 s (fail) |
+| fixed | **4.64 s** | **5.5 s** | **6.70 s** |
+
+State hash for one year of seed 42 is the same before and after the fix: `8f0862b0e78c64a8`.
+It differs from the `4df2a37…` above because M4-M6 changed the simulation itself.
+`tests/sim/economy-sources.test.ts` "a new downstream workshop raises the stock target at
+once" covers the cache: a mill alone stops at the 20-unit floor. Once a bakery stands, the mill
+must work flour up to months of bread demand. With the version bump removed from
+`setBuildingCounts`, it fails (flour stays at 20.8).
+
 `tests/perf.test.ts` runs one year of seed 42 and fails above **10 s of CPU time**. It
 measures CPU time, not wall time, because the merge gate runs test files side by side on
 shared cores. Margin: 6.1 s on this core leaves about 1.6× for a slower CI core. Against the
@@ -120,6 +142,13 @@ it. The bench draws 2,272 sprites in **29 WebGL draw calls** per frame, because 
 batches up to 16 textures per draw. Packing the 539 PNGs would save at most about 25 cheap
 draw calls on a frame whose cost is on the main thread. The step to revisit is offline
 packing in the art pipeline, if a weak GPU ever shows draw calls in a profile.
+
+I checked PixelLab's own packing before ruling out the offline route (`search_help` on
+`export_asset`). Its `spritesheet` format is "one packed sheet + layout JSON" per character or
+object. That is the layout our manifest sheets already have: one texture per asset. So
+PixelLab export cannot merge sheets across assets. A cross-asset atlas would have to be packed
+locally from the downloaded sheets, which is the offline step named above. Today's draw-call
+count does not justify it.
 
 ## Commands
 

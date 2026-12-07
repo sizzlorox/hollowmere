@@ -163,6 +163,22 @@ describe('economy: households use up crafted goods, and workshops demand their i
     expect(econ.getStock('pottery')).toBeLessThanOrEqual(target + 1);
   });
 
+  it('a new downstream workshop raises the stock target at once (the target cache follows the buildings)', () => {
+    // The mill alone: nothing turns flour into anything, so it stops at the floor.
+    const econ = new EconomySystem(11, new Map([['grain', 100_000]]));
+    econ.setBuildingCounts(new Map([['mill', 1]]));
+    run(econ, 30 * TICKS_PER_DAY, 30);
+    const { targetMonths, minUnits } = simData.economy.workshopStock;
+    expect(econ.getStock('flour')).toBeLessThanOrEqual(minUnits + 1);
+    // A bakery now stands (no firewood, so it cannot eat the flour): bread demand
+    // flows down to flour and the mill works up to months of it.
+    econ.setBuildingCounts(new Map([['mill', 1], ['bakery', 1]]));
+    run(econ, 30 * TICKS_PER_DAY, 30, 30 * TICKS_PER_DAY);
+    const flourTarget = 30 * simData.economy.foodDemandPerPersonPerMonth.bread * 2 * targetMonths;
+    expect(flourTarget).toBeGreaterThan(minUnits * 2);
+    expect(econ.getStock('flour')).toBeGreaterThan(minUnits * 2);
+  });
+
   it('a fallow field is sown again in spring once its soil has recovered', () => {
     const econ = new EconomySystem(9);
     econ.addField('grain');

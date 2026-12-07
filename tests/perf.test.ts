@@ -12,8 +12,9 @@ import { TICKS_PER_YEAR } from '../src/sim/config.js';
  * time measures this simulation.
  *
  * Margin: on the dev machine (docs/devlog/23-performance.md) a year costs
- * about 5 s, so the 10 s budget leaves 2x for a slower CI core. Before the
- * M8 optimisations it cost 17.8 s and this test failed.
+ * about 6.7 s of CPU inside vitest, so the 10 s budget leaves about 1.5x for
+ * a slower CI core. Before the M8 optimisations it cost 17.8 s, and after the
+ * M4-M6 merge (before the stockTarget fix) 11.2 s; both times this test failed.
  */
 const BUDGET_MS = 10_000;
 
