@@ -131,6 +131,12 @@ describe('the checked-in registry', () => {
     expect(r.errors).toEqual([]);
     expect(r.sources['animation/villager_base/walk']).toBe('villager-slice.json');
     expect(r.sources['building/tent/active/Summer']).toBe('world-slice.json');
-    expect(Object.keys(r.manifest?.assets ?? {})).toHaveLength(12);
+    // Every fragment's entries, and nothing else (a fixed total broke each time a step added art).
+    const dir = join(REPO, 'assets', 'manifest.d');
+    const fragmentKeys = readdirSync(dir)
+      .filter((f) => f.endsWith('.json'))
+      .flatMap((f) => Object.keys(JSON.parse(readFileSync(join(dir, f), 'utf8')).assets));
+    expect(fragmentKeys.length).toBeGreaterThan(12);
+    expect(Object.keys(r.manifest?.assets ?? {}).sort()).toEqual(fragmentKeys.sort());
   });
 });
