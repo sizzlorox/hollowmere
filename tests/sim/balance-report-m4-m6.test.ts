@@ -3,6 +3,7 @@ import {
   collapseAndRecovery,
   judgeM4,
   judgeM5,
+  lifeTableE0,
   m4Snapshot,
   m4Summary,
   m5Summary,
@@ -65,8 +66,9 @@ describe('m4Snapshot and judgeM4 (age pyramid, life expectancy, generations)', (
     expect(snap.pyramid[16]).toBe(0); // nobody is 80+
     expect(snap.generationDepth).toBe(3); // living babies -> girl -> mum -> gran
     expect(snap.deaths).toBe(4);
-    expect(snap.lifeExpectancy).toBeCloseTo((0.5 + 1 + 55 + 72) / 4);
+    expect(snap.meanAgeAtDeath).toBeCloseTo((0.5 + 1 + 55 + 72) / 4);
     expect(snap.adultLifeExpectancy).toBeCloseTo((55 + 72) / 2);
+    expect(snap.lifeExpectancy).toBeCloseTo(lifeTableE0(threeGenerationTown(), 40)!);
     expect(snap.under15).toBe(7);
     expect(snap.over60).toBe(1);
     expect(snap.oldest).toBe(70);
@@ -111,6 +113,46 @@ describe('m4Snapshot and judgeM4 (age pyramid, life expectancy, generations)', (
     const fail = m4Summary([good, null, good], 40);
     expect(fail).toMatch(/^M4 lifecycle: FAIL 2\/3/);
     expect(fail).toMatch(/1 seed\(s\) did not reach year 40/);
+  });
+});
+
+describe('lifeTableE0 (life expectancy at birth from age-specific death rates)', () => {
+  const MAX_AGE = simData.lifecycle.maxAgeYears;
+  const born = (opts: Partial<VillagerRecord>): VillagerRecord => person(0, { bornTick: 100, ...opts });
+
+  it('gives a cohort that all dies at age 1 a life expectancy of about 1 year', () => {
+    const cohort = Array.from({ length: 10 }, () => born({ ageDays: DAYS_PER_YEAR, dead: true, ageAtDeath: 1 }));
+    expect(lifeTableE0(cohort, 40)).toBeCloseTo(1, 1);
+  });
+
+  it('gives a town where nobody dies the full lifespan', () => {
+    const everyAge = Array.from({ length: MAX_AGE }, (_, a) => person(a + 0.5, { bornTick: a < 40 ? 100 : 0 }));
+    expect(lifeTableE0(everyAge, 40)).toBeCloseTo(MAX_AGE, 5);
+  });
+
+  it('is not the mean age at death: a young town whose only deaths are infants still has a long life expectancy', () => {
+    // 20 of 100 town-born babies died at six months; 80 grew up; 60 founders aged 20-79 never died.
+    const babies = [
+      ...Array.from({ length: 20 }, () => born({ ageDays: DAYS_PER_YEAR / 2, dead: true, ageAtDeath: 0.5 })),
+      ...Array.from({ length: 80 }, (_, i) => born({ ageDays: Math.round((i % 40) * DAYS_PER_YEAR) })),
+    ];
+    const founders = Array.from({ length: 60 }, (_, i) => person(20 + i));
+    const snap = m4Snapshot([...babies, ...founders], 40);
+    expect(snap.meanAgeAtDeath).toBeCloseTo(0.5);
+    expect(snap.lifeExpectancy!).toBeGreaterThan(40);
+    expect(judgeM4(snap).reasons.join('\n')).toMatch(/FAIL life expectancy/); // too long once measured right
+  });
+
+  it('counts a founder at risk only from the age they arrived, not from birth', () => {
+    // A founder aged 60 at year 40 arrived at 20; ages 0-19 were never observed in town.
+    const founders = Array.from({ length: 10 }, () => person(60));
+    const infants = Array.from({ length: 10 }, () => born({ ageDays: DAYS_PER_YEAR, dead: true, ageAtDeath: 1 }));
+    // Were the founders counted from birth, their 200 person-years in 0-19 would dilute the infant death rate.
+    expect(lifeTableE0([...founders, ...infants], 40)).toBeCloseTo(lifeTableE0(infants, 40)!, 5);
+  });
+
+  it('has no estimate without anyone observed', () => {
+    expect(lifeTableE0([], 40)).toBeNull();
   });
 });
 

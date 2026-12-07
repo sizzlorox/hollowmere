@@ -375,8 +375,10 @@ export interface M4Snapshot {
   over60: number;
   /** Age in whole years of the oldest living villager. */
   oldest: number;
-  /** Mean age at death of everyone who died (null when nobody has). */
+  /** Life expectancy at birth from the town's age-specific death rates (lifeTableE0). */
   lifeExpectancy: number | null;
+  /** Mean age at death of everyone who died (null when nobody has); biased young in a young town. */
+  meanAgeAtDeath: number | null;
   /** Mean age at death of those who died aged 15 or older. */
   adultLifeExpectancy: number | null;
   deaths: number;
@@ -387,6 +389,52 @@ export interface M4Snapshot {
 const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
 const mean = (xs: readonly number[]): number | null =>
   xs.length === 0 ? null : xs.reduce((a, b) => a + b, 0) / xs.length;
+
+/** Width in years of the life table's age bands. */
+const LIFE_TABLE_BAND = 5;
+
+/**
+ * Life expectancy at birth from the town's own age-specific death rates (a period
+ * life table), or null when nobody was ever observed. Mean age at death is not
+ * life expectancy in a young, growing town: by year 40 almost everyone who has
+ * died is an infant, because the adults have not had time to die yet.
+ *
+ * Each band's rate is deaths / person-years lived in it. A villager is at risk
+ * from the age they entered the record: birth for anyone born in town, and for a
+ * founder (bornTick 0, no parents) their age at founding, `year` years before the
+ * snapshot (for a dead founder, a lower bound, since the death tick is not
+ * recorded). A band nobody was observed in reuses the nearest observed band's
+ * rate. Survivors to `lifecycle.maxAgeYears` die then (lifecycle.ts).
+ */
+export function lifeTableE0(records: readonly VillagerRecord[], year: number): number | null {
+  const maxAge = simData.lifecycle.maxAgeYears;
+  const bands = Math.ceil(maxAge / LIFE_TABLE_BAND);
+  const exposure = new Array<number>(bands).fill(0);
+  const deaths = new Array<number>(bands).fill(0);
+  for (const r of records) {
+    const end = r.dead && r.ageAtDeath !== null ? r.ageAtDeath : r.ageDays / DAYS_PER_YEAR;
+    const founder = r.bornTick === 0 && r.mother === null && r.father === null;
+    const entry = founder ? Math.max(0, end - year) : 0;
+    for (let b = 0; b < bands; b++) {
+      const lo = b * LIFE_TABLE_BAND;
+      exposure[b] += Math.max(0, Math.min(end, lo + LIFE_TABLE_BAND) - Math.max(entry, lo));
+    }
+    if (r.dead && end < maxAge) deaths[Math.floor(end / LIFE_TABLE_BAND)] += 1;
+  }
+  const rates = exposure.map((e, b) => (e > 0 ? deaths[b] / e : null));
+  const firstObserved = rates.find((m) => m !== null);
+  if (firstObserved === undefined) return null;
+  let carried = firstObserved as number;
+  let alive = 1;
+  let e0 = 0;
+  for (const m of rates) {
+    if (m !== null) carried = m;
+    const survive = Math.exp(-carried * LIFE_TABLE_BAND);
+    e0 += carried > 0 ? (alive * (1 - survive)) / carried : alive * LIFE_TABLE_BAND;
+    alive *= survive;
+  }
+  return e0;
+}
 
 export function m4Snapshot(records: readonly VillagerRecord[], year: number): M4Snapshot {
   const living = records.filter((r) => !r.dead);
@@ -399,7 +447,8 @@ export function m4Snapshot(records: readonly VillagerRecord[], year: number): M4
     under15: ages.filter((a) => a < 15).length,
     over60: ages.filter((a) => a >= 60).length,
     oldest: ages.length ? Math.floor(Math.max(...ages)) : 0,
-    lifeExpectancy: mean(deathAges),
+    lifeExpectancy: lifeTableE0(records, year),
+    meanAgeAtDeath: mean(deathAges),
     adultLifeExpectancy: mean(deathAges.filter((a) => a >= 15)),
     deaths: deathAges.length,
     generationDepth: genealogyAnalysis.maxGenerationDepth(records),
@@ -426,7 +475,8 @@ export function judgeM4(s: M4Snapshot): { pass: boolean; reasons: string[] } {
     `${pyramidProblems.length === 0 ? 'PASS' : 'FAIL'} age pyramid: ${s.population} alive, ${s.under15} under 15, ` +
       `${s.over60} aged 60+, oldest ${s.oldest}` + (pyramidProblems.length ? ` — ${pyramidProblems.join('; ')}` : ''),
     `${lifeOk ? 'PASS' : 'FAIL'} life expectancy: ${yrs(e0)} at birth over ${s.deaths} death(s) ` +
-      `(need ${lo}-${hi}), ${yrs(s.adultLifeExpectancy)} for those reaching 15`,
+      `(need ${lo}-${hi}, life table); mean age at death ${yrs(s.meanAgeAtDeath ?? null)}, ` +
+      `${yrs(s.adultLifeExpectancy)} for those who died at 15+`,
   ];
   return { pass: gens && pyramidProblems.length === 0 && lifeOk, reasons };
 }
