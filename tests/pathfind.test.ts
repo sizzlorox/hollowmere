@@ -451,6 +451,7 @@ import { Position } from '../src/sim/position.js';
 import { Movement, Villager } from '../src/sim/villager.js';
 import { MindComponent } from '../src/sim/mind.js';
 import { World, Entity } from '../src/sim/ecs.js';
+import { Building, type BuildingState } from '../src/sim/building.js';
 
 function movementWorld(
   terrain: Record<string, string> = {},
@@ -618,4 +619,42 @@ describe('MovementSystem: one tile per tile per tick, arrives at destination', (
     expect([pos.x, pos.y]).not.toEqual([7, 5]);
   });
 
+});
+
+describe('MovementSystem: work at job walks to the nearest unfinished site', () => {
+  function site(world: World, x: number, y: number, state: BuildingState): Entity {
+    const e = world.createEntity();
+    world.addComponent(e, Position, { x, y });
+    world.addComponent(e, Building, { typeId: 'woodenHouse', state });
+    return e;
+  }
+  function worker(world: World, x: number, y: number): Entity {
+    const v = walkingVillager(world, x, y);
+    const move = world.getComponent(v, Movement)!;
+    move.destination = null;
+    world.getComponent(v, MindComponent)!.currentPlan = [{ actionId: 'work at job' }];
+    return v;
+  }
+
+  it('skips standing buildings and stands on the nearest planned site', () => {
+    const world = new World();
+    site(world, 3, 2, 'active'); // nearer, but finished
+    site(world, 12, 2, 'planned'); // farther unfinished site
+    site(world, 7, 2, 'materials delivered'); // nearest unfinished site
+    const v = worker(world, 2, 2);
+    const system = new MovementSystem(buildCostGrid(movementWorld()));
+    for (let t = 0; t < 12; t++) system.tick(world);
+    const pos = world.getComponent(v, Position)!;
+    expect([pos.x, pos.y]).toEqual([7, 2]);
+  });
+
+  it('stays put when no site is unfinished', () => {
+    const world = new World();
+    site(world, 6, 2, 'active');
+    const v = worker(world, 2, 2);
+    const system = new MovementSystem(buildCostGrid(movementWorld()));
+    for (let t = 0; t < 8; t++) system.tick(world);
+    const pos = world.getComponent(v, Position)!;
+    expect([pos.x, pos.y]).toEqual([2, 2]);
+  });
 });

@@ -22,6 +22,7 @@ import { Position } from './position.js';
 import { Villager, Movement } from './villager.js';
 import { MindComponent, advance } from './mind.js';
 import { CostGrid, hpaFindPath } from './pathfind.js';
+import { Building, type BuildingState } from './building.js';
 
 type Pt = [number, number];
 
@@ -79,7 +80,7 @@ export class MovementSystem {
       // Resolve a destination from the current plan step when none is set.
       if (move.destination === null) {
         const step = mind.currentPlan[mind.planStepIndex];
-        const dest = step ? this.destinationFor(step.actionId, villager) : null;
+        const dest = step ? this.destinationFor(world, step.actionId, villager, pos) : null;
         if (dest === null) continue; // nothing to travel to this tick
         move.destination = dest;
         move.path = [];
@@ -125,8 +126,37 @@ export class MovementSystem {
     }
   }
 
-  private destinationFor(actionId: string, villager: Villager): Pt | null {
+  private destinationFor(world: World, actionId: string, villager: Villager, from: Position): Pt | null {
     if (actionId === 'go home') return villager.homeTile;
+    // Construction only advances while a villager stands on the site, so a
+    // worker with no other destination goes and builds.
+    if (actionId === 'work at job') return nearestUnfinishedSite(world, from);
     return null;
   }
+}
+
+/** Building states between the council's order and completion. */
+const UNFINISHED: ReadonlySet<BuildingState> = new Set<BuildingState>([
+  'planned',
+  'cleared',
+  'materials delivered',
+  'under construction',
+]);
+
+/** Tile of the nearest unfinished building site (Manhattan; ties keep the
+ *  lowest entity id), or null when every building stands. */
+function nearestUnfinishedSite(world: World, from: Position): Pt | null {
+  let best: Pt | null = null;
+  let bestDist = Infinity;
+  for (const [entity, building] of world.query(Building)) {
+    if (!UNFINISHED.has(building.state)) continue;
+    const pos = world.getComponent(entity, Position);
+    if (!pos) continue;
+    const dist = Math.abs(pos.x - from.x) + Math.abs(pos.y - from.y);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = [pos.x, pos.y];
+    }
+  }
+  return best;
 }
