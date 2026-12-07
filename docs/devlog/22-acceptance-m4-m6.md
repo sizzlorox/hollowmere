@@ -146,7 +146,22 @@ a rule in the owning module plus a tuning number in `data/sim.json`:
    house gets built sooner. M2 and M3 still pass on that seed, with no deaths in
    year one, against 2 before.
 
-### Still failing: the founding herd starves in its first winter
+9. **The founding herd starved in its first winter.** Notes from the step that found it
+   are kept below. The fix is a fodder source. `EconomySystem.makeHay`: at the start of
+   each summer every pasture is mown, and the new `hay` item is topped up to
+   `livestock.hayPerPasturePerSummer` (80 kg) per pasture. Topping up, rather than
+   adding, keeps hay bounded. Hay spoils 0.1-0.3% a day, against grain's 1-5%. Winter
+   fodder now comes out of hay first, then grain. A herd culled to 6 of each species
+   needs about 47 kg a winter, so 80 kg leaves room for spoilage.
+   `tests/sim/economy-sources.test.ts` pins it: the founding herd, with no grain at
+   all, still has a breeding pair of sheep and of cattle after a year. It failed with
+   0 sheep before the fix.
+   On seed 0 (`out/scratch/hay-1x2.txt`), the herd went 6 chickens, 2 sheep, 2 cattle,
+   then 11/3/5 at month 12, then 6/6/6 plus 5 pigs at month 18, with 61 kg of hay and
+   6 leather in store. Before the fix it was one of each by month 12. The council
+   ordered a tanner by month 18.
+
+#### Notes from the previous step: the founding herd starves in its first winter
 
 leather→hide and hide+cloth→clothing still never run. The only source of leather
 is the autumn cull of sheep, cattle or pigs above `cullAbovePerSpecies`. On seed 0
