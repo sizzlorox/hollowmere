@@ -3,6 +3,11 @@
  * npm run screenshot -- --day 200 [--seed 42] [--hour 12] --out docs/devlog/x.png
  *                       [--select villager:3] [--panel statistics] [--debug fertility,disease]
  *                       [--timeout 180] [--width 1280] [--height 720]
+ * npm run screenshot -- --bench 500 --fps 30 [--gpu hardware] --out docs/devlog/23-bench.png
+ *
+ * --bench N opens the dev-only N-villager bench world; --fps S then records
+ * the fps counter's average over S seconds of live play before the capture.
+ * --gpu hardware uses the machine's GPU instead of software GL (swiftshader).
  *
  * Repeatable evidence of the running game at any date. Starts the Vite dev
  * server, opens the page in headless Chromium with URL params (parsed by
@@ -32,8 +37,8 @@ const BACKGROUND_TOLERANCE = 24;
 const MIN_FILLED_SHARE = 0.1;
 
 /** Flags passed straight through to the page as URL params. */
-const URL_FLAGS = ['seed', 'day', 'hour', 'select', 'panel', 'debug'];
-const SCRIPT_FLAGS = ['out', 'timeout', 'width', 'height'];
+const URL_FLAGS = ['seed', 'day', 'hour', 'select', 'panel', 'debug', 'bench'];
+const SCRIPT_FLAGS = ['out', 'timeout', 'width', 'height', 'fps', 'gpu'];
 
 function fail(message) {
   console.error(`screenshot: ${message}`);
@@ -56,7 +61,11 @@ function parseArgs(argv) {
     args[key] = value;
   }
   if (!args.out) throw new Error('--out <file.png> is required');
-  for (const key of ['timeout', 'width', 'height', 'day', 'hour']) {
+  if (args.fps !== undefined && args.bench === undefined) throw new Error('--fps needs --bench <villagers> (the fps counter runs in the bench world)');
+  if (args.gpu !== undefined && !['software', 'hardware'].includes(args.gpu)) {
+    throw new Error(`--gpu must be software or hardware, got ${args.gpu}`);
+  }
+  for (const key of ['timeout', 'width', 'height', 'day', 'hour', 'fps', 'bench']) {
     if (args[key] !== undefined && !/^\d+$/.test(args[key])) {
       throw new Error(`--${key} must be a non-negative integer, got ${args[key]}`);
     }
@@ -108,7 +117,12 @@ async function main() {
     const url = `${base}?${query.toString()}`;
     console.log(`screenshot: opening ${url}`);
 
-    browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+    // Software GL by default (works anywhere, deterministic pixels); --gpu
+    // hardware renders on the machine's GPU, for fps measurements.
+    const gl = args.gpu === 'hardware'
+      ? ['--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit']
+      : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+    browser = await chromium.launch({ args: gl });
     const page = await browser.newPage({
       viewport: { width: Number(args.width ?? 1280), height: Number(args.height ?? 720) },
     });
@@ -154,6 +168,24 @@ async function main() {
       await page.waitForTimeout(250);
     }
     if (pageErrors.length > 0) throw new Error(`page reported errors:\n  ${pageErrors.join('\n  ')}`);
+
+    // 2b. --fps S: the bench's average frame rate over S seconds of live play.
+    let fps = null;
+    if (args.fps !== undefined) {
+      const seconds = Number(args.fps);
+      if (Date.now() + seconds * 1000 > deadline) throw new Error(`--fps ${seconds} does not fit in the --timeout budget`);
+      const hasMeter = await page.evaluate(() => typeof window.Hollowmere?.fpsReset === 'function');
+      if (!hasMeter) throw new Error('page has no fps counter: is this a dev build with ?bench=?');
+      await page.evaluate(() => window.Hollowmere.fpsReset());
+      await page.waitForTimeout(seconds * 1000);
+      fps = await page.evaluate(() => window.Hollowmere.fps());
+      const tick = await page.evaluate(() => window.Hollowmere.status().tickCount);
+      console.log(
+        `screenshot: bench ${args.bench} villagers, ${fps.seconds.toFixed(1)} s: average ${fps.average.toFixed(1)} fps ` +
+          `(${fps.frames} frames, last second ${fps.current.toFixed(1)} fps, worst frame ${fps.worstFrameMs.toFixed(0)} ms, sim tick ${tick})`,
+      );
+      if (pageErrors.length > 0) throw new Error(`page reported errors:\n  ${pageErrors.join('\n  ')}`);
+    }
 
     // 3. Save the page as seen (re-open the panel: the canvas capture scrolled to the canvas).
     if (args.panel) {

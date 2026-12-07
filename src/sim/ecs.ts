@@ -74,6 +74,12 @@ function queryComponents<Components extends object[]>(
   return result;
 }
 
+interface QueryCacheEntry {
+  readonly klasses: readonly ComponentClass[];
+  version: number;
+  result: readonly unknown[];
+}
+
 export class World {
   private nextId = 1;
   // Index 0 is unused; entity id = array index. 1 = alive, 0 = dead.
@@ -87,6 +93,13 @@ export class World {
   private readonly unordered = new Set<Set<Entity>>();
   // Member set -> largest entity id ever inserted into it.
   private readonly maxInserted = new Map<Set<Entity>, Entity>();
+  // Bumped by every change to which entity holds which component instance.
+  // Query results are a pure function of that, so a result is reused until
+  // the next change: most ticks add or remove nothing, and a dozen systems
+  // each re-ran the same villager queries every tick.
+  private version = 0;
+  // First queried class -> cached results for queries starting with it.
+  private readonly queryCache = new Map<ComponentClass, QueryCacheEntry[]>();
 
   private storeFor(klass: ComponentClass): unknown[] {
     let store = this.stores.get(klass);
@@ -128,6 +141,7 @@ export class World {
       return;
     }
     this.alive[entity] = 0;
+    this.version++;
     for (const [klass, set] of this.members) {
       if (set.has(entity)) {
         set.delete(entity);
@@ -159,6 +173,7 @@ export class World {
     const store = this.storeFor(klass as unknown as ComponentClass);
     const comp = new klass(...ctorArgs);
     store[entity] = comp;
+    this.version++;
     const set = this.memberSet(klass as unknown as ComponentClass);
     if (!set.has(entity)) {
       const max = this.maxInserted.get(set) ?? 0;
@@ -187,6 +202,7 @@ export class World {
     if (set.has(entity)) {
       set.delete(entity);
       this.storeFor(klass as unknown as ComponentClass)[entity] = undefined;
+      this.version++;
     }
   }
 
@@ -194,11 +210,40 @@ export class World {
   query<T extends object[]>(
     ...klasses: { [K in keyof T]: ComponentClass<T[K]> }
   ): Iterable<[Entity, ...T]> {
-    const stores = klasses.map((k) => this.storeFor(k as unknown as ComponentClass));
-    const memberSets = klasses.map((k) =>
-      this.memberSet(k as unknown as ComponentClass),
-    );
-    return queryComponents<T>(stores, memberSets, this.unordered);
+    const ks = klasses as unknown as readonly ComponentClass[];
+    const entry = this.cacheEntry(ks);
+    if (entry.version !== this.version) {
+      const stores = ks.map((k) => this.storeFor(k));
+      const memberSets = ks.map((k) => this.memberSet(k));
+      entry.result = Object.freeze(queryComponents<T>(stores, memberSets, this.unordered));
+      entry.version = this.version;
+    }
+    return entry.result as Iterable<[Entity, ...T]>;
+  }
+
+  /** The cache slot for this exact class list, created stale when new. */
+  private cacheEntry(klasses: readonly ComponentClass[]): QueryCacheEntry {
+    const first = klasses[0];
+    let entries = this.queryCache.get(first);
+    if (!entries) {
+      entries = [];
+      this.queryCache.set(first, entries);
+    }
+    for (const entry of entries) {
+      const ks = entry.klasses;
+      if (ks.length !== klasses.length) continue;
+      let same = true;
+      for (let i = 1; i < ks.length; i++) {
+        if (ks[i] !== klasses[i]) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return entry;
+    }
+    const entry: QueryCacheEntry = { klasses: [...klasses], version: -1, result: [] };
+    entries.push(entry);
+    return entry;
   }
 
   /** Number of alive entities (O(n), deterministic index order). */

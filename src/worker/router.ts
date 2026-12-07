@@ -20,7 +20,7 @@ import {
   workerClock,
 } from './handlers.js';
 import type { OverlayId, Speed } from '../ui/types.js';
-import { renderState, streamRenderState } from './render-state.js';
+import { renderState, streamPacket } from './render-state.js';
 import { save, load } from './save.js';
 import { ww } from './state.js';
 
@@ -35,13 +35,15 @@ export interface WorkerRequest {
   readonly toTick?: unknown;
   readonly target?: unknown;
   readonly speed?: unknown;
+  /** 'init' only: founding settler count (the ?bench= world). */
+  readonly settlers?: unknown;
 }
 
 /**
  * Dispatch one renderer→worker message and build its reply. Never throws: a
  * failing handler yields `{ type: 'error', id, message }`. Replies:
  *    kind              request              reply fields
- *    'init'            { seed? }            'initResult' { ticksPerYear, seed, state }
+ *    'init'            { seed?, settlers? } 'initResult' { ticksPerYear, seed, state }
  *    'tick'            {}                   'tickResult' { tickCount, state }
  *    'fastForward'     { toTick }           'fastForwardResult' { tickCount, state }
  *    'renderState'     {}                   'renderStateResult' { state }
@@ -65,25 +67,28 @@ export interface WorkerRequest {
  * messages (no id) as its clock advances the sim (see pacing.ts).
  */
 export async function handleMessage(data: WorkerRequest | null | undefined): Promise<Record<string, unknown>> {
-  const { kind, seed, type, id, bytes, toTick, target, speed } = data ?? {};
+  const { kind, seed, type, id, bytes, toTick, target, speed, settlers } = data ?? {};
   const reply = (payload: Record<string, unknown>): Record<string, unknown> => ({ ...payload, id });
   try {
     switch (kind) {
       case 'init': {
-        const { ticksPerYear } = init(seed as number | undefined);
-        return reply({ type: 'initResult', ticksPerYear, seed, state: streamRenderState() });
+        const config = settlers === undefined ? undefined : { settlers };
+        const { ticksPerYear } = init(seed as number | undefined, config);
+        return reply({ type: 'initResult', ticksPerYear, seed, state: streamPacket(true) });
       }
       // init/tick replies are the render stream: full trees first, then
-      // per-day diffs (see streamRenderState). 'renderState' is a full resync.
+      // per-day diffs (see streamRenderState), with villagers and animals as
+      // StreamPacket diffs after the first (full) message of a world.
+      // 'renderState' is a plain full state outside the stream.
       case 'tick': {
         const tickCount = tick();
-        return reply({ type: 'tickResult', tickCount, state: streamRenderState() });
+        return reply({ type: 'tickResult', tickCount, state: streamPacket(false) });
       }
       // Headless jump to a date: every tick simulated, then one stream message
       // (tree diff against what the client last received).
       case 'fastForward': {
         const tickCount = fastForward(toTick as number);
-        return reply({ type: 'fastForwardResult', tickCount, state: streamRenderState() });
+        return reply({ type: 'fastForwardResult', tickCount, state: streamPacket(true) });
       }
       case 'renderState':
         return reply({ type: 'renderStateResult', state: renderState() });
@@ -124,7 +129,7 @@ export async function handleMessage(data: WorkerRequest | null | undefined): Pro
           type: 'loadResult',
           seed: ww.worldSeed,
           tickCount: ww.settlement?.getTickCount() ?? 0,
-          state: streamRenderState(),
+          state: streamPacket(true),
         });
       case 'setSpeed':
         return reply({ type: 'speedResult', speed: setSpeed(speed as Speed) });
@@ -169,7 +174,7 @@ const PUMP_INTERVAL_MS = 16;
  *  reports the error instead of looping on it. */
 function startClock(post: (message: unknown) => void): void {
   setClockListener(() => {
-    post({ type: 'tickResult', tickCount: ww.settlement?.getTickCount() ?? 0, state: streamRenderState() });
+    post({ type: 'tickResult', tickCount: ww.settlement?.getTickCount() ?? 0, state: streamPacket(false) });
   });
   const pump = (): void => {
     try {

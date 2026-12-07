@@ -21,7 +21,9 @@ import {
 } from './iso.js';
 import { entityArt, terrainArt, type ArtLookup } from './art.js';
 import { buildingFootprint, placeholderFrameName, placeholderSpecs, type PlaceholderSpec } from './atlas.js';
-import { pickTerrain, worldGroundGrid } from './terrain-tiles.js';
+import { pickTerrain, snowLine, worldGroundGrid, type GroundGrid } from './terrain-tiles.js';
+import { CHUNK_SIZE, EntityChunks, chunkRange, tileOnScreen } from './culling.js';
+import { FrameCache, type CliffSide, type FloorChunk, type FloorTile } from './frame-cache.js';
 
 export const LAYER_FLOOR = 0;
 export const LAYER_ENTITY = 1;
@@ -171,6 +173,9 @@ export interface FrameOptions {
   snowCover?: number;
   /** Road tiles as "x,y" (sim council roads). */
   roads?: ReadonlySet<string>;
+  /** Floor chunks kept from earlier frames (the Renderer's). Absent: this
+   *  frame computes every chunk it draws. Same commands either way. */
+  cache?: FrameCache;
 }
 
 const NO_ROADS: ReadonlySet<string> = new Set();
@@ -229,6 +234,78 @@ function worldToScreenFoot(
   };
 }
 
+/** Orthogonal neighbours a placeholder cliff side can face. */
+const CLIFF_SIDES: ReadonlyArray<readonly [number, number]> = [
+  [0, -1],
+  [0, 1],
+  [-1, 0],
+  [1, 0],
+];
+
+/**
+ * The floor of one map chunk: each tile's autotile pick (or placeholder) and,
+ * where no terrain art covers a tile, the cliff sides toward lower
+ * neighbours. Camera-independent, so the FrameCache keeps it across frames.
+ */
+function floorChunk(
+  world: World,
+  art: ArtLookup | null,
+  season: string,
+  seasonIndex: number,
+  ground: GroundGrid | null,
+  cx: number,
+  cy: number,
+): FloorChunk {
+  const tiles: FloorTile[] = [];
+  const cliffs: CliffSide[] = [];
+  const hasArt = (key: string): boolean => art!.entry(key) !== null;
+  const x0 = cx * CHUNK_SIZE;
+  const y0 = cy * CHUNK_SIZE;
+  for (let ty = y0; ty < y0 + CHUNK_SIZE; ty++) {
+    for (let tx = x0; tx < x0 + CHUNK_SIZE; tx++) {
+      const tile = world.getTile(tx, ty);
+      if (!tile) continue;
+      const pick = ground ? pickTerrain(ground, tx, ty, season, hasArt) : null;
+      const floorPlaceholder = frameForTile(tile.terrain);
+      const pickEntry = pick ? art!.entry(pick.key) : null;
+      const floorArt = pick && pickEntry
+        ? { gameId: pick.key, frame: null, anchor: pickEntry.anchor }
+        : art ? terrainArt(art, tile.terrain, season) : null;
+      tiles.push({
+        tx,
+        ty,
+        standElevation: art ? 0 : tile.elevation,
+        texture: floorArt?.gameId ?? floorPlaceholder,
+        placeholder: floorPlaceholder,
+        frame: floorArt?.frame ?? null,
+        anchor: floorArt?.anchor ?? [0, 0],
+        // PixelLab tiles carry their own season and light: no wash over them,
+        // and opaque so neighbouring tiles leave no dark seams.
+        tint: floorArt ? 0xffffff : seasonTint(seasonIndex),
+        alpha: floorArt ? 1 : 1 - Math.min(tile.elevation * 0.35, 0.5),
+      });
+      // Tiles drawn by terrain art paint their own banks: no cliff sides.
+      if (floorArt) continue;
+      // Cliff sides: where a tile is higher than an orthogonal neighbour.
+      for (let sideIdx = 0; sideIdx < CLIFF_SIDES.length; sideIdx++) {
+        const [dx, dy] = CLIFF_SIDES[sideIdx];
+        const nb = world.getTile(tx + dx, ty + dy);
+        if (!nb || nb.terrain === 'water') continue;
+        if (!(tile.elevation > nb.elevation + 0.05)) continue;
+        cliffs.push({
+          tx,
+          ty,
+          sideIdx,
+          offsetX: dx < 0 ? -TILE_WIDTH / 2 : dx > 0 ? TILE_WIDTH / 2 : 0,
+          offsetY: dy < 0 ? -TILE_HEIGHT / 2 : dy > 0 ? TILE_HEIGHT / 2 : 0,
+          elevation: tile.elevation,
+        });
+      }
+    }
+  }
+  return { tiles, cliffs };
+}
+
 /**
  * Compute one visible frame: cull tiles and entities to the viewport, resolve
  * art/placeholder texture and frame, assign depth zIndex, and return commands
@@ -261,94 +338,68 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
   // With art, the ground is autotiled (transitions, terrace banks, roads) on
   // the flat 2:1 grid: terrace tiles paint height inside their own diamond,
   // so floor and everything standing on it is drawn unlifted.
-  const ground = art
-    ? worldGroundGrid(world, { season, snowCover: options.snowCover ?? 0, entities, roads: options.roads ?? NO_ROADS })
-    : null;
-  const hasArt = (key: string): boolean => art!.entry(key) !== null;
-  const standElevation = (elevation: number): number => (ground ? 0 : elevation);
-  /** Tiles drawn by terrain art: no placeholder cliff sides there. */
-  const tiledFloor = new Set<string>();
+  const standElevation = (elevation: number): number => (art ? 0 : elevation);
+  const roads = options.roads ?? NO_ROADS;
+  const snowCover = options.snowCover ?? 0;
 
-  // Floor tiles for visible chunks (culled to the viewport range).
-  for (let ty = range.minTy; ty <= range.maxTy; ty++) {
-    for (let tx = range.minTx; tx <= range.maxTx; tx++) {
-      const tile = world.getTile(tx, ty);
-      if (!tile) continue;
-      const pick = ground ? pickTerrain(ground, tx, ty, season, hasArt) : null;
-      const { x, y } = worldToScreenFoot(
-        tx,
-        ty,
-        standElevation(tile.elevation),
-        cameraX,
-        cameraY,
-        zoom,
-        screenW,
-        screenH,
-      );
-      const floorPlaceholder = frameForTile(tile.terrain);
-      const pickEntry = pick ? art!.entry(pick.key) : null;
-      const floorArt = pick && pickEntry
-        ? { gameId: pick.key, frame: null, anchor: pickEntry.anchor }
-        : art ? terrainArt(art, tile.terrain, season) : null;
-      if (floorArt) tiledFloor.add(`${tx},${ty}`);
-      const isSelected = selected?.tx === tx && selected?.ty === ty;
-      commands.push({
-        key: `${LAYER_FLOOR}:${tx}:${ty}`,
-        layer: LAYER_FLOOR,
-        tx,
-        ty,
-        x,
-        y,
-        zIndex: depthKey(tx, ty, LAYER_FLOOR),
-        texture: floorArt?.gameId ?? floorPlaceholder,
-        placeholder: floorPlaceholder,
-        frame: floorArt?.frame ?? null,
-        anchor: floorArt?.anchor ?? [0, 0],
-        // PixelLab tiles carry their own season and light: no wash over them,
-        // and opaque so neighbouring tiles leave no dark seams.
-        tint: isSelected ? 0xffff00 : floorArt ? 0xffffff : seasonTint(seasonIndex),
-        alpha: floorArt ? 1 : 1 - Math.min(tile.elevation * 0.35, 0.5),
-        kind: 'floor',
-      });
-    }
-  }
-
-  // Cliff sides: where a tile is higher than an orthogonal neighbour.
-  const sides: [number, number][] = [
-    [0, -1],
-    [0, 1],
-    [-1, 0],
-    [1, 0],
-  ];
-  for (let ty = range.minTy; ty <= range.maxTy; ty++) {
-    for (let tx = range.minTx; tx <= range.maxTx; tx++) {
-      const tile = world.getTile(tx, ty);
-      if (!tile || tiledFloor.has(`${tx},${ty}`)) continue;
-      for (let sideIdx = 0; sideIdx < sides.length; sideIdx++) {
-        const [dx, dy] = sides[sideIdx];
-        const nb = world.getTile(tx + dx, ty + dy);
-        if (!nb || nb.terrain === 'water') continue;
-        if (!(tile.elevation > nb.elevation + 0.05)) continue;
-        const { x, y } = worldToScreenFoot(
-          tx,
-          ty,
-          tile.elevation,
-          cameraX,
-          cameraY,
-          zoom,
-          screenW,
-          screenH,
-        );
-        const offsetX = dx < 0 ? -TILE_WIDTH / 2 : dx > 0 ? TILE_WIDTH / 2 : 0;
-        const offsetY = dy < 0 ? -TILE_HEIGHT / 2 : dy > 0 ? TILE_HEIGHT / 2 : 0;
+  // Floor tiles and cliff sides, chunk by chunk (culling.ts): each chunk's
+  // autotiling is cached until what it reads changes; per frame only the
+  // screen position of the tiles that can reach the screen is computed.
+  const cache = options.cache ?? new FrameCache();
+  cache.floor.use([
+    world,
+    art,
+    season,
+    seasonIndex,
+    season === 'Summer' ? Infinity : snowLine(snowCover),
+    cache.fieldsKey(entities),
+    cache.roadsKey(roads),
+  ]);
+  let ground: GroundGrid | null | undefined;
+  const groundGrid = (): GroundGrid | null =>
+    (ground ??= art ? worldGroundGrid(world, { season, snowCover, entities, roads }) : null);
+  const buildChunk = (cx: number, cy: number): FloorChunk =>
+    floorChunk(world, art, season, seasonIndex, groundGrid(), cx, cy);
+  const chunks = chunkRange(range, world.width, world.height);
+  const inRange = (tx: number, ty: number): boolean =>
+    tx >= range.minTx && tx <= range.maxTx && ty >= range.minTy && ty <= range.maxTy;
+  for (let cy = chunks.minCy; cy <= chunks.maxCy; cy++) {
+    for (let cx = chunks.minCx; cx <= chunks.maxCx; cx++) {
+      const chunk = cache.floor.get(cx, cy, () => buildChunk(cx, cy));
+      for (const t of chunk.tiles) {
+        if (!inRange(t.tx, t.ty)) continue;
+        const { x, y } = worldToScreenFoot(t.tx, t.ty, t.standElevation, cameraX, cameraY, zoom, screenW, screenH);
+        if (!tileOnScreen(x, y, zoom, screenW, screenH)) continue;
+        const isSelected = selected?.tx === t.tx && selected?.ty === t.ty;
         commands.push({
-          key: `cliff:${tx}:${ty}:${sideIdx}`,
+          key: `${LAYER_FLOOR}:${t.tx}:${t.ty}`,
           layer: LAYER_FLOOR,
-          tx,
-          ty,
-          x: x + offsetX,
-          y: y + offsetY - tile.elevation * TILE_HEIGHT,
-          zIndex: depthKey(tx, ty, 0.5),
+          tx: t.tx,
+          ty: t.ty,
+          x,
+          y,
+          zIndex: depthKey(t.tx, t.ty, LAYER_FLOOR),
+          texture: t.texture,
+          placeholder: t.placeholder,
+          frame: t.frame,
+          anchor: t.anchor,
+          tint: isSelected ? 0xffff00 : t.tint,
+          alpha: t.alpha,
+          kind: 'floor',
+        });
+      }
+      for (const c of chunk.cliffs) {
+        if (!inRange(c.tx, c.ty)) continue;
+        const { x, y } = worldToScreenFoot(c.tx, c.ty, c.elevation, cameraX, cameraY, zoom, screenW, screenH);
+        if (!tileOnScreen(x, y, zoom, screenW, screenH)) continue;
+        commands.push({
+          key: `cliff:${c.tx}:${c.ty}:${c.sideIdx}`,
+          layer: LAYER_FLOOR,
+          tx: c.tx,
+          ty: c.ty,
+          x: x + c.offsetX,
+          y: y + c.offsetY - c.elevation * TILE_HEIGHT,
+          zIndex: depthKey(c.tx, c.ty, 0.5),
           texture: 'cliff/side',
           placeholder: 'cliff/side',
           frame: null,
@@ -361,16 +412,15 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
     }
   }
 
-  // Entities: art when available, coloured placeholders otherwise.
-  for (const e of entities) {
-    if (
-      e.tx < range.minTx - 1 ||
-      e.tx > range.maxTx + 1 ||
-      e.ty < range.minTy - 1 ||
-      e.ty > range.maxTy + 1
-    ) {
-      continue;
-    }
+  // Entities near the camera (chunk index), art when available, coloured
+  // placeholders otherwise.
+  const entityRange = {
+    minTx: range.minTx - 1,
+    maxTx: range.maxTx + 1,
+    minTy: range.minTy - 1,
+    maxTy: range.maxTy + 1,
+  };
+  for (const e of EntityChunks.of(entities).within(entityRange)) {
     const tile = world.getTile(e.tx, e.ty);
     if (!tile) continue;
     const { x: footX, y: footY } = worldToScreenFoot(

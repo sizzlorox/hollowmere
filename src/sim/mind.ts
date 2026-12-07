@@ -21,7 +21,7 @@
  * No Math.random, no Date.now, no iteration-order dependence.
  */
 
-import type { Action, Goal, WorldState } from './planner.js';
+import type { Action, Goal, PlanResult, WorldState } from './planner.js';
 import {
   pickMotive,
   type Motive,
@@ -98,6 +98,9 @@ export interface MindContextBuilder {
   goalFor(motiveId: string): Goal | null;
   /** The actions available to this agent. */
   actions(entity: number): readonly Action[];
+  /** Optional replacement for `plan()` that must return exactly what `plan()`
+   *  would (e.g. a memo over the facts the actions and goal read). */
+  plan?(state: WorldState, goal: Goal, actions: readonly Action[]): PlanResult | null;
 }
 
 /**
@@ -151,7 +154,8 @@ export function think(
     return null;
   }
 
-  const planResult = plan(builder.worldState(entity), goal, builder.actions(entity));
+  const planner = builder.plan ?? plan;
+  const planResult = planner(builder.worldState(entity), goal, builder.actions(entity));
   mind.currentGoalId = chosen.id;
   mind.currentPlan = planResult ? planResult.steps : [];
   mind.planStepIndex = 0;

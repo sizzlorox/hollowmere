@@ -17,6 +17,7 @@ import type { SettlementRecord } from '../sim/settlement.js';
 import type { DeathCause } from '../sim/needs.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import type { BuildingAgentDetail, DisasterEvent, TownEvent, VillagerAgentDetail } from '../worker/index.js';
+import { StreamDecoder, type StreamPacket } from '../worker/render-state.js';
 
 const WORLD_SEED = 42;
 
@@ -28,9 +29,9 @@ const START_SPEED: Speed = 1;
 type WorkerMessage = {
   id?: number;
 } & (
-  | { type: 'initResult'; ticksPerYear: number; seed: number; state: SimRenderState }
-  | { type: 'tickResult'; tickCount: number; state: SimRenderState }
-  | { type: 'fastForwardResult'; tickCount: number; state: SimRenderState }
+  | { type: 'initResult'; ticksPerYear: number; seed: number; state: StreamPacket }
+  | { type: 'tickResult'; tickCount: number; state: StreamPacket }
+  | { type: 'fastForwardResult'; tickCount: number; state: StreamPacket }
   | { type: 'renderStateResult'; state: SimRenderState }
   | { type: 'villagersResult'; villagers: ReadonlyArray<VillagerRecord> }
   | { type: 'villagerAgentResult'; target: number; agent: VillagerAgentDetail | null }
@@ -46,7 +47,7 @@ type WorkerMessage = {
   | { type: 'overlayGridResult'; target: OverlayId; grid: OverlayGrid }
   | { type: 'disasterResult'; event: DisasterEvent }
   | { type: 'saveResult'; bytes: Uint8Array }
-  | { type: 'loadResult'; seed: number; tickCount: number; state: SimRenderState }
+  | { type: 'loadResult'; seed: number; tickCount: number; state: StreamPacket }
   | { type: 'speedResult'; speed: Speed }
   | { type: 'error'; message: string }
 );
@@ -82,6 +83,9 @@ export interface SimClientOptions {
   readonly onObserverData?: () => void;
   /** Speed once the first world is ready; default 1×. */
   readonly startSpeed?: Speed;
+  /** Founding settlers of the first world (the ?bench= world); default: the
+   *  tuned founders. */
+  readonly settlers?: number | null;
 }
 
 /** Build the worker-backed SimBindings. Worker replies update the caches the
@@ -106,6 +110,8 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
   // asynchronously, and the observer bindings read from them. Mutation requests
   // (setSpeed, tick, triggerDisaster, save, load) are posted to the worker.
   let latest: SimRenderState | null = null;
+  /** Rebuilds full states from the worker's render-stream packets (diffs). */
+  const stream = new StreamDecoder();
   let worldCache: World | null = null;
   let villagersCache: ReadonlyArray<VillagerRecord> = [];
   let chronicleCache: ReadonlyArray<ChronicleEntry> = [];
@@ -326,7 +332,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
     const m = e.data as WorkerMessage;
     switch (m.type) {
       case 'initResult': {
-        latest = m.state;
+        latest = stream.decode(m.state);
         agentCache.clear();
         buildingDetailCache.clear();
         overlayCache.clear();
@@ -346,13 +352,13 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
         break;
       }
       case 'fastForwardResult': {
-        latest = m.state;
+        latest = stream.decode(m.state);
         feed.accept(latest);
         becomeReady();
         break;
       }
       case 'tickResult': {
-        latest = m.state;
+        latest = stream.decode(m.state);
         feed.accept(latest);
         break;
       }
@@ -411,7 +417,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       case 'loadResult': {
         // The loaded world replaces the running one: its seed may differ, so
         // regenerate the terrain and take its full render state.
-        latest = m.state;
+        latest = stream.decode(m.state);
         agentCache.clear();
         buildingDetailCache.clear();
         overlayCache.clear();
@@ -453,7 +459,9 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       console.error('sim worker error:', err);
       worker = null;
     };
-    worker.postMessage({ kind: 'init', id: ++nextMessageId, seed: startSeed });
+    // A bench world (?bench=) founds the first world with that many settlers.
+    const settlers = options.settlers ?? undefined;
+    worker.postMessage({ kind: 'init', id: ++nextMessageId, seed: startSeed, ...(settlers === undefined ? {} : { settlers }) });
   }
 
   return {

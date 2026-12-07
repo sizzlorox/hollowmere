@@ -195,15 +195,17 @@ export class SkillSocialSystem {
     }
     const grace = skills.decayGracePeriodTicks;
     const rate = skills.decayPerTickUnpracticed;
+    const { minLevel, maxLevel } = skills;
     for (const [, villager, practice] of world.query(Villager, SkillPracticeComponent)) {
       if (villager.dead) continue;
+      const levels = villager.skills;
       for (const skill of ALL_SKILLS) {
+        const level = levels[skill];
+        // A skill already at the floor would be clamped straight back to it;
+        // this runs every tick, so skip the write.
+        if (level === minLevel && minLevel <= maxLevel) continue;
         if (tick - practice.practicedAt[skill] <= grace) continue;
-        villager.skills[skill] = clamp(
-          villager.skills[skill] - rate,
-          skills.minLevel,
-          skills.maxLevel,
-        );
+        levels[skill] = clamp(level - rate, minLevel, maxLevel);
       }
     }
   }

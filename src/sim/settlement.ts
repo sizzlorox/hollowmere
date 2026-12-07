@@ -42,9 +42,9 @@ import {
   type SkillSet,
   type TraitSet,
 } from './villager.js';
-import { think, MindComponent, type MindContextBuilder } from './mind.js';
+import { think, shouldThink, MindComponent, type MindContextBuilder } from './mind.js';
 import { type Motive, type MotiveType, type ScoreContext } from './scorer.js';
-import { type Action, type Goal, type WorldState as PlanWorldState } from './planner.js';
+import { plan, type Action, type Goal, type PlanResult, type WorldState as PlanWorldState } from './planner.js';
 import { KnowledgeComponent } from './knowledge.js';
 import { Position } from './position.js';
 import { MovementSystem, buildCostGrid } from './movement.js';
@@ -218,6 +218,48 @@ const mindGoals: Record<string, Goal> = {
   safety: { id: 'safety', facts: { safe: true }, isSatisfied: (s: PlanWorldState) => ((s.safety ?? 1) as number) > NEED_SATISFIED },
   health: { id: 'health', facts: { healthy: true }, isSatisfied: (s: PlanWorldState) => ((s.health ?? 1) as number) > NEED_SATISFIED },
 };
+/** The villager GOAP actions and goals, for tests that check `planMind`. */
+export const MIND_ACTIONS: readonly Action[] = mindActions;
+export const MIND_GOALS: Readonly<Record<string, Goal>> = mindGoals;
+
+/** How a done-flag reads to the actions (`!s.fed`) and the goals (`=== true`). */
+function flagKey(v: unknown): string {
+  return v === true ? 't' : v ? 'y' : 'n';
+}
+const needKey = (v: unknown): string => (((v ?? 1) as number) > NEED_SATISFIED ? '1' : '0');
+const stockKey = (v: unknown): string => (((v ?? 0) as number) > 0 ? '1' : '0');
+
+/** Memo key for a mindGoals plan from `s`: every fact mindActions and
+ *  mindGoals read. Each action only sets done-flags, `at`, or takes one off a
+ *  positive stock (always a new state), so two starts that agree on these give
+ *  the same search graph and the same plan. Keep in step with the tables. */
+function mindPlanKey(s: PlanWorldState, goal: Goal): string {
+  return [
+    goal.id, s.at === 'home' ? 'h' : 'a',
+    flagKey(s.fed), flagKey(s.drunk), flagKey(s.warm), flagKey(s.rested), flagKey(s.worked), flagKey(s.socialized),
+    stockKey(s.foodStock), stockKey(s.firewoodStock),
+    needKey(s.hunger), needKey(s.thirst), needKey(s.warmth), needKey(s.rest), needKey(s.social),
+    needKey(s.purpose), needKey(s.safety), needKey(s.health),
+  ].join('');
+}
+const mindPlanCache = new Map<string, PlanResult | null>();
+
+/**
+ * `plan()` for villagers, memoised. Every villager plans from the same small
+ * fact space many times a day; searching it afresh was most of a headless
+ * year. Returns exactly what `plan()` returns (tests/sim/mind-plan-memo.test.ts);
+ * any goal or action set other than the villager tables takes the full search.
+ */
+export function planMind(state: PlanWorldState, goal: Goal, actions: readonly Action[]): PlanResult | null {
+  if (actions !== mindActions || mindGoals[goal.id] !== goal) return plan(state, goal, actions);
+  const key = mindPlanKey(state, goal);
+  let result = mindPlanCache.get(key);
+  if (result === undefined) {
+    result = plan(state, goal, actions);
+    mindPlanCache.set(key, result);
+  }
+  return result === null ? null : { steps: [...result.steps], cost: result.cost };
+}
 /** Stringify a value for an error message. If the value's own `toString()`
  * throws, the validation failure is still reported as a RangeError instead of
  * escaping as a raw Error. */
@@ -942,6 +984,9 @@ export class Settlement {
       name: 'mind',
       onTick: (ctx: SimContext): void => {
         const tick = ctx.clock.ticks;
+        // Thinking is staggered: on most ticks nobody is due, so skip building
+        // the per-tick context (a stocks copy and a closure set) entirely.
+        if (!this.anyMindDue(tick)) return;
         const stocks = ctx.economy.getStocks();
         const foodStock = stocks.get('food') ?? 0;
         const firewoodStock = stocks.get('firewood') ?? 0;
@@ -1007,6 +1052,7 @@ export class Settlement {
           },
           goalFor: (motiveId: string): Goal | null => mindGoals[motiveId] ?? null,
           actions: (): readonly Action[] => mindActions,
+          plan: planMind,
         };
         for (const [entity, villager, _needs, mind] of self.world.query(
           Villager,
@@ -1116,6 +1162,16 @@ export class Settlement {
         }
       },
     });
+  }
+
+  /** True when some living villager thinks on `tick` (its staggered slot, or
+   *  an interrupted plan): the same test `think()` makes before doing work. */
+  private anyMindDue(tick: number): boolean {
+    for (const [entity, villager, , mind] of this.world.query(Villager, NeedsComponent, MindComponent)) {
+      if (villager.dead) continue;
+      if (mind.interrupted || shouldThink(tick, entity, mind.thinkInterval)) return true;
+    }
+    return false;
   }
 
   /**

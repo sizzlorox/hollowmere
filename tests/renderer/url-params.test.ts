@@ -6,7 +6,22 @@ describe('parseUrlParams', () => {
   it('defaults to seed 42, no fast-forward, no selection, no panel, no debug', () => {
     const { params, errors } = parseUrlParams('');
     expect(errors).toEqual([]);
-    expect(params).toEqual({ seed: 42, day: null, hour: null, select: null, panel: null, debug: [] });
+    expect(params).toEqual({ seed: 42, day: null, hour: null, select: null, panel: null, debug: [], bench: null });
+  });
+
+  it('reads bench=<villagers> for the performance bench world', () => {
+    expect(parseUrlParams('bench=500').params.bench).toBe(500);
+    expect(parseUrlParams('bench=1').params.bench).toBe(1);
+    expect(parseUrlParams('bench=5000').params.bench).toBe(5000);
+  });
+
+  it('rejects a bench size that is not 1..5000 villagers, naming the param', () => {
+    for (const raw of ['0', '-5', 'abc', '5001', '2.5', '']) {
+      const { params, errors } = parseUrlParams(`bench=${raw}`);
+      expect(params.bench).toBeNull();
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain(`bench=${raw}`);
+    }
   });
 
   it('accepts a leading "?" and reads seed, day and hour', () => {

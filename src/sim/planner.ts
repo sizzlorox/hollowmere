@@ -93,6 +93,48 @@ function canonical(value: unknown): string {
   return JSON.stringify(value);
 }
 
+/**
+ * Visited-set keys relative to one search's start state.
+ *
+ * Every state in a search is a spread of the start state with one or two
+ * fields changed, so serialising all of it for every successor was most of
+ * the planner's time. A state with the start's key set is keyed by only the
+ * fields whose canonical form differs from the start's (`D|`); any other
+ * shape falls back to the full canonical form (`F|`). Field canonical forms
+ * are unambiguous JSON, so two states get equal keys exactly when their full
+ * canonical forms are equal: the search, and so the plan, is unchanged.
+ */
+class StateKeys {
+  private readonly keys: readonly string[];
+  private readonly keySet: ReadonlySet<string>;
+  private readonly start: WorldState;
+  private readonly startCanon: readonly string[];
+
+  constructor(start: WorldState) {
+    // Sorted, so the diff lists fields in the same order whatever the shape.
+    this.keys = Object.keys(start).sort();
+    this.keySet = new Set(this.keys);
+    this.start = start;
+    this.startCanon = this.keys.map((k) => canonical(start[k]));
+  }
+
+  key(state: WorldState): string {
+    const own = Object.keys(state);
+    if (own.length !== this.keys.length || !own.every((k) => this.keySet.has(k))) {
+      return 'F|' + canonical(state);
+    }
+    let out = 'D|';
+    for (let i = 0; i < this.keys.length; i++) {
+      const k = this.keys[i];
+      const v = state[k];
+      if (v === this.start[k] && v === v) continue;
+      const c = canonical(v);
+      if (c !== this.startCanon[i]) out += i + '=' + c + ';';
+    }
+    return out;
+  }
+}
+
 /** Upper bound on state expansions to keep the search short-horizon and bounded. */
 const MAX_EXPANSIONS = 10000;
 
@@ -173,7 +215,8 @@ export function plan(
     return { steps: [], cost: 0 };
   }
 
-  const startKey = canonical(state);
+  const stateKeys = new StateKeys(state);
+  const startKey = stateKeys.key(state);
   const frontier = new Frontier();
   frontier.push({ state, key: startKey, steps: [], cost: 0, insertion: 0 });
   // Processed (closed) set: states whose cheapest cost is final. A state is
@@ -213,7 +256,7 @@ export function plan(
         continue;
       }
       const next = action.apply(node.state);
-      const key = canonical(next);
+      const key = stateKeys.key(next);
       // Skip successors already finalized; no cheaper path to them exists
       // (non-negative costs, processed in cost order).
       if (processed.has(key)) {
