@@ -23,6 +23,7 @@ import simData from '../../data/sim.json';
 import type { SimCouncil } from '../../data/sim.d.js';
 import type { Tile } from './worldgen.js';
 import { BUILDING_TYPES, buildingType, repairMaterials } from './building.js';
+import { civicTuning } from './civic.js';
 
 /** A resource the town board tracks: id, current stock, monthly flow. */
 export interface ResourceKnowledge {
@@ -51,6 +52,14 @@ export interface TownBoardKnowledge {
   readonly underway?: ReadonlyMap<string, number>;
   /** Every damaged building the board can see, with whether a repair is ordered. */
   readonly damagedBuildings?: ReadonlyArray<DamagedBuildingKnowledge>;
+  /** building type id -> finished buildings of that type standing (active or damaged). */
+  readonly standing?: ReadonlyMap<string, number>;
+  /** Living villagers younger than adulthood (school demand). */
+  readonly children?: number;
+  /** Villagers who have died in this town (burial demand). */
+  readonly dead?: number;
+  /** The nearest one-tile water crossing the board knows of, or null (bridge demand). */
+  readonly bridgeSite?: { readonly x: number; readonly y: number } | null;
 }
 
 /** A damaged building on the town board. */
@@ -180,6 +189,52 @@ const DEFAULT_PERSONALITY: CouncilPersonality = {
   expansionism: 0.5,
   farmingFirst: 0.5,
 };
+
+/** Civic demand problems are 'civic-<building type id>'. */
+const CIVIC_PREFIX = 'civic-';
+/** Below every resource and housing problem: the town eats and sleeps first. */
+const CIVIC_SEVERITY = 0.5;
+
+/**
+ * Civic demand (BRIEF care and community): a town board once the town is big
+ * enough to need one, a burial ground once someone has died, a school once
+ * there are children, a chapel (gathering hall) for a grown town, a bridge
+ * over the nearest water crossing. One of each, never while one stands or is
+ * being built, and none while food runs out within the month.
+ */
+function civicProblems(board: TownBoardKnowledge, problems: ReadonlyArray<Problem>): Problem[] {
+  // A board that does not post which buildings stand cannot say a civic
+  // building is missing; the council knows only what the board knows.
+  if (board.standing === undefined) return [];
+  const famine = problems.some((p) => p.id === 'food-shortfall' && p.severity >= 3);
+  if (famine) return [];
+  const has = (id: string): boolean =>
+    (board.standing?.get(id) ?? 0) + (board.underway?.get(id) ?? 0) > 0;
+  const pop = board.population;
+  const children = board.children ?? 0;
+  const dead = board.dead ?? 0;
+  const demand: Array<[string, boolean, string]> = [
+    ['townBoard', pop >= civicTuning.townBoardMinPopulation, `${pop} people need a town board to post stock levels (from ${civicTuning.townBoardMinPopulation})`],
+    ['burialGround', dead >= civicTuning.burialGroundMinDead, `${dead} dead and no burial ground: the town mourns until they are buried`],
+    ['school', children >= civicTuning.schoolMinChildren, `${children} children and no school (from ${civicTuning.schoolMinChildren}); educated adults work faster`],
+    ['chapel', pop >= civicTuning.chapelMinPopulation, `${pop} people and no gathering hall (from ${civicTuning.chapelMinPopulation})`],
+    [
+      'bridge',
+      pop >= civicTuning.bridgeMinPopulation && board.bridgeSite != null,
+      board.bridgeSite
+        ? `the river at ${board.bridgeSite.x},${board.bridgeSite.y} cuts the land; ${pop} people need a crossing (from ${civicTuning.bridgeMinPopulation})`
+        : 'no water crossing known',
+    ],
+  ];
+  const out: Problem[] = [];
+  // Listed in priority order; each next one ranks a hair lower, so the cheap,
+  // early town board and the burial ground come before the costly chapel.
+  demand.forEach(([id, wanted, reason], rank) => {
+    if (!wanted || has(id)) return;
+    out.push({ id: `${CIVIC_PREFIX}${id}`, severity: CIVIC_SEVERITY - rank * 0.01, reasons: [reason] });
+  });
+  return out;
+}
 
 /** Manhattan distance in tiles between two points. */
 function distance(a: { x: number; y: number }, b: { x: number; y: number }): number {
@@ -358,6 +413,7 @@ export class Council {
         ],
       });
     }
+    problems.push(...civicProblems(board, problems));
     problems.sort((a, b) => b.severity - a.severity || a.id.localeCompare(b.id));
     return problems;
   }
@@ -447,7 +503,13 @@ export class Council {
       let site: { x: number; y: number } | null = null;
       let roadTiles: string[] = [];
       let sentence = project.sentence;
-      if (buildingTypeId && siteContext) {
+      if (buildingTypeId === 'bridge' && board.bridgeSite) {
+        // A bridge spans the water crossing the board knows of (civicProblems
+        // raises no bridge demand without one); no land candidate will do,
+        // and no road is laid across the river.
+        site = { x: board.bridgeSite.x, y: board.bridgeSite.y };
+        sentence = `${project.sentence} at ${site.x},${site.y}`;
+      } else if (buildingTypeId && siteContext) {
         const scored = this.selectSite(project.projectId, siteContext);
         if (scored) {
           site = scored;
@@ -595,6 +657,11 @@ export class Council {
         projectId,
         sentence: `Council orders ${projectId}: ${resourceId} forecast shortfall — ${stock.toFixed(0)} kg stock vs ${consumption.toFixed(0)} kg/month consumption`,
       };
+    }
+    if (problem.id.startsWith(CIVIC_PREFIX)) {
+      const projectId = problem.id.slice(CIVIC_PREFIX.length);
+      if (!this.tuning.projectCost.has(projectId)) return null;
+      return { projectId, sentence: `Council orders ${projectId}: ${problem.reasons[0]}` };
     }
     if (problem.id === 'housing-shortage') {
       if (!this.tuning.projectCost.has('build-house')) return null;

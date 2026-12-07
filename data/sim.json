@@ -241,11 +241,29 @@
       "build-smithy": 6,
       "build-tailor": 5,
       "build-tradingPost": 6,
-      "build-woodcutter": 5
+      "build-woodcutter": 5,
+      "townBoard": 2,
+      "burialGround": 3,
+      "school": 6,
+      "chapel": 7,
+      "bridge": 6
     },
     "foodShortfallRiskThreshold": 0.4,
     "housingOccupancyThreshold": 0.85,
     "safetyMarginMultiplier": 1.5
+  },
+  "civic": {
+    "townBoardMinPopulation": 8,
+    "burialGroundMinDead": 1,
+    "schoolMinChildren": 3,
+    "chapelMinPopulation": 20,
+    "bridgeMinPopulation": 15,
+    "bridgeMaxDistance": 40,
+    "bridgeMoveCost": 0.75,
+    "schoolStartAgeYears": 6,
+    "gatheringIntervalDays": 7,
+    "gatheringMoodIntensity": 0.3,
+    "missingBurialMoodPenalty": 0.05
   },
   "lifecycle": {
     "maxAgeYears": 80,
@@ -292,7 +310,17 @@
     {"id":"smokehouse","category":"food","materials":{"log":15,"stone":5},"labourTicks":170,"conditionDecayPerDay":0.0002,"footprint":[{"dx":0,"dy":0}]},
     {"id":"forester","category":"wood","materials":{"log":10},"labourTicks":130,"conditionDecayPerDay":0.0002,"footprint":[{"dx":0,"dy":0}]},
     {"id":"quarry","category":"wood","materials":{"log":15,"stone":10},"labourTicks":190,"conditionDecayPerDay":0.0003,"footprint":[{"dx":0,"dy":0}]},
-    {"id":"mine","category":"wood","materials":{"log":20,"stone":15},"labourTicks":220,"conditionDecayPerDay":0.0003,"footprint":[{"dx":0,"dy":0}]}
+    {"id":"mine","category":"wood","materials":{"log":20,"stone":15},"labourTicks":220,"conditionDecayPerDay":0.0003,"footprint":[{"dx":0,"dy":0}]},
+
+    {"id":"townBoard","category":"community","materials":{"plank":6,"log":2},"labourTicks":60,"conditionDecayPerDay":0.0003,"footprint":[{"dx":0,"dy":0}]},
+
+    {"id":"burialGround","category":"community","materials":{"stone":10,"log":5},"labourTicks":100,"conditionDecayPerDay":0.0001,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
+
+    {"id":"school","category":"community","materials":{"plank":20,"log":10,"stone":5},"labourTicks":300,"conditionDecayPerDay":0.0003,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
+
+    {"id":"chapel","category":"community","materials":{"stone":25,"plank":15,"log":5},"labourTicks":400,"conditionDecayPerDay":0.0002,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
+
+    {"id":"bridge","category":"infrastructure","materials":{"log":15,"plank":10},"labourTicks":200,"conditionDecayPerDay":0.0003,"footprint":[{"dx":0,"dy":0}]}
   ],
   "economy": {
     "recipes": [

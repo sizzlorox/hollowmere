@@ -32,6 +32,26 @@ Read with `get_balance` on 2026-12-06, before any Hollowmere art was generated:
 4. Append a ledger row after every batch with the balance actually read back, not the
    estimate. If the charge differs from the quote, say so in the notes.
 
+## Remaining art (blocked on human, 2026-12-08)
+
+Stand-ins still in the manifest that wait for real generations. A stand-in is an entry with a
+`derivation` (made by a script from other art) or a `building/...` entry drawn with the free
+`pixelart_workbench` (an edit of another state). `tests/art/remaining-art.test.ts` checks
+these counts against `assets/manifest.d/`: update this table when art replaces a stand-in.
+
+| Fragment | What is a stand-in | Stand-ins | Price to make real |
+|---|---|---|---|
+| `villager-variants.json` | child, elder, sick walk and idle; moss, woad, madder outfits walk, idle and chop: all made by `scripts/derive-villager-variant.js` from the base villager | 15 | 6 `create_character_state` x 10 = 60, walk + idle template 5 directions x 6 = 60, chop v3 5 directions x 3 = 15: **135** |
+| `villager-work.json` | build, farm, gather and carry for the base villager (re-timed idle, chop and walk), then copied to the outfits and the elder | 21 | v3 custom, about 1 per direction x 5 directions x 21 = **105** (after the variant characters above exist) |
+| `buildings-crafts-care-community.json` | part B building states (under-construction, materials, damaged, abandoned, ruin, active) for smithy, tradingPost, bloomery, dairy, tailor, potter, herbalist, well, tanner, charcoalKiln, field, made by editing another state with pixel tools | 70 | `create_object_state` x 10 = **700** |
+| **total** | | **106** | **about 940** |
+
+Balance read on 2026-12-08: **66.5** generations, $0.00 credits, allowance resets 2026-12-21
+(2000). The floor is gone (stop rule 3), but this art costs about 940, far more than is left,
+so stop rule 3 applies: the step is blocked on a human (add credits, or wait for the reset).
+The civic buildings (school, chapel, burial ground, town board, bridge) already have real
+states, so they are not in this table.
+
 ## Ledger
 
 | Date | Step | Tool | What | Generations | Balance after |
@@ -78,3 +98,10 @@ Read with `get_balance` on 2026-12-06, before any Hollowmere art was generated:
 | 2026-12-07 | Final art gaps, batch 1 | `create_object_state` (palette, seed 1207) | damaged/Winter: woodenHouse `21910531`, mill `b14484aa`, bakery `8b9723d4`, dairy `79e75aae`, smithy `aad7774a`; all kept, charged as quoted | 50 | 354.5 |
 | 2026-12-07 | Final art gaps, batch 2 | `get_balance` + `create_object_state` | read **354.5**; priced 50. damaged/Winter: woodcutter `0b9755c8`, potter `6ad8a557`, herbalist `f4421b8e`, tailor `fb56718e`, tanner `f67e55a6`; all kept | 50 | 304.5 |
 | 2026-12-07 | Final art gaps, batch 3 | `get_balance` + `create_object_state` | read **304.5**; priced 10. damaged/Winter: bloomery `78abdbff`, kept. The charcoal kiln has no PixelLab object (drawn with the pixel tools), so its damaged/Winter `053fef90` is a free `pixelart_workbench` snow edit of its damaged picture | 10 | 294.5 |
+| 2026-12-08 | Civic buildings (school, chapel, burial ground, town board, bridge) | `get_balance` | read **294.5** (no floor since 2026-12-08, stop rule 3). Priced: 5 actives (3 x 6 at 128 px + 2 x 5 at 64 px = 28), then 20 `create_object_state` (under-construction, active/Winter, damaged, ruin; 1 direction, 10 each = 200) in 4 batches of 50, at the cap, not over it | 0 | 294.5 |
+| 2026-12-08 | Civic buildings, batch 1 | `create_object_pro_flash` (high top-down, 1 direction, locked palette, shared 64x64 reference crop as style_image) | actives: school `18dfcaaa`, chapel `d8eba479`, burialGround `f95c2448` (128); townBoard `a341151e`, bridge `a099e009` (64); all kept, charged as quoted | 28 | 266.5 |
+| 2026-12-08 | Civic buildings, batch 2 | `create_object_state` (palette, seed 1207) | under-construction: school `d1ccd393`, chapel `d497c78f`, burialGround `b024b531`, townBoard `866052df`, bridge `23c9d1f7`; all kept | 50 | |
+| 2026-12-08 | Civic buildings, batch 3 | `create_object_state` | active/Winter: school `f34ad233`, chapel `9a9a4bb3`, burialGround `28631c00`, townBoard `252566e5`, bridge `7815e53c`; all kept | 50 | |
+| 2026-12-08 | Civic buildings, batch 4 | `create_object_state` | damaged: school `9d4bd8c8`, chapel `5b6e6e6b`, burialGround `0438179f`, townBoard `fca22eaf`, bridge `9c9c5776`; all kept (read back **116.5** after batches 2-4, as quoted) | 50 | 116.5 |
+| 2026-12-08 | Civic buildings, batch 5 | `get_balance` + `create_object_state` | read **116.5**; priced 50. ruin: school `11e084aa`, chapel `dd261425`, burialGround `15c6373a`, townBoard `6a97f7c0`, bridge `03cb3640`; all kept. Step total 228, charged as quoted. Ids in `assets/buildings/buildings-civic.spec.json` | 50 | 66.5 |
+| 2026-12-08 | Block on human: remaining art | `get_balance` | read **66.5** ($0.00 credits, resets 2026-12-21). Priced the remaining stand-ins (106 entries, about 940, see Remaining art); more than the balance, so nothing generated and the task is blocked on a human (stop rule 3) | 0 | 66.5 |

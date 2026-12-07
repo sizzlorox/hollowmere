@@ -89,8 +89,8 @@ export class MovementSystem {
   private readonly workTile: (entity: Entity) => Pt | null;
   /** Ticks each villager has waited behind an occupied tile. */
   private readonly waited = new Map<Entity, number>();
-  /** Villagers walk the same routes (home, job) every day. Nothing edits the
-   *  grid after construction (no setTile), so cached paths stay valid. */
+  /** Villagers walk the same routes (home, job) every day. Only setTile edits
+   *  the grid (a bridge opening or lost), and it drops every cached path. */
   private readonly paths: PathCache;
   /** Unfinished building sites this tick, gathered on first need. */
   private sites: Pt[] | null = null;
@@ -99,6 +99,19 @@ export class MovementSystem {
     this.grid = grid;
     this.workTile = workTile;
     this.paths = new PathCache((from, to) => this.search(from, to));
+  }
+
+  /** The (cached) path villagers take from `from` to `to`. */
+  route(from: Pt, to: Pt): PathResult {
+    return this.paths.get(from, to);
+  }
+
+  /** Change one tile's walkability and cost (a bridge built over water, or
+   *  lost). Every cached path is dropped: a tile that opens can shorten, or
+   *  make possible, routes that never touched it. */
+  setTile(x: number, y: number, cost: { walkable: boolean; cost: number }): void {
+    this.grid.setTile(x, y, cost);
+    this.paths.invalidateAll();
   }
 
   /** A path from `from` to `to`. HPA* rebuilds its portal graph over the
