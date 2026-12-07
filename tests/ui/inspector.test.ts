@@ -1,0 +1,149 @@
+import { describe, it, expect, beforeAll } from 'vitest';
+import {
+  init, tick, getState, villagers, villager, tile, ecologyState, climateSnapshot, chronicle, disasterEvents,
+  yearlyRecords, triggerDisaster, save, load, villagerPosition, animals, animal, buildings, building, buildingAt,
+  treeAt, villagerAgent, buildingAgent, townEvents, getDeathsByCause,
+} from '../../src/worker/index.js';
+import { handleMessage } from '../../src/worker/router.js';
+import { ww } from '../../src/worker/state.js';
+import { ObserverUI } from '../../src/ui/observer.js';
+import type {
+  AnimalDetail, BuildingDetail, SimBindings, TileDetail, TreeDetail, VillagerDetail,
+} from '../../src/ui/types.js';
+
+function bindings(): SimBindings {
+  return {
+    init, tick, getState: () => getState(),
+    world: () => { throw new Error('world: not used'); },
+    villagers, villager, villagerPosition, tile, animals, animal, buildings, building, buildingAt, treeAt,
+    ecologyState, climateSnapshot, chronicle, disasterEvents, yearlyRecords, getDeathsByCause,
+    triggerDisaster, save, load,
+    villagerAgent, buildingDetail: buildingAgent, townEvents,
+  };
+}
+
+const NEEDS = ['hunger', 'thirst', 'warmth', 'rest', 'health', 'social', 'safety', 'mood'];
+/** One game month: the council has run and needs have moved off their start values. */
+const MONTH = 43_200;
+
+beforeAll(() => {
+  init(42);
+  for (let t = 0; t < MONTH; t++) tick();
+}, 120_000);
+
+describe('inspector: villager', () => {
+  it('needs bars are non-null and carry the sim values of that villager', () => {
+    const ui = new ObserverUI(bindings());
+    ui.selectVillager(0);
+    const v = ui.inspector().detail as VillagerDetail;
+    expect(v.needs).not.toBeNull();
+    const byId = new Map(v.needs!.map((n) => [n.id, n.value]));
+    for (const n of NEEDS) expect(byId.has(n as never)).toBe(true);
+
+    // Independent read of the same villager straight from the settlement.
+    const entity = ww.settlement!.agentView().entityOf(0);
+    const sim = ww.settlement!.getVillagers().find((x) => x.entity === entity)!;
+    expect(sim.name).toBe(v.name);
+    expect(byId.get('hunger')).toBe(sim.hunger);
+    expect(byId.get('thirst')).toBe(sim.thirst);
+    expect(byId.get('warmth')).toBe(sim.warmth);
+    expect(byId.get('rest')).toBe(sim.rest);
+    expect(byId.get('health')).toBe(sim.health);
+    expect(byId.get('mood')).toBe(sim.mood);
+    // A month in, needs have moved: not every bar sits at the default 1.
+    expect(v.needs!.some((n) => n.value < 1)).toBe(true);
+  });
+
+  it('shows goal, plan, diet, skills, traits, home and life history', () => {
+    const ui = new ObserverUI(bindings());
+    ui.selectVillager(0);
+    const v = ui.inspector().detail as VillagerDetail;
+    const a = v.agent!;
+    expect(a).not.toBeNull();
+    expect(a.diet.caloriesPerDay).toBeGreaterThan(0);
+    expect(a.diet.variety).toBe(a.diet.foods.length);
+    // The food store the hunger need draws on, in days for the whole town.
+    const s = ww.settlement!;
+    expect(a.diet.foodDaysInStore).toBe(Math.floor(s.getFood() / (s.getPopulation() * 0.1)));
+    expect(a.diet.foodDaysInStore).toBeGreaterThan(0);
+    expect(Object.keys(a.skills)).toContain('farming');
+    expect(Object.keys(a.traits)).toContain('diligence');
+    expect(v.currentPlan).toEqual(a.plan);
+    // Villager 0 is a founder: they arrived as an adult, they were not born in town.
+    expect(v.mother).toBeNull();
+    expect(v.lifeHistory[0].event).toBe('Arrived with the founders');
+    const html = ui.inspectorHtml();
+    for (const n of NEEDS) expect(html).toContain(`data-need="${n}"`);
+    expect(html).toContain('kcal/day');
+    expect(html).toContain('Relationships');
+  });
+
+  it('the worker answers getVillagerAgent on demand', async () => {
+    const reply = await handleMessage({ kind: 'getVillagerAgent', id: 7, target: 0 });
+    expect(reply.type).toBe('villagerAgentResult');
+    expect(reply.id).toBe(7);
+    expect(reply.target).toBe(0);
+    const agent = reply.agent as { needs: unknown[] };
+    expect(agent.needs).toHaveLength(9);
+    const missing = await handleMessage({ kind: 'getVillagerAgent', target: 999_999 });
+    expect(missing.agent).toBeNull();
+  });
+});
+
+describe('inspector: other kinds', () => {
+  it('animals show species, behaviour, sex, age and hunger', () => {
+    const a = animals()[0];
+    const ui = new ObserverUI(bindings());
+    ui.selectAnimal(a.id);
+    const d = ui.inspector().detail as AnimalDetail;
+    expect(d.species).toBe(a.species);
+    expect(d.state).toBe(a.state);
+    expect(d.sex === 'female' || d.sex === 'male').toBe(true);
+    expect(d.ageDays).toBe(a.ageDays);
+    expect(d.home).not.toBeNull();
+  });
+
+  it('buildings show state, condition, stock, workers and residents', () => {
+    expect(buildingAgent(0)).not.toBeNull();
+    const ui = new ObserverUI(bindings());
+    ui.selectBuilding(0);
+    const d = ui.inspector().detail as BuildingDetail;
+    const site = ww.settlement!.getBuildingSites()[0];
+    expect(d.live!.typeId).toBe(site.typeId);
+    expect(d.live!.state).toBe(site.state);
+    expect(d.live!.condition).toBeGreaterThan(0);
+    expect(Array.isArray(d.live!.stock)).toBe(true);
+    expect(Array.isArray(d.live!.workers)).toBe(true);
+    expect(Array.isArray(d.live!.residents)).toBe(true);
+    expect(ui.inspectorHtml()).toContain('Residents');
+  });
+
+  it('tiles show fertility, moisture, forest and deposits', () => {
+    const ui = new ObserverUI(bindings());
+    ui.selectTile(10, 12);
+    const d = ui.inspector().detail as TileDetail;
+    const t = tile(10, 12)!;
+    expect(d.fertility).toBe(t.fertility);
+    expect(d.moisture).toBe(t.moisture);
+    expect(d.forestDensity).toBe(t.forestDensity);
+    expect(d.deposit).toBe(t.deposit);
+    expect(ui.inspectorHtml()).toContain('Deposits');
+  });
+
+  it('trees show species, age and stage', () => {
+    const w = getState().world;
+    let found: { x: number; y: number } | null = null;
+    for (let i = 0; i < w.tileCount && !found; i++) {
+      const x = i % w.width;
+      const y = Math.floor(i / w.width);
+      if (treeAt(x, y)) found = { x, y };
+    }
+    expect(found).not.toBeNull();
+    const ui = new ObserverUI(bindings());
+    ui.selectTree(found!.x, found!.y);
+    const d = ui.inspector().detail as TreeDetail;
+    expect(d.species).toBe('pine');
+    expect(d.age).toBe(tile(found!.x, found!.y)!.forestAge);
+    expect(d.stageName).toBe(treeAt(found!.x, found!.y)!.stageName);
+  });
+});

@@ -11,6 +11,7 @@
  *   animation/<variant>/<action>          animation/villager_base/walk
  *   animal/<species>/<action>             animal/deer/idle
  *   crop/<crop>/<stage>                   crop/grain/ripe
+ *   crop/fallow                           a field with nothing growing
  *
  * Fallbacks, in order, when the exact key is not in the manifest:
  *   1. a missing season falls back to Summer;
@@ -32,7 +33,8 @@ export type ArtSubject =
   | { kind: 'character'; variant: string }
   | { kind: 'animation'; variant: string; action: string }
   | { kind: 'animal'; species: string; action: string }
-  | { kind: 'crop'; crop: string; stage: string };
+  | { kind: 'crop'; crop: string; stage: string }
+  | { kind: 'fallow' };
 
 /** Season every seasonal asset must exist in; the fallback for the others. */
 export const FALLBACK_SEASON = 'Summer';
@@ -72,6 +74,8 @@ export function gameIdOf(s: ArtSubject): string {
       return `animal/${s.species}/${s.action}`;
     case 'crop':
       return `crop/${s.crop}/${s.stage}`;
+    case 'fallow':
+      return 'crop/fallow';
   }
 }
 
@@ -110,6 +114,7 @@ export function candidateKeys(s: ArtSubject): string[] {
       return out;
     }
     case 'character':
+    case 'fallow':
       return [gameIdOf(s)];
     case 'animation':
       return [gameIdOf(s), gameIdOf({ kind: 'character', variant: s.variant })];
@@ -136,7 +141,15 @@ export function entitySubject(e: PlaceEntity, animation: string): ArtSubject {
       return { kind: 'tree', species: e.species ?? DEFAULT_TREE_SPECIES, stage: e.stage ?? 'mature', season: e.season };
     case 'building':
       return { kind: 'building', type: e.buildingType ?? 'unknown', stage: e.stage ?? 'active', season: e.season };
+    case 'field':
+      if (!e.crop || e.stage === 'fallow') return { kind: 'fallow' };
+      return { kind: 'crop', crop: e.crop, stage: e.stage ?? 'growing' };
   }
+}
+
+/** The exact manifest key of an entity (no fallback); villagers as `animation`. */
+export function entityGameId(e: PlaceEntity, animation = 'idle'): string {
+  return gameIdOf(entitySubject(e, animation));
 }
 
 /** Counts placeholder draws in one frame and publishes the count, e.g. on

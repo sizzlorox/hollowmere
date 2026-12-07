@@ -29,7 +29,7 @@ export const LAYER_ENTITY = 1;
 const ENTITY_DEPTH_BASE = depthKey(0, 0, LAYER_ENTITY);
 /** Draw order among entities whose foot rows tie: a villager on a tree's or a
  *  building's front row stands in front of it. */
-const ENTITY_SUBLAYER: Record<EntityKind, number> = { building: 0, tree: 1, animal: 2, villager: 3 };
+const ENTITY_SUBLAYER: Record<EntityKind, number> = { field: -0.5, building: 0, tree: 1, animal: 2, villager: 3 };
 const SUBLAYERS = 4;
 
 /** Placeholder specs by frame name (pure; the atlas draws the same specs). */
@@ -102,7 +102,9 @@ export function campFocus(entities: ReadonlyArray<PlaceEntity>): { x: number; y:
 }
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
-export type EntityKind = 'tree' | 'animal' | 'villager' | 'building';
+/** `field`: one crop tile of an economy field, ground cover drawn under
+ *  everything else on its tile. */
+export type EntityKind = 'tree' | 'animal' | 'villager' | 'building' | 'field';
 
 export interface PlaceEntity {
   id: number;
@@ -117,7 +119,8 @@ export interface PlaceEntity {
   direction: number; // 0..7 (0 = south, clockwise)
   action: string; // 'idle' | 'walk' | 'carry' | 'chop' | ... ('' for non-actors)
   species?: string; // tree / animal species
-  stage?: string; // tree age stage / building construction stage
+  stage?: string; // tree age stage / building construction stage / crop growth stage
+  crop?: string; // fields: crop id (unset when fallow; stage is then 'fallow')
   buildingType?: string;
   child?: boolean; // villagers: drawn smaller
 }

@@ -8,6 +8,15 @@ import type { ChronicleEntry } from '../sim/council.js';
 import type { DisasterType } from '../sim/disasters.js';
 import { ww, type DisasterEvent } from './state.js';
 import { tick } from './lifecycle.js';
+import { PacedLoop } from './pacing.js';
+import type { Speed } from '../ui/types.js';
+
+export { villagerAgent, buildingAgent } from './agent-detail.js';
+export { townEvents } from './town-events.js';
+// Statistics history and debug overlay grids register worker systems (monthly
+// samples, path usage) on import, so they load with the handlers.
+export { statsHistory } from './observer-stats.js';
+export { overlayGrid } from './overlay-grids.js';
 
 // Per-message handlers: read-only queries and debug commands on the live
 // world. The router dispatches worker messages to these; Node callers (tests,
@@ -59,6 +68,12 @@ type AnimalInfo = {
   readonly x: number;
   readonly y: number;
   readonly state: string;
+  readonly sex: 'female' | 'male';
+  readonly ageDays: number;
+  /** 0 = sated, 1 = starving. */
+  readonly hunger: number;
+  readonly homeX: number;
+  readonly homeY: number;
 };
 
 /** Every individual animal in the ecology, with its position and behaviour.
@@ -74,6 +89,11 @@ export function animals(): ReadonlyArray<AnimalInfo> {
     x: a.x,
     y: a.y,
     state: a.state,
+    sex: a.sex,
+    ageDays: a.ageDays,
+    hunger: a.hunger,
+    homeX: a.homeX,
+    homeY: a.homeY,
   }));
 }
 
@@ -219,6 +239,30 @@ export function fastForward(toTick: number): number {
     tickCount = next;
   }
   return tickCount;
+}
+
+/** Called after each clock pump that ran ticks (the worker bridge posts the
+ *  render stream from it). */
+let onClockAdvanced: ((ticksRun: number) => void) | null = null;
+
+/** The worker's real-time clock: runs speed × BASE_TICKS_PER_SECOND ticks per
+ *  real second through tick(), never skipping one. Paused until setSpeed. */
+export const workerClock = new PacedLoop({
+  now: () => performance.now(),
+  tick,
+  onAdvanced: (n) => onClockAdvanced?.(n),
+});
+
+/** Listen for clock pumps that advanced the sim (one listener; null clears). */
+export function setClockListener(listener: ((ticksRun: number) => void) | null): void {
+  onClockAdvanced = listener;
+}
+
+/** Speed control: 0 pauses, otherwise 1, 3, 10, 30 or 100 × the 1× tick rate.
+ *  Throws RangeError for any other value. Returns the speed now in effect. */
+export function setSpeed(speed: Speed): Speed {
+  workerClock.setSpeed(speed);
+  return workerClock.getSpeed();
 }
 
 export function state(): { tickCount: number } {

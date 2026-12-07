@@ -24,8 +24,8 @@ function project(projectId: string, site?: { x: number; y: number }): CouncilDec
 // property they check allows. Each short horizon has a comment saying why it is enough.
 const SHARED_SEED = 11;
 const SHARED_YEARS = 2;
-// Month 11 of year 0, first tick: the save point of the intake-cap test (see that test).
-const CAP_SAVE_TICK = 11 * TICKS_PER_DAY * 30;
+// Last tick of month 2, year 0: the save point of the intake-cap test (see that test).
+const CAP_SAVE_TICK = 3 * TICKS_PER_DAY * 30 - 1;
 
 /** Number of living villagers in the genealogy (must always equal the population). */
 function livingInGenealogy(s: Settlement): number {
@@ -41,13 +41,12 @@ interface SharedRun {
   syncMismatches: Array<{ day: number; population: number; living: number }>;
   daysChecked: number;
   considerationsByYear: [number, number];
-  admissionsBeforeCapSave: number;
   capSave: WorldState;
 }
 
 /**
  * Seed 11 for two years, observed every tick: yearly records, the daily
- * population/genealogy sync, migrant intake per year and the month-11 save point.
+ * population/genealogy sync, migrant intake per year and the month-2 save point.
  * Trade events are drained every tick; draining only reads the event queue.
  */
 function runShared(): SharedRun {
@@ -56,14 +55,12 @@ function runShared(): SharedRun {
     syncMismatches: [],
     daysChecked: 0,
     considerationsByYear: [0, 0],
-    admissionsBeforeCapSave: 0,
   } as unknown as SharedRun;
   for (let t = 0; t < SHARED_YEARS * TICKS_PER_YEAR; t++) {
     if (t === CAP_SAVE_TICK) run.capSave = structuredClone(s.getState());
     s.tick();
     const year = Math.floor(t / TICKS_PER_YEAR);
     for (const event of s.drainTradeEvents()) {
-      if (event.startsWith('economy: admitted') && t < CAP_SAVE_TICK) run.admissionsBeforeCapSave += 1;
       if (event.startsWith('economy: admitted') || event.startsWith('economy: refused')) {
         run.considerationsByYear[year] += 1;
       }
@@ -749,33 +746,31 @@ describe('trade and migration: intake survives the year boundary (edge case)', (
 });
 describe('trade and migration: save/load preserves the annual intake cap', () => {
   it('does not admit migrants after a load when the cap was already reached this year', () => {
-    // Seed 11 admits a group every other month in year 0 (months 1, 3, 5, 7),
-    // reaching the four-group annual cap, then refuses months 9 and 11. Save at
-    // the first tick of month 11, after that month's refusal has been processed,
-    // so the saved state holds migrantsThisYear == 4, lastMonth == 11 and
-    // nextMigrantMonth == 13.
-    // The save point is taken in the shared seed-11 run after CAP_SAVE_TICK ticks
-    // (first tick of month 11, year 0); admissions are counted over those ticks.
+    // The save point is the last tick of month 2 in the shared seed-11 run: month 2
+    // is processed and month 3 (a consideration month) starts on the next tick.
+    // Births fill the camp's free homes during year 0, so no seed reaches the
+    // four-group cap on its own any more; the capped save is the real save with
+    // only the cap counter raised, and the unmodified save is the control.
     const run = shared();
-    expect(run.admissionsBeforeCapSave).toBe(4);
     expect(run.capSave.tickCount).toBe(CAP_SAVE_TICK);
+    expect(run.capSave.tradeMigration.lastMonth).toBe(2);
+    expect(run.capSave.tradeMigration.nextMigrantMonth).toBe(3);
 
-    const saved = run.capSave;
+    const admittedAfterLoad = (saved: WorldState): boolean => {
+      const restored = new Settlement(SHARED_SEED);
+      restored.setState(saved);
+      restored.tick(); // month 3 begins: one migrant group is considered
+      return restored.drainTradeEvents().some((ev) => ev.startsWith('economy: admitted'));
+    };
 
-    // Restore into a fresh settlement and tick one minute (still month 11).
-    const restored = new Settlement(11);
-    restored.setState(saved);
-    restored.tick();
+    // Control: with intake left this year, the same load admits a group, so the
+    // capped case below is refused by the cap and not by housing or food.
+    expect(admittedAfterLoad(structuredClone(run.capSave))).toBe(true);
 
-    // The restored settlement must preserve the reached cap and month cooldown,
-    // so it must not admit a new migrant group right after load. Without the
-    // fix, lastMonth resets to -1 (forcing an immediate month-change
-    // reprocessing) and migrantsThisYear resets to 0 (bypassing the cap), so a
-    // group is wrongly admitted.
-    let admittedAfterLoad = false;
-    for (const ev of restored.drainTradeEvents()) {
-      if (ev.startsWith('economy: admitted')) admittedAfterLoad = true;
-    }
-    expect(admittedAfterLoad).toBe(false);
+    // With the cap reached, a load must keep it. If setState dropped
+    // migrantsThisYear (back to 0), the group would be wrongly admitted.
+    const capped = structuredClone(run.capSave);
+    capped.tradeMigration = { ...capped.tradeMigration, migrantsThisYear: 4 };
+    expect(admittedAfterLoad(capped)).toBe(false);
   }, SHARED_TIMEOUT);
 });

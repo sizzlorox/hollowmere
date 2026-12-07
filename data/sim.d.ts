@@ -51,6 +51,8 @@ export interface SimEcology {
     seedChancePerMatureTreePerDay: number;
     seedMaxDistance: number;
     competeDeathChance: number;
+    /** A tree may die of crowding when more than this many trees (itself included) stand within seedMaxDistance. */
+    crowdingNeighbours: number;
     oldAgeDeathChance: number;
     winterDeathChance: number;
   };
@@ -301,6 +303,7 @@ declare const simData: {
       seedChancePerMatureTreePerDay: number;
       seedMaxDistance: number;
       competeDeathChance: number;
+      crowdingNeighbours: number;
       oldAgeDeathChance: number;
       winterDeathChance: number;
     };

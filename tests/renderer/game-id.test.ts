@@ -3,6 +3,7 @@ import {
   gameIdOf,
   resolveGameId,
   entitySubject,
+  entityGameId,
   PlaceholderTally,
   type ArtSubject,
 } from '../../src/renderer/game-id.js';
@@ -107,6 +108,25 @@ describe('entitySubject', () => {
     expect(gameIdOf(entitySubject(b, ''))).toBe('building/tent/active/Summer');
     const a: PlaceEntity = { ...base, kind: 'animal', species: 'deer', action: 'wander' };
     expect(gameIdOf(entitySubject(a, 'wander'))).toBe('animal/deer/wander');
+  });
+
+  it('a field tile asks for crop/<crop>/<stage>; a fallow field for crop/fallow', () => {
+    const f: PlaceEntity = { ...base, kind: 'field', crop: 'grain', stage: 'growing', action: '' };
+    expect(gameIdOf(entitySubject(f, ''))).toBe('crop/grain/growing');
+    expect(gameIdOf(entitySubject({ ...f, crop: undefined, stage: 'fallow' }, ''))).toBe('crop/fallow');
+  });
+
+  it('a fallow field never borrows a growing crop, and a missing crop stage takes the nearest', () => {
+    const keys = has('crop/grain/ripe', 'crop/grain/sown');
+    const fallow: PlaceEntity = { ...base, kind: 'field', stage: 'fallow', action: '' };
+    expect(resolveGameId(keys, entitySubject(fallow, ''))).toBeNull();
+    const growing: PlaceEntity = { ...fallow, crop: 'grain', stage: 'growing' };
+    expect(resolveGameId(keys, entitySubject(growing, ''))).toBe('crop/grain/ripe');
+  });
+
+  it('entityGameId is the exact key of an entity (villagers default to idle)', () => {
+    expect(entityGameId(base)).toBe('animation/villager_base/idle');
+    expect(entityGameId({ ...base, kind: 'field', crop: 'grain', stage: 'ripe', action: '' })).toBe('crop/grain/ripe');
   });
 });
 

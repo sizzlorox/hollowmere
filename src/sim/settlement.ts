@@ -98,6 +98,9 @@ export interface WorldState {
    *  wind, cold snaps). Must be restored on load or a saved town's weather
    *  diverges from a continuous run. */
   weatherRng: [number, number, number, number];
+  /** Lifecycle stream (marriage, newborn sex, infant death). Optional so saves
+   *  made before it existed still load; those keep the freshly seeded stream. */
+  lifecycleRng?: [number, number, number, number];
   /** Last game day an infant-death roll was made (once per day, not per tick). */
   lastInfantDeathDay: number;
   /** Construction weather cached for the current day (drawn from weatherRng once
@@ -171,6 +174,12 @@ const defaultSkills: SkillSet = {
 /** How often each villager thinks (game minutes). Staggered by entity id so
  *  all agents do not think on the same tick. */
 const MIND_THINK_INTERVAL = 60;
+/** Disaster grid tile that sits on the camp tile (the well at the town
+ *  centre). Maps the abstract fire grid onto world tiles. */
+const DISASTER_GRID_CENTRE = 6;
+/** Building states in which a building stands finished and in use. Not
+ *  'damaged': fire can mark a site that was never built 'damaged'. */
+const STANDING_STATES: ReadonlySet<string> = new Set(['active']);
 /** A need above this value is considered satisfied and is not a motive. */
 const NEED_SATISFIED = 0.6;
 /** Cheapest-first GOAP actions available to every villager. Fallback actions
@@ -713,6 +722,8 @@ export class Settlement {
   private readonly systems: SimSystem[] = [];
   /** ECS world holding the settlers as Villager entities with Needs components. */
   private world!: World;
+  /** "population:houses" at the last home rebalance; null forces one (fresh or restored world). */
+  private homesKey: string | null = null;
   /** Steps every villager's needs each tick and reports needs-driven deaths. */
   private readonly needsSystem: NeedsSystem;
   /** The lifecycle system: aging, courtship, conception, birth, death, burial, grief. */
@@ -835,7 +846,9 @@ export class Settlement {
     const dWidth = 12;
     const dHeight = 12;
     this.disasters = new Disasters(seed, dWidth, dHeight);
-    const wellIndex = 6 * dWidth + 6; // (6, 6)
+    // The well at the grid centre stands on the camp tile: disaster grid
+    // (gx, gy) is world tile camp + (gx, gy) - DISASTER_GRID_CENTRE.
+    const wellIndex = DISASTER_GRID_CENTRE * dWidth + DISASTER_GRID_CENTRE; // (6, 6)
     for (let y = 0; y < dHeight; y++) {
       for (let x = 0; x < dWidth; x++) {
         const index = y * dWidth + x;
@@ -895,12 +908,18 @@ export class Settlement {
         this.rebuildLifecycleMap(this.world);
       },
       onTick: (_ctx: SimContext): void => {
+        // A mother conceives and gives birth only with a free slot in her own home,
+        // so homes must be spread evenly over the living whenever anyone was born or
+        // died (by any cause) or a house was added. Only the lifecycle reads homes.
+        const homesKey = `${_ctx.state.population}:${_ctx.state.houses}`;
+        if (homesKey !== this.homesKey) this.rebalanceHomes();
         const { births, deaths } = this.lifecycle.tick(this.world, _ctx.tick, {
           totalHouses: _ctx.state.houses,
           houseCapacity: _ctx.tuning.houseCapacity,
           population: _ctx.state.population,
         });
         this.reconcileLifecycle(_ctx, births, deaths);
+        if (births.length > 0 || deaths.length > 0) this.rebalanceHomes();
       },
     });
 
@@ -1271,6 +1290,7 @@ export class Settlement {
       records: [...this.state.records],
       rng: this.rng.getState(),
       weatherRng: this.weatherRng.getState(),
+      lifecycleRng: this.lifecycle.getRngState(),
       lastInfantDeathDay: this.lifecycle.lastInfantDeathDay,
       constructionWeather: {
         day: this.constructionWeatherDay,
@@ -1644,6 +1664,11 @@ export class Settlement {
     const weatherRngState = Xoshiro128StarStar.validateState(
       readStateField(state, 'weatherRng') as [number, number, number, number],
     );
+    const lifecycleRngRaw = readStateField(state, 'lifecycleRng');
+    const lifecycleRngState =
+      lifecycleRngRaw === undefined
+        ? null
+        : Xoshiro128StarStar.validateState(lifecycleRngRaw as [number, number, number, number]);
 
     // Restore the disasters state before the economy so a rejected disasters
     // restore (e.g. an out-of-bounds burning index) leaves the economy — and
@@ -1704,6 +1729,7 @@ export class Settlement {
 
     this.rng.setState(rngState);
     this.weatherRng.setState(weatherRngState);
+    if (lifecycleRngState !== null) this.lifecycle.setRngState(lifecycleRngState);
     this.clock.ticks = ticks;
     // The day block (ageing + daily food consumption) ran at the first tick of
     // the current day, so at end of tick T that day is already processed.
@@ -1790,6 +1816,15 @@ export class Settlement {
     return this.state.houses * tuning.houseCapacity;
   }
   /** Road tiles ("x,y") laid by the council, for the worker to build site context. */
+  /** Living villagers per home slot (index == home id); unhoused villagers are not counted. */
+  getHomeOccupancy(): number[] {
+    const occupancy = new Array<number>(this.state.houses).fill(0);
+    for (const [, v] of this.world.query(Villager)) {
+      if (!v.dead && v.home !== null && v.home < occupancy.length) occupancy[v.home] += 1;
+    }
+    return occupancy;
+  }
+
   getRoadTiles(): ReadonlySet<string> {
     return this.state.roadTiles;
   }
@@ -1912,6 +1947,84 @@ export class Settlement {
     return out;
   }
 
+  /** Whether the hearth of a building of `typeId` in state `state` is burning
+   *  today: only standing (active) houses have a hearth, and it
+   *  burns on days the town's hearths burned firewood. The economy draws
+   *  firewood from the shared stock for every household at once, so all
+   *  standing houses light and go out together. Pure read. */
+  hearthBurning(typeId: string, state: string): boolean {
+    if (!STANDING_STATES.has(state)) return false;
+    if (buildingType(typeId).category !== 'housing') return false;
+    return this.economy.getFirewoodBurnedTodayKg() > 0;
+  }
+
+  /** World tile of disaster grid tile (gx, gy). */
+  private disasterToWorld(gx: number, gy: number): { x: number; y: number } {
+    return { x: this.camp.x + gx - DISASTER_GRID_CENTRE, y: this.camp.y + gy - DISASTER_GRID_CENTRE };
+  }
+
+  /** Today's wind in world tiles per unit (the vector fire spreads along).
+   *  Pure read. */
+  getWind(): { dx: number; dy: number } {
+    return this.disasters.wind;
+  }
+
+  /** Every burning tile of the disaster system, as world tiles. Pure read. */
+  getBurningTiles(): Array<{ x: number; y: number }> {
+    return this.disasters.burningTiles().map((t) => this.disasterToWorld(t.x, t.y));
+  }
+
+  /**
+   * Every economy field, in creation order, with the world tiles it covers:
+   * field i lies on the i-th 'field' building (in entity order). A field with
+   * no field building has no tiles. `crop` null means fallow. Pure read.
+   */
+  getFields(): Array<{ crop: string | null; growth: number; fertility: number; tiles: Array<{ x: number; y: number }> }> {
+    const plots = this.getBuildingSites().filter((b) => b.typeId === 'field');
+    return this.economy.getFields().map((f, i) => {
+      const plot = plots[i];
+      const tiles = plot ? plot.footprint.map((t) => ({ x: plot.x + t.dx, y: plot.y + t.dy })) : [];
+      return { crop: f.crop, growth: f.growth, fertility: f.fertility, tiles };
+    });
+  }
+
+  /**
+   * Debug fire (observer god power): ignite the town's flammable fire-grid
+   * tile under the first building that stands on one, else the tile just
+   * north-west of the well. Returns the world tile set burning, or null when
+   * nothing could ignite (already burning or burnt out).
+   */
+  debugIgnite(): { x: number; y: number } | null {
+    const w = this.disasters.gridWidth;
+    const toGrid = (x: number, y: number) => ({ gx: x - this.camp.x + DISASTER_GRID_CENTRE, gy: y - this.camp.y + DISASTER_GRID_CENTRE });
+    const candidates: Array<{ gx: number; gy: number }> = [];
+    for (const b of this.getBuildingSites()) {
+      for (const f of b.footprint) candidates.push(toGrid(b.x + f.dx, b.y + f.dy));
+    }
+    candidates.push({ gx: DISASTER_GRID_CENTRE - 1, gy: DISASTER_GRID_CENTRE - 1 });
+    for (const { gx, gy } of candidates) {
+      if (gx < 0 || gy < 0 || gx >= w || gy >= w) continue;
+      const index = gy * w + gx;
+      if (this.disasters.isBurning(index)) continue;
+      this.disasters.ignite(index, 'debug fire');
+      if (this.disasters.isBurning(index)) return this.disasterToWorld(gx, gy);
+    }
+    return null;
+  }
+
+  /** Read-only view of the ECS world for the observer inspector: the world
+   *  plus the genealogy id <-> entity id maps. Callers must not mutate it. */
+  agentView(): {
+    readonly world: World;
+    entityOf(genealogyId: number): Entity | null;
+    genealogyOf(entity: Entity): number | null;
+  } {
+    return {
+      world: this.world,
+      entityOf: (id) => this.genealogyToEntity.get(id) ?? null,
+      genealogyOf: (e) => this.entityToGenealogy.get(e) ?? null,
+    };
+  }
 
   private makeNeedsInput(
     _entity: Entity,
@@ -2022,6 +2135,7 @@ export class Settlement {
         motherGenealogyId,
         fatherGenealogyId,
         ctx.tick,
+        v.sex,
       );
       this.genealogyToEntity.set(genealogyId, entity);
       this.entityToGenealogy.set(entity, genealogyId);
@@ -2060,6 +2174,8 @@ export class Settlement {
    */
   private rebuildWorldFromGenealogy(savedNeeds?: Needs[]): void {
     this.world = new World();
+    this.homesKey = null; // the first lifecycle tick re-spreads homes, as a continuous run has
+
     const weightLimitKg = simData.villager.weightLimitKg;
     const daysPerYear = DAYS_PER_MONTH * MONTHS_PER_YEAR;
     const houseCapacity = tuning.houseCapacity;
@@ -2198,7 +2314,9 @@ export class Settlement {
       housingOccupied: population,
     };
   }
+  /** Spread the living round-robin over the houses; dead villagers lose their home. */
   private rebalanceHomes(): void {
+    this.homesKey = `${this.state.population}:${this.state.houses}`;
     const houseCapacity = tuning.houseCapacity;
     const numHouses = this.state.houses;
     const occupants = new Array(numHouses > 0 ? numHouses : 1).fill(0);

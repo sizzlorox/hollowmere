@@ -41,6 +41,41 @@ export interface RenderBuilding {
   y: number;
   stage: string;
   footprint: ReadonlyArray<{ dx: number; dy: number }>;
+  /** The hearth burns today (a standing house on a day firewood was burned):
+   *  the renderer draws chimney smoke. */
+  hearth: boolean;
+  /** Fire is on at least one footprint tile. */
+  burning: boolean;
+}
+
+/** One world tile on fire (DisasterSystem burning tiles). */
+export interface RenderFire {
+  x: number;
+  y: number;
+}
+
+/** One economy field: what grows, how far, and the world tiles it covers
+ *  (empty when the field has no field building yet). `stage` is the crop
+ *  growth stage name ('fallow' when nothing is planted). */
+export interface RenderField {
+  index: number;
+  crop: string | null;
+  growth: number;
+  stage: CropStage;
+  fallow: boolean;
+  tiles: Array<{ x: number; y: number }>;
+}
+
+/** Crop growth stages, in order; `fallow` when no crop is planted. */
+export const CROP_STAGES = ['sown', 'sprouting', 'growing', 'ripe'] as const;
+export type CropStage = (typeof CROP_STAGES)[number] | 'fallow';
+
+/** Growth stage of a crop at growth 0..1: four equal quarters, 'fallow' for
+ *  no crop. */
+export function cropStage(crop: string | null, growth: number): CropStage {
+  if (crop === null) return 'fallow';
+  const g = Number.isFinite(growth) ? Math.max(0, Math.min(1, growth)) : 0;
+  return CROP_STAGES[Math.min(CROP_STAGES.length - 1, Math.floor(g * CROP_STAGES.length))];
 }
 
 /** A tree tile. `stage` is the ecology tree stage (0..5); in a diff, a stage
@@ -108,6 +143,13 @@ export interface SimRenderState {
   buildings: RenderBuilding[];
   animals: RenderAnimal[];
   trees: RenderTrees;
+  /** Burning world tiles. */
+  fires: RenderFire[];
+  /** Every economy field, in economy order. */
+  fields: RenderField[];
+  /** Today's wind in world tiles (each component -1..1; 0,0 = calm): smoke
+   *  drifts along it. */
+  wind: { dx: number; dy: number };
 }
 
 /** No tree present at a tile (ecology treeStage sentinel). */
@@ -148,6 +190,7 @@ function emptyState(): SimRenderState {
   return {
     tickCount: 0, season: 0, year: 0, month: 0, dayOfMonth: 0, timeOfDay: 0, population: 0, food: 0,
     climate: renderClimate(null), villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
+    fires: [], fields: [], wind: { dx: 0, dy: 0 },
   };
 }
 
@@ -203,6 +246,8 @@ function build(trees: RenderTrees): SimRenderState {
       direction: directionOf(x - prevX, y - prevY, last?.direction ?? 0),
     };
   });
+  const fires = settlement.getBurningTiles();
+  const fireTiles = new Set(fires.map((f) => `${f.x},${f.y}`));
   const buildings = settlement.getBuildingSites().map((b): RenderBuilding => ({
     id: b.entity,
     typeId: b.typeId,
@@ -210,6 +255,16 @@ function build(trees: RenderTrees): SimRenderState {
     y: b.y,
     stage: b.state,
     footprint: b.footprint.map((f) => ({ dx: f.dx, dy: f.dy })),
+    hearth: settlement.hearthBurning(b.typeId, b.state),
+    burning: b.footprint.some((f) => fireTiles.has(`${b.x + f.dx},${b.y + f.dy}`)),
+  }));
+  const fields = settlement.getFields().map((f, index): RenderField => ({
+    index,
+    crop: f.crop,
+    growth: f.growth,
+    stage: cropStage(f.crop, f.growth),
+    fallow: f.crop === null,
+    tiles: f.tiles,
   }));
   const animals = (ww.ecology?.animals() ?? []).map((a): RenderAnimal => {
     const last = sent.animals.get(a.id);
@@ -236,6 +291,9 @@ function build(trees: RenderTrees): SimRenderState {
     buildings,
     animals,
     trees,
+    fires,
+    wind: settlement.getWind(),
+    fields,
   };
 }
 

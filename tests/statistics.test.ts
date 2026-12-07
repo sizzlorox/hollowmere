@@ -1,260 +1,16 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import type { SimBindings } from '../src/ui/types.js';
+import { dom, makeMini, type MiniElement } from './ui/mini-dom.js';
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
+import type { SimBindings, StatsHistory, StatsSample } from '../src/ui/types.js';
 import type { VillagerRecord } from '../src/sim/genealogy.js';
 import type { DeathCause } from '../src/sim/needs.js';
-import type { SettlementRecord } from '../src/sim/settlement.js';
-import {
-  renderStatisticsShell,
-  gatherAll,
-} from '../src/ui/statistics.js';
+import { renderStatisticsShell, gatherAll, BRIEF_CHARTS, type StatisticsPayload } from '../src/ui/statistics.js';
+import { lineChart, barChart, stackedChart, pyramidChart } from '../src/ui/charts.js';
 import { ObserverUI } from '../src/ui/observer.js';
 import { Camera } from '../src/renderer/camera.js';
-type Attrs = Record<string, string>;
+import * as worker from '../src/worker/index.js';
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../src/sim/config.js';
 
-function parseHTML(html: string): MiniElement[] {
-  const roots: MiniElement[] = [];
-  const stack: MiniElement[] = [];
-  let i = 0;
-  while (i < html.length) {
-    const open = html.indexOf('<', i);
-    if (open === -1) {
-      const text = html.slice(i);
-      if (text.trim()) {
-        const t = makeText(text);
-        if (stack.length) stack[stack.length - 1].children.push(t);
-        else roots.push(t);
-      }
-      break;
-    }
-    if (open > i) {
-      const text = html.slice(i, open);
-      if (text.trim()) {
-        const t = makeText(text);
-        if (stack.length) stack[stack.length - 1].children.push(t);
-        else roots.push(t);
-      }
-    }
-    const close = html.indexOf('>', open);
-    if (close === -1) break;
-    const tagContent = html.slice(open + 1, close);
-    const isClose = tagContent.startsWith('/');
-    if (isClose) {
-      const name = tagContent.slice(1).trim().split(/\s/)[0];
-      if (stack.length && stack[stack.length - 1].tag === name) {
-        stack.pop();
-      }
-      i = close + 1;
-      continue;
-    }
-    const parts = tagContent.trim().split(/\s+/);
-    const tag = parts[0];
-    const el = makeMini(tag);
-    if (stack.length) {
-      stack[stack.length - 1].children.push(el);
-      el.parent = stack[stack.length - 1];
-    } else {
-      roots.push(el);
-    }
-    stack.push(el);
-    i = close + 1;
-  }
-  return roots;
-}
-
-function makeText(text: string): MiniElement {
-  return {
-    tag: '#text',
-    attrs: {},
-    children: [],
-    parent: null,
-    get innerHTML() {
-      return '';
-    },
-    set innerHTML(_) {},
-    get textContent() {
-      return text;
-    },
-    set textContent(_) {},
-    setAttribute: () => undefined,
-    getAttribute: () => null,
-    appendChild: () => {
-      throw new Error('text nodes cannot have children');
-    },
-    removeChild: () => undefined,
-    querySelector: () => null,
-    get className() {
-      return '';
-    },
-    set className(_) {},
-    get id() {
-      return '';
-    },
-    set id(_) {},
-    get parentElement() {
-      return null;
-    },
-  } as unknown as MiniElement;
-}
-
-type MiniElement = {
-  tag: string;
-  attrs: Attrs;
-  children: MiniElement[];
-  parent: MiniElement | null;
-  innerHTML: string;
-  textContent: string;
-  setAttribute: (name: string, value: string) => void;
-  getAttribute: (name: string) => string | null;
-  appendChild: (child: MiniElement) => MiniElement;
-  removeChild: (child: MiniElement) => void;
-  querySelector: (selector: string) => MiniElement | null;
-  get className(): string;
-  set className(value: string);
-  get id(): string;
-  set id(value: string);
-  get parentElement(): MiniElement | null;
-};
-
-function makeMini(tag: string, attrs: Attrs = {}): MiniElement {
-  let inner = '';
-  const children: MiniElement[] = [];
-  const el: MiniElement = {
-    tag,
-    attrs,
-    children,
-    parent: null,
-    get innerHTML() {
-      return inner;
-    },
-    set innerHTML(value: string) {
-      inner = value;
-      children.length = 0;
-      for (const child of parseHTML(value)) {
-        children.push(child);
-        child.parent = el;
-      }
-    },
-    get textContent() {
-      let out = '';
-      for (const c of children) {
-        out += c.textContent;
-      }
-      return out;
-    },
-    set textContent(_) {},
-    setAttribute: (name, value) => {
-      attrs[name] = value;
-    },
-    getAttribute: (name) => attrs[name] ?? null,
-    appendChild: (child: MiniElement): MiniElement => {
-      children.push(child);
-      child.parent = el;
-      return child;
-    },
-    removeChild: (child: MiniElement) => {
-      const i = children.indexOf(child);
-      if (i >= 0) {
-        children.splice(i, 1);
-        child.parent = null;
-      }
-    },
-    querySelector: (selector: string): MiniElement | null => {
-      if (el.id && selector === '#' + el.id) return el;
-      for (const c of children) {
-        const found = c.querySelector(selector);
-        if (found) return found;
-      }
-      return null;
-    },
-    get className() {
-      return attrs['class'] ?? '';
-    },
-    set className(value: string) {
-      attrs['class'] = value;
-    },
-    get id() {
-      return attrs['id'] ?? '';
-    },
-    set id(value: string) {
-      attrs['id'] = value;
-    },
-    get parentElement() {
-      return this.parent;
-    },
-  };
-  return el;
-}
-
-const elements = new Map<string, MiniElement>();
-const app = makeMini('div');
-app.id = 'app';
-for (const id of [
-  'inspector',
-  'chronicle',
-  'overlays',
-  'controls',
-  'statistics',
-]) {
-  const el = makeMini('div');
-  el.id = id;
-  el.className = 'shell ' + id;
-  elements.set(id, el);
-}
-const dom = {
-  createElement: (tag: string) => makeMini(tag),
-  getElementById: (id: string): MiniElement | null => {
-    const found = elements.get(id);
-    if (found) return found;
-    const roots: MiniElement[] = [
-      dom.body as unknown as MiniElement,
-      dom.documentElement as unknown as MiniElement,
-      ...elements.values(),
-    ];
-    const stack: MiniElement[] = [...roots];
-    const seen = new Set<MiniElement>();
-    while (stack.length) {
-      const node = stack.pop()!;
-      if (seen.has(node)) continue;
-      seen.add(node);
-      if (node.id === id) return node;
-      stack.unshift(...node.children);
-    }
-    return null;
-  },
-  body: makeMini('body'),
-  documentElement: makeMini('html'),
-} as unknown as Document;
-
-Object.defineProperty(globalThis, 'document', {
-  value: dom,
-  writable: true,
-  configurable: true,
-});
-
-// ---- fake SimBindings -----------------------------------------------------
-
-function makeVillager(overrides: Partial<{
-  id: number;
-  name: string;
-  sex: 'male' | 'female';
-  ageDays: number;
-  dead: boolean;
-}> = {}): VillagerRecord {
-  return {
-    id: overrides.id ?? 1,
-    name: overrides.name ?? 'Alda',
-    sex: overrides.sex ?? 'female',
-    ageDays: overrides.ageDays ?? 360 * 20,
-    mother: null,
-    father: null,
-    spouse: null,
-    children: [],
-    dead: overrides.dead ?? false,
-    causeOfDeath: null,
-    ageAtDeath: null,
-    bornTick: 0,
-  };
-}
+// ---- helpers ---------------------------------------------------------------
 
 function noDeaths(): Record<DeathCause, number> {
   return {
@@ -264,241 +20,270 @@ function noDeaths(): Record<DeathCause, number> {
   };
 }
 
-function bindings(overrides: {
-  yearlyRecords?: SettlementRecord[];
-  villagers?: VillagerRecord[];
-  deathsByCause?: Record<DeathCause, number>;
-  temperature?: number;
-  season?: number;
-  dayOfYear?: number;
-  animalPop?: number[];
-  fishStock?: number[];
-} = {}): SimBindings {
+function villager(id: number, sex: 'male' | 'female', ageYears: number, dead = false): VillagerRecord {
   return {
-    init: () => ({ ticksPerYear: 518_400 }),
-    tick: () => 0,
-    getState: () => ({ tickCount: 0, food: 100, genealogy: [] }),
-    world: () => {
-      throw new Error('world: not used by statistics tests');
-    },
-    villagers: () => (overrides.villagers ?? []),
-    villager: () => undefined,
-    villagerPosition: () => null,
-    tile: () => undefined,
-    ecologyState: () => ({
-      dayOfYear: 0,
-      year: 0,
-      treeStage: [],
-      animalPop: overrides.animalPop ?? [10, 5, 3, 2],
-      fishStock: overrides.fishStock ?? [0.5, 0.8],
-      waterTileIndices: [0, 1],
-      rng: [1, 2, 3, 4],
-      records: [],
-    }),
-    climateSnapshot: () => ({
-      dayOfYear: overrides.dayOfYear ?? 100,
-      month: 2,
-      dayOfMonth: 10,
-      season: overrides.season ?? 1,
-      year: 1,
-      temperature: overrides.temperature ?? 12,
-      dayLengthFraction: 0.6,
-      daylightTicks: 864,
-      precipitation: 0,
-      snowCover: 0,
-      growingDegreeDays: 500,
-      frostDates: { lastFrost: null, firstFrost: null },
-    }),
+    id, name: `V${id}`, sex, ageDays: ageYears * 360,
+    mother: null, father: null, spouse: null, children: [],
+    dead, causeOfDeath: null, ageAtDeath: null, bornTick: 0,
+  };
+}
+
+function sample(monthIndex: number, over: Partial<StatsSample> = {}): StatsSample {
+  return {
+    tick: monthIndex * 43_200,
+    monthIndex,
+    population: 8 + monthIndex,
+    // milk is never in stock: it must not get a line.
+    foodByType: { store: 1000 - monthIndex * 50, grain: 60 + monthIndex, milk: 0 },
+    avgHealth: 0.9,
+    avgMood: 0.5 + monthIndex * 0.1,
+    temperature: 5 + monthIndex * 3,
+    ...over,
+  };
+}
+
+function history(over: Partial<StatsHistory> = {}): StatsHistory {
+  return {
+    samples: [sample(0), sample(1), sample(2)],
+    stocks: { food: 900, log: 3000 },
+    forecasts: [
+      { resourceId: 'food', monthsUntilDepletion: 4, projectedStockKg: -200, shortfallKg: 200, netPerMonth: -300, risk: 'high', reasons: [] },
+      { resourceId: 'log', monthsUntilDepletion: null, projectedStockKg: 3000, shortfallKg: 0, netPerMonth: 0, risk: 'none', reasons: [] },
+    ],
+    deathsByYear: [
+      { year: 0, deaths: { ...noDeaths(), oldAge: 2, cold: 1 } },
+      { year: 1, deaths: { ...noDeaths(), disease: 3 } },
+    ],
+    ...over,
+  };
+}
+
+/** Bindings with only what the statistics panel reads. */
+function fakeSim(h: StatsHistory | null, villagers: VillagerRecord[] = []): SimBindings {
+  return {
+    getState: () => ({ tickCount: 0, food: 900, genealogy: [] }),
+    villagers: () => villagers,
+    yearlyRecords: () => [],
+    getDeathsByCause: () => noDeaths(),
+    climateSnapshot: () => ({ temperature: 12, season: 1, dayOfYear: 100 }),
+    ecologyState: () => ({ animalPop: [10, 5, 3, 2], fishStock: [0.5, 0.5] }),
+    statsHistory: () => h,
+    // Read by the other panels when the whole ObserverUI mounts.
     chronicle: () => [],
     disasterEvents: () => [],
-    yearlyRecords: () => (overrides.yearlyRecords ?? []),
-    getDeathsByCause: () =>
-      overrides.deathsByCause ?? {
-        starvation: 0,
-        cold: 0,
-        thirst: 0,
-        health: 0,
-        oldAge: 0,
-        infant: 0,
-        fire: 0,
-        disease: 0,
-        famine: 0,
-        storm: 0,
-        flood: 0,
-        wolf: 0,
-        blight: 0,
-        livestock: 0,
-        accident: 0,
-        other: 0,
-      },
-    triggerDisaster: () => ({
-      type: 'fire',
-      tick: 0,
-      description: '',
-      foodLost: 0,
-      populationLost: 0,
-    }),
-    save: async () => new Uint8Array(0),
-    load: async () => {},
+    villager: () => undefined,
+    villagerPosition: () => null,
+    animals: () => [],
+    buildings: () => [],
+    tile: () => undefined,
   } as unknown as SimBindings;
 }
 
-describe('Statistics panel: chart data gathering', () => {
-  it('returns population line chart from yearlyRecords', () => {
-    const sim = bindings({
-      yearlyRecords: [
-        { year: 0, population: 8, births: 2, deaths: 0, food: 500, deathsByCause: noDeaths() },
-        { year: 1, population: 10, births: 3, deaths: 1, food: 600, deathsByCause: noDeaths() },
-      ],
-    });
-    const payloads = gatherAll(sim);
-    const pop = payloads.find((p) => p.id === 'population');
-    expect(pop).toBeDefined();
-    expect(pop!.kind).toBe('line');
-    expect(pop!.points).toEqual([
-      { x: 'Y0', y: 8 },
-      { x: 'Y1', y: 10 },
-    ]);
-    expect(pop!.value).toBe(10);
-  });
+/** Number of data points a chart draws, whatever its kind. */
+function dataPoints(p: StatisticsPayload): number {
+  switch (p.kind) {
+    case 'line':
+      return (p.series ?? []).reduce((n, s) => n + s.points.length, 0);
+    case 'bar':
+      return (p.bars ?? []).length;
+    case 'pyramid':
+      return (p.rows ?? []).length;
+    case 'stacked':
+      return (p.stacks ?? []).length;
+    default:
+      return p.value === undefined ? 0 : 1;
+  }
+}
 
-  it('returns age pyramid bar chart from villagers', () => {
-    const sim = bindings({
-      villagers: [
-        makeVillager({ id: 1, ageDays: 360 * 2, dead: false }),
-        makeVillager({ id: 2, ageDays: 360 * 12, dead: false }),
-        makeVillager({ id: 3, ageDays: 360 * 45, dead: false }),
-      ],
-    });
-    const payloads = gatherAll(sim);
-    const pyramid = payloads.find((p) => p.id === 'age-pyramid');
-    expect(pyramid).toBeDefined();
-    expect(pyramid!.kind).toBe('bar');
-    expect(pyramid!.bars).toBeDefined();
-    const total = (pyramid!.bars ?? []).reduce(
-      (s, b) => s + b.value,
-      0,
-    );
-    expect(total).toBe(3);
-  });
+const byId = (ps: StatisticsPayload[], id: string): StatisticsPayload => {
+  const p = ps.find((x) => x.id === id);
+  if (!p) throw new Error(`no chart ${id}; have ${ps.map((x) => x.id).join(', ')}`);
+  return p;
+};
 
-  it('returns deaths by cause bar chart with one bar per DeathCause', () => {
-    const causes: Record<DeathCause, number> = {
-      starvation: 2,
-      cold: 1,
-      thirst: 0,
-      health: 3,
-      oldAge: 0,
-      infant: 0,
-      fire: 1,
-      disease: 0,
-      famine: 0,
-      storm: 0,
-      flood: 0,
-      wolf: 0,
-      blight: 0,
-      livestock: 0,
-      accident: 0,
-      other: 0,
-    };
-    const sim = bindings({ deathsByCause: causes });
-    const payloads = gatherAll(sim);
-    const chart = payloads.find((p) => p.id === 'deaths-by-cause');
-    expect(chart).toBeDefined();
-    expect(chart!.kind).toBe('bar');
-    expect(chart!.value).toBe(7); // 2 + 1 + 3 + 1
-    const bars = chart!.bars as { label: string; value: number }[];
-    // Every DeathCause gets a bar: 16 bars, one per cause.
-    expect(bars.length).toBe(16);
-    expect(bars.map((b) => b.label).sort()).toEqual([
-      'Accident', 'Blight', 'Cold', 'Disease', 'Famine', 'Flood', 'Health',
-      'Infant', 'Livestock', 'Old age', 'Other', 'Starvation', 'Storm',
-      'Thirst', 'Wolf', 'Fire',
-    ].sort());
-    expect(bars.find((b) => b.label === 'Starvation')!.value).toBe(2);
-    expect(bars.find((b) => b.label === 'Cold')!.value).toBe(1);
-    expect(bars.find((b) => b.label === 'Health')!.value).toBe(3);
-    expect(bars.find((b) => b.label === 'Fire')!.value).toBe(1);
-    // Zero-valued causes still render a bar.
-    expect(bars.find((b) => b.label === 'Thirst')!.value).toBe(0);
-    expect(bars.find((b) => b.label === 'Other')!.value).toBe(0);
-  });
+// ---- the real worker --------------------------------------------------------
 
-  it('returns temperature stat from climate snapshot', () => {
-    const sim = bindings({ temperature: 12, season: 1, dayOfYear: 100 });
-    const payloads = gatherAll(sim);
-    const temp = payloads.find((p) => p.id === 'temperature');
-    expect(temp).toBeDefined();
-    expect(temp!.kind).toBe('stat');
-    expect(temp!.value).toContain('12.0');
-    expect(temp!.subtitle).toContain('season 1');
-  });
+describe('statistics from a live worker run', () => {
+  let charts: StatisticsPayload[];
+  let h: StatsHistory;
 
-  it('returns ecology bar chart from ecology state', () => {
-    const sim = bindings({ animalPop: [10, 5, 3, 2], fishStock: [0.5, 0.5] });
-    const payloads = gatherAll(sim);
-    const eco = payloads.find((p) => p.id === 'ecology');
-    expect(eco).toBeDefined();
-    expect(eco!.kind).toBe('bar');
-    expect(eco!.bars).toHaveLength(4);
-    expect(eco!.value).toBe(50); // avg fish 0.5 * 100
-  });
-
-  it('returns no data when yearlyRecords is empty', () => {
-    const sim = bindings({ yearlyRecords: [] });
-    const payloads = gatherAll(sim);
-    const pop = payloads.find((p) => p.id === 'population');
-    expect(pop).toBeUndefined();
-    const food = payloads.find((p) => p.id === 'food-stock');
-    expect(food).toBeUndefined();
-  });
-
-  it('skips providers that throw (sim not ready)', () => {
+  beforeAll(() => {
+    worker.init(42);
+    for (let i = 0; i < TICKS_PER_DAY * 3; i++) worker.tick();
+    h = worker.statsHistory();
     const sim = {
-      ...bindings(),
-      yearlyRecords: () => {
-        throw new Error('not ready');
-      },
+      getState: () => worker.getState(),
+      villagers: () => worker.villagers(),
+      yearlyRecords: () => worker.yearlyRecords(),
+      getDeathsByCause: () => worker.getDeathsByCause(),
+      climateSnapshot: () => worker.climateSnapshot(),
+      ecologyState: () => worker.ecologyState(),
+      statsHistory: () => worker.statsHistory(),
     } as unknown as SimBindings;
-    const payloads = gatherAll(sim);
-    const ids = payloads.map((p) => p.id);
-    expect(ids).toContain('temperature');
-    expect(ids).toContain('ecology');
-    expect(ids).not.toContain('population');
+    charts = gatherAll(sim);
+  }, 60_000);
+
+  it('the worker records a monthly sample and a live one', () => {
+    expect(h.samples.length).toBe(2);
+    expect(h.samples[0].monthIndex).toBe(0);
+    expect(h.samples[1].tick).toBe(worker.state().tickCount);
+    expect(h.samples[1].population).toBeGreaterThan(0);
+    expect(h.samples[1].foodByType.store).toBeGreaterThan(0);
+    expect(h.samples[1].avgHealth).toBeGreaterThan(0);
+    expect(h.forecasts.map((f) => f.resourceId)).toContain('food');
+    expect(h.stocks.food).toBeCloseTo(worker.getState().food, 5);
+    // The year in progress is last, numbered like the clock (from 0).
+    expect(h.deathsByYear[h.deathsByYear.length - 1].year).toBe(Math.floor(worker.state().tickCount / TICKS_PER_YEAR));
+  });
+
+  it.each(BRIEF_CHARTS)('%s gets a non-empty series', (id) => {
+    const p = byId(charts, id);
+    expect(dataPoints(p)).toBeGreaterThan(0);
+  });
+
+  it('every chart renders as an SVG in the panel', () => {
+    const sim = fakeSim(h, worker.villagers() as VillagerRecord[]);
+    const html = renderStatisticsShell(sim);
+    for (const id of BRIEF_CHARTS) {
+      const start = html.indexOf(`id="observer-chart-${id}"`);
+      expect(start, id).toBeGreaterThan(-1);
+      const next = html.indexOf('observer-chart-panel', start + 30);
+      expect(html.slice(start, next === -1 ? undefined : next), id).toContain('<svg');
+    }
   });
 });
 
-describe('Statistics panel: shell rendering', () => {
-  it('renders a statistics panel with all chart panels', () => {
-    const sim = bindings({
-      yearlyRecords: [
-        { year: 0, population: 8, births: 2, deaths: 0, food: 500, deathsByCause: noDeaths() },
-      ],
-    });
-    const html = renderStatisticsShell(sim);
-    expect(html).toContain('Statistics');
-    expect(html).toContain('observer-statistics');
-    expect(html).toContain('Population');
-    expect(html).toContain('Age pyramid');
-    expect(html).toContain('Food stock');
-    expect(html).toContain('Deaths by cause');
-    expect(html).toContain('Temperature');
-    expect(html).toContain('Ecology');
+// ---- chart contents ----------------------------------------------------------
+
+describe('statistics charts carry the history', () => {
+  const villagers = [
+    villager(1, 'male', 30), villager(2, 'female', 31), villager(3, 'female', 4),
+    villager(4, 'male', 72), villager(5, 'female', 50, true),
+  ];
+  const charts = gatherAll(fakeSim(history(), villagers));
+
+  it('population is a line over the monthly samples', () => {
+    const p = byId(charts, 'population');
+    expect(p.series![0].points.map((pt) => pt.y)).toEqual([8, 9, 10]);
+    expect(p.value).toBe(10);
   });
-  it('shows no data when no charts have data', () => {
-    const sim = bindings({
-      yearlyRecords: [],
-      villagers: [],
-      animalPop: [],
-      fishStock: [],
-    });
-    const html = renderStatisticsShell(sim);
-    // Ecology always has data; the other charts are empty.
-    expect(html).toContain('Ecology');
-    expect(html).not.toContain('Population');
-    expect(html).not.toContain('Food stock');
+
+  it('the age pyramid splits living villagers by sex and decade', () => {
+    const p = byId(charts, 'age-pyramid');
+    const row = (label: string) => p.rows!.find((r) => r.label === label)!;
+    expect(row('0-9')).toEqual({ label: '0-9', left: 0, right: 1 });
+    expect(row('30-39')).toEqual({ label: '30-39', left: 1, right: 1 });
+    expect(row('70+')).toEqual({ label: '70+', left: 1, right: 0 });
+    // The dead are not in the pyramid.
+    expect(p.rows!.reduce((n, r) => n + r.left + r.right, 0)).toBe(4);
   });
+
+  it('food by type has one series per food type', () => {
+    const p = byId(charts, 'food-by-type');
+    const names = p.series!.map((s) => s.name);
+    expect(names).toEqual(['store', 'grain']);
+    expect(p.series![0].points.map((pt) => pt.y)).toEqual([1000, 950, 900]);
   });
+
+  it('stock and forecasts show each resource with its projected stock', () => {
+    const p = byId(charts, 'stock-forecast');
+    const food = p.bars!.find((b) => b.label === 'food')!;
+    expect(food.marker).toBe(-200);
+    expect(food.value).toBe(900);
+    expect(p.bars!.find((b) => b.label === 'log')).toMatchObject({ value: 3000, marker: 3000 });
+    expect(p.subtitle).toMatch(/food.*high/);
+  });
+
+  it('health and mood are averages in percent', () => {
+    expect(byId(charts, 'health').series![0].points.map((pt) => pt.y)).toEqual([90, 90, 90]);
+    expect(byId(charts, 'mood').series![0].points.map((pt) => Math.round(pt.y))).toEqual([50, 60, 70]);
+  });
+
+  it('temperature is a line over time with the current reading', () => {
+    const p = byId(charts, 'temperature');
+    expect(p.series![0].points.map((pt) => pt.y)).toEqual([5, 8, 11]);
+    expect(String(p.value)).toContain('12.0');
+  });
+
+  it('deaths by cause stack per year', () => {
+    const p = byId(charts, 'deaths-by-cause');
+    expect(p.stacks!.map((s) => s.label)).toEqual(['Y0', 'Y1']);
+    const y0 = p.stacks![0].segments.filter((g) => g.value > 0);
+    expect(y0).toEqual([{ name: 'Cold', value: 1 }, { name: 'Old age', value: 2 }]);
+    expect(p.value).toBe(6);
+  });
+
+  it('skips the history charts until the worker has answered', () => {
+    const ids = gatherAll(fakeSim(null)).map((p) => p.id);
+    expect(ids).not.toContain('population');
+    expect(ids).not.toContain('food-by-type');
+    expect(ids).toContain('temperature');
+  });
+
+  it('a throwing binding hides that chart only', () => {
+    const sim = { ...fakeSim(history()), villagers: () => { throw new Error('not ready'); } } as unknown as SimBindings;
+    const ids = gatherAll(sim).map((p) => p.id);
+    expect(ids).not.toContain('age-pyramid');
+    expect(ids).toContain('population');
+  });
+});
+
+// ---- chart drawing -------------------------------------------------------------
+
+/** y coordinates of an SVG path's points. */
+function pathYs(svg: string): number[] {
+  const d = /<path d="([^"]+)"/.exec(svg)![1];
+  return [...d.matchAll(/[ML][\d.]+,([\d.]+)/g)].map((m) => Number(m[1]));
+}
+
+describe('chart drawing', () => {
+  it('a line chart puts higher values higher, one vertex per point', () => {
+    const svg = lineChart([{ name: 'a', points: [{ x: 0, y: 1 }, { x: 1, y: 5 }, { x: 2, y: 3 }] }]);
+    const ys = pathYs(svg);
+    expect(ys).toHaveLength(3);
+    expect(ys[1]).toBeLessThan(ys[2]);
+    expect(ys[2]).toBeLessThan(ys[0]);
+  });
+
+  it('a multi-series line chart draws a path and legend entry per series', () => {
+    const svg = lineChart([
+      { name: 'store', points: [{ x: 0, y: 1 }] },
+      { name: 'grain', points: [{ x: 0, y: 2 }] },
+    ]);
+    expect(svg.match(/<path /g)).toHaveLength(2);
+    expect(svg).toContain('store');
+    expect(svg).toContain('grain');
+  });
+
+  it('bar widths are proportional to value', () => {
+    const svg = barChart([{ label: 'a', value: 10 }, { label: 'b', value: 5 }]);
+    const widths = [...svg.matchAll(/<rect [^>]*width="([\d.]+)"/g)].map((m) => Number(m[1]));
+    expect(widths[0]).toBeCloseTo(widths[1] * 2, 1);
+  });
+
+  it('stacked columns are as tall as their totals', () => {
+    const svg = stackedChart([
+      { label: 'Y0', segments: [{ name: 'a', value: 2 }, { name: 'b', value: 2 }] },
+      { label: 'Y1', segments: [{ name: 'a', value: 2 }] },
+    ]);
+    const heights = [...svg.matchAll(/<rect [^>]*height="([\d.]+)"/g)].map((m) => Number(m[1]));
+    expect(heights).toHaveLength(3);
+    expect(heights[0] + heights[1]).toBeCloseTo(heights[2] * 2, 1);
+  });
+
+  it('the pyramid draws both sides of every row', () => {
+    const svg = pyramidChart([{ label: '0-9', left: 2, right: 1 }]);
+    const widths = [...svg.matchAll(/<rect [^>]*width="([\d.]+)"/g)].map((m) => Number(m[1]));
+    expect(widths).toHaveLength(2);
+    expect(widths[0]).toBeCloseTo(widths[1] * 2, 1);
+  });
+
+  it('labels are escaped', () => {
+    expect(barChart([{ label: '<b>', value: 1 }])).not.toContain('<b>');
+  });
+});
+
+// ---- mounting --------------------------------------------------------------------
 
 describe('Statistics panel: ObserverUI mounting', () => {
   let ui: ObserverUI;
@@ -506,27 +291,33 @@ describe('Statistics panel: ObserverUI mounting', () => {
 
   beforeEach(() => {
     host = (dom.body as unknown as MiniElement).appendChild(makeMini('div'));
-    ui = new ObserverUI(bindings(), new Camera(800, 600));
+    ui = new ObserverUI(fakeSim(history(), [villager(1, 'male', 20)]), new Camera(800, 600));
   });
 
   afterEach(() => {
     ui.unmount();
   });
 
-  it('mounts and renders the statistics region', () => {
+  it('mounts the charts into the statistics region and re-renders on demand', () => {
     ui.mount(host as unknown as HTMLElement);
-    const container = dom.getElementById('statistics');
-    expect(container).not.toBeNull();
-    expect(container!.innerHTML).toContain('observer-panel');
-    expect(container!.innerHTML).toContain('observer-statistics');
-    expect(container!.innerHTML).toContain('Statistics');
+    const container = dom.getElementById('statistics')!;
+    expect(container.innerHTML).toContain('observer-statistics');
+    expect(container.innerHTML).toContain('<svg');
+    container.innerHTML = '';
+    ui.renderStatistics();
+    expect(container.innerHTML).toContain('Population');
+  });
+
+  it('toggling an overlay in code shows it pressed in the overlays panel', () => {
+    ui.mount(host as unknown as HTMLElement);
+    const panel = dom.getElementById('overlays')!;
+    expect(panel.innerHTML).toContain('data-overlay="fertility" aria-pressed="false"');
+    ui.toggleOverlay('fertility');
+    expect(panel.innerHTML).toContain('data-overlay="fertility" aria-pressed="true"');
   });
 
   it('unmount clears the statistics region', () => {
     ui.mount(host as unknown as HTMLElement);
-    expect(dom.getElementById('statistics')!.innerHTML).toContain(
-      'observer-panel',
-    );
     ui.unmount();
     expect(dom.getElementById('statistics')!.innerHTML).toBe('');
   });

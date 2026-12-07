@@ -7,10 +7,9 @@
  * TypeScript with no DOM, so it runs under Node in vitest and in the browser.
  *
  * This module is a registry. The inspector detail builders and the
- * statistics/chart providers are registered here at module scope, so the two
- * upcoming pieces - a statistics/charts panel and click-to-inspect for
- * animals, buildings and trees - can be added by registering into these
- * registries without editing this file.
+ * statistics/chart providers are registered here at module scope (the
+ * built-in inspector handlers live in inspector.ts), so new pieces are added
+ * by registering into these registries without editing this file.
  */
 
 import type { ChronicleEntry } from '../sim/council.js';
@@ -23,8 +22,19 @@ import type { DeathCause } from '../sim/needs.js';
 
 /** Sim types consumers of SimBindings need alongside it. */
 export type { ClimateSnapshot, EcologyState, World };
-import type { DisasterEvent } from '../worker/index.js';
+import type {
+  BuildingAgentDetail,
+  DisasterEvent,
+  NeedBar,
+  OverlayGrid,
+  StatsHistory,
+  StatsSample,
+  TownEvent,
+  VillagerAgentDetail,
+} from '../worker/index.js';
 import type { DisasterType } from '../sim/disasters.js';
+
+export type { BuildingAgentDetail, NeedBar, OverlayGrid, StatsHistory, StatsSample, TownEvent, VillagerAgentDetail };
 
 export interface SimBindings {
   init: (seed?: number) => { ticksPerYear: number };
@@ -55,18 +65,39 @@ export interface SimBindings {
   triggerDisaster: (type: DisasterType) => DisasterEvent;
   save: () => Promise<Uint8Array>;
   load: (bytes: Uint8Array | ArrayBuffer) => Promise<void>;
+  /** Set the worker clock's speed (0 pauses). Optional: headless bindings
+   *  (tests, CLI) have no clock and are stepped by hand. */
+  setSpeed?: (speed: Speed) => void;
+  /** Seed of the world currently running. Optional; the seed field falls back
+   *  to DEFAULT_SEED without it. */
+  seed?: () => number;
+  /** One villager's full agent state (needs, plan, memories, relationships…),
+   *  by genealogy id. Worker-backed bindings answer from a cache filled on
+   *  demand, so the first call for an id may return undefined. Optional:
+   *  without it the inspector shows the genealogy record only. */
+  villagerAgent?: (id: number) => VillagerAgentDetail | null | undefined;
+  /** One building's live state, stock, workers and residents, by building id. */
+  buildingDetail?: (id: number) => BuildingAgentDetail | null | undefined;
+  /** Dated marriages and natural disasters (with their tile), oldest first. */
+  townEvents?: () => ReadonlyArray<TownEvent>;
+  /** Monthly town samples, council forecasts and deaths by year for the
+   *  statistics charts; null until the worker has answered. */
+  statsHistory?: () => StatsHistory | null;
+  /** One debug overlay's per-tile grid. Worker-backed bindings answer from a
+   *  cache filled on demand, so the first call for an id may return undefined. */
+  overlayGrid?: (id: OverlayId) => OverlayGrid | null | undefined;
 }
 
 // ============================================================================
 // Selection
 // ============================================================================
 
-/** A selection kind. Built-in: 'none', 'villager', 'tile'. Extendable: 'animal',
- *  'building' and 'tree' are registered through the inspector registry below.
+/** A selection kind. Built-in: 'none', 'villager', 'tile', 'animal',
+ *  'building', 'tree'.
  *
- *  This is deliberately an open string type rather than a closed union, so
- *  click-to-inspect for animals, buildings and trees can register additional
- *  kinds through the inspector registry without editing this file. */
+ *  This is deliberately an open string type rather than a closed union, so new
+ *  inspectable kinds can register through the inspector registry below without
+ *  editing this file. */
 export type SelectionKind = string;
 
 export const SELECTION_NONE: SelectionKind = 'none';
@@ -113,14 +144,18 @@ export interface VillagerDetail {
     readonly spouse: VillagerRecord | null;
     readonly children: VillagerRecord[];
   };
-  /** Life history (synthesised from the record; agent memories/relationships
-   *  are not yet tracked in the aggregate sim and appear as pending). */
+  /** Life history: birth, marriage, children, death, from the genealogy and
+   *  the town-event log. */
   readonly lifeHistory: { readonly tick: number; readonly event: string }[];
-  /** Needs bars, current goal and plan come from the per-villager agent
-   *  system (M2/M4) and are not yet tracked here. Shown as pending. */
-  readonly needs: null;
+  /** Needs bars from the villager's agent (null until the agent detail has
+   *  arrived, or for villagers the needs system does not tick). */
+  readonly needs: readonly NeedBar[] | null;
   readonly currentGoal: string | null;
-  readonly currentPlan: string | null;
+  /** Action ids of the current plan, in order. */
+  readonly currentPlan: readonly string[];
+  /** The full agent state (diet, memories, relationships, skills, traits,
+   *  inventory, home/workplace); null until it has arrived. */
+  readonly agent: VillagerAgentDetail | null;
 }
 
 /** Tile detail exposed to the inspector panel. */
@@ -139,6 +174,7 @@ export interface TileDetail {
   readonly meadow: boolean;
   readonly wildFood: boolean;
 }
+
 /** Animal record returned by the sim bindings: one individual animal from the
  *  ecology (`id` = ecology animal id, `count` = 1), with its tile and
  *  behaviour state when the binding knows them. */
@@ -149,13 +185,27 @@ export interface AnimalRecord {
   readonly x?: number;
   readonly y?: number;
   readonly state?: string;
+  readonly sex?: 'female' | 'male';
+  readonly ageDays?: number;
+  /** 0 = sated, 1 = starving. */
+  readonly hunger?: number;
+  readonly homeX?: number;
+  readonly homeY?: number;
 }
 
-/** Animal detail exposed to the inspector panel. */
+/** Animal detail exposed to the inspector panel. Fields the binding does not
+ *  know are null. */
 export interface AnimalDetail {
   readonly id: number;
   readonly species: string;
   readonly count: number;
+  readonly x: number | null;
+  readonly y: number | null;
+  readonly state: string | null;
+  readonly sex: 'female' | 'male' | null;
+  readonly ageDays: number | null;
+  readonly hunger: number | null;
+  readonly home: { readonly x: number; readonly y: number } | null;
 }
 
 /** Building record returned by the sim bindings. */
@@ -166,12 +216,15 @@ export interface BuildingRecord {
   readonly y: number;
 }
 
-/** Building detail exposed to the inspector panel. */
+/** Building detail exposed to the inspector panel. `live` is the building's
+ *  ECS state (state, condition, stock, workers, residents); null until it has
+ *  arrived. */
 export interface BuildingDetail {
   readonly id: number;
   readonly typeId: string;
   readonly x: number;
   readonly y: number;
+  readonly live: BuildingAgentDetail | null;
 }
 
 /** Tree record returned by the sim bindings: one tree at a tile. */
@@ -182,14 +235,19 @@ export interface TreeRecord {
   readonly stageName: string;
 }
 
+/** The one tree species the ecology models (one forest layer, drawn as pine). */
+export const TREE_SPECIES = 'pine';
+
 /** Tree detail exposed to the inspector panel. */
 export interface TreeDetail {
   readonly x: number;
   readonly y: number;
+  readonly species: string;
+  /** Forest age of the tile, 0 (new growth) .. 1 (ancient). */
+  readonly age: number | null;
   readonly stage: number;
   readonly stageName: string;
 }
-
 
 // ============================================================================
 // Inspector registry
@@ -203,10 +261,10 @@ export interface InspectorBuildContext {
 
 /** A handler that builds the inspector detail for one selection kind.
  *
- *  Modules register one handler per kind they support (built-in: 'villager'
- *  and 'tile'; later steps add 'animal', 'building', 'tree'). The handler is
- *  pure: it reads through `sim` and returns the typed detail, or null when the
- *  selected entity is not found / not applicable. */
+ *  Modules register one handler per kind they support (the built-ins live in
+ *  inspector.ts). The handler is pure: it reads through `sim` and returns the
+ *  typed detail, or null when the selected entity is not found / not
+ *  applicable. */
 export interface InspectorHandler<Detail = unknown> {
   readonly kind: SelectionKind;
   build(ctx: InspectorBuildContext): Detail | null;
@@ -229,8 +287,7 @@ export interface InspectorRegistry {
 
 /**
  * Module-level inspector registry. Modules add their handlers here at module
- * scope; adding a new inspectable kind (animal, building, tree) never
- * requires editing this file.
+ * scope; adding a new inspectable kind never requires editing this file.
  */
 const inspectorHandlers: InspectorHandler[] = [];
 
@@ -260,171 +317,6 @@ export const inspectorRegistry: InspectorRegistry = {
     return { kind: ctx.selection.kind, detail: handler.build(ctx) };
   },
 };
-
-// ------ existing behaviour moved onto the registry ------
-
-function buildVillagerDetailRecord(v: VillagerRecord, sim: SimBindings): VillagerDetail {
-  const all = sim.villagers();
-  const byId = new Map<number, VillagerRecord>();
-  for (const x of all) {
-    byId.set(x.id, x);
-  }
-  const mother = v.mother !== null ? (byId.get(v.mother) ?? null) : null;
-  const father = v.father !== null ? (byId.get(v.father) ?? null) : null;
-  const spouse = v.spouse !== null ? (byId.get(v.spouse) ?? null) : null;
-  const children = v.children.map((id) => byId.get(id)!).filter(Boolean);
-
-  const ageYears = v.ageDays / 360;
-  const lifeHistory: { readonly tick: number; readonly event: string }[] = [
-    { tick: v.bornTick, event: 'Born' },
-  ];
-  if (v.dead) {
-    lifeHistory.push({
-      tick: v.bornTick + Math.floor(v.ageDays),
-      event: `Died (${v.causeOfDeath ?? 'unknown'})`,
-    });
-  }
-
-  return {
-    id: v.id,
-    name: v.name,
-    sex: v.sex,
-    ageYears,
-    ageDays: v.ageDays,
-    dead: v.dead,
-    causeOfDeath: v.causeOfDeath ?? null,
-    ageAtDeath: v.ageAtDeath,
-    bornTick: v.bornTick,
-    mother: v.mother,
-    father: v.father,
-    spouse: v.spouse,
-    children: [...v.children],
-    familyTree: { mother, father, spouse, children },
-    lifeHistory,
-    needs: null,
-    currentGoal: null,
-    currentPlan: null,
-  };
-}
-
-function buildTileDetailRecord(t: Tile): TileDetail {
-  return {
-    x: t.x,
-    y: t.y,
-    elevation: t.elevation,
-    terrain: t.terrain,
-    river: t.river,
-    lake: t.lake,
-    fertility: t.fertility,
-    moisture: t.moisture,
-    forestDensity: t.forestDensity,
-    forestAge: t.forestAge,
-    deposit: t.deposit,
-    meadow: t.meadow,
-    wildFood: t.wildFood,
-  };
-}
-function buildAnimalDetailRecord(a: AnimalRecord): AnimalDetail {
-  return {
-    id: a.id,
-    species: a.species,
-    count: a.count,
-  };
-}
-
-function buildBuildingDetailRecord(b: BuildingRecord): BuildingDetail {
-  return {
-    id: b.id,
-    typeId: b.typeId,
-    x: b.x,
-    y: b.y,
-  };
-}
-
-function buildTreeDetailRecord(t: TreeRecord): TreeDetail {
-  return {
-    x: t.x,
-    y: t.y,
-    stage: t.stage,
-    stageName: t.stageName,
-  };
-}
-
-
-inspectorRegistry.registerHandler({
-  kind: SELECTION_VILLAGER,
-  build(ctx: InspectorBuildContext): VillagerDetail | null {
-    const { selection, sim } = ctx;
-    if (selection.id === null) {
-      return null;
-    }
-    const v = sim.villager(selection.id);
-    if (!v) {
-      return null;
-    }
-    return buildVillagerDetailRecord(v, sim);
-  },
-});
-
-inspectorRegistry.registerHandler({
-  kind: SELECTION_TILE,
-  build(ctx: InspectorBuildContext): TileDetail | null {
-    const { selection, sim } = ctx;
-    if (selection.x === null || selection.y === null) {
-      return null;
-    }
-    const t = sim.tile(selection.x, selection.y);
-    if (!t) {
-      return null;
-    }
-    return buildTileDetailRecord(t);
-  },
-});
-inspectorRegistry.registerHandler({
-  kind: SELECTION_ANIMAL,
-  build(ctx: InspectorBuildContext): AnimalDetail | null {
-    const { selection, sim } = ctx;
-    if (selection.id === null) {
-      return null;
-    }
-    const a = sim.animal(selection.id);
-    if (!a) {
-      return null;
-    }
-    return buildAnimalDetailRecord(a);
-  },
-});
-
-inspectorRegistry.registerHandler({
-  kind: SELECTION_BUILDING,
-  build(ctx: InspectorBuildContext): BuildingDetail | null {
-    const { selection, sim } = ctx;
-    if (selection.id === null) {
-      return null;
-    }
-    const b = sim.building(selection.id);
-    if (!b) {
-      return null;
-    }
-    return buildBuildingDetailRecord(b);
-  },
-});
-
-inspectorRegistry.registerHandler({
-  kind: SELECTION_TREE,
-  build(ctx: InspectorBuildContext): TreeDetail | null {
-    const { selection, sim } = ctx;
-    if (selection.x === null || selection.y === null) {
-      return null;
-    }
-    const t = sim.treeAt(selection.x, selection.y);
-    if (!t) {
-      return null;
-    }
-    return buildTreeDetailRecord(t);
-  },
-});
-
 
 // ============================================================================
 // Statistics / charts registry
@@ -477,15 +369,32 @@ export const statisticsRegistry: StatisticsRegistry = {
 // Chronicle, speed, overlays, constants
 // ============================================================================
 
-/** Chronicle entry merged with debug disaster events for display. */
+/** Chronicle categories (BRIEF: births, deaths, marriages, council
+ *  decisions, disasters, records). */
+export const CHRONICLE_CATEGORIES = [
+  'births',
+  'deaths',
+  'marriages',
+  'council',
+  'disasters',
+  'records',
+] as const;
+export type ChronicleCategory = (typeof CHRONICLE_CATEGORIES)[number];
+/** A chronicle filter: one category, or every entry. */
+export type ChronicleFilter = 'all' | ChronicleCategory;
+
+/** One chronicle line. `subject` is what click-to-jump selects; `x`/`y` is
+ *  where it moves the camera (null when the event has no place). */
 export interface ChronicleViewEntry {
   readonly tick: number;
   readonly year: number;
   readonly month: number;
+  readonly category: ChronicleCategory;
   readonly decision: string;
-  readonly type: 'project' | 'deferral' | 'disaster';
   readonly reasons: string[];
-  readonly source: 'council' | 'disaster';
+  readonly subject: { readonly kind: SelectionKind; readonly id: number } | null;
+  readonly x: number | null;
+  readonly y: number | null;
 }
 
 /** Speed multiplier. 0 = paused. */

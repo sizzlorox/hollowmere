@@ -1,20 +1,29 @@
 import type { Renderer } from './Renderer.js';
 import { TREE_STAGE_NAMES, type SimFeed, type SimRenderState } from './sim-feed.js';
 import { generateWorld, type World } from '../sim/worldgen.js';
-import { TICKS_PER_YEAR, type AnimalRecord, type SimBindings } from '../ui/types.js';
+import {
+  TICKS_PER_YEAR,
+  type AnimalRecord,
+  type OverlayGrid,
+  type OverlayId,
+  type SimBindings,
+  type Speed,
+  type StatsHistory,
+} from '../ui/types.js';
 import type { ChronicleEntry } from '../sim/council.js';
 import type { EcologyState } from '../sim/ecology.js';
 import type { ClimateSnapshot } from '../sim/climate.js';
 import type { SettlementRecord } from '../sim/settlement.js';
 import type { DeathCause } from '../sim/needs.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
-import type { DisasterEvent } from '../worker/index.js';
+import type { BuildingAgentDetail, DisasterEvent, TownEvent, VillagerAgentDetail } from '../worker/index.js';
 
 const WORLD_SEED = 42;
 
-// One simulation tick (= 1 game minute) per interval. Fast enough that
-// villagers move and stocks change each tick, slow enough to observe.
-const TICK_INTERVAL_MS = 300;
+/** Speed the first world runs at once it is ready. The worker's own clock
+ *  paces ticks (worker/pacing.ts); the client only sets the speed and draws
+ *  the stream the worker posts. */
+const START_SPEED: Speed = 1;
 
 type WorkerMessage = {
   id?: number;
@@ -24,25 +33,39 @@ type WorkerMessage = {
   | { type: 'fastForwardResult'; tickCount: number; state: SimRenderState }
   | { type: 'renderStateResult'; state: SimRenderState }
   | { type: 'villagersResult'; villagers: ReadonlyArray<VillagerRecord> }
+  | { type: 'villagerAgentResult'; target: number; agent: VillagerAgentDetail | null }
+  | { type: 'buildingDetailResult'; target: number; building: BuildingAgentDetail | null }
+  | { type: 'townEventsResult'; events: ReadonlyArray<TownEvent> }
   | { type: 'chronicleResult'; chronicle: ReadonlyArray<ChronicleEntry> }
   | { type: 'disasterEventsResult'; events: ReadonlyArray<DisasterEvent> }
   | { type: 'yearlyRecordsResult'; records: SettlementRecord[] }
   | { type: 'ecologyStateResult'; state: EcologyState }
   | { type: 'climateSnapshotResult'; snapshot: ClimateSnapshot }
   | { type: 'getDeathsByCauseResult'; deathsByCause: Record<DeathCause, number> }
+  | { type: 'statsHistoryResult'; history: StatsHistory }
+  | { type: 'overlayGridResult'; target: OverlayId; grid: OverlayGrid }
   | { type: 'disasterResult'; event: DisasterEvent }
   | { type: 'saveResult'; bytes: Uint8Array }
-  | { type: 'loadResult' }
+  | { type: 'loadResult'; seed: number; tickCount: number; state: SimRenderState }
+  | { type: 'speedResult'; speed: Speed }
   | { type: 'error'; message: string }
 );
 
 /** The worker-backed sim: observer bindings plus a start() that spawns the
- *  worker and drives its tick loop. */
+ *  worker. The worker paces its own ticks at the speed set through
+ *  bindings.setSpeed and streams render state back. */
 export interface SimClient {
   readonly bindings: SimBindings;
-  /** Spawn the sim worker and start posting ticks every TICK_INTERVAL_MS. */
+  /** Spawn the sim worker and initialise the first world. */
   start(): void;
+  /** Re-request the observer caches (villagers, chronicle, records, events…). */
+  refresh(): void;
 }
+
+/** On-demand inspector detail is re-requested at most this often per entity. */
+const DETAIL_REFRESH_MS = 500;
+/** Debug overlay grids (65k tiles each) are re-requested at most this often. */
+const OVERLAY_REFRESH_MS = 2000;
 
 /** How the first world starts (from the page URL params, see url-params.ts). */
 export interface SimClientOptions {
@@ -54,6 +77,11 @@ export interface SimClientOptions {
   /** Called once the first world is ready to watch (after any fast-forward)
    *  with the tick it starts at. */
   readonly onReady?: (tickCount: number) => void;
+  /** Called when observer data arrives from the worker (villagers, chronicle,
+   *  town events, on-demand villager/building detail), so panels can redraw. */
+  readonly onObserverData?: () => void;
+  /** Speed once the first world is ready; default 1×. */
+  readonly startSpeed?: Speed;
 }
 
 /** Build the worker-backed SimBindings. Worker replies update the caches the
@@ -63,19 +91,20 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
   const startSeed = options.seed ?? WORLD_SEED;
   let pendingFastForward = options.fastForwardToTick ?? null;
   let onReady = options.onReady;
-  /** The world is live: start the tick loop and tell the starter once. */
+  /** The world is live: run the worker clock at the requested speed and tell
+   *  the starter once. */
   function becomeReady(): void {
-    ticking = true;
-    lastTick = performance.now();
+    live = true;
+    worker?.postMessage({ kind: 'setSpeed', id: ++nextMessageId, speed });
     refreshObserverCaches();
     const ready = onReady;
     onReady = undefined;
     ready?.(latest?.tickCount ?? 0);
   }
-  // Caches of the live sim state. The renderer's tick loop drives the worker
-  // (posting 'tick' every TICK_INTERVAL_MS); worker replies update these caches
+  // Caches of the live sim state. The worker's clock advances the sim and
+  // posts the render stream; worker replies update these caches
   // asynchronously, and the observer bindings read from them. Mutation requests
-  // (tick, triggerDisaster, save, load) are posted to the worker.
+  // (setSpeed, tick, triggerDisaster, save, load) are posted to the worker.
   let latest: SimRenderState | null = null;
   let worldCache: World | null = null;
   let villagersCache: ReadonlyArray<VillagerRecord> = [];
@@ -84,6 +113,26 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
   let yearlyCache: SettlementRecord[] = [];
   let ecologyCache: EcologyState | null = null;
   let climateCache: ClimateSnapshot | null = null;
+  let townEventsCache: ReadonlyArray<TownEvent> = [];
+  const agentCache = new Map<number, VillagerAgentDetail | null>();
+  const buildingDetailCache = new Map<number, BuildingAgentDetail | null>();
+  let statsCache: StatsHistory | null = null;
+  const overlayCache = new Map<OverlayId, OverlayGrid>();
+  /** `${kind}:${id}` -> when that detail was last requested. */
+  const detailRequestedAt = new Map<string, number>();
+  /** Ask the worker for one entity's detail unless asked very recently. */
+  function requestDetail(
+    kind: 'getVillagerAgent' | 'getBuildingDetail' | 'getOverlayGrid',
+    target: number | OverlayId,
+    minIntervalMs = DETAIL_REFRESH_MS,
+  ): void {
+    if (!worker) return;
+    const key = `${kind}:${target}`;
+    const now = performance.now();
+    if (now - (detailRequestedAt.get(key) ?? -Infinity) < minIntervalMs) return;
+    detailRequestedAt.set(key, now);
+    worker.postMessage({ kind, id: ++nextMessageId, target });
+  }
   let deathsByCauseCache: Record<DeathCause, number> = {
     starvation: 0,
     cold: 0,
@@ -108,8 +157,13 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
   let nextMessageId = 0;
 
   let worker: Worker | null = null;
-  let ticking = false;
-  let lastTick = 0;
+  /** The world is live (after init and any fast-forward): speed changes are
+   *  forwarded to the worker clock. Until then the worker stays paused. */
+  let live = false;
+  /** Requested speed; sent to the worker whenever a world becomes ready. */
+  let speed: Speed = options.startSpeed ?? START_SPEED;
+  /** Seed of the world the worker is running. */
+  let currentSeed = startSeed;
 
   function request<T>(kind: string, payload?: Record<string, unknown>): Promise<T> {
     const id = ++nextMessageId;
@@ -134,6 +188,8 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       'getDeathsByCause',
       'getEcologyState',
       'getClimateSnapshot',
+      'getTownEvents',
+      'getStatsHistory',
     ]) {
       worker.postMessage({ kind, id: ++nextMessageId });
     }
@@ -175,6 +231,11 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       worker?.postMessage({ kind: 'tick', id: ++nextMessageId });
       return latest?.tickCount ?? 0;
     },
+    setSpeed: (s) => {
+      speed = s;
+      if (live) worker?.postMessage({ kind: 'setSpeed', id: ++nextMessageId, speed: s });
+    },
+    seed: () => currentSeed,
     getState: () => ({
       tickCount: latest?.tickCount ?? 0,
       food: latest?.food ?? 0,
@@ -235,6 +296,20 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       if (!worker) return;
       await request<void>('load', { bytes });
     },
+    villagerAgent: (id) => {
+      requestDetail('getVillagerAgent', id);
+      return agentCache.get(id);
+    },
+    buildingDetail: (id) => {
+      requestDetail('getBuildingDetail', id);
+      return buildingDetailCache.get(id);
+    },
+    townEvents: () => townEventsCache,
+    statsHistory: () => statsCache,
+    overlayGrid: (id) => {
+      requestDetail('getOverlayGrid', id, OVERLAY_REFRESH_MS);
+      return overlayCache.get(id);
+    },
   };
 
   /** Settle the pending request `id` (save/load/error replies). */
@@ -252,6 +327,11 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
     switch (m.type) {
       case 'initResult': {
         latest = m.state;
+        agentCache.clear();
+        buildingDetailCache.clear();
+        overlayCache.clear();
+        statsCache = null;
+        currentSeed = m.seed;
         worldCache = generateWorld(m.seed);
         renderer.setWorld(worldCache);
         feed.accept(latest);
@@ -282,9 +362,23 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
         break;
       case 'villagersResult':
         villagersCache = m.villagers;
+        options.onObserverData?.();
+        break;
+      case 'villagerAgentResult':
+        agentCache.set(m.target, m.agent);
+        options.onObserverData?.();
+        break;
+      case 'buildingDetailResult':
+        buildingDetailCache.set(m.target, m.building);
+        options.onObserverData?.();
+        break;
+      case 'townEventsResult':
+        townEventsCache = m.events;
+        options.onObserverData?.();
         break;
       case 'chronicleResult':
         chronicleCache = m.chronicle;
+        options.onObserverData?.();
         break;
       case 'disasterEventsResult':
         disasterCache = m.events;
@@ -301,14 +395,36 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       case 'getDeathsByCauseResult':
         deathsByCauseCache = m.deathsByCause;
         break;
+      case 'statsHistoryResult':
+        statsCache = m.history;
+        options.onObserverData?.();
+        break;
+      case 'overlayGridResult':
+        overlayCache.set(m.target, m.grid);
+        break;
       case 'disasterResult':
         disasterCache = [...disasterCache, m.event];
         break;
       case 'saveResult':
         settle(m.id, (p) => p.resolve(m.bytes));
         break;
-      case 'loadResult':
+      case 'loadResult': {
+        // The loaded world replaces the running one: its seed may differ, so
+        // regenerate the terrain and take its full render state.
+        latest = m.state;
+        agentCache.clear();
+        buildingDetailCache.clear();
+        overlayCache.clear();
+        statsCache = null;
+        currentSeed = m.seed;
+        worldCache = generateWorld(m.seed);
+        renderer.setWorld(worldCache);
+        feed.accept(latest);
+        refreshObserverCaches();
         settle(m.id, (p) => p.resolve(undefined));
+        break;
+      }
+      case 'speedResult':
         break;
       case 'error': {
         console.error('sim worker:', m.message);
@@ -340,23 +456,11 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
     worker.postMessage({ kind: 'init', id: ++nextMessageId, seed: startSeed });
   }
 
-  function loop(now: number): void {
-    if (worker && ticking && now - lastTick >= TICK_INTERVAL_MS) {
-      worker.postMessage({ kind: 'tick' });
-      lastTick = now;
-    }
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(loop);
-    }
-  }
-
   return {
     bindings,
+    refresh: refreshObserverCaches,
     start(): void {
       startWorker();
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(loop);
-      }
     },
   };
 }
