@@ -138,6 +138,18 @@
     "affinityGatheringBonus": 0.05,
     "moodEventMemoryTicks": 4320
   },
+  "mood": {
+    "townGriefPerDeath": 0.06,
+    "townGriefDays": 30,
+    "townGriefMax": 0.25,
+    "familyGrief": 0.35,
+    "familyGriefDays": 360,
+    "townJoyPerBirth": 0.04,
+    "townJoyDays": 30,
+    "townJoyMax": 0.15,
+    "familyJoy": 0.2,
+    "familyJoyDays": 90
+  },
   "pathfinding": {
     "clusterSize": 8,
     "budgetPerTick": 200,

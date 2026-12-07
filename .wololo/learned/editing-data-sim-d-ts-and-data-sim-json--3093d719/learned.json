@@ -1,0 +1,33 @@
+{
+  "id": "editing-data-sim-d-ts-and-data-sim-json--3093d719",
+  "title": "Editing data/sim.d.ts and data/sim.json as a pair",
+  "kind": "skill",
+  "body": "data/sim.d.ts is the schema for data/sim.json. Change them together, never one alone.\n\n1. Read data/sim.d.ts first. Note the field type, units and doc comment (/** ... */) for every field you touch.\n2. Change values in data/sim.json with the Edit tool on exact lines. Do not rewrite the file, and do not use sed, heredocs or scripts to write it.\n3. Adding or renaming a field: edit the interface in sim.d.ts and the matching key in sim.json in the same change. Keep the doc comment accurate.\n4. Changing a value only: leave sim.d.ts alone. If the value conflicts with its type or units, fix the value, not the type.\n5. Array lengths must match the schema. Seasons and seasonTemperatureMin/Max have 4 entries, one per season.\n6. Check: node -e \"JSON.parse(require('fs').readFileSync('data/sim.json','utf8'))\" must exit 0. Then run wololo verify.\n7. Do not edit tests to fit new numbers.",
+  "trigger": {
+    "roles": [
+      "builder"
+    ],
+    "files": [
+      "data/sim.d.ts",
+      "data/sim.json"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "edit: data/sim.d.ts",
+      "edit: data/sim.json"
+    ],
+    "runs": [
+      "2026-12-07T16-48-57-428Z-47680-builder-fix-statistics-mood-flat-at-50-wildlife-chart-total-mismatch",
+      "2026-12-07T11-47-32-004Z-28700-builder-evidence-and-fix-m4-m6-acceptance-with-npm-run-balance",
+      "2026-12-07T08-47-19-771Z-28700-builder-evidence-and-fix-m4-m6-acceptance-with-npm-run-balance"
+    ],
+    "tasks": [
+      "plan-finish-hollowmere-close--eca58397-35",
+      "plan-finish-hollowmere-close--eca58397-28"
+    ],
+    "baselineTurns": 77
+  },
+  "created": "2026-12-07T17:23:30.467Z"
+}

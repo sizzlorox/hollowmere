@@ -300,6 +300,26 @@ export interface SimDisasters {
   accident: { accidentChancePerDay: number };
 }
 
+/** How life events move villager mood (src/sim/mood.ts). Each effect fades
+ *  linearly to nothing over its window. */
+export interface SimMood {
+  /** Mood drop for everyone per townsfolk death, fading over townGriefDays. */
+  townGriefPerDeath: number;
+  townGriefDays: number;
+  /** Cap on the summed town-wide grief. */
+  townGriefMax: number;
+  /** Personal grief for a dead spouse, parent, child or sibling. */
+  familyGrief: number;
+  familyGriefDays: number;
+  /** Mood lift for everyone per birth, fading over townJoyDays. */
+  townJoyPerBirth: number;
+  townJoyDays: number;
+  townJoyMax: number;
+  /** Personal joy of a parent or grandparent at a birth. */
+  familyJoy: number;
+  familyJoyDays: number;
+}
+
 declare const simData: {
   calendar: SimCalendar;
   seasons: string[];
@@ -361,5 +381,6 @@ declare const simData: {
   trader: SimTrader;
   migrant: SimMigrant;
   disasters: SimDisasters;
+  mood: SimMood;
 };
 export default simData;

@@ -15,6 +15,7 @@
 import { registry, type ObserverSystem, type ObserverContext } from './observer.js';
 import { statisticsRegistry, type StatisticsProvider, type SimBindings, type StatsHistory, type StatsSample } from './types.js';
 import type { DeathCause } from '../sim/needs.js';
+import { ANIMAL_SPECIES } from '../sim/animals.js';
 import { TICKS_PER_DAY, DAYS_PER_MONTH } from '../sim/config.js';
 import { escapeHtml, injectStyle } from './html.js';
 import { barChart, lineChart, pyramidChart, stackedChart, type Bar, type PyramidRow, type Series, type Stack } from './charts.js';
@@ -80,7 +81,6 @@ export function gatherAll(sim: SimBindings): StatisticsPayload[] {
 
 const MONTHS_PER_YEAR = 12;
 const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
-const SPECIES = ['rabbit', 'deer', 'boar', 'wolf'];
 
 /** Month index (since world start) as "Y1 M3". */
 function monthLabel(m: number): string {
@@ -233,12 +233,14 @@ const deathsByCauseProvider = provider('deaths-by-cause', 'Deaths by cause', (si
   return { kind: 'stacked', stacks, value: total, subtitle: total ? 'deaths per year, by cause' : 'no deaths yet' };
 });
 
-/** Animal populations and fish stock from the ecology state. */
+/** Animals by species from the ecology state; the headline is the total, the
+ *  same count as the HUD's animal list. Fish stock is in the subtitle. */
 const ecologyProvider = provider('ecology', 'Wildlife', (sim) => {
   const eco = sim.ecologyState();
-  const bars = SPECIES.map((label, i) => ({ label, value: eco.animalPop[i] ?? 0 }));
+  const bars = ANIMAL_SPECIES.map((label, i) => ({ label, value: eco.animalPop[i] ?? 0 }));
+  const total = bars.reduce((n, b) => n + b.value, 0);
   const fish = eco.fishStock.length ? eco.fishStock.reduce((s, v) => s + v, 0) / eco.fishStock.length : 0;
-  return { kind: 'bar', bars, value: Math.round(fish * 100), subtitle: `avg fish stock ${(fish * 100).toFixed(0)}%` };
+  return { kind: 'bar', bars, value: total, subtitle: `${total} animals; avg fish stock ${(fish * 100).toFixed(0)}%` };
 });
 
 for (const p of [
