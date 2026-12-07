@@ -103,7 +103,11 @@ picks it up next:
    villagers are out working, so the close-up is from year 0.
 3. **The speed bar covers the statistics panel**, hiding the Age pyramid and Food chart
    titles ([panel-statistics.png](24-seasons/panel-statistics.png)). The HUD line at the
-   top runs under the Inspector box in every frame.
+   top runs under the Inspector box in every frame. **Fixed**: the full statistics panel
+   starts below the speed bar's measured bottom edge (`--controls-bottom`, so a debug-menu
+   row or a status line can't cover it) and hides the chronicle it used to cover; the
+   inspector starts 8 px below the HUD. `npm run check-layout` measures the DOM bounding
+   boxes (src/ui/layout.ts) at 1280x720 and 1920x1080 in nine panel states and fails on any overlap.
 4. **No chimney smoke in the winter town** at −4.9 °C
    ([season-winter.png](24-seasons/season-winter.png)). The snowless damaged roofs are
    **fixed** (see "Art gaps fixed"). The smoke is a sim matter: a hearth only burns on a day

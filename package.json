@@ -13,6 +13,7 @@
     "balance": "tsx src/sim/balance.ts",
     "screenshot": "node scripts/screenshot.mjs",
     "season-shots": "node scripts/season-shots.mjs",
+    "check-layout": "node scripts/check-layout.mjs",
     "validate-art": "node scripts/validate-manifest.js",
     "audit-provenance": "node scripts/audit-provenance.mjs",
     "verify-min": "tsx verify_min.mts",

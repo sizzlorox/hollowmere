@@ -154,6 +154,8 @@ export class Renderer implements RendererFeed {
     container.appendChild(canvas);
 
     const overlay = document.createElement('div');
+    // ui/layout.ts measures the HUD strip by this id (no panel may cover it).
+    overlay.id = 'hud';
     overlay.style.position = 'absolute';
     overlay.style.left = '10px';
     overlay.style.top = '10px';
@@ -167,7 +169,7 @@ export class Renderer implements RendererFeed {
     overlay.style.border = '6px solid transparent';
     overlay.style.borderRadius = '4px';
     // At most two lines, clear of the toolbar (top 78px) and the inspector
-    // (top 56px); the clipped tail is debug detail.
+    // (top 62px); the clipped tail is debug detail.
     overlay.style.right = '10px';
     overlay.style.lineHeight = '16px';
     overlay.style.display = '-webkit-box';
