@@ -52,6 +52,31 @@ describe('buildEntities: the drawn world is the sim world', () => {
     expect(tree.stage).toBe('mature');
   });
 
+  it('a villager carries the age, sex and health that pick its art variant', () => {
+    const s = state({
+      villagers: [
+        { ...VILLAGER, id: 1, x: 1, y: 1, prevX: 1, prevY: 1, ageYears: 5, health: 1 },
+        { ...VILLAGER, id: 2, x: 2, y: 2, prevX: 2, prevY: 2, ageYears: 71, health: 1 },
+        { ...VILLAGER, id: 3, x: 3, y: 3, prevX: 3, prevY: 3, ageYears: 30, health: 0.1 },
+      ],
+    });
+    const ids = buildEntities(s, 'Summer').map((e) => entityGameId(e, 'walk'));
+    expect(ids).toEqual(['animation/villager_child/walk', 'animation/villager_elder/walk', 'animation/villager_sick/walk']);
+  });
+
+  it('the worker streams each villager health (needs.health) to the renderer', () => {
+    init(42);
+    const s = streamRenderState();
+    expect(s.villagers.length).toBeGreaterThan(0);
+    for (const v of s.villagers) {
+      expect(v.health).toBeGreaterThanOrEqual(0);
+      expect(v.health).toBeLessThanOrEqual(1);
+    }
+    const e = buildEntities(s, 'Summer').find((x) => x.kind === 'villager')!;
+    expect(e.health).toBe(s.villagers.find((v) => v.id === e.id)!.health);
+    expect(e.sex).toMatch(/^(male|female)$/);
+  });
+
   it('places nothing at a hard-coded tile: no entity at (0..3, 0) unless the sim put one there', () => {
     init(42);
     const s = streamRenderState();

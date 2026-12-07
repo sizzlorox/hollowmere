@@ -1,0 +1,3 @@
+# Append-only ledger: parallel art steps each add rows at the end, so both sides are kept.
+# Without this every art merge conflicted here and started a merger agent.
+docs/devlog/art-budget.md merge=union

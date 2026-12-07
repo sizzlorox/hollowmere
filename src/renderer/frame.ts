@@ -124,6 +124,10 @@ export interface PlaceEntity {
   crop?: string; // fields: crop id (unset when fallow; stage is then 'fallow')
   buildingType?: string;
   child?: boolean; // villagers: drawn smaller
+  // Villagers: what picks the art variant (game-id.ts villagerVariant).
+  ageYears?: number;
+  sex?: string;
+  health?: number; // needs.health, 0..1
 }
 
 export interface DrawCommand {
