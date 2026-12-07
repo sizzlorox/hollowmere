@@ -1,10 +1,7 @@
 import type { RendererContext, RendererSystem } from './Renderer.js';
 import { SEASONS, type DrawCommand, type PlaceEntity } from './frame.js';
 import type { RenderTree, RenderTrees, SimRenderState } from '../worker/render-state.js';
-import simData from '../../data/sim.json';
-
-/** Villagers younger than this are children and drawn smaller. */
-const CHILD_MAX_YEARS = simData.lifecycle.childMaxYears;
+import { CHILD_MAX_YEARS } from './game-id.js';
 
 export type { SimRenderState, RenderTree, RenderTrees, RenderField, RenderFire } from '../worker/render-state.js';
 
@@ -131,6 +128,9 @@ export function buildEntities(
       direction: v.direction,
       action: v.action,
       child: v.ageYears < CHILD_MAX_YEARS,
+      ageYears: v.ageYears,
+      sex: v.sex,
+      health: v.health,
     });
   }
   state.buildings.forEach((b, index) => {

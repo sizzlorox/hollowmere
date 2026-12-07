@@ -6,6 +6,11 @@ import {
   entityGameId,
   animalAnimation,
   PlaceholderTally,
+  villagerVariant,
+  VILLAGER_OUTFITS,
+  CHILD_MAX_YEARS,
+  ELDER_MIN_YEARS,
+  SICK_HEALTH,
   type ArtSubject,
 } from '../../src/renderer/game-id.js';
 import { computeVisibleFrame, type PlaceEntity } from '../../src/renderer/frame.js';
@@ -99,6 +104,78 @@ describe('entitySubject', () => {
     expect(gameIdOf(entitySubject(base, 'walk'))).toBe('animation/villager_base/walk');
     expect(gameIdOf(entitySubject({ ...base, child: true }, 'idle'))).toBe('animation/villager_child/idle');
   });
+
+  it('a villager with age, sex and health asks for its variant', () => {
+    const adult = { ...base, id: 4, sex: 'female', ageYears: 30, health: 1 };
+    expect(gameIdOf(entitySubject({ ...adult, ageYears: 70 }, 'walk'))).toBe('animation/villager_elder/walk');
+    expect(gameIdOf(entitySubject({ ...adult, health: 0.1 }, 'idle'))).toBe('animation/villager_sick/idle');
+    expect(gameIdOf(entitySubject({ ...adult, ageYears: 6 }, 'idle'))).toBe('animation/villager_child/idle');
+    expect(VILLAGER_OUTFITS.female.map((v) => `animation/${v}/walk`)).toContain(gameIdOf(entitySubject(adult, 'walk')));
+  });
+});
+
+describe('villagerVariant', () => {
+  const adult = { id: 7, sex: 'male', ageYears: 30, health: 1 };
+
+  it('children are the child variant by age or flag, whatever their sex or health', () => {
+    expect(villagerVariant({ ...adult, ageYears: CHILD_MAX_YEARS - 0.01 })).toBe('villager_child');
+    expect(villagerVariant({ ...adult, ageYears: 0, sex: 'female', health: 0.05 })).toBe('villager_child');
+    expect(villagerVariant({ id: 3, child: true })).toBe('villager_child');
+    expect(villagerVariant({ ...adult, ageYears: CHILD_MAX_YEARS })).not.toBe('villager_child');
+  });
+
+  it('elders from elderMinYears, adults below it', () => {
+    expect(villagerVariant({ ...adult, ageYears: ELDER_MIN_YEARS })).toBe('villager_elder');
+    expect(villagerVariant({ ...adult, ageYears: 79, sex: 'female' })).toBe('villager_elder');
+    expect(villagerVariant({ ...adult, ageYears: ELDER_MIN_YEARS - 0.01 })).not.toBe('villager_elder');
+  });
+
+  it('sick below SICK_HEALTH, for adults and elders; at the threshold they are well', () => {
+    expect(villagerVariant({ ...adult, health: SICK_HEALTH - 0.01 })).toBe('villager_sick');
+    expect(villagerVariant({ ...adult, ageYears: 70, health: 0.1 })).toBe('villager_sick');
+    expect(villagerVariant({ ...adult, health: SICK_HEALTH })).not.toBe('villager_sick');
+  });
+
+  it('adults wear an outfit of their sex, stable per villager, and every outfit is worn', () => {
+    for (const sex of ['male', 'female'] as const) {
+      const worn = new Set<string>();
+      for (let id = 0; id < 40; id++) {
+        const v = villagerVariant({ ...adult, id, sex });
+        expect(VILLAGER_OUTFITS[sex]).toContain(v);
+        expect(villagerVariant({ ...adult, id, sex })).toBe(v);
+        worn.add(v);
+      }
+      expect([...worn].sort()).toEqual([...VILLAGER_OUTFITS[sex]].sort());
+    }
+    // No outfit is shared between the sexes, so a man and a woman never look alike.
+    const female: readonly string[] = VILLAGER_OUTFITS.female;
+    expect(VILLAGER_OUTFITS.male.filter((v) => female.includes(v))).toEqual([]);
+  });
+
+  it('outfits do not follow id parity: founders alternate sex by id, and each sex still wears both', () => {
+    // Seed 42's founders: ids 1..8, odd ids men, even ids women (worker render state).
+    for (const [sex, ids] of [['male', [1, 3, 5, 7]], ['female', [2, 4, 6, 8]]] as const) {
+      const worn = new Set(ids.map((id) => villagerVariant({ ...adult, id, sex })));
+      expect(worn.size).toBe(VILLAGER_OUTFITS[sex].length);
+    }
+  });
+
+  it('a villager with no look data is the base villager', () => {
+    expect(villagerVariant({ id: 1 })).toBe('villager_base');
+  });
+
+  it('a variant without the action uses its own idle before borrowing the base action', () => {
+    const s: ArtSubject = { kind: 'animation', variant: 'villager_child', action: 'chop' };
+    expect(resolveGameId(has('animation/villager_base/chop', 'animation/villager_child/idle'), s)).toBe(
+      'animation/villager_child/idle',
+    );
+    expect(resolveGameId(has('animation/villager_base/chop'), s)).toBe('animation/villager_base/chop');
+    expect(resolveGameId(has('character/villager_base'), s)).toBe('character/villager_base');
+  });
+});
+
+describe('entitySubject of other kinds', () => {
+  const base: PlaceEntity = { id: 1, kind: 'villager', tx: 0, ty: 0, season: 'Summer', direction: 0, action: 'idle' };
 
   it('a tree with no species is drawn as a pine (the sim does not model species yet)', () => {
     const tree: PlaceEntity = { ...base, kind: 'tree', stage: 'mature', season: 'Autumn', action: '' };
