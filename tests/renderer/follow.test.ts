@@ -58,6 +58,15 @@ describe('FollowSystem', () => {
     }
   });
 
+  it('with terrain art loaded, centres on the flat tile: autotiled ground and what stands on it are drawn unlifted', () => {
+    const { ctx, camera, follow } = setup([villager(3, 40, 50)], { kind: 'villager', id: 3 });
+    ctx.art = {} as RendererContext['art'];
+    ctx.artReady = true;
+    follow.update(ctx, 0);
+    const s = camera.toScreen(40, 50, 0);
+    expect({ dx: s.x + HALF_TW - W / 2, dy: s.y + HALF_TH - H / 2 }).toEqual(CENTRED);
+  });
+
   it('tracks a moving villager each frame using its interpolated position', () => {
     const { ctx, camera, follow } = setup([villager(3, 40, 50)], { kind: 'villager', id: 3 });
     camera.zoomTo(2);

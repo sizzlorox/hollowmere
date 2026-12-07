@@ -75,8 +75,10 @@ export class FollowSystem implements RendererSystem {
     const entity = followed(ctx.entities, selection);
     if (!entity) return; // gone for now (died, culled): hold the camera
     const p = this.glide.at(key, entity.tx, entity.ty, now);
-    // Drawn at its tile's elevation (computeVisibleFrame), so centre on that.
-    const elevation = ctx.world.getTile(entity.tx, entity.ty)?.elevation ?? 0;
+    // Drawn where computeVisibleFrame puts it: at its tile's elevation on the
+    // placeholder ground, unlifted on autotiled terrain art (terrain-tiles.ts).
+    const flat = ctx.artReady && ctx.art !== null;
+    const elevation = flat ? 0 : ctx.world.getTile(entity.tx, entity.ty)?.elevation ?? 0;
     ctx.camera.centreOnTile(p.x, p.y, elevation);
     ctx.selected = { tx: entity.tx, ty: entity.ty };
   }
