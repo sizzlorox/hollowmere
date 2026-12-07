@@ -25,14 +25,10 @@ Read with `get_balance` on 2026-12-06, before any Hollowmere art was generated:
    `get_pro_flash_capabilities` quote for Pro Flash tools).
 2. **A single batch over 50 generations needs a human.** Stop and run
    `wololo task block <id> --on human --reason "batch of N generations: <what>"` first.
-3. **The 20% floor is 400 generations** (20% of the 2000 starting balance). If a batch would
-   leave `generations_remaining` below 400, stop and `wololo task block <id> --on human` first.
-   The allowance refills on the reset date, but the floor stays fixed at 400 until a human
-   changes it here.
-   **2026-12-07, human decision:** the floor is lifted for the final art-gap step
-   (plan-finish-hollowmere-close--eca58397-30): spend what is left on the gaps listed in
-   [24-final.md](24-final.md), most visible first, still with `get_balance` before each batch,
-   a human for any batch over 50, and a stop when the balance runs out.
+3. **No floor (2026-12-08, human decision).** Spend credits whenever a step needs art, until
+   they run out; more can be added. When a batch would cost more than `generations_remaining`,
+   stop and `wololo task block <id> --on human --reason "PixelLab credits ran out: <what is left>"`.
+   (Until 2026-12-07 there was a 400-generation floor, 20% of the 2000 starting balance.)
 4. Append a ledger row after every batch with the balance actually read back, not the
    estimate. If the charge differs from the quote, say so in the notes.
 
