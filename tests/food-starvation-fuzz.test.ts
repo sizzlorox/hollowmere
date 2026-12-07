@@ -64,6 +64,9 @@ function makeCtx(
     tick: 0,
     dayChanged: true,
     yearChanged: false,
+    // Roll 0: the fractional starvation death always happens, so the counts
+    // below are exact (starvationDeathsToday rounds up on a roll of 0).
+    rng: { nextFloat: () => 0 },
     tuning: {
       foodPerPersonPerDay: 0.1,
       starvationGraceDays: 7,
@@ -91,7 +94,7 @@ describe('food starvation fuzz: ECS/genealogy sync edge cases', () => {
     const genealogyToEntity = new Map(ids.map((e, i) => [i, e]));
 
     // 20 villagers, no food: need = 2, shortfall = 20 person-days, grace 7 ->
-    // ceil(20/7) = 3 deaths.
+    // 20/7 = 2.86 expected, the fraction rounded up on a roll of 0 -> 3 deaths.
     const ctx = makeCtx(genealogy, world, genealogyToEntity, 20);
     new FoodSystem().onDay(ctx);
 
@@ -118,7 +121,7 @@ describe('food starvation fuzz: ECS/genealogy sync edge cases', () => {
 
     const ctx = makeCtx(genealogy, world, genealogyToEntity, 5);
     expect(() => new FoodSystem().onDay(ctx)).not.toThrow();
-    // actual = min(ceil((5*0.1-0)/0.1 / 7), 5) = 1 is claimed (5 -> 4) and
+    // 5/7 = 0.71 expected, rounded up on a roll of 0: 1 is claimed (5 -> 4) and
     // folded into the starvation bucket before the victim loop; the genealogy
     // is empty so recordDeath returns null and no victim is assigned.
     expect(ctx.state.population).toBe(4);

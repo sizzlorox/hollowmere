@@ -75,6 +75,21 @@ export function getNeedsTuning(): NeedsTuning {
   return tuning;
 }
 
+/**
+ * Starvation deaths on a day the food pool could not feed everyone.
+ * `unfedPersonDays` people went without food today; an unfed villager survives
+ * `survivalDays` on average (they forage, eat the seed corn, the weakest go
+ * first), so `unfed / survivalDays` die today. The fractional part becomes one
+ * more death when `roll` (uniform in [0, 1)) falls below it. A month of hunger
+ * thins a town; only a long one empties it.
+ */
+export function starvationDeathsToday(unfedPersonDays: number, survivalDays: number, roll: number): number {
+  if (!(unfedPersonDays > 0) || !(survivalDays > 0)) return 0;
+  const expected = unfedPersonDays / survivalDays;
+  const whole = Math.floor(expected);
+  return Math.min(Math.ceil(unfedPersonDays), whole + (roll < expected - whole ? 1 : 0));
+}
+
 export function createNeeds(): Needs {
   return {
     hunger: 1,

@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { Disasters, type DisasterType, type DisasterOutcome } from '../src/sim/disasters.js';
+import {
+  Disasters,
+  famineThresholdKg,
+  harvestWeather,
+  type DisasterType,
+  type DisasterOutcome,
+} from '../src/sim/disasters.js';
 
 const W = 9;
 const H = 9;
@@ -184,6 +190,142 @@ describe('disasters: each type is triggerable', () => {
     expect(d.isBurning(0)).toBe(false);
     const outcome = d.advanceDay(baseInputs());
     expect(outcome.events.some((e) => e.type === 'fire')).toBe(true);
+  });
+});
+
+describe('disasters: famine is the town running out of food', () => {
+  const famineDays = (inputs: Parameters<Disasters['advanceDay']>[0], days: number): number => {
+    const d = makeWorld();
+    let n = 0;
+    for (let day = 0; day < days; day++) {
+      const out = d.advanceDay({ ...inputs, tick: day * 1440 });
+      n += out.events.filter((e) => e.type === 'famine').length;
+    }
+    return n;
+  };
+
+  it('scales with the size of the town: the same store is a famine for 200 people, not for 5', () => {
+    // Just under the line for 200 people is 40x the line for 5.
+    const store = famineThresholdKg(200) * 0.9;
+    expect(famineThresholdKg(5)).toBeLessThan(store);
+    expect(famineThresholdKg(200)).toBeCloseTo(200 * famineThresholdKg(1), 6);
+    expect(famineDays(baseInputs({ population: 200, foodStockKg: store }), 1)).toBe(1);
+    expect(famineDays(baseInputs({ population: 5, foodStockKg: store }), 1)).toBe(0);
+  });
+
+  it('is one event per episode, not one a day', () => {
+    expect(famineDays(baseInputs({ population: 200, foodStockKg: 100 }), 30)).toBe(1);
+  });
+
+  it('isFamine holds from the day food falls below the line until it is back above it', () => {
+    const d = makeWorld();
+    expect(d.isFamine()).toBe(false);
+    d.advanceDay(baseInputs({ population: 200, foodStockKg: 100 }));
+    expect(d.isFamine()).toBe(true);
+    d.advanceDay(baseInputs({ population: 200, foodStockKg: 50 }));
+    expect(d.isFamine()).toBe(true);
+    d.advanceDay(baseInputs({ population: 200, foodStockKg: famineThresholdKg(200) * 2 }));
+    expect(d.isFamine()).toBe(false);
+  });
+
+  it('a new famine is declared only after food recovers above the line', () => {
+    const d = makeWorld();
+    const famines = (food: number) =>
+      d.advanceDay(baseInputs({ population: 200, foodStockKg: food })).events.filter((e) => e.type === 'famine').length;
+    expect(famines(100)).toBe(1);
+    expect(famines(50)).toBe(0);
+    expect(famines(famineThresholdKg(200) * 2)).toBe(0);
+    expect(famines(100)).toBe(1);
+  });
+
+  it('does not take food from a town that is already starving', () => {
+    const d = makeWorld();
+    const out = d.advanceDay(baseInputs({ population: 200, foodStockKg: 100 }));
+    expect(out.events.some((e) => e.type === 'famine')).toBe(true);
+    expect(out.effects.filter((e) => e.kind === 'foodLoss')).toEqual([]);
+  });
+});
+
+describe('disasters: harvest weather', () => {
+  const years = 2000;
+  const run = (seed: number) => Array.from({ length: years }, (_, y) => harvestWeather(seed, y));
+
+  it('is deterministic for a seed and year, and differs between seeds', () => {
+    expect(run(7)).toEqual(run(7));
+    expect(run(7).map((h) => h.factor)).not.toEqual(run(8).map((h) => h.factor));
+  });
+
+  it('mostly gives a normal harvest, but some years fail badly', () => {
+    const h = run(3);
+    const failed = h.filter((x) => x.failed);
+    const share = failed.length / years;
+    expect(share).toBeGreaterThan(0.03);
+    expect(share).toBeLessThan(0.25);
+    for (const x of failed) expect(x.factor).toBeLessThan(0.6);
+    for (const x of h.filter((y) => !y.failed)) {
+      expect(x.factor).toBeGreaterThanOrEqual(0.9);
+      expect(x.factor).toBeLessThanOrEqual(1.1);
+    }
+  });
+
+  it('runs in spells: a failed year makes the next one more likely to fail', () => {
+    const h = run(11);
+    let afterBad = 0;
+    let badAfterBad = 0;
+    for (let y = 1; y < years; y++) {
+      if (h[y - 1]!.failed) {
+        afterBad += 1;
+        if (h[y]!.failed) badAfterBad += 1;
+      }
+    }
+    const base = h.filter((x) => x.failed).length / years;
+    expect(badAfterBad / afterBad).toBeGreaterThan(base * 2);
+  });
+});
+
+describe('disasters: blight, storms and floods damage the standing crop, not the store', () => {
+  const growingSeason = (d: Disasters, days: number, season: number) => {
+    const shares: number[] = [];
+    for (let day = 0; day < days; day++) {
+      const out = d.advanceDay(
+        baseInputs({ tick: day * 1440, season, cropAcres: 40, hasRiver: true, precipitation: 10 }),
+      );
+      for (const e of out.effects) if (e.kind === 'cropLoss') shares.push(e.amount);
+    }
+    return shares;
+  };
+
+  it('a crop loss is a share of this year\'s crop, and the harvest brings in only what is left', () => {
+    const d = makeWorld();
+    const shares = growingSeason(d, 270, 1);
+    expect(shares.length).toBeGreaterThan(0);
+    for (const s of shares) {
+      expect(s).toBeGreaterThan(0);
+      expect(s).toBeLessThanOrEqual(1);
+    }
+    const left = shares.reduce((acc, s) => acc * (1 - s), 1);
+    expect(d.harvest(0).factor).toBeCloseTo(harvestWeather(42, 0).factor * left, 9);
+  });
+
+  it('the field starts clean after the harvest: next year is untouched by this year\'s blight', () => {
+    const d = makeWorld();
+    growingSeason(d, 270, 1);
+    d.harvest(0);
+    expect(d.harvest(1).factor).toBeCloseTo(harvestWeather(42, 1).factor, 9);
+  });
+
+  it('there is no standing crop in winter to damage', () => {
+    const d = makeWorld();
+    expect(growingSeason(d, 270, 3)).toEqual([]);
+    expect(d.harvest(0).factor).toBeCloseTo(harvestWeather(42, 0).factor, 9);
+  });
+
+  it('the damaged crop survives save and load', () => {
+    const d = makeWorld();
+    growingSeason(d, 270, 1);
+    const copy = makeWorld();
+    copy.setState(d.getState());
+    expect(copy.harvest(0).factor).toBeCloseTo(d.harvest(0).factor, 9);
   });
 });
 

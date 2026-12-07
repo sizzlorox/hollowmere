@@ -27,7 +27,7 @@ import { EconomySystem } from './economy.js';
 import type { TownBoardKnowledge, CouncilDecision, DamagedBuildingKnowledge } from './council.js';
 import type { EconomyState } from './economy.js';
 import { Disasters, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome } from './disasters.js';
-import type { DeathCause } from './needs.js';
+import { starvationDeathsToday, type DeathCause } from './needs.js';
 import simData from '../../data/sim.json';
 import { World, type Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
@@ -505,11 +505,11 @@ export class FoodSystem implements SimSystem {
       return;
     }
     // Not enough food for everyone today. shortfallPersonDays is the number of
-    // person-days that went unfed. A villager needs starvationGraceDays of
-    // uncovered food before dying of it.
-    const shortfallPersonDays = (need - ctx.state.food) / ctx.tuning.foodPerPersonPerDay;
+    // person-days that went unfed; an unfed villager survives starvationGraceDays
+    // on average (starvationDeathsToday), so hunger thins the town.
+    const shortfallPersonDays = (need - Math.max(0, ctx.state.food)) / ctx.tuning.foodPerPersonPerDay;
     ctx.state.food = 0;
-    const deaths = Math.ceil(shortfallPersonDays / ctx.tuning.starvationGraceDays);
+    const deaths = starvationDeathsToday(shortfallPersonDays, ctx.tuning.starvationGraceDays, ctx.rng.nextFloat());
     const actual = Math.min(deaths, ctx.state.population);
     ctx.state.population -= actual;
     ctx.state.deathsThisYear += actual;
@@ -631,9 +631,11 @@ class HarvestSystem implements SimSystem {
       return;
     }
     ctx.state.lastHarvestYear = year;
-    // Weather makes the yield seed-dependent but deterministic.
-    const yieldFactor = 0.9 + 0.2 * ctx.rng.nextFloat();
-    ctx.state.food += ctx.state.farms * ctx.tuning.farmYieldPerYear * yieldFactor;
+    // The season's weather (mostly 0.9-1.1, with failed years that come in
+    // spells) times the crop blight, storms and floods left standing
+    // (Disasters.harvest). A failed harvest can starve the town.
+    const harvest = ctx.disasters.harvest(year);
+    ctx.state.food += ctx.state.farms * ctx.tuning.farmYieldPerYear * harvest.factor;
   }
 }
 
@@ -957,7 +959,11 @@ export class Settlement {
     this.registerSystem({
       name: 'needs',
       onTick: (ctx: SimContext): void => {
-        this.foodAvailable = ctx.state.food > 0;
+        // In a famine the town rations and forages, and FoodSystem decides who
+        // starves (starvationDeathsToday: an unfed villager survives about
+        // starvationGraceDays). The survivors eat scraps, so the needs engine
+        // must not also starve every villager two days after the store empties.
+        this.foodAvailable = ctx.state.food > 0 || ctx.disasters.isFamine();
         // One read, not a copy of every stock each tick.
         this.firewoodAvailable = ctx.economy.getStock('firewood') > 0;
         this.needsDeathsThisTick.length = 0;
@@ -1348,7 +1354,8 @@ export class Settlement {
           this.state.food = Math.max(0, this.state.food - effect.amount);
           break;
         case 'cropLoss':
-          this.state.food = Math.max(0, this.state.food - effect.amount * 50);
+          // The share of the standing crop lost; it comes out of the next
+          // harvest (Disasters.harvest), not out of the stored food.
           break;
         case 'animalLoss':
           this.economy.removeAnimals(Math.max(0, Math.round(effect.amount)));

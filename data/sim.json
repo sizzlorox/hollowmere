@@ -30,7 +30,7 @@
     "deathChancePerTick": 0.00000001,
     "winterDeathChancePerTick": 0.00000002,
     "birthMinFood": 400,
-    "starvationGraceDays": 7
+    "starvationGraceDays": 40
   },
   "ecology": {
     "tree": {
@@ -319,7 +319,7 @@
       "herbs": {"building": "herbalist", "stockCap": 100}
     },
     "toolRequirementMultiplier": 0.25,
-    "foodPoolSpoilagePerDay": [0.0005, 0.001, 0.00075, 0.00025],
+    "foodPoolSpoilagePerDay": [0.002, 0.004, 0.003, 0.001],
     "foodPoolCellarMultiplier": 0.5
   },
   "agriculture": {
@@ -387,16 +387,22 @@
       "healerReduction": 0.4,
       "caseFatalityPerDay": 0.0025
     },
-    "famine": { "foodStockThresholdKg": 400 },
+    "famine": {
+      "reserveDays": 30,
+      "failedHarvestChancePerYear": 0.08,
+      "failedHarvestSpellChance": 0.4,
+      "failedHarvestYield": [0.1, 0.5]
+    },
     "cold": { "temperatureThresholdC": -15 },
     "storm": {
       "stormChancePerDay": 0.02,
       "buildingDamageChance": 0.12,
-      "cropDamageChance": 0.25
+      "cropDamageChance": 0.25,
+      "cropLossFraction": 0.1
     },
-    "flood": { "floodChancePerDay": 0.01, "riverOverflowRainMm": 4 },
+    "flood": { "floodChancePerDay": 0.01, "riverOverflowRainMm": 4, "cropLossFraction": 0.3 },
     "wolf": { "attackChancePerDay": 0.001, "wolfPopThreshold": 8 },
-    "blight": { "blightChancePerDay": 0.006, "cropLossFraction": 0.5 },
+    "blight": { "blightChancePerDay": 0.0015, "cropLossFraction": 0.5 },
     "livestock": { "diseaseChancePerDay": 0.0015, "herdLossFraction": 0.35 },
     "accident": { "accidentChancePerDay": 0.0005 }
   }
