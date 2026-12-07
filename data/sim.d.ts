@@ -310,6 +310,33 @@ export interface SimDisasters {
   accident: { accidentChancePerDay: number };
 }
 
+/** The brief's civic buildings (src/sim/civic.ts): when the council demands
+ *  each, and what it does once it stands. */
+export interface SimCivic {
+  /** The council orders a town board once the town has this many people. */
+  townBoardMinPopulation: number;
+  /** The council orders a burial ground once this many villagers have died. */
+  burialGroundMinDead: number;
+  /** The council orders a school once the town has this many children. */
+  schoolMinChildren: number;
+  /** The council orders a chapel (gathering hall) once the town has this many people. */
+  chapelMinPopulation: number;
+  /** The council orders a bridge once the town has this many people and knows a crossing. */
+  bridgeMinPopulation: number;
+  /** Farthest (Manhattan tiles from the camp) a one-tile water crossing the board knows of. */
+  bridgeMaxDistance: number;
+  /** Movement cost of a standing bridge tile (a road is 0.75). */
+  bridgeMoveCost: number;
+  /** Children from this age (years) until adulthood attend a standing school. */
+  schoolStartAgeYears: number;
+  /** A standing chapel gathers the town every this many days. */
+  gatheringIntervalDays: number;
+  /** Mood event intensity (-1..1) of a gathering. */
+  gatheringMoodIntensity: number;
+  /** Mood lost by every villager while the town has dead and no burial ground. */
+  missingBurialMoodPenalty: number;
+}
+
 /** How life events move villager mood (src/sim/mood.ts). Each effect fades
  *  linearly to nothing over its window. */
 export interface SimMood {
