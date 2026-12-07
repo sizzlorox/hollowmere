@@ -487,13 +487,13 @@ export class Genealogy {
         `genealogy: mother ${motherGenealogyId} is missing or dead`,
       );
     }
+    // A father who died during gestation is still the child's father, so a
+    // dead father is linked; only a missing one is rejected.
     let father: VillagerRecord | null = null;
     if (fatherGenealogyId !== null) {
       father = this.villagers[fatherGenealogyId];
-      if (!father || father.dead) {
-        throw new RangeError(
-          `genealogy: father ${fatherGenealogyId} is missing or dead`,
-        );
+      if (!father) {
+        throw new RangeError(`genealogy: father ${fatherGenealogyId} is missing`);
       }
     }
     const drawnSex: 'male' | 'female' = this.rng.nextBoolean() ? 'male' : 'female';

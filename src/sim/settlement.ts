@@ -2150,17 +2150,10 @@ export class Settlement {
       if (!v || v.dead) continue; // stillborn: not counted
       const motherGenealogyId =
         v.mother === null ? null : (this.entityToGenealogy.get(v.mother) ?? null);
-      let fatherGenealogyId: number | null = null;
-      if (v.father !== null) {
-        const fgid = this.entityToGenealogy.get(v.father) ?? null;
-        // A father can die during gestation; a dead father cannot be the
-        // recorded parent, so fall back to a fatherless child record rather
-        // than dropping the birth.
-        if (fgid !== null) {
-          const frec = ctx.genealogy.getVillagers()[fgid];
-          if (frec && !frec.dead) fatherGenealogyId = fgid;
-        }
-      }
+      // A father who died during gestation keeps his link: the genealogy
+      // records a posthumous child with both parents.
+      const fatherGenealogyId =
+        v.father === null ? null : (this.entityToGenealogy.get(v.father) ?? null);
       if (motherGenealogyId === null) continue; // cannot attribute: skip
       const genealogyId = ctx.genealogy.recordChild(
         motherGenealogyId,
