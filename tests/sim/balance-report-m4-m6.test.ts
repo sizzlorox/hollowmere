@@ -1,0 +1,256 @@
+import { describe, it, expect } from 'vitest';
+import {
+  collapseAndRecovery,
+  judgeM4,
+  judgeM5,
+  m4Snapshot,
+  m4Summary,
+  m5Summary,
+  m6Lines,
+  requiredChains,
+  resourceStats,
+  trackedResources,
+} from '../../src/sim/balance-report.js';
+import type { VillagerRecord } from '../../src/sim/genealogy.js';
+import simData from '../../data/sim.json';
+
+// Pure judgements for the M4-M6 acceptance evidence (docs/devlog/22-acceptance-m4-m6.md).
+// Every test feeds hand-built data where the right verdict is known, including a
+// failing case, so a judgement that always says PASS cannot get through.
+
+const DAYS_PER_YEAR = 360;
+let nextId = 0;
+const person = (ageYears: number, opts: Partial<VillagerRecord> = {}): VillagerRecord => ({
+  id: nextId++,
+  name: 'x',
+  sex: 'female',
+  ageDays: Math.round(ageYears * DAYS_PER_YEAR),
+  mother: null,
+  father: null,
+  spouse: null,
+  children: [],
+  dead: false,
+  causeOfDeath: null,
+  ageAtDeath: null,
+  bornTick: 0,
+  ...opts,
+});
+
+/** Grandmother (alive, 70) -> mother (alive, 45) -> daughter (alive, 20) -> babies, plus a young cohort and some deaths. */
+function threeGenerationTown(): VillagerRecord[] {
+  nextId = 0;
+  const gran = person(70);
+  const mum = person(45, { mother: gran.id });
+  const girl = person(20, { mother: mum.id });
+  const kids = [0, 2, 3, 6, 8, 11, 13].map((a) => person(a, { mother: girl.id }));
+  const adults = [25, 28, 33, 38, 41].map((a) => person(a));
+  const dead = [
+    person(0, { dead: true, ageAtDeath: 0.5, causeOfDeath: 'infant' }),
+    person(0, { dead: true, ageAtDeath: 1, causeOfDeath: 'infant' }),
+    person(0, { dead: true, ageAtDeath: 55, causeOfDeath: 'disease' }),
+    person(0, { dead: true, ageAtDeath: 72, causeOfDeath: 'oldAge' }),
+  ];
+  return [gran, mum, girl, ...kids, ...adults, ...dead];
+}
+
+describe('m4Snapshot and judgeM4 (age pyramid, life expectancy, generations)', () => {
+  it('measures a living three-generation family, the pyramid and life expectancy from the records', () => {
+    const snap = m4Snapshot(threeGenerationTown(), 40);
+    expect(snap.year).toBe(40);
+    expect(snap.population).toBe(15);
+    expect(snap.pyramid.reduce((a, b) => a + b, 0)).toBe(15);
+    // Ages 0, 2 and 3 belong in the 0-4 bucket (genealogyAnalysis.agePyramid used to put them in 5-9).
+    expect(snap.pyramid[0]).toBe(3);
+    expect(snap.pyramid[1]).toBe(2); // 6, 8
+    expect(snap.pyramid[16]).toBe(0); // nobody is 80+
+    expect(snap.generationDepth).toBe(3); // living babies -> girl -> mum -> gran
+    expect(snap.deaths).toBe(4);
+    expect(snap.lifeExpectancy).toBeCloseTo((0.5 + 1 + 55 + 72) / 4);
+    expect(snap.adultLifeExpectancy).toBeCloseTo((55 + 72) / 2);
+    expect(snap.under15).toBe(7);
+    expect(snap.over60).toBe(1);
+    expect(snap.oldest).toBe(70);
+    const verdict = judgeM4(snap);
+    expect(verdict.reasons.join('\n')).not.toMatch(/FAIL/);
+    expect(verdict.pass).toBe(true);
+  });
+
+  it('fails a town with only two living generations', () => {
+    nextId = 0;
+    const mum = person(30);
+    const kids = [1, 3, 5, 7].map((a) => person(a, { mother: mum.id }));
+    const dead = [person(0, { dead: true, ageAtDeath: 40, causeOfDeath: 'disease' })];
+    const verdict = judgeM4(m4Snapshot([mum, ...kids, ...dead], 40));
+    expect(verdict.pass).toBe(false);
+    expect(verdict.reasons.join('\n')).toMatch(/FAIL generations/);
+  });
+
+  it('fails an inverted pyramid: more elders than children, no births in five years', () => {
+    nextId = 0;
+    const gran = person(75);
+    const mum = person(62, { mother: gran.id });
+    const old = [61, 64, 66, 70, 71].map((a) => person(a));
+    const kid = person(14, { mother: mum.id });
+    const dead = [person(0, { dead: true, ageAtDeath: 40, causeOfDeath: 'disease' })];
+    const verdict = judgeM4(m4Snapshot([gran, mum, ...old, kid, ...dead], 40));
+    expect(verdict.pass).toBe(false);
+    expect(verdict.reasons.join('\n')).toMatch(/FAIL age pyramid/);
+  });
+
+  it('fails an implausible life expectancy, and a town where nobody ever died', () => {
+    const town = threeGenerationTown().map((r) => (r.dead ? { ...r, ageAtDeath: 95 } : r));
+    expect(judgeM4(m4Snapshot(town, 40)).reasons.join('\n')).toMatch(/FAIL life expectancy/);
+    const immortal = threeGenerationTown().filter((r) => !r.dead);
+    expect(judgeM4(m4Snapshot(immortal, 40)).pass).toBe(false);
+  });
+
+  it('summarises seeds: seeds that did not reach the year count against the verdict', () => {
+    const good = m4Snapshot(threeGenerationTown(), 40);
+    const pass = m4Summary([good, good, good], 40);
+    expect(pass).toMatch(/^M4 lifecycle: PASS 3\/3/);
+    const fail = m4Summary([good, null, good], 40);
+    expect(fail).toMatch(/^M4 lifecycle: FAIL 2\/3/);
+    expect(fail).toMatch(/1 seed\(s\) did not reach year 40/);
+  });
+});
+
+describe('requiredChains and trackedResources (M5 scope from data/sim.json)', () => {
+  it('names one chain per recipe in data/sim.json, in the economy\'s own audit format', () => {
+    const chains = requiredChains();
+    expect(chains).toHaveLength(simData.economy.recipes.length);
+    expect(chains).toContain('chain: ironOre+charcoal→iron');
+    expect(chains).toContain('chain: flour+firewood→bread');
+    expect(chains).toContain('chain: clay→pottery');
+  });
+
+  it('tracks every recipe input and output plus food', () => {
+    const tracked = trackedResources();
+    for (const r of simData.economy.recipes) {
+      expect(tracked).toContain(r.outputId);
+      for (const input of Object.keys(r.inputs)) expect(tracked).toContain(input);
+    }
+    expect(tracked).toContain('food');
+  });
+});
+
+describe('resourceStats (min, max, time at zero, permanently zero, unbounded)', () => {
+  const months = 360;
+  const flatPop = Array.from({ length: months }, () => 40);
+
+  it('reports min, max and months at zero', () => {
+    const series = Array.from({ length: months }, (_, m) => (m % 10 === 0 ? 0 : 50 + (m % 7)));
+    const s = resourceStats('firewood', series, flatPop);
+    expect(s.min).toBe(0);
+    expect(s.max).toBe(56);
+    expect(s.monthsAtZero).toBe(36);
+    expect(s.permanentlyZero).toBe(false);
+    expect(s.unbounded).toBe(false);
+  });
+
+  it('flags a resource that sits at zero for the whole final third', () => {
+    const series = Array.from({ length: months }, (_, m) => (m < 200 ? 30 : 0));
+    expect(resourceStats('iron', series, flatPop).permanentlyZero).toBe(true);
+  });
+
+  it('flags a stock still climbing at the end, faster than the population', () => {
+    const series = Array.from({ length: months }, (_, m) => m * m);
+    expect(resourceStats('pottery', series, flatPop).unbounded).toBe(true);
+  });
+
+  it('does not flag a stock that grows only in step with the population', () => {
+    const pop = Array.from({ length: months }, (_, m) => 10 + m);
+    const series = pop.map((p) => p * 20);
+    expect(resourceStats('food', series, pop).unbounded).toBe(false);
+  });
+});
+
+describe('judgeM5 and m5Summary', () => {
+  const months = 360;
+  const pop = Array.from({ length: months }, () => 40);
+  const healthy = (): Array<Record<string, number>> =>
+    Array.from({ length: months }, (_, m) =>
+      Object.fromEntries(trackedResources().map((r) => [r, 20 + ((m * 7) % 13)])),
+    );
+  const allChains = (): Record<string, number> => Object.fromEntries(requiredChains().map((c, i) => [c, 1 + (i % 5)]));
+
+  it('passes when every chain ran by year 30 and every resource stays bounded and off zero', () => {
+    const v = judgeM5({ chainsFirstYear: allChains(), stocks: healthy(), population: pop, years: 30 });
+    expect(v.missingChains).toEqual([]);
+    expect(v.zeroResources).toEqual([]);
+    expect(v.unboundedResources).toEqual([]);
+    expect(v.pass).toBe(true);
+  });
+
+  it('fails a chain that never ran, or first ran after year 30', () => {
+    const chains = allChains();
+    delete chains['chain: clay→pottery'];
+    chains['chain: milk→cheese'] = 31;
+    const v = judgeM5({ chainsFirstYear: chains, stocks: healthy(), population: pop, years: 30 });
+    expect(v.pass).toBe(false);
+    expect(v.missingChains.sort()).toEqual(['chain: clay→pottery', 'chain: milk→cheese']);
+  });
+
+  it('fails a resource that is never stocked at all', () => {
+    const stocks = healthy().map((s) => ({ ...s, leather: 0 }));
+    const v = judgeM5({ chainsFirstYear: allChains(), stocks, population: pop, years: 30 });
+    expect(v.pass).toBe(false);
+    expect(v.zeroResources).toEqual(['leather']);
+  });
+
+  it('summarises seeds with per-resource min/max/time-at-zero lines', () => {
+    const good = judgeM5({ chainsFirstYear: allChains(), stocks: healthy(), population: pop, years: 30 });
+    const bad = judgeM5({
+      chainsFirstYear: {},
+      stocks: healthy().map((s) => ({ ...s, leather: 0 })),
+      population: pop,
+      years: 30,
+    });
+    const lines = m5Summary([good, bad], 30);
+    expect(lines[0]).toMatch(/^M5 economy: FAIL 1\/2 seeds/);
+    expect(lines.some((l) => /^ {2}leather: min 0 max \d+/.test(l))).toBe(true);
+    expect(lines.some((l) => /chain: clay→pottery: exercised in 1\/2 seeds/.test(l))).toBe(true);
+    expect(m5Summary([good, good], 30)[0]).toMatch(/^M5 economy: PASS 2\/2 seeds/);
+  });
+});
+
+describe('collapseAndRecovery (M6 per-seed outcome)', () => {
+  it('does not call plain growth a recovery', () => {
+    // 8 settlers grow to 60: the old rule (min <= peak/2) called this "recovered".
+    const growth = Array.from({ length: 120 }, (_, m) => 8 + Math.floor(m / 2));
+    expect(collapseAndRecovery(growth)).toEqual({ collapsed: false, recovered: false });
+  });
+
+  it('calls a crash to under half the peak followed by regrowth a recovery', () => {
+    const series = [8, 20, 40, 60, 60, 50, 28, 25, 30, 40, 48, 52];
+    expect(collapseAndRecovery(series)).toEqual({ collapsed: false, recovered: true });
+  });
+
+  it('a crash without regrowth is neither a collapse nor a recovery', () => {
+    expect(collapseAndRecovery([8, 30, 60, 40, 25, 22, 20])).toEqual({ collapsed: false, recovered: false });
+  });
+
+  it('a town that dies out has collapsed and has not recovered', () => {
+    expect(collapseAndRecovery([8, 30, 60, 20, 5, 0, 0])).toEqual({ collapsed: true, recovered: false });
+  });
+});
+
+describe('m6Lines', () => {
+  const census = { fire: 3, disease: 9, famine: 1, cold: 2, storm: 40, flood: 4, wolf: 2, blight: 7, livestock: 3, accident: 5 };
+
+  it('passes when every disaster type occurred and towns both collapsed and recovered', () => {
+    const lines = m6Lines({ seeds: 50, years: 50, disasterCensus: census, collapsedSeeds: [3], recoveredSeeds: [4, 9] });
+    expect(lines[0]).toMatch(/^M6 disasters: PASS 10\/10 types occurred/);
+    expect(lines[1]).toMatch(/^M6 collapse and recovery: PASS 1 collapsed, 2 recovered/);
+  });
+
+  it('fails a disaster type that never occurred, and a run with no collapse', () => {
+    const lines = m6Lines({ seeds: 50, years: 50, disasterCensus: { ...census, flood: 0 }, collapsedSeeds: [], recoveredSeeds: [4] });
+    expect(lines[0]).toMatch(/^M6 disasters: FAIL 9\/10 types occurred.*missing: flood/);
+    expect(lines[1]).toMatch(/^M6 collapse and recovery: FAIL 0 collapsed/);
+  });
+
+  it('says so when the run is smaller than the brief\'s 50 seeds x 50 years', () => {
+    const lines = m6Lines({ seeds: 8, years: 40, disasterCensus: census, collapsedSeeds: [1], recoveredSeeds: [2] });
+    expect(lines[0]).toMatch(/8 seeds x 40 years, below the brief's 50 x 50/);
+  });
+});

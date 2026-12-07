@@ -22,13 +22,21 @@ import { generateWorld } from './worldgen.js';
 import { buildSiteContext } from './site-context.js';
 import {
   auditReasons,
+  collapseAndRecovery,
   judgeM1,
+  judgeM5,
   m1Summary,
   m2m3Decided,
+  m4Snapshot,
+  M4_YEAR,
+  M5_YEARS,
   renderCyclesSvg,
   runEcologyBaseline,
   summaryLines,
+  trackedResources,
   type M1Verdict,
+  type M4Snapshot,
+  type M5Verdict,
 } from './balance-report.js';
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -65,7 +73,12 @@ export interface PerSeedResult {
   councilDecisions: number; // total council decisions (projects + deferrals) across the run
   disasters: Record<DisasterType, number>; // natural disaster events by type
   collapsed: boolean; // population reached zero at any point
-  recovered: boolean; // lost at least half its peak population, then ended alive
+  recovered: boolean; // crashed below half its running peak, then regrew (collapseAndRecovery)
+  monthlyPopulation: number[]; // population at the start of each month
+  monthlyStocks: Array<Record<string, number>>; // tracked resource stocks at the start of each month
+  chainsFirstYear: Record<string, number>; // production chain -> 1-indexed year it first ran
+  m4: M4Snapshot | null; // genealogy at the end of year min(M4_YEAR, years); null when the town died first
+  m5: M5Verdict; // chains and resources over the first min(M5_YEARS, years) years
   chronicleEntries: number; // total chronicle entries (every decision has one)
   decisionsWithReason: number; // chronicle entries carrying at least one non-blank reason
 
@@ -127,6 +140,19 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
   let survivedFirstWinter = initialPopulation > 0;
   let yearReached40: number | null = initialPopulation >= 40 ? 1 : null;
   let lastCouncilMonth: { year: number; month: number } | null = null;
+  const monthlyPopulation: number[] = [];
+  const monthlyStocks: Array<Record<string, number>> = [];
+  const chainsFirstYear: Record<string, number> = {};
+  const m4Year = Math.min(M4_YEAR, years);
+  let m4: M4Snapshot | null = null;
+  const tracked = trackedResources();
+  // At the end of each 1-indexed year: date newly run chains, snapshot the genealogy for M4.
+  const endOfYear = (completed: number): void => {
+    for (const chain of settlement.getExercisedChains()) chainsFirstYear[chain] ??= completed;
+    if (completed === m4Year && settlement.getPopulation() > 0) {
+      m4 = m4Snapshot(settlement.getGenealogyRecords(), completed);
+    }
+  };
 
   for (let t = 0; t < years * TICKS_PER_YEAR; t++) {
     settlement.tick();
@@ -135,8 +161,13 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
     const year = Math.floor(tickCount / TICKS_PER_YEAR);
     const month = Math.floor(day / DAYS_PER_MONTH) % MONTHS_PER_YEAR;
     if (!lastCouncilMonth || year !== lastCouncilMonth.year || month !== lastCouncilMonth.month) {
+      if (lastCouncilMonth && year !== lastCouncilMonth.year) endOfYear(year);
       lastCouncilMonth = { year, month };
       const knowledge = settlement.getBoardKnowledge();
+      monthlyPopulation.push(settlement.getPopulation());
+      monthlyStocks.push(
+        Object.fromEntries(tracked.map((r) => [r, Math.round((knowledge.stocks.get(r) ?? 0) * 100) / 100])),
+      );
       const forecasts = council.assess(knowledge);
       const problems = council.prioritise(forecasts, knowledge);
       const decisions = council.act(tickCount, knowledge, problems, buildSiteContext(settlement, world));
@@ -158,6 +189,16 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
     }
     if (opts.stopWhenDecided && m2m3Decided(tickCount, yearReached40, TICKS_PER_YEAR)) break;
   }
+  const yearsRun = Math.ceil(settlement.getTickCount() / TICKS_PER_YEAR);
+  // The run ends on a year boundary, so the final year's end never reaches the loop's month check.
+  if (settlement.getTickCount() % TICKS_PER_YEAR === 0) endOfYear(yearsRun);
+  const outcome = collapseAndRecovery([...monthlyPopulation, settlement.getPopulation()]);
+  const m5 = judgeM5({
+    chainsFirstYear,
+    stocks: monthlyStocks,
+    population: monthlyPopulation,
+    years: Math.min(M5_YEARS, yearsRun),
+  });
 
   const records = [...settlement.snapshot().records];
   // Each year record holds that year's deaths (the settlement resets its tally at
@@ -176,7 +217,7 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
   return {
     seed,
     years,
-    yearsRun: Math.ceil(settlement.getTickCount() / TICKS_PER_YEAR),
+    yearsRun,
     initialPopulation,
     initialFood,
     population,
@@ -186,8 +227,13 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
     yearReached40,
     peakPopulation,
     disasters,
-    collapsed: minPopulation === 0,
-    recovered: peakPopulation > 0 && minPopulation <= peakPopulation / 2 && survived,
+    collapsed: outcome.collapsed || minPopulation === 0,
+    recovered: outcome.recovered,
+    monthlyPopulation,
+    monthlyStocks,
+    chainsFirstYear,
+    m4,
+    m5,
     deathsByCause,
     food: settlement.getFood(),
     farms: settlement.getFarms(),

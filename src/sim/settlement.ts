@@ -21,7 +21,7 @@
 import { GameClock } from './clock.js';
 import { Xoshiro128StarStar } from './rng.js';
 import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
-import { Genealogy } from './genealogy.js';
+import { Genealogy, type VillagerRecord } from './genealogy.js';
 import { LifecycleSystem, PregnancyComponent } from './lifecycle.js';
 import { EconomySystem } from './economy.js';
 import type { TownBoardKnowledge, CouncilDecision } from './council.js';
@@ -180,6 +180,10 @@ const DISASTER_GRID_CENTRE = 6;
 /** Building states in which a building stands finished and in use. Not
  *  'damaged': fire can mark a site that was never built 'damaged'. */
 const STANDING_STATES: ReadonlySet<string> = new Set(['active']);
+/** Building states a workshop still produces in: a damaged building works until it is repaired or ruined. */
+const WORKING_STATES: ReadonlySet<string> = new Set(['active', 'damaged']);
+/** Building states between the council's order and completion. */
+const UNFINISHED_STATES: ReadonlySet<string> = new Set(['planned', 'cleared', 'materials delivered', 'under construction']);
 /** A need above this value is considered satisfied and is not a motive. */
 const NEED_SATISFIED = 0.6;
 /** Cheapest-first GOAP actions available to every villager. Fallback actions
@@ -1051,6 +1055,9 @@ export class Settlement {
       name: 'construction',
       onTick: (ctx: SimContext): void => {
         this.construction.tick(this.world, this.constructionWeather(ctx));
+        // Once a day the economy learns which workshops stand (active or
+        // damaged), so a finished smithy smiths and a burned one stops.
+        if (ctx.dayChanged) this.economy.setBuildingCounts(this.workingBuildingCounts());
       },
     });
     // Wire skills, relationships, mood and gossip into the tick. Runs after the
@@ -2301,6 +2308,11 @@ export class Settlement {
     for (const [id, qty] of economyProduction) {
       fullProduction.set(id, (fullProduction.get(id) ?? 0) + qty);
     }
+    // An empty stock the town still uses is on the board as 0, so the council
+    // can forecast it (the economy drops empty stacks from its stock map).
+    for (const id of fullConsumption.keys()) {
+      if (!stocks.has(id)) stocks.set(id, 0);
+    }
     return {
       tick: this.clock.ticks,
       year: this.clock.year,
@@ -2312,7 +2324,17 @@ export class Settlement {
       productionPerMonth: fullProduction,
       housingCapacity: this.state.houses * tuning.houseCapacity,
       housingOccupied: population,
+      underway: this.unfinishedBuildingCounts(),
     };
+  }
+
+  /** Buildings by type that are ordered but not finished yet (planned up to under construction). */
+  private unfinishedBuildingCounts(): Map<string, number> {
+    const counts = new Map<string, number>();
+    for (const [, b] of this.world.query(Building)) {
+      if (UNFINISHED_STATES.has(b.state)) counts.set(b.typeId, (counts.get(b.typeId) ?? 0) + 1);
+    }
+    return counts;
   }
   /** Spread the living round-robin over the houses; dead villagers lose their home. */
   private rebalanceHomes(): void {
@@ -2359,6 +2381,9 @@ export class Settlement {
     if (!decision.projectId) return false;
     if (decision.projectId === 'expand-farming') {
       this.state.farms += 1;
+      // The new farm is also a grain field in the economy: its harvest feeds
+      // the mill (grain → flour → bread) and winter fodder.
+      this.economy.addField('grain');
       return true;
     }
     if (decision.projectId === 'demolish' && decision.site) {
@@ -2488,5 +2513,24 @@ export class Settlement {
   /** Disaster census: one entry per naturally-occurring disaster event, newest last. */
   getDisasterEvents(): ReadonlyArray<DisasterEvent> {
     return [...this.disasterEvents];
+  }
+
+  /** Buildings by type that can be worked: finished, possibly damaged, not ruined. */
+  private workingBuildingCounts(): Map<string, number> {
+    const counts = new Map<string, number>();
+    for (const [, b] of this.world.query(Building)) {
+      if (WORKING_STATES.has(b.state)) counts.set(b.typeId, (counts.get(b.typeId) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  /** Production chains the economy has run at least once (its audit names). Pure read. */
+  getExercisedChains(): string[] {
+    return [...this.economy.exercised()];
+  }
+
+  /** Every villager record, living and dead, for genealogy analysis. Pure read. */
+  getGenealogyRecords(): ReadonlyArray<VillagerRecord> {
+    return this.genealogy.getVillagers();
   }
 }

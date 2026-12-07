@@ -188,6 +188,7 @@
   "council": {
     "forecastHorizonMonths": 6,
     "planningBudgetPerMonth": 10,
+    "maxUnfinishedPerType": 3,
     "projectCost": {
       "expand-farming": 4,
       "build-house": 6,
@@ -294,7 +295,14 @@
       {"outputId":"pottery","outputQuantity":1,"inputs":{"clay":2},"building":"potter","ticksPerBatch":150,"season":null,"requiresTool":false}
     ],
     "consumptionPerPersonPerDay": {"foodCalories": 900, "firewoodKg": 0.1},
-    "wearPerPersonPerMonth": {"tool": 0.02, "clothing": 0.01},
+    "wearPerPersonPerMonth": {"tool": 0.02, "clothing": 0.01, "pottery": 0.01, "remedies": 0.005},
+    "foodDemandPerPersonPerMonth": {"bread": 0.25, "cheese": 0.25},
+    "workshopStock": {"targetMonths": 6, "minUnits": 20},
+    "naturalSources": {
+      "ironOre": {"building": "bloomery", "stockCap": 200},
+      "clay": {"building": "potter", "stockCap": 200},
+      "herbs": {"building": "herbalist", "stockCap": 100}
+    },
     "toolRequirementMultiplier": 0.25
   },
   "agriculture": {
@@ -304,6 +312,7 @@
     "frostKillChance": 0.15,
     "soilDepletionPerHarvest": 0.1,
     "fallowRestorePerYear": 0.25,
+    "replantFertility": 0.5,
     "harvestLabourPerField": 2,
     "pestBlightChancePerYear": 0.08,
     "orchardYearsToMature": 4,
@@ -311,11 +320,12 @@
   },
   "livestock": {
     "species": [
-      {"id":"sheep","products":["wool","meat"],"breedChancePerSeason":0.25,"fodderPerWinter":2.0,"meatPerSlaughter":8},
-      {"id":"cattle","products":["milk","meat"],"breedChancePerSeason":0.15,"fodderPerWinter":4.0,"meatPerSlaughter":40},
-      {"id":"chicken","products":["eggs","meat"],"breedChancePerSeason":0.4,"fodderPerWinter":0.3,"meatPerSlaughter":1},
-      {"id":"pig","products":["meat"],"breedChancePerSeason":0.3,"fodderPerWinter":1.5,"meatPerSlaughter":15}
+      {"id":"sheep","products":["wool","meat"],"breedChancePerSeason":0.25,"fodderPerWinter":2.0,"meatPerSlaughter":8,"leatherPerSlaughter":2},
+      {"id":"cattle","products":["milk","meat"],"breedChancePerSeason":0.15,"fodderPerWinter":4.0,"meatPerSlaughter":40,"leatherPerSlaughter":6},
+      {"id":"chicken","products":["eggs","meat"],"breedChancePerSeason":0.4,"fodderPerWinter":0.3,"meatPerSlaughter":1,"leatherPerSlaughter":0},
+      {"id":"pig","products":["meat"],"breedChancePerSeason":0.3,"fodderPerWinter":1.5,"meatPerSlaughter":15,"leatherPerSlaughter":3}
     ],
+    "cullAbovePerSpecies": 6,
     "diseaseChancePerYear": 0.06,
     "maxAnimalsPerPasture": 20
   },

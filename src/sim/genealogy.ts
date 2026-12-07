@@ -126,10 +126,12 @@ export const genealogyAnalysis = {
     for (const r of records) {
       if (r.dead) continue;
       const age = ageYears(r.ageDays);
+      // The bucket whose lower bound is the last one at or below the age
+      // (ages 0-4 in bucket 0); everyone 80 and over shares the last bucket.
       let i = buckets.length - 1;
-      for (let b = 0; b < buckets.length; b++) {
+      for (let b = 1; b < buckets.length; b++) {
         if (age < buckets[b]) {
-          i = b;
+          i = b - 1;
           break;
         }
       }

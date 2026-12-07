@@ -1,11 +1,15 @@
 /**
- * Acceptance reporting for the balance harness (BRIEF milestones M1-M3).
+ * Acceptance reporting for the balance harness (BRIEF milestones M1-M6).
  *
  * - M1: an ecology-only baseline (no settlers): monthly samples of trees and
  *   the four animal species, a pass/fail judgement of "plausible forest and
  *   animal population cycles", and an SVG chart for the devlog.
  * - M2/M3: pass/fail lines against the brief's thresholds, and an audit that
  *   every council chronicle entry carries a logged reason.
+ * - M4: age pyramid, life expectancy and living generations at year 40.
+ * - M5: every production chain exercised within 30 years; per-resource
+ *   min/max/time-at-zero, and whether a resource sits at zero or grows unbounded.
+ * - M6: the natural disaster census, and towns that collapse or recover.
  *
  * The judgement thresholds below are acceptance criteria (what "plausible"
  * means), not simulation tuning: the sim reads its tuning from data/sim.json.
@@ -16,7 +20,9 @@ import { generateWorld } from './worldgen.js';
 import { speciesCaps, SPECIES_COUNT } from './animal-population.js';
 import { ANIMAL_SPECIES } from './animals.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR } from './config.js';
+import { genealogyAnalysis, type VillagerRecord } from './genealogy.js';
 import type { BalanceReport } from './balance.js';
+import simData from '../../data/sim.json';
 
 /** One month-end sample of the ecology. */
 export interface EcologySample {
@@ -344,6 +350,284 @@ export function acceptanceLines(r: AcceptanceInput): string[] {
   ];
 }
 
+// ---------------------------------------------------------------------------
+// M4: lifecycle and society
+// ---------------------------------------------------------------------------
+
+/** The year the brief asks about for family trees. */
+export const M4_YEAR = 40;
+/** "Family trees span 3+ generations": a living villager whose grandparent is on record. */
+const M4_MIN_GENERATION_DEPTH = 2;
+/** Plausible pre-industrial life expectancy at birth (mean age at death, infants included). */
+const M4_LIFE_EXPECTANCY_RANGE: readonly [number, number] = [15, 60];
+/** A growing frontier town: at least this share of the living are under 15. */
+const M4_MIN_UNDER15_SHARE = 0.15;
+/** Across seeds alive at year 40, at least this share must be plausible. */
+const M4_MIN_PASS_SHARE = 0.9;
+
+/** The M4 numbers for one seed at one year end, measured from the genealogy records. */
+export interface M4Snapshot {
+  year: number;
+  population: number;
+  /** Living villagers per 5-year bucket, 0-4 up to 80+ (genealogyAnalysis.agePyramid). */
+  pyramid: number[];
+  under15: number;
+  over60: number;
+  /** Age in whole years of the oldest living villager. */
+  oldest: number;
+  /** Mean age at death of everyone who died (null when nobody has). */
+  lifeExpectancy: number | null;
+  /** Mean age at death of those who died aged 15 or older. */
+  adultLifeExpectancy: number | null;
+  deaths: number;
+  /** Longest ancestry chain behind a living villager: 2 means 3 generations. */
+  generationDepth: number;
+}
+
+const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
+const mean = (xs: readonly number[]): number | null =>
+  xs.length === 0 ? null : xs.reduce((a, b) => a + b, 0) / xs.length;
+
+export function m4Snapshot(records: readonly VillagerRecord[], year: number): M4Snapshot {
+  const living = records.filter((r) => !r.dead);
+  const ages = living.map((r) => r.ageDays / DAYS_PER_YEAR);
+  const deathAges = records.flatMap((r) => (r.dead && r.ageAtDeath !== null ? [r.ageAtDeath] : []));
+  return {
+    year,
+    population: living.length,
+    pyramid: genealogyAnalysis.agePyramid(records).map((b) => b.count),
+    under15: ages.filter((a) => a < 15).length,
+    over60: ages.filter((a) => a >= 60).length,
+    oldest: ages.length ? Math.floor(Math.max(...ages)) : 0,
+    lifeExpectancy: mean(deathAges),
+    adultLifeExpectancy: mean(deathAges.filter((a) => a >= 15)),
+    deaths: deathAges.length,
+    generationDepth: genealogyAnalysis.maxGenerationDepth(records),
+  };
+}
+
+const yrs = (v: number | null): string => (v === null ? 'n/a' : `${v.toFixed(1)} y`);
+
+/** One seed's M4 verdict: three living generations, a plausible pyramid and life expectancy. */
+export function judgeM4(s: M4Snapshot): { pass: boolean; reasons: string[] } {
+  const gens = s.generationDepth >= M4_MIN_GENERATION_DEPTH;
+  const pyramidProblems: string[] = [];
+  if (s.population === 0) pyramidProblems.push('nobody alive');
+  if ((s.pyramid[0] ?? 0) === 0) pyramidProblems.push('no child under 5');
+  if (s.under15 < s.over60) pyramidProblems.push(`fewer under-15s (${s.under15}) than over-60s (${s.over60})`);
+  if (s.population > 0 && s.under15 / s.population < M4_MIN_UNDER15_SHARE) {
+    pyramidProblems.push(`under-15s only ${pct(s.under15 / s.population)} of the living`);
+  }
+  const [lo, hi] = M4_LIFE_EXPECTANCY_RANGE;
+  const e0 = s.lifeExpectancy;
+  const lifeOk = e0 !== null && e0 >= lo && e0 <= hi;
+  const reasons = [
+    `${gens ? 'PASS' : 'FAIL'} generations: ${s.generationDepth + 1} in the deepest living line (need >= ${M4_MIN_GENERATION_DEPTH + 1})`,
+    `${pyramidProblems.length === 0 ? 'PASS' : 'FAIL'} age pyramid: ${s.population} alive, ${s.under15} under 15, ` +
+      `${s.over60} aged 60+, oldest ${s.oldest}` + (pyramidProblems.length ? ` — ${pyramidProblems.join('; ')}` : ''),
+    `${lifeOk ? 'PASS' : 'FAIL'} life expectancy: ${yrs(e0)} at birth over ${s.deaths} death(s) ` +
+      `(need ${lo}-${hi}), ${yrs(s.adultLifeExpectancy)} for those reaching 15`,
+  ];
+  return { pass: gens && pyramidProblems.length === 0 && lifeOk, reasons };
+}
+
+/** The across-seed M4 line; `null` is a seed that did not reach `year` alive. */
+export function m4Summary(snapshots: ReadonlyArray<M4Snapshot | null>, year: number): string {
+  const n = snapshots.length;
+  const reached = snapshots.filter((s): s is M4Snapshot => s !== null);
+  const passed = reached.filter((s) => judgeM4(s).pass).length;
+  const ok = n > 0 && passed / n >= M4_MIN_PASS_SHARE;
+  const depth = mean(reached.map((s) => s.generationDepth + 1));
+  const e0 = mean(reached.flatMap((s) => (s.lifeExpectancy === null ? [] : [s.lifeExpectancy])));
+  return (
+    `M4 lifecycle: ${ok ? 'PASS' : 'FAIL'} ${passed}/${n} seeds plausible at year ${year} ` +
+    `(need >= ${pct(M4_MIN_PASS_SHARE)}); ${n - reached.length} seed(s) did not reach year ${year}; ` +
+    `mean living generations ${depth === null ? 'n/a' : depth.toFixed(1)}, mean life expectancy ${yrs(e0)}`
+  );
+}
+
+// ---------------------------------------------------------------------------
+// M5: full economy
+// ---------------------------------------------------------------------------
+
+/** The years within which every chain must have run. */
+export const M5_YEARS = 30;
+/** A stock below this counts as empty (stocks are fractional kg). */
+const M5_ZERO = 0.01;
+/** "Unbounded": per-person stock over the final third at least this multiple of the middle third, peaking in the final year. */
+const M5_UNBOUNDED_GROWTH = 2;
+
+/** Each recipe's output and input ids, in data/sim.json order (the economy names chains the same way). */
+const RECIPES: ReadonlyArray<{ outputId: string; inputs: string[] }> = simData.economy.recipes.map((r) => ({
+  outputId: r.outputId,
+  inputs: Object.keys(r.inputs),
+}));
+
+/** One chain per recipe in data/sim.json, named as EconomySystem's audit names it. */
+export function requiredChains(): string[] {
+  return RECIPES.map((r) => `chain: ${r.inputs.join('+')}→${r.outputId}`);
+}
+
+/** Every recipe input and output, plus the settlement's food pool. */
+export function trackedResources(): string[] {
+  const out = new Set<string>(['food']);
+  for (const r of RECIPES) {
+    for (const input of r.inputs) out.add(input);
+    out.add(r.outputId);
+  }
+  return [...out];
+}
+
+export interface ResourceStats {
+  resource: string;
+  min: number;
+  max: number;
+  months: number;
+  monthsAtZero: number;
+  /** Empty in every month of the final third of the run. */
+  permanentlyZero: boolean;
+  /** Per-person stock still multiplying at the end of the run. */
+  unbounded: boolean;
+}
+
+export function resourceStats(resource: string, series: readonly number[], population: readonly number[]): ResourceStats {
+  const n = series.length;
+  const third = Math.floor(n / 3);
+  const perCapita = series.map((v, i) => ((population[i] ?? 0) > 0 ? v / population[i] : v));
+  const middle = mean(perCapita.slice(third, 2 * third)) ?? 0;
+  const final = mean(perCapita.slice(2 * third)) ?? 0;
+  const max = n ? Math.max(...series) : 0;
+  const peakMonth = series.lastIndexOf(max);
+  return {
+    resource,
+    min: n ? Math.min(...series) : 0,
+    max,
+    months: n,
+    monthsAtZero: series.filter((v) => v < M5_ZERO).length,
+    permanentlyZero: n > 0 && series.slice(2 * third).every((v) => v < M5_ZERO),
+    unbounded: third > 0 && middle > 0 && final >= middle * M5_UNBOUNDED_GROWTH && peakMonth >= n - MONTHS_PER_YEAR,
+  };
+}
+
+export interface M5Verdict {
+  pass: boolean;
+  years: number;
+  chainsFirstYear: Record<string, number>;
+  missingChains: string[];
+  zeroResources: string[];
+  unboundedResources: string[];
+  stats: ResourceStats[];
+}
+
+/** One seed's M5 verdict over its first `years` years of monthly samples. */
+export function judgeM5(input: {
+  chainsFirstYear: Record<string, number>;
+  stocks: ReadonlyArray<Record<string, number>>;
+  population: readonly number[];
+  years: number;
+}): M5Verdict {
+  const months = input.years * MONTHS_PER_YEAR;
+  const stocks = input.stocks.slice(0, months);
+  const population = input.population.slice(0, months);
+  const missingChains = requiredChains().filter((c) => !(input.chainsFirstYear[c] <= input.years));
+  const stats = trackedResources().map((r) => resourceStats(r, stocks.map((s) => s[r] ?? 0), population));
+  const zeroResources = stats.filter((s) => s.permanentlyZero).map((s) => s.resource);
+  const unboundedResources = stats.filter((s) => s.unbounded).map((s) => s.resource);
+  return {
+    pass: missingChains.length === 0 && zeroResources.length === 0 && unboundedResources.length === 0,
+    years: input.years,
+    chainsFirstYear: input.chainsFirstYear,
+    missingChains,
+    zeroResources,
+    unboundedResources,
+    stats,
+  };
+}
+
+const num = (v: number): string => (v >= 100 ? v.toFixed(0) : v.toFixed(2).replace(/\.?0+$/, ''));
+
+/** The across-seed M5 verdict, then one line per chain and one per resource. */
+export function m5Summary(verdicts: readonly M5Verdict[], years: number): string[] {
+  const n = verdicts.length;
+  const passed = verdicts.filter((v) => v.pass).length;
+  const lines = [
+    `M5 economy: ${passed === n && n > 0 ? 'PASS' : 'FAIL'} ${passed}/${n} seeds exercised every chain within ${years} years ` +
+      `with no resource stuck at zero or unbounded (need all)`,
+  ];
+  for (const chain of requiredChains()) {
+    const firsts = verdicts.flatMap((v) => (v.chainsFirstYear[chain] <= years ? [v.chainsFirstYear[chain]] : []));
+    lines.push(
+      `  ${chain}: exercised in ${firsts.length}/${n} seeds` +
+        (firsts.length ? `, first in year ${Math.min(...firsts)}-${Math.max(...firsts)}` : ''),
+    );
+  }
+  for (const resource of trackedResources()) {
+    const stats = verdicts.flatMap((v) => v.stats.filter((s) => s.resource === resource));
+    if (stats.length === 0) continue;
+    const months = stats.reduce((a, s) => a + s.months, 0);
+    const zero = stats.reduce((a, s) => a + s.monthsAtZero, 0);
+    lines.push(
+      `  ${resource}: min ${num(Math.min(...stats.map((s) => s.min)))} max ${num(Math.max(...stats.map((s) => s.max)))}, ` +
+        `at zero ${pct(months ? zero / months : 0)} of months, stuck at zero in ${stats.filter((s) => s.permanentlyZero).length}/${n}, ` +
+        `unbounded in ${stats.filter((s) => s.unbounded).length}/${n}`,
+    );
+  }
+  return lines;
+}
+
+// ---------------------------------------------------------------------------
+// M6: disasters and recovery
+// ---------------------------------------------------------------------------
+
+/** The brief's M6 scale. */
+const M6_SEEDS = 50;
+const M6_YEARS = 50;
+/** A crash counts once the town falls to this share of its running peak... */
+const CRASH_SHARE = 0.5;
+/** ...from a peak of at least this many people (a camp of 8 losing 4 is not a town collapsing)... */
+const CRASH_MIN_PEAK = 10;
+/** ...and it has recovered once it climbs back to this share of that peak, alive at the end. */
+const RECOVERED_SHARE = 0.75;
+
+/** Collapsed: the population reached zero. Recovered: crashed below half its peak, then regrew. */
+export function collapseAndRecovery(population: readonly number[]): { collapsed: boolean; recovered: boolean } {
+  let peak = 0;
+  let crashPeak: number | null = null;
+  let regrew = false;
+  for (const v of population) {
+    if (crashPeak === null) {
+      peak = Math.max(peak, v);
+      if (peak >= CRASH_MIN_PEAK && v <= peak * CRASH_SHARE) crashPeak = peak;
+    } else if (v >= crashPeak * RECOVERED_SHARE) {
+      regrew = true;
+    }
+  }
+  const last = population[population.length - 1] ?? 0;
+  return { collapsed: population.some((v) => v === 0), recovered: regrew && last > 0 };
+}
+
+/** The M6 verdicts: every disaster type occurred, and towns both collapsed and recovered. */
+export function m6Lines(r: {
+  seeds: number;
+  years: number;
+  disasterCensus: Record<string, number>;
+  collapsedSeeds: readonly number[];
+  recoveredSeeds: readonly number[];
+}): string[] {
+  const types = Object.keys(r.disasterCensus);
+  const missing = types.filter((t) => r.disasterCensus[t] <= 0);
+  const scale =
+    `${r.seeds} seeds x ${r.years} years` +
+    (r.seeds < M6_SEEDS || r.years < M6_YEARS ? `, below the brief's ${M6_SEEDS} x ${M6_YEARS}` : '');
+  const both = r.collapsedSeeds.length > 0 && r.recoveredSeeds.length > 0;
+  return [
+    `M6 disasters: ${missing.length === 0 ? 'PASS' : 'FAIL'} ${types.length - missing.length}/${types.length} types occurred across ${scale}` +
+      (missing.length ? `; missing: ${missing.join(', ')}` : ''),
+    `M6 collapse and recovery: ${both ? 'PASS' : 'FAIL'} ${r.collapsedSeeds.length} collapsed, ${r.recoveredSeeds.length} recovered ` +
+      `(need >= 1 of each) — collapsed [${r.collapsedSeeds.join(' ')}], recovered [${r.recoveredSeeds.join(' ')}]`,
+  ];
+}
+
 /** The full text report `npm run balance` prints: verdicts, aggregates, then one CSV row per seed. */
 export function summaryLines(report: BalanceReport): string[] {
   const { years } = report;
@@ -353,6 +637,14 @@ export function summaryLines(report: BalanceReport): string[] {
   const median = years40.length ? [...years40].sort((a, b) => a - b)[Math.floor(years40.length / 2)] : 'n/a';
   const stoppedEarly = report.perSeed.filter((e) => e.yearsRun < years).length;
   const lines = [...acceptanceLines(report), firstYearLosses(report.perSeed).line];
+  // A seed missing the M4-M6 fields came from an older report shape; skip those verdicts.
+  if (report.perSeed.every((e) => e.m5 !== undefined)) {
+    lines.push(
+      m4Summary(report.perSeed.map((e) => e.m4), Math.min(M4_YEAR, years)),
+      ...m5Summary(report.perSeed.map((e) => e.m5), Math.min(M5_YEARS, years)),
+      ...m6Lines(report),
+    );
+  }
   lines.push(
     `alive at end of run: ${pct(report.survivalRate)} (${report.survivedSeeds.length}/${report.seeds}); ` +
       `median year reaching 40: ${median}; ${stoppedEarly} seed(s) stopped early once M2 and M3 were decided`,
@@ -364,13 +656,18 @@ export function summaryLines(report: BalanceReport): string[] {
         const pops = report.perSeed.flatMap((e) => (e.records[y] ? [e.records[y].population] : []));
         return pops.length ? `${y + 1}:${(pops.reduce((a, b) => a + b, 0) / pops.length).toFixed(1)}` : '';
       }).filter(Boolean).join(' '),
-    `seed,population,peak,yearReached40,survivedFirstWinter,yearsRun,${causes.join(',')},food,farms,houses,councilDecisions`,
+    `seed,population,peak,yearReached40,survivedFirstWinter,yearsRun,${causes.join(',')},food,farms,houses,councilDecisions,` +
+      'm4Generations,m4LifeExpectancy,m4Under15,m4Over60,m5Chains,m5Pass,collapsed,recovered',
   );
   for (const e of report.perSeed) {
+    const m4 = e.m4;
     lines.push(
       `${e.seed},${e.population},${e.peakPopulation},${e.yearReached40 ?? ''},${e.survivedFirstWinter ? 1 : 0},` +
         `${e.yearsRun},${causes.map((c) => e.deathsByCause[c]).join(',')},` +
-        `${Math.round(e.food)},${e.farms},${e.houses},${e.councilDecisions}`,
+        `${Math.round(e.food)},${e.farms},${e.houses},${e.councilDecisions},` +
+        `${m4 ? m4.generationDepth + 1 : ''},${m4?.lifeExpectancy?.toFixed(1) ?? ''},${m4?.under15 ?? ''},${m4?.over60 ?? ''},` +
+        `${e.m5 ? requiredChains().length - e.m5.missingChains.length : ''},${e.m5?.pass ? 1 : 0},` +
+        `${e.collapsed ? 1 : 0},${e.recovered ? 1 : 0}`,
     );
   }
   return lines;
