@@ -11,7 +11,7 @@
       "docs/devlog/"
     ]
   },
-  "status": "trial",
+  "status": "kept",
   "evidence": {
     "calls": [
       "read: docs/devlog/N-acceptance-mN-mN.md",
@@ -29,5 +29,7 @@
     ],
     "baselineTurns": 89
   },
-  "created": "2026-12-07T13:46:50.937Z"
+  "created": "2026-12-07T13:46:50.937Z",
+  "reason": "matched runs took 86 turns (median) vs 89 before",
+  "decided": "2026-12-07T16:19:39.041Z"
 }
