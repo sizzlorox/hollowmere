@@ -147,6 +147,9 @@ export interface SimRenderState {
   fires: RenderFire[];
   /** Every economy field, in economy order. */
   fields: RenderField[];
+  /** Road tiles laid by the council, as "x,y", sorted. Optional so older
+   *  saved states and test fakes without roads still type-check. */
+  roads?: string[];
   /** Today's wind in world tiles (each component -1..1; 0,0 = calm): smoke
    *  drifts along it. */
   wind: { dx: number; dy: number };
@@ -294,6 +297,7 @@ function build(trees: RenderTrees): SimRenderState {
     fires,
     wind: settlement.getWind(),
     fields,
+    roads: [...settlement.getRoadTiles()].sort(),
   };
 }
 
