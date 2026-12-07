@@ -5,5 +5,8 @@
  * moves it fails loudly instead of silently testing nothing.
  */
 
-/** Loses a villager (fire) in year one and none in year two. */
-export const DEATH_IN_FIRST_YEAR_SEED = 1;
+/**
+ * Loses a villager in year one and none in year two. Re-measured after the M0-M3
+ * merge changed the sim: seed 1 went to 1,2 deaths; seed 7 is the lowest with 1,0.
+ */
+export const DEATH_IN_FIRST_YEAR_SEED = 7;
