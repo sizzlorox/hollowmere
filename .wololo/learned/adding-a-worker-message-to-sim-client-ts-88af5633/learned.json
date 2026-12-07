@@ -11,7 +11,7 @@
       "src/renderer/sim-client.ts"
     ]
   },
-  "status": "trial",
+  "status": "retired",
   "evidence": {
     "calls": [
       "read: src/renderer/sim-client.ts",
@@ -29,5 +29,7 @@
     ],
     "baselineTurns": 69
   },
-  "created": "2026-12-06T20:11:30.758Z"
+  "created": "2026-12-06T20:11:30.758Z",
+  "reason": "never matched in 15 agent runs",
+  "decided": "2026-12-07T06:47:56.358Z"
 }
