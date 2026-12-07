@@ -36,16 +36,16 @@
   },
   {
    "dir": "grass-water-spring", "kind": "edge", "pair": ["grass", "water"], "season": "Spring",
-   "tool": "create_tiles_pro", "id": "1aa5a354-869e-4c82-a609-06dee59d75b4", "chargedGenerations": 10, "createdAt": "2026-12-07",
-   "assembly": "connectable spring grass-to-water tileset (corner rule, set bit = grass), keeps the spring grass of 657e2f3d",
-   "params": { "description": "short fresh light green spring meadow grass to dark blue-grey lake water, small even ripples spread over the whole surface", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 3307 },
+   "tool": "create_tiles_pro", "id": "bf945274-1e52-4a7d-8572-074132d4e685", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable spring grass-to-water tileset (corner rule, set bit = grass), keeps the spring grass of 657e2f3d (redo of 1aa5a354, whose water drew a grid)",
+   "params": { "description": "short fresh light green spring meadow grass to dark blue-grey lake water, small even ripples spread uniformly over the whole surface, same tone everywhere", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 4407 },
    "solid": { "water": 0 }
   },
   {
    "dir": "grass-snow-spring", "kind": "edge", "pair": ["grass", "snow"], "season": "Spring",
-   "tool": "create_tiles_pro", "id": "49852588-e44c-45b7-a25d-0f7955a1df81", "chargedGenerations": 10, "createdAt": "2026-12-07",
-   "assembly": "connectable spring grass-to-snow tileset (corner rule, set bit = grass), keeps the spring grass of 657e2f3d",
-   "params": { "description": "short fresh light green spring meadow grass to fresh white snow with scattered small blue-grey speckles spread evenly over the whole surface", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 2207 },
+   "tool": "create_tiles_pro", "id": "29fa1c87-a9c7-4aeb-a55f-b05ff64f91c4", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable spring grass-to-snow tileset (corner rule, set bit = grass), keeps the spring grass of 657e2f3d (third try: 49852588 and 0bf6769b speckled the snow along its tile edges, drawing a grid)",
+   "params": { "description": "short fresh light green spring meadow grass to plain smooth pure white snow, completely uniform flat white, no speckles, no drifts, no shading", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 2207 },
    "solid": { "snow": 0 }
   },
   {
@@ -64,9 +64,9 @@
   },
   {
    "dir": "grass-snow-autumn", "kind": "edge", "pair": ["grass", "snow"], "season": "Autumn",
-   "tool": "create_tiles_pro", "id": "c8cc4a46-93c2-4a9e-ba95-3581ab8e7934", "chargedGenerations": 10, "createdAt": "2026-12-07",
-   "assembly": "connectable autumn grass-to-snow tileset (corner rule, set bit = grass), keeps the autumn grass of 34958862",
-   "params": { "description": "dry golden-orange autumn meadow grass with scattered fallen russet leaves to fresh white snow with scattered small blue-grey speckles spread evenly over the whole surface", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 2207 },
+   "tool": "create_tiles_pro", "id": "d541db62-b616-4874-9af6-de4fd58dc848", "chargedGenerations": 10, "createdAt": "2026-12-07",
+   "assembly": "connectable autumn grass-to-snow tileset (corner rule, set bit = grass), keeps the autumn grass of 34958862 (third try: c8cc4a46 and a991a88f speckled the snow along its tile edges, drawing a grid)",
+   "params": { "description": "dry golden-orange autumn meadow grass with scattered fallen russet leaves to plain smooth pure white snow, completely uniform flat white, no speckles, no drifts, no shading", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 2207 },
    "solid": { "snow": 0 }
   },
   {
