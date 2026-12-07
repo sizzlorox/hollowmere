@@ -20,6 +20,8 @@ import { REPO, validate } from './manifest-fixture';
 const DIRECTION_ORDER = ['south', 'south-west', 'west', 'north-west', 'north', 'north-east', 'east', 'south-east'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BASE = 'character/villager_base';
+/** Animation keys follow the game-id.ts convention: animation/<variant>/<action>. */
+const ANIM = 'animation/villager_base';
 const ACTIONS = ['walk', 'idle', 'chop'] as const;
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -59,7 +61,7 @@ describe('vertical-slice villager art', () => {
     const r = validate(REPO);
     expect(r.out).toContain('manifest OK');
     expect(r.status).toBe(0);
-    for (const key of [BASE, ...ACTIONS.map((a) => `${BASE}/${a}`)]) expect(Object.keys(manifest.assets)).toContain(key);
+    for (const key of [BASE, ...ACTIONS.map((a) => `${ANIM}/${a}`)]) expect(Object.keys(manifest.assets)).toContain(key);
   });
 
   it('base villager is a create_character from the locked style: high top-down, 8 directions, locked palette', () => {
@@ -75,7 +77,7 @@ describe('vertical-slice villager art', () => {
   });
 
   it.each(ACTIONS)('%s is an animate_character of the base villager with per-direction frame data', (action) => {
-    const e = entry(`${BASE}/${action}`);
+    const e = entry(`${ANIM}/${action}`);
     expect(e.pixellab.tool).toBe('animate_character');
     expect(e.pixellab.id).toMatch(UUID); // animation group id
     expect(e.pixellab.characterId).toBe(entry(BASE).pixellab.id);
@@ -94,7 +96,7 @@ describe('vertical-slice villager art', () => {
     }
   });
 
-  it.each([BASE, ...ACTIONS.map((a) => `${BASE}/${a}`)])('%s sheet: declared size, every frame drawn, directions distinct', (key) => {
+  it.each([BASE, ...ACTIONS.map((a) => `${ANIM}/${a}`)])('%s sheet: declared size, every frame drawn, directions distinct', (key) => {
     const { frameWidth: fw, frameHeight: fh, frameCount, directions } = entry(key).frameData;
     const cols = frameCount / directions;
     const img = sheet(key);
@@ -108,7 +110,7 @@ describe('vertical-slice villager art', () => {
     if (cols > 1) expect(cellBytes(img, fw, fh, 0, 0)).not.toBe(cellBytes(img, fw, fh, Math.floor(cols / 2), 0));
   });
 
-  it.each([BASE, ...ACTIONS.map((a) => `${BASE}/${a}`)])('%s draws only locked-palette colours', (key) => {
+  it.each([BASE, ...ACTIONS.map((a) => `${ANIM}/${a}`)])('%s draws only locked-palette colours', (key) => {
     const allowed = new Set(palette.map((h) => h.toLowerCase()));
     const img = sheet(key);
     const strays = new Set<string>();
@@ -120,7 +122,7 @@ describe('vertical-slice villager art', () => {
     expect([...strays].slice(0, 5)).toEqual([]);
   });
 
-  it.each([BASE, ...ACTIONS.map((a) => `${BASE}/${a}`)])('%s foot anchor sits at the feet of the south-facing frame', (key) => {
+  it.each([BASE, ...ACTIONS.map((a) => `${ANIM}/${a}`)])('%s foot anchor sits at the feet of the south-facing frame', (key) => {
     const { frameWidth: fw, frameHeight: fh } = entry(key).frameData;
     const [ax, ay] = entry(key).anchor;
     const box = cellBox(sheet(key), fw, fh, 0, 0)!;

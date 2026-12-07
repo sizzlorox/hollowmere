@@ -3,6 +3,10 @@ import * as PIXI from 'pixi.js';
 import {
   ArtManifest,
   animationFrame,
+  directionRow,
+  footAnchor,
+  villagerAnimation,
+  entityArt,
   frameRect,
   loadManifest,
   type AnimationDef,
@@ -10,6 +14,7 @@ import {
   type FrameData,
   type Manifest,
 } from '../../src/renderer/art.js';
+import type { PlaceEntity } from '../../src/renderer/frame.js';
 import { bundledManifestFragments } from '../../src/renderer/manifest-fragments.js';
 
 const baseStyle: Manifest['style'] = {
@@ -170,7 +175,7 @@ describe('ArtManifest.resolve', () => {
 
 describe('ArtManifest.preloadAll', () => {
   it('preloads every manifest key, resolves when all files are missing, and caches results', async () => {
-    const fromSpy = vi.spyOn(PIXI.Texture, 'from').mockRejectedValue(new Error('missing asset'));
+    const fromSpy = vi.spyOn(PIXI.Assets, 'load').mockRejectedValue(new Error('missing asset'));
     try {
       const art = new ArtManifest(
         manifest({
@@ -201,9 +206,9 @@ describe('ArtManifest.preloadAll', () => {
       // (a) resolves even when every asset file is missing
       await expect(art.preloadAll()).resolves.toBeUndefined();
 
-      // (b) every manifest key's file was passed to Texture.from
+      // (b) every manifest key's file was passed to Assets.load
       expect(fromSpy).toHaveBeenCalledTimes(3);
-      const files = fromSpy.mock.calls.map((args) => args[0] as string);
+      const files = fromSpy.mock.calls.map((args) => String(args[0]));
       expect(files).toContain('assets/character/villager.png');
       expect(files).toContain('assets/terrain/grass.png');
       expect(files).toContain('assets/prop/tree.png');
@@ -265,10 +270,103 @@ describe('loadManifest', () => {
     const spy = stubFetch(rootJson);
     try {
       const m = await loadManifest();
-      expect(m.assets['character/villager_base/walk']?.file).toBe('assets/characters/villager/villager_walk.png');
+      expect(m.assets['animation/villager_base/walk']?.file).toBe('assets/characters/villager/villager_walk.png');
       expect(m.assets['tree/pine/mature/Summer']?.file).toBe('assets/trees/pine_mature_summer.png');
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+const DIRS = ['south', 'south-west', 'west', 'north-west', 'north', 'north-east', 'east', 'south-east'];
+
+describe('directionRow', () => {
+  it('maps the game direction (0 = south, clockwise) to the sheet row named in directionOrder', () => {
+    // A sheet laid out starting from east: game direction 6 (east) is row 0.
+    const order = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
+    const d = { ...fd(8, 8), directionOrder: order };
+    expect(directionRow(d, 6)).toBe(0);
+    expect(directionRow(d, 0)).toBe(2);
+    expect(directionRow(d, 3)).toBe(5); // north-west
+  });
+
+  it('uses the direction index when the sheet has no directionOrder, and row 0 for a 1-direction sheet', () => {
+    expect(directionRow(fd(8, 8), 5)).toBe(5);
+    expect(directionRow(fd(1, 1), 5)).toBe(0);
+  });
+});
+
+describe('footAnchor', () => {
+  it('puts the manifest foot pixel on the tile centre, half a tile right and down of the command point', () => {
+    expect(footAnchor([24, 43])).toEqual([-8, 27]);
+    expect(footAnchor([32, 16])).toEqual([0, 0]); // a terrain tile's centre
+  });
+
+  it('puts a multi-tile building foot on the centre of its footprint', () => {
+    // 2x2: footprint centre is half a tile row below the origin tile centre
+    expect(footAnchor([60, 102], { w: 2, h: 2 })).toEqual([28, 70]);
+    // 2x1: a quarter tile right and down
+    expect(footAnchor([60, 102], { w: 2, h: 1 })).toEqual([12, 78]);
+  });
+});
+
+describe('villagerAnimation', () => {
+  const v: PlaceEntity = { id: 1, kind: 'villager', tx: 5, ty: 5, prevTx: 5, prevTy: 5, season: 'Summer', direction: 0, action: 'idle' };
+
+  it('walks while moving, whatever the plan step', () => {
+    expect(villagerAnimation({ ...v, prevTx: 4 })).toBe('walk');
+    expect(villagerAnimation({ ...v, prevTy: 6, action: 'work at job' })).toBe('walk');
+  });
+
+  it('chops while standing at work, idles otherwise', () => {
+    expect(villagerAnimation({ ...v, action: 'work at job' })).toBe('chop');
+    expect(villagerAnimation({ ...v, action: 'chop' })).toBe('chop');
+    expect(villagerAnimation({ ...v, action: 'sleep at home' })).toBe('idle');
+    expect(villagerAnimation({ ...v, prevTx: undefined, prevTy: undefined })).toBe('idle');
+  });
+});
+
+describe('entityArt', () => {
+  const walk: AssetEntry = {
+    pixellab: src('w'),
+    file: 'walk.png',
+    anchor: [24, 41],
+    frameData: {
+      frameWidth: 48, frameHeight: 48, frameCount: 48, directions: 8, seasons: 1, directionOrder: DIRS,
+      animations: { walk: { framesPerDirection: 6, fps: 10 } },
+    },
+  };
+  const chop: AssetEntry = {
+    pixellab: src('c'),
+    file: 'chop.png',
+    anchor: [34, 53],
+    frameData: {
+      frameWidth: 68, frameHeight: 68, frameCount: 64, directions: 8, seasons: 1, directionOrder: DIRS,
+      animations: { chop: { framesPerDirection: 8, fps: 10 } },
+    },
+  };
+  const assets: Record<string, AssetEntry> = { 'animation/villager_base/walk': walk, 'animation/villager_base/chop': chop };
+  const art = { entry: (k: string) => assets[k] ?? null };
+  const v: PlaceEntity = { id: 0, kind: 'villager', tx: 5, ty: 5, prevTx: 5, prevTy: 5, season: 'Summer', direction: 0, action: '' };
+
+  it('a moving villager draws the walk sheet in its facing row with the walk foot anchor', () => {
+    // moved one tile west on screen: direction 2
+    const a = entityArt(art, { ...v, prevTx: 6, prevTy: 4, direction: 2 }, 0)!;
+    expect(a.gameId).toBe('animation/villager_base/walk');
+    expect(a.frame).toEqual({ x: 0, y: 2 * 48, w: 48, h: 48 });
+    expect(a.anchor).toEqual([24 - 32, 41 - 16]);
+  });
+
+  it('a villager at work draws the chop sheet; frames advance with time', () => {
+    const at0 = entityArt(art, { ...v, action: 'work at job', direction: 6 }, 0)!;
+    const later = entityArt(art, { ...v, action: 'work at job', direction: 6 }, 250)!;
+    expect(at0.gameId).toBe('animation/villager_base/chop');
+    expect(at0.frame!.y).toBe(6 * 68);
+    expect(later.frame!.x).not.toBe(at0.frame!.x);
+    expect(at0.anchor).toEqual([34 - 32, 53 - 16]);
+  });
+
+  it('returns null when no art exists for the entity (placeholder)', () => {
+    expect(entityArt(art, { ...v, action: 'idle' }, 0)).toBeNull();
   });
 });
