@@ -11,6 +11,9 @@ export interface RenderVillager {
   name: string;
   sex: string;
   ageYears: number;
+  /** needs.health, 0..1: low health draws the sick variant. Optional so test
+   *  fakes and older saved states without it still type-check. */
+  health?: number;
   dead: boolean;
   x: number;
   y: number;
@@ -240,6 +243,7 @@ function build(trees: RenderTrees): SimRenderState {
       name: v.name,
       sex: v.sex,
       ageYears: v.ageYears,
+      health: v.health,
       dead: v.dead,
       x,
       y,

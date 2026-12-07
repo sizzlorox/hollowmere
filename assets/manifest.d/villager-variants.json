@@ -1,0 +1,376 @@
+{
+  "assets": {
+    "animation/villager_child/walk": {
+      "file": "assets/characters/villager/villager_child_walk.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "walk": { "framesPerDirection": 6, "fps": 10, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/walk",
+        "why": "child: a shorter torso (4 rows taken out under the shoulders) and the whole body at 78%, so the head is relatively big",
+        "ops": [{ "op": "sink", "above": 20, "by": 4, "lean": 0 }, { "op": "scale", "factor": 0.78 }]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
+        "notes": "derived from the base villager walk (see derivation); no new generation: the art budget is at its 400-generation floor (docs/devlog/art-budget.md)"
+      }
+    },
+    "animation/villager_child/idle": {
+      "file": "assets/characters/villager/villager_child_idle.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "idle": { "framesPerDirection": 4, "fps": 5, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/idle",
+        "why": "child: as the child walk",
+        "ops": [{ "op": "sink", "above": 20, "by": 4, "lean": 0 }, { "op": "scale", "factor": 0.78 }]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "5d5f8c33-9c65-4578-840f-e678f32a894c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "derived from the base villager idle (see derivation); no new generation"
+      }
+    },
+    "animation/villager_elder/walk": {
+      "file": "assets/characters/villager/villager_elder_walk.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "walk": { "framesPerDirection": 6, "fps": 8, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/walk",
+        "why": "elder: grey hair (the dark hair inside the outline), head and shoulders sunk 3 rows and leaning 2 px forward side-on (stooped), a slower step",
+        "ops": [
+          { "op": "map", "fromTop": [0, 8], "interior": true, "colours": { "#1e1a17": "#7e8486", "#2e2722": "#a4a8a6" } },
+          { "op": "sink", "above": 21, "by": 3, "lean": 2 }
+        ]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
+        "notes": "derived from the base villager walk (see derivation); no new generation"
+      }
+    },
+    "animation/villager_elder/idle": {
+      "file": "assets/characters/villager/villager_elder_idle.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "idle": { "framesPerDirection": 4, "fps": 4, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/idle",
+        "why": "elder: as the elder walk",
+        "ops": [
+          { "op": "map", "fromTop": [0, 8], "interior": true, "colours": { "#1e1a17": "#7e8486", "#2e2722": "#a4a8a6" } },
+          { "op": "sink", "above": 21, "by": 3, "lean": 2 }
+        ]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "5d5f8c33-9c65-4578-840f-e678f32a894c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "derived from the base villager idle (see derivation); no new generation"
+      }
+    },
+    "animation/villager_sick/walk": {
+      "file": "assets/characters/villager/villager_sick_walk.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "walk": { "framesPerDirection": 6, "fps": 6, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/walk",
+        "why": "sick: pale grey skin, slumped 2 rows, a slow shuffle",
+        "ops": [
+          { "op": "map", "colours": { "#c79f6e": "#d4c4a8", "#a97b52": "#a4a8a6", "#8a5c3c": "#7e8486" } },
+          { "op": "sink", "above": 21, "by": 2, "lean": 1 }
+        ]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
+        "notes": "derived from the base villager walk (see derivation); no new generation"
+      }
+    },
+    "animation/villager_sick/idle": {
+      "file": "assets/characters/villager/villager_sick_idle.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "idle": { "framesPerDirection": 4, "fps": 3, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/idle",
+        "why": "sick: as the sick walk",
+        "ops": [
+          { "op": "map", "colours": { "#c79f6e": "#d4c4a8", "#a97b52": "#a4a8a6", "#8a5c3c": "#7e8486" } },
+          { "op": "sink", "above": 21, "by": 2, "lean": 1 }
+        ]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "5d5f8c33-9c65-4578-840f-e678f32a894c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "derived from the base villager idle (see derivation); no new generation"
+      }
+    },
+    "animation/villager_moss/walk": {
+      "file": "assets/characters/villager/villager_moss_walk.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "walk": { "framesPerDirection": 6, "fps": 10, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/walk",
+        "why": "outfit palette swap: the undyed tunic ramp (rows 4-25 above the foot) to a moss-green dye, shade for shade",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#9aa86c", "#b5a28a": "#7a8f55", "#988470": "#5c7444", "#7a6857": "#445a37" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
+        "notes": "palette swap of the base villager walk (see derivation); no new generation"
+      }
+    },
+    "animation/villager_moss/idle": {
+      "file": "assets/characters/villager/villager_moss_idle.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "idle": { "framesPerDirection": 4, "fps": 5, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/idle",
+        "why": "outfit palette swap: moss-green tunic",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#9aa86c", "#b5a28a": "#7a8f55", "#988470": "#5c7444", "#7a6857": "#445a37" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "5d5f8c33-9c65-4578-840f-e678f32a894c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "palette swap of the base villager idle (see derivation); no new generation"
+      }
+    },
+    "animation/villager_moss/chop": {
+      "file": "assets/characters/villager/villager_moss_chop.png",
+      "anchor": [34, 53],
+      "frameData": {
+        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "chop": { "framesPerDirection": 8, "fps": 10, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/chop",
+        "why": "outfit palette swap: moss-green tunic, so a dyed villager keeps its colours at work",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#9aa86c", "#b5a28a": "#7a8f55", "#988470": "#5c7444", "#7a6857": "#445a37" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
+        "notes": "palette swap of the base villager chop (see derivation); no new generation"
+      }
+    },
+    "animation/villager_woad/walk": {
+      "file": "assets/characters/villager/villager_woad_walk.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "walk": { "framesPerDirection": 6, "fps": 10, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/walk",
+        "why": "outfit palette swap: woad-blue tunic",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a9bfc8", "#b5a28a": "#7590a0", "#988470": "#4a6273", "#7a6857": "#2c3d4c" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
+        "notes": "palette swap of the base villager walk (see derivation); no new generation"
+      }
+    },
+    "animation/villager_woad/idle": {
+      "file": "assets/characters/villager/villager_woad_idle.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "idle": { "framesPerDirection": 4, "fps": 5, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/idle",
+        "why": "outfit palette swap: woad-blue tunic",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a9bfc8", "#b5a28a": "#7590a0", "#988470": "#4a6273", "#7a6857": "#2c3d4c" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "5d5f8c33-9c65-4578-840f-e678f32a894c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "palette swap of the base villager idle (see derivation); no new generation"
+      }
+    },
+    "animation/villager_woad/chop": {
+      "file": "assets/characters/villager/villager_woad_chop.png",
+      "anchor": [34, 53],
+      "frameData": {
+        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "chop": { "framesPerDirection": 8, "fps": 10, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/chop",
+        "why": "outfit palette swap: woad-blue tunic",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a9bfc8", "#b5a28a": "#7590a0", "#988470": "#4a6273", "#7a6857": "#2c3d4c" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
+        "notes": "palette swap of the base villager chop (see derivation); no new generation"
+      }
+    },
+    "animation/villager_madder/walk": {
+      "file": "assets/characters/villager/villager_madder_walk.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "walk": { "framesPerDirection": 6, "fps": 10, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/walk",
+        "why": "outfit palette swap: madder-red tunic",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a3562a", "#b5a28a": "#a3562a", "#988470": "#7d2f26", "#7a6857": "#4a2f22" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
+        "notes": "palette swap of the base villager walk (see derivation); no new generation"
+      }
+    },
+    "animation/villager_madder/idle": {
+      "file": "assets/characters/villager/villager_madder_idle.png",
+      "anchor": [24, 41],
+      "frameData": {
+        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "idle": { "framesPerDirection": 4, "fps": 5, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/idle",
+        "why": "outfit palette swap: madder-red tunic",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a3562a", "#b5a28a": "#a3562a", "#988470": "#7d2f26", "#7a6857": "#4a2f22" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "5d5f8c33-9c65-4578-840f-e678f32a894c",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
+        "notes": "palette swap of the base villager idle (see derivation); no new generation"
+      }
+    },
+    "animation/villager_madder/chop": {
+      "file": "assets/characters/villager/villager_madder_chop.png",
+      "anchor": [34, 53],
+      "frameData": {
+        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
+        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
+        "animations": { "chop": { "framesPerDirection": 8, "fps": 10, "loop": true, "directionRows": true } }
+      },
+      "derivation": {
+        "script": "scripts/derive-villager-variant.js",
+        "from": "animation/villager_base/chop",
+        "why": "outfit palette swap: madder-red tunic",
+        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a3562a", "#b5a28a": "#a3562a", "#988470": "#7d2f26", "#7a6857": "#4a2f22" } }]
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a",
+        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-07",
+        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
+        "notes": "palette swap of the base villager chop (see derivation); no new generation"
+      }
+    }
+  }
+}
