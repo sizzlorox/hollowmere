@@ -944,8 +944,8 @@ export class Settlement {
       name: 'needs',
       onTick: (ctx: SimContext): void => {
         this.foodAvailable = ctx.state.food > 0;
-        const stocks = ctx.economy.getStocks();
-        this.firewoodAvailable = (stocks.get('firewood') ?? 0) > 0;
+        // One read, not a copy of every stock each tick.
+        this.firewoodAvailable = ctx.economy.getStock('firewood') > 0;
         this.needsDeathsThisTick.length = 0;
         for (const { cause, entity } of this.needsSystem.tick(
           this.world,
@@ -1007,9 +1007,8 @@ export class Settlement {
         // Thinking is staggered: on most ticks nobody is due, so skip building
         // the per-tick context (a stocks copy and a closure set) entirely.
         if (!this.anyMindDue(tick)) return;
-        const stocks = ctx.economy.getStocks();
-        const foodStock = stocks.get('food') ?? 0;
-        const firewoodStock = stocks.get('firewood') ?? 0;
+        const foodStock = ctx.economy.getStock('food');
+        const firewoodStock = ctx.economy.getStock('firewood');
         const timeOfDay = ctx.clock.timeOfDay;
         const season = ctx.clock.season;
         const temperature = this.currentTemperature;

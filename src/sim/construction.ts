@@ -66,7 +66,13 @@ function builderEffort(buildingSkill: number): number {
 }
 
 /** Tile -> best builder on it; `skill` is that builder's effort (builderEffort). */
-type BuilderIndex = Map<string, { entity: Entity; skill: number }>;
+type BuilderIndex = Map<number, { entity: Entity; skill: number }>;
+
+/** One number per tile (grids are far narrower than 65536 tiles); built
+ *  every construction tick, so no string per villager. */
+function tileKey(x: number, y: number): number {
+  return x * 65536 + y;
+}
 
 /** Best available builder per tile, built in one pass over villagers and haul
  *  jobs. Nothing in a construction tick moves villagers, changes skills or
@@ -85,7 +91,7 @@ function indexBuilders(world: World): BuilderIndex {
     if (villager.dead || busy.has(entity)) continue;
     const vpos = world.getComponent(entity, Position);
     if (!vpos) continue;
-    const key = `${vpos.x},${vpos.y}`;
+    const key = tileKey(vpos.x, vpos.y);
     const skill = builderEffort(villager.skills.building);
     const best = index.get(key);
     if (best === undefined || skill > best.skill) {
@@ -99,7 +105,7 @@ function findBuilderAt(
   index: BuilderIndex,
   pos: Position,
 ): { entity: Entity; skill: number } | null {
-  return index.get(`${pos.x},${pos.y}`) ?? null;
+  return index.get(tileKey(pos.x, pos.y)) ?? null;
 }
 
 export class ConstructionSystem {
