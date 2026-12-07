@@ -155,6 +155,9 @@ alive at end of run: 100.0% (50/50); median year reaching 40: 3; 49 seed(s) stop
 causes of death (all seeds): cold=1, infant=98, fire=8, wolf=1, accident=3 (all others 0)
 ```
 
+Re-run after merging the integration branch (which adds the camp-as-home fallback to
+`buildSiteContext`). It took 2460 s and printed the same lines, with every count identical.
+
 Year in which each seed reached 40: 38 seeds in year 3, 8 in year 4, 3 in year 5.
 The one miss, seed 41, levels off at 37 people from year 4 and holds there through
 year 15 (6 farms, 11 houses, 4270 food). It is not collapsing. It just stops short.
