@@ -12,7 +12,9 @@
  * centres on a --select'ed entity, so this is a close-up of it).
  *
  * The capture prints window.Hollowmere.placeholderCount: how many entities the
- * frame drew as placeholders because their art is missing.
+ * frame drew as placeholders because their art is missing, and
+ * window.Hollowmere.standInCount: how many it drew with stand-in art (made
+ * without a paid generation; scripts/stand-ins.js).
  *
  * Other scripts reuse one dev server and browser for many frames with
  * openHarness() + captureShot() (scripts/season-shots.mjs).
@@ -136,7 +138,7 @@ export async function openHarness({ gpu = 'software' } = {}) {
  * @param {{ base: string, browser: import('playwright').Browser }} harness
  * @param {Record<string, string>} args parsed flags, as from parseArgs()
  * @returns {Promise<{ out: string, day: number, tickCount: number, share: number,
- *   placeholderCount: number | undefined, fps: object | null }>}
+ *   placeholderCount: number | undefined, standInCount: number | undefined, fps: object | null }>}
  */
 export async function captureShot({ base, browser }, args) {
   const timeoutMs = Number(args.timeout ?? 180) * 1000;
@@ -240,13 +242,16 @@ export async function captureShot({ base, browser }, args) {
     writeFileSync(out, await page.screenshot());
     // Read right after the capture: the count of the frame just saved (or of a
     // frame drawn since; the world on screen is the same).
-    const placeholderCount = await page.evaluate(() => window.Hollowmere.placeholderCount);
+    const { placeholderCount, standInCount } = await page.evaluate(() => ({
+      placeholderCount: window.Hollowmere.placeholderCount,
+      standInCount: window.Hollowmere.standInCount,
+    }));
     if (pageErrors.length > 0) throw new Error(`page reported errors:\n  ${pageErrors.join('\n  ')}`);
     console.log(
       `screenshot: saved ${args.out} (day ${final.day}, tick ${final.tickCount}, ${(share * 100).toFixed(1)}% of canvas drawn, ` +
-        `${placeholderCount ?? 'unreported'} placeholders)`,
+        `${placeholderCount ?? 'unreported'} placeholders, ${standInCount ?? 'unreported'} stand-in frames)`,
     );
-    return { out: args.out, day: final.day, tickCount: final.tickCount, share, placeholderCount, fps };
+    return { out: args.out, day: final.day, tickCount: final.tickCount, share, placeholderCount, standInCount, fps };
   } finally {
     await page.close();
   }

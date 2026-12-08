@@ -3,7 +3,7 @@ import { campFocus, glideCommand, type DrawCommand } from '../frame.js';
 import { GLIDE_MS, Glide } from '../interpolate.js';
 import { spritePlacement } from '../camera.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
-import { PlaceholderTally } from '../game-id.js';
+import { PlaceholderTally, StandInTally } from '../game-id.js';
 
 /** Rebuilds the visible set of tiles and entities each frame, applying the
  *  draw commands from computeVisibleFrame() to pooled sprites. Villagers and
@@ -19,6 +19,7 @@ export class FrameRenderSystem implements RendererSystem {
   // allocating a new Texture every frame for animated sprites.
   private subFrameCache = new Map<string, PIXI.Texture>();
   private readonly placeholders = new PlaceholderTally();
+  private readonly standIns = new StandInTally();
 
   constructor(atlasTextures: Map<string, PIXI.Texture>) {
     this.atlasTextures = atlasTextures;
@@ -31,6 +32,7 @@ export class FrameRenderSystem implements RendererSystem {
     const active = new Set<string>();
     const gliding = new Set<string>();
     this.placeholders.begin();
+    this.standIns.begin();
     for (let command of commands) {
       active.add(command.key);
       if (command.entityKind === 'villager' || command.entityKind === 'animal') {
@@ -95,6 +97,7 @@ export class FrameRenderSystem implements RendererSystem {
       this.placeholders.hit();
       return this.textureFor(command.placeholder);
     }
+    if (ctx.art) this.standIns.drew(ctx.art, command.texture);
 
     const frame = command.frame;
     if (!frame) return art;
@@ -110,12 +113,13 @@ export class FrameRenderSystem implements RendererSystem {
     return tex;
   }
 
-  /** Publish this frame's placeholder count on window.Hollowmere. */
+  /** Publish this frame's placeholder and stand-in counts on window.Hollowmere. */
   private publishPlaceholders(): void {
     if (typeof window === 'undefined') return;
     const w = window as unknown as { Hollowmere?: Record<string, unknown> };
     w.Hollowmere ??= {};
     this.placeholders.publish(w.Hollowmere);
+    this.standIns.publish(w.Hollowmere);
   }
 
   private takeSprite(): PIXI.Sprite {

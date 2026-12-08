@@ -1,6 +1,8 @@
 {
   "assets": {
     "animation/villager_base/build": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/idle, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_build.png",
       "anchor": [24, 41],
       "frameData": {
@@ -50,6 +52,8 @@
       }
     },
     "animation/villager_base/farm": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/chop, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_farm.png",
       "anchor": [34, 53],
       "frameData": {
@@ -83,6 +87,8 @@
       }
     },
     "animation/villager_base/gather": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/idle, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_gather.png",
       "anchor": [24, 41],
       "frameData": {
@@ -107,6 +113,8 @@
       }
     },
     "animation/villager_base/carry": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/walk, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_carry.png",
       "anchor": [24, 41],
       "frameData": {
@@ -148,6 +156,8 @@
     },
 
     "animation/villager_moss/build": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/build, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_moss_build.png",
       "anchor": [24, 41],
       "frameData": {
@@ -169,6 +179,8 @@
       }
     },
     "animation/villager_moss/farm": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/farm, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_moss_farm.png",
       "anchor": [34, 53],
       "frameData": {
@@ -190,6 +202,8 @@
       }
     },
     "animation/villager_moss/gather": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/gather, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_moss_gather.png",
       "anchor": [24, 41],
       "frameData": {
@@ -211,6 +225,8 @@
       }
     },
     "animation/villager_moss/carry": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/carry, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_moss_carry.png",
       "anchor": [24, 41],
       "frameData": {
@@ -233,6 +249,8 @@
     },
 
     "animation/villager_woad/build": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/build, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_woad_build.png",
       "anchor": [24, 41],
       "frameData": {
@@ -254,6 +272,8 @@
       }
     },
     "animation/villager_woad/farm": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/farm, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_woad_farm.png",
       "anchor": [34, 53],
       "frameData": {
@@ -275,6 +295,8 @@
       }
     },
     "animation/villager_woad/gather": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/gather, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_woad_gather.png",
       "anchor": [24, 41],
       "frameData": {
@@ -296,6 +318,8 @@
       }
     },
     "animation/villager_woad/carry": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/carry, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_woad_carry.png",
       "anchor": [24, 41],
       "frameData": {
@@ -318,6 +342,8 @@
     },
 
     "animation/villager_madder/build": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/build, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_madder_build.png",
       "anchor": [24, 41],
       "frameData": {
@@ -339,6 +365,8 @@
       }
     },
     "animation/villager_madder/farm": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/farm, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_madder_farm.png",
       "anchor": [34, 53],
       "frameData": {
@@ -360,6 +388,8 @@
       }
     },
     "animation/villager_madder/gather": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/gather, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_madder_gather.png",
       "anchor": [24, 41],
       "frameData": {
@@ -381,6 +411,8 @@
       }
     },
     "animation/villager_madder/carry": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/carry, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_madder_carry.png",
       "anchor": [24, 41],
       "frameData": {
@@ -403,6 +435,8 @@
     },
 
     "animation/villager_elder/chop": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/chop, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_elder_chop.png",
       "anchor": [34, 53],
       "frameData": {
@@ -427,6 +461,8 @@
       }
     },
     "animation/villager_elder/build": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/idle, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_elder_build.png",
       "anchor": [24, 41],
       "frameData": {
@@ -468,6 +504,8 @@
       }
     },
     "animation/villager_elder/farm": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/farm, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_elder_farm.png",
       "anchor": [34, 53],
       "frameData": {
@@ -492,6 +530,8 @@
       }
     },
     "animation/villager_elder/gather": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/gather, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_elder_gather.png",
       "anchor": [24, 41],
       "frameData": {
@@ -516,6 +556,8 @@
       }
     },
     "animation/villager_elder/carry": {
+      "standIn": true,
+      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/carry, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_elder_carry.png",
       "anchor": [24, 41],
       "frameData": {
