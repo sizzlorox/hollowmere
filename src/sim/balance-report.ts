@@ -9,6 +9,8 @@
  * - M4: age pyramid, life expectancy and living generations at year 40.
  * - M5: every production chain exercised within 30 years; per-resource
  *   min/max/time-at-zero, and whether a resource sits at zero or grows unbounded.
+ * - M4 and M5 judge only the seeds whose town is alive at the judged year; a
+ *   collapsed town counts for M6 only (human decision 2026-12-08, docs/devlog/29).
  * - M6: the natural disaster census, and towns that collapse or recover.
  *
  * The judgement thresholds below are acceptance criteria (what "plausible"
@@ -481,17 +483,44 @@ export function judgeM4(s: M4Snapshot): { pass: boolean; reasons: string[] } {
   return { pass: gens && pyramidProblems.length === 0 && lifeOk, reasons };
 }
 
-/** The across-seed M4 line; `null` is a seed that did not reach `year` alive. */
-export function m4Summary(snapshots: ReadonlyArray<M4Snapshot | null>, year: number): string {
-  const n = snapshots.length;
-  const reached = snapshots.filter((s): s is M4Snapshot => s !== null);
+/**
+ * Whether a seed's town is alive at the end of 1-indexed `year`: the population
+ * sampled at the start of the next month, or the final population when `year`
+ * is the run's last (or later). M4 and M5 judge only the seeds alive at their year.
+ */
+export function aliveAtYear(e: { monthlyPopulation: readonly number[]; population: number }, year: number): boolean {
+  return (e.monthlyPopulation[year * MONTHS_PER_YEAR] ?? e.population) > 0;
+}
+
+/**
+ * Human decision 2026-12-08: M4 and M5 judge only the towns still alive at the
+ * judged year. A collapsed town counts for M6 only, and the line says which seeds
+ * were left out and why.
+ */
+const leftOutClause = (seeds: ReadonlyArray<{ seed: number; alive: boolean }>, year: number): string => {
+  const out = seeds.filter((s) => !s.alive).map((s) => s.seed);
+  return `left out ${out.length} seed(s) whose town collapsed before year ${year} (counted for M6 only): [${out.join(' ')}]`;
+};
+
+/**
+ * The across-seed M4 line over the seeds alive at `year`. A seed alive with no
+ * snapshot (a run stopped before `year`) counts against the verdict.
+ */
+export function m4Summary(
+  seeds: ReadonlyArray<{ seed: number; snapshot: M4Snapshot | null; alive: boolean }>,
+  year: number,
+): string {
+  const judged = seeds.filter((s) => s.alive);
+  const n = judged.length;
+  const reached = judged.flatMap((s) => (s.snapshot === null ? [] : [s.snapshot]));
   const passed = reached.filter((s) => judgeM4(s).pass).length;
   const ok = n > 0 && passed / n >= M4_MIN_PASS_SHARE;
   const depth = mean(reached.map((s) => s.generationDepth + 1));
   const e0 = mean(reached.flatMap((s) => (s.lifeExpectancy === null ? [] : [s.lifeExpectancy])));
   return (
-    `M4 lifecycle: ${ok ? 'PASS' : 'FAIL'} ${passed}/${n} seeds plausible at year ${year} ` +
-    `(need >= ${pct(M4_MIN_PASS_SHARE)}); ${n - reached.length} seed(s) did not reach year ${year}; ` +
+    `M4 lifecycle: ${ok ? 'PASS' : 'FAIL'} ${passed}/${n} surviving seeds plausible at year ${year} ` +
+    `(need >= ${pct(M4_MIN_PASS_SHARE)}); ${leftOutClause(seeds, year)}; ` +
+    `${n - reached.length} seed(s) alive but did not reach year ${year}; ` +
     `mean living generations ${depth === null ? 'n/a' : depth.toFixed(1)}, mean life expectancy ${yrs(e0)}`
   );
 }
@@ -596,13 +625,17 @@ export function judgeM5(input: {
 
 const num = (v: number): string => (v >= 100 ? v.toFixed(0) : v.toFixed(2).replace(/\.?0+$/, ''));
 
-/** The across-seed M5 verdict, then one line per chain and one per resource. */
-export function m5Summary(verdicts: readonly M5Verdict[], years: number): string[] {
+/** The across-seed M5 verdict over the seeds alive at `years`, then one line per chain and one per resource. */
+export function m5Summary(
+  seeds: ReadonlyArray<{ seed: number; verdict: M5Verdict; alive: boolean }>,
+  years: number,
+): string[] {
+  const verdicts = seeds.filter((s) => s.alive).map((s) => s.verdict);
   const n = verdicts.length;
   const passed = verdicts.filter((v) => v.pass).length;
   const lines = [
-    `M5 economy: ${passed === n && n > 0 ? 'PASS' : 'FAIL'} ${passed}/${n} seeds exercised every chain within ${years} years ` +
-      `with no resource stuck at zero or unbounded (need all)`,
+    `M5 economy: ${passed === n && n > 0 ? 'PASS' : 'FAIL'} ${passed}/${n} surviving seeds exercised every chain within ${years} years ` +
+      `with no resource stuck at zero or unbounded (need all); ${leftOutClause(seeds, years)}`,
   ];
   for (const chain of requiredChains()) {
     const firsts = verdicts.flatMap((v) => (v.chainsFirstYear[chain] <= years ? [v.chainsFirstYear[chain]] : []));
@@ -689,9 +722,11 @@ export function summaryLines(report: BalanceReport): string[] {
   const lines = [...acceptanceLines(report), firstYearLosses(report.perSeed).line];
   // A seed missing the M4-M6 fields came from an older report shape; skip those verdicts.
   if (report.perSeed.every((e) => e.m5 !== undefined)) {
+    const m4Year = Math.min(M4_YEAR, years);
+    const m5Year = Math.min(M5_YEARS, years);
     lines.push(
-      m4Summary(report.perSeed.map((e) => e.m4), Math.min(M4_YEAR, years)),
-      ...m5Summary(report.perSeed.map((e) => e.m5), Math.min(M5_YEARS, years)),
+      m4Summary(report.perSeed.map((e) => ({ seed: e.seed, snapshot: e.m4, alive: aliveAtYear(e, m4Year) })), m4Year),
+      ...m5Summary(report.perSeed.map((e) => ({ seed: e.seed, verdict: e.m5, alive: aliveAtYear(e, m5Year) })), m5Year),
       ...m6Lines(report),
     );
   }
