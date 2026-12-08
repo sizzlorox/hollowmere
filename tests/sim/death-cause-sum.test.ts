@@ -35,13 +35,13 @@ describe('deaths-by-cause: all-cause invariant', () => {
   });
 
   it('the {starvation, cold, other} sum is insufficient once another cause kills', () => {
-    const s = new Settlement(1);
-    for (let t = 0; t < 40 * TICKS_PER_DAY; t++) {
+    const s = new Settlement(5);
+    for (let t = 0; t < 100 * TICKS_PER_DAY; t++) {
       s.tick();
     }
     const all = allCauseSum(s);
     const three = threeCauseSum(s);
-    // Seed 1 records an old-age death by day 30: at least one death is
+    // Seed 5 loses a villager to wolves on day 97: at least one death is
     // attributed outside {starvation, cold, other}, so the 3-cause sum
     // undercounts deathsThisYear. The verify scripts' old invariant is
     // therefore invalid and must sum every bucket instead.

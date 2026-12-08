@@ -9,7 +9,8 @@ import simData from '../../data/sim.json';
 // villager in its first year and hit exactly that (docs/devlog/21-acceptance-m0-m3.md).
 describe('settlement homes stay balanced as villagers are born and die', () => {
   it('never leaves a home full while another home has two or more free slots', () => {
-    const settlement = new Settlement(1);
+    // Seed 5 loses a villager to wolves on day 97, so a home empties mid-year.
+    const settlement = new Settlement(5);
     const capacity = simData.settlement.houseCapacity;
     const ticksPerMonth = TICKS_PER_DAY * DAYS_PER_MONTH;
     let deathsSeen = 0;

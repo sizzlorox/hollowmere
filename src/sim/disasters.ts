@@ -109,16 +109,12 @@ interface DisasterTuning extends SimDisasters {
     healerReduction: number;
     caseFatalityPerDay: number;
   };
-  famine: { foodStockThresholdKg: number };
+  famine: SimDisasters['famine'];
   cold: { temperatureThresholdC: number };
-  storm: {
-    stormChancePerDay: number;
-    buildingDamageChance: number;
-    cropDamageChance: number;
-  };
-  flood: { floodChancePerDay: number; riverOverflowRainMm: number };
+  storm: SimDisasters['storm'];
+  flood: SimDisasters['flood'];
   wolf: { attackChancePerDay: number; wolfPopThreshold: number };
-  blight: { blightChancePerDay: number; cropLossFraction: number };
+  blight: SimDisasters['blight'];
   livestock: { diseaseChancePerDay: number; herdLossFraction: number };
   accident: { accidentChancePerDay: number };
 }
@@ -134,7 +130,44 @@ export function diseaseDeathsToday(infected: number, caseFatalityPerDay: number,
   return whole + (roll < expected - whole ? 1 : 0);
 }
 
+/** The food pool below which a town of `population` is in famine: fewer than
+ *  `famine.reserveDays` days of eating left. A store that feeds a hamlet for
+ *  years is a few weeks for a town, so the line moves with the town's size. */
+export function famineThresholdKg(population: number): number {
+  return Math.max(0, population) * simData.settlement.foodPerPersonPerDay * tuning.famine.reserveDays;
+}
+
+/** Uniform [0, 1) from (seed, year), stateless so harvest weather needs no save state. */
+function yearNoise(seed: number, year: number, salt: number): number {
+  let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(year + 1, 0xc2b2ae35) ^ Math.imul(salt, 0x27d4eb2f);
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+/**
+ * The growing season's weather for one year of one world: the share of a normal
+ * harvest the fields bring in. Most years give 0.9-1.1. A year fails (drought,
+ * a wet summer, an early frost) at `failedHarvestChancePerYear`, or at the higher
+ * `failedHarvestSpellChance` right after a failed year, because bad weather comes
+ * in spells. A failed year brings in `failedHarvestYield` of normal. Pure in
+ * (seed, year): replaying a save gives the same harvests.
+ */
+export function harvestWeather(seed: number, year: number): { factor: number; failed: boolean } {
+  const f = tuning.famine;
+  let failed = false;
+  for (let y = 0; y <= year; y++) {
+    failed = yearNoise(seed, y, 1) < (failed ? f.failedHarvestSpellChance : f.failedHarvestChancePerYear);
+  }
+  const u = yearNoise(seed, year, 2);
+  const [lo, hi] = f.failedHarvestYield;
+  return failed ? { factor: lo + (hi - lo) * u, failed } : { factor: 0.9 + 0.2 * u, failed };
+}
+
 const TICKS_PER_YEAR = 360;
+/** Season index of winter: the harvest is in, no crop stands in the fields. */
+const WINTER = 3;
 
 // Cardinal + diagonal neighbour offsets.
 const NEIGHBOURS = [
@@ -203,6 +236,7 @@ function windFactor(wind: { dx: number; dy: number }, ndx: number, ndy: number):
 
 export class Disasters {
   private readonly rng: Xoshiro128StarStar;
+  private readonly seed: number;
   private readonly width: number;
   private readonly height: number;
   private readonly tiles = new Map<number, TileConfig>();
@@ -224,6 +258,9 @@ export class Disasters {
   private famineActive = false;
   private coldActive = false;
 
+  /** Share of this year's standing crop still unharmed by blight, storm and flood (1 = whole). */
+  private standingCrop = 1;
+
   private readonly events: DisasterEvent[] = [];
 
   constructor(seed: number, width: number, height: number) {
@@ -236,6 +273,7 @@ export class Disasters {
     // Decorrelated stream: master seed offset so disaster draws differ from
     // ecology, climate, settlement, etc.
     this.rng = new Xoshiro128StarStar((seed * 95713341) | 0);
+    this.seed = seed;
     this.width = width;
     this.height = height;
   }
@@ -426,9 +464,9 @@ export class Disasters {
     this.processDisease(inputs, stamp, effects);
 
     // --- 4. Other natural disasters ---
-    this.processFamine(inputs, stamp, effects);
+    this.processFamine(inputs, stamp);
     this.processCold(inputs, stamp, effects);
-    this.processStorm(stamp, effects);
+    this.processStorm(inputs.season, stamp, effects);
     this.processFlood(inputs, stamp, effects);
     this.processWolf(inputs, stamp, effects);
     this.processBlight(inputs, stamp, effects);
@@ -440,6 +478,29 @@ export class Disasters {
     const outcomeEvents = [...this.events];
     this.events.length = 0;
     return { events: outcomeEvents, effects, burning, burnt };
+  }
+
+  /** True from the day food fell below the famine line until it is back above it. */
+  isFamine(): boolean {
+    return this.famineActive;
+  }
+
+  /** Bring in `year`'s harvest: the share of a normal one, after the season's
+   *  weather ({@link harvestWeather}) and the crop that blight, storms and
+   *  floods destroyed in the field. The next crop starts whole. */
+  harvest(year: number): { factor: number; failed: boolean; cropLeft: number } {
+    const weather = harvestWeather(this.seed, year);
+    const cropLeft = this.standingCrop;
+    this.standingCrop = 1;
+    return { factor: weather.factor * cropLeft, failed: weather.failed, cropLeft };
+  }
+
+  /** Destroy `share` (0..1) of the standing crop and report it as a crop-loss effect. */
+  private damageCrop(share: number, effects: DisasterEffect[]): void {
+    const s = Math.min(1, Math.max(0, share));
+    if (s <= 0) return;
+    this.standingCrop *= 1 - s;
+    effects.push({ kind: 'cropLoss', target: 'field', x: 0, y: 0, amount: s });
   }
 
   /** Drain and return the events accumulated since the last call. */
@@ -460,6 +521,7 @@ export class Disasters {
     diseaseActive: boolean;
     famineActive: boolean;
     coldActive: boolean;
+    standingCrop: number;
   } {
     return {
       rng: this.rng.getState(),
@@ -471,6 +533,7 @@ export class Disasters {
       diseaseActive: this.diseaseActive,
       famineActive: this.famineActive,
       coldActive: this.coldActive,
+      standingCrop: this.standingCrop,
     };
   }
 
@@ -485,6 +548,8 @@ export class Disasters {
     diseaseActive: boolean;
     famineActive: boolean;
     coldActive: boolean;
+    /** Absent in saves from before crop damage was tracked: the crop is whole. */
+    standingCrop?: number;
   }): void {
     if (typeof state !== 'object' || state === null) {
       throw new TypeError('disasters.setState: state must be an object');
@@ -531,6 +596,8 @@ export class Disasters {
     this.diseaseActive = Boolean(state.diseaseActive);
     this.famineActive = Boolean(state.famineActive);
     this.coldActive = Boolean(state.coldActive);
+    const crop = state.standingCrop ?? 1;
+    this.standingCrop = Number.isFinite(crop) ? Math.min(1, Math.max(0, crop)) : 1;
   }
 
   /* ---------------- natural ignition ---------------- */
@@ -715,21 +782,16 @@ export class Disasters {
   private processFamine(
     inputs: AdvanceInputs,
     stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
-    effects: DisasterEffect[],
   ): void {
-    const f = tuning.famine;
-    if (inputs.foodStockKg < f.foodStockThresholdKg) {
+    // Famine is the town running short, not an extra loss: hunger kills through
+    // the food system and weakens the sick (malnutrition feeds the SIR model).
+    const threshold = famineThresholdKg(inputs.population);
+    if (inputs.population > 0 && inputs.foodStockKg < threshold) {
       if (!this.famineActive) {
         this.famineActive = true;
-        const severity = Math.min(1, 1 - inputs.foodStockKg / f.foodStockThresholdKg);
-        stamp('famine', 0, severity, `famine — food stock ${Math.round(inputs.foodStockKg)} kg below threshold`);
-        effects.push({
-          kind: 'foodLoss',
-          target: 'stockpile',
-          x: 0,
-          y: 0,
-          amount: f.foodStockThresholdKg - inputs.foodStockKg,
-        });
+        const severity = Math.min(1, 1 - inputs.foodStockKg / threshold);
+        const days = Math.floor(inputs.foodStockKg / (threshold / tuning.famine.reserveDays));
+        stamp('famine', 0, severity, `famine — ${Math.round(inputs.foodStockKg)} kg of food left, ${days} day(s) for ${inputs.population} people`);
       }
     } else {
       this.famineActive = false;
@@ -755,6 +817,7 @@ export class Disasters {
   }
 
   private processStorm(
+    season: number,
     stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
     effects: DisasterEffect[],
   ): void {
@@ -765,8 +828,8 @@ export class Disasters {
       if (this.rng.nextFloat() < s.buildingDamageChance) {
         effects.push({ kind: 'damageBuilding', target: 'building', x: 0, y: 0, amount: severity });
       }
-      if (this.rng.nextFloat() < s.cropDamageChance) {
-        effects.push({ kind: 'cropLoss', target: 'field', x: 0, y: 0, amount: severity });
+      if (this.rng.nextFloat() < s.cropDamageChance && season !== WINTER) {
+        this.damageCrop(severity * s.cropLossFraction, effects);
       }
     }
   }
@@ -781,7 +844,7 @@ export class Disasters {
       if (this.rng.nextFloat() < fl.floodChancePerDay) {
         const severity = 0.4 + 0.6 * this.rng.nextFloat();
         stamp('flood', 0, severity, 'river floods the floodplain');
-        effects.push({ kind: 'cropLoss', target: 'field', x: 0, y: 0, amount: severity });
+        if (inputs.season !== WINTER) this.damageCrop(severity * fl.cropLossFraction, effects);
         effects.push({ kind: 'damageBuilding', target: 'building', x: 0, y: 0, amount: severity * 0.5 });
       }
     }
@@ -807,10 +870,12 @@ export class Disasters {
     effects: DisasterEffect[],
   ): void {
     const b = tuning.blight;
-    if (inputs.cropAcres > 0 && this.rng.nextFloat() < b.blightChancePerDay) {
+    // Blight needs a crop in the ground: fields stand from spring to the
+    // harvest at the start of winter.
+    if (inputs.cropAcres > 0 && inputs.season !== WINTER && this.rng.nextFloat() < b.blightChancePerDay) {
       const severity = 0.3 + 0.7 * this.rng.nextFloat();
       stamp('blight', 0, severity, 'crop blight in the fields');
-      effects.push({ kind: 'cropLoss', target: 'field', x: 0, y: 0, amount: severity * inputs.cropAcres });
+      this.damageCrop(severity * b.cropLossFraction, effects);
     }
   }
 

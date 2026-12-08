@@ -163,9 +163,11 @@ describe('genealogy records the tick a villager died on', () => {
     const s = new Settlement(3);
     s.setState({ ...s.getState(), food: 0 } as WorldState);
     const start = s.getTickCount();
-    for (let i = 0; i < TICKS_PER_DAY * 20 && s.getGenealogyRecords().every((v) => !v.dead); i++) s.tick();
+    // An unfed villager lasts weeks (starvationGraceDays), so the first death can take a while.
+    for (let i = 0; i < TICKS_PER_DAY * 120 && s.getGenealogyRecords().every((v) => !v.dead); i++) s.tick();
     const dead = s.getGenealogyRecords().filter((v) => v.dead);
     expect(dead.length).toBeGreaterThan(0);
+    expect(s.getDeathsByCause().starvation).toBeGreaterThan(0);
     for (const v of dead) {
       expect(v.deathTick).not.toBeNull();
       expect(v.deathTick!).toBeGreaterThan(start);

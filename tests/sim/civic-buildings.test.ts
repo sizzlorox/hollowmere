@@ -27,6 +27,8 @@ import { GraveComponent } from '../../src/sim/lifecycle.js';
 import { ConstructionSystem, type Weather } from '../../src/sim/construction.js';
 import { CostGrid } from '../../src/sim/pathfind.js';
 import { MovementSystem } from '../../src/sim/movement.js';
+import { Movement } from '../../src/sim/villager.js';
+import { MindComponent } from '../../src/sim/mind.js';
 import { Settlement } from '../../src/sim/settlement.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 
@@ -330,8 +332,9 @@ describe('bridge: crossing water', () => {
     const world = new World();
     const bridge = addBuilding(world, 'bridge', 6, 2, 'under construction');
     const civicSys = system((x, y, open) => calls.push(`${x},${y}:${open}`));
+    // Builders must stand on the site, so the tile opens with the unfinished bridge.
     civicSys.onDay(world, day(1));
-    expect(calls).toEqual([]);
+    expect(calls).toEqual(['6,2:true']);
     bridge.state = 'active';
     civicSys.onDay(world, day(2));
     civicSys.onDay(world, day(3));
@@ -353,6 +356,34 @@ describe('bridge: crossing water', () => {
 });
 
 // ---------------------------------------------------------------- wired into the settlement
+
+describe('bridge: builders can reach the unbuilt bridge', () => {
+  it('a builder with no job walks to an unfinished bridge on a water tile and stands on it', () => {
+    const world = new World();
+    const bridge = addBuilding(world, 'bridge', 6, 2, 'planned');
+    expect(bridge.wantsBuilder()).toBe(true);
+    const v = world.createEntity();
+    world.addComponent(v, Position, { x: 4, y: 2 });
+    world.addComponent(v, Villager, {
+      name: 'builder', sex: 'male', ageYears: 30, mother: null, father: null, spouse: null, children: [],
+      traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
+      skills: { farming: 0, woodcutting: 0, building: 0, hunting: 0, crafting: 0, healing: 0, teaching: 0 },
+      weightLimitKg: 15, home: null, workplace: null, homeTile: [4, 2],
+    });
+    world.addComponent(v, Movement, { destination: null });
+    world.addComponent(v, MindComponent, 60);
+    world.getComponent(v, MindComponent)!.currentPlan = [{ actionId: 'work at job' }];
+    // 9x5 land with a one-tile river at x = 6 (impassable until bridged).
+    const grid = new CostGrid(9, 5, (x) => ({ walkable: x !== 6, cost: 1 }));
+    const movement = new MovementSystem(grid);
+    const open = (x: number, y: number, walkable: boolean): void =>
+      movement.setTile(x, y, { walkable, cost: walkable ? 1 : 0 });
+    system(open).onDay(world, day(1));
+    for (let t = 0; t < 10; t++) movement.tick(world);
+    const pos = world.getComponent(v, Position)!;
+    expect([pos.x, pos.y]).toEqual([6, 2]);
+  });
+});
 
 describe('civic buildings: wired into the settlement', () => {
   it('the board reports children, the dead, standing buildings and the bridge crossing', () => {

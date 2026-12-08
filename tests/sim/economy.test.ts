@@ -488,13 +488,14 @@ describe('economy: stored food has a sink (M5: food must not grow unbounded)', (
     expect(state.food).toBeLessThan(10_000);
   });
 
-  it("the council's board counts the rot as food consumption, so it plans farms for it", () => {
+  it("the council's board plans for mouths, not rot (M6: rot scales with the store, so counting it built farms without end)", () => {
     const settlement = new Settlement(5);
     const board = settlement.getBoardKnowledge();
     const eaten = settlement.getPopulation() * simData.settlement.foodPerPersonPerDay * 30;
     const rot = new EconomySystem(5).foodPoolSpoilageKg(settlement.getFood(), board.season) * 30;
+    // The store does rot, so leaving it out of the forecast is a real choice.
     expect(rot).toBeGreaterThan(0);
-    expect(board.consumptionPerMonth.get('food')).toBeCloseTo(eaten + rot, 6);
+    expect(board.consumptionPerMonth.get('food')).toBeCloseTo(eaten, 6);
   });
 
   it('a year in store with nobody eating loses a share of the food, not all of it', () => {

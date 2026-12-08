@@ -114,7 +114,9 @@ export class CivicSystem {
   private syncBridges(world: World): void {
     const want = new Map<string, [number, number]>();
     for (const [entity, b] of world.query(Building)) {
-      if (b.typeId !== 'bridge' || !STANDING.has(b.state)) continue;
+      // An unfinished bridge's tile is open too: builders (and haulers) must
+      // stand on the site, and it is water until the bridge is there to walk on.
+      if (b.typeId !== 'bridge' || !(STANDING.has(b.state) || b.wantsBuilder())) continue;
       const pos = world.getComponent(entity, Position);
       if (pos) want.set(`${pos.x},${pos.y}`, [pos.x, pos.y]);
     }

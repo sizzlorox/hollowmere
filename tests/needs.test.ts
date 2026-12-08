@@ -302,6 +302,9 @@ describe('settlement: per-villager needs wired into the tick (M2)', () => {
     const s = new Settlement(3);
     const state = s.getState();
     state.food = 0; // unfed: hunger must decay, so needs demonstrably update
+    // Today's day block already ran, so no famine is declared yet and nobody
+    // is on famine rations: the empty store means nobody eats.
+    state.tickCount = TICKS_PER_DAY;
     s.setState(state);
     const before = s.getVillagers()[0];
     for (let t = 0; t < 100; t++) s.tick();
@@ -314,6 +317,8 @@ describe('settlement: per-villager needs wired into the tick (M2)', () => {
   });
 
   it('starves a settler deterministically per seed when there is no food', () => {
+    // An empty store is a famine: the food system's daily hazard picks who
+    // starves (needs.ts starvationDeathsToday), so the first death takes days.
     const starveToDeath = (seed: number): { deathTick: number; cause: DeathCause } => {
       const s = new Settlement(seed);
       const state = s.getState();
@@ -321,8 +326,9 @@ describe('settlement: per-villager needs wired into the tick (M2)', () => {
       s.setState(state);
       let deathTick = 0;
       let cause: DeathCause | null = null;
-      for (let t = 1; t <= 5000 && cause === null; t++) {
-        s.tick();
+      // Spring: no harvest falls inside the 60 days, so the store stays empty.
+      for (let day = 1; day <= 60 && cause === null; day++) {
+        for (let t = 0; t < TICKS_PER_DAY; t++) s.tick();
         const victim = s.getVillagers().find((v) => v.dead);
         if (victim) {
           deathTick = s.getTickCount();
@@ -337,18 +343,18 @@ describe('settlement: per-villager needs wired into the tick (M2)', () => {
     expect(starveToDeath(1)).toEqual(starveToDeath(1));
     expect(starveToDeath(1).cause).toBe('starvation');
 
-    // Unmet hunger deals health damage before death.
+    // On famine rations the needs engine does not starve everyone in two
+    // days: hunger reaches 0 at ~tick 2880 for a villager who eats nothing.
     const s = new Settlement(2);
     const state = s.getState();
     state.food = 0;
     s.setState(state);
-    const before = s.getVillagers()[0].health;
-    for (let t = 0; t < 2500; t++) s.tick();
-    const first = s.getVillagers()[0];
-    expect(first.dead).toBe(false); // hunger reaches 0 at ~tick 2880, not yet
-    expect(first.hunger).toBeLessThan(0.2); // past the critical threshold
-    expect(first.health).toBeLessThan(before);
-    expect(first.health).toBeGreaterThan(0);
+    for (let t = 0; t < 4 * TICKS_PER_DAY; t++) s.tick();
+    // Rations are the famine's doing: the empty store was declared one.
+    expect(s.getDisasterEvents().some((e) => e.type === 'famine')).toBe(true);
+    const alive = s.getVillagers().filter((v) => !v.dead);
+    expect(alive.length).toBeGreaterThan(0);
+    for (const v of alive) expect(v.hunger).toBeGreaterThan(0.2);
   });
 });
 describe('settlement: needs survive save/load (M2)', () => {
@@ -356,6 +362,7 @@ describe('settlement: needs survive save/load (M2)', () => {
     const s = new Settlement(7);
     const state = s.getState();
     state.food = 0; // unfed: needs decay
+    state.tickCount = TICKS_PER_DAY; // day block already ran: no famine rations yet
     s.setState(state);
     for (let t = 0; t < 600; t++) s.tick(); // ~8.3h, hunger decays below 1
 
@@ -386,13 +393,20 @@ describe('settlement: population stays in sync with ECS after non-needs deaths',
     state.tickCount = 0; // force the day block to run on the very next tick
     s.setState(state as never);
 
+    // Starvation is a daily hazard (needs.ts starvationDeathsToday): tick day
+    // by day until it claims someone.
     s.tick();
+    for (let day = 1; day < 60 && s.getPopulation() === 8; day++) {
+      for (let t = 0; t < TICKS_PER_DAY; t++) s.tick();
+    }
 
-    expect(s.getPopulation()).toBe(6); // 2 starvation deaths (grace days = 7)
+    const alive = s.getPopulation();
+    expect(alive).toBeLessThan(8);
+    expect(s.getDeathsByCause().starvation).toBe(8 - alive);
     // Every death must be reflected in the ECS dead flag, otherwise the needs
     // tick re-processes "dead" villagers and save/load swaps who is dead.
-    expect(s.getVillagers().filter((v) => !v.dead)).toHaveLength(6);
-    expect(s.getVillagers().filter((v) => v.dead)).toHaveLength(2);
+    expect(s.getVillagers().filter((v) => !v.dead)).toHaveLength(alive);
+    expect(s.getVillagers().filter((v) => v.dead)).toHaveLength(8 - alive);
   });
 });
 

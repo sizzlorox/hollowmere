@@ -413,7 +413,10 @@ async function main(): Promise<void> {
   const seeds = Array.from({ length: seedCount }, (_, i) => i);
   const started = Date.now();
   const onSeed = (e: PerSeedResult): void =>
-    console.error(`seed ${e.seed} done: peak ${e.peakPopulation}, year40 ${e.yearReached40 ?? '-'}, winter ${e.survivedFirstWinter ? 'ok' : 'lost'}`);
+    console.error(
+      `seed ${e.seed} done: peak ${e.peakPopulation}, end ${e.population}, year40 ${e.yearReached40 ?? '-'}, ` +
+        `winter ${e.survivedFirstWinter ? 'ok' : 'lost'}${e.collapsed ? ', COLLAPSED' : ''}${e.recovered ? ', RECOVERED' : ''}`,
+    );
   const stopWhenDecided = flags['stop-when-decided'] === 'true';
   const report = jobs > 1
     ? await runBalanceParallel({ seeds, years, jobs, stopWhenDecided, onSeed })

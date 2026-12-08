@@ -296,16 +296,38 @@ export interface SimDisasters {
     /** Chance each infected villager dies on a given day of illness. */
     caseFatalityPerDay: number;
   };
-  famine: { foodStockThresholdKg: number };
+  famine: {
+    /** Famine starts when the food pool covers fewer than this many days of the
+     *  town's eating (population × settlement.foodPerPersonPerDay). */
+    reserveDays: number;
+    /** Chance a year's harvest fails after a normal year (drought, wet summer, early frost). */
+    failedHarvestChancePerYear: number;
+    /** Chance a year's harvest fails right after a failed one: bad weather comes in spells. */
+    failedHarvestSpellChance: number;
+    /** Share of a normal harvest a failed year brings in: [min, max]. */
+    failedHarvestYield: [number, number];
+  };
   cold: { temperatureThresholdC: number };
   storm: {
     stormChancePerDay: number;
     buildingDamageChance: number;
     cropDamageChance: number;
+    /** Share of the standing crop a storm of severity 1 flattens (scaled by severity). */
+    cropLossFraction: number;
   };
-  flood: { floodChancePerDay: number; riverOverflowRainMm: number };
+  flood: {
+    floodChancePerDay: number;
+    riverOverflowRainMm: number;
+    /** Share of the standing crop a flood of severity 1 drowns (scaled by severity). */
+    cropLossFraction: number;
+  };
   wolf: { attackChancePerDay: number; wolfPopThreshold: number };
-  blight: { blightChancePerDay: number; cropLossFraction: number };
+  /** Blight strikes fields only while a crop stands (spring to autumn). */
+  blight: {
+    blightChancePerDay: number;
+    /** Share of the standing crop a blight of severity 1 destroys (scaled by severity). */
+    cropLossFraction: number;
+  };
   livestock: { diseaseChancePerDay: number; herdLossFraction: number };
   accident: { accidentChancePerDay: number };
 }
@@ -373,6 +395,8 @@ declare const simData: {
     deathChancePerTick: number;
     winterDeathChancePerTick: number;
     birthMinFood: number;
+    /** Mean days an unfed villager survives (foraging, seed corn); deaths per
+     *  hungry day are unfed people / this (needs.ts starvationDeathsToday). */
     starvationGraceDays: number;
   };
   ecology: {

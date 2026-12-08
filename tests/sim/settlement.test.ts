@@ -464,17 +464,39 @@ describe('settlement: farms, houses and board knowledge (M3)', () => {
     expect(s.applyProject(project('unknown-project'))).toBe(false);
   });
 
+  it('sowing grain adds a grain field for the economy, not a farm that feeds the town', () => {
+    const s = new Settlement(7);
+    const fields = (): number => s.getFields().filter((f) => f.crop === 'grain').length;
+    const before = fields();
+    expect(s.applyProject(project('sow-grain'))).toBe(true);
+    expect(fields()).toBe(before + 1);
+    expect(s.getFarms()).toBe(2);
+  });
+
   it('board knowledge reports farm production and housing', () => {
     const s = new Settlement(7);
     const kb = s.getBoardKnowledge();
     expect(kb.stocks.get('food')).toBe(2000);
-    // Eaten (8 people x 0.1 kg x 30 days) plus a month of rot on the 2000 kg
-    // store in spring (economy.foodPoolSpoilagePerDay[0]).
-    expect(kb.consumptionPerMonth.get('food')).toBeCloseTo(8 * 0.1 * 30 + 2000 * 0.0005 * 30, 6);
+    // What the town eats: 8 people x 0.1 kg x 30 days.
+    expect(kb.consumptionPerMonth.get('food')).toBeCloseTo(8 * 0.1 * 30, 6);
     expect(kb.productionPerMonth.get('food')).toBeCloseTo((2 * 400) / 12);
     expect(kb.housingCapacity).toBe(12);
     expect(kb.housingOccupied).toBe(8);
     expect(kb.population).toBe(8);
+  });
+
+  it('a bigger food store does not look like a bigger need to the council', () => {
+    // Rot scales with the store. Counted as consumption, it made a full granary
+    // forecast a shortfall, the council built more farms, the store grew, and
+    // famine could never happen (M6). The council plans for mouths, not for rot.
+    const small = new Settlement(7);
+    const big = new Settlement(7);
+    big.setState({ ...big.getState(), food: 50_000 });
+    expect(big.getFood()).toBe(50_000);
+    expect(big.getBoardKnowledge().consumptionPerMonth.get('food')).toBeCloseTo(
+      small.getBoardKnowledge().consumptionPerMonth.get('food') ?? NaN,
+      6,
+    );
   });
 
   it('births require food and a free home', () => {
@@ -533,7 +555,8 @@ describe('settlement: disasters occur naturally (M6)', () => {
   it('records disasters even when a town collapses', () => {
     // This used to run seed 3 for 40 years and never checked that the town collapsed.
     // Now the collapse is forced: a system empties the food store every tick, the
-    // town starves within days, and the disaster record must survive the collapse.
+    // town starves within months (an unfed villager lasts starvationGraceDays on
+    // average), and the disaster record must survive the collapse.
     const s = new Settlement(3);
     s.registerSystem({
       name: 'test-drain-food',
@@ -541,7 +564,7 @@ describe('settlement: disasters occur naturally (M6)', () => {
         ctx.state.food = 0;
       },
     });
-    for (let t = 0; t < 30 * TICKS_PER_DAY; t++) s.tick();
+    for (let t = 0; t < 360 * TICKS_PER_DAY && s.getPopulation() > 0; t++) s.tick();
     expect(s.getPopulation()).toBe(0);
     const events = s.getDisasterEvents();
     expect(events.length).toBeGreaterThan(0);
