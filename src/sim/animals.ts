@@ -25,19 +25,23 @@ import {
   compactColumns,
   withRoom,
 } from './animals-state.js';
-import { buildWolfGrid, nearestWolf, nearestOfSpecies, markHungriest } from './animals-spatial.js';
+import { type WolfGrid, buildWolfGrid, nearestWolf, nearestOfSpecies, markHungriest } from './animals-spatial.js';
 
 export type { AnimalsState } from './animals-state.js';
 
 export const ANIMAL_SPECIES = ['rabbit', 'deer', 'boar', 'wolf'] as const;
 export type AnimalSpecies = (typeof ANIMAL_SPECIES)[number];
-export const ANIMAL_BEHAVIOURS = ['wander', 'feed', 'flee', 'breed'] as const;
+/** What an animal did in its latest step. 'wander' and 'flee' always mean it
+ *  moved; 'feed', 'breed' and 'rest' mean it stood still (the renderer draws
+ *  walk for the first two only). */
+export const ANIMAL_BEHAVIOURS = ['wander', 'feed', 'flee', 'breed', 'rest'] as const;
 export type AnimalBehaviour = (typeof ANIMAL_BEHAVIOURS)[number];
 
 const WANDER = 0;
 const FEED = 1;
 const FLEE = 2;
 const BREED = 3;
+const REST = 4;
 
 const tuning = (simData.ecology.animal as unknown as { individual: SimAnimalIndividual }).individual;
 
@@ -60,6 +64,14 @@ function sign(n: number): number {
   return n > 0 ? 1 : n < 0 ? -1 : 0;
 }
 
+/** The behaviour an animal shows after a step it meant as `intent`: one that
+ *  moved flees or wanders (a grazer roaming for forage, a wolf stalking, a
+ *  courting buck), one that stood still feeds, breeds or rests. */
+function observedBehaviour(intent: number, moved: boolean): number {
+  if (moved) return intent === FLEE ? FLEE : WANDER;
+  return intent === FLEE || intent === WANDER ? REST : intent;
+}
+
 export class Animals {
   private readonly rng: Xoshiro128StarStar;
   private readonly width: number;
@@ -70,6 +82,8 @@ export class Animals {
   private readonly forage: Uint8Array;
   readonly landTiles: number;
   private c: AnimalColumns = emptyColumns();
+  /** The wolf buckets, rebuilt in place each step (a cache, never saved). */
+  private wolfGrid: WolfGrid | undefined;
 
   constructor(seed: number, world: World, populations: readonly number[]) {
     // Own stream, decorrelated from the ecology stream (seed * 0x9e3779b1).
@@ -153,33 +167,62 @@ export class Animals {
 
   // ---- movement --------------------------------------------------------
 
-  /** One day of movement: `stepsPerDay` behaviour steps. */
+  /** Behaviour steps taken so far today (0..stepsPerDay). */
+  get stepsToday(): number {
+    return this.c.stepsToday;
+  }
+
+  /**
+   * Walk the herd through the day as it passes: take the steps due by
+   * `dayFraction` (0..1) of the current day, so animals cover ground every
+   * few game minutes instead of all at once at midnight. `season` is the
+   * season of the day being walked (what moveDay will be given).
+   */
+  moveUntil(season: number, dayFraction: number): void {
+    const due = Math.min(tuning.stepsPerDay, Math.floor(Math.max(0, dayFraction) * tuning.stepsPerDay));
+    while (this.c.stepsToday < due) {
+      this.step(season);
+      this.c.stepsToday += 1;
+    }
+  }
+
+  /** End of a day of movement: the `stepsPerDay` behaviour steps not yet
+   *  taken by moveUntil, then the count starts over for the next day. A
+   *  caller that never calls moveUntil gets the whole day here. */
   moveDay(season: number): void {
-    for (let step = 0; step < tuning.stepsPerDay; step++) this.step(season);
+    this.moveUntil(season, 1);
+    this.c.stepsToday = 0;
   }
 
   private step(season: number): void {
     const c = this.c;
-    const wolves = buildWolfGrid(c, SPECIES_WOLF, this.width, this.height, tuning.fleeRadius);
+    const fleeRadius = tuning.fleeRadius;
+    const wolves = (this.wolfGrid = buildWolfGrid(c, SPECIES_WOLF, this.width, this.height, fleeRadius, this.wolfGrid));
+    const { hungerPerStep, speedTilesPerStep, matureAgeDays, feedThreshold, migrateHunger } = tuning;
+    const breeding = season === tuning.breedSeason;
     for (let i = 0; i < c.n; i++) {
       const s = c.species[i];
-      c.hunger[i] = Math.min(1, c.hunger[i] + tuning.hungerPerStep[s]);
-      const wolf = s === SPECIES_WOLF ? -1 : nearestWolf(wolves, c, c.x[i], c.y[i], tuning.fleeRadius);
+      const x0 = c.x[i];
+      const y0 = c.y[i];
+      c.hunger[i] = Math.min(1, c.hunger[i] + hungerPerStep[s]);
+      const wolf = s === SPECIES_WOLF ? -1 : nearestWolf(wolves, c, x0, y0, fleeRadius);
+      let intent: number;
       if (wolf >= 0) {
-        c.state[i] = FLEE;
-        const sp = tuning.speedTilesPerStep[s];
-        this.tryMove(i, c.x[i] + sign(c.x[i] - c.x[wolf]) * sp, c.y[i] + sign(c.y[i] - c.y[wolf]) * sp, tuning.fleeRadius);
-      } else if (c.hunger[i] > tuning.feedThreshold) {
-        c.state[i] = FEED;
+        intent = FLEE;
+        const sp = speedTilesPerStep[s];
+        this.tryMove(i, x0 + sign(x0 - c.x[wolf]) * sp, y0 + sign(y0 - c.y[wolf]) * sp, fleeRadius);
+      } else if (c.hunger[i] > feedThreshold) {
+        intent = FEED;
         this.feed(i);
-      } else if (season === tuning.breedSeason && c.age[i] >= tuning.matureAgeDays[s]) {
-        c.state[i] = BREED;
+      } else if (breeding && c.age[i] >= matureAgeDays[s]) {
+        intent = BREED;
         this.wander(i, 1);
       } else {
-        c.state[i] = WANDER;
-        this.wander(i, tuning.speedTilesPerStep[s]);
+        intent = WANDER;
+        this.wander(i, speedTilesPerStep[s]);
       }
-      if (c.hunger[i] >= tuning.migrateHunger) this.migrate(i);
+      c.state[i] = observedBehaviour(intent, c.x[i] !== x0 || c.y[i] !== y0);
+      if (c.hunger[i] >= migrateHunger) this.migrate(i);
     }
   }
 
@@ -205,8 +248,12 @@ export class Animals {
   private wander(i: number, speed: number): void {
     const c = this.c;
     const radius = tuning.wanderRadius[c.species[i]];
-    const dx = this.rng.nextInt(-speed, speed);
-    const dy = this.rng.nextInt(-speed, speed);
+    // One draw picks the step uniformly over the (2 speed + 1)^2 offsets: the
+    // herd steps every few game minutes, so this is the hottest call site.
+    const span = 2 * speed + 1;
+    const k = Math.floor(this.rng.nextFloat() * span * span);
+    const dx = (k % span) - speed;
+    const dy = Math.floor(k / span) - speed;
     let nx = c.x[i] + dx;
     let ny = c.y[i] + dy;
     if (Math.max(Math.abs(nx - c.homeX[i]), Math.abs(ny - c.homeY[i])) > radius) {

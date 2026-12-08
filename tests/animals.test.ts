@@ -99,6 +99,67 @@ describe('individual animals', () => {
     expect(moved / survivors).toBeGreaterThan(0.5);
   });
 
+  it('walks through the day: animals move every few game minutes, not all at midnight', () => {
+    const eco = new Ecology(5, world);
+    run(eco, 3);
+    const stepTicks = 1440 / tuning.stepsPerDay;
+    let changedMinutes = 0;
+    let last = JSON.stringify(eco.animals().map((a) => [a.x, a.y]));
+    for (let minute = 0; minute < 1440; minute++) {
+      eco.moveAnimals(minute);
+      const now = JSON.stringify(eco.animals().map((a) => [a.x, a.y]));
+      if (now !== last) changedMinutes += 1;
+      last = now;
+    }
+    // One step per stepTicks minutes, each moving somebody.
+    expect(changedMinutes).toBe(1440 / stepTicks);
+    // The day's steps are all taken: the day change adds no movement.
+    const positions = eco.animals().map((a) => `${a.id}:${a.x},${a.y}`);
+    eco.advanceDay(climate(3));
+    const after = new Map(eco.animals().map((a) => [a.id, `${a.id}:${a.x},${a.y}`]));
+    for (const p of positions) {
+      const id = Number(p.split(':')[0]);
+      if (after.has(id)) expect(after.get(id)).toBe(p);
+    }
+  });
+
+  it('a walking or fleeing animal moved in its latest step; a resting one stood still', () => {
+    const eco = new Ecology(5, world);
+    run(eco, 3);
+    let walking = 0;
+    let still = 0;
+    for (let minute = 0; minute < 1440; minute++) {
+      const before = new Map(eco.animals().map((a) => [a.id, `${a.x},${a.y}`]));
+      eco.moveAnimals(minute);
+      if ((minute + 1) % (1440 / tuning.stepsPerDay) !== 0) continue;
+      for (const a of eco.animals()) {
+        const moved = before.get(a.id) !== `${a.x},${a.y}`;
+        if (a.state === 'wander' || a.state === 'flee') {
+          walking += 1;
+          expect(moved, `${a.species} ${a.id} ${a.state} at ${a.x},${a.y}`).toBe(true);
+        } else {
+          still += 1;
+          expect(moved, `${a.species} ${a.id} ${a.state} at ${a.x},${a.y}`).toBe(false);
+        }
+      }
+    }
+    expect(walking).toBeGreaterThan(0);
+    expect(still).toBeGreaterThan(0);
+  });
+
+  it('a mid-day save continues exactly like the run that was not saved', () => {
+    const ref = new Ecology(5, world);
+    run(ref, 20);
+    for (let minute = 0; minute < 700; minute++) ref.moveAnimals(minute);
+    const copy = new Ecology(9, world);
+    copy.setState(structuredClone(ref.getState()));
+    for (const eco of [ref, copy]) {
+      for (let minute = 700; minute < 1440; minute++) eco.moveAnimals(minute);
+      eco.advanceDay(climate(20));
+    }
+    expect(copy.getState()).toEqual(ref.getState());
+  });
+
   it('gives each animal a full state: species, sex, age, hunger, home territory and a behaviour', () => {
     const eco = new Ecology(5, world);
     run(eco, 120);
@@ -107,7 +168,7 @@ describe('individual animals', () => {
     const sexes = new Set(list.map((a) => a.sex));
     expect([...sexes].sort()).toEqual(['female', 'male']);
     for (const a of list) {
-      expect(['wander', 'feed', 'flee', 'breed']).toContain(a.state);
+      expect(['wander', 'feed', 'flee', 'breed', 'rest']).toContain(a.state);
       expect(a.hunger).toBeGreaterThanOrEqual(0);
       expect(a.hunger).toBeLessThanOrEqual(1);
       expect(Number.isInteger(a.ageDays) && a.ageDays >= 0).toBe(true);

@@ -19,6 +19,7 @@
  */
 
 import { Xoshiro128StarStar } from './rng.js';
+import { TICKS_PER_DAY } from './config.js';
 import type { Tile, World } from './worldgen.js';
 import type { ClimateSnapshot } from './climate.js';
 import simData from '../../data/sim.json';
@@ -228,6 +229,20 @@ export class Ecology {
       animalsBySpecies: [...this.animalPop],
       ...this.fishStats(),
     };
+  }
+
+  /**
+   * Let the animals walk through the game day as it passes: the herd takes
+   * the behaviour steps due by the end of game minute `minuteOfDay`
+   * (0..TICKS_PER_DAY-1) of the day that the next advanceDay() completes;
+   * advanceDay() takes any left over. The worker calls this every tick, so
+   * animals never stand for a day and then jump (the last step lands in the
+   * day's last minute); headless runs that only call advanceDay() move the
+   * same way, all at once.
+   */
+  moveAnimals(minuteOfDay: number): void {
+    const nextDay = (this.dayOfYear + 1) % DAYS_PER_YEAR;
+    this.herd.moveUntil(Math.floor(nextDay / DAYS_PER_SEASON), (minuteOfDay + 1) / TICKS_PER_DAY);
   }
 
   /** Every individual animal (copies). */
