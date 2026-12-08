@@ -115,6 +115,15 @@ registerSystem({
   },
 });
 
+/** Animals walk through the day as it passes, a step every few game minutes,
+ *  rather than all their steps at once when the day changes. */
+registerSystem({
+  name: 'animal-movement',
+  onTick: (ctx: WorkerContext): void => {
+    ctx.ecology.moveAnimals(ctx.tick % TICKS_PER_DAY);
+  },
+});
+
 /** Run the council once per game month and dispatch each of its decisions to
  *  the registered decision appliers. */
 registerSystem({

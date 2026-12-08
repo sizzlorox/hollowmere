@@ -13,7 +13,8 @@
  */
 
 import type { Entity, World } from './ecs.js';
-import { Building, type BuildingState } from './building.js';
+import { Building, buildingType, type BuildingState } from './building.js';
+import { ItemPile } from './haul.js';
 import { Position } from './position.js';
 import { Villager } from './villager.js';
 import type { SkillId } from './skills-social.js';
@@ -93,6 +94,39 @@ interface Opening {
 }
 
 /**
+ * True when a builder standing on this site would move the work on now
+ * (src/sim/construction.ts): a planned site to clear, a stocked site to build,
+ * a repair whose materials are on site. A site still waiting for its haulers
+ * (cleared, or a repair not yet stocked) posts no builder job: the builder
+ * used to stand on it hammering for days without progress.
+ */
+export function builderCanWork(b: Building, pile: ItemPile | undefined): boolean {
+  switch (b.state) {
+    case 'planned':
+    case 'materials delivered':
+      return true;
+    case 'under construction': {
+      // Progress is capped by what the site has consumed plus what is on it.
+      for (const [typeId, required] of buildingType(b.typeId).materials) {
+        if (required <= 0) continue;
+        const supported = ((b.consumed.get(typeId) ?? 0) + (pile?.quantityOf(typeId) ?? 0)) / required;
+        if (supported < 1 - 1e-9 && supported <= b.progress) return false;
+      }
+      return true;
+    }
+    case 'damaged': {
+      const order = b.repair;
+      if (order === null) return false;
+      if (order.stocked) return true;
+      for (const [typeId, qty] of order.materials) if ((pile?.quantityOf(typeId) ?? 0) < qty) return false;
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+/**
  * Tiles around a finished building's footprint where its workers stand, in a
  * fixed order: the row in front (south) first, then the sides and the back.
  * Skips tiles under any building and tiles `walkable` rejects.
@@ -133,8 +167,10 @@ export function assignJobs(world: World, walkable: (x: number, y: number) => boo
   const openings: Opening[] = [];
   for (const [entity, b, pos] of buildings) {
     // A damaged building under a repair order is a builder's job, like an
-    // unfinished site, until the repair is done.
+    // unfinished site, until the repair is done; but only while a builder
+    // there can work (not while the site waits for its materials).
     const unfinished = b.wantsBuilder();
+    if (unfinished && !builderCanWork(b, world.getComponent(entity, ItemPile))) continue;
     const skill = unfinished ? 'building' : jobSkillOf(b.typeId, b.state);
     if (skill === null) continue;
     const origin: Pt = [pos.x, pos.y];

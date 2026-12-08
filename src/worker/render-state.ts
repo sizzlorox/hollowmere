@@ -225,6 +225,15 @@ function changedTrees(before: Int8Array, after: ArrayLike<number>, width: number
   return out;
 }
 
+/** The plan action a villager is drawn doing: its plan's action, 'idle' with
+ *  no plan. 'work at job' only while it stands working at its job: a worker
+ *  still on the way, waiting behind a blocked path or at a stale tile is
+ *  drawn idle (walking, when it moves), never hammering away from work. */
+export function drawnAction(plan: readonly string[], atWork: boolean): string {
+  const action = plan.length > 0 ? plan[0] : 'idle';
+  return action === 'work at job' && !atWork ? 'idle' : action;
+}
+
 /** Ecology day key: changes once per game day. */
 function ecologyDay(ecology: Ecology): number {
   const snap = ecology.snapshot();
@@ -255,7 +264,7 @@ function build(trees: RenderTrees): SimRenderState {
       y,
       prevX,
       prevY,
-      action: v.currentPlan.length > 0 ? v.currentPlan[0] : 'idle',
+      action: drawnAction(v.currentPlan, v.atWork),
       work: v.workSkill ?? undefined,
       carrying: v.carrying,
       direction: directionOf(x - prevX, y - prevY, last?.direction ?? 0),

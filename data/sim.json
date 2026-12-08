@@ -61,15 +61,15 @@
         "wolfEatsBoar": 0.0008
       },
       "individual": {
-        "stepsPerDay": 8,
+        "stepsPerDay": 48,
         "wanderRadius": [6, 12, 10, 20],
         "speedTilesPerStep": [1, 2, 1, 2],
         "herdSize": [4, 6, 5, 4],
         "spawnRadius": 2,
         "fleeRadius": 4,
         "matureAgeDays": [60, 360, 360, 540],
-        "hungerPerStep": [0.02, 0.015, 0.015, 0.012],
-        "feedPerStep": [0.08, 0.06, 0.06, 0.0],
+        "hungerPerStep": [0.00333, 0.0025, 0.0025, 0.002],
+        "feedPerStep": [0.01333, 0.01, 0.01, 0.0],
         "feedThreshold": 0.5,
         "migrateHunger": 0.9,
         "breedSeason": 0

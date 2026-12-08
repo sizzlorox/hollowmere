@@ -232,10 +232,16 @@ function spriteArt(
   };
 }
 
+/** The animation the renderer plays for a placed entity: a villager's pose
+ *  (villagerAnimation), an animal's walk or idle for its sim behaviour, else
+ *  the entity's own action. */
+export function entityAnimation(e: PlaceEntity): string {
+  return e.kind === 'villager' ? villagerAnimation(e) : e.kind === 'animal' ? animalAnimation(e.action) : e.action;
+}
+
 /** Art for a placed entity, or null to draw its placeholder. */
 export function entityArt(art: ArtLookup, e: PlaceEntity, renderTimeMs: number): SpriteArt | null {
-  const action =
-    e.kind === 'villager' ? villagerAnimation(e) : e.kind === 'animal' ? animalAnimation(e.action) : e.action;
+  const action = entityAnimation(e);
   const footprint = e.kind === 'building' ? buildingFootprint(e.buildingType) : undefined;
   return spriteArt(art, entitySubject(e, action), e.direction, action, renderTimeMs + e.id * PHASE_MS_PER_ID, footprint);
 }

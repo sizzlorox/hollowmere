@@ -190,12 +190,13 @@ describe('entitySubject of other kinds', () => {
     expect(gameIdOf(entitySubject(a, 'wander'))).toBe('animal/deer/wander');
   });
 
-  it('an animal walks while it wanders or flees and stands idle while it feeds or breeds', () => {
+  it('an animal walks while it wanders or flees and stands idle while it feeds, breeds or rests', () => {
     expect(ANIMAL_BEHAVIOURS.map((b) => [b, animalAnimation(b)])).toEqual([
       ['wander', 'walk'],
       ['feed', 'idle'],
       ['flee', 'walk'],
       ['breed', 'idle'],
+      ['rest', 'idle'],
     ]);
     expect(animalAnimation('')).toBe('idle');
     expect(animalAnimation('something-new')).toBe('idle');
