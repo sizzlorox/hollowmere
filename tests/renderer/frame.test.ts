@@ -3,9 +3,12 @@ import {
   campFocus,
   computeVisibleFrame,
   glideCommand,
+  type DrawCommand,
   type FrameOptions,
   type PlaceEntity,
 } from '../../src/renderer/frame.js';
+import { spritePlacement } from '../../src/renderer/camera.js';
+import { TILE_HEIGHT, TILE_WIDTH } from '../../src/renderer/iso.js';
 import { generateWorld, type World } from '../../src/sim/worldgen.js';
 import type { AssetEntry } from '../../src/renderer/art.js';
 
@@ -236,6 +239,57 @@ describe('depth order: villagers walk in front of and behind buildings and trees
       .map((c) => c.texture);
     expect(new Set(textures).size).toBe(es.length);
   });
+});
+
+describe('manifest foot anchor: floor art and entity art put their foot on the same tile foot', () => {
+  const world = makeWorld();
+  const cx = Math.floor(world.width / 2);
+  const cy = Math.floor(world.height / 2);
+  // A deliberately off-centre pivot, so a frame whose anchor is ignored or
+  // used raw lands somewhere else.
+  const entryWith = (anchor: [number, number]): AssetEntry => ({
+    pixellab: { tool: 'create_tiles_pro', id: 'x', params: {} },
+    file: 'x.png',
+    anchor,
+    frameData: { frameWidth: 48, frameHeight: 48, frameCount: 1, directions: 1, seasons: 1, animations: {} },
+  });
+  /** Screen pixel where the frame's manifest foot pixel is drawn: the sprite's
+   *  top-left as the Renderer places it, plus the foot's offset in the frame. */
+  const footOnScreen = (c: DrawCommand, foot: [number, number], zoom: number): [number, number] => {
+    const p = spritePlacement(c.x, c.y, c.anchor, zoom);
+    return [p.x + foot[0] * zoom, p.y + foot[1] * zoom];
+  };
+  const villager: PlaceEntity = { id: 9, kind: 'villager', tx: cx, ty: cy, season: 'Summer', direction: 0, action: 'idle' };
+
+  /** The tile foot: where the placeholder floor diamond (64x32, drawn from
+   *  its top-left) has its centre, with its elevation lift undone (art
+   *  ground is drawn flat). Independent of the manifest. */
+  function placeholderTileFoot(zoom: number): [number, number] {
+    const opts = { ...makeOptions(world, []), zoom };
+    const floor = computeVisibleFrame(opts).commands.find((c) => c.kind === 'floor' && c.tx === cx && c.ty === cy)!;
+    const p = spritePlacement(floor.x, floor.y, floor.anchor, zoom);
+    const lift = Math.round(-world.getTile(cx, cy)!.elevation * TILE_HEIGHT * zoom);
+    return [p.x + (TILE_WIDTH / 2) * zoom, p.y - lift + (TILE_HEIGHT / 2) * zoom];
+  }
+
+  for (const zoom of [1, 2, 3]) {
+    it(`a [24,44] terrain frame and a [24,44] villager frame both land on the tile foot (zoom ${zoom})`, () => {
+      const terrain = entryWith([24, 44]);
+      const actor = entryWith([24, 44]);
+      const opts = { ...makeOptions(world, [villager]), zoom, artReady: true };
+      opts.art = {
+        entry: (k) => (k.startsWith('terrain') ? terrain : k === 'character/villager_base' ? actor : null),
+      };
+      const { commands } = computeVisibleFrame(opts);
+      const floor = commands.find((c) => c.kind === 'floor' && c.tx === cx && c.ty === cy)!;
+      const v = commands.find((c) => c.kind === 'entity' && c.id === 9)!;
+      expect(floor.texture.startsWith('terrain')).toBe(true);
+      expect(v.texture).toBe('character/villager_base');
+      const foot = placeholderTileFoot(zoom);
+      expect(footOnScreen(floor, [24, 44], zoom)).toEqual(foot);
+      expect(footOnScreen(v, [24, 44], zoom)).toEqual(foot);
+    });
+  }
 });
 
 describe('glideCommand: an interpolated entity moves on screen and in depth', () => {
