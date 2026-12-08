@@ -1,11 +1,12 @@
 /**
- * The production build ships the art: `vite build` copies assets/ into
- * dist/assets/, so the built page's loadManifest() fetches the real
- * manifest (not index.html) and every sprite draws from a PNG.
+ * The production build ships the art: `npm run build` runs `vite build`, then
+ * scripts/copy-art-assets.js copies assets/ into dist/assets/, so the built
+ * page's loadManifest() fetches the real manifest (not index.html) and every
+ * sprite draws from a PNG.
  *
- * Builds into a temp dir with the project's vite.config.ts, serves it with
- * `vite preview`, opens it in headless Chromium and asserts the manifest
- * parses and the live world draws with 0 placeholders.
+ * Builds into a temp dir with the project's vite.config.ts plus the same copy
+ * step, serves it with `vite preview`, opens it in headless Chromium and
+ * asserts the manifest parses and the live world draws with 0 placeholders.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,6 +14,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { build, preview, type PreviewServer } from 'vite';
 import { chromium, type Browser } from 'playwright';
+import { copyArtAssets } from '../scripts/copy-art-assets.js';
 
 const outDir = mkdtempSync(join(tmpdir(), 'hollowmere-dist-'));
 let server: PreviewServer | undefined;
@@ -33,6 +35,7 @@ function filesIn(node: unknown, out: string[] = []): string[] {
 
 beforeAll(async () => {
   await build({ logLevel: 'error', build: { outDir, emptyOutDir: true } });
+  copyArtAssets(outDir);
   server = await preview({ logLevel: 'error', build: { outDir }, preview: { port: 4173, strictPort: false } });
   base = server.resolvedUrls?.local[0] ?? '';
   browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -45,6 +48,12 @@ afterAll(async () => {
 });
 
 describe('production build ships assets/', () => {
+  it('npm run build runs the copy step into dist (postbuild) after vite build', () => {
+    const pkg = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
+    expect(pkg.scripts.build).toMatch(/^vite build\b/);
+    expect(pkg.scripts.postbuild).toBe('node scripts/copy-art-assets.js dist');
+  });
+
   it('copies the manifest and every file it references into dist/assets/', () => {
     const manifestPath = join(outDir, 'assets', 'manifest.json');
     expect(existsSync(manifestPath), 'dist/assets/manifest.json').toBe(true);
