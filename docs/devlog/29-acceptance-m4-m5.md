@@ -79,6 +79,18 @@ Tests: `tests/sim/lifecycle-fertility.test.ts`, `tests/sim/council-food-margin.t
    dies in the last third of the run shows every stock it kept at its cap as
    "unbounded". At 8 seeds, M4 PASS and M6 collapse PASS cannot both happen. I
    did not change the judges.
+5. **Mood cannot move without deaths** (open, blocks this step's gate).
+   `Settlement.makeNeedsInput` (`src/sim/settlement.ts`) hard-codes
+   `socialized`, `feltSafe` and `feltPurposeful` (and `drank`) to `true`. On
+   seed 42 every one of the seven needs reads 1.00 in every second month up to
+   month 16, so mood is pinned at 100%. The brief says isolation lowers mood and
+   purpose comes from work (BRIEF.md "Social and family", "Purpose and mood").
+   Before this step, famine deaths and grief moved mood on seed 42. Without them,
+   `tests/statistics.test.ts` "the mood line … moves over 16 months" fails
+   (range 0). Feeding real inputs is a mood-model change: purpose decays
+   0.15/day to a critical 0.1, and a critical need does 0.5 health a day, so an
+   idle winter farmer would die in about a week. It needs its own tuning and a
+   new balance run.
 4. **M6 recovery regressed** (open). With sane fertility, the surviving towns
    never crashed below half their peak in 25 years, so no seed counts as
    recovered. Doc 28's recovered seed 3 now grows from 8 to 43 without a crash (every second year: 8 11 14 16 18 20 19 20 19 22 27 35 40).
