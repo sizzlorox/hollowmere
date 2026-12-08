@@ -103,8 +103,12 @@ describe('settlement: lifecycle is the sole population driver', () => {
       const births = records.reduce((sum, r) => sum + r.births, 0);
       const deaths = records.reduce((sum, r) => sum + r.deaths, 0);
       // Every net change in population is accounted for by lifecycle births and
-      // deaths recorded in the genealogy — never by aggregate randomness.
-      expect(state.population - initial).toBe(births - deaths);
+      // deaths and by admitted migrants (adults with no parents arriving after
+      // tick 0), all recorded in the genealogy — never by aggregate randomness.
+      const newcomers = (state.genealogy as VillagerRecord[]).filter(
+        (g) => g.bornTick > 0 && g.mother === null && g.father === null && g.ageDays >= 16 * 360,
+      ).length;
+      expect(state.population - initial).toBe(births - deaths + newcomers);
       expect(state.population).toBe((state.genealogy as unknown[]).filter(isLiving).length);
     }
   });
@@ -122,10 +126,11 @@ describe('settlement: lifecycle is the sole population driver', () => {
     // Note: infant mortality is high in this tuning, so a newborn may not
     // survive to the end of the year. The wiring assertion is that the birth
     // event was attributed to a specific mother in the genealogy.
-    const children = genealogy.filter((g) => (g as { bornTick: number }).bornTick !== 0);
+    // Born in town: after tick 0 and younger than any migrant (migrants arrive
+    // as adults, Settlement.admitSettlers).
+    const children = genealogy.filter((g) => g.bornTick !== 0 && g.ageDays < 16 * 360);
     expect(children.length).toBeGreaterThan(0); // a lifecycle birth actually occurred
-    const child = children[0] as { mother: number | null };
-    expect(child.mother).not.toBeNull();
+    for (const child of children) expect(child.mother).not.toBeNull();
   });
 
   it('a save keeps the sex of each newborn, so a load cannot turn a daughter into a son', () => {

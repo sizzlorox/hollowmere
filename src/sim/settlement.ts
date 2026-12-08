@@ -65,6 +65,7 @@ import { Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
 import { assignJobs, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
+import { migrantIntake, type MigrantIntakeTuning } from './migrant-intake.js';
 import { NO_CONSTRUCTION, readConstructionSave, restoreConstruction, snapshotConstruction, type ConstructionSave } from './construction-save.js';
 
 export interface SettlementRecord {
@@ -175,6 +176,8 @@ interface SettlementTuning {
 }
 
 const tuning = simData.settlement as unknown as SettlementTuning;
+/** Migrant group size, yearly cap and food reserve (data/sim.json migrant). */
+const migrantTuning: MigrantIntakeTuning = simData.migrant;
 /** Default traits for founding settlers; skills and traits are wired in later steps. */
 const defaultTraits: TraitSet = { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 };
 /** Default skills for founding settlers; skills are wired in later steps. */
@@ -677,12 +680,13 @@ class TradeAndMigrationSystem implements SimSystem {
   private lastMonth = -1;
   /** Earliest month a new migrant group may be considered (cooldown between groups). */
   private nextMigrantMonth = 0;
-  /** Migrant groups admitted this calendar year (keeps inflow bounded for balance). */
+  /** Migrant groups admitted this calendar year (capped by migrant.groupsPerYear). */
   private migrantsThisYear = 0;
-  /** Maximum migrant groups the council admits per year. */
-  private readonly MIGRANT_CAP_PER_YEAR = 4;
   /** Trade and migrant decisions logged this run, drained by the settlement layer. */
   private readonly events: string[] = [];
+
+  /** @param admit brings an admitted group into the town as villagers (Settlement.admitSettlers). */
+  constructor(private readonly admit: (count: number, tick: number) => void) {}
 
   onInit(ctx: SimContext): void {
     this.lastMonth = ctx.clock.month;
@@ -718,34 +722,20 @@ class TradeAndMigrationSystem implements SimSystem {
   }
 
   private considerMigrants(ctx: SimContext): void {
-    const groupSize = 2;
-    const freeHousing = ctx.state.houses * ctx.tuning.houseCapacity - ctx.state.population;
-    const fitsHousing = freeHousing >= groupSize;
-    const foodReserve = groupSize * ctx.tuning.foodPerPersonPerDay * 30; // one month of food for the group
-    const foodSurplus = ctx.state.food > foodReserve;
-
-    const reasons: string[] = [];
-    let accept = true;
-
-    if (this.migrantsThisYear >= this.MIGRANT_CAP_PER_YEAR) {
-      accept = false;
-      reasons.push(`annual migrant intake cap of ${this.MIGRANT_CAP_PER_YEAR} group(s) reached`);
-    } else if (!fitsHousing) {
-      accept = false;
-      reasons.push(`only ${Math.max(0, freeHousing)} free home(s) for ${groupSize} newcomer(s)`);
-    } else {
-      reasons.push(`${freeHousing} free home(s) for ${groupSize} newcomer(s)`);
-    }
-
-    if (accept && !foodSurplus) {
-      accept = false;
-      reasons.push(`food stock ${Math.floor(ctx.state.food)} kg below the ${Math.floor(foodReserve)} kg reserve for ${groupSize} newcomer(s)`);
-    } else if (accept) {
-      reasons.push(`food stock holds ${Math.floor(ctx.state.food / ctx.tuning.foodPerPersonPerDay)} person-day(s), above the reserve`);
-    }
-
+    const groupSize = migrantTuning.groupSize;
+    const { accept, reasons } = migrantIntake(
+      {
+        population: ctx.state.population,
+        housingCapacity: ctx.state.houses * ctx.tuning.houseCapacity,
+        food: ctx.state.food,
+        foodPerPersonPerDay: ctx.tuning.foodPerPersonPerDay,
+        admittedThisYear: this.migrantsThisYear,
+      },
+      migrantTuning,
+    );
     if (accept) {
       this.migrantsThisYear += 1;
+      this.admit(groupSize, ctx.clock.ticks);
       const disease = ctx.economy.admitMigrants(groupSize);
       this.events.push(`economy: admitted ${groupSize} migrant(s); disease=${disease}`);
       if (disease) {
@@ -853,7 +843,7 @@ export class Settlement {
   /** The nearest one-tile water crossing to the camp (null without a map). */
   private readonly bridgeSite: { x: number; y: number } | null;
   /** Monthly trader visits and council migrant intake (trading post, migration). */
-  private readonly tradeMigration = new TradeAndMigrationSystem();
+  private readonly tradeMigration = new TradeAndMigrationSystem((count, tick) => this.admitSettlers(count, tick));
   /** The town stockpile ECS entity that supplies construction materials (created lazily). */
   private townStockpile: Entity | null = null;
   /** Where the founders camp: settlers spawn around it and the council treats
@@ -2385,6 +2375,60 @@ export class Settlement {
     ctx.state.deathsByCause[cause] += 1;
   }
 
+  /** The components every villager entity carries beyond Villager, Position and Needs. */
+  private addSettlerComponents(entity: Entity): void {
+    this.world.addComponent(entity, Clothing);
+    this.world.addComponent(entity, KnowledgeComponent);
+    this.world.addComponent(entity, Hauling);
+    this.world.addComponent(entity, MindComponent, MIND_THINK_INTERVAL);
+    // Without it the movement system never walks the villager anywhere:
+    // not home, not to work (devlog 24 bug 2).
+    this.world.addComponent(entity, Movement);
+  }
+
+  /**
+   * Bring an admitted migrant group into the town as `count` adults: one man
+   * and one woman in turn, aged like the founders, arriving at the camp. Each
+   * gets a genealogy record (no parents, `bornTick` = arrival) and a villager
+   * entity built as a founder's is, so it eats, works, marries, has children
+   * and dies like everyone else, and a save restores it as a founder-like
+   * record (rebuildWorldFromGenealogy). Until docs/devlog/30 an admitted group
+   * only added grain, so no newcomer ever lived in the town (M3).
+   */
+  private admitSettlers(count: number, tick: number): void {
+    const daysPerYear = DAYS_PER_MONTH * MONTHS_PER_YEAR;
+    const minAge = simData.villager.startingAgeMinYears;
+    const maxAge = simData.villager.startingAgeMaxYears;
+    for (let i = 0; i < count; i++) {
+      const sex: 'male' | 'female' = i % 2 === 0 ? 'male' : 'female';
+      const ageDays = this.rng.nextInt(minAge * daysPerYear, maxAge * daysPerYear);
+      const genealogyId = this.genealogy.recordMigrant(sex, ageDays, tick);
+      const record = this.genealogy.getVillagers()[genealogyId]!;
+      const entity = this.world.createEntity();
+      this.world.addComponent(entity, Villager, {
+        name: record.name,
+        sex,
+        ageYears: record.ageDays / daysPerYear,
+        mother: null,
+        father: null,
+        spouse: null,
+        children: [],
+        traits: defaultTraits,
+        skills: defaultSkills,
+        weightLimitKg: simData.villager.weightLimitKg,
+        home: null, // the lifecycle re-spreads homes on the next tick (population changed)
+        workplace: null,
+        homeTile: [this.camp.x, this.camp.y],
+      });
+      this.world.addComponent(entity, Position, { x: this.camp.x, y: this.camp.y });
+      this.world.addComponent(entity, NeedsComponent);
+      this.addSettlerComponents(entity);
+      this.genealogyToEntity.set(genealogyId, entity);
+      this.entityToGenealogy.set(entity, genealogyId);
+      this.state.population += 1;
+    }
+  }
+
   /**
    * (Re)build the ECS world from the genealogy's villager records, so the
    * settlers that own needs and can die are kept in sync with the restored
@@ -2472,13 +2516,7 @@ export class Settlement {
       if (record.mother === null) {
         this.world.addComponent(entity, NeedsComponent, recordNeeds);
       }
-      this.world.addComponent(entity, Clothing);
-      this.world.addComponent(entity, KnowledgeComponent);
-      this.world.addComponent(entity, Hauling);
-      this.world.addComponent(entity, MindComponent, MIND_THINK_INTERVAL);
-      // Without it the movement system never walks the villager anywhere:
-      // not home, not to work (devlog 24 bug 2).
-      this.world.addComponent(entity, Movement);
+      this.addSettlerComponents(entity);
       if (record.dead) {
         const villager = this.world.getComponent(entity, Villager);
         if (villager) {

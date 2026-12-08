@@ -45,11 +45,15 @@ export function deathTick(v: VillagerRecord): number {
   return founder ? v.bornTick : v.bornTick + Math.floor(v.ageDays) * TICKS_PER_DAY;
 }
 
-function lifeHistory(v: VillagerRecord, byId: Map<number, VillagerRecord>, sim: SimBindings): VillagerDetail['lifeHistory'] {
-  // Founders arrive with the cart as adults (no parents in the genealogy).
+/** A villager's life events in date order: arrival or birth, marriage, children, death. */
+export function lifeHistory(v: VillagerRecord, byId: Map<number, VillagerRecord>, sim: Pick<SimBindings, 'townEvents'>): VillagerDetail['lifeHistory'] {
+  // Founders and migrants arrive as adults (no parents in the genealogy).
   const founder = v.mother === null && v.father === null;
   const events: { tick: number; event: string }[] = [
-    founder ? { tick: Math.max(0, v.bornTick), event: 'Arrived with the founders' } : { tick: v.bornTick, event: 'Born' },
+    // A parentless villager arriving after tick 0 is a migrant (Settlement.admitSettlers).
+    founder
+      ? { tick: Math.max(0, v.bornTick), event: v.bornTick > 0 ? 'Arrived as a migrant' : 'Arrived with the founders' }
+      : { tick: v.bornTick, event: 'Born' },
   ];
   for (const e of sim.townEvents?.() ?? []) {
     if (e.kind !== 'marriage') continue;

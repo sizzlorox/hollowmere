@@ -189,6 +189,15 @@ describe('lifeTableE0 (life expectancy at birth from age-specific death rates)',
     expect(lifeTableE0([...founders, ...infants], 40)).toBeCloseTo(lifeTableE0(infants, 40)!, 5);
   });
 
+  it('counts a migrant at risk only from the age they arrived (bornTick is their arrival)', () => {
+    // A migrant aged 35 at year 40 arrived in year 35 at age 30 (Settlement.admitSettlers).
+    const TICKS_PER_YEAR = simData.calendar.ticksPerDay * DAYS_PER_YEAR;
+    const migrants = Array.from({ length: 10 }, () => person(35, { bornTick: 35 * TICKS_PER_YEAR }));
+    const infants = Array.from({ length: 10 }, () => born({ ageDays: DAYS_PER_YEAR, dead: true, ageAtDeath: 1 }));
+    // Counted from birth, their 300 person-years in 0-29 would dilute the infant death rate.
+    expect(lifeTableE0([...migrants, ...infants], 40)).toBeCloseTo(lifeTableE0(infants, 40)!, 5);
+  });
+
   it('has no estimate without anyone observed', () => {
     expect(lifeTableE0([], 40)).toBeNull();
   });

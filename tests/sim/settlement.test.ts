@@ -5,6 +5,7 @@ import type { DeathCause } from '../../src/sim/needs.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
 import { genealogyAnalysis, type VillagerRecord } from '../../src/sim/genealogy.js';
 import type { CouncilDecision } from '../../src/sim/council.js';
+import simData from '../../data/sim.json';
 
 function project(projectId: string, site?: { x: number; y: number }): CouncilDecision {
   return {
@@ -42,6 +43,8 @@ interface SharedRun {
   daysChecked: number;
   considerationsByYear: [number, number];
   capSave: WorldState;
+  /** Migrants who joined during the run (parentless records arriving after tick 0). */
+  newcomers: number;
 }
 
 /**
@@ -75,6 +78,7 @@ function runShared(): SharedRun {
     if (t + 1 === TICKS_PER_YEAR) run.atYear1 = structuredClone(s.snapshot());
   }
   run.final = structuredClone(s.snapshot());
+  run.newcomers = s.getGenealogyRecords().filter((v) => v.mother === null && v.bornTick > 0).length;
   return run;
 }
 
@@ -733,9 +737,12 @@ describe('settlement fuzz: population and genealogy stay in sync', () => {
     const run = shared();
     expect(run.daysChecked).toBe((SHARED_YEARS * TICKS_PER_YEAR) / TICKS_PER_DAY);
     expect(run.syncMismatches).toEqual([]);
-    // The run actually changes the population (births or deaths), so the check bites.
-    const changes = run.final.records.reduce((n, r) => n + r.births + r.deaths, 0);
-    expect(changes).toBeGreaterThan(0);
+    // The run actually changes the population (births, deaths or admitted
+    // migrants: parentless records arriving after tick 0), so the check bites.
+    // With no council building homes, migrants fill the starting houses and
+    // nobody has room to conceive, so here the change is the newcomers.
+    const vital = run.final.records.reduce((n, r) => n + r.births + r.deaths, 0);
+    expect(vital + run.newcomers).toBeGreaterThan(0);
   }, SHARED_TIMEOUT);
 
   // Each fuzz seed runs 30 days (sized so the file stays under two minutes), with
@@ -773,9 +780,10 @@ describe('trade and migration: save/load preserves the annual intake cap', () =>
   it('does not admit migrants after a load when the cap was already reached this year', () => {
     // The save point is the last tick of month 2 in the shared seed-11 run: month 2
     // is processed and month 3 (a consideration month) starts on the next tick.
-    // Births fill the camp's free homes during year 0, so no seed reaches the
-    // four-group cap on its own any more; the capped save is the real save with
-    // only the cap counter raised, and the unmodified save is the control.
+    // The saves are the real save with only the cap counter set: one group
+    // short of the cap (data/sim.json migrant.groupsPerYear) is the control,
+    // at the cap is the case under test.
+    const cap = simData.migrant.groupsPerYear;
     const run = shared();
     expect(run.capSave.tickCount).toBe(CAP_SAVE_TICK);
     expect(run.capSave.tradeMigration.lastMonth).toBe(2);
@@ -790,12 +798,14 @@ describe('trade and migration: save/load preserves the annual intake cap', () =>
 
     // Control: with intake left this year, the same load admits a group, so the
     // capped case below is refused by the cap and not by housing or food.
-    expect(admittedAfterLoad(structuredClone(run.capSave))).toBe(true);
+    const control = structuredClone(run.capSave);
+    control.tradeMigration = { ...control.tradeMigration, migrantsThisYear: cap - 1 };
+    expect(admittedAfterLoad(control)).toBe(true);
 
     // With the cap reached, a load must keep it. If setState dropped
     // migrantsThisYear (back to 0), the group would be wrongly admitted.
     const capped = structuredClone(run.capSave);
-    capped.tradeMigration = { ...capped.tradeMigration, migrantsThisYear: 4 };
+    capped.tradeMigration = { ...capped.tradeMigration, migrantsThisYear: cap };
     expect(admittedAfterLoad(capped)).toBe(false);
   }, SHARED_TIMEOUT);
 });

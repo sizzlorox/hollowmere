@@ -395,7 +395,10 @@
   },
   "migrant": {
     "diseaseChance": 0.15,
-    "skillBonus": 0.2
+    "skillBonus": 0.2,
+    "groupSize": 2,
+    "groupsPerYear": 1,
+    "foodReserveDays": 180
   },
   "disasters": {
     "fire": {
