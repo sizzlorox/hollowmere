@@ -1,4 +1,3 @@
-import { SEASONS } from '../frame.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 
 /** Squared pointer travel (px) above which a press becomes a drag; matches the
@@ -6,7 +5,8 @@ import type { RendererContext, RendererSystem } from '../Renderer.js';
 const DRAG_SLOP_SQ = 16;
 
 /** Wires up pointer/keyboard input: drag to pan, wheel to zoom (integer
- *  steps), F to toggle follow (follow.ts), S to cycle seasons, arrows to pan.
+ *  steps), F to toggle follow (follow.ts), arrows to pan.
+ *  There is no season key: the drawn season is always the sim's (sim-feed.ts).
  *  Clicks go to the registered systems first; ClickToInspectSystem
  *  (inspect.ts) claims every click that lands on something. */
 export class InputSystem implements RendererSystem {
@@ -106,11 +106,6 @@ export class InputSystem implements RendererSystem {
       if (evt.key === 'f' || evt.key === 'F') {
         // FollowSystem (follow.ts) recentres on the selected villager/animal.
         this.ctx.follow = !this.ctx.follow;
-        return;
-      }
-      if (evt.key === 's' || evt.key === 'S') {
-        // Cycle through the four seasons for visual verification.
-        this.ctx.seasonIndex = (this.ctx.seasonIndex + 1) % SEASONS.length;
         return;
       }
       if (
