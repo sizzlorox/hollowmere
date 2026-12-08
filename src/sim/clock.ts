@@ -64,9 +64,9 @@ export class GameClock {
     return Math.floor(this.dayOfYear / this.daysPerMonth);
   }
 
-  /** Completed years. */
+  /** Completed years since the world started (0 in the first year). */
   get year(): number {
-    return Math.floor(this.dayOfYear / (this.daysPerMonth * this.monthsPerYear));
+    return Math.floor(this.ticks / this.ticksPerYear);
   }
 
   /** Season index, 0..3 for a 4-season year. */

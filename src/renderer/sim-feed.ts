@@ -99,7 +99,7 @@ export class SimFeed implements RendererSystem {
   onOverlay(_ctx: RendererContext, _commands: DrawCommand[]): string[] {
     if (!this.state) return [];
     return [
-      `sim tick ${this.state.tickCount}  day ${this.state.dayOfMonth}/${this.state.month}  season ${SEASONS[this.state.season % SEASONS.length]}`,
+      `sim tick ${this.state.tickCount}  Year ${this.state.year}  day ${this.state.dayOfMonth}/${this.state.month}  season ${SEASONS[this.state.season % SEASONS.length]}`,
       `population ${this.state.population}  food ${Math.round(this.state.food)}`,
       `animals ${this.state.animals.length}  trees ${this.treeList.length}  buildings ${this.state.buildings.length}`,
     ];
