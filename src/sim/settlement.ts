@@ -1022,6 +1022,9 @@ export class Settlement {
           houseCapacity: _ctx.tuning.houseCapacity,
           population: _ctx.state.population,
           famine: _ctx.disasters.isFamine(),
+          // Fewer conceptions on a thin store (lifecycle fertilityFoodFactor).
+          foodReserveDays:
+            Math.max(0, _ctx.state.food) / (Math.max(1, _ctx.state.population) * _ctx.tuning.foodPerPersonPerDay),
         });
         this.reconcileLifecycle(_ctx, births, deaths);
         if (births.length > 0 || deaths.length > 0) this.rebalanceHomes();

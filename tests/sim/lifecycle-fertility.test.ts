@@ -151,8 +151,8 @@ describe('fertility in the settlement: no founding baby boom', () => {
     // run itself: its council builds houses, so free beds do not cap the births.
     const births = runSeed(4, 2).records.reduce((a, r) => a + r.births, 0);
     expect(births).toBeGreaterThan(0);
-    // Gestation (3 months), half a year nursing and the daily chance space a
-    // mother's births about a year apart: two each, three at most.
+    // Gestation (9 months), 1.5 years nursing and the daily chance space a
+    // mother's births 2-3 years apart: about one each in two years.
     expect(births).toBeLessThanOrEqual(12);
   }, 120_000);
 });

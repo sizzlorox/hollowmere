@@ -511,16 +511,16 @@ describe('settlement: farms, houses and board knowledge (M3)', () => {
     const settlers = 12;
     const s = new Settlement(7, undefined, { settlers });
     expect(s.getHousingCapacity()).toBe(settlers);
-    // Houses at capacity -> no births. 120 days is longer than a gestation (90 days),
+    // Houses at capacity -> no births. 300 days is longer than a gestation (270 days),
     // so a conception allowed on day 0 would already have given a birth.
-    for (let t = 0; t < 120 * TICKS_PER_DAY; t++) s.tick();
+    for (let t = 0; t < 300 * TICKS_PER_DAY; t++) s.tick();
     expect(s.getPopulation()).toBeLessThanOrEqual(settlers);
 
     // Add a house to free slots; with food above birthMinFood, births can occur.
     // Homes rebalance round-robin, so every mother's home gains a free slot; measured:
-    // first birth on day 91.
+    // a birth within 300 days (a 9-month gestation after a conception within weeks).
     s.applyProject(project('build-house', { x: 5, y: 5 }));
-    for (let t = 0; t < 100 * TICKS_PER_DAY; t++) s.tick();
+    for (let t = 0; t < 300 * TICKS_PER_DAY; t++) s.tick();
     expect(s.getPopulation()).toBeGreaterThan(settlers);
   });
 describe('settlement: disasters occur naturally (M6)', () => {

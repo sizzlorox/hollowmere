@@ -99,6 +99,30 @@ export class GriefMemoryComponent {
   }
 }
 
+/** What the settlement tells the lifecycle about the town each tick. */
+export interface LifecycleTown {
+  totalHouses: number;
+  houseCapacity: number;
+  population: number;
+  /** In famine nobody conceives. */
+  famine?: boolean;
+  /** Days the food store feeds the whole town. Omitted: fertility is not food-limited. */
+  foodReserveDays?: number;
+}
+
+/**
+ * Share of the full daily conception chance a town with `foodReserveDays` of
+ * food in store has: full at `lifecycle.fullFertilityFoodDays` or more, falling
+ * linearly to none at an empty store. Births fell in dear years long before
+ * famine (the preventive check), so a town grows while it holds a buffer,
+ * not until its store is weeks from empty.
+ */
+export function fertilityFoodFactor(foodReserveDays: number | undefined): number {
+  if (foodReserveDays === undefined) return 1;
+  if (!(foodReserveDays > 0)) return 0;
+  return Math.min(1, foodReserveDays / tuning.fullFertilityFoodDays);
+}
+
 function stageForAge(age: number): 'infant' | 'child' | 'adult' | 'elder' {
   if (age < tuning.infantMaxYears) return 'infant';
   if (age < tuning.childMaxYears) return 'child';
@@ -145,8 +169,8 @@ export class LifecycleSystem {
     world: World,
     tick: number,
     /** Optional settlement-level housing for the free-house conception check,
-     *  and whether the town is in famine (nobody conceives while it is). */
-    housing?: { totalHouses: number; houseCapacity: number; population: number; famine?: boolean },
+     *  and the town's food (see {@link LifecycleTown}). */
+    housing?: LifecycleTown,
   ): { births: Entity[]; deaths: Array<{ entity: Entity; cause: DeathCause }> } {
     const day = Math.floor(tick / TICKS_PER_DAY);
     const births: Entity[] = [];
@@ -219,7 +243,7 @@ export class LifecycleSystem {
     world: World,
     tick: number,
     /** Optional settlement-level housing for the free-house conception check. */
-    housing?: { totalHouses: number; houseCapacity: number; population: number; famine?: boolean },
+    housing?: LifecycleTown,
   ): void {
     // Fertility is rolled once a day, on the day's first tick (stateless, so a
     // loaded game rolls on the same ticks as a continuous run). A per-tick
@@ -247,6 +271,7 @@ export class LifecycleSystem {
       return;
     }
 
+    const chance = tuning.conceptionChancePerDay * fertilityFoodFactor(housing?.foodReserveDays);
     for (const [e, v] of world.query(Villager)) {
       if (v.dead || v.sex !== 'female' || v.spouse === null) continue;
       if (world.hasComponent(e, PregnancyComponent)) continue;
@@ -261,10 +286,12 @@ export class LifecycleSystem {
       const spouse = world.getComponent(spouseId, Villager);
       if (!spouse || spouse.dead) continue;
       // A mother nursing a living baby does not conceive (lactational
-      // amenorrhoea): with gestation and the daily chance, births come about
-      // a year apart (data/sim.json lifecycle).
+      // amenorrhoea): with a 9-month gestation, 1.5 years nursing and the
+      // daily chance, births come 2-3 years apart (data/sim.json lifecycle).
+      // At one a year, two-thirds of seed 4 was under 15 and too few hands
+      // fed it (docs/devlog/29-acceptance-final, life expectancy 9.9 y).
       if (this.isNursing(world, v)) continue;
-      if (this.rng.nextFloat() >= tuning.conceptionChancePerDay) continue;
+      if (this.rng.nextFloat() >= chance) continue;
 
       world.addComponent(e, PregnancyComponent, {
         mother: e,

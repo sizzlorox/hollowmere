@@ -187,6 +187,8 @@ export interface SimLifecycle {
   /** A mother with a living child younger than this is nursing and does not conceive. */
   nursingYears: number;
   gestationTicks: number;
+  /** Days of food in store at which conception reaches its full daily chance; less store, fewer births. */
+  fullFertilityFoodDays: number;
   infantDeathChancePerTick: number;
   griefInitialIntensity: number;
   griefDecayPerYear: number;
