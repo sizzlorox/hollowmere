@@ -4,7 +4,7 @@
  * GameClock, so a wrong calendar sum in the plan fails here.
  */
 import { describe, expect, it } from 'vitest';
-import { placeholderFailures, seasonShots } from '../scripts/season-shots-plan.js';
+import { placeholderFailures, seasonShots, shotReport } from '../scripts/season-shots-plan.js';
 import { GameClock } from '../src/sim/clock.js';
 import simData from '../data/sim.json';
 
@@ -69,5 +69,34 @@ describe('placeholderFailures', () => {
     expect(placeholderFailures([{ name: 'a', placeholderCount: undefined }])).toEqual([
       'a: window.Hollowmere.placeholderCount was not reported',
     ]);
+  });
+
+  it('does not fail a frame for stand-in art (it is real, if unpaid, art)', () => {
+    expect(placeholderFailures([{ name: 'a', placeholderCount: 0, standInCount: 12 }])).toEqual([]);
+  });
+});
+
+describe('shotReport', () => {
+  it('prints a stand-ins column beside placeholders, one row per frame', () => {
+    const lines = shotReport([
+      { name: 'season-spring', placeholderCount: 0, standInCount: 14 },
+      { name: 'night', placeholderCount: 2, standInCount: 0 },
+    ]);
+    expect(lines[0]).toMatch(/frame\s*\|\s*placeholders\s*\|\s*stand-ins/);
+    expect(lines[1].split(/\s+/).filter(Boolean)).toEqual(['season-spring', '0', '14']);
+    expect(lines[2].split(/\s+/).filter(Boolean)).toEqual(['night', '2', '0']);
+  });
+
+  it('says unreported for a count the page did not publish', () => {
+    const lines = shotReport([{ name: 'a', placeholderCount: 0, standInCount: undefined }]);
+    expect(lines[1].split(/\s+/).filter(Boolean)).toEqual(['a', '0', 'unreported']);
+  });
+
+  it('totals the stand-in frames on screen across the set', () => {
+    const lines = shotReport([
+      { name: 'a', placeholderCount: 0, standInCount: 3 },
+      { name: 'b', placeholderCount: 0, standInCount: 4 },
+    ]);
+    expect(lines.at(-1)).toMatch(/stand-in frames on screen: 7 in 2 of 2 shots/);
   });
 });

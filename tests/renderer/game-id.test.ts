@@ -6,6 +6,7 @@ import {
   entityGameId,
   animalAnimation,
   PlaceholderTally,
+  StandInTally,
   villagerVariant,
   VILLAGER_OUTFITS,
   CHILD_MAX_YEARS,
@@ -233,6 +234,34 @@ describe('PlaceholderTally', () => {
     tally.hit();
     tally.publish(target);
     expect(target.placeholderCount).toBe(1);
+  });
+});
+
+describe('StandInTally', () => {
+  const art = {
+    entry: (k: string) =>
+      k === 'building/smithy/ruin/Summer'
+        ? ({ standIn: true, standInReason: 'pixel tools edit' } as unknown as AssetEntry)
+        : k === 'terrain/grass/Summer'
+          ? ({} as AssetEntry)
+          : null,
+  };
+
+  it('counts only frames whose manifest entry is a stand-in, under its own name', () => {
+    const target: Record<string, unknown> = { placeholderCount: 7 };
+    const tally = new StandInTally();
+    tally.begin();
+    tally.drew(art, 'building/smithy/ruin/Summer');
+    tally.drew(art, 'building/smithy/ruin/Summer');
+    tally.drew(art, 'terrain/grass/Summer');
+    tally.drew(art, 'no/such/key');
+    tally.publish(target);
+    expect(target.standInCount).toBe(2);
+    expect(target.placeholderCount).toBe(7); // a separate count, not mixed in
+    tally.begin();
+    tally.drew(art, 'terrain/grass/Summer');
+    tally.publish(target);
+    expect(target.standInCount).toBe(0);
   });
 });
 

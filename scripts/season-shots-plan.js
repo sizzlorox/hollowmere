@@ -60,6 +60,25 @@ export function seasonShots(calendar) {
 }
 
 /**
+ * The report table: one row per frame with its placeholder and stand-in
+ * counts (window.Hollowmere.placeholderCount / standInCount), then the
+ * stand-in frames on screen across the set. Stand-ins are art made without a
+ * paid generation (scripts/stand-ins.js); they are reported, not failed.
+ * @param {{ name: string, placeholderCount: number | undefined | null,
+ *           standInCount?: number | undefined | null }[]} results
+ */
+export function shotReport(results) {
+  const cell = (n) => (typeof n === 'number' ? String(n) : 'unreported');
+  const lines = [`${'frame'.padEnd(26)} | ${'placeholders'.padEnd(12)} | stand-ins`];
+  for (const r of results) lines.push(`${r.name.padEnd(26)}   ${cell(r.placeholderCount).padEnd(12)}   ${cell(r.standInCount)}`);
+  const counted = results.filter((r) => typeof r.standInCount === 'number');
+  const total = counted.reduce((sum, r) => sum + r.standInCount, 0);
+  const withAny = counted.filter((r) => r.standInCount > 0).length;
+  lines.push(`stand-in frames on screen: ${total} in ${withAny} of ${results.length} shots`);
+  return lines;
+}
+
+/**
  * One message per frame that drew a placeholder or never reported a count.
  * @param {{ name: string, placeholderCount: number | undefined | null }[]} results
  */

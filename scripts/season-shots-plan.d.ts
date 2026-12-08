@@ -13,5 +13,9 @@ export interface SeasonShot {
 export function seasonShots(calendar: { daysPerMonth: number; monthsPerYear: number }): SeasonShot[];
 
 export function placeholderFailures(
-  results: { name: string; placeholderCount: number | undefined | null }[],
+  results: { name: string; placeholderCount: number | undefined | null; standInCount?: number | undefined | null }[],
+): string[];
+
+export function shotReport(
+  results: { name: string; placeholderCount: number | undefined | null; standInCount?: number | undefined | null }[],
 ): string[];

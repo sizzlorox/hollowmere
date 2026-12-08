@@ -16,7 +16,12 @@
  *    renderer's sheet layout (src/renderer/art.ts frameRect): one row per
  *    direction, frameCount / directions columns; a single frame is the
  *    whole image;
- *  - has a foot anchor [x, y] inside the frame.
+ *  - has a foot anchor [x, y] inside the frame;
+ *  - if it is a stand-in (made without a paid generation, stand-ins.js),
+ *    says so with "standIn": true and a standInReason.
+ *
+ * On success it prints the stand-in count and lists every stand-in with its
+ * reason, grouped by fragment.
  *
  * The style lock (style.palette + style.reference) is checked by
  * style-lock.js: a ~32-colour palette and one PixelLab reference image drawn
@@ -26,6 +31,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readManifest } from './manifest-read.js';
 import { checkStyleLock } from './style-lock.js';
+import { checkStandIn, standInReport } from './stand-ins.js';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 // PixelLab job, character, object and tile ids are UUIDs.
@@ -125,10 +131,11 @@ function checkFile(root, file, fd, frameOk, err) {
   }
 }
 
-/** Validate the composed manifest under root; returns { errors, count }. */
+/** Validate the composed manifest under root; returns { errors, count, standIns }. */
 function validateManifest(root) {
   const { manifest, sources, errors } = readManifest(root);
-  if (!manifest) return { errors, count: 0 };
+  const standIns = [];
+  if (!manifest) return { errors, count: 0, standIns };
 
   if (manifest.version !== 1) errors.push(`version must be 1, got ${JSON.stringify(manifest.version)}`);
   if (!isObject(manifest.style)) errors.push('style is missing');
@@ -151,20 +158,22 @@ function validateManifest(root) {
     const frameOk = checkFrameData(a.frameData, err);
     checkAnchor(a.anchor, a.frameData, frameOk, err);
     checkFile(root, a.file, a.frameData, frameOk, err);
+    if (checkStandIn(key, a, err)) standIns.push({ key, source: sources[key], reason: a.standInReason });
   }
-  return { errors, count: Object.keys(manifest.assets).length };
+  return { errors, count: Object.keys(manifest.assets).length, standIns };
 }
 
 function main(argv) {
   const i = argv.indexOf('--root');
   const root = path.resolve(i >= 0 && argv[i + 1] ? argv[i + 1] : process.cwd());
-  const { errors, count } = validateManifest(root);
+  const { errors, count, standIns } = validateManifest(root);
   if (errors.length > 0) {
     console.error(`manifest INVALID (${errors.length} error(s)):`);
     for (const e of errors) console.error(`  - ${e}`);
     return 1;
   }
   console.log(`manifest OK: ${count} asset(s), every entry traced to PixelLab`);
+  for (const line of standInReport(standIns)) console.log(line);
   return 0;
 }
 

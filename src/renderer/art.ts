@@ -62,6 +62,10 @@ export interface AssetEntry {
    *  smoke starts (src/renderer/systems/effects.ts). */
   chimney?: [number, number];
   frameData: FrameData;
+  /** Made without a paid generation, in place of one (scripts/stand-ins.js);
+   *  standInReason says how and what real art it waits for. */
+  standIn?: true;
+  standInReason?: string;
   category?: string;
   season?: string;
   stage?: string;

@@ -291,3 +291,27 @@ export class PlaceholderTally {
     target.placeholderCount = this.n;
   }
 }
+
+/** Counts art draws in one frame whose manifest entry is a stand-in (made
+ *  without a paid generation, `standIn: true`; scripts/stand-ins.js) and
+ *  publishes it as window.Hollowmere.standInCount for the screenshot reports. */
+export class StandInTally {
+  private n = 0;
+
+  begin(): void {
+    this.n = 0;
+  }
+
+  /** Record one art draw of manifest key `gameId`. */
+  drew(art: { entry(gameId: string): { standIn?: boolean } | null }, gameId: string): void {
+    if (art.entry(gameId)?.standIn === true) this.n += 1;
+  }
+
+  get count(): number {
+    return this.n;
+  }
+
+  publish(target: Record<string, unknown>): void {
+    target.standInCount = this.n;
+  }
+}
