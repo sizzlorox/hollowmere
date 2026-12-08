@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   appendCheckpoint,
+  checkpointReport,
   readCheckpoint,
   runBalanceParallel,
   type PerSeedResult,
@@ -97,6 +98,18 @@ describe('balance checkpoint (resumable brief-scale run)', () => {
     expect(report.perSeed.map((e) => e.seed)).toEqual([0, 2]);
     expect(report.perSeed[1].population).toBe(32);
     expect(report.totalCouncilDecisions).toBe(6);
+  });
+
+  it('reports only the finished seeds of the list (--report-only), in seed-list order', () => {
+    const done = new Map([
+      [3, fakeSeed(3, 50, { survived: false, population: 0 })],
+      [1, fakeSeed(1, 50)],
+      [99, fakeSeed(99, 50)], // not in the seed list
+    ]);
+    const report = checkpointReport([0, 1, 2, 3], 50, done);
+    expect(report.perSeed.map((e) => e.seed)).toEqual([1, 3]);
+    expect(report.seeds).toBe(2);
+    expect(report.survivalRate).toBe(0.5);
   });
 });
 
