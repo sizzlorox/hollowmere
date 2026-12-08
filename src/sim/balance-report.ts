@@ -38,6 +38,13 @@ export interface EcologySample {
 /** Brief thresholds. */
 export const M2_FIRST_WINTER_SURVIVAL = 0.7;
 export const M3_REACHED_40_RATE = 0.6;
+/** M3's window: "reaches 40+ people within 15 years", however long the run. */
+export const M3_YEARS = 15;
+
+/** Whether a seed that first hit 40+ in 1-indexed `yearReached40` counts for M3. */
+export function reached40Within(yearReached40: number | null): boolean {
+  return yearReached40 !== null && yearReached40 <= M3_YEARS;
+}
 
 /** A turning point counts only when the series moves at least this share of its mean. */
 const CYCLE_SWING_OF_MEAN = 0.1;
@@ -347,7 +354,7 @@ export function acceptanceLines(r: AcceptanceInput): string[] {
     r.totalDecisionsWithReason === r.totalCouncilDecisions;
   return [
     `M2 first winter: ${m2 ? 'PASS' : 'FAIL'} ${pct(r.firstWinterSurvivalRate)} of ${r.seeds} seeds survived (need >= ${pct(M2_FIRST_WINTER_SURVIVAL)})`,
-    `M3 growth: ${m3 ? 'PASS' : 'FAIL'} ${pct(r.reached40Rate)} of ${r.seeds} seeds reached 40+ (need >= ${pct(M3_REACHED_40_RATE)})`,
+    `M3 growth: ${m3 ? 'PASS' : 'FAIL'} ${pct(r.reached40Rate)} of ${r.seeds} seeds reached 40+ within ${M3_YEARS} years (need >= ${pct(M3_REACHED_40_RATE)})`,
     `M3 reasons: ${reasons ? 'PASS' : 'FAIL'} ${r.totalDecisionsWithReason}/${r.totalCouncilDecisions} decisions logged with a reason (${r.totalChronicleEntries} chronicle entries)`,
   ];
 }
