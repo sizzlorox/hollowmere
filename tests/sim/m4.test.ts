@@ -11,9 +11,11 @@ import { runYears, type SimState } from './run-years.js';
 // four decades (~20 min), so they live in m4-decades.test.ts, which runs only with
 // `npx vitest run --mode decades tests/sim/m4-decades.test.ts`.
 
-// Seed 1, measured: in two years it has a birth linked to its founder parents
-// (generation depth 1) and a death (so life expectancy is defined).
-const SEED = 1;
+// Seed 4, measured: in two years it has a birth linked to its founder parents
+// (generation depth 1) and a death (so life expectancy is defined). Seed 1 had both
+// until mood took real social/safety/purpose inputs; since then it has no death by
+// year 2 (seeds 1, 2, 6, 9, 10 and 12 have none; 3, 4, 5, 7, 8 and 11 do).
+const SEED = 4;
 const YEARS = 2;
 
 describe('M4: age pyramid and family trees (first years)', () => {
