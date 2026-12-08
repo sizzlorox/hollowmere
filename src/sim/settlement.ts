@@ -1071,7 +1071,9 @@ export class Settlement {
             consider('warmth', 'survival', 'warmth', 0.5);
             consider('rest', 'personal', 'rest', 0.5);
             consider('socialize', 'social', 'social', 0.3);
-            consider('work', 'duty', undefined, 0.4);
+            // Work is a duty only for a villager with a job: one with none
+            // used to keep the 'work' goal for days with nowhere to go.
+            if (self.jobs.has(entity)) consider('work', 'duty', undefined, 0.4);
             consider('purpose', 'personal', 'purpose', 0.3);
             consider('safety', 'personal', 'safety', 0.3);
             consider('health', 'survival', 'health', 0.8);
@@ -1219,14 +1221,8 @@ export class Settlement {
           if (!knowledge) continue;
 
           // A villager standing at their job practices that job's skill.
-          if (mind.currentGoalId === 'work') {
-            const job = this.jobs.get(entity);
-            const pos = this.world.getComponent(entity, Position);
-            // With no map bound there is no travel: a worker is at their job.
-            const atJob = this.movement === null || (pos !== undefined && pos.x === job?.tile[0] && pos.y === job.tile[1]);
-            if (job && atJob) {
-              this.skills.practice(this.world, entity, job.skill, tick);
-            }
+          if (this.isAtWork(entity, mind)) {
+            this.skills.practice(this.world, entity, this.jobs.get(entity)!.skill, tick);
           }
           // Villagers seeking company meet and exchange gossip.
           if (mind.currentGoalId === 'socialize') {
@@ -1431,6 +1427,18 @@ export class Settlement {
    *  while unemployed (drawn idle, not in some trade's pose). */
   private skillForVillager(entity: Entity): SkillId | null {
     return this.jobs.get(entity)?.skill ?? null;
+  }
+
+  /** True while `entity` works its job: goal 'work', with a job, standing on
+   *  the job's tile. With no map bound there is no travel: a worker is at
+   *  their job. */
+  private isAtWork(entity: Entity, mind: MindComponent): boolean {
+    if (mind.currentGoalId !== 'work') return false;
+    const job = this.jobs.get(entity);
+    if (!job) return false;
+    if (this.movement === null) return true;
+    const pos = this.world.getComponent(entity, Position);
+    return pos !== undefined && pos.x === job.tile[0] && pos.y === job.tile[1];
   }
 
   /** True while `entity` serves a haul job that is past pickup (carrying). */
@@ -2052,6 +2060,9 @@ export class Settlement {
     /** The skill the villager practises at 'work at job' (what its work
      *  looks like); null while unemployed. */
     workSkill: SkillId | null;
+    /** True while the villager works its job right now: goal 'work' and
+     *  standing on its job tile. Only then is it drawn in its work pose. */
+    atWork: boolean;
     /** True while the villager carries a haul load to its destination. */
     carrying: boolean;
   }> {
@@ -2073,6 +2084,7 @@ export class Settlement {
       currentGoalId: string | null;
       currentPlan: string[];
       workSkill: SkillId | null;
+      atWork: boolean;
       carrying: boolean;
     }> = [];
     for (const [entity, villager, needs, mind] of this.world.query(
@@ -2098,6 +2110,7 @@ export class Settlement {
         currentGoalId: mind.currentGoalId,
         currentPlan: mind.currentPlan.map((step) => step.actionId),
         workSkill: this.skillForVillager(entity),
+        atWork: this.isAtWork(entity, mind),
         carrying: this.isCarrying(entity),
       });
     }

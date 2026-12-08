@@ -372,7 +372,7 @@ describe('construction: condition decays and is repaired', () => {
 });
 
 describe('repair: the job market staffs repair orders', () => {
-  it('a damaged building with a repair order gets one builder on its tile; without an order it posts no builder job', () => {
+  it('a damaged building with a stocked repair order gets one builder on its tile; without an order it posts no builder job', () => {
     const world = makeWorld();
     const mill = addBuilding(world, 'mill', 10, 10, 'damaged');
     world.getComponent(mill, Building)!.condition = 0.3;
@@ -382,9 +382,34 @@ describe('repair: the job market staffs repair orders', () => {
     const before = assignJobs(world, walkable).get(mason);
     expect(before?.skill).not.toBe('building'); // a damaged mill still mills; no repair job yet
 
-    world.getComponent(mill, Building)!.orderRepair();
+    const materials = world.getComponent(mill, Building)!.orderRepair()!;
+    // The order waits for its haulers: a builder there could not work yet.
+    expect(assignJobs(world, walkable).get(mason)?.skill).not.toBe('building');
+
+    const pile = world.getComponent(mill, ItemPile)!;
+    for (const [typeId, qty] of materials) pile.stacks.set(typeId, { quantity: qty, spoilageTicks: 0 });
     const job = assignJobs(world, walkable).get(mason);
     expect(job).toEqual({ workplace: mill, skill: 'building', tile: [10, 10] });
+  });
+
+  it('a site waiting for its materials posts no builder job; a planned or stocked site does', () => {
+    const world = makeWorld();
+    const site = addBuilding(world, 'woodenHouse', 10, 10, 'cleared');
+    const mason = addVillager(world, 30, 30, { buildingSkill: 0.9 });
+    const walkable = (): boolean => true;
+    expect(assignJobs(world, walkable).get(mason)?.workplace).not.toBe(site);
+
+    world.getComponent(site, Building)!.state = 'materials delivered';
+    expect(assignJobs(world, walkable).get(mason)).toEqual({ workplace: site, skill: 'building', tile: [10, 10] });
+
+    world.getComponent(site, Building)!.state = 'planned';
+    expect(assignJobs(world, walkable).get(mason)).toEqual({ workplace: site, skill: 'building', tile: [10, 10] });
+
+    // Under construction with the pile used up: nothing left to build with.
+    const b = world.getComponent(site, Building)!;
+    b.state = 'under construction';
+    b.progress = 0.4;
+    expect(assignJobs(world, walkable).get(mason)?.workplace).not.toBe(site);
   });
 });
 
