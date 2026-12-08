@@ -10,23 +10,44 @@
  * Batching: every command names a single texture (an atlas frame for placeholders
  * or a manifest game id for PixelLab art). The renderer groups consecutive
  * commands sharing the same `texture` in a single atlas batch.
+ *
+ * The data types live in frame-types.ts and the floor in frame-floor.ts; this
+ * module re-exports the types, so importers use frame.ts alone.
  */
 
-import { World } from '../sim/worldgen.js';
 import {
   TILE_WIDTH,
   TILE_HEIGHT,
   depthKey,
   visibleTileRange,
 } from './iso.js';
-import { entityArt, terrainArt, type ArtLookup } from './art.js';
+import { entityArt } from './art.js';
 import { buildingFootprint, placeholderFrameName, placeholderSpecs, type PlaceholderSpec } from './atlas.js';
-import { pickTerrain, snowLine, worldGroundGrid, type GroundGrid } from './terrain-tiles.js';
-import { CHUNK_SIZE, EntityChunks, chunkRange, tileOnScreen } from './culling.js';
-import { FrameCache, type CliffSide, type FloorChunk, type FloorTile } from './frame-cache.js';
+import { snowLine, worldGroundGrid, type GroundGrid } from './terrain-tiles.js';
+import { EntityChunks, chunkRange, tileOnScreen } from './culling.js';
+import { FrameCache, type FloorChunk } from './frame-cache.js';
+import { floorChunk, worldToScreenFoot } from './frame-floor.js';
+import {
+  LAYER_ENTITY,
+  LAYER_FLOOR,
+  SEASONS,
+  type DrawCommand,
+  type EntityKind,
+  type FrameOptions,
+  type PlaceEntity,
+  type VisibleFrame,
+} from './frame-types.js';
 
-export const LAYER_FLOOR = 0;
-export const LAYER_ENTITY = 1;
+export {
+  LAYER_ENTITY,
+  LAYER_FLOOR,
+  SEASONS,
+  type DrawCommand,
+  type EntityKind,
+  type FrameOptions,
+  type PlaceEntity,
+  type VisibleFrame,
+} from './frame-types.js';
 
 /** Every entity draws above every floor tile and cliff. */
 const ENTITY_DEPTH_BASE = depthKey(0, 0, LAYER_ENTITY);
@@ -120,208 +141,8 @@ export function campFocus(entities: ReadonlyArray<PlaceEntity>): { x: number; y:
   }
   return null;
 }
-export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
-
-/** `field`: one crop tile of an economy field, ground cover drawn under
- *  everything else on its tile. */
-export type EntityKind = 'tree' | 'animal' | 'villager' | 'building' | 'field';
-
-export interface PlaceEntity {
-  id: number;
-  kind: EntityKind;
-  tx: number;
-  ty: number;
-  /** Tile the entity was on in the previous sim state (villagers), so the
-   *  renderer can interpolate a step from (prevTx, prevTy) to (tx, ty). */
-  prevTx?: number;
-  prevTy?: number;
-  season: string;
-  direction: number; // 0..7 (0 = south, clockwise)
-  action: string; // 'idle' | 'walk' | 'carry' | 'chop' | ... ('' for non-actors)
-  species?: string; // tree / animal species
-  stage?: string; // tree age stage / building construction stage / crop growth stage
-  crop?: string; // fields: crop id (unset when fallow; stage is then 'fallow')
-  buildingType?: string;
-  child?: boolean; // villagers: drawn smaller
-  // Villagers: what picks the art variant (game-id.ts villagerVariant).
-  ageYears?: number;
-  sex?: string;
-  health?: number; // needs.health, 0..1
-  // Villagers: what their work looks like (game-id.ts villagerAnimation inputs).
-  work?: string; // skill practised at 'work at job'
-  carrying?: boolean; // hauling a load
-}
-
-export interface DrawCommand {
-  key: string; // sprite key for pooling
-  layer: number;
-  tx: number;
-  ty: number;
-  x: number; // screen x of the tile foot (pre-anchor)
-  y: number; // screen y of the tile foot (pre-anchor)
-  zIndex: number;
-  texture: string; // atlas frame name (placeholder) or manifest game id (art)
-  placeholder: string; // atlas frame name used when art texture is unavailable
-  frame: { x: number; y: number; w: number; h: number } | null; // source rect, null = whole texture
-  anchor: [number, number]; // foot pivot in pixels from the frame top-left
-  tint: number;
-  alpha: number;
-  kind: 'floor' | 'cliff' | 'entity';
-  id?: number; // set for entities only
-  entityKind?: EntityKind; // set for entities only
-}
-
-export interface FrameOptions {
-  cameraX: number; // world-space center x (tile units)
-  cameraY: number; // world-space center y (tile units)
-  zoom: number; // integer pixel scale
-  world: World;
-  entities: PlaceEntity[];
-  seasonIndex: number; // index into SEASONS
-  artReady: boolean; // manifest art is loaded; art is only used when true
-  /** The PixelLab manifest; keys are looked up by the game-id.ts convention.
-   *  Null or absent: every sprite is a placeholder. */
-  art?: ArtLookup | null;
-  screenW: number;
-  screenH: number;
-  selected: { tx: number; ty: number } | null;
-  renderTime: number; // ms, drives animation frame cycling
-  /** Climate snow cover: snow lies on the ground above snowLine() (terrain-tiles.ts). */
-  snowCover?: number;
-  /** Road tiles as "x,y" (sim council roads). */
-  roads?: ReadonlySet<string>;
-  /** Floor chunks kept from earlier frames (the Renderer's). Absent: this
-   *  frame computes every chunk it draws. Same commands either way. */
-  cache?: FrameCache;
-}
 
 const NO_ROADS: ReadonlySet<string> = new Set();
-
-export interface VisibleFrame {
-  commands: DrawCommand[];
-  spriteCount: number; // distinct sprites required this frame
-}
-
-function seasonTint(seasonIndex: number): number {
-  switch (SEASONS[seasonIndex]) {
-    case 'Spring':
-      return 0x9dd28a; // light green
-    case 'Summer':
-      return 0x7a9e5d; // saturated green
-    case 'Autumn':
-      return 0xc78f4a; // golden orange
-    case 'Winter':
-    default:
-      return 0xd9e2ec; // pale snow
-  }
-}
-
-function frameForTile(terrain: string): string {
-  switch (terrain) {
-    case 'grass':
-      return 'floor/grass';
-    case 'dirt':
-      return 'floor/dirt';
-    case 'water':
-      return 'floor/water';
-    case 'stone':
-      return 'floor/stone';
-  }
-  return 'floor/grass';
-}
-
-/** World -> screen for a tile foot, matching Camera.toScreen (integer pixels). */
-function worldToScreenFoot(
-  tx: number,
-  ty: number,
-  elevation: number,
-  cameraX: number,
-  cameraY: number,
-  zoom: number,
-  screenW: number,
-  screenH: number,
-): { x: number; y: number } {
-  const x = (tx - ty) * (TILE_WIDTH / 2);
-  const y = (tx + ty) * (TILE_HEIGHT / 2) - elevation * TILE_HEIGHT;
-  const centerX = (cameraX - cameraY) * (TILE_WIDTH / 2);
-  const centerY = (cameraX + cameraY) * (TILE_HEIGHT / 2);
-  return {
-    x: Math.round((x - centerX) * zoom) + screenW / 2,
-    y: Math.round((y - centerY) * zoom) + screenH / 2,
-  };
-}
-
-/** Orthogonal neighbours a placeholder cliff side can face. */
-const CLIFF_SIDES: ReadonlyArray<readonly [number, number]> = [
-  [0, -1],
-  [0, 1],
-  [-1, 0],
-  [1, 0],
-];
-
-/**
- * The floor of one map chunk: each tile's autotile pick (or placeholder) and,
- * where no terrain art covers a tile, the cliff sides toward lower
- * neighbours. Camera-independent, so the FrameCache keeps it across frames.
- */
-function floorChunk(
-  world: World,
-  art: ArtLookup | null,
-  season: string,
-  seasonIndex: number,
-  ground: GroundGrid | null,
-  cx: number,
-  cy: number,
-): FloorChunk {
-  const tiles: FloorTile[] = [];
-  const cliffs: CliffSide[] = [];
-  const hasArt = (key: string): boolean => art!.entry(key) !== null;
-  const x0 = cx * CHUNK_SIZE;
-  const y0 = cy * CHUNK_SIZE;
-  for (let ty = y0; ty < y0 + CHUNK_SIZE; ty++) {
-    for (let tx = x0; tx < x0 + CHUNK_SIZE; tx++) {
-      const tile = world.getTile(tx, ty);
-      if (!tile) continue;
-      const pick = ground ? pickTerrain(ground, tx, ty, season, hasArt) : null;
-      const floorPlaceholder = frameForTile(tile.terrain);
-      const pickEntry = pick ? art!.entry(pick.key) : null;
-      const floorArt = pick && pickEntry
-        ? { gameId: pick.key, frame: null, anchor: pickEntry.anchor }
-        : art ? terrainArt(art, tile.terrain, season) : null;
-      tiles.push({
-        tx,
-        ty,
-        standElevation: art ? 0 : tile.elevation,
-        texture: floorArt?.gameId ?? floorPlaceholder,
-        placeholder: floorPlaceholder,
-        frame: floorArt?.frame ?? null,
-        anchor: floorArt?.anchor ?? [0, 0],
-        // PixelLab tiles carry their own season and light: no wash over them,
-        // and opaque so neighbouring tiles leave no dark seams.
-        tint: floorArt ? 0xffffff : seasonTint(seasonIndex),
-        alpha: floorArt ? 1 : 1 - Math.min(tile.elevation * 0.35, 0.5),
-      });
-      // Tiles drawn by terrain art paint their own banks: no cliff sides.
-      if (floorArt) continue;
-      // Cliff sides: where a tile is higher than an orthogonal neighbour.
-      for (let sideIdx = 0; sideIdx < CLIFF_SIDES.length; sideIdx++) {
-        const [dx, dy] = CLIFF_SIDES[sideIdx];
-        const nb = world.getTile(tx + dx, ty + dy);
-        if (!nb || nb.terrain === 'water') continue;
-        if (!(tile.elevation > nb.elevation + 0.05)) continue;
-        cliffs.push({
-          tx,
-          ty,
-          sideIdx,
-          offsetX: dx < 0 ? -TILE_WIDTH / 2 : dx > 0 ? TILE_WIDTH / 2 : 0,
-          offsetY: dy < 0 ? -TILE_HEIGHT / 2 : dy > 0 ? TILE_HEIGHT / 2 : 0,
-          elevation: tile.elevation,
-        });
-      }
-    }
-  }
-  return { tiles, cliffs };
-}
 
 /**
  * Compute one visible frame: cull tiles and entities to the viewport, resolve
@@ -420,6 +241,8 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
           texture: 'cliff/side',
           placeholder: 'cliff/side',
           frame: null,
+          // Atlas-only placeholder (no manifest art): drawn from its
+          // top-left, offset by the side it faces.
           anchor: [0, 0],
           tint: 0xffffff,
           alpha: 1,
