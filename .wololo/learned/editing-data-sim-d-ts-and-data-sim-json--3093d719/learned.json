@@ -12,7 +12,7 @@
       "data/sim.json"
     ]
   },
-  "status": "trial",
+  "status": "retired",
   "evidence": {
     "calls": [
       "edit: data/sim.d.ts",
@@ -29,5 +29,7 @@
     ],
     "baselineTurns": 77
   },
-  "created": "2026-12-07T17:23:30.467Z"
+  "created": "2026-12-07T17:23:30.467Z",
+  "reason": "never matched in 15 agent runs",
+  "decided": "2026-12-08T03:55:21.767Z"
 }
