@@ -100,23 +100,30 @@ function filledShare(png) {
   return filled / (width * height);
 }
 
+const UNCAPPED = ['--disable-gpu-vsync', '--disable-frame-rate-limit'];
+
+/** Chromium flags for a GL backend; hardware is always uncapped (fps headroom). */
+export function chromiumArgs({ gpu = 'software', uncapped = false } = {}) {
+  if (gpu === 'hardware') return ['--enable-gpu', '--ignore-gpu-blocklist', ...UNCAPPED];
+  return ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...(uncapped ? UNCAPPED : [])];
+}
+
 /**
  * Start the Vite dev server and a headless Chromium once; capture many frames
  * with captureShot(). Software GL by default (works anywhere, deterministic
  * pixels); gpu 'hardware' renders on the machine's GPU, for fps measurements.
- * @param {{ gpu?: 'software' | 'hardware' }} [options]
+ * uncapped turns off vsync and the frame-rate cap (always on for hardware),
+ * so an fps measurement shows headroom rather than the 60 Hz ceiling.
+ * @param {{ gpu?: 'software' | 'hardware', uncapped?: boolean }} [options]
  */
-export async function openHarness({ gpu = 'software' } = {}) {
+export async function openHarness({ gpu = 'software', uncapped = false } = {}) {
   const server = await createServer({ server: { port: 5173, strictPort: false }, logLevel: 'error' });
   let browser;
   try {
     await server.listen();
     const base = server.resolvedUrls?.local[0];
     if (!base) throw new Error('vite dev server did not report a local URL');
-    const gl = gpu === 'hardware'
-      ? ['--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit']
-      : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-    browser = await chromium.launch({ args: gl });
+    browser = await chromium.launch({ args: chromiumArgs({ gpu, uncapped }) });
     return {
       base,
       browser,
@@ -267,7 +274,8 @@ async function main() {
   }
   let harness;
   try {
-    harness = await openHarness({ gpu: args.gpu });
+    // An fps run measures headroom: no vsync or frame cap on either backend.
+    harness = await openHarness({ gpu: args.gpu, uncapped: args.fps !== undefined });
     await captureShot(harness, args);
   } catch (err) {
     fail(err instanceof Error ? err.message : String(err));
