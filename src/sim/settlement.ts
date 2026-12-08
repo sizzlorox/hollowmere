@@ -2457,7 +2457,12 @@ export class Settlement {
         workplace: null,
         homeTile: [spawnX, spawnY],
       });
-      this.world.addComponent(entity, Position, { x: spawnX, y: spawnY });
+      // A child born during the run has no Position in a continuous run either
+      // (LifecycleSystem.births adds only Villager and LifeStage); giving it one on
+      // load would put it in the saved construction positions and diverge.
+      if (record.mother === null) {
+        this.world.addComponent(entity, Position, { x: spawnX, y: spawnY });
+      }
       // Needs are parallel to the genealogy, so the index advances for every record.
       const recordNeeds = savedNeeds?.[needIndex++];
       // A child born during the run (it has a recorded mother; founders do not) has
