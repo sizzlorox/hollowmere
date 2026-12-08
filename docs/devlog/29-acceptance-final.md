@@ -33,9 +33,10 @@ npm run balance -- --seeds 50 --years 50 --checkpoint out/final-50x50.jsonl --re
 ```
 
 which reports the **11 finished seeds (0-5, 8-11, 13)**. These are the seeds that finished first, not
-a chosen sample, but slow (populous) seeds finish later, so the set leans to smaller towns. The run
-was left going from the checkpoint; to finish it, rerun the first command (it skips done seeds), then
-the `--report-only` one.
+a chosen sample, but slow (populous) seeds finish later, so the set leans to smaller towns. The
+resumed run was stopped again before its next seeds finished, to free the 4 shared cores for the
+other agents and verifiers. To finish it, rerun the first command (it skips done seeds), then the
+`--report-only` one.
 
 ## Results
 
