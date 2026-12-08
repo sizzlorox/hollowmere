@@ -288,6 +288,10 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     }
     expect(occ).toBeLessThanOrEqual(4);
     expect(infants).toBeLessThanOrEqual(1);
+    // One baby is born into the free slot; the other birth waits for space,
+    // it is not lost: exactly one wife is still pregnant.
+    expect([...world.query(Villager)].filter(([, v]) => !v.dead && v.ageYears < 1).length).toBe(1);
+    expect([w1, w2].filter((w) => world.hasComponent(w, PregnancyComponent)).length).toBe(1);
   });
   it('M4 acceptance: founders court and marry within the first year', () => {
     const s = new Settlement(42);
