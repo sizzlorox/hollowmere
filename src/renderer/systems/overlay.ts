@@ -1,7 +1,9 @@
-import { SEASONS, type DrawCommand } from '../frame.js';
+import type { DrawCommand } from '../frame.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 
-/** Builds the debug overlay text each frame. */
+/** Builds the debug overlay text each frame. It prints no season: the one
+ *  season on the HUD is the sim's, printed by SimFeed (sim-feed.ts), which
+ *  also sets ctx.seasonIndex, the season the frame is drawn in. */
 export class OverlaySystem implements RendererSystem {
   readonly name = 'overlay';
 
@@ -17,7 +19,7 @@ export class OverlaySystem implements RendererSystem {
     const lines = [
       'Hollowmere — isometric render (PixiJS v8)',
       `seed ${ctx.world.seed}  ${ctx.world.width}x${ctx.world.height}`,
-      `art ${artMode}  season ${SEASONS[ctx.seasonIndex]}`,
+      `art ${artMode}`,
       `camera (${s.x.toFixed(0)},${s.y.toFixed(0)}) zoom ${s.zoom}x`,
       `visible tiles ${visibleTiles}`,
       `sprites ${ctx.worldContainer.children.length}`,
