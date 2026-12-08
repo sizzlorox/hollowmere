@@ -151,6 +151,22 @@ describe('needs: health', () => {
     }
     expect(needs.health).toBe(1);
   });
+
+  // BRIEF "Purpose and mood": mood affects work speed, fertility and leaving.
+  // Loneliness, fear and idleness lower mood; they do not wound the body.
+  it('lonely, unsafe and idle for a season: mood falls, health does not', () => {
+    const engine = new NeedsEngine();
+    const needs = freshNeeds();
+    const inputs = baseInputs({ socialized: false, feltSafe: false, feltPurposeful: false });
+
+    const result = runUntilDead(engine, needs, inputs, 90 * TICKS_PER_DAY);
+    expect(result.dead).toBe(false);
+    expect(needs.social).toBe(0);
+    expect(needs.safety).toBe(0);
+    expect(needs.purpose).toBe(0);
+    expect(needs.mood).toBeLessThan(0.7);
+    expect(needs.health).toBe(1);
+  });
 });
 
 describe('needs system (ECS integration)', () => {

@@ -91,6 +91,21 @@ Tests: `tests/sim/lifecycle-fertility.test.ts`, `tests/sim/council-food-margin.t
    0.15/day to a critical 0.1, and a critical need does 0.5 health a day, so an
    idle winter farmer would die in about a week. It needs its own tuning and a
    new balance run.
+   **Fixed:** social, safety and purpose now come from the sim. Social: sharing
+   a home. Safety: a home of one's own. Purpose: a workplace, or being a child.
+   Mind goals are not saved, so no input reads the current goal: an input from
+   the goal would make a loaded town diverge. Feeding purpose from the workplace
+   exposed finding 98f4400f: a load dropped every building entity, so a loaded
+   town lost its builders' jobs and diverged from the continuous run
+   (`tests/ui/controls.test.ts`). The save now keeps buildings, site piles, the
+   town stockpile, open haul jobs, carried loads and villager positions
+   (`src/sim/construction-save.ts`, `tests/construction-save.test.ts`). Only
+   bodily needs (hunger, thirst, warmth, rest) damage health now. The brief has mood act through work speed,
+   fertility and leaving, and does not make it a cause of death
+   (`tests/needs.test.ts` "lonely, unsafe and idle for a season"). On seed 42, 6
+   of the 8 adults have no workplace for all 16 months, so their purpose drops to
+   0 and mean mood settles at 89% from month 2 on. That gap in the labour market
+   is still open. `drank` is still always true.
 4. **M6 recovery regressed** (open). With sane fertility, the surviving towns
    never crashed below half their peak in 25 years, so no seed counts as
    recovered. Doc 28's recovered seed 3 now grows from 8 to 43 without a crash (every second year: 8 11 14 16 18 20 19 20 19 22 27 35 40).
