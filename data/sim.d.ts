@@ -398,6 +398,17 @@ declare const simData: {
     /** Mean days an unfed villager survives (foraging, seed corn); deaths per
      *  hungry day are unfed people / this (needs.ts starvationDeathsToday). */
     starvationGraceDays: number;
+    /** A field needs hands to bring in (needs.ts harvestHands, fieldsBroughtIn). */
+    harvestLabour: {
+      /** Adult hands it takes to bring in one field. */
+      workersPerField: number;
+      /** A child's hands, as a share of an adult's. */
+      childWorkShare: number;
+      /** An elder's hands, as a share of an adult's. */
+      elderWorkShare: number;
+      /** A starving hand's work during a famine, as a share of a fed one's. */
+      famineWorkShare: number;
+    };
   };
   ecology: {
     tree: {

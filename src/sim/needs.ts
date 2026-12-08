@@ -90,6 +90,39 @@ export function starvationDeathsToday(unfedPersonDays: number, survivalDays: num
   return Math.min(Math.ceil(unfedPersonDays), whole + (roll < expected - whole ? 1 : 0));
 }
 
+/** How the harvest depends on who is left to bring it in (data/sim.json settlement.harvestLabour). */
+export interface HarvestLabourTuning {
+  /** Adult hands it takes to bring in one field. */
+  workersPerField: number;
+  /** A child's hands, as a share of an adult's. */
+  childWorkShare: number;
+  /** An elder's hands, as a share of an adult's. */
+  elderWorkShare: number;
+  /** A starving hand's work during a famine, as a share of a fed one's. */
+  famineWorkShare: number;
+}
+
+export type LifeStageCounts = Record<'infant' | 'child' | 'adult' | 'elder', number>;
+
+/**
+ * Hands the town can put in the fields at harvest: adults whole, children and
+ * elders by their share, infants not at all. In a famine the hungry work at
+ * `famineWorkShare`. This is the worker-shortage spiral: a famine that kills
+ * people and weakens the rest brings in a smaller next harvest.
+ */
+export function harvestHands(stages: LifeStageCounts, famine: boolean, t: HarvestLabourTuning): number {
+  const hands = stages.adult + stages.child * t.childWorkShare + stages.elder * t.elderWorkShare;
+  return famine ? hands * t.famineWorkShare : hands;
+}
+
+/** Fields brought in: every field when hands suffice, otherwise only what the hands can work. */
+export function fieldsBroughtIn(fields: number, hands: number, workersPerField: number): number {
+  if (!(workersPerField > 0)) {
+    throw new RangeError(`harvest: workersPerField must be positive, got ${workersPerField}`);
+  }
+  return Math.min(Math.max(0, fields), Math.max(0, hands) / workersPerField);
+}
+
 export function createNeeds(): Needs {
   return {
     hunger: 1,

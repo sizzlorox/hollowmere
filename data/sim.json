@@ -30,7 +30,13 @@
     "deathChancePerTick": 0.00000001,
     "winterDeathChancePerTick": 0.00000002,
     "birthMinFood": 400,
-    "starvationGraceDays": 80
+    "starvationGraceDays": 80,
+    "harvestLabour": {
+      "workersPerField": 1,
+      "childWorkShare": 0.25,
+      "elderWorkShare": 0.5,
+      "famineWorkShare": 0.5
+    }
   },
   "ecology": {
     "tree": {
