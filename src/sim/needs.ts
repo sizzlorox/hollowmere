@@ -90,6 +90,30 @@ export function starvationDeathsToday(unfedPersonDays: number, survivalDays: num
   return Math.min(Math.ceil(unfedPersonDays), whole + (roll < expected - whole ? 1 : 0));
 }
 
+/**
+ * Share of a full day's food the town eats today: all of it while the store
+ * covers full meals until the harvest, otherwise the store spread evenly over
+ * the `daysToHarvest` days left. A town that saw a lean year coming rationed
+ * its grain; it did not eat full meals until the granary was bare.
+ */
+export function rationShare(foodKg: number, needKgPerDay: number, daysToHarvest: number): number {
+  if (!(needKgPerDay > 0)) return 1;
+  if (!(foodKg > 0)) return 0;
+  return Math.min(1, foodKg / (needKgPerDay * Math.max(1, daysToHarvest)));
+}
+
+/**
+ * Person-days that count as unfed (for starvationDeathsToday) when `population`
+ * eats `ration` of a full share. People live through months at half rations
+ * (the 1944 Minnesota experiment: about 55 % for 6 months, no deaths), so at
+ * `safeShare` or more nobody starves; below it the hazard rises linearly to an
+ * empty store's, where everyone is unfed.
+ */
+export function starvingPersonDays(population: number, ration: number, safeShare: number): number {
+  if (!(population > 0) || ration >= safeShare) return 0;
+  return population * (1 - Math.max(0, ration) / safeShare);
+}
+
 /** How the harvest depends on who is left to bring it in (data/sim.json settlement.harvestLabour). */
 export interface HarvestLabourTuning {
   /** Adult hands it takes to bring in one field. */

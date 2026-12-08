@@ -31,6 +31,7 @@
     "winterDeathChancePerTick": 0.00000002,
     "birthMinFood": 400,
     "starvationGraceDays": 80,
+    "rationSafeShare": 0.5,
     "harvestLabour": {
       "workersPerField": 1,
       "childWorkShare": 0.25,

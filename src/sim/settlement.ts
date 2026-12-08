@@ -30,7 +30,9 @@ import { Disasters, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome
 import {
   fieldsBroughtIn,
   harvestHands,
+  rationShare,
   starvationDeathsToday,
+  starvingPersonDays,
   type DeathCause,
   type HarvestLabourTuning,
 } from './needs.js';
@@ -171,6 +173,8 @@ interface SettlementTuning {
   houseCapacity: number;
   /** How many days without food a villager can survive before starving to death. */
   starvationGraceDays: number;
+  /** Share of full meals at or above which a rationing town starves nobody. */
+  rationSafeShare: number;
   /** A field needs hands to bring in (needs.ts harvestHands, fieldsBroughtIn). */
   harvestLabour: HarvestLabourTuning;
 }
@@ -517,16 +521,16 @@ export class FoodSystem implements SimSystem {
   readonly name = 'food';
   onDay(ctx: SimContext): void {
     const need = ctx.state.population * ctx.tuning.foodPerPersonPerDay;
-    if (ctx.state.food >= need) {
-      ctx.state.food -= need;
-      return;
-    }
-    // Not enough food for everyone today. shortfallPersonDays is the number of
-    // person-days that went unfed; an unfed villager survives starvationGraceDays
-    // on average (starvationDeathsToday), so hunger thins the town.
-    const shortfallPersonDays = (need - Math.max(0, ctx.state.food)) / ctx.tuning.foodPerPersonPerDay;
-    ctx.state.food = 0;
-    const deaths = starvationDeathsToday(shortfallPersonDays, ctx.tuning.starvationGraceDays, ctx.rng.nextFloat());
+    // A store that will not last to the harvest at full meals is rationed
+    // (needs.ts rationShare); half rations or more starve nobody.
+    const daysToHarvest = (HARVEST_DAY_OF_YEAR - ctx.clock.dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR;
+    const ration = rationShare(Math.max(0, ctx.state.food), need, daysToHarvest);
+    ctx.state.food = Math.max(0, ctx.state.food - need * ration);
+    const unfed = starvingPersonDays(ctx.state.population, ration, ctx.tuning.rationSafeShare);
+    if (unfed <= 0) return;
+    // An unfed villager survives starvationGraceDays on average
+    // (starvationDeathsToday), so hunger thins the town.
+    const deaths = starvationDeathsToday(unfed, ctx.tuning.starvationGraceDays, ctx.rng.nextFloat());
     const actual = Math.min(deaths, ctx.state.population);
     ctx.state.population -= actual;
     ctx.state.deathsThisYear += actual;
@@ -635,6 +639,10 @@ class YearFlushSystem implements SimSystem {
     ctx.state.deathsByCause = emptyDeathsByCause();
   }
 }
+
+const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
+/** Day of the year the harvest comes in: the first day of winter (season 3). */
+export const HARVEST_DAY_OF_YEAR = 3 * (MONTHS_PER_YEAR / 4) * DAYS_PER_MONTH;
 
 /** Harvest at the start of winter (season 3, day 0), once per year. */
 class HarvestSystem implements SimSystem {
