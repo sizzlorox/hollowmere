@@ -27,7 +27,13 @@ import { EconomySystem } from './economy.js';
 import type { TownBoardKnowledge, CouncilDecision, DamagedBuildingKnowledge } from './council.js';
 import type { EconomyState } from './economy.js';
 import { Disasters, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome } from './disasters.js';
-import { starvationDeathsToday, type DeathCause } from './needs.js';
+import {
+  fieldsBroughtIn,
+  harvestHands,
+  starvationDeathsToday,
+  type DeathCause,
+  type HarvestLabourTuning,
+} from './needs.js';
 import simData from '../../data/sim.json';
 import { World, type Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
@@ -159,6 +165,8 @@ interface SettlementTuning {
   houseCapacity: number;
   /** How many days without food a villager can survive before starving to death. */
   starvationGraceDays: number;
+  /** A field needs hands to bring in (needs.ts harvestHands, fieldsBroughtIn). */
+  harvestLabour: HarvestLabourTuning;
 }
 
 const tuning = simData.settlement as unknown as SettlementTuning;
@@ -636,7 +644,12 @@ class HarvestSystem implements SimSystem {
     // spells) times the crop blight, storms and floods left standing
     // (Disasters.harvest). A failed harvest can starve the town.
     const harvest = ctx.disasters.harvest(year);
-    ctx.state.food += ctx.state.farms * ctx.tuning.farmYieldPerYear * harvest.factor;
+    // Only the fields the town has hands for are brought in, and starving hands
+    // do less: a famine that thins and weakens the town shrinks the next harvest.
+    const labour = ctx.tuning.harvestLabour;
+    const hands = harvestHands(ctx.genealogy.byStage(), ctx.disasters.isFamine(), labour);
+    const fields = fieldsBroughtIn(ctx.state.farms, hands, labour.workersPerField);
+    ctx.state.food += fields * ctx.tuning.farmYieldPerYear * harvest.factor;
   }
 }
 
