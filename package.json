@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && npm run typecheck",
+    "postbuild": "node scripts/copy-art-assets.js dist",
+    "check-build": "vitest run tests/build-assets.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p src/sim/tsconfig.json",
     "test": "vitest run",
     "sim": "tsx src/sim/cli.ts",
