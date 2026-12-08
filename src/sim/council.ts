@@ -107,6 +107,9 @@ export interface CouncilTuning {
   readonly housingOccupancyThreshold: number;
   /** Multiplier applied to projected need for a safety margin. */
   readonly safetyMarginMultiplier: number;
+  /** Fields are planned for food consumption times this (rot and bad years);
+   *  1 plans for exactly the town's mouths. */
+  readonly foodFieldMargin?: number;
 }
 
 export interface CouncilPersonality {
@@ -182,6 +185,7 @@ const DEFAULT_TUNING: CouncilTuning = {
   foodShortfallRiskThreshold: councilData.foodShortfallRiskThreshold,
   housingOccupancyThreshold: councilData.housingOccupancyThreshold,
   safetyMarginMultiplier: councilData.safetyMarginMultiplier,
+  foodFieldMargin: councilData.foodFieldMargin,
 };
 
 const DEFAULT_PERSONALITY: CouncilPersonality = {
@@ -288,8 +292,12 @@ export class Council {
     const isWinter = season === 3;
 
     for (const [resourceId, stock] of board.stocks) {
-      const consumption =
-        board.consumptionPerMonth.get(resourceId) ?? 0;
+      const eaten = board.consumptionPerMonth.get(resourceId) ?? 0;
+      // Fields are planned for the town's mouths plus a margin for rot and bad
+      // years: fields that only just feed the town leave nothing in store for
+      // a failed harvest. The margin follows mouths, not the store.
+      const margin = resourceId === 'food' ? (this.tuning.foodFieldMargin ?? 1) : 1;
+      const consumption = eaten * margin;
       const production =
         board.productionPerMonth.get(resourceId) ?? 0;
       const netPerMonth = production - consumption;
@@ -314,8 +322,11 @@ export class Council {
       let risk: ResourceForecast['risk'] = 'none';
       const reasons: string[] = [];
       reasons.push(
-        `stock ${stock.toFixed(0)} kg; consumption ${consumption.toFixed(0)} kg/month; production ${production.toFixed(0)} kg/month`,
+        `stock ${stock.toFixed(0)} kg; consumption ${eaten.toFixed(0)} kg/month; production ${production.toFixed(0)} kg/month`,
       );
+      if (margin !== 1) {
+        reasons.push(`planning for ${consumption.toFixed(0)} kg/month: consumption + ${((margin - 1) * 100).toFixed(0)}% for rot and bad harvests`);
+      }
       if (netPerMonth < 0) {
         reasons.push(
           `net loss ${(-netPerMonth).toFixed(1)} kg/month, depletes in ${monthsUntilDepletion?.toFixed(1) ?? '∞'} months`,

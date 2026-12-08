@@ -204,7 +204,10 @@ describe('lifecycle: courtship, marriage, birth and burial change the population
     world.addComponent(house, Building, { typeId: 'woodenHouse', state: 'active' });
     world.getComponent(husband, Villager)!.home = house;
     world.getComponent(wife, Villager)!.home = house;
-    step(Math.floor(0.5 * TICKS_PER_YEAR));
+    // Fertility is a daily chance, so step until she conceives (within half a
+    // year): a fixed horizon could outlast the whole gestation and miss it.
+    const conceiveBy = tick + Math.floor(0.5 * TICKS_PER_YEAR);
+    while (tick < conceiveBy && !world.hasComponent(wife, PregnancyComponent)) step(1);
     expect(world.hasComponent(wife, PregnancyComponent)).toBe(true);
 
     // The pregnancy comes to term and the child is born with its parents.

@@ -65,6 +65,7 @@ import { Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
 import { assignJobs, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
+import { NO_CONSTRUCTION, readConstructionSave, restoreConstruction, snapshotConstruction, type ConstructionSave } from './construction-save.js';
 
 export interface SettlementRecord {
   year: number;
@@ -127,6 +128,10 @@ export interface WorldState {
   needs: Needs[];
   /** Wolf population, driven by season and prey (used by the wolf disaster). */
   wolfPop: number;
+  /** Building entities, site piles, the town stockpile and open haul jobs
+   *  (construction-save.ts). Optional: states built before it existed have
+   *  no construction. */
+  construction?: ConstructionSave;
   /** The town economy: stocks, buildings, fields, pastures and RNG. */
   economy: EconomyState;
   /** Disaster system state (fire, disease, famine, cold, storms, wildlife). */
@@ -820,6 +825,8 @@ export class Settlement {
   private foodAvailable = false;
   /** Cached once per tick: whether the firewood stock can heat homes. */
   private firewoodAvailable = false;
+  /** Cached once per tick: living villagers per home (index == home id). */
+  private homeOccupancy: number[] = [];
   /** Movement cost grid built from the world terrain (null when no world is bound). */
   private readonly moveGrid: CostGrid | null = null;
   /** Moves villagers toward their destination each tick (null when no world is bound). */
@@ -988,6 +995,12 @@ export class Settlement {
         this.foodAvailable = ctx.state.food > 0 || ctx.disasters.isFamine();
         // One read, not a copy of every stock each tick.
         this.firewoodAvailable = ctx.economy.getStock('firewood') > 0;
+        this.homeOccupancy = this.getHomeOccupancy();
+        // Purpose reads each villager's workplace. A fresh world (init or a
+        // load) has none until the jobs system runs later this tick, so assign
+        // them first; otherwise a loaded town would feel idle for one tick and
+        // diverge from the continuous run.
+        if (this.jobsHour === -1) this.refreshJobs(ctx.clock.ticks);
         this.needsDeathsThisTick.length = 0;
         for (const { cause, entity } of this.needsSystem.tick(
           this.world,
@@ -1018,6 +1031,7 @@ export class Settlement {
           totalHouses: _ctx.state.houses,
           houseCapacity: _ctx.tuning.houseCapacity,
           population: _ctx.state.population,
+          famine: _ctx.disasters.isFamine(),
         });
         this.reconcileLifecycle(_ctx, births, deaths);
         if (births.length > 0 || deaths.length > 0) this.rebalanceHomes();
@@ -1029,13 +1043,7 @@ export class Settlement {
     // somewhere once the founding sites are finished.
     this.registerSystem({
       name: 'jobs',
-      onTick: (ctx: SimContext): void => {
-        const hour = Math.floor(ctx.clock.ticks / 60);
-        if (hour === this.jobsHour) return;
-        this.jobsHour = hour;
-        const grid = this.moveGrid;
-        this.jobs = assignJobs(this.world, (x, y) => grid === null || grid.cost(x, y).walkable);
-      },
+      onTick: (ctx: SimContext): void => this.refreshJobs(ctx.clock.ticks),
     });
 
     // Wire utility AI and the GOAP planner into the tick. Every thinking
@@ -1496,6 +1504,7 @@ export class Settlement {
           mood: needs?.mood ?? 1,
         };
       }),
+      construction: snapshotConstruction(this.world, this.townStockpile, (e) => this.entityToGenealogy.get(e)),
       economy: this.economy.getState(),
       disasters: this.disasters.getState(),
       tradeMigration: this.tradeMigration.getState(),
@@ -1793,6 +1802,11 @@ export class Settlement {
       }
       needs.push({ hunger, thirst, warmth, rest, health, social, safety, purpose, mood });
     }
+    const constructionValue = readStateField(state, 'construction');
+    const construction =
+      constructionValue === undefined
+        ? NO_CONSTRUCTION
+        : readConstructionSave(constructionValue, genealogy.getVillagers().length);
     // Restore in-progress pregnancies so a conception made before the save
     // still produces its birth on the same tick a continuous run would.
     // Validated before any mutation so a corrupt pregnancies payload leaves
@@ -1929,6 +1943,7 @@ export class Settlement {
     // desyncing population from the genealogy. Read once, restore once.
     this.genealogy.setState(genealogyValue as unknown[]);
     this.rebuildWorldFromGenealogy(needs);
+    this.townStockpile = restoreConstruction(this.world, construction, (gid) => this.genealogyToEntity.get(gid));
     // Restore in-progress pregnancies so a conception made before the save
     // still produces its birth on the same tick a continuous run would. The
     // father is the mother's spouse (conception requires a spouse).
@@ -2219,6 +2234,15 @@ export class Settlement {
     return this.lifeMood;
   }
 
+  /** Reassign every working-age villager's job once per game hour. */
+  private refreshJobs(ticks: number): void {
+    const hour = Math.floor(ticks / 60);
+    if (hour === this.jobsHour) return;
+    this.jobsHour = hour;
+    const grid = this.moveGrid;
+    this.jobs = assignJobs(this.world, (x, y) => grid === null || grid.cost(x, y).walkable);
+  }
+
   private makeNeedsInput(
     _entity: Entity,
     villager: Villager,
@@ -2238,6 +2262,14 @@ export class Settlement {
     ageYears: number;
   } {
     const night = this.clock.timeOfDay >= 1080 || this.clock.timeOfDay < 360;
+    // BRIEF "Social and family", "Safety and comfort", "Purpose and mood":
+    // company comes from housemates; safety from a home of one's own; purpose
+    // from work (children have play and chores). These were hard-coded true,
+    // which pinned mood at 100% in a town with no deaths (devlog 29, item 5).
+    // Only saved or rebuilt state is read: mind goals are not saved, so an
+    // input from the current goal would make a loaded town diverge.
+    const housemates = villager.home === null ? 0 : (this.homeOccupancy[villager.home] ?? 0) - 1;
+    const child = villager.ageYears < simData.lifecycle.childMaxYears;
     return {
       temperature: this.currentTemperature,
       sheltered: this.state.houses > 0,
@@ -2246,9 +2278,9 @@ export class Settlement {
       ate: this.foodAvailable,
       drank: true,
       slept: night,
-      socialized: true,
-      feltSafe: true,
-      feltPurposeful: true,
+      socialized: housemates > 0,
+      feltSafe: villager.home !== null,
+      feltPurposeful: child || villager.workplace !== null,
       ageYears: villager.ageYears,
     };
   }
@@ -2360,6 +2392,7 @@ export class Settlement {
    */
   private rebuildWorldFromGenealogy(savedNeeds?: Needs[]): void {
     this.world = new World();
+    this.townStockpile = null; // its entity belonged to the old world
     this.homesKey = null; // the first lifecycle tick re-spreads homes, as a continuous run has
     this.jobs = new Map(); // entities are new: the next tick reassigns jobs
     this.jobsHour = -1;
@@ -2424,7 +2457,12 @@ export class Settlement {
         workplace: null,
         homeTile: [spawnX, spawnY],
       });
-      this.world.addComponent(entity, Position, { x: spawnX, y: spawnY });
+      // A child born during the run has no Position in a continuous run either
+      // (LifecycleSystem.births adds only Villager and LifeStage); giving it one on
+      // load would put it in the saved construction positions and diverge.
+      if (record.mother === null) {
+        this.world.addComponent(entity, Position, { x: spawnX, y: spawnY });
+      }
       // Needs are parallel to the genealogy, so the index advances for every record.
       const recordNeeds = savedNeeds?.[needIndex++];
       // A child born during the run (it has a recorded mother; founders do not) has

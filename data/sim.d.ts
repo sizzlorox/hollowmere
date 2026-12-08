@@ -169,6 +169,8 @@ export interface SimCouncil {
   foodShortfallRiskThreshold: number;
   housingOccupancyThreshold: number;
   safetyMarginMultiplier: number;
+  /** Fields are planned for food consumption times this, for rot and bad harvests. */
+  foodFieldMargin: number;
 };
 export interface SimLifecycle {
   maxAgeYears: number;
@@ -180,7 +182,10 @@ export interface SimLifecycle {
   marriageChancePerTick: number;
   pregnancyMinAgeYears: number;
   pregnancyMaxAgeYears: number;
-  conceptionChancePerTick: number;
+  /** Chance a fertile, married, housed woman who is not nursing conceives, rolled once a day. */
+  conceptionChancePerDay: number;
+  /** A mother with a living child younger than this is nursing and does not conceive. */
+  nursingYears: number;
   gestationTicks: number;
   infantDeathChancePerTick: number;
   griefInitialIntensity: number;

@@ -414,7 +414,7 @@ export class EconomySystem {
     }
 
     // Livestock: wool, milk and eggs, every day (spoilage below eats what is left).
-    this.collectAnimalProducts();
+    this.collectAnimalProducts(population);
 
     // Wear: tools and clothing degrade with use.
     this.wear(population, events);
@@ -491,6 +491,19 @@ export class EconomySystem {
     }
     const { targetMonths, minUnits } = economyData.workshopStock;
     return Math.max(minUnits, (this.stockTargets.get(outputId) ?? 0) * targetMonths);
+  }
+
+  /** The store of `inputId` the workshops using it will draw: each recipe's
+   *  output stock target times its input per unit of output. Null when no
+   *  recipe uses it (eggs go to the food store, not a workshop). */
+  private inputTarget(inputId: string, population: number): number | null {
+    let target: number | null = null;
+    for (const [outputId, recipe] of this.recipes) {
+      const perUnit = recipe.inputs.get(inputId);
+      if (perUnit === undefined) continue;
+      target = (target ?? 0) + (this.stockTarget(outputId, population) * perUnit) / recipe.outputQuantity;
+    }
+    return target;
   }
 
   private produce(season: number, population: number, events: string[]): void {
@@ -674,13 +687,18 @@ export class EconomySystem {
 
   /** Daily yield of every pasture animal (`yieldPerAnimalPerDay` in data/sim.json).
    *  Eggs go into the preserved-food store. */
-  private collectAnimalProducts(): void {
+  private collectAnimalProducts(population: number): void {
     for (const pasture of this.pastures) {
       for (const [speciesId, count] of pasture.animals) {
         const species = livestockData.species.find((s) => s.id === speciesId);
         if (!species) continue;
         for (const [product, perDay] of Object.entries(species.yieldPerAnimalPerDay)) {
-          this.add(product === 'eggs' ? 'driedFood' : product, count * perDay);
+          const id = product === 'eggs' ? 'driedFood' : product;
+          // Nobody shears or milks for a store the workshops will never draw
+          // down: wool from a growing flock had no other sink (docs/devlog/29).
+          const cap = this.inputTarget(id, population);
+          if (cap !== null && this.getStock(id) >= cap) continue;
+          this.add(id, count * perDay);
         }
       }
     }

@@ -237,18 +237,12 @@ export class NeedsEngine {
       7;
     needs.mood = clamp(needs.mood + (averageNeed - needs.mood) * 0.5 * fraction);
 
-    // --- Health: unmet needs deal damage ---
+    // --- Health: unmet bodily needs deal damage ---
+    // Social, safety and purpose act through mood (work speed, fertility,
+    // leaving; BRIEF "Purpose and mood"), not through the body: an idle,
+    // lonely villager is unhappy, not wounded.
     let anyUnmet = false;
-    for (const need of [
-      'hunger',
-      'thirst',
-      'warmth',
-      'rest',
-      'social',
-      'safety',
-      'purpose',
-      'mood',
-    ] as const) {
+    for (const need of ['hunger', 'thirst', 'warmth', 'rest'] as const) {
       if (needs[need] < critical(need)) {
         anyUnmet = true;
         break;

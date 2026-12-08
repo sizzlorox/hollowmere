@@ -4,7 +4,8 @@
  * Runs once per tick over every villager. Handles:
  *  - aging and life-stage transitions (infant → child → adult → elder)
  *  - courtship and marriage (age, availability, no close relatives)
- *  - conception (requires a married couple and a free house)
+ *  - conception (a married couple, a free house, no living infant to nurse,
+ *    no famine; then a daily chance)
  *  - birth (after gestation, creates a child with family links)
  *  - death (old age, infant mortality) with grave creation and grief memories
  *
@@ -143,8 +144,9 @@ export class LifecycleSystem {
   tick(
     world: World,
     tick: number,
-    /** Optional settlement-level housing for the free-house conception check. */
-    housing?: { totalHouses: number; houseCapacity: number; population: number },
+    /** Optional settlement-level housing for the free-house conception check,
+     *  and whether the town is in famine (nobody conceives while it is). */
+    housing?: { totalHouses: number; houseCapacity: number; population: number; famine?: boolean },
   ): { births: Entity[]; deaths: Array<{ entity: Entity; cause: DeathCause }> } {
     const day = Math.floor(tick / TICKS_PER_DAY);
     const births: Entity[] = [];
@@ -181,7 +183,7 @@ export class LifecycleSystem {
   private marriages(world: World): void {
     const unmarried: Entity[] = [];
     for (const [e, v] of world.query(Villager)) {
-      if (v.dead || v.spouse !== null) continue;
+      if (v.dead || !this.isFree(world, v)) continue;
       if (v.ageYears < tuning.marriageMinAgeYears) continue;
       unmarried.push(e);
     }
@@ -217,8 +219,17 @@ export class LifecycleSystem {
     world: World,
     tick: number,
     /** Optional settlement-level housing for the free-house conception check. */
-    housing?: { totalHouses: number; houseCapacity: number; population: number },
+    housing?: { totalHouses: number; houseCapacity: number; population: number; famine?: boolean },
   ): void {
+    // Fertility is rolled once a day, on the day's first tick (stateless, so a
+    // loaded game rolls on the same ticks as a continuous run). A per-tick
+    // certainty made every free bed a baby within a tick: 8 founders had 12
+    // babies a year, outgrew their fields, and the famine after killed mostly
+    // infants (docs/devlog/29).
+    if (tick % TICKS_PER_DAY !== 0) return;
+    // Hungry women do not conceive (famine amenorrhoea): a famine is not
+    // followed by a wave of babies born into it.
+    if (housing?.famine === true) return;
     if (housing !== undefined) {
       // Settlement-level free-house count: no new conceptions while the town's
       // housed population is at or above total housing capacity. Unhoused
@@ -249,6 +260,11 @@ export class LifecycleSystem {
       const spouseId = v.spouse;
       const spouse = world.getComponent(spouseId, Villager);
       if (!spouse || spouse.dead) continue;
+      // A mother nursing a living baby does not conceive (lactational
+      // amenorrhoea): with gestation and the daily chance, births come about
+      // a year apart (data/sim.json lifecycle).
+      if (this.isNursing(world, v)) continue;
+      if (this.rng.nextFloat() >= tuning.conceptionChancePerDay) continue;
 
       world.addComponent(e, PregnancyComponent, {
         mother: e,
@@ -436,6 +452,23 @@ export class LifecycleSystem {
     }
     return false;
   }
+  /** Never married, or widowed: a dead spouse's id stays in `spouse` (the
+   *  inspector and family tree read it) until the villager marries again. */
+  private isFree(world: World, v: Villager): boolean {
+    if (v.spouse === null) return true;
+    const spouse = world.getComponent(v.spouse, Villager);
+    return !spouse || spouse.dead;
+  }
+
+  /** Whether any of `mother`'s children is alive and younger than `nursingYears`. */
+  private isNursing(world: World, mother: Villager): boolean {
+    for (const childId of mother.children) {
+      const child = world.getComponent(childId, Villager);
+      if (child && !child.dead && child.ageYears < tuning.nursingYears) return true;
+    }
+    return false;
+  }
+
   private homeHasSpace(world: World, home: Entity): boolean {
     let occ = 0;
     for (const [, v] of world.query(Villager)) {
