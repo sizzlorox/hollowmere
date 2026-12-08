@@ -256,7 +256,8 @@
     },
     "foodShortfallRiskThreshold": 0.4,
     "housingOccupancyThreshold": 0.85,
-    "safetyMarginMultiplier": 1.5
+    "safetyMarginMultiplier": 1.5,
+    "foodFieldMargin": 1.5
   },
   "civic": {
     "townBoardMinPopulation": 8,
@@ -281,7 +282,8 @@
     "marriageChancePerTick": 0.002,
     "pregnancyMinAgeYears": 16,
     "pregnancyMaxAgeYears": 45,
-    "conceptionChancePerTick": 0.001,
+    "conceptionChancePerDay": 0.02,
+    "nursingYears": 0.5,
     "gestationTicks": 129600,
     "infantDeathChancePerTick": 0.0002,
     "griefInitialIntensity": 1.0,

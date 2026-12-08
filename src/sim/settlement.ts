@@ -1018,6 +1018,7 @@ export class Settlement {
           totalHouses: _ctx.state.houses,
           houseCapacity: _ctx.tuning.houseCapacity,
           population: _ctx.state.population,
+          famine: _ctx.disasters.isFamine(),
         });
         this.reconcileLifecycle(_ctx, births, deaths);
         if (births.length > 0 || deaths.length > 0) this.rebalanceHomes();
