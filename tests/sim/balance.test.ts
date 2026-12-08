@@ -130,8 +130,12 @@ describe('balance harness (M2)', () => {
       expect(entry.recovered).toBe(false);
     }
     const lines = summaryLines(fiveSeeds);
-    expect(lines.some((l) => /^M4 lifecycle: (PASS|FAIL) \d+\/5 seeds plausible at year 1/.test(l))).toBe(true);
-    expect(lines.some((l) => /^M5 economy: (PASS|FAIL) \d+\/5 seeds/.test(l))).toBe(true);
+    // M4/M5 judge only the towns alive at the judged year; the rest are named as left out.
+    const alive = fiveSeeds.perSeed.filter((e) => e.population > 0).length;
+    const m4 = new RegExp(`^M4 lifecycle: (PASS|FAIL) \\d+/${alive} surviving seeds plausible at year 1 .*left out ${5 - alive} seed`);
+    const m5 = new RegExp(`^M5 economy: (PASS|FAIL) \\d+/${alive} surviving seeds.*left out ${5 - alive} seed`);
+    expect(lines.some((l) => m4.test(l))).toBe(true);
+    expect(lines.some((l) => m5.test(l))).toBe(true);
     expect(lines.some((l) => /^M6 disasters: (PASS|FAIL) \d+\/10 types occurred across 5 seeds x 1 years, below/.test(l))).toBe(true);
   });
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  aliveAtYear,
   collapseAndRecovery,
   judgeM4,
   judgeM5,
@@ -106,13 +107,50 @@ describe('m4Snapshot and judgeM4 (age pyramid, life expectancy, generations)', (
     expect(judgeM4(m4Snapshot(immortal, 40)).pass).toBe(false);
   });
 
-  it('summarises seeds: seeds that did not reach the year count against the verdict', () => {
+  it('summarises seeds: a surviving seed that did not reach the year counts against the verdict', () => {
     const good = m4Snapshot(threeGenerationTown(), 40);
-    const pass = m4Summary([good, good, good], 40);
+    const alive = (seed: number, snapshot: typeof good | null) => ({ seed, snapshot, alive: true });
+    const pass = m4Summary([alive(1, good), alive(2, good), alive(3, good)], 40);
     expect(pass).toMatch(/^M4 lifecycle: PASS 3\/3/);
-    const fail = m4Summary([good, null, good], 40);
+    expect(pass).toMatch(/left out 0 seed\(s\)/);
+    // A run stopped early (stopWhenDecided) is alive but has no snapshot: still a failure.
+    const fail = m4Summary([alive(1, good), alive(2, null), alive(3, good)], 40);
     expect(fail).toMatch(/^M4 lifecycle: FAIL 2\/3/);
-    expect(fail).toMatch(/1 seed\(s\) did not reach year 40/);
+    expect(fail).toMatch(/1 seed\(s\) alive but did not reach year 40/);
+  });
+
+  it('leaves a collapsed seed out of M4: it counts for M6 only', () => {
+    const good = m4Snapshot(threeGenerationTown(), 40);
+    const line = m4Summary(
+      [
+        { seed: 1, snapshot: good, alive: true },
+        { seed: 5, snapshot: null, alive: false },
+        { seed: 7, snapshot: good, alive: true },
+      ],
+      40,
+    );
+    expect(line).toMatch(/^M4 lifecycle: PASS 2\/2 surviving seeds plausible at year 40/);
+    expect(line).toMatch(/left out 1 seed\(s\) whose town collapsed before year 40 \(counted for M6 only\): \[5\]/);
+  });
+
+  it('still fails a surviving implausible seed when a collapsed one is left out', () => {
+    const good = m4Snapshot(threeGenerationTown(), 40);
+    const immortal = m4Snapshot(threeGenerationTown().filter((r) => !r.dead), 40);
+    expect(judgeM4(immortal).pass).toBe(false);
+    const line = m4Summary(
+      [
+        { seed: 1, snapshot: good, alive: true },
+        { seed: 2, snapshot: immortal, alive: true },
+        { seed: 5, snapshot: null, alive: false },
+      ],
+      40,
+    );
+    expect(line).toMatch(/^M4 lifecycle: FAIL 1\/2 surviving seeds/);
+  });
+
+  it('fails M4 when every town collapsed: nothing is left to judge', () => {
+    const line = m4Summary([{ seed: 5, snapshot: null, alive: false }], 40);
+    expect(line).toMatch(/^M4 lifecycle: FAIL 0\/0/);
   });
 });
 
@@ -247,11 +285,79 @@ describe('judgeM5 and m5Summary', () => {
       population: pop,
       years: 30,
     });
-    const lines = m5Summary([good, bad], 30);
-    expect(lines[0]).toMatch(/^M5 economy: FAIL 1\/2 seeds/);
+    const alive = (seed: number, verdict: typeof good) => ({ seed, verdict, alive: true });
+    const lines = m5Summary([alive(1, good), alive(2, bad)], 30);
+    expect(lines[0]).toMatch(/^M5 economy: FAIL 1\/2 surviving seeds/);
     expect(lines.some((l) => /^ {2}leather: min 0 max \d+/.test(l))).toBe(true);
     expect(lines.some((l) => /chain: clay→pottery: exercised in 1\/2 seeds/.test(l))).toBe(true);
-    expect(m5Summary([good, good], 30)[0]).toMatch(/^M5 economy: PASS 2\/2 seeds/);
+    expect(m5Summary([alive(1, good), alive(2, good)], 30)[0]).toMatch(/^M5 economy: PASS 2\/2 surviving seeds/);
+  });
+
+  // A town that starves in the last third keeps its stocks while the population hits 0:
+  // per-capita stocks then read as "unbounded" (doc 29 bug 3).
+  const collapsedLate = (): ReturnType<typeof judgeM5> =>
+    judgeM5({
+      chainsFirstYear: allChains(),
+      stocks: healthy().map((s, m) => (m >= 300 ? { ...s, log: 500 } : s)),
+      population: pop.map((p, m) => (m >= 300 ? 0 : p)),
+      years: 30,
+    });
+
+  it('leaves a collapsed seed out of M5, chain and resource lines included: it counts for M6 only', () => {
+    const good = judgeM5({ chainsFirstYear: allChains(), stocks: healthy(), population: pop, years: 30 });
+    const dead = collapsedLate();
+    expect(dead.pass).toBe(false);
+    const lines = m5Summary(
+      [
+        { seed: 1, verdict: good, alive: true },
+        { seed: 5, verdict: dead, alive: false },
+      ],
+      30,
+    );
+    expect(lines[0]).toMatch(/^M5 economy: PASS 1\/1 surviving seeds/);
+    expect(lines[0]).toMatch(/left out 1 seed\(s\) whose town collapsed before year 30 \(counted for M6 only\): \[5\]/);
+    expect(lines.some((l) => /^ {2}log: .*unbounded in 0\/1$/.test(l))).toBe(true);
+  });
+
+  it('still fails a surviving seed with a stuck resource when a collapsed one is left out', () => {
+    const good = judgeM5({ chainsFirstYear: allChains(), stocks: healthy(), population: pop, years: 30 });
+    const stuck = judgeM5({
+      chainsFirstYear: allChains(),
+      stocks: healthy().map((s) => ({ ...s, leather: 0 })),
+      population: pop,
+      years: 30,
+    });
+    const lines = m5Summary(
+      [
+        { seed: 1, verdict: good, alive: true },
+        { seed: 2, verdict: stuck, alive: true },
+        { seed: 5, verdict: collapsedLate(), alive: false },
+      ],
+      30,
+    );
+    expect(lines[0]).toMatch(/^M5 economy: FAIL 1\/2 surviving seeds/);
+    expect(lines.some((l) => /^ {2}leather: .*stuck at zero in 1\/2/.test(l))).toBe(true);
+  });
+
+  it('fails M5 when every town collapsed: nothing is left to judge', () => {
+    expect(m5Summary([{ seed: 5, verdict: collapsedLate(), alive: false }], 30)[0]).toMatch(/^M5 economy: FAIL 0\/0/);
+  });
+});
+
+describe('aliveAtYear (which seeds M4 and M5 judge)', () => {
+  const seed = (monthlyPopulation: number[], population: number) => ({ monthlyPopulation, population });
+
+  it('reads the population at the end of the year from the month after it', () => {
+    const pop = [...Array(24).fill(10), ...Array(12).fill(0)]; // 3-year run, dead from month 24
+    expect(aliveAtYear(seed(pop, 0), 1)).toBe(true);
+    expect(aliveAtYear(seed(pop, 0), 2)).toBe(false);
+    expect(aliveAtYear(seed(pop, 0), 3)).toBe(false);
+  });
+
+  it('uses the final population for the run\'s last year', () => {
+    expect(aliveAtYear(seed(Array(12).fill(10), 4), 1)).toBe(true);
+    // Died during the last year: alive at every month start, 0 at the end.
+    expect(aliveAtYear(seed(Array(12).fill(10), 0), 1)).toBe(false);
   });
 });
 

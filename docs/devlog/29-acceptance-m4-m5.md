@@ -109,3 +109,45 @@ Tests: `tests/sim/lifecycle-fertility.test.ts`, `tests/sim/council-food-margin.t
 4. **M6 recovery regressed** (open). With sane fertility, the surviving towns
    never crashed below half their peak in 25 years, so no seed counts as
    recovered. Doc 28's recovered seed 3 now grows from 8 to 43 without a crash (every second year: 8 11 14 16 18 20 19 20 19 22 27 35 40).
+
+## Judging M4 and M5 on surviving towns (bug 3, fixed)
+
+Human decision 2026-12-08: M4 (age pyramid, life expectancy, generations) and
+M5 (chains exercised, nothing stuck at zero or unbounded) judge only the seeds
+whose town is alive at the judged year. A collapsed town counts for M6 only.
+The report says how many seeds were left out and why. M6 still needs at least
+one collapsed and at least one recovered seed.
+
+The rule, in `src/sim/balance-report.ts`:
+
+- `aliveAtYear(seed, year)`: the population at the end of the judged year, which
+  is the sample at the start of the next month, or the final population when the
+  judged year is the run's last. Above 0 means judged.
+- `m4Summary` and `m5Summary` take `{ seed, alive, … }` per seed. They judge
+  only the live ones (the share and "need all" are over those). They name the
+  rest: "left out N seed(s) whose town collapsed before year Y (counted for M6
+  only): [seeds]". The M5 chain and resource lines also count only live seeds.
+- A seed that is alive but has no M4 snapshot (a run stopped early with
+  `stopWhenDecided`) still counts against M4.
+- If every town collapsed, nothing is left to judge, so M4 and M5 FAIL (0/0).
+
+Tests (`tests/sim/balance-report-m4-m6.test.ts`): for each judge, a collapsed
+seed is left out and no longer fails it, and a surviving implausible seed (no
+deaths, so no life expectancy, for M4; leather stuck at zero for M5) still
+fails it. Also: all collapsed fails, and `aliveAtYear` reads the end of the year.
+The M5 collapsed fixture is the doc's seed 5 shape: stocks kept while the
+population goes to 0 in the last third, so every stock reads "unbounded".
+
+Rerun: `npm run balance -- --seeds 8 --years 25 --jobs 4`, output in
+`out/30-judge-8x25.txt` (JSON `out/30-judge-8x25.json`), 432 s.
+
+| Criterion | Verdict | Evidence |
+| --- | --- | --- |
+| M4: plausible age pyramid and life expectancy, 3+ generations | **PASS: 7 of 7 surviving seeds** (needs >= 90%); 1 seed left out | `out/30-judge-8x25.txt`: "M4 lifecycle: PASS 7/7 surviving seeds plausible at year 25 (need >= 90.0%); left out 1 seed(s) whose town collapsed before year 25 (counted for M6 only): [5]; 0 seed(s) alive but did not reach year 25; mean living generations 3.0, mean life expectancy 34.1 y" |
+| M5: every chain exercised, nothing stuck at zero or unbounded | **PASS: 7 of 7 surviving seeds** (needs all); 1 seed left out | Same file: "M5 economy: PASS 7/7 surviving seeds exercised every chain within 25 years with no resource stuck at zero or unbounded (need all); left out 1 seed(s) … [5]". Every chain "exercised in 7/7 seeds". Every resource "stuck at zero in 0/7, unbounded in 0/7" |
+| M6: every disaster type | **PASS: 10 of 10 types** | Same file: "M6 disasters: PASS 10/10 types occurred across 8 seeds x 25 years" |
+| M6: towns collapse and recover | **FAIL: 1 collapsed, 0 recovered** (needs >= 1 of each) | Same file: "collapsed [5], recovered []". This is bug 4, still open. The judge change does not touch M6 |
+| M2/M3 regression | **no regression** | Same file: M2 PASS (8/8 survived the first winter), M3 PASS (7/8 reached 40, 2808/2808 decisions with a reason) |
+
+The run is deterministic per seed. Seed 5 again peaks at 63 and ends at 0, as in
+the run above, so the only verdicts that change are M4 and M5.
