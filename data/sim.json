@@ -58,7 +58,7 @@
       "predation": {
         "wolfEatsRabbit": 0.003,
         "wolfEatsDeer": 0.0015,
-        "wolfEatsBoar": 0.0008
+        "wolfEatsBoar": 0.0013
       },
       "individual": {
         "stepsPerDay": 48,
