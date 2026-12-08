@@ -798,7 +798,7 @@ export class Settlement {
   private homesKey: string | null = null;
   /** Cached grief/joy mood offsets and the key they were computed for (lifeEventMoodNow). */
   private lifeMood: Float64Array | null = null;
-  private lifeMoodKey = '';
+  private readonly lifeMoodKey = { day: -1, records: -1, population: -1 };
   /** Steps every villager's needs each tick and reports needs-driven deaths. */
   private readonly needsSystem: NeedsSystem;
   /** The lifecycle system: aging, courtship, conception, birth, death, burial, grief. */
@@ -1080,11 +1080,20 @@ export class Settlement {
           build: (entity: number, _tick: number, knowledge: KnowledgeComponent): ScoreContext => {
             const needsC = self.world.getComponent(entity, NeedsComponent)!;
             const villager = self.world.getComponent(entity, Villager)!;
-            const knownFacts: Record<string, unknown> = {};
-            for (const [key, entry] of Object.entries(knowledge.knownFacts)) {
-              knownFacts[key] = entry.value;
-            }
+            // The fact copy is built on first read: a villager knows ever more
+            // facts as gossip spreads, and the scorer does not read them, so
+            // copying them on every think was a steady share of the tick.
+            let knownFacts: Record<string, unknown> | null = null;
             return {
+              get knownFacts(): Record<string, unknown> {
+                if (knownFacts === null) {
+                  knownFacts = {};
+                  for (const [key, entry] of Object.entries(knowledge.knownFacts)) {
+                    knownFacts[key] = entry.value;
+                  }
+                }
+                return knownFacts;
+              },
               needs: {
                 hunger: needsC.hunger, thirst: needsC.thirst, warmth: needsC.warmth, rest: needsC.rest,
                 health: needsC.health, social: needsC.social, safety: needsC.safety, purpose: needsC.purpose, mood: needsC.mood,
@@ -1096,7 +1105,6 @@ export class Settlement {
               weather,
               jobDuty: null,
               familyObligations: [],
-              knownFacts,
             };
           },
           worldState: (entity: number): PlanWorldState => {
@@ -2216,10 +2224,14 @@ export class Settlement {
    *  so a loaded game gets the same values. */
   private lifeEventMoodNow(ctx: SimContext): Float64Array {
     const records = this.genealogy.getVillagers();
-    const key = `${Math.floor(ctx.clock.ticks / TICKS_PER_DAY)}:${records.length}:${ctx.state.population}`;
-    if (this.lifeMood === null || key !== this.lifeMoodKey) {
+    // Compared field by field, not as a string: this runs every game minute.
+    const key = this.lifeMoodKey;
+    const day = Math.floor(ctx.clock.ticks / TICKS_PER_DAY);
+    if (this.lifeMood === null || key.day !== day || key.records !== records.length || key.population !== ctx.state.population) {
       this.lifeMood = lifeEventMood(records, ctx.clock.ticks);
-      this.lifeMoodKey = key;
+      key.day = day;
+      key.records = records.length;
+      key.population = ctx.state.population;
     }
     return this.lifeMood;
   }

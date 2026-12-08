@@ -37,6 +37,8 @@ const agricultureData = simData.agriculture as unknown as SimAgriculture;
 const livestockData = simData.livestock as unknown as SimLivestock;
 const traderData = simData.trader as unknown as SimTrader;
 const migrantData = simData.migrant as unknown as SimMigrant;
+/** data/sim.json economy.naturalSources as entries, built once: regenerateSources runs every tick. */
+const naturalSourceEntries = Object.entries(economyData.naturalSources);
 
 /** One production recipe, keyed by its output item id. */
 interface Recipe {
@@ -719,7 +721,7 @@ export class EconomySystem {
     }
     // Ore, clay and herbs are dug or picked only while the workshop that uses
     // them stands (its workers fetch them), up to the stock cap in data/sim.json.
-    for (const [id, source] of Object.entries(economyData.naturalSources)) {
+    for (const [id, source] of naturalSourceEntries) {
       if (!this.hasBuilding(source.building) || this.getStock(id) >= source.stockCap) continue;
       const take = Math.min(this.naturalSourceKg(id), 1, source.stockCap - this.getStock(id));
       if (take <= 0) continue;

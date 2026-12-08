@@ -335,17 +335,21 @@ export class SkillSocialSystem {
     if (!mood) {
       return 0.5;
     }
+    // One pass, no filtered copy: the skills system calls this for every
+    // villager every game minute.
     const window = skills.moodEventMemoryTicks;
-    const recent = mood.events.filter((e) => nowTick - e.tick <= window);
-    if (recent.length === 0) {
-      return 0.5;
-    }
+    let recent = 0;
     let weighted = 0;
-    for (const e of recent) {
+    for (const e of mood.events) {
       const age = nowTick - e.tick;
+      if (!(age <= window)) continue;
+      recent += 1;
       weighted += e.intensity * (1 - age / window);
     }
-    return clamp01(0.5 + weighted / recent.length);
+    if (recent === 0) {
+      return 0.5;
+    }
+    return clamp01(0.5 + weighted / recent);
   }
 }
 

@@ -94,6 +94,8 @@ export class MovementSystem {
   private readonly paths: PathCache;
   /** Unfinished building sites this tick, gathered on first need. */
   private sites: Pt[] | null = null;
+  /** Villagers per tile key this tick (tick() clears and refills it). */
+  private readonly occupied = new Map<number, number>();
 
   constructor(grid: CostGrid, workTile: (entity: Entity) => Pt | null = () => null) {
     this.grid = grid;
@@ -126,12 +128,13 @@ export class MovementSystem {
     // Occupied tiles: every villager's current position, refreshed as we move
     // so later villagers in the same tick see the updated positions.
     // Counted, because a villager squeezing past shares a tile for a tick.
-    const occupied = new Map<number, number>();
-    const entries: [Entity, Position, Movement, Villager, MindComponent][] = [];
-    for (const entry of world.query(Position, Movement, Villager, MindComponent)) {
-      entries.push(entry);
-      enter(occupied, entry[1].x, entry[1].y);
-    }
+    // One map reused across ticks (cleared, not reallocated): this runs every
+    // game minute. The query result is a frozen snapshot, so it is iterated
+    // directly even if a step below adds or removes a component.
+    const occupied = this.occupied;
+    occupied.clear();
+    const entries = world.query(Position, Movement, Villager, MindComponent);
+    for (const entry of entries) enter(occupied, entry[1].x, entry[1].y);
 
     // Unfinished building sites, gathered at most once per tick.
     this.sites = null;
