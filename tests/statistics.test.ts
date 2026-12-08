@@ -9,6 +9,7 @@ import { ObserverUI } from '../src/ui/observer.js';
 import { Camera } from '../src/renderer/camera.js';
 import * as worker from '../src/worker/index.js';
 import { ww } from '../src/worker/state.js';
+import { renderState } from '../src/worker/render-state.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../src/sim/config.js';
 
 // ---- helpers ---------------------------------------------------------------
@@ -184,6 +185,68 @@ describe('statistics from a live worker run', () => {
       const next = html.indexOf('observer-chart-panel', start + 30);
       expect(html.slice(start, next === -1 ? undefined : next), id).toContain('<svg');
     }
+  });
+});
+
+// ---- finding 269bc389: seed 42, day 495 -------------------------------------
+// The panel showed mood flat at 50% and a wildlife chart totalling 96 against
+// 332 animals in the HUD. Same world and moment as
+// `npm run screenshot -- --seed 42 --day 495 --panel statistics`
+// (docs/devlog/statistics-seed42-day495.png).
+
+describe('statistics on seed 42 at day 495 match the sim', () => {
+  let charts: StatisticsPayload[];
+  let h: StatsHistory;
+
+  beforeAll(() => {
+    worker.init(42);
+    worker.fastForward(495 * TICKS_PER_DAY);
+    h = worker.statsHistory();
+    charts = gatherAll({
+      getState: () => worker.getState(),
+      villagers: () => worker.villagers(),
+      yearlyRecords: () => worker.yearlyRecords(),
+      getDeathsByCause: () => worker.getDeathsByCause(),
+      climateSnapshot: () => worker.climateSnapshot(),
+      ecologyState: () => worker.ecologyState(),
+      statsHistory: () => worker.statsHistory(),
+      animals: () => worker.animals(),
+    } as unknown as SimBindings);
+  }, 120_000);
+
+  it('the wildlife chart totals what the HUD counts, species by species', () => {
+    // The HUD prints the streamed render state's animal list length (sim-feed.ts).
+    const hudAnimals = renderState().animals;
+    expect(hudAnimals.length).toBeGreaterThan(0);
+    const p = byId(charts, 'ecology');
+    expect(p.value).toBe(hudAnimals.length);
+    expect(p.bars!.reduce((n, b) => n + b.value, 0)).toBe(hudAnimals.length);
+    for (const bar of p.bars!) {
+      expect(bar.value, bar.label).toBe(hudAnimals.filter((a) => a.species === bar.label).length);
+    }
+  });
+
+  it('the mood line is the living villagers\' mean mood and moves over 16 months', () => {
+    const living = ww.settlement!.getVillagers().filter((v) => !v.dead);
+    expect(living.length).toBeGreaterThan(0);
+    const meanMood = living.reduce((s, v) => s + v.mood, 0) / living.length;
+    const ys = byId(charts, 'mood').series![0].points.map((pt) => pt.y);
+    expect(ys.length).toBe(h.samples.length);
+    expect(ys.length).toBeGreaterThanOrEqual(16); // one per month, plus now
+    expect(ys[ys.length - 1]).toBeCloseTo(meanMood * 100, 6);
+    // Not flat, and not pinned at 50%.
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(5);
+    expect(ys.filter((y) => Math.abs(y - 50) < 0.5).length).toBeLessThan(ys.length / 2);
+  });
+
+  it('population and health lines end at the sim\'s own totals', () => {
+    const last = (id: string) => byId(charts, id).series![0].points.at(-1)!.y;
+    // Population counts everyone alive in the genealogy, newborns included.
+    expect(last('population')).toBe(worker.getState().population);
+    expect(last('population')).toBe(worker.villagers().filter((v) => !v.dead).length);
+    // Health, like mood, averages the villagers that carry needs.
+    const withNeeds = ww.settlement!.getVillagers().filter((v) => !v.dead);
+    expect(last('health')).toBeCloseTo((withNeeds.reduce((s, v) => s + v.health, 0) / withNeeds.length) * 100, 6);
   });
 });
 
