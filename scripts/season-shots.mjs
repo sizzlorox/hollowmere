@@ -10,11 +10,14 @@
  *
  * Exits 1 when any frame fails to capture, or when
  * window.Hollowmere.placeholderCount is non-zero (or unreported) in any frame.
+ * The report also has a stand-ins column (window.Hollowmere.standInCount):
+ * frames drawn with art made without a paid generation (scripts/stand-ins.js).
+ * Stand-ins are counted, not failed.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { captureShot, openHarness } from './screenshot.mjs';
-import { placeholderFailures, seasonShots } from './season-shots-plan.js';
+import { placeholderFailures, seasonShots, shotReport } from './season-shots-plan.js';
 
 const calendar = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar;
 
@@ -59,7 +62,7 @@ async function main() {
       for (const key of ['select', 'panel', 'debug', 'zoom']) if (shot[key] !== undefined) args[key] = String(shot[key]);
       try {
         const r = await captureShot(harness, args);
-        results.push({ name: shot.name, placeholderCount: r.placeholderCount });
+        results.push({ name: shot.name, placeholderCount: r.placeholderCount, standInCount: r.standInCount });
       } catch (err) {
         errors.push(`${shot.name}: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -69,8 +72,8 @@ async function main() {
   }
 
   const failures = [...errors, ...placeholderFailures(results)];
-  console.log('\nseason-shots: frame | placeholders');
-  for (const r of results) console.log(`  ${r.name.padEnd(26)} ${r.placeholderCount ?? 'unreported'}`);
+  console.log('\nseason-shots:');
+  for (const line of shotReport(results)) console.log(`  ${line}`);
   if (failures.length > 0) {
     console.error(`season-shots: FAIL (${failures.length})\n  ${failures.join('\n  ')}`);
     process.exitCode = 1;

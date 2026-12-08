@@ -9,7 +9,7 @@
  * because the validator rejects everything.
  */
 import { describe, it, expect, afterEach } from 'vitest';
-import { writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO, REAL_ID, baseManifest, cleanupFixtures, fixture, png, validate, type Json } from './art/manifest-fixture';
 
@@ -160,5 +160,135 @@ describe('validate-manifest', () => {
     const r = validate(fixture(m, {}));
     expect(r.status).toBe(1);
     expect(r.out).toContain('style.anchor');
+  });
+});
+
+/**
+ * Stand-ins: art made without a paid PixelLab generation in place of one
+ * (docs/devlog/art-budget.md, "Remaining art"). They carry `standIn: true` and
+ * a `standInReason`; the validator prints how many there are and lists them.
+ */
+const STAND_IN_REASON = 'derived from the base villager walk; waits for a real generation';
+
+/** Keys the validator lists under "stand-ins:" (lines "    <key>: <reason>"). */
+function listedStandIns(out: string): Map<string, string> {
+  const at = out.indexOf('\nstand-ins:');
+  const listed = new Map<string, string>();
+  if (at < 0) return listed;
+  for (const line of out.slice(at + 1).split('\n').slice(1)) {
+    const m = /^ {4}(\S+): (.+)$/.exec(line.trimEnd());
+    if (m) listed.set(m[1], m[2]);
+  }
+  return listed;
+}
+
+describe('validate-manifest stand-ins', () => {
+  it('reports zero stand-ins when no entry is one', () => {
+    const r = validate(withEntry(() => {}));
+    expect(r.status).toBe(0);
+    expect(r.out).toMatch(/^stand-ins: 0\b/m);
+    expect(listedStandIns(r.out).size).toBe(0);
+  });
+
+  it('counts and lists a flagged stand-in with its reason', () => {
+    const r = validate(
+      withEntry((e) => {
+        e.standIn = true;
+        e.standInReason = STAND_IN_REASON;
+      }, 'animation/villager_walk'),
+    );
+    expect(r.status).toBe(0);
+    expect(r.out).toMatch(/^stand-ins: 1\b/m);
+    expect([...listedStandIns(r.out)]).toEqual([['animation/villager_walk', STAND_IN_REASON]]);
+  });
+
+  it('fails when a stand-in gives no reason', () => {
+    const r = validate(withEntry((e) => (e.standIn = true)));
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('standInReason');
+  });
+
+  it('fails when a reason is given but standIn is not true', () => {
+    const r = validate(withEntry((e) => (e.standInReason = STAND_IN_REASON)));
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('standIn');
+  });
+
+  it.each([['"yes"', 'yes'], ['1', 1], ['false', false]])('fails when standIn is %s, not true', (_label, value) => {
+    const r = validate(
+      withEntry((e) => {
+        e.standIn = value;
+        e.standInReason = STAND_IN_REASON;
+      }),
+    );
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('standIn');
+  });
+
+  it('fails when an entry made by a script (derivation) is not flagged', () => {
+    const r = validate(
+      withEntry((e) => (e.derivation = { script: 'scripts/derive-villager-variant.js', from: 'animation/x' }), 'animation/villager_walk'),
+    );
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('assets["animation/villager_walk"]');
+    expect(r.out).toContain('standIn');
+  });
+
+  it('fails when a building drawn with the free pixel tools is not flagged', () => {
+    const assets: Record<string, Json> = { 'building/smithy/ruin/Summer': tileEntry() };
+    (assets['building/smithy/ruin/Summer'].pixellab as Json).tool = 'pixelart_workbench';
+    const r = validate(fixture(baseManifest(assets), goodFiles()));
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('building/smithy/ruin/Summer');
+    expect(r.out).toContain('standIn');
+  });
+
+  it('does not count a pixel-tools edit outside buildings as a building stand-in', () => {
+    const r = validate(withEntry((e) => ((e.pixellab as Json).tool = 'pixelart_workbench')));
+    expect(r.status).toBe(0);
+    expect(r.out).toMatch(/^stand-ins: 0\b/m);
+  });
+});
+
+describe('validate-manifest stand-ins in the checked-in manifest', () => {
+  type Entry = { derivation?: unknown; pixellab?: { tool?: string } };
+  const fragmentsDir = join(REPO, 'assets', 'manifest.d');
+  /** Stand-ins by the ledger's definition (art-budget.md, "Remaining art"), per fragment. */
+  function ledgerDefinition(): Map<string, string> {
+    const out = new Map<string, string>();
+    for (const f of readdirSync(fragmentsDir).filter((n) => n.endsWith('.json'))) {
+      const assets = JSON.parse(readFileSync(join(fragmentsDir, f), 'utf8')).assets as Record<string, Entry>;
+      for (const [k, e] of Object.entries(assets)) {
+        const made = e.derivation !== undefined || (k.startsWith('building/') && e.pixellab?.tool === 'pixelart_workbench');
+        if (made) out.set(k, f);
+      }
+    }
+    return out;
+  }
+  /** The "**total**" row of the ledger's Remaining art table. */
+  function ledgerTotal(): number {
+    const md = readFileSync(join(REPO, 'docs', 'devlog', 'art-budget.md'), 'utf8');
+    const row = md.split('\n').find((l) => /^\| \*\*total\*\* \|/.test(l));
+    expect(row, 'art-budget.md has a **total** row').toBeTruthy();
+    return Number(row!.split('|')[3].replace(/\*/g, '').trim());
+  }
+
+  it('lists exactly the ledger stand-ins, each with a reason, and counts them', () => {
+    const r = validate(REPO);
+    expect(r.status).toBe(0);
+    const listed = listedStandIns(r.out);
+    const expected = ledgerDefinition();
+    expect(ledgerTotal()).toBe(106);
+    expect(expected.size).toBe(106);
+    expect([...listed.keys()].sort()).toEqual([...expected.keys()].sort());
+    expect(r.out).toMatch(/^stand-ins: 106\b/m);
+    for (const reason of listed.values()) expect(reason.length).toBeGreaterThan(20);
+  });
+
+  it('groups the list by fragment with per-fragment counts', () => {
+    const r = validate(REPO);
+    const counts: Record<string, number> = {};
+    for (const f of ledgerDefinition().values()) counts[f] = (counts[f] ?? 0) + 1;
+    for (const [f, n] of Object.entries(counts)) expect(r.out).toMatch(new RegExp(`^ {2}${f.replace('.', '\\.')} \\(${n}\\)$`, 'm'));
   });
 });

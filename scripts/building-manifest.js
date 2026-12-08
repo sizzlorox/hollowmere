@@ -94,8 +94,21 @@ function makeEntry({ file, stage, season, footprint, pixellab, chimney, note, sa
       : `front corner of the ${footprint}x${footprint} footprint: centre of the drawing's opaque width, on its lowest opaque row`,
     ...(chimney ? { chimney } : {}),
     ...(note ? { note } : {}),
+    ...standInFields(pixellab),
     frameData: { frameWidth: width, frameHeight: height, frameCount: 1, directions: 1, seasons: 1 },
     pixellab: { ...pixellab, chargedGenerations: first ? pixellab.chargedGenerations : 0 },
+  };
+}
+
+/** A picture from the free pixel tools is a stand-in (scripts/stand-ins.js):
+ *  it stands where a paid generation belongs, until credits allow one. */
+function standInFields(pixellab) {
+  if (pixellab.tool !== WORKBENCH) return {};
+  const from = pixellab.params.source ? `an edit of ${pixellab.params.source}` : 'from a blank canvas';
+  const what = String(pixellab.params.edit ?? 'picture').split(':')[0];
+  return {
+    standIn: true,
+    standInReason: `${what}: drawn with the free pixelart_workbench (${from}), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)`,
   };
 }
 
