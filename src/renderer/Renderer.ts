@@ -37,6 +37,7 @@ import {
   type PlaceEntity,
 } from './frame.js';
 import { FrameCache } from './frame-cache.js';
+import { capBatchTextures } from './batch-limit.js';
 import { ArtLoadSystem } from './systems/art-load.js';
 import { FrameRenderSystem } from './systems/frame-render.js';
 import { InputSystem } from './systems/input.js';
@@ -258,6 +259,9 @@ export class Renderer implements RendererFeed {
       backgroundColor: 0x1a1a1a,
       preference: 'webgl',
     });
+    // Before the first frame: Pixi builds its batch shader from this limit.
+    // Test fakes of the Pixi app have no renderer.
+    capBatchTextures(this.context.app.renderer?.limits);
 
     this.context.stage.addChild(this.context.worldContainer);
     this.initialized = true;
