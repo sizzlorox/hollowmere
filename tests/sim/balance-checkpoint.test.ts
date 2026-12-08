@@ -130,3 +130,20 @@ describe('M3 is judged within 15 years, whatever the horizon', () => {
     expect(m3).toBe('M3 growth: PASS 62.0% of 50 seeds reached 40+ within 15 years (need >= 60.0%)');
   });
 });
+
+describe('appendCheckpoint after a torn write', () => {
+  it('keeps the seed appended after a line cut short by a killed run', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'balance-ckpt-torn-'));
+    const file = join(dir, 'run.jsonl');
+    try {
+      appendCheckpoint(file, fakeSeed(1, 5));
+      // A run killed mid-write leaves a fragment with no trailing newline.
+      appendFileSync(file, JSON.stringify(fakeSeed(2, 5)).slice(0, 40), 'utf8');
+      appendCheckpoint(file, fakeSeed(3, 5));
+      const done = readCheckpoint(file, { years: 5 });
+      expect([...done.keys()].sort()).toEqual([1, 3]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

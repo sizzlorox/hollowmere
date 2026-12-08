@@ -42,7 +42,7 @@ import {
   type M5Verdict,
 } from './balance-report.js';
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -348,7 +348,10 @@ export function checkpointReport(
 /** Append one finished seed to a checkpoint file as a single JSON line. */
 export function appendCheckpoint(path: string, result: PerSeedResult): void {
   mkdirSync(dirname(path), { recursive: true });
-  appendFileSync(path, JSON.stringify(result) + '\n', 'utf8');
+  // A run killed mid-write leaves an unterminated fragment; start a fresh line so
+  // this result is not glued onto it and lost.
+  const torn = existsSync(path) && !readFileSync(path, 'utf8').endsWith('\n') && statSync(path).size > 0;
+  appendFileSync(path, (torn ? '\n' : '') + JSON.stringify(result) + '\n', 'utf8');
 }
 
 /**
