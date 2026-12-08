@@ -4,6 +4,8 @@ import type { AnimalView } from '../src/sim/animals.js';
 import type { ClimateSnapshot } from '../src/sim/climate.js';
 import { generateWorld, type World } from '../src/sim/worldgen.js';
 import simData from '../data/sim.json';
+import { SPECIES_BOAR, speciesCaps, stepPopulations } from '../src/sim/animal-population.js';
+import { Xoshiro128StarStar } from '../src/sim/rng.js';
 
 const SPECIES = ['rabbit', 'deer', 'boar', 'wolf'] as const;
 const tuning = simData.ecology.animal.individual;
@@ -267,5 +269,18 @@ describe('individual animals', () => {
     expect(eco.applyDisasterEffect('animalLoss', a0.x, a0.y, 20)).toBe(true);
     expect(eco.animals().length).toBeLessThan(before);
     expect(countBySpecies(eco.animals())).toEqual(eco.snapshot().animalsBySpecies);
+  });
+});
+
+describe('boar population dynamics', () => {
+  it('wolves hunt boar at half of the boar cap, not only once boar crowd near it', () => {
+    // A daily kill is the expected count rounded down, so a too-small boar
+    // predation rate means wolves only ever eat boar above some ceiling and the
+    // herd sits flat under it (M1: seeds 18 and 42 showed a single boar peak).
+    const pop = [600, 150, speciesCaps()[SPECIES_BOAR] / 2, 12];
+    let eaten = 0;
+    const rng = new Xoshiro128StarStar(7);
+    for (let d = 0; d < 30; d++) eaten += stepPopulations(pop, rng, false).eaten[SPECIES_BOAR];
+    expect(eaten).toBeGreaterThanOrEqual(30);
   });
 });
