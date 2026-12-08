@@ -21,7 +21,7 @@ import { Ecology, type EcologyYearlyRecord } from './ecology.js';
 import { generateWorld } from './worldgen.js';
 import { speciesCaps, SPECIES_COUNT } from './animal-population.js';
 import { ANIMAL_SPECIES } from './animals.js';
-import { DAYS_PER_MONTH, MONTHS_PER_YEAR } from './config.js';
+import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
 import { genealogyAnalysis, type VillagerRecord } from './genealogy.js';
 import type { BalanceReport } from './balance.js';
 import simData from '../../data/sim.json';
@@ -412,7 +412,8 @@ const LIFE_TABLE_BAND = 5;
  * from the age they entered the record: birth for anyone born in town, and for a
  * founder (bornTick 0, no parents) their age at founding, `year` years before the
  * snapshot (for a dead founder, a lower bound, since the death tick is not
- * recorded). A band nobody was observed in reuses the nearest observed band's
+ * recorded), and for a migrant (no parents, bornTick = arrival > 0) their age on
+ * arrival. A band nobody was observed in reuses the nearest observed band's
  * rate. Survivors to `lifecycle.maxAgeYears` die then (lifecycle.ts).
  */
 export function lifeTableE0(records: readonly VillagerRecord[], year: number): number | null {
@@ -422,8 +423,13 @@ export function lifeTableE0(records: readonly VillagerRecord[], year: number): n
   const deaths = new Array<number>(bands).fill(0);
   for (const r of records) {
     const end = r.dead && r.ageAtDeath !== null ? r.ageAtDeath : r.ageDays / DAYS_PER_YEAR;
-    const founder = r.bornTick === 0 && r.mother === null && r.father === null;
-    const entry = founder ? Math.max(0, end - year) : 0;
+    const parentless = r.mother === null && r.father === null;
+    const founder = parentless && r.bornTick === 0;
+    // A migrant (parentless, arrived at bornTick > 0) enters at its age on arrival.
+    const migrant = parentless && r.bornTick > 0;
+    const arrivedYearsAgo = (yearTick: number): number => (yearTick - r.bornTick) / TICKS_PER_YEAR;
+    const until = r.dead && r.deathTick != null ? r.deathTick : year * TICKS_PER_YEAR;
+    const entry = founder ? Math.max(0, end - year) : migrant ? Math.max(0, end - arrivedYearsAgo(until)) : 0;
     for (let b = 0; b < bands; b++) {
       const lo = b * LIFE_TABLE_BAND;
       exposure[b] += Math.max(0, Math.min(end, lo + LIFE_TABLE_BAND) - Math.max(entry, lo));

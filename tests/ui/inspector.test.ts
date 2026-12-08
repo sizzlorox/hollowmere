@@ -81,6 +81,17 @@ describe('inspector: villager', () => {
     expect(html).toContain('Relationships');
   });
 
+  it('a migrant who joined in the first month is a villager whose history says they arrived as a migrant', () => {
+    // The first migrant group is considered at month 1 (Settlement.admitSettlers).
+    const migrant = villagers().find((r) => r.mother === null && r.father === null && r.bornTick > 0);
+    expect(migrant).toBeDefined();
+    const ui = new ObserverUI(bindings());
+    ui.selectVillager(migrant!.id);
+    const v = ui.inspector().detail as VillagerDetail;
+    expect(v.lifeHistory[0]).toEqual({ tick: migrant!.bornTick, event: 'Arrived as a migrant' });
+    expect(v.agent).not.toBeNull(); // a living, thinking villager, not a number in a stock
+  });
+
   it('the worker answers getVillagerAgent on demand', async () => {
     const reply = await handleMessage({ kind: 'getVillagerAgent', id: 7, target: 0 });
     expect(reply.type).toBe('villagerAgentResult');

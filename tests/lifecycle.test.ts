@@ -306,7 +306,9 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     for (let t = 0; t < 2 * TICKS_PER_YEAR; t++) s.tick();
     const state = s.getState();
     const genealogy: VillagerRecord[] = state.genealogy as VillagerRecord[];
-    const children = genealogy.filter((g) => g.bornTick !== 0);
+    // Born in town: after tick 0 and younger than any migrant (migrants arrive
+    // as adults, Settlement.admitSettlers), so a parentless one is a foundling.
+    const children = genealogy.filter((g) => g.bornTick !== 0 && g.ageDays < 16 * 360);
     expect(children.length).toBeGreaterThan(0);
     for (const child of children) {
       expect(child.mother).not.toBeNull();

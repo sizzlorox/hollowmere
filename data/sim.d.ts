@@ -272,6 +272,12 @@ export interface SimTrader {
 export interface SimMigrant {
   diseaseChance: number;
   skillBonus: number;
+  /** Newcomers per migrant group (one man and one woman in turn). */
+  groupSize: number;
+  /** Most migrant groups the town admits in a year. */
+  groupsPerYear: number;
+  /** A group is admitted only if the food stock feeds the whole town, newcomers included, this many days. */
+  foodReserveDays: number;
 }
 export interface SimDisasters {
   fire: {

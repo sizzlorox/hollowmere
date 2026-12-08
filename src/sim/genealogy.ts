@@ -419,6 +419,32 @@ export class Genealogy {
   }
 
   /**
+   * Record a migrant who joins the town at `tick`, already `ageDays` old. Like
+   * a founder it has no parents in the record; `bornTick` is its arrival (the
+   * founders arrive at tick 0), so the inspector and life table date it from
+   * when it came. Returns its id.
+   */
+  recordMigrant(sex: 'male' | 'female', ageDays: number, tick: number): number {
+    const id = this.nextId++;
+    this.villagers.push({
+      id,
+      name: founderNames[id % founderNames.length],
+      sex,
+      ageDays: Math.max(0, Math.floor(ageDays)),
+      mother: null,
+      father: null,
+      spouse: null,
+      children: [],
+      dead: false,
+      causeOfDeath: null,
+      ageAtDeath: null,
+      bornTick: tick,
+      deathTick: null,
+    });
+    return id;
+  }
+
+  /**
    * Attribute one aggregate birth to a specific villager couple. Always adds a
    * villager (a foundling when no eligible couple exists) and returns its id,
    * so the settlement's population count stays in sync.
