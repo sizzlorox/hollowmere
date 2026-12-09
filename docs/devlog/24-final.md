@@ -8,6 +8,11 @@ M7 and M8 were measured in this step: [season-shots.md](season-shots.md) explain
 screenshot set and the provenance audit, and [23-performance.md](23-performance.md) holds
 the performance work.
 
+> **Re-verified after the sim changes:** [29-acceptance-final.md](29-acceptance-final.md),
+> "UI and headless re-verification". The headless year now takes 4.6 s (it was 6.5 s). The
+> season set was re-shot to [33-seasons](33-seasons/) with 0 placeholders, `check-layout` passes
+> 18 of 18 states, and bugs 2, 3 and 4 below no longer show on screen.
+
 ## Results
 
 | Criterion | Verdict | Evidence |
