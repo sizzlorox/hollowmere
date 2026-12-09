@@ -428,6 +428,9 @@ describe('planner: exhaustive search stays bounded and fast', () => {
  * -------------------------------------------------------------------------- */
 
 import { Settlement } from '../src/sim/settlement.js';
+import { NeedsComponent } from '../src/sim/villager.js';
+import { init as initWorker, tick as tickWorker } from '../src/worker/index.js';
+import { ww } from '../src/worker/state.js';
 
 /** Run `ticks` minutes and return every villager's goal/plan snapshots. */
 function snapVillagers(s: Settlement): Array<{ goal: string | null; plan: string[] }> {
@@ -444,15 +447,47 @@ function runSeed(seed: number, ticks: number): Array<{ goal: string | null; plan
 }
 
 describe('settlement: utility AI and planner wired into the tick', () => {
-  it('every living villager produces a goal id and a non-empty plan each think tick', () => {
-    // Think interval is 60 minutes, staggered by entity id, so running 120
-    // minutes gives every villager at least one think tick.
-    const villagers = runSeed(42, 120);
-    expect(villagers.length).toBeGreaterThan(0);
-    for (const v of villagers) {
-      expect(v.goal).not.toBeNull();
-      expect(v.plan.length).toBeGreaterThan(0);
+  // Think interval is 60 minutes, staggered by entity id, so running 120
+  // minutes gives every villager at least one think tick.
+  //
+  // A goal comes from an unmet need or a job. Since jobless villagers stopped
+  // taking a 'work' goal with nowhere to go (tests/sim/motion-and-work.test.ts),
+  // a villager with neither is idle: no goal and no plan (drawn idle, shown
+  // as "Goal: idle" in the inspector).
+
+  it('a villager with an unmet need plans for it; one with no need and no job is idle', () => {
+    const s = new Settlement(42);
+    s.tick();
+    const [hungry, ...rest] = s.getVillagers();
+    expect(rest.length).toBeGreaterThan(0);
+    s.agentView().world.getComponent(hungry.entity, NeedsComponent)!.hunger = 0.2;
+    for (let t = 1; t < 120; t++) s.tick();
+
+    const after = s.getVillagers();
+    const h = after.find((v) => v.entity === hungry.entity)!;
+    expect(h.currentGoalId).toBe('eat');
+    expect(h.currentPlan.length).toBeGreaterThan(0);
+    for (const v of after.filter((x) => x.entity !== hungry.entity && !x.dead)) {
+      // The bare settlement binds no map, so nobody has a job here.
+      expect(v.workSkill).toBeNull();
+      expect(v.currentGoalId).toBeNull();
+      expect(v.currentPlan).toEqual([]);
     }
+  });
+
+  it('every living villager with a job produces a goal id and a non-empty plan each think tick', () => {
+    // The worker binds the map and founds the camp's sites, so builders get jobs.
+    initWorker(42);
+    for (let t = 0; t < 120; t++) tickWorker();
+    const villagers = ww.settlement!.getVillagers().filter((v) => !v.dead);
+    const employed = villagers.filter((v) => v.workSkill !== null);
+    expect(employed.length).toBeGreaterThan(0);
+    for (const v of employed) {
+      expect(v.currentGoalId).not.toBeNull();
+      expect(v.currentPlan.length).toBeGreaterThan(0);
+    }
+    // Idle is consistent: no goal means no plan.
+    for (const v of villagers.filter((x) => x.currentGoalId === null)) expect(v.currentPlan).toEqual([]);
   });
 
   it('plans are deterministic per seed: identical seeds yield identical goals and plans', () => {
@@ -460,12 +495,16 @@ describe('settlement: utility AI and planner wired into the tick', () => {
   });
 
   it('goal and plan persist across ticks until the think tick re-evaluates them', () => {
-    const first = runSeed(42, 1);
-    const later = runSeed(42, 120);
-    expect(later.length).toBe(first.length);
-    for (const v of later) {
-      expect(v.goal).not.toBeNull();
-      expect(v.plan.length).toBeGreaterThan(0);
-    }
+    initWorker(42);
+    for (let t = 0; t < 120; t++) tickWorker();
+    const snap = (): string => JSON.stringify(
+      ww.settlement!.getVillagers().map((v) => [v.entity, v.currentGoalId, v.currentPlan]),
+    );
+    const thought = snap();
+    expect(JSON.parse(thought).some((v: [number, string | null]) => v[1] !== null)).toBe(true);
+    // One minute later most villagers have no think tick due; with needs
+    // still met, the ones that re-think choose the same goal again.
+    tickWorker();
+    expect(snap()).toBe(thought);
   });
 });
