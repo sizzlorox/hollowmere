@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import type { RenderClimate } from '../../src/worker/render-state.js';
+import { renderClimate, type RenderClimate } from '../../src/worker/render-state.js';
+import { Climate } from '../../src/sim/climate.js';
+import type { Tile, World } from '../../src/sim/worldgen.js';
+import { worldGroundGrid } from '../../src/renderer/terrain-tiles.js';
+import { SEASONS } from '../../src/renderer/frame-types.js';
+import { ArtLoadSystem } from '../../src/renderer/systems/art-load.js';
+import type { RendererContext } from '../../src/renderer/Renderer.js';
 import {
   MAX_WEATHER_PARTICLES,
   WeatherField,
@@ -42,6 +48,100 @@ describe('weather: what falls', () => {
     const heavy = targetParticleCount(climate(8, 4), W, H);
     expect(light).toBeGreaterThan(0);
     expect(heavy).toBeGreaterThan(light);
+  });
+});
+
+/** A one-tile-per-elevation strip of grass, 0.0 .. 0.9, for the ground grid. */
+function slope(): World {
+  const tiles: Tile[] = [];
+  for (let x = 0; x < 10; x++) {
+    tiles.push({
+      x,
+      y: 0,
+      elevation: x / 10,
+      terrain: 'grass',
+      river: false,
+      lake: false,
+      fertility: 0.5,
+      moisture: 0.5,
+      forestDensity: 0,
+      forestAge: 0,
+      deposit: 'none',
+      meadow: false,
+      wildFood: false,
+    });
+  }
+  return { seed: 0, width: 10, height: 1, tiles, getTile: (x, y) => (y === 0 ? tiles[x] : undefined) };
+}
+
+/** Each day of `years` years of seed `seed`'s climate: the HUD season name,
+ *  month, what falls and how many slope tiles show snow ground. */
+function seasonDays(seed: number, years: number) {
+  const c = new Climate(seed);
+  const world = slope();
+  const out: Array<{ year: number; month: number; season: string; falls: string; snowTiles: number }> = [];
+  for (let d = 0; d < 360 * years; d++) {
+    c.advanceDay();
+    const snap = c.snapshot();
+    const season = SEASONS[snap.season];
+    const grid = worldGroundGrid(world, { season, snowCover: snap.snowCover, entities: [], roads: new Set() });
+    let snowTiles = 0;
+    for (let x = 0; x < 10; x++) if (grid.ground(x, 0) === 'snow') snowTiles += 1;
+    out.push({ year: snap.year, month: snap.month, season, falls: weatherKind(renderClimate(snap)), snowTiles });
+  }
+  return out;
+}
+
+describe('season to weather and ground: follows the day, never contradicts the HUD season', () => {
+  const days = [1, 7, 42].flatMap((seed) => seasonDays(seed, 3));
+
+  it('no snow falls and no snow lies in Summer', () => {
+    const summer = days.filter((d) => d.season === 'Summer');
+    expect(summer.length).toBeGreaterThan(0);
+    expect(summer.filter((d) => d.falls === 'snow' || d.snowTiles > 0)).toEqual([]);
+  });
+
+  it('the first month of Spring may still be snowy: winter snow melts through Spring M1-M2', () => {
+    // A hard frontier climate: the year begins just after the coldest weeks.
+    // From the second year on, Spring M1 starts under the winter's snow.
+    const earlySpring = days.filter((d) => d.season === 'Spring' && d.month === 0 && d.year > 0);
+    expect(earlySpring.some((d) => d.snowTiles === 10)).toBe(true);
+    expect(earlySpring.some((d) => d.falls === 'snow')).toBe(true);
+  });
+
+  it('by Spring M3 the snow is gone and it rains, never snows', () => {
+    const lateSpring = days.filter((d) => d.season === 'Spring' && d.month === 2);
+    expect(lateSpring.filter((d) => d.falls === 'snow' || d.snowTiles > 0)).toEqual([]);
+    expect(lateSpring.some((d) => d.falls === 'rain')).toBe(true);
+  });
+
+  it('deep Winter (M11-M12) lies under snow and snows rather than rains', () => {
+    const deepWinter = days.filter((d) => d.season === 'Winter' && d.month >= 10);
+    expect(deepWinter.every((d) => d.snowTiles > 0)).toBe(true);
+    expect(deepWinter.filter((d) => d.falls === 'rain').length).toBeLessThan(deepWinter.filter((d) => d.falls === 'snow').length);
+  });
+});
+
+describe('art season follows the sim season the HUD shows', () => {
+  it('ArtLoadSystem draws terrain in the season of the entities it is fed', () => {
+    const system = new ArtLoadSystem();
+    const ctx = { entities: [{ season: 'Spring' }], seasonIndex: 3 } as unknown as RendererContext;
+    system.onFrame(ctx, []);
+    expect(SEASONS[ctx.seasonIndex]).toBe('Spring');
+    for (const season of ['Summer', 'Autumn', 'Winter', 'Spring']) {
+      (ctx.entities as unknown as Array<{ season: string }>)[0].season = season;
+      system.onFrame(ctx, []);
+      expect(SEASONS[ctx.seasonIndex]).toBe(season);
+    }
+  });
+
+  it('a debug season override holds until the sim season next changes', () => {
+    const system = new ArtLoadSystem();
+    const ctx = { entities: [{ season: 'Autumn' }], seasonIndex: 0 } as unknown as RendererContext;
+    system.onFrame(ctx, []);
+    ctx.seasonIndex = 3; // debug key
+    system.onFrame(ctx, []);
+    expect(SEASONS[ctx.seasonIndex]).toBe('Winter');
   });
 });
 

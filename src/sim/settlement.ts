@@ -2865,11 +2865,13 @@ export class Settlement {
     return false;
   }
 
-  /** The town stockpile that supplies construction materials, created on first need. */
+  /** The town stockpile that supplies construction materials, created on
+   *  first need at the camp (haulers fetch from it, so at the map corner
+   *  every build sent the whole town on a trek). */
   private ensureTownStockpile(): Entity {
     if (!this.townStockpile) {
       this.townStockpile = this.world.createEntity();
-      this.world.addComponent(this.townStockpile, Position, { x: 0, y: 0 });
+      this.world.addComponent(this.townStockpile, Position, { x: this.camp.x, y: this.camp.y });
       this.world.addComponent(this.townStockpile, Stockpile, {
         type: 'stockpileYard',
         capacityKg: 20000,
