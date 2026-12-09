@@ -31,6 +31,7 @@
     "winterDeathChancePerTick": 0.00000002,
     "birthMinFood": 400,
     "starvationGraceDays": 80,
+    "rationSafeShare": 0.5,
     "harvestLabour": {
       "workersPerField": 1,
       "childWorkShare": 0.25,
@@ -283,8 +284,9 @@
     "pregnancyMinAgeYears": 16,
     "pregnancyMaxAgeYears": 45,
     "conceptionChancePerDay": 0.02,
-    "nursingYears": 0.5,
-    "gestationTicks": 129600,
+    "nursingYears": 1.5,
+    "gestationTicks": 388800,
+    "fullFertilityFoodDays": 360,
     "infantDeathChancePerTick": 0.0002,
     "griefInitialIntensity": 1.0,
     "griefDecayPerYear": 0.5

@@ -331,3 +331,82 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     expect(depth).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe('M4: births are spaced the way a pre-industrial town spaced them', () => {
+  // Seed 4 (docs/devlog/29-acceptance-final): two-thirds of the living were
+  // under 15. A wife bore a child about every 0.9 years (a 3-month pregnancy,
+  // 6 months nursing), so a few adults fed a crowd of children, the fields
+  // went short of hands, and each failed harvest starved the town back down:
+  // life expectancy 9.9 y, no child surviving to have children by year 40.
+  // A 9-month pregnancy and 1.5 years of nursing give a 2-3 year interval.
+  it('a married, housed wife bears a child every 2 to 3.5 years, not every year', () => {
+    const world = new World();
+    const system = new LifecycleSystem(17);
+    const wives: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const home = world.createEntity();
+      world.addComponent(home, Building, { typeId: 'woodenHouse', state: 'active' });
+      const wife = spawn(world, `wife-${i}`, 'female', 18, home);
+      const husband = spawn(world, `husband-${i}`, 'male', 20, home);
+      marryTwo(world, wife, husband);
+      wives.push(wife);
+    }
+    const housing = { totalHouses: 1000, houseCapacity: 4, population: 0 };
+    const birthDays = new Map<number, number[]>(wives.map((w) => [w, []]));
+    const years = 20;
+    const ticksPerDay = TICKS_PER_YEAR / 360;
+    for (let day = 0; day < years * 360; day++) {
+      const { births } = system.tick(world, day * ticksPerDay, housing);
+      for (const child of births) {
+        const c = world.getComponent(child, Villager)!;
+        birthDays.get(c.mother!)?.push(day);
+        // The child moves to a house of its own, so the mother's home never
+        // fills and only her fertility spaces the births.
+        const own = world.createEntity();
+        world.addComponent(own, Building, { typeId: 'woodenHouse', state: 'active' });
+        c.home = own;
+      }
+    }
+    const intervals = [...birthDays.values()].flatMap((days) =>
+      days.slice(1).map((d, i) => (d - days[i]) / 360),
+    );
+    const total = [...birthDays.values()].reduce((a, d) => a + d.length, 0);
+    expect(total).toBeGreaterThan(0);
+    const meanInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+    expect(meanInterval).toBeGreaterThanOrEqual(2);
+    expect(meanInterval).toBeLessThanOrEqual(3.5);
+    // From 18 to 38: a large family, not one child a year for twenty years.
+    expect(total / wives.length).toBeLessThanOrEqual(10);
+    expect(total / wives.length).toBeGreaterThanOrEqual(5);
+  });
+
+  // Seeds 3, 6 and 11 (balance 12 x 40): towns grew to 130-220 while the
+  // store held only weeks of food, and a failed-harvest spell starved 80-90 %
+  // of them (life expectancy 10-13 y). Births in a pre-industrial town fell
+  // in dear years, long before famine: a thin store means fewer conceptions.
+  it('a town with little food in store conceives far less than a well-stocked one', () => {
+    const conceptionsIn = (foodReserveDays: number): number => {
+      const world = new World();
+      const system = new LifecycleSystem(23);
+      const wives: number[] = [];
+      for (let i = 0; i < 40; i++) {
+        const home = world.createEntity();
+        world.addComponent(home, Building, { typeId: 'woodenHouse', state: 'active' });
+        const wife = spawn(world, `wife-${i}`, 'female', 20, home);
+        marryTwo(world, wife, spawn(world, `husband-${i}`, 'male', 22, home));
+        wives.push(wife);
+      }
+      const housing = { totalHouses: 1000, houseCapacity: 4, population: 80, foodReserveDays };
+      const ticksPerDay = TICKS_PER_YEAR / 360;
+      for (let day = 0; day < 120; day++) system.tick(world, day * ticksPerDay, housing);
+      return wives.filter((w) => world.hasComponent(w, PregnancyComponent)).length;
+    };
+    const stocked = conceptionsIn(2 * 360);
+    const thin = conceptionsIn(45);
+    // A daily 2 % chance over 120 days: most of 40 wives conceive when fed.
+    expect(stocked).toBeGreaterThanOrEqual(25);
+    expect(thin).toBeLessThanOrEqual(stocked / 3);
+    // A thin store slows births; it does not stop them (famine does that).
+    expect(thin).toBeGreaterThan(0);
+  });
+});

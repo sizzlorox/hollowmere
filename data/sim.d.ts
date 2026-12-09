@@ -187,6 +187,8 @@ export interface SimLifecycle {
   /** A mother with a living child younger than this is nursing and does not conceive. */
   nursingYears: number;
   gestationTicks: number;
+  /** Days of food in store at which conception reaches its full daily chance; less store, fewer births. */
+  fullFertilityFoodDays: number;
   infantDeathChancePerTick: number;
   griefInitialIntensity: number;
   griefDecayPerYear: number;
@@ -409,6 +411,9 @@ declare const simData: {
     /** Mean days an unfed villager survives (foraging, seed corn); deaths per
      *  hungry day are unfed people / this (needs.ts starvationDeathsToday). */
     starvationGraceDays: number;
+    /** Share of full meals at or above which a town rationing its store to the
+     *  harvest starves nobody (needs.ts rationShare, starvingPersonDays). */
+    rationSafeShare: number;
     /** A field needs hands to bring in (needs.ts harvestHands, fieldsBroughtIn). */
     harvestLabour: {
       /** Adult hands it takes to bring in one field. */
