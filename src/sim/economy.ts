@@ -220,6 +220,10 @@ export class EconomySystem {
   private stockTargetsVersion = -1;
   /** Bumped whenever buildingCounts changes, so derived caches know to rebuild. */
   private buildingsVersion = 0;
+  /** Recipes with at least one building, in recipe order, with that count;
+   *  derived from buildingCounts for buildingsVersion (see produce). */
+  private workingRecipes: Array<{ outputId: string; recipe: Recipe; count: number }> = [];
+  private workingRecipesVersion = -1;
 
   constructor(seed: number, startingStocks: ReadonlyMap<string, number> = new Map()) {
     // Derive the economy stream from the master seed so the whole run is
@@ -509,9 +513,17 @@ export class EconomySystem {
   }
 
   private produce(season: number, population: number, events: string[]): void {
-    for (const [outputId, recipe] of this.recipes) {
-      const count = this.buildingCounts.get(recipe.building) ?? 0;
-      if (count <= 0) continue;
+    // Most recipes have no building; this runs every game minute, so the ones
+    // that do are listed once per change of building counts.
+    if (this.workingRecipesVersion !== this.buildingsVersion) {
+      this.workingRecipesVersion = this.buildingsVersion;
+      this.workingRecipes = [];
+      for (const [outputId, recipe] of this.recipes) {
+        const count = this.buildingCounts.get(recipe.building) ?? 0;
+        if (count > 0) this.workingRecipes.push({ outputId, recipe, count });
+      }
+    }
+    for (const { outputId, recipe, count } of this.workingRecipes) {
       if (recipe.season !== null && recipe.season !== season) continue;
       // A full store: the workshop idles instead of piling up goods nobody uses.
       if (this.getStock(outputId) >= this.stockTarget(outputId, population)) continue;

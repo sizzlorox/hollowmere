@@ -452,10 +452,10 @@ describe('settlement: utility AI and planner wired into the tick', () => {
   //
   // A goal comes from an unmet need or a job. Since jobless villagers stopped
   // taking a 'work' goal with nowhere to go (tests/sim/motion-and-work.test.ts),
-  // a villager with neither is idle: no goal and no plan (drawn idle, shown
-  // as "Goal: idle" in the inspector).
+  // a villager with neither takes 'leisure' with the plan ['idle'] (drawn idle).
+  // Every think ends in a goal and a plan (tests/sim/mind-goals.test.ts).
 
-  it('a villager with an unmet need plans for it; one with no need and no job is idle', () => {
+  it('a villager with an unmet need plans for it; one with no need and no job takes leisure', () => {
     const s = new Settlement(42);
     s.tick();
     const [hungry, ...rest] = s.getVillagers();
@@ -470,24 +470,24 @@ describe('settlement: utility AI and planner wired into the tick', () => {
     for (const v of after.filter((x) => x.entity !== hungry.entity && !x.dead)) {
       // The bare settlement binds no map, so nobody has a job here.
       expect(v.workSkill).toBeNull();
-      expect(v.currentGoalId).toBeNull();
-      expect(v.currentPlan).toEqual([]);
+      expect(v.currentGoalId).toBe('leisure');
+      expect(v.currentPlan).toEqual(['idle']);
     }
   });
 
-  it('every living villager with a job produces a goal id and a non-empty plan each think tick', () => {
+  it('every living villager produces a goal id and a non-empty plan each think tick', () => {
     // The worker binds the map and founds the camp's sites, so builders get jobs.
     initWorker(42);
     for (let t = 0; t < 120; t++) tickWorker();
     const villagers = ww.settlement!.getVillagers().filter((v) => !v.dead);
     const employed = villagers.filter((v) => v.workSkill !== null);
     expect(employed.length).toBeGreaterThan(0);
-    for (const v of employed) {
+    for (const v of villagers) {
       expect(v.currentGoalId).not.toBeNull();
       expect(v.currentPlan.length).toBeGreaterThan(0);
     }
-    // Idle is consistent: no goal means no plan.
-    for (const v of villagers.filter((x) => x.currentGoalId === null)) expect(v.currentPlan).toEqual([]);
+    // Work is a duty only with a job: the jobless take a need or leisure.
+    for (const v of villagers.filter((x) => x.workSkill === null)) expect(v.currentGoalId).not.toBe('work');
   });
 
   it('plans are deterministic per seed: identical seeds yield identical goals and plans', () => {

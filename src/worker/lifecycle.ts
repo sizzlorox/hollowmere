@@ -213,9 +213,11 @@ export function tick(): number {
   }
   // 1. onTick systems: the settlement ticks the world first, then any
   //    registered onTick systems observe the new state.
-  const preTick = settlement.getTickCount();
+  //    One context for all of them: it was built once per registered system,
+  //    hooks or not, every game minute.
+  const tickCtx = makeContext(settlement.getTickCount(), false, false);
   for (const system of systems) {
-    system.onTick?.(makeContext(preTick, false, false));
+    system.onTick?.(tickCtx);
   }
   const tickCount = settlement.getTickCount();
   // 2. Day / month boundaries.
