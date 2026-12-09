@@ -8,6 +8,7 @@ import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR } from '../sim/config.js
 import type { ObserverContext, ObserverSystem } from './observer-context.js';
 import { escapeHtml, injectStyle } from './html.js';
 import { deathTick } from './inspector.js';
+import { dateLabel } from './calendar.js';
 import {
   CHRONICLE_CATEGORIES,
   SELECTION_BUILDING,
@@ -92,7 +93,8 @@ function recordEntries(sim: SimBindings): ChronicleViewEntry[] {
   let peakPop = 0;
   let peakBirths = 0;
   for (const r of sim.yearlyRecords()) {
-    const tick = (r.year + 1) * TICKS_PER_YEAR - 1;
+    // r.year is 1-based (the year just completed): its last minute.
+    const tick = r.year * TICKS_PER_YEAR - 1;
     if (r.population > peakPop) {
       if (peakPop > 0) out.push(entry(tick, 'records', `Year ${r.year}: record population of ${r.population}`));
       peakPop = r.population;
@@ -130,7 +132,7 @@ function renderList(entries: readonly ChronicleViewEntry[]): string {
     .slice(0, PANEL_LIMIT)
     .map((e, i) => {
       const reasons = e.reasons.map((r) => `<div class="chronicle-reason">${escapeHtml(r)}</div>`).join('');
-      const date = `Y${e.year + 1} M${e.month + 1}`;
+      const date = dateLabel(e.year, e.month);
       return `<div class="chronicle-entry" data-category="${e.category}" data-entry="${i}" role="button" tabindex="0"><span class="chronicle-date">${date}</span> <span class="chronicle-decision">${escapeHtml(e.decision)}</span>${reasons}</div>`;
     })
     .join('');

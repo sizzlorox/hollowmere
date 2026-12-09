@@ -29,7 +29,15 @@ npm run season-shots -- --out out/shots                # elsewhere
 | `panel-overlay-fertility.png` | day 495, 12:00, `--debug fertility` | the fertility overlay |
 
 The working-villager frame is in year 0 because in year 1 no villager is visible out at
-work (bug 2 in 24-final.md).
+work (bug 2 in 24-final.md). That bug is gone: the re-run frames show villagers in town in
+year 1. The frame stays in year 0, so it can still be compared with doc 24's.
+
+**Re-run on the final sim (2026-12-09, commit a59c18a):** `npm run season-shots -- --out
+docs/devlog/33-seasons`, exit 0 in 1 min 21 s: 0 placeholders in 10 of 10 frames. The table now
+also counts stand-in frames (8 to 14 a shot, 110 in all, from the 106 stand-in manifest entries).
+Frames are in [33-seasons](33-seasons/), the verdicts are in
+[29-acceptance-final.md](29-acceptance-final.md) ("UI and headless re-verification"), and doc
+24's frames are kept as they were.
 
 `npm run screenshot` gained `--zoom Z`. It wheels the camera to integer zoom Z over the canvas
 centre before the capture. Every capture now also prints the frame's placeholder count.

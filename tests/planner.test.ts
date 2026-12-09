@@ -381,6 +381,17 @@ function flagWorld(n: number): { state: WorldState; actions: Action[] } {
   return { state, actions };
 }
 
+/**
+ * CPU time (user + system, this process only), in ms. As in tests/perf.test.ts:
+ * the merge gate runs test files side by side on shared cores, so wall time
+ * there measures the neighbours (about 60 ms alone, 5 s in a loaded gate);
+ * CPU time measures this search.
+ */
+function cpuMs(): number {
+  const { user, system } = process.cpuUsage();
+  return (user + system) / 1000;
+}
+
 describe('planner: exhaustive search stays bounded and fast', () => {
   // 2^13 = 8192 states, under MAX_EXPANSIONS, each reachable by up to 13 paths.
   const FLAGS = 13;
@@ -396,9 +407,9 @@ describe('planner: exhaustive search stays bounded and fast', () => {
         return false;
       },
     };
-    const start = performance.now();
+    const start = cpuMs();
     const result = plan(state, goal, actions);
-    const elapsed = performance.now() - start;
+    const elapsed = cpuMs() - start;
     expect(result).toBeNull();
     // One check up front, then one per distinct state: every state is visited
     // exactly once, none twice.
@@ -413,9 +424,9 @@ describe('planner: exhaustive search stays bounded and fast', () => {
       facts: {},
       isSatisfied: (s: WorldState) => Object.values(s).every((v) => v === true),
     };
-    const start = performance.now();
+    const start = cpuMs();
     const result = plan(state, goal, actions);
-    const elapsed = performance.now() - start;
+    const elapsed = cpuMs() - start;
     expect(result).not.toBeNull();
     expect(result!.cost).toBe(FLAGS);
     // Ties break by insertion order, so the flags are set in action order.

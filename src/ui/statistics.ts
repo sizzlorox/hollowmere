@@ -18,6 +18,7 @@ import type { DeathCause } from '../sim/needs.js';
 import { ANIMAL_SPECIES } from '../sim/animals.js';
 import { TICKS_PER_DAY, DAYS_PER_MONTH } from '../sim/config.js';
 import { escapeHtml, injectStyle } from './html.js';
+import { monthIndexLabel, yearLabel } from './calendar.js';
 import { barChart, lineChart, pyramidChart, stackedChart, type Bar, type PyramidRow, type Series, type Stack } from './charts.js';
 
 // ---------------------------------------------------------------------------
@@ -79,14 +80,7 @@ export function gatherAll(sim: SimBindings): StatisticsPayload[] {
 // Built-in chart providers
 // ---------------------------------------------------------------------------
 
-const MONTHS_PER_YEAR = 12;
 const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
-
-/** Month index (since world start) as "Y1 M3". */
-function monthLabel(m: number): string {
-  const whole = Math.floor(m);
-  return `Y${Math.floor(whole / MONTHS_PER_YEAR)} M${(whole % MONTHS_PER_YEAR) + 1}`;
-}
 
 function history(sim: SimBindings): StatsHistory | null {
   const h = sim.statsHistory?.() ?? null;
@@ -226,7 +220,7 @@ const deathsByCauseProvider = provider('deaths-by-cause', 'Deaths by cause', (si
   const years = h?.deathsByYear ?? [{ year: 0, deaths: sim.getDeathsByCause() }];
   const causes = Object.keys(DEATH_CAUSE_LABELS) as DeathCause[];
   const stacks = years.map((y) => ({
-    label: `Y${y.year}`,
+    label: yearLabel(y.year),
     segments: causes.map((c) => ({ name: DEATH_CAUSE_LABELS[c], value: y.deaths[c] ?? 0 })),
   }));
   const total = stacks.reduce((n, s) => n + s.segments.reduce((a, g) => a + g.value, 0), 0);
@@ -272,7 +266,7 @@ function renderChart(p: StatisticsPayload): string {
   switch (p.kind) {
     case 'line':
       return lineChart(p.series ?? [], {
-        xLabel: monthLabel,
+        xLabel: monthIndexLabel,
         yFormat: p.unit ? Y_FORMAT[p.unit] : undefined,
         zeroBased: p.unit !== 'celsius',
       });

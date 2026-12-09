@@ -39,8 +39,9 @@ function town(): SimBindings {
     ],
     disasterEvents: () => [],
     yearlyRecords: () => [
-      { year: 0, population: 10, births: 1, deaths: 0, food: 0, deathsByCause: {} },
-      { year: 1, population: 14, births: 3, deaths: 1, food: 0, deathsByCause: {} },
+      // 1-based, as the sim writes them (year: completedYears + 1).
+      { year: 1, population: 10, births: 1, deaths: 0, food: 0, deathsByCause: {} },
+      { year: 2, population: 14, births: 3, deaths: 1, food: 0, deathsByCause: {} },
     ],
     tile: () => undefined,
     animal: () => undefined,
@@ -126,7 +127,7 @@ describe('chronicle: filters', () => {
     marriages: 'Alda and Bram are married',
     council: 'Council orders a woodenHouse',
     disasters: 'Fire at the storehouse',
-    records: 'Year 1: record population of 14',
+    records: 'Year 2: record population of 14',
   };
   for (const category of CHRONICLE_CATEGORIES) {
     it(`"${category}" shows only ${category}`, () => {

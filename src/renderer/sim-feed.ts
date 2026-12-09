@@ -2,6 +2,7 @@ import type { RendererContext, RendererSystem } from './Renderer.js';
 import { SEASONS, type DrawCommand, type PlaceEntity } from './frame.js';
 import type { RenderTree, RenderTrees, SimRenderState } from '../worker/render-state.js';
 import { CHILD_MAX_YEARS } from './game-id.js';
+import { hudDateLabel } from '../ui/calendar.js';
 
 export type { SimRenderState, RenderTree, RenderTrees, RenderField, RenderFire } from '../worker/render-state.js';
 
@@ -99,7 +100,7 @@ export class SimFeed implements RendererSystem {
   onOverlay(_ctx: RendererContext, _commands: DrawCommand[]): string[] {
     if (!this.state) return [];
     return [
-      `sim tick ${this.state.tickCount}  Year ${this.state.year}  day ${this.state.dayOfMonth}/${this.state.month}  season ${SEASONS[this.state.season % SEASONS.length]}`,
+      `sim tick ${this.state.tickCount}  ${hudDateLabel(this.state.year, this.state.month, this.state.dayOfMonth)}  season ${SEASONS[this.state.season % SEASONS.length]}`,
       `population ${this.state.population}  food ${Math.round(this.state.food)}`,
       `animals ${this.state.animals.length}  trees ${this.treeList.length}  buildings ${this.state.buildings.length}`,
     ];

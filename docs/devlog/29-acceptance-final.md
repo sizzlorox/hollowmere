@@ -52,11 +52,11 @@ seed when it finishes one, so the 2-hour cut fell on seed order, not on seed spe
 | M5: no resource sits permanently at zero or unbounded | **FAIL: 7 of 8 seeds** (needs all) | Same file: "M5 economy: FAIL 7/8"; "food: min 71.72 max 29283 … stuck at zero in 0/8, unbounded in 1/8". The failing seed is 3 (`m5Pass` 0 in the CSV; all its chains run). Food piles up without bound there. Every other resource is "stuck at zero in 0/8, unbounded in 0/8". Doc 32 found the same seed failing at 12 x 40. Bug 1 |
 | M6: each disaster occurs naturally across 50 seeds x 50 years | **PASS: 10 of 10 types in 8 seeds x 50 years** (below brief scale: 8 of 50 seeds) | Same file: fire 129, disease 8921, famine 32, cold 72, storm 2917, flood 57, wolf 72, blight 155, livestock 183, accident 73. More seeds can only add events, so the full run cannot lose a type |
 | M6: some towns collapse and some recover | **FAIL: 0 collapsed, 1 recovered** (needs >= 1 of each) | Same file: "M6 collapse and recovery: FAIL 0 collapsed, 1 recovered — collapsed [], recovered [5]". A collapse means the town dies out (`collapseAndRecovery`: population reaches 0). Seed 4 fell from 249 to 113 but did not die out. The first attempt (old sim) had 2 collapsed; rationing (doc 32) removed them. 42 seeds not run could still show one. Bug 2 |
-| M7: screenshot set across all four seasons | **PASS** (not re-run this step) | [24](24-final.md): `npm run season-shots`, spring/summer/autumn/winter in [24-seasons](24-seasons/) |
-| M7: no placeholders left | **PASS for drawn placeholders; FAIL for final art: 106 manifest entries are stand-ins** | [24](24-final.md): 0 coloured placeholders in the season set. `npm run audit-provenance` → `out/final-provenance.txt`: "694 entries … 0 unproven … PASS". But [art-budget.md](art-budget.md) lists 106 stand-ins (villager variants and work animations derived by script, part-B building states edited with pixel tools), blocked on PixelLab credits (bug 4) |
-| M8: inspector, chronicle, charts, overlays, follow camera | **PASS** (not re-run this step) | [24](24-final.md): panel screenshots in [24-seasons](24-seasons/) |
+| M7: screenshot set across all four seasons | **PASS** (re-run on the final sim) | "UI and headless re-verification" below: `npm run season-shots -- --out docs/devlog/33-seasons`, exit 0, 10 frames: [spring](33-seasons/season-spring.png), [summer](33-seasons/season-summer.png), [autumn](33-seasons/season-autumn.png), [winter](33-seasons/season-winter.png) (`out/33-season-shots.txt`) |
+| M7: no placeholders left | **PASS for drawn placeholders; FAIL for final art: 106 manifest entries are stand-ins** | Re-run: 0 coloured placeholders in 10 of 10 frames of [33-seasons](33-seasons/), and stand-in frames on screen in every one (8 to 14 a frame, 110 in all; `out/33-season-shots.txt`). `npm run audit-provenance` → `out/final-provenance.txt`: "694 entries … 0 unproven … PASS". But [art-budget.md](art-budget.md) lists 106 stand-ins (villager variants and work animations derived by script, part-B building states edited with pixel tools), blocked on PixelLab credits (bug 4) |
+| M8: inspector, chronicle, charts, overlays, follow camera | **PASS** (re-run on the final sim; one date bug fixed, bug 6) | [inspector](33-seasons/panel-inspector.png), [chronicle](33-seasons/panel-chronicle.png), [statistics](33-seasons/panel-statistics.png), [fertility overlay](33-seasons/panel-overlay-fertility.png), follow close-up [villagers-working](33-seasons/villagers-working.png). `npm run check-layout`: 18 of 18 viewport x panel states clear, exit 0 (`out/33-check-layout.txt`) |
 | M8: 500 villagers at 60 fps on mid-range hardware | **PASS on a high-end GPU; not evidenced on mid-range** (not re-run) | [24](24-final.md): 321.0 fps average with 500 villagers on an RTX 4090; software GL on one core 36.1 fps ([23](23-performance.md)); see also [31](31-software-gl-fps.md). No mid-range machine was available |
-| M8: 1 game-year headless in under 10 s | **PASS** (not re-run this step) | [24](24-final.md): `npm run sim -- --seed 42 --years 1`, 6.5 s wall. Not re-timed here: all 4 cores were busy with the 50 x 50 run, which would make a timing meaningless. The plan's next step re-times it after the sim changes |
+| M8: 1 game-year headless in under 10 s | **PASS** (re-timed on the final sim) | `npm run sim -- --seed 42 --years 1` at commit a59c18a, 3 runs on a near-idle machine (CPU load 0-32 % before each): **4.59, 4.77, 4.59 s** wall, tsx start-up included. A second set of 3 with other agents' load: 5.07, 4.84, 4.95 s (`out/33-headless-year.txt`). `tests/perf.test.ts`: 5.20 s CPU, 4.09 s wall for init plus 518,400 ticks. Was 6.5 s in [24](24-final.md) |
 
 ## What the balance report prints (8 of 50 seeds x 50 years)
 
@@ -121,8 +121,75 @@ Average population by year: 12.8 (year 1), 53.0 (10), 78.4 (15), 104.1 (20), 162
    two sims in one report. Queued as a finding (stamp lines with a hash of `src/sim` and
    `data/`).
 
+6. **One date printed three ways.** Re-shooting the panels showed day 495 of seed 42 as "Y2 M5"
+   in the chronicle, "Y1 M5" on the statistics axis and "Year 1 day 15/4" in the HUD (0-based
+   year, 0-based month, 0-based day). Yearly records were also dated a year late: record year N
+   (1-based) sat at the end of year N+1. **Fixed**: `src/ui/calendar.ts` is now the only date
+   formatter, using the human calendar (first year Y1, first month M1, first day 1) on all three
+   surfaces. Records now land on the last minute of their own year. `tests/calendar.test.ts` was
+   red on the HUD, the record tick and the deaths-chart labels before the fix. The re-shot frames
+   read "Year 2 M5 day 16", "Y2 M5" and "Y2 M5".
+7. **Seen in the frames, queued, not fixed here:** the autumn chronicle lists "storm" twice in Y2
+   M7 and "wolf attack" twice in Y2 M5. That could be two events or one logged twice. Mood sits at
+   99-100 % and health at 100 % for most of the first 3 years ([year4-statistics](33-seasons/year4-statistics.png)).
+
 Fixed since the first version of this doc: M3 (3 of 11 → 8 of 8, [30](30-m3-growth.md)) and the
 M4 life-expectancy outlier (seed 4, 9.9 y → 42.5 y, [32](32-m4-birth-spacing.md)).
+
+## UI and headless re-verification (after the sim changes)
+
+Re-run on 2026-12-09 at commit a59c18a, after the movement, famine, M3 growth and M4 fixes had
+merged. The step's rule: a year over 10 s, or any panel overlap, fails it.
+
+**Headless year.** `npm run sim -- --seed 42 --years 1`, wall time from bash `time`, three runs
+back to back with the Windows CPU load sampled before each:
+
+```
+== run 1, load before: 32%    real 0m4.599s
+== run 2, load before: 15%    real 0m4.774s
+== run 3, load before: 0%     real 0m4.591s
+year,population,births,deaths,food
+1,13,3,0,2083
+```
+
+That is 4.6 s against the 10 s budget, down from 6.5 s in doc 24. Under other agents' load
+(31-100 %) the same command took 4.8-5.1 s. `npx vitest run tests/perf.test.ts` printed
+`perf: 1 game-year (518400 ticks) cpu 5.20 s, wall 4.09 s`.
+
+**Season shots.** `npm run season-shots -- --out docs/devlog/33-seasons`, exit 0, 1 min 21 s.
+These go to a new folder, so doc 24's frames stay as that round's evidence:
+
+```
+  frame                      | placeholders | stand-ins
+  season-spring                0              11
+  season-summer                0              11
+  season-autumn                0              11
+  season-winter                0              14
+  night                        0              11
+  villagers-working            0              8
+  panel-inspector              0              11
+  panel-chronicle              0              11
+  panel-statistics             0              11
+  panel-overlay-fertility      0              11
+  stand-in frames on screen: 110 in 10 of 10 shots
+season-shots: PASS, 10 frames in docs/devlog/33-seasons, zero placeholders
+```
+
+I looked at every frame. The four seasons differ clearly. The winter town has snowy roofs and
+chimney smoke, and the council's repair orders fill the chronicle. Several of doc 24's bugs are
+gone on screen: villagers are out in town in year 1 (bug 2 there), Doireann's inspector reads
+"Work: dairy" (it read "Work: none"), and smoke rises in winter (bug 4 there). The statistics
+panel starts below the speed bar, and the inspector starts below the HUD.
+
+**Layout.** `npm run check-layout`, exit 0: 18 of 18 states clear (9 panel states x 1280x720 and
+1920x1080; HUD, controls, overlays, inspector, chronicle and statistics measured as DOM boxes).
+
+**`npm run screenshot`** on its own, later in the game:
+`npm run screenshot -- --day 1100 --hour 12 --panel statistics --out docs/devlog/33-seasons/year4-statistics.png`
+saved in 21 s with 0 placeholders and 15 stand-in frames. The HUD reads "Year 4 M1 day 21" and
+the chart axis ends at "Y4 M1": day 1100 is the 21st day of the 4th year.
+
+The one regression found is bug 6, the date printed three ways, which is fixed.
 
 ## The runs
 
@@ -132,4 +199,9 @@ npm run balance -- --m1 --seeds 50 --years 20 --svg out/final-m1-cycles.svg  # o
 npm run balance -- --seeds 50 --years 50 --jobs 4 --checkpoint out/final-50x50.jsonl   # resumable; log out/final-50x50.log
 npm run balance -- --seeds 50 --years 50 --checkpoint out/final-50x50.jsonl --report-only  # out/final-50x50-partial.txt
 npm run audit-provenance                                                     # out/final-provenance.txt
+npm run sim -- --seed 42 --years 1        # x3, timed with bash time            # out/33-headless-year.txt
+npx vitest run tests/perf.test.ts
+npm run season-shots -- --out docs/devlog/33-seasons                         # out/33-season-shots.txt
+npm run check-layout                                                         # out/33-check-layout.txt
+npm run screenshot -- --day 1100 --hour 12 --panel statistics --out docs/devlog/33-seasons/year4-statistics.png
 ```

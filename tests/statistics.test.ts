@@ -304,7 +304,8 @@ describe('statistics charts carry the history', () => {
 
   it('deaths by cause stack per year', () => {
     const p = byId(charts, 'deaths-by-cause');
-    expect(p.stacks!.map((s) => s.label)).toEqual(['Y0', 'Y1']);
+    // Sim years 0 and 1, labelled in the human calendar (src/ui/calendar.ts).
+    expect(p.stacks!.map((s) => s.label)).toEqual(['Y1', 'Y2']);
     const y0 = p.stacks![0].segments.filter((g) => g.value > 0);
     expect(y0).toEqual([{ name: 'Cold', value: 1 }, { name: 'Old age', value: 2 }]);
     expect(p.value).toBe(6);
