@@ -1,0 +1,33 @@
+{
+  "id": "read-line-ranges-with-read-edit-with-edi-47f08dce",
+  "title": "Read line ranges with Read, edit with Edit",
+  "kind": "skill",
+  "body": "Builders keep running `sed -n N,Np <file>` to look at a slice of a source file before editing it. Don't. Use the Read tool with offset (start line) and limit (line count) to view just the range you need. Then change the code with the Edit tool, passing old_string copied exactly from the Read output (strip the line-number prefix, keep indentation). Make old_string unique; if it matches twice, add surrounding lines or use replace_all on purpose. Never edit with sed, awk, a shell heredoc, or a script that writes strings, because they drop backslashes and escapes. Read a file once per edit session; you don't need to re-read after a successful Edit. Run `wololo check` after the edit.",
+  "trigger": {
+    "roles": [
+      "builder"
+    ],
+    "files": [
+      "src/sim/settlement.ts"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "bash: sed -n N,Np src/sim/settlement.ts",
+      "edit: src/sim/settlement.ts"
+    ],
+    "runs": [
+      "2026-12-08T20-37-25-657Z-42724-builder-fix-m4-life-expectancy-outliers-seed-4-1-generation-9-9-y",
+      "2026-12-08T17-44-59-951Z-40396-builder-make-animals-and-villagers-actually-move-and-finish-work-no-walking-in-place-no-e",
+      "2026-12-08T12-28-45-102Z-21820-builder-fix-m3-growth-reach-40-people-within-15-years-in-60-of-seeds"
+    ],
+    "tasks": [
+      "plan-finish-hollowmere-close--eca58397-52",
+      "make-animals-and-village-d3a052e3",
+      "plan-finish-hollowmere-close--eca58397-51"
+    ],
+    "baselineTurns": 140
+  },
+  "created": "2026-12-09T03:46:13.344Z"
+}
