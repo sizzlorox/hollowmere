@@ -19,6 +19,10 @@ const FIELDS: Record<string, readonly unknown[]> = {
   rested: [false, true, 1],
   worked: [false, true, 1],
   socialized: [false, true, 1],
+  purposeful: [false, true, 1],
+  safe: [false, true, 1],
+  healthy: [false, true, 1],
+  idled: [false, true, 1],
   hunger: [0.2, 0.6, 0.9, undefined],
   thirst: [0.2, 0.9, undefined],
   warmth: [0.2, 0.9, undefined],
@@ -82,7 +86,10 @@ describe('planMind: memoised villager planning', () => {
   });
 
   it('hands each caller its own steps array', () => {
-    const state = states[5];
+    // A start the work goal really plans from (by property, not by index:
+    // the sweep's draws move whenever a field is added).
+    const state = states.find((s) => (plan(s, MIND_GOALS.work, MIND_ACTIONS)?.steps.length ?? 0) > 0)!;
+    expect(state).toBeDefined();
     const a = planMind(state, MIND_GOALS.work, MIND_ACTIONS)!;
     const b = planMind(state, MIND_GOALS.work, MIND_ACTIONS)!;
     expect(a.steps).toEqual(b.steps);

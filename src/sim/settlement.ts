@@ -52,7 +52,7 @@ import {
   type SkillSet,
   type TraitSet,
 } from './villager.js';
-import { think, shouldThink, MindComponent, type MindContextBuilder } from './mind.js';
+import { think, shouldThink, interrupt, MindComponent, type MindContextBuilder } from './mind.js';
 import { type Motive, type MotiveType, type ScoreContext } from './scorer.js';
 import { plan, type Action, type Goal, type PlanResult, type WorldState as PlanWorldState } from './planner.js';
 import { KnowledgeComponent } from './knowledge.js';
@@ -224,6 +224,13 @@ const mindActions: readonly Action[] = Object.freeze([
   { id: 'rest where you stand', cost: 1, isApplicable: (s: PlanWorldState) => !s.rested, apply: (s: PlanWorldState) => ({ ...s, rested: true }) },
   { id: 'work at job', cost: 1, isApplicable: (s: PlanWorldState) => !s.worked, apply: (s: PlanWorldState) => ({ ...s, worked: true }) },
   { id: 'visit friends', cost: 1, isApplicable: (s: PlanWorldState) => !s.socialized, apply: (s: PlanWorldState) => ({ ...s, socialized: true }) },
+  // Purpose comes from a job and safety from a home: the labour market and the
+  // homes rebalance hand those out, so the villager waits on them where it is.
+  { id: 'look for work', cost: 1, isApplicable: (s: PlanWorldState) => !s.purposeful, apply: (s: PlanWorldState) => ({ ...s, purposeful: true }) },
+  { id: 'seek a home', cost: 1, isApplicable: (s: PlanWorldState) => !s.safe, apply: (s: PlanWorldState) => ({ ...s, safe: true }) },
+  { id: 'recover', cost: 1, isApplicable: (s: PlanWorldState) => !s.healthy, apply: (s: PlanWorldState) => ({ ...s, healthy: true }) },
+  // Leisure: stand where you are. The renderer draws it (and an empty plan) idle.
+  { id: 'idle', cost: 1, isApplicable: (s: PlanWorldState) => !s.idled, apply: (s: PlanWorldState) => ({ ...s, idled: true }) },
 ]);
 /** Every plan action id a villager can carry (getVillagers().currentPlan):
  *  the renderer must map each one to an animation (game-id ACTION_ANIMATION). */
@@ -238,9 +245,10 @@ const mindGoals: Record<string, Goal> = {
   rest: { id: 'rest', facts: { rested: true }, isSatisfied: (s: PlanWorldState) => s.rested === true || ((s.rest ?? 1) as number) > NEED_SATISFIED },
   socialize: { id: 'socialize', facts: { socialized: true }, isSatisfied: (s: PlanWorldState) => s.socialized === true || ((s.social ?? 1) as number) > NEED_SATISFIED },
   work: { id: 'work', facts: { worked: true }, isSatisfied: (s: PlanWorldState) => s.worked === true },
-  purpose: { id: 'purpose', facts: { purposeful: true }, isSatisfied: (s: PlanWorldState) => ((s.purpose ?? 1) as number) > NEED_SATISFIED },
-  safety: { id: 'safety', facts: { safe: true }, isSatisfied: (s: PlanWorldState) => ((s.safety ?? 1) as number) > NEED_SATISFIED },
-  health: { id: 'health', facts: { healthy: true }, isSatisfied: (s: PlanWorldState) => ((s.health ?? 1) as number) > NEED_SATISFIED },
+  purpose: { id: 'purpose', facts: { purposeful: true }, isSatisfied: (s: PlanWorldState) => s.purposeful === true || ((s.purpose ?? 1) as number) > NEED_SATISFIED },
+  safety: { id: 'safety', facts: { safe: true }, isSatisfied: (s: PlanWorldState) => s.safe === true || ((s.safety ?? 1) as number) > NEED_SATISFIED },
+  health: { id: 'health', facts: { healthy: true }, isSatisfied: (s: PlanWorldState) => s.healthy === true || ((s.health ?? 1) as number) > NEED_SATISFIED },
+  leisure: { id: 'leisure', facts: { idled: true }, isSatisfied: (s: PlanWorldState) => s.idled === true },
 };
 /** The villager GOAP actions and goals, for tests that check `planMind`. */
 export const MIND_ACTIONS: readonly Action[] = mindActions;
@@ -261,6 +269,7 @@ function mindPlanKey(s: PlanWorldState, goal: Goal): string {
   return [
     goal.id, s.at === 'home' ? 'h' : 'a',
     flagKey(s.fed), flagKey(s.drunk), flagKey(s.warm), flagKey(s.rested), flagKey(s.worked), flagKey(s.socialized),
+    flagKey(s.purposeful), flagKey(s.safe), flagKey(s.healthy), flagKey(s.idled),
     stockKey(s.foodStock), stockKey(s.firewoodStock),
     needKey(s.hunger), needKey(s.thirst), needKey(s.warmth), needKey(s.rest), needKey(s.social),
     needKey(s.purpose), needKey(s.safety), needKey(s.health),
@@ -1088,6 +1097,10 @@ export class Settlement {
             consider('purpose', 'personal', 'purpose', 0.3);
             consider('safety', 'personal', 'safety', 0.3);
             consider('health', 'survival', 'health', 0.8);
+            // Lowest of all and need-free, so it wins only when nothing else
+            // is on the list: a villager with no job and no pressing need
+            // takes leisure instead of thinking up no goal at all.
+            consider('leisure', 'personal', undefined, 0.1);
             return m;
           },
           build: (entity: number, _tick: number, knowledge: KnowledgeComponent): ScoreContext => {
@@ -1125,8 +1138,11 @@ export class Settlement {
             return {
               at: 'home',
               fed: false, drunk: false, warm: false, rested: false, worked: false, socialized: false,
+              purposeful: false, safe: false, healthy: false, idled: false,
               hunger: needsC.hunger, thirst: needsC.thirst, warmth: needsC.warmth, rest: needsC.rest,
-              health: needsC.health, social: needsC.social,
+              // Every need a goal reads: without purpose and safety here those
+              // goals read as met (?? 1) and a villager in want of them idled.
+              health: needsC.health, social: needsC.social, purpose: needsC.purpose, safety: needsC.safety,
               foodStock, firewoodStock, timeOfDay, season, temperature, weather,
             };
           },
@@ -2266,7 +2282,14 @@ export class Settlement {
     if (hour === this.jobsHour) return;
     this.jobsHour = hour;
     const grid = this.moveGrid;
+    const before = this.jobs;
     this.jobs = assignJobs(this.world, (x, y) => grid === null || grid.cost(x, y).walkable);
+    // Work is a motive only with a job: a villager who just gained or lost
+    // one re-thinks now, instead of idling (or heading for a job it no longer
+    // has) until its staggered think slot comes round.
+    for (const [entity, , , mind] of this.world.query(Villager, NeedsComponent, MindComponent)) {
+      if (before.has(entity) !== this.jobs.has(entity)) interrupt(mind);
+    }
   }
 
   private makeNeedsInput(
