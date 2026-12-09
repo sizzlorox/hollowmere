@@ -43,7 +43,8 @@
         "name": "app",
         "app": {
           "start": "npx vite --port 5199 --strictPort",
-          "url": "http://localhost:5199/"
+          "url": "http://localhost:5199/",
+          "expect": "canvas"
         }
       },
       {
