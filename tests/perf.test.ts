@@ -15,6 +15,10 @@ import { TICKS_PER_YEAR } from '../src/sim/config.js';
  * about 6.7 s of CPU inside vitest, so the 10 s budget leaves about 1.5x for
  * a slower CI core. Before the M8 optimisations it cost 17.8 s, and after the
  * M4-M6 merge (before the stockTarget fix) 11.2 s; both times this test failed.
+ * After the M3 growth and movement merges it cost 7.6 s alone and 10-14 s in
+ * the gate on shared cores (failing); per-tick shortcuts that leave the
+ * simulation bit-identical brought it to about 5.3 s alone and 7.7 s beside
+ * three other year runs (docs/devlog/23-performance.md).
  */
 const BUDGET_MS = 10_000;
 

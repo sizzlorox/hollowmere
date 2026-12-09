@@ -142,6 +142,12 @@ export class LifecycleSystem {
   set lastInfantDeathDay(day: number) {
     this.infantDeathRollDay = day;
   }
+  /** World, day and ECS structure version of the last full age/death pass.
+   *  Ages only change on a new day, so until the day or the set of villagers
+   *  changes a second pass would find the same stages and no one past max age. */
+  private agedWorld: World | null = null;
+  private agedDay = -1;
+  private agedVersion = -1;
   constructor(seed: number) {
     this.rng = new Xoshiro128StarStar(seed);
   }
@@ -175,13 +181,24 @@ export class LifecycleSystem {
     const day = Math.floor(tick / TICKS_PER_DAY);
     const births: Entity[] = [];
     const deaths: Array<{ entity: Entity; cause: DeathCause }> = [];
-    this.ageAndStage(world, day);
+    // ageYears and stage are written only by ageAndStage, and only change on
+    // a new day; old-age deaths follow ageYears and infant deaths roll once a
+    // day. So within a day, with the same villagers, both passes are no-ops.
+    // The version is taken right after the age pass, so a child born (or a
+    // grave dug) later this tick makes the next tick pass again, as it would
+    // for a newcomer: its age starts then, not at the next day.
+    const aging = day !== this.agedDay || world !== this.agedWorld || world.structureVersion !== this.agedVersion;
+    if (aging) this.ageAndStage(world, day);
+    const agedVersion = world.structureVersion;
     this.marriages(world);
     this.conceptions(world, tick, housing);
     for (const child of this.births(world, tick)) {
       births.push(child);
     }
-    this.deaths(world, tick, deaths);
+    if (aging || world.structureVersion !== agedVersion) this.deaths(world, tick, deaths);
+    this.agedWorld = world;
+    this.agedDay = day;
+    this.agedVersion = agedVersion;
     return { births, deaths };
   }
 
@@ -207,10 +224,13 @@ export class LifecycleSystem {
   private marriages(world: World): void {
     const unmarried: Entity[] = [];
     for (const [e, v] of world.query(Villager)) {
-      if (v.dead || !this.isFree(world, v)) continue;
-      if (v.ageYears < tuning.marriageMinAgeYears) continue;
+      // Age first: a field read, where isFree looks the spouse up.
+      if (v.dead || v.ageYears < tuning.marriageMinAgeYears) continue;
+      if (!this.isFree(world, v)) continue;
       unmarried.push(e);
     }
+    // No pair to roll for (no draw is made below either); this runs every tick.
+    if (unmarried.length < 2) return;
 
     const marriedThisTick = new Set<Entity>();
     for (const e of unmarried) {

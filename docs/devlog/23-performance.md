@@ -77,6 +77,59 @@ measures CPU time, not wall time, because the merge gate runs test files side by
 shared cores. Margin: 6.1 s on this core leaves about 1.6× for a slower CI core. Against the
 pre-change code the test fails (measured 17.97 s).
 
+### Margin under load, after the M3 growth and movement merges
+
+The M3 growth (migrants become villagers) and movement merges put the year at 7.6 s CPU
+alone, and in the merge gate, sharing the 4 capped cores, the test measured 10-14 s and
+failed. Process CPU time is not immune to contention: three year runs side by side cost
+about 1.5× the CPU of one alone. No hot spot this time. An esbuild bundle profiled with
+`--cpu-prof` was flat: about 15 systems each doing a little work per villager every game
+minute. So the fix is many small cuts of work that changes nothing:
+
+- **Worker tick**: one context per tick for the onTick hooks. It was built once per registered
+  system (9), with or without a hook, every minute.
+- **Lifecycle**: the age and death passes run on a new day, or when the ECS structure changed
+  since the last pass (`World.structureVersion`: a villager arrived, was born or died).
+  `ageYears` and the life stage are written only there and change only daily. Marriage
+  pairing is skipped when fewer than two are free (no draw is made then either).
+- **Movement**: villagers per tile in a flat array stamped per tick, filled only on the first
+  step that needs it (most ticks nobody steps), instead of a map cleared and refilled.
+- **Skills**: decay reads the seven skills by name, not `levels[skill]` under a changing key
+  (`DECAYED_SKILLS` fails to compile if a `SkillId` is added without it); practice reads and
+  writes each field once.
+- **Needs**: tuning read once, one inputs record refilled per villager, home occupancy
+  counted into a reused array.
+- **Settlement**: the context's four callbacks made once, not per tick; the home-rebalance
+  key is two numbers, not a string built every tick.
+- **Economy**: the recipes with a building are listed once per building-count change
+  (`buildingsVersion`), not looked up for all 13 recipes every minute.
+- **Construction**: the materials pile is looked up only by the states that use it.
+
+The simulation is unchanged, bit for bit: the state hash of seed 42 is the same as before at
+every 90 days for 8 years (final `414e6cbe3a145e76`), and seeds 0-7 match at every 90 days for
+3 years. The first attempt was not: recording the ECS version after births meant a child born
+mid-day started ageing a day late, and seed 42 drew different conception rolls from day 826.
+The hash comparison caught it; `tests/sim/per-tick-shortcuts.test.ts` now pins that case and
+the other edges (a newcomer mid-day, all seven skills, a lost workshop, off-grid tiles).
+
+| one year, seed 42 (CPU) | before | after |
+|---|---|---|
+| esbuild bundle, alone | 6.38 s | **4.42 s** (−31 %) |
+| `tests/perf.test.ts`, alone (A/B, same machine state) | 7.03 s | **5.32 s** (−24 %) |
+| `tests/perf.test.ts`, 3 other year runs on the 4 cores | 9.50 s | **7.72 s** |
+| 8 years, seed 42, 2 runs side by side | 92.0 s | **58.3 s** (−37 %) |
+| `npm run balance -- --seeds 8 --years 25 --jobs 4` (wall) | 1483 s | **853 s** (−42 %) |
+
+That balance report is identical before and after, line for line: M2 PASS (8/8, 7/8 lost
+nobody in year one), M3 PASS (8/8 reach 40, median year 7, 4151/4151 reasons), M4 PASS 8/8
+(judged at year 25), M5 FAIL 7/8, M6 disasters PASS 10/10, M6 collapse FAIL (0 and 0). M2,
+M3 and the M6 disaster verdicts match doc 29's 8 x 50 run. At 25 years M5 fails on seed 7
+(leather judged unbounded), where at 50 years it failed on seed 3 (food). The judgement
+depends on the run's length, and the unchanged code gives the same report.
+
+The gain is smaller inside vitest. Its module transform turns every imported binding into a
+getter on a module object, which these shortcuts do not touch.
+
 ## 500 villagers in the browser
 
 `?bench=500` (dev builds only; `url-params.ts`, `bootstrap.ts`) founds the world with 500

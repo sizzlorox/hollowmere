@@ -101,6 +101,13 @@ export class World {
   // First queried class -> cached results for queries starting with it.
   private readonly queryCache = new Map<ComponentClass, QueryCacheEntry[]>();
 
+  /** Goes up with every change to which entity holds which component (an
+   *  entity created or destroyed, a component added or removed). Equal values
+   *  mean the same entities hold the same component instances. */
+  get structureVersion(): number {
+    return this.version;
+  }
+
   private storeFor(klass: ComponentClass): unknown[] {
     let store = this.stores.get(klass);
     if (!store) {

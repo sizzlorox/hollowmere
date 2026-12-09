@@ -75,6 +75,29 @@ const clamp = (value: number, min: number, max: number): number =>
 
 const clamp01 = (value: number): number => clamp(value, 0, 1);
 
+/** A skill's level after one tick of decay, given the tick it was last
+ *  practiced: unchanged while within the grace period or already at the
+ *  floor (clamping would put it straight back), else one step down. */
+function decayedLevel(level: number, practicedAt: number, tick: number): number {
+  const { minLevel, maxLevel } = skills;
+  if (level === minLevel && minLevel <= maxLevel) return level;
+  if (tick - practicedAt <= skills.decayGracePeriodTicks) return level;
+  return clamp(level - skills.decayPerTickUnpracticed, minLevel, maxLevel);
+}
+
+/** The skills SkillSocialSystem.decay names one by one. Adding a SkillId
+ *  without decaying it there fails to compile here. */
+const DECAYED_SKILLS = {
+  farming: true,
+  woodcutting: true,
+  building: true,
+  hunting: true,
+  crafting: true,
+  healing: true,
+  teaching: true,
+} as const satisfies Record<SkillId, true>;
+void DECAYED_SKILLS;
+
 /** Work speed multiplier (>= 1) for skill `level` in 0..1: an unskilled villager
  *  works at 1, a master at 1 + `skills.speedFactorPerLevel`. */
 export function skillSpeedFactor(level: number): number {
@@ -173,17 +196,19 @@ export class SkillSocialSystem {
     if (!practice) {
       practice = world.addComponent(entity, SkillPracticeComponent, {});
     }
-    practice.xp[skill] += skills.xpPerPracticeTick * dtTicks;
-    while (practice.xp[skill] >= skills.xpToNextLevel) {
-      practice.xp[skill] -= skills.xpToNextLevel;
-      villager.skills[skill] = Math.min(
-        skills.maxLevel,
-        villager.skills[skill] + skills.levelStep,
-      );
+    // Locals, one read and one write per field: every worker practices every
+    // game minute, and a property access under a changing key is slow.
+    let xp = practice.xp[skill] + skills.xpPerPracticeTick * dtTicks;
+    let level = villager.skills[skill];
+    while (xp >= skills.xpToNextLevel) {
+      xp -= skills.xpToNextLevel;
+      level = Math.min(skills.maxLevel, level + skills.levelStep);
     }
-    villager.skills[skill] = clamp01(villager.skills[skill]);
+    practice.xp[skill] = xp;
+    level = clamp01(level);
+    villager.skills[skill] = level;
     practice.practicedAt[skill] = tick;
-    return villager.skills[skill];
+    return level;
   }
 
   /** Decay every skill that was not practiced on `tick`. Skills practiced
@@ -193,20 +218,22 @@ export class SkillSocialSystem {
     if (!Number.isFinite(tick) || tick < 0) {
       throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
     }
-    const grace = skills.decayGracePeriodTicks;
-    const rate = skills.decayPerTickUnpracticed;
-    const { minLevel, maxLevel } = skills;
+    // Every skill by name, not `levels[skill]` over ALL_SKILLS: this runs for
+    // every villager every game minute, and a property read under a changing
+    // key is several times slower. DECAYED_SKILLS is checked against SkillId.
     for (const [, villager, practice] of world.query(Villager, SkillPracticeComponent)) {
       if (villager.dead) continue;
       const levels = villager.skills;
-      for (const skill of ALL_SKILLS) {
-        const level = levels[skill];
-        // A skill already at the floor would be clamped straight back to it;
-        // this runs every tick, so skip the write.
-        if (level === minLevel && minLevel <= maxLevel) continue;
-        if (tick - practice.practicedAt[skill] <= grace) continue;
-        levels[skill] = clamp(level - rate, minLevel, maxLevel);
-      }
+      const at = practice.practicedAt;
+      let l: number;
+      let n: number;
+      l = levels.farming; n = decayedLevel(l, at.farming, tick); if (n !== l) levels.farming = n;
+      l = levels.woodcutting; n = decayedLevel(l, at.woodcutting, tick); if (n !== l) levels.woodcutting = n;
+      l = levels.building; n = decayedLevel(l, at.building, tick); if (n !== l) levels.building = n;
+      l = levels.hunting; n = decayedLevel(l, at.hunting, tick); if (n !== l) levels.hunting = n;
+      l = levels.crafting; n = decayedLevel(l, at.crafting, tick); if (n !== l) levels.crafting = n;
+      l = levels.healing; n = decayedLevel(l, at.healing, tick); if (n !== l) levels.healing = n;
+      l = levels.teaching; n = decayedLevel(l, at.teaching, tick); if (n !== l) levels.teaching = n;
     }
   }
 

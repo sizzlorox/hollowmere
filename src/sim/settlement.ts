@@ -35,6 +35,7 @@ import {
   starvingPersonDays,
   type DeathCause,
   type HarvestLabourTuning,
+  type NeedsInputs,
 } from './needs.js';
 import simData from '../../data/sim.json';
 import { World, type Entity } from './ecs.js';
@@ -487,6 +488,9 @@ export interface SimContext {
   applyDisasterEffects(outcome: DisasterOutcome): void;
 }
 
+/** The callbacks a SimContext carries into the settlement. */
+type ContextHooks = Pick<SimContext, 'applyKill' | 'markGenealogyDeath' | 'recordDisasterEvent' | 'applyDisasterEffects'>;
+
 /** A simulation system plugs into the settlement tick. Implement the hooks you
  * need and register with {@link Settlement.registerSystem}. Hooks run in
  * registration order: `onDay` systems (when the day changes), then `onYear`
@@ -811,8 +815,10 @@ export class Settlement {
   private readonly systems: SimSystem[] = [];
   /** ECS world holding the settlers as Villager entities with Needs components. */
   private world!: World;
-  /** "population:houses" at the last home rebalance; null forces one (fresh or restored world). */
-  private homesKey: string | null = null;
+  /** Population and houses at the last home rebalance; NaN forces one (fresh
+   *  or restored world). Two numbers, not a string key: compared every tick. */
+  private homesPopulation = NaN;
+  private homesHouses = NaN;
   /** Cached grief/joy mood offsets and the key they were computed for (lifeEventMoodNow). */
   private lifeMood: Float64Array | null = null;
   private readonly lifeMoodKey = { day: -1, records: -1, population: -1 };
@@ -1002,7 +1008,7 @@ export class Settlement {
         this.foodAvailable = ctx.state.food > 0 || ctx.disasters.isFamine();
         // One read, not a copy of every stock each tick.
         this.firewoodAvailable = ctx.economy.getStock('firewood') > 0;
-        this.homeOccupancy = this.getHomeOccupancy();
+        this.countHomeOccupancy(this.homeOccupancy);
         // Purpose reads each villager's workplace. A fresh world (init or a
         // load) has none until the jobs system runs later this tick, so assign
         // them first; otherwise a loaded town would feel idle for one tick and
@@ -1032,8 +1038,9 @@ export class Settlement {
         // A mother conceives and gives birth only with a free slot in her own home,
         // so homes must be spread evenly over the living whenever anyone was born or
         // died (by any cause) or a house was added. Only the lifecycle reads homes.
-        const homesKey = `${_ctx.state.population}:${_ctx.state.houses}`;
-        if (homesKey !== this.homesKey) this.rebalanceHomes();
+        if (_ctx.state.population !== this.homesPopulation || _ctx.state.houses !== this.homesHouses) {
+          this.rebalanceHomes();
+        }
         const { births, deaths } = this.lifecycle.tick(this.world, _ctx.tick, {
           totalHouses: _ctx.state.houses,
           houseCapacity: _ctx.tuning.houseCapacity,
@@ -1329,7 +1336,7 @@ export class Settlement {
     return this.tradeMigration.drainEvents();
   }
   private buildContext(dayChanged = false, yearChanged = false): SimContext {
-    const self = this;
+    const hooks = (this.contextHooks ??= this.makeContextHooks());
     return {
       clock: this.clock,
       tick: this.clock.ticks,
@@ -1343,6 +1350,19 @@ export class Settlement {
       disasters: this.disasters,
       hasRiver: this.hasRiver,
       weatherRng: this.weatherRng,
+      applyKill: hooks.applyKill,
+      markGenealogyDeath: hooks.markGenealogyDeath,
+      recordDisasterEvent: hooks.recordDisasterEvent,
+      applyDisasterEffects: hooks.applyDisasterEffects,
+    };
+  }
+
+  /** The context's callbacks into the settlement. Made once, not per tick:
+   *  a context is built every game minute and they only close over `this`. */
+  private contextHooks: ContextHooks | null = null;
+  private makeContextHooks(): ContextHooks {
+    const self = this;
+    return {
       applyKill(count: number, cause: DeathCause = 'health'): void {
         self.applyKill(count, cause);
       },
@@ -2036,9 +2056,22 @@ export class Settlement {
   /** Road tiles ("x,y") laid by the council, for the worker to build site context. */
   /** Living villagers per home slot (index == home id); unhoused villagers are not counted. */
   getHomeOccupancy(): number[] {
-    const occupancy = new Array<number>(this.state.houses).fill(0);
+    return this.countHomeOccupancy([]);
+  }
+
+  /** Fill `occupancy` (resized to one slot per house) with living villagers
+   *  per home and return it. The needs system reuses one array: it runs every
+   *  game minute. */
+  private countHomeOccupancy(occupancy: number[]): number[] {
+    const houses = this.state.houses;
+    if (occupancy.length !== houses) {
+      occupancy.length = 0;
+      for (let i = 0; i < houses; i++) occupancy.push(0);
+    } else {
+      for (let i = 0; i < houses; i++) occupancy[i] = 0;
+    }
     for (const [, v] of this.world.query(Villager)) {
-      if (!v.dead && v.home !== null && v.home < occupancy.length) occupancy[v.home] += 1;
+      if (!v.dead && v.home !== null && v.home < houses) occupancy[v.home] += 1;
     }
     return occupancy;
   }
@@ -2292,24 +2325,28 @@ export class Settlement {
     }
   }
 
+  /** One inputs record, refilled for each villager: the needs engine reads it
+   *  and keeps nothing, and this runs for every villager every game minute. */
+  private readonly needsInput: NeedsInputs = {
+    temperature: 0,
+    sheltered: false,
+    homeFirewood: false,
+    clothingCondition: 1,
+    ate: false,
+    drank: true,
+    slept: false,
+    socialized: false,
+    feltSafe: false,
+    feltPurposeful: false,
+    ageYears: 0,
+  };
+
   private makeNeedsInput(
     _entity: Entity,
     villager: Villager,
     _needs: Needs,
     clothing: Clothing | null | undefined,
-  ): {
-    temperature: number;
-    sheltered: boolean;
-    homeFirewood: boolean;
-    clothingCondition: number;
-    ate: boolean;
-    drank: boolean;
-    slept: boolean;
-    socialized: boolean;
-    feltSafe: boolean;
-    feltPurposeful: boolean;
-    ageYears: number;
-  } {
+  ): NeedsInputs {
     const night = this.clock.timeOfDay >= 1080 || this.clock.timeOfDay < 360;
     // BRIEF "Social and family", "Safety and comfort", "Purpose and mood":
     // company comes from housemates; safety from a home of one's own; purpose
@@ -2319,19 +2356,19 @@ export class Settlement {
     // input from the current goal would make a loaded town diverge.
     const housemates = villager.home === null ? 0 : (this.homeOccupancy[villager.home] ?? 0) - 1;
     const child = villager.ageYears < simData.lifecycle.childMaxYears;
-    return {
-      temperature: this.currentTemperature,
-      sheltered: this.state.houses > 0,
-      homeFirewood: this.firewoodAvailable,
-      clothingCondition: clothing?.condition ?? 1,
-      ate: this.foodAvailable,
-      drank: true,
-      slept: night,
-      socialized: housemates > 0,
-      feltSafe: villager.home !== null,
-      feltPurposeful: child || villager.workplace !== null,
-      ageYears: villager.ageYears,
-    };
+    const input = this.needsInput;
+    input.temperature = this.currentTemperature;
+    input.sheltered = this.state.houses > 0;
+    input.homeFirewood = this.firewoodAvailable;
+    input.clothingCondition = clothing?.condition ?? 1;
+    input.ate = this.foodAvailable;
+    input.drank = true;
+    input.slept = night;
+    input.socialized = housemates > 0;
+    input.feltSafe = villager.home !== null;
+    input.feltPurposeful = child || villager.workplace !== null;
+    input.ageYears = villager.ageYears;
+    return input;
   }
 
 
@@ -2496,7 +2533,7 @@ export class Settlement {
   private rebuildWorldFromGenealogy(savedNeeds?: Needs[]): void {
     this.world = new World();
     this.townStockpile = null; // its entity belonged to the old world
-    this.homesKey = null; // the first lifecycle tick re-spreads homes, as a continuous run has
+    this.homesPopulation = NaN; // the first lifecycle tick re-spreads homes, as a continuous run has
     this.jobs = new Map(); // entities are new: the next tick reassigns jobs
     this.jobsHour = -1;
     this.lifeMood = null; // recomputed from the restored genealogy on the next tick
@@ -2693,7 +2730,8 @@ export class Settlement {
   }
   /** Spread the living round-robin over the houses; dead villagers lose their home. */
   private rebalanceHomes(): void {
-    this.homesKey = `${this.state.population}:${this.state.houses}`;
+    this.homesPopulation = this.state.population;
+    this.homesHouses = this.state.houses;
     const houseCapacity = tuning.houseCapacity;
     const numHouses = this.state.houses;
     const occupants = new Array(numHouses > 0 ? numHouses : 1).fill(0);

@@ -164,6 +164,18 @@ export function createNeeds(): Needs {
 const critical = (need: NeedStat): number => tuning.critical[need];
 const decay = (need: NeedStat): number => tuning.decayPerDay[need];
 
+// Read once: applyNeeds runs for every villager every game minute.
+const DECAY_HUNGER = decay('hunger');
+const DECAY_THIRST = decay('thirst');
+const DECAY_REST = decay('rest');
+const DECAY_SOCIAL = decay('social');
+const DECAY_SAFETY = decay('safety');
+const DECAY_PURPOSE = decay('purpose');
+const CRITICAL_HUNGER = critical('hunger');
+const CRITICAL_THIRST = critical('thirst');
+const CRITICAL_WARMTH = critical('warmth');
+const CRITICAL_REST = critical('rest');
+
 /** Result of one needs update. */
 export interface NeedsUpdate {
   dead: boolean;
@@ -194,14 +206,14 @@ export class NeedsEngine {
     if (inputs.ate) {
       needs.hunger = clamp(needs.hunger + tuning.hungerRestorePerDay * fraction);
     } else {
-      needs.hunger = clamp(needs.hunger - decay('hunger') * fraction);
+      needs.hunger = clamp(needs.hunger - DECAY_HUNGER * fraction);
     }
 
     // --- Thirst ---
     if (inputs.drank) {
       needs.thirst = clamp(needs.thirst + tuning.thirstRestorePerDay * fraction);
     } else {
-      needs.thirst = clamp(needs.thirst - decay('thirst') * fraction);
+      needs.thirst = clamp(needs.thirst - DECAY_THIRST * fraction);
     }
 
     // --- Warmth (temperature, shelter, firewood, clothing) ---
@@ -230,28 +242,28 @@ export class NeedsEngine {
     if (inputs.slept) {
       needs.rest = clamp(needs.rest + tuning.restRestorePerDay * fraction);
     } else {
-      needs.rest = clamp(needs.rest - decay('rest') * fraction);
+      needs.rest = clamp(needs.rest - DECAY_REST * fraction);
     }
 
     // --- Social ---
     if (inputs.socialized) {
-      needs.social = clamp(needs.social + decay('social') * fraction);
+      needs.social = clamp(needs.social + DECAY_SOCIAL * fraction);
     } else {
-      needs.social = clamp(needs.social - decay('social') * fraction);
+      needs.social = clamp(needs.social - DECAY_SOCIAL * fraction);
     }
 
     // --- Safety ---
     if (inputs.feltSafe) {
-      needs.safety = clamp(needs.safety + decay('safety') * fraction);
+      needs.safety = clamp(needs.safety + DECAY_SAFETY * fraction);
     } else {
-      needs.safety = clamp(needs.safety - decay('safety') * fraction);
+      needs.safety = clamp(needs.safety - DECAY_SAFETY * fraction);
     }
 
     // --- Purpose ---
     if (inputs.feltPurposeful) {
-      needs.purpose = clamp(needs.purpose + decay('purpose') * fraction);
+      needs.purpose = clamp(needs.purpose + DECAY_PURPOSE * fraction);
     } else {
-      needs.purpose = clamp(needs.purpose - decay('purpose') * fraction);
+      needs.purpose = clamp(needs.purpose - DECAY_PURPOSE * fraction);
     }
 
     // --- Mood (aggregates the other needs, slowly) ---
@@ -265,13 +277,11 @@ export class NeedsEngine {
     // Social, safety and purpose act through mood (work speed, fertility,
     // leaving; BRIEF "Purpose and mood"), not through the body: an idle,
     // lonely villager is unhappy, not wounded.
-    let anyUnmet = false;
-    for (const need of ['hunger', 'thirst', 'warmth', 'rest'] as const) {
-      if (needs[need] < critical(need)) {
-        anyUnmet = true;
-        break;
-      }
-    }
+    const anyUnmet =
+      needs.hunger < CRITICAL_HUNGER ||
+      needs.thirst < CRITICAL_THIRST ||
+      needs.warmth < CRITICAL_WARMTH ||
+      needs.rest < CRITICAL_REST;
     if (anyUnmet) {
       needs.health = clamp(needs.health - tuning.healthDamagePerDay * fraction);
     } else {
