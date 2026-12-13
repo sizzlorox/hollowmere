@@ -1,0 +1,85 @@
+/**
+ * src/renderer/hud.ts: the HUD strip. It used to be every system's debug
+ * line run together and clamped to two lines with an ellipsis, so the date
+ * and population were cut off. Now it shows one short status line and the
+ * controls; the debug detail is behind a key.
+ */
+import { describe, expect, it } from 'vitest';
+import { HUD_CONTROLS, HUD_STATUS_MAX_CHARS, gameClockLabel, hudStatus, hudText } from '../../src/renderer/hud.js';
+import { renderClimate, type SimRenderState } from '../../src/worker/render-state.js';
+
+function state(over: Partial<SimRenderState> = {}): SimRenderState {
+  return {
+    tickCount: 5040, season: 0, year: 0, month: 0, dayOfMonth: 3, timeOfDay: 12 * 60, population: 8, food: 1993.4,
+    climate: { ...renderClimate(null), temperature: -2.7, precipitation: 0 },
+    villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] }, fires: [], fields: [], wind: { dx: 0, dy: 0 },
+    ...over,
+  } as SimRenderState;
+}
+
+describe('hudStatus', () => {
+  it('reads the date, season, time, weather and town counts in one line', () => {
+    const line = hudStatus(state({ buildings: [{}, {}] as SimRenderState['buildings'], animals: new Array(414).fill({}) }), 13503);
+    expect(line).not.toContain('\n');
+    expect(line).toContain('Year 1  M1 day 4');
+    expect(line).toContain('Spring');
+    expect(line).toContain('12:00');
+    expect(line).toContain('-3 °C');
+    expect(line).toContain('8 people');
+    expect(line).toContain('food 1993 kg');
+    expect(line).toContain('2 buildings');
+    expect(line).toContain('414 animals');
+    expect(line).toContain('13503 trees');
+  });
+
+  it('names what is falling: snow below freezing, rain above, nothing when dry', () => {
+    const wet = (temperature: number) => state({ climate: { ...renderClimate(null), temperature, precipitation: 2 } });
+    expect(hudStatus(wet(-4), 0)).toMatch(/°C snow/);
+    expect(hudStatus(wet(6), 0)).toMatch(/°C rain/);
+    expect(hudStatus(state(), 0)).not.toMatch(/snow|rain/);
+  });
+
+  it('fits the one-line budget even for a big late town', () => {
+    const big = state({
+      year: 49, month: 11, dayOfMonth: 29, season: 3, timeOfDay: 23 * 60 + 59, population: 500, food: 123_456.7,
+      climate: { ...renderClimate(null), temperature: -25.3, precipitation: 4 },
+      buildings: new Array(999).fill({}), animals: new Array(9999).fill({}),
+    });
+    const line = hudStatus(big, 65_536);
+    expect(line).toContain('Year 50  M12 day 30');
+    expect(line.length).toBeLessThanOrEqual(HUD_STATUS_MAX_CHARS);
+  });
+});
+
+describe('gameClockLabel', () => {
+  it('prints game minutes as HH:MM', () => {
+    expect(gameClockLabel(0)).toBe('00:00');
+    expect(gameClockLabel(8 * 60 + 5)).toBe('08:05');
+    expect(gameClockLabel(23 * 60 + 59.9)).toBe('23:59');
+  });
+});
+
+describe('hudText', () => {
+  const debug = ['Hollowmere — isometric render (PixiJS v8)', 'camera (130,129) zoom 1x', 'sprites 1871'];
+
+  it('shows the status and the controls, not the debug lines', () => {
+    const text = hudText(['Year 1  M1 day 4  ·  Spring'], debug, false);
+    expect(text.split('\n')).toEqual(['Year 1  M1 day 4  ·  Spring', HUD_CONTROLS]);
+    expect(text).not.toContain('camera');
+    expect(text).not.toContain('…');
+  });
+
+  it('tells the viewer how to open the debug detail', () => {
+    expect(HUD_CONTROLS).toMatch(/` debug/);
+    expect(HUD_CONTROLS.length).toBeLessThanOrEqual(HUD_STATUS_MAX_CHARS);
+  });
+
+  it('shows every debug line, one per row, when the detail is open', () => {
+    const text = hudText(['Year 1'], debug, true);
+    expect(text.split('\n')).toEqual(['Year 1', ...debug]);
+  });
+
+  it('falls back to the debug lines when no system reports a status (bench world)', () => {
+    expect(hudText([], debug, false).split('\n')).toEqual([...debug, HUD_CONTROLS]);
+  });
+});

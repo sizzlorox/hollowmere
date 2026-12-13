@@ -44,6 +44,7 @@ import { InputSystem } from './systems/input.js';
 import { OverlaySystem } from './systems/overlay.js';
 
 import { viewportSize } from './viewport.js';
+import { hudText } from './hud.js';
 
 const WORLD_SEED = 42;
 
@@ -88,6 +89,8 @@ export interface RendererContext {
   /** Ground state the terrain autotiler reads (systems/terrain-state.ts):
    *  climate snow cover and council roads. Absent: no snow, no roads. */
   ground?: { snowCover: number; roads: ReadonlySet<string> };
+  /** The HUD shows every system's debug line (toggled with the ` key). */
+  hudDebug?: boolean;
 }
 
 /** A presentation system that plugs into the Renderer. */
@@ -97,6 +100,9 @@ export interface RendererSystem {
   onFrame?(ctx: RendererContext, commands: DrawCommand[]): void;
   onDrawCommand?(ctx: RendererContext, command: DrawCommand): void;
   onOverlay?(ctx: RendererContext, commands: DrawCommand[]): string[];
+  /** Short viewer-facing HUD status lines (hud.ts); onOverlay lines are the
+   *  debug detail behind the ` key. */
+  onStatus?(ctx: RendererContext): string[];
   onInput?(ctx: RendererContext, event: PointerEvent): boolean;
   onDestroy?(ctx: RendererContext): void;
 }
@@ -169,14 +175,12 @@ export class Renderer implements RendererFeed {
     overlay.style.padding = '0 12px';
     overlay.style.border = '6px solid transparent';
     overlay.style.borderRadius = '4px';
-    // At most two lines, clear of the toolbar (top 78px) and the inspector
-    // (top 62px); the clipped tail is debug detail.
+    // A status line and the controls (hud.ts), each short enough for one
+    // row: clear of the inspector (top 62px) and the toolbar (top 78px) with
+    // nothing clipped. Rows wrap rather than end in an ellipsis.
     overlay.style.right = '10px';
     overlay.style.lineHeight = '16px';
-    overlay.style.display = '-webkit-box';
-    overlay.style.webkitBoxOrient = 'vertical';
-    overlay.style.webkitLineClamp = '2';
-    overlay.style.overflow = 'hidden';
+    overlay.style.whiteSpace = 'pre-line';
     overlay.style.pointerEvents = 'none';
     container.appendChild(overlay);
 
@@ -312,12 +316,16 @@ export class Renderer implements RendererFeed {
 
     ctx.worldContainer.sortChildren();
 
-    const lines: string[] = [];
+    const status: string[] = [];
+    const debug: string[] = [];
     for (const system of this.systems) {
+      const s = system.onStatus?.(ctx);
+      if (s) status.push(...s);
       const extra = system.onOverlay?.(ctx, commands);
-      if (extra) lines.push(...extra);
+      if (extra) debug.push(...extra.filter((l) => l !== ''));
     }
-    ctx.overlay.textContent = lines.join('\n');
+    const text = hudText(status, debug, ctx.hudDebug === true);
+    if (ctx.overlay.textContent !== text) ctx.overlay.textContent = text;
   }
 
   destroy(): void {

@@ -18,7 +18,7 @@ import type { DeathCause } from '../sim/needs.js';
 import { ANIMAL_SPECIES } from '../sim/animals.js';
 import { TICKS_PER_DAY, DAYS_PER_MONTH } from '../sim/config.js';
 import { escapeHtml, injectStyle } from './html.js';
-import { monthIndexLabel, yearLabel } from './calendar.js';
+import { monthIndexDayLabel, monthIndexLabel, yearLabel } from './calendar.js';
 import { barChart, lineChart, pyramidChart, stackedChart, type Bar, type PyramidRow, type Series, type Stack } from './charts.js';
 
 // ---------------------------------------------------------------------------
@@ -113,7 +113,7 @@ function sampleLine(
       unit,
       series: [{ name, points }],
       value: headline(points[points.length - 1].y),
-      subtitle: `${h.samples.length} samples, monthly`,
+      subtitle: `${h.samples.length} sample${h.samples.length === 1 ? '' : 's'}, monthly from tick 0`,
     };
   };
 }
@@ -262,11 +262,19 @@ const Y_FORMAT: Record<NonNullable<StatisticsPayload['unit']>, ((y: number) => s
   celsius: (y) => `${y.toFixed(0)}°`,
 };
 
+/** Month labels, or day labels while the history spans under a month (the
+ *  opening weeks would read "Y1 M1" at both ends). */
+function xAxisLabel(series: NonNullable<StatisticsPayload['series']>): (x: number) => string {
+  const xs = series.flatMap((s) => s.points.map((p) => p.x));
+  const span = xs.length > 0 ? Math.max(...xs) - Math.min(...xs) : 0;
+  return span < 1 ? monthIndexDayLabel : monthIndexLabel;
+}
+
 function renderChart(p: StatisticsPayload): string {
   switch (p.kind) {
     case 'line':
       return lineChart(p.series ?? [], {
-        xLabel: monthIndexLabel,
+        xLabel: xAxisLabel(p.series ?? []),
         yFormat: p.unit ? Y_FORMAT[p.unit] : undefined,
         zeroBased: p.unit !== 'celsius',
       });

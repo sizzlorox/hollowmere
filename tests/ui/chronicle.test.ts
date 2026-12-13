@@ -157,6 +157,37 @@ describe('chronicle: filters', () => {
   });
 });
 
+describe('chronicle: deferrals stay one line', () => {
+  // Y1 M1 opened on a 'Defer woodcutter, mill, dairy, …' entry whose seven
+  // reasons filled the panel and pushed the council's orders out of view.
+  const deferReasons = ['woodcutter costs 5 budget, only 0 remains', 'mill costs 7 budget, only 0 remains', 'dairy costs 6 budget, only 0 remains'];
+  const sim = (): SimBindings => ({
+    ...town(),
+    chronicle: () => [
+      { tick: 30 * DAY, year: 0, month: 1, decision: 'Council orders a woodenHouse', type: 'project', projectId: 'woodenHouse', reasons: ['housing 12/10'] },
+      { tick: 30 * DAY, year: 0, month: 1, decision: 'Defer woodcutter, mill, dairy: planning budget spent this month', type: 'deferral', reasons: deferReasons },
+    ],
+  }) as unknown as SimBindings;
+
+  function rows(): string[] {
+    const ui = new ObserverUI(sim());
+    ui.setChronicleFilter('council');
+    return chronicleHtml('council', ui.chronicleEntries()).split('<div class="chronicle-entry"').slice(1);
+  }
+
+  it('folds a deferral\'s reasons behind a "why" toggle', () => {
+    const defer = rows().find((r) => r.includes('Defer woodcutter'))!;
+    expect(defer).toMatch(/<details class="chronicle-why"><summary>why \(3\)<\/summary>/);
+    for (const reason of deferReasons) expect(defer.indexOf(reason)).toBeGreaterThan(defer.indexOf('<details'));
+  });
+
+  it('still prints an order\'s reasons in full', () => {
+    const order = rows().find((r) => r.includes('Council orders a woodenHouse'))!;
+    expect(order).toContain('<div class="chronicle-reason">housing 12/10</div>');
+    expect(order).not.toContain('<details');
+  });
+});
+
 describe('chronicle: click-to-jump', () => {
   function jumpTo(category: Exclude<ChronicleFilter, 'all'>): { ui: ObserverUI; camera: Camera } {
     const camera = new Camera(960, 640);

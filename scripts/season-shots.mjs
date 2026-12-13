@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /**
- * npm run season-shots [-- --out docs/devlog/24-seasons] [--only night,panel-chronicle]
+ * npm run season-shots [-- --set seasons|opening] [--out <dir>] [--only night,panel-chronicle]
  *
- * The final visual evidence set: seed 42 at midday in spring, summer, autumn
- * and winter, at night, a close-up of a villager at work, and each UI panel
- * open (inspector, chronicle, statistics, a debug overlay). The frame list is
+ * --set seasons (default, into docs/devlog/24-seasons): seed 42 at midday in
+ * spring, summer, autumn and winter, at night, a close-up of a villager at
+ * work, and each UI panel open (inspector, chronicle, statistics, a debug
+ * overlay). --set opening (into docs/devlog/tick0-first-week): seed 42 from
+ * tick 0 through its first week, with the same panels. The frame lists are
  * scripts/season-shots-plan.js; each frame goes through the screenshot
  * harness (scripts/screenshot.mjs) on one shared dev server and browser.
  *
@@ -17,20 +19,22 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { captureShot, openHarness } from './screenshot.mjs';
-import { placeholderFailures, seasonShots, shotReport } from './season-shots-plan.js';
+import { placeholderFailures, shotReport, shotSet } from './season-shots-plan.js';
 
 const calendar = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar;
 
 function parse(argv) {
-  const opts = { out: 'docs/devlog/24-seasons', only: null };
+  const opts = { set: 'seasons', out: null, only: null };
   for (let i = 0; i < argv.length; i += 2) {
     const [flag, value] = [argv[i], argv[i + 1]];
     if (value === undefined || value.startsWith('--')) throw new Error(`${flag} needs a value`);
-    if (flag === '--out') opts.out = value;
+    if (flag === '--set') opts.set = value;
+    else if (flag === '--out') opts.out = value;
     else if (flag === '--only') opts.only = value.split(',');
-    else throw new Error(`unknown argument ${flag}; flags: --out <dir> --only <name,...>`);
+    else throw new Error(`unknown argument ${flag}; flags: --set <seasons|opening> --out <dir> --only <name,...>`);
   }
-  return opts;
+  const set = shotSet(opts.set, calendar);
+  return { plan: set.shots, out: opts.out ?? set.out, only: opts.only };
 }
 
 async function main() {
@@ -42,7 +46,7 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  const plan = seasonShots(calendar);
+  const plan = opts.plan;
   const shots = opts.only ? plan.filter((s) => opts.only.includes(s.name)) : plan;
   if (opts.only) {
     const unknown = opts.only.filter((n) => !plan.some((s) => s.name === n));
