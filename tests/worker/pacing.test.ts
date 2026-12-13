@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { BASE_TICKS_PER_SECOND, PacedLoop, TickPacer, type PacedLoopHost } from '../../src/worker/pacing.js';
-import { init, tick, getState, state } from '../../src/worker/index.js';
+import {
+  BASE_TICKS_PER_SECOND, PacedLoop, TickPacer, realSecondsPerGameDay, ticksPerRealSecond, type PacedLoopHost,
+} from '../../src/worker/pacing.js';
+import { init, tick, getState, state, renderState } from '../../src/worker/index.js';
+import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { handleMessage } from '../../src/worker/router.js';
 import { SPEEDS, type Speed } from '../../src/ui/types.js';
 
@@ -43,6 +46,44 @@ describe('tick pacing', () => {
   it('every speed advances exactly speed x the 1x count', () => {
     const one = ticksInOneSecond(1);
     for (const s of SPEEDS) expect(ticksInOneSecond(s)).toBe(s * one);
+  });
+
+  it('ticks per real second at each control speed: 0, 60, 180, 600, 1800, 6000', () => {
+    const measured = SPEEDS.map((s) => ticksInOneSecond(s));
+    expect(measured).toEqual([0, 60, 180, 600, 1800, 6000]);
+    expect(SPEEDS.map((s) => ticksPerRealSecond(s))).toEqual(measured);
+  });
+
+  it('1x runs one game day in 20-30 real seconds; 100x is the top speed', () => {
+    const secondsPerDay = TICKS_PER_DAY / ticksInOneSecond(1);
+    expect(secondsPerDay).toBeGreaterThanOrEqual(20);
+    expect(secondsPerDay).toBeLessThanOrEqual(30);
+    expect(realSecondsPerGameDay(1)).toBeCloseTo(secondsPerDay, 9);
+    expect(realSecondsPerGameDay(100)).toBeCloseTo(secondsPerDay / 100, 9);
+    expect(realSecondsPerGameDay(0)).toBe(Infinity);
+    expect(Math.max(...SPEEDS)).toBe(100);
+  });
+
+  it('at 1x a working villager crosses 5+ tiles in 10 real seconds of the real sim', () => {
+    // 10 s at 1x through the real pacer and the real worker tick, from the
+    // morning of day 1 (the camp is set up, villagers set off to work).
+    init(42);
+    for (let i = 0; i < 6 * 60; i++) tick();
+    const start = new Map(renderState().villagers.map((v) => [v.id, { x: v.x, y: v.y }]));
+    let clock = 0;
+    const loop = new PacedLoop({ now: () => clock, tick, onAdvanced: () => undefined });
+    loop.setSpeed(1);
+    const startTick = state().tickCount;
+    for (let f = 0; f < 600; f++) {
+      clock += 1000 / 60;
+      loop.pump();
+    }
+    expect(state().tickCount - startTick).toBe(10 * ticksPerRealSecond(1));
+    const crossed = renderState().villagers.map((v) => {
+      const s = start.get(v.id);
+      return s ? Math.max(Math.abs(v.x - s.x), Math.abs(v.y - s.y)) : 0;
+    });
+    expect(Math.max(...crossed)).toBeGreaterThanOrEqual(5);
   });
 
   it('pause advances 0 ticks however much time passes', () => {
