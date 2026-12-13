@@ -142,6 +142,28 @@ describe('render snapshot carries the live climate', () => {
   });
 });
 
+describe('first day (seed 42, Y1 M1 day 1): the dark tint is the hour, not the season', () => {
+  // A capture at tick 124 looked night-dark under a "Spring" HUD: tick 124 is
+  // 02:04, two hours past midnight. Noon the same day is full Spring daylight.
+  it('tick 124 is night and noon is day, with Spring daylight at noon', () => {
+    init(42);
+    const at = new Map<number, SimRenderState>();
+    for (let t = 1; t <= 720; t++) {
+      tick();
+      if (t === 124 || t === 720) at.set(t, renderState() as SimRenderState);
+    }
+    const night = at.get(124)!;
+    const noon = at.get(720)!;
+    expect(night.season).toBe(0); // Spring, what the HUD shows
+    expect(lightPhase(night.timeOfDay, night.climate)).toBe('night');
+    expect(lightPhase(noon.timeOfDay, noon.climate)).toBe('day');
+    const brightness = (c: number) => ((c >> 16) & 0xff) + ((c >> 8) & 0xff) + (c & 0xff);
+    expect(brightness(lightTint(noon.timeOfDay, noon.climate, noon.season))).toBeGreaterThan(
+      brightness(lightTint(night.timeOfDay, night.climate, night.season)) + 200,
+    );
+  });
+});
+
 describe('night windows: lived-in houses glow after dark', () => {
   const world = generateWorld(42);
   const ZOOM = 2;

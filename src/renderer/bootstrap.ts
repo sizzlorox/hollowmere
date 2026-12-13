@@ -15,20 +15,12 @@ import { OVERLAY_IDS } from '../ui/types.js';
 import { createSimClient } from './sim-client.js';
 import { parseUrlParams, targetTick, type UrlParams } from './url-params.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
+import { screenshotReady, type ScreenshotStatus } from './screenshot-status.js';
+import type { RendererContext } from './Renderer.js';
 
 /** How often the inspector and chronicle re-read the worker caches. */
 const OBSERVER_REFRESH_MS = 1000;
 
-/** What `window.Hollowmere.status()` reports, for `npm run screenshot`. */
-interface ScreenshotStatus {
-  /** The world is on screen at its start date (after any fast-forward). */
-  readonly ready: boolean;
-  readonly tickCount: number;
-  /** Game day (0-based) of the latest render state. */
-  readonly day: number;
-  /** Rejected URL params. */
-  readonly errors: readonly string[];
-}
 
 /** Merge into `window.Hollowmere` (index.html also puts the registry there). */
 function exposeOnWindow(fields: Record<string, unknown>): void {
@@ -99,9 +91,17 @@ export async function bootstrap(): Promise<void> {
   const { params, errors } = parseUrlParams(typeof location === 'undefined' ? '' : location.search);
   for (const e of errors) console.error(e);
   let ready = false;
+  // The renderer context, for whether the art has loaded (ArtLoadSystem).
+  let rendered: RendererContext | null = null;
+  renderer.registerSystem({ name: 'screenshot-status', onInit: (ctx) => (rendered = ctx) });
   const status = (): ScreenshotStatus => {
     const tickCount = feed.latest?.tickCount ?? 0;
-    return { ready: ready && requestedDataArrived(), tickCount, day: Math.floor(tickCount / TICKS_PER_DAY), errors };
+    return {
+      ready: screenshotReady({ simReady: ready, artReady: rendered?.artReady ?? false, dataArrived: requestedDataArrived() }),
+      tickCount,
+      day: Math.floor(tickCount / TICKS_PER_DAY),
+      errors,
+    };
   };
   /** The URL's debug overlays have their grids, and an open statistics panel
    *  has its history, so a screenshot shows them rather than an empty frame. */
