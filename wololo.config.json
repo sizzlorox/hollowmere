@@ -55,6 +55,15 @@
           "expect": "canvas",
           "waitMs": 90000
         }
+      },
+      {
+        "name": "app-day495-work-running",
+        "app": {
+          "start": "npx vite --port 5197 --strictPort",
+          "url": "http://localhost:5197/?seed=42&day=495&hour=10&select=villager:0&speed=3",
+          "expect": "canvas",
+          "waitMs": 90000
+        }
       }
     ]
   },

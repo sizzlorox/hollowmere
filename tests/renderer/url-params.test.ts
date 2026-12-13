@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { parseUrlParams, targetTick } from '../../src/renderer/url-params.js';
+import { parseUrlParams, startSpeed, targetTick } from '../../src/renderer/url-params.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 
 describe('parseUrlParams', () => {
   it('defaults to seed 42, no fast-forward, no selection, no panel, no debug', () => {
     const { params, errors } = parseUrlParams('');
     expect(errors).toEqual([]);
-    expect(params).toEqual({ seed: 42, day: null, hour: null, select: null, panel: null, debug: [], bench: null });
+    expect(params).toEqual({ seed: 42, day: null, hour: null, select: null, panel: null, debug: [], bench: null, speed: null });
   });
 
   it('reads bench=<villagers> for the performance bench world', () => {
@@ -99,5 +99,37 @@ describe('targetTick', () => {
 
   it('treats an hour without a day as that hour of day 0', () => {
     expect(targetTick(parseUrlParams('hour=6').params)).toBe(TICKS_PER_DAY / 4);
+  });
+});
+
+describe('speed and startSpeed', () => {
+  it('reads speed=<multiplier> for each clock speed', () => {
+    for (const s of [0, 1, 3, 10, 30, 100]) {
+      const { params, errors } = parseUrlParams(`speed=${s}`);
+      expect(errors).toEqual([]);
+      expect(params.speed).toBe(s);
+    }
+  });
+
+  it('rejects a speed the clock does not have, naming the param', () => {
+    for (const raw of ['2', '-1', 'fast', '', '1000']) {
+      const { params, errors } = parseUrlParams(`speed=${raw}`);
+      expect(params.speed).toBeNull();
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain(`speed=${raw}`);
+    }
+  });
+
+  it('a requested date opens paused, so a still screenshot shows that moment', () => {
+    expect(startSpeed(parseUrlParams('day=495&hour=10').params)).toBe(0);
+  });
+
+  it('no date runs at 1x', () => {
+    expect(startSpeed(parseUrlParams('seed=3').params)).toBe(1);
+  });
+
+  it('speed= overrides the default, so a watched date keeps running after the fast-forward', () => {
+    expect(startSpeed(parseUrlParams('day=495&hour=10&speed=3').params)).toBe(3);
+    expect(startSpeed(parseUrlParams('speed=0').params)).toBe(0);
   });
 });

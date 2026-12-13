@@ -1,5 +1,5 @@
 import { TICKS_PER_DAY } from '../sim/config.js';
-import { DEFAULT_SEED, OVERLAY_IDS, type OverlayId } from '../ui/types.js';
+import { DEFAULT_SEED, OVERLAY_IDS, SPEEDS, type OverlayId, type Speed } from '../ui/types.js';
 import type { RegionId } from '../ui/observer.js';
 
 // Page URL parameters that put the game into a reproducible state: which world
@@ -8,6 +8,7 @@ import type { RegionId } from '../ui/observer.js';
 // are on. `npm run screenshot` drives the game through these.
 //
 //   ?seed=42&day=200&hour=12&select=villager:3&panel=statistics&debug=fertility,disease
+//   ?day=495&hour=10&speed=3   fast-forward, then keep running at 3x
 //   ?bench=500   (dev builds) a 500-villager world with the fps counter
 //
 // An invalid value never breaks the page: it is reported in `errors` and the
@@ -33,6 +34,9 @@ export interface UrlParams {
   /** Performance bench (dev builds only): found the world with this many
    *  villagers and show the fps counter. null: a normal world. */
   readonly bench: number | null;
+  /** Clock speed once the world is live (after any fast-forward). null: the
+   *  default, see startSpeed(). */
+  readonly speed: Speed | null;
 }
 
 export interface ParsedUrlParams {
@@ -126,8 +130,26 @@ export function parseUrlParams(search: string): ParsedUrlParams {
       null,
       `a villager count 1..${MAX_BENCH_VILLAGERS}`,
     ),
+    speed: read(
+      'speed',
+      (raw) => {
+        const n = nonNegativeInt(raw);
+        return n !== null && (SPEEDS as readonly number[]).includes(n) ? (n as Speed) : null;
+      },
+      null,
+      `one of ${SPEEDS.join(', ')}`,
+    ),
   };
   return { params, errors };
+}
+
+/** Clock speed once the world is live: speed= when given; otherwise a
+ *  requested date (?day=/?hour=) opens paused so a still screenshot shows that
+ *  moment, and no date runs at 1x. A watched sequence passes speed= to keep
+ *  the world running after the fast-forward. */
+export function startSpeed(params: UrlParams): Speed {
+  if (params.speed !== null) return params.speed;
+  return targetTick(params) === null ? 1 : 0;
 }
 
 /** The sim tick to fast-forward to, or null when neither day nor hour is set. */
