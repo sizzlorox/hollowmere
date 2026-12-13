@@ -30,6 +30,17 @@ export function spritePlacement(
   return { x: x - anchor[0] * zoom, y: y - anchor[1] * zoom, scale: zoom };
 }
 
+/** A screen rectangle (px), or per-side insets when used as padding. */
+export interface ScreenRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Pixels fitTo leaves spare so toScreen rounding cannot push a point out. */
+const FIT_SLACK = 2;
+
 export class Camera {
   private cx = 0;
   private cy = 0;
@@ -114,6 +125,47 @@ export class Camera {
   focus(tx: number, ty: number): void {
     this.cx = tx;
     this.cy = ty;
+  }
+
+  /** Frame a set of world points (a town's buildings and people) in the
+   *  screen rectangle `area` (the map no panel covers): the largest integer
+   *  zoom, up to `maxZoom`, at which every point plus `pad` (unscaled sprite
+   *  pixels around its foot: tall roofs need more above) fits, with their
+   *  bounds centred in the area. A town too big for zoom 1 is still centred.
+   *  Programmatic, so it does not count as a user pan. */
+  fitTo(
+    points: ReadonlyArray<{ x: number; y: number; elevation?: number }>,
+    area: ScreenRect,
+    pad: ScreenRect,
+    maxZoom = 3,
+  ): void {
+    if (points.length === 0) return;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const p of points) {
+      const s = worldToScreen(p.x, p.y, p.elevation ?? 0);
+      minX = Math.min(minX, s.x);
+      maxX = Math.max(maxX, s.x);
+      minY = Math.min(minY, s.y);
+      maxY = Math.max(maxY, s.y);
+    }
+    minX -= pad.left;
+    maxX += pad.right;
+    minY -= pad.top;
+    maxY += pad.bottom;
+    // Two pixels of slack for toScreen's per-point rounding.
+    const fit = Math.min((area.right - area.left - FIT_SLACK) / (maxX - minX), (area.bottom - area.top - FIT_SLACK) / (maxY - minY));
+    this.zoomTo(Math.min(Math.max(Math.floor(fit), 1), maxZoom));
+    const ux = (minX + maxX) / 2;
+    const uy = (minY + maxY) / 2;
+    this.focusAt(
+      (ux / HALF_TW + uy / HALF_TH) / 2,
+      (uy / HALF_TH - ux / HALF_TW) / 2,
+      (area.left + area.right) / 2,
+      (area.top + area.bottom) / 2,
+    );
   }
 
   /** Move the view so world point (tx, ty) is drawn on screen pixel (sx, sy):

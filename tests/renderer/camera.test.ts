@@ -146,6 +146,95 @@ describe('isometric camera', () => {
     expect(Number.isInteger(a.y)).toBe(true);
   });
 
+  describe('fitTo', () => {
+    // The 1280x800 page with a HUD strip on top and the inspector on the right:
+    // the clear map the town must fit in.
+    const area = { left: 0, top: 130, right: 940, bottom: 760 };
+    const pad = { top: 80, right: 40, bottom: 20, left: 40 };
+
+    /** Every point's padded sprite box, as drawn, lies inside the area. */
+    function insideArea(cam: Camera, points: { x: number; y: number }[], z: number): boolean {
+      return points.every((p) => {
+        const s = cam.toScreen(p.x, p.y, 0);
+        return (
+          s.x - pad.left * z >= area.left &&
+          s.x + pad.right * z <= area.right &&
+          s.y - pad.top * z >= area.top &&
+          s.y + pad.bottom * z <= area.bottom
+        );
+      });
+    }
+
+    it('puts every point of a town inside the clear area, centred on it', () => {
+      const town = [
+        { x: 110, y: 100 },
+        { x: 120, y: 102 },
+        { x: 114, y: 112 },
+        { x: 104, y: 106 },
+      ];
+      const cam = new Camera(1280, 800);
+      cam.focus(0, 0);
+      cam.fitTo(town, area, pad);
+      expect(insideArea(cam, town, cam.state.zoom)).toBe(true);
+      // Centred: the projected bounds sit mid-area (within a pixel of rounding).
+      const xs = town.map((p) => cam.toScreen(p.x, p.y).x);
+      const ys = town.map((p) => cam.toScreen(p.x, p.y).y);
+      const midX = (Math.min(...xs) - pad.left * cam.state.zoom + Math.max(...xs) + pad.right * cam.state.zoom) / 2;
+      const midY = (Math.min(...ys) - pad.top * cam.state.zoom + Math.max(...ys) + pad.bottom * cam.state.zoom) / 2;
+      expect(Math.abs(midX - (area.left + area.right) / 2)).toBeLessThanOrEqual(1);
+      expect(Math.abs(midY - (area.top + area.bottom) / 2)).toBeLessThanOrEqual(1);
+    });
+
+    it('picks the largest integer zoom that still fits', () => {
+      const village = [
+        { x: 50, y: 50 },
+        { x: 54, y: 52 },
+        { x: 51, y: 56 },
+      ];
+      const cam = new Camera(1280, 800);
+      cam.fitTo(village, area, pad, 8);
+      const z = cam.state.zoom;
+      expect(z).toBeGreaterThan(1);
+      expect(insideArea(cam, village, z)).toBe(true);
+      // One step closer and something is cut off.
+      const closer = new Camera(1280, 800);
+      closer.fitTo(village, area, pad, 8);
+      closer.zoomTo(z + 1);
+      const s = village.map((p) => closer.toScreen(p.x, p.y));
+      const fits =
+        Math.min(...s.map((p) => p.x)) - Math.max(...s.map((p) => p.x)) + (area.right - area.left) >=
+          (pad.left + pad.right) * (z + 1) &&
+        Math.min(...s.map((p) => p.y)) - Math.max(...s.map((p) => p.y)) + (area.bottom - area.top) >=
+          (pad.top + pad.bottom) * (z + 1);
+      expect(fits).toBe(false);
+    });
+
+    it('never zooms past maxZoom, and never below 1 for a sprawling town', () => {
+      const cam = new Camera(1280, 800);
+      cam.fitTo([{ x: 10, y: 10 }], area, pad, 2);
+      expect(cam.state.zoom).toBe(2);
+      cam.fitTo(
+        [
+          { x: 0, y: 0 },
+          { x: 300, y: 0 },
+          { x: 0, y: 300 },
+        ],
+        area,
+        pad,
+      );
+      expect(cam.state.zoom).toBe(1);
+    });
+
+    it('leaves the camera alone with no points, and does not count as a user pan', () => {
+      const cam = new Camera(1280, 800);
+      cam.focus(7, 9);
+      cam.fitTo([], area, pad);
+      expect(cam.state).toEqual({ x: 7, y: 9, zoom: 1 });
+      cam.fitTo([{ x: 40, y: 40 }], area, pad);
+      expect(cam.panCount).toBe(0);
+    });
+  });
+
   it('higher zoom moves the projected point outward from center', () => {
     const cam = new Camera(W, H);
     cam.focus(0, 0);
