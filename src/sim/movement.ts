@@ -279,7 +279,9 @@ export class MovementSystem {
   }
 
   private destinationFor(world: World, actionId: string, entity: Entity, villager: Villager, from: Position): Pt | null {
-    if (actionId === 'go home') return villager.homeTile;
+    // Leisure and waiting for work happen at home (a founder's spot by the
+    // camp fire), not on the building site where the last job ended.
+    if (actionId === 'go home' || actionId === 'idle' || actionId === 'look for work') return villager.homeTile;
     // A worker goes to their job. Construction only advances while a
     // villager stands on the site, so one with no job goes and builds.
     if (actionId === 'work at job') return this.workTile(entity) ?? nearest((this.sites ??= unfinishedSites(world)), from);

@@ -111,6 +111,17 @@ describe('isometric camera', () => {
     expect(cam.state.y).toBe(60);
   });
 
+  it('focusAt puts a world point on a chosen screen pixel, at any zoom', () => {
+    const cam = new Camera(W, H);
+    for (const zoom of [1, 2, 3]) {
+      cam.zoomTo(zoom);
+      for (const [sx, sy] of [[W / 2, H / 2], [W / 2, Math.round(H * 0.38)], [100, 500]]) {
+        cam.focusAt(124, 128, sx, sy);
+        expect(cam.toScreen(124, 128), `zoom ${zoom} at (${sx}, ${sy})`).toEqual({ x: sx, y: sy });
+      }
+    }
+  });
+
   it('toWorld inverts toScreen (round trip)', () => {
     const cam = new Camera(W, H);
     cam.focus(100, 100);

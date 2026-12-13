@@ -15,6 +15,10 @@ export const BUILDING_ENTITY_ID_OFFSET = 100000;
  *  expect. Sprite keys include the entity kind, so ids only need to be unique
  *  within a kind. */
 export const ANIMAL_ENTITY_ID_OFFSET = 200000;
+/** Camp structure ids (tents, then the stockpile) start here. They are drawn
+ *  as buildings but are not council buildings: ClickToInspectSystem inspects
+ *  their tile instead. */
+export const CAMP_ENTITY_ID_OFFSET = 300000;
 
 /** Ecology tree stage names, indexed by tree stage (0..5). */
 export const TREE_STAGE_NAMES: readonly string[] = ['seedling', 'sapling', 'young', 'mature', 'old', 'ancient'];
@@ -149,6 +153,25 @@ export function buildEntities(
       stage: BUILDING_STAGE_KEYS[b.stage] ?? b.stage,
     });
   });
+  // The founders' camp: pitched tents and the stockpile yard, drawn with the
+  // tent and stockpileYard building art (the fire is an effect, effects.ts).
+  const camp = state.camp;
+  if (camp) {
+    const structures = [...camp.tents.map((t) => ({ ...t, type: 'tent' })), { ...camp.stockpile, type: 'stockpileYard' }];
+    structures.forEach((s, i) => {
+      entities.push({
+        id: CAMP_ENTITY_ID_OFFSET + i,
+        kind: 'building',
+        tx: s.x,
+        ty: s.y,
+        season,
+        direction: 0,
+        action: '',
+        buildingType: s.type,
+        stage: 'active',
+      });
+    });
+  }
   for (const a of state.animals) {
     entities.push({
       id: ANIMAL_ENTITY_ID_OFFSET + a.id,
