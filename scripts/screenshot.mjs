@@ -19,6 +19,9 @@
  * otherwise opens paused). --watch S then takes --frames frames (default 6)
  * spread over S seconds as out-t<N>s.png, and fails unless the sim tick
  * advanced and at least one villager changed tile between first and last.
+ * It also samples villager positions each second over the first 10 s: when
+ * that spans a game day or more, a quarter of the villagers must have walked
+ * 3+ tiles between places (walkProblems).
  *
  * The capture prints window.Hollowmere.placeholderCount: how many entities the
  * frame drew as placeholders because their art is missing, and
@@ -140,6 +143,50 @@ export function watchProblems(first, last) {
     problems.push(`no villager changed tile between the first and last frame (${shared.length} in both)`);
   }
   return problems;
+}
+
+/** Seconds at the start of a --watch whose villager positions walkProblems compares. */
+export const WALK_WINDOW_SECONDS = 10;
+/** Tiles (Chebyshev) between two places a villager stood that make a walk,
+ *  not a wobble beside one building. */
+const WALK_TILES = 3;
+/** Share of villagers that must walk in a window of a game day or more. */
+const WALK_SHARE = 0.25;
+
+/**
+ * Problems with villager movement over the samples (in tick order) taken in
+ * the first WALK_WINDOW_SECONDS of a watch. A villager walked when two of its
+ * sampled tiles are WALK_TILES apart. Two instants alone can miss a walk (a
+ * worker is back on its job tile a day later), so every sample counts.
+ * Once a game day passes in the window, every worker has slept at home and
+ * stood at work, so a quarter of the villagers (at least 2) must have walked;
+ * a shorter window (a slow clock) asks nothing.
+ * @param {{ tickCount: number, villagers: { id: number, x: number, y: number }[] }[]} samples
+ * @param {number} ticksPerDay
+ * @returns {string[]}
+ */
+export function walkProblems(samples, ticksPerDay) {
+  if (samples.length < 2) return [];
+  const first = samples[0];
+  const last = samples[samples.length - 1];
+  const ticks = last.tickCount - first.tickCount;
+  if (ticks < ticksPerDay) return [];
+  const lastIds = new Set(last.villagers.map((v) => v.id));
+  const ids = first.villagers.map((v) => v.id).filter((id) => lastIds.has(id));
+  const tiles = new Map(ids.map((id) => [id, []]));
+  for (const sample of samples) {
+    for (const v of sample.villagers) tiles.get(v.id)?.push([Math.floor(v.x), Math.floor(v.y)]);
+  }
+  const walked = ids.filter((id) => {
+    const seen = tiles.get(id);
+    return seen.some((a) => seen.some((b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) >= WALK_TILES));
+  }).length;
+  const need = Math.max(2, Math.ceil(ids.length * WALK_SHARE));
+  if (walked >= need) return [];
+  return [
+    `only ${walked}/${ids.length} villagers walked ${WALK_TILES}+ tiles in ${samples.length} samples over ` +
+      `ticks ${first.tickCount} -> ${last.tickCount} (+${ticks}, a game day or more); need ${need}`,
+  ];
 }
 
 /** `out.png` -> `out-t5s.png`: a watched frame's file, named like wololo's. */
@@ -392,17 +439,36 @@ async function watchSequence(page, args, out, remaining) {
   const first = await snapshot(page);
   const start = Date.now();
   console.log(`screenshot: watch t0s tick ${first.tickCount}: ${activitySummary(first.villagers)}`);
+  // Villager positions once a second over the first WALK_WINDOW_SECONDS
+  // (the page refreshes its villager list each second), for walkProblems.
+  const walkSamples = [first];
+  const walkEnd = start + Math.min(seconds, WALK_WINDOW_SECONDS) * 1000;
+  const waitSampling = async (until) => {
+    for (;;) {
+      const nextSample = Date.now() < walkEnd ? Math.min(walkEnd, Date.now() + 1000) : Infinity;
+      if (nextSample >= until) break;
+      await page.waitForTimeout(Math.max(0, nextSample - Date.now()));
+      walkSamples.push(await snapshot(page));
+    }
+    await page.waitForTimeout(Math.max(0, until - Date.now()));
+  };
   let last = first;
   for (let i = 1; i < frames; i++) {
     const at = Math.round((seconds * i) / (frames - 1));
-    await page.waitForTimeout(Math.max(0, start + at * 1000 - Date.now()));
+    await waitSampling(start + at * 1000);
     const file = watchFramePath(out, at);
     writeFileSync(file, await page.screenshot());
     last = await snapshot(page);
     console.log(`screenshot: watch t${at}s tick ${last.tickCount} saved ${file}: ${activitySummary(last.villagers)}`);
   }
-  const problems = watchProblems(first, last);
+  if (Date.now() <= walkEnd) walkSamples.push(last);
+  const problems = [...watchProblems(first, last), ...walkProblems(walkSamples, TICKS_PER_DAY)];
   if (problems.length > 0) throw new Error(`watched sequence is not live:\n  ${problems.join('\n  ')}`);
+  const walkTicks = walkSamples[walkSamples.length - 1].tickCount - first.tickCount;
+  console.log(
+    `screenshot: walk check over the first ${WALK_WINDOW_SECONDS} s: ${walkSamples.length} samples, +${walkTicks} ticks` +
+      (walkTicks < TICKS_PER_DAY ? ' (under a game day: not enforced)' : ' ok'),
+  );
   const before = new Map(first.villagers.map((v) => [v.id, v]));
   const moved = last.villagers.filter((v) => {
     const b = before.get(v.id);
