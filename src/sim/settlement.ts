@@ -136,6 +136,10 @@ export interface WorldState {
    *  genealogy.getVillagers(). Optional: states built before it existed load
    *  with unskilled villagers. */
   skills?: SavedSkills[];
+  /** Per-villager ticks spent waiting behind an occupied tile (movement.ts),
+   *  parallel to genealogy.getVillagers(). Optional: older states load with
+   *  nobody waiting. */
+  blockedWaits?: number[];
   /** Wolf population, driven by season and prey (used by the wolf disaster). */
   wolfPop: number;
   /** Building entities, site piles, the town stockpile and open haul jobs
@@ -356,6 +360,21 @@ function readStateField(state: WorldState, key: string): unknown {
   } catch {
     throw new RangeError(`settlement: state field ${safeString(key)} is unreadable`);
   }
+}
+
+/** The saved per-villager blocked-wait ticks: absent (older saves) means nobody
+ *  waits; otherwise one non-negative integer per genealogy villager. */
+function readBlockedWaits(value: unknown, villagers: number): number[] {
+  if (value === undefined) return new Array<number>(villagers).fill(0);
+  if (!Array.isArray(value) || value.length !== villagers) {
+    throw new RangeError(`settlement.setState: blockedWaits must be an array of ${villagers} entries, got ${safeString(value)}`);
+  }
+  return value.map((ticks: unknown, i) => {
+    if (typeof ticks !== 'number' || !Number.isInteger(ticks) || ticks < 0) {
+      throw new RangeError(`settlement.setState: blockedWaits entry ${i} must be a non-negative integer, got ${safeString(ticks)}`);
+    }
+    return ticks;
+  });
 }
 
 /** Read one field of the restore record. A hostile record whose accessor throws
@@ -1575,6 +1594,10 @@ export class Settlement {
         };
       }),
       skills: this.genealogy.getVillagers().map((_, index) => snapshotSkills(this.world, this.genealogyToEntity.get(index))),
+      blockedWaits: this.genealogy.getVillagers().map((_, index) => {
+        const entity = this.genealogyToEntity.get(index);
+        return entity === undefined || this.movement === null ? 0 : this.movement.waitedTicks(entity);
+      }),
       construction: snapshotConstruction(this.world, this.townStockpile, (e) => this.entityToGenealogy.get(e)),
       economy: this.economy.getState(),
       disasters: this.disasters.getState(),
@@ -1874,6 +1897,7 @@ export class Settlement {
       needs.push({ hunger, thirst, warmth, rest, health, social, safety, purpose, mood });
     }
     const skills = readSkillsSave(readStateField(state, 'skills'), genealogy.getVillagers().length);
+    const blockedWaits = readBlockedWaits(readStateField(state, 'blockedWaits'), genealogy.getVillagers().length);
     const constructionValue = readStateField(state, 'construction');
     const construction =
       constructionValue === undefined
@@ -2015,6 +2039,12 @@ export class Settlement {
     // desyncing population from the genealogy. Read once, restore once.
     this.genealogy.setState(genealogyValue as unknown[]);
     this.rebuildWorldFromGenealogy(needs, skills);
+    this.movement?.restoreWaited(
+      blockedWaits.flatMap((ticks, gid) => {
+        const entity = this.genealogyToEntity.get(gid);
+        return entity === undefined ? [] : [[entity, ticks] as const];
+      }),
+    );
     this.townStockpile = restoreConstruction(this.world, construction, (gid) => this.genealogyToEntity.get(gid));
     // Restore in-progress pregnancies so a conception made before the save
     // still produces its birth on the same tick a continuous run would. The

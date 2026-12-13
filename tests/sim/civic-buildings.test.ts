@@ -37,6 +37,10 @@ const CLEAR: Weather = { season: 1, temperature: 18, precipitation: 0 };
 
 // ---------------------------------------------------------------- helpers
 
+/** A house, a food building and a woodcutter stand: the council orders no
+ *  civic building before the camp can shelter, feed and warm itself. */
+const SETTLED: ReadonlyArray<[string, number]> = [['woodenHouse', 1], ['hunterLodge', 1], ['woodcutter', 1]];
+
 /** A healthy small town: food in surplus, housing with room, below every
  *  civic threshold, so each test raises exactly the demand it is about. */
 function board(over: Partial<TownBoardKnowledge> = {}): TownBoardKnowledge {
@@ -53,7 +57,7 @@ function board(over: Partial<TownBoardKnowledge> = {}): TownBoardKnowledge {
     housingOccupied: 30,
     children: 0,
     dead: 0,
-    standing: new Map(),
+    standing: new Map(SETTLED),
     underway: new Map(),
     bridgeSite: null,
     ...over,
@@ -122,20 +126,20 @@ describe('civic buildings: the council demands each from what the board knows', 
     expect(orderedTypes(board({ population: civic.townBoardMinPopulation }))).toContain('townBoard');
     expect(orderedTypes(board({ population: civic.townBoardMinPopulation - 1 }))).not.toContain('townBoard');
     const big = civic.townBoardMinPopulation;
-    expect(orderedTypes(board({ population: big, standing: new Map([['townBoard', 1]]) }))).not.toContain('townBoard');
+    expect(orderedTypes(board({ population: big, standing: new Map([...SETTLED, ['townBoard', 1]]) }))).not.toContain('townBoard');
     expect(orderedTypes(board({ population: big, underway: new Map([['townBoard', 1]]) }))).not.toContain('townBoard');
   });
 
   it('orders a burial ground once someone has died, not before', () => {
     expect(orderedTypes(board({ dead: civic.burialGroundMinDead }))).toContain('burialGround');
     expect(orderedTypes(board({ dead: 0 }))).not.toContain('burialGround');
-    expect(orderedTypes(board({ dead: 5, standing: new Map([['burialGround', 1]]) }))).not.toContain('burialGround');
+    expect(orderedTypes(board({ dead: 5, standing: new Map([...SETTLED, ['burialGround', 1]]) }))).not.toContain('burialGround');
   });
 
   it('orders a school once there are enough children', () => {
     expect(orderedTypes(board({ children: civic.schoolMinChildren }))).toContain('school');
     expect(orderedTypes(board({ children: civic.schoolMinChildren - 1 }))).not.toContain('school');
-    expect(orderedTypes(board({ children: 20, standing: new Map([['school', 1]]) }))).not.toContain('school');
+    expect(orderedTypes(board({ children: 20, standing: new Map([...SETTLED, ['school', 1]]) }))).not.toContain('school');
   });
 
   it('orders a chapel (gathering hall) once the town is big enough', () => {

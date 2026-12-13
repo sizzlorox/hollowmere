@@ -7,6 +7,7 @@ import { OVERLAY_RAMPS, OVERLAY_Z, overlayTints, rampColour, NO_TINT } from '../
 import { LAYER_ENTITY, LAYER_FLOOR } from '../../src/renderer/frame.js';
 import { depthKey } from '../../src/renderer/iso.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
+import { buildingType } from '../../src/sim/building.js';
 
 const SEED = 42;
 /** Two game days: villagers walk (path counts), the council has run once and
@@ -84,7 +85,8 @@ describe('debug overlay grids from the worker', () => {
   });
 
   it('job demand and building condition mark the council-placed site', () => {
-    const sites = ww.settlement!.getBuildingSites();
+    // The first workplace: a finished house or store posts no work.
+    const sites = ww.settlement!.getBuildingSites().filter((site) => !['housing', 'storage'].includes(buildingType(site.typeId).category));
     expect(sites.length).toBeGreaterThan(0);
     const w = world();
     const s = sites[0];
