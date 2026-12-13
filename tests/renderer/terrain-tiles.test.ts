@@ -168,6 +168,30 @@ describe('pickTerrain: roads', () => {
   });
 });
 
+describe('pickTerrain: roads and cliffs under spring snow', () => {
+  // Spring has snow ground but no road or cliff art; Summer's are green.
+  const has = (k: string) =>
+    k === 'terrain/snow/Spring' ||
+    k === 'terrain/grass/Spring' ||
+    /^terrain-(road|cliff)\/(Summer|Winter)\/\d+$/.test(k);
+  const snowy = (ground: Ground, levels?: number[][]): GroundGrid => ({
+    ...grid(['RR', 'RR'], levels),
+    ground: (x, y) => (x >= 0 && y >= 0 && x < 2 && y < 2 ? ground : null),
+  });
+
+  it('a road on snow ground borrows the snowy winter road, not the green summer one', () => {
+    expect(pickTerrain(snowy('snow'), 0, 0, 'Spring', has)?.key).toBe('terrain-road/Winter/6');
+    // Bare spring ground keeps the summer road.
+    expect(pickTerrain(snowy('grass'), 0, 0, 'Spring', has)?.key).toBe('terrain-road/Summer/6');
+  });
+
+  it('a terrace edge on snow ground borrows the snowy winter cliff', () => {
+    const levels = [[1, 0], [0, 0]];
+    expect(pickTerrain(snowy('snow', levels), 0, 0, 'Spring', has)?.key).toBe('terrain-cliff/Winter/8');
+    expect(pickTerrain(snowy('grass', levels), 0, 0, 'Spring', has)?.key).toBe('terrain-cliff/Summer/8');
+  });
+});
+
 describe('terrainLevels: elevation in terrace steps', () => {
   it('quantises elevation by LEVEL_STEP', () => {
     const lv = terrainLevels([0, LEVEL_STEP * 1.5, LEVEL_STEP * 2.2], 3, 1);

@@ -31,6 +31,16 @@ const DAYS_PER_YEAR = 360;
 const DAYS_PER_SEASON = 90;
 const TICKS_PER_DAY = 1440;
 
+/**
+ * Snow on the ground on the first morning. The game opens on Spring day 0 of a
+ * northern frontier, just after the coldest weeks (March 1 averages below
+ * freezing), so it opens under the winter's snowpack. Measured on this model:
+ * every later Spring day 0 lies under 8-13 units (seeds 1-7, 42, 99), and the
+ * pack melts out by Spring M3. No RNG is drawn, so the weather series is
+ * unchanged. Only presentation reads snow cover today.
+ */
+export const WINTER_SNOWPACK = 10;
+
 export interface ClimateSnapshot {
   dayOfYear: number; // 0..359
   month: number; // 0..11
@@ -58,7 +68,7 @@ export class Climate {
   private dayLengthFraction = 0.5;
   private daylightTicks = TICKS_PER_DAY / 2;
   private precipitation = 0;
-  private snowCover = 0;
+  private snowCover = WINTER_SNOWPACK;
   private growingDegreeDays = 0;
   private lastFrost: number | null = null;
   private firstFrost: number | null = null;
