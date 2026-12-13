@@ -168,12 +168,17 @@ describe('computeVisibleFrame: headless per-frame compute', () => {
     const opts = makeOptions(world, villagers);
     // Warm up.
     computeVisibleFrame(opts);
-    const start = performance.now();
+    // CPU time (user + system, this process) rather than wall time: the gate
+    // runs test files side by side on shared cores, so wall time there measures
+    // the neighbours (1.4 ms alone, 8 ms in the gate). Same reasoning as
+    // tests/perf.test.ts.
+    const start = process.cpuUsage();
     const iterations = 50;
     for (let i = 0; i < iterations; i++) {
       computeVisibleFrame(opts);
     }
-    const msPerFrame = (performance.now() - start) / iterations;
+    const { user, system } = process.cpuUsage(start);
+    const msPerFrame = (user + system) / 1000 / iterations;
     // 60 fps => 16.67 ms per frame. We require comfortably under budget.
     expect(msPerFrame).toBeLessThan(5);
     console.log(
