@@ -90,6 +90,6 @@ export interface FrameOptions {
 }
 
 export interface VisibleFrame {
+  /** One per sprite: keys are unique within a frame. */
   commands: DrawCommand[];
-  spriteCount: number; // distinct sprites required this frame
 }

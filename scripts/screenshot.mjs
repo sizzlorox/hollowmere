@@ -5,10 +5,14 @@
  *                       [--timeout 180] [--width 1280] [--height 720] [--zoom 3]
  *                       [--speed 3 --watch 30 [--frames 6]]
  * npm run screenshot -- --bench 500 --fps 30 [--gpu hardware] --out docs/devlog/23-bench.png
+ * npm run screenshot -- --bench 500 --fps 20 --throttle 4 [--gpu hardware] --out out/bench-t4.png
  *
  * --bench N opens the dev-only N-villager bench world; --fps S then records
  * the fps counter's average over S seconds of live play before the capture.
+ * A bare `--bench 500` measures 10 s and saves out/bench-500.png.
  * --gpu hardware uses the machine's GPU instead of software GL (swiftshader).
+ * --throttle R (with --bench) slows the page main thread R times (DevTools CPU
+ * throttling) for the measurement: the mid-range proxy. The sim worker is not slowed.
  * --zoom Z wheels the camera to integer zoom Z before the capture (the camera
  * centres on a --select'ed entity, so this is a close-up of it).
  * --speed N keeps the clock running at N× once the date is reached (a date
@@ -54,9 +58,11 @@ const MIN_FILLED_SHARE = 0.1;
 
 /** Flags passed straight through to the page as URL params. */
 const URL_FLAGS = ['seed', 'day', 'hour', 'select', 'panel', 'debug', 'bench', 'speed'];
-const SCRIPT_FLAGS = ['out', 'timeout', 'width', 'height', 'fps', 'gpu', 'zoom', 'watch', 'frames'];
+const SCRIPT_FLAGS = ['out', 'timeout', 'width', 'height', 'fps', 'gpu', 'zoom', 'watch', 'frames', 'throttle'];
 /** Clock speeds (src/ui/types.ts SPEEDS). */
 const SPEEDS = ['0', '1', '3', '10', '30', '100'];
+/** Seconds a bench measures fps for when --fps is not given. */
+export const DEFAULT_BENCH_FPS_SECONDS = 10;
 /** Frames a --watch takes by default (the wololo app step takes 6 too). */
 const DEFAULT_WATCH_FRAMES = 6;
 
@@ -80,15 +86,25 @@ export function parseArgs(argv) {
     }
     args[key] = value;
   }
+  // A bench run exists to measure fps: bare `--bench N` measures for
+  // DEFAULT_BENCH_FPS_SECONDS and saves under out/.
+  if (args.bench !== undefined) {
+    args.fps ??= String(DEFAULT_BENCH_FPS_SECONDS);
+    args.out ??= `out/bench-${args.bench}.png`;
+  }
   if (!args.out) throw new Error('--out <file.png> is required');
   if (args.fps !== undefined && args.bench === undefined) throw new Error('--fps needs --bench <villagers> (the fps counter runs in the bench world)');
   if (args.gpu !== undefined && !['software', 'hardware'].includes(args.gpu)) {
     throw new Error(`--gpu must be software or hardware, got ${args.gpu}`);
   }
-  for (const key of ['timeout', 'width', 'height', 'day', 'hour', 'fps', 'bench', 'zoom', 'watch', 'frames']) {
+  for (const key of ['timeout', 'width', 'height', 'day', 'hour', 'fps', 'bench', 'zoom', 'watch', 'frames', 'throttle']) {
     if (args[key] !== undefined && !/^\d+$/.test(args[key])) {
       throw new Error(`--${key} must be a non-negative integer, got ${args[key]}`);
     }
+  }
+  if (args.throttle !== undefined) {
+    if (args.fps === undefined) throw new Error('--throttle needs --bench <villagers> (it slows the page for a measured fps run)');
+    if (Number(args.throttle) < 1) throw new Error(`--throttle must be a slow-down rate of at least 1, got ${args.throttle}`);
   }
   if (args.speed !== undefined && !SPEEDS.includes(args.speed)) {
     throw new Error(`--speed must be one of ${SPEEDS.join(', ')}, got ${args.speed}`);
@@ -129,6 +145,16 @@ export function watchProblems(first, last) {
 /** `out.png` -> `out-t5s.png`: a watched frame's file, named like wololo's. */
 export function watchFramePath(out, seconds) {
   return out.replace(/(\.png)?$/i, `-t${seconds}s.png`);
+}
+
+/** The page's query string: only the URL flags (script flags such as
+ *  --throttle never reach the page). */
+export function benchQuery(args) {
+  const query = new URLSearchParams();
+  for (const key of URL_FLAGS) {
+    if (args[key] !== undefined) query.set(key, args[key]);
+  }
+  return query.toString();
 }
 
 /** Share of pixels that differ from the background in a PNG. */
@@ -198,15 +224,11 @@ export async function captureShot({ base, browser }, args) {
   const timeoutMs = Number(args.timeout ?? 180) * 1000;
   const deadline = Date.now() + timeoutMs;
   const remaining = () => Math.max(1, deadline - Date.now());
-  const query = new URLSearchParams();
-  for (const key of URL_FLAGS) {
-    if (args[key] !== undefined) query.set(key, args[key]);
-  }
   const wantDay = args.day === undefined ? (args.hour === undefined ? null : 0) : Number(args.day);
   const wantTick =
     wantDay === null ? 0 : wantDay * TICKS_PER_DAY + (Number(args.hour ?? 0) * TICKS_PER_DAY) / HOURS_PER_DAY;
 
-  const url = `${base}?${query.toString()}`;
+  const url = `${base}?${benchQuery(args)}`;
   console.log(`screenshot: opening ${url}`);
   const page = await browser.newPage({
     viewport: { width: Number(args.width ?? 1280), height: Number(args.height ?? 720) },
@@ -277,12 +299,26 @@ export async function captureShot({ base, browser }, args) {
       if (Date.now() + seconds * 1000 > deadline) throw new Error(`--fps ${seconds} does not fit in the --timeout budget`);
       const hasMeter = await page.evaluate(() => typeof window.Hollowmere?.fpsReset === 'function');
       if (!hasMeter) throw new Error('page has no fps counter: is this a dev build with ?bench=?');
+      // --throttle R: Chrome DevTools CPU throttling (R x slower) on the page's
+      // main thread, where the renderer runs; the sim worker is not slowed.
+      const throttle = Number(args.throttle ?? 1);
+      let cdp = null;
+      if (throttle > 1) {
+        cdp = await page.context().newCDPSession(page);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
+        await page.waitForTimeout(1000); // settle into the slowed pace before measuring
+      }
       await page.evaluate(() => window.Hollowmere.fpsReset());
       await page.waitForTimeout(seconds * 1000);
       fps = await page.evaluate(() => window.Hollowmere.fps());
       const tick = await page.evaluate(() => window.Hollowmere.status().tickCount);
+      if (cdp) {
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+        await cdp.detach();
+      }
       console.log(
-        `screenshot: bench ${args.bench} villagers, ${fps.seconds.toFixed(1)} s: average ${fps.average.toFixed(1)} fps ` +
+        `screenshot: bench ${args.bench} villagers, ${args.gpu ?? 'software'} GL, CPU throttle ${throttle}x, ` +
+          `${fps.seconds.toFixed(1)} s: average ${fps.average.toFixed(1)} fps ` +
           `(${fps.frames} frames, last second ${fps.current.toFixed(1)} fps, worst frame ${fps.worstFrameMs.toFixed(0)} ms, sim tick ${tick})`,
       );
       if (pageErrors.length > 0) throw new Error(`page reported errors:\n  ${pageErrors.join('\n  ')}`);
