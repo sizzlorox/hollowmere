@@ -66,6 +66,7 @@ import { itemType } from './items.js';
 import { ConstructionSystem, type Weather } from './construction.js';
 import { Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
+import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from './skills-save.js';
 import { assignJobs, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
 import { migrantIntake, type MigrantIntakeTuning } from './migrant-intake.js';
@@ -130,6 +131,11 @@ export interface WorldState {
   genealogy: unknown[];
   /** Per-villager needs state, parallel to genealogy.getVillagers() (index == entity id). */
   needs: Needs[];
+  /** Per-villager skill levels and practice (xp, last-practice tick; null
+   *  before the villager first practised), parallel to
+   *  genealogy.getVillagers(). Optional: states built before it existed load
+   *  with unskilled villagers. */
+  skills?: SavedSkills[];
   /** Wolf population, driven by season and prey (used by the wolf disaster). */
   wolfPop: number;
   /** Building entities, site piles, the town stockpile and open haul jobs
@@ -1557,6 +1563,7 @@ export class Settlement {
           mood: needs?.mood ?? 1,
         };
       }),
+      skills: this.genealogy.getVillagers().map((_, index) => snapshotSkills(this.world, this.genealogyToEntity.get(index))),
       construction: snapshotConstruction(this.world, this.townStockpile, (e) => this.entityToGenealogy.get(e)),
       economy: this.economy.getState(),
       disasters: this.disasters.getState(),
@@ -1855,6 +1862,7 @@ export class Settlement {
       }
       needs.push({ hunger, thirst, warmth, rest, health, social, safety, purpose, mood });
     }
+    const skills = readSkillsSave(readStateField(state, 'skills'), genealogy.getVillagers().length);
     const constructionValue = readStateField(state, 'construction');
     const construction =
       constructionValue === undefined
@@ -1995,7 +2003,7 @@ export class Settlement {
     // hand a different payload to the restore than the one validated, silently
     // desyncing population from the genealogy. Read once, restore once.
     this.genealogy.setState(genealogyValue as unknown[]);
-    this.rebuildWorldFromGenealogy(needs);
+    this.rebuildWorldFromGenealogy(needs, skills);
     this.townStockpile = restoreConstruction(this.world, construction, (gid) => this.genealogyToEntity.get(gid));
     // Restore in-progress pregnancies so a conception made before the save
     // still produces its birth on the same tick a continuous run would. The
@@ -2530,7 +2538,7 @@ export class Settlement {
    * settlers that own needs and can die are kept in sync with the restored
    * aggregate population. Used at init and after setState().
    */
-  private rebuildWorldFromGenealogy(savedNeeds?: Needs[]): void {
+  private rebuildWorldFromGenealogy(savedNeeds?: Needs[], savedSkills?: SavedSkills[]): void {
     this.world = new World();
     this.townStockpile = null; // its entity belonged to the old world
     this.homesPopulation = NaN; // the first lifecycle tick re-spreads homes, as a continuous run has
@@ -2603,7 +2611,9 @@ export class Settlement {
       if (record.mother === null) {
         this.world.addComponent(entity, Position, { x: spawnX, y: spawnY });
       }
-      // Needs are parallel to the genealogy, so the index advances for every record.
+      // Needs and skills are parallel to the genealogy, so the index advances for every record.
+      const recordSkills = savedSkills?.[needIndex];
+      if (recordSkills) restoreSkills(this.world, entity, recordSkills);
       const recordNeeds = savedNeeds?.[needIndex++];
       // A child born during the run (it has a recorded mother; founders do not) has
       // no NeedsComponent in a continuous run (LifecycleSystem.births adds only
