@@ -15,9 +15,10 @@ function villagers() {
  * the camp from day one).
  */
 describe('save/load keeps every villager\'s skills', () => {
-  it('skill levels after a load equal the levels at the save (seed 42, tick 300)', async () => {
+  it('skill levels after a load equal the levels at the save (seed 42, tick 600)', async () => {
     init(42);
-    for (let i = 0; i < 300; i++) tick();
+    // 10:00 on day 0: the founders sleep until 06:00, then walk to work.
+    for (let i = 0; i < 600; i++) tick();
     const before = villagers().map((v) => ({ name: v.name, skills: { ...v.skills } }));
     // The founders have practised by now: a test on all-zero skills proves nothing.
     expect(before.some((v) => Object.values(v.skills).some((l) => l > 0))).toBe(true);

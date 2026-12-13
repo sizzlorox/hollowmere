@@ -54,7 +54,7 @@ import {
   type TraitSet,
 } from './villager.js';
 import { think, shouldThink, interrupt, MindComponent, type MindContextBuilder } from './mind.js';
-import { type Motive, type MotiveType, type ScoreContext } from './scorer.js';
+import { isNightTime, type Motive, type MotiveType, type ScoreContext } from './scorer.js';
 import { plan, type Action, type Goal, type PlanResult, type WorldState as PlanWorldState } from './planner.js';
 import { KnowledgeComponent } from './knowledge.js';
 import { Position } from './position.js';
@@ -221,6 +221,10 @@ const WORKING_STATES: ReadonlySet<string> = new Set(['active', 'damaged']);
 const UNFINISHED_STATES: ReadonlySet<string> = new Set(['planned', 'cleared', 'materials delivered', 'under construction']);
 /** A need above this value is considered satisfied and is not a motive. */
 const NEED_SATISFIED = 0.6;
+/** Score of the night 'sleep' motive (src/sim/scorer.ts): work scores at most
+ *  0.4 + 0.5 diligence at night; a need motive (base 0.5) under the
+ *  threshold scores 0.5 + (1 - value) > 0.9. */
+const SLEEP_PRIORITY = 1.0;
 /** Cheapest-first GOAP actions available to every villager. Fallback actions
  *  are always applicable so the planner always returns a plan for an
  *  unsatisfied goal. */
@@ -254,6 +258,10 @@ const mindGoals: Record<string, Goal> = {
   drink: { id: 'drink', facts: { drunk: true }, isSatisfied: (s: PlanWorldState) => s.drunk === true || ((s.thirst ?? 1) as number) > NEED_SATISFIED },
   warmth: { id: 'warmth', facts: { warm: true }, isSatisfied: (s: PlanWorldState) => s.warm === true || ((s.warmth ?? 1) as number) > NEED_SATISFIED },
   rest: { id: 'rest', facts: { rested: true }, isSatisfied: (s: PlanWorldState) => s.rested === true || ((s.rest ?? 1) as number) > NEED_SATISFIED },
+  // Night sleep is a routine, not a need gone low: rest never falls far by
+  // day, and a villager who slept on its job tile never walked anywhere. Met
+  // only by sleeping at home, so the plan from away is [go home, sleep at home].
+  sleep: { id: 'sleep', facts: { rested: true, at: 'home' }, isSatisfied: (s: PlanWorldState) => s.rested === true && s.at === 'home' },
   socialize: { id: 'socialize', facts: { socialized: true }, isSatisfied: (s: PlanWorldState) => s.socialized === true || ((s.social ?? 1) as number) > NEED_SATISFIED },
   work: { id: 'work', facts: { worked: true }, isSatisfied: (s: PlanWorldState) => s.worked === true },
   purpose: { id: 'purpose', facts: { purposeful: true }, isSatisfied: (s: PlanWorldState) => s.purposeful === true || ((s.purpose ?? 1) as number) > NEED_SATISFIED },
@@ -1113,6 +1121,7 @@ export class Settlement {
         const foodStock = ctx.economy.getStock('food');
         const firewoodStock = ctx.economy.getStock('firewood');
         const timeOfDay = ctx.clock.timeOfDay;
+        const night = isNightTime(timeOfDay);
         const season = ctx.clock.season;
         const temperature = this.currentTemperature;
         const weather = 'clear';
@@ -1132,7 +1141,13 @@ export class Settlement {
             consider('eat', 'survival', 'hunger', 0.5);
             consider('drink', 'survival', 'thirst', 0.5);
             consider('warmth', 'survival', 'warmth', 0.5);
-            consider('rest', 'personal', 'rest', 0.5);
+            // At night everyone goes home to sleep; a tired villager by day
+            // rests where it stands. Sleep scores a flat SLEEP_PRIORITY: above
+            // work at night (base plus diligence, no day boost), level with or
+            // below any need gone under the threshold, so a hungry or sick
+            // villager sees to that first.
+            if (night) consider('sleep', 'personal', undefined, SLEEP_PRIORITY);
+            else consider('rest', 'personal', 'rest', 0.5);
             consider('socialize', 'social', 'social', 0.3);
             // Work is a duty only for a villager with a job: one with none
             // used to keep the 'work' goal for days with nowhere to go.
@@ -1179,7 +1194,9 @@ export class Settlement {
           worldState: (entity: number): PlanWorldState => {
             const needsC = self.world.getComponent(entity, NeedsComponent)!;
             return {
-              at: 'home',
+              // Where the villager really stands: a plan that needs home
+              // (sleep, the hearth, the larder) walks there first.
+              at: self.isAtHome(entity) ? 'home' : 'away',
               fed: false, drunk: false, warm: false, rested: false, worked: false, socialized: false,
               purposeful: false, safe: false, healthy: false, idled: false,
               hunger: needsC.hunger, thirst: needsC.thirst, warmth: needsC.warmth, rest: needsC.rest,
@@ -1510,6 +1527,21 @@ export class Settlement {
    *  while unemployed (drawn idle, not in some trade's pose). */
   private skillForVillager(entity: Entity): SkillId | null {
     return this.jobs.get(entity)?.skill ?? null;
+  }
+
+  /** The tile `entity` stands on at its job (src/sim/jobs.ts), or null while
+   *  it has none. */
+  jobTileOf(entity: Entity): readonly [number, number] | null {
+    return this.jobs.get(entity)?.tile ?? null;
+  }
+
+  /** True while `entity` stands on its home tile. With no map bound there is
+   *  no travel: everyone is at home. */
+  private isAtHome(entity: Entity): boolean {
+    if (this.movement === null) return true;
+    const villager = this.world.getComponent(entity, Villager);
+    const pos = this.world.getComponent(entity, Position);
+    return villager !== undefined && pos !== undefined && pos.x === villager.homeTile[0] && pos.y === villager.homeTile[1];
   }
 
   /** True while `entity` works its job: goal 'work', with a job, standing on

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 // @ts-expect-error plain .mjs script without type declarations
-import { DEFAULT_BENCH_FPS_SECONDS, benchQuery, chromiumArgs, parseArgs, watchFramePath, watchProblems } from '../scripts/screenshot.mjs';
+import { DEFAULT_BENCH_FPS_SECONDS, benchQuery, chromiumArgs, parseArgs, walkProblems, watchFramePath, watchProblems } from '../scripts/screenshot.mjs';
 
 const UNCAP = ['--disable-gpu-vsync', '--disable-frame-rate-limit'];
 
@@ -109,6 +109,48 @@ describe('watchProblems: the first and last watched frames must show a live worl
 
   it('reports both problems for a fully frozen sequence', () => {
     expect(watchProblems(frame(5, [v(0, 1, 1)]), frame(5, [v(0, 1, 1)]))).toHaveLength(2);
+  });
+});
+
+describe('walkProblems: villagers sampled over the first 10 s of a watch walk between places', () => {
+  // Seen: app-day495-work-running at 3x, every villager on the same pixel for
+  // 30 s (4 game days). Two instants can miss a walk (a worker is back on its
+  // job tile a day later), so the window is sampled and each villager's tiles
+  // are compared.
+  const DAY = 1440;
+  const v = (id: number, x: number, y: number) => ({ id, x, y });
+  const at = (tickCount: number, villagers: { id: number; x: number; y: number }[]) => ({ tickCount, villagers });
+  /** 8 villagers; the first `walkers` stand at work (x + 6) for the middle samples. */
+  const town = (walkers: number, step = 6) => [0, 1, 2, 3, 4].map((i) =>
+    at(1000 + i * 480, Array.from({ length: 8 }, (_, id) => v(id, id * 10 + (id < walkers && i % 2 === 1 ? step : 0), 5))),
+  );
+
+  it('passes when a quarter of the villagers walk 3+ tiles in a window of a game day or more', () => {
+    expect(walkProblems(town(2), DAY)).toEqual([]);
+  });
+
+  it('fails a town where nobody leaves their tile for over a game day', () => {
+    expect(walkProblems(town(0), DAY).join('\n')).toMatch(/0\/8 villagers walked/);
+  });
+
+  it('fails when too few walk: one walker of eight', () => {
+    expect(walkProblems(town(1), DAY).join('\n')).toMatch(/1\/8 villagers walked/);
+  });
+
+  it('a wobble beside one building (1-2 tiles) is not a walk', () => {
+    expect(walkProblems(town(8, 2), DAY).join('\n')).toMatch(/0\/8 villagers walked/);
+  });
+
+  it('a window shorter than a game day asks nothing (a slow clock, workers mid-shift)', () => {
+    const short = town(0).map((s, i) => at(1000 + i * 60, s.villagers));
+    expect(walkProblems(short, DAY)).toEqual([]);
+  });
+
+  it('only counts villagers present in the first and last sample', () => {
+    const samples = town(0);
+    samples[2] = at(samples[2].tickCount, [...samples[2].villagers, v(99, 0, 0)]);
+    samples[4] = at(samples[4].tickCount, [...samples[4].villagers, v(99, 50, 50)]);
+    expect(walkProblems(samples, DAY).join('\n')).toMatch(/0\/8 villagers walked/);
   });
 });
 
