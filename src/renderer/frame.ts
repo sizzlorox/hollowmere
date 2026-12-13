@@ -316,7 +316,5 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
   // Stable back-to-front order: layer, then world y, then world x.
   commands.sort((a, b) => a.zIndex - b.zIndex || a.tx - b.tx || a.ty - b.ty);
 
-  const spriteCount = new Set(commands.map((c) => c.key)).size;
-
-  return { commands, spriteCount };
+  return { commands };
 }

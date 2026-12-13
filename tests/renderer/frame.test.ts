@@ -81,6 +81,21 @@ describe('computeVisibleFrame: headless per-frame compute', () => {
     expect(moved).toEqual([keysOf([{ ...base, kind: 'villager' }])[0]]);
   });
 
+  it('gives every command of a frame its own key (one pooled sprite each)', () => {
+    const world = makeWorld();
+    const cx = Math.floor(world.width / 2);
+    const cy = Math.floor(world.height / 2);
+    const base = { tx: cx, ty: cy, season: 'Summer', direction: 0, action: '' };
+    const es: PlaceEntity[] = [
+      { ...base, id: 1, kind: 'villager' },
+      { ...base, id: 1, kind: 'animal' },
+      { ...base, id: 2, kind: 'villager', tx: cx + 1 },
+    ];
+    const { commands } = computeVisibleFrame(makeOptions(world, es));
+    expect(commands.length).toBeGreaterThan(100); // floor tiles too
+    expect(new Set(commands.map((c) => c.key)).size).toBe(commands.length);
+  });
+
   it('orders commands back-to-front by zIndex', () => {
     const world = makeWorld();
     const entities: PlaceEntity[] = [];

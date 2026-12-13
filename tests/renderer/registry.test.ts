@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { DrawCommand } from '../../src/renderer/frame.js';
 import {
+  HUD_REFRESH_MS,
   Renderer,
   type RendererSystem,
   type RendererContext,
@@ -207,5 +208,35 @@ describe('renderer registry', () => {
     await r.init();
     r.destroy();
     expect(probe.calls).toContain('destroy');
+  });
+
+  it(`rebuilds the HUD text at most every ${HUD_REFRESH_MS} ms, not on every frame (DOM layout per frame costs fps)`, async () => {
+    let now = 1000;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    try {
+      const r = new Renderer(container, 3);
+      const probe = new ProbeSystem();
+      r.registerSystem(probe);
+      await r.init();
+      const overlays = () => probe.calls.filter((c) => c === 'overlay').length;
+
+      oneTick(r); // the first frame always writes the HUD
+      expect(overlays()).toBe(1);
+      expect(container.textContent).toContain('seed 3');
+
+      r.setWorld(generateWorld(99));
+      now += HUD_REFRESH_MS / 2;
+      oneTick(r);
+      expect(probe.calls.filter((c) => c === 'frame')).toHaveLength(2); // the world still draws every frame
+      expect(overlays()).toBe(1);
+      expect(container.textContent).toContain('seed 3');
+
+      now += HUD_REFRESH_MS / 2;
+      oneTick(r);
+      expect(overlays()).toBe(2);
+      expect(container.textContent).toContain('seed 99');
+    } finally {
+      clock.mockRestore();
+    }
   });
 });
