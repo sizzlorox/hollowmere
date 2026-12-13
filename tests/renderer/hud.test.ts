@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { HUD_CONTROLS, HUD_STATUS_MAX_CHARS, gameClockLabel, hudStatus, hudText } from '../../src/renderer/hud.js';
 import { renderClimate, type SimRenderState } from '../../src/worker/render-state.js';
+import { LIVESTOCK_ID_BASE } from '../../src/worker/render-livestock.js';
 
 function state(over: Partial<SimRenderState> = {}): SimRenderState {
   return {
@@ -32,6 +33,14 @@ describe('hudStatus', () => {
     expect(line).toContain('13503 trees');
   });
 
+  it('counts wild animals (the Wildlife chart\'s total) apart from the settlers\' herd', () => {
+    const wild = new Array(5).fill({ id: 3, species: 'deer' });
+    const herd = [0, 1, 2].map((k) => ({ id: LIVESTOCK_ID_BASE + k, species: 'chicken' }));
+    const line = hudStatus(state({ animals: [...wild, ...herd] as SimRenderState['animals'] }), 0);
+    expect(line).toContain('5 animals, 3 herd');
+    expect(hudStatus(state({ animals: wild as SimRenderState['animals'] }), 0)).not.toContain('herd');
+  });
+
   it('names what is falling: snow below freezing, rain above, nothing when dry', () => {
     const wet = (temperature: number) => state({ climate: { ...renderClimate(null), temperature, precipitation: 2 } });
     expect(hudStatus(wet(-4), 0)).toMatch(/°C snow/);
@@ -43,7 +52,8 @@ describe('hudStatus', () => {
     const big = state({
       year: 49, month: 11, dayOfMonth: 29, season: 3, timeOfDay: 23 * 60 + 59, population: 500, food: 123_456.7,
       climate: { ...renderClimate(null), temperature: -25.3, precipitation: 4 },
-      buildings: new Array(999).fill({}), animals: new Array(9999).fill({}),
+      buildings: new Array(999).fill({}),
+      animals: [...new Array(9999).fill({ id: 1 }), ...new Array(99).fill({ id: LIVESTOCK_ID_BASE })],
     });
     const line = hudStatus(big, 65_536);
     expect(line).toContain('Year 50  M12 day 30');

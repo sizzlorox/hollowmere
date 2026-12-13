@@ -10,6 +10,8 @@ import { Camera } from '../src/renderer/camera.js';
 import * as worker from '../src/worker/index.js';
 import { ww } from '../src/worker/state.js';
 import { renderState } from '../src/worker/render-state.js';
+import { isLivestockId } from '../src/worker/render-livestock.js';
+import { hudStatus } from '../src/renderer/hud.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY, TICKS_PER_YEAR } from '../src/sim/config.js';
 
 const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
@@ -281,8 +283,11 @@ describe('statistics on seed 42 at day 495 match the sim', () => {
 
   it('the wildlife chart totals what the HUD counts, species by species', () => {
     // The HUD prints the streamed render state's animal list length (sim-feed.ts).
-    const hudAnimals = renderState().animals;
+    // The settlers' herd is drawn too, but counted apart ("N livestock").
+    const rs = renderState();
+    const hudAnimals = rs.animals.filter((a) => !isLivestockId(a.id));
     expect(hudAnimals.length).toBeGreaterThan(0);
+    expect(hudStatus(rs, 0)).toContain(`${hudAnimals.length} animals`);
     const p = byId(charts, 'ecology');
     expect(p.value).toBe(hudAnimals.length);
     expect(p.bars!.reduce((n, b) => n + b.value, 0)).toBe(hudAnimals.length);
