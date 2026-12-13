@@ -10,10 +10,23 @@
  * responsive to messages (save, speed change) even at 100×.
  */
 import { SPEEDS, type Speed } from '../ui/types.js';
+import { TICKS_PER_DAY } from '../sim/config.js';
 
 /** Sim ticks per real second at 1×. One tick is one game minute, so 1× is one
  *  game hour per real second (a day in 24 s); 100× is a year in ~86 s. */
 export const BASE_TICKS_PER_SECOND = 60;
+
+/** Sim ticks per real second at a control speed (0 when paused). */
+export function ticksPerRealSecond(speed: Speed): number {
+  assertSpeed(speed);
+  return speed * BASE_TICKS_PER_SECOND;
+}
+
+/** Real seconds one game day takes at a control speed (Infinity when paused). */
+export function realSecondsPerGameDay(speed: Speed): number {
+  const rate = ticksPerRealSecond(speed);
+  return rate === 0 ? Infinity : TICKS_PER_DAY / rate;
+}
 
 /** Real time one pump may account for. A stalled worker (background tab,
  *  debugger) resumes at speed instead of bursting through the missed wall
