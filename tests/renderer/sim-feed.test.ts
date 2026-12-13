@@ -85,7 +85,10 @@ describe('buildEntities: the drawn world is the sim world', () => {
     expect(es.filter((e) => e.kind === 'villager')).toHaveLength(living);
     expect(es.filter((e) => e.kind === 'animal')).toHaveLength(s.animals.length);
     expect(es.filter((e) => e.kind === 'tree')).toHaveLength(s.trees.tiles.length);
-    expect(es.filter((e) => e.kind === 'building')).toHaveLength(s.buildings.length);
+    // Council buildings plus the founders' camp tents and stockpile.
+    const campStructures = s.camp ? [...s.camp.tents, s.camp.stockpile] : [];
+    expect(campStructures.length).toBeGreaterThan(0);
+    expect(es.filter((e) => e.kind === 'building')).toHaveLength(s.buildings.length + campStructures.length);
     expect(s.animals.length).toBeGreaterThan(0);
     expect(s.trees.tiles.length).toBeGreaterThan(0);
 
@@ -93,6 +96,7 @@ describe('buildEntities: the drawn world is the sim world', () => {
       ...s.villagers.map((v) => `${v.x},${v.y}`),
       ...s.animals.map((a) => `${a.x},${a.y}`),
       ...s.buildings.map((b) => `${b.x},${b.y}`),
+      ...campStructures.map((t) => `${t.x},${t.y}`),
       ...s.trees.tiles.map((t) => `${t.x},${t.y}`),
     ]);
     for (const e of es) expect(simTiles.has(`${e.tx},${e.ty}`)).toBe(true);

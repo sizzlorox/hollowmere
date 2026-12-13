@@ -40,7 +40,7 @@ import {
 import simData from '../../data/sim.json';
 import { World, type Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
-import { campOrigin, type CampOrigin } from './camp.js';
+import { campGround, campLayout, campOrigin, isCampable, type CampLayout, type CampOrigin, type CampTile } from './camp.js';
 import { CivicSystem, civicTuning, findBridgeSite } from './civic.js';
 import {
   Clothing,
@@ -878,6 +878,9 @@ export class Settlement {
   /** Where the founders camp: settlers spawn around it and the council treats
    *  it as home until the town has homes. (0,0) when no world is bound. */
   private readonly camp: CampOrigin;
+  /** The founders' camp around a fire on `camp`: tents, stockpile and a spot
+   *  by the fire per founder. Null for a world founded with no settlers. */
+  private readonly campPlan: CampLayout | null;
 
   /** Construction weather for the current game day, computed once per day. */
   private constructionTemperature = 6;
@@ -909,6 +912,14 @@ export class Settlement {
       );
     }
     const settlers: number = rawSettlers;
+    this.campPlan =
+      settlers > 0
+        ? campLayout(this.camp, {
+            tents: tuning.startingHouses,
+            settlers,
+            campable: world ? (x, y) => isCampable(world, x, y) : (x, y) => x >= 0 && y >= 0,
+          })
+        : null;
     if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
       let seedRepr: string;
       try {
@@ -2098,6 +2109,26 @@ export class Settlement {
     return this.camp;
   }
 
+  /** The founders' camp (fire, tents, stockpile, settler spots), or null for
+   *  a world founded with no settlers. */
+  getCampLayout(): CampLayout | null {
+    return this.campPlan;
+  }
+
+  /** The camp ground (camp.ts campGround); the council keeps its building
+   *  sites off it. Empty without a camp. */
+  getCampTiles(): ReadonlyArray<CampTile> {
+    return this.campPlan ? campGround(this.campPlan) : [];
+  }
+
+  /** The camp spot of the `n`th settler to arrive, where it spawns and idles;
+   *  without a camp, a 16-wide block beside the camp origin. */
+  private campSpot(n: number): CampTile {
+    const spots = this.campPlan?.spots ?? [];
+    if (spots.length > 0) return spots[n % spots.length];
+    return { x: this.camp.x + (n % 16), y: this.camp.y + Math.floor(n / 16) };
+  }
+
   /** Deaths this year, by cause (one bucket per DeathCause). Reset at each
    *  year boundary. */
   getDeathsByCause(): Readonly<Record<DeathCause, number>> {
@@ -2508,6 +2539,8 @@ export class Settlement {
       const ageDays = this.rng.nextInt(minAge * daysPerYear, maxAge * daysPerYear);
       const genealogyId = this.genealogy.recordMigrant(sex, ageDays, tick);
       const record = this.genealogy.getVillagers()[genealogyId]!;
+      // Its camp spot by order of arrival, as a restore gives it (rebuildWorldFromGenealogy).
+      const spot = this.campSpot(this.genealogy.getVillagers().filter((r) => r.mother === null).length - 1);
       const entity = this.world.createEntity();
       this.world.addComponent(entity, Villager, {
         name: record.name,
@@ -2522,9 +2555,9 @@ export class Settlement {
         weightLimitKg: simData.villager.weightLimitKg,
         home: null, // the lifecycle re-spreads homes on the next tick (population changed)
         workplace: null,
-        homeTile: [this.camp.x, this.camp.y],
+        homeTile: [spot.x, spot.y],
       });
-      this.world.addComponent(entity, Position, { x: this.camp.x, y: this.camp.y });
+      this.world.addComponent(entity, Position, { x: spot.x, y: spot.y });
       this.world.addComponent(entity, NeedsComponent);
       this.addSettlerComponents(entity);
       this.genealogyToEntity.set(genealogyId, entity);
@@ -2555,10 +2588,17 @@ export class Settlement {
     let needIndex = 0;
     /** genealogy record id -> world entity id, built as villagers are created. */
     const genealogyIdToEntity = new Map<number, Entity>();
+    /** Settlers who arrived (founders, migrants: no mother) so far. */
+    let arrivals = 0;
     for (const record of this.genealogy.getVillagers()) {
       const entity = this.world.createEntity();
-      const spawnX = this.camp.x + (entity % 16);
-      const spawnY = this.camp.y + Math.floor(entity / 16);
+      // An arrival spawns on its camp spot; a child's home tile is its
+      // mother's, as LifecycleSystem.births gives it in a continuous run.
+      const motherTile =
+        record.mother === null ? undefined : this.world.getComponent(genealogyIdToEntity.get(record.mother) ?? -1, Villager)?.homeTile;
+      const spot = record.mother === null ? this.campSpot(arrivals++) : { x: motherTile?.[0] ?? 0, y: motherTile?.[1] ?? 0 };
+      const spawnX = spot.x;
+      const spawnY = spot.y;
       // Assign a home matching the continuous run: founders are placed
       // round-robin at construction; a child is born into its mother's home
       // (LifecycleSystem.births sets home: mother.home). Genealogy records are
@@ -2876,12 +2916,13 @@ export class Settlement {
   }
 
   /** The town stockpile that supplies construction materials, created on
-   *  first need at the camp (haulers fetch from it, so at the map corner
+   *  first need at the camp's stockpile (haulers fetch from it, so at the map corner
    *  every build sent the whole town on a trek). */
   private ensureTownStockpile(): Entity {
     if (!this.townStockpile) {
       this.townStockpile = this.world.createEntity();
-      this.world.addComponent(this.townStockpile, Position, { x: this.camp.x, y: this.camp.y });
+      const at = this.campPlan?.stockpile ?? this.camp;
+      this.world.addComponent(this.townStockpile, Position, { x: at.x, y: at.y });
       this.world.addComponent(this.townStockpile, Stockpile, {
         type: 'stockpileYard',
         capacityKg: 20000,

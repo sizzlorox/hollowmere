@@ -162,6 +162,27 @@ export interface SimRenderState {
   /** Today's wind in world tiles (each component -1..1; 0,0 = calm): smoke
    *  drifts along it. */
   wind: { dx: number; dy: number };
+  /** The founders' camp (tents, stockpile, fire), drawn from Y1 M1 on; null
+   *  for a world with no settlers. Optional so older saved states and test
+   *  fakes without it still type-check. */
+  camp?: RenderCamp | null;
+}
+
+/** The founders' camp: the fire pit, a tent per founding home, the stockpile. */
+export interface RenderCamp {
+  fire: { x: number; y: number };
+  tents: Array<{ x: number; y: number }>;
+  stockpile: { x: number; y: number };
+}
+
+/** The render view of a camp layout (null without one). */
+export function renderCamp(camp: { fire: RenderCamp['fire']; tents: ReadonlyArray<RenderCamp['fire']>; stockpile: RenderCamp['fire'] } | null): RenderCamp | null {
+  if (!camp) return null;
+  return {
+    fire: { x: camp.fire.x, y: camp.fire.y },
+    tents: camp.tents.map((t) => ({ x: t.x, y: t.y })),
+    stockpile: { x: camp.stockpile.x, y: camp.stockpile.y },
+  };
 }
 
 /** No tree present at a tile (ecology treeStage sentinel). */
@@ -319,6 +340,7 @@ function build(trees: RenderTrees): SimRenderState {
     wind: settlement.getWind(),
     fields,
     roads: [...settlement.getRoadTiles()].sort(),
+    camp: renderCamp(settlement.getCampLayout()),
   };
 }
 

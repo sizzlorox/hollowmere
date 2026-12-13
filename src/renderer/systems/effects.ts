@@ -138,6 +138,29 @@ export function fireEmitters(state: SimRenderState, commands: ReadonlyArray<Draw
   return out;
 }
 
+/** Screen px (zoom 1) above the fire's foot where campfire smoke starts: the
+ *  top of the flames. */
+const CAMPFIRE_SMOKE_RISE_PX = 12;
+
+/** The founders' campfire (render-state `camp.fire`) when its tile is in
+ *  view: a flame on the tile centre (`fire`) and the smoke rising from the
+ *  flames (`smoke`). Both empty without a camp or with the tile off screen. */
+export function campfireEmitters(
+  state: SimRenderState,
+  commands: ReadonlyArray<DrawCommand>,
+  zoom: number,
+): { fire: Emitter[]; smoke: Emitter[] } {
+  const at = state.camp?.fire;
+  if (!at) return { fire: [], smoke: [] };
+  for (const cmd of commands) {
+    if (cmd.kind !== 'floor' || cmd.tx !== at.x || cmd.ty !== at.y) continue;
+    const x = cmd.x + HALF_TW * zoom;
+    const y = cmd.y + HALF_TH * zoom;
+    return { fire: [{ key: 'campfire', x, y }], smoke: [{ key: 'campfire', x, y: y - CAMPFIRE_SMOKE_RISE_PX * zoom }] };
+  }
+  return { fire: [], smoke: [] };
+}
+
 /** Small seeded PRNG (mulberry32): puff scatter is reproducible. */
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -345,6 +368,7 @@ export class EffectsSystem implements RendererSystem {
   private timeMs = 0;
   private chimneys = 0;
   private flames = 0;
+  private campfire = false;
 
   constructor(private readonly source: RenderStateSource) {}
 
@@ -404,10 +428,12 @@ export class EffectsSystem implements RendererSystem {
     this.timeMs += dt;
     const zoom = ctx.camera.state.zoom;
     const chimneys = chimneyEmitters(s, commands, zoom, ctx.artReady ? ctx.art : null);
-    const fires = fireEmitters(s, commands, zoom);
+    const campfire = campfireEmitters(s, commands, zoom);
+    const fires = [...fireEmitters(s, commands, zoom), ...campfire.fire];
     this.chimneys = chimneys.length;
-    this.flames = fires.length;
-    this.smoke.update(chimneys, s.wind, dt, zoom);
+    this.flames = fires.length - campfire.fire.length;
+    this.campfire = campfire.fire.length > 0;
+    this.smoke.update([...chimneys, ...campfire.smoke], s.wind, dt, zoom);
     g.clear();
     // PixelLab art when it is loaded; the drawn shapes only stand in without it.
     const fireArt = this.loaded(ctx, FIRE_ART);
@@ -430,7 +456,8 @@ export class EffectsSystem implements RendererSystem {
 
   onOverlay(): string[] {
     if (!this.source.latest) return [];
-    return [`effects: ${this.chimneys} chimneys smoking (${this.smoke.active} puffs), ${this.flames} tiles burning`];
+    const camp = this.campfire ? ', campfire lit' : '';
+    return [`effects: ${this.chimneys} chimneys smoking (${this.smoke.active} puffs), ${this.flames} tiles burning${camp}`];
   }
 
   onDestroy(): void {
