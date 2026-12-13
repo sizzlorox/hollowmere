@@ -193,6 +193,20 @@ export class HaulSystem {
       const hauling = world.getComponent(villager, Hauling);
       if (!villagerPos || !villagerComp || !hauling) continue;
 
+      if (villagerComp.dead) {
+        // The dead do not walk: a carrier who died leaves its job. Before
+        // pickup the job goes back to the queue; a load already on its back
+        // stays with the body (the job is closed so it stops reserving yard
+        // room).
+        hauling.jobEntity = null;
+        if (job.state === 'assigned') job.assignedVillager = null;
+        else {
+          job.state = 'delivered';
+          this.completedThisTick += 1;
+        }
+        continue;
+      }
+
       if (job.state === 'assigned') {
         const sourcePos = world.getComponent(job.sourceEntity, Position);
         if (!sourcePos) continue;
