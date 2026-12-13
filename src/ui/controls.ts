@@ -9,6 +9,7 @@ import { DEFAULT_SEED, OVERLAY_IDS, SPEEDS, type OverlayId, type Speed } from '.
 import { injectStyle } from './html.js';
 import { publishBottom } from './layout.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
+import { realSecondsPerGameDay } from '../worker/pacing.js';
 import { DEBUG_DISASTERS, debugMenuHtml, disasterFromClick } from './debug-menu.js';
 
 // ---- overlays --------------------------------------------------------------
@@ -107,6 +108,14 @@ function speedLabel(s: Speed): string {
   return s === 0 ? '❚❚' : `${s}×`;
 }
 
+/** The running speed as the control bar shows it: the multiplier and the real
+ *  time one game day takes ("1× · a day in 24 s"), or "Paused". */
+export function speedReadout(s: Speed): string {
+  if (s === 0) return 'Paused';
+  const seconds = Number(realSecondsPerGameDay(s).toPrecision(2));
+  return `${s}× · a day in ${seconds} s`;
+}
+
 function escapeAttr(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
@@ -129,7 +138,7 @@ function renderControlsShell(ctx: ObserverContext, status: string): string {
     '<div class="observer-panel control-bar">',
     '<h2>Controls</h2>',
     '<div class="control-row">',
-    `<div class="observer-section" id="observer-speed-list" role="group" aria-label="Speed">${speeds}</div>`,
+    `<div class="observer-section" id="observer-speed-list" role="group" aria-label="Speed">${speeds}<span id="observer-speed-readout" class="speed-readout" aria-live="polite">${speedReadout(current)}</span></div>`,
     '<div class="observer-section" id="observer-action-buttons">',
     `<label>Seed <input type="text" inputmode="numeric" id="observer-seed" value="${escapeAttr(seed)}" size="9" /></label>`,
     '<button type="button" data-action="new-world">New world</button>',
@@ -158,6 +167,7 @@ const CONTROLS_STYLE = `
 .shell.controls .debug-menu .debug-label{color:#e07a5a}
 .shell.controls .debug-menu button{background:#4a2a20;border-color:#7a3a2a}
 .shell.controls .control-status{color:#c8b88a}
+.shell.controls .speed-readout{margin-left:6px;color:#c8b88a;white-space:nowrap}
 `;
 
 /** Renders the control bar and wires its clicks (delegated on #controls so
