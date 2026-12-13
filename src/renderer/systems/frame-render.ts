@@ -5,6 +5,12 @@ import { spritePlacement } from '../camera.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 import { PlaceholderTally, StandInTally } from '../game-id.js';
 
+/** Where the camp's ground opens on screen, as a share of the canvas height
+ *  from the top: the chronicle and statistics panels dock over the bottom ~40%
+ *  of the map, so the camp (whose tents rise above their ground tiles) sits in
+ *  the clear map between the top bar and those panels, not against them. */
+export const CAMP_SCREEN_Y = 0.4;
+
 /** Rebuilds the visible set of tiles and entities each frame, applying the
  *  draw commands from computeVisibleFrame() to pooled sprites. Villagers and
  *  animals glide between tick positions; the camera starts on the camp. */
@@ -71,7 +77,8 @@ export class FrameRenderSystem implements RendererSystem {
     if (this.campFocused) return;
     const camp = campFocus(ctx.entities);
     if (!camp) return;
-    ctx.camera.focus(camp.x, camp.y);
+    const { camera } = ctx;
+    camera.focusAt(camp.x, camp.y, camera.width / 2, Math.round(camera.height * CAMP_SCREEN_Y));
     this.campFocused = true;
   }
 

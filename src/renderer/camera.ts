@@ -116,6 +116,16 @@ export class Camera {
     this.cy = ty;
   }
 
+  /** Move the view so world point (tx, ty) is drawn on screen pixel (sx, sy):
+   *  centre on it, then shift the centre by the screen offset from (sx, sy)
+   *  to the screen centre, unprojected at the current zoom. */
+  focusAt(tx: number, ty: number, sx: number, sy: number): void {
+    const dx = (this.screenW / 2 - sx) / this.zoom;
+    const dy = (this.screenH / 2 - sy) / this.zoom;
+    this.cx = tx + (dx / HALF_TW + dy / HALF_TH) / 2;
+    this.cy = ty + (dy / HALF_TH - dx / HALF_TW) / 2;
+  }
+
   /** Convert a world point to an integer screen pixel (rounded for crisp rendering). */
   toScreen(wx: number, wy: number, elevation = 0): { x: number; y: number } {
     const { x, y } = worldToScreen(wx, wy, elevation);
