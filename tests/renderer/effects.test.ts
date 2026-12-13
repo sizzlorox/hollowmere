@@ -329,6 +329,27 @@ describe('carried goods: a hauler shows its load on its back', () => {
     }
   });
 
+  it('sorts each load just in front of its carrier: a building in front still hides both', () => {
+    // A house whose front corner is a row in front of the carrier.
+    const s = state({ villagers: [villager(1, 100, 100, 'log')], buildings: [house(9, 100, 100, false)] });
+    const commands = commandsFor(s);
+    const [load] = carriedGoods(s, commands, ZOOM);
+    const carrier = commands.find((c) => c.entityKind === 'villager' && c.id === 1)!;
+    const housed = commands.find((c) => c.entityKind === 'building')!;
+    expect(housed.zIndex).toBeGreaterThan(carrier.zIndex);
+    expect(load.zIndex).toBeGreaterThan(carrier.zIndex);
+    expect(load.zIndex).toBeLessThan(housed.zIndex);
+  });
+
+  it('follows the carrier to where its sprite is placed this frame (its glide)', () => {
+    const s = state({ villagers: [villager(1, 100, 100, 'log')] });
+    const commands = commandsFor(s);
+    const [still] = carriedGoods(s, commands, ZOOM);
+    const [moved] = carriedGoods(s, commands, ZOOM, (cmd) => ({ ...cmd, x: cmd.x + 10, y: cmd.y + 4 }));
+    expect(moved.x - still.x).toBe(10);
+    expect(moved.y - still.y).toBe(4);
+  });
+
   it('draws nothing for a carrier off screen or nobody carrying', () => {
     const offScreen = state({ villagers: [villager(1, 10, 10, 'log')] });
     expect(carriedGoods(offScreen, commandsFor(offScreen), ZOOM)).toEqual([]);

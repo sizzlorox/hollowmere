@@ -127,8 +127,17 @@ function stepTowards(pos: Position, target: Position): void {
   }
 }
 
-/** True when a villager is not already serving an active haul job. */
+/** True when a villager is not already serving an active haul job. A hauler's
+ *  `Hauling.jobEntity` names its job while it serves one (and is cleared on
+ *  delivery), so that answers without scanning every job; only a villager
+ *  without the component needs the scan. */
 function isIdle(world: World, villager: Entity): boolean {
+  const hauling = world.getComponent(villager, Hauling);
+  if (hauling) {
+    if (hauling.jobEntity === null) return true;
+    const job = world.getComponent(hauling.jobEntity, HaulJob);
+    return job === undefined || job.state === 'delivered';
+  }
   for (const [, job] of world.query(HaulJob)) {
     if (job.state !== 'delivered' && job.assignedVillager === villager) {
       return false;
@@ -446,9 +455,12 @@ export class WorkLoadSystem {
       if (yard.freeCapacityKg() - incoming < weightKg) continue; // no room: keep working
       incoming += weightKg;
 
-      const jobEntity = world.createEntity();
-      world.addComponent(jobEntity, HaulJob, { sourceEntity: workplace, destEntity: stockpile, typeId: good, quantity });
+      const jobEntity = this.jobFor(world, entity);
       const job = world.getComponent(jobEntity, HaulJob)!;
+      job.sourceEntity = workplace;
+      job.destEntity = stockpile;
+      job.typeId = good;
+      job.quantity = quantity;
       job.state = 'carrying';
       job.pickedUp = quantity;
       job.assignedVillager = entity;
@@ -457,6 +469,42 @@ export class WorkLoadSystem {
       started.push(entity);
     }
     return started;
+  }
+
+  /** Each worker's one reusable load job: delivered jobs are reset for the
+   *  next load instead of destroyed and created anew. Creating or destroying
+   *  an entity invalidates every cached ECS query (and grows the id space for
+   *  good), and workers finish loads all day long. */
+  private readonly jobs = new Map<Entity, Entity>();
+  private readonly owned = new Set<Entity>();
+
+  /** `worker`'s delivered load job, or a new one when it has none. */
+  private jobFor(world: World, worker: Entity): Entity {
+    const cached = this.jobs.get(worker);
+    if (cached !== undefined && world.getComponent(cached, HaulJob)?.state === 'delivered') return cached;
+    const jobEntity = world.createEntity();
+    world.addComponent(jobEntity, HaulJob);
+    this.jobs.set(worker, jobEntity);
+    this.owned.add(jobEntity);
+    return jobEntity;
+  }
+
+  /** True for a load job this system keeps for reuse: a sweep of delivered
+   *  jobs must leave it be. */
+  ownsJob(jobEntity: Entity): boolean {
+    return this.owned.has(jobEntity);
+  }
+
+  /** Drop the kept jobs of workers who died or are gone. Daily. */
+  pruneJobs(world: World): void {
+    for (const [worker, job] of this.jobs) {
+      const v = world.getComponent(worker, Villager);
+      if (v && !v.dead && world.isAlive(worker)) continue;
+      if (world.getComponent(job, HaulJob)?.state !== 'delivered') continue; // still on its way
+      world.destroyEntity(job);
+      this.jobs.delete(worker);
+      this.owned.delete(job);
+    }
   }
 
   /**

@@ -885,7 +885,7 @@ export class Settlement {
    *  jobs and item piles exist in the world; construction creates those later). */
   private readonly haulSystem = new HaulSystem();
   /** Workers carry their workplace's output to the town stockpile (haul.ts). */
-  private readonly workLoads = new WorkLoadSystem();
+  private workLoads = new WorkLoadSystem();
   /** Applies spoilage to stored stocks each tick, keyed to the current season
    *  (no-op until stockpile entities exist in the world). */
   private readonly storageSystem = new StorageSystem();
@@ -1259,16 +1259,20 @@ export class Settlement {
             const mind = this.world.getComponent(entity, MindComponent);
             if (mind) interrupt(mind);
           }
-          if (ctx.dayChanged) this.workLoads.useYardGoods(this.world, this.townStockpile);
+          if (ctx.dayChanged) {
+            this.workLoads.useYardGoods(this.world, this.townStockpile);
+            this.workLoads.pruneJobs(this.world);
+          }
         }
         this.haulSystem.tick(this.world);
         // Finished jobs are done: drop them once a day so every haul and
         // construction scan stays proportional to live work, not to the
-        // whole history of the settlement.
+        // whole history of the settlement. Workers' load jobs are kept for
+        // their next load (WorkLoadSystem).
         if (ctx.dayChanged) {
           const delivered: Entity[] = [];
           for (const [job, comp] of this.world.query(HaulJob)) {
-            if (comp.state === 'delivered') delivered.push(job);
+            if (comp.state === 'delivered' && !this.workLoads.ownsJob(job)) delivered.push(job);
           }
           for (const job of delivered) this.world.destroyEntity(job);
         }
@@ -2672,6 +2676,7 @@ export class Settlement {
     this.homesPopulation = NaN; // the first lifecycle tick re-spreads homes, as a continuous run has
     this.jobs = new Map(); // entities are new: the next tick reassigns jobs
     this.jobsHour = -1;
+    this.workLoads = new WorkLoadSystem(); // its kept load jobs were old-world entities
     this.lifeMood = null; // recomputed from the restored genealogy on the next tick
 
     const weightLimitKg = simData.villager.weightLimitKg;

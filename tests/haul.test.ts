@@ -583,7 +583,56 @@ describe('work loads in the running settlement', () => {
     }
     expect(carried, 'no woodcutter carried logs within a game day').toBe(true);
     expect(deliveredRise).toBeGreaterThan(0);
+
+    // A save taken mid-carry loads with the load still on the hauler's back,
+    // and the loaded town delivers it exactly as the continuous run does.
+    let carrier: number | undefined;
+    for (let t = 0; t < TICKS_PER_DAY && carrier === undefined; t++) {
+      step();
+      carrier = s.getVillagers().find((v) => v.carryingItem !== null)?.entity;
+    }
+    expect(carrier, 'nobody was carrying to save mid-haul').toBeDefined();
+    const restored = new Settlement(seed, world);
+    restored.setState(structuredClone(s.getState()));
+    const carriers = (x: Settlement) => x.getVillagers().filter((v) => v.carryingItem !== null).map((v) => `${v.name}:${v.carryingItem}`);
+    expect(carriers(restored)).toEqual(carriers(s));
+    for (let t = 0; t < 120; t++) {
+      s.tick();
+      restored.tick();
+    }
+    expect([...restored.getStockpileGoods()]).toEqual([...s.getStockpileGoods()]);
+    expect(carriers(restored)).toEqual(carriers(s));
   }, 120_000);
+
+  it('a worker reuses one load job across loads: no entity is created or destroyed per load', () => {
+    const world = makeWorld();
+    const workplace = world.createEntity();
+    world.addComponent(workplace, Position, { x: 12, y: 4 });
+    world.addComponent(workplace, Building, { typeId: 'woodcutter', state: 'active' });
+    const worker = addVillager(world, 12, 5);
+    const yard = addStockpile(world, 6, 5, 'stockpileYard', 5000);
+    const work = new WorkLoadSystem();
+    const haul = new HaulSystem();
+    const jobs = new Set<number>();
+    let loads = 0;
+    const version0 = world.structureVersion;
+    let versionAfterFirst = -1;
+    for (let t = 1; t <= 2 * TICKS_PER_DAY; t++) {
+      const pos = world.getComponent(worker, Position)!;
+      const hauling = world.getComponent(worker, Hauling)!;
+      if (hauling.jobEntity !== null) jobs.add(hauling.jobEntity);
+      // Walk back to the job tile once unloaded (Settlement's movement does this).
+      if (hauling.jobEntity === null && (pos.x !== 12 || pos.y !== 5)) pos.x += Math.sign(12 - pos.x);
+      const atWork = hauling.jobEntity === null && pos.x === 12 && pos.y === 5;
+      loads += work.tick(world, t, atWork ? [{ entity: worker, workplace }] : [], yard).length;
+      if (loads === 1 && versionAfterFirst < 0) versionAfterFirst = world.structureVersion;
+      haul.tick(world);
+    }
+    expect(loads).toBeGreaterThanOrEqual(10);
+    expect(jobs.size).toBe(1);
+    expect(versionAfterFirst).toBeGreaterThan(version0); // the first load made the job
+    expect(world.structureVersion).toBe(versionAfterFirst); // every later load reused it
+  });
 });
 
 describe('haul and storage wired together each tick', () => {
