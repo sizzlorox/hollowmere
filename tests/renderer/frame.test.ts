@@ -11,6 +11,10 @@ import { spritePlacement } from '../../src/renderer/camera.js';
 import { TILE_HEIGHT, TILE_WIDTH } from '../../src/renderer/iso.js';
 import { generateWorld, type World } from '../../src/sim/worldgen.js';
 import type { AssetEntry } from '../../src/renderer/art.js';
+import { buildingFootprint } from '../../src/renderer/atlas.js';
+import { composeManifest } from '../../scripts/manifest-compose.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 function makeWorld(): World {
   return generateWorld(42);
@@ -308,6 +312,95 @@ describe('manifest foot anchor: floor art and entity art put their foot on the s
       const foot = placeholderTileFoot(zoom);
       expect(footOnScreen(floor, [24, 44], zoom)).toEqual(foot);
       expect(footOnScreen(v, [24, 44], zoom)).toEqual(foot);
+    });
+  }
+});
+
+describe('real manifest: every entity kind draws with its own manifest foot anchor on its ground centre', () => {
+  const world = makeWorld();
+  const cx = Math.floor(world.width / 2);
+  const cy = Math.floor(world.height / 2);
+  const fragDir = join(__dirname, '..', '..', 'assets', 'manifest.d');
+  const root: unknown = JSON.parse(readFileSync(join(__dirname, '..', '..', 'assets', 'manifest.json'), 'utf8'));
+  const fragments = readdirSync(fragDir)
+    .filter((f) => f.endsWith('.json'))
+    .map((name) => ({ name, data: JSON.parse(readFileSync(join(fragDir, name), 'utf8')) as unknown }));
+  const assets = (composeManifest(root, fragments).manifest as { assets: Record<string, AssetEntry> }).assets;
+  const art = { entry: (k: string): AssetEntry | null => assets[k] ?? null };
+  const keys = Object.keys(assets);
+
+  /** One entity per manifest key of each kind, built from the key itself. */
+  function entitiesFromManifest(): { e: PlaceEntity; key: string }[] {
+    const out: { e: PlaceEntity; key: string }[] = [];
+    let id = 0;
+    const base = { tx: cx, ty: cy, season: 'Summer', direction: 0 } as const;
+    for (const key of keys) {
+      const [kind, a, b, c] = key.split('/');
+      if (kind === 'building' && c === 'Summer') {
+        out.push({ key, e: { ...base, id: id++, kind: 'building', action: '', buildingType: a, stage: b } });
+      } else if (kind === 'tree' && c === 'Summer') {
+        out.push({ key, e: { ...base, id: id++, kind: 'tree', action: '', species: a, stage: b } });
+      } else if (kind === 'animal' && b === 'idle') {
+        out.push({ key, e: { ...base, id: id++, kind: 'animal', action: 'idle', species: a } });
+      }
+    }
+    out.push({ key: 'animation/villager_base/idle', e: { ...base, id: id++, kind: 'villager', action: 'idle' } });
+    // Moved since the last state: the walk sheet, its own foot anchor.
+    out.push({
+      key: 'animation/villager_base/walk',
+      e: { ...base, id: id++, kind: 'villager', action: 'idle', prevTx: cx - 1, prevTy: cy },
+    });
+    return out;
+  }
+
+  /** Centre of tile (tx, ty) on screen, read off the placeholder floor
+   *  diamond (64x32, drawn from its top-left) with its elevation lift undone
+   *  (art ground is drawn flat). Knows nothing about the manifest. */
+  function tileCentre(tx: number, ty: number, zoom: number): [number, number] {
+    const floor = computeVisibleFrame({ ...makeOptions(world, []), zoom }).commands.find(
+      (c) => c.kind === 'floor' && c.tx === tx && c.ty === ty,
+    )!;
+    const p = spritePlacement(floor.x, floor.y, floor.anchor, zoom);
+    const lift = Math.round(-world.getTile(tx, ty)!.elevation * TILE_HEIGHT * zoom);
+    return [p.x + (TILE_WIDTH / 2) * zoom, p.y - lift + (TILE_HEIGHT / 2) * zoom];
+  }
+
+  const placed = entitiesFromManifest();
+
+  it('covers every entity kind with real manifest art', () => {
+    const kinds = new Set(placed.map((p) => p.e.kind));
+    expect([...kinds].sort()).toEqual(['animal', 'building', 'tree', 'villager']);
+    expect(placed.filter((p) => p.e.kind === 'building').length).toBeGreaterThan(50);
+    expect(placed.filter((p) => p.e.kind === 'tree').length).toBeGreaterThan(5);
+    expect(placed.filter((p) => p.e.kind === 'animal').length).toBeGreaterThan(3);
+  });
+
+  for (const zoom of [1, 2]) {
+    it(`each entity's manifest foot pixel lands on its tile centre, or a building's footprint centre (zoom ${zoom})`, () => {
+      const opts = { ...makeOptions(world, placed.map((p) => p.e)), zoom, artReady: true, art };
+      const byId = new Map(
+        computeVisibleFrame(opts)
+          .commands.filter((c) => c.kind === 'entity')
+          .map((c) => [`${c.entityKind}:${c.id}`, c]),
+      );
+      const misses: string[] = [];
+      for (const { e, key } of placed) {
+        const cmd = byId.get(`${e.kind}:${e.id}`)!;
+        expect(cmd.texture, `${e.kind} ${key} draws its own manifest art`).toBe(key);
+        const foot = assets[key].anchor;
+        const p = spritePlacement(cmd.x, cmd.y, cmd.anchor, zoom);
+        const drawn = [p.x + foot[0] * zoom, p.y + foot[1] * zoom];
+        // Ground centre: a 1x1 entity's tile centre; a w x h building's
+        // footprint centre, midway between its back and front tile centres.
+        const { w, h } = buildingFootprint(e.kind === 'building' ? e.buildingType : undefined);
+        const back = tileCentre(e.tx, e.ty, zoom);
+        const front = tileCentre(e.tx + w - 1, e.ty + h - 1, zoom);
+        const want = [(back[0] + front[0]) / 2, (back[1] + front[1]) / 2];
+        if (drawn[0] !== want[0] || drawn[1] !== want[1]) {
+          misses.push(`${key} (${w}x${h}) anchor ${JSON.stringify(foot)}: foot at ${drawn} want ${want}`);
+        }
+      }
+      expect(misses).toEqual([]);
     });
   }
 });
