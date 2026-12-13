@@ -14,8 +14,8 @@ import { DAYS_PER_MONTH, TICKS_PER_DAY } from '../../src/sim/config.js';
 import type { WorldState } from '../../src/sim/settlement.js';
 import { Camera } from '../../src/renderer/camera.js';
 import { ANIMAL_ENTITY_ID_OFFSET, buildEntities } from '../../src/renderer/sim-feed.js';
-import { campFocus, computeVisibleFrame, SEASONS } from '../../src/renderer/frame.js';
-import { CAMP_SCREEN_Y } from '../../src/renderer/systems/frame-render.js';
+import { computeVisibleFrame, SEASONS } from '../../src/renderer/frame.js';
+import { fitTown } from '../../src/renderer/town-frame.js';
 
 /** Tiles with a tree in the live ecology, as "x,y=stage". */
 function ecologyTrees(): Set<string> {
@@ -104,26 +104,24 @@ describe('renderState: the live world snapshot for seed 42', () => {
   });
 });
 
-/** The default play view: a 1280x800 canvas at zoom 1 with the camera where
- *  FrameRenderSystem first puts it (the camp at CAMP_SCREEN_Y). */
+/** The default play view: a 1280x800 canvas with the camera where
+ *  FrameRenderSystem puts it (the town framed in the clear map). */
 const VIEW_W = 1280;
 const VIEW_H = 800;
-/** The HUD rows cover the top of the canvas, the chronicle and statistics
- *  panels the bottom 40%: the clear map lies between. */
-const CLEAR_TOP = 60;
-const CLEAR_BOTTOM = VIEW_H * 0.6;
+/** The map the HUD rows, inspector and folded panel tabs leave clear at
+ *  1280x800 (scripts/check-framing.mjs measures the real page). */
+const CLEAR = { left: 0, top: 130, right: VIEW_W, bottom: 765 };
 
 /** Animals the default view draws in the clear map, by render id. */
 function animalsInDefaultView(s: SimRenderState): number[] {
   const season = SEASONS[s.season];
   const entities = buildEntities(s, season);
-  const focus = campFocus(entities)!;
   const camera = new Camera(VIEW_W, VIEW_H);
-  camera.focusAt(focus.x, focus.y, VIEW_W / 2, Math.round(VIEW_H * CAMP_SCREEN_Y));
+  expect(fitTown(camera, entities, CLEAR)).toBe(true);
   const { commands } = computeVisibleFrame({
     cameraX: camera.state.x,
     cameraY: camera.state.y,
-    zoom: 1,
+    zoom: camera.state.zoom,
     world: ww.currentWorld!,
     entities,
     seasonIndex: s.season,
@@ -134,7 +132,7 @@ function animalsInDefaultView(s: SimRenderState): number[] {
     renderTime: 0,
   });
   return commands
-    .filter((c) => c.entityKind === 'animal' && c.x >= 0 && c.x <= VIEW_W && c.y >= CLEAR_TOP && c.y <= CLEAR_BOTTOM)
+    .filter((c) => c.entityKind === 'animal' && c.x >= CLEAR.left && c.x <= CLEAR.right && c.y >= CLEAR.top && c.y <= CLEAR.bottom)
     .map((c) => c.id! - ANIMAL_ENTITY_ID_OFFSET);
 }
 

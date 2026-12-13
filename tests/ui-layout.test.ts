@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findOverlaps, measureLayout, publishBottom, LAYOUT_IDS, type Box } from '../src/ui/layout.js';
+import { findOverlaps, largestClearRect, measureLayout, publishBottom, LAYOUT_IDS, type Box, type Rect } from '../src/ui/layout.js';
 
 const box = (id: string, left: number, top: number, right: number, bottom: number): Box => ({
   id,
@@ -26,6 +26,39 @@ describe('findOverlaps', () => {
   it('checks every pair, not just neighbours', () => {
     const out = findOverlaps([box('a', 0, 0, 100, 100), box('b', 200, 200, 300, 300), box('c', 50, 50, 250, 250)]);
     expect(out.map((o) => `${o.a}/${o.b}`)).toEqual(['a/c', 'b/c']);
+  });
+});
+
+describe('largestClearRect', () => {
+  const area = (r: Rect): number => (r.right - r.left) * (r.bottom - r.top);
+
+  it('is the whole screen when nothing covers it', () => {
+    expect(largestClearRect(1280, 800, [])).toEqual({ left: 0, top: 0, right: 1280, bottom: 800 });
+  });
+
+  it('starts below a full-width HUD strip', () => {
+    expect(largestClearRect(1280, 800, [box('hud', 10, 10, 1270, 56)])).toEqual({ left: 0, top: 56, right: 1280, bottom: 800 });
+  });
+
+  it('avoids every panel of the 1280x800 page and is the biggest such rectangle', () => {
+    const boxes = [
+      box('hud', 10, 10, 1270, 56),
+      box('controls', 352, 78, 928, 112),
+      box('overlays', 8, 84, 150, 262),
+      box('inspector', 950, 62, 1272, 400),
+      box('chronicle', 8, 470, 450, 792),
+      box('statistics', 460, 486, 940, 792),
+    ];
+    const clear = largestClearRect(1280, 800, boxes);
+    expect(findOverlaps([...boxes, { id: 'clear', rect: clear }])).toEqual(findOverlaps(boxes));
+    // The map between the overlays and inspector, under the controls, above
+    // the bottom panels: 800 x 358.
+    expect(clear).toEqual({ left: 150, top: 112, right: 950, bottom: 470 });
+    expect(area(clear)).toBeGreaterThan(area({ left: 0, top: 262, right: 950, bottom: 470 }));
+  });
+
+  it('ignores boxes off the screen', () => {
+    expect(largestClearRect(100, 100, [box('far', 200, 200, 300, 300)])).toEqual({ left: 0, top: 0, right: 100, bottom: 100 });
   });
 });
 
