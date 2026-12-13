@@ -66,12 +66,25 @@ describe('tick pacing', () => {
 
   it('at 1x a working villager crosses 5+ tiles in 10 real seconds of the real sim', () => {
     // 10 s at 1x through the real pacer and the real worker tick, from the
-    // morning of day 1 (the camp is set up, villagers set off to work).
+    // start of day 1: the camp is set up and builders walk out to the
+    // council's first sites. Tiles are counted as stepped, not as net
+    // displacement: those sites sit a few tiles from camp, and a builder who
+    // walks out and back has crossed the tiles even if it ends where it began.
     init(42);
-    for (let i = 0; i < 6 * 60; i++) tick();
-    const start = new Map(renderState().villagers.map((v) => [v.id, { x: v.x, y: v.y }]));
+    const last = new Map(renderState().villagers.map((v) => [v.id, { x: v.x, y: v.y }]));
+    const crossed = new Map<number, number>();
     let clock = 0;
-    const loop = new PacedLoop({ now: () => clock, tick, onAdvanced: () => undefined });
+    const loop = new PacedLoop({
+      now: () => clock,
+      tick,
+      onAdvanced: () => {
+        for (const v of renderState().villagers) {
+          const p = last.get(v.id);
+          if (p) crossed.set(v.id, (crossed.get(v.id) ?? 0) + Math.max(Math.abs(v.x - p.x), Math.abs(v.y - p.y)));
+          last.set(v.id, { x: v.x, y: v.y });
+        }
+      },
+    });
     loop.setSpeed(1);
     const startTick = state().tickCount;
     for (let f = 0; f < 600; f++) {
@@ -79,11 +92,7 @@ describe('tick pacing', () => {
       loop.pump();
     }
     expect(state().tickCount - startTick).toBe(10 * ticksPerRealSecond(1));
-    const crossed = renderState().villagers.map((v) => {
-      const s = start.get(v.id);
-      return s ? Math.max(Math.abs(v.x - s.x), Math.abs(v.y - s.y)) : 0;
-    });
-    expect(Math.max(...crossed)).toBeGreaterThanOrEqual(5);
+    expect(Math.max(0, ...crossed.values())).toBeGreaterThanOrEqual(5);
   });
 
   it('pause advances 0 ticks however much time passes', () => {

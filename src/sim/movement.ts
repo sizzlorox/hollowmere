@@ -141,8 +141,20 @@ export class MovementSystem {
   private readonly grid: CostGrid;
   /** The tile `entity` stands on at its job (src/sim/jobs.ts), or null. */
   private readonly workTile: (entity: Entity) => Pt | null;
-  /** Ticks each villager has waited behind an occupied tile. */
+  /** Ticks each villager has waited behind an occupied tile. Saved: a loaded
+   *  villager that forgot it would wait longer than a continuous run's. */
   private readonly waited = new Map<Entity, number>();
+
+  /** Ticks `entity` has waited behind an occupied tile (0 when not blocked). */
+  waitedTicks(entity: Entity): number {
+    return this.waited.get(entity) ?? 0;
+  }
+
+  /** Replace every wait count (a load: the entities are new). */
+  restoreWaited(waits: Iterable<readonly [Entity, number]>): void {
+    this.waited.clear();
+    for (const [entity, ticks] of waits) if (ticks > 0) this.waited.set(entity, ticks);
+  }
   /** Villagers walk the same routes (home, job) every day. Only setTile edits
    *  the grid (a bridge opening or lost), and it drops every cached path. */
   private readonly paths: PathCache;
