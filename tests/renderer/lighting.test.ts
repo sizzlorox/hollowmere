@@ -96,6 +96,32 @@ describe('lighting: day/night tint', () => {
     const winter = channels(lightTint(NOON, EQUINOX, 3));
     expect(winter[2] - winter[0]).toBeGreaterThan(autumn[2] - autumn[0]);
   });
+
+  it('spring daylight on snow-covered ground is snow light, not a green cast', () => {
+    // The snow tile is near-white (230,234,230): a green daylight turns it mint.
+    const snowy = channels(lightTint(NOON, { ...EQUINOX, temperature: -2, snowCover: 10 }, 0));
+    expect(snowy[2]).toBeGreaterThanOrEqual(snowy[1]);
+    expect(snowy).toEqual(channels(lightTint(NOON, EQUINOX, 3)));
+    // Bare spring ground keeps spring's green daylight.
+    const bare = channels(lightTint(NOON, EQUINOX, 0));
+    expect(bare[1]).toBeGreaterThan(bare[2]);
+  });
+
+  it('the snow light fades with the snow cover, not in one jump', () => {
+    const blue = (cover: number) => channels(lightTint(NOON, { ...EQUINOX, snowCover: cover }, 0))[2];
+    const covers = [0, 0.5, 1, 1.5, 2];
+    const blues = covers.map(blue);
+    for (let i = 1; i < blues.length; i++) expect(blues[i]).toBeGreaterThan(blues[i - 1]);
+  });
+
+  it('Y1 M1 day 1 at noon lights its snowpack with snow light', () => {
+    const c = new Climate(42);
+    c.advanceDay();
+    const sky = renderClimate(c.snapshot());
+    expect(sky.snowCover).toBeGreaterThan(0);
+    const [, g, b] = channels(lightTint(NOON, sky, 0));
+    expect(b).toBeGreaterThanOrEqual(g);
+  });
 });
 
 describe('lighting: season-varying day length from the climate system', () => {

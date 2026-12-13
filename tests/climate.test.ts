@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import type { ClimateSnapshot } from '../src/sim/climate.js';
 import { Climate } from '../src/sim/climate.js';
+import type { Tile, World } from '../src/sim/worldgen.js';
+import { renderClimate } from '../src/worker/render-state.js';
+import { groundSnowCover, weatherKind } from '../src/renderer/systems/weather.js';
+import { worldGroundGrid } from '../src/renderer/terrain-tiles.js';
+import { SEASONS } from '../src/renderer/frame-types.js';
 
 const DAYS_PER_YEAR = 360;
 
@@ -164,5 +169,79 @@ describe('climate (deterministic calendar + weather)', () => {
   it('is deterministic: same seed gives an identical series, different seeds diverge', () => {
     expect(runYears(11, 2)).toEqual(runYears(11, 2));
     expect(JSON.stringify(runYears(1, 2))).not.toEqual(JSON.stringify(runYears(2, 2)));
+  });
+});
+
+/** A strip of grass tiles at elevation 0.0 .. 0.9: how much ground is white. */
+function slope(): World {
+  const tiles: Tile[] = [];
+  for (let x = 0; x < 10; x++) {
+    tiles.push({
+      x, y: 0, elevation: x / 10, terrain: 'grass', river: false, lake: false, fertility: 0.5,
+      moisture: 0.5, forestDensity: 0, forestAge: 0, deposit: 'none', meadow: false, wildFood: false,
+    });
+  }
+  return { seed: 0, width: 10, height: 1, tiles, getTile: (x, y) => (y === 0 ? tiles[x] : undefined) };
+}
+
+/** Tiles of the slope the renderer draws as snow ground on this day: the
+ *  same chain as the live game (render state -> terrain-state -> autotiler). */
+function snowTiles(d: ClimateSnapshot): number {
+  const snowCover = groundSnowCover(renderClimate(d));
+  const grid = worldGroundGrid(slope(), { season: SEASONS[d.season], snowCover, entities: [], roads: new Set() });
+  let n = 0;
+  for (let x = 0; x < 10; x++) if (grid.ground(x, 0) === 'snow') n += 1;
+  return n;
+}
+
+describe('temperature to weather and ground art: what falls lands on matching ground', () => {
+  const SEEDS = [1, 3, 7, 42, 99];
+
+  it('the first day (Y1 M1, Spring) opens under the winter snowpack: all ground is snow', () => {
+    // Northern frontier: March 1 averages below freezing, and every later
+    // March 1 of the same climate lies under deep snow. The first must too.
+    for (const seed of SEEDS) {
+      const c = new Climate(seed);
+      c.advanceDay();
+      const d = c.snapshot();
+      expect([d.year, d.month, d.dayOfMonth, d.season]).toEqual([0, 0, 0, 0]);
+      expect(snowTiles(d), `seed ${seed}`).toBe(10);
+    }
+  });
+
+  it('snowflakes fall only at or below freezing and always onto snowy ground; rain only above freezing', () => {
+    let snowDays = 0;
+    let rainDays = 0;
+    for (const seed of SEEDS) {
+      for (const d of runYears(seed, 3)) {
+        const falls = weatherKind(renderClimate(d));
+        if (falls === 'snow') {
+          snowDays += 1;
+          expect(d.temperature).toBeLessThanOrEqual(0);
+          expect(snowTiles(d), `seed ${seed} y${d.year} d${d.dayOfYear}: flakes over bare ground`).toBeGreaterThan(0);
+        } else if (falls === 'rain') {
+          rainDays += 1;
+          expect(d.temperature).toBeGreaterThan(0);
+        }
+      }
+    }
+    expect(snowDays).toBeGreaterThan(0);
+    expect(rainDays).toBeGreaterThan(0);
+  });
+
+  it('freezing point matches the climate: precipitation at exactly 0 C settles as snow, so it falls as snow', () => {
+    const at = (temperature: number) =>
+      weatherKind({ sunrise: 360, sunset: 1080, temperature, precipitation: 2, snowCover: 0 });
+    expect(at(0)).toBe('snow');
+    expect(at(-0.1)).toBe('snow');
+    expect(at(0.1)).toBe('rain');
+  });
+
+  it('the Y1 snowpack thaws in Spring: green ground through Spring M3', () => {
+    for (const seed of SEEDS) {
+      const m3 = runYears(seed, 1).filter((d) => d.month === 2);
+      expect(m3.length).toBe(30);
+      expect(m3.map(snowTiles).every((n) => n === 0), `seed ${seed}`).toBe(true);
+    }
   });
 });
