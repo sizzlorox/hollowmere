@@ -26,6 +26,9 @@ export interface RenderVillager {
   work?: string;
   /** True while carrying a haul load: drawn with the carry walk. */
   carrying?: boolean;
+  /** The good it carries (item id, e.g. 'log'): drawn as a load on its back
+   *  (renderer effects.ts). Absent while it carries nothing. */
+  carry?: string;
   /** 0..7, 0 = screen south, clockwise. */
   direction: number;
 }
@@ -162,6 +165,9 @@ export interface SimRenderState {
   /** Today's wind in world tiles (each component -1..1; 0,0 = calm): smoke
    *  drifts along it. */
   wind: { dx: number; dy: number };
+  /** Goods lying in the town stockpile (all types, whole units): rises as
+   *  workers haul loads in. Optional so test fakes without it type-check. */
+  stockpileGoods?: number;
   /** The founders' camp (tents, stockpile, fire), drawn from Y1 M1 on; null
    *  for a world with no settlers. Optional so older saved states and test
    *  fakes without it still type-check. */
@@ -288,6 +294,7 @@ function build(trees: RenderTrees): SimRenderState {
       action: drawnAction(v.currentPlan, v.atWork),
       work: v.workSkill ?? undefined,
       carrying: v.carrying,
+      carry: v.carryingItem ?? undefined,
       direction: directionOf(x - prevX, y - prevY, last?.direction ?? 0),
     };
   });
@@ -338,6 +345,7 @@ function build(trees: RenderTrees): SimRenderState {
     trees,
     fires,
     wind: settlement.getWind(),
+    stockpileGoods: Math.round([...settlement.getStockpileGoods().values()].reduce((a, b) => a + b, 0)),
     fields,
     roads: [...settlement.getRoadTiles()].sort(),
     camp: renderCamp(settlement.getCampLayout()),

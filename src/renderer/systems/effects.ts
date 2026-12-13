@@ -161,6 +161,86 @@ export function campfireEmitters(
   return { fire: [], smoke: [] };
 }
 
+/** How a carried load looks: a bundle of logs, a rock, a sack of food, a crate. */
+export type LoadShape = 'logs' | 'rock' | 'sack' | 'crate';
+
+/** One load drawn on a hauler's back, centred on (x, y) in screen px. */
+export interface CarriedGood {
+  villager: number;
+  item: string;
+  shape: LoadShape;
+  x: number;
+  y: number;
+}
+
+const LOG_GOODS = new Set(['log', 'plank', 'firewood', 'charcoal']);
+const ROCK_GOODS = new Set(['stone', 'ironOre', 'clay', 'iron']);
+const FOOD_GOODS = new Set(simData.items.filter((i) => i.category === 'food').map((i) => i.id));
+
+/** The shape a load of `item` is drawn as. */
+export function loadShape(item: string): LoadShape {
+  if (LOG_GOODS.has(item)) return 'logs';
+  if (ROCK_GOODS.has(item)) return 'rock';
+  if (FOOD_GOODS.has(item)) return 'sack';
+  return 'crate';
+}
+
+/** Screen px (zoom 1) above a villager's foot where its load sits: its
+ *  shoulders on the 32 px villager frame. */
+const LOAD_RISE_PX = 17;
+
+/** A load on every visible villager that carries a good (render-state
+ *  `carry`), riding on its shoulders and following its interpolated step. */
+export function carriedGoods(state: SimRenderState, commands: ReadonlyArray<DrawCommand>, zoom: number): CarriedGood[] {
+  const carry = new Map<number, string>();
+  for (const v of state.villagers) if (v.carry && !v.dead) carry.set(v.id, v.carry);
+  if (carry.size === 0) return [];
+  const out: CarriedGood[] = [];
+  for (const cmd of commands) {
+    if (cmd.entityKind !== 'villager' || cmd.id === undefined) continue;
+    const item = carry.get(cmd.id);
+    if (item === undefined) continue;
+    out.push({ villager: cmd.id, item, shape: loadShape(item), x: cmd.x, y: cmd.y - LOAD_RISE_PX * zoom });
+  }
+  return out;
+}
+
+const LOAD_COLOURS: Record<LoadShape, { fill: number; edge: number }> = {
+  logs: { fill: 0x8a5a2b, edge: 0x4a2e14 },
+  rock: { fill: 0x9a9a92, edge: 0x55554f },
+  sack: { fill: 0xd8c08a, edge: 0x7a6236 },
+  crate: { fill: 0xb07a3c, edge: 0x5a3a18 },
+};
+
+/** Draw `load` into `g`: a small dark-edged shape readable at any zoom. */
+function drawLoad(g: PIXI.Graphics, load: CarriedGood, zoom: number): void {
+  const { fill, edge } = LOAD_COLOURS[load.shape];
+  const u = zoom;
+  const { x, y } = load;
+  switch (load.shape) {
+    case 'logs':
+      for (let k = 0; k < 3; k++) {
+        const ly = y - 3 * u + k * 2.5 * u;
+        g.roundRect(x - 5 * u, ly, 10 * u, 2.5 * u, u);
+        g.fill(fill).stroke({ color: edge, width: Math.max(1, u / 2) });
+        g.circle(x + 5 * u, ly + 1.25 * u, 1.1 * u).fill(0xd9b77e);
+      }
+      break;
+    case 'rock':
+      g.poly([x - 4 * u, y + 2 * u, x - 3 * u, y - 2 * u, x + u, y - 3 * u, x + 4 * u, y - u, x + 3 * u, y + 2 * u]);
+      g.fill(fill).stroke({ color: edge, width: Math.max(1, u / 2) });
+      break;
+    case 'sack':
+      g.circle(x, y, 3.5 * u).fill(fill).stroke({ color: edge, width: Math.max(1, u / 2) });
+      g.rect(x - u, y - 4.5 * u, 2 * u, 1.5 * u).fill(edge);
+      break;
+    case 'crate':
+      g.rect(x - 3.5 * u, y - 3.5 * u, 7 * u, 7 * u).fill(fill).stroke({ color: edge, width: Math.max(1, u / 2) });
+      g.moveTo(x - 3.5 * u, y - 3.5 * u).lineTo(x + 3.5 * u, y + 3.5 * u).stroke({ color: edge, width: Math.max(1, u / 2) });
+      break;
+  }
+}
+
 /** Small seeded PRNG (mulberry32): puff scatter is reproducible. */
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -369,6 +449,7 @@ export class EffectsSystem implements RendererSystem {
   private chimneys = 0;
   private flames = 0;
   private campfire = false;
+  private loads = 0;
 
   constructor(private readonly source: RenderStateSource) {}
 
@@ -435,6 +516,9 @@ export class EffectsSystem implements RendererSystem {
     this.campfire = campfire.fire.length > 0;
     this.smoke.update([...chimneys, ...campfire.smoke], s.wind, dt, zoom);
     g.clear();
+    const loads = carriedGoods(s, commands, zoom);
+    this.loads = loads.length;
+    for (const load of loads) drawLoad(g, load, zoom);
     // PixelLab art when it is loaded; the drawn shapes only stand in without it.
     const fireArt = this.loaded(ctx, FIRE_ART);
     const smokeArt = this.loaded(ctx, SMOKE_ART);
@@ -457,7 +541,7 @@ export class EffectsSystem implements RendererSystem {
   onOverlay(): string[] {
     if (!this.source.latest) return [];
     const camp = this.campfire ? ', campfire lit' : '';
-    return [`effects: ${this.chimneys} chimneys smoking (${this.smoke.active} puffs), ${this.flames} tiles burning${camp}`];
+    return [`effects: ${this.chimneys} chimneys smoking (${this.smoke.active} puffs), ${this.flames} tiles burning${camp}, ${this.loads} loads carried`];
   }
 
   onDestroy(): void {

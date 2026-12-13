@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 // @ts-expect-error plain .mjs script without type declarations
-import { DEFAULT_BENCH_FPS_SECONDS, benchQuery, chromiumArgs, parseArgs, walkProblems, watchFramePath, watchProblems } from '../scripts/screenshot.mjs';
+import { DEFAULT_BENCH_FPS_SECONDS, benchQuery, chromiumArgs, parseArgs, progressProblems, walkProblems, watchFramePath, watchProblems } from '../scripts/screenshot.mjs';
 
 const UNCAP = ['--disable-gpu-vsync', '--disable-frame-rate-limit'];
 
@@ -151,6 +151,44 @@ describe('walkProblems: villagers sampled over the first 10 s of a watch walk be
     samples[2] = at(samples[2].tickCount, [...samples[2].villagers, v(99, 0, 0)]);
     samples[4] = at(samples[4].tickCount, [...samples[4].villagers, v(99, 50, 50)]);
     expect(walkProblems(samples, DAY).join('\n')).toMatch(/0\/8 villagers walked/);
+  });
+});
+
+describe('progressProblems: a watched day of work moves goods or raises buildings', () => {
+  // Seen: Alden "work at job" for a whole watched sequence with no log, crate
+  // or construction stage changing on screen.
+  const DAY = 1440;
+  const villagers = [{ id: 0, x: 1, y: 1 }];
+  const at = (tickCount: number, stockpileGoods: number, stages: Record<string, string> = { 1: 'active' }) =>
+    ({ tickCount, villagers, progress: { stockpileGoods, stages } });
+
+  it('passes when the stockpile stock changes between frames', () => {
+    expect(progressProblems([at(0, 10), at(800, 25), at(1600, 25)], DAY)).toEqual([]);
+  });
+
+  it('passes when a building changes construction stage', () => {
+    expect(progressProblems([at(0, 10, { 1: 'planned' }), at(1600, 10, { 1: 'under construction' })], DAY)).toEqual([]);
+  });
+
+  it('passes when a new building site appears', () => {
+    expect(progressProblems([at(0, 10, {}), at(1600, 10, { 4: 'planned' })], DAY)).toEqual([]);
+  });
+
+  it('fails a game day of frames where no stock moved and no building changed', () => {
+    expect(progressProblems([at(0, 10), at(800, 10), at(1600, 10)], DAY).join('\n')).toMatch(/stock.*stage|stage.*stock/);
+  });
+
+  it('a stock that rises and falls back by the last frame still moved (it is compared frame to frame)', () => {
+    expect(progressProblems([at(0, 10), at(800, 40), at(1600, 10)], DAY)).toEqual([]);
+  });
+
+  it('asks nothing of a window shorter than a game day (night, a slow clock)', () => {
+    expect(progressProblems([at(0, 10), at(600, 10)], DAY)).toEqual([]);
+  });
+
+  it('asks nothing of an empty town', () => {
+    const empty = [at(0, 10), at(1600, 10)].map((f) => ({ ...f, villagers: [] }));
+    expect(progressProblems(empty, DAY)).toEqual([]);
   });
 });
 

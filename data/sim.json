@@ -205,6 +205,18 @@
     "storehouse": {"capacityKg":3000,"coldStorage":false},
     "cellar": {"capacityKg":2000,"coldStorage":true}
   },
+  "workLoads": {
+    "ticksPerLoad": 120,
+    "yardDailyUse": 0.5,
+    "products": {
+      "woodcutter": "log", "forester": "log", "charcoalKiln": "charcoal",
+      "quarry": "stone", "mine": "ironOre",
+      "hunterLodge": "game", "fisherHut": "fish", "foragerHut": "wildFood",
+      "field": "grain", "orchard": "fruit", "pasture": "wool", "dairy": "cheese",
+      "herbalist": "herbs", "mill": "flour", "bakery": "bread", "smokehouse": "driedFood",
+      "bloomery": "iron", "smithy": "tool", "tanner": "hide", "tailor": "clothing", "potter": "pottery"
+    }
+  },
   "council": {
     "forecastHorizonMonths": 6,
     "planningBudgetPerMonth": 10,
