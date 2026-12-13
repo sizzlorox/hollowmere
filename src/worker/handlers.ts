@@ -9,6 +9,8 @@ import type { DisasterType } from '../sim/disasters.js';
 import { ww, type DisasterEvent } from './state.js';
 import { tick } from './lifecycle.js';
 import { PacedLoop } from './pacing.js';
+import { isLivestockId, type HerdAnimal } from './render-livestock.js';
+import { liveHerd } from './render-state.js';
 import type { Speed } from '../ui/types.js';
 
 export { villagerAgent, buildingAgent } from './agent-detail.js';
@@ -97,8 +99,16 @@ export function animals(): ReadonlyArray<AnimalInfo> {
   }));
 }
 
-/** One animal by ecology id, or undefined when it does not exist (or died). */
-export function animal(id: number): AnimalInfo | undefined {
+/** One animal by its render id: an ecology animal, or a head of the settlers'
+ *  herd (render-livestock.ts ids); undefined when it does not exist (or died). */
+export function animal(id: number): AnimalInfo | (HerdAnimal & { readonly count: number }) | undefined {
+  if (isLivestockId(id)) {
+    const settlement = ww.settlement;
+    if (!settlement) return undefined;
+    const state = settlement.getState();
+    const head = liveHerd(state.economy.pastures, state.tickCount).find((a) => a.id === id);
+    return head ? { ...head, count: 1 } : undefined;
+  }
   return animals().find((a) => a.id === id);
 }
 

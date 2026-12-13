@@ -8,8 +8,14 @@ import {
   cropStage,
   type SimRenderState,
 } from '../../src/worker/render-state.js';
+import { isLivestockId } from '../../src/worker/render-livestock.js';
+import { animal } from '../../src/worker/handlers.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from '../../src/sim/config.js';
 import type { WorldState } from '../../src/sim/settlement.js';
+import { Camera } from '../../src/renderer/camera.js';
+import { ANIMAL_ENTITY_ID_OFFSET, buildEntities } from '../../src/renderer/sim-feed.js';
+import { campFocus, computeVisibleFrame, SEASONS } from '../../src/renderer/frame.js';
+import { CAMP_SCREEN_Y } from '../../src/renderer/systems/frame-render.js';
 
 /** Tiles with a tree in the live ecology, as "x,y=stage". */
 function ecologyTrees(): Set<string> {
@@ -48,8 +54,10 @@ describe('renderState: the live world snapshot for seed 42', () => {
 
     const animals = ww.ecology!.animals();
     expect(animals.length).toBeGreaterThan(0);
-    expect(s.animals).toHaveLength(animals.length);
-    const byId = new Map(s.animals.map((a) => [a.id, a]));
+    // Every wild animal is the ecology's; the rest are the settlers' herd.
+    const wild = s.animals.filter((a) => !isLivestockId(a.id));
+    expect(wild).toHaveLength(animals.length);
+    const byId = new Map(wild.map((a) => [a.id, a]));
     for (const a of animals) {
       const r = byId.get(a.id);
       expect(r, `animal ${a.id}`).toBeDefined();
@@ -94,6 +102,137 @@ describe('renderState: the live world snapshot for seed 42', () => {
       expect(b.footprint.length).toBeGreaterThan(0);
     }
   });
+});
+
+/** The default play view: a 1280x800 canvas at zoom 1 with the camera where
+ *  FrameRenderSystem first puts it (the camp at CAMP_SCREEN_Y). */
+const VIEW_W = 1280;
+const VIEW_H = 800;
+/** The HUD rows cover the top of the canvas, the chronicle and statistics
+ *  panels the bottom 40%: the clear map lies between. */
+const CLEAR_TOP = 60;
+const CLEAR_BOTTOM = VIEW_H * 0.6;
+
+/** Animals the default view draws in the clear map, by render id. */
+function animalsInDefaultView(s: SimRenderState): number[] {
+  const season = SEASONS[s.season];
+  const entities = buildEntities(s, season);
+  const focus = campFocus(entities)!;
+  const camera = new Camera(VIEW_W, VIEW_H);
+  camera.focusAt(focus.x, focus.y, VIEW_W / 2, Math.round(VIEW_H * CAMP_SCREEN_Y));
+  const { commands } = computeVisibleFrame({
+    cameraX: camera.state.x,
+    cameraY: camera.state.y,
+    zoom: 1,
+    world: ww.currentWorld!,
+    entities,
+    seasonIndex: s.season,
+    artReady: false,
+    screenW: VIEW_W,
+    screenH: VIEW_H,
+    selected: null,
+    renderTime: 0,
+  });
+  return commands
+    .filter((c) => c.entityKind === 'animal' && c.x >= 0 && c.x <= VIEW_W && c.y >= CLEAR_TOP && c.y <= CLEAR_BOTTOM)
+    .map((c) => c.id! - ANIMAL_ENTITY_ID_OFFSET);
+}
+
+/** Run the live sim from a fresh world to Y1 M3 day 1. */
+function toY1M3(seed: number): SimRenderState {
+  init(seed);
+  for (let i = 0; i < TICKS_PER_DAY * DAYS_PER_MONTH * 2; i++) tick();
+  const s = renderState();
+  expect([s.year, s.month]).toEqual([0, 2]);
+  return s;
+}
+
+describe('renderState: animals in the default camera view', () => {
+  // Seed 7's wild herds range 38+ tiles from the camp at Y1 M3: only the
+  // settlers' own herd can be in view there.
+  it.each([42, 7, 3])('seed %i: at least 3 animals, the herd among them, drawn in the clear map at Y1 M3', (seed) => {
+    const s = toY1M3(seed);
+    const seen = animalsInDefaultView(s);
+    expect(seen.length, seen.join(',')).toBeGreaterThanOrEqual(3);
+    // The herd's pen lies in the clear map, not under the panels.
+    const herd = s.animals.filter((a) => isLivestockId(a.id)).length;
+    expect(seen.filter(isLivestockId).length, seen.join(',')).toBeGreaterThanOrEqual(Math.min(3, herd));
+    expect(herd).toBeGreaterThanOrEqual(3);
+  }, 60_000);
+
+  it('draws the settlers\' herd as one animal per head, on clear land in a pen by the camp', () => {
+    const s = toY1M3(7);
+    const herd = new Map<string, number>();
+    for (const p of ww.settlement!.getState().economy.pastures) {
+      for (const [sp, n] of p.animals) herd.set(sp, (herd.get(sp) ?? 0) + n);
+    }
+    const total = [...herd.values()].reduce((a, b) => a + b, 0);
+    expect(total).toBeGreaterThanOrEqual(3);
+    const stock = s.animals.filter((a) => isLivestockId(a.id));
+    expect(stock).toHaveLength(total);
+    for (const [sp, n] of herd) expect(stock.filter((a) => a.species === sp), sp).toHaveLength(n);
+
+    const settlement = ww.settlement!;
+    const blocked = new Set<string>();
+    for (const b of s.buildings) for (const f of b.footprint) blocked.add(`${b.x + f.dx},${b.y + f.dy}`);
+    for (const t of settlement.getCampTiles()) blocked.add(`${t.x},${t.y}`);
+    for (const f of s.fields) for (const t of f.tiles) blocked.add(`${t.x},${t.y}`);
+    for (const r of s.roads ?? []) blocked.add(r);
+    const camp = settlement.getCamp();
+    for (const a of stock) {
+      const tile = ww.currentWorld!.getTile(a.x, a.y)!;
+      expect(tile.terrain, `${a.species} ${a.id}`).not.toBe('water');
+      expect(tile.river || tile.lake).toBe(false);
+      expect(blocked.has(`${a.x},${a.y}`), `${a.species} on ${a.x},${a.y}`).toBe(false);
+      expect(Math.max(Math.abs(a.x - camp.x), Math.abs(a.y - camp.y))).toBeLessThanOrEqual(14);
+    }
+  }, 60_000);
+
+  it('the herd walks and grazes by day, keeps its ids, and rests at night', () => {
+    const before = toY1M3(42);
+    const stockAt = (s: SimRenderState) => new Map(s.animals.filter((a) => isLivestockId(a.id)).map((a) => [a.id, a]));
+    const first = stockAt(before);
+    // Midday: some walk, some graze.
+    while (ww.settlement!.getState().timeOfDay !== 12 * 60) tick();
+    const states = new Set<string>();
+    const moved = new Set<number>();
+    let last = stockAt(renderState());
+    for (let i = 0; i < 6 * 60; i++) {
+      tick();
+      const now = stockAt(renderState());
+      expect([...now.keys()]).toEqual([...first.keys()]);
+      for (const [id, a] of now) {
+        states.add(a.state);
+        const b = last.get(id)!;
+        // One tile at a time: a walk, never a jump.
+        expect(Math.abs(a.x - b.x) + Math.abs(a.y - b.y), `${a.species} ${id}`).toBeLessThanOrEqual(1);
+        if (a.x !== b.x || a.y !== b.y) {
+          moved.add(id);
+          expect(a.state).toBe('wander');
+        }
+      }
+      last = now;
+    }
+    expect(states).toContain('wander');
+    expect(states).toContain('feed');
+    expect(moved.size).toBeGreaterThan(first.size / 2);
+    // Deep night: the herd lies still.
+    while (ww.settlement!.getState().timeOfDay !== 2 * 60) tick();
+    const night = stockAt(renderState());
+    for (let i = 0; i < 60; i++) tick();
+    for (const [id, a] of stockAt(renderState())) {
+      expect(a.state).toBe('rest');
+      expect([a.x, a.y]).toEqual([night.get(id)!.x, night.get(id)!.y]);
+    }
+  }, 60_000);
+
+  it('a herd animal can be inspected by its render id', () => {
+    const s = toY1M3(42);
+    const a = s.animals.find((x) => isLivestockId(x.id))!;
+    const rec = animal(a.id);
+    expect(rec).toMatchObject({ id: a.id, species: a.species, x: a.x, y: a.y, state: a.state, count: 1 });
+    expect(animal(a.id + 9999)).toBeUndefined();
+  }, 60_000);
 });
 
 describe('streamRenderState: trees once in full, then per-day diffs', () => {

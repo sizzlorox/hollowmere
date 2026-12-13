@@ -3,6 +3,7 @@ import { TICKS_PER_DAY } from '../sim/config.js';
 import type { Ecology } from '../sim/ecology.js';
 import type { World } from '../sim/worldgen.js';
 import { ww } from './state.js';
+import { herdAnimals, herdCounts, penFor, type HerdAnimal } from './render-livestock.js';
 
 /** A living or dead villager, with the position the client last received
  *  (`prevX`, `prevY`) and the current one, so the renderer can interpolate. */
@@ -261,6 +262,37 @@ function ecologyDay(ecology: Ecology): number {
   return snap.year * 1000 + snap.dayOfYear;
 }
 
+/** The live settlement's herd at `tick`, from its pastures' head counts
+ *  (WorldState.economy.pastures: callers already hold the state), penned by
+ *  the first standing pasture, else by the camp fire (render-livestock.ts).
+ *  Empty before init or without room for a pen. */
+export function liveHerd(pastures: ReadonlyArray<{ animals: ReadonlyMap<string, number> }>, tick: number): HerdAnimal[] {
+  const { settlement, currentWorld: world, ecology } = ww;
+  if (!settlement || !world) return [];
+  const herd = herdCounts(pastures);
+  if (herd.size === 0) return [];
+  const occupied = new Set<string>();
+  let pasture: { x: number; y: number } | null = null;
+  for (const b of settlement.getBuildingSites()) {
+    for (const f of b.footprint) occupied.add(`${b.x + f.dx},${b.y + f.dy}`);
+    if (!pasture && b.typeId === 'pasture' && b.state === 'active') pasture = { x: b.x, y: b.y };
+  }
+  for (const t of settlement.getCampTiles()) occupied.add(`${t.x},${t.y}`);
+  for (const f of settlement.getFields()) for (const t of f.tiles) occupied.add(`${t.x},${t.y}`);
+  for (const r of settlement.getRoadTiles()) occupied.add(r);
+  // Trees only matter when a pen is chosen (rare); the ecology state is a
+  // full copy, so read it only then.
+  let stages: ArrayLike<number> | null = null;
+  const tree = (x: number, y: number): boolean => {
+    if (!ecology) return false;
+    stages ??= ecology.getState().treeStage;
+    return stages[y * world.width + x] >= 0;
+  };
+  const anchor = pasture ?? settlement.getCampLayout()?.fire ?? settlement.getCamp();
+  const pen = penFor(settlement, anchor, { world, occupied, tree });
+  return pen ? herdAnimals(herd, pen, tick) : [];
+}
+
 /** Build the snapshot. `trees` is decided by the caller (full list or diff). */
 function build(trees: RenderTrees): SimRenderState {
   const settlement = ww.settlement;
@@ -311,7 +343,10 @@ function build(trees: RenderTrees): SimRenderState {
     fallow: f.crop === null,
     tiles: f.tiles,
   }));
-  const animals = (ww.ecology?.animals() ?? []).map((a): RenderAnimal => {
+  // Wild animals from the ecology, then the settlers' herd in its pen.
+  const wild: ReadonlyArray<{ id: number; species: string; x: number; y: number; state: string }> = ww.ecology?.animals() ?? [];
+  const herd = liveHerd(state.economy.pastures, state.tickCount);
+  const animals = [...wild, ...herd].map((a): RenderAnimal => {
     const last = sent.animals.get(a.id);
     return {
       id: a.id,
