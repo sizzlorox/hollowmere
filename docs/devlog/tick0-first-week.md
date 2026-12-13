@@ -58,6 +58,16 @@ Every frame shows the HUD on two rows, ending at y = 54, above the toolbar
 opened 15 debug rows and closed them again (scratch script
 `out/t0/hud-live.mjs`).
 
+The wololo app steps (`app`, `app-day495-work`, `app-day495-work-running`)
+write their frames to the main checkout's `.wololo/state/shots`, which every
+worktree shares. Frames there from a build without this change still show the
+old one-line debug HUD ending in `trees…`. When this branch ran all three steps
+(`wololo verify --step <name>`), every frame from tick 0 to t30s showed the
+two-row HUD with no ellipsis. Day 495 at 10:00 reads
+`Year 2 M5 day 16 · Summer · 10:00 · 20 °C · 17 people · food 1682 kg ·
+19 buildings · 295 animals · 20175 trees`. Its statistics footnote reads "each
+month since the founding, and today", and the Defer entry folds to `why (1)`.
+
 ## Bugs found, not fixed here
 
 1. **Six of eight settlers do not work in week one.** On seed 42, render
