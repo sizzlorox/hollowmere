@@ -113,7 +113,7 @@ function sampleLine(
       unit,
       series: [{ name, points }],
       value: headline(points[points.length - 1].y),
-      subtitle: `${h.samples.length} sample${h.samples.length === 1 ? '' : 's'}, monthly from tick 0`,
+      subtitle: 'each month since the founding, and today',
     };
   };
 }

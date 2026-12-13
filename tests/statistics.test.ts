@@ -213,7 +213,15 @@ describe('statistics from the founding tick', () => {
     const population = html.slice(html.indexOf('id="observer-chart-population"'), html.indexOf('id="observer-chart-age-pyramid"'));
     expect(population).toContain('>Y1 M1 d1<');
     expect(population).not.toMatch(/>Y0|M0|M2/);
-    expect(population).toContain('1 sample,');
+    expect(population).toContain('each month since the founding, and today');
+  });
+
+  it('footnotes a line chart in player words, not a debug sample count', () => {
+    const week = history({ samples: [sample(0), sample(0, { tick: 7 * TICKS_PER_DAY })] });
+    const html = renderStatisticsShell(fakeSim(week));
+    const population = html.slice(html.indexOf('id="observer-chart-population"'), html.indexOf('id="observer-chart-age-pyramid"'));
+    expect(population).toContain('each month since the founding, and today');
+    expect(population).not.toMatch(/samples?,|tick 0/);
   });
 
   it('keeps the tick-0 sample once the clock runs, with one sample per month after it', () => {

@@ -28,7 +28,8 @@ also where the opening looked worst. Before this change:
   reads day 0's temperature, not 0 °C. While the history spans less than a
   month, the axis is labelled by day (`Y1 M1 d1` to `Y1 M1 d7`). A
   one-sample chart names its one date instead of the padding months either
-  side.
+  side. The line charts' footnote reads "each month since the founding, and
+  today" instead of a debug count ("2 samples, monthly from tick 0").
 - **Chronicle**: a deferral's reasons fold behind `why (N)`. An order's
   reasons still print in full. The panel no longer redraws when its entries
   have not changed, so an opened `why` stays open.
@@ -42,7 +43,7 @@ change: 9 frames, 0 placeholders in every frame, 6 stand-in frames per shot.
 | Frame | What it shows |
 | --- | --- |
 | [tick0-camp](tick0-first-week/tick0-camp.png) | Tick 0, day 1 00:00: the eight settlers, three tents, the cart stockpile and campfire at night, falling snow. HUD: `0 buildings`, `8 people`, `food 2000 kg`. Chronicle: "No events yet." |
-| [tick0-statistics](tick0-first-week/tick0-statistics.png) | Tick 0, statistics panel: one sample per chart, axis `Y1 M1 d1`, "1 sample, monthly from tick 0". The temperature point (−3°) matches the −2.7 °C headline. |
+| [tick0-statistics](tick0-first-week/tick0-statistics.png) | Tick 0, statistics panel: one sample per chart, axis `Y1 M1 d1`, footnote "each month since the founding, and today". The temperature point (−3°) matches the −2.7 °C headline. |
 | [day1-morning](tick0-first-week/day1-morning.png) | Day 1 09:00 in daylight: the camp, the house and hunter lodge the council ordered, chimney smoke. |
 | [day1-inspector](tick0-first-week/day1-inspector.png) | Day 1 09:00, inspector on Branwen (`villager:1`): Goal work, Plan "work at job", Work hunterLodge, needs 96 to 100%. |
 | [day2-working](tick0-first-week/day2-working.png) | Day 2 10:00, zoom 3 on Alden (`villager:0`): the inspector reads Goal work, "work at job", hunterLodge. On screen the camera centre is the campfire smoke and a tree; his work is not readable from the picture (bug 2). |
