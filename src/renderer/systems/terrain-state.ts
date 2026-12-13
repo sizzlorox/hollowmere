@@ -5,6 +5,7 @@
  */
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 import type { RenderStateSource } from './lighting.js';
+import { groundSnowCover } from './weather.js';
 
 export class TerrainStateSystem implements RendererSystem {
   readonly name = 'terrain-state';
@@ -21,6 +22,6 @@ export class TerrainStateSystem implements RendererSystem {
       this.roadList = list;
       this.roads = new Set(list);
     }
-    ctx.ground = { snowCover: s.climate.snowCover, roads: this.roads };
+    ctx.ground = { snowCover: groundSnowCover(s.climate), roads: this.roads };
   }
 }

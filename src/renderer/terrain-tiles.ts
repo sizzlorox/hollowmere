@@ -20,7 +20,9 @@
  * folds into its MERGE_INTO target (dirt beside water becomes a grassy bank;
  * snow where the season has no snow tile becomes that season's grass, which
  * in winter already is snow). A transition is never borrowed from another
- * season; a solid tile, cliff or road may fall back to Summer.
+ * season; a solid tile, cliff or road may fall back to Summer. A cliff or
+ * road on snow ground first borrows the (snowy) Winter piece, so a road
+ * through spring snow is not a green strip.
  *
  * Elevation is drawn in terraces of LEVEL_STEP (terrainLevels): neighbouring
  * tiles differ by at most one level, and a tile with some corners lower than
@@ -154,8 +156,20 @@ function vertexLevel(g: GroundGrid, vx: number, vy: number): number {
   return low;
 }
 
-function seasonal(has: (key: string) => boolean, season: string, make: (s: string) => string): string | null {
-  for (const s of season === FALLBACK_SEASON ? [season] : [season, FALLBACK_SEASON]) {
+/** Season whose road and cliff art lies under snow: a snow-covered tile in a
+ *  season without its own piece borrows this before the green fallback. */
+const SNOW_SEASON = 'Winter';
+
+function seasonal(
+  has: (key: string) => boolean,
+  season: string,
+  make: (s: string) => string,
+  snowy = false,
+): string | null {
+  const order = [season];
+  if (snowy && !order.includes(SNOW_SEASON)) order.push(SNOW_SEASON);
+  if (!order.includes(FALLBACK_SEASON)) order.push(FALLBACK_SEASON);
+  for (const s of order) {
     if (has(make(s))) return make(s);
   }
   return null;
@@ -202,6 +216,7 @@ export function pickTerrain(g: GroundGrid, tx: number, ty: number, season: strin
   const own = g.ground(tx, ty);
   if (own === null) return null;
   const level = g.level(tx, ty);
+  const snowy = own === 'snow';
 
   // Terraces: a tile with some corners lower than itself is a terrace edge.
   // (All corners lower is a one-tile knoll: drawn as plain ground.)
@@ -209,13 +224,13 @@ export function pickTerrain(g: GroundGrid, tx: number, ty: number, season: strin
   const high = vertices.map(([vx, vy]) => vertexLevel(g, vx, vy) >= level);
   const cliffMask = high.reduce((m, h, i) => (h ? m | (8 >> i) : m), 0);
   if (cliffMask !== 0 && cliffMask !== 15) {
-    const key = seasonal(has, season, (s) => `terrain-cliff/${s}/${cliffMask}`);
+    const key = seasonal(has, season, (s) => `terrain-cliff/${s}/${cliffMask}`, snowy);
     if (key) return { key, kind: 'cliff' };
   }
 
   if (g.road(tx, ty)) {
     const mask = ROAD_NEIGHBOURS.reduce((m, [dx, dy], i) => (g.road(tx + dx, ty + dy) ? m | (1 << i) : m), 0);
-    const key = seasonal(has, season, (s) => `terrain-road/${s}/${mask}`);
+    const key = seasonal(has, season, (s) => `terrain-road/${s}/${mask}`, snowy);
     if (key) return { key, kind: 'road' };
   }
 
