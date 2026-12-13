@@ -45,18 +45,23 @@ describe('villagers work at a job in year 1 (seed 42)', () => {
     frame = renderState();
   }, 240_000);
 
-  /** Villagers drawn working at their own workplace right now. */
+  /** The ECS entity of a drawn villager (render ids are genealogy ids). */
+  function entityOf(rv: { id: number }): number {
+    return ww.settlement!.agentView().entityOf(rv.id)!;
+  }
+
+  /** Entities of the villagers drawn working at their own workplace right now. */
   function workingAtWorkplace(): number[] {
     const world = ww.settlement!.agentView().world;
     const out: number[] = [];
     for (const rv of frame.villagers) {
       if (rv.dead) continue;
-      const v = world.getComponent(rv.id, Villager)!;
+      const v = world.getComponent(entityOf(rv), Villager)!;
       if (v.workplace === null) continue;
       if (rv.action !== 'work at job') continue;
       if (actionAnimation(rv.action, rv.work) === 'idle') continue;
       if (distanceToBuilding(rv.x, rv.y, v.workplace) > 1) continue;
-      out.push(rv.id);
+      out.push(entityOf(rv));
     }
     return out;
   }
@@ -75,7 +80,7 @@ describe('villagers work at a job in year 1 (seed 42)', () => {
       const b = world.getComponent(v.workplace!, Building)!;
       const skill = jobSkillOf(b.typeId, b.state);
       expect(skill).not.toBeNull();
-      const rv = frame.villagers.find((r) => r.id === id)!;
+      const rv = frame.villagers.find((r) => entityOf(r) === id)!;
       expect(rv.work).toBe(skill);
       const practice = world.getComponent(id, SkillPracticeComponent)!;
       expect(now - practice.practicedAt[skill!]).toBeLessThanOrEqual(60);
@@ -85,7 +90,7 @@ describe('villagers work at a job in year 1 (seed 42)', () => {
 
   it('the inspector names a workplace for working villagers', () => {
     const world = ww.settlement!.agentView().world;
-    const named = frame.villagers.filter((rv) => !rv.dead && world.getComponent(rv.id, Villager)!.workplace !== null);
+    const named = frame.villagers.filter((rv) => !rv.dead && world.getComponent(entityOf(rv), Villager)!.workplace !== null);
     expect(named.length).toBeGreaterThanOrEqual(3);
   });
 });
