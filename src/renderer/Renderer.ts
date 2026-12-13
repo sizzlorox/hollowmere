@@ -48,6 +48,12 @@ import { hudText } from './hud.js';
 
 const WORLD_SEED = 42;
 
+/** The HUD text is rebuilt at most this often. Writing it relayouts the page;
+ *  on every frame that cost the 4x CPU-throttled bench real fps
+ *  (docs/devlog/34-throttled-fps.md). Four updates a second still shows every
+ *  game hour at 1x, and the world itself still draws every frame. */
+export const HUD_REFRESH_MS = 250;
+
 // ============================================================================
 // Renderer registry — presentation systems plug in here.
 //
@@ -123,6 +129,8 @@ export class Renderer implements RendererFeed {
   private readonly systems: RendererSystem[] = [];
   private initialized = false;
   private renderTime = 0; // ms, drives animation frame cycling
+  /** performance.now() of the last HUD write; null before the first. */
+  private hudWrittenAt: number | null = null;
   private tickerCb: ((ticker: PIXI.Ticker) => void) | null = null;
   private readonly canvas: HTMLCanvasElement;
   private readonly frameRender: FrameRenderSystem;
@@ -316,6 +324,10 @@ export class Renderer implements RendererFeed {
 
     ctx.worldContainer.sortChildren();
 
+    // The HUD: first frame, then at most every HUD_REFRESH_MS.
+    const now = performance.now();
+    if (this.hudWrittenAt !== null && now - this.hudWrittenAt < HUD_REFRESH_MS) return;
+    this.hudWrittenAt = now;
     const status: string[] = [];
     const debug: string[] = [];
     for (const system of this.systems) {

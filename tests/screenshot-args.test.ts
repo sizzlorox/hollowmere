@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 // @ts-expect-error plain .mjs script without type declarations
-import { chromiumArgs, parseArgs, watchFramePath, watchProblems } from '../scripts/screenshot.mjs';
+import { DEFAULT_BENCH_FPS_SECONDS, benchQuery, chromiumArgs, parseArgs, watchFramePath, watchProblems } from '../scripts/screenshot.mjs';
 
 const UNCAP = ['--disable-gpu-vsync', '--disable-frame-rate-limit'];
 
@@ -25,6 +25,39 @@ describe('screenshot chromium flags', () => {
 
   it('--fps still needs --bench', () => {
     expect(() => parseArgs(['--fps', '30', '--out', 'x.png'])).toThrow(/--bench/);
+  });
+});
+
+describe('screenshot --throttle: the CPU-throttled mid-range proxy', () => {
+  const bench = ['--bench', '500', '--fps', '10', '--out', 'x.png'];
+
+  it('a bare --bench N measures fps: 10 s by default, saved under out/', () => {
+    const args = parseArgs(['--bench', '500']);
+    expect(args.fps).toBe(String(DEFAULT_BENCH_FPS_SECONDS));
+    expect(args.out).toBe('out/bench-500.png');
+    expect(parseArgs(['--bench', '500', '--fps', '30', '--out', 'y.png'])).toMatchObject({ fps: '30', out: 'y.png' });
+    expect(() => parseArgs([])).toThrow(/--out/);
+  });
+
+  it('accepts a throttle rate with a bench fps run', () => {
+    expect(parseArgs([...bench, '--throttle', '4']).throttle).toBe('4');
+  });
+
+  it('is not a URL param: the page never sees it', () => {
+    const url: string = benchQuery(parseArgs([...bench, '--throttle', '4']));
+    expect(url).toContain('bench=500');
+    expect(url).not.toContain('throttle');
+  });
+
+  it('needs a bench run: throttling only means something for a measured run', () => {
+    expect(() => parseArgs(['--day', '10', '--throttle', '4', '--out', 'x.png'])).toThrow(/--throttle needs --bench/);
+    expect(parseArgs(['--bench', '500', '--throttle', '4']).fps).toBe(String(DEFAULT_BENCH_FPS_SECONDS));
+  });
+
+  it('must be a rate of at least 1 (1 = no slow-down)', () => {
+    expect(() => parseArgs([...bench, '--throttle', '0'])).toThrow(/--throttle/);
+    expect(() => parseArgs([...bench, '--throttle', 'x'])).toThrow(/--throttle/);
+    expect(parseArgs([...bench, '--throttle', '1']).throttle).toBe('1');
   });
 });
 

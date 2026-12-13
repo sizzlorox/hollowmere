@@ -19,7 +19,10 @@ export class FrameRenderSystem implements RendererSystem {
   private readonly glide = new Glide(GLIDE_MS);
   private campFocused = false;
   private readonly atlasTextures: Map<string, PIXI.Texture>;
-  private sprites = new Map<string, PIXI.Sprite>();
+  /** Live sprite per command key; `seen` is the last frame that drew it (a
+   *  stamp instead of a per-frame Set of keys: less garbage per frame). */
+  private sprites = new Map<string, { sprite: PIXI.Sprite; seen: number }>();
+  private frameNo = 0;
   private pool: PIXI.Sprite[] = [];
   // Sub-frame texture cache: (baseTexture uid, frame) -> PIXI.Texture. Avoids
   // allocating a new Texture every frame for animated sprites.
@@ -35,23 +38,24 @@ export class FrameRenderSystem implements RendererSystem {
     this.focusOnCampOnce(ctx);
     const now = typeof performance === 'undefined' ? Date.now() : performance.now();
     const zoom = ctx.camera.state.zoom;
-    const active = new Set<string>();
+    const frameNo = ++this.frameNo;
     const gliding = new Set<string>();
     this.placeholders.begin();
     this.standIns.begin();
     for (let command of commands) {
-      active.add(command.key);
       if (command.entityKind === 'villager' || command.entityKind === 'animal') {
         gliding.add(command.key);
         const p = this.glide.at(command.key, command.tx, command.ty, now);
         if (p.x !== command.tx || p.y !== command.ty) command = glideCommand(command, p.x, p.y, zoom);
       }
-      let sprite = this.sprites.get(command.key);
-      if (!sprite) {
-        sprite = this.takeSprite();
-        this.sprites.set(command.key, sprite);
-        ctx.worldContainer.addChild(sprite);
+      let entry = this.sprites.get(command.key);
+      if (!entry) {
+        entry = { sprite: this.takeSprite(), seen: frameNo };
+        this.sprites.set(command.key, entry);
+        ctx.worldContainer.addChild(entry.sprite);
       }
+      entry.seen = frameNo;
+      const sprite = entry.sprite;
       sprite.texture = this.resolveTexture(ctx, command);
       this.placeSprite(sprite, command.x, command.y, command.anchor, zoom);
       sprite.zIndex = command.zIndex;
@@ -60,10 +64,10 @@ export class FrameRenderSystem implements RendererSystem {
     }
 
     // Return sprites that fell out of view to the pool.
-    for (const [key, sprite] of this.sprites) {
-      if (!active.has(key)) {
-        ctx.worldContainer.removeChild(sprite);
-        this.freeSprite(sprite);
+    for (const [key, entry] of this.sprites) {
+      if (entry.seen !== frameNo) {
+        ctx.worldContainer.removeChild(entry.sprite);
+        this.freeSprite(entry.sprite);
         this.sprites.delete(key);
       }
     }
