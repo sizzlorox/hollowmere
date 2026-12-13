@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 // @ts-expect-error plain .mjs script without type declarations
-import { chromiumArgs, parseArgs } from '../scripts/screenshot.mjs';
+import { chromiumArgs, parseArgs, watchFramePath, watchProblems } from '../scripts/screenshot.mjs';
 
 const UNCAP = ['--disable-gpu-vsync', '--disable-frame-rate-limit'];
 
@@ -25,5 +25,63 @@ describe('screenshot chromium flags', () => {
 
   it('--fps still needs --bench', () => {
     expect(() => parseArgs(['--fps', '30', '--out', 'x.png'])).toThrow(/--bench/);
+  });
+});
+
+describe('screenshot --watch args', () => {
+  it('--speed is passed through and must be a clock speed', () => {
+    expect(parseArgs(['--day', '495', '--speed', '3', '--out', 'x.png']).speed).toBe('3');
+    expect(() => parseArgs(['--speed', '2', '--out', 'x.png'])).toThrow(/--speed/);
+  });
+
+  it('--watch needs a running clock: a paused watch would capture the same frame six times', () => {
+    expect(() => parseArgs(['--day', '495', '--watch', '30', '--out', 'x.png'])).toThrow(/--speed/);
+    expect(() => parseArgs(['--day', '495', '--watch', '30', '--speed', '0', '--out', 'x.png'])).toThrow(/--speed/);
+    expect(parseArgs(['--day', '495', '--watch', '30', '--speed', '3', '--frames', '6', '--out', 'x.png']).watch).toBe('30');
+  });
+
+  it('--frames needs --watch and at least 2 frames to compare', () => {
+    expect(() => parseArgs(['--frames', '6', '--out', 'x.png'])).toThrow(/--watch/);
+    expect(() => parseArgs(['--watch', '30', '--speed', '3', '--frames', '1', '--out', 'x.png'])).toThrow(/--frames/);
+  });
+});
+
+describe('watchProblems: the first and last watched frames must show a live world', () => {
+  const v = (id: number, x: number, y: number) => ({ id, x, y });
+  const frame = (tickCount: number, villagers: { id: number; x: number; y: number }[]) => ({ tickCount, villagers });
+
+  it('passes when the tick advanced and a villager changed tile', () => {
+    expect(watchProblems(frame(100, [v(0, 5, 5), v(1, 8, 8)]), frame(400, [v(0, 5, 5), v(1, 9, 8)]))).toEqual([]);
+  });
+
+  it('fails a paused clock: the tick did not advance', () => {
+    const problems: string[] = watchProblems(frame(713400, [v(0, 5, 5)]), frame(713400, [v(0, 6, 5)]));
+    expect(problems.join('\n')).toMatch(/tick/);
+  });
+
+  it('fails when the clock ran but no villager changed tile', () => {
+    const problems: string[] = watchProblems(frame(100, [v(0, 5, 5), v(1, 8, 8)]), frame(400, [v(0, 5, 5), v(1, 8, 8)]));
+    expect(problems.join('\n')).toMatch(/villager/);
+  });
+
+  it('a sub-tile step inside the same tile is not a move between tiles', () => {
+    const problems: string[] = watchProblems(frame(100, [v(0, 5.1, 5)]), frame(400, [v(0, 5.3, 5)]));
+    expect(problems.join('\n')).toMatch(/villager/);
+  });
+
+  it('only compares villagers present in both frames (births and deaths are not moves)', () => {
+    const problems: string[] = watchProblems(frame(100, [v(0, 5, 5)]), frame(400, [v(0, 5, 5), v(7, 1, 1)]));
+    expect(problems.join('\n')).toMatch(/villager/);
+  });
+
+  it('reports both problems for a fully frozen sequence', () => {
+    expect(watchProblems(frame(5, [v(0, 1, 1)]), frame(5, [v(0, 1, 1)]))).toHaveLength(2);
+  });
+});
+
+describe('watchFramePath', () => {
+  it('names watched frames like the wololo app step: <name>-t<N>s.png', () => {
+    expect(watchFramePath('docs/devlog/work.png', 5)).toBe('docs/devlog/work-t5s.png');
+    expect(watchFramePath('work', 30)).toBe('work-t30s.png');
   });
 });

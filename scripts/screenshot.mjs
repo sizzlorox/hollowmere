@@ -3,6 +3,7 @@
  * npm run screenshot -- --day 200 [--seed 42] [--hour 12] --out docs/devlog/x.png
  *                       [--select villager:3] [--panel statistics] [--debug fertility,disease]
  *                       [--timeout 180] [--width 1280] [--height 720] [--zoom 3]
+ *                       [--speed 3 --watch 30 [--frames 6]]
  * npm run screenshot -- --bench 500 --fps 30 [--gpu hardware] --out docs/devlog/23-bench.png
  *
  * --bench N opens the dev-only N-villager bench world; --fps S then records
@@ -10,6 +11,10 @@
  * --gpu hardware uses the machine's GPU instead of software GL (swiftshader).
  * --zoom Z wheels the camera to integer zoom Z before the capture (the camera
  * centres on a --select'ed entity, so this is a close-up of it).
+ * --speed N keeps the clock running at N× once the date is reached (a date
+ * otherwise opens paused). --watch S then takes --frames frames (default 6)
+ * spread over S seconds as out-t<N>s.png, and fails unless the sim tick
+ * advanced and at least one villager changed tile between first and last.
  *
  * The capture prints window.Hollowmere.placeholderCount: how many entities the
  * frame drew as placeholders because their art is missing, and
@@ -48,8 +53,12 @@ const BACKGROUND_TOLERANCE = 24;
 const MIN_FILLED_SHARE = 0.1;
 
 /** Flags passed straight through to the page as URL params. */
-const URL_FLAGS = ['seed', 'day', 'hour', 'select', 'panel', 'debug', 'bench'];
-const SCRIPT_FLAGS = ['out', 'timeout', 'width', 'height', 'fps', 'gpu', 'zoom'];
+const URL_FLAGS = ['seed', 'day', 'hour', 'select', 'panel', 'debug', 'bench', 'speed'];
+const SCRIPT_FLAGS = ['out', 'timeout', 'width', 'height', 'fps', 'gpu', 'zoom', 'watch', 'frames'];
+/** Clock speeds (src/ui/types.ts SPEEDS). */
+const SPEEDS = ['0', '1', '3', '10', '30', '100'];
+/** Frames a --watch takes by default (the wololo app step takes 6 too). */
+const DEFAULT_WATCH_FRAMES = 6;
 
 function fail(message) {
   console.error(`screenshot: ${message}`);
@@ -76,12 +85,50 @@ export function parseArgs(argv) {
   if (args.gpu !== undefined && !['software', 'hardware'].includes(args.gpu)) {
     throw new Error(`--gpu must be software or hardware, got ${args.gpu}`);
   }
-  for (const key of ['timeout', 'width', 'height', 'day', 'hour', 'fps', 'bench', 'zoom']) {
+  for (const key of ['timeout', 'width', 'height', 'day', 'hour', 'fps', 'bench', 'zoom', 'watch', 'frames']) {
     if (args[key] !== undefined && !/^\d+$/.test(args[key])) {
       throw new Error(`--${key} must be a non-negative integer, got ${args[key]}`);
     }
   }
+  if (args.speed !== undefined && !SPEEDS.includes(args.speed)) {
+    throw new Error(`--speed must be one of ${SPEEDS.join(', ')}, got ${args.speed}`);
+  }
+  if (args.watch !== undefined && (args.speed === undefined || args.speed === '0')) {
+    throw new Error('--watch needs --speed 1|3|10|30|100: a paused clock captures the same frame every time');
+  }
+  if (args.frames !== undefined) {
+    if (args.watch === undefined) throw new Error('--frames needs --watch <seconds>');
+    if (Number(args.frames) < 2) throw new Error(`--frames must be at least 2 (first and last are compared), got ${args.frames}`);
+  }
   return args;
+}
+
+/**
+ * What is wrong with a watched sequence, judged on its first and last frames:
+ * the sim tick must advance (the clock is not paused) and at least one
+ * villager present in both must stand on a different tile. [] when it is live.
+ * @param {{ tickCount: number, villagers: { id: number, x: number, y: number }[] }} first
+ * @param {{ tickCount: number, villagers: { id: number, x: number, y: number }[] }} last
+ * @returns {string[]}
+ */
+export function watchProblems(first, last) {
+  const problems = [];
+  if (last.tickCount <= first.tickCount) {
+    problems.push(`sim tick did not advance (${first.tickCount} -> ${last.tickCount}): the clock is paused`);
+  }
+  const tile = (v) => `${Math.floor(v.x)},${Math.floor(v.y)}`;
+  const before = new Map(first.villagers.map((v) => [v.id, tile(v)]));
+  const shared = last.villagers.filter((v) => before.has(v.id));
+  const moved = shared.filter((v) => before.get(v.id) !== tile(v));
+  if (moved.length === 0) {
+    problems.push(`no villager changed tile between the first and last frame (${shared.length} in both)`);
+  }
+  return problems;
+}
+
+/** `out.png` -> `out-t5s.png`: a watched frame's file, named like wololo's. */
+export function watchFramePath(out, seconds) {
+  return out.replace(/(\.png)?$/i, `-t${seconds}s.png`);
 }
 
 /** Share of pixels that differ from the background in a PNG. */
@@ -191,7 +238,9 @@ export async function captureShot({ base, browser }, args) {
         throw new Error(`timed out after ${timeoutMs / 1000}s waiting for tick ${wantTick} (${where})`);
       });
     if (status.errors.length > 0) throw new Error(`page rejected URL params:\n  ${status.errors.join('\n  ')}`);
-    if (wantDay !== null && status.day !== wantDay) {
+    // A running clock (--speed) may already be past the requested day's end.
+    const running = args.speed !== undefined && args.speed !== '0';
+    if (wantDay !== null && (running ? status.day < wantDay : status.day !== wantDay)) {
       throw new Error(`sim reports day ${status.day}, wanted day ${wantDay}`);
     }
 
@@ -258,10 +307,76 @@ export async function captureShot({ base, browser }, args) {
       `screenshot: saved ${args.out} (day ${final.day}, tick ${final.tickCount}, ${(share * 100).toFixed(1)}% of canvas drawn, ` +
         `${placeholderCount ?? 'unreported'} placeholders, ${standInCount ?? 'unreported'} stand-in frames)`,
     );
-    return { out: args.out, day: final.day, tickCount: final.tickCount, share, placeholderCount, standInCount, fps };
+
+    // 4. --watch S: keep the clock running and take frames spread over S
+    // seconds (out-t<N>s.png); the first and last must show the tick advance
+    // and a villager on a different tile.
+    let watched = null;
+    if (args.watch !== undefined) {
+      watched = await watchSequence(page, args, out, remaining);
+      if (pageErrors.length > 0) throw new Error(`page reported errors:\n  ${pageErrors.join('\n  ')}`);
+    }
+    return { out: args.out, day: final.day, tickCount: final.tickCount, share, placeholderCount, standInCount, fps, watched };
   } finally {
     await page.close();
   }
+}
+
+/** The sim tick and every villager's position and activity, from the page. */
+function snapshot(page) {
+  return page.evaluate(() => ({
+    tickCount: window.Hollowmere.status().tickCount,
+    villagers: window.Hollowmere.villagers?.() ?? [],
+  }));
+}
+
+/** "walk to 3, work at job 2 (bake 1, chop 1), carrying 1" for one frame. */
+function activitySummary(villagers) {
+  const count = (keyOf) => {
+    const counts = new Map();
+    for (const v of villagers) {
+      const k = keyOf(v);
+      if (k) counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    return [...counts].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ');
+  };
+  const carrying = villagers.filter((v) => v.carrying).length;
+  return `${count((v) => v.action)}; work poses: ${count((v) => (v.action === 'work at job' ? v.work : null)) || 'none'}; carrying ${carrying}`;
+}
+
+/**
+ * Watch the running page for args.watch seconds: args.frames frames evenly
+ * spread over it (the capture just saved is t0), each kept as out-t<N>s.png.
+ * Throws when the first and last frames show a paused or frozen world.
+ */
+async function watchSequence(page, args, out, remaining) {
+  const seconds = Number(args.watch);
+  const frames = Number(args.frames ?? DEFAULT_WATCH_FRAMES);
+  if (seconds * 1000 > remaining()) throw new Error(`--watch ${seconds} does not fit in the --timeout budget`);
+  const first = await snapshot(page);
+  const start = Date.now();
+  console.log(`screenshot: watch t0s tick ${first.tickCount}: ${activitySummary(first.villagers)}`);
+  let last = first;
+  for (let i = 1; i < frames; i++) {
+    const at = Math.round((seconds * i) / (frames - 1));
+    await page.waitForTimeout(Math.max(0, start + at * 1000 - Date.now()));
+    const file = watchFramePath(out, at);
+    writeFileSync(file, await page.screenshot());
+    last = await snapshot(page);
+    console.log(`screenshot: watch t${at}s tick ${last.tickCount} saved ${file}: ${activitySummary(last.villagers)}`);
+  }
+  const problems = watchProblems(first, last);
+  if (problems.length > 0) throw new Error(`watched sequence is not live:\n  ${problems.join('\n  ')}`);
+  const before = new Map(first.villagers.map((v) => [v.id, v]));
+  const moved = last.villagers.filter((v) => {
+    const b = before.get(v.id);
+    return b && (Math.floor(b.x) !== Math.floor(v.x) || Math.floor(b.y) !== Math.floor(v.y));
+  });
+  console.log(
+    `screenshot: watch ok: tick ${first.tickCount} -> ${last.tickCount} (+${last.tickCount - first.tickCount}), ` +
+      `${moved.length}/${last.villagers.length} villagers changed tile`,
+  );
+  return { first, last, moved: moved.length };
 }
 
 async function main() {

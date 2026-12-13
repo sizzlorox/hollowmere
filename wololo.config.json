@@ -51,7 +51,7 @@
         "name": "app-day495-work",
         "app": {
           "start": "npx vite --port 5198 --strictPort",
-          "url": "http://localhost:5198/?seed=42&day=495&hour=10&select=villager:0",
+          "url": "http://localhost:5198/?seed=42&day=495&hour=10&select=villager:0&speed=3",
           "expect": "canvas",
           "waitMs": 90000
         }

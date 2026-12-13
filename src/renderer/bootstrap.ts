@@ -13,7 +13,7 @@ import { OverlayLayerSystem } from './systems/overlays.js';
 import { FpsSystem } from './systems/fps.js';
 import { OVERLAY_IDS } from '../ui/types.js';
 import { createSimClient } from './sim-client.js';
-import { parseUrlParams, targetTick, type UrlParams } from './url-params.js';
+import { parseUrlParams, startSpeed, targetTick, type UrlParams } from './url-params.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
 import { screenshotReady, type ScreenshotStatus } from './screenshot-status.js';
 import type { RendererContext } from './Renderer.js';
@@ -108,7 +108,11 @@ export async function bootstrap(): Promise<void> {
   const requestedDataArrived = (): boolean =>
     params.debug.every((id) => !!sim.bindings.overlayGrid?.(id)) &&
     (params.panel !== 'statistics' || !!sim.bindings.statsHistory?.());
-  exposeOnWindow({ urlParams: params, status });
+  /** Where every villager is and what it is doing in the latest render state,
+   *  so `npm run screenshot -- --watch` can prove a watched sequence moves. */
+  const villagers = () =>
+    (feed.latest?.villagers ?? []).map((v) => ({ id: v.id, x: v.x, y: v.y, action: v.action, work: v.work ?? null, carrying: !!v.carrying }));
+  exposeOnWindow({ urlParams: params, status, villagers });
 
   // ?bench=N (dev builds only): an N-villager world and the fps counter, for
   // the M8 performance target (docs/devlog/23-performance.md).
@@ -117,15 +121,15 @@ export async function bootstrap(): Promise<void> {
   if (bench !== null) renderer.registerSystem(new FpsSystem(`bench ${bench}`));
 
   // A requested date (?day=/?hour=) opens paused on that date so a screenshot
-  // shows it; otherwise the world runs at 1×.
-  const startSpeed = targetTick(params) === null ? 1 : 0;
+  // shows it, unless ?speed= asks it to keep running; otherwise 1×.
+  const speed = startSpeed(params);
   const sim = createSimClient(renderer, feed, {
     seed: params.seed,
     settlers: bench,
     fastForwardToTick: targetTick(params),
-    startSpeed,
+    startSpeed: speed,
     onReady: () => {
-      ui.setSpeed(startSpeed);
+      ui.setSpeed(speed);
       ui.renderAll();
       applyUrlParams(ui, params);
       ready = true;
