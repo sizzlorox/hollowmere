@@ -7,6 +7,7 @@
  */
 import { hudDateLabel } from '../ui/calendar.js';
 import type { SimRenderState } from '../worker/render-state.js';
+import { isLivestockId } from '../worker/render-livestock.js';
 import { SEASONS } from './frame.js';
 import { weatherKind } from './systems/weather.js';
 
@@ -31,6 +32,8 @@ export function gameClockLabel(minute: number): string {
 /** The viewer's one-line status for the sim's render state. */
 export function hudStatus(s: SimRenderState, trees: number): string {
   const sky = weatherKind(s.climate);
+  // Wild animals (the Wildlife chart's total) and the settlers' herd apart.
+  const herd = s.animals.filter((a) => isLivestockId(a.id)).length;
   return [
     hudDateLabel(s.year, s.month, s.dayOfMonth),
     SEASONS[s.season % SEASONS.length],
@@ -39,7 +42,7 @@ export function hudStatus(s: SimRenderState, trees: number): string {
     `${s.population} people`,
     `food ${Math.round(s.food)} kg`,
     `${s.buildings.length} buildings`,
-    `${s.animals.length} animals`,
+    `${s.animals.length - herd} animals${herd > 0 ? `, ${herd} herd` : ''}`,
     `${trees} trees`,
   ].join(SEP);
 }
