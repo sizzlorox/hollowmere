@@ -191,11 +191,6 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   // A new world starts with a clean disaster log: old events must not leak
   // into the new world's chronicle.
   ww.disasterEventLog = [];
-  // Let every registered system observe the fresh world.
-  const initCtx = makeContext(0, false, false);
-  for (const system of systems) {
-    system.onInit?.(initCtx);
-  }
   climate.advanceDay();
   // Initialise day 0 before the first tick so climate/ecology report the
   // starting day's weather and ecology state.
@@ -203,6 +198,12 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   ecology.advanceDay(climate.snapshot());
   // Last game day for which climate/ecology have been advanced.
   ww.lastDay = 0;
+  // Let every registered system observe the fresh world, day 0's weather
+  // and ecology included (the statistics' tick-0 sample reads them).
+  const initCtx = makeContext(0, false, false);
+  for (const system of systems) {
+    system.onInit?.(initCtx);
+  }
   return { ticksPerYear: TICKS_PER_YEAR };
 }
 

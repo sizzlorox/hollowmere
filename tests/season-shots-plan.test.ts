@@ -4,7 +4,7 @@
  * GameClock, so a wrong calendar sum in the plan fails here.
  */
 import { describe, expect, it } from 'vitest';
-import { placeholderFailures, seasonShots, shotReport } from '../scripts/season-shots-plan.js';
+import { openingShots, placeholderFailures, seasonShots, shotReport, shotSet } from '../scripts/season-shots-plan.js';
 import { GameClock } from '../src/sim/clock.js';
 import simData from '../data/sim.json';
 
@@ -51,6 +51,62 @@ describe('seasonShots', () => {
     const names = shots.map((s) => s.name);
     expect(new Set(names).size).toBe(names.length);
     for (const s of shots) expect(s.seed).toBe(42);
+  });
+});
+
+describe('openingShots', () => {
+  const shots = openingShots(calendar);
+  const hoursIn = (s: { day: number; hour: number }) => s.day * 24 + s.hour;
+
+  it('starts at tick 0: day 0, hour 0', () => {
+    expect(shots[0].day).toBe(0);
+    expect(shots[0].hour).toBe(0);
+  });
+
+  it('stays inside the first week, in spring, in time order', () => {
+    for (const s of shots) {
+      expect(hoursIn(s), s.name).toBeLessThan(7 * 24);
+      expect(seasonAt(s.day, s.hour), s.name).toBe('Spring');
+    }
+    for (let i = 1; i < shots.length; i++) expect(hoursIn(shots[i])).toBeGreaterThanOrEqual(hoursIn(shots[i - 1]));
+    expect(hoursIn(shots[shots.length - 1])).toBeGreaterThanOrEqual(6 * 24);
+  });
+
+  it('opens each UI panel and the statistics at both tick 0 and the end of the week', () => {
+    const panels = shots.map((s) => s.panel);
+    for (const p of ['inspector', 'chronicle', 'statistics', 'overlays']) expect(panels).toContain(p);
+    const stats = shots.filter((s) => s.panel === 'statistics').map(hoursIn);
+    expect(stats).toContain(0);
+    expect(Math.max(...stats)).toBeGreaterThanOrEqual(6 * 24);
+    expect(shots.find((s) => s.panel === 'overlays')!.debug).toBeTruthy();
+    expect(shots.find((s) => s.panel === 'inspector')!.select).toMatch(/^villager:\d+$/);
+  });
+
+  it('has a zoomed close-up of a villager in daylight', () => {
+    const work = shots.find((s) => s.zoom !== undefined && s.zoom > 1)!;
+    expect(work.select).toMatch(/^villager:\d+$/);
+    expect(work.hour).toBeGreaterThanOrEqual(8);
+    expect(work.hour).toBeLessThanOrEqual(17);
+  });
+
+  it('gives every shot a unique file name, a seed of 42 and a caption', () => {
+    const names = shots.map((s) => s.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const s of shots) {
+      expect(s.seed).toBe(42);
+      expect(s.what.length).toBeGreaterThan(10);
+    }
+  });
+});
+
+describe('shotSet', () => {
+  it('picks the seasonal or the opening set, each with its own default folder', () => {
+    expect(shotSet('seasons', calendar)).toEqual({ shots: seasonShots(calendar), out: 'docs/devlog/24-seasons' });
+    expect(shotSet('opening', calendar)).toEqual({ shots: openingShots(calendar), out: 'docs/devlog/tick0-first-week' });
+  });
+
+  it('rejects an unknown set, naming the known ones', () => {
+    expect(() => shotSet('winter', calendar)).toThrow(/unknown set winter; sets: seasons, opening/);
   });
 });
 

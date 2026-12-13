@@ -6,6 +6,7 @@ import type { ArtLookup, ArtManifest } from '../art.js';
 import { buildingFootprint, placeholderSpecs } from '../atlas.js';
 import { HALF_TH, HALF_TW } from '../iso.js';
 import { BUILDING_ENTITY_ID_OFFSET } from '../sim-feed.js';
+import { gameClockLabel } from '../hud.js';
 import { snowLine } from '../terrain-tiles.js';
 import { groundSnowCover } from './weather.js';
 import type { RenderClimate, SimRenderState } from '../../worker/render-state.js';
@@ -328,13 +329,7 @@ export class LightingSystem implements RendererSystem {
     const s = this.source.latest;
     if (!s) return [];
     const { sunrise, sunset } = s.climate;
+    const clock = gameClockLabel;
     return [`light ${lightPhase(s.timeOfDay, s.climate)} ${clock(s.timeOfDay)}  sunrise ${clock(sunrise)}  sunset ${clock(sunset)}  ${this.lit} windows lit`];
   }
-}
-
-/** Game minute as HH:MM. */
-function clock(minute: number): string {
-  const h = Math.floor(minute / 60) % 24;
-  const m = Math.floor(minute % 60);
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }

@@ -5,7 +5,7 @@
  * human calendar instead: the first year is Y1, the first month M1, the
  * first day 1.
  */
-import { MONTHS_PER_YEAR } from '../sim/config.js';
+import { DAYS_PER_MONTH, MONTHS_PER_YEAR } from '../sim/config.js';
 
 /** 0-based sim year as "Y1". */
 export function yearLabel(year: number): string {
@@ -21,6 +21,14 @@ export function dateLabel(year: number, month: number): string {
 export function monthIndexLabel(monthIndex: number): string {
   const whole = Math.floor(monthIndex);
   return dateLabel(Math.floor(whole / MONTHS_PER_YEAR), whole % MONTHS_PER_YEAR);
+}
+
+/** A fractional month index since world start as "Y1 M1 d8": the statistics
+ *  x axis while its history spans less than a month. */
+export function monthIndexDayLabel(monthIndex: number): string {
+  const whole = Math.floor(monthIndex);
+  const day = Math.min(DAYS_PER_MONTH - 1, Math.floor((monthIndex - whole) * DAYS_PER_MONTH + 1e-9));
+  return `${monthIndexLabel(whole)} d${day + 1}`;
 }
 
 /** The HUD's date: 0-based sim year, month and day as "Year 1  M1 day 1". */

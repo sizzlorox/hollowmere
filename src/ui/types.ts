@@ -392,6 +392,9 @@ export interface ChronicleViewEntry {
   readonly category: ChronicleCategory;
   readonly decision: string;
   readonly reasons: string[];
+  /** Fold the reasons behind a "why" toggle (council deferrals: a month's
+   *  list of postponed projects would otherwise fill the panel). */
+  readonly foldReasons?: boolean;
   readonly subject: { readonly kind: SelectionKind; readonly id: number } | null;
   readonly x: number | null;
   readonly y: number | null;

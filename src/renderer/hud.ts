@@ -1,0 +1,54 @@
+/**
+ * The HUD strip's text. The viewer sees one status line (date, season, time,
+ * weather, town counts) and the controls; every system's debug line (camera,
+ * sprites, fps, particles, …) is behind the ` key. The strip used to run all
+ * of those together, clamped to two lines with an ellipsis that cut off the
+ * date and population.
+ */
+import { hudDateLabel } from '../ui/calendar.js';
+import type { SimRenderState } from '../worker/render-state.js';
+import { SEASONS } from './frame.js';
+import { weatherKind } from './systems/weather.js';
+
+/** Longest status (or controls) line: one row of the 13px monospace HUD on a
+ *  1280-wide window (about 156 characters fit). */
+export const HUD_STATUS_MAX_CHARS = 150;
+
+/** The key that opens and closes the debug detail. */
+export const HUD_DEBUG_KEY = '`';
+
+export const HUD_CONTROLS = `drag to pan  ·  wheel to zoom  ·  click to inspect  ·  F follow  ·  ${HUD_DEBUG_KEY} debug detail`;
+
+const SEP = '  ·  ';
+
+/** Game minute as HH:MM. */
+export function gameClockLabel(minute: number): string {
+  const h = Math.floor(minute / 60) % 24;
+  const m = Math.floor(minute % 60);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+/** The viewer's one-line status for the sim's render state. */
+export function hudStatus(s: SimRenderState, trees: number): string {
+  const sky = weatherKind(s.climate);
+  return [
+    hudDateLabel(s.year, s.month, s.dayOfMonth),
+    SEASONS[s.season % SEASONS.length],
+    gameClockLabel(s.timeOfDay),
+    `${s.climate.temperature.toFixed(0)} °C${sky === 'none' ? '' : ` ${sky}`}`,
+    `${s.population} people`,
+    `food ${Math.round(s.food)} kg`,
+    `${s.buildings.length} buildings`,
+    `${s.animals.length} animals`,
+    `${trees} trees`,
+  ].join(SEP);
+}
+
+/** The strip's text, one row per line: the status and the controls, or with
+ *  the detail open every debug line too. A renderer with no status source
+ *  (the bench world) shows its debug lines. */
+export function hudText(status: readonly string[], debug: readonly string[], showDebug: boolean): string {
+  if (showDebug) return [...status, ...debug].join('\n');
+  if (status.length === 0) return [...debug, HUD_CONTROLS].join('\n');
+  return [...status, HUD_CONTROLS].join('\n');
+}

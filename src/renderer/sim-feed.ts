@@ -3,6 +3,7 @@ import { SEASONS, type DrawCommand, type PlaceEntity } from './frame.js';
 import type { RenderTree, RenderTrees, SimRenderState } from '../worker/render-state.js';
 import { CHILD_MAX_YEARS } from './game-id.js';
 import { hudDateLabel } from '../ui/calendar.js';
+import { hudStatus } from './hud.js';
 
 export type { SimRenderState, RenderTree, RenderTrees, RenderField, RenderFire } from '../worker/render-state.js';
 
@@ -99,6 +100,11 @@ export class SimFeed implements RendererSystem {
       this.entitiesSeason = season;
     }
     ctx.entities = this.entities;
+  }
+
+  /** The viewer's one-line HUD status (hud.ts). */
+  onStatus(_ctx: RendererContext): string[] {
+    return this.state ? [hudStatus(this.state, this.treeList.length)] : [];
   }
 
   onOverlay(_ctx: RendererContext, _commands: DrawCommand[]): string[] {

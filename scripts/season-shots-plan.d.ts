@@ -12,6 +12,13 @@ export interface SeasonShot {
 
 export function seasonShots(calendar: { daysPerMonth: number; monthsPerYear: number }): SeasonShot[];
 
+export function openingShots(calendar: { daysPerMonth: number; monthsPerYear: number }): SeasonShot[];
+
+export function shotSet(
+  name: string,
+  calendar: { daysPerMonth: number; monthsPerYear: number },
+): { shots: SeasonShot[]; out: string };
+
 export function placeholderFailures(
   results: { name: string; placeholderCount: number | undefined | null; standInCount?: number | undefined | null }[],
 ): string[];
