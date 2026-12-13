@@ -65,6 +65,19 @@ describe('panelForKey', () => {
   });
 });
 
+describe('panelForKey with odd key events', () => {
+  const base = { ctrlKey: false, altKey: false, metaKey: false, target: null };
+  it('ignores a keydown that has no key (browser autofill dispatches these)', () => {
+    expect(panelForKey({ ...base, key: undefined as unknown as string })).toBeNull();
+  });
+  it('ignores keys typed into a contenteditable element', () => {
+    expect(panelForKey({ ...base, key: 'c', target: { tagName: 'DIV', isContentEditable: true } })).toBeNull();
+  });
+  it('does not map inherited object property names to a panel', () => {
+    expect(panelForKey({ ...base, key: 'constructor' })).toBeNull();
+  });
+});
+
 describe('collapsedPanelCss', () => {
   it('folds each panel to its title only while collapsed and not opened by ?panel=', () => {
     const css = collapsedPanelCss();

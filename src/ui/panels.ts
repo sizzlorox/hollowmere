@@ -43,7 +43,11 @@ export function panelForKey(evt: PanelKeyEvent): PanelId | null {
   if (evt.ctrlKey || evt.altKey || evt.metaKey) return null;
   const tag = (evt.target as { tagName?: unknown } | null)?.tagName;
   if (typeof tag === 'string' && TYPING_TAGS.has(tag)) return null;
-  return PANEL_KEYS[evt.key.toLowerCase()] ?? null;
+  if ((evt.target as { isContentEditable?: unknown } | null)?.isContentEditable === true) return null;
+  // Autofill dispatches keydown events with no key at all.
+  if (typeof evt.key !== 'string') return null;
+  const key = evt.key.toLowerCase();
+  return Object.hasOwn(PANEL_KEYS, key) ? PANEL_KEYS[key]! : null;
 }
 
 /** Which panels are folded. */
