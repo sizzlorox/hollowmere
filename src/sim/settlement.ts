@@ -69,6 +69,7 @@ import { ConstructionSystem, type Weather } from './construction.js';
 import { Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
 import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from './skills-save.js';
+import { loadKey, readHomesSave, saveKey, type SavedHomes } from './homes-save.js';
 import { assignHomeTiles, assignJobs, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
 import { migrantIntake, type MigrantIntakeTuning } from './migrant-intake.js';
@@ -142,6 +143,9 @@ export interface WorldState {
    *  parallel to genealogy.getVillagers(). Optional: older states load with
    *  nobody waiting. */
   blockedWaits?: number[];
+  /** Each villager's home and the home rebalance keys (homes-save.ts).
+   *  Optional: older states re-spread homes on the first tick. */
+  homes?: SavedHomes;
   /** Wolf population, driven by season and prey (used by the wolf disaster). */
   wolfPop: number;
   /** Building entities, site piles, the town stockpile and open haul jobs
@@ -1689,6 +1693,15 @@ export class Settlement {
         const entity = this.genealogyToEntity.get(index);
         return entity === undefined || this.movement === null ? 0 : this.movement.waitedTicks(entity);
       }),
+      homes: {
+        of: this.genealogy.getVillagers().map((_, index) => {
+          const entity = this.genealogyToEntity.get(index);
+          return entity === undefined ? null : (this.world.getComponent(entity, Villager)?.home ?? null);
+        }),
+        population: saveKey(this.homesPopulation),
+        houses: saveKey(this.homesHouses),
+        standing: this.homesStanding,
+      },
       construction: snapshotConstruction(this.world, this.townStockpile, (e) => this.entityToGenealogy.get(e)),
       economy: this.economy.getState(),
       disasters: this.disasters.getState(),
@@ -1989,6 +2002,7 @@ export class Settlement {
     }
     const skills = readSkillsSave(readStateField(state, 'skills'), genealogy.getVillagers().length);
     const blockedWaits = readBlockedWaits(readStateField(state, 'blockedWaits'), genealogy.getVillagers().length);
+    const homes = readHomesSave(readStateField(state, 'homes'), genealogy.getVillagers().length);
     const constructionValue = readStateField(state, 'construction');
     const construction =
       constructionValue === undefined
@@ -2130,6 +2144,15 @@ export class Settlement {
     // desyncing population from the genealogy. Read once, restore once.
     this.genealogy.setState(genealogyValue as unknown[]);
     this.rebuildWorldFromGenealogy(needs, skills);
+    if (homes !== undefined) {
+      homes.of.forEach((home, gid) => {
+        const villager = this.world.getComponent(this.genealogyToEntity.get(gid) ?? -1, Villager);
+        if (villager !== undefined) villager.home = home;
+      });
+      this.homesPopulation = loadKey(homes.population);
+      this.homesHouses = loadKey(homes.houses);
+      this.homesStanding = homes.standing;
+    }
     this.movement?.restoreWaited(
       blockedWaits.flatMap((ticks, gid) => {
         const entity = this.genealogyToEntity.get(gid);
