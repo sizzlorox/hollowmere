@@ -64,6 +64,16 @@
           "expect": "canvas",
           "waitMs": 90000
         }
+      },
+      {
+        "name": "app-follow-selected",
+        "app": {
+          "start": "npx vite --port 5196 --strictPort",
+          "url": "http://localhost:5196/?seed=42&day=200&hour=11&select=villager:2&speed=3",
+          "expect": "canvas[data-selection-marker=\"villager:2\"][data-follow-moved=\"villager:2\"]",
+          "waitMs": 20000,
+          "settleMs": 120000
+        }
       }
     ]
   },

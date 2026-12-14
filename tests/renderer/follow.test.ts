@@ -83,6 +83,30 @@ describe('FollowSystem', () => {
     expect(ctx.selected).toEqual({ tx: 41, ty: 50 });
   });
 
+  it('counts the steps it followed a moving villager; a pan or a new selection starts over', () => {
+    const { ctx, follow, camera, select } = setup([villager(3, 40, 50), villager(4, 7, 8)], { kind: 'villager', id: 3 });
+    follow.update(ctx, 0);
+    expect(follow.followedSteps).toBe(0);
+    follow.update(ctx, 16); // standing still is no step
+    expect(follow.followedSteps).toBe(0);
+    ctx.entities = [villager(3, 41, 50), villager(4, 7, 8)];
+    follow.update(ctx, 1000);
+    ctx.entities = [villager(3, 42, 51), villager(4, 7, 8)];
+    follow.update(ctx, 2000);
+    expect(follow.followedSteps).toBe(2);
+    camera.pan(3, 0); // the user takes the camera: no longer following
+    follow.update(ctx, 2016);
+    expect(follow.followedSteps).toBe(0);
+    ctx.follow = true; // F again
+    follow.update(ctx, 2032);
+    ctx.entities = [villager(3, 43, 51), villager(4, 7, 8)];
+    follow.update(ctx, 3000);
+    expect(follow.followedSteps).toBe(1);
+    select({ kind: 'villager', id: 4 });
+    follow.update(ctx, 3016);
+    expect(follow.followedSteps).toBe(0);
+  });
+
   it('follows an individual animal by its ecology id, not another of its herd', () => {
     const herd = [deer(1, 10, 10), deer(2, 20, 20)];
     const { ctx, camera, follow } = setup(herd, { kind: 'animal', id: 2 });

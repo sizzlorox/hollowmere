@@ -9,6 +9,7 @@ import { TerrainStateSystem } from './systems/terrain-state.js';
 import { EffectsSystem } from './systems/effects.js';
 import { ClickToInspectSystem } from './inspect.js';
 import { FollowSystem } from './follow.js';
+import { SelectionMarkerSystem } from './systems/selection.js';
 import { OverlayLayerSystem } from './systems/overlays.js';
 import { FpsSystem } from './systems/fps.js';
 import { OVERLAY_IDS } from '../ui/types.js';
@@ -156,6 +157,8 @@ export async function bootstrap(): Promise<void> {
   // Follows whatever the inspector selects (a click, the entity picker or the
   // URL's select=), so every way of selecting a villager or animal follows it.
   renderer.registerSystem(new FollowSystem(() => ui.getSelected()));
+  // A ring and pointer on whatever the inspector shows, every kind.
+  renderer.registerSystem(new SelectionMarkerSystem(() => ui.getSelected()));
   // Chronicle click-to-jump moves the renderer's camera.
   renderer.registerSystem({ name: 'observer-camera', onInit: (ctx) => ui.attachCamera(ctx.camera) });
   // Debug overlays toggled in the overlays panel, tinted from worker grids.
