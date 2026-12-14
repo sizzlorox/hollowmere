@@ -9,7 +9,8 @@
  */
 
 import type { Xoshiro128StarStar } from './rng.js';
-import type { Tile } from './worldgen.js';
+import type { Tile, World } from './worldgen.js';
+import { campOrigin } from './camp.js';
 import simData from '../../data/sim.json';
 import type { SimEcology } from '../../data/sim.d.js';
 
@@ -18,11 +19,41 @@ export const TREE_STAGE_COUNT = 6; // seedling, sapling, young, mature, old, anc
 
 const tuning = (simData.ecology as unknown as SimEcology).tree;
 
+/** Tiles within this (Euclidean) distance of the camp fire start bare and
+ *  never take a seedling: the founders cleared the ground, so the camp, the
+ *  first houses and the villagers around them are not buried in forest. Sized
+ *  to the town of the first years (seed 42 spans about 30 tiles by Y2). */
+export const CAMP_TREE_CLEARING_RADIUS = 16;
+
+/** A circle of ground where no tree stands or takes root. */
+export interface TreeClearing {
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+}
+
 /** Grid the tree layer lives on. */
 export interface TreeGrid {
   readonly tiles: ReadonlyArray<Tile>;
   readonly width: number;
   readonly height: number;
+  /** Ground kept free of trees (the founding site); none when absent. */
+  readonly clearing?: TreeClearing;
+}
+
+/** The founding site's clearing: CAMP_TREE_CLEARING_RADIUS around the camp fire. */
+export function campClearing(world: World): TreeClearing {
+  const { x, y } = campOrigin(world);
+  return { x, y, radius: CAMP_TREE_CLEARING_RADIUS };
+}
+
+/** Whether tile `i` of the grid lies in its clearing. */
+function cleared(grid: TreeGrid, i: number): boolean {
+  const c = grid.clearing;
+  if (!c) return false;
+  const dx = (i % grid.width) - c.x;
+  const dy = Math.floor(i / grid.width) - c.y;
+  return dx * dx + dy * dy <= c.radius * c.radius;
 }
 
 /** Births and deaths produced by one day of tree dynamics. */
@@ -41,7 +72,9 @@ export function initTrees(grid: TreeGrid, rng: Xoshiro128StarStar): Int8Array {
     if (tile.terrain === 'water') {
       continue; // no trees on water
     }
-    if (rng.nextFloat() < tile.forestDensity * maxDensity) {
+    // Draw even in the clearing, so the forest outside it is the same as
+    // without one.
+    if (rng.nextFloat() < tile.forestDensity * maxDensity && !cleared(grid, i)) {
       stages[i] = stageForAge(tile.forestAge);
     }
   }
@@ -138,6 +171,9 @@ export function updateTrees(
       if (rng.nextFloat() > tile.forestDensity * maxDensity) {
         continue;
       }
+      // A seed landing in the clearing is spent, as if it had rooted: the
+      // draws stay those of a forest without a clearing.
+      if (cleared(grid, ni)) break;
       stages[ni] = 0; // seedling
       result.births += 1;
       break;
