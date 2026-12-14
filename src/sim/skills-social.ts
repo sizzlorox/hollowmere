@@ -7,8 +7,10 @@
  *   through experience; idling decays it slowly. Levels raise work speed
  *   (`speedFactor`) and output quality (`qualityFactor`); educated adults
  *   work faster (`educationSpeedBonus`).
- * - Relationships: affinity scores between villagers, bumped when they meet
- *   (more at a gathering place).
+ * - Relationships: affinity scores (-1..1) between villagers, bumped when they
+ *   meet (more at a gathering place) and each hour coworkers work side by
+ *   side (down, towards rivalry, when their diligence clashes). Family ties
+ *   (spouse, parent, child, sibling) name a relationship whatever its affinity.
  * - Mood: recent events (festivals, gatherings, work variety, good and bad
  *   events) push a 0..1 mood score around a 0.5 baseline; events fade out of
  *   the memory window.
@@ -65,8 +67,22 @@ interface SimSkills {
   educationSpeedBonus: number;
   affinityMeetBonus: number;
   affinityGatheringBonus: number;
+  /** Coworkers whose diligence differs by more than this grate on each other:
+   *  working side by side lowers their affinity instead of raising it. */
+  coworkerClashDiligenceGap: number;
+  /** Affinity at or above which an unrelated villager is a friend. */
+  friendAffinity: number;
+  /** Affinity at or below which an unrelated villager is a rival. */
+  rivalAffinity: number;
+  /** Base strength of a family tie, before any affinity earned by meeting. */
+  familyBond: Record<FamilyTie, number>;
   moodEventMemoryTicks: number;
 }
+
+/** A tie of blood or marriage, as the genealogy records it. */
+export type FamilyTie = 'spouse' | 'parent' | 'child' | 'sibling';
+/** What one villager is to another, as the inspector names it. */
+export type RelationshipKind = FamilyTie | 'friend' | 'rival' | 'acquaintance';
 
 const skills = (simData as unknown as { skills: SimSkills }).skills;
 
@@ -74,6 +90,22 @@ const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
 
 const clamp01 = (value: number): number => clamp(value, 0, 1);
+
+/** What `other` is to a villager: a family tie names it whatever the
+ *  affinity; otherwise affinity makes a friend, a rival or an acquaintance. */
+export function relationshipKind(affinity: number, family: FamilyTie | null): RelationshipKind {
+  if (family !== null) return family;
+  if (affinity >= skills.friendAffinity) return 'friend';
+  if (affinity <= skills.rivalAffinity) return 'rival';
+  return 'acquaintance';
+}
+
+/** Strength of a relationship in -1..1: affinity earned by meeting, but a
+ *  family tie is never weaker than its kind's base bond. */
+export function relationshipStrength(affinity: number, family: FamilyTie | null): number {
+  const a = clamp(Number.isFinite(affinity) ? affinity : 0, -1, 1);
+  return family === null ? a : Math.max(a, skills.familyBond[family]);
+}
 
 /** A skill's level after one tick of decay, given the tick it was last
  *  practiced: unchanged while within the grace period or already at the
@@ -290,13 +322,47 @@ export class SkillSocialSystem {
     const bonus = atGatheringPlace
       ? skills.affinityGatheringBonus
       : skills.affinityMeetBonus;
+    this.bond(world, a, b, bonus, tick);
+    return bonus;
+  }
+
+  /** Move the affinity of `a` and `b` for each other by `delta` (kept in
+   *  -1..1) and record that they met on `tick`. */
+  private bond(world: World, a: Entity, b: Entity, delta: number, tick: number): void {
     const ra = this.relationships(world, a);
     const rb = this.relationships(world, b);
-    ra.affinity[b] = clamp01((ra.affinity[b] ?? 0) + bonus);
-    rb.affinity[a] = clamp01((rb.affinity[a] ?? 0) + bonus);
+    ra.affinity[b] = clamp((ra.affinity[b] ?? 0) + delta, -1, 1);
+    rb.affinity[a] = clamp((rb.affinity[a] ?? 0) + delta, -1, 1);
     ra.metAt[b] = tick;
     rb.metAt[a] = tick;
-    return bonus;
+  }
+
+  /**
+   * An hour's work side by side: every pair within a crew (villagers at work
+   * at the same workplace) meets. Like-minded coworkers grow fond of each
+   * other; a diligent and an idle one, whose diligence differs by more than
+   * `coworkerClashDiligenceGap`, grate and drift towards rivalry. Call it
+   * once per game hour, not per tick.
+   */
+  workTogether(world: World, crews: ReadonlyArray<ReadonlyArray<Entity>>, tick: number): void {
+    if (!Number.isFinite(tick) || tick < 0) {
+      throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
+    }
+    for (const crew of crews) {
+      for (let i = 0; i < crew.length; i++) {
+        const a = crew[i]!;
+        const va = world.getComponent(a, Villager);
+        if (!va || va.dead) continue;
+        for (let j = i + 1; j < crew.length; j++) {
+          const b = crew[j]!;
+          if (a === b) continue;
+          const vb = world.getComponent(b, Villager);
+          if (!vb || vb.dead) continue;
+          const gap = Math.abs(va.traits.diligence - vb.traits.diligence);
+          this.bond(world, a, b, skills.affinityMeetBonus * (1 - gap / skills.coworkerClashDiligenceGap), tick);
+        }
+      }
+    }
   }
 
   /**

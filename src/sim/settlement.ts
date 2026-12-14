@@ -1316,6 +1316,8 @@ export class Settlement {
         const mourning = this.civic.burialMoodPenalty();
 
         const socializers: Entity[] = [];
+        // Once a game hour, villagers at work at the same workplace bond as a crew.
+        const crews = tick % 60 === 0 ? new Map<Entity, Entity[]>() : null;
         for (const [entity, villager, needs, mind] of this.world.query(
           Villager,
           NeedsComponent,
@@ -1327,7 +1329,13 @@ export class Settlement {
 
           // A villager standing at their job practices that job's skill.
           if (this.isAtWork(entity, mind)) {
-            this.skills.practice(this.world, entity, this.jobs.get(entity)!.skill, tick);
+            const job = this.jobs.get(entity)!;
+            this.skills.practice(this.world, entity, job.skill, tick);
+            if (crews !== null) {
+              const crew = crews.get(job.workplace);
+              if (crew) crew.push(entity);
+              else crews.set(job.workplace, [entity]);
+            }
           }
           // Villagers seeking company meet and exchange gossip.
           if (mind.currentGoalId === 'socialize') {
@@ -1352,6 +1360,7 @@ export class Settlement {
           this.skills.meet(this.world, a, b, tick, this.civic.atGatheringPlace());
           this.skills.exchangeGossip(knowA, knowB, tick);
         }
+        if (crews !== null) this.skills.workTogether(this.world, [...crews.values()], tick);
       },
     });
   }

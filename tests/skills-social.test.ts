@@ -8,6 +8,8 @@ import { TICKS_PER_DAY } from '../src/sim/config.js';
 import {
   SkillSocialSystem,
   RelationshipsComponent,
+  relationshipKind,
+  relationshipStrength,
   ALL_SKILLS,
   type SkillId,
 } from '../src/sim/skills-social.js';
@@ -107,6 +109,55 @@ describe('skills', () => {
   });
 });
 describe('relationships', () => {
+  const withDiligence = (world: World, name: string, diligence: number): number => {
+    const e = spawn(world, name);
+    world.getComponent(e, Villager)!.traits.diligence = diligence;
+    return e;
+  };
+
+  it('a work crew all meet each other: every pair gains affinity and records the meeting', () => {
+    const world = new World();
+    const system = new SkillSocialSystem();
+    const [a, b, c] = [spawn(world, 'A'), spawn(world, 'B'), spawn(world, 'C')];
+    const loner = spawn(world, 'D');
+    system.workTogether(world, [[a, b, c], [loner]], 120);
+    for (const [x, y] of [[a, b], [a, c], [b, c], [b, a], [c, a], [c, b]] as const) {
+      const rel = world.getComponent(x, RelationshipsComponent)!;
+      expect(rel.affinity[y]).toBeGreaterThan(0);
+      expect(rel.metAt[y]).toBe(120);
+    }
+    expect(world.getComponent(loner, RelationshipsComponent)?.affinity ?? {}).toEqual({});
+  });
+
+  it('like-minded coworkers become friends; a diligent and an idle one become rivals', () => {
+    const world = new World();
+    const system = new SkillSocialSystem();
+    const keen = withDiligence(world, 'Keen', 0.95);
+    const keener = withDiligence(world, 'Keener', 0.9);
+    const idle = withDiligence(world, 'Idle', 0.05);
+    for (let hour = 0; hour < 200; hour++) {
+      system.workTogether(world, [[keen, keener], [idle, keen]], hour * 60);
+    }
+    const affinity = (x: number, y: number): number => world.getComponent(x, RelationshipsComponent)!.affinity[y]!;
+    expect(relationshipKind(affinity(keen, keener), null)).toBe('friend');
+    expect(affinity(keen, idle)).toBeLessThan(0);
+    expect(affinity(idle, keen)).toBe(affinity(keen, idle));
+    expect(relationshipKind(affinity(keen, idle), null)).toBe('rival');
+    expect(affinity(keen, idle)).toBeGreaterThanOrEqual(-1);
+  });
+
+  it('family ties name the relationship whatever the affinity; others go by affinity', () => {
+    expect(relationshipKind(-0.9, 'spouse')).toBe('spouse');
+    expect(relationshipKind(0, 'child')).toBe('child');
+    expect(relationshipKind(0.9, null)).toBe('friend');
+    expect(relationshipKind(0, null)).toBe('acquaintance');
+    expect(relationshipKind(-0.9, null)).toBe('rival');
+    // A family bond is never weaker than its kind's base strength.
+    expect(relationshipStrength(0, 'spouse')).toBeGreaterThan(relationshipStrength(0, 'sibling'));
+    expect(relationshipStrength(0.99, 'sibling')).toBe(0.99);
+    expect(relationshipStrength(-0.4, null)).toBe(-0.4);
+  });
+
   it('two villagers meeting both gain affinity', () => {
     const world = new World();
     const system = new SkillSocialSystem();
