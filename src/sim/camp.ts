@@ -97,6 +97,102 @@ export function campLayout(
   return { fire, stockpile, tents, spots };
 }
 
+/**
+ * Who lives where: a home index (or null) for each of `residents` villagers,
+ * in order. Homes are the founders' tents (0..tents-1), then the town's
+ * housing buildings (tents + k; `houses[k]` is whether house k stands, i.e.
+ * is lived in, not still being built). Standing houses are filled first,
+ * spread round-robin so most keep a free slot; the tents take only who the
+ * houses cannot hold, and an unfinished house only who the tents cannot.
+ * Nobody goes past `capacity` per home: the rest stay homeless (null).
+ *
+ * With `current` (each resident's home now), as few move as possible: a
+ * resident keeps its home while its tier still takes people and the home
+ * holds no more than its even share (rounded up), so a birth or death does
+ * not shuffle the town between houses; only the overflow moves, in order.
+ * Pure and deterministic.
+ */
+export function spreadHomes(options: {
+  readonly tents: number;
+  readonly houses: ReadonlyArray<boolean>;
+  readonly capacity: number;
+  readonly residents: number;
+  readonly current?: ReadonlyArray<number | null>;
+}): Array<number | null> {
+  const { tents, houses, capacity, residents } = options;
+  const standing: number[] = [];
+  const unfinished: number[] = [];
+  houses.forEach((stands, k) => (stands ? standing : unfinished).push(tents + k));
+  const tiers = [standing, Array.from({ length: tents }, (_, t) => t), unfinished];
+  const TENT_TIER = 1;
+  // How many each tier takes (best first, each home up to capacity), and the
+  // most one home of the tier may hold so the tier stays even.
+  let left = residents;
+  const need = tiers.map((homes) => {
+    const n = Math.min(left, homes.length * capacity);
+    left -= n;
+    return n;
+  });
+  // Houses stay even (a free slot in most for a baby); a tent may fill up,
+  // so the camp packs into fewer tents as it empties.
+  const most = tiers.map((homes, t) =>
+    homes.length === 0 ? 0 : t === TENT_TIER ? capacity : Math.min(capacity, Math.ceil(need[t] / homes.length)),
+  );
+  const tierOf = new Map<number, number>();
+  tiers.forEach((homes, t) => homes.forEach((h) => tierOf.set(h, t)));
+  const current = (i: number): number | null => options.current?.[i] ?? null;
+  // Tent dwellers of the fullest tents keep their place first, so the
+  // emptiest tents are the ones left empty (and struck: pitchedTents).
+  const inTent = new Map<number, number>();
+  for (let i = 0; i < residents; i++) {
+    const h = current(i);
+    if (h !== null && tierOf.get(h) === TENT_TIER) inTent.set(h, (inTent.get(h) ?? 0) + 1);
+  }
+  const keepOrder = Array.from({ length: residents }, (_, i) => i);
+  const tentRank = (i: number): number => {
+    const h = current(i);
+    return h === null ? 0 : -(inTent.get(h) ?? 0);
+  };
+  const tentOf = (i: number): number => (tentRank(i) === 0 ? -1 : (current(i) ?? -1));
+  keepOrder.sort((a, b) => tentRank(a) - tentRank(b) || tentOf(a) - tentOf(b) || a - b);
+  const occupants = new Map<number, number>();
+  const placed = tiers.map(() => 0);
+  const out: Array<number | null> = [];
+  for (let i = 0; i < residents; i++) out.push(null);
+  const settle = (i: number, home: number, t: number): void => {
+    out[i] = home;
+    occupants.set(home, (occupants.get(home) ?? 0) + 1);
+    placed[t] += 1;
+  };
+  // Keep everyone whose home is still in a tier with room and below its share.
+  const moving: number[] = [];
+  for (const i of keepOrder) {
+    const home = current(i);
+    const t = home === null ? undefined : tierOf.get(home);
+    if (home !== null && t !== undefined && placed[t] < need[t] && (occupants.get(home) ?? 0) < most[t]) settle(i, home, t);
+    else moving.push(i);
+  }
+  // The rest go, in order, to the least crowded home of the best tier with
+  // room (the first such home on a tie): from empty, a round-robin.
+  moving.sort((a, b) => a - b);
+  for (const i of moving) {
+    const t = need.findIndex((n, k) => placed[k] < n);
+    if (t < 0) break;
+    let best = tiers[t][0];
+    for (const home of tiers[t]) if ((occupants.get(home) ?? 0) < (occupants.get(best) ?? 0)) best = home;
+    settle(i, best, t);
+  }
+  return out;
+}
+
+/** The camp as it stands: a tent is struck once nobody lives in it (`homes`
+ *  holds each living villager's home index; tent i is home i). Fire,
+ *  stockpile and spots stay: arrivals and the homeless still camp there. */
+export function pitchedTents(camp: CampLayout, homes: ReadonlyArray<number | null>): CampLayout {
+  const lived = new Set(homes);
+  return { ...camp, tents: camp.tents.filter((_, i) => lived.has(i)) };
+}
+
 /** Building sites keep at least this Chebyshev distance + 1 from the fire:
  *  footprints grow +x/+y from their origin and sprites stand tall, so a
  *  site at ring 2 or 3 would cover the tents and hide the settlers. */

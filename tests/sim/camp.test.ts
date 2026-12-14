@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CAMP_CLEARANCE, campGround, campLayout, type CampTile } from '../../src/sim/camp.js';
+import { CAMP_CLEARANCE, campGround, campLayout, pitchedTents, spreadHomes, type CampTile } from '../../src/sim/camp.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { init, tick } from '../../src/worker/index.js';
 import { ww } from '../../src/worker/state.js';
@@ -75,8 +75,11 @@ describe('Y1 M1 seed 42: the camp and all settlers are in the render state, on s
 
     const check = (label: string): void => {
       const state = renderState();
-      // The camp is streamed: fire, a tent per founding home, the stockpile.
-      expect(state.camp, label).toEqual({ fire: camp!.fire, tents: camp!.tents, stockpile: camp!.stockpile });
+      // The camp is streamed: fire, a tent per founding home still lived in
+      // (all three at tick 0; the first house empties one), the stockpile.
+      const now = settlement.getCampLayout()!;
+      expect(state.camp, label).toEqual({ fire: now.fire, tents: now.tents, stockpile: now.stockpile });
+      expect(now.tents.length, label).toBeGreaterThan(0);
       // Every living settler is streamed and is drawn as an entity, next to
       // tent and stockpile building entities the renderer draws with art.
       const alive = state.villagers.filter((v) => !v.dead);
@@ -85,7 +88,7 @@ describe('Y1 M1 seed 42: the camp and all settlers are in the render state, on s
       const drawnVillagers = entities.filter((e) => e.kind === 'villager');
       expect(drawnVillagers.map((e) => e.id).sort(), label).toEqual(alive.map((v) => v.id).sort());
       const drawnCamp = entities.filter((e) => e.kind === 'building' && (e.buildingType === 'tent' || e.buildingType === 'stockpileYard'));
-      expect(drawnCamp.filter((e) => e.buildingType === 'tent'), label).toHaveLength(camp!.tents.length);
+      expect(drawnCamp.filter((e) => e.buildingType === 'tent'), label).toHaveLength(now.tents.length);
       expect(drawnCamp.filter((e) => e.buildingType === 'stockpileYard'), label).toHaveLength(1);
       // No council building is put up on the camp ground, nor does its
       // footprint reach a tent, the fire or a settler's spot.
@@ -106,6 +109,7 @@ describe('Y1 M1 seed 42: the camp and all settlers are in the render state, on s
     };
 
     check('tick 0');
+    expect(camp!.tents).toHaveLength(3);
     // Founders start on their own camp spots, not stacked or in a line.
     const start = renderState().villagers.map(key);
     expect(new Set(start).size).toBe(8);
@@ -172,4 +176,116 @@ describe('the camp is drawn: tents, stockpile and a lit campfire', () => {
     const far = state({ camp });
     expect(campfireEmitters(far, commandsFor(far, 10, 10), ZOOM)).toEqual({ fire: [], smoke: [] });
   });
+});
+
+describe('spreadHomes: the town moves out of the tents as houses stand', () => {
+  const count = (homes: ReadonlyArray<number | null>, home: number): number => homes.filter((h) => h === home).length;
+
+  it('with no house standing, spreads the founders over the tents', () => {
+    const homes = spreadHomes({ tents: 3, houses: [], capacity: 4, residents: 8 });
+    expect(homes).toHaveLength(8);
+    expect([0, 1, 2].map((t) => count(homes, t))).toEqual([3, 3, 2]);
+  });
+
+  it('fills standing houses before tents: tents take only who the houses cannot hold', () => {
+    // 3 tents (homes 0..2), then 3 houses (homes 3..5): 3 and 5 stand, 4 is being built.
+    const homes = spreadHomes({ tents: 3, houses: [true, false, true], capacity: 4, residents: 10 });
+    expect(count(homes, 3)).toBe(4);
+    expect(count(homes, 5)).toBe(4);
+    // The two the houses cannot hold camp in tents, not in the unfinished house.
+    expect(homes.filter((h) => h !== null && h < 3)).toHaveLength(2);
+    expect(count(homes, 4)).toBe(0);
+  });
+
+  it('empties every tent once the standing houses hold everyone, spread evenly', () => {
+    const homes = spreadHomes({ tents: 3, houses: [true, true, true, true, true], capacity: 4, residents: 17 });
+    expect(homes.filter((h) => h !== null && h < 3)).toHaveLength(0);
+    // 17 over 5 houses: 4,4,3,3,3, so most homes keep a free slot for a baby.
+    expect([3, 4, 5, 6, 7].map((h) => count(homes, h)).sort()).toEqual([3, 3, 3, 4, 4]);
+  });
+
+  it('moves nobody it does not have to: a death or birth does not shuffle the town between houses', () => {
+    const houses = [true, true, true];
+    const before = spreadHomes({ tents: 3, houses, capacity: 4, residents: 9 });
+    // Resident 1 dies: the rest keep the house they had.
+    const survivors = before.filter((_, i) => i !== 1);
+    expect(spreadHomes({ tents: 3, houses, capacity: 4, residents: 8, current: survivors })).toEqual(survivors);
+    // A baby arrives at the end: still nobody moves.
+    const after = spreadHomes({ tents: 3, houses, capacity: 4, residents: 9, current: [...survivors, null] });
+    expect(after.slice(0, 8)).toEqual(survivors);
+    expect(after[8]).not.toBeNull();
+    // A finished house takes campers out of the tents, not people already housed.
+    const camped = spreadHomes({ tents: 3, houses: [true, false], capacity: 4, residents: 6 });
+    const moved = spreadHomes({ tents: 3, houses: [true, true], capacity: 4, residents: 6, current: camped });
+    // House 3 held 4; with two houses for 6 it keeps 3 and gives one up to even out.
+    expect(camped.filter((h) => h === 3)).toHaveLength(4);
+    expect(camped.filter((h, i) => h === 3 && moved[i] === 3)).toHaveLength(3);
+    expect(moved.filter((h) => h !== null && h < 3)).toHaveLength(0);
+    expect(count(moved, 4)).toBe(3);
+  });
+
+  it('empties the emptiest tents first as people move into houses, so tents are struck', () => {
+    // 8 founders in 3 tents (3, 3, 2); the first house stands and takes 4.
+    const founders = spreadHomes({ tents: 3, houses: [], capacity: 4, residents: 8 });
+    const moved = spreadHomes({ tents: 3, houses: [true], capacity: 4, residents: 8, current: founders });
+    expect(count(moved, 3)).toBe(4);
+    // The 4 left camp in 2 tents, not 3: the least occupied tent (2) is emptied.
+    expect(new Set(moved.filter((h) => h !== null && h < 3))).toEqual(new Set([0, 1]));
+    expect(count(moved, 2)).toBe(0);
+    // Whoever stays in a tent stays in the tent they had.
+    moved.forEach((h, i) => {
+      if (h !== null && h < 3) expect(h).toBe(founders[i]);
+    });
+  });
+
+  it('still evens out homes it keeps: a full house gives up a resident to an empty one', () => {
+    const homes = spreadHomes({ tents: 0, houses: [true, true], capacity: 4, residents: 4, current: [0, 0, 0, 0] });
+    expect([0, 1].map((h) => count(homes, h))).toEqual([2, 2]);
+  });
+
+  it('puts overflow past the tents into unfinished houses, and nobody past full capacity', () => {
+    expect(spreadHomes({ tents: 1, houses: [false], capacity: 2, residents: 5 })).toEqual([0, 0, 1, 1, null]);
+  });
+});
+
+describe('pitchedTents: an emptied tent is struck', () => {
+  const camp = campLayout({ x: 50, y: 40 }, { tents: 3, settlers: 8, campable: everywhere });
+
+  it('keeps only the tents someone still lives in; fire, stockpile and spots stay', () => {
+    const pitched = pitchedTents(camp, [3, 1, null, 1, 4]);
+    expect(pitched.tents).toEqual([camp.tents[1]]);
+    expect(pitched.fire).toEqual(camp.fire);
+    expect(pitched.stockpile).toEqual(camp.stockpile);
+    expect(pitched.spots).toEqual(camp.spots);
+  });
+
+  it('keeps every tent while the founders live in them', () => {
+    expect(pitchedTents(camp, [0, 1, 2, 0]).tents).toEqual(camp.tents);
+  });
+});
+
+describe('seed 42, Y1: the founders move into the first house the hour it stands', () => {
+  it('plans housing without the tents, fills the house, and strikes an emptied tent', () => {
+    init(42);
+    const settlement = ww.settlement!;
+    // The council plans houses for everyone: tents are not housing to it.
+    expect(settlement.getBoardKnowledge().housingCapacity).toBe(0);
+    const standingHouses = (): number =>
+      renderState().buildings.filter((b) => b.typeId === 'woodenHouse' && b.stage === 'active').length;
+    // Day by day until the first house stands (it is ordered in Y1 M1).
+    let day = 0;
+    while (standingHouses() === 0 && day < 90) {
+      for (let t = 0; t < TICKS_PER_DAY; t++) tick();
+      day++;
+    }
+    const houses = standingHouses();
+    expect(houses, 'no house stood within 90 days').toBeGreaterThan(0);
+    // Within the day it stood (homes re-spread on the hour), the house is full
+    // and only the rest are left in tents, packed into fewer tents.
+    const housing = settlement.getHousing();
+    expect(housing.inHouses).toBe(Math.min(housing.living, houses * 4));
+    expect(housing.inTents).toBe(housing.living - housing.inHouses);
+    expect(renderState().camp!.tents).toHaveLength(housing.tentsLivedIn);
+    expect(housing.tentsLivedIn).toBeLessThan(3);
+  }, 120_000);
 });
