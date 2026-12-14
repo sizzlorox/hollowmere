@@ -75,6 +75,19 @@ export function getNeedsTuning(): NeedsTuning {
   return tuning;
 }
 
+/** True during the hour that starts at one of `hours` (0..23), for the
+ *  minute of the day `timeOfDay` (0..1439). */
+export function inHour(timeOfDay: number, hours: readonly number[]): boolean {
+  return hours.includes(Math.floor(timeOfDay / 60));
+}
+
+/** A villager eats at meals (data/sim.json needs.mealHours), not every minute:
+ *  hunger falls between meals and most of all overnight. */
+export const isMealtime = (timeOfDay: number): boolean => inHour(timeOfDay, tuning.mealHours);
+
+/** A villager drinks at meals and at work breaks (needs.drinkHours). */
+export const isDrinkTime = (timeOfDay: number): boolean => inHour(timeOfDay, tuning.drinkHours);
+
 /**
  * Starvation deaths on a day the food pool could not feed everyone.
  * `unfedPersonDays` people went without food today; an unfed villager survives

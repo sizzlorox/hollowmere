@@ -100,6 +100,12 @@ export interface SimNeeds {
   restRestorePerDay: number;
   thirstRestorePerDay: number;
   hungerRestorePerDay: number;
+  /** Hours of the day (0..23) a villager eats: each meal lasts the hour, and
+   *  hungerRestorePerDay is the rate while eating. */
+  mealHours: number[];
+  /** Hours of the day (0..23) a villager drinks (meals and work breaks), at
+   *  thirstRestorePerDay while drinking. */
+  drinkHours: number[];
   warmth: {
     comfortTemperature: number;
     coldDecayPerDegreePerDay: number;

@@ -1,0 +1,85 @@
+/**
+ * Villager needs move over a day and differ between villagers, as the
+ * inspector shows them (worker villagerAgent, the inspector's source).
+ *
+ * Every inspected villager used to read 100% on every bar, mood included:
+ * the needs inputs said everyone ate, drank and had company every minute of
+ * the day, so hunger, thirst and social never left 1 and mood sat at 99% for
+ * the whole town alike. Villagers eat and drink at meals, rest drops through
+ * the work shift and comes back asleep, company is found at home in the
+ * evening, and mood follows.
+ */
+import { describe, it, expect } from 'vitest';
+import { init, tick } from '../../src/worker/index.js';
+import { villagerAgent } from '../../src/worker/agent-detail.js';
+import { ww } from '../../src/worker/state.js';
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
+
+type Bars = Record<string, number>;
+
+function needsOf(id: number): Bars | null {
+  const a = villagerAgent(id);
+  if (!a?.needs) return null;
+  return Object.fromEntries(a.needs.map((n) => [n.id, n.value]));
+}
+
+/** Tick until the clock reads `minute` (0..1439) of the day. */
+function tickTo(minute: number): void {
+  const clock = (): number => ww.settlement!.getState().timeOfDay as number;
+  let guard = TICKS_PER_DAY + 1;
+  while (clock() !== minute && guard-- > 0) tick();
+  expect(clock()).toBe(minute);
+}
+
+function livingIds(): number[] {
+  return ww.settlement!.getGenealogyRecords().filter((r) => !r.dead).map((r) => r.id);
+}
+
+describe('villager needs over a day (seed 42)', () => {
+  it('rest drops through the work shift and recovers asleep; meals move hunger and thirst', () => {
+    init(42);
+    for (let t = 0; t < TICKS_PER_DAY * 20; t++) tick();
+
+    tickTo(6 * 60); // dawn, before breakfast, after a night's sleep
+    const dawn = new Map(livingIds().map((id) => [id, needsOf(id)!]));
+    tickTo(18 * 60); // end of the work shift, before supper
+    const dusk = new Map(livingIds().map((id) => [id, needsOf(id)!]));
+    tickTo(5 * 60); // next morning, still asleep
+    const night = new Map(livingIds().map((id) => [id, needsOf(id)!]));
+
+    const awakeByDay = [...dusk.keys()].filter((id) => dawn.has(id) && night.has(id));
+    expect(awakeByDay.length).toBeGreaterThanOrEqual(8);
+    for (const id of awakeByDay) {
+      // A day on their feet tires them; the night in bed restores it.
+      expect(dusk.get(id)!.rest).toBeLessThan(dawn.get(id)!.rest - 0.1);
+      expect(night.get(id)!.rest).toBeGreaterThan(dusk.get(id)!.rest + 0.1);
+      // Nobody eats or drinks in their sleep: by dawn they are hungry and
+      // thirsty, though nowhere near the point where they would go looking.
+      expect(dawn.get(id)!.hunger).toBeLessThan(0.95);
+      expect(dawn.get(id)!.thirst).toBeLessThan(0.95);
+      expect(dawn.get(id)!.hunger).toBeGreaterThan(0.6);
+      expect(dawn.get(id)!.thirst).toBeGreaterThan(0.6);
+      // Asleep at home with the family: company is back by the small hours.
+      expect(night.get(id)!.social).toBeGreaterThan(dusk.get(id)!.social);
+    }
+  }, 120_000);
+
+  it('mood differs between villagers and is below 100% for some in a 2-year run', () => {
+    init(42);
+    const ticksPerMonth = TICKS_PER_YEAR / 12;
+    let below = 0;
+    let spreadSeen = 0;
+    for (let month = 1; month <= 24; month++) {
+      for (let t = 0; t < ticksPerMonth; t++) tick();
+      // Noon, mid-shift: a sample at the hour the inspector is usually read.
+      tickTo(12 * 60);
+      const moods = livingIds().map((id) => needsOf(id)?.mood).filter((m): m is number => m !== undefined);
+      expect(moods.length).toBeGreaterThan(0);
+      below += moods.filter((m) => m < 0.9).length;
+      spreadSeen = Math.max(spreadSeen, Math.max(...moods) - Math.min(...moods));
+    }
+    console.log(`mood: ${below} villager-samples below 90%, widest spread ${spreadSeen.toFixed(3)}`);
+    expect(below).toBeGreaterThan(0);
+    expect(spreadSeen).toBeGreaterThan(0.05);
+  }, 300_000);
+});

@@ -30,6 +30,8 @@ import { Disasters, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome
 import {
   fieldsBroughtIn,
   harvestHands,
+  isDrinkTime,
+  isMealtime,
   rationShare,
   starvationDeathsToday,
   starvingPersonDays,
@@ -2508,10 +2510,13 @@ export class Settlement {
     input.sheltered = this.state.houses > 0;
     input.homeFirewood = this.firewoodAvailable;
     input.clothingCondition = clothing?.condition ?? 1;
-    input.ate = this.foodAvailable;
-    input.drank = true;
+    // Meals and drinks come at their hours (needs.mealHours / drinkHours),
+    // and company is the family at home in the evening and night: inputs true
+    // every minute pinned hunger, thirst and social at 100% for everyone.
+    input.ate = this.foodAvailable && isMealtime(this.clock.timeOfDay);
+    input.drank = isDrinkTime(this.clock.timeOfDay);
     input.slept = night;
-    input.socialized = housemates > 0;
+    input.socialized = night && housemates > 0;
     input.feltSafe = villager.home !== null;
     input.feltPurposeful = child || villager.workplace !== null;
     input.ageYears = villager.ageYears;
