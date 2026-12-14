@@ -105,8 +105,10 @@
     },
     "healthDamagePerDay": 0.5,
     "restRestorePerDay": 0.8,
-    "thirstRestorePerDay": 0.6,
-    "hungerRestorePerDay": 1.0,
+    "thirstRestorePerDay": 4.0,
+    "hungerRestorePerDay": 6.0,
+    "mealHours": [7, 12, 18],
+    "drinkHours": [7, 10, 12, 15, 18],
     "warmth": {
       "comfortTemperature": 10,
       "coldDecayPerDegreePerDay": 0.1,
