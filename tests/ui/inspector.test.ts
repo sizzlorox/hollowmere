@@ -7,6 +7,8 @@ import {
 import { handleMessage } from '../../src/worker/router.js';
 import { ww } from '../../src/worker/state.js';
 import { ObserverUI } from '../../src/ui/observer.js';
+import { Villager } from '../../src/sim/villager.js';
+import { buildingType } from '../../src/sim/building.js';
 import type {
   AnimalDetail, BuildingDetail, SimBindings, TileDetail, TreeDetail, VillagerDetail,
 } from '../../src/ui/types.js';
@@ -90,6 +92,23 @@ describe('inspector: villager', () => {
     const v = ui.inspector().detail as VillagerDetail;
     expect(v.lifeHistory[0]).toEqual({ tick: migrant!.bornTick, event: 'Arrived as a migrant' });
     expect(v.agent).not.toBeNull(); // a living, thinking villager, not a number in a stock
+  });
+
+  it('Home names the tent a camp dweller sleeps in, and the house a housed one does', () => {
+    const { world, entityOf } = ww.settlement!.agentView();
+    const tents = 3; // data/sim.json settlement.startingHouses: homes 0..2 are the camp tents
+    const houses = ww.settlement!.getBuildingSites().filter((s) => buildingType(s.typeId).category === 'housing');
+    let tentDwellers = 0;
+    for (const r of villagers().filter((x) => !x.dead)) {
+      const home = world.getComponent(entityOf(r.id)!, Villager)!.home;
+      const label = villagerAgent(r.id)!.home;
+      if (home === null) expect(label).toBeNull();
+      else if (home < tents) {
+        tentDwellers++;
+        expect(label).toBe(`tent #${home + 1}`);
+      } else expect(label).toBe(`${houses[home - tents]?.typeId ?? 'house'} #${home - tents + 1}`);
+    }
+    expect(tentDwellers).toBeGreaterThan(0);
   });
 
   it('the worker answers getVillagerAgent on demand', async () => {
@@ -180,5 +199,75 @@ describe('inspector: a hauler shows what it carries', () => {
     expect(load.quantity).toBeGreaterThan(0);
     const html = ui.inspectorHtml();
     expect(html).toContain(`${load.quantity} ${load.type} → stockpile`);
+  });
+});
+
+// Last: it ticks the shared world on until a couple has a living child.
+describe('inspector: relationships and memories of a family', () => {
+  const MAX_TICKS = 24 * MONTH;
+  let parent: ReturnType<typeof villagers>[number] | undefined;
+
+  beforeAll(() => {
+    const living = (): ReturnType<typeof villagers> => villagers().filter((r) => !r.dead);
+    const find = (): typeof parent => {
+      const recs = villagers();
+      return living().find(
+        (r) => r.spouse !== null && !recs[r.spouse]!.dead && r.children.some((c) => !recs[c]!.dead),
+      );
+    };
+    for (let t = 0; t < MAX_TICKS && !parent; t += 1440) {
+      for (let i = 0; i < 1440; i++) tick();
+      parent = find();
+    }
+  }, 300_000);
+
+  it('a married villager with a child has spouse and child bonds and remembers the wedding and the birth', () => {
+    expect(parent, 'no couple had a living child within 24 months').toBeDefined();
+    const recs = villagers();
+    const spouse = recs[parent!.spouse!]!;
+    const child = recs[parent!.children.find((c) => !recs[c]!.dead)!]!;
+    const a = villagerAgent(parent!.id)!;
+
+    expect(a.relationships.length).toBeGreaterThanOrEqual(2);
+    const bond = (kind: string, id: number): (typeof a.relationships)[number] | undefined =>
+      a.relationships.find((r) => r.kind === kind && r.id === id);
+    expect(bond('spouse', spouse.id)?.name).toBe(spouse.name);
+    expect(bond('child', child.id)?.name).toBe(child.name);
+    for (const r of a.relationships) expect(r.affinity).toBeGreaterThan(-1.0001);
+    expect(bond('spouse', spouse.id)!.affinity).toBeGreaterThan(0);
+
+    // And from the child's side the same family, the other way round.
+    const c = villagerAgent(child.id)!;
+    expect(c.relationships.find((r) => r.kind === 'parent' && r.id === parent!.id)).toBeDefined();
+
+    expect(a.memories.length).toBeGreaterThanOrEqual(2);
+    const birth = a.memories.find((m) => m.text.includes(child.name));
+    expect(birth, JSON.stringify(a.memories)).toBeDefined();
+    expect(birth!.tick).toBe(child.bornTick);
+    expect(a.memories.find((m) => m.text.includes(spouse.name))).toBeDefined();
+    // Newest first.
+    for (let i = 1; i < a.memories.length; i++) expect(a.memories[i - 1].tick).toBeGreaterThanOrEqual(a.memories[i].tick);
+
+    const ui = new ObserverUI(bindings());
+    ui.selectVillager(parent!.id);
+    const html = ui.inspectorHtml();
+    const section = (title: string): string => html.split(`${title}</`)[1]?.split('</p>')[0] ?? '';
+    expect(section('Relationships')).toContain(`${spouse.name} (spouse`);
+    expect(section('Relationships')).toContain(`${child.name} (child`);
+    expect(section('Memories')).toContain(child.name);
+    expect(section('Memories')).not.toContain('—');
+  });
+
+  it('villagers who work side by side become friends, and the town remembers its storms and its houses', () => {
+    const all = villagers().filter((r) => !r.dead).map((r) => villagerAgent(r.id)!);
+    expect(all.some((a) => a.relationships.some((r) => r.kind === 'friend'))).toBe(true);
+    const memories = all.flatMap((a) => a.memories.map((m) => m.text));
+    expect(memories.some((t) => /^Helped finish the /.test(t)), memories.slice(0, 20).join('; ')).toBe(true);
+
+    // A storm now is the newest memory of everyone alive to see it.
+    const storm = triggerDisaster('storm');
+    for (const r of villagers().filter((x) => !x.dead)) {
+      expect(villagerAgent(r.id)!.memories[0]).toEqual({ tick: storm.tick, text: 'Weathered the storm' });
+    }
   });
 });
