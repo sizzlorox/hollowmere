@@ -10,6 +10,7 @@ import {
   smokeSprites,
   FIRE_ART,
   SMOKE_ART,
+  carriedGoods,
 } from '../../src/renderer/systems/effects.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -298,5 +299,61 @@ describe('effect sprites: fire and smoke drawn from the manifest art', () => {
     expect(lifeOf(puffs[youngest])).toBeLessThan(lifeOf(puffs[oldest]));
     expect(sprites[youngest].frame.x).toBeLessThan(sprites[oldest].frame.x);
     expect(sprites[youngest].frame.x).toBe(0);
+  });
+});
+
+describe('carried goods: a hauler shows its load on its back', () => {
+  function villager(id: number, x: number, y: number, carry?: string): SimRenderState['villagers'][number] {
+    return {
+      id, name: `v${id}`, sex: 'male', ageYears: 30, dead: false, x, y, prevX: x, prevY: y,
+      action: carry ? 'work at job' : 'idle', carrying: carry !== undefined, carry, direction: 0,
+    };
+  }
+
+  it('draws one load per visible carrying villager, above its foot, shaped by the good', () => {
+    const s = state({
+      villagers: [villager(1, 100, 100, 'log'), villager(2, 101, 100), villager(3, 100, 101, 'game'), villager(4, 99, 100, 'stone')],
+    });
+    const commands = commandsFor(s);
+    const loads = carriedGoods(s, commands, ZOOM);
+    expect(loads.map((l) => l.villager).sort()).toEqual([1, 3, 4]);
+    const byId = new Map(loads.map((l) => [l.villager, l]));
+    expect(byId.get(1)!.shape).toBe('logs');
+    expect(byId.get(3)!.shape).toBe('sack');
+    expect(byId.get(4)!.shape).toBe('rock');
+    // Above (screen y less than) the villager's foot, horizontally on it.
+    for (const l of loads) {
+      const cmd = commands.find((c) => c.entityKind === 'villager' && c.id === l.villager)!;
+      expect(l.y).toBeLessThan(cmd.y);
+      expect(Math.abs(l.x - cmd.x)).toBeLessThanOrEqual(6 * ZOOM);
+    }
+  });
+
+  it('sorts each load just in front of its carrier: a building in front still hides both', () => {
+    // A house whose front corner is a row in front of the carrier.
+    const s = state({ villagers: [villager(1, 100, 100, 'log')], buildings: [house(9, 100, 100, false)] });
+    const commands = commandsFor(s);
+    const [load] = carriedGoods(s, commands, ZOOM);
+    const carrier = commands.find((c) => c.entityKind === 'villager' && c.id === 1)!;
+    const housed = commands.find((c) => c.entityKind === 'building')!;
+    expect(housed.zIndex).toBeGreaterThan(carrier.zIndex);
+    expect(load.zIndex).toBeGreaterThan(carrier.zIndex);
+    expect(load.zIndex).toBeLessThan(housed.zIndex);
+  });
+
+  it('follows the carrier to where its sprite is placed this frame (its glide)', () => {
+    const s = state({ villagers: [villager(1, 100, 100, 'log')] });
+    const commands = commandsFor(s);
+    const [still] = carriedGoods(s, commands, ZOOM);
+    const [moved] = carriedGoods(s, commands, ZOOM, (cmd) => ({ ...cmd, x: cmd.x + 10, y: cmd.y + 4 }));
+    expect(moved.x - still.x).toBe(10);
+    expect(moved.y - still.y).toBe(4);
+  });
+
+  it('draws nothing for a carrier off screen or nobody carrying', () => {
+    const offScreen = state({ villagers: [villager(1, 10, 10, 'log')] });
+    expect(carriedGoods(offScreen, commandsFor(offScreen), ZOOM)).toEqual([]);
+    const idle = state({ villagers: [villager(1, 100, 100)] });
+    expect(carriedGoods(idle, commandsFor(idle), ZOOM)).toEqual([]);
   });
 });

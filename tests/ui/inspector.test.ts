@@ -161,3 +161,24 @@ describe('inspector: other kinds', () => {
     expect(d.stageName).toBe(treeAt(found!.x, found!.y)!.stageName);
   });
 });
+
+// Last: it ticks the shared world on until someone hauls.
+describe('inspector: a hauler shows what it carries', () => {
+  it('the Carrying row names the good and how much, and says where it is going', () => {
+    const s = ww.settlement!;
+    let carrier: ReturnType<typeof s.getVillagers>[number] | undefined;
+    for (let t = 0; t < 1440 && !carrier; t++) {
+      tick();
+      carrier = s.getVillagers().find((v) => v.carryingItem !== null);
+    }
+    expect(carrier, 'nobody carried a load within a game day').toBeDefined();
+    const id = s.agentView().genealogyOf(carrier!.entity)!;
+    const ui = new ObserverUI(bindings());
+    ui.selectVillager(id);
+    const carried = (ui.inspector().detail as VillagerDetail).agent!.inventory;
+    const load = carried.find((i) => i.type === carrier!.carryingItem)!;
+    expect(load.quantity).toBeGreaterThan(0);
+    const html = ui.inspectorHtml();
+    expect(html).toContain(`${load.quantity} ${load.type} → stockpile`);
+  });
+});

@@ -21,7 +21,9 @@
  * advanced and at least one villager changed tile between first and last.
  * It also samples villager positions each second over the first 10 s: when
  * that spans a game day or more, a quarter of the villagers must have walked
- * 3+ tiles between places (walkProblems).
+ * 3+ tiles between places (walkProblems). Frames spanning a game day must
+ * also show work: the stockpile's goods or a building's stage change between
+ * two frames (progressProblems).
  *
  * The capture prints window.Hollowmere.placeholderCount: how many entities the
  * frame drew as placeholders because their art is missing, and
@@ -186,6 +188,33 @@ export function walkProblems(samples, ticksPerDay) {
   return [
     `only ${walked}/${ids.length} villagers walked ${WALK_TILES}+ tiles in ${samples.length} samples over ` +
       `ticks ${first.tickCount} -> ${last.tickCount} (+${ticks}, a game day or more); need ${need}`,
+  ];
+}
+
+/**
+ * Problems with work progress over a watch's frames (in tick order): once the
+ * frames span a game day, work must show, so between some two consecutive
+ * frames the town stockpile's goods changed (a load hauled in, or the town
+ * using its stock) or a building changed stage (or a site appeared). A
+ * shorter window (night, a slow clock) or an empty town asks nothing.
+ * @param {{ tickCount: number, villagers: unknown[], progress: { stockpileGoods: number, stages: Record<string, string> } }[]} frames
+ * @param {number} ticksPerDay
+ * @returns {string[]}
+ */
+export function progressProblems(frames, ticksPerDay) {
+  if (frames.length < 2) return [];
+  const first = frames[0];
+  const last = frames[frames.length - 1];
+  if (last.tickCount - first.tickCount < ticksPerDay || last.villagers.length === 0) return [];
+  const stagesKey = (p) => JSON.stringify(Object.entries(p.stages).sort(([a], [b]) => Number(a) - Number(b)));
+  for (let i = 1; i < frames.length; i++) {
+    const a = frames[i - 1].progress;
+    const b = frames[i].progress;
+    if (a.stockpileGoods !== b.stockpileGoods || stagesKey(a) !== stagesKey(b)) return [];
+  }
+  return [
+    `no work progress over ticks ${first.tickCount} -> ${last.tickCount} (a game day or more): the stockpile stock ` +
+      `stayed ${first.progress.stockpileGoods} and no building changed stage in ${frames.length} frames`,
   ];
 }
 
@@ -410,7 +439,14 @@ function snapshot(page) {
   return page.evaluate(() => ({
     tickCount: window.Hollowmere.status().tickCount,
     villagers: window.Hollowmere.villagers?.() ?? [],
+    progress: window.Hollowmere.progress?.() ?? { stockpileGoods: 0, stages: {} },
   }));
+}
+
+/** "stockpile 42 goods, 3/5 buildings active" for one frame. */
+function progressSummary(progress) {
+  const stages = Object.values(progress.stages);
+  return `stockpile ${progress.stockpileGoods} goods, ${stages.filter((s) => s === 'active').length}/${stages.length} buildings active`;
 }
 
 /** "walk to 3, work at job 2 (bake 1, chop 1), carrying 1" for one frame. */
@@ -438,7 +474,8 @@ async function watchSequence(page, args, out, remaining) {
   if (seconds * 1000 > remaining()) throw new Error(`--watch ${seconds} does not fit in the --timeout budget`);
   const first = await snapshot(page);
   const start = Date.now();
-  console.log(`screenshot: watch t0s tick ${first.tickCount}: ${activitySummary(first.villagers)}`);
+  console.log(`screenshot: watch t0s tick ${first.tickCount}: ${activitySummary(first.villagers)}; ${progressSummary(first.progress)}`);
+  const frameSnapshots = [first];
   // Villager positions once a second over the first WALK_WINDOW_SECONDS
   // (the page refreshes its villager list each second), for walkProblems.
   const walkSamples = [first];
@@ -459,10 +496,15 @@ async function watchSequence(page, args, out, remaining) {
     const file = watchFramePath(out, at);
     writeFileSync(file, await page.screenshot());
     last = await snapshot(page);
-    console.log(`screenshot: watch t${at}s tick ${last.tickCount} saved ${file}: ${activitySummary(last.villagers)}`);
+    frameSnapshots.push(last);
+    console.log(`screenshot: watch t${at}s tick ${last.tickCount} saved ${file}: ${activitySummary(last.villagers)}; ${progressSummary(last.progress)}`);
   }
   if (Date.now() <= walkEnd) walkSamples.push(last);
-  const problems = [...watchProblems(first, last), ...walkProblems(walkSamples, TICKS_PER_DAY)];
+  const problems = [
+    ...watchProblems(first, last),
+    ...walkProblems(walkSamples, TICKS_PER_DAY),
+    ...progressProblems(frameSnapshots, TICKS_PER_DAY),
+  ];
   if (problems.length > 0) throw new Error(`watched sequence is not live:\n  ${problems.join('\n  ')}`);
   const walkTicks = walkSamples[walkSamples.length - 1].tickCount - first.tickCount;
   console.log(

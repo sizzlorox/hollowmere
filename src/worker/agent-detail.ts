@@ -12,7 +12,7 @@ import { GriefMemoryComponent } from '../sim/lifecycle.js';
 import { KnowledgeComponent } from '../sim/knowledge.js';
 import { Position } from '../sim/position.js';
 import { Building, buildingType } from '../sim/building.js';
-import { ItemPile } from '../sim/haul.js';
+import { ItemPile, haulDestination } from '../sim/haul.js';
 import { Stockpile } from '../sim/storage.js';
 import { ITEM_TYPES } from '../sim/items.js';
 import simData from '../../data/sim.json';
@@ -55,6 +55,9 @@ export interface VillagerAgentDetail {
   readonly skills: Readonly<Record<string, number>>;
   readonly traits: Readonly<Record<string, number>>;
   readonly inventory: ReadonlyArray<{ readonly type: string; readonly quantity: number }>;
+  /** Where it carries its load ('stockpile' or a site's building type), null
+   *  while it carries nothing. Optional: test fakes predate it. */
+  readonly haulingTo?: string | null;
   readonly home: string | null;
   readonly workplace: string | null;
   readonly educated: boolean;
@@ -182,6 +185,7 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
     skills: { ...v.skills },
     traits: { ...v.traits },
     inventory: v.inventory.map((i) => ({ type: i.type, quantity: i.quantity })),
+    haulingTo: haulDestination(world, entity),
     home: homeLabel(v.home),
     workplace: v.workplace === null ? null : (world.getComponent(v.workplace, Building)?.typeId ?? `#${v.workplace}`),
     educated: world.getComponent(entity, EducationComponent)?.educated ?? false,

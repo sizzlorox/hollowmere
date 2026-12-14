@@ -197,6 +197,12 @@ function bar(label: string, value: number, note = ''): string {
   ].join('');
 }
 
+/** A stock quantity as a person reads it: whole units, one decimal below 10
+ *  (stored food spoils in fractions). */
+function quantity(q: number): string {
+  return Number.isInteger(q) ? String(q) : q >= 10 ? String(Math.round(q)) : q.toFixed(1);
+}
+
 function renderVillager(v: VillagerDetail): string {
   const a = v.agent;
   const parts = [
@@ -231,7 +237,8 @@ function renderVillager(v: VillagerDetail): string {
     parts.push(row('Home', escapeHtml(a.home ?? 'homeless')) + row('Work', escapeHtml(a.workplace ?? 'none')));
     parts.push(row('Skills', Object.entries(a.skills).map(([k, s]) => `${k} ${s.toFixed(2)}`).join(', ')));
     parts.push(row('Traits', Object.entries(a.traits).map(([k, s]) => `${k} ${s.toFixed(2)}`).join(', ')));
-    parts.push(row('Carrying', a.inventory.map((i) => `${i.quantity} ${escapeHtml(i.type)}`).join(', ')));
+    const to = a.haulingTo ? ` → ${escapeHtml(a.haulingTo)}` : '';
+    parts.push(row('Carrying', a.inventory.map((i) => `${quantity(i.quantity)} ${escapeHtml(i.type)}`).join(', ') + (a.inventory.length > 0 ? to : '')));
     parts.push(
       section(
         'Relationships',
@@ -252,7 +259,7 @@ function renderBuilding(b: BuildingDetail): string {
       row('State', escapeHtml(l.state)),
       bar('condition', l.condition),
       l.state === 'under construction' ? bar('progress', l.progress) : '',
-      row('Stock', l.stock.map((s) => `${s.quantity} ${escapeHtml(s.type)}`).join(', ')),
+      row('Stock', l.stock.map((s) => `${quantity(s.quantity)} ${escapeHtml(s.type)}`).join(', ')),
       row('Workers', list(l.workers.map((w) => w.name))),
       row('Residents', list(l.residents.map((r) => r.name))),
     );
