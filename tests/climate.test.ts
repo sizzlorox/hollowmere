@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { ClimateSnapshot } from '../src/sim/climate.js';
 import { Climate } from '../src/sim/climate.js';
-import type { Tile, World } from '../src/sim/worldgen.js';
+import { generateWorld, type Tile, type World } from '../src/sim/worldgen.js';
+import { campOrigin } from '../src/sim/camp.js';
 import { renderClimate } from '../src/worker/render-state.js';
 import { groundSnowCover, weatherKind } from '../src/renderer/systems/weather.js';
 import { worldGroundGrid } from '../src/renderer/terrain-tiles.js';
@@ -194,18 +195,75 @@ function snowTiles(d: ClimateSnapshot): number {
   return n;
 }
 
+/** Share of the seed's real map (land tiles) the autotiler draws as snow;
+ *  with `near`, only tiles within that many tiles of the camp (the view the
+ *  game opens on). */
+function landSnowShare(seed: number, d: ClimateSnapshot, near?: number): number {
+  const world = generateWorld(seed);
+  const camp = campOrigin(world);
+  const snowCover = groundSnowCover(renderClimate(d));
+  const grid = worldGroundGrid(world, { season: SEASONS[d.season], snowCover, entities: [], roads: new Set() });
+  let land = 0;
+  let snow = 0;
+  for (const t of world.tiles) {
+    if (t.lake || t.river) continue;
+    if (near !== undefined && (Math.abs(t.x - camp.x) > near || Math.abs(t.y - camp.y) > near)) continue;
+    land += 1;
+    if (grid.ground(t.x, t.y) === 'snow') snow += 1;
+  }
+  return snow / land;
+}
+
 describe('temperature to weather and ground art: what falls lands on matching ground', () => {
   const SEEDS = [1, 3, 7, 42, 99];
 
-  it('the first day (Y1 M1, Spring) opens under the winter snowpack: all ground is snow', () => {
-    // Northern frontier: March 1 averages below freezing, and every later
-    // March 1 of the same climate lies under deep snow. The first must too.
-    for (const seed of SEEDS) {
+  it('Y1 M1 day 2 (Spring) is a thaw: mostly grass with snow patches on the hills, above freezing', () => {
+    // The app-t30s complaint: HUD "Spring" over an all-white map at 0 C.
+    // Judged on real maps with the renderer's own autotiler, not the slope.
+    for (const seed of [1, 18, 42, 99]) {
       const c = new Climate(seed);
       c.advanceDay();
+      const first = c.snapshot();
+      expect(landSnowShare(seed, first), `seed ${seed}: day 1 mostly grass`).toBeLessThan(0.5);
+      c.advanceDay();
       const d = c.snapshot();
-      expect([d.year, d.month, d.dayOfMonth, d.season]).toEqual([0, 0, 0, 0]);
-      expect(snowTiles(d), `seed ${seed}`).toBe(10);
+      expect([d.year, d.month, d.dayOfMonth, d.season]).toEqual([0, 0, 1, 0]);
+      expect(d.temperature, `seed ${seed}`).toBeGreaterThan(0);
+      const share = landSnowShare(seed, d);
+      expect(share, `seed ${seed}: mostly grass`).toBeLessThan(0.3);
+      expect(share, `seed ${seed}: snow patches left`).toBeGreaterThan(0.02);
+      // Around the camp too, whether it sits in a valley or on a rise.
+      const camp = landSnowShare(seed, d, 20);
+      expect(camp, `seed ${seed}: mostly grass at the camp`).toBeLessThan(0.3);
+      expect(camp, `seed ${seed}: snow patches at the camp`).toBeGreaterThan(0.02);
+    }
+  });
+
+  it('the opening drifts shrink day by day and are gone within the first week', () => {
+    for (const seed of SEEDS) {
+      const week = runYears(seed, 1).slice(0, 8).map((d) => d.snowCover);
+      for (let i = 1; i < week.length; i++) {
+        if (week[i - 1] > 0) expect(week[i], `seed ${seed} d${i}`).toBeLessThan(week[i - 1]);
+      }
+      expect(week[7], `seed ${seed}`).toBe(0);
+    }
+  });
+
+  it('the Y1 thaw holds through Spring M1-M2: 5-10 C on average, no frost, no new snow', () => {
+    for (const seed of SEEDS) {
+      const m12 = runYears(seed, 1).filter((d) => d.month < 2);
+      const mean = m12.reduce((a, d) => a + d.temperature, 0) / m12.length;
+      expect(mean, `seed ${seed}`).toBeGreaterThanOrEqual(5);
+      expect(mean, `seed ${seed}`).toBeLessThanOrEqual(10);
+      expect(m12.every((d) => d.temperature > 0), `seed ${seed}`).toBe(true);
+      expect(m12.filter((d) => d.dayOfYear >= 7).every((d) => d.snowCover === 0), `seed ${seed}`).toBe(true);
+    }
+  });
+
+  it('only Year 1 opens in the thaw: a later March 1 is still a frontier spring under snow', () => {
+    for (const seed of SEEDS) {
+      const y2 = runYears(seed, 2).find((d) => d.year === 1 && d.dayOfYear === 0)!;
+      expect(y2.snowCover, `seed ${seed}`).toBeGreaterThan(2);
     }
   });
 

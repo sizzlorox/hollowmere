@@ -98,6 +98,63 @@ export function snowLine(snowCover: number): number {
   return snowCover <= 0 ? Infinity : 1 - snowCover / SNOW_FULL;
 }
 
+/** Share of the ground below the snow line still under drifts at full cover. */
+const DRIFT_SHARE_MAX = 0.3;
+
+/** Share of the ground below the snow line that holds a drift: thin cover is
+ *  not only a white hilltop but patches left in hollows and shade everywhere,
+ *  so a thaw shows snow wherever the camera is, whatever the camp's height. */
+export function driftShare(snowCover: number): number {
+  if (!(snowCover > 0)) return 0;
+  return DRIFT_SHARE_MAX * Math.min(1, snowCover / SNOW_FULL);
+}
+
+/** Drift blobs are DRIFT_CELL tiles across (value noise lattice). */
+const DRIFT_CELL = 4;
+/** Measured quantiles of driftNoise on a 256x256 map: [share above, value]. */
+const DRIFT_QUANTILES: ReadonlyArray<readonly [number, number]> = [
+  [0, 1],
+  [0.02, 0.909],
+  [0.05, 0.85],
+  [0.1, 0.785],
+  [0.15, 0.735],
+  [0.2, 0.695],
+  [0.3, 0.628],
+];
+
+function hash01(x: number, y: number): number {
+  let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** Smooth value noise in 0..1: clumps of DRIFT_CELL tiles, fixed per tile. */
+export function driftNoise(tx: number, ty: number): number {
+  const gx = Math.floor(tx / DRIFT_CELL);
+  const gy = Math.floor(ty / DRIFT_CELL);
+  const fx = (tx - gx * DRIFT_CELL + 0.5) / DRIFT_CELL;
+  const fy = (ty - gy * DRIFT_CELL + 0.5) / DRIFT_CELL;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const a = hash01(gx, gy) + (hash01(gx + 1, gy) - hash01(gx, gy)) * sx;
+  const b = hash01(gx, gy + 1) + (hash01(gx + 1, gy + 1) - hash01(gx, gy + 1)) * sx;
+  return a + (b - a) * sy;
+}
+
+/** driftNoise value above which `share` of the tiles lie. */
+function driftThreshold(share: number): number {
+  if (share <= 0) return Infinity;
+  for (let i = 1; i < DRIFT_QUANTILES.length; i++) {
+    const [s1, v1] = DRIFT_QUANTILES[i];
+    if (share <= s1) {
+      const [s0, v0] = DRIFT_QUANTILES[i - 1];
+      return v0 + ((v1 - v0) * (share - s0)) / (s1 - s0);
+    }
+  }
+  return DRIFT_QUANTILES[DRIFT_QUANTILES.length - 1][1];
+}
+
 /** Terrace level per tile: elevation / LEVEL_STEP, then cut down so no two
  *  neighbours (diagonals included) differ by more than one level. */
 export function terrainLevels(elevation: ArrayLike<number>, width: number, height: number): Int8Array {
@@ -256,7 +313,8 @@ function worldLevels(world: World): Int8Array {
 
 export interface WorldGroundOptions {
   season: string;
-  /** Climate snow cover (render state); snow lies above snowLine(snowCover). */
+  /** Climate snow cover (render state); snow lies above snowLine(snowCover)
+   *  and in drift patches (driftShare) below it. */
   snowCover: number;
   /** Field tiles: fallow fields are tilled soil, sown ones planted. */
   entities: ReadonlyArray<PlaceEntity>;
@@ -271,7 +329,9 @@ export function worldGroundGrid(world: World, opts: WorldGroundOptions): GroundG
   for (const e of opts.entities) {
     if (e.kind === 'field') fields.set(`${e.tx},${e.ty}`, !e.crop || e.stage === 'fallow' ? 'tilled' : 'planted');
   }
-  const line = opts.season === 'Summer' ? Infinity : snowLine(opts.snowCover);
+  const summer = opts.season === 'Summer';
+  const line = summer ? Infinity : snowLine(opts.snowCover);
+  const drift = summer ? Infinity : driftThreshold(driftShare(opts.snowCover));
   return {
     width: world.width,
     height: world.height,
@@ -279,7 +339,7 @@ export function worldGroundGrid(world: World, opts: WorldGroundOptions): GroundG
       const tile = world.getTile(tx, ty);
       if (!tile) return null;
       if (tile.terrain === 'water') return 'water';
-      if (tile.elevation >= line) return 'snow';
+      if (tile.elevation >= line || driftNoise(tx, ty) >= drift) return 'snow';
       return fields.get(`${tx},${ty}`) ?? tile.terrain;
     },
     level: (tx, ty) => (tx < 0 || ty < 0 || tx >= world.width || ty >= world.height ? 0 : lv[ty * world.width + tx]),
