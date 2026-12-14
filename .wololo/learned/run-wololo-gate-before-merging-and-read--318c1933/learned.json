@@ -1,0 +1,33 @@
+{
+  "id": "run-wololo-gate-before-merging-and-read--318c1933",
+  "title": "Run wololo gate before merging and read its failures",
+  "kind": "skill",
+  "body": "Before any merge, run the gate: call mcp__wololo__wololo_gate with {} (or run `wololo gate` in the shell). Merge only when it exits 0. If it fails, read the failing step in the output and fix the code. Never weaken a test, rule or rubric to get green. Before the gate or a stop, check for stray node.exe processes with: powershell -NoProfile -Command \"Get-CimInstance Win32_Process -Filter 'Name=''node.exe''' | Select-Object ProcessId, CommandLine\". Inspect the command lines first. Do not stop processes you did not start; if one looks like it belongs to another agent or worktree, report it to the human. Record progress with task note and task done only after the gate is green.",
+  "trigger": {
+    "roles": [
+      "merger",
+      "fixer"
+    ],
+    "files": []
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "mcp__wololo__wololo_gate: {}",
+      "bash: powershell -NoProfile -Command \"Get-CimInstance WinN_Process -Filter /\"Name='node.exe'/\" | Where-Object { /$_.CommandLin"
+    ],
+    "runs": [
+      "2026-12-14T00-22-43-364Z-54464-merger-unfreeze-the-stuck-follow-inspect-selection-and-show-it-in-frames",
+      "2026-12-14T00-15-35-497Z-47400-fixer-reconcile-the-entity-foot-anchor-in-frame-ts-with-manifest-foot-pivots",
+      "2026-12-13T23-37-03-386Z-47400-fixer-reconcile-the-entity-foot-anchor-in-frame-ts-with-manifest-foot-pivots",
+      "2026-12-13T21-32-56-541Z-52028-fixer-frame-the-town-fit-camera-and-stop-panels-hiding-the-world"
+    ],
+    "tasks": [
+      "2026-12-14T00-22-43-364Z-54464-merger-unfreeze-the-stuck-follow-inspect-selection-and-show-it-in-frames",
+      "plan-finish-hollowmere-close--eca58397-73",
+      "plan-finish-hollowmere-close--eca58397-69"
+    ],
+    "baselineTurns": 14
+  },
+  "created": "2026-12-14T01:32:34.555Z"
+}
