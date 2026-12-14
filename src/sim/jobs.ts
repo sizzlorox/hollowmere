@@ -149,6 +149,61 @@ function workTiles(origin: Pt, footprint: readonly { dx: number; dy: number }[],
   return ring.filter(([x, y]) => !blocked.has(`${x},${y}`) && walkable(x, y));
 }
 
+/** States a house is lived in (a damaged house still shelters until ruined). */
+const LIVED_IN: ReadonlySet<BuildingState> = WORKING;
+
+/** Where homes are: the camp's tents and spots (src/sim/camp.ts). */
+export interface HomeCamp {
+  /** Home indices below this are the founders' tents (data/sim.json
+   *  settlement.startingHouses); index `tents + k` is the k-th house. */
+  readonly tents: number;
+  /** Camp spots by the fire, where tent dwellers sleep and idle. */
+  readonly spots: readonly Pt[];
+}
+
+/**
+ * Give every living villager the tile of the home it has (`homeTile`: where
+ * it sleeps, idles and is 'at home'). `Villager.home` indexes the town's
+ * homes: the tents first, then housing buildings in entity order (the order
+ * the council ordered them). A villager in a standing house sleeps on a tile
+ * round it, housemates spread over the ring; one in a tent, with no home, or
+ * given a house still being built, takes the next camp spot (entity order).
+ * Pure in the world, so a loaded town assigns exactly as a continuous run.
+ */
+export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: number, y: number) => boolean): void {
+  const blocked = new Set<string>();
+  const houses: { building: Building; origin: Pt }[] = [];
+  for (const [, b, pos] of world.query(Building, Position)) {
+    for (const f of b.footprint) blocked.add(`${pos.x + f.dx},${pos.y + f.dy}`);
+    if (buildingType(b.typeId).category === 'housing') houses.push({ building: b, origin: [pos.x, pos.y] });
+  }
+  const rings = new Map<number, Pt[]>();
+  const residents = new Map<number, number>();
+  let campers = 0;
+  for (const [, v] of world.query(Villager)) {
+    if (v.dead) continue;
+    const k = v.home === null ? -1 : v.home - camp.tents;
+    const house = k >= 0 ? houses[k] : undefined;
+    let ring: Pt[] | undefined;
+    if (house !== undefined && LIVED_IN.has(house.building.state)) {
+      ring = rings.get(k);
+      if (ring === undefined) {
+        ring = workTiles(house.origin, house.building.footprint, blocked, walkable);
+        rings.set(k, ring);
+      }
+    }
+    if (ring !== undefined && ring.length > 0) {
+      const n = residents.get(k) ?? 0;
+      residents.set(k, n + 1);
+      const tile = ring[n % ring.length];
+      v.homeTile = [tile[0], tile[1]];
+    } else if (camp.spots.length > 0) {
+      const spot = camp.spots[campers++ % camp.spots.length];
+      v.homeTile = [spot[0], spot[1]];
+    }
+  }
+}
+
 /**
  * Assign every working-age villager a job. Unfinished sites are filled first,
  * each by the best builder (building skill, then nearest home, then lowest
