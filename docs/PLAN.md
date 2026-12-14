@@ -18,6 +18,10 @@ emerge from simple rules, never be scripted.
 game; money/currency inside the town; god powers in normal mode; multiplayer; real-time
 networked play.
 
+**Genre research:** [docs/notes/banished.md](notes/banished.md) lists the Banished-style
+conventions we keep and how we diverge from them. It also covers what the four core loops
+(food, winter, population, job assignment) teach, and where each one lives in the sim.
+
 ## 1. Architecture
 
 The simulation is pure TypeScript with no DOM, so the same code runs in a Web Worker
