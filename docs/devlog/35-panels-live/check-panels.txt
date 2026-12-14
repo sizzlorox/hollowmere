@@ -1,0 +1,47 @@
+check-panels: spring (day 405) live
+check-panels: spring (day 405) overlay fertility: 441 tiles
+check-panels: spring (day 405) overlay forestAge: 86 tiles
+check-panels: spring (day 405) overlay temperature: 441 tiles
+check-panels: spring (day 405) overlay disease: 146 tiles
+check-panels: spring (day 405) overlay pathHeatmap: 102 tiles
+check-panels: spring (day 405) overlay jobDemand: 196 tiles
+check-panels: spring (day 405) overlay buildingCondition: 37 tiles
+check-panels: spring (day 405) overlay councilSiteScoring: 379 tiles
+check-panels: spring (day 405) chronicle click "Council orders tanner: hide forecast shortfall — 0 kg stock vs 0 kg/month consumption at 125,121" -> marker building:15 (want building:15)
+check-panels: spring (day 405) 41 chronicle rows; charts population:2 age-pyramid:16 food-by-type:16 stock-forecast:24 health:2 mood:2 temperature:2 deaths-by-cause:0 ecology:4; 0 problem(s)
+check-panels: summer (day 495) live
+check-panels: summer (day 495) overlay fertility: 441 tiles
+check-panels: summer (day 495) overlay forestAge: 90 tiles
+check-panels: summer (day 495) overlay temperature: 441 tiles
+check-panels: summer (day 495) overlay disease: 145 tiles
+check-panels: summer (day 495) overlay pathHeatmap: 109 tiles
+check-panels: summer (day 495) overlay jobDemand: 196 tiles
+check-panels: summer (day 495) overlay buildingCondition: 37 tiles
+check-panels: summer (day 495) overlay councilSiteScoring: 379 tiles
+check-panels: summer (day 495) chronicle click "Council orders bridge: the river at 119,111 cuts the land; 17 people need a crossing (from 15) at 119,111" -> marker building:18 (want building:18)
+check-panels: summer (day 495) 48 chronicle rows; charts population:2 age-pyramid:16 food-by-type:16 stock-forecast:24 health:2 mood:2 temperature:2 deaths-by-cause:0 ecology:4; 0 problem(s)
+check-panels: autumn (day 585) live
+check-panels: autumn (day 585) overlay fertility: 441 tiles
+check-panels: autumn (day 585) overlay forestAge: 93 tiles
+check-panels: autumn (day 585) overlay temperature: 441 tiles
+check-panels: autumn (day 585) overlay disease: 145 tiles
+check-panels: autumn (day 585) overlay pathHeatmap: 109 tiles
+check-panels: autumn (day 585) overlay jobDemand: 196 tiles
+check-panels: autumn (day 585) overlay buildingCondition: 37 tiles
+check-panels: autumn (day 585) overlay councilSiteScoring: 379 tiles
+check-panels: autumn (day 585) chronicle click "Council orders bridge: the river at 119,111 cuts the land; 17 people need a crossing (from 15) at 119,111" -> marker building:18 (want building:18)
+check-panels: autumn (day 585) 51 chronicle rows; charts population:2 age-pyramid:16 food-by-type:16 stock-forecast:24 health:2 mood:2 temperature:2 deaths-by-cause:0 ecology:4; 0 problem(s)
+check-panels: winter (day 675) live
+check-panels: winter (day 675) overlay fertility: 441 tiles
+check-panels: winter (day 675) overlay forestAge: 92 tiles
+check-panels: winter (day 675) overlay temperature: 441 tiles
+check-panels: winter (day 675) overlay disease: 149 tiles
+check-panels: winter (day 675) overlay pathHeatmap: 133 tiles
+check-panels: winter (day 675) overlay jobDemand: 179 tiles
+check-panels: winter (day 675) overlay buildingCondition: 38 tiles
+check-panels: winter (day 675) overlay councilSiteScoring: 376 tiles
+check-panels: winter (day 675) chronicle click "Council orders bridge: the river at 119,111 cuts the land; 17 people need a crossing (from 15) at 119,111" -> marker building:18 (want building:18)
+check-panels: winter (day 675) 65 chronicle rows; charts population:2 age-pyramid:16 food-by-type:16 stock-forecast:24 health:2 mood:2 temperature:2 deaths-by-cause:0 ecology:4; 0 problem(s)
+check-panels: saved 16 frames in docs/devlog/35-panels-live
+check-panels: every panel opened with content, console clean
+exit 0
