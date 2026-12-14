@@ -299,21 +299,32 @@ export function liveHerd(pastures: ReadonlyArray<{ animals: ReadonlyMap<string, 
   return pen ? herdAnimals(herd, pen, tick) : [];
 }
 
+/** Villager entity -> the id the renderer and the Observer UI share: the
+ *  genealogy record id (inspector, entity picker, ?select=villager:N,
+ *  chronicle). A villager without a record (none in practice) gets a negative
+ *  id that cannot collide with one. */
+function villagerIdOf(settlement: NonNullable<typeof ww.settlement>): (entity: number) => number {
+  const view = settlement.agentView();
+  return (entity) => view.genealogyOf(entity) ?? -1 - entity;
+}
+
 /** Build the snapshot. `trees` is decided by the caller (full list or diff). */
 function build(trees: RenderTrees): SimRenderState {
   const settlement = ww.settlement;
   if (!settlement) return emptyState();
   const state = settlement.getState();
   const positions = new Map(settlement.getVillagerPositions().map((p) => [p.entity, p] as const));
+  const genealogyId = villagerIdOf(settlement);
   const villagers = settlement.getVillagers().map((v): RenderVillager => {
+    const id = genealogyId(v.entity);
     const pos = positions.get(v.entity);
     const x = pos?.x ?? 0;
     const y = pos?.y ?? 0;
-    const last = sent.villagers.get(v.entity);
+    const last = sent.villagers.get(id);
     const prevX = last?.x ?? x;
     const prevY = last?.y ?? y;
     return {
-      id: v.entity,
+      id,
       name: v.name,
       sex: v.sex,
       ageYears: v.ageYears,
@@ -560,7 +571,10 @@ export function streamPacket(full: boolean): StreamPacket {
  *  known position (not yet initialised, dead, or off-map). Used by the
  *  Observer UI to follow the camera on a selected villager. */
 export function villagerPosition(id: number): { x: number; y: number } | null {
-  const p = ww.settlement?.getVillagerPositions().find((v) => v.entity === id);
+  const settlement = ww.settlement;
+  if (!settlement) return null;
+  const entity = settlement.agentView().entityOf(id);
+  const p = settlement.getVillagerPositions().find((v) => v.entity === entity);
   return p ? { x: p.x, y: p.y } : null;
 }
 
@@ -568,5 +582,7 @@ export function villagerPosition(id: number): { x: number; y: number } | null {
  *  current villager positions. Used for click-to-inspect hit tests.
  */
 export function hitVillager(x: number, y: number): number | undefined {
-  return ww.settlement?.getVillagerPositions().find((v) => v.x === x && v.y === y)?.entity;
+  const settlement = ww.settlement;
+  const p = settlement?.getVillagerPositions().find((v) => v.x === x && v.y === y);
+  return p && settlement ? villagerIdOf(settlement)(p.entity) : undefined;
 }

@@ -42,13 +42,24 @@ export class FollowSystem implements RendererSystem {
   private targetKey: string | null = null;
   /** Camera pan count when follow last held the camera; null when it did not. */
   private pansSeen: number | null = null;
+  /** Tile the followed entity stood on last frame, while following. */
+  private lastTile: string | null = null;
+  private steps = 0;
+  private reported: string | null = null;
 
   constructor(selection: () => FollowSelection) {
     this.selection = selection;
   }
 
+  /** Tile steps the camera has followed the selection through since follow
+   *  last took it (a selection, or F); 0 when not following. */
+  get followedSteps(): number {
+    return this.steps;
+  }
+
   onFrame(ctx: RendererContext, _commands: DrawCommand[]): void {
     this.update(ctx, typeof performance === 'undefined' ? Date.now() : performance.now());
+    this.report(ctx);
   }
 
   /** One frame at time `now` (ms). */
@@ -58,22 +69,25 @@ export class FollowSystem implements RendererSystem {
     if (key !== this.targetKey) {
       this.targetKey = key;
       this.glide.prune(new Set());
-      this.pansSeen = null;
+      this.stopFollowing();
       if (key !== null) ctx.follow = true;
     }
     if (!ctx.follow || key === null) {
-      this.pansSeen = null;
+      this.stopFollowing();
       return;
     }
     const pans = ctx.camera.panCount;
     if (this.pansSeen !== null && pans !== this.pansSeen) {
       ctx.follow = false; // the user panned away
-      this.pansSeen = null;
+      this.stopFollowing();
       return;
     }
     this.pansSeen = pans;
     const entity = followed(ctx.entities, selection);
     if (!entity) return; // gone for now (died, culled): hold the camera
+    const tile = `${entity.tx},${entity.ty}`;
+    if (this.lastTile !== null && tile !== this.lastTile) this.steps += 1;
+    this.lastTile = tile;
     const p = this.glide.at(key, entity.tx, entity.ty, now);
     // Drawn where computeVisibleFrame puts it: at its tile's elevation on the
     // placeholder ground, unlifted on autotiled terrain art (terrain-tiles.ts).
@@ -81,5 +95,27 @@ export class FollowSystem implements RendererSystem {
     const elevation = flat ? 0 : ctx.world.getTile(entity.tx, entity.ty)?.elevation ?? 0;
     ctx.camera.centreOnTile(p.x, p.y, elevation);
     ctx.selected = { tx: entity.tx, ty: entity.ty };
+  }
+
+  private stopFollowing(): void {
+    this.pansSeen = null;
+    this.lastTile = null;
+    this.steps = 0;
+  }
+
+  /** Mirror follow onto the canvas for page checks: `data-follow` names what
+   *  the camera follows, `data-follow-moved` appears once it has followed it
+   *  through a step. */
+  private report(ctx: RendererContext): void {
+    const following = ctx.follow && this.targetKey !== null && this.pansSeen !== null;
+    const state = following ? `${this.targetKey}|${this.steps > 0}` : null;
+    if (state === this.reported) return;
+    this.reported = state;
+    const canvas = ctx.app?.canvas as HTMLCanvasElement | undefined;
+    if (!canvas?.dataset) return;
+    if (following) canvas.dataset.follow = this.targetKey!;
+    else delete canvas.dataset.follow;
+    if (following && this.steps > 0) canvas.dataset.followMoved = this.targetKey!;
+    else delete canvas.dataset.followMoved;
   }
 }

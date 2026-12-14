@@ -7,6 +7,7 @@
  *   inspector.ts  detail builders + inspector panel
  *   chronicle.ts  chronicle entries, filters, click-to-jump
  *   controls.ts   overlay toggles, speed/world controls, debug disaster menu
+ *   panels.ts     fold/unfold the side panels (title click, I/C/S/O keys)
  * Future steps register their own systems into `registry` without editing
  * this file.
  *
@@ -43,6 +44,7 @@ import {
 import { InspectorSystem, inspectorHtml } from './inspector.js';
 import { CHRONICLE_FILTERS, ChronicleSystem, buildChronicleEntries } from './chronicle.js';
 import { ControlsSystem, OverlaySystem } from './controls.js';
+import { PanelToggleSystem } from './panels.js';
 import { registry, type ObserverContext, type ObserverSystem, type RegionId } from './observer-context.js';
 
 export { registry };
@@ -53,6 +55,7 @@ registry.registerSystem(new InspectorSystem());
 registry.registerSystem(new ChronicleSystem());
 registry.registerSystem(new OverlaySystem());
 registry.registerSystem(new ControlsSystem());
+registry.registerSystem(new PanelToggleSystem());
 
 // ============================================================================
 // ObserverUI

@@ -34,6 +34,37 @@ export function findOverlaps(boxes: readonly Box[]): Overlap[] {
   return out;
 }
 
+/** The biggest rectangle of a width x height screen that no box covers (boxes
+ *  may touch its edges): the clear map the camera frames the town in. Every
+ *  maximal clear rectangle has each side on the screen edge or a box edge, so
+ *  those edges are the only candidates. Ties keep the first found. */
+export function largestClearRect(width: number, height: number, boxes: readonly Box[]): Rect {
+  const clamp = (v: number, max: number): number => Math.min(Math.max(v, 0), max);
+  const rects = boxes.map((b) => b.rect);
+  const lefts = [0, ...rects.map((r) => clamp(r.right, width))];
+  const rights = [width, ...rects.map((r) => clamp(r.left, width))];
+  const tops = [0, ...rects.map((r) => clamp(r.bottom, height))];
+  const bottoms = [height, ...rects.map((r) => clamp(r.top, height))];
+  let best: Rect = { left: 0, top: 0, right: 0, bottom: 0 };
+  let bestArea = 0;
+  for (const left of lefts) {
+    for (const right of rights) {
+      if (right <= left) continue;
+      for (const top of tops) {
+        for (const bottom of bottoms) {
+          const area = (right - left) * (bottom - top);
+          if (bottom <= top || area <= bestArea) continue;
+          const covered = rects.some((r) => r.left < right && r.right > left && r.top < bottom && r.bottom > top);
+          if (covered) continue;
+          best = { left, top, right, bottom };
+          bestArea = area;
+        }
+      }
+    }
+  }
+  return best;
+}
+
 type Measurable = {
   getBoundingClientRect(): { left: number; top: number; right: number; bottom: number; width: number; height: number };
 };

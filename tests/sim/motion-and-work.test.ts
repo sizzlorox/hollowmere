@@ -129,10 +129,12 @@ describe(`seed ${SEED}: animals and villagers move and finish work (${DAYS} game
       for (const rv of rs.villagers) {
         if (rv.dead) continue;
         const w = world();
-        const v = w.getComponent(rv.id, Villager);
-        const pos = w.getComponent(rv.id, Position);
-        const mind = w.getComponent(rv.id, MindComponent);
-        const move = w.getComponent(rv.id, Movement);
+        // Render ids are genealogy ids; the ECS needs the entity.
+        const entity = ww.settlement!.agentView().entityOf(rv.id)!;
+        const v = w.getComponent(entity, Villager);
+        const pos = w.getComponent(entity, Position);
+        const mind = w.getComponent(entity, MindComponent);
+        const move = w.getComponent(entity, Movement);
         if (!v || !pos || !mind) continue;
         const prev = prevVillager.get(rv.id);
         prevVillager.set(rv.id, { x: rv.x, y: rv.y });
@@ -153,7 +155,7 @@ describe(`seed ${SEED}: animals and villagers move and finish work (${DAYS} game
         const dest = move?.destination ? `${move.destination[0]},${move.destination[1]}` : 'none';
         if (mind.currentGoalId === 'work') {
           const key = `${v.workplace}|${dest}`;
-          const sig = progressSignature(rv.id, v, pos);
+          const sig = progressSignature(entity, v, pos);
           const s = stall.get(rv.id);
           if (s && s.key === key && s.sig === sig) {
             s.hours++;
