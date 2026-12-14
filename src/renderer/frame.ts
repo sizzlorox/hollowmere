@@ -27,6 +27,7 @@ import { snowLine, worldGroundGrid, type GroundGrid } from './terrain-tiles.js';
 import { EntityChunks, chunkRange, tileOnScreen } from './culling.js';
 import { FrameCache, type FloorChunk } from './frame-cache.js';
 import { floorChunk, worldToScreenFoot } from './frame-floor.js';
+import { fadeOccluders } from './see-through.js';
 import {
   LAYER_ENTITY,
   LAYER_FLOOR,
@@ -315,6 +316,8 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
 
   // Stable back-to-front order: layer, then world y, then world x.
   commands.sort((a, b) => a.zIndex - b.zIndex || a.tx - b.tx || a.ty - b.ty);
+  // Houses and trees in front of the watched villager fade (see-through.ts).
+  fadeOccluders(commands, selected, zoom);
 
   return { commands };
 }

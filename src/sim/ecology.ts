@@ -25,7 +25,15 @@ import type { ClimateSnapshot } from './climate.js';
 import simData from '../../data/sim.json';
 import type { SimEcology } from '../../data/sim.d.js';
 import type { DisasterEffect } from './disasters.js';
-import { TREE_NONE, initTrees, updateTrees, countTrees, parseTreeStage } from './ecology-trees.js';
+import {
+  TREE_NONE,
+  campClearing,
+  initTrees,
+  updateTrees,
+  countTrees,
+  parseTreeStage,
+  type TreeGrid,
+} from './ecology-trees.js';
 import { SPECIES_COUNT, initPopulations, stepPopulations } from './animal-population.js';
 import { Animals, type AnimalView, type AnimalsState } from './animals.js';
 import {
@@ -81,6 +89,8 @@ export class Ecology {
 
   // Tree stage per tile: TREE_NONE = no tree, 0..5 = age stage.
   private treeStage: Int8Array;
+  // Where the tree layer lives: the world grid and the founders' clearing.
+  private readonly treeGrid: TreeGrid;
   // Animal populations: [rabbit, deer, boar, wolf].
   private animalPop: number[];
   // The individuals behind animalPop.
@@ -120,7 +130,8 @@ export class Ecology {
     }
     this.waterTileIndices = water;
 
-    this.treeStage = initTrees(world, this.rng);
+    this.treeGrid = { tiles: world.tiles, width: world.width, height: world.height, clearing: campClearing(world) };
+    this.treeStage = initTrees(this.treeGrid, this.rng);
     this.animalPop = initPopulations(this.rng);
     this.fishStock = new Float64Array(water.length);
     for (let i = 0; i < water.length; i++) {
@@ -150,8 +161,7 @@ export class Ecology {
       this.dayOfYear > climate.frostDates.lastFrost &&
       this.dayOfYear < climate.frostDates.firstFrost;
 
-    const grid = { tiles: this.tiles, width: this.width, height: this.tiles.length / this.width };
-    const trees = updateTrees(grid, this.treeStage, this.rng, inGrowingSeason, winter);
+    const trees = updateTrees(this.treeGrid, this.treeStage, this.rng, inGrowingSeason, winter);
     this.treeBirths += trees.births;
     this.treeDeaths += trees.deaths;
 

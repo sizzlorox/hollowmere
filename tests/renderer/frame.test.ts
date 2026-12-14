@@ -432,3 +432,59 @@ describe('campFocus: the camera starts on the camp', () => {
     expect(campFocus([at('tree', 1, 1)])).toBeNull();
   });
 });
+
+describe('see-through: what stands in front of the selected villager fades', () => {
+  const world = makeWorld();
+  const cx = Math.floor(world.width / 2);
+  const cy = Math.floor(world.height / 2);
+  const villager: PlaceEntity = { id: 2, kind: 'villager', tx: cx, ty: cy, season: 'Summer', direction: 0, action: 'walk' };
+  // A 2x2 house whose back corner is the tile in front of the villager.
+  const house: PlaceEntity = {
+    id: 1, kind: 'building', tx: cx + 1, ty: cy, season: 'Summer', direction: 0, action: '', buildingType: 'woodenHouse', stage: 'active',
+  };
+  const tree = (id: number, tx: number, ty: number): PlaceEntity => ({
+    id, kind: 'tree', tx, ty, season: 'Summer', direction: 0, action: '', species: 'pine', stage: 'ancient',
+  });
+  const scene = [villager, house, tree(3, cx + 1, cy + 1), tree(4, cx - 1, cy - 1), tree(5, cx + 8, cy - 8)];
+
+  function alphas(selected: { tx: number; ty: number } | null): Map<string, number> {
+    const { commands } = computeVisibleFrame({ ...makeOptions(world, scene), selected });
+    return new Map(commands.filter((c) => c.kind === 'entity').map((c) => [`${c.entityKind}:${c.id}`, c.alpha]));
+  }
+
+  it('fades the house and tree drawn over the selected villager, and nothing else', () => {
+    const a = alphas({ tx: cx, ty: cy });
+    expect(a.get('building:1')).toBeLessThan(0.6);
+    expect(a.get('tree:3')).toBeLessThan(0.6);
+    expect(a.get('villager:2')).toBe(1); // the villager itself stays solid
+    expect(a.get('tree:4')).toBe(1); // behind the villager: drawn under it anyway
+    expect(a.get('tree:5')).toBe(1); // in front, but far off to the side
+  });
+
+  it('draws everything solid when nothing is selected, or the selection is open ground', () => {
+    for (const selected of [null, { tx: cx - 20, ty: cy - 20 }]) {
+      expect([...alphas(selected).values()].every((v) => v === 1)).toBe(true);
+    }
+  });
+
+  it('keeps solid a tree in front whose sprite only grazes the villager\'s feet, not its body', () => {
+    // A mature placeholder tree (36 px tall) one tile straight in front: its
+    // frame reaches 2 px above the villager's foot, short of its body.
+    const mature: PlaceEntity = { ...tree(6, cx + 1, cy + 1), stage: 'mature' };
+    const { commands } = computeVisibleFrame({ ...makeOptions(world, [villager, mature]), selected: { tx: cx, ty: cy } });
+    const t = commands.find((c) => c.entityKind === 'tree')!;
+    const v = commands.find((c) => c.entityKind === 'villager')!;
+    expect(t.zIndex).toBeGreaterThan(v.zIndex); // drawn over the villager
+    expect(t.y - 34).toBeLessThan(v.y); // its frame top is above the villager's foot
+    expect(t.alpha).toBe(1);
+  });
+
+  it('fades for a selected animal the same way', () => {
+    const deer: PlaceEntity = { ...villager, id: 9, kind: 'animal', action: 'idle', species: 'deer' };
+    const { commands } = computeVisibleFrame({
+      ...makeOptions(world, [deer, tree(3, cx + 1, cy + 1)]),
+      selected: { tx: cx, ty: cy },
+    });
+    expect(commands.find((c) => c.entityKind === 'tree')!.alpha).toBeLessThan(0.6);
+  });
+});
