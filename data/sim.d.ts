@@ -396,6 +396,33 @@ export interface SimMood {
   /** Personal joy of a parent or grandparent at a birth. */
   familyJoy: number;
   familyJoyDays: number;
+  /** A villager's own lot, as a steady mood offset (mood.ts situationMood). */
+  situation: SimMoodSituation;
+}
+
+export interface SimMoodSituation {
+  /** By home: 'none' (homeless), 'tent', 'unfinished' (a house still being
+   *  built) or a housing building type id. Unknown types count as 0. */
+  home: Record<string, number>;
+  /** Per housemate who is not kin (one family to a house is best), counting
+   *  at most strangersMax. */
+  perStranger: number;
+  strangersMax: number;
+  /** A living spouse under the same roof. */
+  spouse: number;
+  /** Per living child, up to childrenMax in all. */
+  perChild: number;
+  childrenMax: number;
+  /** No living spouse, parent, child or sibling. */
+  noKin: number;
+  /** Times (skill at their job - 0.5): the skilled like their work, the
+   *  unskilled struggle at it. No job, no effect (purpose covers idleness). */
+  jobSkill: number;
+  /** Per kind of food in store above foodVarietyNeutral (below it, a drop),
+   *  counting at most foodVarietyMax kinds. */
+  foodVarietyPerKind: number;
+  foodVarietyNeutral: number;
+  foodVarietyMax: number;
 }
 
 declare const simData: {

@@ -72,6 +72,7 @@ import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from 
 import { loadKey, readHomesSave, saveKey, type SavedHomes } from './homes-save.js';
 import { assignHomeTiles, assignJobs, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
+import { situationMoods } from './mood-situation.js';
 import { migrantIntake, type MigrantIntakeTuning } from './migrant-intake.js';
 import { NO_CONSTRUCTION, readConstructionSave, restoreConstruction, snapshotConstruction, type ConstructionSave } from './construction-save.js';
 
@@ -867,6 +868,8 @@ export class Settlement {
   /** Cached grief/joy mood offsets and the key they were computed for (lifeEventMoodNow). */
   private lifeMood: Float64Array | null = null;
   private readonly lifeMoodKey = { day: -1, records: -1, population: -1 };
+  /** Each villager's home/family/work/food mood offset, refreshed hourly (situationMoodNow). */
+  private situationMood: Map<Entity, number> | null = null;
   /** Steps every villager's needs each tick and reports needs-driven deaths. */
   private readonly needsSystem: NeedsSystem;
   /** The lifecycle system: aging, courtship, conception, birth, death, burial, grief. */
@@ -1334,6 +1337,7 @@ export class Settlement {
         // Skills practiced this tick are spared; everything else decays slowly.
         this.skills.decay(this.world, tick);
         const lifeMood = this.lifeEventMoodNow(ctx);
+        const situation = this.situationMoodNow(tick);
         const mourning = this.civic.burialMoodPenalty();
 
         const socializers: Entity[] = [];
@@ -1363,11 +1367,12 @@ export class Settlement {
             socializers.push(entity);
           }
 
-          // Mood: felt needs, moved by grief/joy and recorded mood events.
+          // Mood: felt needs, moved by their own lot (home, family, work,
+          // food), grief/joy and recorded mood events.
           const gid = this.entityToGenealogy.get(entity);
           needs.mood = villagerMood(
             needs,
-            (gid === undefined ? 0 : (lifeMood[gid] ?? 0)) - mourning,
+            (gid === undefined ? 0 : (lifeMood[gid] ?? 0)) + (situation.get(entity) ?? 0) - mourning,
             this.skills.moodScore(this.world, entity, tick),
           );
         }
@@ -2531,6 +2536,23 @@ export class Settlement {
     return this.lifeMood;
   }
 
+  /** Situation mood offsets per villager entity (mood-situation.ts), once a
+   *  game hour: homes, jobs and families change on that scale, and this runs
+   *  every game minute. */
+  private situationMoodNow(tick: number): Map<Entity, number> {
+    if (this.situationMood === null || tick % 60 === 0) {
+      this.situationMood = situationMoods({
+        world: this.world,
+        tents: tuning.startingHouses,
+        jobs: this.jobs,
+        genealogyOf: this.entityToGenealogy,
+        records: this.genealogy.getVillagers(),
+        stocks: this.economy.getStocks(),
+      });
+    }
+    return this.situationMood;
+  }
+
   /** Reassign every working-age villager's job once per game hour. */
   private refreshJobs(ticks: number): void {
     const hour = Math.floor(ticks / 60);
@@ -2773,6 +2795,7 @@ export class Settlement {
     this.jobsHour = -1;
     this.workLoads = new WorkLoadSystem(); // its kept load jobs were old-world entities
     this.lifeMood = null; // recomputed from the restored genealogy on the next tick
+    this.situationMood = null; // keyed by old-world entities
 
     const weightLimitKg = simData.villager.weightLimitKg;
     const daysPerYear = DAYS_PER_MONTH * MONTHS_PER_YEAR;

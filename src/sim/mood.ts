@@ -9,8 +9,13 @@
  *   the whole town for a while and a relative (spouse, parent, child,
  *   sibling) far longer; every birth lifts the town a little and the
  *   parents and grandparents more. Each effect fades linearly over its window.
- * - villagerMood: needs + life events + any recorded mood events (festivals,
- *   gatherings; skills-social moodScore, 0.5 = none), clamped to 0..1.
+ * - situationMood: the villager's own lot (home and who shares it, spouse at
+ *   home, children, kin, skill at their job, food variety). A housed town
+ *   keeps one routine, so its felt needs are alike; this is what tells one
+ *   villager's mood from another's (mood-situation.ts reads it from the world).
+ * - villagerMood: needs + life events (+ situation, added by the caller) +
+ *   any recorded mood events (festivals, gatherings; skills-social
+ *   moodScore, 0.5 = none), clamped to 0..1.
  *
  * Pure functions of saved state (needs and genealogy birth/death ticks), so a
  * loaded game has exactly the mood a continuous run has. Tuning: data/sim.json
@@ -94,6 +99,60 @@ export function lifeEventMood(records: ReadonlyArray<Rec>, nowTick: number): Flo
     if (!records[i].dead) out[i] = town + joy[i] - grief[i];
   }
   return out;
+}
+
+/** A villager's own lot: what sets their mood apart from a neighbour's who
+ *  eats, sleeps and works on the same town routine. */
+export interface Situation {
+  /** 'tent', 'unfinished' (a house still being built), a housing building
+   *  type id, or null when homeless. */
+  readonly home: string | null;
+  /** Housemates who are not kin. */
+  readonly strangers: number;
+  /** A living spouse under the same roof (one housed elsewhere does not count). */
+  readonly spouse: boolean;
+  /** Living children. */
+  readonly children: number;
+  /** Living spouse, parents, children and siblings. */
+  readonly kin: number;
+  /** Skill (0..1) at the job they hold, null without one. */
+  readonly jobSkill: number | null;
+  /** Kinds of food in the town's store. */
+  readonly foodVariety: number;
+}
+
+/** Steady mood offset (about -0.5..+0.1) for a villager's `Situation`. A
+ *  plain wooden house sits below the best of lives, so needs that are all
+ *  met still leave room to tell villagers apart: a better home of their own,
+ *  a family, skill at their trade and a varied table lift mood; a tent, no
+ *  home, strangers under the roof, no kin left, a trade they fumble at and a
+ *  bare diet lower it. Tuning: data/sim.json mood.situation. */
+export function situationMood(s: Situation): number {
+  const t = tuning.situation;
+  const home =
+    (s.home === null ? t.home.none : ((t.home as Record<string, number>)[s.home] ?? 0)) +
+    Math.min(s.strangers, t.strangersMax) * t.perStranger;
+  const family =
+    (s.spouse ? t.spouse : 0) + Math.min(t.childrenMax, s.children * t.perChild) + (s.kin === 0 ? t.noKin : 0);
+  const work = s.jobSkill === null ? 0 : (clamp01(s.jobSkill) - 0.5) * t.jobSkill;
+  const food = (Math.min(s.foodVariety, t.foodVarietyMax) - t.foodVarietyNeutral) * t.foodVarietyPerKind;
+  return home + family + work + food;
+}
+
+/** Per genealogy id: living spouse, living children and the ids of living
+ *  kin (spouse, parents, children, siblings). Nobody for the dead. */
+export function familyOf(
+  records: ReadonlyArray<Rec>,
+): Array<{ spouse: boolean; children: number; kin: number[] }> {
+  const alive = (id: number | null): boolean => id !== null && records[id] !== undefined && !records[id].dead;
+  return records.map((r) => {
+    if (r.dead) return { spouse: false, children: 0, kin: [] };
+    return {
+      spouse: alive(r.spouse),
+      children: r.children.filter(alive).length,
+      kin: relativesOf(r, records).filter(alive),
+    };
+  });
 }
 
 /** A villager's mood: needs, moved by life events and recorded mood events

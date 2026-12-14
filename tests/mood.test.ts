@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lifeEventMood, needsMood, villagerMood } from '../src/sim/mood.js';
+import { familyOf, lifeEventMood, needsMood, situationMood, villagerMood, type Situation } from '../src/sim/mood.js';
 import { createNeeds } from '../src/sim/needs.js';
 import { TICKS_PER_DAY } from '../src/sim/config.js';
 import type { VillagerRecord } from '../src/sim/genealogy.js';
@@ -83,5 +83,74 @@ describe('villagerMood', () => {
     expect(villagerMood(n, -0.3)).toBeCloseTo(0.7, 10);
     expect(villagerMood(n, -0.3, 0.4)).toBeCloseTo(0.6, 10);
     expect(villagerMood({ ...n, hunger: 0, thirst: 0, warmth: 0, rest: 0, social: 0, safety: 0, purpose: 0 }, -0.3)).toBe(0);
+  });
+});
+
+describe('situationMood', () => {
+  /** A housed, married worker of middling skill, one child, a two-food table. */
+  const base: Situation = { home: 'woodenHouse', strangers: 0, spouse: true, children: 1, kin: 2, jobSkill: 0.5, foodVariety: 3 };
+
+  it('a house of their own beats one shared with another family, up to a point', () => {
+    expect(situationMood({ ...base, strangers: 2 })).toBeLessThan(situationMood({ ...base, strangers: 1 }));
+    expect(situationMood({ ...base, strangers: 1 })).toBeLessThan(situationMood(base));
+    expect(situationMood({ ...base, strangers: 30 })).toBe(situationMood({ ...base, strangers: 10 }));
+  });
+
+  it('a plain wooden house with every need met leaves headroom below full mood', () => {
+    // So two villagers with all needs met still read differently (no clamp at 1).
+    expect(situationMood({ ...base, jobSkill: 1 })).toBeLessThan(0);
+  });
+
+  it('ranks homes: stone house above wooden house above tent above homeless', () => {
+    const at = (home: string | null): number => situationMood({ ...base, home });
+    expect(at('stoneHouse')).toBeGreaterThan(at('woodenHouse'));
+    expect(at('woodenHouse')).toBeGreaterThan(at('tent'));
+    expect(at('tent')).toBeGreaterThan(at(null));
+    expect(at('unfinished')).toBeLessThan(at('woodenHouse'));
+  });
+
+  it('a family lifts mood; having no kin left lowers it', () => {
+    const single = situationMood({ ...base, spouse: false, children: 0, kin: 1 });
+    expect(situationMood(base)).toBeGreaterThan(single);
+    expect(situationMood({ ...base, spouse: false, children: 0, kin: 0 })).toBeLessThan(single);
+    // Children help, but only up to a point.
+    expect(situationMood({ ...base, children: 3 })).toBeGreaterThan(situationMood(base));
+    expect(situationMood({ ...base, children: 30 })).toBe(situationMood({ ...base, children: 10 }));
+  });
+
+  it('skill at their job and a varied table lift mood; no job is neutral', () => {
+    expect(situationMood({ ...base, jobSkill: 0.9 })).toBeGreaterThan(situationMood(base));
+    expect(situationMood({ ...base, jobSkill: 0.1 })).toBeLessThan(situationMood(base));
+    expect(situationMood({ ...base, jobSkill: null })).toBe(situationMood(base));
+    expect(situationMood({ ...base, foodVariety: 4 })).toBeGreaterThan(situationMood(base));
+    expect(situationMood({ ...base, foodVariety: 0 })).toBeLessThan(situationMood(base));
+    expect(situationMood({ ...base, foodVariety: 40 })).toBe(situationMood({ ...base, foodVariety: 5 }));
+  });
+
+  it('stays a nudge, not the whole mood', () => {
+    const best = situationMood({ home: 'stoneHouse', strangers: 0, spouse: true, children: 9, kin: 9, jobSkill: 1, foodVariety: 9 });
+    const worst = situationMood({ home: null, strangers: 0, spouse: false, children: 0, kin: 0, jobSkill: 0, foodVariety: 0 });
+    expect(best).toBeGreaterThan(0);
+    expect(best).toBeLessThan(0.25);
+    expect(worst).toBeLessThan(-0.2);
+    expect(worst).toBeGreaterThan(-0.6);
+  });
+});
+
+describe('familyOf', () => {
+  it('counts only the living: spouse, children, and all kin', () => {
+    const r = family();
+    const sorted = (f: { spouse: boolean; children: number; kin: number[] }): unknown => ({ ...f, kin: [...f.kin].sort() });
+    expect(familyOf(r).map(sorted)).toEqual([
+      { spouse: true, children: 1, kin: [1, 2] },
+      { spouse: true, children: 1, kin: [0, 2] },
+      { spouse: false, children: 0, kin: [0, 1] },
+      { spouse: false, children: 0, kin: [] },
+    ]);
+    r[1] = { ...r[1], dead: true };
+    const after = familyOf(r).map(sorted);
+    expect(after[0]).toEqual({ spouse: false, children: 1, kin: [2] });
+    expect(after[1]).toEqual({ spouse: false, children: 0, kin: [] });
+    expect(after[2]).toEqual({ spouse: false, children: 0, kin: [0] });
   });
 });
