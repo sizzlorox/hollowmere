@@ -9,7 +9,7 @@
     ],
     "files": []
   },
-  "status": "trial",
+  "status": "retired",
   "evidence": {
     "calls": [
       "toolsearch: select:mcp__wololo__wololo_gate",
@@ -26,5 +26,7 @@
     ],
     "baselineTurns": 10
   },
-  "created": "2026-12-13T23:15:31.585Z"
+  "created": "2026-12-13T23:15:31.585Z",
+  "reason": "no gain: matched runs took 14 turns (median) vs 10 before",
+  "decided": "2026-12-14T01:32:20.262Z"
 }
