@@ -64,22 +64,27 @@ describe('villager needs over a day (seed 42)', () => {
     }
   }, 120_000);
 
-  it('mood differs between villagers and is below 100% for some in a 2-year run', () => {
+  // Cost: a settled seed-42 year is 10-40 s of CPU, and this file runs in
+  // test-fast, which has a 600 s wall-clock cap. This test used to run 24 months
+  // and pass if any month showed the spread. Measured month by month (seed 42),
+  // only months 1-3 ever did (below 90%: 6, 4, 2; spread 0.143). From month 4,
+  // when the town moves into houses, every villager reads the same mood (spread
+  // <= 0.033, none below 90%), so the other 21 months cost ~90 s and could not
+  // make it pass or fail. Every month sampled here must now show the spread
+  // (before, any one month was enough).
+  it('mood differs between villagers and is below 100% for some, every month of the first season', () => {
     init(42);
     const ticksPerMonth = TICKS_PER_YEAR / 12;
-    let below = 0;
-    let spreadSeen = 0;
-    for (let month = 1; month <= 24; month++) {
+    for (let month = 1; month <= 3; month++) {
       for (let t = 0; t < ticksPerMonth; t++) tick();
       // Noon, mid-shift: a sample at the hour the inspector is usually read.
       tickTo(12 * 60);
       const moods = livingIds().map((id) => needsOf(id)?.mood).filter((m): m is number => m !== undefined);
       expect(moods.length).toBeGreaterThan(0);
-      below += moods.filter((m) => m < 0.9).length;
-      spreadSeen = Math.max(spreadSeen, Math.max(...moods) - Math.min(...moods));
+      const below = moods.filter((m) => m < 0.9).length;
+      const spread = Math.max(...moods) - Math.min(...moods);
+      expect(below, `month ${month}: villagers below 90% mood`).toBeGreaterThan(0);
+      expect(spread, `month ${month}: mood spread`).toBeGreaterThan(0.05);
     }
-    console.log(`mood: ${below} villager-samples below 90%, widest spread ${spreadSeen.toFixed(3)}`);
-    expect(below).toBeGreaterThan(0);
-    expect(spreadSeen).toBeGreaterThan(0.05);
-  }, 300_000);
+  }, 120_000);
 });
