@@ -42,7 +42,7 @@ import {
 import simData from '../../data/sim.json';
 import { World, type Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
-import { campGround, campLayout, campOrigin, isCampable, type CampLayout, type CampOrigin, type CampTile } from './camp.js';
+import { campGround, campLayout, campOrigin, isCampable, pitchedTents, spreadHomes, type CampLayout, type CampOrigin, type CampTile } from './camp.js';
 import { CivicSystem, civicTuning, findBridgeSite } from './civic.js';
 import {
   Clothing,
@@ -69,6 +69,7 @@ import { ConstructionSystem, type Weather } from './construction.js';
 import { Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
 import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from './skills-save.js';
+import { loadKey, readHomesSave, saveKey, type SavedHomes } from './homes-save.js';
 import { assignHomeTiles, assignJobs, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
 import { migrantIntake, type MigrantIntakeTuning } from './migrant-intake.js';
@@ -142,6 +143,9 @@ export interface WorldState {
    *  parallel to genealogy.getVillagers(). Optional: older states load with
    *  nobody waiting. */
   blockedWaits?: number[];
+  /** Each villager's home and the home rebalance keys (homes-save.ts).
+   *  Optional: older states re-spread homes on the first tick. */
+  homes?: SavedHomes;
   /** Wolf population, driven by season and prey (used by the wolf disaster). */
   wolfPop: number;
   /** Building entities, site piles, the town stockpile and open haul jobs
@@ -826,6 +830,9 @@ class TradeAndMigrationSystem implements SimSystem {
   }
 }
 
+/** Which houses stand, as a key (Settlement.homesStanding). */
+const standingKey = (standing: readonly boolean[]): string => standing.map((s) => (s ? '1' : '0')).join('');
+
 export class Settlement {
   private readonly clock: GameClock;
   private readonly rng: Xoshiro128StarStar;
@@ -854,6 +861,9 @@ export class Settlement {
    *  or restored world). Two numbers, not a string key: compared every tick. */
   private homesPopulation = NaN;
   private homesHouses = NaN;
+  /** Standing houses at the last home rebalance: when one is finished (or
+   *  ruined) the town re-spreads its homes on the next game hour. */
+  private homesStanding = '';
   /** Cached grief/joy mood offsets and the key they were computed for (lifeEventMoodNow). */
   private lifeMood: Float64Array | null = null;
   private readonly lifeMoodKey = { day: -1, records: -1, population: -1 };
@@ -1683,6 +1693,15 @@ export class Settlement {
         const entity = this.genealogyToEntity.get(index);
         return entity === undefined || this.movement === null ? 0 : this.movement.waitedTicks(entity);
       }),
+      homes: {
+        of: this.genealogy.getVillagers().map((_, index) => {
+          const entity = this.genealogyToEntity.get(index);
+          return entity === undefined ? null : (this.world.getComponent(entity, Villager)?.home ?? null);
+        }),
+        population: saveKey(this.homesPopulation),
+        houses: saveKey(this.homesHouses),
+        standing: this.homesStanding,
+      },
       construction: snapshotConstruction(this.world, this.townStockpile, (e) => this.entityToGenealogy.get(e)),
       economy: this.economy.getState(),
       disasters: this.disasters.getState(),
@@ -1983,6 +2002,7 @@ export class Settlement {
     }
     const skills = readSkillsSave(readStateField(state, 'skills'), genealogy.getVillagers().length);
     const blockedWaits = readBlockedWaits(readStateField(state, 'blockedWaits'), genealogy.getVillagers().length);
+    const homes = readHomesSave(readStateField(state, 'homes'), genealogy.getVillagers().length);
     const constructionValue = readStateField(state, 'construction');
     const construction =
       constructionValue === undefined
@@ -2124,6 +2144,15 @@ export class Settlement {
     // desyncing population from the genealogy. Read once, restore once.
     this.genealogy.setState(genealogyValue as unknown[]);
     this.rebuildWorldFromGenealogy(needs, skills);
+    if (homes !== undefined) {
+      homes.of.forEach((home, gid) => {
+        const villager = this.world.getComponent(this.genealogyToEntity.get(gid) ?? -1, Villager);
+        if (villager !== undefined) villager.home = home;
+      });
+      this.homesPopulation = loadKey(homes.population);
+      this.homesHouses = loadKey(homes.houses);
+      this.homesStanding = homes.standing;
+    }
     this.movement?.restoreWaited(
       blockedWaits.flatMap((ticks, gid) => {
         const entity = this.genealogyToEntity.get(gid);
@@ -2224,10 +2253,45 @@ export class Settlement {
     return this.camp;
   }
 
-  /** The founders' camp (fire, tents, stockpile, settler spots), or null for
-   *  a world founded with no settlers. */
+  /** The founders' camp (fire, stockpile, settler spots and the tents still
+   *  lived in: camp.ts pitchedTents strikes an emptied tent), or null for a
+   *  world founded with no settlers. */
   getCampLayout(): CampLayout | null {
-    return this.campPlan;
+    return this.campPlan ? pitchedTents(this.campPlan, this.livingHomes()) : null;
+  }
+
+  /** Where the living live: in a tent, in a standing house, and how many
+   *  tents are still lived in. The rest wait on an unfinished house or have
+   *  no home, and sleep at the camp. */
+  getHousing(): { living: number; inTents: number; inHouses: number; tentsLivedIn: number } {
+    const tents = tuning.startingHouses;
+    const standing = this.houseStanding();
+    const homes = this.livingHomes();
+    const inTents = homes.filter((h) => h !== null && h < tents).length;
+    const inHouses = homes.filter((h) => h !== null && h >= tents && standing[h - tents] === true).length;
+    const tentsLivedIn = new Set(homes.filter((h) => h !== null && h < tents)).size;
+    return { living: homes.length, inTents, inHouses, tentsLivedIn };
+  }
+
+  /** Each living villager's home index (null: no home), in entity order. */
+  private livingHomes(): Array<number | null> {
+    const out: Array<number | null> = [];
+    for (const [, v] of this.world.query(Villager)) if (!v.dead) out.push(v.home);
+    return out;
+  }
+
+  /** Whether each house (home tents + k: the k-th housing building in entity
+   *  order, as jobs.ts assignHomeTiles indexes them) stands and is lived in;
+   *  one flag per house the council ordered. */
+  private houseStanding(): boolean[] {
+    const flags: boolean[] = [];
+    for (const [, b] of this.world.query(Building)) {
+      if (buildingType(b.typeId).category === 'housing') flags.push(b.state === 'active' || b.state === 'damaged');
+    }
+    const ordered = Math.max(0, this.state.houses - tuning.startingHouses);
+    while (flags.length < ordered) flags.push(false);
+    flags.length = ordered;
+    return flags;
   }
 
   /** The camp ground (camp.ts campGround); the council keeps its building
@@ -2476,7 +2540,9 @@ export class Settlement {
     const before = this.jobs;
     const walkable = (x: number, y: number): boolean => grid === null || grid.cost(x, y).walkable;
     // Homes first: a villager whose house now stands sleeps there, and jobs
-    // weigh the walk from home.
+    // weigh the walk from home. A house just finished takes people out of
+    // the tents (rebalanceHomes).
+    if (standingKey(this.houseStanding()) !== this.homesStanding) this.rebalanceHomes();
     if (this.campPlan !== null) {
       assignHomeTiles(this.world, { tents: tuning.startingHouses, spots: this.campPlan.spots.map((s) => [s.x, s.y] as [number, number]) }, walkable);
     }
@@ -2862,7 +2928,9 @@ export class Settlement {
       stocks,
       consumptionPerMonth: fullConsumption,
       productionPerMonth: fullProduction,
-      housingCapacity: this.state.houses * tuning.houseCapacity,
+      // Houses only: the founders' tents are a camp to move out of, not
+      // housing to plan with, so the council builds a house for everyone.
+      housingCapacity: Math.max(0, this.state.houses - tuning.startingHouses) * tuning.houseCapacity,
       housingOccupied: population,
       underway: this.unfinishedBuildingCounts(),
       damagedBuildings: this.damagedBuildings(),
@@ -2911,29 +2979,21 @@ export class Settlement {
   private rebalanceHomes(): void {
     this.homesPopulation = this.state.population;
     this.homesHouses = this.state.houses;
-    const houseCapacity = tuning.houseCapacity;
-    const numHouses = this.state.houses;
-    const occupants = new Array(numHouses > 0 ? numHouses : 1).fill(0);
-    let nextHome = 0;
-    for (const [, v] of this.world.query(Villager)) {
-      if (v.dead) {
-        v.home = null;
-        continue;
-      }
-      let homeId: number | null = null;
-      if (numHouses > 0) {
-        for (let k = 0; k < numHouses; k++) {
-          const idx = (nextHome + k) % numHouses;
-          if (occupants[idx] < houseCapacity) {
-            homeId = idx;
-            occupants[idx] += 1;
-            nextHome = (idx + 1) % numHouses;
-            break;
-          }
-        }
-      }
-      v.home = homeId;
-    }
+    const standing = this.houseStanding();
+    this.homesStanding = standingKey(standing);
+    // Standing houses first, then the founders' tents, then houses still
+    // being built (camp.ts spreadHomes): the town moves out of the camp as
+    // its houses go up, and an emptied tent is struck (getCampLayout).
+    const living = Array.from(this.world.query(Villager)).filter(([, v]) => !v.dead);
+    const homes = spreadHomes({
+      tents: Math.min(tuning.startingHouses, this.state.houses),
+      houses: standing,
+      capacity: tuning.houseCapacity,
+      residents: living.length,
+      current: living.map(([, v]) => v.home),
+    });
+    for (const [, v] of this.world.query(Villager)) if (v.dead) v.home = null;
+    living.forEach(([, v], i) => (v.home = homes[i]));
   }
 
   /**

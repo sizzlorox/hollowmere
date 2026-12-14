@@ -484,7 +484,9 @@ describe('settlement: farms, houses and board knowledge (M3)', () => {
     // What the town eats: 8 people x 0.1 kg x 30 days.
     expect(kb.consumptionPerMonth.get('food')).toBeCloseTo(8 * 0.1 * 30, 6);
     expect(kb.productionPerMonth.get('food')).toBeCloseTo((2 * 400) / 12);
-    expect(kb.housingCapacity).toBe(12);
+    // The founders' 3 tents are a camp to move out of, not housing the council
+    // plans with: no house stands yet, so there is no capacity to plan against.
+    expect(kb.housingCapacity).toBe(0);
     expect(kb.housingOccupied).toBe(8);
     expect(kb.population).toBe(8);
   });
