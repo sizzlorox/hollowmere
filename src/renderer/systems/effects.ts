@@ -1,6 +1,7 @@
 import * as PIXI from 'pixi.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
-import type { DrawCommand } from '../frame.js';
+import { glideCommand, type DrawCommand } from '../frame.js';
+import { GLIDE_MS, Glide } from '../interpolate.js';
 import type { ArtManifest, AssetEntry } from '../art.js';
 import { placeholderSpecs, buildingFootprint } from '../atlas.js';
 import { HALF_TH, HALF_TW } from '../iso.js';
@@ -159,6 +160,107 @@ export function campfireEmitters(
     return { fire: [{ key: 'campfire', x, y }], smoke: [{ key: 'campfire', x, y: y - CAMPFIRE_SMOKE_RISE_PX * zoom }] };
   }
   return { fire: [], smoke: [] };
+}
+
+/** How a carried load looks: a bundle of logs, a rock, a sack of food, a crate. */
+export type LoadShape = 'logs' | 'rock' | 'sack' | 'crate';
+
+/** One load drawn on a hauler's back, centred on (x, y) in screen px, at
+ *  depth `zIndex`: just in front of its carrier, so what hides the carrier
+ *  (a building in front) hides the load too. */
+export interface CarriedGood {
+  villager: number;
+  item: string;
+  shape: LoadShape;
+  x: number;
+  y: number;
+  zIndex: number;
+}
+
+/** How far in front of its carrier a load sorts: far less than the gap to the
+ *  next entity (entity depths differ by whole sublayers or column steps). */
+const LOAD_DEPTH_EPSILON = 1e-7;
+
+const LOG_GOODS = new Set(['log', 'plank', 'firewood', 'charcoal']);
+const ROCK_GOODS = new Set(['stone', 'ironOre', 'clay', 'iron']);
+const FOOD_GOODS = new Set(simData.items.filter((i) => i.category === 'food').map((i) => i.id));
+
+/** The shape a load of `item` is drawn as. */
+export function loadShape(item: string): LoadShape {
+  if (LOG_GOODS.has(item)) return 'logs';
+  if (ROCK_GOODS.has(item)) return 'rock';
+  if (FOOD_GOODS.has(item)) return 'sack';
+  return 'crate';
+}
+
+/** Screen px (zoom 1) above a villager's foot where its load sits: its
+ *  shoulders on the 32 px villager frame. */
+const LOAD_RISE_PX = 17;
+
+/** A load on every visible villager that carries a good (render-state
+ *  `carry`), riding on its shoulders. `place` moves a carrier's command to
+ *  where its sprite is drawn this frame (its glide between tiles). */
+export function carriedGoods(
+  state: SimRenderState,
+  commands: ReadonlyArray<DrawCommand>,
+  zoom: number,
+  place: (cmd: DrawCommand) => DrawCommand = (cmd) => cmd,
+): CarriedGood[] {
+  const carry = new Map<number, string>();
+  for (const v of state.villagers) if (v.carry && !v.dead) carry.set(v.id, v.carry);
+  if (carry.size === 0) return [];
+  const out: CarriedGood[] = [];
+  for (const command of commands) {
+    if (command.entityKind !== 'villager' || command.id === undefined) continue;
+    const item = carry.get(command.id);
+    if (item === undefined) continue;
+    const cmd = place(command);
+    out.push({
+      villager: command.id,
+      item,
+      shape: loadShape(item),
+      x: cmd.x,
+      y: cmd.y - LOAD_RISE_PX * zoom,
+      zIndex: cmd.zIndex + LOAD_DEPTH_EPSILON,
+    });
+  }
+  return out;
+}
+
+const LOAD_COLOURS: Record<LoadShape, { fill: number; edge: number }> = {
+  logs: { fill: 0x8a5a2b, edge: 0x4a2e14 },
+  rock: { fill: 0x9a9a92, edge: 0x55554f },
+  sack: { fill: 0xd8c08a, edge: 0x7a6236 },
+  crate: { fill: 0xb07a3c, edge: 0x5a3a18 },
+};
+
+/** Draw `load` into `g`: a small dark-edged shape readable at any zoom. */
+function drawLoad(g: PIXI.Graphics, load: CarriedGood, zoom: number): void {
+  const { fill, edge } = LOAD_COLOURS[load.shape];
+  const u = zoom;
+  const { x, y } = load;
+  switch (load.shape) {
+    case 'logs':
+      for (let k = 0; k < 3; k++) {
+        const ly = y - 3 * u + k * 2.5 * u;
+        g.roundRect(x - 5 * u, ly, 10 * u, 2.5 * u, u);
+        g.fill(fill).stroke({ color: edge, width: Math.max(1, u / 2) });
+        g.circle(x + 5 * u, ly + 1.25 * u, 1.1 * u).fill(0xd9b77e);
+      }
+      break;
+    case 'rock':
+      g.poly([x - 4 * u, y + 2 * u, x - 3 * u, y - 2 * u, x + u, y - 3 * u, x + 4 * u, y - u, x + 3 * u, y + 2 * u]);
+      g.fill(fill).stroke({ color: edge, width: Math.max(1, u / 2) });
+      break;
+    case 'sack':
+      g.circle(x, y, 3.5 * u).fill(fill).stroke({ color: edge, width: Math.max(1, u / 2) });
+      g.rect(x - u, y - 4.5 * u, 2 * u, 1.5 * u).fill(edge);
+      break;
+    case 'crate':
+      g.rect(x - 3.5 * u, y - 3.5 * u, 7 * u, 7 * u).fill(fill).stroke({ color: edge, width: Math.max(1, u / 2) });
+      g.moveTo(x - 3.5 * u, y - 3.5 * u).lineTo(x + 3.5 * u, y + 3.5 * u).stroke({ color: edge, width: Math.max(1, u / 2) });
+      break;
+  }
 }
 
 /** Small seeded PRNG (mulberry32): puff scatter is reproducible. */
@@ -369,6 +471,10 @@ export class EffectsSystem implements RendererSystem {
   private chimneys = 0;
   private flames = 0;
   private campfire = false;
+  private loads = 0;
+  /** Pooled Graphics, one per carried load on screen. */
+  private readonly loadGraphics: PIXI.Graphics[] = [];
+  private readonly glide = new Glide(GLIDE_MS);
 
   constructor(private readonly source: RenderStateSource) {}
 
@@ -420,6 +526,40 @@ export class EffectsSystem implements RendererSystem {
     });
   }
 
+  /** Each carried load in its own Graphics at its carrier's depth, following
+   *  the carrier's glide (a twin of frame-render's: same duration and clock,
+   *  so the load stays on the walking sprite). */
+  private drawLoads(ctx: RendererContext, s: SimRenderState, commands: DrawCommand[], zoom: number): void {
+    const now = typeof performance === 'undefined' ? Date.now() : performance.now();
+    // Track every villager, not only carriers: a carrier's glide began before
+    // it picked up its load, and the twin must be mid-glide where the sprite is.
+    const glided = new Map<number, DrawCommand>();
+    const gliding = new Set<string>();
+    for (const cmd of commands) {
+      if (cmd.entityKind !== 'villager' || cmd.id === undefined) continue;
+      gliding.add(cmd.key);
+      const p = this.glide.at(cmd.key, cmd.tx, cmd.ty, now);
+      glided.set(cmd.id, p.x !== cmd.tx || p.y !== cmd.ty ? glideCommand(cmd, p.x, p.y, zoom) : cmd);
+    }
+    this.glide.prune(gliding);
+    const loads = carriedGoods(s, commands, zoom, (cmd) => glided.get(cmd.id!) ?? cmd);
+    this.loads = loads.length;
+    while (this.loadGraphics.length < loads.length) {
+      const lg = new PIXI.Graphics();
+      lg.eventMode = 'none';
+      this.loadGraphics.push(lg);
+      ctx.worldContainer.addChild(lg);
+    }
+    this.loadGraphics.forEach((lg, i) => {
+      const load = loads[i];
+      lg.visible = load !== undefined;
+      lg.clear();
+      if (!load) return;
+      lg.zIndex = load.zIndex;
+      drawLoad(lg, load, zoom);
+    });
+  }
+
   onFrame(ctx: RendererContext, commands: DrawCommand[]): void {
     const g = this.graphics;
     const s = this.source.latest;
@@ -435,6 +575,7 @@ export class EffectsSystem implements RendererSystem {
     this.campfire = campfire.fire.length > 0;
     this.smoke.update([...chimneys, ...campfire.smoke], s.wind, dt, zoom);
     g.clear();
+    this.drawLoads(ctx, s, commands, zoom);
     // PixelLab art when it is loaded; the drawn shapes only stand in without it.
     const fireArt = this.loaded(ctx, FIRE_ART);
     const smokeArt = this.loaded(ctx, SMOKE_ART);
@@ -457,7 +598,7 @@ export class EffectsSystem implements RendererSystem {
   onOverlay(): string[] {
     if (!this.source.latest) return [];
     const camp = this.campfire ? ', campfire lit' : '';
-    return [`effects: ${this.chimneys} chimneys smoking (${this.smoke.active} puffs), ${this.flames} tiles burning${camp}`];
+    return [`effects: ${this.chimneys} chimneys smoking (${this.smoke.active} puffs), ${this.flames} tiles burning${camp}, ${this.loads} loads carried`];
   }
 
   onDestroy(): void {
@@ -468,5 +609,7 @@ export class EffectsSystem implements RendererSystem {
     this.layer?.destroy({ children: true });
     this.layer = null;
     this.sprites.length = 0;
+    for (const lg of this.loadGraphics) lg.destroy();
+    this.loadGraphics.length = 0;
   }
 }

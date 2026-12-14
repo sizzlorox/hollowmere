@@ -18,9 +18,14 @@ import { describe, it, expect } from 'vitest';
 import { World } from '../src/sim/ecs.js';
 import { Position } from '../src/sim/position.js';
 import { Villager } from '../src/sim/villager.js';
-import { ItemPile, HaulJob, Hauling, HaulSystem } from '../src/sim/haul.js';
+import { ItemPile, HaulJob, Hauling, HaulSystem, WorkLoadSystem, carriedItem } from '../src/sim/haul.js';
 import { Stockpile, StorageSystem } from '../src/sim/storage.js';
+import { Building } from '../src/sim/building.js';
 import { TICKS_PER_DAY } from '../src/sim/config.js';
+import { generateWorld } from '../src/sim/worldgen.js';
+import { Settlement } from '../src/sim/settlement.js';
+import { Council } from '../src/sim/council.js';
+import { buildSiteContext } from '../src/sim/site-context.js';
 
 const SEASON_SUMMER = 1; // index into simData.seasons
 const SEASON_WINTER = 3;
@@ -429,6 +434,207 @@ describe('storage: unknown stacks must not crash hauling into a stockpile', () =
     expect(world.getComponent(villager, Hauling)!.jobEntity).toBeNull();
   });
 });
+/**
+ * Work output (BRIEF: visible chop/dig/carry, goods hauled to stockpiles). A
+ * worker standing at its workplace produces a load of that workplace's good
+ * and carries it to the town stockpile itself; nothing teleports.
+ */
+describe('work loads: a worker carries its output to the stockpile', () => {
+  function addWorkplace(world: World, x: number, y: number, typeId: string): number {
+    const e = world.createEntity();
+    world.addComponent(e, Position, { x, y });
+    world.addComponent(e, Building, { typeId, state: 'active' });
+    return e;
+  }
+
+  /** Run `ticks` ticks of work + hauling. The worker counts as at work while
+   *  it stands on `jobTile` and is not hauling (what Settlement passes). */
+  function runDay(
+    world: World,
+    worker: number,
+    workplace: number,
+    jobTile: [number, number],
+    stockpile: number,
+    ticks: number,
+    onTick: (t: number) => void = () => {},
+  ): void {
+    const work = new WorkLoadSystem();
+    const haul = new HaulSystem();
+    for (let t = 1; t <= ticks; t++) {
+      const pos = world.getComponent(worker, Position)!;
+      const hauling = world.getComponent(worker, Hauling)!.jobEntity !== null;
+      const atWork = !hauling && pos.x === jobTile[0] && pos.y === jobTile[1];
+      work.tick(world, t, atWork ? [{ entity: worker, workplace }] : [], stockpile);
+      haul.tick(world);
+      onTick(t);
+    }
+  }
+
+  it('a woodcutter makes a haul trip within one game day: carry set, walk to stockpile, stockpile rises', () => {
+    const world = makeWorld();
+    const workplace = addWorkplace(world, 12, 4, 'woodcutter');
+    const worker = addVillager(world, 12, 5);
+    const yard = addStockpile(world, 2, 5, 'stockpileYard', 5000);
+    const stock = world.getComponent(yard, Stockpile)!;
+
+    let carriedLogsAt: number | null = null;
+    let walkedTiles = new Set<string>();
+    let deliveredAt: number | null = null;
+    runDay(world, worker, workplace, [12, 5], yard, TICKS_PER_DAY, (t) => {
+      const inv = inventoryOf(world, worker);
+      const pos = world.getComponent(worker, Position)!;
+      if (inv.some((i) => i.type === 'log' && i.quantity > 0)) {
+        carriedLogsAt ??= t;
+        walkedTiles.add(`${pos.x},${pos.y}`);
+      }
+      if (deliveredAt === null && (stock.stacks.get('log')?.quantity ?? 0) > 0) deliveredAt = t;
+    });
+
+    expect(carriedLogsAt, 'the woodcutter never picked up logs').not.toBeNull();
+    // It carried the logs across the ground between the job and the yard.
+    expect(walkedTiles.size).toBeGreaterThanOrEqual(9);
+    expect(deliveredAt).not.toBeNull();
+    expect(deliveredAt!).toBeGreaterThan(carriedLogsAt!);
+    expect(deliveredAt!).toBeLessThanOrEqual(TICKS_PER_DAY);
+    expect(stock.stacks.get('log')!.quantity).toBeGreaterThan(0);
+    // The yard holds what was carried: nothing appeared without a trip.
+    expect(stock.stacks.get('log')!.quantity).toBeLessThanOrEqual(Math.floor(15 / 2));
+  });
+
+  it('marks the carried good while hauling and clears it after unloading', () => {
+    const world = makeWorld();
+    const workplace = addWorkplace(world, 8, 0, 'hunterLodge');
+    const worker = addVillager(world, 8, 1);
+    const yard = addStockpile(world, 0, 1, 'stockpileYard', 5000);
+    const seen = new Set<string | null>();
+    runDay(world, worker, workplace, [8, 1], yard, TICKS_PER_DAY, () => seen.add(carriedItem(world, worker)));
+    expect(seen.has('game')).toBe(true);
+    expect(seen.has(null)).toBe(true);
+  });
+
+  it('produces nothing while the worker is away from its job', () => {
+    const world = makeWorld();
+    const workplace = addWorkplace(world, 12, 4, 'woodcutter');
+    const worker = addVillager(world, 30, 30); // never on the job tile
+    const yard = addStockpile(world, 2, 5, 'stockpileYard', 5000);
+    runDay(world, worker, workplace, [12, 5], yard, TICKS_PER_DAY);
+    expect(world.getComponent(yard, Stockpile)!.stacks.get('log')?.quantity ?? 0).toBe(0);
+    expect(inventoryOf(world, worker)).toEqual([]);
+  });
+
+  it('does not start a load the stockpile has no room for (no hauler stranded at a full yard)', () => {
+    const world = makeWorld();
+    const workplace = addWorkplace(world, 12, 4, 'woodcutter');
+    const worker = addVillager(world, 12, 5);
+    const yard = addStockpile(world, 2, 5, 'stockpileYard', 10); // 10 kg: less than one load of logs
+    runDay(world, worker, workplace, [12, 5], yard, TICKS_PER_DAY);
+    expect(inventoryOf(world, worker)).toEqual([]);
+    expect(world.getComponent(worker, Position)!).toMatchObject({ x: 12, y: 5 });
+  });
+
+  it('a building that makes no good (a house) posts no load', () => {
+    const world = makeWorld();
+    const workplace = addWorkplace(world, 12, 4, 'woodenHouse');
+    const worker = addVillager(world, 12, 5);
+    const yard = addStockpile(world, 2, 5, 'stockpileYard', 5000);
+    runDay(world, worker, workplace, [12, 5], yard, TICKS_PER_DAY);
+    expect(inventoryOf(world, worker)).toEqual([]);
+  });
+});
+
+describe('work loads in the running settlement', () => {
+  it('a woodcutter in a real town carries logs to the town stockpile within a game day of starting work', () => {
+    const seed = 1;
+    const world = generateWorld(seed);
+    const s = new Settlement(seed, world);
+    const council = new Council(seed);
+    let lastMonth = -1;
+    const step = (): void => {
+      s.tick();
+      const tc = s.getTickCount();
+      const month = Math.floor(tc / TICKS_PER_DAY / 30);
+      if (month === lastMonth) return;
+      lastMonth = month;
+      const k = s.getBoardKnowledge();
+      for (const d of council.act(tc, k, council.prioritise(council.assess(k), k), buildSiteContext(s, world))) {
+        if (d.type === 'project' && d.projectId) s.applyProject(d);
+      }
+    };
+    // Run until a woodcutter works its job (seed 1 orders one in month 2).
+    const woodcutterAtWork = (): boolean => s.getVillagers().some((v) => v.workSkill === 'woodcutting' && v.atWork);
+    for (let t = 0; t < 90 * TICKS_PER_DAY && !woodcutterAtWork(); t++) step();
+    expect(woodcutterAtWork(), 'no woodcutter at work within 90 days of seed 1').toBe(true);
+
+    // Within the next game day: a woodcutter carries logs, and a delivery
+    // (carrier stops carrying) raises the stockpile's logs on that tick.
+    let carried = false;
+    let deliveredRise = 0;
+    let prev = new Map(s.getVillagers().map((v) => [v.entity, v.carryingItem]));
+    let prevLogs = s.getStockpileGoods().get('log') ?? 0;
+    for (let t = 0; t < TICKS_PER_DAY && deliveredRise === 0; t++) {
+      step();
+      const logs = s.getStockpileGoods().get('log') ?? 0;
+      for (const v of s.getVillagers()) {
+        if (v.carryingItem === 'log' && v.workSkill === 'woodcutting') carried = true;
+        if (prev.get(v.entity) === 'log' && v.carryingItem === null && logs > prevLogs) deliveredRise = logs - prevLogs;
+      }
+      prev = new Map(s.getVillagers().map((v) => [v.entity, v.carryingItem]));
+      prevLogs = logs;
+    }
+    expect(carried, 'no woodcutter carried logs within a game day').toBe(true);
+    expect(deliveredRise).toBeGreaterThan(0);
+
+    // A save taken mid-carry loads with the load still on the hauler's back,
+    // and the loaded town delivers it exactly as the continuous run does.
+    let carrier: number | undefined;
+    for (let t = 0; t < TICKS_PER_DAY && carrier === undefined; t++) {
+      step();
+      carrier = s.getVillagers().find((v) => v.carryingItem !== null)?.entity;
+    }
+    expect(carrier, 'nobody was carrying to save mid-haul').toBeDefined();
+    const restored = new Settlement(seed, world);
+    restored.setState(structuredClone(s.getState()));
+    const carriers = (x: Settlement) => x.getVillagers().filter((v) => v.carryingItem !== null).map((v) => `${v.name}:${v.carryingItem}`);
+    expect(carriers(restored)).toEqual(carriers(s));
+    for (let t = 0; t < 120; t++) {
+      s.tick();
+      restored.tick();
+    }
+    expect([...restored.getStockpileGoods()]).toEqual([...s.getStockpileGoods()]);
+    expect(carriers(restored)).toEqual(carriers(s));
+  }, 120_000);
+
+  it('a worker reuses one load job across loads: no entity is created or destroyed per load', () => {
+    const world = makeWorld();
+    const workplace = world.createEntity();
+    world.addComponent(workplace, Position, { x: 12, y: 4 });
+    world.addComponent(workplace, Building, { typeId: 'woodcutter', state: 'active' });
+    const worker = addVillager(world, 12, 5);
+    const yard = addStockpile(world, 6, 5, 'stockpileYard', 5000);
+    const work = new WorkLoadSystem();
+    const haul = new HaulSystem();
+    const jobs = new Set<number>();
+    let loads = 0;
+    const version0 = world.structureVersion;
+    let versionAfterFirst = -1;
+    for (let t = 1; t <= 2 * TICKS_PER_DAY; t++) {
+      const pos = world.getComponent(worker, Position)!;
+      const hauling = world.getComponent(worker, Hauling)!;
+      if (hauling.jobEntity !== null) jobs.add(hauling.jobEntity);
+      // Walk back to the job tile once unloaded (Settlement's movement does this).
+      if (hauling.jobEntity === null && (pos.x !== 12 || pos.y !== 5)) pos.x += Math.sign(12 - pos.x);
+      const atWork = hauling.jobEntity === null && pos.x === 12 && pos.y === 5;
+      loads += work.tick(world, t, atWork ? [{ entity: worker, workplace }] : [], yard).length;
+      if (loads === 1 && versionAfterFirst < 0) versionAfterFirst = world.structureVersion;
+      haul.tick(world);
+    }
+    expect(loads).toBeGreaterThanOrEqual(10);
+    expect(jobs.size).toBe(1);
+    expect(versionAfterFirst).toBeGreaterThan(version0); // the first load made the job
+    expect(world.structureVersion).toBe(versionAfterFirst); // every later load reused it
+  });
+});
+
 describe('haul and storage wired together each tick', () => {
   it('a villager hauls bread into a storehouse, then the stored bread spoils each season', () => {
     const world = makeWorld();

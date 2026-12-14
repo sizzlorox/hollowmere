@@ -60,7 +60,7 @@ import { KnowledgeComponent } from './knowledge.js';
 import { Position } from './position.js';
 import { MovementSystem, buildCostGrid } from './movement.js';
 import { CostGrid } from './pathfind.js';
-import { HaulSystem, ItemPile, HaulJob, Hauling } from './haul.js';
+import { HaulSystem, ItemPile, HaulJob, Hauling, WorkLoadSystem, carriedItem, isLoadDue, type WorkerAtWork } from './haul.js';
 import { StorageSystem, Stockpile } from './storage.js';
 import { itemType } from './items.js';
 import { ConstructionSystem, type Weather } from './construction.js';
@@ -884,6 +884,8 @@ export class Settlement {
   /** Hauls items between stockpiles and item piles each tick (no-op until haul
    *  jobs and item piles exist in the world; construction creates those later). */
   private readonly haulSystem = new HaulSystem();
+  /** Workers carry their workplace's output to the town stockpile (haul.ts). */
+  private workLoads = new WorkLoadSystem();
   /** Applies spoilage to stored stocks each tick, keyed to the current season
    *  (no-op until stockpile entities exist in the world). */
   private readonly storageSystem = new StorageSystem();
@@ -1247,14 +1249,30 @@ export class Settlement {
     this.registerSystem({
       name: 'haul',
       onTick: (ctx: SimContext): void => {
+        // Workers due a load pick it up at their job and carry it to the
+        // town stockpile (once construction has made one).
+        if (this.townStockpile) {
+          const loaded = this.workLoads.tick(this.world, ctx.clock.ticks, this.workersDueLoad(ctx.clock.ticks), this.townStockpile);
+          // Its 'work at job' step ended on arrival; re-plan so it walks
+          // straight back to work once the load is in.
+          for (const entity of loaded) {
+            const mind = this.world.getComponent(entity, MindComponent);
+            if (mind) interrupt(mind);
+          }
+          if (ctx.dayChanged) {
+            this.workLoads.useYardGoods(this.world, this.townStockpile);
+            this.workLoads.pruneJobs(this.world);
+          }
+        }
         this.haulSystem.tick(this.world);
         // Finished jobs are done: drop them once a day so every haul and
         // construction scan stays proportional to live work, not to the
-        // whole history of the settlement.
+        // whole history of the settlement. Workers' load jobs are kept for
+        // their next load (WorkLoadSystem).
         if (ctx.dayChanged) {
           const delivered: Entity[] = [];
           for (const [job, comp] of this.world.query(HaulJob)) {
-            if (comp.state === 'delivered') delivered.push(job);
+            if (comp.state === 'delivered' && !this.workLoads.ownsJob(job)) delivered.push(job);
           }
           for (const job of delivered) this.world.destroyEntity(job);
         }
@@ -1554,6 +1572,21 @@ export class Settlement {
     if (this.movement === null) return true;
     const pos = this.world.getComponent(entity, Position);
     return pos !== undefined && pos.x === job.tile[0] && pos.y === job.tile[1];
+  }
+
+  /** Villagers standing at their job whose next work load is due this tick. */
+  private *workersDueLoad(tick: number): Generator<WorkerAtWork> {
+    for (const [entity, job] of this.jobs) {
+      if (!isLoadDue(tick, entity)) continue;
+      const mind = this.world.getComponent(entity, MindComponent);
+      if (mind && this.isAtWork(entity, mind)) yield { entity, workplace: job.workplace };
+    }
+  }
+
+  /** Goods lying in the town stockpile, by item type (empty before it exists). */
+  getStockpileGoods(): ReadonlyMap<string, number> {
+    const yard = this.townStockpile ? this.world.getComponent(this.townStockpile, Stockpile) : undefined;
+    return new Map([...(yard?.stacks ?? [])].map(([id, s]) => [id, s.quantity]));
   }
 
   /** True while `entity` serves a haul job that is past pickup (carrying). */
@@ -2226,6 +2259,8 @@ export class Settlement {
     atWork: boolean;
     /** True while the villager carries a haul load to its destination. */
     carrying: boolean;
+    /** The good it carries (e.g. 'log'), or null while it carries nothing. */
+    carryingItem: string | null;
   }> {
     const out: Array<{
       entity: Entity;
@@ -2247,6 +2282,7 @@ export class Settlement {
       workSkill: SkillId | null;
       atWork: boolean;
       carrying: boolean;
+      carryingItem: string | null;
     }> = [];
     for (const [entity, villager, needs, mind] of this.world.query(
       Villager,
@@ -2273,6 +2309,7 @@ export class Settlement {
         workSkill: this.skillForVillager(entity),
         atWork: this.isAtWork(entity, mind),
         carrying: this.isCarrying(entity),
+        carryingItem: carriedItem(this.world, entity),
       });
     }
     return out;
@@ -2639,6 +2676,7 @@ export class Settlement {
     this.homesPopulation = NaN; // the first lifecycle tick re-spreads homes, as a continuous run has
     this.jobs = new Map(); // entities are new: the next tick reassigns jobs
     this.jobsHour = -1;
+    this.workLoads = new WorkLoadSystem(); // its kept load jobs were old-world entities
     this.lifeMood = null; // recomputed from the restored genealogy on the next tick
 
     const weightLimitKg = simData.villager.weightLimitKg;

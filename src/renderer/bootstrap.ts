@@ -113,7 +113,13 @@ export async function bootstrap(): Promise<void> {
    *  so `npm run screenshot -- --watch` can prove a watched sequence moves. */
   const villagers = () =>
     (feed.latest?.villagers ?? []).map((v) => ({ id: v.id, x: v.x, y: v.y, action: v.action, work: v.work ?? null, carrying: !!v.carrying }));
-  exposeOnWindow({ urlParams: params, status, villagers });
+  /** What work has visibly done so far: goods in the town stockpile and each
+   *  building's construction stage, so `--watch` can prove work progresses. */
+  const progress = () => ({
+    stockpileGoods: feed.latest?.stockpileGoods ?? 0,
+    stages: Object.fromEntries((feed.latest?.buildings ?? []).map((b) => [b.id, b.stage])),
+  });
+  exposeOnWindow({ urlParams: params, status, villagers, progress });
 
   // ?bench=N (dev builds only): an N-villager world and the fps counter, for
   // the M8 performance target (docs/devlog/23-performance.md).
