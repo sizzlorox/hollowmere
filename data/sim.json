@@ -143,6 +143,10 @@
     "educationSpeedBonus": 0.25,
     "affinityMeetBonus": 0.01,
     "affinityGatheringBonus": 0.05,
+    "coworkerClashDiligenceGap": 0.3,
+    "friendAffinity": 0.3,
+    "rivalAffinity": -0.1,
+    "familyBond": { "spouse": 0.8, "parent": 0.7, "child": 0.7, "sibling": 0.5 },
     "moodEventMemoryTicks": 4320
   },
   "mood": {

@@ -242,10 +242,15 @@ function renderVillager(v: VillagerDetail): string {
     parts.push(
       section(
         'Relationships',
-        `<p>${a.relationships.slice(0, 6).map((r) => `${escapeHtml(r.name)} ${r.affinity >= 0 ? '+' : ''}${r.affinity.toFixed(2)}`).join(', ') || '—'}</p>`,
+        `<p>${a.relationships.slice(0, 8).map((r) => `${escapeHtml(r.name)} (${escapeHtml(r.kind)} ${r.affinity >= 0 ? '+' : ''}${r.affinity.toFixed(2)})`).join(', ') || '—'}</p>`,
       ),
     );
-    parts.push(section('Memories', `<p>${a.memories.slice(0, 5).map((m) => escapeHtml(m.text)).join('; ') || '—'}</p>`));
+    parts.push(
+      section(
+        'Memories',
+        `<p>${a.memories.slice(0, 6).map((m) => `day ${Math.floor(m.tick / TICKS_PER_DAY)}: ${escapeHtml(m.text)}`).join('; ') || '—'}</p>`,
+      ),
+    );
   }
   parts.push(section('Life', `<p>${v.lifeHistory.map((e) => `day ${Math.floor(e.tick / TICKS_PER_DAY)}: ${escapeHtml(e.event)}`).join('; ')}</p>`));
   return parts.join('');
