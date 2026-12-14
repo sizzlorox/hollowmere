@@ -161,7 +161,20 @@
     "townJoyDays": 30,
     "townJoyMax": 0.15,
     "familyJoy": 0.2,
-    "familyJoyDays": 90
+    "familyJoyDays": 90,
+    "situation": {
+      "home": { "none": -0.3, "tent": -0.16, "unfinished": -0.16, "woodenHouse": -0.1, "stoneHouse": -0.04 },
+      "perStranger": -0.02,
+      "strangersMax": 3,
+      "spouse": 0.04,
+      "perChild": 0.01,
+      "childrenMax": 0.03,
+      "noKin": -0.06,
+      "jobSkill": 0.08,
+      "foodVarietyPerKind": 0.01,
+      "foodVarietyNeutral": 3,
+      "foodVarietyMax": 5
+    }
   },
   "pathfinding": {
     "clusterSize": 8,

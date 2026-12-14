@@ -87,4 +87,28 @@ describe('villager needs over a day (seed 42)', () => {
       expect(spread, `month ${month}: mood spread`).toBeGreaterThan(0.05);
     }
   }, 120_000);
+
+  // From month 4 the town lives in houses and keeps one daily routine, so the
+  // felt needs are the same for everyone (seed 42 noon: 0.967 for all, spread
+  // 0, months 4-24). Mood must still tell villagers apart by their own lot:
+  // their home, their family, how well they know their trade. Sampled in
+  // months 5-8 (the camp is struck by month 5), housed villagers only.
+  it('mood differs between villagers once the town is housed', () => {
+    init(42);
+    const ticksPerMonth = TICKS_PER_YEAR / 12;
+    for (let t = 0; t < ticksPerMonth * 4; t++) tick();
+    for (let month = 5; month <= 8; month++) {
+      for (let t = 0; t < ticksPerMonth; t++) tick();
+      tickTo(12 * 60);
+      const housed = livingIds()
+        .map((id) => villagerAgent(id))
+        .filter((a) => a?.needs != null && a.home != null && !a.home.startsWith('tent'));
+      expect(housed.length, `month ${month}: housed villagers`).toBeGreaterThanOrEqual(6);
+      const moods = housed.map((a) => a!.needs!.find((n) => n.id === 'mood')!.value);
+      const spread = Math.max(...moods) - Math.min(...moods);
+      expect(spread, `month ${month}: housed mood spread`).toBeGreaterThan(0.05);
+      // Not one value for most of the town with a lone outlier.
+      expect(new Set(moods.map((m) => m.toFixed(3))).size, `month ${month}: distinct moods`).toBeGreaterThanOrEqual(3);
+    }
+  }, 120_000);
 });

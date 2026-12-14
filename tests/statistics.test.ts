@@ -131,23 +131,20 @@ describe('statistics from a live worker run', () => {
   }, 60_000);
 
   it('mood follows how well the living villagers\' needs are met, not a flat 50%', () => {
-    // No mood events have happened, so each villager's mood is the mean of
-    // their seven felt needs; read them straight from the settlement state.
+    // Each villager's mood (felt needs moved by their situation; mood.ts),
+    // read straight from the settlement state: the chart must show its mean.
     const { needs } = ww.settlement!.getState();
     const living = worker
       .villagers()
       .map((v, i) => ({ dead: v.dead, n: needs[i] }))
       .filter((v) => !v.dead);
     expect(living.length).toBe(worker.getState().population);
-    const meanNeed =
-      living
-        .map(({ n }) => (n.hunger + n.thirst + n.warmth + n.rest + n.social + n.safety + n.purpose) / 7)
-        .reduce((a, b) => a + b, 0) / living.length;
+    const meanMood = living.map(({ n }) => n.mood).reduce((a, b) => a + b, 0) / living.length;
     const live = h.samples[h.samples.length - 1];
-    expect(Math.abs(meanNeed - 0.5)).toBeGreaterThan(0.02); // the check can tell 50% apart
-    expect(live.avgMood).toBeCloseTo(meanNeed, 6);
+    expect(Math.abs(meanMood - 0.5)).toBeGreaterThan(0.02); // the check can tell 50% apart
+    expect(live.avgMood).toBeCloseTo(meanMood, 6);
     const moodLine = byId(charts, 'mood').series![0].points;
-    expect(moodLine[moodLine.length - 1].y).toBeCloseTo(meanNeed * 100, 4);
+    expect(moodLine[moodLine.length - 1].y).toBeCloseTo(meanMood * 100, 4);
   });
 
   it('the wildlife chart counts every animal the HUD counts', () => {
