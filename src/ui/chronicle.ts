@@ -124,6 +124,15 @@ export function buildChronicleEntries(sim: SimBindings, filter: ChronicleFilter)
   return all.filter((e) => filter === 'all' || e.category === filter).sort((a, b) => b.tick - a.tick);
 }
 
+/** What a click on the entry selects (ObserverUI.jumpToEntry), written as the
+ *  canvas's data-selection-marker reads it ("villager:4", "tile:90,91");
+ *  null when the entry has no place. */
+export function jumpTarget(e: ChronicleViewEntry): string | null {
+  if (e.subject) return `${e.subject.kind}:${e.subject.id}`;
+  if (e.x !== null && e.y !== null) return `tile:${e.x},${e.y}`;
+  return null;
+}
+
 /** How many entries the panel lists (the newest). */
 const PANEL_LIMIT = 80;
 
@@ -138,7 +147,9 @@ function renderList(entries: readonly ChronicleViewEntry[]): string {
           ? `<details class="chronicle-why"><summary>why (${e.reasons.length})</summary>${listed}</details>`
           : listed;
       const date = dateLabel(e.year, e.month);
-      return `<div class="chronicle-entry" data-category="${e.category}" data-entry="${i}" role="button" tabindex="0"><span class="chronicle-date">${date}</span> <span class="chronicle-decision">${escapeHtml(e.decision)}</span>${reasons}</div>`;
+      const target = jumpTarget(e);
+      const jump = target === null ? '' : ` data-jump="${escapeHtml(target)}"`;
+      return `<div class="chronicle-entry" data-category="${e.category}" data-entry="${i}"${jump} role="button" tabindex="0"><span class="chronicle-date">${date}</span> <span class="chronicle-decision">${escapeHtml(e.decision)}</span>${reasons}</div>`;
     })
     .join('');
 }

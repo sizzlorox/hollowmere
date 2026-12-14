@@ -235,4 +235,29 @@ describe('chronicle: click-to-jump', () => {
     expect([camera.state.x, camera.state.y]).toEqual([0, 0]);
     expect(ui.getFocusTick()).toBe(2 * 518_400 - 1);
   });
+
+  // The canvas reports the marked selection as data-selection-marker
+  // ("villager:2", "tile:90,91"); each row names the same target as
+  // data-jump, so a live check can click a row and compare the two.
+  it.each([
+    ['births', 'villager:2'],
+    ['deaths', 'villager:3'],
+    ['marriages', 'villager:0'],
+    ['council', 'building:0'],
+    ['disasters', 'tile:90,91'],
+  ] as const)('a %s row names what a click selects (data-jump="%s")', (category, target) => {
+    const ui = new ObserverUI(town());
+    ui.setChronicleFilter(category);
+    const html = chronicleHtml(category, ui.chronicleEntries());
+    expect(html).toContain(`data-jump="${target}"`);
+    ui.jumpToEntry(ui.chronicleEntries()[0]);
+    const s = ui.getSelected();
+    expect(`${s.kind}:${s.id ?? `${s.x},${s.y}`}`).toBe(target);
+  });
+
+  it('a record row has no jump target', () => {
+    const ui = new ObserverUI(town());
+    ui.setChronicleFilter('records');
+    expect(chronicleHtml('records', ui.chronicleEntries())).not.toContain('data-jump');
+  });
 });

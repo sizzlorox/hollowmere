@@ -172,11 +172,24 @@ describe('disasters: each type is triggerable', () => {
       const outcome = d.advanceDay(baseInputs());
       expect(outcome.events.some((e) => e.type === type)).toBe(true);
       if (type !== 'disease') {
-        // Disease arrives with no tile position (seedDisease logs at 0,0).
+        // Disease arrives with no tile position (seedDisease logs x/y null).
         expect(outcome.events.some((e) => e.x === 4 && e.y === 4)).toBe(true);
       }
     });
   }
+
+  // A town-wide disaster strikes no one tile: it must not claim tile (0,0),
+  // or the chronicle's click-to-jump flies the camera to the map corner.
+  it('a natural wolf attack carries no tile, not (0,0)', () => {
+    const d = makeWorld();
+    const wolves = [];
+    for (let day = 0; day < 40_000 && wolves.length === 0; day++) {
+      const out = d.advanceDay(baseInputs({ tick: day * 1440, wolfPop: 99 }));
+      wolves.push(...out.events.filter((e) => e.type === 'wolf'));
+    }
+    expect(wolves.length).toBeGreaterThan(0);
+    for (const e of wolves) expect([e.x, e.y]).toEqual([null, null]);
+  });
 
   it('fire trigger ignites a flammable tile', () => {
     const d = makeWorld();

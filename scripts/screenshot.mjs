@@ -234,7 +234,7 @@ export function benchQuery(args) {
 }
 
 /** Share of pixels that differ from the background in a PNG. */
-function filledShare(png) {
+export function filledShare(png) {
   const { width, height, rgba } = decodePng(png); // a Buffer from Playwright
   let filled = 0;
   for (let i = 0; i < rgba.length; i += 4) {
