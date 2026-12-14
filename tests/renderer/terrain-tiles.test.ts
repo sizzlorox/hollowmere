@@ -8,13 +8,16 @@ import {
   LEVEL_STEP,
   ROAD_NEIGHBOURS,
   cornerMask,
+  driftShare,
   pickTerrain,
   snowLine,
   terrainLevels,
   vertexGround,
+  worldGroundGrid,
   type Ground,
   type GroundGrid,
 } from '../../src/renderer/terrain-tiles';
+import type { Tile, World } from '../../src/sim/worldgen';
 
 /** Grid from rows of letters: g grass, d dirt, w water, s snow, t tilled, p planted; R marks a road on grass. */
 function grid(rows: string[], levels?: number[][]): GroundGrid {
@@ -216,5 +219,66 @@ describe('snowLine: where snow lies, from the climate snow cover', () => {
     expect(snowLine(0.5)).toBeLessThan(1);
     expect(snowLine(0.5)).toBeGreaterThan(snowLine(1.5));
     expect(snowLine(100)).toBeLessThanOrEqual(0);
+  });
+});
+
+describe('snow drifts: thin cover leaves patches below the snow line, not just white hilltops', () => {
+  /** A flat lowland N x N, every tile far below any thin-cover snow line. */
+  function lowland(n: number): World {
+    const tiles: Tile[] = [];
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      tiles.push({
+        x, y, elevation: 0.3, terrain: 'grass', river: false, lake: false, fertility: 0.5,
+        moisture: 0.5, forestDensity: 0, forestAge: 0, deposit: 'none', meadow: false, wildFood: false,
+      });
+    }
+    return { seed: 0, width: n, height: n, tiles, getTile: (x, y) => (x >= 0 && y >= 0 && x < n && y < n ? tiles[y * n + x] : undefined) };
+  }
+  const N = 96;
+  const world = lowland(N);
+  const snowAt = (season: string, snowCover: number) => {
+    const g = worldGroundGrid(world, { season, snowCover, entities: [], roads: new Set() });
+    return (x: number, y: number) => g.ground(x, y) === 'snow';
+  };
+  const share = (season: string, snowCover: number) => {
+    const at = snowAt(season, snowCover);
+    let n = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (at(x, y)) n += 1;
+    return n / (N * N);
+  };
+
+  it('a thaw (cover 0.7) leaves drifts on about a tenth of the lowland', () => {
+    expect(0.7).toBeLessThan(2 * (1 - 0.3)); // the snow line itself stays above this lowland
+    const s = share('Spring', 0.7);
+    expect(s).toBeGreaterThan(0.05);
+    expect(s).toBeLessThan(0.2);
+  });
+
+  it('drifts grow with the cover and vanish with it, and never lie in Summer', () => {
+    expect(share('Spring', 0)).toBe(0);
+    expect(share('Summer', 1)).toBe(0);
+    expect(share('Autumn', 0.3)).toBeLessThan(share('Autumn', 0.7));
+    expect(share('Autumn', 0.7)).toBeLessThan(share('Autumn', 1.2));
+    expect(driftShare(0)).toBe(0);
+    expect(driftShare(1)).toBeLessThan(driftShare(2));
+  });
+
+  it('drifts are clumped patches, not scattered single tiles', () => {
+    const at = snowAt('Spring', 0.7);
+    let snow = 0;
+    let withNeighbour = 0;
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+      if (!at(x, y)) continue;
+      snow += 1;
+      if (at(x + 1, y) || at(x - 1, y) || at(x, y + 1) || at(x, y - 1)) withNeighbour += 1;
+    }
+    expect(snow).toBeGreaterThan(0);
+    expect(withNeighbour / snow).toBeGreaterThan(0.85);
+  });
+
+  it('a drift stays put from day to day as it shrinks: thinner cover is a subset', () => {
+    const thick = snowAt('Spring', 0.85);
+    const thin = snowAt('Spring', 0.57);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (thin(x, y)) expect(thick(x, y)).toBe(true);
   });
 });

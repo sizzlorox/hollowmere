@@ -114,12 +114,24 @@ describe('lighting: day/night tint', () => {
     for (let i = 1; i < blues.length; i++) expect(blues[i]).toBeGreaterThan(blues[i - 1]);
   });
 
-  it('Y1 M1 day 1 at noon lights its snowpack with snow light', () => {
+  it('Y1 M1 day 2 at noon, a thaw with snow patches, is lit by spring daylight', () => {
+    for (const seed of [1, 42, 99]) {
+      const c = new Climate(seed);
+      c.advanceDay();
+      c.advanceDay();
+      const sky = renderClimate(c.snapshot());
+      expect(sky.snowCover, `seed ${seed}`).toBeGreaterThan(0);
+      const [, g, b] = channels(lightTint(NOON, sky, 0));
+      expect(g, `seed ${seed}: green cast`).toBeGreaterThan(b);
+    }
+  });
+
+  it('a later Year\'s March 1 under the snowpack is still lit with snow light', () => {
     const c = new Climate(42);
-    c.advanceDay();
-    const sky = renderClimate(c.snapshot());
-    expect(sky.snowCover).toBeGreaterThan(0);
-    const [, g, b] = channels(lightTint(NOON, sky, 0));
+    for (let d = 0; d < 361; d++) c.advanceDay();
+    const snap = c.snapshot();
+    expect([snap.year, snap.dayOfYear]).toEqual([1, 0]);
+    const [, g, b] = channels(lightTint(NOON, renderClimate(snap), 0));
     expect(b).toBeGreaterThanOrEqual(g);
   });
 });
