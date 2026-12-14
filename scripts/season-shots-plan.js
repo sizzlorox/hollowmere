@@ -109,10 +109,11 @@ export function openingShots(_calendar) {
 }
 
 /** The shot sets `npm run season-shots -- --set <name>` captures, with the
- *  folder each writes to by default. */
+ *  folder each writes its frames to by default, and the path (without
+ *  extension) of its placeholder/stand-in table (.md and .json). */
 const SETS = {
-  seasons: { plan: seasonShots, out: 'docs/devlog/24-seasons' },
-  opening: { plan: openingShots, out: 'docs/devlog/tick0-first-week' },
+  seasons: { plan: seasonShots, out: 'docs/devlog/24-seasons', table: 'docs/devlog/season-shots' },
+  opening: { plan: openingShots, out: 'docs/devlog/tick0-first-week', table: 'docs/devlog/tick0-first-week-shots' },
 };
 
 /**
@@ -122,7 +123,7 @@ const SETS = {
 export function shotSet(name, calendar) {
   const set = Object.hasOwn(SETS, name) ? SETS[name] : undefined;
   if (!set) throw new Error(`unknown set ${name}; sets: ${Object.keys(SETS).join(', ')}`);
-  return { shots: set.plan(calendar), out: set.out };
+  return { shots: set.plan(calendar), out: set.out, table: set.table };
 }
 
 /**
@@ -144,15 +145,134 @@ export function shotReport(results) {
   return lines;
 }
 
+/** `key xN, ...` for draws per key, most-drawn first, then by key. */
+function keyList(keys, fmt = (k) => k) {
+  return Object.entries(keys)
+    .sort(([a, n], [b, m]) => m - n || (a < b ? -1 : a > b ? 1 : 0))
+    .map(([k, n]) => `${fmt(k)} x${n}`)
+    .join(', ');
+}
+
 /**
- * One message per frame that drew a placeholder or never reported a count.
- * @param {{ name: string, placeholderCount: number | undefined | null }[]} results
+ * One message per frame that drew a placeholder (the coloured iso diamond the
+ * renderer draws when no manifest art resolves; never flagged, always a
+ * failure) or never reported a count. Names the keys that fell back when the
+ * frame reported them (window.Hollowmere.placeholderKeys()).
+ * @param {{ name: string, placeholderCount: number | undefined | null,
+ *           placeholderKeys?: Record<string, number> | null }[]} results
  */
 export function placeholderFailures(results) {
   const out = [];
   for (const r of results) {
     if (typeof r.placeholderCount !== 'number') out.push(`${r.name}: window.Hollowmere.placeholderCount was not reported`);
-    else if (r.placeholderCount !== 0) out.push(`${r.name}: ${r.placeholderCount} placeholders drawn`);
+    else if (r.placeholderCount !== 0) {
+      const keys = r.placeholderKeys && Object.keys(r.placeholderKeys).length > 0 ? ` (${keyList(r.placeholderKeys)})` : '';
+      out.push(`${r.name}: ${r.placeholderCount} placeholders drawn${keys}`);
+    }
   }
   return out;
+}
+
+/**
+ * The no-placeholder check over a shot set, against the manifest's `assets`
+ * (scripts/season-shots.mjs after capture, and validate-manifest.js --shots
+ * on the committed table). Errors:
+ *  - any placeholder drawn (placeholderFailures);
+ *  - a stand-in count or key list the page did not report, or keys that do
+ *    not add up to the count;
+ *  - a key drawn as a stand-in that the manifest does not have, or does not
+ *    flag `standIn: true` (the shots are stale, or the renderer is wrong).
+ * onScreen: every flagged stand-in drawn, with its frames and shots, by key.
+ * @param {{ name: string, placeholderCount: number | undefined | null,
+ *           placeholderKeys?: Record<string, number> | null,
+ *           standInCount?: number | undefined | null,
+ *           standInKeys?: Record<string, number> | null }[]} results
+ * @param {Record<string, { standIn?: unknown }>} assets
+ */
+export function checkShots(results, assets) {
+  const errors = placeholderFailures(results);
+  const onScreen = new Map();
+  for (const r of results) {
+    const counted = typeof r.standInCount === 'number';
+    const listed = r.standInKeys !== null && typeof r.standInKeys === 'object';
+    if (!counted) errors.push(`${r.name}: window.Hollowmere.standInCount was not reported`);
+    if (!listed) errors.push(`${r.name}: window.Hollowmere.standInKeys was not reported`);
+    if (!listed) continue;
+    const sum = Object.values(r.standInKeys).reduce((a, n) => a + n, 0);
+    if (counted && sum !== r.standInCount) {
+      errors.push(`${r.name}: standInCount is ${r.standInCount} but standInKeys add up to ${sum}`);
+    }
+    for (const [key, n] of Object.entries(r.standInKeys)) {
+      const entry = Object.hasOwn(assets, key) ? assets[key] : undefined;
+      if (entry === undefined) errors.push(`${r.name}: drew ${key}, which is not in the manifest`);
+      else if (entry?.standIn !== true) errors.push(`${r.name}: drew ${key} as a stand-in but the manifest does not flag it`);
+      const seen = onScreen.get(key) ?? { key, frames: 0, shots: [] };
+      seen.frames += n;
+      seen.shots.push(r.name);
+      onScreen.set(key, seen);
+    }
+  }
+  const sorted = [...onScreen.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  return { errors, onScreen: sorted };
+}
+
+/**
+ * The shot set's table as markdown lines (docs/devlog/season-shots.md): the
+ * verdict, one row per shot (placeholders, stand-in frames, stand-in keys
+ * drawn), then every flagged stand-in on screen with the shots that drew it.
+ * @param {string} set
+ * @param {{ name: string, placeholderCount: number | undefined | null,
+ *           standInCount?: number | undefined | null,
+ *           standInKeys?: Record<string, number> | null }[]} results
+ * @param {{ errors: string[], onScreen: { key: string, frames: number, shots: string[] }[] }} check
+ */
+export function shotTable(set, results, check) {
+  const cell = (n) => (typeof n === 'number' ? String(n) : 'unreported');
+  const placeholders = results.reduce((a, r) => a + (typeof r.placeholderCount === 'number' ? r.placeholderCount : 0), 0);
+  const code = (k) => `\`${k}\``;
+  const lines = [
+    `## Placeholders and stand-ins on screen (\`--set ${set}\`)`,
+    '',
+    `Written by \`npm run season-shots -- --set ${set}\` from what the renderer drew in each`,
+    'saved frame: `window.Hollowmere.placeholderCount` / `placeholderKeys()` (the coloured iso',
+    'diamond drawn when no manifest art resolves: never allowed) and `standInCount` /',
+    '`standInKeys()` (art flagged `"standIn": true` in the manifest: made without a paid',
+    'PixelLab generation, drawn and listed, not hidden; scripts/stand-ins.js).',
+    '`npm run validate-art -- --shots <this file>.json` re-checks the keys against the manifest.',
+    '',
+    `Unflagged placeholders: **${placeholders}** in ${results.length} shots: **${check.errors.length === 0 ? 'PASS' : 'FAIL'}**`,
+    '',
+  ];
+  if (check.errors.length > 0) {
+    lines.push('Errors:', '', ...check.errors.map((e) => `- ${e}`), '');
+  }
+  lines.push('| Shot | Unflagged placeholders | Stand-in frames | Stand-in keys drawn (frames) |', '|---|---|---|---|');
+  for (const r of results) {
+    const keys = r.standInKeys && Object.keys(r.standInKeys).length > 0 ? keyList(r.standInKeys, code) : 'none';
+    lines.push(`| ${r.name} | ${cell(r.placeholderCount)} | ${cell(r.standInCount)} | ${keys} |`);
+  }
+  lines.push('', `### Flagged stand-ins on screen: ${check.onScreen.length} keys`, '');
+  lines.push('| Flagged stand-in | Frames | Shots |', '|---|---|---|');
+  for (const s of check.onScreen) lines.push(`| ${code(s.key)} | ${s.frames} | ${s.shots.join(', ')} |`);
+  return lines;
+}
+
+export const TABLE_START = '<!-- season-shots table: written by npm run season-shots, do not edit by hand -->';
+export const TABLE_END = '<!-- end season-shots table -->';
+
+/**
+ * Put the table into a devlog: replace what is between TABLE_START and
+ * TABLE_END, or append the marked block when the doc has none yet. The rest
+ * of the doc (its hand-written notes) is kept as it is.
+ * @param {string | null} doc the devlog's text, or null when it does not exist
+ * @param {string[]} table shotTable lines
+ */
+export function spliceTable(doc, table) {
+  const block = [TABLE_START, ...table, TABLE_END].join('\n');
+  const text = (doc ?? '').replace(/\r\n/g, '\n');
+  const start = text.indexOf(TABLE_START);
+  const end = text.indexOf(TABLE_END);
+  if (start >= 0 && end > start) return `${text.slice(0, start)}${block}${text.slice(end + TABLE_END.length)}`;
+  const body = text.trimEnd();
+  return body === '' ? `${block}\n` : `${body}\n\n${block}\n`;
 }
