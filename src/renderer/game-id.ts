@@ -273,48 +273,67 @@ export function entityGameId(e: PlaceEntity, animation = 'idle'): string {
   return gameIdOf(entitySubject(e, animation));
 }
 
-/** Counts placeholder draws in one frame and publishes the count, e.g. on
- *  window.Hollowmere, so screenshots and checks can assert "no placeholders". */
-export class PlaceholderTally {
+/** Per-frame draw count and draws per key. The frame being drawn fills one
+ *  map; publish() swaps it with the last published one, so the published
+ *  `keys` function always reads a whole frame and nothing is allocated per
+ *  frame except on read. */
+class KeyTally {
   private n = 0;
+  private drawing = new Map<string, number>();
+  private shown = new Map<string, number>();
+  /** Draws per key in the last published frame, sorted by key. */
+  readonly keys = (): Record<string, number> =>
+    Object.fromEntries([...this.shown].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
   begin(): void {
     this.n = 0;
+    this.drawing.clear();
   }
 
-  hit(): void {
+  protected add(key: string): void {
     this.n += 1;
+    this.drawing.set(key, (this.drawing.get(key) ?? 0) + 1);
   }
 
   get count(): number {
     return this.n;
   }
 
+  protected swap(): void {
+    [this.shown, this.drawing] = [this.drawing, this.shown];
+  }
+}
+
+/** Counts placeholder draws in one frame and publishes the count and the
+ *  keys that fell back (window.Hollowmere.placeholderCount and
+ *  placeholderKeys()), so screenshots and checks can assert "no placeholders"
+ *  and say which art was missing. */
+export class PlaceholderTally extends KeyTally {
+  /** Record one placeholder draw in place of manifest key `gameId`. */
+  hit(gameId: string): void {
+    this.add(gameId);
+  }
+
   publish(target: Record<string, unknown>): void {
-    target.placeholderCount = this.n;
+    this.swap();
+    target.placeholderCount = this.count;
+    target.placeholderKeys = this.keys;
   }
 }
 
 /** Counts art draws in one frame whose manifest entry is a stand-in (made
  *  without a paid generation, `standIn: true`; scripts/stand-ins.js) and
- *  publishes it as window.Hollowmere.standInCount for the screenshot reports. */
-export class StandInTally {
-  private n = 0;
-
-  begin(): void {
-    this.n = 0;
-  }
-
+ *  publishes it as window.Hollowmere.standInCount, with the stand-in keys
+ *  drawn as standInKeys(), for the screenshot reports. */
+export class StandInTally extends KeyTally {
   /** Record one art draw of manifest key `gameId`. */
   drew(art: { entry(gameId: string): { standIn?: boolean } | null }, gameId: string): void {
-    if (art.entry(gameId)?.standIn === true) this.n += 1;
-  }
-
-  get count(): number {
-    return this.n;
+    if (art.entry(gameId)?.standIn === true) this.add(gameId);
   }
 
   publish(target: Record<string, unknown>): void {
-    target.standInCount = this.n;
+    this.swap();
+    target.standInCount = this.count;
+    target.standInKeys = this.keys;
   }
 }

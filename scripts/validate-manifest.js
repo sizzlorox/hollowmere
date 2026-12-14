@@ -2,7 +2,12 @@
 /**
  * validate-manifest.js: the provenance gate for Hollowmere art.
  *
- *   node scripts/validate-manifest.js [--root <dir>]
+ *   node scripts/validate-manifest.js [--root <dir>] [--shots <file.json>]
+ *
+ * --shots also checks a screenshot set's table (docs/devlog/season-shots.json,
+ * written by npm run season-shots): it fails on any unflagged placeholder
+ * (the coloured iso diamond) and on a key drawn as a stand-in that the
+ * manifest does not flag, and lists the flagged stand-ins on screen.
  *
  * Reads <root>/assets/manifest.json (root defaults to the cwd) composed with
  * every assets/manifest.d/*.json fragment (manifest-read.js), and fails
@@ -32,6 +37,7 @@ import path from 'node:path';
 import { readManifest } from './manifest-read.js';
 import { checkStyleLock } from './style-lock.js';
 import { checkStandIn, standInReport } from './stand-ins.js';
+import { checkShots } from './season-shots-plan.js';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 // PixelLab job, character, object and tile ids are UUIDs.
@@ -163,17 +169,53 @@ function validateManifest(root) {
   return { errors, count: Object.keys(manifest.assets).length, standIns };
 }
 
+/**
+ * --shots: check a screenshot set's table (the .json npm run season-shots
+ * writes beside docs/devlog/season-shots.md) against the manifest
+ * (season-shots-plan.js checkShots). Returns { errors, lines }.
+ */
+function validateShots(root, file) {
+  let table;
+  try {
+    table = JSON.parse(fs.readFileSync(path.resolve(file), 'utf8'));
+  } catch (e) {
+    return { errors: [`--shots ${file}: cannot read it (${e instanceof Error ? e.message : String(e)})`], lines: [] };
+  }
+  const results = isObject(table) && Array.isArray(table.results) ? table.results : [];
+  if (results.length === 0) return { errors: [`--shots ${file}: no shot results`], lines: [] };
+  const { manifest } = readManifest(root);
+  const check = checkShots(results, manifest?.assets ?? {});
+  const placeholders = results.reduce((a, r) => a + (typeof r.placeholderCount === 'number' ? r.placeholderCount : 0), 0);
+  const lines = [
+    `shots OK: ${results.length} shots, ${placeholders} unflagged placeholders (${file})`,
+    `stand-ins on screen: ${check.onScreen.length} key(s)`,
+    ...check.onScreen.map((s) => `  ${s.key}: ${s.frames} frames in ${s.shots.join(', ')}`),
+  ];
+  return { errors: check.errors.map((e) => `shots ${e}`), lines };
+}
+
 function main(argv) {
   const i = argv.indexOf('--root');
   const root = path.resolve(i >= 0 && argv[i + 1] ? argv[i + 1] : process.cwd());
+  const s = argv.indexOf('--shots');
+  if (s >= 0 && (!argv[s + 1] || argv[s + 1].startsWith('--'))) {
+    console.error('validate-manifest: --shots needs a file (e.g. docs/devlog/season-shots.json)');
+    return 1;
+  }
   const { errors, count, standIns } = validateManifest(root);
+  const shots = s >= 0 ? validateShots(root, argv[s + 1]) : { errors: [], lines: [] };
   if (errors.length > 0) {
     console.error(`manifest INVALID (${errors.length} error(s)):`);
     for (const e of errors) console.error(`  - ${e}`);
-    return 1;
   }
+  if (shots.errors.length > 0) {
+    console.error(`shots FAIL (${shots.errors.length} error(s)):`);
+    for (const e of shots.errors) console.error(`  - ${e}`);
+  }
+  if (errors.length > 0 || shots.errors.length > 0) return 1;
   console.log(`manifest OK: ${count} asset(s), every entry traced to PixelLab`);
   for (const line of standInReport(standIns)) console.log(line);
+  for (const line of shots.lines) console.log(line);
   return 0;
 }
 

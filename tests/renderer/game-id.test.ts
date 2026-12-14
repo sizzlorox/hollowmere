@@ -227,14 +227,32 @@ describe('PlaceholderTally', () => {
     const target: Record<string, unknown> = {};
     const tally = new PlaceholderTally();
     tally.begin();
-    tally.hit();
-    tally.hit();
+    tally.hit('building/well/active/Summer');
+    tally.hit('building/well/active/Summer');
     tally.publish(target);
     expect(target.placeholderCount).toBe(2);
     tally.begin(); // a new frame starts from zero
-    tally.hit();
+    tally.hit('tree/oak/mature/Summer');
     tally.publish(target);
     expect(target.placeholderCount).toBe(1);
+  });
+
+  it('publishes which keys fell back to the placeholder in the last frame, with counts', () => {
+    const target: Record<string, unknown> = {};
+    const tally = new PlaceholderTally();
+    tally.begin();
+    tally.hit('building/well/active/Summer');
+    tally.hit('tree/oak/mature/Summer');
+    tally.hit('building/well/active/Summer');
+    tally.publish(target);
+    const keys = target.placeholderKeys as () => Record<string, number>;
+    expect(keys()).toEqual({ 'building/well/active/Summer': 2, 'tree/oak/mature/Summer': 1 });
+    // A frame in progress does not show until it is published.
+    tally.begin();
+    tally.hit('crop/grain/ripe');
+    expect(keys()).toEqual({ 'building/well/active/Summer': 2, 'tree/oak/mature/Summer': 1 });
+    tally.publish(target);
+    expect((target.placeholderKeys as () => Record<string, number>)()).toEqual({ 'crop/grain/ripe': 1 });
   });
 });
 
@@ -263,6 +281,21 @@ describe('StandInTally', () => {
     tally.drew(art, 'terrain/grass/Summer');
     tally.publish(target);
     expect(target.standInCount).toBe(0);
+  });
+
+  it('publishes which stand-in keys the last frame drew, with counts, and no real art', () => {
+    const target: Record<string, unknown> = {};
+    const tally = new StandInTally();
+    tally.begin();
+    tally.drew(art, 'building/smithy/ruin/Summer');
+    tally.drew(art, 'terrain/grass/Summer');
+    tally.drew(art, 'building/smithy/ruin/Summer');
+    tally.publish(target);
+    expect((target.standInKeys as () => Record<string, number>)()).toEqual({ 'building/smithy/ruin/Summer': 2 });
+    tally.begin();
+    tally.drew(art, 'terrain/grass/Summer');
+    tally.publish(target);
+    expect((target.standInKeys as () => Record<string, number>)()).toEqual({});
   });
 });
 

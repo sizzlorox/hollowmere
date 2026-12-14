@@ -162,7 +162,8 @@ export function fixture(manifest: Json, files: Record<string, Buffer>): string {
   return root;
 }
 
-export function validate(root: string): { status: number | null; out: string } {
-  const r = spawnSync(process.execPath, [SCRIPT, '--root', root], { encoding: 'utf8' });
+/** Run the validator on `root`; `extra` are more CLI arguments (e.g. --shots). */
+export function validate(root: string, extra: string[] = []): { status: number | null; out: string } {
+  const r = spawnSync(process.execPath, [SCRIPT, '--root', root, ...extra], { encoding: 'utf8' });
   return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }

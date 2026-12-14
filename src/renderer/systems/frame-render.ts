@@ -104,7 +104,7 @@ export class FrameRenderSystem implements RendererSystem {
       ctx.artReady;
     const art = useArt && ctx.art ? ctx.art.textureSync(command.texture) : null;
     if (art === null) {
-      this.placeholders.hit();
+      this.placeholders.hit(command.texture);
       return this.textureFor(command.placeholder);
     }
     if (ctx.art) this.standIns.drew(ctx.art, command.texture);

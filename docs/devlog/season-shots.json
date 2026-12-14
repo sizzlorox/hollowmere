@@ -1,0 +1,157 @@
+{
+  "set": "seasons",
+  "results": [
+    {
+      "name": "season-spring",
+      "placeholderCount": 0,
+      "placeholderKeys": {},
+      "standInCount": 8,
+      "standInKeys": {
+        "animation/villager_madder/build": 1,
+        "animation/villager_madder/walk": 2,
+        "animation/villager_moss/idle": 1,
+        "animation/villager_moss/walk": 1,
+        "animation/villager_woad/build": 1,
+        "animation/villager_woad/walk": 2
+      }
+    },
+    {
+      "name": "season-summer",
+      "placeholderCount": 0,
+      "placeholderKeys": {},
+      "standInCount": 9,
+      "standInKeys": {
+        "animation/villager_madder/build": 1,
+        "animation/villager_madder/walk": 2,
+        "animation/villager_moss/idle": 1,
+        "animation/villager_moss/walk": 1,
+        "animation/villager_woad/build": 1,
+        "animation/villager_woad/walk": 2,
+        "building/charcoalKiln/active/Summer": 1
+      }
+    },
+    {
+      "name": "season-autumn",
+      "placeholderCount": 0,
+      "placeholderKeys": {},
+      "standInCount": 9,
+      "standInKeys": {
+        "animation/villager_madder/build": 1,
+        "animation/villager_madder/walk": 2,
+        "animation/villager_moss/idle": 1,
+        "animation/villager_moss/walk": 1,
+        "animation/villager_woad/build": 1,
+        "animation/villager_woad/walk": 2,
+        "building/charcoalKiln/active/Summer": 1
+      }
+    },
+    {
+      "name": "season-winter",
+      "placeholderCount": 0,
+      "placeholderKeys": {},
+      "standInCount": 15,
+      "standInKeys": {
+        "animation/villager_madder/build": 1,
+        "animation/villager_madder/walk": 2,
+        "animation/villager_moss/idle": 1,
+        "animation/villager_moss/walk": 1,
+        "animation/villager_woad/build": 1,
+        "animation/villager_woad/walk": 2,
+        "building/bloomery/active/Winter": 1,
+        "building/charcoalKiln/active/Winter": 1,
+        "building/herbalist/active/Winter": 1,
+        "building/smithy/active/Winter": 1,
+        "building/tailor/active/Winter": 1,
+        "building/tanner/active/Winter": 2
+      }
+    },
+    {
+      "name": "night",
+      "placeholderCount": 0,
+      "placeholderKeys": {},
+      "standInCount": 9,
+      "standInKeys": {
+        "animation/villager_madder/idle": 1,
+        "animation/villager_madder/walk": 2,
+        "animation/villager_moss/idle": 1,
+        "animation/villager_moss/walk": 1,
+        "animation/villager_woad/idle": 1,
+        "animation/villager_woad/walk": 2,
+        "building/charcoalKiln/active/Summer": 1
+      }
+    },
+    {
+      "name": "villagers-working",
+      "placeholderCount": 0,
+      "placeholderKeys": {},
+      "standInCount": 7,
+      "standInKeys": {
+        "animation/villager_madder/idle": 1,
+        "animation/villager_madder/walk": 2,
+        "animation/villager_moss/idle": 1,
+        "animation/villager_moss/walk": 1,
+        "animation/villager_woad/walk": 2
+      }
+    },
+    {
+      "name": "panel-inspector",
+      "placeholderCount": 0,
+      "placeholderKeys": {},
+      "standInCount": 9,
+      "standInKeys": {
+        "animation/villager_madder/build": 1,
+        "animation/villager_madder/walk": 2,
+        "animation/villager_moss/idle": 1,
+        "animation/villager_moss/walk": 1,
+        "animation/villager_woad/build": 1,
+        "animation/villager_woad/walk": 2,
+        "building/charcoalKiln/active/Summer": 1
+      }
+    },
+    {
+      "name": "panel-chronicle",
+      "placeholderCount": 0,
+      "placeholderKeys": {},
+      "standInCount": 9,
+      "standInKeys": {
+        "animation/villager_madder/build": 1,
+        "animation/villager_madder/walk": 2,
+        "animation/villager_moss/idle": 1,
+        "animation/villager_moss/walk": 1,
+        "animation/villager_woad/build": 1,
+        "animation/villager_woad/walk": 2,
+        "building/charcoalKiln/active/Summer": 1
+      }
+    },
+    {
+      "name": "panel-statistics",
+      "placeholderCount": 0,
+      "placeholderKeys": {},
+      "standInCount": 9,
+      "standInKeys": {
+        "animation/villager_madder/build": 1,
+        "animation/villager_madder/walk": 2,
+        "animation/villager_moss/idle": 1,
+        "animation/villager_moss/walk": 1,
+        "animation/villager_woad/build": 1,
+        "animation/villager_woad/walk": 2,
+        "building/charcoalKiln/active/Summer": 1
+      }
+    },
+    {
+      "name": "panel-overlay-fertility",
+      "placeholderCount": 0,
+      "placeholderKeys": {},
+      "standInCount": 9,
+      "standInKeys": {
+        "animation/villager_madder/build": 1,
+        "animation/villager_madder/walk": 2,
+        "animation/villager_moss/idle": 1,
+        "animation/villager_moss/walk": 1,
+        "animation/villager_woad/build": 1,
+        "animation/villager_woad/walk": 2,
+        "building/charcoalKiln/active/Summer": 1
+      }
+    }
+  ]
+}

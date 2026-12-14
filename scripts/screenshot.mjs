@@ -294,7 +294,10 @@ export async function openHarness({ gpu = 'software', uncapped = false } = {}) {
  * @param {{ base: string, browser: import('playwright').Browser }} harness
  * @param {Record<string, string>} args parsed flags, as from parseArgs()
  * @returns {Promise<{ out: string, day: number, tickCount: number, share: number,
- *   placeholderCount: number | undefined, standInCount: number | undefined, fps: object | null }>}
+ *   placeholderCount: number | undefined, standInCount: number | undefined,
+ *   placeholderKeys: Record<string, number> | null, standInKeys: Record<string, number> | null,
+ *   fps: object | null }>} the keys are draws per manifest key in the saved frame
+ *   (window.Hollowmere.placeholderKeys() / standInKeys()).
  */
 export async function captureShot({ base, browser }, args) {
   const timeoutMs = Number(args.timeout ?? 180) * 1000;
@@ -410,9 +413,11 @@ export async function captureShot({ base, browser }, args) {
     writeFileSync(out, await page.screenshot());
     // Read right after the capture: the count of the frame just saved (or of a
     // frame drawn since; the world on screen is the same).
-    const { placeholderCount, standInCount } = await page.evaluate(() => ({
+    const { placeholderCount, standInCount, placeholderKeys, standInKeys } = await page.evaluate(() => ({
       placeholderCount: window.Hollowmere.placeholderCount,
       standInCount: window.Hollowmere.standInCount,
+      placeholderKeys: window.Hollowmere.placeholderKeys?.() ?? null,
+      standInKeys: window.Hollowmere.standInKeys?.() ?? null,
     }));
     if (pageErrors.length > 0) throw new Error(`page reported errors:\n  ${pageErrors.join('\n  ')}`);
     console.log(
@@ -428,7 +433,18 @@ export async function captureShot({ base, browser }, args) {
       watched = await watchSequence(page, args, out, remaining);
       if (pageErrors.length > 0) throw new Error(`page reported errors:\n  ${pageErrors.join('\n  ')}`);
     }
-    return { out: args.out, day: final.day, tickCount: final.tickCount, share, placeholderCount, standInCount, fps, watched };
+    return {
+      out: args.out,
+      day: final.day,
+      tickCount: final.tickCount,
+      share,
+      placeholderCount,
+      standInCount,
+      placeholderKeys,
+      standInKeys,
+      fps,
+      watched,
+    };
   } finally {
     await page.close();
   }

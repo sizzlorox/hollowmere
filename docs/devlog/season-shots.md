@@ -49,6 +49,29 @@ and the slice's `tree/pine/mature/Summer` covers every pine stage and season thr
 stage and season fallbacks (`src/renderer/game-id.ts`). So a zero means no entity lacks art
 after fallbacks. It does not mean every stage and season has its own art.
 
+### Which keys each shot drew (2026-12-15)
+
+Each frame now also reports *which* keys it drew, not only how many:
+`window.Hollowmere.placeholderKeys()` and `standInKeys()` (draws per manifest key in the last
+frame, `src/renderer/game-id.ts`). A full run writes the table at the end of this doc (between
+the markers; the notes here are kept) and the raw results to `season-shots.json`. The check
+(`checkShots`, `scripts/season-shots-plan.js`) fails on:
+
+- any placeholder (the coloured iso diamond drawn when no manifest art resolves): a
+  placeholder is never flagged, so any placeholder fails, and the error names the key that had no art;
+- a count or key list the page did not report, or keys that do not add up to the count;
+- a key drawn as a stand-in that the manifest does not have, or does not flag `"standIn": true`.
+
+Flagged stand-ins are drawn and listed, not hidden and not failed. `npm run validate-art --
+--shots docs/devlog/season-shots.json` runs the same check on the committed results against
+the current manifest, so a manifest change that unflags or drops a key seen on screen fails
+until the set is re-shot. `tests/manifest-validate.test.ts` runs that on the committed file and
+checks that the table below is exactly what the run wrote.
+
+The seed-42 set draws villager outfit variants (madder, moss, woad) and some workshop
+buildings (charcoal kiln, Winter bloomery, herbalist, smithy, tailor, tanner) as stand-ins. No
+elder or child is on screen in these frames, so their stand-ins do not appear in the table.
+
 ## `npm run audit-provenance`
 
 1. Every manifest entry's `pixellab.id`, and the style reference's, must appear in one of
@@ -78,3 +101,49 @@ example on CI, those 261 fail. That is deliberate: no other record proves them.
 Derived entries (villager variants and work sheets, `chargedGenerations: 0`) carry the id of
 the PixelLab sheet they were derived from. The audit proves that the source sheet is real;
 `validate-art` checks the derivation recipe.
+
+<!-- season-shots table: written by npm run season-shots, do not edit by hand -->
+## Placeholders and stand-ins on screen (`--set seasons`)
+
+Written by `npm run season-shots -- --set seasons` from what the renderer drew in each
+saved frame: `window.Hollowmere.placeholderCount` / `placeholderKeys()` (the coloured iso
+diamond drawn when no manifest art resolves: never allowed) and `standInCount` /
+`standInKeys()` (art flagged `"standIn": true` in the manifest: made without a paid
+PixelLab generation, drawn and listed, not hidden; scripts/stand-ins.js).
+`npm run validate-art -- --shots <this file>.json` re-checks the keys against the manifest.
+
+Unflagged placeholders: **0** in 10 shots: **PASS**
+
+| Shot | Unflagged placeholders | Stand-in frames | Stand-in keys drawn (frames) |
+|---|---|---|---|
+| season-spring | 0 | 8 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1 |
+| season-summer | 0 | 9 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
+| season-autumn | 0 | 9 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
+| season-winter | 0 | 15 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `building/tanner/active/Winter` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/bloomery/active/Winter` x1, `building/charcoalKiln/active/Winter` x1, `building/herbalist/active/Winter` x1, `building/smithy/active/Winter` x1, `building/tailor/active/Winter` x1 |
+| night | 0 | 9 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/idle` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/idle` x1, `building/charcoalKiln/active/Summer` x1 |
+| villagers-working | 0 | 7 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/idle` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1 |
+| panel-inspector | 0 | 9 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
+| panel-chronicle | 0 | 9 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
+| panel-statistics | 0 | 9 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
+| panel-overlay-fertility | 0 | 9 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
+
+### Flagged stand-ins on screen: 15 keys
+
+| Flagged stand-in | Frames | Shots |
+|---|---|---|
+| `animation/villager_madder/build` | 8 | season-spring, season-summer, season-autumn, season-winter, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
+| `animation/villager_madder/idle` | 2 | night, villagers-working |
+| `animation/villager_madder/walk` | 20 | season-spring, season-summer, season-autumn, season-winter, night, villagers-working, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
+| `animation/villager_moss/idle` | 10 | season-spring, season-summer, season-autumn, season-winter, night, villagers-working, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
+| `animation/villager_moss/walk` | 10 | season-spring, season-summer, season-autumn, season-winter, night, villagers-working, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
+| `animation/villager_woad/build` | 8 | season-spring, season-summer, season-autumn, season-winter, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
+| `animation/villager_woad/idle` | 1 | night |
+| `animation/villager_woad/walk` | 20 | season-spring, season-summer, season-autumn, season-winter, night, villagers-working, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
+| `building/bloomery/active/Winter` | 1 | season-winter |
+| `building/charcoalKiln/active/Summer` | 7 | season-summer, season-autumn, night, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
+| `building/charcoalKiln/active/Winter` | 1 | season-winter |
+| `building/herbalist/active/Winter` | 1 | season-winter |
+| `building/smithy/active/Winter` | 1 | season-winter |
+| `building/tailor/active/Winter` | 1 | season-winter |
+| `building/tanner/active/Winter` | 2 | season-winter |
+<!-- end season-shots table -->

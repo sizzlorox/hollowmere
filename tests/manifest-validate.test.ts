@@ -12,6 +12,9 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO, REAL_ID, baseManifest, cleanupFixtures, fixture, png, validate, type Json } from './art/manifest-fixture';
+import { checkShots, shotSet, shotTable, spliceTable, type ShotResult } from '../scripts/season-shots-plan.js';
+import { readManifest } from '../scripts/manifest-read.js';
+import simData from '../data/sim.json';
 
 function tileEntry(): Json {
   return {
@@ -290,5 +293,102 @@ describe('validate-manifest stand-ins in the checked-in manifest', () => {
     const counts: Record<string, number> = {};
     for (const f of ledgerDefinition().values()) counts[f] = (counts[f] ?? 0) + 1;
     for (const [f, n] of Object.entries(counts)) expect(r.out).toMatch(new RegExp(`^ {2}${f.replace('.', '\\.')} \\(${n}\\)$`, 'm'));
+  });
+});
+
+/**
+ * --shots <file.json>: the four-season set's table (npm run season-shots
+ * writes it beside docs/devlog/season-shots.md) checked against the manifest.
+ * Fails on any unflagged placeholder (the coloured iso diamond) and on a key
+ * drawn as a stand-in that the manifest does not flag; lists the flagged
+ * stand-ins on screen.
+ */
+describe('validate-manifest --shots', () => {
+  type Shot = Record<string, unknown>;
+  const flagged = (): Record<string, Json> => {
+    const walk = walkEntry();
+    walk.standIn = true;
+    walk.standInReason = STAND_IN_REASON;
+    return { 'terrain/grass/Summer': tileEntry(), 'animation/villager_walk': walk };
+  };
+  const shot = (over: Shot = {}): Shot => ({
+    name: 'season-spring',
+    placeholderCount: 0,
+    placeholderKeys: {},
+    standInCount: 2,
+    standInKeys: { 'animation/villager_walk': 2 },
+    ...over,
+  });
+  function withShots(results: Shot[]): { root: string; shots: string } {
+    const root = fixture(baseManifest(flagged()), goodFiles());
+    const shots = join(root, 'shots.json');
+    writeFileSync(shots, JSON.stringify({ set: 'seasons', results }));
+    return { root, shots };
+  }
+
+  it('passes shots with zero placeholders and lists the flagged stand-ins on screen', () => {
+    const { root, shots } = withShots([shot(), shot({ name: 'night' })]);
+    const r = validate(root, ['--shots', shots]);
+    expect(r.out).toContain('shots OK: 2 shots, 0 unflagged placeholders');
+    expect(r.out).toMatch(/^stand-ins on screen: 1 key\(s\)$/m);
+    expect(r.out).toMatch(/^ {2}animation\/villager_walk: 4 frames in season-spring, night$/m);
+    expect(r.status).toBe(0);
+  });
+
+  it('fails on an unflagged placeholder, naming the shot and key', () => {
+    const { root, shots } = withShots([shot({ placeholderCount: 1, placeholderKeys: { 'building/well/active/Summer': 1 } })]);
+    const r = validate(root, ['--shots', shots]);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('season-spring: 1 placeholders drawn (building/well/active/Summer x1)');
+  });
+
+  it('fails when a shot drew, as a stand-in, art the manifest does not flag', () => {
+    const { root, shots } = withShots([shot({ standInCount: 1, standInKeys: { 'terrain/grass/Summer': 1 } })]);
+    const r = validate(root, ['--shots', shots]);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('season-spring: drew terrain/grass/Summer as a stand-in but the manifest does not flag it');
+  });
+
+  it('fails when the shots file is missing or has no results', () => {
+    const root = fixture(baseManifest(flagged()), goodFiles());
+    expect(validate(root, ['--shots', join(root, 'nope.json')]).out).toContain('nope.json');
+    expect(validate(root, ['--shots', join(root, 'nope.json')]).status).toBe(1);
+    const empty = join(root, 'empty.json');
+    writeFileSync(empty, JSON.stringify({ set: 'seasons', results: [] }));
+    const r = validate(root, ['--shots', empty]);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('no shot results');
+  });
+
+  it('fails when --shots has no file', () => {
+    const r = validate(fixture(baseManifest(flagged()), goodFiles()), ['--shots']);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('--shots needs');
+  });
+});
+
+/**
+ * The committed four-season table: every shot reported, zero unflagged
+ * placeholders against the checked-in manifest, and the markdown is exactly
+ * what shotTable makes of the committed results (not hand-edited).
+ */
+describe('docs/devlog/season-shots: the committed four-season table', () => {
+  const base = join(REPO, 'docs', 'devlog', 'season-shots');
+
+  it('checks clean against the manifest: 0 unflagged placeholders in every season shot', () => {
+    const r = validate(REPO, ['--shots', `${base}.json`]);
+    expect(r.out).toContain('0 unflagged placeholders');
+    expect(r.status).toBe(0);
+  });
+
+  it('covers every shot of the seasons set, and the .md table is shotTable of the .json', () => {
+    const { results, set } = JSON.parse(readFileSync(`${base}.json`, 'utf8')) as { set: string; results: ShotResult[] };
+    expect(set).toBe('seasons');
+    expect(results.map((r) => r.name)).toEqual(shotSet('seasons', simData.calendar).shots.map((s) => s.name));
+    const { manifest } = readManifest(REPO) as { manifest: { assets: Record<string, { standIn?: unknown }> } };
+    const table = shotTable(set, results, checkShots(results, manifest.assets));
+    const doc = readFileSync(`${base}.md`, 'utf8').replace(/\r\n/g, '\n');
+    expect(doc).toContain('Unflagged placeholders: **0**');
+    expect(spliceTable(doc, table)).toBe(doc); // the committed table is exactly what the run wrote
   });
 });

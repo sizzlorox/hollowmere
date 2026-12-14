@@ -4,7 +4,19 @@
  * GameClock, so a wrong calendar sum in the plan fails here.
  */
 import { describe, expect, it } from 'vitest';
-import { openingShots, placeholderFailures, seasonShots, shotReport, shotSet } from '../scripts/season-shots-plan.js';
+import {
+  checkShots,
+  openingShots,
+  placeholderFailures,
+  seasonShots,
+  shotReport,
+  shotSet,
+  shotTable,
+  spliceTable,
+  TABLE_END,
+  TABLE_START,
+  type ShotResult,
+} from '../scripts/season-shots-plan.js';
 import { GameClock } from '../src/sim/clock.js';
 import simData from '../data/sim.json';
 
@@ -101,8 +113,16 @@ describe('openingShots', () => {
 
 describe('shotSet', () => {
   it('picks the seasonal or the opening set, each with its own default folder', () => {
-    expect(shotSet('seasons', calendar)).toEqual({ shots: seasonShots(calendar), out: 'docs/devlog/24-seasons' });
-    expect(shotSet('opening', calendar)).toEqual({ shots: openingShots(calendar), out: 'docs/devlog/tick0-first-week' });
+    expect(shotSet('seasons', calendar)).toEqual({
+      shots: seasonShots(calendar),
+      out: 'docs/devlog/24-seasons',
+      table: 'docs/devlog/season-shots',
+    });
+    expect(shotSet('opening', calendar)).toEqual({
+      shots: openingShots(calendar),
+      out: 'docs/devlog/tick0-first-week',
+      table: 'docs/devlog/tick0-first-week-shots',
+    });
   });
 
   it('rejects an unknown set, naming the known ones', () => {
@@ -119,6 +139,14 @@ describe('placeholderFailures', () => {
     expect(placeholderFailures([{ name: 'a', placeholderCount: 0 }, { name: 'b', placeholderCount: 3 }])).toEqual([
       'b: 3 placeholders drawn',
     ]);
+  });
+
+  it('lists the keys that fell back to the placeholder, most-drawn first', () => {
+    expect(
+      placeholderFailures([
+        { name: 'b', placeholderCount: 3, placeholderKeys: { 'tree/oak/mature/Summer': 1, 'building/well/active/Summer': 2 } },
+      ]),
+    ).toEqual(['b: 3 placeholders drawn (building/well/active/Summer x2, tree/oak/mature/Summer x1)']);
   });
 
   it('fails a frame that never reported a count', () => {
@@ -154,5 +182,128 @@ describe('shotReport', () => {
       { name: 'b', placeholderCount: 0, standInCount: 4 },
     ]);
     expect(lines.at(-1)).toMatch(/stand-in frames on screen: 7 in 2 of 2 shots/);
+  });
+});
+
+/** A manifest's `assets`: two flagged stand-ins, one real entry. */
+const ASSETS = {
+  'animation/villager_elder/walk': { standIn: true, standInReason: 'derived from the base walk' },
+  'building/smithy/active/Summer': { standIn: true, standInReason: 'pixel tools edit' },
+  'terrain/grass/Summer': {},
+};
+
+describe('checkShots: the season set against the manifest', () => {
+  const clean = {
+    name: 'season-spring',
+    placeholderCount: 0,
+    placeholderKeys: {},
+    standInCount: 3,
+    standInKeys: { 'animation/villager_elder/walk': 2, 'building/smithy/active/Summer': 1 },
+  };
+
+  it('passes a shot with no placeholders and only flagged stand-ins, and lists them on screen', () => {
+    const night = { ...clean, name: 'night', standInCount: 2, standInKeys: { 'animation/villager_elder/walk': 2 } };
+    const r = checkShots([clean, night], ASSETS);
+    expect(r.errors).toEqual([]);
+    expect(r.onScreen).toEqual([
+      { key: 'animation/villager_elder/walk', frames: 4, shots: ['season-spring', 'night'] },
+      { key: 'building/smithy/active/Summer', frames: 1, shots: ['season-spring'] },
+    ]);
+  });
+
+  it('fails on an unflagged placeholder, naming its key', () => {
+    const r = checkShots([{ ...clean, placeholderCount: 1, placeholderKeys: { 'building/well/active/Summer': 1 } }], ASSETS);
+    expect(r.errors).toEqual(['season-spring: 1 placeholders drawn (building/well/active/Summer x1)']);
+  });
+
+  it('fails when a key drawn as a stand-in is real art in the manifest (unflagged)', () => {
+    const r = checkShots([{ ...clean, standInCount: 1, standInKeys: { 'terrain/grass/Summer': 1 } }], ASSETS);
+    expect(r.errors).toEqual(['season-spring: drew terrain/grass/Summer as a stand-in but the manifest does not flag it']);
+  });
+
+  it('fails when a stand-in key is not in the manifest at all', () => {
+    const r = checkShots([{ ...clean, standInCount: 1, standInKeys: { 'tree/ghost/old/Summer': 1 } }], ASSETS);
+    expect(r.errors).toEqual(['season-spring: drew tree/ghost/old/Summer, which is not in the manifest']);
+  });
+
+  it('fails when the stand-in keys do not add up to the stand-in count', () => {
+    const r = checkShots([{ ...clean, standInCount: 5 }], ASSETS);
+    expect(r.errors).toEqual(['season-spring: standInCount is 5 but standInKeys add up to 3']);
+  });
+
+  it('fails a shot whose stand-in count or keys were never reported', () => {
+    const r = checkShots([{ name: 'a', placeholderCount: 0, placeholderKeys: {} }], ASSETS);
+    expect(r.errors).toEqual([
+      'a: window.Hollowmere.standInCount was not reported',
+      'a: window.Hollowmere.standInKeys was not reported',
+    ]);
+  });
+});
+
+describe('shotTable: docs/devlog/season-shots.md', () => {
+  const results: ShotResult[] = [
+    {
+      name: 'season-spring',
+      placeholderCount: 0,
+      placeholderKeys: {},
+      standInCount: 3,
+      standInKeys: { 'animation/villager_elder/walk': 2, 'building/smithy/active/Summer': 1 },
+    },
+    { name: 'night', placeholderCount: 0, placeholderKeys: {}, standInCount: 0, standInKeys: {} },
+  ];
+  const md = shotTable('seasons', results, checkShots(results, ASSETS)).join('\n');
+  /** The body rows of the markdown table whose header starts with `header`. */
+  const rows = (text: string, header: string): string[][] => {
+    const lines = text.split('\n');
+    const at = lines.findIndex((l) => l.startsWith(`| ${header}`));
+    expect(at, `table with header ${header}`).toBeGreaterThanOrEqual(0);
+    const out: string[][] = [];
+    for (const l of lines.slice(at + 2)) {
+      if (!l.startsWith('|')) break;
+      out.push(l.split('|').slice(1, -1).map((c) => c.trim()));
+    }
+    return out;
+  };
+
+  it('has one row per shot: placeholders, stand-in frames and the stand-in keys drawn', () => {
+    expect(rows(md, 'Shot')).toEqual([
+      ['season-spring', '0', '3', '`animation/villager_elder/walk` x2, `building/smithy/active/Summer` x1'],
+      ['night', '0', '0', 'none'],
+    ]);
+  });
+
+  it('lists every flagged stand-in on screen with the shots that drew it', () => {
+    expect(rows(md, 'Flagged stand-in')).toEqual([
+      ['`animation/villager_elder/walk`', '2', 'season-spring'],
+      ['`building/smithy/active/Summer`', '1', 'season-spring'],
+    ]);
+  });
+
+  it('states the verdict: unflagged placeholders 0, PASS', () => {
+    expect(md).toMatch(/Unflagged placeholders: \*\*0\*\* in 2 shots: \*\*PASS\*\*/);
+  });
+
+  it('says FAIL with the errors, and the placeholder keys in the row, when a shot drew a placeholder', () => {
+    const bad = [{ ...results[0], placeholderCount: 2, placeholderKeys: { 'crop/grain/ripe': 2 } }];
+    const text = shotTable('seasons', bad, checkShots(bad, ASSETS)).join('\n');
+    expect(text).toMatch(/Unflagged placeholders: \*\*2\*\* in 1 shots: \*\*FAIL\*\*/);
+    expect(text).toContain('- season-spring: 2 placeholders drawn (crop/grain/ripe x2)');
+  });
+});
+
+describe('spliceTable: the table goes into the devlog, its notes stay', () => {
+  const block = (lines: string[]) => [TABLE_START, ...lines, TABLE_END].join('\n');
+
+  it('appends the marked table to a doc that has none, keeping the notes', () => {
+    expect(spliceTable('# Notes\n\nhand-written\n', ['| a |'])).toBe(`# Notes\n\nhand-written\n\n${block(['| a |'])}\n`);
+  });
+
+  it('replaces only the marked table on a re-run', () => {
+    const doc = `# Notes\n\n${block(['| old |', '| rows |'])}\n\n## After\n\nmore notes\n`;
+    expect(spliceTable(doc, ['| new |'])).toBe(`# Notes\n\n${block(['| new |'])}\n\n## After\n\nmore notes\n`);
+  });
+
+  it('writes just the table when the doc does not exist yet', () => {
+    expect(spliceTable(null, ['| a |'])).toBe(`${block(['| a |'])}\n`);
   });
 });

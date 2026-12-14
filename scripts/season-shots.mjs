@@ -10,16 +10,24 @@
  * scripts/season-shots-plan.js; each frame goes through the screenshot
  * harness (scripts/screenshot.mjs) on one shared dev server and browser.
  *
- * Exits 1 when any frame fails to capture, or when
- * window.Hollowmere.placeholderCount is non-zero (or unreported) in any frame.
- * The report also has a stand-ins column (window.Hollowmere.standInCount):
- * frames drawn with art made without a paid generation (scripts/stand-ins.js).
- * Stand-ins are counted, not failed.
+ * Each frame reports what it drew (window.Hollowmere): placeholderCount and
+ * placeholderKeys() (the coloured iso diamond, drawn when no manifest art
+ * resolves) and standInCount and standInKeys() (art flagged "standIn": true:
+ * made without a paid generation, scripts/stand-ins.js). A full run (no
+ * --only) writes the set's table for the seasons set (shotSet(...).table):
+ * docs/devlog/season-shots.json, and the marked table section of
+ * docs/devlog/season-shots.md (the notes around it are kept); `npm run validate-art -- --shots
+ * <table>.json` re-checks it against the manifest.
+ *
+ * Exits 1 when any frame fails to capture, or checkShots fails: a placeholder
+ * (or an unreported count) in any frame, or a key drawn as a stand-in that
+ * the manifest does not flag. Flagged stand-ins are listed, not failed.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readManifest } from './manifest-read.js';
 import { captureShot, openHarness } from './screenshot.mjs';
-import { placeholderFailures, shotReport, shotSet } from './season-shots-plan.js';
+import { checkShots, shotReport, shotSet, shotTable, spliceTable } from './season-shots-plan.js';
 
 const calendar = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar;
 
@@ -34,7 +42,16 @@ function parse(argv) {
     else throw new Error(`unknown argument ${flag}; flags: --set <seasons|opening> --out <dir> --only <name,...>`);
   }
   const set = shotSet(opts.set, calendar);
-  return { plan: set.shots, out: opts.out ?? set.out, only: opts.only };
+  return { set: opts.set, plan: set.shots, out: opts.out ?? set.out, table: set.table, only: opts.only };
+}
+
+/** Write the set's table: <table>.json (the results), and the marked table
+ *  section of <table>.md (its hand-written notes are kept; spliceTable). */
+function writeTable(opts, results, check) {
+  const md = `${opts.table}.md`;
+  writeFileSync(`${opts.table}.json`, `${JSON.stringify({ set: opts.set, results }, null, 2)}\n`);
+  writeFileSync(md, spliceTable(existsSync(md) ? readFileSync(md, 'utf8') : null, shotTable(opts.set, results, check)));
+  console.log(`season-shots: wrote ${opts.table}.json and the table in ${md}`);
 }
 
 async function main() {
@@ -66,7 +83,8 @@ async function main() {
       for (const key of ['select', 'panel', 'debug', 'zoom']) if (shot[key] !== undefined) args[key] = String(shot[key]);
       try {
         const r = await captureShot(harness, args);
-        results.push({ name: shot.name, placeholderCount: r.placeholderCount, standInCount: r.standInCount });
+        const { placeholderCount, placeholderKeys, standInCount, standInKeys } = r;
+        results.push({ name: shot.name, placeholderCount, placeholderKeys, standInCount, standInKeys });
       } catch (err) {
         errors.push(`${shot.name}: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -75,9 +93,14 @@ async function main() {
     await harness.close();
   }
 
-  const failures = [...errors, ...placeholderFailures(results)];
+  const { manifest } = readManifest(process.cwd());
+  const check = checkShots(results, manifest?.assets ?? {});
   console.log('\nseason-shots:');
   for (const line of shotReport(results)) console.log(`  ${line}`);
+  for (const s of check.onScreen) console.log(`  flagged stand-in ${s.key}: ${s.frames} frames in ${s.shots.join(', ')}`);
+  if (opts.only === null && errors.length === 0) writeTable(opts, results, check);
+  else console.log('season-shots: table not written (a partial set, or a frame failed to capture)');
+  const failures = [...errors, ...check.errors];
   if (failures.length > 0) {
     console.error(`season-shots: FAIL (${failures.length})\n  ${failures.join('\n  ')}`);
     process.exitCode = 1;
