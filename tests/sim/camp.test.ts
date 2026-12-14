@@ -113,11 +113,16 @@ describe('Y1 M1 seed 42: the camp and all settlers are in the render state, on s
 
     for (let t = 0; t < 2 * TICKS_PER_DAY; t++) tick();
     check('day 2');
-    // Settlers with no work drift back to their spot by the fire.
-    const idle = renderState().villagers.filter((v) => !v.dead && v.action !== 'work at job');
+    // Settlers with no work drift back home: their spot by the fire, or
+    // beside the finished house they were given (src/sim/jobs.ts assignHomeTiles).
+    const state = renderState();
+    const idle = state.villagers.filter((v) => !v.dead && v.action !== 'work at job');
     expect(idle.length).toBeGreaterThan(0);
     const spots = new Set(camp!.spots.map(key));
-    for (const v of idle) expect(spots.has(key(v)), `${v.name} idle at ${v.x},${v.y}`).toBe(true);
+    const houses = state.buildings.filter((b) => b.typeId === 'woodenHouse' && b.stage === 'active');
+    const besideHouse = (v: CampTile): boolean =>
+      houses.some((h) => Math.min(...h.footprint.map((f) => chebyshev(v, { x: h.x + f.dx, y: h.y + f.dy }))) === 1);
+    for (const v of idle) expect(spots.has(key(v)) || besideHouse(v), `${v.name} idle at ${v.x},${v.y}`).toBe(true);
   }, 120000);
 });
 

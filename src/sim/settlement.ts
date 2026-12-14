@@ -67,7 +67,7 @@ import { ConstructionSystem, type Weather } from './construction.js';
 import { Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
 import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from './skills-save.js';
-import { assignJobs, type Job } from './jobs.js';
+import { assignHomeTiles, assignJobs, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
 import { migrantIntake, type MigrantIntakeTuning } from './migrant-intake.js';
 import { NO_CONSTRUCTION, readConstructionSave, restoreConstruction, snapshotConstruction, type ConstructionSave } from './construction-save.js';
@@ -1119,6 +1119,15 @@ export class Settlement {
         const tick = ctx.clock.ticks;
         // Thinking is staggered: on most ticks nobody is due, so skip building
         // the per-tick context (a stocks copy and a closure set) entirely.
+        // Dawn wakes the sleepers. Waiting for each one's think slot kept the
+        // whole town in bed until nearly 07:00 (villager ids are small, so the
+        // slots bunch at the end of the hour).
+        const dawn = !isNightTime(ctx.clock.timeOfDay) && isNightTime((ctx.clock.timeOfDay + TICKS_PER_DAY - 1) % TICKS_PER_DAY);
+        if (dawn) {
+          for (const [, villager, mind] of this.world.query(Villager, MindComponent)) {
+            if (!villager.dead && mind.currentGoalId === 'sleep') interrupt(mind);
+          }
+        }
         if (!this.anyMindDue(tick)) return;
         const foodStock = ctx.economy.getStock('food');
         const firewoodStock = ctx.economy.getStock('firewood');
@@ -2463,7 +2472,13 @@ export class Settlement {
     this.jobsHour = hour;
     const grid = this.moveGrid;
     const before = this.jobs;
-    this.jobs = assignJobs(this.world, (x, y) => grid === null || grid.cost(x, y).walkable);
+    const walkable = (x: number, y: number): boolean => grid === null || grid.cost(x, y).walkable;
+    // Homes first: a villager whose house now stands sleeps there, and jobs
+    // weigh the walk from home.
+    if (this.campPlan !== null) {
+      assignHomeTiles(this.world, { tents: tuning.startingHouses, spots: this.campPlan.spots.map((s) => [s.x, s.y] as [number, number]) }, walkable);
+    }
+    this.jobs = assignJobs(this.world, walkable);
     // Work is a motive only with a job: a villager who just gained or lost
     // one re-thinks now, instead of idling (or heading for a job it no longer
     // has) until its staggered think slot comes round.
