@@ -1,0 +1,31 @@
+{
+  "id": "node-process-lookup-and-wololo-gate-load-0cdf6184",
+  "title": "Node process lookup and wololo_gate loading on Windows",
+  "kind": "skill",
+  "body": "Two steps keep repeating. Both are short.\n\n(1) Finding node processes on Windows. Run PowerShell through the Bash tool with -NoProfile. Use Get-CimInstance Win32_Process filtered on Name = 'node.exe', and select ProcessId and CommandLine. Read CommandLine before you act. Other worktrees run their own vite and dev servers, so do not stop a node process you did not start. Pitfall: nested quotes break the command. Keep the -Filter value in single quotes inside the double-quoted argument, and avoid unescaped slashes in Where-Object regexes.\n\n(2) Calling wololo_gate. Its schema is deferred. Call ToolSearch with query select:mcp__wololo__wololo_gate first. Calling it directly fails with InputValidationError. Run the gate only after wololo verify is green. Merge only when the gate exits 0. Never edit a test or rule to get past it.",
+  "trigger": {
+    "roles": [
+      "fixer"
+    ],
+    "files": []
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "bash: powershell -NoProfile -Command \"Get-CimInstance WinN_Process -Filter /\"Name='node.exe'/\" | Where-Object { /$_.CommandLin",
+      "toolsearch: select:mcp__wololo__wololo_gate"
+    ],
+    "runs": [
+      "2026-12-13T23-37-03-386Z-47400-fixer-reconcile-the-entity-foot-anchor-in-frame-ts-with-manifest-foot-pivots",
+      "2026-12-13T22-49-37-470Z-49556-fixer-make-work-visibly-progress-show-carried-goods-progress-and-tool-animations",
+      "2026-12-13T21-32-56-541Z-52028-fixer-frame-the-town-fit-camera-and-stop-panels-hiding-the-world"
+    ],
+    "tasks": [
+      "plan-finish-hollowmere-close--eca58397-73",
+      "plan-finish-hollowmere-close--eca58397-70",
+      "plan-finish-hollowmere-close--eca58397-69"
+    ],
+    "baselineTurns": 9
+  },
+  "created": "2026-12-14T02:20:22.208Z"
+}
