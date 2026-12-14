@@ -149,7 +149,7 @@ export class Renderer implements RendererFeed {
       atlasTextures.set(
         name,
         new PIXI.Texture({
-          source: atlas.texture.baseTexture,
+          source: atlas.texture.source,
           frame: new PIXI.Rectangle(f.x, f.y, f.w, f.h),
         }),
       );
@@ -263,7 +263,7 @@ export class Renderer implements RendererFeed {
    *  registered system (art loads in the background), then starts rendering. */
   async init(): Promise<void> {
     await this.context.app.init({
-      view: this.canvas,
+      canvas: this.canvas,
       width: this.context.screenW,
       height: this.context.screenH,
       antialias: false,

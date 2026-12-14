@@ -40,6 +40,11 @@
         "run": "npm run build"
       },
       {
+        "name": "app-panels",
+        "run": "node scripts/check-panels.mjs --seasons summer --out out/check-panels",
+        "timeoutSec": 600
+      },
+      {
         "name": "app",
         "app": {
           "start": "npx vite --port 5199 --strictPort",

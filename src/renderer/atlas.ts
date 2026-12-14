@@ -694,6 +694,6 @@ export function buildPlaceholderAtlas(): PlaceholderAtlas {
   const ctx = canvas.getContext('2d')!;
   const { frames } = drawPlaceholderAtlas(ctx, specs, layout);
   const texture = PIXI.Texture.from(canvas);
-  texture.baseTexture.scaleMode = PIXI.SCALE_MODES.NEAREST;
+  texture.source.scaleMode = 'nearest';
   return { texture, frames };
 }

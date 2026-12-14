@@ -72,6 +72,22 @@ export function overlayTints(grid: OverlayGrid): Int32Array {
   return out;
 }
 
+/** What the overlay layer drew, for app checks (canvas data-overlays-drawn):
+ *  each drawn grid's id and how many visible floor tiles it tinted, e.g.
+ *  "fertility:812 pathHeatmap:40". Empty when no overlay is drawn. */
+export function overlayDrawReport(grids: readonly OverlayGrid[], commands: readonly DrawCommand[]): string {
+  return grids
+    .map((grid) => {
+      let tinted = 0;
+      for (const c of commands) {
+        if (c.kind !== 'floor' || c.tx >= grid.width || c.ty >= grid.height) continue;
+        if (Number.isFinite(grid.values[c.ty * grid.width + c.tx])) tinted++;
+      }
+      return `${grid.id}:${tinted}`;
+    })
+    .join(' ');
+}
+
 /** Which overlays are on, and where their grids come from. */
 export interface OverlaySource {
   active(): readonly OverlayId[];
@@ -109,6 +125,7 @@ export class OverlayLayerSystem implements RendererSystem {
     const key = `${s.x},${s.y},${s.zoom},${commands.length}|${grids.map((x) => this.gridId(x)).join(',')}`;
     if (key === this.drawnKey) return;
     this.drawnKey = key;
+    this.report(ctx, overlayDrawReport(grids, commands));
     g.clear();
     const z = s.zoom;
     for (const grid of grids) {
@@ -146,6 +163,14 @@ export class OverlayLayerSystem implements RendererSystem {
   onDestroy(): void {
     this.graphics?.destroy();
     this.graphics = null;
+  }
+
+  /** Mirror what was drawn onto the canvas so a page check can see it. */
+  private report(ctx: RendererContext, drawn: string): void {
+    const canvas = ctx.app?.canvas as HTMLCanvasElement | undefined;
+    if (!canvas?.dataset) return;
+    if (drawn === '') delete canvas.dataset.overlaysDrawn;
+    else canvas.dataset.overlaysDrawn = drawn;
   }
 
   /** Grids of the active overlays that match the drawn world. */
