@@ -229,12 +229,13 @@ describe('spreadHomes: the town moves out of the tents as houses stand', () => {
     const founders = spreadHomes({ tents: 3, houses: [], capacity: 4, residents: 8 });
     const moved = spreadHomes({ tents: 3, houses: [true], capacity: 4, residents: 8, current: founders });
     expect(count(moved, 3)).toBe(4);
-    // The 4 left camp in 2 tents, not 3: the least occupied tent (2) is emptied.
-    expect(new Set(moved.filter((h) => h !== null && h < 3))).toEqual(new Set([0, 1]));
-    expect(count(moved, 2)).toBe(0);
-    // Whoever stays in a tent stays in the tent they had.
-    moved.forEach((h, i) => {
-      if (h !== null && h < 3) expect(h).toBe(founders[i]);
+    // The 4 left in camp pack into 1 tent (a full tent holds 4), not 2 or 3:
+    // nobody is left alone in a tent (no company at night, needs-day.test).
+    expect(new Set(moved.filter((h) => h !== null && h < 3))).toEqual(new Set([0]));
+    expect(count(moved, 0)).toBe(4);
+    // The fullest tent stays pitched and its dwellers keep their place.
+    founders.forEach((h, i) => {
+      if (h === 0) expect(moved[i]).toBe(0);
     });
   });
 

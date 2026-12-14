@@ -148,6 +148,19 @@ export function spreadHomes(options: {
     const h = current(i);
     if (h !== null && tierOf.get(h) === TENT_TIER) inTent.set(h, (inTent.get(h) ?? 0) + 1);
   }
+  // Once a house stands the camp packs: only as many tents stay open as the
+  // tent tier needs, the fullest ones (lowest index on a tie). A dweller of
+  // another tent moves, so nobody is left alone in a tent while a tent with
+  // room holds others. Before any house stands the camp stays even (births
+  // need a free slot at home: home-balance.test), and with nobody in the
+  // tents yet (the founders) every tent is open.
+  const openTents = new Set<number>(tiers[TENT_TIER]);
+  if (standing.length > 0 && inTent.size > 0) {
+    const keep = capacity > 0 ? Math.ceil(need[TENT_TIER] / capacity) : 0;
+    const byFullness = [...tiers[TENT_TIER]].sort((a, b) => (inTent.get(b) ?? 0) - (inTent.get(a) ?? 0) || a - b);
+    openTents.clear();
+    for (const h of byFullness.slice(0, keep)) openTents.add(h);
+  }
   const keepOrder = Array.from({ length: residents }, (_, i) => i);
   const tentRank = (i: number): number => {
     const h = current(i);
@@ -169,7 +182,8 @@ export function spreadHomes(options: {
   for (const i of keepOrder) {
     const home = current(i);
     const t = home === null ? undefined : tierOf.get(home);
-    if (home !== null && t !== undefined && placed[t] < need[t] && (occupants.get(home) ?? 0) < most[t]) settle(i, home, t);
+    const open = t !== TENT_TIER || openTents.has(home!);
+    if (home !== null && t !== undefined && open && placed[t] < need[t] && (occupants.get(home) ?? 0) < most[t]) settle(i, home, t);
     else moving.push(i);
   }
   // The rest go, in order, to the least crowded home of the best tier with
@@ -178,8 +192,9 @@ export function spreadHomes(options: {
   for (const i of moving) {
     const t = need.findIndex((n, k) => placed[k] < n);
     if (t < 0) break;
-    let best = tiers[t][0];
-    for (const home of tiers[t]) if ((occupants.get(home) ?? 0) < (occupants.get(best) ?? 0)) best = home;
+    const homes = t === TENT_TIER ? tiers[t].filter((h) => openTents.has(h)) : tiers[t];
+    let best = homes[0];
+    for (const home of homes) if ((occupants.get(home) ?? 0) < (occupants.get(best) ?? 0)) best = home;
     settle(i, best, t);
   }
   return out;
