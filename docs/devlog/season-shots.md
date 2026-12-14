@@ -62,6 +62,9 @@ after fallbacks. It does not mean every stage and season has its own art.
    `manifest.json`, does not count (`scripts/provenance.js`, `tests/art/provenance.test.ts`).
 2. `npm run validate-art` must pass.
 
+The run behind [24-final.md](24-final.md), with the manifest as it was at the time (it now has
+693 asset entries and 106 stand-ins, see [m8.md](m8.md)):
+
 ```
 audit-provenance: 260 transcripts under C:\Users\…\.claude\projects (*v-sim-v2*), 671 ids in PixelLab calls
 audit-provenance: 649 entries: 388 named in docs/devlog/art-budget.md, 261 more found in PixelLab calls, 0 unproven
