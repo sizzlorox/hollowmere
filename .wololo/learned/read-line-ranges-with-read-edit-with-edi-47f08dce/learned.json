@@ -11,7 +11,7 @@
       "src/sim/settlement.ts"
     ]
   },
-  "status": "trial",
+  "status": "kept",
   "evidence": {
     "calls": [
       "bash: sed -n N,Np src/sim/settlement.ts",
@@ -29,5 +29,7 @@
     ],
     "baselineTurns": 140
   },
-  "created": "2026-12-09T03:46:13.344Z"
+  "created": "2026-12-09T03:46:13.344Z",
+  "reason": "matched runs took 86 turns (median) vs 140 before",
+  "decided": "2026-12-15T07:21:42.006Z"
 }
