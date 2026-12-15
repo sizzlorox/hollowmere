@@ -23,7 +23,10 @@
  * that spans a game day or more, a quarter of the villagers must have walked
  * 3+ tiles between places (walkProblems). Frames spanning a game day must
  * also show work: the stockpile's goods or a building's stage change between
- * two frames (progressProblems).
+ * two frames (progressProblems). Every watch also passes the pixel
+ * acceptance of scripts/screenshot-frame-diff.mjs: the villager pixels must
+ * not stay identical across the frames, and the work-progress/carry indicator
+ * must change. `npm run check-watch` is that watch at 3x over 30 s.
  *
  * The capture prints window.Hollowmere.placeholderCount: how many entities the
  * frame drew as placeholders because their art is missing, and
@@ -49,6 +52,7 @@ import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { decodePng } from './png-pixels.js';
+import { diffFrame, frameDiffProblems, frameDiffSummary, watchDataPath } from './screenshot-frame-diff.mjs';
 
 /** Same calendar as the sim (src/sim/config.ts reads it from here too). */
 const TICKS_PER_DAY = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar.ticksPerDay;
@@ -488,7 +492,24 @@ async function watchSequence(page, args, out, remaining) {
   const seconds = Number(args.watch);
   const frames = Number(args.frames ?? DEFAULT_WATCH_FRAMES);
   if (seconds * 1000 > remaining()) throw new Error(`--watch ${seconds} does not fit in the --timeout budget`);
-  const first = await snapshot(page);
+  const canvas = page.locator('#app canvas').first();
+  // Each frame is kept as out-t<N>s.png with the data read right after it in
+  // out-t<N>s.json (the canvas box, villagers, progress), for the pixel
+  // acceptance (frameDiffProblems; rerun on saved frames with
+  // `node scripts/screenshot-frame-diff.mjs <out.png>`). t0 is re-shot here
+  // so its pixels and data are of the same moment.
+  const diffFrames = [];
+  const shoot = async (at) => {
+    const file = watchFramePath(out, at);
+    const png = await page.screenshot({ timeout: remaining() });
+    const data = await snapshot(page);
+    const record = { ...data, canvas: await canvas.boundingBox() };
+    writeFileSync(file, png);
+    writeFileSync(watchDataPath(file), JSON.stringify(record));
+    diffFrames.push(diffFrame(png, record));
+    return { file, data };
+  };
+  const first = (await shoot(0)).data;
   const start = Date.now();
   console.log(`screenshot: watch t0s tick ${first.tickCount}: ${activitySummary(first.villagers)}; ${progressSummary(first.progress)}`);
   const frameSnapshots = [first];
@@ -509,9 +530,8 @@ async function watchSequence(page, args, out, remaining) {
   for (let i = 1; i < frames; i++) {
     const at = Math.round((seconds * i) / (frames - 1));
     await waitSampling(start + at * 1000);
-    const file = watchFramePath(out, at);
-    writeFileSync(file, await page.screenshot());
-    last = await snapshot(page);
+    const { file, data } = await shoot(at);
+    last = data;
     frameSnapshots.push(last);
     console.log(`screenshot: watch t${at}s tick ${last.tickCount} saved ${file}: ${activitySummary(last.villagers)}; ${progressSummary(last.progress)}`);
   }
@@ -520,7 +540,9 @@ async function watchSequence(page, args, out, remaining) {
     ...watchProblems(first, last),
     ...walkProblems(walkSamples, TICKS_PER_DAY),
     ...progressProblems(frameSnapshots, TICKS_PER_DAY),
+    ...frameDiffProblems(diffFrames),
   ];
+  console.log(`screenshot: ${frameDiffSummary(diffFrames)}`);
   if (problems.length > 0) throw new Error(`watched sequence is not live:\n  ${problems.join('\n  ')}`);
   const walkTicks = walkSamples[walkSamples.length - 1].tickCount - first.tickCount;
   console.log(
