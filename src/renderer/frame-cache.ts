@@ -21,6 +21,9 @@ export interface FloorTile {
   readonly anchor: [number, number];
   readonly tint: number;
   readonly alpha: number;
+  /** Open-water depth (terrain-tiles waterDepth) when the tile is drawn
+   *  with water art, else -1; the frame tints it by waterTint each frame. */
+  readonly waterDepth: number;
 }
 
 /** One placeholder cliff side (only where no terrain art covers the tile). */
