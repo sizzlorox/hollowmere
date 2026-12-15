@@ -55,6 +55,46 @@ describe('TownFraming', () => {
     expect(framed(cam, town)).toBe(true);
   });
 
+  // Day 1 (seed 42): the view framed the 8 settlers at the fire, zoom 2;
+  // by 07:00 they had walked out to chop and gather 7-14 tiles away and the
+  // view showed an empty camp. The town is the same size, but its people left
+  // the frame: frame them again.
+  it('re-frames when a settler walks out of view, but not for a step inside it', () => {
+    const cam = new Camera(W, H);
+    const f = new TownFraming();
+    f.update(cam, camp, () => CLEAR);
+    const near = camp.map((e) => (e.kind === 'villager' && e.id === 1 ? { ...e, tx: e.tx + 1 } : e));
+    expect(framed(cam, near)).toBe(true);
+    const before = cam.state;
+    expect(f.update(cam, near, () => CLEAR)).toBe(false);
+    expect(cam.state).toEqual(before);
+    const out = camp.map((e) => (e.kind === 'villager' && e.id === 2 ? { ...e, tx: e.tx - 14, ty: e.ty + 3 } : e));
+    expect(framed(cam, out)).toBe(false);
+    expect(f.update(cam, out, () => CLEAR)).toBe(true);
+    expect(framed(cam, out)).toBe(true);
+  });
+
+  it('does not chase villagers step by step round a town too big to fit', () => {
+    const cam = new Camera(W, H);
+    const f = new TownFraming();
+    const sprawl = [...camp, at('villager', 7, 160, 40), at('villager', 8, 40, 160)];
+    expect(f.update(cam, sprawl, () => CLEAR)).toBe(true);
+    expect(framed(cam, sprawl)).toBe(false); // too big even at zoom 1
+    const walked = sprawl.map((e) => (e.kind === 'villager' && e.id === 7 ? { ...e, tx: e.tx + 1 } : e));
+    expect(f.update(cam, walked, () => CLEAR)).toBe(false);
+  });
+
+  it('never follows a settler out of a view the player has moved', () => {
+    const cam = new Camera(W, H);
+    const f = new TownFraming();
+    f.update(cam, camp, () => CLEAR);
+    cam.dragBy(40, 0);
+    const mine = cam.state;
+    const out = camp.map((e) => (e.kind === 'villager' && e.id === 2 ? { ...e, tx: e.tx - 14 } : e));
+    expect(f.update(cam, out, () => CLEAR)).toBe(false);
+    expect(cam.state).toEqual(mine);
+  });
+
   it('never moves a camera the player has moved', () => {
     for (const touch of [(c: Camera) => c.dragBy(40, 0), (c: Camera) => c.zoomTo(c.state.zoom === 1 ? 2 : 1), (c: Camera) => c.focus(7, 7)]) {
       const cam = new Camera(W, H);

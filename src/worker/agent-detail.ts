@@ -158,6 +158,16 @@ function homeLabel(home: number | null): string | null {
   return `${house?.typeId ?? 'house'} #${k + 1}`;
 }
 
+/** A villager's workplace as a name: the building type, or 'camp chores'
+ *  for a founder chopping or gathering for the camp stockpile (sim/jobs.ts
+ *  CampChores). */
+function workplaceLabel(world: World, workplace: Entity | null): string | null {
+  if (workplace === null) return null;
+  const typeId = world.getComponent(workplace, Building)?.typeId;
+  if (typeId !== undefined) return typeId;
+  return world.hasComponent(workplace, Stockpile) ? 'camp chores' : `#${workplace}`;
+}
+
 /** One villager's full agent state, by genealogy id. Null when the villager
  *  has no live entity (unknown id). */
 export function villagerAgent(id: number): VillagerAgentDetail | null {
@@ -190,7 +200,7 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
     inventory: v.inventory.map((i) => ({ type: i.type, quantity: i.quantity })),
     haulingTo: haulDestination(world, entity),
     home: homeLabel(v.home),
-    workplace: v.workplace === null ? null : (world.getComponent(v.workplace, Building)?.typeId ?? `#${v.workplace}`),
+    workplace: workplaceLabel(world, v.workplace),
     educated: world.getComponent(entity, EducationComponent)?.educated ?? false,
     knownFacts: knowledge ? Object.keys(knowledge.knownFacts).length : 0,
   };

@@ -232,6 +232,82 @@ export function campGround(camp: CampLayout): CampTile[] {
   return out;
 }
 
+/** A camp chore: chop at the treeline or gather in the meadow. */
+export type CampChore = 'chop' | 'gather';
+
+/** Where a settler with no job does a camp chore (jobs.ts assignJobs). */
+export interface CampChoreSite extends CampTile {
+  readonly chore: CampChore;
+}
+
+/** Chore sites lie at least this Chebyshev distance from the fire: out past
+ *  the bare clearing (ecology-trees CAMP_TREE_CLEARING_RADIUS, 6) and well
+ *  clear of the camp ground, so the settlers visibly leave the tents. */
+export const CAMP_CHORE_MIN_DISTANCE = 7;
+/** How far out a chopper looks for a grove along its heading (the treeline
+ *  edge, ecology-trees CAMP_TREELINE_EDGE, is 16). */
+const CAMP_CHORE_MAX_DISTANCE = 16;
+/** Gatherers work the meadow this far out, a little past the clearing. */
+const GATHER_DISTANCE = 8;
+/** Headings round the camp, opposite pairs first so the sites spread out
+ *  however many there are: E, W, S, N, SE, NW, SW, NE. */
+const CHORE_HEADINGS: ReadonlyArray<readonly [number, number]> = [
+  [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [-1, 1], [1, -1],
+];
+
+/**
+ * Up to `count` chore sites round the camp `origin`, one per heading in turn
+ * (going round again past eight): even turns chop, at the first grove tile
+ * along the heading between CAMP_CHORE_MIN_DISTANCE and the treeline edge;
+ * odd turns gather, on the first meadow tile (not grove) from
+ * GATHER_DISTANCE out. A turn with no such tile takes the other chore, or
+ * none. Each turn after the first eight swings its heading a step sideways,
+ * so sites never repeat. Only `campable` tiles; distinct tiles. Pure and
+ * deterministic.
+ */
+export function campChoreSites(
+  origin: CampOrigin,
+  options: { readonly count: number; readonly campable: (x: number, y: number) => boolean; readonly grove: (x: number, y: number) => boolean },
+): CampChoreSite[] {
+  const out: CampChoreSite[] = [];
+  const taken = new Set<string>();
+  const along = (dx: number, dy: number, side: number, from: number, ok: (x: number, y: number) => boolean): CampTile | null => {
+    // The heading, shifted `side` tiles across it (perpendicular).
+    const sx = -dy * side;
+    const sy = dx * side;
+    for (let r = from; r <= CAMP_CHORE_MAX_DISTANCE; r++) {
+      const x = origin.x + dx * r + sx;
+      const y = origin.y + dy * r + sy;
+      if (Math.max(Math.abs(x - origin.x), Math.abs(y - origin.y)) < CAMP_CHORE_MIN_DISTANCE) continue;
+      if (taken.has(`${x},${y}`) || !options.campable(x, y) || !ok(x, y)) continue;
+      return { x, y };
+    }
+    return null;
+  };
+  const chop = (dx: number, dy: number, side: number): CampTile | null => along(dx, dy, side, CAMP_CHORE_MIN_DISTANCE, options.grove);
+  const gather = (dx: number, dy: number, side: number): CampTile | null =>
+    along(dx, dy, side, GATHER_DISTANCE, (x, y) => !options.grove(x, y));
+  // Bounded: a few laps round the headings, so a camp hemmed in by water
+  // returns fewer sites rather than searching forever.
+  const turns = CHORE_HEADINGS.length * 4;
+  for (let i = 0; i < turns && out.length < options.count; i++) {
+    const [dx, dy] = CHORE_HEADINGS[i % CHORE_HEADINGS.length];
+    const lap = Math.floor(i / CHORE_HEADINGS.length);
+    const side = lap % 2 === 0 ? lap : -lap;
+    const wantChop = i % 2 === 0;
+    let chore: CampChore = wantChop ? 'chop' : 'gather';
+    let tile = wantChop ? chop(dx, dy, side) : gather(dx, dy, side);
+    if (tile === null) {
+      chore = wantChop ? 'gather' : 'chop';
+      tile = wantChop ? gather(dx, dy, side) : chop(dx, dy, side);
+    }
+    if (tile === null) continue;
+    taken.add(`${tile.x},${tile.y}`);
+    out.push({ ...tile, chore });
+  }
+  return out;
+}
+
 /** Whether a world tile can hold part of the camp: land, not river or lake. */
 export function isCampable(world: World, x: number, y: number): boolean {
   const t = world.getTile(x, y);
