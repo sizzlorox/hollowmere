@@ -18,6 +18,7 @@ import { ItemPile } from './haul.js';
 import { Position } from './position.js';
 import { Villager } from './villager.js';
 import type { SkillId } from './skills-social.js';
+import type { CampChore, CampChoreSite } from './camp.js';
 import simData from '../../data/sim.json';
 
 type Pt = [number, number];
@@ -209,10 +210,10 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
  * each by the best builder (building skill, then nearest home, then lowest
  * id); everyone else, in entity order, takes the open job that best trades
  * skill against walking distance. A villager with no open job stays
- * unemployed (workplace null). Writes `Villager.workplace`; returns each
- * worker's job.
+ * unemployed (workplace null), unless `chores` offers a camp chore site it
+ * can reach. Writes `Villager.workplace`; returns each worker's job.
  */
-export function assignJobs(world: World, walkable: (x: number, y: number) => boolean): Map<Entity, Job> {
+export function assignJobs(world: World, walkable: (x: number, y: number) => boolean, chores?: CampChores): Map<Entity, Job> {
   const blocked = new Set<string>();
   const buildings: [Entity, Building, Position][] = [];
   for (const [entity, b, pos] of world.query(Building, Position)) {
@@ -288,5 +289,41 @@ export function assignJobs(world: World, walkable: (x: number, y: number) => boo
     if (best === null) v.workplace = null;
     else take(entity, v, best);
   }
+
+  // While the camp stands, whoever is left does a camp chore, one per site,
+  // choosing like any job (skill against the walk). Without this the
+  // founders had two sites between eight and six sat by the fire all day 1.
+  if (chores !== undefined) {
+    const sites = chores.sites.filter((s) => !blocked.has(`${s.x},${s.y}`) && walkable(s.x, s.y));
+    const free = new Set(sites.keys());
+    for (const [entity, v] of workers) {
+      if (jobs.has(entity)) continue;
+      let best = -1;
+      let bestScore = -Infinity;
+      for (const i of free) {
+        const s = sites[i];
+        const score = v.skills[CHORE_SKILL[s.chore]] - distance(v, [s.x, s.y]) / TILES_PER_SKILL_LEVEL;
+        if (score > bestScore) {
+          best = i;
+          bestScore = score;
+        }
+      }
+      if (best < 0) break;
+      free.delete(best);
+      const s = sites[best];
+      v.workplace = chores.workplace;
+      jobs.set(entity, { workplace: chores.workplace, skill: CHORE_SKILL[s.chore], tile: [s.x, s.y] });
+    }
+  }
   return jobs;
+}
+
+/** The skill a camp chore trains. */
+const CHORE_SKILL: Readonly<Record<CampChore, SkillId>> = { chop: 'woodcutting', gather: 'farming' };
+
+/** Camp chores for settlers with no job (camp.ts campChoreSites): the
+ *  entity they work for (the town stockpile they gather into) and the sites. */
+export interface CampChores {
+  readonly workplace: Entity;
+  readonly sites: ReadonlyArray<CampChoreSite>;
 }

@@ -47,20 +47,37 @@ function sameView(a: CameraState, b: CameraState): boolean {
  * wheel, follow, a chronicle jump) the view is the player's and stays put.
  */
 export class TownFraming {
-  private framed: { view: CameraState; size: number } | null = null;
+  private framed: { view: CameraState; size: number; clear: ScreenRect; fits: boolean } | null = null;
 
   /** One frame. `clearMap` measures the clear map (only called when the
    *  town is to be framed; null while it cannot be measured yet). True when
-   *  it moved the camera. */
+   *  it moved the camera. Also re-frames, the same way, when a villager has
+   *  walked out of the framed view (the founders leaving the camp for their
+   *  chores on day 1), judged against the clear map it last framed in. */
   update(camera: Camera, entities: ReadonlyArray<PlaceEntity>, clearMap: () => ScreenRect | null): boolean {
     let size = 0;
     for (const e of entities) if (e.kind === 'building' || e.kind === 'villager') size += 1;
     if (this.framed) {
-      if (size === this.framed.size || !sameView(camera.state, this.framed.view)) return false;
+      if (!sameView(camera.state, this.framed.view)) return false;
+      // A town too big to fit even at zoom 1 is not chased step by step.
+      if (size === this.framed.size && !(this.framed.fits && villagerOutOfView(camera, entities, this.framed.clear))) return false;
     }
     const clear = size > 0 ? clearMap() : null;
     if (!clear || !fitTown(camera, entities, clear)) return false;
-    this.framed = { view: camera.state, size };
+    this.framed = { view: camera.state, size, clear, fits: !villagerOutOfView(camera, entities, clear) };
     return true;
   }
+}
+
+/** True when some villager's foot, padded like a sprite (TOWN_PAD), lies
+ *  outside `clear` in the camera's current view. */
+function villagerOutOfView(camera: Camera, entities: ReadonlyArray<PlaceEntity>, clear: ScreenRect): boolean {
+  const z = camera.state.zoom;
+  for (const e of entities) {
+    if (e.kind !== 'villager') continue;
+    const s = camera.toScreen(e.tx, e.ty);
+    if (s.x - TOWN_PAD.left * z < clear.left || s.x + TOWN_PAD.right * z > clear.right) return true;
+    if (s.y - TOWN_PAD.top * z < clear.top || s.y + TOWN_PAD.bottom * z > clear.bottom) return true;
+  }
+  return false;
 }

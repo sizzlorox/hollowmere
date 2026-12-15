@@ -69,16 +69,22 @@ describe('leisure: the goal of a villager with nothing to do', () => {
       expect(bare.map((v) => `${v.name}: ${v.currentGoalId} [${v.currentPlan.join(',')}]`)).toEqual([]);
     });
 
-    it('both kinds occur: villagers at leisure and villagers working', () => {
+    // Here the founders used to split into two builders and six at leisure
+    // by the fire all day. While the camp stands a settler with no job takes
+    // a camp chore (sim/jobs.ts CampChores), so with a map nobody is left
+    // with nothing to do; the map-less town above still shows leisure.
+    it('villagers work, and while the camp has chores none is left at leisure', () => {
       const goals = new Set(samples.flat().map((v) => v.currentGoalId));
-      expect(goals.has('leisure')).toBe(true);
       expect(goals.has('work')).toBe(true);
+      const leisure = samples.flat().filter((v) => v.currentGoalId === 'leisure');
+      expect(leisure.map((v) => `${v.name} (job ${v.workSkill})`)).toEqual([]);
     });
 
-    it('leisure never displaces a job: a villager at leisure has none', () => {
-      const leisure = samples.flat().filter((v) => v.currentGoalId === 'leisure');
-      expect(leisure.length).toBeGreaterThan(0);
-      expect(leisure.filter((v) => v.workSkill !== null).map((v) => v.name)).toEqual([]);
+    it('every adult has a job or a camp chore by the first morning', () => {
+      // Hour 9 of day 1 (samples are hourly from hour 1).
+      const morning = samples[8];
+      expect(morning.length).toBeGreaterThan(0);
+      expect(morning.filter((v) => v.workSkill === null).map((v) => v.name)).toEqual([]);
     });
   });
 });
