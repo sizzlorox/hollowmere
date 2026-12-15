@@ -6,6 +6,7 @@ import { campOrigin } from '../src/sim/camp.js';
 import { renderClimate } from '../src/worker/render-state.js';
 import { groundSnowCover, weatherKind } from '../src/renderer/systems/weather.js';
 import { worldGroundGrid } from '../src/renderer/terrain-tiles.js';
+import { drawnSnowCover } from '../src/renderer/systems/terrain-state.js';
 import { SEASONS } from '../src/renderer/frame-types.js';
 
 const DAYS_PER_YEAR = 360;
@@ -188,7 +189,7 @@ function slope(): World {
 /** Tiles of the slope the renderer draws as snow ground on this day: the
  *  same chain as the live game (render state -> terrain-state -> autotiler). */
 function snowTiles(d: ClimateSnapshot): number {
-  const snowCover = groundSnowCover(renderClimate(d));
+  const snowCover = drawnSnowCover(renderClimate(d), SEASONS[d.season]);
   const grid = worldGroundGrid(slope(), { season: SEASONS[d.season], snowCover, entities: [], roads: new Set() });
   let n = 0;
   for (let x = 0; x < 10; x++) if (grid.ground(x, 0) === 'snow') n += 1;
@@ -198,10 +199,10 @@ function snowTiles(d: ClimateSnapshot): number {
 /** Share of the seed's real map (land tiles) the autotiler draws as snow;
  *  with `near`, only tiles within that many tiles of the camp (the view the
  *  game opens on). */
-function landSnowShare(seed: number, d: ClimateSnapshot, near?: number): number {
+function landSnowShare(seed: number, d: ClimateSnapshot, near?: number, melt = true): number {
   const world = generateWorld(seed);
   const camp = campOrigin(world);
-  const snowCover = groundSnowCover(renderClimate(d));
+  const snowCover = melt ? drawnSnowCover(renderClimate(d), SEASONS[d.season]) : groundSnowCover(renderClimate(d));
   const grid = worldGroundGrid(world, { season: SEASONS[d.season], snowCover, entities: [], roads: new Set() });
   let land = 0;
   let snow = 0;
@@ -217,10 +218,11 @@ function landSnowShare(seed: number, d: ClimateSnapshot, near?: number): number 
 describe('temperature to weather and ground art: what falls lands on matching ground', () => {
   const SEEDS = [1, 3, 7, 42, 99];
 
-  it('Y1 M1 day 2 (Spring) is a thaw: mostly grass with snow patches on the hills, above freezing', () => {
-    // The app-t30s complaint: HUD "Spring" over an all-white map at 0 C.
+  it('Y1 M1 day 2 (Spring) is a thaw: mostly grass, the last snow melting with the warmth', () => {
+    // The app-t30s complaint: HUD "Spring" over an all-white map at 0 C; then
+    // the app.png one: flat white diamonds over green grass at 6 C in rain.
     // Judged on real maps with the renderer's own autotiler, not the slope.
-    for (const seed of [1, 18, 42, 99]) {
+    for (const seed of [1, 3, 18, 42, 99]) {
       const c = new Climate(seed);
       c.advanceDay();
       const first = c.snapshot();
@@ -229,14 +231,23 @@ describe('temperature to weather and ground art: what falls lands on matching gr
       const d = c.snapshot();
       expect([d.year, d.month, d.dayOfMonth, d.season]).toEqual([0, 0, 1, 0]);
       expect(d.temperature, `seed ${seed}`).toBeGreaterThan(0);
+      expect(d.snowCover, `seed ${seed}: the sim still has opening drifts`).toBeGreaterThan(0);
       const share = landSnowShare(seed, d);
+      const unmelted = landSnowShare(seed, d, undefined, false);
       expect(share, `seed ${seed}: mostly grass`).toBeLessThan(0.3);
-      expect(share, `seed ${seed}: snow patches left`).toBeGreaterThan(0.02);
       // Around the camp too, whether it sits in a valley or on a rise.
       const camp = landSnowShare(seed, d, 20);
       expect(camp, `seed ${seed}: mostly grass at the camp`).toBeLessThan(0.3);
-      expect(camp, `seed ${seed}: snow patches at the camp`).toBeGreaterThan(0.02);
+      if (d.temperature > 5) {
+        expect(share, `seed ${seed} at ${d.temperature} C: no snow drawn`).toBe(0);
+      } else {
+        expect(share, `seed ${seed} at ${d.temperature} C: patches fading`).toBeLessThan(unmelted);
+      }
     }
+    // Seed 3 opens at 2.9 C then 6.9 C: a cool day still shows the last drifts.
+    const c = new Climate(3);
+    c.advanceDay();
+    expect(landSnowShare(3, c.snapshot()), 'seed 3 day 1 at 2.9 C: patches left').toBeGreaterThan(0.005);
   });
 
   it('the opening drifts shrink day by day and are gone within the first week', () => {

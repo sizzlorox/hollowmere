@@ -111,15 +111,15 @@ export function driftShare(snowCover: number): number {
 
 /** Drift blobs are DRIFT_CELL tiles across (value noise lattice). */
 const DRIFT_CELL = 4;
-/** Measured quantiles of driftNoise on a 256x256 map: [share above, value]. */
+/** Measured quantiles of driftValue on a 256x256 map: [share above, value]. */
 const DRIFT_QUANTILES: ReadonlyArray<readonly [number, number]> = [
-  [0, 1],
-  [0.02, 0.909],
-  [0.05, 0.85],
-  [0.1, 0.785],
-  [0.15, 0.735],
-  [0.2, 0.695],
-  [0.3, 0.628],
+  [0, 1.05],
+  [0.02, 0.914],
+  [0.05, 0.856],
+  [0.1, 0.795],
+  [0.15, 0.747],
+  [0.2, 0.707],
+  [0.3, 0.636],
 ];
 
 function hash01(x: number, y: number): number {
@@ -142,7 +142,37 @@ export function driftNoise(tx: number, ty: number): number {
   return a + (b - a) * sy;
 }
 
-/** driftNoise value above which `share` of the tiles lie. */
+/** Per-tile jitter on the drift value: frays what is left of a straight rim. */
+const DRIFT_JITTER = 0.1;
+
+/** What a drift threshold cuts: driftNoise on a lattice turned 45 degrees,
+ *  plus DRIFT_JITTER. Value noise contours follow its lattice; on the tile
+ *  grid those are long straight runs of rim, which the flat white snow art
+ *  draws as hard white diamonds. Turned, the rims step across the grid and
+ *  draw as ragged patches. Fixed per tile, so a shrinking drift only ever
+ *  loses tiles. */
+export function driftValue(tx: number, ty: number): number {
+  const sample = driftNoise((tx - ty) * Math.SQRT1_2, (tx + ty) * Math.SQRT1_2);
+  return sample + DRIFT_JITTER * (hash01(tx - 31337, ty + 31337) - 0.5);
+}
+
+/** Air temperature (C) above which thin snow starts to melt off the art. */
+const MELT_START_C = 0;
+/** Air temperature (C) at and above which no thin snow is drawn. */
+const MELT_GONE_C = 5;
+
+/** Snow cover the ground art shows on a day of `temperature` C: in Spring and
+ *  Autumn the cover fades from full at MELT_START_C to none at MELT_GONE_C, so
+ *  a mild rainy spring day is green, not green with white diamonds. Winter
+ *  keeps its snow through a thaw day (the sim's cover is the deep pack). */
+export function meltedSnowCover(cover: number, temperature: number, season: string): number {
+  if (!(cover > 0)) return 0;
+  if (season === 'Winter' || !(temperature > MELT_START_C)) return cover;
+  if (temperature >= MELT_GONE_C) return 0;
+  return cover * (1 - (temperature - MELT_START_C) / (MELT_GONE_C - MELT_START_C));
+}
+
+/** driftValue above which `share` of the tiles lie. */
 function driftThreshold(share: number): number {
   if (share <= 0) return Infinity;
   for (let i = 1; i < DRIFT_QUANTILES.length; i++) {
@@ -363,7 +393,7 @@ export function worldGroundGrid(world: World, opts: WorldGroundOptions): GroundG
       const tile = world.getTile(tx, ty);
       if (!tile) return null;
       if (tile.terrain === 'water') return 'water';
-      if (tile.elevation >= line || driftNoise(tx, ty) >= drift) return 'snow';
+      if (tile.elevation >= line || driftValue(tx, ty) >= drift) return 'snow';
       return fields.get(`${tx},${ty}`) ?? tile.terrain;
     },
     level: (tx, ty) => (tx < 0 || ty < 0 || tx >= world.width || ty >= world.height ? 0 : lv[ty * world.width + tx]),
