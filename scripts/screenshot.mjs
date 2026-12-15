@@ -227,6 +227,17 @@ export function watchFramePath(out, seconds) {
   return out.replace(/(\.png)?$/i, `-t${seconds}s.png`);
 }
 
+/** The one-line result of a measured bench run: average and p1 ("1% low") fps,
+ * from the page's `window.Hollowmere.fps()` snapshot (src/renderer/systems/fps.ts). */
+export function benchLine(args, fps, tick) {
+  return (
+    `screenshot: bench ${args.bench} villagers, ${args.gpu ?? 'software'} GL, CPU throttle ${Number(args.throttle ?? 1)}x, ` +
+    `${fps.seconds.toFixed(1)} s: average ${fps.average.toFixed(1)} fps, p1 ${fps.p1.toFixed(1)} fps ` +
+    `(99th-percentile frame ${fps.p99FrameMs.toFixed(1)} ms; ${fps.frames} frames, ` +
+    `last second ${fps.current.toFixed(1)} fps, worst frame ${fps.worstFrameMs.toFixed(0)} ms, sim tick ${tick})`
+  );
+}
+
 /** The page's query string: only the URL flags (script flags such as
  *  --throttle never reach the page). */
 export function benchQuery(args) {
@@ -399,11 +410,7 @@ export async function captureShot({ base, browser }, args) {
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
         await cdp.detach();
       }
-      console.log(
-        `screenshot: bench ${args.bench} villagers, ${args.gpu ?? 'software'} GL, CPU throttle ${throttle}x, ` +
-          `${fps.seconds.toFixed(1)} s: average ${fps.average.toFixed(1)} fps ` +
-          `(${fps.frames} frames, last second ${fps.current.toFixed(1)} fps, worst frame ${fps.worstFrameMs.toFixed(0)} ms, sim tick ${tick})`,
-      );
+      console.log(benchLine(args, fps, tick));
       if (pageErrors.length > 0) throw new Error(`page reported errors:\n  ${pageErrors.join('\n  ')}`);
     }
 

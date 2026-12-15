@@ -13,6 +13,10 @@ export interface FpsSnapshot {
   readonly seconds: number;
   /** Longest single frame interval in the window, ms. */
   readonly worstFrameMs: number;
+  /** 99th-percentile frame interval in the window (nearest rank), ms. */
+  readonly p99FrameMs: number;
+  /** "1% low" fps: 1000 / p99FrameMs, the rate the slowest 1% of frames fall below. */
+  readonly p1: number;
 }
 
 /** Recent fps is measured over this span. */
@@ -29,6 +33,8 @@ export class FpsMeter {
   private last = -1;
   private count = 0;
   private worst = 0;
+  /** Frame intervals of the window, ms: a ring of the latest MAX_INTERVALS. */
+  private readonly intervals = new Float64Array(MAX_INTERVALS);
   /** Timestamps within the last CURRENT_WINDOW_MS, oldest first. */
   private recent: number[] = [];
 
@@ -38,6 +44,7 @@ export class FpsMeter {
     } else {
       this.count++;
       this.worst = Math.max(this.worst, nowMs - this.last);
+      this.intervals[(this.count - 1) % MAX_INTERVALS] = nowMs - this.last;
     }
     this.last = nowMs;
     this.recent.push(nowMs);
@@ -55,7 +62,8 @@ export class FpsMeter {
     this.recent = [];
   }
 
-  snapshot(): FpsSnapshot {
+  /** The cheap part of the snapshot, for the per-overlay HUD line (no sort). */
+  rates(): Omit<FpsSnapshot, 'p99FrameMs' | 'p1'> {
     const elapsed = this.last - this.first;
     const r = this.recent;
     const span = r.length > 1 ? r[r.length - 1] - r[0] : 0;
@@ -67,6 +75,23 @@ export class FpsMeter {
       worstFrameMs: this.worst,
     };
   }
+
+  /** Everything, including p1 fps (sorts the window's intervals: call once per bench). */
+  snapshot(): FpsSnapshot {
+    const stored = Math.min(this.count, MAX_INTERVALS);
+    const p99 = percentile(this.intervals.subarray(0, stored), 0.99);
+    return { ...this.rates(), p99FrameMs: p99, p1: p99 > 0 ? 1000 / p99 : 0 };
+  }
+}
+
+/** Intervals kept for p1: over 3 minutes at 300 fps, far more than a bench run. */
+const MAX_INTERVALS = 1 << 16;
+
+/** Nearest-rank percentile `q` (0..1) of `values`; 0 when empty. Sorts a copy. */
+function percentile(values: Float64Array, q: number): number {
+  if (values.length === 0) return 0;
+  const sorted = values.slice().sort();
+  return sorted[Math.ceil(q * sorted.length) - 1];
 }
 
 /**
@@ -94,7 +119,7 @@ export class FpsSystem implements RendererSystem {
   }
 
   onOverlay(ctx: RendererContext, commands: DrawCommand[]): string[] {
-    const s = this.meter.snapshot();
+    const s = this.meter.rates();
     const villagers = ctx.entities.reduce((n, e) => (e.kind === 'villager' ? n + 1 : n), 0);
     return [
       `${this.label}: fps ${s.current.toFixed(1)}  avg ${s.average.toFixed(1)} over ${s.seconds.toFixed(0)} s  worst ${s.worstFrameMs.toFixed(0)} ms`,

@@ -20,6 +20,7 @@ import { screenshotReady, type ScreenshotStatus } from './screenshot-status.js';
 import type { RendererContext } from './Renderer.js';
 import type { Camera } from './camera.js';
 import { HALF_TH, HALF_TW } from './iso.js';
+import { coalesce } from './coalesce.js';
 
 /** How often the inspector and chronicle re-read the worker caches. */
 const OBSERVER_REFRESH_MS = 1000;
@@ -168,18 +169,21 @@ export async function bootstrap(): Promise<void> {
       // re-render both panels while the world runs.
       setInterval(() => {
         sim.refresh();
-        ui.renderInspectorDetail();
-        ui.renderChronicle();
-        ui.renderStatistics();
+        renderPanels();
       }, OBSERVER_REFRESH_MS);
     },
-    // Observer data arrived (caches or on-demand detail): redraw the panels.
-    onObserverData: () => {
+    // Observer data arrived (caches or on-demand detail): redraw the panels,
+    // once per frame however many replies of a refresh batch arrive.
+    onObserverData: () => renderPanels(),
+  });
+  const renderPanels = coalesce(
+    () => {
       ui.renderInspectorDetail();
       ui.renderChronicle();
       ui.renderStatistics();
     },
-  });
+    (cb) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : setTimeout(cb, 0)),
+  );
 
   const ui = new ObserverUI(sim.bindings);
   ui.mount(document.body);
