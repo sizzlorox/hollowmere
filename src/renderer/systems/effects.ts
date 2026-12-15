@@ -227,6 +227,56 @@ export function carriedGoods(
   return out;
 }
 
+/** A bar over a working villager's head: its left edge, top and width in
+ *  screen px, filled `progress` (0..1) of the way. */
+export interface WorkBar {
+  villager: number;
+  progress: number;
+  x: number;
+  y: number;
+  width: number;
+}
+
+/** Screen px (zoom 1) of a work bar: its width, and its top above the tile
+ *  centre (just over the head: the villager art stands its ~30 px figure a
+ *  few px above the tile centre). */
+const WORK_BAR_WIDTH_PX = 12;
+const WORK_BAR_RISE_PX = 40;
+
+/** A bar on every visible villager at work (render-state `workProgress`),
+ *  filling toward its next load. `place` moves a worker's command to where its
+ *  sprite is drawn this frame. */
+export function workBars(
+  state: SimRenderState,
+  commands: ReadonlyArray<DrawCommand>,
+  zoom: number,
+  place: (cmd: DrawCommand) => DrawCommand = (cmd) => cmd,
+): WorkBar[] {
+  const progress = new Map<number, number>();
+  for (const v of state.villagers) if (v.workProgress !== undefined && !v.dead) progress.set(v.id, v.workProgress);
+  if (progress.size === 0) return [];
+  const width = WORK_BAR_WIDTH_PX * zoom;
+  const out: WorkBar[] = [];
+  for (const command of commands) {
+    if (command.entityKind !== 'villager' || command.id === undefined) continue;
+    const p = progress.get(command.id);
+    if (p === undefined) continue;
+    const cmd = place(command);
+    // A command's x, y is its tile's corner; the foot is the tile centre.
+    const foot = { x: cmd.x + HALF_TW * zoom, y: cmd.y + HALF_TH * zoom };
+    out.push({ villager: command.id, progress: p, x: foot.x - width / 2, y: foot.y - WORK_BAR_RISE_PX * zoom, width });
+  }
+  return out;
+}
+
+/** Draw `bar` into `g`: a dark frame with a light fill, readable at any zoom. */
+function drawWorkBar(g: PIXI.Graphics, bar: WorkBar, zoom: number): void {
+  const h = 2 * zoom;
+  const edge = Math.max(1, zoom / 2);
+  g.rect(bar.x - edge, bar.y - edge, bar.width + 2 * edge, h + 2 * edge).fill({ color: 0x1a140c, alpha: 0.8 });
+  g.rect(bar.x, bar.y, bar.width * bar.progress, h).fill(0xe8d27a);
+}
+
 const LOAD_COLOURS: Record<LoadShape, { fill: number; edge: number }> = {
   logs: { fill: 0x8a5a2b, edge: 0x4a2e14 },
   rock: { fill: 0x9a9a92, edge: 0x55554f },
@@ -544,6 +594,9 @@ export class EffectsSystem implements RendererSystem {
     this.glide.prune(gliding);
     const loads = carriedGoods(s, commands, zoom, (cmd) => glided.get(cmd.id!) ?? cmd);
     this.loads = loads.length;
+    // Work bars ride over everything in the effects layer: a worker inside or
+    // behind its workshop still shows its work advancing.
+    for (const bar of workBars(s, commands, zoom, (cmd) => glided.get(cmd.id!) ?? cmd)) drawWorkBar(this.graphics!, bar, zoom);
     while (this.loadGraphics.length < loads.length) {
       const lg = new PIXI.Graphics();
       lg.eventMode = 'none';

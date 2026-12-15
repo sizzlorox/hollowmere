@@ -153,6 +153,17 @@ function workTiles(origin: Pt, footprint: readonly { dx: number; dy: number }[],
   return ring.filter(([x, y]) => !blocked.has(`${x},${y}`) && walkable(x, y));
 }
 
+/**
+ * `tiles` with those that share a side with the footprint first, corners
+ * last, each group in its given order. A worker on a corner tile only touches
+ * its workshop diagonally and reads as standing beside it on the road (the
+ * dairy in app-day495-work), so corners are the last resort.
+ */
+function sidesFirst(tiles: readonly Pt[], origin: Pt, footprint: readonly { dx: number; dy: number }[]): Pt[] {
+  const side = (t: Pt): boolean => footprint.some((f) => Math.abs(origin[0] + f.dx - t[0]) + Math.abs(origin[1] + f.dy - t[1]) === 1);
+  return [...tiles.filter(side), ...tiles.filter((t) => !side(t))];
+}
+
 /** States a house is lived in (a damaged house still shelters until ruined). */
 const LIVED_IN: ReadonlySet<BuildingState> = WORKING;
 
@@ -235,7 +246,7 @@ export function assignJobs(world: World, walkable: (x: number, y: number) => boo
     const origin: Pt = [pos.x, pos.y];
     const tiles = unfinished
       ? [origin].slice(0, BUILDERS_PER_SITE)
-      : workTiles(origin, b.footprint, blocked, walkable).slice(0, WORKERS_PER_WORKPLACE);
+      : sidesFirst(workTiles(origin, b.footprint, blocked, walkable), origin, b.footprint).slice(0, WORKERS_PER_WORKPLACE);
     if (tiles.length === 0) continue;
     // Neighbouring workshops share ring tiles; the first claims it.
     for (const [x, y] of tiles) blocked.add(`${x},${y}`);

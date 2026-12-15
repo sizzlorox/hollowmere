@@ -342,6 +342,187 @@ describe('assignJobs: a settler with no job takes a camp chore', () => {
   });
 });
 
+/**
+ * Seen in app-day495-work-t5s/t30s (seed 42, Y2 M5): Alden, 'Work: dairy',
+ * stood on the road tile off the dairy's corner, beside it rather than at
+ * it. The front row of a workshop's ring started at its corner, so the first
+ * worker of every workshop took a tile that only touches it diagonally.
+ *
+ * A worker stands where it shares a side with its workshop (at the door or
+ * the wall), and only takes a corner when every side tile is taken.
+ */
+/** True when `tile` shares a side with a footprint tile of a building at (x, y). */
+function sharesSide(typeId: string, x: number, y: number, tile: readonly number[]): boolean {
+  return buildingType(typeId).footprint.some((f) => Math.abs(x + f.dx - tile[0]) + Math.abs(y + f.dy - tile[1]) === 1);
+}
+
+describe('assignJobs: workers stand at their workshop, not off its corner', () => {
+  it('both workers of a 2x2 dairy share a side with it', () => {
+    const world = new World();
+    addBuilding(world, 'dairy', 10, 10, 'active');
+    const workers = [addVillager(world, null), addVillager(world, null)];
+    const jobs = assignJobs(world, open);
+    for (const e of workers) {
+      const tile = jobs.get(e)!.tile;
+      expect(sharesSide('dairy', 10, 10, tile), JSON.stringify(tile)).toBe(true);
+    }
+  });
+
+  it('the front (south) row still comes first', () => {
+    const world = new World();
+    addBuilding(world, 'dairy', 10, 10, 'active');
+    const e = addVillager(world, null);
+    const maxY = Math.max(...buildingType('dairy').footprint.map((f) => 10 + f.dy));
+    expect(assignJobs(world, open).get(e)!.tile[1]).toBe(maxY + 1);
+  });
+
+  it('a corner is used only when the side tiles are taken or unwalkable', () => {
+    const world = new World();
+    addBuilding(world, 'hunterLodge', 10, 10, 'active'); // 1x1: four sides
+    const workers = [addVillager(world, null), addVillager(world, null)];
+    // Only (11, 11), a corner, and the south side (10, 11) can be walked.
+    const jobs = assignJobs(world, (x, y) => (x === 11 && y === 11) || (x === 10 && y === 11));
+    const tiles = workers.map((e) => jobs.get(e)!.tile.join(','));
+    expect(tiles).toEqual(['10,11', '11,11']);
+  });
+});
+
+/**
+ * The watched sequence on the sim feed (seed 42 from day 495 10:00, 30 s at
+ * 3x, every tick): every worker of a workshop is either moving (to work, to
+ * the yard with a load, back), or drawn working on a tile at its workshop,
+ * and that work comes out as loads of the workshop's own product.
+ */
+describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: workshop workers work at their workshop`, () => {
+  const PRODUCTS: Readonly<Record<string, string>> = simData.workLoads.products;
+  /** Ticks a worker may stand still, away from work and empty-handed (a
+   *  wait behind someone on the path), before it counts as idling at the door. */
+  const MAX_STALL_TICKS = 10;
+  interface Seen {
+    typeId: string;
+    workFrames: number;
+    workFramesAway: number;
+    workFramesOffCorner: number;
+    loads: number;
+    stall: number;
+    longestStall: number;
+    tiles: Set<string>;
+    /** Working frames right after a working frame: progress rose on each? */
+    progressSteps: number;
+    progressStalled: number;
+    /** Working frames with no progress on the feed, or progress off work. */
+    progressMissing: number;
+    /** Loads that set off straight from work, and those of them that left
+     *  before progress had reached its last step. */
+    loadsFromWork: number;
+    loadsEarly: number;
+    lastProgress: number | undefined;
+  }
+  const seen = new Map<number, Seen>();
+  const LAST_STEP = 1 - 1 / simData.workLoads.ticksPerLoad;
+
+  beforeAll(() => {
+    init(SEED);
+    fastForward(START_TICK);
+    const view = ww.settlement!.agentView();
+    const last = new Map<number, string>();
+    const wasCarrying = new Map<number, boolean>();
+    for (let t = 1; t <= WINDOW_TICKS; t++) {
+      tick();
+      const feed = new Map(renderState().villagers.map((v) => [v.id, v] as const));
+      for (const [entity, v, mind] of view.world.query(Villager, MindComponent)) {
+        if (v.dead || v.workplace === null || mind.currentGoalId !== 'work') continue;
+        const b = view.world.getComponent(v.workplace, Building);
+        const at = view.world.getComponent(v.workplace, Position);
+        if (!b || !at || PRODUCTS[b.typeId] === undefined) continue;
+        const drawn = feed.get(view.genealogyOf(entity)!)!;
+        let s = seen.get(entity);
+        if (!s) {
+          s = {
+            typeId: b.typeId, workFrames: 0, workFramesAway: 0, workFramesOffCorner: 0, loads: 0, stall: 0, longestStall: 0, tiles: new Set(),
+            progressSteps: 0, progressStalled: 0, progressMissing: 0, loadsFromWork: 0, loadsEarly: 0, lastProgress: undefined,
+          };
+          seen.set(entity, s);
+        }
+        const tile = [drawn.x, drawn.y];
+        const touching = distanceToFootprint(b.typeId, at.x, at.y, tile) === 1;
+        if (drawn.action === 'work at job') {
+          s.workFrames++;
+          if (!touching) s.workFramesAway++;
+          else if (!sharesSide(b.typeId, at.x, at.y, tile)) s.workFramesOffCorner++;
+        }
+        const working = drawn.action === 'work at job';
+        if (working !== (drawn.workProgress !== undefined)) s.progressMissing++;
+        if (working && drawn.workProgress !== undefined && s.lastProgress !== undefined) {
+          s.progressSteps++;
+          if (drawn.workProgress <= s.lastProgress) s.progressStalled++;
+        }
+        if (drawn.carrying && !wasCarrying.get(entity) && drawn.carry === PRODUCTS[b.typeId]) {
+          s.loads++;
+          // A load straight from work (not another haul, such as a
+          // woodcutter's daily log run while idle) must come at full progress.
+          if (s.lastProgress !== undefined) {
+            s.loadsFromWork++;
+            if (s.lastProgress < LAST_STEP) s.loadsEarly++;
+          }
+        }
+        s.lastProgress = working ? drawn.workProgress : undefined;
+        wasCarrying.set(entity, drawn.carrying === true);
+        const key = tile.join(',');
+        const moved = last.get(entity) !== key;
+        last.set(entity, key);
+        s.tiles.add(key);
+        const busy = moved || drawn.carrying === true || (drawn.action === 'work at job' && touching);
+        s.stall = busy ? 0 : s.stall + 1;
+        s.longestStall = Math.max(s.longestStall, s.stall);
+      }
+    }
+  }, 300_000);
+
+  const report = (): string => JSON.stringify([...seen.values()].map((s) => ({ ...s, tiles: s.tiles.size })));
+
+  it('there are workshop workers to watch, the dairy among them (not vacuous)', () => {
+    expect(seen.size).toBeGreaterThanOrEqual(6);
+    expect([...seen.values()].some((s) => s.typeId === 'dairy')).toBe(true);
+  });
+
+  it('every worker is drawn working at some point, and only on a tile at its workshop', () => {
+    for (const s of seen.values()) {
+      expect(s.workFrames, report()).toBeGreaterThan(0);
+      expect(s.workFramesAway, report()).toBe(0);
+    }
+  });
+
+  it('the feed carries work progress exactly while a worker is drawn working', () => {
+    for (const s of seen.values()) expect(s.progressMissing, report()).toBe(0);
+  });
+
+  it('the work action advances progress: it rises every tick at work, and the load leaves when it is full', () => {
+    for (const s of seen.values()) {
+      expect(s.progressSteps, report()).toBeGreaterThan(100);
+      expect(s.progressStalled, report()).toBe(0);
+      expect(s.loadsFromWork, report()).toBeGreaterThanOrEqual(2);
+      expect(s.loadsEarly, report()).toBe(0);
+    }
+  });
+
+  it('workers work from a side of their workshop, not off its corner', () => {
+    for (const s of seen.values()) expect(s.workFramesOffCorner, report()).toBe(0);
+  });
+
+  it("the work advances: every worker carries out its workshop's product, more than once", () => {
+    for (const s of seen.values()) expect(s.loads, report()).toBeGreaterThanOrEqual(2);
+  });
+
+  it('nobody stands idle away from work: still, empty-handed and not working for at most a few ticks', () => {
+    for (const s of seen.values()) expect(s.longestStall, report()).toBeLessThanOrEqual(MAX_STALL_TICKS);
+  });
+
+  it('every worker moves between its workshop and the yard (3+ tiles visited)', () => {
+    for (const s of seen.values()) expect(s.tiles.size, report()).toBeGreaterThanOrEqual(3);
+  });
+});
+
 /** 10:00 on day 1: the settlers woke at 06:00 and have had the morning. */
 const DAY1_MORNING = 10 * 60;
 

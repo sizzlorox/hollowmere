@@ -234,7 +234,8 @@ function renderVillager(v: VillagerDetail): string {
     ),
   );
   if (a) {
-    parts.push(row('Home', escapeHtml(a.home ?? 'homeless')) + row('Work', escapeHtml(a.workplace ?? 'none')));
+    const load = a.workProgress == null ? '' : ` · next load ${Math.floor(a.workProgress * 100)}%`;
+    parts.push(row('Home', escapeHtml(a.home ?? 'homeless')) + row('Work', escapeHtml(a.workplace ?? 'none') + load));
     parts.push(row('Skills', Object.entries(a.skills).map(([k, s]) => `${k} ${s.toFixed(2)}`).join(', ')));
     parts.push(row('Traits', Object.entries(a.traits).map(([k, s]) => `${k} ${s.toFixed(2)}`).join(', ')));
     const to = a.haulingTo ? ` → ${escapeHtml(a.haulingTo)}` : '';

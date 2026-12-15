@@ -11,6 +11,7 @@ import {
   FIRE_ART,
   SMOKE_ART,
   carriedGoods,
+  workBars,
 } from '../../src/renderer/systems/effects.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -21,6 +22,7 @@ import { buildEntities, BUILDING_ENTITY_ID_OFFSET, type SimRenderState } from '.
 import { computeVisibleFrame, type DrawCommand } from '../../src/renderer/frame.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
 import type { RenderBuilding } from '../../src/worker/render-state.js';
+import { HALF_TH, HALF_TW } from '../../src/renderer/iso.js';
 import type { ArtManifest } from '../../src/renderer/art.js';
 
 const world = generateWorld(42);
@@ -355,5 +357,55 @@ describe('carried goods: a hauler shows its load on its back', () => {
     expect(carriedGoods(offScreen, commandsFor(offScreen), ZOOM)).toEqual([]);
     const idle = state({ villagers: [villager(1, 100, 100)] });
     expect(carriedGoods(idle, commandsFor(idle), ZOOM)).toEqual([]);
+  });
+});
+
+/**
+ * A worker standing at its workshop shows its work advancing: a bar over its
+ * head fills toward its next load (render-state `workProgress`). Watched
+ * frames of a worker on the same tile then differ even when its pose aliases.
+ */
+describe('work bars: a worker at work shows its next load filling', () => {
+  function worker(id: number, x: number, y: number, workProgress?: number): SimRenderState['villagers'][number] {
+    return {
+      id, name: `v${id}`, sex: 'male', ageYears: 30, dead: false, x, y, prevX: x, prevY: y,
+      action: workProgress === undefined ? 'idle' : 'work at job', workProgress, direction: 0,
+    };
+  }
+
+  it('draws one bar per visible worker at work, above its head, filled to its progress', () => {
+    const s = state({ villagers: [worker(1, 100, 100, 0.25), worker(2, 101, 100), worker(3, 100, 101, 0.75)] });
+    const commands = commandsFor(s);
+    const bars = workBars(s, commands, ZOOM);
+    expect(bars.map((b) => b.villager).sort()).toEqual([1, 3]);
+    const byId = new Map(bars.map((b) => [b.villager, b]));
+    expect(byId.get(1)!.progress).toBe(0.25);
+    expect(byId.get(3)!.progress).toBe(0.75);
+    for (const b of bars) {
+      const cmd = commands.find((c) => c.entityKind === 'villager' && c.id === b.villager)!;
+      // A command's x, y is its tile's corner; the foot is the tile centre
+      // (art.ts footAnchor). Above its head (a 32 px frame), centred on it.
+      const foot = { x: cmd.x + HALF_TW * ZOOM, y: cmd.y + HALF_TH * ZOOM };
+      expect(foot.y - b.y).toBeGreaterThan(36 * ZOOM);
+      expect(foot.y - b.y).toBeLessThan(48 * ZOOM);
+      expect(b.x + b.width / 2).toBe(foot.x);
+    }
+  });
+
+  it('follows the worker to where its sprite is placed this frame', () => {
+    const s = state({ villagers: [worker(1, 100, 100, 0.5)] });
+    const commands = commandsFor(s);
+    const [still] = workBars(s, commands, ZOOM);
+    const [moved] = workBars(s, commands, ZOOM, (cmd) => ({ ...cmd, x: cmd.x + 10, y: cmd.y + 4 }));
+    expect([moved.x - still.x, moved.y - still.y]).toEqual([10, 4]);
+  });
+
+  it('draws nothing for a worker off screen, the dead, or nobody at work', () => {
+    const offScreen = state({ villagers: [worker(1, 10, 10, 0.5)] });
+    expect(workBars(offScreen, commandsFor(offScreen), ZOOM)).toEqual([]);
+    const idle = state({ villagers: [worker(1, 100, 100)] });
+    expect(workBars(idle, commandsFor(idle), ZOOM)).toEqual([]);
+    const dead = state({ villagers: [{ ...worker(1, 100, 100, 0.5), dead: true }] });
+    expect(workBars(dead, commandsFor(dead), ZOOM)).toEqual([]);
   });
 });
