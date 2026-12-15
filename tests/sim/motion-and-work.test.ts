@@ -148,7 +148,15 @@ describe(`seed ${SEED}: animals and villagers move and finish work (${DAYS} game
         }
         if (WORK_POSES.has(anim) && rv.action === 'work at job') {
           villagerWorkSamples++;
-          const away = v.workplace === null ? Infinity : distanceToBuilding(rv.x, rv.y, v.workplace);
+          // A camp chore (sim/jobs.ts CampChores) works for the stockpile, no
+          // building: its place of work is the chore tile it was given.
+          const choreTile = v.workplace !== null && !w.hasComponent(v.workplace, Building) ? ww.settlement!.jobTileOf(entity) : null;
+          const away =
+            v.workplace === null
+              ? Infinity
+              : choreTile
+                ? Math.max(Math.abs(rv.x - choreTile[0]), Math.abs(rv.y - choreTile[1]))
+                : distanceToBuilding(rv.x, rv.y, v.workplace);
           if (away > 1) poseAwayFromWork.push({ hour, what: `villager ${rv.id} drawn '${anim}' ${away} tiles from its workplace ${v.workplace}` });
         }
 

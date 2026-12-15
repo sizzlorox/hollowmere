@@ -21,10 +21,12 @@ import { Position } from '../../src/sim/position.js';
 import { Building, buildingType, type BuildingState } from '../../src/sim/building.js';
 import { Villager } from '../../src/sim/villager.js';
 import { MindComponent } from '../../src/sim/mind.js';
-import { assignHomeTiles } from '../../src/sim/jobs.js';
+import { assignHomeTiles, assignJobs } from '../../src/sim/jobs.js';
+import { CAMP_CHORE_MIN_DISTANCE, campChoreSites } from '../../src/sim/camp.js';
 import { init, tick, fastForward } from '../../src/worker/index.js';
 import { ww } from '../../src/worker/state.js';
 import { renderState } from '../../src/worker/render-state.js';
+import { villagerAgent } from '../../src/worker/agent-detail.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { buildEntities } from '../../src/renderer/sim-feed.js';
 import { entityAnimation } from '../../src/renderer/art.js';
@@ -240,4 +242,124 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: villagers go to work, wor
     // Only the tent dwellers sleep by the fire, not the whole town.
     expect(campSleepers / nightSamples).toBeLessThanOrEqual(startTile.size - housedSleepers / nightSamples);
   });
+});
+
+/**
+ * Seen in app.png (Y1 M1 day 1) and the watched 1x frames: all 8 settlers
+ * stood in one clump at the tents all day. Day 1 posts two building sites,
+ * one builder each, so six settlers had no job and took leisure by the fire.
+ *
+ * While the camp stands, a settler with no job takes a camp chore: chopping
+ * at the treeline groves or gathering in the meadow, each at its own site
+ * out past the clearing, spread round the camp.
+ */
+const chebyshev = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+describe('campChoreSites: where settlers without a job go to chop and gather', () => {
+  const origin = { x: 50, y: 50 };
+  // A ring of grove 9..11 tiles out (Chebyshev), meadow elsewhere.
+  const grove = (x: number, y: number): boolean => {
+    const d = chebyshev(origin, { x, y });
+    return d >= 9 && d <= 11;
+  };
+
+  it('gives distinct sites past the clearing, chop sites in the groves and some gathering', () => {
+    const sites = campChoreSites(origin, { count: 8, campable: open, grove });
+    expect(sites).toHaveLength(8);
+    expect(new Set(sites.map((s) => `${s.x},${s.y}`)).size).toBe(8);
+    for (const s of sites) expect(chebyshev(origin, s), JSON.stringify(s)).toBeGreaterThan(CAMP_CHORE_MIN_DISTANCE - 1);
+    expect(CAMP_CHORE_MIN_DISTANCE).toBeGreaterThan(6);
+    const chop = sites.filter((s) => s.chore === 'chop');
+    const gather = sites.filter((s) => s.chore === 'gather');
+    expect(chop.length).toBeGreaterThanOrEqual(2);
+    expect(gather.length).toBeGreaterThanOrEqual(2);
+    for (const s of chop) expect(grove(s.x, s.y), JSON.stringify(s)).toBe(true);
+    for (const s of gather) expect(grove(s.x, s.y), JSON.stringify(s)).toBe(false);
+  });
+
+  it('spreads the sites round the camp, not to one side', () => {
+    const sites = campChoreSites(origin, { count: 8, campable: open, grove });
+    const octant = (s: { x: number; y: number }): number => Math.round((Math.atan2(s.y - origin.y, s.x - origin.x) / (2 * Math.PI)) * 8 + 8) % 8;
+    expect(new Set(sites.map(octant)).size).toBeGreaterThanOrEqual(6);
+  });
+
+  it('keeps off land it cannot use: every site is campable, water to the east is skipped', () => {
+    const land = (x: number): boolean => x <= origin.x + 2;
+    const sites = campChoreSites(origin, { count: 6, campable: (x) => land(x), grove });
+    expect(sites.length).toBeGreaterThan(0);
+    for (const s of sites) expect(land(s.x), JSON.stringify(s)).toBe(true);
+  });
+});
+
+describe('assignJobs: a settler with no job takes a camp chore', () => {
+  const sites = [
+    { x: 70, y: 50, chore: 'chop' as const },
+    { x: 30, y: 50, chore: 'gather' as const },
+    { x: 50, y: 70, chore: 'chop' as const },
+  ];
+
+  function camp(): { world: World; yard: number; adults: number[]; child: number } {
+    const world = new World();
+    addBuilding(world, 'woodenHouse', 54, 50, 'planned');
+    const yard = world.createEntity();
+    world.addComponent(yard, Position, { x: 50, y: 52 });
+    const adults = [addVillager(world, 0), addVillager(world, 0), addVillager(world, 1)];
+    const child = addVillager(world, 1);
+    world.getComponent(child, Villager)!.ageYears = 5;
+    return { world, yard, adults, child };
+  }
+
+  it('without chores the jobless stay jobless (the day-1 clump)', () => {
+    const { world, adults } = camp();
+    const jobs = assignJobs(world, open);
+    expect(adults.filter((e) => jobs.has(e))).toHaveLength(1);
+  });
+
+  it('with chores the builder builds, the other adults each take a different chore site, the child none', () => {
+    const { world, yard, adults, child } = camp();
+    const jobs = assignJobs(world, open, { workplace: yard, sites });
+    expect(adults.every((e) => jobs.has(e))).toBe(true);
+    expect(jobs.has(child)).toBe(false);
+    const chores = adults.map((e) => jobs.get(e)!).filter((j) => j.workplace === yard);
+    expect(chores).toHaveLength(2);
+    expect(new Set(chores.map((j) => j.tile.join(','))).size).toBe(2);
+    for (const j of chores) {
+      const site = sites.find((s) => s.x === j.tile[0] && s.y === j.tile[1])!;
+      expect(site).toBeDefined();
+      expect(j.skill).toBe(site.chore === 'chop' ? 'woodcutting' : 'farming');
+      // What the worker carries to the stockpile (haul.ts work loads).
+      expect(j.good).toBe(site.chore === 'chop' ? 'log' : 'wildFood');
+    }
+    for (const e of adults) expect(world.getComponent(e, Villager)!.workplace).toBe(jobs.get(e)!.workplace);
+  });
+
+  it('skips a chore site under a building or on ground it cannot walk', () => {
+    const { world, yard } = camp();
+    addBuilding(world, 'woodenHouse', 70, 50, 'active');
+    const jobs = assignJobs(world, (x, y) => !(x === 30 && y === 50), { workplace: yard, sites });
+    const tiles = [...jobs.values()].filter((j) => j.workplace === yard).map((j) => j.tile.join(','));
+    expect(tiles).toEqual(['50,70']);
+  });
+});
+
+/** 10:00 on day 1: the settlers woke at 06:00 and have had the morning. */
+const DAY1_MORNING = 10 * 60;
+
+describe('day 1 morning: the settlers split up to work, not one clump at the tents', () => {
+  for (const seed of [42, 1, 7]) {
+    it(`seed ${seed}: at least 4 settlers are more than 6 tiles from the camp fire, at different sites`, () => {
+      init(seed);
+      for (let t = 0; t < DAY1_MORNING; t++) tick();
+      const fire = ww.settlement!.getCampLayout()!.fire;
+      const villagers = renderState().villagers.filter((v) => !v.dead);
+      expect(villagers).toHaveLength(8);
+      const far = villagers.filter((v) => chebyshev(fire, v) > 6);
+      expect(far.length, JSON.stringify(villagers.map((v) => [v.x - fire.x, v.y - fire.y]))).toBeGreaterThanOrEqual(4);
+      expect(new Set(far.map((v) => `${v.x},${v.y}`)).size).toBe(far.length);
+      // The inspector names the chore, not a bare entity number.
+      const work = far.map((v) => villagerAgent(v.id)?.workplace);
+      expect(work, JSON.stringify(work)).toContain('camp chores');
+      expect(work.some((w) => w?.startsWith('#'))).toBe(false);
+    }, 120_000);
+  }
 });

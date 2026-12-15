@@ -42,7 +42,20 @@ import {
 import simData from '../../data/sim.json';
 import { World, type Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
-import { campGround, campLayout, campOrigin, isCampable, pitchedTents, spreadHomes, type CampLayout, type CampOrigin, type CampTile } from './camp.js';
+import {
+  campChoreSites,
+  campGround,
+  campLayout,
+  campOrigin,
+  isCampable,
+  pitchedTents,
+  spreadHomes,
+  type CampChoreSite,
+  type CampLayout,
+  type CampOrigin,
+  type CampTile,
+} from './camp.js';
+import { campClearing, inTreelineGrove } from './ecology-trees.js';
 import { CivicSystem, civicTuning, findBridgeSite } from './civic.js';
 import {
   Clothing,
@@ -70,7 +83,7 @@ import { Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
 import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from './skills-save.js';
 import { loadKey, readHomesSave, saveKey, type SavedHomes } from './homes-save.js';
-import { assignHomeTiles, assignJobs, type Job } from './jobs.js';
+import { assignHomeTiles, assignJobs, type CampChores, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
 import { situationMoods } from './mood-situation.js';
 import { migrantIntake, type MigrantIntakeTuning } from './migrant-intake.js';
@@ -925,6 +938,9 @@ export class Settlement {
   /** The founders' camp around a fire on `camp`: tents, stockpile and a spot
    *  by the fire per founder. Null for a world founded with no settlers. */
   private readonly campPlan: CampLayout | null;
+  /** Where a founder with no job chops or gathers while the camp stands
+   *  (camp.ts campChoreSites); empty without a map. */
+  private readonly choreSites: ReadonlyArray<CampChoreSite> = [];
 
   /** Construction weather for the current game day, computed once per day. */
   private constructionTemperature = 6;
@@ -964,6 +980,15 @@ export class Settlement {
             campable: world ? (x, y) => isCampable(world, x, y) : (x, y) => x >= 0 && y >= 0,
           })
         : null;
+    // Camp chores need a map to walk out on; without one everyone is at work anyway.
+    if (world && this.campPlan) {
+      const clearing = campClearing(world);
+      this.choreSites = campChoreSites(this.camp, {
+        count: settlers,
+        campable: (x, y) => isCampable(world, x, y),
+        grove: (x, y) => inTreelineGrove(clearing, x, y),
+      });
+    }
     if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
       let seedRepr: string;
       try {
@@ -1618,7 +1643,7 @@ export class Settlement {
     for (const [entity, job] of this.jobs) {
       if (!isLoadDue(tick, entity)) continue;
       const mind = this.world.getComponent(entity, MindComponent);
-      if (mind && this.isAtWork(entity, mind)) yield { entity, workplace: job.workplace };
+      if (mind && this.isAtWork(entity, mind)) yield { entity, workplace: job.workplace, good: job.good };
     }
   }
 
@@ -2578,13 +2603,21 @@ export class Settlement {
     if (this.campPlan !== null) {
       assignHomeTiles(this.world, { tents: tuning.startingHouses, spots: this.campPlan.spots.map((s) => [s.x, s.y] as [number, number]) }, walkable);
     }
-    this.jobs = assignJobs(this.world, walkable);
+    this.jobs = assignJobs(this.world, walkable, this.campChores());
     // Work is a motive only with a job: a villager who just gained or lost
     // one re-thinks now, instead of idling (or heading for a job it no longer
     // has) until its staggered think slot comes round.
     for (const [entity, , , mind] of this.world.query(Villager, NeedsComponent, MindComponent)) {
       if (before.has(entity) !== this.jobs.has(entity)) interrupt(mind);
     }
+  }
+
+  /** Camp chores for villagers with no job, while the camp stands (a tent
+   *  still lived in) and its stockpile exists to gather into; else none. */
+  private campChores(): CampChores | undefined {
+    if (this.townStockpile === null || this.choreSites.length === 0) return undefined;
+    if ((this.getCampLayout()?.tents.length ?? 0) === 0) return undefined;
+    return { workplace: this.townStockpile, sites: this.choreSites };
   }
 
   /** One inputs record, refilled for each villager: the needs engine reads it

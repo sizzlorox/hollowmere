@@ -409,6 +409,9 @@ const WORK_LOADS: WorkLoadConfig = simData.workLoads;
 export interface WorkerAtWork {
   readonly entity: Entity;
   readonly workplace: Entity;
+  /** The good a worker with no workplace building carries (a camp chore,
+   *  jobs.ts CampChores); a building's own product comes first. */
+  readonly good?: string;
 }
 
 /** True on the ticks `worker` finishes a load: every `ticksPerLoad` minutes,
@@ -453,11 +456,11 @@ export class WorkLoadSystem {
     const yard = world.getComponent(stockpile, Stockpile);
     if (!yard) return started;
     let incoming: number | null = null;
-    for (const { entity, workplace } of workers) {
+    for (const { entity, workplace, good: choreGood } of workers) {
       if (!isLoadDue(tick, entity, this.config)) continue;
       const building = world.getComponent(workplace, Building);
-      const good = building ? this.config.products[building.typeId] : undefined;
-      if (good === undefined) continue;
+      const good = building ? this.config.products[building.typeId] : choreGood;
+      if (good === undefined || !ITEM_TYPES.has(good)) continue;
       const villager = world.getComponent(entity, Villager);
       const hauling = world.getComponent(entity, Hauling);
       if (!villager || villager.dead || !hauling || hauling.jobEntity !== null) continue;
