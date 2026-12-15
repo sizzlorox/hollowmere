@@ -119,29 +119,30 @@ Unflagged placeholders: **0** in 10 shots: **PASS**
 
 | Shot | Unflagged placeholders | Stand-in frames | Stand-in keys drawn (frames) |
 |---|---|---|---|
-| season-spring | 0 | 8 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1 |
-| season-summer | 0 | 9 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
-| season-autumn | 0 | 9 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
-| season-winter | 0 | 15 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `building/tanner/active/Winter` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/bloomery/active/Winter` x1, `building/charcoalKiln/active/Winter` x1, `building/herbalist/active/Winter` x1, `building/smithy/active/Winter` x1, `building/tailor/active/Winter` x1 |
-| night | 0 | 9 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/idle` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/idle` x1, `building/charcoalKiln/active/Summer` x1 |
+| season-spring | 0 | 9 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_base/farm` x1, `animation/villager_madder/build` x1, `animation/villager_moss/build` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1 |
+| season-summer | 0 | 10 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_base/farm` x1, `animation/villager_madder/build` x1, `animation/villager_moss/build` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
+| season-autumn | 0 | 10 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_base/farm` x1, `animation/villager_madder/build` x1, `animation/villager_moss/build` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
+| season-winter | 0 | 15 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `building/tanner/active/Winter` x2, `animation/villager_madder/idle` x1, `animation/villager_moss/build` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/bloomery/active/Winter` x1, `building/charcoalKiln/active/Winter` x1, `building/herbalist/active/Winter` x1, `building/smithy/active/Winter` x1, `building/tailor/active/Winter` x1 |
+| night | 0 | 1 | `building/charcoalKiln/active/Summer` x1 |
 | villagers-working | 0 | 7 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/idle` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1 |
-| panel-inspector | 0 | 9 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
-| panel-chronicle | 0 | 9 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
-| panel-statistics | 0 | 9 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
-| panel-overlay-fertility | 0 | 9 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_madder/build` x1, `animation/villager_moss/idle` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
+| panel-inspector | 0 | 10 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_base/farm` x1, `animation/villager_madder/build` x1, `animation/villager_moss/build` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
+| panel-chronicle | 0 | 10 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_base/farm` x1, `animation/villager_madder/build` x1, `animation/villager_moss/build` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
+| panel-statistics | 0 | 10 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_base/farm` x1, `animation/villager_madder/build` x1, `animation/villager_moss/build` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
+| panel-overlay-fertility | 0 | 10 | `animation/villager_madder/walk` x2, `animation/villager_woad/walk` x2, `animation/villager_base/farm` x1, `animation/villager_madder/build` x1, `animation/villager_moss/build` x1, `animation/villager_moss/walk` x1, `animation/villager_woad/build` x1, `building/charcoalKiln/active/Summer` x1 |
 
-### Flagged stand-ins on screen: 15 keys
+### Flagged stand-ins on screen: 16 keys
 
 | Flagged stand-in | Frames | Shots |
 |---|---|---|
-| `animation/villager_madder/build` | 8 | season-spring, season-summer, season-autumn, season-winter, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
-| `animation/villager_madder/idle` | 2 | night, villagers-working |
-| `animation/villager_madder/walk` | 20 | season-spring, season-summer, season-autumn, season-winter, night, villagers-working, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
-| `animation/villager_moss/idle` | 10 | season-spring, season-summer, season-autumn, season-winter, night, villagers-working, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
-| `animation/villager_moss/walk` | 10 | season-spring, season-summer, season-autumn, season-winter, night, villagers-working, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
+| `animation/villager_base/farm` | 7 | season-spring, season-summer, season-autumn, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
+| `animation/villager_madder/build` | 7 | season-spring, season-summer, season-autumn, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
+| `animation/villager_madder/idle` | 2 | season-winter, villagers-working |
+| `animation/villager_madder/walk` | 18 | season-spring, season-summer, season-autumn, season-winter, villagers-working, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
+| `animation/villager_moss/build` | 8 | season-spring, season-summer, season-autumn, season-winter, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
+| `animation/villager_moss/idle` | 1 | villagers-working |
+| `animation/villager_moss/walk` | 9 | season-spring, season-summer, season-autumn, season-winter, villagers-working, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
 | `animation/villager_woad/build` | 8 | season-spring, season-summer, season-autumn, season-winter, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
-| `animation/villager_woad/idle` | 1 | night |
-| `animation/villager_woad/walk` | 20 | season-spring, season-summer, season-autumn, season-winter, night, villagers-working, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
+| `animation/villager_woad/walk` | 18 | season-spring, season-summer, season-autumn, season-winter, villagers-working, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
 | `building/bloomery/active/Winter` | 1 | season-winter |
 | `building/charcoalKiln/active/Summer` | 7 | season-summer, season-autumn, night, panel-inspector, panel-chronicle, panel-statistics, panel-overlay-fertility |
 | `building/charcoalKiln/active/Winter` | 1 | season-winter |

@@ -6,7 +6,8 @@
 import type { World } from '../sim/worldgen.js';
 import { TILE_WIDTH, TILE_HEIGHT } from './iso.js';
 import { footAnchor, terrainArt, type ArtLookup, type SpriteArt } from './art.js';
-import { pickTerrain, waterDepth, type GroundGrid } from './terrain-tiles.js';
+import { waterDepth, type GroundGrid } from './terrain-tiles.js';
+import { pickSeasonGround } from './season-ground.js';
 import { CHUNK_SIZE } from './culling.js';
 import type { CliffSide, FloorChunk, FloorTile } from './frame-cache.js';
 import { SEASONS } from './frame-types.js';
@@ -81,7 +82,7 @@ function floorArt(
   season: string,
 ): SpriteArt | null {
   if (!art) return null;
-  const pick = ground ? pickTerrain(ground, tx, ty, season, (key) => art.entry(key) !== null) : null;
+  const pick = ground ? pickSeasonGround(ground, tx, ty, season, (key) => art.entry(key) !== null) : null;
   const pickEntry = pick ? art.entry(pick.key) : null;
   if (pick && pickEntry) return { gameId: pick.key, frame: null, anchor: footAnchor(pickEntry.anchor) };
   return terrainArt(art, terrain, season);
