@@ -9,6 +9,7 @@ import {
   ROAD_NEIGHBOURS,
   cornerMask,
   driftShare,
+  meltedSnowCover,
   pickTerrain,
   snowLine,
   terrainLevels,
@@ -414,5 +415,74 @@ describe('snow drifts: thin cover leaves patches below the snow line, not just w
     const thick = snowAt('Spring', 0.85);
     const thin = snowAt('Spring', 0.57);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (thin(x, y)) expect(thick(x, y)).toBe(true);
+  });
+
+  it('drift rims are ragged, not long straight diamond edges', () => {
+    // Each grid axis is a screen diagonal: a run of snow tiles whose
+    // neighbour on the same side is all grass draws one straight white edge
+    // (the "missing texture" diamonds of the Y1 M1 frame).
+    // Drifts on the grid-aligned noise lattice had ~30% of their rim in
+    // straight runs of 4+ tiles and runs up to 12 long.
+    for (const cover of [0.3, 0.7, 1.2]) {
+      const at = snowAt('Spring', cover);
+      let longest = 0;
+      let rim = 0;
+      let inLongRuns = 0;
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        for (let a = 1; a < N - 1; a++) {
+          let run = 0;
+          for (let b = 1; b < N; b++) {
+            const [x, y] = dy !== 0 ? [b, a] : [a, b];
+            if (b < N - 1 && at(x, y) && !at(x + dx, y + dy)) {
+              run += 1;
+              rim += 1;
+              longest = Math.max(longest, run);
+            } else {
+              if (run >= 4) inLongRuns += run;
+              run = 0;
+            }
+          }
+        }
+      }
+      expect(rim, `cover ${cover}`).toBeGreaterThan(50);
+      expect(inLongRuns / rim, `cover ${cover}: rim in straight runs of 4+`).toBeLessThan(0.1);
+      expect(longest, `cover ${cover}`).toBeLessThanOrEqual(8);
+    }
+  });
+
+  it('a warmer day draws fewer snow tiles on the same ground', () => {
+    const tiles = (t: number) => {
+      const at = snowAt('Spring', meltedSnowCover(0.7, t, 'Spring'));
+      let n = 0;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (at(x, y)) n += 1;
+      return n;
+    };
+    expect(tiles(1)).toBeGreaterThan(tiles(3));
+    expect(tiles(3)).toBeGreaterThan(tiles(4.5));
+    expect(tiles(6)).toBe(0);
+  });
+});
+
+describe('meltedSnowCover: snow the ground art shows falls as the day warms', () => {
+  it('thin spring and autumn snow fades from full at 0 C to none above 5 C', () => {
+    for (const season of ['Spring', 'Autumn']) {
+      expect(meltedSnowCover(0.6, -3, season)).toBe(0.6);
+      expect(meltedSnowCover(0.6, 0, season)).toBe(0.6);
+      let last = Infinity;
+      for (let t = 0; t <= 8; t += 0.5) {
+        const c = meltedSnowCover(0.6, t, season);
+        expect(c, `${season} ${t} C`).toBeLessThanOrEqual(last);
+        last = c;
+      }
+      expect(meltedSnowCover(0.6, 3, season)).toBeGreaterThan(0);
+      expect(meltedSnowCover(0.6, 3, season)).toBeLessThan(0.6);
+      expect(meltedSnowCover(0.6, 5.1, season)).toBe(0);
+      expect(meltedSnowCover(0.6, 9, season)).toBe(0);
+    }
+  });
+
+  it('winter keeps its snow through a thaw day; no cover stays no cover', () => {
+    expect(meltedSnowCover(3, 6, 'Winter')).toBe(3);
+    expect(meltedSnowCover(0, -10, 'Spring')).toBe(0);
   });
 });
