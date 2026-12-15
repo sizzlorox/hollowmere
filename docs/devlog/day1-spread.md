@@ -22,9 +22,11 @@ Chebyshev distance 1 from the fire from 06:00 to 22:00.
   the way they choose any job: skill against the walk from home. Sites under
   a building or on ground they cannot walk on are skipped. A chop trains
   woodcutting and a gather trains farming. The chore's workplace is the
-  town stockpile, so the inspector reads `Work: camp chores`. The economy's
-  books do not change: like work loads, chores are what the camp's work
-  looks like on the ground.
+  town stockpile, so the inspector reads `Work: camp chores`. Like any
+  worker, a chore worker carries loads to the stockpile (`haul.ts` work
+  loads): logs from a chop, wild food from a gather. The economy's books do
+  not change: like work loads, chores are what the camp's work looks like
+  on the ground.
 - **Framing** (`src/renderer/town-frame.ts`). The opening view framed the
   settlers at the fire (zoom 2). It re-framed only when the town's size
   changed, so the settlers walked out of view. It now also re-frames when a

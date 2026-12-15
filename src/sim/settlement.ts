@@ -1643,7 +1643,7 @@ export class Settlement {
     for (const [entity, job] of this.jobs) {
       if (!isLoadDue(tick, entity)) continue;
       const mind = this.world.getComponent(entity, MindComponent);
-      if (mind && this.isAtWork(entity, mind)) yield { entity, workplace: job.workplace };
+      if (mind && this.isAtWork(entity, mind)) yield { entity, workplace: job.workplace, good: job.good };
     }
   }
 

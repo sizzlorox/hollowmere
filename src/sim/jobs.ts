@@ -82,6 +82,9 @@ export interface Job {
   readonly workplace: Entity;
   readonly skill: SkillId;
   readonly tile: Pt;
+  /** What a camp chore carries to the stockpile; a workplace building's
+   *  jobs carry its own product (data/sim.json workLoads.products). */
+  readonly good?: string;
 }
 
 interface Opening {
@@ -312,7 +315,7 @@ export function assignJobs(world: World, walkable: (x: number, y: number) => boo
       free.delete(best);
       const s = sites[best];
       v.workplace = chores.workplace;
-      jobs.set(entity, { workplace: chores.workplace, skill: CHORE_SKILL[s.chore], tile: [s.x, s.y] });
+      jobs.set(entity, { workplace: chores.workplace, skill: CHORE_SKILL[s.chore], tile: [s.x, s.y], good: CHORE_GOOD[s.chore] });
     }
   }
   return jobs;
@@ -320,6 +323,8 @@ export function assignJobs(world: World, walkable: (x: number, y: number) => boo
 
 /** The skill a camp chore trains. */
 const CHORE_SKILL: Readonly<Record<CampChore, SkillId>> = { chop: 'woodcutting', gather: 'farming' };
+/** What a camp chore's worker carries to the stockpile (haul.ts work loads). */
+const CHORE_GOOD: Readonly<Record<CampChore, string>> = { chop: 'log', gather: 'wildFood' };
 
 /** Camp chores for settlers with no job (camp.ts campChoreSites): the
  *  entity they work for (the town stockpile they gather into) and the sites. */

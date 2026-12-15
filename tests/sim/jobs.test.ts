@@ -327,6 +327,8 @@ describe('assignJobs: a settler with no job takes a camp chore', () => {
       const site = sites.find((s) => s.x === j.tile[0] && s.y === j.tile[1])!;
       expect(site).toBeDefined();
       expect(j.skill).toBe(site.chore === 'chop' ? 'woodcutting' : 'farming');
+      // What the worker carries to the stockpile (haul.ts work loads).
+      expect(j.good).toBe(site.chore === 'chop' ? 'log' : 'wildFood');
     }
     for (const e of adults) expect(world.getComponent(e, Villager)!.workplace).toBe(jobs.get(e)!.workplace);
   });
