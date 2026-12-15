@@ -9,7 +9,7 @@
     ],
     "files": []
   },
-  "status": "trial",
+  "status": "retired",
   "evidence": {
     "calls": [
       "bash: powershell -NoProfile -Command \"Get-CimInstance WinN_Process -Filter /\"Name='node.exe'/\" | Where-Object { /$_.CommandLin",
@@ -27,5 +27,7 @@
     ],
     "baselineTurns": 9
   },
-  "created": "2026-12-14T02:20:22.208Z"
+  "created": "2026-12-14T02:20:22.208Z",
+  "reason": "no gain: matched runs took 21 turns (median) vs 9 before",
+  "decided": "2026-12-15T00:05:22.819Z"
 }
