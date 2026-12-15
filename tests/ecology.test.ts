@@ -12,6 +12,7 @@ import type { EcologyYearlyRecord, EcologyState } from '../src/sim/ecology.js';
 import { Ecology } from '../src/sim/ecology.js';
 import type { ClimateSnapshot } from '../src/sim/climate.js';
 import { generateWorld } from '../src/sim/worldgen.js';
+import simData from '../data/sim.json';
 const YEARS = 20;
 // Determinism and seed divergence are checked over a shorter prefix of the run.
 // Every ecology mechanic (seeding, growth, tree death, breeding, culls, fish) is
@@ -54,10 +55,12 @@ describe('ecology: 20-year headless run, zero settlers', () => {
   let run42: EcologyYearlyRecord[];
   let hash42Early: string;
   let tileCount: number;
+  let landTiles: number;
 
   beforeAll(() => {
     initEcologyWorld(42);
     tileCount = world().tiles.length;
+    landTiles = world().tiles.filter((t) => t.terrain !== 'water').length;
     for (let t = 0; t < YEARS * TICKS_PER_YEAR; t++) {
       tick();
       if (t + 1 === DETERMINISM_YEARS * TICKS_PER_YEAR) hash42Early = hashState(getState());
@@ -126,13 +129,39 @@ describe('ecology: 20-year headless run, zero settlers', () => {
     expect(last.fishMax).toBeLessThanOrEqual(1.0);
   });
 
-  it('keeps populations within their species caps (no explosion)', () => {
+  // The HUD's 'map: N animals' is the wild total (350-ish next to 13 people):
+  // it is bounded by the species caps, so it cannot run away like a missing cap would.
+  it('keeps populations within their species caps, and the map-wide animal total within their sum (no explosion)', () => {
     const records = run42;
-    const caps = [1200, 300, 150, 50]; // must match data/sim.json ecology.animal.capBySpecies
+    const caps = simData.ecology.animal.capBySpecies;
+    expect(caps).toHaveLength(4);
+    const totalCap = caps.reduce((a, b) => a + b, 0);
     for (const r of records) {
       for (let s = 0; s < 4; s++) {
-        expect(r.animalsBySpecies[s]).toBeLessThanOrEqual(caps[s]);
+        expect(r.animalsBySpecies[s], `year ${r.year} species ${s}`).toBeLessThanOrEqual(caps[s]);
       }
+      const total = r.animalsBySpecies.reduce((a, b) => a + b, 0);
+      expect(total, `year ${r.year}`).toBeGreaterThan(0);
+      expect(total, `year ${r.year}`).toBeLessThanOrEqual(totalCap);
+    }
+  });
+
+  // The HUD's map-wide tree count (20k+ on a 256x256 map while the town has 13
+  // people) is the whole forest, not a runaway: seeding is held back by
+  // crowding. A tree with more than crowdingNeighbours trees in its
+  // (2*seedMaxDistance+1)^2 neighbourhood dies, so the forest cannot stay
+  // denser than (crowdingNeighbours+1) / neighbourhood of the land.
+  it('caps the forest: never denser than the crowding rule allows, and saturated (not still growing) by year 10', () => {
+    const tree = simData.ecology.tree;
+    const side = 2 * tree.seedMaxDistance + 1;
+    const ceiling = (landTiles * (tree.crowdingNeighbours + 1)) / (side * side);
+    for (const r of run42) {
+      expect(r.treesTotal, `year ${r.year}`).toBeLessThanOrEqual(ceiling);
+    }
+    // Years 11..20: no year adds more than 1% of the forest (a plateau, not growth).
+    const late = run42.slice(10).map((r) => r.treesTotal);
+    for (let i = 1; i < late.length; i++) {
+      expect(late[i] - late[i - 1], `year ${11 + i}`).toBeLessThan(late[i - 1] * 0.01);
     }
   });
 
