@@ -53,6 +53,23 @@ phase), not at a fixed wall-clock cadence. Positions come from
 The other dairy worker and the workers nearby are in different places and
 poses from frame to frame too.
 
+## Work progress on screen
+
+Tick-locked frames prove the cycle. The watched sequence (`app-day495-work-running`,
+t5s to t30s at 3x) still caught a worker at its tile looking the same. So
+the work itself now shows. The feed carries `workProgress` (0..1, toward
+the next load, `haul.ts loadProgress`) while a villager is at work. The renderer
+draws it as a bar over the worker's head (`workBars` in
+`src/renderer/systems/effects.ts`), and the inspector's Work row reads
+`dairy · next load N%`. The bar is redrawn each frame from the feed. The
+inspector re-renders only once a second (180 ticks at 3x, more than a whole
+load), so its N% is a sample, not a readout to judge progress by.
+
+In the gate's watched sequence after this change, Alden walks (t10s), works
+under a part-filled bar (t15s), and stands elsewhere at t30s. The other
+dairy workers show bars at t25s. Close-ups 0.7 s apart at 1x show his bar going
+from about 45% to 80%.
+
 ## Tests
 
 `tests/sim/jobs.test.ts`, seed 42 from day 495 10:00, 5400 ticks (30 s at
@@ -62,5 +79,7 @@ included:
 - is drawn `work at job` only on a tile that shares a side with its
   workshop;
 - carries its workshop's product out at least twice;
+- has `workProgress` on the feed exactly while drawn working, rising every
+  tick there, and leaves with a load only once it has reached its last step;
 - never stands still, empty-handed and not working, for more than 10 ticks;
 - visits 3 or more tiles.

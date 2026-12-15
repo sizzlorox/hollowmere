@@ -25,6 +25,9 @@ export interface RenderVillager {
    *  pose); absent while unemployed, which draws idle. Optional so older
    *  saved states and test fakes still type-check. */
   work?: string;
+  /** While at work, how far the next load is, 0..1 (it leaves with the load
+   *  when that comes due). Absent away from work. */
+  workProgress?: number;
   /** True while carrying a haul load: drawn with the carry walk. */
   carrying?: boolean;
   /** The good it carries (item id, e.g. 'log'): drawn as a load on its back
@@ -340,6 +343,7 @@ function build(trees: RenderTrees): SimRenderState {
       prevY,
       action: drawnAction(v.currentPlan, v.atWork),
       work: v.workSkill ?? undefined,
+      workProgress: settlement.workProgress(v.entity) ?? undefined,
       carrying: v.carrying,
       carry: v.carryingItem ?? undefined,
       asleep: v.asleep,

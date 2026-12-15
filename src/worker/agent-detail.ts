@@ -70,6 +70,9 @@ export interface VillagerAgentDetail {
   readonly haulingTo?: string | null;
   readonly home: string | null;
   readonly workplace: string | null;
+  /** While at work, how far its next load is, 0..1; null away from work.
+   *  Optional: test fakes predate it. */
+  readonly workProgress?: number | null;
   readonly educated: boolean;
   readonly knownFacts: number;
 }
@@ -201,6 +204,7 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
     haulingTo: haulDestination(world, entity),
     home: homeLabel(v.home),
     workplace: workplaceLabel(world, v.workplace),
+    workProgress: ww.settlement!.workProgress(entity),
     educated: world.getComponent(entity, EducationComponent)?.educated ?? false,
     knownFacts: knowledge ? Object.keys(knowledge.knownFacts).length : 0,
   };

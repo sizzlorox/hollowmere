@@ -202,6 +202,37 @@ describe('inspector: a hauler shows what it carries', () => {
   });
 });
 
+/** The Work row's text in the inspector html. */
+function workRow(html: string): string {
+  return /Work:<\/b>\s*([^<]*)/.exec(html)?.[1] ?? html;
+}
+
+// Last: it ticks the shared world on until someone works. A worker standing at
+// its workshop shows its work advancing: watched frames of it on the same tile
+// still differ.
+describe('inspector: a worker at work shows its next load filling', () => {
+  it('the Work row reads "next load N%" and N rises while it works', () => {
+    const s = ww.settlement!;
+    let worker: number | undefined;
+    for (let t = 0; t < 1440 && worker === undefined; t++) {
+      tick();
+      worker = s.getVillagers().find((v) => !v.dead && (s.workProgress(v.entity) ?? 1) < 0.5)?.entity;
+    }
+    expect(worker, 'nobody worked within a game day').toBeDefined();
+    const id = s.agentView().genealogyOf(worker!)!;
+    const ui = new ObserverUI(bindings());
+    ui.selectVillager(id);
+    const before = workRow(ui.inspectorHtml());
+    const percent = (row: string): number => Number(/next load (\d+)%/.exec(row)?.[1] ?? NaN);
+    expect(before).toMatch(/next load \d+%/);
+    for (let t = 0; t < 30; t++) tick();
+    expect(s.workProgress(worker!), 'still at work 30 ticks on').not.toBeNull();
+    ui.selectVillager(id);
+    const after = workRow(ui.inspectorHtml());
+    expect(percent(after), `${before} -> ${after}`).toBeGreaterThan(percent(before));
+  });
+});
+
 // Last: it ticks the shared world on until a couple has a living child.
 describe('inspector: relationships and memories of a family', () => {
   const MAX_TICKS = 24 * MONTH;

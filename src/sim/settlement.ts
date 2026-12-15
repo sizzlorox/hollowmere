@@ -75,7 +75,7 @@ import { KnowledgeComponent } from './knowledge.js';
 import { Position } from './position.js';
 import { MovementSystem, buildCostGrid } from './movement.js';
 import { CostGrid } from './pathfind.js';
-import { HaulSystem, ItemPile, HaulJob, Hauling, WorkLoadSystem, carriedItem, isLoadDue, type WorkerAtWork } from './haul.js';
+import { HaulSystem, ItemPile, HaulJob, Hauling, WorkLoadSystem, carriedItem, isLoadDue, loadProgress, type WorkerAtWork } from './haul.js';
 import { StorageSystem, Stockpile } from './storage.js';
 import { itemType } from './items.js';
 import { ConstructionSystem, type Weather } from './construction.js';
@@ -1636,6 +1636,13 @@ export class Settlement {
     if (this.movement === null) return true;
     const pos = this.world.getComponent(entity, Position);
     return pos !== undefined && pos.x === job.tile[0] && pos.y === job.tile[1];
+  }
+
+  /** How far `entity`'s work toward its next load is (0..1; haul.ts
+   *  loadProgress), or null while it is not at work. */
+  workProgress(entity: Entity): number | null {
+    const mind = this.world.getComponent(entity, MindComponent);
+    return mind && this.isAtWork(entity, mind) ? loadProgress(this.clock.ticks, entity) : null;
   }
 
   /** Villagers standing at their job whose next work load is due this tick. */

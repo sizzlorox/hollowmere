@@ -407,8 +407,19 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: workshop workers work at 
     stall: number;
     longestStall: number;
     tiles: Set<string>;
+    /** Working frames right after a working frame: progress rose on each? */
+    progressSteps: number;
+    progressStalled: number;
+    /** Working frames with no progress on the feed, or progress off work. */
+    progressMissing: number;
+    /** Loads that set off straight from work, and those of them that left
+     *  before progress had reached its last step. */
+    loadsFromWork: number;
+    loadsEarly: number;
+    lastProgress: number | undefined;
   }
   const seen = new Map<number, Seen>();
+  const LAST_STEP = 1 - 1 / simData.workLoads.ticksPerLoad;
 
   beforeAll(() => {
     init(SEED);
@@ -427,7 +438,10 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: workshop workers work at 
         const drawn = feed.get(view.genealogyOf(entity)!)!;
         let s = seen.get(entity);
         if (!s) {
-          s = { typeId: b.typeId, workFrames: 0, workFramesAway: 0, workFramesOffCorner: 0, loads: 0, stall: 0, longestStall: 0, tiles: new Set() };
+          s = {
+            typeId: b.typeId, workFrames: 0, workFramesAway: 0, workFramesOffCorner: 0, loads: 0, stall: 0, longestStall: 0, tiles: new Set(),
+            progressSteps: 0, progressStalled: 0, progressMissing: 0, loadsFromWork: 0, loadsEarly: 0, lastProgress: undefined,
+          };
           seen.set(entity, s);
         }
         const tile = [drawn.x, drawn.y];
@@ -437,7 +451,22 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: workshop workers work at 
           if (!touching) s.workFramesAway++;
           else if (!sharesSide(b.typeId, at.x, at.y, tile)) s.workFramesOffCorner++;
         }
-        if (drawn.carrying && !wasCarrying.get(entity) && drawn.carry === PRODUCTS[b.typeId]) s.loads++;
+        const working = drawn.action === 'work at job';
+        if (working !== (drawn.workProgress !== undefined)) s.progressMissing++;
+        if (working && drawn.workProgress !== undefined && s.lastProgress !== undefined) {
+          s.progressSteps++;
+          if (drawn.workProgress <= s.lastProgress) s.progressStalled++;
+        }
+        if (drawn.carrying && !wasCarrying.get(entity) && drawn.carry === PRODUCTS[b.typeId]) {
+          s.loads++;
+          // A load straight from work (not another haul, such as a
+          // woodcutter's daily log run while idle) must come at full progress.
+          if (s.lastProgress !== undefined) {
+            s.loadsFromWork++;
+            if (s.lastProgress < LAST_STEP) s.loadsEarly++;
+          }
+        }
+        s.lastProgress = working ? drawn.workProgress : undefined;
         wasCarrying.set(entity, drawn.carrying === true);
         const key = tile.join(',');
         const moved = last.get(entity) !== key;
@@ -461,6 +490,19 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: workshop workers work at 
     for (const s of seen.values()) {
       expect(s.workFrames, report()).toBeGreaterThan(0);
       expect(s.workFramesAway, report()).toBe(0);
+    }
+  });
+
+  it('the feed carries work progress exactly while a worker is drawn working', () => {
+    for (const s of seen.values()) expect(s.progressMissing, report()).toBe(0);
+  });
+
+  it('the work action advances progress: it rises every tick at work, and the load leaves when it is full', () => {
+    for (const s of seen.values()) {
+      expect(s.progressSteps, report()).toBeGreaterThan(100);
+      expect(s.progressStalled, report()).toBe(0);
+      expect(s.loadsFromWork, report()).toBeGreaterThanOrEqual(2);
+      expect(s.loadsEarly, report()).toBe(0);
     }
   });
 
