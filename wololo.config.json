@@ -30,6 +30,11 @@
         "timeoutSec": 600
       },
       {
+        "name": "test-perf",
+        "run": "npx vitest run --minWorkers=1 --maxWorkers=1 tests/perf.test.ts",
+        "timeoutSec": 120
+      },
+      {
         "name": "test",
         "run": "npm run test -- --minWorkers=1 --maxWorkers=3",
         "when": "merge",

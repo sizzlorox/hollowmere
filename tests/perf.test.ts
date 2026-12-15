@@ -19,6 +19,16 @@ import { TICKS_PER_YEAR } from '../src/sim/config.js';
  * the gate on shared cores (failing); per-tick shortcuts that leave the
  * simulation bit-identical brought it to about 5.3 s alone and 7.7 s beside
  * three other year runs (docs/devlog/23-performance.md).
+ *
+ * CPU time is not immune to neighbours either: sharing cores (hyperthreads,
+ * caches) makes each instruction dearer. On 2026-12-15 HEAD cost 7.8-8.6 s
+ * alone on a loaded machine and 10.05 s inside test-fast's three workers, and
+ * the Dec 9 build (fa1cc7e) cost 7.0 s alone in the same conditions, so the
+ * features since then added about a fifth. The gate therefore also runs this
+ * file in its own step (wololo.config.json `test-perf`, one worker), so it
+ * measures the simulation, not the other test files. It still runs inside
+ * `test-fast` and `test` too: dropping it there is a verification weakening
+ * that needs a human's `wololo verify approve`.
  */
 const BUDGET_MS = 10_000;
 
