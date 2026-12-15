@@ -76,6 +76,11 @@
         }
       },
       {
+        "name": "app-watch-diff",
+        "run": "npm run check-watch",
+        "timeoutSec": 600
+      },
+      {
         "name": "app-follow-selected",
         "app": {
           "start": "npx vite --port 5196 --strictPort",
