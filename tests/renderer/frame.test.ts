@@ -12,6 +12,7 @@ import { TILE_HEIGHT, TILE_WIDTH } from '../../src/renderer/iso.js';
 import { generateWorld, type World } from '../../src/sim/worldgen.js';
 import type { AssetEntry } from '../../src/renderer/art.js';
 import { buildingFootprint } from '../../src/renderer/atlas.js';
+import { SEE_THROUGH_ALPHA } from '../../src/renderer/see-through.js';
 import { composeManifest } from '../../scripts/manifest-compose.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -438,9 +439,11 @@ describe('see-through: what stands in front of the selected villager fades', () 
   const cx = Math.floor(world.width / 2);
   const cy = Math.floor(world.height / 2);
   const villager: PlaceEntity = { id: 2, kind: 'villager', tx: cx, ty: cy, season: 'Summer', direction: 0, action: 'walk' };
-  // A 2x2 house whose back corner is the tile in front of the villager.
+  // A 2x2 house the villager stands in (its left tile, at work inside): the
+  // box hides its whole body. (Standing beside a low placeholder box only
+  // hides its feet, and that no longer fades: see-through.test.ts.)
   const house: PlaceEntity = {
-    id: 1, kind: 'building', tx: cx + 1, ty: cy, season: 'Summer', direction: 0, action: '', buildingType: 'woodenHouse', stage: 'active',
+    id: 1, kind: 'building', tx: cx, ty: cy - 1, season: 'Summer', direction: 0, action: '', buildingType: 'woodenHouse', stage: 'active',
   };
   const tree = (id: number, tx: number, ty: number): PlaceEntity => ({
     id, kind: 'tree', tx, ty, season: 'Summer', direction: 0, action: '', species: 'pine', stage: 'ancient',
@@ -454,8 +457,8 @@ describe('see-through: what stands in front of the selected villager fades', () 
 
   it('fades the house and tree drawn over the selected villager, and nothing else', () => {
     const a = alphas({ tx: cx, ty: cy });
-    expect(a.get('building:1')).toBeLessThan(0.6);
-    expect(a.get('tree:3')).toBeLessThan(0.6);
+    expect(a.get('building:1')).toBe(SEE_THROUGH_ALPHA);
+    expect(a.get('tree:3')).toBe(SEE_THROUGH_ALPHA);
     expect(a.get('villager:2')).toBe(1); // the villager itself stays solid
     expect(a.get('tree:4')).toBe(1); // behind the villager: drawn under it anyway
     expect(a.get('tree:5')).toBe(1); // in front, but far off to the side
@@ -485,6 +488,6 @@ describe('see-through: what stands in front of the selected villager fades', () 
       ...makeOptions(world, [deer, tree(3, cx + 1, cy + 1)]),
       selected: { tx: cx, ty: cy },
     });
-    expect(commands.find((c) => c.entityKind === 'tree')!.alpha).toBeLessThan(0.6);
+    expect(commands.find((c) => c.entityKind === 'tree')!.alpha).toBe(SEE_THROUGH_ALPHA);
   });
 });
