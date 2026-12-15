@@ -1174,12 +1174,16 @@ export class Settlement {
             // villager sees to that first.
             if (night) consider('sleep', 'personal', undefined, SLEEP_PRIORITY);
             else consider('rest', 'personal', 'rest', 0.5);
-            consider('socialize', 'social', 'social', 0.3);
+            // Company, purpose and safety wait for the morning: their urgency
+            // grows past SLEEP_PRIORITY as the need falls, and a jobless
+            // villager low on purpose stood 'looking for work' in the street
+            // all night instead of going to bed. At home asleep it is sheltered.
+            if (!night) consider('socialize', 'social', 'social', 0.3);
             // Work is a duty only for a villager with a job: one with none
             // used to keep the 'work' goal for days with nowhere to go.
             if (self.jobs.has(entity)) consider('work', 'duty', undefined, 0.4);
-            consider('purpose', 'personal', 'purpose', 0.3);
-            consider('safety', 'personal', 'safety', 0.3);
+            if (!night) consider('purpose', 'personal', 'purpose', 0.3);
+            if (!night) consider('safety', 'personal', 'safety', 0.3);
             consider('health', 'survival', 'health', 0.8);
             // Lowest of all and need-free, so it wins only when nothing else
             // is on the list: a villager with no job and no pressing need
@@ -2350,6 +2354,10 @@ export class Settlement {
     carrying: boolean;
     /** The good it carries (e.g. 'log'), or null while it carries nothing. */
     carryingItem: string | null;
+    /** True while the villager sleeps at home: goal 'sleep' and standing on
+     *  its home tile. It is indoors (its house or tent), so the renderer does
+     *  not draw it standing outside. */
+    asleep: boolean;
   }> {
     const out: Array<{
       entity: Entity;
@@ -2372,6 +2380,7 @@ export class Settlement {
       atWork: boolean;
       carrying: boolean;
       carryingItem: string | null;
+      asleep: boolean;
     }> = [];
     for (const [entity, villager, needs, mind] of this.world.query(
       Villager,
@@ -2399,6 +2408,7 @@ export class Settlement {
         atWork: this.isAtWork(entity, mind),
         carrying: this.isCarrying(entity),
         carryingItem: carriedItem(this.world, entity),
+        asleep: !villager.dead && mind.currentGoalId === 'sleep' && this.isAtHome(entity),
       });
     }
     return out;

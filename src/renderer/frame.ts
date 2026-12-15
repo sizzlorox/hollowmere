@@ -22,6 +22,7 @@ import {
   visibleTileRange,
 } from './iso.js';
 import { entityArt } from './art.js';
+import { isDrawn } from './game-id.js';
 import { buildingFootprint, placeholderFrameName, placeholderSpecs, type PlaceholderSpec } from './atlas.js';
 import { snowLine, worldGroundGrid, type GroundGrid } from './terrain-tiles.js';
 import { EntityChunks, chunkRange, tileOnScreen } from './culling.js';
@@ -262,6 +263,7 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
     maxTy: range.maxTy + 1,
   };
   for (const e of EntityChunks.of(entities).within(entityRange)) {
+    if (!isDrawn(e)) continue;
     const tile = world.getTile(e.tx, e.ty);
     if (!tile) continue;
     const { x: footX, y: footY } = worldToScreenFoot(

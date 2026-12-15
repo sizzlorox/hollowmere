@@ -250,6 +250,14 @@ function outfitHash(id: number): number {
   return (Math.imul(Math.floor(id), 0x9e3779b1) >>> 0) >>> 16;
 }
 
+/** Whether a placed entity is drawn. A villager asleep at home is indoors
+ *  (its house or tent): its home tile is beside the house, so drawing it
+ *  there showed sleepers standing in the street. It stays in the entity list,
+ *  so follow and click-to-inspect still find it. */
+export function isDrawn(e: Pick<PlaceEntity, 'kind' | 'asleep'>): boolean {
+  return !(e.kind === 'villager' && e.asleep === true);
+}
+
 /** The art subject of a placed entity. `animation` is the villager animation
  *  (art.ts villagerAnimation) or the animal's action. */
 export function entitySubject(e: PlaceEntity, animation: string): ArtSubject {
