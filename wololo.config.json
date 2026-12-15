@@ -13,15 +13,15 @@
         "name": "banished-docs-exists"
       },
       {
-        "run": "npx tsx verify_min.mts",
+        "run": "npx tsx scripts/verify-min.mts",
         "name": "verify-min"
       },
       {
-        "run": "npx tsx verify_fast.mts",
+        "run": "npx tsx scripts/verify-fast.mts",
         "name": "verify-fast"
       },
       {
-        "run": "npx tsx verify_lifecycle.mts",
+        "run": "npx tsx scripts/verify-lifecycle.mts",
         "name": "verify-lifecycle"
       },
       {
