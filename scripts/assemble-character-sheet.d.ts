@@ -1,3 +1,4 @@
+// Hand-written typings for ./assemble-character-sheet.js: not generated (tsc runs with noEmit). See tsconfig.json.
 /** Types for the parts of assemble-character-sheet.js the tests import. */
 export const DIRECTION_ORDER: string[];
 export function encodePng(width: number, height: number, rgba: Uint8Array): Buffer;

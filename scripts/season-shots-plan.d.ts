@@ -1,3 +1,4 @@
+// Hand-written typings for ./season-shots-plan.js: not generated (tsc runs with noEmit). See tsconfig.json.
 export interface SeasonShot {
   name: string;
   what: string;

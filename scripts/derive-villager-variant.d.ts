@@ -1,3 +1,4 @@
+// Hand-written typings for ./derive-villager-variant.js: not generated (tsc runs with noEmit). See tsconfig.json.
 /** Types for derive-villager-variant.js. */
 export type DeriveOp =
   | { op: 'map'; colours: Record<string, string>; fromFoot?: [number, number]; fromTop?: [number, number]; interior?: boolean; halfWidth?: number; beyond?: number }

@@ -1,3 +1,4 @@
+// Hand-written typings for ./manifest-compose.js: not generated (tsc runs with noEmit). See tsconfig.json.
 export const FRAGMENT_DIR: string;
 
 export interface ManifestFragment {

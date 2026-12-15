@@ -1,3 +1,4 @@
+// Hand-written typings for ./provenance.js: not generated (tsc runs with noEmit). See tsconfig.json.
 export interface ProvenanceMiss {
   key: string;
   id: string | null;

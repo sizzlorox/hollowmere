@@ -1,3 +1,4 @@
+// Hand-written typings for ./png-pixels.js: not generated (tsc runs with noEmit). See tsconfig.json.
 /** Types for png-pixels.js (dependency-free PNG decoder used by the art gate). */
 export interface DecodedPng {
   width: number;

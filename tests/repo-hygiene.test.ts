@@ -28,4 +28,33 @@ describe('repo hygiene', () => {
     });
     expect(stray).toEqual([]);
   });
+
+  // The scripts/*.d.ts and data/sim.d.ts files are hand-written typings for
+  // .js/.json siblings, not compiler output. Each says so in its first line, so
+  // nobody mistakes them for a stray emit and deletes them (tsc then fails TS7016).
+  it('marks every scripts/ and data/ .d.ts as hand-written typings for its sibling', () => {
+    const unmarked = ['scripts', 'data'].flatMap((dir) =>
+      readdirSync(join(root, dir))
+        .filter((f) => f.endsWith('.d.ts'))
+        .filter((f) => {
+          const base = f.slice(0, -'.d.ts'.length);
+          const sibling = ['.js', '.json'].map((ext) => `${base}${ext}`).find((s) => existsSync(join(root, dir, s)));
+          const first = readFileSync(join(root, dir, f), 'utf8').split(/\r?\n/, 1)[0];
+          return !sibling || first !== `// Hand-written typings for ./${sibling}: not generated (tsc runs with noEmit). See tsconfig.json.`;
+        })
+        .map((f) => `${dir}/${f}`),
+    );
+    expect(unmarked).toEqual([]);
+  });
+
+  // Nothing may emit .d.ts or .js next to sources: both tsconfigs stay noEmit
+  // with no declaration output, and the root one documents the typings.
+  it('keeps every tsconfig from emitting files', () => {
+    for (const path of ['tsconfig.json', 'src/sim/tsconfig.json']) {
+      const text = readFileSync(join(root, path), 'utf8');
+      expect(text, path).toMatch(/"noEmit":\s*true/);
+      expect(text, path).not.toMatch(/"(declaration|emitDeclarationOnly|composite|outDir)"\s*:/);
+    }
+    expect(readFileSync(join(root, 'tsconfig.json'), 'utf8')).toMatch(/Hand-written typings/);
+  });
 });
