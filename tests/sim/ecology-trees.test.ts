@@ -1,6 +1,22 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import simData from '../../data/sim.json';
-import { updateTrees, initTrees, campClearing, TREE_NONE, CAMP_TREE_CLEARING_RADIUS } from '../../src/sim/ecology-trees.js';
+import {
+  updateTrees,
+  initTrees,
+  campClearing,
+  clearTreeGround,
+  inTreelineGrove,
+  TREE_NONE,
+  CAMP_TREE_CLEARING_RADIUS,
+  CAMP_TREELINE_EDGE,
+} from '../../src/sim/ecology-trees.js';
+import { init, tick } from '../../src/worker/index.js';
+import { renderState } from '../../src/worker/render-state.js';
+import { ww } from '../../src/worker/state.js';
+import { townGround } from '../../src/worker/town-ground.js';
+import { TICKS_PER_DAY } from '../../src/sim/config.js';
+import { Camera } from '../../src/renderer/camera.js';
+import { TOWN_PAD, TOWN_MAX_ZOOM } from '../../src/renderer/town-frame.js';
 import { Xoshiro128StarStar } from '../../src/sim/rng.js';
 import { generateWorld, type Tile } from '../../src/sim/worldgen.js';
 import { campOrigin } from '../../src/sim/camp.js';
@@ -107,7 +123,7 @@ describe('the founding site is cleared of forest', () => {
   it('a new world has no tree within the clearing radius of its camp fire', () => {
     const world = generateWorld(42);
     const camp = campOrigin(world);
-    expect(campClearing(world)).toEqual({ ...camp, radius: CAMP_TREE_CLEARING_RADIUS });
+    expect(campClearing(world)).toEqual({ ...camp, radius: CAMP_TREE_CLEARING_RADIUS, edge: CAMP_TREELINE_EDGE, seed: 42 });
     const stages = new Ecology(42, world).getState().treeStage;
     const r = CAMP_TREE_CLEARING_RADIUS;
     let checked = 0;
@@ -121,6 +137,144 @@ describe('the founding site is cleared of forest', () => {
         expect(stages[y * world.width + x]).toBe(TREE_NONE);
       }
     }
-    expect(checked).toBeGreaterThan(200);
+    expect(checked).toBeGreaterThan(80);
   });
+});
+
+describe('a treeline of groves rings the founding clearing', () => {
+  type Clearing = { x: number; y: number; radius: number; edge: number; seed: number };
+  const C: Clearing = { x: 30, y: 30, radius: 6, edge: 16, seed: 9 };
+  /** A 61x61 all-forest grid with a bare radius of 6 and a treeline to 16. */
+  function woods(clearing: Clearing = C): { tiles: Tile[]; width: number; height: number; clearing: Clearing } {
+    const width = 61;
+    const tiles = Array.from({ length: width * width }, () => ({ terrain: 'grass', forestDensity: 1, forestAge: 0.7 }) as Tile);
+    return { tiles, width, height: width, clearing };
+  }
+  const dist = (i: number): number => Math.hypot((i % 61) - C.x, Math.floor(i / 61) - C.y);
+  const inBand = (i: number): boolean => dist(i) > C.radius && dist(i) <= C.edge;
+
+  it('keeps the bare radius empty, plants groves in the band, and leaves the forest beyond as it was', () => {
+    const grid = woods();
+    const stages = initTrees(grid, new Xoshiro128StarStar(7));
+    const wild = initTrees({ tiles: grid.tiles, width: 61, height: 61 }, new Xoshiro128StarStar(7));
+    let band = 0;
+    let bandTrees = 0;
+    let grove = 0;
+    for (let i = 0; i < stages.length; i++) {
+      if (dist(i) <= C.radius) expect(stages[i]).toBe(TREE_NONE);
+      else if (dist(i) > C.edge) expect(stages[i]).toBe(wild[i]);
+      else {
+        band += 1;
+        const x = i % 61;
+        const y = Math.floor(i / 61);
+        if (inTreelineGrove(C, x, y)) grove += 1;
+        if (stages[i] !== TREE_NONE) {
+          bandTrees += 1;
+          // Groves only: no lone trees scattered over the band.
+          expect(inTreelineGrove(C, x, y), `tree at ${x},${y} outside a grove`).toBe(true);
+        }
+      }
+    }
+    // Clumps, not a forest and not nothing: groves cover part of the band,
+    // and stand thick enough to read as woods.
+    expect(grove / band).toBeGreaterThan(0.15);
+    expect(grove / band).toBeLessThan(0.5);
+    expect(bandTrees).toBeGreaterThan(grove * 0.4);
+    // Every quarter of the ring has groves, so any view of the camp sees some.
+    for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      let q = 0;
+      for (let i = 0; i < stages.length; i++) {
+        const dx = (i % 61) - C.x;
+        const dy = Math.floor(i / 61) - C.y;
+        if (inBand(i) && Math.sign(dx) === sx && Math.sign(dy) === sy && stages[i] !== TREE_NONE) q += 1;
+      }
+      expect(q, `quarter ${sx},${sy}`).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it('grows bushy saplings at the grove rims and older trees inside', () => {
+    const stages = initTrees(woods(), new Xoshiro128StarStar(7));
+    const bandStages = [...stages].filter((s, i) => inBand(i) && s !== TREE_NONE);
+    expect(bandStages.filter((s) => s <= 1).length).toBeGreaterThanOrEqual(5);
+    expect(bandStages.filter((s) => s >= 3).length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('groves move with the seed: another world rings its camp differently', () => {
+    const a = initTrees(woods(), new Xoshiro128StarStar(7));
+    const b = initTrees(woods({ ...C, seed: 10 }), new Xoshiro128StarStar(7));
+    let differ = 0;
+    for (let i = 0; i < a.length; i++) if (inBand(i) && (a[i] === TREE_NONE) !== (b[i] === TREE_NONE)) differ += 1;
+    expect(differ).toBeGreaterThan(20);
+  });
+
+  it('seeding fills groves but never the bare radius or the gaps between groves', () => {
+    Object.assign(tree, { seedChancePerMatureTreePerDay: 1, growChancePerDay: 0.2 });
+    const grid = woods();
+    const stages = initTrees(grid, new Xoshiro128StarStar(3));
+    const rng = new Xoshiro128StarStar(3);
+    let births = 0;
+    for (let day = 0; day < 200; day++) births += updateTrees(grid, stages, rng, true, false).births;
+    expect(births).toBeGreaterThan(0);
+    for (let i = 0; i < stages.length; i++) {
+      if (stages[i] === TREE_NONE || dist(i) > C.edge) continue;
+      expect(dist(i)).toBeGreaterThan(C.radius);
+      expect(inTreelineGrove(C, i % 61, Math.floor(i / 61))).toBe(true);
+    }
+  });
+
+  it('ground the town takes is felled and nothing takes root there again', () => {
+    Object.assign(tree, { seedChancePerMatureTreePerDay: 1, growChancePerDay: 0.2 });
+    const grid = woods();
+    const stages = initTrees(grid, new Xoshiro128StarStar(3));
+    const groveTiles: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i < stages.length; i++) if (stages[i] !== TREE_NONE && inBand(i)) groveTiles.push({ x: i % 61, y: Math.floor(i / 61) });
+    const taken = groveTiles.slice(0, 10);
+    const taker = { ...grid, taken: new Uint8Array(stages.length) };
+    expect(clearTreeGround(taker, stages, taken)).toBe(10);
+    for (const t of taken) expect(stages[t.y * 61 + t.x]).toBe(TREE_NONE);
+    const rng = new Xoshiro128StarStar(3);
+    for (let day = 0; day < 200; day++) updateTrees(taker, stages, rng, true, false);
+    for (const t of taken) expect(stages[t.y * 61 + t.x]).toBe(TREE_NONE);
+    // Off the map or already bare: nothing to fell.
+    expect(clearTreeGround(taker, stages, [{ x: -1, y: 0 }, { x: 61, y: 3 }, taken[0]])).toBe(0);
+  });
+});
+
+describe('the default camera at Y1 M1 shows trees (seed 42)', () => {
+  it('frames the camp the way the renderer does and finds a handful of trees in view', () => {
+    init(42);
+    while (Math.floor((ww.settlement?.getTickCount() ?? 0) / TICKS_PER_DAY) < 1) tick();
+    const s = renderState();
+    const points: Array<{ x: number; y: number }> = s.villagers.filter((v) => !v.dead).map((v) => ({ x: v.x, y: v.y }));
+    for (const b of s.buildings) for (const f of b.footprint) points.push({ x: b.x + f.dx, y: b.y + f.dy });
+    expect(points.length).toBeGreaterThan(8);
+    // 1280x800 canvas; the clear map lies below the HUD and speed bar and
+    // above the bottom panel tabs (the panels as the screenshot opens them).
+    const camera = new Camera(1280, 800);
+    camera.fitTo(points, { left: 0, top: 140, right: 1280, bottom: 760 }, TOWN_PAD, TOWN_MAX_ZOOM);
+    let inView = 0;
+    for (const t of s.trees.tiles) {
+      const p = camera.toScreen(t.x, t.y);
+      if (p.x >= 0 && p.x < 1280 && p.y >= 60 && p.y < 800) inView += 1;
+    }
+    expect(camera.state.zoom).toBe(TOWN_MAX_ZOOM);
+    expect(inView).toBeGreaterThanOrEqual(5);
+  }, 120_000);
+
+  it('the growing town fells the groves on its building sites, fields and roads', () => {
+    init(42);
+    while (Math.floor((ww.settlement?.getTickCount() ?? 0) / TICKS_PER_DAY) < 140) tick();
+    const clearing = campClearing(ww.currentWorld!);
+    const trees = new Set(renderState().trees.tiles.map((t) => `${t.x},${t.y}`));
+    let inGroves = 0;
+    let tiles = 0;
+    for (const t of townGround(ww.settlement!)) {
+      tiles += 1;
+      if (inTreelineGrove(clearing, t.x, t.y)) inGroves += 1;
+      expect(trees.has(`${t.x},${t.y}`), `tree on town ground ${t.x},${t.y}`).toBe(false);
+    }
+    expect(tiles).toBeGreaterThan(20);
+    // The town really did grow into the groves, so the check above bites.
+    expect(inGroves).toBeGreaterThan(0);
+  }, 300_000);
 });

@@ -28,6 +28,7 @@ import type { DisasterEffect } from './disasters.js';
 import {
   TREE_NONE,
   campClearing,
+  clearTreeGround,
   initTrees,
   updateTrees,
   countTrees,
@@ -130,7 +131,13 @@ export class Ecology {
     }
     this.waterTileIndices = water;
 
-    this.treeGrid = { tiles: world.tiles, width: world.width, height: world.height, clearing: campClearing(world) };
+    this.treeGrid = {
+      tiles: world.tiles,
+      width: world.width,
+      height: world.height,
+      clearing: campClearing(world),
+      taken: new Uint8Array(world.tiles.length),
+    };
     this.treeStage = initTrees(this.treeGrid, this.rng);
     this.animalPop = initPopulations(this.rng);
     this.fishStock = new Float64Array(water.length);
@@ -325,6 +332,7 @@ export class Ecology {
     this.dayOfYear = dayOfYear;
     this.year = year;
     this.treeStage = treeStage;
+    this.treeGrid.taken?.fill(0); // the loaded town re-takes its ground (clearGround)
     this.animalPop = animalPop;
     this.herd.applyParsed(animals);
     this.fishStock = fishStock;
@@ -341,6 +349,15 @@ export class Ecology {
   /** Completed yearly records (copies). */
   yearlyRecords(): EcologyYearlyRecord[] {
     return this.records.map((r) => ({ ...r, treesByStage: [...r.treesByStage] }));
+  }
+
+  /** The town has taken these tiles (building sites, fields, roads): fell
+   *  the trees on them (counted as tree deaths) and keep seedlings off them
+   *  from now on. Returns how many trees were felled. */
+  clearGround(tiles: Iterable<{ x: number; y: number }>): number {
+    const felled = clearTreeGround(this.treeGrid, this.treeStage, tiles);
+    this.treeDeaths += felled;
+    return felled;
   }
 
   /** Apply a disaster effect to trees, animals, or fish. Returns true when state changed. */
