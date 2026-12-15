@@ -21,20 +21,32 @@ import { HALF_TH, HALF_TW } from './iso.js';
  *  just enough to show who is behind it. */
 export const SEE_THROUGH_ALPHA = 0.6;
 
-/** Share of the watched one's body an occluder must hide before it fades. */
+/*
+ * Shape approximations. They are not measured per sprite: the commands carry
+ * no pixel data, so each is one fixed proportion of the tile or of the
+ * sprite's height. The values below match the art in the frames that
+ * prompted this rule (seed 42, days 200 and 495).
+ * tests/renderer/see-through.test.ts pins the behaviour they give on those
+ * frames, so a retune that ghosts a neighbour or stops fading a real
+ * occluder fails there.
+ */
+
+/** Share (0..1) of the watched one's body an occluder must hide before it fades. */
 const COVER_SHARE = 0.5;
-/** A building's walls stand this far (px at zoom 1) inside its footprint's
- *  side corners: the art rarely reaches the diamond's tips. */
+/** How far (px at zoom 1) a building's walls stand inside its footprint's
+ *  side corners: the art rarely reaches the diamond's tips. A quarter of a
+ *  half-tile keeps a villager beside a house's corner outside it. */
 const SIDE_INSET = HALF_TW / 4;
 /** Half the width (px at zoom 1) of a tree's crown column. */
 const CROWN_HALF_WIDTH = HALF_TW * 0.6;
 /** Half the width (px at zoom 1) of a villager's or animal's body. */
 const BODY_HALF_WIDTH = HALF_TW / 4;
-/** Body rows, as shares of the sprite's height above its foot: the frame's
- *  top margin and the feet are not body. */
+/** Top and bottom of the body, as shares of the sprite's height above its
+ *  foot. The rows above BODY_TOP are the frame's empty top margin, and the
+ *  rows below BODY_BOTTOM are the feet, which may show without harm. */
 const BODY_TOP = 0.75;
 const BODY_BOTTOM = 0.1;
-/** Sample grid over the body. */
+/** Samples per side of the square grid laid over the body (SAMPLES² points). */
 const SAMPLES = 5;
 
 /** What the selection watches, best first when several share its tile. */
@@ -140,12 +152,19 @@ export function fadeOccluders(
   const focus = watched(commands, selected);
   if (!focus) return;
   const body = bodySamples(focus, zoom);
-  const needed = Math.ceil(body.length * COVER_SHARE);
   for (const c of commands) {
     if (c.kind !== 'entity' || c.zIndex <= focus.zIndex) continue;
     const covers = shapeOf(c, zoom);
-    if (!covers) continue;
-    let hidden = 0;
-    for (const p of body) if (covers(p)) hidden++;
-    if (hidden >= needed) c.alpha = Math.min(c.alpha, SEE_THROUGH_ALPHA);  }
+    if (covers && hiddenShare(covers, body) >= COVER_SHARE) {
+      c.alpha = Math.min(c.alpha, SEE_THROUGH_ALPHA);
+    }
+  }
+}
+
+/** Share (0..1) of the body samples the occluder's shape can hide. */
+function hiddenShare(covers: Shape, body: ReadonlyArray<Point>): number {
+  if (body.length === 0) return 0;
+  let hidden = 0;
+  for (const p of body) if (covers(p)) hidden++;
+  return hidden / body.length;
 }
