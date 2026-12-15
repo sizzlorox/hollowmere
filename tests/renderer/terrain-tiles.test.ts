@@ -13,11 +13,16 @@ import {
   snowLine,
   terrainLevels,
   vertexGround,
+  WATER_DEPTH_MAX,
+  waterDepth,
   worldGroundGrid,
   type Ground,
   type GroundGrid,
 } from '../../src/renderer/terrain-tiles';
-import type { Tile, World } from '../../src/sim/worldgen';
+import { waterTint } from '../../src/renderer/tile-shade';
+import { generateWorld, type Tile, type World } from '../../src/sim/worldgen';
+import { OPENING_DRIFTS } from '../../src/sim/climate';
+import { readdirSync, readFileSync } from 'node:fs';
 
 /** Grid from rows of letters: g grass, d dirt, w water, s snow, t tilled, p planted; R marks a road on grass. */
 function grid(rows: string[], levels?: number[][]): GroundGrid {
@@ -192,6 +197,135 @@ describe('pickTerrain: roads and cliffs under spring snow', () => {
     const levels = [[1, 0], [0, 0]];
     expect(pickTerrain(snowy('snow', levels), 0, 0, 'Spring', has)?.key).toBe('terrain-cliff/Winter/8');
     expect(pickTerrain(snowy('grass', levels), 0, 0, 'Spring', has)?.key).toBe('terrain-cliff/Summer/8');
+  });
+});
+
+describe('water reads as water: never a grass terrace, never snow or ice outside winter', () => {
+  const CLIFFS = (k: string) => SUMMER(k) || /^terrain-cliff\/(Summer|Winter)\/\d+$/.test(k);
+
+  it('a river tile stepping down a terrace draws water, not the grass cliff', () => {
+    // A river running east drops a level between x=1 and x=2.
+    const g = grid(['wwww', 'wwww', 'wwww'], [[1, 1, 0, 0], [1, 1, 0, 0], [1, 1, 0, 0]]);
+    const pick = pickTerrain(g, 1, 1, 'Summer', CLIFFS);
+    expect(pick?.key).toBe('terrain/water/Summer');
+  });
+
+  it('a bank tile whose low corners touch water draws the shore, not a dry terrace', () => {
+    // Grass at level 1 above a lake at level 0: (0,0)'s east corners are water.
+    const g = grid(['gw', 'gw'], [[1, 0], [1, 0]]);
+    expect(pickTerrain(g, 0, 0, 'Summer', CLIFFS)).toEqual({ key: 'terrain-edge/grass-water/Summer/10', kind: 'edge' });
+  });
+
+  it('spring water under heavy snow never picks a snow, ice-shore or winter frame', () => {
+    // Spring art plus every winter piece, so a wrong borrow is possible.
+    const has = (k: string) =>
+      keys('Spring', ['grass', 'water', 'snow'], ['grass-water', 'grass-snow'])(k) ||
+      keys('Winter', ['grass', 'water'], ['snow-water', 'grass-water'])(k) ||
+      /^terrain-cliff\/(Summer|Winter)\/\d+$/.test(k);
+    const rows = ['sssss', 'swwws', 'swwws', 'swwws', 'sssss'];
+    const levels = [[1, 1, 1, 1, 1], [1, 1, 1, 0, 1], [1, 1, 0, 0, 1], [1, 0, 0, 0, 1], [1, 1, 1, 1, 1]];
+    const g = grid(rows, levels);
+    for (let y = 1; y <= 3; y++) {
+      for (let x = 1; x <= 3; x++) {
+        const key = pickTerrain(g, x, y, 'Spring', has)?.key ?? '';
+        expect(key, `(${x},${y})`).toMatch(/water/);
+        expect(key, `(${x},${y})`).not.toMatch(/snow|Winter/);
+      }
+    }
+  });
+
+  describe('seed 42 with the real manifest, Y1 M1 day 2 (opening drifts on the ground)', () => {
+    const manifestKeys = new Set<string>();
+    for (const f of readdirSync('assets/manifest.d')) {
+      if (!f.endsWith('.json')) continue;
+      const j = JSON.parse(readFileSync(`assets/manifest.d/${f}`, 'utf8')) as { assets?: Record<string, unknown> };
+      for (const k of Object.keys(j.assets ?? {})) manifestKeys.add(k);
+    }
+    const has = (k: string) => manifestKeys.has(k);
+    const world = generateWorld(42);
+    const cover = OPENING_DRIFTS; // at least the day-2 cover, so drifts lie beside the water
+
+    it('every spring water tile draws real water art, never a snow or ice frame', () => {
+      const g = worldGroundGrid(world, { season: 'Spring', snowCover: cover, entities: [], roads: new Set() });
+      let water = 0;
+      const wrong: string[] = [];
+      for (let y = 0; y < world.height; y++) {
+        for (let x = 0; x < world.width; x++) {
+          if (g.ground(x, y) !== 'water') continue;
+          water += 1;
+          const key = pickTerrain(g, x, y, 'Spring', has)?.key ?? 'none';
+          if (!/water/.test(key) || /snow|Winter/.test(key)) wrong.push(`${x},${y}:${key}`);
+        }
+      }
+      expect(water).toBeGreaterThan(100);
+      expect(wrong.slice(0, 5)).toEqual([]);
+    });
+
+    it('every land tile with a water corner draws a shore', () => {
+      const g = worldGroundGrid(world, { season: 'Spring', snowCover: cover, entities: [], roads: new Set() });
+      const dry: string[] = [];
+      for (let y = 0; y < world.height; y++) {
+        for (let x = 0; x < world.width; x++) {
+          const own = g.ground(x, y);
+          if (own === null || own === 'water' || g.road(x, y)) continue;
+          const wet = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].some(([vx, vy]) => vertexGround(g, vx, vy) === 'water');
+          if (!wet) continue;
+          const key = pickTerrain(g, x, y, 'Spring', has)?.key ?? 'none';
+          if (!/water/.test(key)) dry.push(`${x},${y}:${key}`);
+        }
+      }
+      expect(dry.slice(0, 5)).toEqual([]);
+    });
+  });
+});
+
+describe('waterDepth and waterTint: deep water is darker and ripples, shores stay as painted', () => {
+  it('depth counts tiles to the nearest land, capped, and is -1 off the water', () => {
+    const g = grid(['gwwwwwww', 'gwwwwwww', 'gwwwwwww', 'gwwwwwww', 'gwwwwwww']);
+    expect(waterDepth(g, 0, 2)).toBe(-1);
+    expect(waterDepth(g, 1, 2)).toBe(1);
+    expect(waterDepth(g, 2, 2)).toBe(2);
+    expect(waterDepth(g, 3, 2)).toBe(3);
+    expect(waterDepth(g, 7, 2)).toBe(WATER_DEPTH_MAX);
+  });
+
+  it('the map edge is not a shore', () => {
+    expect(waterDepth(grid(['www', 'www', 'www']), 0, 0)).toBe(WATER_DEPTH_MAX);
+  });
+
+  const lum = (c: number) => ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255);
+
+  it('a shore tile (depth 0) is drawn untinted: its grass must keep its colour', () => {
+    expect(waterTint(0, 5, 5, 0)).toBe(0xffffff);
+    expect(waterTint(0, 5, 5, 1234)).toBe(0xffffff);
+    expect(waterTint(-1, 5, 5, 1234)).toBe(0xffffff);
+  });
+
+  it('deeper water is darker on average over a ripple cycle', () => {
+    const mean = (d: number) => {
+      let s = 0;
+      for (let t = 0; t < 8000; t += 50) s += lum(waterTint(d, 3, 4, t));
+      return s / 160;
+    };
+    expect(mean(1)).toBeGreaterThan(mean(2));
+    expect(mean(2)).toBeGreaterThan(mean(WATER_DEPTH_MAX));
+  });
+
+  it('ripples: a water tile changes over time, and neighbours are out of phase', () => {
+    const seen = new Set<number>();
+    for (let t = 0; t < 4000; t += 100) seen.add(waterTint(2, 3, 4, t));
+    expect(seen.size).toBeGreaterThan(3);
+    expect(waterTint(2, 3, 4, 0)).not.toBe(waterTint(2, 6, 4, 0));
+  });
+
+  it('the ripple is subtle: no step brightens water to white or darkens it to black', () => {
+    for (let t = 0; t < 8000; t += 37) {
+      for (const d of [1, 2, WATER_DEPTH_MAX]) {
+        const c = waterTint(d, 7, 2, t);
+        expect(lum(c)).toBeGreaterThan(lum(0x999999));
+        expect(lum(c)).toBeLessThan(lum(0xffffff));
+      }
+    }
   });
 });
 

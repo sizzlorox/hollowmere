@@ -6,7 +6,7 @@
 import type { World } from '../sim/worldgen.js';
 import { TILE_WIDTH, TILE_HEIGHT } from './iso.js';
 import { footAnchor, terrainArt, type ArtLookup, type SpriteArt } from './art.js';
-import { pickTerrain, type GroundGrid } from './terrain-tiles.js';
+import { pickTerrain, waterDepth, type GroundGrid } from './terrain-tiles.js';
 import { CHUNK_SIZE } from './culling.js';
 import type { CliffSide, FloorChunk, FloorTile } from './frame-cache.js';
 import { SEASONS } from './frame-types.js';
@@ -125,6 +125,7 @@ export function floorChunk(
         // and opaque so neighbouring tiles leave no dark seams.
         tint: sprite ? 0xffffff : seasonTint(seasonIndex),
         alpha: sprite ? 1 : 1 - Math.min(tile.elevation * 0.35, 0.5),
+        waterDepth: sprite && ground ? waterDepth(ground, tx, ty) : -1,
       });
       // Tiles drawn by terrain art paint their own banks: no cliff sides.
       if (sprite) continue;

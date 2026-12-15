@@ -277,10 +277,15 @@ export function pickTerrain(g: GroundGrid, tx: number, ty: number, season: strin
 
   // Terraces: a tile with some corners lower than itself is a terrace edge.
   // (All corners lower is a one-tile knoll: drawn as plain ground.)
+  // Water and its shore never draw a terrace: the cliff art is dry grass on
+  // both levels, so a river stepping down a terrace, or a lake below a bank,
+  // would read as a green band across the water.
   const vertices: [number, number][] = [[tx, ty], [tx + 1, ty], [tx, ty + 1], [tx + 1, ty + 1]];
+  const corners = vertices.map(([vx, vy]) => vertexGround(g, vx, vy)) as Corners;
+  const wet = corners.includes('water');
   const high = vertices.map(([vx, vy]) => vertexLevel(g, vx, vy) >= level);
   const cliffMask = high.reduce((m, h, i) => (h ? m | (8 >> i) : m), 0);
-  if (cliffMask !== 0 && cliffMask !== 15) {
+  if (!wet && cliffMask !== 0 && cliffMask !== 15) {
     const key = seasonal(has, season, (s) => `terrain-cliff/${s}/${cliffMask}`, snowy);
     if (key) return { key, kind: 'cliff' };
   }
@@ -291,8 +296,27 @@ export function pickTerrain(g: GroundGrid, tx: number, ty: number, season: strin
     if (key) return { key, kind: 'road' };
   }
 
-  const corners = vertices.map(([vx, vy]) => vertexGround(g, vx, vy)) as Corners;
   return groundPick(has, own, corners, season);
+}
+
+/** Depth steps the renderer shades open water by (waterTint). */
+export const WATER_DEPTH_MAX = 3;
+
+/** How far open water lies from land: 1 for water beside a shore tile, up
+ *  to WATER_DEPTH_MAX; -1 for a tile that is not water. The map edge is not
+ *  a shore. Measured in tile rings (diagonals count as adjacent). */
+export function waterDepth(g: GroundGrid, tx: number, ty: number): number {
+  if (g.ground(tx, ty) !== 'water') return -1;
+  for (let d = 1; d < WATER_DEPTH_MAX; d++) {
+    for (let dy = -d; dy <= d; dy++) {
+      for (let dx = -d; dx <= d; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
+        const n = g.ground(tx + dx, ty + dy);
+        if (n !== null && n !== 'water') return d;
+      }
+    }
+  }
+  return WATER_DEPTH_MAX;
 }
 
 /** Terrace levels per world, computed once (worlds are immutable terrain). */

@@ -24,6 +24,7 @@ import {
 import { entityArt } from './art.js';
 import { buildingFootprint, placeholderFrameName, placeholderSpecs, type PlaceholderSpec } from './atlas.js';
 import { snowLine, worldGroundGrid, type GroundGrid } from './terrain-tiles.js';
+import { waterTint } from './tile-shade.js';
 import { EntityChunks, chunkRange, tileOnScreen } from './culling.js';
 import { FrameCache, type FloorChunk } from './frame-cache.js';
 import { floorChunk, worldToScreenFoot } from './frame-floor.js';
@@ -222,7 +223,8 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
           placeholder: t.placeholder,
           frame: t.frame,
           anchor: t.anchor,
-          tint: isSelected ? 0xffff00 : t.tint,
+          // Open water darkens with depth and ripples (tile-shade waterTint).
+          tint: isSelected ? 0xffff00 : t.waterDepth > 0 ? waterTint(t.waterDepth, t.tx, t.ty, renderTime) : t.tint,
           alpha: t.alpha,
           kind: 'floor',
         });

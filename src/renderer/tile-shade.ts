@@ -18,6 +18,26 @@ export function shade(hex: string, amount: number): string {
   return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
 }
 
+/** Ripple period (ms of render time) and brightness swing of open water. */
+const RIPPLE_MS = 3200;
+const RIPPLE_AMP = 0.035;
+/** Brightness lost per depth step: deep water reads darker than the shallows. */
+const DEPTH_DARKEN = 0.075;
+
+/**
+ * Multiply tint for a water tile `depth` steps from land (terrain-tiles
+ * waterDepth) at render time `timeMs`: darker with depth, a little bluer,
+ * with a slow brightness swell that travels across the lake. Shore and land
+ * tiles (depth <= 0) are left as painted, so their grass is never tinted.
+ */
+export function waterTint(depth: number, tx: number, ty: number, timeMs: number): number {
+  if (!(depth > 0)) return 0xffffff;
+  const phase = (2 * Math.PI * timeMs) / RIPPLE_MS + tx * 0.9 + ty * 0.55;
+  const v = Math.min(1, 1 - DEPTH_DARKEN * depth + RIPPLE_AMP * Math.sin(phase) - 0.005);
+  const ch = (k: number) => Math.max(0, Math.min(255, Math.round(255 * v * k)));
+  return (ch(1 - 0.03 * depth) << 16) | (ch(1 - 0.015 * depth) << 8) | ch(1);
+}
+
 /** Small deterministic PRNG (mulberry32) so the atlas looks the same every boot. */
 function rng(seed: number): () => number {
   let a = seed >>> 0;
