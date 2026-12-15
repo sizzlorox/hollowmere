@@ -30,6 +30,10 @@ export interface RenderVillager {
   /** The good it carries (item id, e.g. 'log'): drawn as a load on its back
    *  (renderer effects.ts). Absent while it carries nothing. */
   carry?: string;
+  /** True while it sleeps at home (settlement getVillagers().asleep): it is
+   *  indoors, so the renderer does not draw it. Optional so older saved
+   *  states and test fakes still type-check. */
+  asleep?: boolean;
   /** 0..7, 0 = screen south, clockwise. */
   direction: number;
 }
@@ -338,6 +342,7 @@ function build(trees: RenderTrees): SimRenderState {
       work: v.workSkill ?? undefined,
       carrying: v.carrying,
       carry: v.carryingItem ?? undefined,
+      asleep: v.asleep,
       direction: directionOf(x - prevX, y - prevY, last?.direction ?? 0),
     };
   });

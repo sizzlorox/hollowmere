@@ -41,6 +41,7 @@ export interface PlaceEntity {
   // Villagers: what their work looks like (game-id.ts villagerAnimation inputs).
   work?: string; // skill practised at 'work at job'
   carrying?: boolean; // hauling a load
+  asleep?: boolean; // villagers: sleeping indoors, kept for follow/inspect but not drawn (game-id.ts isDrawn)
 }
 
 export interface DrawCommand {
