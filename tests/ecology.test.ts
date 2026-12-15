@@ -129,13 +129,20 @@ describe('ecology: 20-year headless run, zero settlers', () => {
     expect(last.fishMax).toBeLessThanOrEqual(1.0);
   });
 
-  it('keeps populations within their species caps (no explosion)', () => {
+  // The HUD's 'map: N animals' is the wild total (350-ish next to 13 people):
+  // it is bounded by the species caps, so it cannot run away like a missing cap would.
+  it('keeps populations within their species caps, and the map-wide animal total within their sum (no explosion)', () => {
     const records = run42;
-    const caps = [1200, 300, 150, 50]; // must match data/sim.json ecology.animal.capBySpecies
+    const caps = simData.ecology.animal.capBySpecies;
+    expect(caps).toHaveLength(4);
+    const totalCap = caps.reduce((a, b) => a + b, 0);
     for (const r of records) {
       for (let s = 0; s < 4; s++) {
-        expect(r.animalsBySpecies[s]).toBeLessThanOrEqual(caps[s]);
+        expect(r.animalsBySpecies[s], `year ${r.year} species ${s}`).toBeLessThanOrEqual(caps[s]);
       }
+      const total = r.animalsBySpecies.reduce((a, b) => a + b, 0);
+      expect(total, `year ${r.year}`).toBeGreaterThan(0);
+      expect(total, `year ${r.year}`).toBeLessThanOrEqual(totalCap);
     }
   });
 
