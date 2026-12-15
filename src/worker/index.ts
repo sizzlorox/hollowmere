@@ -11,6 +11,7 @@
  *   router.ts        renderer↔worker message dispatch
  */
 import { attachWorkerBridge } from './router.js';
+import './town-ground.js'; // registers the system that fells trees on the town's ground
 
 export type { DisasterEvent } from './state.js';
 export { registerSystem, init, tick, type WorkerContext, type WorkerSystem } from './lifecycle.js';
