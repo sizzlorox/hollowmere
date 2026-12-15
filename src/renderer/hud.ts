@@ -20,7 +20,9 @@ export const HUD_DEBUG_KEY = '`';
 
 export const HUD_CONTROLS = `drag to pan  ·  wheel to zoom  ·  click to inspect  ·  F follow  ·  ${HUD_DEBUG_KEY} debug detail`;
 
-const SEP = '  ·  ';
+/** Between status segments. One space each side: the map-wide counts'
+ *  labels ('map:', '(standing)') need the room in the 150-character row. */
+export const HUD_SEP = ' · ';
 
 /** Game minute as HH:MM. */
 export function gameClockLabel(minute: number): string {
@@ -29,7 +31,11 @@ export function gameClockLabel(minute: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-/** The viewer's one-line status for the sim's render state. */
+/** The viewer's one-line status for the sim's render state. The town counts
+ *  (people, food, buildings) come first; the wild animal and tree totals are
+ *  the whole map's (a 256x256 forest of 20k+ trees around a town of 13), so
+ *  they sit after a 'map:' label. Trees are the ones standing now: seeding
+ *  and dying move the count day by day, inside the ecology's crowding cap. */
 export function hudStatus(s: SimRenderState, trees: number): string {
   const sky = weatherKind(s.climate);
   // Wild animals (the Wildlife chart's total) and the settlers' herd apart.
@@ -42,9 +48,9 @@ export function hudStatus(s: SimRenderState, trees: number): string {
     `${s.population} people`,
     `food ${Math.round(s.food)} kg`,
     `${s.buildings.length} buildings`,
-    `${s.animals.length - herd} animals${herd > 0 ? `, ${herd} herd` : ''}`,
-    `${trees} trees`,
-  ].join(SEP);
+    `map: ${s.animals.length - herd} animals${herd > 0 ? `, ${herd} herd` : ''}`,
+    `${trees} trees (standing)`,
+  ].join(HUD_SEP);
 }
 
 /** The strip's text, one row per line: the status and the controls, or with

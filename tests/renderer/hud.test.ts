@@ -5,7 +5,7 @@
  * controls; the debug detail is behind a key.
  */
 import { describe, expect, it } from 'vitest';
-import { HUD_CONTROLS, HUD_STATUS_MAX_CHARS, gameClockLabel, hudStatus, hudText } from '../../src/renderer/hud.js';
+import { HUD_CONTROLS, HUD_SEP, HUD_STATUS_MAX_CHARS, gameClockLabel, hudStatus, hudText } from '../../src/renderer/hud.js';
 import { renderClimate, type SimRenderState } from '../../src/worker/render-state.js';
 import { LIVESTOCK_ID_BASE } from '../../src/worker/render-livestock.js';
 
@@ -30,7 +30,22 @@ describe('hudStatus', () => {
     expect(line).toContain('food 1993 kg');
     expect(line).toContain('2 buildings');
     expect(line).toContain('414 animals');
-    expect(line).toContain('13503 trees');
+    expect(line).toContain('13503 trees (standing)');
+  });
+
+  // The wild animal and tree totals are the whole map's (a 256x256 forest has
+  // 20k+ trees while the town has 13 people), not the town's: the label says
+  // so, after the town counts, so '356 animals, 20268 trees' does not read as
+  // the town owning them.
+  it('labels the animal and tree totals as the whole map\'s, after the town counts', () => {
+    const line = hudStatus(state({ population: 13, animals: new Array(356).fill({ id: 3 }) }), 20268);
+    const segments = line.split(HUD_SEP);
+    const people = segments.indexOf('13 people');
+    const map = segments.findIndex((s) => s.startsWith('map: '));
+    expect(people).toBeGreaterThanOrEqual(0);
+    expect(map).toBeGreaterThan(people);
+    expect(segments[map]).toBe('map: 356 animals');
+    expect(segments[map + 1]).toBe('20268 trees (standing)');
   });
 
   it('counts wild animals (the Wildlife chart\'s total) apart from the settlers\' herd', () => {
