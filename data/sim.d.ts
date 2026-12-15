@@ -1,3 +1,5 @@
+// Hand-written typings for ./sim.json: not generated (tsc runs with noEmit). Guarded by tests/repo-hygiene.test.ts.
+// src/sim/config.ts and src/sim/climate.ts import these interfaces; keep them in step with sim.json.
 export interface SimCalendar {
   ticksPerDay: number;
   daysPerMonth: number;
