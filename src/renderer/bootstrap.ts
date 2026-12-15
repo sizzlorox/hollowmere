@@ -18,6 +18,8 @@ import { parseUrlParams, startSpeed, targetTick, type UrlParams } from './url-pa
 import { TICKS_PER_DAY } from '../sim/config.js';
 import { screenshotReady, type ScreenshotStatus } from './screenshot-status.js';
 import type { RendererContext } from './Renderer.js';
+import type { Camera } from './camera.js';
+import { HALF_TH, HALF_TW } from './iso.js';
 
 /** How often the inspector and chronicle re-read the worker caches. */
 const OBSERVER_REFRESH_MS = 1000;
@@ -28,6 +30,14 @@ function exposeOnWindow(fields: Record<string, unknown>): void {
   if (typeof window === 'undefined') return;
   const w = window as unknown as { Hollowmere?: Record<string, unknown> };
   w.Hollowmere = Object.assign(w.Hollowmere ?? {}, fields);
+}
+
+/** The canvas pixel an entity on tile (tx, ty) stands on: the camera
+ *  projects the tile's top-left, the foot is the tile centre (art.ts footAnchor). */
+function footOnScreen(camera: Camera, tx: number, ty: number): { x: number; y: number } {
+  const p = camera.toScreen(tx, ty);
+  const zoom = camera.state.zoom;
+  return { x: p.x + HALF_TW * zoom, y: p.y + HALF_TH * zoom };
 }
 
 /** Apply the URL selection, open panel and debug overlays once the world is
@@ -110,9 +120,23 @@ export async function bootstrap(): Promise<void> {
     params.debug.every((id) => !!sim.bindings.overlayGrid?.(id)) &&
     (params.panel !== 'statistics' || !!sim.bindings.statsHistory?.());
   /** Where every villager is and what it is doing in the latest render state,
-   *  so `npm run screenshot -- --watch` can prove a watched sequence moves. */
+   *  so `npm run screenshot -- --watch` can prove a watched sequence moves.
+   *  `screen` is its foot's canvas pixel at the camera's `zoom` (null before
+   *  the renderer is up); `drawn` is false while it is asleep indoors or dead,
+   *  so the frame diff (scripts/screenshot-frame-diff.mjs) masks only drawn villagers. */
   const villagers = () =>
-    (feed.latest?.villagers ?? []).map((v) => ({ id: v.id, x: v.x, y: v.y, action: v.action, work: v.work ?? null, carrying: !!v.carrying }));
+    (feed.latest?.villagers ?? []).map((v) => ({
+      id: v.id,
+      x: v.x,
+      y: v.y,
+      action: v.action,
+      work: v.work ?? null,
+      carrying: !!v.carrying,
+      carry: v.carry ?? null,
+      drawn: !v.dead && !v.asleep,
+      screen: rendered ? footOnScreen(rendered.camera, v.x, v.y) : null,
+      zoom: rendered?.camera.state.zoom ?? 1,
+    }));
   /** What work has visibly done so far: goods in the town stockpile and each
    *  building's construction stage, so `--watch` can prove work progresses. */
   const progress = () => ({
