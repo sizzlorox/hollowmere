@@ -1,7 +1,3 @@
-// Hand-written typings: scripts/*.d.ts and data/sim.d.ts are written by hand for
-// their .js/.json siblings (tests and src/sim import them). They are not compiler
-// output: this config and src/sim/tsconfig.json are noEmit and emit no declarations.
-// tests/repo-hygiene.test.ts keeps both true.
 {
   "compilerOptions": {
     "target": "ES2022",

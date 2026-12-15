@@ -1,4 +1,4 @@
-// Hand-written typings for ./provenance.js: not generated (tsc runs with noEmit). See tsconfig.json.
+// Hand-written typings for ./provenance.js: not generated (tsc runs with noEmit). Guarded by tests/repo-hygiene.test.ts.
 export interface ProvenanceMiss {
   key: string;
   id: string | null;

@@ -1,4 +1,4 @@
-// Hand-written typings for ./panel-check.js: not generated (tsc runs with noEmit). See tsconfig.json.
+// Hand-written typings for ./panel-check.js: not generated (tsc runs with noEmit). Guarded by tests/repo-hygiene.test.ts.
 export interface PanelSnapshot {
   label: string;
   consoleErrors: string[];

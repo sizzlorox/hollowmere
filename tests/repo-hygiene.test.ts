@@ -40,7 +40,7 @@ describe('repo hygiene', () => {
           const base = f.slice(0, -'.d.ts'.length);
           const sibling = ['.js', '.json'].map((ext) => `${base}${ext}`).find((s) => existsSync(join(root, dir, s)));
           const first = readFileSync(join(root, dir, f), 'utf8').split(/\r?\n/, 1)[0];
-          return !sibling || first !== `// Hand-written typings for ./${sibling}: not generated (tsc runs with noEmit). See tsconfig.json.`;
+          return !sibling || first !== `// Hand-written typings for ./${sibling}: not generated (tsc runs with noEmit). Guarded by tests/repo-hygiene.test.ts.`;
         })
         .map((f) => `${dir}/${f}`),
     );
@@ -48,13 +48,12 @@ describe('repo hygiene', () => {
   });
 
   // Nothing may emit .d.ts or .js next to sources: both tsconfigs stay noEmit
-  // with no declaration output, and the root one documents the typings.
+  // with no declaration output.
   it('keeps every tsconfig from emitting files', () => {
     for (const path of ['tsconfig.json', 'src/sim/tsconfig.json']) {
       const text = readFileSync(join(root, path), 'utf8');
       expect(text, path).toMatch(/"noEmit":\s*true/);
       expect(text, path).not.toMatch(/"(declaration|emitDeclarationOnly|composite|outDir)"\s*:/);
     }
-    expect(readFileSync(join(root, 'tsconfig.json'), 'utf8')).toMatch(/Hand-written typings/);
   });
 });
