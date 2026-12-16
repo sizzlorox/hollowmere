@@ -47,6 +47,29 @@ describe('repo hygiene', () => {
     expect(unmarked).toEqual([]);
   });
 
+  // The lifecycle verify scripts are real gate checks (wololo.config.json
+  // verify steps and npm run verify). They live in scripts/, not loose at the
+  // repo root where they read as strays, and each says what it proves.
+  it('keeps the verify-*.mts checks in scripts/ with a header, none at the root', () => {
+    expect(readdirSync(root).filter((f) => /^verify[_-].*\.m?[jt]s$/.test(f))).toEqual([]);
+    for (const name of ['verify-min', 'verify-fast', 'verify-lifecycle']) {
+      const path = join(root, 'scripts', `${name}.mts`);
+      expect(existsSync(path), path).toBe(true);
+      expect(readFileSync(path, 'utf8'), path).toMatch(/^\/\*\*\r?\n \* scripts\/verify-[a-z]+\.mts: .+\r?\n(?: \*.*\r?\n)*? \* Proves:/);
+    }
+  });
+
+  it('points every tsx command in package.json and wololo.config.json at a file that exists', () => {
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
+    const cfg = JSON.parse(readFileSync(join(root, 'wololo.config.json'), 'utf8')) as {
+      verify: { steps: { run?: string }[] };
+    };
+    const commands = [...Object.values(pkg.scripts), ...cfg.verify.steps.map((s) => s.run ?? '')];
+    const targets = commands.flatMap((c) => [...c.matchAll(/\btsx\s+(\S+\.m?ts)\b/g)].map((m) => m[1]));
+    expect(targets).toContain('scripts/verify-lifecycle.mts');
+    expect(targets.filter((t) => !existsSync(join(root, t)))).toEqual([]);
+  });
+
   // Nothing may emit .d.ts or .js next to sources: both tsconfigs stay noEmit
   // with no declaration output.
   it('keeps every tsconfig from emitting files', () => {
