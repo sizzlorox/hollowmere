@@ -18,6 +18,7 @@ import type { DeathCause } from '../sim/needs.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import type { BuildingAgentDetail, DisasterEvent, TownEvent, VillagerAgentDetail } from '../worker/index.js';
 import { StreamDecoder, type StreamPacket } from '../worker/render-state.js';
+import { STREAM_ACK } from '../worker/stream-flow.js';
 
 const WORLD_SEED = 42;
 
@@ -360,6 +361,9 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       case 'tickResult': {
         latest = stream.decode(m.state);
         feed.accept(latest);
+        // Read: the worker may send the next packet (worker/stream-flow.ts).
+        // Clock packets carry no id; a reply to a 'tick' request does.
+        if (m.id === undefined) worker?.postMessage({ kind: STREAM_ACK });
         break;
       }
       case 'renderStateResult':
