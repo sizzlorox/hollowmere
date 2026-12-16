@@ -23,7 +23,9 @@
  *    whole image;
  *  - has a foot anchor [x, y] inside the frame;
  *  - if it is a stand-in (made without a paid generation, stand-ins.js),
- *    says so with "standIn": true and a standInReason.
+ *    says so with "standIn": true and a standInReason, and its pixellab id
+ *    does not pass for a paid generation (chargedGenerations 0; a derived
+ *    one borrows its source's id; no other carries a generated entry's id).
  *
  * On success it prints the stand-in count and lists every stand-in with its
  * reason, grouped by fragment.
@@ -36,7 +38,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readManifest } from './manifest-read.js';
 import { checkStyleLock } from './style-lock.js';
-import { checkStandIn, standInReport } from './stand-ins.js';
+import { checkStandIn, checkStandInIds, standInReport } from './stand-ins.js';
 import { checkShots } from './season-shots-plan.js';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -166,6 +168,7 @@ function validateManifest(root) {
     checkFile(root, a.file, a.frameData, frameOk, err);
     if (checkStandIn(key, a, err)) standIns.push({ key, source: sources[key], reason: a.standInReason });
   }
+  checkStandInIds(manifest.assets, (key, msg) => errors.push(`assets["${key}"] (${sources[key]}): ${msg}`));
   return { errors, count: Object.keys(manifest.assets).length, standIns };
 }
 

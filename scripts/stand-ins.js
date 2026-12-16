@@ -44,6 +44,41 @@ export function checkStandIn(key, entry, err) {
 }
 
 /**
+ * A stand-in's pixellab block must not pass for a paid generation of its own:
+ *  - it states "chargedGenerations": 0;
+ *  - a derived one (derivation.from) carries its source entry's id, borrowed
+ *    as the trace, never a fresh id;
+ *  - any other stand-in carries no generated (non-stand-in) entry's id.
+ * Runs over the whole manifest, since ids are compared across entries.
+ * @param {Record<string, any>} assets
+ * @param {(key: string, msg: string) => void} err
+ */
+export function checkStandInIds(assets, err) {
+  const generated = new Map(); // pixellab.id -> first generated key with it
+  for (const [key, e] of Object.entries(assets)) {
+    const id = e?.pixellab?.id;
+    if (e?.standIn !== true && typeof id === 'string' && !generated.has(id)) generated.set(id, key);
+  }
+  for (const [key, e] of Object.entries(assets)) {
+    if (e?.standIn !== true) continue;
+    const p = e.pixellab ?? {};
+    if (p.chargedGenerations !== 0) {
+      err(key, `a stand-in must state pixellab.chargedGenerations 0 (got ${JSON.stringify(p.chargedGenerations)}): it was not a paid generation`);
+    }
+    if (e.derivation !== undefined) {
+      const from = e.derivation?.from;
+      const source = typeof from === 'string' ? assets[from] : undefined;
+      if (!source) err(key, `derivation.from ${JSON.stringify(from)} is not an entry in the manifest`);
+      else if (source.pixellab?.id !== p.id) {
+        err(key, `pixellab.id ${JSON.stringify(p.id)} looks like its own generation: a derived stand-in carries its source ${from}'s id (${JSON.stringify(source.pixellab?.id)})`);
+      }
+    } else if (generated.has(p.id)) {
+      err(key, `pixellab.id ${JSON.stringify(p.id)} is the id of the generated entry ${generated.get(p.id)}: a stand-in must not pass for that generation`);
+    }
+  }
+}
+
+/**
  * Report lines for the stand-ins, grouped by fragment:
  *   stand-ins: N (...)
  *     <fragment> (n)
