@@ -59,3 +59,74 @@ describe('FrameRenderSystem sprite pool', () => {
     expect(children()).toHaveLength(1);
   });
 });
+
+describe('FrameRenderSystem steady frames', () => {
+  /** Count writes to `prop` on every sprite (Pixi sprites inherit the accessor). */
+  function countWrites(prop: 'tint' | 'texture'): { count: () => number; restore: () => void } {
+    let owner: object | null = PIXI.Sprite.prototype;
+    while (owner && !Object.getOwnPropertyDescriptor(owner, prop)) owner = Object.getPrototypeOf(owner);
+    if (!owner) throw new Error(`no ${prop} accessor on PIXI.Sprite`);
+    const desc = Object.getOwnPropertyDescriptor(owner, prop)!;
+    let n = 0;
+    Object.defineProperty(owner, prop, {
+      ...desc,
+      set(this: PIXI.Sprite, v: unknown) {
+        n++;
+        desc.set!.call(this, v);
+      },
+    });
+    return { count: () => n, restore: () => Object.defineProperty(owner!, prop, desc) };
+  }
+
+  it('does not rewrite tint or texture of a sprite whose command did not change', () => {
+    const system = new FrameRenderSystem(
+      new Map([
+        ['floor/grass', new PIXI.Texture()],
+        ['floor/sand', new PIXI.Texture()],
+      ]),
+    );
+    const ctx = fakeCtx();
+    const tints = countWrites('tint');
+    const textures = countWrites('texture');
+    try {
+      system.onFrame(ctx, [floor(1), floor(2)]);
+      const tintAfterFirst = tints.count();
+      const textureAfterFirst = textures.count();
+      expect(tintAfterFirst).toBeGreaterThan(0); // the spies see the writes
+      // The same commands again (fresh objects, as every frame builds them).
+      system.onFrame(ctx, [floor(1), floor(2)]);
+      expect(tints.count()).toBe(tintAfterFirst);
+      expect(textures.count()).toBe(textureAfterFirst);
+
+      // A changed tint and texture are still applied.
+      const sand = { ...floor(2), texture: 'floor/sand', placeholder: 'floor/sand', tint: 0xffff00 };
+      system.onFrame(ctx, [floor(1), sand]);
+      const tile2 = (ctx.worldContainer.children as PIXI.Sprite[]).find((s) => s.position.x === 64)!;
+      expect(tile2.tint).toBe(0xffff00);
+      expect(tile2.texture).toBe(system['atlasTextures'].get('floor/sand'));
+      expect(tints.count()).toBe(tintAfterFirst + 1);
+    } finally {
+      tints.restore();
+      textures.restore();
+    }
+  });
+
+  it('gives a pooled sprite reused for another key that key\'s tint, alpha and texture', () => {
+    const sandTex = new PIXI.Texture();
+    const system = new FrameRenderSystem(
+      new Map([
+        ['floor/grass', new PIXI.Texture()],
+        ['floor/sand', sandTex],
+      ]),
+    );
+    const ctx = fakeCtx();
+    const odd = { ...floor(1), texture: 'floor/sand', placeholder: 'floor/sand', tint: 0x123456, alpha: 0.5 };
+    system.onFrame(ctx, [odd]);
+    system.onFrame(ctx, []); // back to the pool
+    system.onFrame(ctx, [floor(4)]);
+    const [s] = ctx.worldContainer.children as PIXI.Sprite[];
+    expect(s.tint).toBe(0xffffff);
+    expect(s.alpha).toBe(1);
+    expect(s.texture).not.toBe(sandTex);
+  });
+});

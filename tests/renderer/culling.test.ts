@@ -8,9 +8,13 @@ import {
   type TileRange,
 } from '../../src/renderer/culling.js';
 import { TILE_HEIGHT, TILE_WIDTH, visibleTileRange } from '../../src/renderer/iso.js';
-import { computeVisibleFrame, type FrameOptions, type PlaceEntity } from '../../src/renderer/frame.js';
+import { computeVisibleFrame, type DrawCommand, type FrameOptions, type PlaceEntity } from '../../src/renderer/frame.js';
 import { FrameCache } from '../../src/renderer/frame-cache.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
+import type { AssetEntry } from '../../src/renderer/art.js';
+import { composeManifest } from '../../scripts/manifest-compose.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** Fixed LCG so every sweep is reproducible. */
 function rng(seed: number): (n: number) => number {
@@ -122,6 +126,22 @@ describe('EntityChunks', () => {
     );
   });
 
+  it('handles an empty list and entities off the map edge (negative tiles)', () => {
+    expect(new EntityChunks([]).within({ minTx: -50, maxTx: 50, minTy: -50, maxTy: 50 })).toEqual([]);
+    const next = rng(5);
+    const entities = Array.from({ length: 500 }, (_, id) => ({ id, tx: next(120) - 60, ty: next(120) - 60 }));
+    const index = new EntityChunks(entities);
+    for (let i = 0; i < 100; i++) {
+      const minTx = next(200) - 100;
+      const minTy = next(200) - 100;
+      const range: TileRange = { minTx, minTy, maxTx: minTx + next(60), maxTy: minTy + next(60) };
+      const expected = entities.filter(
+        (e) => e.tx >= range.minTx && e.tx <= range.maxTx && e.ty >= range.minTy && e.ty <= range.maxTy,
+      );
+      expect(index.within(range)).toEqual(expected);
+    }
+  });
+
   it('keeps one index per entity list', () => {
     const list = [{ tx: 1, ty: 1 }];
     expect(EntityChunks.of(list)).toBe(EntityChunks.of(list));
@@ -206,6 +226,65 @@ describe('computeVisibleFrame with chunk culling', () => {
     expect(cache.floor.builds).toBe(after1);
     computeVisibleFrame(base({ cache, seasonIndex: 2 }));
     expect(cache.floor.builds).toBeGreaterThan(after1);
+  });
+
+  describe('floor commands under a still camera', () => {
+    const fragDir = join(__dirname, '..', '..', 'assets', 'manifest.d');
+    const root: unknown = JSON.parse(readFileSync(join(__dirname, '..', '..', 'assets', 'manifest.json'), 'utf8'));
+    const fragments = readdirSync(fragDir)
+      .filter((f) => f.endsWith('.json'))
+      .map((name) => ({ name, data: JSON.parse(readFileSync(join(fragDir, name), 'utf8')) as unknown }));
+    const assets = (composeManifest(root, fragments).manifest as { assets: Record<string, AssetEntry> }).assets;
+    const art = { entry: (k: string): AssetEntry | null => assets[k] ?? null };
+    /** The camera on the world's biggest lake, so open water is on screen. */
+    const lake = (() => {
+      let best = { x: 128, y: 128, n: -1 };
+      for (let cy = 16; cy < world.height - 16; cy += 8) {
+        for (let cx = 16; cx < world.width - 16; cx += 8) {
+          let n = 0;
+          for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) if (world.getTile(cx + dx, cy + dy)?.terrain === 'water') n++;
+          if (n > best.n) best = { x: cx, y: cy, n };
+        }
+      }
+      return best;
+    })();
+    const artFrame = (over: Partial<FrameOptions> = {}): FrameOptions =>
+      base({ artReady: true, art, cameraX: lake.x, cameraY: lake.y, ...over });
+    const floorOf = (f: { commands: DrawCommand[] }): DrawCommand[] => f.commands.filter((c) => c.layer === 0);
+
+    it('are the same objects frame to frame, with the water ripple still moving', () => {
+      const cache = new FrameCache();
+      const first = computeVisibleFrame(artFrame({ cache, renderTime: 0 }));
+      const firstTints = floorOf(first).map((c) => c.tint);
+      const second = computeVisibleFrame(artFrame({ cache, renderTime: 700, entities: [...entities] }));
+      const a = floorOf(first);
+      const b = floorOf(second);
+      expect(b.length).toBe(a.length);
+      expect(b.every((c, i) => c === a[i])).toBe(true);
+      // Water ripples with time: the reused water commands got this frame's tint...
+      const fresh = computeVisibleFrame(artFrame({ renderTime: 700 }));
+      expect(second.commands).toEqual(fresh.commands);
+      // ...which differs from the first frame's on some water tile.
+      expect(lake.n).toBeGreaterThan(20);
+      expect(b.some((c, i) => c.tint !== firstTints[i])).toBe(true);
+    });
+
+    it('are rebuilt when the camera, the selected tile or the ground changes', () => {
+      const cache = new FrameCache();
+      const ref = floorOf(computeVisibleFrame(artFrame({ cache })));
+      const cases: Partial<FrameOptions>[] = [
+        { cameraX: lake.x + 1 },
+        { zoom: 3 },
+        { screenW: 1000 },
+        { selected: { tx: lake.x, ty: lake.y } },
+        { seasonIndex: 2 },
+      ];
+      for (const over of cases) {
+        const got = computeVisibleFrame(artFrame({ cache, ...over }));
+        expect(floorOf(got)[0]).not.toBe(ref[0]);
+        expect(got.commands).toEqual(computeVisibleFrame(artFrame(over)).commands);
+      }
+    });
   });
 
   it('keeps chunks when a new sim state repeats the roads and fields, rebuilds when they change', () => {
