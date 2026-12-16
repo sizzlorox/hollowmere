@@ -1,42 +1,133 @@
-# 24 — Final evidence: every BRIEF milestone criterion
+# 24 — Final acceptance: every BRIEF milestone criterion, current numbers
 
-Each acceptance criterion in BRIEF.md ("Milestones and acceptance criteria"), with its
-verdict and the evidence it rests on. M0 to M6 were measured in
-[21-acceptance-m0-m3.md](21-acceptance-m0-m3.md) and
-[22-acceptance-m4-m6.md](22-acceptance-m4-m6.md); I did not re-run them here (see "Runs").
-M7 and M8 were measured in this step: [season-shots.md](season-shots.md) explains the
-screenshot set and the provenance audit, and [23-performance.md](23-performance.md) holds
-the performance work.
+This is the one final table. It has a row for each acceptance criterion in BRIEF.md
+("Milestones and acceptance criteria"), with today's verdict and the run it rests on. Measured
+on 2026-12-16 against the sim at commit f665066. The older acceptance docs
+([21](21-acceptance-m0-m3.md), [22](22-acceptance-m4-m6.md), [25](25-acceptance-m5.md),
+[27](27-acceptance-m6.md), [28](28-acceptance-m6-collapse.md),
+[29 M4/M5](29-acceptance-m4-m5.md), [29 final](29-acceptance-final.md)) are dated records of
+earlier sims. Where they disagree with this table, this table is current.
 
-> **Re-verified after the sim changes:** [29-acceptance-final.md](29-acceptance-final.md),
-> "UI and headless re-verification". The headless year now takes 4.6 s (it was 6.5 s). The
-> season set was re-shot to [33-seasons](33-seasons/) with 0 placeholders, `check-layout` passes
-> 18 of 18 states, and bugs 2, 3 and 4 below no longer show on screen.
+## Run size: 8 of 50 seeds x 50 years
+
+The brief asks for 50 seeds x 50 years (M6). One command covers M2, M3, M4 (judged at year 40),
+M5 (judged on years 1-30) and M6:
+
+```
+npm run balance -- --seeds 50 --years 50 --jobs 4 --checkpoint out/final-50x50.jsonl
+npm run balance -- --seeds 50 --years 50 --checkpoint out/final-50x50.jsonl --report-only > docs/devlog/24-final-balance.txt
+```
+
+It ran for its 2-hour limit (the longest a command may run here) on the 4 shared cores. **8 seeds
+(0-7) finished**: seeds 0-3 after about 65 minutes each, seeds 4-7 after about 45 (less load
+from other agents). Seeds 8-11 were cut off part-way and are not counted. The full 50 seeds would
+need about 10 hours. The report is committed as [24-final-balance.txt](24-final-balance.txt), so
+the numbers below can be checked line by line (`tests/docs-devlog-final.test.ts` does that for
+every M2-M6 row).
+
+`--stop-when-decided` was not used. It ends a seed once M2 and M3 are decided (by year 15), so
+no seed would reach year 30, 40 or 50, where M5, M4 and M6 are judged.
 
 ## Results
 
 | Criterion | Verdict | Evidence |
 | --- | --- | --- |
-| M0: same seed, identical state hash after 10,000 ticks in the browser worker and Node | **PASS** | 21, `tests/determinism.test.ts` (Node, worker bundle, Node vs worker, seed sensitivity) |
-| M1: 20 years with no settlers, plausible forest and animal cycles (chart) | **PASS** (after tuning) | 21, `npm run balance -- --m1 --seeds 50 --years 20`, chart [m1-cycles.svg](m1-cycles.svg) |
-| M2: 8 settlers with the camp survive the first winter in >= 70% of 50 seeds | **PASS** (100.0% of 50) | 21; no regression at 6 × 10 in 22 |
-| M3: >= 60% of 50 seeds reach 40+ people within 15 years | **PASS** (98.0% of 50) | 21; no regression at 6 × 10 in 22 |
-| M3: every council decision has a logged reason | **PASS** (3086 of 3086) | 21; 474/474 at 6 × 10 in 22 |
-| M4: plausible age pyramid, life expectancy, 3+ generations by year 40 | **PASS** (1 seed) | 22, `out/final-1x40.txt`: 4 living generations, life expectancy 35.4 y |
-| M5: every chain exercised in 30 years, no resource stuck at zero or unbounded | **PASS on 4 of 6 seeds** (needs all) | 22, `out/final-6x10.txt`: wool/cloth/leather/hide stuck at zero in 1 seed, clothing in 2, food unbounded in 1 |
-| M6: each disaster occurs naturally across 50 seeds × 50 years | **9 of 10** at 6 × 10 | 22: famine 0 (food never below 1314 kg vs a 400 kg threshold) |
-| M6: some towns collapse and some recover | **not evidenced** | 22: 0 collapsed, 0 recovered at 6 × 10 |
-| M7: screenshot set across all four seasons | **PASS** | `npm run season-shots`, exit 0: [spring](24-seasons/season-spring.png), [summer](24-seasons/season-summer.png), [autumn](24-seasons/season-autumn.png), [winter](24-seasons/season-winter.png), plus [night](24-seasons/night.png) and [a villager at work](24-seasons/villagers-working.png) |
-| M7: no placeholders left | **PASS** (0 in 10 of 10 frames, after fallbacks) | season-shots table below; the check fails with 3 placeholders when the animal art is removed. Every building seed 42 shows damaged now has its own winter art ("Art gaps fixed"); the fallbacks that remain are listed in bug 5 |
-| M7: art comes from PixelLab (art pipeline) | **PASS** (649 of 649 ids traced) | `npm run audit-provenance`: 388 in [art-budget.md](art-budget.md), 261 more in PixelLab tool calls in the session transcripts; `npm run validate-art` passes (648 assets at the time) |
-| M8: inspector, chronicle, charts, overlays, follow camera | **PASS** (each drawn) | [inspector](24-seasons/panel-inspector.png), [chronicle](24-seasons/panel-chronicle.png), [statistics](24-seasons/panel-statistics.png), [fertility overlay](24-seasons/panel-overlay-fertility.png); follow and selection centre the camera ([villagers-working](24-seasons/villagers-working.png)). Bugs 1 and 3 are visible in these frames |
-| M8: 500 villagers at 60 fps on mid-range hardware | **PASS on a high-end GPU; PASS on the 4x CPU-throttled proxy (5 of 5 runs, 96.9-140.6 fps); no real mid-range machine measured** | Update, [34](34-throttled-fps.md): `npm run screenshot -- --bench 500 --throttle 4 [--gpu hardware]`, 100.5-102.5 fps hardware GL, 96.9-140.6 fps software GL. This step: `npm run screenshot -- --bench 500 --fps 10 --gpu hardware`: **321.0 fps** average, worst frame 14 ms, RTX 4090 ([bench-500.png](24-seasons/bench-500.png)). Software GL on 1 shared core: 36.1 fps (23). No mid-range machine was measured |
-| M8: 1 game-year headless in under 10 s | **PASS** | this step: `npm run sim -- --seed 42 --years 1`, **6.5 s** wall including tsx start-up; 23: 6.0 s wall, 4.9 s tick loop |
+| M0: same seed, identical state hash after 10,000 ticks in the browser worker and Node | **PASS** (4 of 4 checks) | `npx vitest run tests/determinism.test.ts` on 2026-12-16: 4 passed (Node, worker bundle, Node vs worker, seed sensitivity) |
+| M1: 20 years with no settlers, plausible forest and animal cycles (chart) | **PASS: 49 of 50 seeds** (gate: 0 hard failures, <= 5 soft) | `npm run balance -- --m1 --seeds 50 --years 20` on 2026-12-16, about 50 min (`out/final-m1-50x20.txt`): "M1 cycles: PASS 49/50 seeds plausible on every series; 0 hard failure(s) (need 0), 1 seed(s) with a species missing a second peak (allow <= 5)". The soft one is seed 41: boar range 42-93 with 1 peak in 20 years. Chart for seed 0 (trees 14322 → 25619; rabbit 6 peaks, deer 5, boar 3, wolf 4 in 20 years): [24-final-m1-cycles.svg](24-final-m1-cycles.svg). Re-run because ecology code changed since doc 29's run |
+| M2: 8 settlers with the camp survive the first winter in >= 70% of 50 seeds | **PASS: 8 of 8 seeds** (needs >= 70 %; 42 of 50 not run) | [24-final-balance.txt](24-final-balance.txt): "M2 first winter: PASS 100.0% of 8 seeds survived (need >= 70.0%)". 6 of 8 lost nobody in year one |
+| M3: >= 60% of 50 seeds reach 40+ people within 15 years | **PASS: 8 of 8 seeds** (needs >= 60 %; 42 of 50 not run) | Same file: "M3 growth: PASS 100.0% of 8 seeds reached 40+ within 15 years (need >= 60.0%)". Year reaching 40: 8 to 10, median 9 |
+| M3: every council decision has a logged reason | **PASS** (9713 of 9713) | Same file: "M3 reasons: PASS 9713/9713 decisions logged with a reason" |
+| M4: plausible age pyramid and life expectancy, family trees 3+ generations by year 40 | **FAIL: 7 of 8 seeds** (needs >= 90 %) | Same file: "M4 lifecycle: FAIL 7/8 surviving seeds plausible at year 40 (need >= 90.0%)", mean living generations 3.4, mean life expectancy 45.6 y. The failing seed is 4: life expectancy 65.9 y against the judge's 15-60 y range, from only 18 deaths in 40 years (CSV row 4). Every seed has 3 or 4 living generations. Bug 2 |
+| M5: every chain exercised in a 30-year run | **PASS: 13 of 13 chains in 8 of 8 seeds** | Same file: every "chain:" line reads "exercised in 8/8 seeds"; the last ones (leather→hide, hide+cloth→clothing) first run in year 2-3 |
+| M5: no resource sits permanently at zero or unbounded | **FAIL: 6 of 8 seeds** (needs all) | Same file: "M5 economy: FAIL 6/8 surviving seeds exercised every chain within 30 years with no resource stuck at zero or unbounded (need all)". Seed 3: food unbounded (max 23,112 kg in 30 years). Seed 5: bread unbounded. No resource is stuck at zero in any seed (`m5.unboundedResources` in the checkpoint). Bug 1 |
+| M6: each disaster occurs naturally across 50 seeds x 50 years | **PASS: 10 of 10 types in 8 seeds x 50 years** (below brief scale) | Same file: "M6 disasters: PASS 10/10 types occurred across 8 seeds x 50 years". Census: fire 130, disease 7397, famine 19, cold 74, storm 2893, flood 69, wolf 78, blight 142, livestock 202, accident 82. More seeds can only add events |
+| M6: towns collapse and some recover | **FAIL: 0 collapsed, 2 recovered** (needs >= 1 of each) | Same file: "M6 collapse and recovery: FAIL 0 collapsed, 2 recovered (need >= 1 of each)", recovered seeds 5 and 6. All 8 towns are alive at year 50 (141-199 people). Bug 3 |
+| M7: screenshot set across all four seasons | **PASS** (10 of 10 shots) | [season-shots.md](season-shots.md), table written by `npm run season-shots -- --set seasons` (last re-shot 2026-12-16): spring, summer, autumn, winter, night, villagers at work and four panels |
+| M7: no placeholders left | **PASS for drawn placeholders (0 in 10 of 10 shots); FAIL for final art (106 stand-ins)** | Same table: 0 unflagged placeholders, 92 stand-in frames from 16 stand-in keys across the 10 shots. `node scripts/validate-manifest.js` on 2026-12-16: "manifest OK: 693 asset(s), every entry traced to PixelLab", "stand-ins: 106" (made without a paid PixelLab generation; blocked on a human for credits, [art-budget.md](art-budget.md)) |
+| M8: inspector, chronicle, charts, overlays, follow camera | **PASS** (each opened and checked live) | [35-panels-live.md](35-panels-live.md): `npm run check-panels` opens the overlay, chronicle and statistics panels in all four seasons, clicks all 8 overlays and a chronicle row, and reads every chart. Frames: [33-seasons](33-seasons/) panels and the follow close-up [villagers-working](33-seasons/villagers-working.png). `npm run check-layout`: 18 of 18 states clear ([29](29-acceptance-final.md)) |
+| M8: 500 villagers at 60 fps on mid-range hardware | **PASS for average fps on the 4x CPU-throttled proxy; FAIL for p1 (slowest 1% of frames) on the proxy; no real mid-range machine measured** | [34-throttled-fps.md](34-throttled-fps.md), re-measured 2026-12-16 on the full-art build: `npm run screenshot -- --bench 500 --throttle 4 --hour 7 --speed 1 [--gpu hardware]`, daytime window with 495 villagers drawn: average 144.2-174.5 fps in 4 of 4 throttled runs; p1 29.6-42.9 fps on hardware GL and 9.0-23.1 fps on software GL, below 60 in every throttled run. The throttle slows the main thread only, not the GPU or the sim worker; software GL p1 is 7 fps even unthrottled (SwiftShader) |
+| M8: 1 game-year headless in under 10 s | **PASS** (6.3-6.6 s) | `npm run sim -- --seed 42 --years 1` on 2026-12-16, 3 runs, wall time including tsx start-up: 6.37, 6.59, 6.28 s, with the M1 run on another core (`out/final-headless-year.txt`). On a near-idle machine it was 4.6 s ([29](29-acceptance-final.md)) |
 
-## The season-shots run
+## What the balance report prints (8 of 50 seeds x 50 years)
+
+From [24-final-balance.txt](24-final-balance.txt) (chain and resource lines cut, except the two
+unbounded resources):
+
+```
+Hollowmere balance — 8 of 50 (report-only, from checkpoint) seed(s) x 50 year(s), 4 job(s), 0 s
+M2 first winter: PASS 100.0% of 8 seeds survived (need >= 70.0%)
+M3 growth: PASS 100.0% of 8 seeds reached 40+ within 15 years (need >= 60.0%)
+M3 reasons: PASS 9713/9713 decisions logged with a reason (9713 chronicle entries)
+M2 strict: 6/8 seeds lost nobody in year one; mean year-one deaths 0.50
+M4 lifecycle: FAIL 7/8 surviving seeds plausible at year 40 (need >= 90.0%); ... mean living generations 3.4, mean life expectancy 45.6 y
+M5 economy: FAIL 6/8 surviving seeds exercised every chain within 30 years with no resource stuck at zero or unbounded (need all); ...
+  food: min 43.04 max 23112, at zero 0.0% of months, stuck at zero in 0/8, unbounded in 1/8
+  bread: min 0 max 31.62, at zero 73.1% of months, stuck at zero in 0/8, unbounded in 1/8
+M6 disasters: PASS 10/10 types occurred across 8 seeds x 50 years, below the brief's 50 x 50
+M6 collapse and recovery: FAIL 0 collapsed, 2 recovered (need >= 1 of each) — collapsed [], recovered [5 6]
+alive at end of run: 100.0% (8/8); median year reaching 40: 9; 0 seed(s) stopped early once M2 and M3 were decided
+causes of death (all seeds): starvation=243, ... oldAge=42, infant=130, fire=14, disease=235, ... wolf=6, ... accident=10
+```
+
+Per seed (from the CSV in the same file):
+
+| seed | end pop | peak | year 40+ | starvation | disease | end food | life exp. (y) | generations | M5 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|:--|
+| 0 | 199 | 199 | 9 | 5 | 27 | 23021 | 56.9 | 3 | pass |
+| 1 | 167 | 167 | 9 | 13 | 49 | 10385 | 39.7 | 3 | pass |
+| 2 | 195 | 195 | 9 | 0 | 12 | 21404 | 59.1 | 4 | pass |
+| 3 | 170 | 172 | 8 | 1 | 37 | 19022 | 46.3 | 3 | **fail** (food) |
+| 4 | 147 | 163 | 8 | 86 | 21 | 41219 | **65.9** | 3 | pass |
+| 5 | 141 | 141 | 9 | 64 | 31 | 12115 | 22.3 | 4 | **fail** (bread) |
+| 6 | 150 | 150 | 9 | 74 | 29 | 23271 | 25.2 | 3 | pass |
+| 7 | 186 | 186 | 10 | 0 | 29 | 11017 | 49.5 | 4 | pass |
+
+Average population by year: 9.9 (year 1), 43.0 (10), 61.5 (15), 79.4 (20), 110.0 (30), 138.3
+(40), 167.4 (50). Same seeds as doc 29's run on an older sim: towns are smaller now (peaks
+141-199 against 206-382), starvation deaths fell from 549 to 243, and M4 went from 8 of 8 to 7 of
+8, M5 from 7 of 8 to 6 of 8, recoveries from 1 to 2.
+
+## Bugs found
+
+Each failing criterion is queued as its own fix. None is fixed here: this step measures, and the
+judges stay as they are.
+
+1. **M5: a stock still grows without bound in 2 of 8 seeds.** Seed 3: food (the same seed failed
+   in docs 29 and 32). Seed 5: bread, which sits at zero in 73 % of months across all seeds yet
+   piles up in that one. Queued: agent:03cd2fce.
+2. **M4: seed 4 has too few deaths.** Life expectancy at birth 65.9 y, from 18 deaths in 40 years
+   in a town of 163. Seed 4 has the most starvation deaths of the run (86), so most of its dying
+   comes after year 40. Queued: agent:121d4b16.
+3. **M6: no town dies out.** 0 of 8 here, 0 of 8 in doc 29. Rationing keeps every crashed town
+   alive. Seeds 5 and 6 crash and recover; none falls to 0. 42 seeds were not run and could still
+   hold a collapse. Queued: agent:7624da6d.
+4. **A brief-scale run costs about 10 hours on 4 cores**, so it cannot finish inside one 2-hour
+   command. The checkpoint resumes it, but it lives in the worktree's ignored `out/`. Doc 29 bug 5
+   queued the sim stamp for checkpoint lines.
+
+## The runs
+
+```
+npx vitest run tests/determinism.test.ts                                     # out/final-m0-determinism.txt
+npm run balance -- --m1 --seeds 50 --years 20 --svg out/final-m1-cycles.svg  # out/final-m1-50x20.txt
+npm run balance -- --seeds 50 --years 50 --jobs 4 --checkpoint out/final-50x50.jsonl   # 2-hour limit, 8 seeds
+npm run balance -- --seeds 50 --years 50 --checkpoint out/final-50x50.jsonl --report-only  # docs/devlog/24-final-balance.txt
+node scripts/validate-manifest.js
+npm run sim -- --seed 42 --years 1        # x3, wall time               # out/final-headless-year.txt
+```
+
+M7's frames and M8's panel check and fps bench are quoted from their latest runs in their own
+docs (season-shots.md, re-shot 2026-12-16; 35; 34). This step changed no code.
+
+## History: the first round of this doc (M7 and M8)
+
+The first version of this doc measured M7 and M8 for the first time. What it found and fixed is
+kept below as a record. Its own numbers are from that date.
+
+### The season-shots run
 
 `npm run season-shots`, full run after the new art, 5 min 2 s (other agents shared the 4
-cores; 1 min 49 s alone), exit 0:
+cores; 1 min 49 s alone), exit 0, at the time:
 
 ```
 season-shots: frame | placeholders
@@ -53,19 +144,20 @@ season-shots: frame | placeholders
 season-shots: PASS, 10 frames in docs/devlog/24-seasons, zero placeholders
 ```
 
-I looked at every frame. All four seasons are clearly different (green grass with pines;
-autumn ochre; winter snow with snow-laden pines and a winter road). Buildings sit on their
-tiles at every stage, and none is a placeholder. In winter every roof in town now carries
-white snow, holes and all. The bugs below are what is still wrong; each is queued.
+Frames: [spring](24-seasons/season-spring.png), [summer](24-seasons/season-summer.png),
+[autumn](24-seasons/season-autumn.png), [winter](24-seasons/season-winter.png),
+[night](24-seasons/night.png), [a villager at work](24-seasons/villagers-working.png). The 500-villager
+bench then gave 321.0 fps average on an RTX 4090 ([bench-500.png](24-seasons/bench-500.png)), and
+`npm run audit-provenance` traced 649 of 649 ids (648 assets at the time).
 
-## Art gaps fixed
+### Art gaps fixed
 
 A human lifted the 400-generation floor for this step (art-budget.md, stop rule 3) to fix the
 art gaps found here, most visible first. To rank them by visibility I ran seed 42 headless to
 each season-shot date and counted building type × stage. 11 to 14 of the town's 15 buildings
-are **damaged** on every date from day 405 on. (Storms damage them and nothing repairs them:
-a sim finding, queued.) damaged had no winter art, so the whole winter town drew summer
-roofs. That was the biggest gap on screen, so it went first:
+were **damaged** on every date from day 405 on (storms damaged them and nothing repaired them;
+since fixed, see the plan's storm-repair step). damaged had no winter art, so the whole winter
+town drew summer roofs. That was the biggest gap on screen, so it went first:
 
 - **damaged/Winter for all 12 types seed 42 shows damaged:** woodenHouse, mill, bakery,
   dairy, smithy, woodcutter, potter, herbalist, tailor, tanner and bloomery as
@@ -81,58 +173,31 @@ roofs. That was the biggest gap on screen, so it went first:
   placeholder, art borrowed from another stage, or abandoned (its picture is the damaged one,
   so the tint is all that tells them apart). Tested in `tests/renderer/stage-tint.test.ts`.
 
-The new winter frame, at zoom 3, has each building standing on its footprint, with drifts at
-the walls and holes in the snowy roofs.
-
-**Not spent, on purpose: 294.5 generations left.** No other missing art shows in any of the
-ten frames. Trees are not a gap: every pine has its own art at all 6 stages and 4 seasons
-(24 files), and the sim has no other species. The art still missing, priced, for whoever
-picks it up next:
+294.5 generations were left unspent on purpose then: no other missing art showed in the ten
+frames. The art still missing at that point:
 
 | Gap | Seen on seed 42? | Price |
 | --- | --- | --- |
 | real child, elder, sick and female villager states (now derived from the base) | children yes, at about 16 px; never close up | ~80 |
-| real build, farm, gather and carry animations (now derived from chop, walk and idle) | no: no villager is seen working in year 1 (bug 2) | ~20 |
+| real build, farm, gather and carry animations (now derived from chop, walk and idle) | then no villager was seen working in year 1 | ~20 |
 | winter under-construction, ruin and site art for every building | no: no building is in these stages in winter on seed 42 | ~10 a state |
 | stages for the 11 part B buildings as real states (now pixel-tool edits) | the damaged ones, in summer | ~10 a state |
 
-## Bugs found
+These are among today's 106 stand-ins (the M7 row above).
 
-1. **The chronicle dates founder deaths decades in the future.** "Y39 M4 Gareth dies
-   (disease) aged 38" sits at the top of every chronicle frame. It is already there on
-   day 135. `deathTick()` (`src/ui/inspector.ts`) is `bornTick + ageDays × ticksPerDay`, and
-   founders have `bornTick` 0 with an adult `ageDays`. The sim should record the death tick.
-2. **From year 1, no villager is seen out at work.** At day 495, 10:00 and 12:00, no villager
-   sprite is visible in town at zoom 2. Villagers v0 to v7 all show Goal work, Plan "work at
-   job", Work: none, and their skills sit at 0.00 or 1.00 after 1.4 years. On day 135
-   villagers are out working, so the close-up is from year 0.
-3. **The speed bar covers the statistics panel**, hiding the Age pyramid and Food chart
-   titles ([panel-statistics.png](24-seasons/panel-statistics.png)). The HUD line at the
-   top runs under the Inspector box in every frame. **Fixed**: the full statistics panel
-   starts below the speed bar's measured bottom edge (`--controls-bottom`, so a debug-menu
-   row or a status line can't cover it) and hides the chronicle it used to cover; the
-   inspector starts 8 px below the HUD. `npm run check-layout` measures the DOM bounding
-   boxes (src/ui/layout.ts) at 1280x720 and 1920x1080 in nine panel states and fails on any overlap.
-4. **No chimney smoke in the winter town** at −4.9 °C
-   ([season-winter.png](24-seasons/season-winter.png)). The snowless damaged roofs are
-   **fixed** (see "Art gaps fixed"). The smoke is a sim matter: a hearth only burns on a day
-   firewood is burned. And the town stays damaged all year, because nothing repairs storm
-   damage.
-5. **Fallbacks can hide missing stages.** Removing all of `trees.json` still draws 0
-   placeholders, because `tree/pine/mature/Summer` from the slice covers every stage and
-   season. The placeholder count proves no entity is drawn without art. It does not prove
-   every stage and season has its own art. Trees do have it (24 files). The building
-   fallbacks still in use are listed in the table under "Art gaps fixed".
-6. **Statistics oddities:** mood is flat at 50% for 18 months, the wildlife chart totals 96
-   against the HUD's 332 animals, and the night frame has no lit windows.
+### Bugs that round found, and where they stand
 
-## Runs
-
-- `npm run season-shots` (10 frames) and `npm run audit-provenance`, both full, re-run after
-  the new art.
-- Building stages per date: seed 42 headless to days 135, 405, 495, 585 and 675 at 12:00,
-  counting `renderState().buildings` by type and stage (a scratch probe, not checked in).
-- Bench: 10 s at `--gpu hardware`, not 30 s as in 23; both runs agree (321.0 vs 327.2 fps).
-- M0 to M6 were not re-run. Their full runs are minutes to hours, this step changed no sim
-  code, and the merge gate runs the test suite. Their verdicts are carried over from 21 and
-  22 as they stand, including the M5 and M6 gaps.
+1. **The chronicle dated founder deaths decades in the future** (`deathTick()` guessed from
+   `bornTick + ageDays`). Fixed: the sim records real death ticks.
+2. **From year 1, no villager was seen out at work** ("Work: none"). Fixed: villagers are out at
+   work in year 1 in [33-seasons](33-seasons/) ([29](29-acceptance-final.md)).
+3. **The speed bar covered the statistics panel.** Fixed: `npm run check-layout` measures the
+   panels at 1280x720 and 1920x1080 and fails on any overlap.
+4. **No chimney smoke in the winter town.** Fixed: occupied buildings smoke and light their
+   windows, and storm damage is repaired.
+5. **Fallbacks can hide missing stages.** The placeholder count proves no entity is drawn
+   without art. It does not prove every stage and season has its own art; stand-ins are now
+   flagged and counted on screen instead (season-shots.md).
+6. **Statistics oddities** (mood flat at 50 %, wildlife chart against the HUD total, no lit
+   windows at night). Fixed by the statistics and lighting steps; checked live in
+   [35](35-panels-live.md).
