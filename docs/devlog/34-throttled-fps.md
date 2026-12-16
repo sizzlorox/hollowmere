@@ -20,7 +20,10 @@ The bare bench starts at midnight, when every villager sleeps indoors and none i
 fair figure starts at 07:00 at 1x speed (`--hour` alone opens the page paused):
 `npm run screenshot -- --bench 500 --throttle 4 --hour 7 --speed 1 --fps 10 [--gpu hardware]`.
 Raw lines: `out/bench-day-t4.txt`. Frame: [34-bench-500-throttle4-day.png](34-bench-500-throttle4-day.png)
-(the crowd at the camp at 18:54 when the shot was taken, 0 placeholders).
+(the crowd at the camp at 18:54 when the shot was taken, 0 placeholders). Checked by eye: the
+HUD reads 495 people, the villagers stand around the campfire and the first house in full art
+with rain, smoke and dusk lighting, and woodcutters, deer, cattle and the farm plot are drawn
+around them. No debug text, blank tiles or stand-in sprites.
 
 | 10 s, 07:00 onward, 1x | average fps | p1 fps (99th-percentile frame) | worst frame |
 |---|---|---|---|
@@ -158,7 +161,10 @@ screenshot: bench 500 villagers, software GL, CPU throttle 4x, 10.0 s: average 1
 ```
 
 Frame: [34-bench-500-throttle4.png](34-bench-500-throttle4.png) (495 villagers alive at the
-capture: five starved in the first day of the bench world; 0 placeholders).
+capture: five starved in the first day of the bench world; 0 placeholders). This frame is from
+the build before the art set and the HUD rework: its top line is that build's one-line debug
+HUD, cut off with "…", and the overlay, chronicle and statistics panels were open. It is kept
+as the record of that run, not as how the game looks now; the daytime frame above is.
 
 Verdict: **at or above 60 fps in every 4x-throttled run, before and after: 96.9 to 140.6 fps
 after this change, against a 60 fps target.** The worst single frames (43-469 ms) are stalls,
