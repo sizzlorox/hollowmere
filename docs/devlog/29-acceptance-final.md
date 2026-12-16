@@ -1,5 +1,9 @@
 # 29 — Final acceptance, M0 to M8, at the brief's scale
 
+> **Superseded** on 2026-12-16 by [24-final.md](24-final.md), the one final table, re-run on the
+> current sim (8 of 50 seeds x 50 years again; M4 now fails 7 of 8, M5 6 of 8). This doc is a
+> dated record of the sim at commit 0989c2c.
+
 Every BRIEF acceptance criterion, M0 to M8, with the run that measured it and a verdict. The
 criteria are the BRIEF's own words; none is narrowed here. Previous rounds:
 [21](21-acceptance-m0-m3.md) (M0-M3), [22](22-acceptance-m4-m6.md), [24](24-final.md) (M7, M8),
