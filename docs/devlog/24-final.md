@@ -1,29 +1,34 @@
 # 24 — Final acceptance: every BRIEF milestone criterion, current numbers
 
 This is the one final table. It has a row for each acceptance criterion in BRIEF.md
-("Milestones and acceptance criteria"), with today's verdict and the run it rests on. Measured
-on 2026-12-16 against the sim at commit f665066. The older acceptance docs
+("Milestones and acceptance criteria"), with today's verdict and the run it rests on. The M2-M6
+rows were re-run on 2026-12-17 against the sim at commit e99cd27 (the first round, on
+2026-12-16, ran against f665066). The older acceptance docs
 ([21](21-acceptance-m0-m3.md), [22](22-acceptance-m4-m6.md), [25](25-acceptance-m5.md),
 [27](27-acceptance-m6.md), [28](28-acceptance-m6-collapse.md),
 [29 M4/M5](29-acceptance-m4-m5.md), [29 final](29-acceptance-final.md)) are dated records of
 earlier sims. Where they disagree with this table, this table is current.
 
-## Run size: 8 of 50 seeds x 50 years
+## Run size: 8 of 8 seeds x 50 years
 
 The brief asks for 50 seeds x 50 years (M6). One command covers M2, M3, M4 (judged at year 40),
-M5 (judged on years 1-30) and M6:
+M5 (judged on years 1-30) and M6. This round ran 8 seeds on HEAD e99cd27:
 
 ```
-npm run balance -- --seeds 50 --years 50 --jobs 4 --checkpoint out/final-50x50.jsonl
-npm run balance -- --seeds 50 --years 50 --checkpoint out/final-50x50.jsonl --report-only > docs/devlog/24-final-balance.txt
+npm run balance -- --seeds 8 --years 50 --jobs 4 --checkpoint out/final-8x50.jsonl > out/final-8x50.txt
 ```
 
-It ran for its 2-hour limit (the longest a command may run here) on the 4 shared cores. **8 seeds
-(0-7) finished**: seeds 0-3 after about 65 minutes each, seeds 4-7 after about 45 (less load
-from other agents). Seeds 8-11 were cut off part-way and are not counted. The full 50 seeds would
-need about 10 hours. The report is committed as [24-final-balance.txt](24-final-balance.txt), so
-the numbers below can be checked line by line (`tests/docs-devlog-final.test.ts` does that for
-every M2-M6 row).
+Seeds 0-1 finished in a first attempt that was cut off; the checkpoint resumed the run and seeds
+2-7 finished in 5192 s (about 87 minutes on 4 shared cores). The full 50 seeds would need about
+10 hours, which no single command here can run, so 8 seeds is the size this round can measure.
+The output (npm's two preamble lines dropped, the sim commit added as line 1) is committed as
+[24-final-balance.txt](24-final-balance.txt), so the numbers below can be checked line by line
+(`tests/docs-devlog-final.test.ts` does that for every M2-M6 row and every per-seed row).
+
+**Every number is identical to the 2026-12-16 run on f665066.** That is expected: `git diff
+f665066 e99cd27 -- src/sim data` is empty. Since f665066 only the renderer, UI, worker, tests
+and docs changed (the animal-state and famine-spiral sim work is older than f665066), and the sim is
+deterministic per seed (M0). So the M4, M5 and M6 failures still stand on HEAD.
 
 `--stop-when-decided` was not used. It ends a seed once M2 and M3 are decided (by year 15), so
 no seed would reach year 30, 40 or 50, where M5, M4 and M6 are judged.
@@ -48,13 +53,13 @@ no seed would reach year 30, 40 or 50, where M5, M4 and M6 are judged.
 | M8: 500 villagers at 60 fps on mid-range hardware | **PASS for average fps on the 4x CPU-throttled proxy; FAIL for p1 (slowest 1% of frames) on the proxy; no real mid-range machine measured** | [34-throttled-fps.md](34-throttled-fps.md), re-measured 2026-12-16 on the full-art build: `npm run screenshot -- --bench 500 --throttle 4 --hour 7 --speed 1 [--gpu hardware]`, daytime window with 495 villagers drawn: average 144.2-174.5 fps in 4 of 4 throttled runs; p1 29.6-42.9 fps on hardware GL and 9.0-23.1 fps on software GL, below 60 in every throttled run. The throttle slows the main thread only, not the GPU or the sim worker; software GL p1 is 7 fps even unthrottled (SwiftShader) |
 | M8: 1 game-year headless in under 10 s | **PASS** (6.3-6.6 s) | `npm run sim -- --seed 42 --years 1` on 2026-12-16, 3 runs, wall time including tsx start-up: 6.37, 6.59, 6.28 s, with the M1 run on another core (`out/final-headless-year.txt`). On a near-idle machine it was 4.6 s ([29](29-acceptance-final.md)) |
 
-## What the balance report prints (8 of 50 seeds x 50 years)
+## What the balance report prints (8 of 8 seeds x 50 years)
 
 From [24-final-balance.txt](24-final-balance.txt) (chain and resource lines cut, except the two
 unbounded resources):
 
 ```
-Hollowmere balance — 8 of 50 (report-only, from checkpoint) seed(s) x 50 year(s), 4 job(s), 0 s
+Hollowmere balance — 8 seed(s) x 50 year(s), 4 job(s), 5192 s
 M2 first winter: PASS 100.0% of 8 seeds survived (need >= 70.0%)
 M3 growth: PASS 100.0% of 8 seeds reached 40+ within 15 years (need >= 60.0%)
 M3 reasons: PASS 9713/9713 decisions logged with a reason (9713 chronicle entries)
@@ -85,7 +90,8 @@ Per seed (from the CSV in the same file):
 Average population by year: 9.9 (year 1), 43.0 (10), 61.5 (15), 79.4 (20), 110.0 (30), 138.3
 (40), 167.4 (50). Same seeds as doc 29's run on an older sim: towns are smaller now (peaks
 141-199 against 206-382), starvation deaths fell from 549 to 243, and M4 went from 8 of 8 to 7 of
-8, M5 from 7 of 8 to 6 of 8, recoveries from 1 to 2.
+8, M5 from 7 of 8 to 6 of 8, recoveries from 1 to 2. Against the f665066 run of 2026-12-16 nothing
+moved: same per-seed CSV, same summary lines, same 9713 council decisions.
 
 ## Bugs found
 
@@ -110,8 +116,7 @@ judges stay as they are.
 ```
 npx vitest run tests/determinism.test.ts                                     # out/final-m0-determinism.txt
 npm run balance -- --m1 --seeds 50 --years 20 --svg out/final-m1-cycles.svg  # out/final-m1-50x20.txt
-npm run balance -- --seeds 50 --years 50 --jobs 4 --checkpoint out/final-50x50.jsonl   # 2-hour limit, 8 seeds
-npm run balance -- --seeds 50 --years 50 --checkpoint out/final-50x50.jsonl --report-only  # docs/devlog/24-final-balance.txt
+npm run balance -- --seeds 8 --years 50 --jobs 4 --checkpoint out/final-8x50.jsonl  # HEAD e99cd27, 2026-12-17 -> docs/devlog/24-final-balance.txt
 node scripts/validate-manifest.js
 npm run sim -- --seed 42 --years 1        # x3, wall time               # out/final-headless-year.txt
 ```
