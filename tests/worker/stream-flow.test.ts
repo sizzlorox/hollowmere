@@ -99,3 +99,19 @@ describe('worker bridge: the clock stops posting when the main thread stops read
     await listener!({ data: { kind: 'setSpeed', speed: 0, id: 3 } });
   });
 });
+
+describe('StreamFlow: a send that throws', () => {
+  it('does not use up a window slot, so later packets still go out', () => {
+    let fail = true;
+    let sent = 0;
+    const flow = new StreamFlow(() => {
+      if (fail) throw new Error('tick failed');
+      sent++;
+    }, 1);
+    expect(() => flow.advanced()).toThrow();
+    expect(flow.inFlight).toBe(0);
+    fail = false;
+    flow.advanced();
+    expect(sent).toBe(1);
+  });
+});

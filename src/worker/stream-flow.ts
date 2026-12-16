@@ -54,8 +54,10 @@ export class StreamFlow {
   }
 
   private post(): void {
+    this.send();
+    // Counted once the packet is out: a send that throws (a failing tick
+    // pauses the clock, router.ts) must not leak a window slot.
     this.owed = false;
     this.unread += 1;
-    this.send();
   }
 }
