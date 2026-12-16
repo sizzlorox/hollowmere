@@ -1,5 +1,112 @@
 # 34: 500 villagers on a 4x CPU-throttled proxy for mid-range hardware
 
+## Re-measured 2026-12-16 on the current build (average and p1)
+
+**No real mid-range GPU or mid-range machine was measured.** This machine exposes only an
+RTX 4090. The figures below come from the same proxy as the original section further down:
+DevTools 4x CPU throttling of the page's main thread, drawn either on the RTX 4090
+(`--gpu hardware`) or on SwiftShader software GL (the default). Neither is a mid-range GPU.
+
+This build has the full art and effects set (rain, smoke, lighting, crops, the villager
+variants) that the first measurement predates. The bench line now also prints **p1 fps**: 1000
+divided by the 99th-percentile frame interval (nearest rank), the rate the slowest 1% of
+frames fall below (`src/renderer/systems/fps.ts`, `benchLine` in `scripts/screenshot.mjs`).
+
+### Daytime window: all 495 villagers awake and drawn
+
+The bare bench starts at midnight, when every villager sleeps indoors and none is drawn
+(counted from `window.Hollowmere.villagers()`: 0 drawn at 02:55, 495 drawn and on screen from
+06:00). A window from the start therefore includes some hours with no villagers on screen. The
+fair figure starts at 07:00 at 1x speed (`--hour` alone opens the page paused):
+`npm run screenshot -- --bench 500 --throttle 4 --hour 7 --speed 1 --fps 10 [--gpu hardware]`.
+Raw lines: `out/bench-day-t4.txt`. Frame: [34-bench-500-throttle4-day.png](34-bench-500-throttle4-day.png)
+(the crowd at the camp at 18:54 when the shot was taken, 0 placeholders). Checked by eye: the
+HUD reads 495 people, the villagers stand around the campfire and the first house in full art
+with rain, smoke and dusk lighting, and woodcutters, deer, cattle and the farm plot are drawn
+around them. No debug text, blank tiles or stand-in sprites.
+
+| 10 s, 07:00 onward, 1x | average fps | p1 fps (99th-percentile frame) | worst frame |
+|---|---|---|---|
+| hardware GL, 4x throttle, run 1 | **172.2** | **37.0** (27.0 ms) | 44 ms |
+| hardware GL, 4x throttle, run 2 | **174.5** | **42.9** (23.3 ms) | 41 ms |
+| software GL, 4x throttle, run 1 | **149.2** | **23.1** (43.3 ms) | 125 ms |
+| software GL, 4x throttle, run 2 | **144.2** | **12.3** (81.2 ms) | 214 ms |
+| hardware GL, no throttle | 247.9 | 128.2 (7.8 ms) | 21 ms |
+
+The bare command as the step asked for, final code (`out/bench-final-t4.txt`):
+
+```
+npm run screenshot -- --bench 500 --throttle 4
+screenshot: bench 500 villagers, software GL, CPU throttle 4x, 10.0 s: average 151.7 fps, p1 13.2 fps (99th-percentile frame 75.6 ms; 1520 frames, last second 143.3 fps, worst frame 207 ms, sim tick 903)
+npm run screenshot -- --bench 500 --throttle 4 --fps 20 --gpu hardware --out out/bench-final-hw.png
+screenshot: bench 500 villagers, hardware GL, CPU throttle 4x, 20.0 s: average 146.5 fps, p1 29.6 fps (99th-percentile frame 33.8 ms; 2934 frames, last second 171.1 fps, worst frame 60 ms, sim tick 1331)
+```
+
+Verdict, stated plainly:
+
+- **Average: above 60 fps in every 4x-throttled run** (144.2-174.5 fps in the daytime window,
+  146.5-164.5 fps from the start).
+- **p1: below 60 fps in every 4x-throttled run.** 29.6-42.9 fps on hardware GL, 9.0-23.1 fps
+  on software GL. On the proxy, at least 1% of frames take longer than 16.7 ms.
+- M8 "60 fps on mid-range hardware" therefore holds for the average on the proxy, not for
+  the slowest 1% of frames. It is still not evidenced on a real mid-range machine.
+
+### Where the slow 1% comes from
+
+p1 at different throttle rates, hardware GL, 20 s from the start (`out/bench-p1-t4.txt`):
+**129.9 fps at 1x, 74.1 at 2x, 29.7 and 31.3 at 4x**. Software GL: 7.2 fps at 1x, 12.5 at 2x,
+9.0-9.5 at 4x.
+
+- **Software GL:** p1 is 7 fps with no throttle at all, so those 75-140 ms frames are
+  SwiftShader rasterising in Chrome's GPU process, which the throttle does not touch (as in
+  [31](31-software-gl-fps.md)). No main-thread change can move them.
+- **Hardware GL:** p1 falls in step with the throttle. Unthrottled, the 99th-percentile frame is
+  7.7 ms against an average frame of 3.6 ms (278.4 fps). Throttled 4x, the main thread has no idle time
+  left (CPU profile, 10 s: 60 ms idle). A CPU profile split into frames found no single cause
+  of the slow frames: every function in them (`renderFrame`, `FrameRenderSystem.onFrame`,
+  `computeVisibleFrame`, Pixi's `render`) costs about 4x what it costs in a median frame.
+  That fits the throttle's own thread suspension, and other agents' builds sharing the
+  machine, more than any one renderer cost. Shares of the whole 10 s profile (final code,
+  `out/prof-after.cpuprofile`): `renderFrame` 61% (6,219 of 10,227 ms), and inside it
+  `computeVisibleFrame` 22% and functions named `render` (mostly Pixi's) 27%; garbage
+  collector 5%.
+- **Worker messages:** 17 of the 29 slowest frames (59%) had a worker message arrive in them,
+  against 19% of all frames. One cause was found and fixed. Each 1 s observer refresh
+  returns nine replies, and six of them re-rendered the inspector, chronicle and statistics
+  DOM, so the panels were rebuilt six times a second (seven with the refresh's own render).
+
+### The change: one panel render per frame, not per reply
+
+`src/renderer/coalesce.ts` (new) gathers the refresh and every reply that arrives before the
+next animation frame into one panel render (`bootstrap.ts`, `renderPanels`). CPU profile,
+10 s, 4x, hardware GL, interleaved (`out/prof-ab-panels.txt`):
+
+| round | before: chronicle + statistics render, `onMessage` | after |
+|---|---|---|
+| 1 | 87 ms, 148 ms | 49 ms, 84 ms |
+| 2 | 142 ms, 191 ms | 64 ms, 55 ms |
+
+That roughly halves the panel and message cost. It is 1-2% of the main thread, though, and
+an interleaved fps A/B (3 rounds, 20 s each, `out/bench-ab-p1-hw-t4.txt`) could not separate
+it from the machine's noise: before 27.9-49.3 fps p1, after 30.7-47.4 fps p1. **It did not
+measurably raise p1.** The panels still update live: `node scripts/check-panels.mjs --seasons summer`
+passes (every panel has content, console clean), and at 30x the selected villager's
+inspector needs changed at each of four readings 3 s apart.
+
+Not done: the per-frame work itself (sprite placement, culling, Pixi's batcher) is spread
+evenly and has no outlier to cut. A cheaper `computeVisibleFrame` or a cached terrain layer
+would lower every frame, the slow ones included. That is the next step if p1 at 4x matters
+more than the average. Re-measuring on a real mid-range or integrated GPU needs a human with
+that machine.
+
+Tests: `tests/renderer/fps.test.ts` (p1 from the 99th-percentile interval, a stall in under
+1% of frames does not move it, the window is bounded and reset clears it),
+`tests/renderer/coalesce.test.ts` (six requests make one run, none are lost while it runs, a
+throw does not wedge it), `tests/screenshot-args.test.ts` (the bench line reports average and
+p1).
+
+## The original proxy step (before the art set)
+
 BRIEF M8: *500 villagers 60 fps on mid-range hardware*. [24](24-final.md) and
 [29](29-acceptance-final.md) left this as **not evidenced on mid-range**: the RTX 4090 gave
 321 fps, and software GL gave 36 fps in [23](23-performance.md) and 56-188 fps in
@@ -54,7 +161,10 @@ screenshot: bench 500 villagers, software GL, CPU throttle 4x, 10.0 s: average 1
 ```
 
 Frame: [34-bench-500-throttle4.png](34-bench-500-throttle4.png) (495 villagers alive at the
-capture: five starved in the first day of the bench world; 0 placeholders).
+capture: five starved in the first day of the bench world; 0 placeholders). This frame is from
+the build before the art set and the HUD rework: its top line is that build's one-line debug
+HUD, cut off with "…", and the overlay, chronicle and statistics panels were open. It is kept
+as the record of that run, not as how the game looks now; the daytime frame above is.
 
 Verdict: **at or above 60 fps in every 4x-throttled run, before and after: 96.9 to 140.6 fps
 after this change, against a 60 fps target.** The worst single frames (43-469 ms) are stalls,
