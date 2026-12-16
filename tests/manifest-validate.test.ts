@@ -198,6 +198,7 @@ describe('validate-manifest stand-ins', () => {
       withEntry((e) => {
         e.standIn = true;
         e.standInReason = STAND_IN_REASON;
+        Object.assign(e.pixellab as Json, { id: '7c6256dc-e62d-4879-a109-a4b0794fc73c', chargedGenerations: 0 });
       }, 'animation/villager_walk'),
     );
     expect(r.status).toBe(0);
@@ -244,6 +245,78 @@ describe('validate-manifest stand-ins', () => {
     expect(r.status).toBe(1);
     expect(r.out).toContain('building/smithy/ruin/Summer');
     expect(r.out).toContain('standIn');
+  });
+
+  /**
+   * A stand-in must not pass for a paid generation of its own: it states
+   * chargedGenerations 0, a derived one borrows its source's id (the trace),
+   * and no other stand-in carries a generated entry's id.
+   */
+  const OTHER_ID = '7c6256dc-e62d-4879-a109-a4b0794fc73c';
+  const FRESH_ID = '11111111-2222-4333-8444-555555555555';
+  function derivedStandIn(mutate: (walk: Json) => void = () => {}): string {
+    return withEntry((e) => {
+      e.standIn = true;
+      e.standInReason = STAND_IN_REASON;
+      e.derivation = { script: 'scripts/derive-villager-variant.js', from: 'terrain/grass/Summer' };
+      (e.pixellab as Json).chargedGenerations = 0;
+      mutate(e);
+    }, 'animation/villager_walk');
+  }
+
+  it('passes a derived stand-in that borrows its source id and charged nothing', () => {
+    const r = validate(derivedStandIn());
+    expect(r.out).toMatch(/^stand-ins: 1\b/m);
+    expect(r.status).toBe(0);
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['1', 1],
+    ['"0"', '0'],
+  ])('fails when a stand-in states chargedGenerations %s, not 0', (_label, value) => {
+    const r = validate(derivedStandIn((e) => ((e.pixellab as Json).chargedGenerations = value)));
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('assets["animation/villager_walk"]');
+    expect(r.out).toContain('chargedGenerations');
+  });
+
+  it('fails when a derived stand-in carries a fresh id, not its source id', () => {
+    const r = validate(derivedStandIn((e) => ((e.pixellab as Json).id = FRESH_ID)));
+    expect(r.status).toBe(1);
+    expect(r.out).toContain(FRESH_ID);
+    expect(r.out).toContain('terrain/grass/Summer');
+  });
+
+  it('fails when a derived stand-in names a source that is not in the manifest', () => {
+    const r = validate(
+      derivedStandIn((e) => ((e.derivation as Json).from = 'animation/nowhere')),
+    );
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('animation/nowhere');
+  });
+
+  it("fails when a building stand-in drawn with the pixel tools carries a generated entry's id", () => {
+    const assets: Record<string, Json> = { 'terrain/grass/Summer': tileEntry(), 'building/smithy/ruin/Summer': tileEntry() };
+    const ruin = assets['building/smithy/ruin/Summer'];
+    Object.assign(ruin.pixellab as Json, { tool: 'pixelart_workbench', chargedGenerations: 0 });
+    ruin.standIn = true;
+    ruin.standInReason = 'the roof erased with the free pixel tools; waits for a real generation';
+    const r = validate(fixture(baseManifest(assets), goodFiles()));
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('building/smithy/ruin/Summer');
+    expect(r.out).toContain('terrain/grass/Summer');
+  });
+
+  it('passes a pixel-tools building stand-in with its own id', () => {
+    const assets: Record<string, Json> = { 'terrain/grass/Summer': tileEntry(), 'building/smithy/ruin/Summer': tileEntry() };
+    const ruin = assets['building/smithy/ruin/Summer'];
+    Object.assign(ruin.pixellab as Json, { tool: 'pixelart_workbench', id: OTHER_ID, chargedGenerations: 0 });
+    ruin.standIn = true;
+    ruin.standInReason = 'the roof erased with the free pixel tools; waits for a real generation';
+    const r = validate(fixture(baseManifest(assets), goodFiles()));
+    expect(r.out).toMatch(/^stand-ins: 1\b/m);
+    expect(r.status).toBe(0);
   });
 
   it('does not count a pixel-tools edit outside buildings as a building stand-in', () => {
@@ -309,6 +382,7 @@ describe('validate-manifest --shots', () => {
     const walk = walkEntry();
     walk.standIn = true;
     walk.standInReason = STAND_IN_REASON;
+    Object.assign(walk.pixellab as Json, { id: '7c6256dc-e62d-4879-a109-a4b0794fc73c', chargedGenerations: 0 });
     return { 'terrain/grass/Summer': tileEntry(), 'animation/villager_walk': walk };
   };
   const shot = (over: Shot = {}): Shot => ({
@@ -379,6 +453,17 @@ describe('docs/devlog/season-shots: the committed four-season table', () => {
     const r = validate(REPO, ['--shots', `${base}.json`]);
     expect(r.out).toContain('0 unflagged placeholders');
     expect(r.status).toBe(0);
+  });
+
+  it('reports which stand-ins are on screen, each one flagged in the manifest', () => {
+    const r = validate(REPO, ['--shots', `${base}.json`]);
+    const head = /^stand-ins on screen: (\d+) key\(s\)$/m.exec(r.out);
+    expect(head, 'the --shots report has a "stand-ins on screen" line').toBeTruthy();
+    const keys = [...r.out.matchAll(/^ {2}(\S+): \d+ frames in .+$/gm)].map((m) => m[1]);
+    expect(keys.length).toBe(Number(head![1]));
+    expect(keys.length).toBeGreaterThan(0); // the committed set does draw stand-ins
+    const { manifest } = readManifest(REPO) as { manifest: { assets: Record<string, { standIn?: unknown }> } };
+    for (const k of keys) expect(manifest.assets[k]?.standIn, k).toBe(true);
   });
 
   it('covers every shot of the seasons set, and the .md table is shotTable of the .json', () => {
