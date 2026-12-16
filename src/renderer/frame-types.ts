@@ -94,3 +94,8 @@ export interface VisibleFrame {
   /** One per sprite: keys are unique within a frame. */
   commands: DrawCommand[];
 }
+
+/** Stable back-to-front order of draw commands: depth, then world x, then world y. */
+export function drawOrder(a: DrawCommand, b: DrawCommand): number {
+  return a.zIndex - b.zIndex || a.tx - b.tx || a.ty - b.ty;
+}

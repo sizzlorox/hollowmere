@@ -28,12 +28,14 @@ export class FrameRenderSystem implements RendererSystem {
   private readonly atlasTextures: Map<string, PIXI.Texture>;
   /** Live sprite per command key; `seen` is the last frame that drew it (a
    *  stamp instead of a per-frame Set of keys: less garbage per frame). */
-  private sprites = new Map<string, { sprite: PIXI.Sprite; seen: number }>();
+  private sprites = new Map<string, SpriteEntry>();
   private frameNo = 0;
   private pool: PIXI.Sprite[] = [];
-  // Sub-frame texture cache: (baseTexture uid, frame) -> PIXI.Texture. Avoids
-  // allocating a new Texture every frame for animated sprites.
-  private subFrameCache = new Map<string, PIXI.Texture>();
+  /** Keys that glide this frame; one Set reused every frame (no garbage). */
+  private readonly gliding = new Set<string>();
+  // Sub-frame texture cache: art texture -> packed frame rect -> PIXI.Texture.
+  // Avoids a new Texture, and a string key, every frame for animated sprites.
+  private subFrameCache = new Map<PIXI.Texture, Map<number, PIXI.Texture>>();
   private readonly placeholders = new PlaceholderTally();
   private readonly standIns = new StandInTally();
 
@@ -49,7 +51,8 @@ export class FrameRenderSystem implements RendererSystem {
     const now = typeof performance === 'undefined' ? Date.now() : performance.now();
     const zoom = ctx.camera.state.zoom;
     const frameNo = ++this.frameNo;
-    const gliding = new Set<string>();
+    const gliding = this.gliding;
+    gliding.clear();
     this.placeholders.begin();
     this.standIns.begin();
     for (let command of commands) {
@@ -60,17 +63,12 @@ export class FrameRenderSystem implements RendererSystem {
       }
       let entry = this.sprites.get(command.key);
       if (!entry) {
-        entry = { sprite: this.takeSprite(), seen: frameNo };
+        entry = newEntry(this.takeSprite(), frameNo);
         this.sprites.set(command.key, entry);
         ctx.worldContainer.addChild(entry.sprite);
       }
       entry.seen = frameNo;
-      const sprite = entry.sprite;
-      sprite.texture = this.resolveTexture(ctx, command);
-      this.placeSprite(sprite, command.x, command.y, command.anchor, zoom);
-      sprite.zIndex = command.zIndex;
-      sprite.tint = command.tint;
-      sprite.alpha = command.alpha;
+      applyCommand(entry, this.resolveTexture(ctx, command), command, zoom);
     }
 
     // Return sprites that fell out of view to the pool.
@@ -111,14 +109,19 @@ export class FrameRenderSystem implements RendererSystem {
 
     const frame = command.frame;
     if (!frame) return art;
-    const cacheKey = `${art.source.uid}:${frame.x},${frame.y},${frame.w},${frame.h}`;
-    let tex = this.subFrameCache.get(cacheKey);
+    let frames = this.subFrameCache.get(art);
+    if (!frames) {
+      frames = new Map();
+      this.subFrameCache.set(art, frames);
+    }
+    const cacheKey = packFrame(frame);
+    let tex = frames.get(cacheKey);
     if (!tex) {
       tex = new PIXI.Texture({
         source: art.source,
         frame: new PIXI.Rectangle(frame.x, frame.y, frame.w, frame.h),
       });
-      this.subFrameCache.set(cacheKey, tex);
+      frames.set(cacheKey, tex);
     }
     return tex;
   }
@@ -158,12 +161,51 @@ export class FrameRenderSystem implements RendererSystem {
   private freeSprite(s: PIXI.Sprite): void {
     this.pool.push(s);
   }
+}
 
-  /** Position a sprite so its foot-pivot anchor sits on the tile's foot, scaled
-   *  by the integer zoom (textures are nearest-filtered, so pixels stay crisp). */
-  private placeSprite(sprite: PIXI.Sprite, x: number, y: number, anchor: [number, number], zoom: number): void {
-    const p = spritePlacement(x, y, anchor, zoom);
-    sprite.position.set(p.x, p.y);
-    sprite.scale.set(p.scale);
+/** A live sprite and what was last written to it. Most commands are the same
+ *  as last frame (floor, trees, buildings under a still camera); comparing
+ *  against these skips Pixi's setters, of which `tint` parses a colour on
+ *  every write. Only this system writes these sprites. */
+interface SpriteEntry {
+  readonly sprite: PIXI.Sprite;
+  seen: number;
+  texture: PIXI.Texture | null;
+  tint: number;
+  alpha: number;
+}
+
+function newEntry(sprite: PIXI.Sprite, frameNo: number): SpriteEntry {
+  // NaN never equals a command's value: the first apply writes everything,
+  // so a sprite back from the pool keeps nothing of its previous key.
+  return { sprite, seen: frameNo, texture: null, tint: NaN, alpha: NaN };
+}
+
+/** Write a command to its sprite: texture, foot-pivot placement scaled by
+ *  the integer zoom (textures are nearest-filtered, so pixels stay crisp),
+ *  depth, tint and alpha; unchanged values are not rewritten. */
+function applyCommand(entry: SpriteEntry, texture: PIXI.Texture, command: DrawCommand, zoom: number): void {
+  const sprite = entry.sprite;
+  if (entry.texture !== texture) {
+    sprite.texture = texture;
+    entry.texture = texture;
   }
+  const p = spritePlacement(command.x, command.y, command.anchor, zoom);
+  sprite.position.set(p.x, p.y);
+  sprite.scale.set(p.scale);
+  sprite.zIndex = command.zIndex;
+  if (entry.tint !== command.tint) {
+    sprite.tint = command.tint;
+    entry.tint = command.tint;
+  }
+  if (entry.alpha !== command.alpha) {
+    sprite.alpha = command.alpha;
+    entry.alpha = command.alpha;
+  }
+}
+
+/** One number per source rectangle: 13 bits a field, 52 in all, exact in a
+ *  double. Sheets are far below 8192 px, the largest texture WebGL promises. */
+function packFrame(f: { x: number; y: number; w: number; h: number }): number {
+  return ((f.x * 8192 + f.y) * 8192 + f.w) * 8192 + f.h;
 }
