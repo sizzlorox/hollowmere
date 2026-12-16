@@ -1,4 +1,5 @@
-Hollowmere balance — 8 of 50 (report-only, from checkpoint) seed(s) x 50 year(s), 4 job(s), 0 s
+sim commit: e99cd27
+Hollowmere balance — 8 seed(s) x 50 year(s), 4 job(s), 5192 s
 M2 first winter: PASS 100.0% of 8 seeds survived (need >= 70.0%)
 M3 growth: PASS 100.0% of 8 seeds reached 40+ within 15 years (need >= 60.0%)
 M3 reasons: PASS 9713/9713 decisions logged with a reason (9713 chronicle entries)
@@ -55,4 +56,4 @@ seed,population,peak,yearReached40,survivedFirstWinter,yearsRun,starvation,cold,
 5,141,141,9,1,50,64,0,0,0,1,18,2,31,0,0,0,2,0,0,2,0,12115,31,45,1280,4,22.3,47,5,13,0,0,1
 6,150,150,9,1,50,74,0,0,0,6,24,3,29,0,0,0,3,0,0,1,0,23271,41,48,1260,3,25.2,45,9,13,1,0,1
 7,186,186,10,1,50,0,0,0,0,5,20,3,29,0,0,0,0,0,0,2,0,11017,37,58,1181,4,49.5,41,16,13,1,0,0
-wrote out\balance_seed50_years50_partial.json
+wrote out\balance_seed8_years50.json

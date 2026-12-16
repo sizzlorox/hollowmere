@@ -100,6 +100,52 @@ describe('docs/devlog/24-final.md', () => {
     expect(row?.verdict).toMatch(new RegExp(`^\\*\\*${judged}\\b`));
   });
 
+  it('names the sim commit the report was run on, and the doc dates its table to that commit', () => {
+    const stamp = /^sim commit: ([0-9a-f]{7,40})$/.exec(REPORT_LINES[0] ?? '');
+    expect(stamp, `first line of ${REPORT_FILE} is "sim commit: <sha>"`).not.toBeNull();
+    const head = FINAL.split(/^## /m)[0];
+    expect(head).toContain(`against the sim at commit ${stamp?.[1]}`);
+  });
+
+  it('copies the per-seed table from the CSV in the report', () => {
+    const csvStart = REPORT_LINES.findIndex((l) => l.startsWith('seed,population,'));
+    expect(csvStart).toBeGreaterThanOrEqual(0);
+    const cols = REPORT_LINES[csvStart].split(',');
+    const csv = REPORT_LINES.slice(csvStart + 1)
+      .filter((l) => /^\d+,/.test(l))
+      .map((l) => Object.fromEntries(l.split(',').map((v, i) => [cols[i], v])));
+    const table = FINAL.split(/^Per seed .*$/m)[1]?.trimStart().split(/\n\n/)[0] ?? '';
+    const docRows = table
+      .split('\n')
+      .filter((l) => /^\|\s*\d+\s*\|/.test(l))
+      .map((l) => l.split('|').slice(1, -1).map((c) => c.trim().replace(/\*\*/g, '')));
+    expect(docRows.length, 'one doc row per CSV row').toBe(csv.length);
+    for (const [seed, end, peak, y40, starv, disease, food, life, gens, m5] of docRows) {
+      const c = csv.find((r) => r.seed === seed);
+      expect(c, `seed ${seed} in CSV`).toBeDefined();
+      expect([end, peak, y40, starv, disease, food, life, gens], `seed ${seed}`).toEqual([
+        c?.population,
+        c?.peak,
+        c?.yearReached40 === '' ? '-' : c?.yearReached40,
+        c?.starvation,
+        c?.disease,
+        c?.food,
+        c?.m4LifeExpectancy,
+        c?.m4Generations,
+      ]);
+      expect(m5.split(' ')[0], `seed ${seed} M5`).toBe(c?.m5Pass === '1' ? 'pass' : 'fail');
+    }
+  });
+
+  it('lists every failing criterion as a numbered bug', () => {
+    const bugs = FINAL.split(/^## Bugs found\s*$/m)[1]?.split(/^## /m)[0] ?? '';
+    const items = bugs.split('\n').filter((l) => /^\d+\. \*\*/.test(l));
+    for (const r of rows.filter((x) => /^\*\*FAIL/.test(x.verdict))) {
+      const milestone = r.criterion.split(':')[0];
+      expect(items.some((i) => i.includes(`**${milestone}:`)), `a bug for ${r.criterion}`).toBe(true);
+    }
+  });
+
   it.each([
     ['the old M5 verdict', /PASS on 4 of 6/],
     ['M6 as never measured', /not evidenced/i],
