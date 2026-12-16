@@ -188,7 +188,7 @@ describe('control bar: a compact strip with the world actions folded', () => {
   it('shows the speeds and readout, and folds seed / New world / Save / Load behind a World toggle', () => {
     const html = controlsShellHtml(ctx, '', false);
     expect(html).toContain('data-speed="3" aria-pressed="true"');
-    expect(html).toContain('3× · a day in 8 s');
+    expect(html).toContain('3× · a day in 120 s');
     expect(html).toMatch(/data-action="world"[^>]*aria-expanded="false"/);
     expect(actionsHidden(html)).toBe(true);
     for (const a of ['new-world', 'save', 'load']) expect(html).toContain(`data-action="${a}"`);

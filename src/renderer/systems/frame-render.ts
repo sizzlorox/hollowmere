@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { glideCommand, type DrawCommand, type PlaceEntity } from '../frame.js';
-import { GLIDE_MS, Glide } from '../interpolate.js';
+import { GLIDE_MS, Glide, MotionProbe } from '../interpolate.js';
 import { spritePlacement, type Camera, type ScreenRect } from '../camera.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 import { PlaceholderTally, StandInTally } from '../game-id.js';
@@ -22,6 +22,8 @@ function clearMap(camera: Camera): ScreenRect | null {
 export class FrameRenderSystem implements RendererSystem {
   readonly name = 'frame-render';
   private readonly glide = new Glide(GLIDE_MS);
+  /** How far each drawn villager moves frame to frame (window.Hollowmere.motion()). */
+  private readonly motion = new MotionProbe();
   private readonly framing = new TownFraming();
   /** The entities of the last frame, for drawnRects. */
   private entities: ReadonlyArray<PlaceEntity> = [];
@@ -55,10 +57,12 @@ export class FrameRenderSystem implements RendererSystem {
     gliding.clear();
     this.placeholders.begin();
     this.standIns.begin();
+    this.motion.begin();
     for (let command of commands) {
       if (command.entityKind === 'villager' || command.entityKind === 'animal') {
         gliding.add(command.key);
         const p = this.glide.at(command.key, command.tx, command.ty, now);
+        if (command.entityKind === 'villager') this.motion.see(command.key, p.x, p.y);
         if (p.x !== command.tx || p.y !== command.ty) command = glideCommand(command, p.x, p.y, zoom);
       }
       let entry = this.sprites.get(command.key);
@@ -80,6 +84,7 @@ export class FrameRenderSystem implements RendererSystem {
       }
     }
     this.glide.prune(gliding);
+    this.motion.end();
     this.publishPlaceholders();
   }
 
@@ -133,6 +138,8 @@ export class FrameRenderSystem implements RendererSystem {
     w.Hollowmere ??= {};
     this.placeholders.publish(w.Hollowmere);
     this.standIns.publish(w.Hollowmere);
+    w.Hollowmere.motion ??= () => this.motion.report();
+    w.Hollowmere.motionReset ??= () => this.motion.reset();
     w.Hollowmere.drawnRects ??= (kinds: readonly string[]) => this.drawnRects(kinds);
   }
 

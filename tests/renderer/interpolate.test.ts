@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Glide } from '../../src/renderer/interpolate.js';
+import { Glide, MotionProbe } from '../../src/renderer/interpolate.js';
 
 describe('Glide: villagers and animals move smoothly between tick positions', () => {
   it('snaps to the first position it sees', () => {
@@ -37,6 +37,32 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
     expect(g.at('v1', 40, 40, 10)).toEqual({ x: 40, y: 40 });
   });
 
+  it('keeps pace with tiles arriving faster than the glide (3x, 10x): no growing lag, no snap', () => {
+    // A villager walks a straight line, one tile per arrival. At 10x a tile
+    // arrives every 25 ms; the renderer draws every 16 ms. A fixed 250 ms glide
+    // falls further behind each step until the gap passes the snap distance
+    // and the sprite teleports; the glide must instead run at the arrival pace.
+    for (const everyMs of [250, 83, 25]) {
+      const g = new Glide(250, 4);
+      const probe = new MotionProbe();
+      let tile = 0;
+      let lag = 0;
+      for (let now = 0; now <= 100 * everyMs; now += 16) {
+        tile = Math.floor(now / everyMs);
+        const p = g.at('v', tile, 0, now);
+        probe.begin(); probe.see('v', p.x, p.y); probe.end();
+        lag = Math.max(lag, tile - p.x);
+      }
+      const r = probe.report();
+      // 1x and 3x walk well under a tile a frame. At 10x the villager itself
+      // covers 0.64 tiles a frame, so the bar there is no snap (a snap is a
+      // jump of 4+ tiles) and a lag that does not grow.
+      expect(r.maxJump, `every ${everyMs} ms`).toBeLessThanOrEqual(everyMs >= 83 ? 1 : 2);
+      expect(lag, `every ${everyMs} ms`).toBeLessThanOrEqual(2);
+      expect(r.walked).toBeGreaterThan(95);
+    }
+  });
+
   it('tracks each key separately and forgets keys that are pruned', () => {
     const g = new Glide(300);
     g.at('a', 0, 0, 0);
@@ -47,5 +73,43 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
     expect(g.size).toBe(1);
     // 'a' was forgotten, so seeing it again snaps.
     expect(g.at('a', 3, 3, 160)).toEqual({ x: 3, y: 3 });
+  });
+});
+
+describe('MotionProbe: the largest step any sprite takes between two drawn frames', () => {
+  it('measures the biggest per-frame jump in tiles and which key made it', () => {
+    const p = new MotionProbe();
+    p.begin(); p.see('a', 0, 0); p.see('b', 5, 5); p.end();
+    p.begin(); p.see('a', 0.25, 0); p.see('b', 5, 7); p.end();
+    p.begin(); p.see('a', 0.5, 0); p.see('b', 5, 7.5); p.end();
+    const r = p.report();
+    expect(r.frames).toBe(3);
+    expect(r.maxJump).toBeCloseTo(2, 9);
+    expect(r.maxJumpKey).toBe('b');
+    expect(r.walked).toBeCloseTo(0.5 + 2.5, 9);
+  });
+
+  it('a diagonal step counts its true length, not one axis', () => {
+    const p = new MotionProbe();
+    p.begin(); p.see('a', 0, 0); p.end();
+    p.begin(); p.see('a', 3, 4); p.end();
+    expect(p.report().maxJump).toBeCloseTo(5, 9);
+  });
+
+  it('a sprite that was not drawn last frame (woke, came out of a door) is not a jump', () => {
+    const p = new MotionProbe();
+    p.begin(); p.see('a', 0, 0); p.end();
+    p.begin(); p.end();
+    p.begin(); p.see('a', 30, 30); p.end();
+    expect(p.report().maxJump).toBe(0);
+  });
+
+  it('reset starts a new window and forgets the last frame', () => {
+    const p = new MotionProbe();
+    p.begin(); p.see('a', 0, 0); p.end();
+    p.begin(); p.see('a', 9, 0); p.end();
+    p.reset();
+    p.begin(); p.see('a', 9.5, 0); p.end();
+    expect(p.report()).toEqual({ frames: 1, maxJump: 0, maxJumpKey: null, walked: 0 });
   });
 });
