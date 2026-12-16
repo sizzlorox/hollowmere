@@ -12,19 +12,26 @@ and cut its per-frame work and garbage. The verdict first, then the evidence.
   (below).
 - **Average fps on the proxy: not regressed. Higher in 7 of 8 interleaved hardware-GL pairs**
   (median pair ratio 1.35).
-- **p1 on the proxy: not measurably improved.** After was higher in 4 of 8 hardware-GL pairs.
-  Median p1 was 47.5 fps after and 50.8 fps before. Every after-run but one is at or above
-  34's lowest figure (29.6 fps). But the unchanged base build scored 21.8-92.6 fps in the same
-  session, so this step cannot claim the gain over 34's numbers. On software GL, p1 stays
-  bound by SwiftShader, as 34 found.
-- **Why p1 did not move:** the machine's CPU read 100% load for the whole session
+- **p1 of the renderer's own frame work: improved by a third, shown with scheduler noise
+  removed.** The same 680-frame sequence was replayed 21 times per build, with the builds
+  alternating. Taking each frame's median across replays drops the scheduler gaps. The
+  99th-percentile frame then falls from **3.63-3.70 ms to 2.30-2.38 ms** (two runs). With
+  each replay's real GC pauses added back, it falls from **4.38 ms to 2.94 ms (229 to 340
+  fps)**, and p99.9 falls from 18.9 to 8.4 ms. The after build was faster on all 680 frames in
+  every run. See "p1 with the scheduler noise removed" below.
+- **p1 of the whole browser bench: not shown on this machine.** After was higher in 4 of 8
+  hardware-GL pairs. Median p1 was 47.5 fps after and 50.8 fps before. The unchanged base
+  build alone scored 21.8-92.6 fps in the same session. On software GL, p1 stays bound by
+  SwiftShader, as 34 found.
+- **Why the browser p1 does not show it:** the machine's CPU read 100% load for the whole session
   (`Win32_Processor.LoadPercentage`; other agents' builds, a balance run with 4 jobs, WSL). The
   slowest 1% of frames are single 20-35 ms gaps in the page's main thread. Each lands in
   whatever function was running (sorting, Pixi's batcher, `applyCommand`, GC). That is the
   thread being descheduled, not renderer work that code can remove. The same profile shows the
   sim-state frames are not the tail: 5 of the slowest 18 frames had a state arriving.
-- **Not evidenced:** p1 on an idle machine, and on a real mid-range one. Both still need a
-  human (see "Not done").
+- **Not evidenced:** browser p1 on an idle machine, and on a real mid-range one. Both still
+  need a human (see "Not done"). The machine still read 100% load when the replay A/B ran
+  (2026-12-17).
 
 ## What the profile showed
 
@@ -99,6 +106,51 @@ A first run without the state split gave mean 8.32 to 5.25 ms and median 6.10 to
 p99 does not move: like the browser's, it is the process being descheduled on the loaded
 machine (the max frame was 103 ms before and 134 ms after, on code that does a fixed amount
 of work).
+
+The p99 row above is what the step asks about, and in this form it shows nothing. The next
+section measures it in a way that removes the scheduler.
+
+### p1 with the scheduler noise removed
+
+Script: [37-frame-p1-ab.test.ts.txt](37-frame-p1-ab.test.ts.txt). It is the same scene and
+the same work per frame as above. It makes one fixed sequence of 136 warm-up frames and 680
+timed frames, with a new sim state every 68 frames. Each state arrives as a new list of new
+objects, as the worker's structured clone sends it. Each build replays the sequence 21 times
+from a fresh renderer and cache, after one untimed JIT warm-up replay each. The builds
+alternate (before, after, then after, before), all in one process.
+
+Every replay does exactly the same work, so a frame's time differs between replays only by
+the machine. Descheduling only adds time, and a gap lands on a given frame in few of the
+21 replays. **The median of each frame across replays is that frame's cost without the
+scheduler.** The p99 over those medians is the work-bound p1. GC is not scheduler noise.
+It also moves between replays, though, so the median drops it as well. It is therefore
+added back: each replay's frame gets that frame's median work, plus the `gc` pauses
+(`PerformanceObserver`) that began inside it in that replay. The p99 is taken over all
+14,280 such frames.
+
+Raw lines: `out/frame-p1-ab.txt`. Runs 2 and 3 are with fresh state objects, run 3 is the one
+with GC added back. Run 1 reused the state objects across replays (p99 3.44 to 2.13 ms).
+
+| per frame | before (e99cd27) | after |
+|---|---|---|
+| p50 of per-frame medians (run 2 / run 3) | 3.30 / 3.22 ms | **1.89 / 1.94 ms** |
+| **p99 of per-frame medians** (run 2 / run 3) | 3.70 / 3.63 ms | **2.30 / 2.38 ms** (-36%) |
+| p99 of per-frame minimums (run 3) | 3.23 ms | **2.13 ms** |
+| **p99, work + that replay's GC** (run 3) | 4.38 ms (229 fps) | **2.94 ms (340 fps)** (-33%) |
+| p99.9, work + GC (run 3) | 18.92 ms | **8.40 ms** |
+| GC per replay, median: total / longest / count (run 3) | 65.6 / 15.6 ms / 33 | **34.7 / 9.7 ms / 23** |
+| frames where after's median is lower | | **680 of 680** (each run) |
+| raw p99, scheduler included (run 3) | 26.89 ms | 20.18 ms |
+
+The slowest frames by median are the ones that take a new sim state, in both builds (the `*`
+frames in the raw lines). That cost is now 2.4 ms against 3.7 ms. The raw p99 (last row) is
+the scheduler again: about 10x the work, and it is what the browser bench's p1 measures on
+this machine.
+
+This is the renderer's frame path in Node at full CPU speed. It does not include Pixi's draw
+or the 4x throttle. At 4x, about 4 times these figures is an estimate of this share of the
+frame: p99 work + GC about 17.5 ms before (over the 16.7 ms that 60 fps allows) and about
+11.8 ms after. That is an estimate from scaling, not a measurement.
 
 The live profile agrees (hardware GL, 4x, 10 s, every change but the town-framing one;
 `out/prof-a3.cpuprofile`): 1,865 frames, `renderFrame` 5.4 s (**2.9 ms a frame, against
@@ -177,7 +229,8 @@ run-to-run noise.
 
 ## Not done, and why
 
-- **p1 at or above 60 fps on the proxy.** It is not shown here: on this loaded machine the
+- **Browser p1 at or above 60 fps on the proxy.** The renderer's work-bound p1 is improved
+  (above), but the browser bench's own p1 is not shown here: on this loaded machine its
   slowest 1% of frames are scheduler gaps for both builds. Re-run the pairs above on an idle
   machine: `npm run screenshot -- --bench 500 --throttle 4 --hour 7 --speed 1 --gpu hardware --fps 20`,
   alternating with a checkout of `e99cd27`.
