@@ -207,16 +207,24 @@ describe('terrain transitions: a real world draws no placeholder ground', () => 
 
   it.each(SEASONS.flatMap((s) => [0, 0.8, 3].map((snow) => [s, snow] as const)))('%s with snow cover %s: every tile resolves to registered art', (season, snowCover) => {
     const grid = worldGroundGrid(world, { season, snowCover, entities: fields, roads });
-    const kinds = new Set<string>();
-    let missing = 0;
-    for (let ty = 0; ty < world.height; ty++) for (let tx = 0; tx < world.width; tx++) {
-      const pick = pickTerrain(grid, tx, ty, season, has);
-      if (!pick || !has(pick.key)) missing++;
-      else kinds.add(pick.kind);
-    }
-    expect(missing).toBe(0);
-    // Not a flat sheet of one tile: shores, cliffs and roads are all drawn.
-    expect([...kinds].sort()).toEqual(['cliff', 'edge', 'full', 'road']);
+    // The same world with every terrace step taken as a full-level drop (no
+    // raw elevation), so each terrace edge picks its cliff piece: the cliff
+    // art must resolve too, though seed 42's gentle relief draws none.
+    const steep = { ...grid, elevation: undefined };
+    const drawn = (g: typeof grid) => {
+      const kinds = new Set<string>();
+      let missing = 0;
+      for (let ty = 0; ty < world.height; ty++) for (let tx = 0; tx < world.width; tx++) {
+        const pick = pickTerrain(g, tx, ty, season, has);
+        if (!pick || !has(pick.key)) missing++;
+        else kinds.add(pick.kind);
+      }
+      return { missing, kinds: [...kinds].sort() };
+    };
+    // Not a flat sheet of one tile: shores and roads are drawn; terrace
+    // edges on rolling ground are slopes, drawn as plain ground.
+    expect(drawn(grid)).toEqual({ missing: 0, kinds: ['edge', 'full', 'road'] });
+    expect(drawn(steep)).toEqual({ missing: 0, kinds: ['cliff', 'edge', 'full', 'road'] });
   });
 
   it('a road tile joins its road neighbours', () => {

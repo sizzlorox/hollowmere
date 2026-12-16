@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
+  CLIFF_DROP,
   LEVEL_STEP,
   ROAD_NEIGHBOURS,
   cornerMask,
@@ -151,6 +152,64 @@ describe('pickTerrain: terraces and cliffs', () => {
     expect(pickTerrain(g, 0, 1, 'Summer', CLIFFS)?.key).toBe('terrain-cliff/Summer/3');
     const noMask3 = (k: string) => CLIFFS(k) && k !== 'terrain-cliff/Summer/3';
     expect(pickTerrain(g, 0, 1, 'Summer', noMask3)).toEqual({ key: 'terrain/grass/Summer', kind: 'full' });
+  });
+});
+
+describe('pickTerrain: a terrace edge is a cliff only where the ground really drops (else a slope, drawn flat)', () => {
+  const CLIFFS = (k: string) => SUMMER(k) || /^terrain-cliff\/Summer\/\d+$/.test(k);
+  const levels = [[1, 0], [0, 0]];
+  /** The level grid with raw elevations: (0,0) high, the rest `low`. */
+  const withElevation = (high: number, low: number): GroundGrid => ({
+    ...grid(['gg', 'gg'], levels),
+    elevation: (x, y) => (x === 0 && y === 0 ? high : low),
+  });
+
+  it('a level step over a steep drop (at least CLIFF_DROP across the tile) draws the cliff', () => {
+    const g = withElevation(LEVEL_STEP + 0.01, LEVEL_STEP + 0.01 - CLIFF_DROP);
+    expect(pickTerrain(g, 0, 0, 'Summer', CLIFFS)).toEqual({ key: 'terrain-cliff/Summer/8', kind: 'cliff' });
+  });
+
+  it('a level step over a gentle slope draws plain ground, not a line of stone', () => {
+    // 0.13 vs 0.12: the terrace boundary falls between them, the ground barely moves.
+    const g = withElevation(LEVEL_STEP + 0.005, LEVEL_STEP - 0.005);
+    expect(pickTerrain(g, 0, 0, 'Summer', CLIFFS)).toEqual({ key: 'terrain/grass/Summer', kind: 'full' });
+  });
+
+  it('a drop just under CLIFF_DROP is still a slope', () => {
+    const g = withElevation(LEVEL_STEP + 0.01, LEVEL_STEP + 0.01 - CLIFF_DROP + 0.001);
+    expect(pickTerrain(g, 0, 0, 'Summer', CLIFFS)?.kind).toBe('full');
+  });
+
+  it('a steep drop to a neighbour on the same level is not a cliff (no terrace edge there)', () => {
+    const g: GroundGrid = { ...grid(['gg', 'gg']), elevation: (x, y) => (x === 0 && y === 0 ? 0.11 : 0.0) };
+    expect(pickTerrain(g, 0, 0, 'Summer', CLIFFS)?.kind).toBe('full');
+  });
+
+  describe('seed 42, the real manifest and world, Y1 M1 day 2', () => {
+    const manifestKeys = new Set<string>();
+    for (const f of readdirSync('assets/manifest.d')) {
+      if (!f.endsWith('.json')) continue;
+      const j = JSON.parse(readFileSync(`assets/manifest.d/${f}`, 'utf8')) as { assets?: Record<string, unknown> };
+      for (const k of Object.keys(j.assets ?? {})) manifestKeys.add(k);
+    }
+    const has = (k: string) => manifestKeys.has(k);
+    const world = generateWorld(42);
+
+    it('the rolling relief has terrace edges, but none draws as a cliff (no stone line across grass)', () => {
+      const g = worldGroundGrid(world, { season: 'Spring', snowCover: OPENING_DRIFTS, entities: [], roads: new Set() });
+      // Without raw elevation (level steps only) the same grid would draw thousands of cliff tiles.
+      const stepsOnly: GroundGrid = { ...g, elevation: undefined };
+      let edges = 0;
+      const cliffs: string[] = [];
+      for (let y = 0; y < world.height; y++) {
+        for (let x = 0; x < world.width; x++) {
+          if (pickTerrain(stepsOnly, x, y, 'Spring', has)?.kind === 'cliff') edges += 1;
+          if (pickTerrain(g, x, y, 'Spring', has)?.kind === 'cliff') cliffs.push(`${x},${y}`);
+        }
+      }
+      expect(edges).toBeGreaterThan(1000);
+      expect(cliffs.slice(0, 5)).toEqual([]);
+    });
   });
 });
 
