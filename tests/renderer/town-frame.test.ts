@@ -45,6 +45,29 @@ describe('TownFraming', () => {
     expect(framed(cam, camp)).toBe(true);
   });
 
+  it('does not walk the entity list again while the list and the camera stay the same', () => {
+    // The sim feed hands over a new list per state (20,000+ entities); frames
+    // in between see the same list and must not re-scan it every frame.
+    const cam = new Camera(W, H);
+    const f = new TownFraming();
+    let walks = 0;
+    const list = [...camp];
+    const iterate = list[Symbol.iterator].bind(list);
+    list[Symbol.iterator] = () => {
+      walks++;
+      return iterate();
+    };
+    expect(f.update(cam, list, () => CLEAR)).toBe(true);
+    expect(f.update(cam, list, () => CLEAR)).toBe(false);
+    const settled = walks;
+    for (let i = 0; i < 5; i++) expect(f.update(cam, list, () => CLEAR)).toBe(false);
+    expect(walks).toBe(settled);
+    // A new list (next sim state) with a villager gone off view is still seen.
+    const left = [...camp.slice(0, 4), at('villager', 3, 113, 95)];
+    expect(f.update(cam, left, () => CLEAR)).toBe(true);
+    expect(framed(cam, left)).toBe(true);
+  });
+
   it('re-frames when the world fast-forwards to a bigger town, if the camera was left alone', () => {
     const cam = new Camera(W, H);
     const f = new TownFraming();

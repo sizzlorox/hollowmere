@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   campFocus,
   computeVisibleFrame,
+  drawOrder,
   glideCommand,
+  mergeSorted,
   type DrawCommand,
   type FrameOptions,
   type PlaceEntity,
@@ -489,5 +491,35 @@ describe('see-through: what stands in front of the selected villager fades', () 
       selected: { tx: cx, ty: cy },
     });
     expect(commands.find((c) => c.entityKind === 'tree')!.alpha).toBe(SEE_THROUGH_ALPHA);
+  });
+});
+
+describe('mergeSorted', () => {
+  it('orders two sorted lists as a stable sort of the first followed by the second', () => {
+    let s = 7;
+    const next = (n: number): number => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) >>> 8) % n;
+    // Few distinct depths and tiles, so ties across the two lists are common.
+    const make = (n: number, tag: string): DrawCommand[] =>
+      Array.from({ length: n }, (_, i) => ({
+        key: `${tag}${i}`,
+        layer: 0,
+        tx: next(3),
+        ty: next(3),
+        x: 0,
+        y: 0,
+        zIndex: next(5),
+        texture: 't',
+        placeholder: 't',
+        frame: null,
+        anchor: [0, 0] as [number, number],
+        tint: 0xffffff,
+        alpha: 1,
+        kind: 'floor' as const,
+      }));
+    for (let round = 0; round < 50; round++) {
+      const a = make(next(30), 'a').sort(drawOrder);
+      const b = make(next(30), 'b').sort(drawOrder);
+      expect(mergeSorted(a, b).map((c) => c.key)).toEqual([...a, ...b].sort(drawOrder).map((c) => c.key));
+    }
   });
 });
