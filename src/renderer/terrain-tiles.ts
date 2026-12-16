@@ -28,7 +28,9 @@
  * tiles differ by at most one level, and a tile with some corners lower than
  * itself draws the terrace tile for that mask (set bit = high corner). The
  * PixelLab terrace set paints both levels and the bank between them inside
- * one flat diamond, so nothing is lifted on screen. A mask the set lacks
+ * one flat diamond, so nothing is lifted on screen. Only an edge where the
+ * ground falls CLIFF_DROP or more across the tile is a cliff; a gentler step
+ * is a slope and draws as plain ground. A mask the set lacks
  * (PixelLab returned no mask-3 tile) is drawn as plain ground.
  *
  * Pure: no PixiJS, no DOM.
@@ -59,6 +61,14 @@ export const MERGE_INTO: Readonly<Partial<Record<Ground, Ground>>> = {
 /** Elevation (0..1) per terrace level. */
 export const LEVEL_STEP = 0.125;
 
+/** Least elevation a terrace edge must fall across one tile to draw as a
+ *  cliff: half a level. The cliff art paints a whole bank inside one flat
+ *  diamond; on a gentler slope a run of those banks reads as a stone wall
+ *  across open grass, so a softer level step is a slope, drawn as plain
+ *  ground (there is no slope art). Generated relief is rolling (about 0.04 a
+ *  tile at its steepest), so worldgen maps draw no cliffs today. */
+export const CLIFF_DROP = LEVEL_STEP / 2;
+
 /** Road edge bits N1 E2 S4 W8 as tile offsets. PixelLab's isometric path set
  *  names its diamond edges by compass with north at the top-right edge, which
  *  is the -ty neighbour on our grid (see the manifest's road entries). */
@@ -81,6 +91,9 @@ export interface GroundGrid {
   ground(tx: number, ty: number): Ground | null;
   /** Terrace level of a tile (terrainLevels). */
   level(tx: number, ty: number): number;
+  /** Raw elevation (0..1) of a tile; without it a level step counts as a
+   *  full LEVEL_STEP drop. */
+  elevation?(tx: number, ty: number): number;
   road(tx: number, ty: number): boolean;
 }
 
@@ -243,6 +256,23 @@ function vertexLevel(g: GroundGrid, vx: number, vy: number): number {
   return low;
 }
 
+/** Largest elevation fall from (tx, ty) to a neighbour (diagonals included)
+ *  on a lower terrace level: the drop its terrace edge stands for. */
+function steepestDrop(g: GroundGrid, tx: number, ty: number): number {
+  const level = g.level(tx, ty);
+  const elev = (x: number, y: number) => g.elevation?.(x, y) ?? g.level(x, y) * LEVEL_STEP;
+  let drop = 0;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const nx = tx + dx;
+      const ny = ty + dy;
+      if (g.ground(nx, ny) === null || g.level(nx, ny) >= level) continue;
+      drop = Math.max(drop, elev(tx, ty) - elev(nx, ny));
+    }
+  }
+  return drop;
+}
+
 /** Season whose road and cliff art lies under snow: a snow-covered tile in a
  *  season without its own piece borrows this before the green fallback. */
 const SNOW_SEASON = 'Winter';
@@ -315,7 +345,7 @@ export function pickTerrain(g: GroundGrid, tx: number, ty: number, season: strin
   const wet = corners.includes('water');
   const high = vertices.map(([vx, vy]) => vertexLevel(g, vx, vy) >= level);
   const cliffMask = high.reduce((m, h, i) => (h ? m | (8 >> i) : m), 0);
-  if (!wet && cliffMask !== 0 && cliffMask !== 15) {
+  if (!wet && cliffMask !== 0 && cliffMask !== 15 && steepestDrop(g, tx, ty) >= CLIFF_DROP) {
     const key = seasonal(has, season, (s) => `terrain-cliff/${s}/${cliffMask}`, snowy);
     if (key) return { key, kind: 'cliff' };
   }
@@ -397,6 +427,7 @@ export function worldGroundGrid(world: World, opts: WorldGroundOptions): GroundG
       return fields.get(`${tx},${ty}`) ?? tile.terrain;
     },
     level: (tx, ty) => (tx < 0 || ty < 0 || tx >= world.width || ty >= world.height ? 0 : lv[ty * world.width + tx]),
+    elevation: (tx, ty) => world.getTile(tx, ty)?.elevation ?? 0,
     road: (tx, ty) => opts.roads.has(`${tx},${ty}`),
   };
 }
