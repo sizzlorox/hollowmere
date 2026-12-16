@@ -3,7 +3,7 @@ import { TICKS_PER_DAY } from '../sim/config.js';
 import type { Ecology } from '../sim/ecology.js';
 import type { World } from '../sim/worldgen.js';
 import { ww } from './state.js';
-import { herdAnimals, herdCounts, penFor, type HerdAnimal } from './render-livestock.js';
+import { herdAnimals, herdCounts, herdGroundsFor, type HerdAnimal } from './render-livestock.js';
 
 /** A living or dead villager, with the position the client last received
  *  (`prevX`, `prevY`) and the current one, so the renderer can interpolate. */
@@ -302,8 +302,8 @@ export function liveHerd(pastures: ReadonlyArray<{ animals: ReadonlyMap<string, 
     return stages[y * world.width + x] >= 0;
   };
   const anchor = pasture ?? settlement.getCampLayout()?.fire ?? settlement.getCamp();
-  const pen = penFor(settlement, anchor, { world, occupied, tree });
-  return pen ? herdAnimals(herd, pen, tick) : [];
+  const grounds = herdGroundsFor(settlement, anchor, { world, occupied, tree });
+  return grounds ? herdAnimals(herd, grounds, tick) : [];
 }
 
 /** Villager entity -> the id the renderer and the Observer UI share: the

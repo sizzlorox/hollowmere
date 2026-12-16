@@ -1,11 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import {
+  choosePasture,
   choosePen,
   herdAnimals,
   isLivestockId,
   LIVESTOCK_ID_BASE,
+  PASTURE_H,
+  PASTURE_W,
   PEN_H,
   PEN_W,
+  type Pen,
   type PenGround,
 } from '../../src/worker/render-livestock.js';
 import type { Tile, World } from '../../src/sim/worldgen.js';
@@ -57,8 +61,8 @@ describe('herdAnimals', () => {
   const pen = { x: 10, y: 10, w: PEN_W, h: PEN_H };
 
   it('one animal per head inside the pen; a newborn adds an id, keeping the others', () => {
-    const small = herdAnimals(new Map([['sheep', 2], ['chicken', 3]]), pen, 12 * 60);
-    const grown = herdAnimals(new Map([['sheep', 3], ['chicken', 3]]), pen, 12 * 60);
+    const small = herdAnimals(new Map([['sheep', 2], ['chicken', 3]]), { pen, pasture: null }, 12 * 60);
+    const grown = herdAnimals(new Map([['sheep', 3], ['chicken', 3]]), { pen, pasture: null }, 12 * 60);
     expect(small.map((a) => a.species).sort()).toEqual(['chicken', 'chicken', 'chicken', 'sheep', 'sheep']);
     for (const a of grown) {
       expect(isLivestockId(a.id)).toBe(true);
@@ -77,5 +81,97 @@ describe('herdAnimals', () => {
     expect(isLivestockId(0)).toBe(false);
     expect(isLivestockId(LIVESTOCK_ID_BASE - 1)).toBe(false);
     expect(isLivestockId(LIVESTOCK_ID_BASE)).toBe(true);
+  });
+});
+
+describe('the herd goes out to pasture by day and home to its pen at night', () => {
+  const pen = { x: 10, y: 10, w: PEN_W, h: PEN_H };
+  const pasture = { x: 17, y: 9, w: PASTURE_W, h: PASTURE_H };
+  const grounds = { pen, pasture };
+  const herd = new Map([['cattle', 3], ['sheep', 4], ['chicken', 5]]);
+  const inside = (r: Pen, a: { x: number; y: number }) => a.x >= r.x && a.x < r.x + r.w && a.y >= r.y && a.y < r.y + r.h;
+  const DAY = 1440;
+
+  it.each([1, 2, 3, 40])('day %i: in the pen resting before dawn and by 22:00, on the pasture at noon', (day) => {
+    for (const minute of [2 * 60, 5 * 60, 22 * 60, 23 * 60 + 59]) {
+      for (const a of herdAnimals(herd, grounds, day * DAY + minute)) {
+        expect(inside(pen, a), `${a.species} ${a.id} at ${minute}`).toBe(true);
+        expect(a.state, `${a.species} ${a.id} at ${minute}`).toBe('rest');
+      }
+    }
+    for (const minute of [10 * 60, 12 * 60, 15 * 60]) {
+      for (const a of herdAnimals(herd, grounds, day * DAY + minute)) {
+        expect(inside(pasture, a), `${a.species} ${a.id} at ${minute}`).toBe(true);
+      }
+    }
+  });
+
+  it('walks between pen and pasture one tile at a time, drawn walking whenever it moves', () => {
+    let last = new Map(herdAnimals(herd, grounds, DAY).map((a) => [a.id, a]));
+    const walked = new Set<number>();
+    for (let t = DAY + 1; t <= 4 * DAY; t++) {
+      const now = herdAnimals(herd, grounds, t);
+      for (const a of now) {
+        const b = last.get(a.id)!;
+        const d = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+        expect(d, `${a.species} ${a.id} at tick ${t}`).toBeLessThanOrEqual(1);
+        if (d === 1) {
+          expect(a.state, `${a.species} ${a.id} at tick ${t}`).toBe('wander');
+          walked.add(a.id);
+        }
+      }
+      last = new Map(now.map((a) => [a.id, a]));
+    }
+    expect(walked.size).toBe(12);
+  });
+
+  it('drawn walking, it stands somewhere else than half an hour before: no step straight back', () => {
+    // tests/sim/motion-and-work.test.ts samples a wild animal's behaviour step (30 game minutes).
+    const WINDOW = 30;
+    for (let t = DAY + WINDOW; t <= 4 * DAY; t++) {
+      const before = new Map(herdAnimals(herd, grounds, t - WINDOW).map((a) => [a.id, a]));
+      for (const a of herdAnimals(herd, grounds, t)) {
+        if (a.state !== 'wander') continue;
+        const b = before.get(a.id)!;
+        expect([a.x, a.y], `${a.species} ${a.id} at tick ${t}`).not.toEqual([b.x, b.y]);
+      }
+    }
+  });
+
+  it('without a pasture the herd grazes in its pen all day', () => {
+    for (const minute of [3 * 60, 12 * 60, 22 * 60]) {
+      for (const a of herdAnimals(herd, { pen, pasture: null }, 2 * DAY + minute)) expect(inside(pen, a)).toBe(true);
+    }
+  });
+});
+
+describe('choosePasture', () => {
+  it('lies on clear open land beside the pen, apart from it, never on buildings, water or trees', () => {
+    const occupied = new Set<string>();
+    for (let y = 18; y <= 22; y++) for (let x = 18; x <= 22; x++) occupied.add(`${x},${y}`);
+    const ground: PenGround = { world: world((x) => x < 15), occupied, tree: (x, y) => x > 26 && y > 26 };
+    const pen = choosePen({ x: 20, y: 20 }, ground)!;
+    const pasture = choosePasture({ x: 20, y: 20 }, pen, ground)!;
+    expect(pasture).not.toBeNull();
+    expect([pasture.w, pasture.h]).toEqual([PASTURE_W, PASTURE_H]);
+    // A visible gap of one or two tiles between pen and pasture.
+    const gapX = Math.max(pasture.x - (pen.x + pen.w), pen.x - (pasture.x + pasture.w));
+    const gapY = Math.max(pasture.y - (pen.y + pen.h), pen.y - (pasture.y + pasture.h));
+    expect(Math.max(gapX, gapY)).toBeGreaterThanOrEqual(1);
+    expect(Math.max(gapX, gapY)).toBeLessThanOrEqual(2);
+    for (let y = pasture.y; y < pasture.y + pasture.h; y++) {
+      for (let x = pasture.x; x < pasture.x + pasture.w; x++) {
+        expect(x, `${x},${y}`).toBeGreaterThanOrEqual(15);
+        expect(occupied.has(`${x},${y}`), `${x},${y}`).toBe(false);
+        expect(ground.tree(x, y), `${x},${y}`).toBe(false);
+      }
+    }
+  });
+
+  it('is null when the land around the pen is all built over', () => {
+    const occupied = new Set<string>();
+    for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) if (x < 10 || x > 14 || y < 10 || y > 13) occupied.add(`${x},${y}`);
+    const pen = { x: 10, y: 10, w: PEN_W, h: PEN_H };
+    expect(choosePasture({ x: 12, y: 12 }, pen, { world: world(() => false), occupied, tree: () => false })).toBeNull();
   });
 });

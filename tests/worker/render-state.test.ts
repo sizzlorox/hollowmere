@@ -8,7 +8,7 @@ import {
   cropStage,
   type SimRenderState,
 } from '../../src/worker/render-state.js';
-import { isLivestockId } from '../../src/worker/render-livestock.js';
+import { isLivestockId, PEN_H, PEN_W } from '../../src/worker/render-livestock.js';
 import { animal } from '../../src/worker/handlers.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from '../../src/sim/config.js';
 import type { WorldState } from '../../src/sim/settlement.js';
@@ -221,6 +221,52 @@ describe('renderState: animals in the default camera view', () => {
     for (const [id, a] of stockAt(renderState())) {
       expect(a.state).toBe('rest');
       expect([a.x, a.y]).toEqual([night.get(id)!.x, night.get(id)!.y]);
+    }
+  }, 60_000);
+
+  it('seed 42, days 2 to 4: the herd grazes out of its pen by day and is back in it, resting, every night', () => {
+    init(42);
+    const stock = () => renderState().animals.filter((a) => isLivestockId(a.id));
+    let day = 0;
+    let clock = ww.settlement!.getState().timeOfDay;
+    /** The herd at `minute` of the `d`th day after the world starts. */
+    const at = (d: number, minute: number) => {
+      for (;;) {
+        const now = ww.settlement!.getState().timeOfDay;
+        if (now < clock) day += 1;
+        clock = now;
+        if (day === d && now === minute) return stock();
+        expect(day).toBeLessThanOrEqual(d);
+        tick();
+      }
+    };
+    const noons: SimRenderState['animals'][] = [];
+    const nights: SimRenderState['animals'][] = [];
+    for (const d of [2, 3, 4]) {
+      noons.push(at(d, 12 * 60));
+      const lateEvening = at(d, 23 * 60);
+      for (const a of lateEvening) expect(a.state, `day ${d} 23:00: ${a.species} ${a.id}`).toBe('rest');
+      // Lies where it lay down until the small hours.
+      const small = new Map(at(d + 1, 2 * 60).map((a) => [a.id, a]));
+      for (const a of lateEvening) {
+        expect(small.get(a.id)!.state).toBe('rest');
+        expect([small.get(a.id)!.x, small.get(a.id)!.y], `day ${d} night: ${a.species} ${a.id}`).toEqual([a.x, a.y]);
+      }
+      nights.push(lateEvening);
+    }
+    // Every night's bed lies in the same pen-sized patch...
+    const beds = nights.flat();
+    expect(beds.length).toBeGreaterThanOrEqual(9);
+    const minX = Math.min(...beds.map((a) => a.x));
+    const minY = Math.min(...beds.map((a) => a.y));
+    const maxX = Math.max(...beds.map((a) => a.x));
+    const maxY = Math.max(...beds.map((a) => a.y));
+    expect(maxX - minX).toBeLessThan(PEN_W);
+    expect(maxY - minY).toBeLessThan(PEN_H);
+    // ...and at noon every head is out of it, grazing on the pasture.
+    for (const a of noons.flat()) {
+      const inPen = a.x >= minX && a.x <= maxX && a.y >= minY && a.y <= maxY;
+      expect(inPen, `noon: ${a.species} ${a.id} at ${a.x},${a.y}`).toBe(false);
     }
   }, 60_000);
 
