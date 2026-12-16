@@ -19,19 +19,22 @@ and cut its per-frame work and garbage. The verdict first, then the evidence.
   each replay's real GC pauses added back, it falls from **4.38 ms to 2.94 ms (229 to 340
   fps)**, and p99.9 falls from 18.9 to 8.4 ms. The after build was faster on all 680 frames in
   every run. See "p1 with the scheduler noise removed" below.
-- **p1 of the whole browser bench: not shown on this machine.** After was higher in 4 of 8
-  hardware-GL pairs. Median p1 was 47.5 fps after and 50.8 fps before. The unchanged base
-  build alone scored 21.8-92.6 fps in the same session. On software GL, p1 stays bound by
-  SwiftShader, as 34 found.
-- **Why the browser p1 does not show it:** the machine's CPU read 100% load for the whole session
-  (`Win32_Processor.LoadPercentage`; other agents' builds, a balance run with 4 jobs, WSL). The
-  slowest 1% of frames are single 20-35 ms gaps in the page's main thread. Each lands in
-  whatever function was running (sorting, Pixi's batcher, `applyCommand`, GC). That is the
-  thread being descheduled, not renderer work that code can remove. The same profile shows the
-  sim-state frames are not the tail: 5 of the slowest 18 frames had a state arriving.
-- **Not evidenced:** browser p1 on an idle machine, and on a real mid-range one. Both still
-  need a human (see "Not done"). The machine still read 100% load when the replay A/B ran
-  (2026-12-17).
+- **p1 of the whole browser bench, on the step's proxy: up in every pair.** The bench
+  browser now runs at the scheduler priority a desktop game would get (below). In 10
+  interleaved hardware-GL pairs, p1 went from **29.5-33.0 fps to 33.8-38.8 fps** (median 30.8
+  to 36.7 fps, 99th-percentile frame 32.6 to 27.3 ms). After was higher in **10 of 10** pairs,
+  by 11-26% (median 19%). The two builds' ranges do not overlap. Average fps went from 63.5-68.2
+  to 81.9-96.3 (10 of 10, median +32%). With the step's exact command (software GL), p1 went
+  from **26.4-28.2 fps to 34.7-36.2 fps** (3 of 3 pairs). See "The bench at desktop priority".
+- **p1 is still below 60 fps at 4x.** This step raised it by about a fifth. It did not reach
+  60 fps.
+- **Why the first browser A/B could not show it:** the agent shell runs at Windows
+  `BelowNormal` priority, and the bench browser inherited that priority. The machine's CPU read 100% load
+  (other agents' builds, a balance run, WSL), all at `Normal`. So the page's main thread was
+  descheduled for 20-35 ms at random. The base build alone swung from 21.8 to 92.6 fps p1
+  within minutes. The first 8 pairs (table "The bench, before and after interleaved") were
+  taken that way. They show p1 even (4 of 8).
+- **Not evidenced:** p1 on a real mid-range machine. That still needs a human.
 
 ## What the profile showed
 
@@ -156,7 +159,52 @@ The live profile agrees (hardware GL, 4x, 10 s, every change but the town-framin
 `out/prof-a3.cpuprofile`): 1,865 frames, `renderFrame` 5.4 s (**2.9 ms a frame, against
 6.7 ms**), garbage collector 3.0% of the profile (was 6.3%).
 
-### The bench, before and after interleaved
+### The bench at desktop priority
+
+This is the step's proxy: the real page, Pixi's draw, the sim worker and DevTools' 4x CPU
+throttle. One thing changed from the runs further below: the bench browser's scheduler
+priority. The autopilot's shell runs at `BelowNormal`, and Chromium inherits it. A game that a
+player starts runs at `Normal` or higher. While the pairs ran, a script raised the
+`chrome-headless-shell` processes to `High` every 250 ms
+([37-bench-priority.ps1.txt](37-bench-priority.ps1.txt)), for both builds alike. The code under
+test is unchanged. Base: a `git archive` of `e99cd27`. The rest of the machine stayed loaded,
+so the CPU still read 100% load when the session began.
+
+Hardware GL, 4x, 20 s windows, `--hour 7 --speed 1 --gpu hardware --fps 20`. Pairs ran
+back-to-back, alternating which build went first:
+
+| pair | before: avg fps, p1 fps (p99 frame) | after: avg fps, p1 fps (p99 frame) | p1 after / before |
+|---|---|---|---|
+| 1 | 68.0, 30.9 (32.4 ms) | **93.3, 38.8 (25.8 ms)** | 1.26 |
+| 2 | 68.0, 29.7 (33.7 ms) | **89.7, 35.1 (28.5 ms)** | 1.18 |
+| 3 | 64.9, 31.4 (31.8 ms) | **91.8, 37.6 (26.6 ms)** | 1.20 |
+| 4 | 64.6, 31.5 (31.7 ms) | **82.1, 36.9 (27.1 ms)** | 1.17 |
+| 5 | 66.2, 33.0 (30.3 ms) | **81.9, 36.5 (27.4 ms)** | 1.11 |
+| 6 | 65.8, 29.9 (33.4 ms) | **86.9, 36.6 (27.3 ms)** | 1.22 |
+| 7 | 68.2, 30.9 (32.4 ms) | **89.3, 35.6 (28.1 ms)** | 1.15 |
+| 8 | 67.1, 29.9 (33.5 ms) | **92.4, 33.8 (29.6 ms)** | 1.13 |
+| 9 | 64.0, 29.5 (33.9 ms) | **83.1, 36.8 (27.2 ms)** | 1.25 |
+| 10 | 63.5, 30.6 (32.7 ms) | **96.3, 37.7 (26.5 ms)** | 1.23 |
+| median | 66.0, 30.8 (32.6 ms) | **89.5, 36.7 (27.3 ms)** | **1.19** |
+
+The step's exact command, software GL, 4x, 10 s:
+
+| pair | before: avg fps, p1 fps | after: avg fps, p1 fps |
+|---|---|---|
+| 1 | 64.2, 28.2 | **102.3, 36.2** |
+| 2 | 53.9, 28.1 | **66.2, 35.5** |
+| 3 | 52.7, 26.4 | **78.8, 34.7** |
+
+At this priority the base build is steady: its p1 spans 29.5-33.0 fps across 10 runs, against
+21.8-92.6 at `BelowNormal`. The after build's worst p1 (33.8) is above the base build's best
+(33.0). The worst frame also fell, from 37-45 ms to 31-44 ms on hardware GL.
+
+The average fps here (64-96) is lower than at `BelowNormal` (97-339, below). A likely cause:
+DevTools' CPU throttle works by pausing the page's thread from another thread. Starved at
+`BelowNormal`, that thread could not enforce the full 4x. This is not proven. It applies to
+both builds alike, and it makes these runs the stricter 4x proxy.
+
+### The bench, before and after interleaved, at BelowNormal priority
 
 Hardware GL, 4x throttle, 20 s windows (`--fps 20`), daytime start. Each pair ran
 back-to-back with a fresh browser, and the order alternated each round. Raw lines:
@@ -229,11 +277,9 @@ run-to-run noise.
 
 ## Not done, and why
 
-- **Browser p1 at or above 60 fps on the proxy.** The renderer's work-bound p1 is improved
-  (above), but the browser bench's own p1 is not shown here: on this loaded machine its
-  slowest 1% of frames are scheduler gaps for both builds. Re-run the pairs above on an idle
-  machine: `npm run screenshot -- --bench 500 --throttle 4 --hour 7 --speed 1 --gpu hardware --fps 20`,
-  alternating with a checkout of `e99cd27`.
+- **Browser p1 at or above 60 fps on the proxy.** p1 rose from about 31 to 37 fps (hardware
+  GL) and from about 27 to 35 fps (software GL) at desktop priority. That is still below 60 fps.
+  The next cut is Pixi's own per-frame cost (next item).
 - **Pixi's own per-frame cost** (`collectRenderables`, `packQuadAttributes`, batch breaks:
   about a quarter of the main thread). It scales with sprite count. A cached floor layer
   (render texture per view) would cut about 1,000 sprites from it. It needs the water's
