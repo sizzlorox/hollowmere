@@ -186,6 +186,15 @@ const row = (label: string, value: string): string => `<p><b>${label}:</b> ${val
 const list = (items: readonly string[]): string => items.map(escapeHtml).join(', ') || '—';
 const section = (title: string, body: string): string => `<h4>${title}</h4>${body}`;
 
+/** Sections of a villager that fold to their title until the user opens
+ *  them: long lists that ran the inspector off the screen (app-day495-work). */
+type FoldedSection = 'Family' | 'Skills' | 'Relationships' | 'Memories' | 'Life';
+
+/** A section folded to its title (a <details>), open when the user opened it. */
+function fold(title: FoldedSection, body: string, open: ReadonlySet<string>): string {
+  return `<details data-section="${title}"${open.has(title) ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
+}
+
 function bar(label: string, value: number, note = ''): string {
   return [
     `<div class="need" data-need="${label}">`,
@@ -203,7 +212,7 @@ function quantity(q: number): string {
   return Number.isInteger(q) ? String(q) : q >= 10 ? String(Math.round(q)) : q.toFixed(1);
 }
 
-function renderVillager(v: VillagerDetail): string {
+function renderVillager(v: VillagerDetail, open: ReadonlySet<string>): string {
   const a = v.agent;
   const parts = [
     `<h3>${escapeHtml(v.name)}</h3>`,
@@ -223,37 +232,48 @@ function renderVillager(v: VillagerDetail): string {
   }
   parts.push(row('Goal', escapeHtml(v.currentGoal ?? 'idle')));
   parts.push(row('Plan', v.currentPlan.map((s, i) => (a && i === a.planStep ? `<u>${escapeHtml(s)}</u>` : escapeHtml(s))).join(' → ')));
+  if (a) {
+    const load = a.workProgress == null ? '' : ` · next load ${Math.floor(a.workProgress * 100)}%`;
+    parts.push(row('Home', escapeHtml(a.home ?? 'homeless')) + row('Work', escapeHtml(a.workplace ?? 'none') + load));
+    const to = a.haulingTo ? ` → ${escapeHtml(a.haulingTo)}` : '';
+    parts.push(row('Carrying', a.inventory.map((i) => `${quantity(i.quantity)} ${escapeHtml(i.type)}`).join(', ') + (a.inventory.length > 0 ? to : '')));
+  }
   const t = v.familyTree;
   parts.push(
-    section(
+    fold(
       'Family',
       row('Mother', escapeHtml(t.mother?.name ?? '')) +
         row('Father', escapeHtml(t.father?.name ?? '')) +
         row('Spouse', escapeHtml(t.spouse?.name ?? '')) +
         row('Children', list(t.children.map((c) => c.name))),
+      open,
     ),
   );
   if (a) {
-    const load = a.workProgress == null ? '' : ` · next load ${Math.floor(a.workProgress * 100)}%`;
-    parts.push(row('Home', escapeHtml(a.home ?? 'homeless')) + row('Work', escapeHtml(a.workplace ?? 'none') + load));
-    parts.push(row('Skills', Object.entries(a.skills).map(([k, s]) => `${k} ${s.toFixed(2)}`).join(', ')));
-    parts.push(row('Traits', Object.entries(a.traits).map(([k, s]) => `${k} ${s.toFixed(2)}`).join(', ')));
-    const to = a.haulingTo ? ` → ${escapeHtml(a.haulingTo)}` : '';
-    parts.push(row('Carrying', a.inventory.map((i) => `${quantity(i.quantity)} ${escapeHtml(i.type)}`).join(', ') + (a.inventory.length > 0 ? to : '')));
     parts.push(
-      section(
-        'Relationships',
-        `<p>${a.relationships.slice(0, 8).map((r) => `${escapeHtml(r.name)} (${escapeHtml(r.kind)} ${r.affinity >= 0 ? '+' : ''}${r.affinity.toFixed(2)})`).join(', ') || '—'}</p>`,
+      fold(
+        'Skills',
+        row('Skills', Object.entries(a.skills).map(([k, s]) => `${k} ${s.toFixed(2)}`).join(', ')) +
+          row('Traits', Object.entries(a.traits).map(([k, s]) => `${k} ${s.toFixed(2)}`).join(', ')),
+        open,
       ),
     );
     parts.push(
-      section(
+      fold(
+        'Relationships',
+        `<p>${a.relationships.slice(0, 8).map((r) => `${escapeHtml(r.name)} (${escapeHtml(r.kind)} ${r.affinity >= 0 ? '+' : ''}${r.affinity.toFixed(2)})`).join(', ') || '—'}</p>`,
+        open,
+      ),
+    );
+    parts.push(
+      fold(
         'Memories',
         `<p>${a.memories.slice(0, 6).map((m) => `day ${Math.floor(m.tick / TICKS_PER_DAY)}: ${escapeHtml(m.text)}`).join('; ') || '—'}</p>`,
+        open,
       ),
     );
   }
-  parts.push(section('Life', `<p>${v.lifeHistory.map((e) => `day ${Math.floor(e.tick / TICKS_PER_DAY)}: ${escapeHtml(e.event)}`).join('; ')}</p>`));
+  parts.push(fold('Life', `<p>${v.lifeHistory.map((e) => `day ${Math.floor(e.tick / TICKS_PER_DAY)}: ${escapeHtml(e.event)}`).join('; ')}</p>`, open));
   return parts.join('');
 }
 
@@ -306,7 +326,7 @@ function renderTree(t: TreeDetail): string {
   ].join('');
 }
 
-const RENDERERS: Record<string, (detail: never) => string> = {
+const RENDERERS: Record<string, (detail: never, open: ReadonlySet<string>) => string> = {
   [SELECTION_VILLAGER]: renderVillager,
   [SELECTION_BUILDING]: renderBuilding,
   [SELECTION_ANIMAL]: renderAnimal,
@@ -314,19 +334,24 @@ const RENDERERS: Record<string, (detail: never) => string> = {
   [SELECTION_TREE]: renderTree,
 };
 
-/** Inspector detail HTML for the current selection. */
-export function inspectorHtml(ctx: Pick<ObserverContext, 'sim' | 'selection'>): string {
+/** Inspector detail HTML for the current selection; `open` names the folded
+ *  sections the user has unfolded. */
+export function inspectorHtml(ctx: Pick<ObserverContext, 'sim' | 'selection'>, open: ReadonlySet<string> = new Set()): string {
   const result = inspectorRegistry.buildDetail(ctx);
   const render = RENDERERS[result.kind];
-  if (result.detail && render) return render(result.detail as never);
+  if (result.detail && render) return render(result.detail as never, open);
   return '<p>Select a villager, animal, building, tree or tile to inspect.</p>';
 }
 
+/** 280 px wide (302 with padding and border) so that on a 1280 px screen it
+ *  ends right of the canvas centre region (layout.ts centreRegion) where the
+ *  followed villager works; folded sections keep it short. */
 const STYLE = `
-.shell.inspector{position:fixed;top:62px;right:8px;width:300px;max-height:calc(100% - 78px);overflow:auto;background:rgba(20,18,14,.88);color:#e8e0cc;font:12px/1.35 monospace;padding:6px 10px;border:1px solid #5a4e3a;border-radius:4px;z-index:5}
+.shell.inspector{position:fixed;top:62px;right:8px;width:280px;max-height:calc(100% - 78px);overflow:auto;background:rgba(20,18,14,.88);color:#e8e0cc;font:12px/1.35 monospace;padding:6px 10px;border:1px solid #5a4e3a;border-radius:4px;z-index:5}
 .shell.inspector:empty{display:none}
 .shell.inspector h2{font-size:13px;margin:2px 0 4px}.shell.inspector h3{font-size:14px;margin:4px 0}.shell.inspector h4{margin:6px 0 2px;color:#c9b27c}
 .shell.inspector p{margin:2px 0}
+.shell.inspector details{margin:3px 0}.shell.inspector summary{cursor:pointer;color:#c9b27c;font-weight:bold}
 .need{display:grid;grid-template-columns:70px 1fr 36px;align-items:center;gap:4px;margin:1px 0}
 .need-bar{height:8px;background:#3a3328;border-radius:2px;overflow:hidden}.need-fill{display:block;height:100%;background:#7fae5a}
 .need-note{grid-column:1/4;color:#a99c80;font-size:11px}
@@ -345,6 +370,18 @@ export class InspectorSystem implements ObserverSystem {
   render(ctx: ObserverContext): void {
     if (typeof document === 'undefined') return;
     const detail = document.getElementById('observer-inspector-detail');
-    if (detail) detail.innerHTML = inspectorHtml(ctx);
+    if (detail) detail.innerHTML = inspectorHtml(ctx, openSections(detail));
   }
+}
+
+/** The folded sections the user unfolded since the last render (the browser
+ *  toggles a <details> itself; the next innerHTML rewrite must keep it). */
+function openSections(detail: HTMLElement): ReadonlySet<string> {
+  const open = new Set<string>();
+  if (typeof detail.querySelectorAll !== 'function') return open;
+  for (const d of Array.from(detail.querySelectorAll('details[open]'))) {
+    const name = d.getAttribute('data-section');
+    if (name) open.add(name);
+  }
+  return open;
 }
