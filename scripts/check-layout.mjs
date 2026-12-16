@@ -19,20 +19,27 @@ export const VIEWPORTS = [
   { width: 1920, height: 1080 },
 ];
 
+/** States marked `centreClear` are watching states (the chronicle and
+ *  statistics folded): no panel may cover the canvas centre region, where
+ *  follow mode keeps the selected villager and its work (layout.ts
+ *  panelsOverCentre). An opened chronicle or statistics panel may. */
 export const STATES = [
-  { name: 'default', query: {} },
-  { name: 'inspector', query: { select: 'villager:3', panel: 'inspector' } },
+  { name: 'default', query: {}, centreClear: true },
+  { name: 'inspector', query: { select: 'villager:3', panel: 'inspector' }, centreClear: true },
+  // The app-day495-work frame: Y2 M5, Alden at the dairy, long Memories.
+  { name: 'watch-y2m5', query: { day: '495', hour: '10', select: 'villager:0', speed: '3' }, centreClear: true },
   { name: 'chronicle', query: { panel: 'chronicle' } },
   { name: 'statistics', query: { panel: 'statistics' } },
   { name: 'statistics+inspector', query: { panel: 'statistics', select: 'villager:3' } },
-  { name: 'overlays', query: { panel: 'overlays', debug: 'fertility' } },
-  { name: 'debug-menu', query: { debug: '1', select: 'villager:3' } },
+  { name: 'overlays', query: { panel: 'overlays', debug: 'fertility' }, centreClear: true },
+  { name: 'debug-menu', query: { debug: '1', select: 'villager:3' }, centreClear: true },
   { name: 'statistics+debug-menu', query: { debug: '1', panel: 'statistics', select: 'villager:3' } },
   {
     // The bar grows a status line after the page loaded (here: a rejected seed).
     name: 'statistics+status-line',
     query: { debug: '1', panel: 'statistics' },
     act: async (page) => {
+      await page.click('button[data-action="world"]'); // unfold seed / New world
       await page.fill('#observer-seed', 'not a seed');
       await page.click('button[data-action="new-world"]');
       await page.waitForSelector('.control-status');
@@ -61,17 +68,22 @@ async function checkOne(harness, viewport, state, args) {
         const s = window.Hollowmere?.status?.();
         return s && (s.errors.length > 0 || (s.ready && s.day >= day));
       },
-      args.day,
+      Number(query.get('day')),
       { timeout: args.timeout * 1000, polling: 250 },
     );
     await state.act?.(page);
     // Let the HUD text and the panels render a few frames of the live world.
     await page.waitForTimeout(1500);
     return await page.evaluate(async () => {
-      const { measureLayout, findOverlaps } = await import('/src/ui/layout.ts');
+      const { measureLayout, findOverlaps, panelsOverCentre } = await import('/src/ui/layout.ts');
       const errors = window.Hollowmere.status().errors;
       const boxes = measureLayout(document);
-      return { errors, ids: boxes.map((b) => b.id), boxes, overlaps: findOverlaps(boxes) };
+      const canvas = document.querySelector('#app canvas')?.getBoundingClientRect();
+      const overCentre = canvas ? panelsOverCentre(boxes, canvas.width, canvas.height) : ['(no canvas)'];
+      // The World toggle folds seed / New world / Save / Load until opened.
+      const worldRow = document.getElementById('observer-action-buttons')?.getBoundingClientRect();
+      const worldRowShown = !!worldRow && worldRow.height > 0;
+      return { errors, ids: boxes.map((b) => b.id), boxes, overlaps: findOverlaps(boxes), overCentre, worldRowShown };
     });
   } finally {
     await page.close();
@@ -86,7 +98,15 @@ async function main() {
     for (const viewport of VIEWPORTS) {
       for (const state of STATES) {
         const label = `${viewport.width}x${viewport.height} ${state.name}`;
-        const { errors, ids, boxes, overlaps } = await checkOne(harness, viewport, state, args);
+        const { errors, ids, boxes, overlaps, overCentre, worldRowShown } = await checkOne(harness, viewport, state, args);
+        if (state.centreClear && worldRowShown) {
+          console.log(`check-layout: FAIL ${label}: the folded World row (seed, New world, Save, Load) is on screen`);
+          failures += 1;
+        }
+        if (state.centreClear && overCentre.length > 0) {
+          console.log(`check-layout: FAIL ${label}: ${overCentre.map((id) => `#${id}`).join(', ')} cover the canvas centre (the watched villager)`);
+          failures += overCentre.length;
+        }
         if (errors.length > 0) throw new Error(`${label}: page rejected URL params: ${errors.join('; ')}`);
         if (!ids.includes('hud')) throw new Error(`${label}: no #hud strip on screen`);
         for (const o of overlaps) {
