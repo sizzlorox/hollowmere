@@ -19,6 +19,8 @@
     "check-panels": "node scripts/check-panels.mjs",
     "check-framing": "node scripts/check-framing.mjs",
     "check-watch": "node scripts/screenshot.mjs --seed 42 --day 495 --hour 9 --speed 3 --watch 30 --timeout 420 --out out/check-watch/watch.png",
+    "check-watch-days": "node scripts/screenshot.mjs --seed 42 --day 495 --hour 12 --speed 100 --watch 35 --frames 6 --timeout 420 --out out/check-watch-days/watch.png",
+    "check-pace": "node scripts/check-pace.mjs",
     "validate-art": "node scripts/validate-manifest.js",
     "audit-provenance": "node scripts/audit-provenance.mjs",
     "verify-min": "tsx scripts/verify-min.mts",

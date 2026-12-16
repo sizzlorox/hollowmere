@@ -109,7 +109,7 @@ function speedLabel(s: Speed): string {
 }
 
 /** The running speed as the control bar shows it: the multiplier and the real
- *  time one game day takes ("1× · a day in 24 s"), or "Paused". */
+ *  time one game day takes ("1× · a day in 360 s"), or "Paused". */
 export function speedReadout(s: Speed): string {
   if (s === 0) return 'Paused';
   const seconds = Number(realSecondsPerGameDay(s).toPrecision(2));

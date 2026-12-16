@@ -81,6 +81,16 @@
         "timeoutSec": 600
       },
       {
+        "name": "app-watch-days",
+        "run": "npm run check-watch-days",
+        "timeoutSec": 600
+      },
+      {
+        "name": "app-pace",
+        "run": "npm run check-pace",
+        "timeoutSec": 600
+      },
+      {
         "name": "app-follow-selected",
         "app": {
           "start": "npx vite --port 5196 --strictPort",
