@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 // @ts-expect-error plain .mjs script without type declarations
-import { DEFAULT_BENCH_FPS_SECONDS, benchQuery, chromiumArgs, parseArgs, progressProblems, walkProblems, watchFramePath, watchProblems } from '../scripts/screenshot.mjs';
+import { DEFAULT_BENCH_FPS_SECONDS, benchLine, benchQuery, chromiumArgs, parseArgs, progressProblems, walkProblems, watchFramePath, watchProblems } from '../scripts/screenshot.mjs';
 
 const UNCAP = ['--disable-gpu-vsync', '--disable-frame-rate-limit'];
 
@@ -52,6 +52,16 @@ describe('screenshot --throttle: the CPU-throttled mid-range proxy', () => {
   it('needs a bench run: throttling only means something for a measured run', () => {
     expect(() => parseArgs(['--day', '10', '--throttle', '4', '--out', 'x.png'])).toThrow(/--throttle needs --bench/);
     expect(parseArgs(['--bench', '500', '--throttle', '4']).fps).toBe(String(DEFAULT_BENCH_FPS_SECONDS));
+  });
+
+  it('the bench line reports average and p1 fps side by side', () => {
+    const fps = { average: 101.24, current: 99.5, frames: 1012, seconds: 10, worstFrameMs: 46.2, p99FrameMs: 21.3, p1: 46.948 };
+    const line: string = benchLine(parseArgs([...bench, '--throttle', '4', '--gpu', 'hardware']), fps, 987);
+    expect(line).toContain('bench 500 villagers, hardware GL, CPU throttle 4x, 10.0 s');
+    expect(line).toContain('average 101.2 fps, p1 46.9 fps (99th-percentile frame 21.3 ms;');
+    expect(line).toContain('worst frame 46 ms');
+    expect(line).toContain('sim tick 987');
+    expect(benchLine(parseArgs(bench), fps, 1)).toContain('software GL, CPU throttle 1x');
   });
 
   it('must be a rate of at least 1 (1 = no slow-down)', () => {

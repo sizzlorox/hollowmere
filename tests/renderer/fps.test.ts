@@ -40,6 +40,45 @@ describe('FpsMeter', () => {
     expect(s.worstFrameMs).toBeCloseTo(50, 5);
   });
 
+  it('reports p1 fps as the rate at the 99th-percentile frame interval', () => {
+    const m = new FpsMeter();
+    // 980 intervals of 10 ms and 20 of 50 ms: 2% of frames are slow.
+    let t = frames(m, 0, 981, 10);
+    t = frames(m, t + 50, 20, 50);
+    const s = m.snapshot();
+    expect(s.frames).toBe(1000);
+    expect(s.p1).toBeCloseTo(20, 5);
+    expect(s.p99FrameMs).toBeCloseTo(50, 5);
+  });
+
+  it('p1 fps ignores a single stall in under 1% of frames', () => {
+    const m = new FpsMeter();
+    // 995 intervals of 10 ms and 5 of 200 ms (0.5% of frames).
+    let t = frames(m, 0, 996, 10);
+    t = frames(m, t + 200, 5, 200);
+    const s = m.snapshot();
+    expect(s.p1).toBeCloseTo(100, 5);
+    expect(s.worstFrameMs).toBeCloseTo(200, 5);
+  });
+
+  it('p1 fps keeps a bounded window: slow frames 2^16 intervals ago roll out', () => {
+    const m = new FpsMeter();
+    let t = frames(m, 0, 1001, 50);
+    t = frames(m, t + 10, 1 << 16, 10);
+    expect(m.snapshot().p1).toBeCloseTo(100, 5);
+    expect(m.snapshot().average).toBeLessThan(100); // the average still counts them
+  });
+
+  it('reset() clears the p1 window', () => {
+    const m = new FpsMeter();
+    frames(m, 0, 11, 100);
+    m.reset();
+    frames(m, 5000, 101, 1000 / 60);
+    expect(m.snapshot().p1).toBeCloseTo(60, 5);
+    m.reset();
+    expect(m.snapshot().p1).toBe(0);
+  });
+
   it('reset() starts a fresh averaging window', () => {
     const m = new FpsMeter();
     const t = frames(m, 0, 31, 1000 / 30);
