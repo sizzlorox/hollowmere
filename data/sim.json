@@ -323,9 +323,8 @@
     "griefInitialIntensity": 1.0,
     "griefDecayPerYear": 0.5,
     "exposureFrailtyByAge": [
-      {"fromYears": 0, "weight": 2.0},
+      {"fromYears": 0, "weight": 1.0},
       {"fromYears": 5, "weight": 0.5},
-      {"fromYears": 45, "weight": 0.8},
       {"fromYears": 60, "weight": 4.0}
     ]
   },
