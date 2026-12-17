@@ -3116,12 +3116,16 @@ export class Settlement {
       // The new farm is also a grain field in the economy: its harvest feeds
       // the mill (grain → flour → bread) and winter fodder.
       this.economy.addField('grain');
+      if (decision.site) this.placeBuilding('field', decision.site, decision.roadTiles);
       return true;
     }
     if (decision.projectId === 'sow-grain') {
       // Grain for the economy (mill, winter fodder) only: the town's food
       // pool grows with farms, which the council orders for food.
       this.economy.addField('grain');
+      // Its plot on the map, where its farmers work (getFields: field i lies
+      // on the i-th field plot).
+      if (decision.site) this.placeBuilding('field', decision.site, decision.roadTiles);
       return true;
     }
     if (decision.projectId === 'repair') {
@@ -3147,19 +3151,24 @@ export class Settlement {
       if (buildingTypeId === 'woodenHouse') {
         this.rebalanceHomes();
       }
-      this.startConstruction(buildingTypeId, decision.site);
-      this.state.buildings.push({
-        x: decision.site.x,
-        y: decision.site.y,
-        typeId: buildingTypeId,
-        state: 'planned',
-      });
-      for (const road of decision.roadTiles ?? []) {
-        this.state.roadTiles.add(road);
-      }
+      this.placeBuilding(buildingTypeId, decision.site, decision.roadTiles);
       return true;
     }
     return false;
+  }
+
+  /** Put an ordered building on the map: its construction site, its entry in
+   *  the town's building list and the road the council laid to it. */
+  private placeBuilding(
+    typeId: string,
+    site: { x: number; y: number },
+    roadTiles: ReadonlyArray<string> = [],
+  ): void {
+    this.startConstruction(typeId, site);
+    this.state.buildings.push({ x: site.x, y: site.y, typeId, state: 'planned' });
+    for (const road of roadTiles) {
+      this.state.roadTiles.add(road);
+    }
   }
 
   /**

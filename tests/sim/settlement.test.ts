@@ -477,6 +477,19 @@ describe('settlement: farms, houses and board knowledge (M3)', () => {
     expect(s.getFarms()).toBe(2);
   });
 
+  it('a sited farming order lays a field plot on the map; the books grow as before', () => {
+    const s = new Settlement(7);
+    const plots = (): number => s.getBuildingSites().filter((b) => b.typeId === 'field').length;
+    const fieldsBefore = s.getFields().length;
+    expect(plots()).toBe(0);
+    expect(s.applyProject({ ...project('expand-farming', { x: 5, y: 6 }), buildingTypeId: 'field' })).toBe(true);
+    expect(s.applyProject({ ...project('sow-grain', { x: 7, y: 6 }), buildingTypeId: 'field' })).toBe(true);
+    expect(plots()).toBe(2);
+    expect(s.getBuildingSites().find((b) => b.typeId === 'field')).toMatchObject({ x: 5, y: 6 });
+    expect(s.getFarms()).toBe(3);
+    expect(s.getFields().length).toBe(fieldsBefore + 2);
+  });
+
   it('board knowledge reports farm production and housing', () => {
     const s = new Settlement(7);
     const kb = s.getBoardKnowledge();

@@ -136,6 +136,10 @@ describe('assignHomeTiles: villagers sleep where their home is', () => {
 });
 
 const SEED = 42;
+/** The workshop watch's town: since farming orders lay field plots, seed 42's
+ *  13 villagers farm them and leave its dairy unstaffed; seed 1 works both
+ *  that day, so the watch sees a farmer and a dairy hand. */
+const WORKSHOP_SEED = 1;
 /** The watched step's date: day 495, 10:00 (wololo.config.json app-day495-work-running). */
 const START_TICK = 495 * TICKS_PER_DAY + 10 * 60;
 /** 30 real seconds at 3x: 3 x 60 game minutes per second (src/worker/pacing.ts). */
@@ -393,7 +397,7 @@ describe('assignJobs: workers stand at their workshop, not off its corner', () =
  * the yard with a load, back), or drawn working on a tile at its workshop,
  * and that work comes out as loads of the workshop's own product.
  */
-describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: workshop workers work at their workshop`, () => {
+describe(`seed ${WORKSHOP_SEED} from day 495 10:00, 30 s at 3x: workshop workers work at their workshop`, () => {
   const PRODUCTS: Readonly<Record<string, string>> = simData.workLoads.products;
   /** Ticks a worker may stand still, away from work and empty-handed (a
    *  wait behind someone on the path), before it counts as idling at the door. */
@@ -422,7 +426,7 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: workshop workers work at 
   const LAST_STEP = 1 - 1 / simData.workLoads.ticksPerLoad;
 
   beforeAll(() => {
-    init(SEED);
+    init(WORKSHOP_SEED);
     fastForward(START_TICK);
     const view = ww.settlement!.agentView();
     const last = new Map<number, string>();
@@ -481,9 +485,10 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: workshop workers work at 
 
   const report = (): string => JSON.stringify([...seen.values()].map((s) => ({ ...s, tiles: s.tiles.size })));
 
-  it('there are workshop workers to watch, the dairy among them (not vacuous)', () => {
+  it('there are workshop workers to watch, the dairy and a field among them (not vacuous)', () => {
     expect(seen.size).toBeGreaterThanOrEqual(6);
     expect([...seen.values()].some((s) => s.typeId === 'dairy')).toBe(true);
+    expect([...seen.values()].some((s) => s.typeId === 'field')).toBe(true);
   });
 
   it('every worker is drawn working at some point, and only on a tile at its workshop', () => {
