@@ -180,12 +180,16 @@ interface SpriteEntry {
   texture: PIXI.Texture | null;
   tint: number;
   alpha: number;
+  /** The command and zoom the sprite was last placed by. Kept commands are
+   *  read-only but for their tint (frame-cache.ts re-tints water in place). */
+  command: DrawCommand | null;
+  zoom: number;
 }
 
 function newEntry(sprite: PIXI.Sprite, frameNo: number): SpriteEntry {
   // NaN never equals a command's value: the first apply writes everything,
   // so a sprite back from the pool keeps nothing of its previous key.
-  return { sprite, seen: frameNo, texture: null, tint: NaN, alpha: NaN };
+  return { sprite, seen: frameNo, texture: null, tint: NaN, alpha: NaN, command: null, zoom: NaN };
 }
 
 /** Write a command to its sprite: texture, foot-pivot placement scaled by
@@ -197,10 +201,16 @@ function applyCommand(entry: SpriteEntry, texture: PIXI.Texture, command: DrawCo
     sprite.texture = texture;
     entry.texture = texture;
   }
-  const p = spritePlacement(command.x, command.y, command.anchor, zoom);
-  sprite.position.set(p.x, p.y);
-  sprite.scale.set(p.scale);
-  sprite.zIndex = command.zIndex;
+  // The same command object as last frame (a still camera's floor,
+  // frame-cache.ts) has the same place and depth; only its tint may change.
+  if (entry.command !== command || entry.zoom !== zoom) {
+    const p = spritePlacement(command.x, command.y, command.anchor, zoom);
+    sprite.position.set(p.x, p.y);
+    sprite.scale.set(p.scale);
+    sprite.zIndex = command.zIndex;
+    entry.command = command;
+    entry.zoom = zoom;
+  }
   if (entry.tint !== command.tint) {
     sprite.tint = command.tint;
     entry.tint = command.tint;

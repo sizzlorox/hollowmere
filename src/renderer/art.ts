@@ -246,6 +246,14 @@ export function entityArt(art: ArtLookup, e: PlaceEntity, renderTimeMs: number):
   return spriteArt(art, entitySubject(e, action), e.direction, action, renderTimeMs + e.id * PHASE_MS_PER_ID, footprint);
 }
 
+/** True when entityArt(art, e, t) for an entity drawn with manifest key
+ *  `gameId` changes with t: its animation has more than one frame
+ *  (animationFrame). Otherwise one entityArt per entity serves every frame. */
+export function entityArtAnimates(art: ArtLookup, e: PlaceEntity, gameId: string): boolean {
+  const def = art.entry(gameId)?.frameData.animations?.[entityAnimation(e)];
+  return def !== undefined && def.framesPerDirection > 1;
+}
+
 /** Art for a terrain tile in a season, or null to draw its placeholder. */
 export function terrainArt(art: ArtLookup, terrain: string, season: string): SpriteArt | null {
   return spriteArt(art, { kind: 'terrain', type: terrain, season }, 0, '', 0);

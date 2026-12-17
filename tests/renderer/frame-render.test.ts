@@ -34,11 +34,59 @@ function fakeCtx(): RendererContext {
   } as unknown as RendererContext;
 }
 
+/** Every sprite drawn under the world container, at any depth (the floor
+ *  has a layer of its own). */
+function drawn(ctx: RendererContext): PIXI.Sprite[] {
+  const out: PIXI.Sprite[] = [];
+  const walk = (c: PIXI.Container): void => {
+    for (const child of c.children) {
+      if (child instanceof PIXI.Sprite) out.push(child);
+      else walk(child);
+    }
+  };
+  walk(ctx.worldContainer);
+  return out;
+}
+
+/** A villager command at tile (tx, ty), drawn with the placeholder atlas frame. */
+function villager(id: number, tx: number, ty: number, zIndex: number): DrawCommand {
+  return {
+    ...floor(tx),
+    key: `1:villager:${id}`,
+    layer: 1,
+    ty,
+    zIndex,
+    texture: 'villager/adult',
+    placeholder: 'villager/adult',
+    kind: 'entity',
+    id,
+    entityKind: 'villager',
+  };
+}
+
+describe('FrameRenderSystem render groups', () => {
+  it('draws floor and entities as direct children of the world, in its one render group', () => {
+    // A render group of its own for the floor saved Pixi's per-frame rebuild
+    // on hardware GL, but its in-place water re-tint every frame stalled
+    // SwiftShader: software GL p1 fell from 6-16 fps to 4 (docs/devlog/41-p1-entity-state.md).
+    const system = new FrameRenderSystem(
+      new Map([
+        ['floor/grass', new PIXI.Texture()],
+        ['villager/adult', new PIXI.Texture()],
+      ]),
+    );
+    const ctx = fakeCtx();
+    system.onFrame(ctx, [floor(1), floor(2), villager(7, 1, 0, 1e9)]);
+    expect(ctx.worldContainer.children).toHaveLength(3);
+    expect(ctx.worldContainer.children.every((c) => c instanceof PIXI.Sprite && !c.isRenderGroup)).toBe(true);
+  });
+});
+
 describe('FrameRenderSystem sprite pool', () => {
   it('keeps one sprite per drawn key, reuses it next frame, and drops sprites that left view', () => {
     const system = new FrameRenderSystem(new Map([['floor/grass', new PIXI.Texture()]]));
     const ctx = fakeCtx();
-    const children = () => ctx.worldContainer.children as PIXI.Sprite[];
+    const children = () => drawn(ctx);
 
     system.onFrame(ctx, [floor(1), floor(2)]);
     expect(children()).toHaveLength(2);
@@ -101,7 +149,7 @@ describe('FrameRenderSystem steady frames', () => {
       // A changed tint and texture are still applied.
       const sand = { ...floor(2), texture: 'floor/sand', placeholder: 'floor/sand', tint: 0xffff00 };
       system.onFrame(ctx, [floor(1), sand]);
-      const tile2 = (ctx.worldContainer.children as PIXI.Sprite[]).find((s) => s.position.x === 64)!;
+      const tile2 = drawn(ctx).find((s) => s.position.x === 64)!;
       expect(tile2.tint).toBe(0xffff00);
       expect(tile2.texture).toBe(system['atlasTextures'].get('floor/sand'));
       expect(tints.count()).toBe(tintAfterFirst + 1);
@@ -109,6 +157,32 @@ describe('FrameRenderSystem steady frames', () => {
       tints.restore();
       textures.restore();
     }
+  });
+
+  it('leaves a sprite alone when its command is last frame\'s object, but still takes its new tint', () => {
+    const system = new FrameRenderSystem(new Map([['floor/grass', new PIXI.Texture()]]));
+    const ctx = fakeCtx();
+    // A still camera hands over the same floor command objects (frame-cache.ts),
+    // re-tinting the water ones in place.
+    const kept = [floor(1), floor(2)];
+    system.onFrame(ctx, kept);
+    const sprites = drawn(ctx);
+    let placed = 0;
+    for (const s of sprites) {
+      const set = s.position.set.bind(s.position);
+      s.position.set = (x?: number, y?: number) => {
+        placed++;
+        return set(x, y);
+      };
+    }
+    kept[1].tint = 0x3366ff;
+    system.onFrame(ctx, kept);
+    expect(placed).toBe(0);
+    expect(drawn(ctx).find((s) => s.position.x === 64)!.tint).toBe(0x3366ff);
+    // A new command object for the same key is placed again: it may have moved.
+    system.onFrame(ctx, [kept[0], { ...kept[1], x: kept[1].x + 32 }]);
+    expect(placed).toBe(1);
+    expect(drawn(ctx).some((s) => s.position.x === 96)).toBe(true);
   });
 
   it('gives a pooled sprite reused for another key that key\'s tint, alpha and texture', () => {
@@ -124,7 +198,9 @@ describe('FrameRenderSystem steady frames', () => {
     system.onFrame(ctx, [odd]);
     system.onFrame(ctx, []); // back to the pool
     system.onFrame(ctx, [floor(4)]);
-    const [s] = ctx.worldContainer.children as PIXI.Sprite[];
+    const all = drawn(ctx);
+    expect(all).toHaveLength(1);
+    const [s] = all;
     expect(s.tint).toBe(0xffffff);
     expect(s.alpha).toBe(1);
     expect(s.texture).not.toBe(sandTex);
