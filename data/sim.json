@@ -321,7 +321,13 @@
     "fullFertilityFoodDays": 360,
     "infantDeathChancePerTick": 0.0002,
     "griefInitialIntensity": 1.0,
-    "griefDecayPerYear": 0.5
+    "griefDecayPerYear": 0.5,
+    "exposureFrailtyByAge": [
+      {"fromYears": 0, "weight": 1.0},
+      {"fromYears": 5, "weight": 0.5},
+      {"fromYears": 45, "weight": 2.0},
+      {"fromYears": 60, "weight": 4.0}
+    ]
   },
   "buildings": [
     {"id":"tent","category":"housing","materials":{"log":5},"labourTicks":60,"conditionDecayPerDay":0.001,"footprint":[{"dx":0,"dy":0}]},

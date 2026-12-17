@@ -68,6 +68,18 @@ function stageForAge(age: number): 'infant' | 'child' | 'adult' | 'elder' {
   return 'adult';
 }
 
+/** Relative chance that a villager aged `age` years is the one an exposure death takes. */
+export function exposureFrailty(age: number): number {
+  let weight = 1;
+  for (const band of tuning.lifecycle.exposureFrailtyByAge) {
+    if (age >= band.fromYears) weight = band.weight;
+  }
+  return weight;
+}
+
+/** Deaths from want of food or warmth: the frail die first (exposureFrailty). */
+const EXPOSURE_CAUSES: ReadonlySet<DeathCause> = new Set<DeathCause>(['starvation', 'cold']);
+
 function isRelative(a: VillagerRecord, b: VillagerRecord): boolean {
   if (a.id === b.id) return true;
   if (a.mother === b.id || a.father === b.id) return true;
@@ -479,7 +491,9 @@ export class Genealogy {
   /**
    * Attribute one aggregate death to a specific villager. Returns the victim's
    * id, or null when nobody is alive. 'other' deaths (background frailty) pick
-   * the older of two random draws; starvation and cold pick uniformly.
+   * the older of two random draws; starvation and cold are weighted by
+   * exposureFrailty (the old and the very young first); every other cause
+   * picks uniformly.
    */
   recordDeath(cause: DeathCause): number | null {
     const living = this.villagers.filter((v) => !v.dead);
@@ -492,11 +506,24 @@ export class Genealogy {
         b = living[this.rng.nextInt(0, living.length - 1)];
       }
       victim = a.ageDays > b.ageDays ? a : b;
+    } else if (EXPOSURE_CAUSES.has(cause)) {
+      victim = this.frailestDraw(living);
     } else {
       victim = living[this.rng.nextInt(0, living.length - 1)];
     }
     this.kill(victim, cause);
     return victim.id;
+  }
+
+  /** One living villager, drawn with chance proportional to exposureFrailty(age). */
+  private frailestDraw(living: readonly VillagerRecord[]): VillagerRecord {
+    const weights = living.map((v) => exposureFrailty(ageYears(v.ageDays)));
+    let pick = this.rng.nextFloat() * weights.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < living.length; i++) {
+      pick -= weights[i];
+      if (pick < 0) return living[i];
+    }
+    return living[living.length - 1];
   }
 
   /** Attribute one aggregate death to a specific villager by genealogy id, used when
