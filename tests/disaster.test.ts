@@ -1,11 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
   Disasters,
+  diseaseCaseFatalityPerDay,
   famineThresholdKg,
   harvestWeather,
   type DisasterType,
   type DisasterOutcome,
 } from '../src/sim/disasters.js';
+import { harvestShareOfNeed, malnutritionShare, type LifeStageCounts } from '../src/sim/needs.js';
+import simData from '../data/sim.json';
 
 const W = 9;
 const H = 9;
@@ -293,6 +296,70 @@ describe('disasters: harvest weather', () => {
     }
     const base = h.filter((x) => x.failed).length / years;
     expect(badAfterBad / afterBad).toBeGreaterThan(base * 2);
+  });
+});
+
+// BRIEF "Recovery": collapse must be possible; a town that loses half its
+// people should usually recover slowly, but not always. Rationing stops
+// starvation once the survivors eat at least rationSafeShare, so if a
+// famished town's own hands could still bring in that much in a failed year,
+// every famine would end at a floor and no town would ever die out (docs
+// 24-final, 29: 0 collapsed). These pin the shipped tuning (data/sim.json).
+describe('famine: a failed-harvest spell can empty a town, a good year lets it recover', () => {
+  const s = simData.settlement;
+  const [failedLo, failedHi] = simData.disasters.famine.failedHarvestYield;
+  /** A grown town and a young one (more infants and children per hand). */
+  const towns: Record<string, LifeStageCounts> = {
+    grown: { infant: 8, child: 25, adult: 55, elder: 12 },
+    young: { infant: 15, child: 30, adult: 50, elder: 5 },
+  };
+  const share = (stages: LifeStageCounts, famine: boolean, harvestFactor: number): number =>
+    harvestShareOfNeed(
+      {
+        stages,
+        famine,
+        harvestFactor,
+        yieldPerFieldKg: s.farmYieldPerYear,
+        foodPerPersonPerYearKg: s.foodPerPersonPerDay * 360,
+      },
+      s.harvestLabour,
+    );
+
+  it.each(Object.entries(towns))('a fed %s town at the poorest normal harvest feeds itself full meals', (_, stages) => {
+    expect(share(stages, false, 0.9)).toBeGreaterThanOrEqual(1);
+  });
+
+  it.each(Object.entries(towns))('a famished %s town gets back above half rations on a normal harvest: it can recover', (_, stages) => {
+    expect(share(stages, true, 0.9)).toBeGreaterThan(s.rationSafeShare);
+  });
+
+  it.each(Object.entries(towns))('a famished %s town cannot feed itself half rations in an average failed year: no floor', (_, stages) => {
+    expect(share(stages, true, (failedLo + failedHi) / 2)).toBeLessThan(s.rationSafeShare);
+  });
+
+  // Disease is "worse with malnutrition" (BRIEF). A rationing town is never
+  // down to an empty store, so malnutrition must come from what it eats.
+  it('a town rationed to a third of its meals is malnourished, though its store is not empty', () => {
+    const need = 100 * s.foodPerPersonPerDay;
+    const food = (need * 90) / 3; // a third of full meals for the 90 days to the harvest
+    expect(food).toBeGreaterThan(need);
+    expect(malnutritionShare(food, need, 90)).toBeCloseTo(2 / 3, 9);
+    expect(malnutritionShare(need * 400, need, 90)).toBe(0);
+    expect(malnutritionShare(0, need, 90)).toBe(1);
+  });
+
+  it('a malnourished village dies of disease more often than a fed one', () => {
+    const fed = diseaseCaseFatalityPerDay(0);
+    expect(fed).toBe(simData.disasters.disease.caseFatalityPerDay);
+    expect(diseaseCaseFatalityPerDay(0.5)).toBeGreaterThan(fed);
+    expect(diseaseCaseFatalityPerDay(1)).toBeGreaterThan(diseaseCaseFatalityPerDay(0.5));
+    expect(diseaseCaseFatalityPerDay(2)).toBe(diseaseCaseFatalityPerDay(1));
+  });
+
+  it('does not depend on the size of the town, only its make-up', () => {
+    const tenTimes = { infant: 80, child: 250, adult: 550, elder: 120 };
+    expect(share(tenTimes, true, 0.3)).toBeCloseTo(share(towns.grown!, true, 0.3), 9);
+    expect(share({ infant: 3, child: 0, adult: 0, elder: 0 }, false, 1)).toBe(0);
   });
 });
 

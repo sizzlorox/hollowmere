@@ -109,6 +109,8 @@ interface DisasterTuning extends SimDisasters {
     quarantineReduction: number;
     healerReduction: number;
     caseFatalityPerDay: number;
+    /** Case fatality rises by this share of itself per unit of malnutrition. */
+    malnutritionFatalityMultiplier: number;
   };
   famine: SimDisasters['famine'];
   cold: { temperatureThresholdC: number };
@@ -129,6 +131,14 @@ export function diseaseDeathsToday(infected: number, caseFatalityPerDay: number,
   const expected = Math.max(0, infected) * caseFatalityPerDay;
   const whole = Math.floor(expected);
   return whole + (roll < expected - whole ? 1 : 0);
+}
+
+/** A sick villager's daily chance of dying: the disease's case fatality, raised
+ *  by malnutrition (0..1, needs.ts malnutritionShare). In a famine most of the
+ *  dying is fever among the starving, and it does not stop at half rations. */
+export function diseaseCaseFatalityPerDay(malnutrition: number): number {
+  const m = Math.min(1, Math.max(0, malnutrition));
+  return tuning.disease.caseFatalityPerDay * (1 + tuning.disease.malnutritionFatalityMultiplier * m);
 }
 
 /** The food pool below which a town of `population` is in famine: fewer than
