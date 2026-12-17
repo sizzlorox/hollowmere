@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 // @ts-expect-error plain .mjs script, no types
-import { framingProblems, populationProblems } from '../scripts/check-framing.mjs';
+import { daylightProblems, framingProblems, populationProblems } from '../scripts/check-framing.mjs';
 
 const view = { width: 1280, height: 800 };
 const panel = (id: string, left: number, top: number, right: number, bottom: number) => ({ id, rect: { left, top, right, bottom } });
@@ -52,5 +52,24 @@ describe('populationProblems', () => {
   it('fails a HUD without a population rather than passing it', () => {
     expect(populationProblems('Year 1 M1 day 1', { total: 8, rects: villagers(8) })).toEqual(['HUD shows no population']);
     expect(populationProblems('0 people', { total: 0, rects: [] })).toEqual(['HUD shows no population']);
+  });
+});
+
+describe('daylightProblems', () => {
+  const at = (hhmm: string) => `Year 1 M1 day 1 · Spring · ${hhmm} · 6 °C · 8 people`;
+
+  it('passes a HUD hour inside the daylight window', () => {
+    expect(daylightProblems(at('07:00'), [7, 18])).toEqual([]);
+    expect(daylightProblems(at('17:59'), [7, 18])).toEqual([]);
+  });
+
+  it('flags the night opening the game used to show (02:13 in the rain)', () => {
+    expect(daylightProblems(at('02:13'), [7, 18])).toEqual(['HUD time 02:13 is outside daylight 07:00-18:00']);
+    expect(daylightProblems(at('00:00'), [7, 18])).toEqual(['HUD time 00:00 is outside daylight 07:00-18:00']);
+    expect(daylightProblems(at('18:00'), [7, 18])).toEqual(['HUD time 18:00 is outside daylight 07:00-18:00']);
+  });
+
+  it('fails a HUD with no time rather than passing it', () => {
+    expect(daylightProblems('8 people', [7, 18])).toEqual(['HUD shows no time']);
   });
 });

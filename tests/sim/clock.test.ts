@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { createHash } from 'node:crypto';
 import simData from '../../data/sim.json';
-import { GameClock } from '../../src/sim/clock.js';
+import { GameClock, OPENING_HOUR, openingTick } from '../../src/sim/clock.js';
+import { init, fastForward, renderState } from '../../src/worker/index.js';
+import { daylight } from '../../src/renderer/systems/lighting.js';
+import { gameClockLabel } from '../../src/renderer/hud.js';
 
 const cal = simData.calendar;
 const DAYS_PER_YEAR = cal.daysPerMonth * cal.monthsPerYear;
@@ -47,5 +50,34 @@ describe('GameClock.year', () => {
     const b = runAndHash(ticks);
     expect(a.hash).toBe(b.hash);
     expect(runAndHash(ticks - cal.ticksPerDay).hash).not.toBe(a.hash);
+  });
+});
+
+describe('opening tick: the live game opens in the morning of day 1', () => {
+  it('is on day 1 at the opening hour', () => {
+    const t = openingTick(cal.ticksPerDay);
+    const clock = new GameClock(cal);
+    clock.ticks = t;
+    expect(clock.dayOfYear).toBe(0);
+    expect(clock.year).toBe(0);
+    expect(gameClockLabel(clock.timeOfDay)).toBe(`${String(OPENING_HOUR).padStart(2, '0')}:00`);
+  });
+
+  // The default world (42) and two others: at the opening tick it is full
+  // daylight and every founding settler is up, outdoors and drawn; at tick 0
+  // (midnight) it is dark, which is why the game no longer opens there.
+  it.each([42, 1, 7])('seed %i: full daylight and all 8 settlers up, most already at work', (seed) => {
+    init(seed);
+    const night = renderState();
+    expect(daylight(night.timeOfDay, night.climate)).toBe(0);
+
+    expect(fastForward(openingTick(cal.ticksPerDay))).toBe(openingTick(cal.ticksPerDay));
+    const s = renderState();
+    expect(s.dayOfMonth).toBe(0);
+    expect(daylight(s.timeOfDay, s.climate)).toBe(1);
+    expect(s.population).toBe(8);
+    expect(s.villagers).toHaveLength(8);
+    expect(s.villagers.filter((v) => v.asleep)).toEqual([]);
+    expect(s.villagers.filter((v) => v.action === 'work at job').length).toBeGreaterThanOrEqual(6);
   });
 });

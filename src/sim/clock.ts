@@ -11,6 +11,17 @@ export interface CalendarSpec {
   monthsPerYear: number;
 }
 
+/** Hour of day 1 the live game opens at. The sim still starts at tick 0
+ *  (midnight); the game simulates the settlers' first night headlessly and
+ *  opens once day 1 is in full light (spring sunrise is about 06:00, full
+ *  light an hour later) and the settlers are up and out at work. */
+export const OPENING_HOUR = 7;
+
+/** The tick the live game opens at: OPENING_HOUR on day 1. */
+export function openingTick(ticksPerDay: number): number {
+  return Math.round((OPENING_HOUR * ticksPerDay) / 24);
+}
+
 export class GameClock {
   /** Game minutes elapsed since the world started. */
   ticks = 0;
