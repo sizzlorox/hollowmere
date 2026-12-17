@@ -476,6 +476,27 @@ describe('council: act with site selection — scores a candidate and lays roads
     expect(build!.roadTiles).toContain('2,4');
   });
 
+  it('sites a field plot for expand-farming, so the farm has a place to be farmed', () => {
+    // Farming was books only: no field stood on the map, so no farmer ever
+    // worked one (devlog 42). The order now carries a site like any build.
+    const council = new Council(7, housingTuning, CAUTIOUS);
+    const knowledge = shortfallBoard();
+    const problems = council.prioritise(council.assess(knowledge), knowledge);
+    const decisions = council.act(
+      knowledge.tick,
+      knowledge,
+      problems,
+      siteContext([
+        { x: 30, y: 30, fertility: 0.1 },
+        { x: 3, y: 3, fertility: 0.9 },
+      ]),
+    );
+    const farm = decisionsOfType(decisions, 'project').find((p) => p.projectId === 'expand-farming');
+    expect(farm).toBeDefined();
+    expect(farm!.buildingTypeId).toBe('field');
+    expect(farm!.site).toEqual({ x: 3, y: 3 });
+  });
+
   it('every returned project decision has a matching chronicle entry with reasons', () => {
     const council = new Council(7, housingTuning, CAUTIOUS);
     const knowledge = crowdedBoard();

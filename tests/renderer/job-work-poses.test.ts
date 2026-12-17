@@ -50,14 +50,21 @@ describe('every job has a work pose', () => {
   });
 });
 
-describe('a watched Y3 day: every worker at its site animates its work (seed 3, day 1000)', () => {
-  const SEED = 3;
+describe('a watched Y3 day: every worker at its site animates its work (seeds 3 and 2, day 1000)', () => {
+  /** Two towns: since fields are laid on the map their farmers take workers, and
+   *  no one town of ~18 staffs every workplace the same day. */
+  const SEEDS = [3, 2];
   const START_TICK = 1000 * TICKS_PER_DAY;
   /** Per workplace type: ticks drawn working at the site, by pose, and the work-bar values seen. */
   const seen = new Map<string, { poses: Map<string, number>; bars: Set<number> }>();
 
   beforeAll(() => {
-    init(SEED);
+    for (const seed of SEEDS) watchDay(seed);
+  }, 600_000);
+
+  /** One game day of `seed` from day 1000, every tick a frame as the renderer sees it. */
+  function watchDay(seed: number): void {
+    init(seed);
     fastForward(START_TICK);
     const view = ww.settlement!.agentView();
     let prev = new Map<number, RenderVillager>(renderState().villagers.map((v) => [v.id, v]));
@@ -83,10 +90,10 @@ describe('a watched Y3 day: every worker at its site animates its work (seed 3, 
       }
       prev = byId;
     }
-  }, 300_000);
+  }
 
-  it('sees the Y3 town at work: woodcutter, baker, smith, weaver, herder and hunter among them', () => {
-    for (const id of ['woodcutter', 'bakery', 'smithy', 'tailor', 'dairy', 'hunterLodge']) expect([...seen.keys()]).toContain(id);
+  it('sees the Y3 towns at work: farmer, woodcutter, baker, smith, weaver, herder and hunter among them', () => {
+    for (const id of ['field', 'woodcutter', 'bakery', 'smithy', 'tailor', 'dairy', 'hunterLodge']) expect([...seen.keys()]).toContain(id);
   });
 
   it('every worker standing at its site is in a work pose, never idle', () => {

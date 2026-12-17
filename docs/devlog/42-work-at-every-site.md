@@ -1,12 +1,12 @@
 # 42: Does every job visibly work at its site? A watched Y3 day
 
-![one row per job, frame A left and B right, 2x: woodcutter, baker, smith, weaver, herder, hunter, builder](42-work-at-every-site/pairs.png)
+![one row per job, frame A left and B right, 2x: farmer, woodcutter, baker, smith, weaver, herder, hunter, builder](42-work-at-every-site/pairs.png)
 
 The brief asks for villagers working with visible tool animations. I watched one game day at
 Y3 and listed, for each job, whether its worker plays a work animation at its site. One job
-stood idle: the hunter. It is fixed. Two jobs never appear in the sim at all: the farmer and the
-miner. They have no site on the map, so there is nothing to animate. That is a sim gap, recorded
-below, not fixed here.
+stood idle: the hunter. It is fixed. The farmer had no site: farming orders filled the books
+but laid no field on the map. That is fixed too, and the farmer now has a frame pair. The
+miner still never appears: no town builds a quarry or mine. That is recorded below, not fixed.
 
 ## How it was watched
 
@@ -30,7 +30,7 @@ below, not fixed here.
 
 | Job | Site (building) | Census, seed 3 day 1000: ticks at work by pose | Frame pair | A → B | Differs |
 |---|---|---|---|---|---|
-| farmer | field | **no farmer exists** (no `field` building in any of 9 seeds) | none | | |
+| farmer | field (since the fix below) | v10, v17: farm 630 and 676, walk 8 each | `farmer-v10-a/b.png` (Kaelen) | 10:07 → 10:32, tick 1440607 → 1440632, next load 34% → 55% | stands with hoe → bent into the stroke; bar 572 px, body 6282 px |
 | woodcutter | woodcutter | v2, v3: chop 1558, walk 16 (arrival steps) | `woodcutter-v2-a/b.png` (Cedric) | 10:33 → 11:03, tick 1440633 → 1440663, next load 20% → 45% | axe raised → swung down; bar 711 px, body 5174 px |
 | miner | quarry, mine | **no miner exists** (no quarry or mine in any of 9 seeds) | none | | |
 | baker | bakery | v9: build 616, walk 9 | `baker-v9-a/b.png` (Jorah) | 10:00 → 10:26, 63% → 85% | hammer down → raised; bar 831 px, body 2611 px |
@@ -44,7 +44,9 @@ The other jobs seen that day work too: herbalist (gather 1588), mill (build 701)
 charcoal kiln (chop 1238 in seed 2), bloomery (build 605 in seed 2). The only non-work pose at a site is
 `walk`: that is the tick a worker steps onto its tile.
 
-Full frames: [woodcutter A](42-work-at-every-site/woodcutter-v2-a-full.png),
+Full frames: [farmer B](42-work-at-every-site/farmer-v10-b-full.png) (Kaelen beside the plots,
+one green and one ripe),
+[woodcutter A](42-work-at-every-site/woodcutter-v2-a-full.png),
 [smith B](42-work-at-every-site/smith-v11-b-full.png),
 [builder A](42-work-at-every-site/builder-s2-v1-a-full.png).
 
@@ -60,23 +62,39 @@ too and gets the same pose. Teaching stays idle, because no building posts a tea
 `tests/renderer/job-work-poses.test.ts` was red before the change: `hunterLodge` and `fisherHut`
 in the pose table, and `hunterLodge: {"idle":1686}` in the watched day. It is green after.
 
-## Not fixed: farmers and miners do not exist on the map
+## Fixed: farmers had no field to farm
 
-- **Farmer.** The council's food projects are `expand-farming` and `sow-grain`
-  (`applyProject`, `src/sim/settlement.ts`). They add an economy field and nothing on the map.
-  `getFields()` lays field *i* on the *i*-th `field` building. No `field` building is ever built
-  (seed 3 has 4 economy fields and 0 `field` buildings), so fields have no tiles and no worker. The
-  `field` job and its `farm` pose exist (`jobs.ts` `JOB_SKILL`), and the pose test covers them.
-  The census at day 1000 found no `field` building in seeds 1–7, 18 or 42.
+The council's food projects are `expand-farming` and `sow-grain`. They added an economy field
+and nothing on the map. `getFields()` lays field *i* on the *i*-th `field` building, and no
+`field` building was ever built (seed 3 had 4 economy fields and 0 `field` buildings). So fields
+had no tiles and no worker, though the `field` job and its `farm` pose existed. The census at
+day 1000 found no `field` building in seeds 1–7, 18 or 42.
+
+Now a farming order also takes a council-scored site (`purpose: 'field'`) and lays a field plot
+there (`applyProject`). The books are unchanged: the economy still counts farms and fields, not
+plots. Production runs on building counts, which never include `field`. Seed 3 at day 1000 has
+the same 18 people and the same buildings, plus 4 active plots. The plots post jobs like any
+workplace, so the labour market moves. Seed 3's two farmers (v10, v17) come from the tailor and
+dairy, which nobody staffs that day. The weaver and herder pairs above were filmed before this
+change. In the census, seed 2 still staffs the tailor, the dairy and a field.
+`tests/renderer/job-work-poses.test.ts` now watches seeds 3 and 2 and requires `field` among the
+sites, in a work pose with its bar moving. The workshop watch in `tests/sim/jobs.test.ts` moved
+from seed 42 to seed 1. Seed 42's 13 villagers now farm two plots and leave its dairy empty,
+while seed 1 works both on day 495, and the watch requires both.
+
+## Not fixed: miners do not exist on the map
+
 - **Miner.** `quarry` and `mine` post jobs (`building` skill, `build` pose) but are never built in
   those 9 seeds by Y3. In `src/sim` only `jobs.ts` names them. `data/sim.json` has
   `build-quarry` and `build-mine` costs, but no council order for them showed up in these towns.
 - **Herder.** No `pasture` is built either. The dairy worker is the herder, and the herd stands in the
   pens (devlog y1m3-herd).
 
-Fixing these means the council placing field plots, quarries and mines on the map. That is
-`src/sim/settlement.ts` and `src/sim/council.ts`, outside this step (settlement.ts is being changed
-by the M4 step right now), and it moves the balance. It is queued for the planner.
+The miner is not the same gap as the farmer. Farming was already ordered and only lacked its
+plot. Nothing in the town ever needs a quarry or mine: building materials are stocked when a
+site is ordered (`startConstruction`), and iron ore trickles in on its own (`economy.ts`). Giving
+the council a reason to quarry is new economy work, not a missing link. It stays queued for the
+planner.
 
 ## Seen, not fixed: workers hidden behind the town
 

@@ -199,6 +199,11 @@ const CIVIC_PREFIX = 'civic-';
 /** Below every resource and housing problem: the town eats and sleeps first. */
 const CIVIC_SEVERITY = 0.5;
 
+/** Farming projects: the economy counts their fields, and each also lays one
+ *  field plot on the map. Unfinished plots never hold back the order: the farm
+ *  counts in the books from the day it is ordered. */
+const FARMING_PROJECTS: ReadonlySet<string> = new Set(['expand-farming', 'sow-grain']);
+
 /** Survival foundations are 'foundation-<need>'. */
 const FOUNDATION_PREFIX = 'foundation-';
 
@@ -550,6 +555,7 @@ export class Council {
       if (
         orderedType &&
         orderedType !== 'woodenHouse' &&
+        !FARMING_PROJECTS.has(project.projectId) &&
         (board.underway?.get(orderedType) ?? 0) >= councilData.maxUnfinishedPerType
       ) {
         continue; // enough of these are already being built; wait for them
@@ -782,9 +788,11 @@ export class Council {
     return null;
   }
   /** Map a council project id to a building type id, or null when the
-   *  project is aggregate (no building, e.g. expand-farming) or unknown. */
+   *  project is unknown. A farming project's books are aggregate, but it lays
+   *  a field plot so its farmers have somewhere to work. */
   private projectToBuildingType(projectId: string): string | null {
     if (projectId === 'build-house') return 'woodenHouse';
+    if (FARMING_PROJECTS.has(projectId)) return 'field';
     if (projectId.startsWith('build-')) {
       const id = projectId.slice('build-'.length);
       return BUILDING_TYPES.has(id) ? id : null;
