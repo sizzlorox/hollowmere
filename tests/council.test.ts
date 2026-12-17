@@ -717,6 +717,36 @@ describe('council: survival first: shelter, food, firewood before crafts and civ
     expect(orders).toContain('sow-grain');
   });
 
+  describe('iron ore: the bloomery drains the ore, and a mine is where miners dig it', () => {
+    // The council raised ironOre-shortfall every month from the first bloomery
+    // and mapped it to no project, so no mine was ever built and no miner ever
+    // worked (devlog 42). A mine adds nothing to the forecast books (its ore
+    // comes in as work loads), so one standing or underway mine meets the need;
+    // without that the council would order a mine every month.
+    const oreBoard = (over: Partial<TownBoardKnowledge> = {}): TownBoardKnowledge =>
+      campBoard({
+        stocks: new Map([['food', 2000], ['ironOre', 200]]),
+        consumptionPerMonth: new Map([['food', 24], ['ironOre', 1]]),
+        standing: new Map([...foundations, ['bloomery', 1]]),
+        ...over,
+      });
+
+    it('orders a mine for an ore shortfall when no mine stands', () => {
+      const decisions = plan(new Council(42), oreBoard());
+      expect(ordered(decisions)).toContain('build-mine');
+      const mine = decisions.find((d) => d.projectId === 'build-mine')!;
+      expect(mine.buildingTypeId).toBe('mine');
+      expect(mine.decision).toMatch(/ironOre/);
+    });
+
+    it('orders no second mine while one stands or is underway', () => {
+      const standing = oreBoard({ standing: new Map([...foundations, ['bloomery', 1], ['mine', 1]]) });
+      expect(ordered(plan(new Council(42), standing))).not.toContain('build-mine');
+      const underway = oreBoard({ underway: new Map([['mine', 1]]) });
+      expect(ordered(plan(new Council(42), underway))).not.toContain('build-mine');
+    });
+  });
+
   it('writes one chronicle line for all of a month\'s deferrals, naming each project once', () => {
     const council = new Council(42);
     // Foundations stand, so the workshops all compete for one month's budget;

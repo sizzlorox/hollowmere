@@ -298,6 +298,12 @@ const PREREQUISITES: Readonly<Record<string, { readonly input: string; readonly 
   mill: { input: 'grain', supplier: 'sow-grain' },
 };
 
+/** Raw goods whose source site adds nothing to the forecast books: a mine's
+ *  ore comes in as work loads (data/sim.json workLoads.products), so its
+ *  shortfall never clears. One standing or underway site meets it, or the
+ *  council would order a mine every month. */
+const SOURCE_SITES: Readonly<Record<string, string>> = { ironOre: 'mine' };
+
 /** Follow the prerequisites of `projectId` back to the first project the town
  *  can use now, naming each missing input on the way. */
 function resolvePrerequisites(
@@ -749,12 +755,15 @@ export class Council {
       cheese: 'dairy',
       remedies: 'herbalist',
       pottery: 'potter',
+      ironOre: 'build-mine',
     };
 
     if (problem.id.endsWith('-shortfall')) {
       const resourceId = problem.id.slice(0, -'-shortfall'.length);
       const wanted = projectByResource[resourceId];
       if (!wanted) return null;
+      const site = SOURCE_SITES[resourceId];
+      if (site !== undefined && hasBuilding(board, site)) return null;
       const { projectId, missing } = resolvePrerequisites(wanted, board);
       if (!this.tuning.projectCost.has(projectId)) return null;
       const stock = board.stocks.get(resourceId) ?? 0;
