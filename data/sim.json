@@ -25,6 +25,7 @@
     "startingHouses": 3,
     "foodPerPersonPerDay": 0.1,
     "farmYieldPerYear": 400,
+    "foodStoreTargetDays": 1080,
     "houseCapacity": 4,
     "birthChancePerTick": 0.00000015,
     "deathChancePerTick": 0.00000001,

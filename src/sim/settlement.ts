@@ -23,7 +23,7 @@ import { Xoshiro128StarStar } from './rng.js';
 import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
 import { Genealogy, type VillagerRecord } from './genealogy.js';
 import { LifecycleSystem, PregnancyComponent } from './lifecycle.js';
-import { EconomySystem } from './economy.js';
+import { EconomySystem, fieldsWanted } from './economy.js';
 import type { TownBoardKnowledge, CouncilDecision, DamagedBuildingKnowledge } from './council.js';
 import type { EconomyState } from './economy.js';
 import {
@@ -208,6 +208,8 @@ interface SettlementTuning {
   startingHouses: number;
   foodPerPersonPerDay: number;
   farmYieldPerYear: number;
+  /** Farmers fill the food store to this many days of eating (economy.ts fieldsWanted). */
+  foodStoreTargetDays: number;
   houseCapacity: number;
   /** How many days without food a villager can survive before starving to death. */
   starvationGraceDays: number;
@@ -744,8 +746,19 @@ class HarvestSystem implements SimSystem {
     // do less: a famine that thins and weakens the town shrinks the next harvest.
     const labour = ctx.tuning.harvestLabour;
     const hands = harvestHands(ctx.genealogy.byStage(), ctx.disasters.isFamine(), labour);
-    const fields = fieldsBroughtIn(ctx.state.farms, hands, labour.workersPerField);
-    ctx.state.food += fields * ctx.tuning.farmYieldPerYear * harvest.factor;
+    const kgPerField = ctx.tuning.farmYieldPerYear * harvest.factor;
+    // And only what the store wants: a full store leaves the surplus in the field.
+    const wanted = fieldsWanted({
+      fields: ctx.state.farms,
+      storeKg: ctx.state.food,
+      population: ctx.state.population,
+      foodPerPersonPerDay: ctx.tuning.foodPerPersonPerDay,
+      kgPerField,
+      targetDays: ctx.tuning.foodStoreTargetDays,
+      yearMargin: simData.council.foodFieldMargin,
+    });
+    const fields = Math.min(wanted, fieldsBroughtIn(ctx.state.farms, hands, labour.workersPerField));
+    ctx.state.food += fields * kgPerField;
   }
 }
 

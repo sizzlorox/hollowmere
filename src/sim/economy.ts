@@ -19,7 +19,7 @@
  * entities; the economy owns the numbers.
  */
 import { Xoshiro128StarStar } from './rng.js';
-import { TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
+import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
 import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 import simData from '../../data/sim.json';
 import type {
@@ -179,7 +179,38 @@ function readStateEntry<T>(entry: unknown, field: string): [string, T] {
   return [id, value as T];
 }
 
+/** What the harvest is weighed against (see fieldsWanted). */
+export interface HarvestWant {
+  /** Fields standing. */
+  fields: number;
+  /** Kilograms already in the town's food store. */
+  storeKg: number;
+  population: number;
+  foodPerPersonPerDay: number;
+  /** Kilograms one field yields this harvest (yield times the season's weather). */
+  kgPerField: number;
+  /** Days of the town's eating the farmers fill the store to. */
+  targetDays: number;
+  /** A year's eating times this is always brought in (the council's field margin). */
+  yearMargin: number;
+}
 
+/**
+ * Fields the farmers bring in at harvest, hands aside: enough to fill the
+ * store to `targetDays` of the town's eating, and never less than a year's
+ * eating times `yearMargin`, so a full store still gets a fresh crop. The rest
+ * is left in the field. Without this, fields the council ordered in a famine
+ * kept filling the store long after: seed 3 ended with 26 fields for 114 people
+ * and food per head doubling (M5 "unbounded", docs/devlog/24-final.md bug 1).
+ */
+export function fieldsWanted(w: HarvestWant): number {
+  const fields = Math.max(0, w.fields);
+  if (!(w.kgPerField > 0) || !Number.isFinite(w.storeKg)) return fields;
+  const eatenPerDay = Math.max(0, w.population) * w.foodPerPersonPerDay;
+  const fillKg = Math.max(0, eatenPerDay * w.targetDays - w.storeKg);
+  const yearKg = eatenPerDay * DAYS_PER_MONTH * MONTHS_PER_YEAR * w.yearMargin;
+  return Math.min(fields, Math.max(fillKg, yearKg) / w.kgPerField);
+}
 
 /**
  * The town economy.
@@ -487,8 +518,12 @@ export class EconomySystem {
   }
 
   /** Stock each workshop works up to: `targetMonths` of the town's demand for
-   *  its output (winter heating included), never below `minUnits`. Derived
-   *  from population and building counts only, so it needs no saved state. */
+   *  its output (winter heating included), never below `minUnits`. A good that
+   *  rots sooner is stocked only as far ahead as it keeps, floor included:
+   *  bread is baked days ahead for the mouths there are, and the flour waits
+   *  in store (M5: months of loaves rotted, so bread sat at zero most months
+   *  and spiked after a crash). Derived from population and building counts
+   *  only, so it needs no saved state. */
   private stockTarget(outputId: string, population: number): number {
     if (population !== this.stockTargetsPopulation || this.buildingsVersion !== this.stockTargetsVersion) {
       this.stockTargetsPopulation = population;
@@ -496,7 +531,18 @@ export class EconomySystem {
       this.stockTargets = this.getConsumptionPerMonth(population, true);
     }
     const { targetMonths, minUnits } = economyData.workshopStock;
-    return Math.max(minUnits, (this.stockTargets.get(outputId) ?? 0) * targetMonths);
+    const months = Math.min(targetMonths, this.keepsMonths(outputId));
+    return Math.max((minUnits * months) / targetMonths, (this.stockTargets.get(outputId) ?? 0) * months);
+  }
+
+  /** Months a store of `id` keeps: one over its mean daily spoilage (a cellar
+   *  slows it, as in spoil()). Infinity for a good that does not rot. */
+  private keepsMonths(id: string): number {
+    const type = ITEM_TYPES.get(id);
+    if (!type || type.spoilagePerDay.length === 0) return Infinity;
+    let perDay = type.spoilagePerDay.reduce((sum, rate) => sum + rate, 0) / type.spoilagePerDay.length;
+    if (this.hasBuilding('cellar') && type.coldStorageMultiplier < 1) perDay *= type.coldStorageMultiplier;
+    return perDay > 0 ? 1 / perDay / DAYS_PER_MONTH : Infinity;
   }
 
   /** The store of `inputId` the workshops using it will draw: each recipe's

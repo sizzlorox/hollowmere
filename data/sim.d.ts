@@ -440,6 +440,8 @@ declare const simData: {
     startingHouses: number;
     foodPerPersonPerDay: number;
     farmYieldPerYear: number;
+    /** Days of the town's eating farmers fill the food store to at harvest (economy.ts fieldsWanted). */
+    foodStoreTargetDays: number;
     houseCapacity: number;
     birthChancePerTick: number;
     deathChancePerTick: number;
