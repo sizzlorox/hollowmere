@@ -64,12 +64,55 @@ same verdicts. Seeds 0, 1, 2 and 7 now ran on the shipped tuning, so the totals 
 decisions went from 8493 to 8435, mean generations from 3.1 to 3.3, and mean life expectancy
 from 32.5 to 32.6 y.
 
+## After the M4 fix: 8 seeds x 50 years on 2f9b4c8 (2026-12-18)
+
+The results table above records 5c80608 and stays as it was. This section records the run after
+the M4 fix (Bug 1). Every number is from [40-m4-balance-2f9b4c8.txt](40-m4-balance-2f9b4c8.txt):
+its first line is the sim commit, and it is the run's output with npm's preamble dropped.
+
+```
+npm run balance -- --seeds 8 --years 50 --jobs 4 --checkpoint D:/workspace/.v-sim-v2-balance-ckpt/114-2f9b4c8-8x50.jsonl
+                                                     # 6388 s -> docs/devlog/40-m4-balance-2f9b4c8.txt
+```
+
+**The cause.** Starvation deaths spread evenly over all ages did not cause the low life expectancy.
+A false famine did. `FoodSystem` rations the store so it lasts until the harvest. On the day
+before the harvest, `daysToHarvest` was 1, so the town ate the whole store. On harvest day it
+was 0 and the store was empty, because food runs at the day boundary, before the harvest tick.
+Two things followed in every year the town rationed. Harvest day counted as a starving day,
+with a roll for a starvation death. And the store sat below the 30-day famine reserve, so
+`disasters.isFamine()` cut the next harvest to `famineWorkShare` (0.35), even though nobody had
+eaten below the safe half ration. One lean year became a short harvest, then a real famine,
+then a crash. Seed 3 fell 79 → 43 → 18 this way.
+
+**The fix (3625431, 2f9b4c8).** The ration now counts harvest day's meal. A harvest is weakened
+only if the town actually ate below the ration safe share since the last harvest
+(`starvedSinceHarvest`, which is saved; older saves read false). With the ratchet gone, toddlers
+no longer need double famine frailty to protect the field hands. The weights are now 0-4: 1,
+5-59: 0.5, 60+: 4. `tests/sim/famine-collapse.test.ts` has a case for a town that rationed at
+70%: it was red before the fix (1006 kg against 1658 kg) and is green after.
+
+| Criterion | Verdict | Evidence |
+| --- | --- | --- |
+| M2: first winter | **PASS: 8 of 8 seeds** on 2f9b4c8 | "M2 first winter: PASS 100.0% of 8 seeds survived (need >= 70.0%)" |
+| M3: growth | **PASS: 8 of 8 seeds** on 2f9b4c8 | "M3 growth: PASS 100.0% of 8 seeds reached 40+ within 15 years (need >= 60.0%)" |
+| M3: reasons | **PASS** (8967 of 8967) on 2f9b4c8 | "M3 reasons: PASS 8967/8967 decisions logged with a reason" |
+| M4: lifecycle | **PASS: 8 of 8 surviving seeds** on 2f9b4c8 | "M4 lifecycle: PASS 8/8 surviving seeds plausible at year 40 (need >= 90.0%)". Mean living generations 3.3, mean life expectancy 40.0 y. Seed 3: 9.1 y on 5c80608, 44.6 y now. The thinnest margin is seed 5 at 16.6 y (the floor is 15 y): in a failed-harvest spell it fell from 89 to 19 (start-of-year counts, years 22-27, checkpoint `monthlyPopulation`), then regrew to 81 by year 40 |
+| M5: no resource stuck or unbounded | **FAIL: 7 of 8 seeds** (needs all) on 2f9b4c8 | "M5 economy: FAIL 7/8 surviving seeds ...". The only failure is seed 5's wool ("wool: ... unbounded in 1/8"). Seed 5 is the town that crashed. Bug 2 |
+| M6: each disaster occurs | **PASS: 10 of 10 types** on 2f9b4c8 | "M6 disasters: PASS 10/10 types occurred across 8 seeds x 50 years, below the brief's 50 x 50" |
+| M6: collapse and recovery | **FAIL: 0 collapsed, 2 recovered** on 2f9b4c8 | "M6 collapse and recovery: FAIL 0 collapsed, 2 recovered (need >= 1 of each)". Bug 3 |
+
+Starvation deaths across the 8 seeds fell from 564 to 247 ("causes of death (all seeds):
+starvation=247"). The famine census fell from 70 to 30. All 8 towns are alive at year 50.
+
 ## Bugs found
 
 1. **M4: a town that survives two famines before year 40 has a life expectancy below 15 y.**
    Seed 3: 9.1 y. With 8 seeds, M4's 90 % gate needs every surviving seed to pass. Starvation
    deaths are spread evenly over all ages, so a crash empties the adult cohort.
    Queued: agent:375bef10 (same cause as manual:fac708ab).
+   **Fixed on 2f9b4c8** (see "After the M4 fix"). The root cause was the false famine ratchet,
+   not the even spread of deaths.
 2. **M5: every crashed town fails "unbounded", and every town that never crashed passes.**
    `judgeM5` measures stock per person. A store that stays full while its town shrinks from 74
    to 31 more than doubles per person, so the judge calls it unbounded growth. The M5 store
@@ -77,6 +120,12 @@ from 32.5 to 32.6 y.
    anywhere. The open question is whether a crashing town should still fill its stores, or
    whether the judge should ignore per-person growth while the population falls. That is for
    the fix to decide. The judge was not loosened here. Queued: agent:3c23a9f0.
+   On 2f9b4c8 only one seed fails: seed 5, the one town that crashed, with wool unbounded.
+3. **M6: on 2f9b4c8 no town collapses in 8 seeds x 50 years.** On 5c80608 the only collapse
+   was seed 5 (89 → 0). It was driven in part by the false famine ratchet that the M4 fix
+   removed. Seed 5 now crashes to 19 and recovers. Collapse has to come from a real spell of
+   failed harvests, not from a rationing artefact. Whether 1 in 50 seeds still collapses is for
+   the brief-scale run to show. Queued: manual:6ce07c83.
 
 This step changed no sim code, data or judges. It replaced the report behind 24-final.md with
 this run and restamped 24-final.md's M2-M6 rows.

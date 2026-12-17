@@ -132,6 +132,9 @@ export interface WorldState {
   deathsThisYear: number;
   completedYears: number;
   lastHarvestYear: number;
+  /** The town went hungry (below the ration safe share) since the last harvest.
+   *  Optional: older saves lack it and restore as false. */
+  starvedSinceHarvest?: boolean;
   records: SettlementRecord[];
   rng: [number, number, number, number];
   /** Dedicated weather stream for disaster inputs (temperature, precipitation,
@@ -437,6 +440,17 @@ function readNumberField(state: WorldState, key: string): number {
   }
   return value;
 }
+/** Read whether the town went hungry since the last harvest (HarvestSystem's
+ *  starving-hands flag). Absent (an older save) defaults to false; a present
+ *  value must be a boolean. Every read happens before any mutation. */
+function readStarvedSinceHarvest(state: WorldState): boolean {
+  const value = readStateField(state, 'starvedSinceHarvest');
+  if (value === undefined) return false;
+  if (typeof value !== 'boolean') {
+    throw new RangeError(`settlement: starvedSinceHarvest must be a boolean, got ${safeString(value)}`);
+  }
+  return value;
+}
 /** Read the infant-death roll day from the restore state. Absent (an older
  *  save written before the field existed) defaults to -1, which makes the
  *  next tick roll as a fresh world would; a present value must be a finite
@@ -517,6 +531,8 @@ interface SimState {
   deathsThisYear: number;
   completedYears: number; // count of fully completed years (1-indexed records)
   lastHarvestYear: number; // 0-indexed elapsed year last harvested
+  /** True once anyone ate below the ration safe share since the last harvest. */
+  starvedSinceHarvest: boolean;
   deathsByCause: Record<DeathCause, number>; // deaths this year, by cause
   records: SettlementRecord[];
   /** Road tiles ("x,y") laid by the council to connect construction sites. */
@@ -603,6 +619,7 @@ export class FoodSystem implements SimSystem {
     ctx.state.food = Math.max(0, ctx.state.food - need * ration);
     const unfed = starvingPersonDays(ctx.state.population, ration, ctx.tuning.rationSafeShare);
     if (unfed <= 0) return;
+    ctx.state.starvedSinceHarvest = true;
     // An unfed villager survives starvationGraceDays on average
     // (starvationDeathsToday), so hunger thins the town.
     const deaths = starvationDeathsToday(unfed, ctx.tuning.starvationGraceDays, ctx.rng.nextFloat());
@@ -721,9 +738,16 @@ const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
 /** Day of the year the harvest comes in: the first day of winter (season 3). */
 export const HARVEST_DAY_OF_YEAR = 3 * (MONTHS_PER_YEAR / 4) * DAYS_PER_MONTH;
 
-/** Days from `dayOfYear` until the harvest comes in (0 on harvest day). */
+/**
+ * Daily meals the store must cover from `dayOfYear` until the harvest is in,
+ * today included (1 on harvest day). The town eats on harvest day before the
+ * crop is brought in (FoodSystem runs at the day boundary, HarvestSystem on
+ * that day's tick), so a store rationed to the harvest must keep that meal.
+ * Without it the last day before the harvest ate the whole store and harvest
+ * day counted as a starving day for every town that rationed.
+ */
 function daysToHarvest(dayOfYear: number): number {
-  return (HARVEST_DAY_OF_YEAR - dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR;
+  return ((HARVEST_DAY_OF_YEAR - dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR) + 1;
 }
 
 /** Harvest at the start of winter (season 3, day 0), once per year. */
@@ -745,7 +769,8 @@ class HarvestSystem implements SimSystem {
     // Only the fields the town has hands for are brought in, and starving hands
     // do less: a famine that thins and weakens the town shrinks the next harvest.
     const labour = ctx.tuning.harvestLabour;
-    const hands = harvestHands(ctx.genealogy.byStage(), ctx.disasters.isFamine(), labour);
+    const hands = harvestHands(ctx.genealogy.byStage(), ctx.state.starvedSinceHarvest, labour);
+    ctx.state.starvedSinceHarvest = false;
     const kgPerField = ctx.tuning.farmYieldPerYear * harvest.factor;
     // And only what the store wants: a full store leaves the surplus in the field.
     const wanted = fieldsWanted({
@@ -1036,6 +1061,7 @@ export class Settlement {
       deathsThisYear: 0,
       completedYears: 0,
       lastHarvestYear: -1,
+      starvedSinceHarvest: false,
       deathsByCause: emptyDeathsByCause(),
       records: [],
       /** Road tiles ("x,y") laid by the council to connect construction sites. */
@@ -1717,6 +1743,7 @@ export class Settlement {
       deathsThisYear: this.state.deathsThisYear,
       completedYears: this.state.completedYears,
       lastHarvestYear: this.state.lastHarvestYear,
+      starvedSinceHarvest: this.state.starvedSinceHarvest,
       records: [...this.state.records],
       rng: this.rng.getState(),
       weatherRng: this.weatherRng.getState(),
@@ -1883,6 +1910,7 @@ export class Settlement {
         `settlement.setState: lastHarvestYear must be an integer >= -1, got ${safeString(lastHarvestYear)}`,
       );
     }
+    const starvedSinceHarvest = readStarvedSinceHarvest(state);
 
     const recordsValue = readStateField(state, 'records');
     if (!Array.isArray(recordsValue)) {
@@ -2204,6 +2232,7 @@ export class Settlement {
     this.state.deathsThisYear = deathsThisYear;
     this.state.completedYears = completedYears;
     this.state.lastHarvestYear = lastHarvestYear;
+    this.state.starvedSinceHarvest = starvedSinceHarvest;
     this.state.records.length = 0;
     this.state.records.push(...records);
     // Restore genealogy from the payload already read and validated above

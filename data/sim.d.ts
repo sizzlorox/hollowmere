@@ -200,6 +200,12 @@ export interface SimLifecycle {
   infantDeathChancePerTick: number;
   griefInitialIntensity: number;
   griefDecayPerYear: number;
+  /**
+   * Relative chance of being the one who dies of an exposure death (starvation,
+   * cold), by age band: a band runs from `fromYears` to the next band's start.
+   * The first band starts at 0. Famines kill the old and the very young first.
+   */
+  exposureFrailtyByAge: Array<{ fromYears: number; weight: number }>;
 }
 export interface SimRecipe {
   outputId: string;
