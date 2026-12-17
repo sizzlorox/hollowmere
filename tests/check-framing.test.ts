@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 // @ts-expect-error plain .mjs script, no types
-import { framingProblems } from '../scripts/check-framing.mjs';
+import { framingProblems, populationProblems } from '../scripts/check-framing.mjs';
 
 const view = { width: 1280, height: 800 };
 const panel = (id: string, left: number, top: number, right: number, bottom: number) => ({ id, rect: { left, top, right, bottom } });
@@ -28,5 +28,29 @@ describe('framingProblems', () => {
 
   it('fails an empty world rather than passing it', () => {
     expect(framingProblems(view, boxes, { total: 0, rects: [] })).toEqual(['no villagers or buildings in the world']);
+  });
+});
+
+describe('populationProblems', () => {
+  const hud = 'Year 1 M1 day 1 · Spring · 00:07 · 6 °C rain · 8 people · food 1998 kg · 2 buildings';
+  const villagers = (n: number) => Array.from({ length: n }, (_, i) => sprite(`1:villager:${i}`, 400 + i * 40, 300, 432 + i * 40, 348));
+  const house = sprite('1:building:9', 500, 200, 628, 330);
+
+  it('passes when the drawn villager sprites match the population the HUD reports', () => {
+    expect(populationProblems(hud, { total: 10, rects: [...villagers(8), house] })).toEqual([]);
+  });
+
+  it('flags villagers missing from the frame, counting only villager sprites', () => {
+    // 7 villagers and a building are 8 sprites, but only 7 people.
+    expect(populationProblems(hud, { total: 9, rects: [...villagers(7), house] })).toEqual(['7 villager sprites drawn for 8 people']);
+  });
+
+  it('flags more villager sprites than people (a dead one still drawn)', () => {
+    expect(populationProblems(hud, { total: 9, rects: villagers(9) })).toEqual(['9 villager sprites drawn for 8 people']);
+  });
+
+  it('fails a HUD without a population rather than passing it', () => {
+    expect(populationProblems('Year 1 M1 day 1', { total: 8, rects: villagers(8) })).toEqual(['HUD shows no population']);
+    expect(populationProblems('0 people', { total: 0, rects: [] })).toEqual(['HUD shows no population']);
   });
 });

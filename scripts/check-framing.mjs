@@ -7,7 +7,10 @@
  * (none culled off screen), inside the canvas, and under no HUD strip or
  * observer panel. Then checks the panels fold and unfold: the C key opens
  * and folds the chronicle, a click on the Statistics title opens and folds
- * the statistics panel. Saves out/framing-<state>.png for each step.
+ * the statistics panel. Then runs live sessions (LIVE_STATES): the bare URL's
+ * first frame and the settlers' day-2 morning at 3x must each draw one
+ * villager sprite per person the HUD counts, all in the clear map. Saves
+ * out/framing-<state>.png for each step.
  *
  * Exits 0 when all of that holds, 1 otherwise.
  */
@@ -44,7 +47,29 @@ export function framingProblems(view, boxes, town) {
   return problems;
 }
 
-/** Page boxes, the drawn town and which panels are folded. */
+/** Live sessions: the game left running, as a player opens it. `opening` is
+ *  the bare URL (Y1 M1 day 1, 1x), judged on its first ready frame. The day-2
+ *  morning is when the settlers walk out to their chores (the frame that once
+ *  showed 6 of 8): judged every SAMPLE_MS for `samples` frames at 3x. In each
+ *  frame every villager sprite must be drawn in the clear, one per person the
+ *  HUD counts. */
+export const LIVE_STATES = [
+  { name: 'opening', query: {}, day: 0, samples: 1 },
+  { name: 'day2-morning', query: { seed: '42', day: '1', hour: '7', speed: '3' }, day: 1, samples: 10 },
+];
+const SAMPLE_MS = 2000;
+
+/** Why the frame does not show one villager sprite per person the HUD
+ *  counts. `hud` is the HUD text ("... 8 people ..."), `town` as in
+ *  framingProblems. Empty when the counts match. */
+export function populationProblems(hud, town) {
+  const people = Number(/(\d+) people/.exec(hud)?.[1] ?? 0);
+  if (people === 0) return ['HUD shows no population'];
+  const drawn = town.rects.filter((r) => r.kind === 'villager').length;
+  return drawn === people ? [] : [`${drawn} villager sprites drawn for ${people} people`];
+}
+
+/** Page boxes, the drawn town, the HUD text and which panels are folded. */
 async function measure(page) {
   return page.evaluate(async () => {
     const { measureLayout } = await import('/src/ui/layout.ts');
@@ -52,13 +77,39 @@ async function measure(page) {
     return {
       boxes: measureLayout(document),
       town: window.Hollowmere.drawnRects(['villager', 'building']),
+      hud: document.getElementById('hud')?.textContent ?? '',
+      clock: window.Hollowmere.status(),
       collapsed: document.body.dataset.collapsed ?? '',
       heights: { chronicle: height('chronicle'), statistics: height('statistics') },
     };
   });
 }
 
-async function openState(harness, state, timeout) {
+/** Check a running session frame by frame; returns the problem count. */
+async function checkLive(harness, state, timeout) {
+  const { page, errors } = await openState(harness, state, timeout, 0);
+  let failures = errors.length;
+  for (const e of errors) console.log(`check-framing: FAIL ${state.name}: ${e}`);
+  try {
+    for (let i = 0; i < state.samples; i++) {
+      if (i > 0) await page.waitForTimeout(SAMPLE_MS);
+      const m = await measure(page);
+      if (i === 0) await page.screenshot({ path: `out/framing-${state.name}.png` });
+      const problems = [...populationProblems(m.hud, m.town), ...framingProblems(VIEWPORT, m.boxes, m.town)];
+      const villagers = m.town.rects.filter((r) => r.kind === 'villager').length;
+      const at = `${state.name} tick ${m.clock.tickCount}`;
+      if (problems.length === 0) console.log(`check-framing: ok   ${at}: ${villagers} villager sprites for ${/(\d+) people/.exec(m.hud)?.[1]} people, all in the clear map`);
+      for (const p of problems) console.log(`check-framing: FAIL ${at}: ${p}`);
+      if (problems.length > 0) await page.screenshot({ path: `out/framing-${state.name}-fail-${i}.png` });
+      failures += problems.length;
+    }
+  } finally {
+    await page.close();
+  }
+  return failures;
+}
+
+async function openState(harness, state, timeout, settleMs = 2500) {
   const page = await harness.browser.newPage({ viewport: VIEWPORT });
   const errors = [];
   page.on('pageerror', (err) => errors.push(err.message));
@@ -71,8 +122,9 @@ async function openState(harness, state, timeout) {
     state.day,
     { timeout: timeout * 1000, polling: 250 },
   );
-  // Let the art load and a few frames of the live world draw.
-  await page.waitForTimeout(2500);
+  // Let the art load and a few frames of the live world draw (0: judge the
+  // first ready frame, as a player first sees it).
+  if (settleMs > 0) await page.waitForTimeout(settleMs);
   return { page, errors };
 }
 
@@ -116,6 +168,7 @@ async function main() {
         await page.close();
       }
     }
+    for (const state of LIVE_STATES) failures += await checkLive(harness, state, timeout);
   } finally {
     await harness.close();
   }
