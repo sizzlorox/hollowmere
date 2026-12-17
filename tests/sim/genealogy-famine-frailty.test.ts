@@ -52,6 +52,13 @@ describe('exposure deaths fall on the frail first', () => {
     expect(shareHitting(1, childrenAndToddlers, 'starvation')).toBeGreaterThan(0.6);
   });
 
+  it('mouths that cannot work go before the hands that bring in the harvest', () => {
+    // Killing a 50-year-old field hand first deepens the labour-bound famine
+    // spiral (needs.ts fieldsBroughtIn); in the 8x50 balance that turned two
+    // more towns into crashes (docs/devlog/40).
+    expect(shareHitting(1, [1, 1, 1, 1, 50, 50, 50, 50], 'starvation')).toBeGreaterThan(0.6);
+  });
+
   it('prime-age adults are never spared outright: a town of adults still starves', () => {
     expect(shareHitting(25, [25, 25, 25, 25], 'starvation', 20)).toBe(1);
   });
