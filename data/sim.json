@@ -34,10 +34,10 @@
     "starvationGraceDays": 80,
     "rationSafeShare": 0.5,
     "harvestLabour": {
-      "workersPerField": 3,
+      "workersPerField": 2,
       "childWorkShare": 0.25,
       "elderWorkShare": 0.5,
-      "famineWorkShare": 0.5
+      "famineWorkShare": 0.35
     }
   },
   "ecology": {

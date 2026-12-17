@@ -333,8 +333,20 @@ describe('famine: a failed-harvest spell can empty a town, a good year lets it r
     expect(share(stages, true, 0.9)).toBeGreaterThan(s.rationSafeShare);
   });
 
+  // "Usually recover, but not always". A town that is already starving when
+  // the harvest fails has no floor in an average failed year: hunger keeps
+  // thinning it until a good year comes, so a long spell can empty it (balance
+  // runs at 2 workers per field with half-strength famine hands bottomed out
+  // at 12 people and climbed back: never a collapse). The mildest failed
+  // years still leave it a floor, so not every failed spell is a death sentence.
+  const averageFailedYear = (failedLo + failedHi) / 2;
+
   it.each(Object.entries(towns))('a famished %s town cannot feed itself half rations in an average failed year: no floor', (_, stages) => {
-    expect(share(stages, true, (failedLo + failedHi) / 2)).toBeLessThan(s.rationSafeShare);
+    expect(share(stages, true, averageFailedYear)).toBeLessThan(s.rationSafeShare);
+  });
+
+  it('a famished grown town still finds half rations in the mildest failed year', () => {
+    expect(share(towns.grown!, true, failedHi)).toBeGreaterThan(s.rationSafeShare);
   });
 
   // Disease is "worse with malnutrition" (BRIEF). A rationing town is never
