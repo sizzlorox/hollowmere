@@ -37,7 +37,8 @@ docs/devlog/33-seasons`, exit 0 in 1 min 21 s: 0 placeholders in 10 of 10 frames
 also counts stand-in frames (8 to 14 a shot, 110 in all, from the 106 stand-in manifest entries).
 Frames are in [33-seasons](33-seasons/), the verdicts are in
 [29-acceptance-final.md](29-acceptance-final.md) ("UI and headless re-verification"), and doc
-24's frames are kept as they were.
+24's frames are kept as they were. **Re-shot on 2026-12-17** (commit 700ff5c), after the
+renderer changes: see [33-seasons.md](33-seasons.md).
 
 `npm run screenshot` gained `--zoom Z`. It wheels the camera to integer zoom Z over the canvas
 centre before the capture. Every capture now also prints the frame's placeholder count.
