@@ -54,7 +54,9 @@ export function framingProblems(view, boxes, town) {
  *  frame every villager sprite must be drawn in the clear, one per person the
  *  HUD counts. */
 export const LIVE_STATES = [
-  { name: 'opening', query: {}, day: 0, samples: 1 },
+  // The bare URL opens on day 1 in the morning (src/sim/clock.ts
+  // OPENING_HOUR), with the settlers up and out, not at night.
+  { name: 'opening', query: {}, day: 0, samples: 1, daylight: [7, 18] },
   { name: 'day2-morning', query: { seed: '42', day: '1', hour: '7', speed: '3' }, day: 1, samples: 10 },
 ];
 const SAMPLE_MS = 2000;
@@ -67,6 +69,17 @@ export function populationProblems(hud, town) {
   if (people === 0) return ['HUD shows no population'];
   const drawn = town.rects.filter((r) => r.kind === 'villager').length;
   return drawn === people ? [] : [`${drawn} villager sprites drawn for ${people} people`];
+}
+
+/** Why the HUD's game time is not daylight: its HH:MM must fall in
+ *  [from, to) hours. Empty when it does. */
+export function daylightProblems(hud, [from, to]) {
+  const m = /\b(\d{2}):(\d{2})\b/.exec(hud);
+  if (!m) return ['HUD shows no time'];
+  const hour = Number(m[1]) + Number(m[2]) / 60;
+  if (hour >= from && hour < to) return [];
+  const hh = (h) => `${String(h).padStart(2, '0')}:00`;
+  return [`HUD time ${m[1]}:${m[2]} is outside daylight ${hh(from)}-${hh(to)}`];
 }
 
 /** Page boxes, the drawn town, the HUD text and which panels are folded. */
@@ -95,7 +108,11 @@ async function checkLive(harness, state, timeout) {
       if (i > 0) await page.waitForTimeout(SAMPLE_MS);
       const m = await measure(page);
       if (i === 0) await page.screenshot({ path: `out/framing-${state.name}.png` });
-      const problems = [...populationProblems(m.hud, m.town), ...framingProblems(VIEWPORT, m.boxes, m.town)];
+      const problems = [
+        ...populationProblems(m.hud, m.town),
+        ...framingProblems(VIEWPORT, m.boxes, m.town),
+        ...(state.daylight ? daylightProblems(m.hud, state.daylight) : []),
+      ];
       const villagers = m.town.rects.filter((r) => r.kind === 'villager').length;
       const at = `${state.name} tick ${m.clock.tickCount}`;
       if (problems.length === 0) console.log(`check-framing: ok   ${at}: ${villagers} villager sprites for ${/(\d+) people/.exec(m.hud)?.[1]} people, all in the clear map`);
