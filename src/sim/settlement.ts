@@ -26,12 +26,19 @@ import { LifecycleSystem, PregnancyComponent } from './lifecycle.js';
 import { EconomySystem, fieldsWanted } from './economy.js';
 import type { TownBoardKnowledge, CouncilDecision, DamagedBuildingKnowledge } from './council.js';
 import type { EconomyState } from './economy.js';
-import { Disasters, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome } from './disasters.js';
+import {
+  Disasters,
+  diseaseCaseFatalityPerDay,
+  diseaseDeathsToday,
+  type DisasterEvent,
+  type DisasterOutcome,
+} from './disasters.js';
 import {
   fieldsBroughtIn,
   harvestHands,
   isDrinkTime,
   isMealtime,
+  malnutritionShare,
   rationShare,
   starvationDeathsToday,
   starvingPersonDays,
@@ -540,7 +547,8 @@ export interface SimContext {
    *  and the ECS `dead` flag in sync. Used by FoodSystem for starvation deaths. */
   markGenealogyDeath(genealogyId: number, cause: DeathCause): void;
   recordDisasterEvent(event: DisasterEvent): void;
-  applyDisasterEffects(outcome: DisasterOutcome): void;
+  /** `malnutrition` (0..1, needs.ts malnutritionShare) raises the day's disease deaths. */
+  applyDisasterEffects(outcome: DisasterOutcome, malnutrition: number): void;
 }
 
 /** The callbacks a SimContext carries into the settlement. */
@@ -591,8 +599,7 @@ export class FoodSystem implements SimSystem {
     const need = ctx.state.population * ctx.tuning.foodPerPersonPerDay;
     // A store that will not last to the harvest at full meals is rationed
     // (needs.ts rationShare); half rations or more starve nobody.
-    const daysToHarvest = (HARVEST_DAY_OF_YEAR - ctx.clock.dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR;
-    const ration = rationShare(Math.max(0, ctx.state.food), need, daysToHarvest);
+    const ration = rationShare(Math.max(0, ctx.state.food), need, daysToHarvest(ctx.clock.dayOfYear));
     ctx.state.food = Math.max(0, ctx.state.food - need * ration);
     const unfed = starvingPersonDays(ctx.state.population, ration, ctx.tuning.rationSafeShare);
     if (unfed <= 0) return;
@@ -647,7 +654,9 @@ class DisastersDaySystem implements SimSystem {
     };
 
     const need = ctx.state.population * ctx.tuning.foodPerPersonPerDay;
-    const malnutrition = need > 0 ? Math.min(1, Math.max(0, (need - ctx.state.food) / need)) : 0;
+    // What the town eats today, not whether its store is bare: a rationing
+    // town is malnourished with grain still in the granary.
+    const malnutrition = malnutritionShare(Math.max(0, ctx.state.food), need, daysToHarvest(dayOfYear));
     const capacity = ctx.state.houses * ctx.tuning.houseCapacity;
     const crowding = capacity > 0 ? Math.min(1, ctx.state.population / capacity) : 0;
 
@@ -673,7 +682,7 @@ class DisastersDaySystem implements SimSystem {
     };
 
     const outcome = ctx.disasters.advanceDay(inputs);
-    ctx.applyDisasterEffects(outcome);
+    ctx.applyDisasterEffects(outcome, malnutrition);
     for (const event of outcome.events) {
       ctx.recordDisasterEvent(event);
     }
@@ -711,6 +720,11 @@ class YearFlushSystem implements SimSystem {
 const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
 /** Day of the year the harvest comes in: the first day of winter (season 3). */
 export const HARVEST_DAY_OF_YEAR = 3 * (MONTHS_PER_YEAR / 4) * DAYS_PER_MONTH;
+
+/** Days from `dayOfYear` until the harvest comes in (0 on harvest day). */
+function daysToHarvest(dayOfYear: number): number {
+  return (HARVEST_DAY_OF_YEAR - dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR;
+}
 
 /** Harvest at the start of winter (season 3, day 0), once per year. */
 class HarvestSystem implements SimSystem {
@@ -1530,8 +1544,8 @@ export class Settlement {
       recordDisasterEvent(event: DisasterEvent): void {
         self.disasterEvents.push(event);
       },
-      applyDisasterEffects(outcome: DisasterOutcome): void {
-        self.applyDisasterEffects(outcome);
+      applyDisasterEffects(outcome: DisasterOutcome, malnutrition: number): void {
+        self.applyDisasterEffects(outcome, malnutrition);
       },
     };
   }
@@ -1565,13 +1579,13 @@ export class Settlement {
   }
 
   /** Apply one day's disaster effects to population, food, livestock and buildings. */
-  private applyDisasterEffects(outcome: DisasterOutcome): void {
+  private applyDisasterEffects(outcome: DisasterOutcome, malnutrition = 0): void {
     let diseaseDeaths = 0;
     for (const event of outcome.events) {
       if (event.type === 'disease') {
         // Severity is the infected share of the town (disasters.ts processDisease).
         const infected = event.severity * Math.max(1, this.state.population);
-        diseaseDeaths += diseaseDeathsToday(infected, simData.disasters.disease.caseFatalityPerDay, this.rng.nextFloat());
+        diseaseDeaths += diseaseDeathsToday(infected, diseaseCaseFatalityPerDay(malnutrition), this.rng.nextFloat());
       }
     }
     this.applyKill(diseaseDeaths, 'disease');

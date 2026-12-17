@@ -116,6 +116,15 @@ export function rationShare(foodKg: number, needKgPerDay: number, daysToHarvest:
 }
 
 /**
+ * How short of full meals the town eats today (0 fed, 1 nothing): one minus
+ * its rationShare. A rationing town is malnourished long before its store is
+ * empty, and malnutrition is what makes disease worse in a famine.
+ */
+export function malnutritionShare(foodKg: number, needKgPerDay: number, daysToHarvest: number): number {
+  return 1 - rationShare(foodKg, needKgPerDay, daysToHarvest);
+}
+
+/**
  * Person-days that count as unfed (for starvationDeathsToday) when `population`
  * eats `ration` of a full share. People live through months at half rations
  * (the 1944 Minnesota experiment: about 55 % for 6 months, no deaths), so at
@@ -158,6 +167,34 @@ export function fieldsBroughtIn(fields: number, hands: number, workersPerField: 
     throw new RangeError(`harvest: workersPerField must be positive, got ${workersPerField}`);
   }
   return Math.min(Math.max(0, fields), Math.max(0, hands) / workersPerField);
+}
+
+/** A year's harvest for a town with fields to spare, against what the town eats. */
+export interface HarvestShareInputs {
+  stages: LifeStageCounts;
+  famine: boolean;
+  /** The season's harvest factor (Disasters.harvest): ~1 normal, 0.1-0.5 failed. */
+  harvestFactor: number;
+  /** Food one fully worked field brings in at a normal harvest (settlement.farmYieldPerYear). */
+  yieldPerFieldKg: number;
+  /** Food one villager eats in a year at full meals. */
+  foodPerPersonPerYearKg: number;
+}
+
+/**
+ * Share of a year's full meals the town's own hands bring in when fields are
+ * not short (harvestHands at workersPerField, times the field yield and the
+ * season). It does not depend on the town's size, only on its make-up and
+ * whether it is starving. This is what lets a town die out: when a famished
+ * town's share in a failed year is below the ration safe share, hunger keeps
+ * thinning it for as long as the spell of failed years lasts, and the fewer
+ * left bring in proportionally less. A store or a good year saves it, or not.
+ */
+export function harvestShareOfNeed(i: HarvestShareInputs, labour: HarvestLabourTuning): number {
+  const people = i.stages.infant + i.stages.child + i.stages.adult + i.stages.elder;
+  if (!(people > 0) || !(i.foodPerPersonPerYearKg > 0)) return 0;
+  const fields = fieldsBroughtIn(Infinity, harvestHands(i.stages, i.famine, labour), labour.workersPerField);
+  return (fields * i.yieldPerFieldKg * Math.max(0, i.harvestFactor)) / (people * i.foodPerPersonPerYearKg);
 }
 
 export function createNeeds(): Needs {

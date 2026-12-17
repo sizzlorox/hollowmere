@@ -316,6 +316,8 @@ export interface SimDisasters {
     healerReduction: number;
     /** Chance each infected villager dies on a given day of illness. */
     caseFatalityPerDay: number;
+    /** Case fatality rises by this share of itself per unit of malnutrition (0..1). */
+    malnutritionFatalityMultiplier: number;
   };
   famine: {
     /** Famine starts when the food pool covers fewer than this many days of the

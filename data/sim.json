@@ -34,10 +34,10 @@
     "starvationGraceDays": 80,
     "rationSafeShare": 0.5,
     "harvestLabour": {
-      "workersPerField": 1,
+      "workersPerField": 2,
       "childWorkShare": 0.25,
       "elderWorkShare": 0.5,
-      "famineWorkShare": 0.5
+      "famineWorkShare": 0.35
     }
   },
   "ecology": {
@@ -459,7 +459,8 @@
       "crowdingMultiplier": 1.4,
       "quarantineReduction": 0.5,
       "healerReduction": 0.4,
-      "caseFatalityPerDay": 0.0025
+      "caseFatalityPerDay": 0.0025,
+      "malnutritionFatalityMultiplier": 2
     },
     "famine": {
       "reserveDays": 30,
