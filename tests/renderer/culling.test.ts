@@ -16,6 +16,24 @@ import { composeManifest } from '../../scripts/manifest-compose.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** The real composed manifest as an art lookup; `lookups` counts entry() calls. */
+function manifestArt(): { entry: (k: string) => AssetEntry | null; lookups: number } {
+  const fragDir = join(__dirname, '..', '..', 'assets', 'manifest.d');
+  const root: unknown = JSON.parse(readFileSync(join(__dirname, '..', '..', 'assets', 'manifest.json'), 'utf8'));
+  const fragments = readdirSync(fragDir)
+    .filter((f) => f.endsWith('.json'))
+    .map((name) => ({ name, data: JSON.parse(readFileSync(join(fragDir, name), 'utf8')) as unknown }));
+  const assets = (composeManifest(root, fragments).manifest as { assets: Record<string, AssetEntry> }).assets;
+  const art = {
+    lookups: 0,
+    entry(k: string): AssetEntry | null {
+      art.lookups++;
+      return assets[k] ?? null;
+    },
+  };
+  return art;
+}
+
 /** Fixed LCG so every sweep is reproducible. */
 function rng(seed: number): (n: number) => number {
   let s = seed >>> 0;
@@ -147,6 +165,21 @@ describe('EntityChunks', () => {
     expect(EntityChunks.of(list)).toBe(EntityChunks.of(list));
     expect(EntityChunks.of([...list])).not.toBe(EntityChunks.of(list));
   });
+
+  it('hands back the same list while the camera range holds, a new one when it moves', () => {
+    const next = rng(7);
+    const entities = Array.from({ length: 400 }, (_, id) => ({ id, tx: next(64), ty: next(64) }));
+    const index = new EntityChunks(entities);
+    const range: TileRange = { minTx: 10, maxTx: 40, minTy: 5, maxTy: 30 };
+    const first = index.within(range);
+    // A still camera asks again every frame, with a new but equal range object.
+    expect(index.within({ ...range })).toBe(first);
+    const moved = index.within({ ...range, maxTx: 41 });
+    expect(moved).not.toBe(first);
+    expect(moved).toEqual(entities.filter((e) => e.tx >= 10 && e.tx <= 41 && e.ty >= 5 && e.ty <= 30));
+    // Back to the first range: the entities of that range again.
+    expect(index.within(range)).toEqual(first);
+  });
 });
 
 describe('ChunkCache', () => {
@@ -229,13 +262,7 @@ describe('computeVisibleFrame with chunk culling', () => {
   });
 
   describe('floor commands under a still camera', () => {
-    const fragDir = join(__dirname, '..', '..', 'assets', 'manifest.d');
-    const root: unknown = JSON.parse(readFileSync(join(__dirname, '..', '..', 'assets', 'manifest.json'), 'utf8'));
-    const fragments = readdirSync(fragDir)
-      .filter((f) => f.endsWith('.json'))
-      .map((name) => ({ name, data: JSON.parse(readFileSync(join(fragDir, name), 'utf8')) as unknown }));
-    const assets = (composeManifest(root, fragments).manifest as { assets: Record<string, AssetEntry> }).assets;
-    const art = { entry: (k: string): AssetEntry | null => assets[k] ?? null };
+    const art = manifestArt();
     /** The camera on the world's biggest lake, so open water is on screen. */
     const lake = (() => {
       let best = { x: 128, y: 128, n: -1 };
@@ -301,5 +328,69 @@ describe('computeVisibleFrame with chunk culling', () => {
     const field: PlaceEntity = { id: 1, kind: 'field', tx: 128, ty: 129, season: 'Spring', direction: 0, action: '', stage: 'fallow' };
     computeVisibleFrame(base({ cache, roads: new Set(['128,128', '129,128', '130,128']), entities: [...entities, field] }));
     expect(cache.floor.builds).toBeGreaterThan(withRoad);
+  });
+
+  describe('entity work kept per sim state', () => {
+    // A town in art: still pines and a crowd of villagers, idle and walking.
+    const town: PlaceEntity[] = [];
+    const pick = rng(21);
+    for (let i = 0; i < 300; i++) {
+      town.push({ id: i, kind: 'tree', tx: 110 + pick(40), ty: 110 + pick(40), season: 'Summer', direction: 0, action: '', species: 'pine', stage: 'mature' });
+    }
+    for (let i = 0; i < 200; i++) {
+      const tx = 120 + pick(16);
+      const ty = 120 + pick(16);
+      const walking = i % 2 === 0;
+      town.push({
+        id: 1000 + i, kind: 'villager', tx, ty, season: 'Summer', direction: pick(8), action: 'idle',
+        ...(walking ? { prevTx: tx - 1, prevTy: ty } : {}),
+      });
+    }
+    const trees = town.filter((e) => e.kind === 'tree');
+    const artFrame = (art: ReturnType<typeof manifestArt>, over: Partial<FrameOptions> = {}): FrameOptions =>
+      base({ artReady: true, art, entities: town, seasonIndex: 1, ...over });
+
+    it('resolves a still tree\'s art once per sim state, not every frame', () => {
+      const art = manifestArt();
+      const cache = new FrameCache();
+      // The floor's art first, at every camera position used below: only
+      // the entities' lookups are counted.
+      for (let t = 0; t <= 5; t++) computeVisibleFrame(artFrame(art, { cache, entities: [], cameraX: 128 + t }));
+      const floorOnly = art.lookups;
+      // One pass over the camera positions resolves every tree that comes into view...
+      for (let t = 0; t <= 5; t++) computeVisibleFrame(artFrame(art, { cache, entities: trees, cameraX: 128 + t }));
+      expect(art.lookups).toBeGreaterThan(floorOnly);
+      const after = art.lookups;
+      // ...and later frames of the same state, anywhere on that path, resolve none.
+      for (let t = 5; t >= 0; t--) computeVisibleFrame(artFrame(art, { cache, entities: trees, renderTime: 1000 + t * 100, cameraX: 128 + t }));
+      expect(art.lookups).toBe(after);
+      // A new sim state brings new entity objects: their art is resolved again.
+      computeVisibleFrame(artFrame(art, { cache, entities: trees.map((e) => ({ ...e })), renderTime: 600 }));
+      expect(art.lookups).toBeGreaterThan(after);
+    });
+
+    it('draws what a cold frame draws, villager animation and selection included, frame after frame', () => {
+      const art = manifestArt();
+      const cache = new FrameCache();
+      const frames: Partial<FrameOptions>[] = [
+        { renderTime: 0 },
+        { renderTime: 130 },
+        { renderTime: 260, selected: { tx: town[350].tx, ty: town[350].ty } },
+        { renderTime: 390, cameraX: 125, cameraY: 131 },
+        { renderTime: 520, entities: town.map((e) => (e.kind === 'villager' ? { ...e, tx: e.tx + 1 } : e)) },
+        { renderTime: 650, seasonIndex: 2 },
+        { renderTime: 780, artReady: false },
+        { renderTime: 910 },
+      ];
+      const villagerFrames = new Set<string>();
+      for (const over of frames) {
+        const warm = computeVisibleFrame(artFrame(art, { cache, ...over }));
+        const cold = computeVisibleFrame(artFrame(art, over));
+        expect(warm.commands).toEqual(cold.commands);
+        for (const c of warm.commands) if (c.entityKind === 'villager' && c.id === 1000) villagerFrames.add(JSON.stringify(c.frame));
+      }
+      // The walk cycle moved on between frames: the cache did not freeze it.
+      expect(villagerFrames.size).toBeGreaterThan(2);
+    });
   });
 });

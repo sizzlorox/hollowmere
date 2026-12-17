@@ -144,8 +144,28 @@ export class EntityChunks<T extends Placed> {
     return index;
   }
 
-  /** Entities whose tile lies in `range`, in list order. */
-  within(range: TileRange): T[] {
+  /** Entities whose tile lies in `range`, in list order. The same array
+   *  while the range holds (a still camera asks every frame): callers must
+   *  not change it. */
+  within(range: TileRange): readonly T[] {
+    const last = this.lastWithin;
+    if (
+      last &&
+      last.range.minTx === range.minTx &&
+      last.range.maxTx === range.maxTx &&
+      last.range.minTy === range.minTy &&
+      last.range.maxTy === range.maxTy
+    ) {
+      return last.hits;
+    }
+    const hits = this.scan(range);
+    this.lastWithin = { range: { ...range }, hits };
+    return hits;
+  }
+
+  private lastWithin: { readonly range: TileRange; readonly hits: readonly T[] } | null = null;
+
+  private scan(range: TileRange): T[] {
     // The range's chunks, clamped to the grid the entities span.
     const c0 = Math.max(0, Math.floor(range.minTx / CHUNK_SIZE) - this.minCx);
     const c1 = Math.min(this.cols - 1, Math.floor(range.maxTx / CHUNK_SIZE) - this.minCx);
