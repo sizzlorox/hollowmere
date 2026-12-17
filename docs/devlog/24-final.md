@@ -2,8 +2,10 @@
 
 This is the one final table. It has a row for each acceptance criterion in BRIEF.md
 ("Milestones and acceptance criteria"), with today's verdict and the run it rests on. The M2-M6
-rows were re-run on 2026-12-17 against the sim at commit e99cd27 (the first round, on
-2026-12-16, ran against f665066). The older acceptance docs
+rows were re-run on 2026-12-17 against the sim at commit 5c80608, after the M5 store fix (f51bf9c)
+and the famine-collapse fix (15bbd39). [40](40-m4-m6-verdicts.md) records this run's verdicts.
+The two earlier rounds ran against e99cd27 and f665066 and are superseded. The older
+acceptance docs
 ([21](21-acceptance-m0-m3.md), [22](22-acceptance-m4-m6.md), [25](25-acceptance-m5.md),
 [27](27-acceptance-m6.md), [28](28-acceptance-m6-collapse.md),
 [29 M4/M5](29-acceptance-m4-m5.md), [29 final](29-acceptance-final.md)) are dated records of
@@ -12,26 +14,23 @@ earlier sims. Where they disagree with this table, this table is current.
 ## Run size: 8 of 8 seeds x 50 years
 
 The brief asks for 50 seeds x 50 years (M6). One command covers M2, M3, M4 (judged at year 40),
-M5 (judged on years 1-30) and M6. This round ran 8 seeds on HEAD e99cd27:
+M5 (judged on years 1-30) and M6. This round ran 8 seeds on HEAD 5c80608:
 
 ```
-npm run balance -- --seeds 8 --years 50 --jobs 4 --checkpoint out/final-8x50.jsonl > out/final-8x50.txt
+npm run balance -- --seeds 8 --years 15 --jobs 4 --stop-when-decided   # probe first: M2/M3 PASS, 245 s
+npm run balance -- --seeds 8 --years 50 --jobs 4 --checkpoint D:/workspace/.v-sim-v2-balance-ckpt/113-8x50.jsonl > out/final-8x50.txt
 ```
 
-Seeds 0-1 finished in a first attempt that was cut off; the checkpoint resumed the run and seeds
-2-7 finished in 5192 s (about 87 minutes on 4 shared cores). The full 50 seeds would need about
-10 hours, which no single command here can run, so 8 seeds is the size this round can measure.
-The output (npm's two preamble lines dropped, the sim commit added as line 1) is committed as
+All 8 seeds ran from year 0 in one pass, starting from an empty checkpoint: 5877 s (about 98
+minutes on 4 shared cores). The full 50 seeds would need about 10 hours, which no single command
+here can run, so 8 seeds is the size this round can measure. The output (npm's two preamble
+lines dropped, the sim commit added as line 1) is committed as
 [24-final-balance.txt](24-final-balance.txt), so the numbers below can be checked line by line
 (`tests/docs-devlog-final.test.ts` does that for every M2-M6 row and every per-seed row).
 
-**Every number is identical to the 2026-12-16 run on f665066.** That is expected: `git diff
-f665066 e99cd27 -- src/sim data` is empty. Since f665066 only the renderer, UI, worker, tests
-and docs changed (the animal-state and famine-spiral sim work is older than f665066), and the sim is
-deterministic per seed (M0). So the M4, M5 and M6 failures still stand on HEAD.
-
-`--stop-when-decided` was not used. It ends a seed once M2 and M3 are decided (by year 15), so
-no seed would reach year 30, 40 or 50, where M5, M4 and M6 are judged.
+The probe used `--stop-when-decided`, which ends a seed once M2 and M3 are decided (year 8-10
+here). So it checks M2 and M3 only: no seed reaches year 30, 40 or 50, where M5, M4 and M6 are
+judged. The full run did not use it.
 
 ## Results
 
@@ -39,14 +38,14 @@ no seed would reach year 30, 40 or 50, where M5, M4 and M6 are judged.
 | --- | --- | --- |
 | M0: same seed, identical state hash after 10,000 ticks in the browser worker and Node | **PASS** (4 of 4 checks) | `npx vitest run tests/determinism.test.ts` on 2026-12-16: 4 passed (Node, worker bundle, Node vs worker, seed sensitivity) |
 | M1: 20 years with no settlers, plausible forest and animal cycles (chart) | **PASS: 49 of 50 seeds** (gate: 0 hard failures, <= 5 soft) | `npm run balance -- --m1 --seeds 50 --years 20` on 2026-12-16, about 50 min (`out/final-m1-50x20.txt`): "M1 cycles: PASS 49/50 seeds plausible on every series; 0 hard failure(s) (need 0), 1 seed(s) with a species missing a second peak (allow <= 5)". The soft one is seed 41: boar range 42-93 with 1 peak in 20 years. Chart for seed 0 (trees 14322 → 25619; rabbit 6 peaks, deer 5, boar 3, wolf 4 in 20 years): [24-final-m1-cycles.svg](24-final-m1-cycles.svg). Re-run because ecology code changed since doc 29's run |
-| M2: 8 settlers with the camp survive the first winter in >= 70% of 50 seeds | **PASS: 8 of 8 seeds** (needs >= 70 %; 42 of 50 not run) | [24-final-balance.txt](24-final-balance.txt): "M2 first winter: PASS 100.0% of 8 seeds survived (need >= 70.0%)". 6 of 8 lost nobody in year one |
-| M3: >= 60% of 50 seeds reach 40+ people within 15 years | **PASS: 8 of 8 seeds** (needs >= 60 %; 42 of 50 not run) | Same file: "M3 growth: PASS 100.0% of 8 seeds reached 40+ within 15 years (need >= 60.0%)". Year reaching 40: 8 to 10, median 9 |
-| M3: every council decision has a logged reason | **PASS** (9713 of 9713) | Same file: "M3 reasons: PASS 9713/9713 decisions logged with a reason" |
-| M4: plausible age pyramid and life expectancy, family trees 3+ generations by year 40 | **FAIL: 7 of 8 seeds** (needs >= 90 %) | Same file: "M4 lifecycle: FAIL 7/8 surviving seeds plausible at year 40 (need >= 90.0%)", mean living generations 3.4, mean life expectancy 45.6 y. The failing seed is 4: life expectancy 65.9 y against the judge's 15-60 y range, from only 18 deaths in 40 years (CSV row 4). Every seed has 3 or 4 living generations. Bug 2 |
-| M5: every chain exercised in a 30-year run | **PASS: 13 of 13 chains in 8 of 8 seeds** | Same file: every "chain:" line reads "exercised in 8/8 seeds"; the last ones (leather→hide, hide+cloth→clothing) first run in year 2-3 |
-| M5: no resource sits permanently at zero or unbounded | **FAIL: 6 of 8 seeds** (needs all) | Same file: "M5 economy: FAIL 6/8 surviving seeds exercised every chain within 30 years with no resource stuck at zero or unbounded (need all)". Seed 3: food unbounded (max 23,112 kg in 30 years). Seed 5: bread unbounded. No resource is stuck at zero in any seed (`m5.unboundedResources` in the checkpoint). Bug 1 |
-| M6: each disaster occurs naturally across 50 seeds x 50 years | **PASS: 10 of 10 types in 8 seeds x 50 years** (below brief scale) | Same file: "M6 disasters: PASS 10/10 types occurred across 8 seeds x 50 years". Census: fire 130, disease 7397, famine 19, cold 74, storm 2893, flood 69, wolf 78, blight 142, livestock 202, accident 82. More seeds can only add events |
-| M6: towns collapse and some recover | **FAIL: 0 collapsed, 2 recovered** (needs >= 1 of each) | Same file: "M6 collapse and recovery: FAIL 0 collapsed, 2 recovered (need >= 1 of each)", recovered seeds 5 and 6. All 8 towns are alive at year 50 (141-199 people). Bug 3 |
+| M2: 8 settlers with the camp survive the first winter in >= 70% of 50 seeds | **PASS: 8 of 8 seeds** (needs >= 70 %; 42 of 50 not run; sim 5c80608) | [24-final-balance.txt](24-final-balance.txt): "M2 first winter: PASS 100.0% of 8 seeds survived (need >= 70.0%)". 6 of 8 lost nobody in year one |
+| M3: >= 60% of 50 seeds reach 40+ people within 15 years | **PASS: 8 of 8 seeds** (needs >= 60 %; 42 of 50 not run; sim 5c80608) | Same file: "M3 growth: PASS 100.0% of 8 seeds reached 40+ within 15 years (need >= 60.0%)". Year reaching 40: 8 to 10, median 9 |
+| M3: every council decision has a logged reason | **PASS** (8435 of 8435; sim 5c80608) | Same file: "M3 reasons: PASS 8435/8435 decisions logged with a reason" |
+| M4: plausible age pyramid and life expectancy, family trees 3+ generations by year 40 | **FAIL: 6 of 7 surviving seeds** (needs >= 90 %; sim 5c80608) | Same file: "M4 lifecycle: FAIL 6/7 surviving seeds plausible at year 40 (need >= 90.0%)", mean living generations 3.3, mean life expectancy 32.6 y. Seed 5 collapsed before year 40 and counts for M6 only. The failing seed is 3: life expectancy 9.1 y against the judge's 15-60 y range, after two famines (peak 74, 160 starvation deaths, 0 people over 60 at year 40). Every surviving seed has 3 or 4 living generations. Bug 1 |
+| M5: every chain exercised in a 30-year run | **PASS: 13 of 13 chains in 8 of 8 seeds** (sim 5c80608) | Same file: every "chain:" line reads "exercised in 8/8 seeds"; the last ones (leather→hide, hide+cloth→clothing) first run in year 2-3 |
+| M5: no resource sits permanently at zero or unbounded | **FAIL: 5 of 8 seeds** (needs all; sim 5c80608) | Same file: "M5 economy: FAIL 5/8 surviving seeds exercised every chain within 30 years with no resource stuck at zero or unbounded (need all)". The failing seeds are the three towns that crashed (`m5.unboundedResources` in the checkpoint). Seed 3: log, plank, charcoal, ironOre, iron, cloth, herbs and clay. Seed 5: the same plus grain. Seed 4: flour. Food and bread (last round's failures) are now unbounded in 0 of 8 seeds. No resource is stuck at zero in any seed. Bug 2 |
+| M6: each disaster occurs naturally across 50 seeds x 50 years | **PASS: 10 of 10 types in 8 seeds x 50 years** (below brief scale; sim 5c80608) | Same file: "M6 disasters: PASS 10/10 types occurred across 8 seeds x 50 years". Census: fire 125, disease 7767, famine 70, cold 70, storm 2834, flood 78, wolf 68, blight 128, livestock 231, accident 67. More seeds can only add events |
+| M6: towns collapse and some recover | **PASS: 1 collapsed, 2 recovered** (needs >= 1 of each; sim 5c80608) | Same file: "M6 collapse and recovery: PASS 1 collapsed, 2 recovered (need >= 1 of each)". Seed 5 collapsed (peak 89, 0 at year 50). Seeds 3 and 4 recovered (peaks 74 and 109; 31 and 30 alive at year 50) |
 | M7: screenshot set across all four seasons | **PASS** (10 of 10 shots) | [season-shots.md](season-shots.md), table written by `npm run season-shots -- --set seasons` (last re-shot 2026-12-16): spring, summer, autumn, winter, night, villagers at work and four panels |
 | M7: no placeholders left | **PASS for drawn placeholders (0 in 10 of 10 shots); FAIL for final art (106 stand-ins)** | Same table: 0 unflagged placeholders, 92 stand-in frames from 16 stand-in keys across the 10 shots. `node scripts/validate-manifest.js` on 2026-12-16: "manifest OK: 693 asset(s), every entry traced to PixelLab", "stand-ins: 106" (made without a paid PixelLab generation; blocked on a human for credits, [art-budget.md](art-budget.md)) |
 | M8: inspector, chronicle, charts, overlays, follow camera | **PASS** (each opened and checked live) | [35-panels-live.md](35-panels-live.md): `npm run check-panels` opens the overlay, chronicle and statistics panels in all four seasons, clicks all 8 overlays and a chronicle row, and reads every chart. Frames: [33-seasons](33-seasons/) panels and the follow close-up [villagers-working](33-seasons/villagers-working.png). `npm run check-layout`: 18 of 18 states clear ([29](29-acceptance-final.md)) |
@@ -55,68 +54,73 @@ no seed would reach year 30, 40 or 50, where M5, M4 and M6 are judged.
 
 ## What the balance report prints (8 of 8 seeds x 50 years)
 
-From [24-final-balance.txt](24-final-balance.txt) (chain and resource lines cut, except the two
-unbounded resources):
+From [24-final-balance.txt](24-final-balance.txt) (chain and resource lines cut, except three
+of the unbounded resources):
 
 ```
-Hollowmere balance — 8 seed(s) x 50 year(s), 4 job(s), 5192 s
+Hollowmere balance — 8 seed(s) x 50 year(s), 4 job(s), 5877 s
 M2 first winter: PASS 100.0% of 8 seeds survived (need >= 70.0%)
 M3 growth: PASS 100.0% of 8 seeds reached 40+ within 15 years (need >= 60.0%)
-M3 reasons: PASS 9713/9713 decisions logged with a reason (9713 chronicle entries)
+M3 reasons: PASS 8435/8435 decisions logged with a reason (8435 chronicle entries)
 M2 strict: 6/8 seeds lost nobody in year one; mean year-one deaths 0.50
-M4 lifecycle: FAIL 7/8 surviving seeds plausible at year 40 (need >= 90.0%); ... mean living generations 3.4, mean life expectancy 45.6 y
-M5 economy: FAIL 6/8 surviving seeds exercised every chain within 30 years with no resource stuck at zero or unbounded (need all); ...
-  food: min 43.04 max 23112, at zero 0.0% of months, stuck at zero in 0/8, unbounded in 1/8
-  bread: min 0 max 31.62, at zero 73.1% of months, stuck at zero in 0/8, unbounded in 1/8
+M4 lifecycle: FAIL 6/7 surviving seeds plausible at year 40 (need >= 90.0%); left out 1 seed(s) whose town collapsed before year 40 (counted for M6 only): [5]; ... mean living generations 3.3, mean life expectancy 32.6 y
+M5 economy: FAIL 5/8 surviving seeds exercised every chain within 30 years with no resource stuck at zero or unbounded (need all); ...
+  log: min 41 max 3001, at zero 0.0% of months, stuck at zero in 0/8, unbounded in 2/8
+  grain: min 0 max 2934, at zero 13.5% of months, stuck at zero in 0/8, unbounded in 1/8
+  flour: min 0 max 201, at zero 1.3% of months, stuck at zero in 0/8, unbounded in 1/8
 M6 disasters: PASS 10/10 types occurred across 8 seeds x 50 years, below the brief's 50 x 50
-M6 collapse and recovery: FAIL 0 collapsed, 2 recovered (need >= 1 of each) — collapsed [], recovered [5 6]
-alive at end of run: 100.0% (8/8); median year reaching 40: 9; 0 seed(s) stopped early once M2 and M3 were decided
-causes of death (all seeds): starvation=243, ... oldAge=42, infant=130, fire=14, disease=235, ... wolf=6, ... accident=10
+M6 collapse and recovery: PASS 1 collapsed, 2 recovered (need >= 1 of each) — collapsed [5], recovered [3 4]
+alive at end of run: 87.5% (7/8); median year reaching 40: 9; 0 seed(s) stopped early once M2 and M3 were decided
+causes of death (all seeds): starvation=564, ... oldAge=17, infant=120, fire=15, disease=270, ... wolf=5, ... accident=13
 ```
 
-Per seed (from the CSV in the same file):
+Per seed (from the CSV in the same file; seed 5 collapsed before year 40, so it has no M4 numbers):
 
 | seed | end pop | peak | year 40+ | starvation | disease | end food | life exp. (y) | generations | M5 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|:--|
-| 0 | 199 | 199 | 9 | 5 | 27 | 23021 | 56.9 | 3 | pass |
-| 1 | 167 | 167 | 9 | 13 | 49 | 10385 | 39.7 | 3 | pass |
-| 2 | 195 | 195 | 9 | 0 | 12 | 21404 | 59.1 | 4 | pass |
-| 3 | 170 | 172 | 8 | 1 | 37 | 19022 | 46.3 | 3 | **fail** (food) |
-| 4 | 147 | 163 | 8 | 86 | 21 | 41219 | **65.9** | 3 | pass |
-| 5 | 141 | 141 | 9 | 64 | 31 | 12115 | 22.3 | 4 | **fail** (bread) |
-| 6 | 150 | 150 | 9 | 74 | 29 | 23271 | 25.2 | 3 | pass |
-| 7 | 186 | 186 | 10 | 0 | 29 | 11017 | 49.5 | 4 | pass |
+| 0 | 162 | 162 | 9 | 41 | 37 | 15468 | 31.4 | 4 | pass |
+| 1 | 154 | 154 | 9 | 1 | 70 | 14622 | 41.9 | 4 | pass |
+| 2 | 178 | 178 | 9 | 1 | 41 | 13428 | 42.3 | 3 | pass |
+| 3 | 31 | 74 | 8 | 160 | 17 | 576 | **9.1** | 3 | **fail** (log, plank, charcoal, ironOre, iron, cloth, herbs, clay) |
+| 4 | 30 | 109 | 8 | 187 | 9 | 763 | 25.3 | 3 | **fail** (flour) |
+| 5 | 0 | 89 | 10 | 112 | 6 | 0 |  |  | **fail** (as seed 3, plus grain) |
+| 6 | 153 | 153 | 9 | 60 | 42 | 14493 | 26.4 | 3 | pass |
+| 7 | 170 | 170 | 9 | 2 | 48 | 6052 | 51.6 | 3 | pass |
 
-Average population by year: 9.9 (year 1), 43.0 (10), 61.5 (15), 79.4 (20), 110.0 (30), 138.3
-(40), 167.4 (50). Same seeds as doc 29's run on an older sim: towns are smaller now (peaks
-141-199 against 206-382), starvation deaths fell from 549 to 243, and M4 went from 8 of 8 to 7 of
-8, M5 from 7 of 8 to 6 of 8, recoveries from 1 to 2. Against the f665066 run of 2026-12-16 nothing
-moved: same per-seed CSV, same summary lines, same 9713 council decisions.
+Average population by year (seeds still running): 9.9 (year 1), 43.3 (10), 58.9 (15), 67.3
+(20), 77.8 (30), 98.4 (40), 108.0 (50). Against the e99cd27 run, the famine-collapse fix made
+famines deadlier. Starvation deaths rose from 243 to 564, peaks fell from 141-199 to 74-178, M6
+collapse went from FAIL to PASS (1 collapsed, 2 recovered), and M4 went from 7 of 8 to 6 of 7. The
+M5 store fix cleared food and bread, which are now unbounded in 0 of 8 seeds. M5 still fails 5 of
+8, but now in the three crashed towns. Verdicts and the per-seed reading are in
+[40](40-m4-m6-verdicts.md).
 
 ## Bugs found
 
 Each failing criterion is queued as its own fix. None is fixed here: this step measures, and the
-judges stay as they are.
+judges stay as they are. The e99cd27 round's bugs are closed by this run. M5 food/bread
+(agent:03cd2fce) is fixed, food and bread are unbounded in 0 of 8 seeds. M6 no collapse
+(agent:7624da6d) is fixed, seed 5 collapsed. M4 seed 4 too few deaths (agent:121d4b16) no longer
+shows: seed 4's life expectancy is 25.3 y.
 
-1. **M5: a stock still grows without bound in 2 of 8 seeds.** Seed 3: food (the same seed failed
-   in docs 29 and 32). Seed 5: bread, which sits at zero in 73 % of months across all seeds yet
-   piles up in that one. Queued: agent:03cd2fce.
-2. **M4: seed 4 has too few deaths.** Life expectancy at birth 65.9 y, from 18 deaths in 40 years
-   in a town of 163. Seed 4 has the most starvation deaths of the run (86), so most of its dying
-   comes after year 40. Queued: agent:121d4b16.
-3. **M6: no town dies out.** 0 of 8 here, 0 of 8 in doc 29. Rationing keeps every crashed town
-   alive. Seeds 5 and 6 crash and recover; none falls to 0. 42 seeds were not run and could still
-   hold a collapse. Queued: agent:7624da6d.
-4. **A brief-scale run costs about 10 hours on 4 cores**, so it cannot finish inside one 2-hour
-   command. The checkpoint resumes it, but it lives in the worktree's ignored `out/`. Doc 29 bug 5
-   queued the sim stamp for checkpoint lines.
+1. **M4: a town that survives two famines before year 40 has a life expectancy below 15 y.** Seed
+   3: 9.1 y, from 160 starvation deaths, with 0 people over 60 at year 40. With 8 seeds, the 90 %
+   gate needs every surviving seed to pass. Queued: agent:375bef10 (same cause as manual:fac708ab).
+2. **M5: every crashed town fails "unbounded", and every town that never crashed passes.** The
+   judge measures stock per person, so a store that stays full while the town shrinks (74 → 31,
+   109 → 30, 89 → 0) more than doubles per person. Queued: agent:3c23a9f0.
+3. **A brief-scale run costs about 10 hours on 4 cores**, so it cannot finish inside one 2-hour
+   command. This run's checkpoint is kept outside any worktree
+   (`D:/workspace/.v-sim-v2-balance-ckpt/113-8x50.jsonl`), so a 50-seed run can resume from seeds
+   0-7 if the sim is unchanged.
 
 ## The runs
 
 ```
 npx vitest run tests/determinism.test.ts                                     # out/final-m0-determinism.txt
 npm run balance -- --m1 --seeds 50 --years 20 --svg out/final-m1-cycles.svg  # out/final-m1-50x20.txt
-npm run balance -- --seeds 8 --years 50 --jobs 4 --checkpoint out/final-8x50.jsonl  # HEAD e99cd27, 2026-12-17 -> docs/devlog/24-final-balance.txt
+npm run balance -- --seeds 8 --years 15 --jobs 4 --stop-when-decided        # HEAD 5c80608 probe, out/probe-8x15.txt
+npm run balance -- --seeds 8 --years 50 --jobs 4 --checkpoint D:/workspace/.v-sim-v2-balance-ckpt/113-8x50.jsonl  # HEAD 5c80608, 2026-12-17 -> docs/devlog/24-final-balance.txt
 node scripts/validate-manifest.js
 npm run sim -- --seed 42 --years 1        # x3, wall time               # out/final-headless-year.txt
 ```
