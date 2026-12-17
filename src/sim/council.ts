@@ -199,6 +199,11 @@ const CIVIC_PREFIX = 'civic-';
 /** Below every resource and housing problem: the town eats and sleeps first. */
 const CIVIC_SEVERITY = 0.5;
 
+/** Farming projects: the economy counts their fields, and each also lays one
+ *  field plot on the map. Unfinished plots never hold back the order: the farm
+ *  counts in the books from the day it is ordered. */
+const FARMING_PROJECTS: ReadonlySet<string> = new Set(['expand-farming', 'sow-grain']);
+
 /** Survival foundations are 'foundation-<need>'. */
 const FOUNDATION_PREFIX = 'foundation-';
 
@@ -292,6 +297,12 @@ const PREREQUISITES: Readonly<Record<string, { readonly input: string; readonly 
   bakery: { input: 'flour', supplier: 'mill' },
   mill: { input: 'grain', supplier: 'sow-grain' },
 };
+
+/** Raw goods whose source site adds nothing to the forecast books: a mine's
+ *  ore comes in as work loads (data/sim.json workLoads.products), so its
+ *  shortfall never clears. One standing or underway site meets it, or the
+ *  council would order a mine every month. */
+const SOURCE_SITES: Readonly<Record<string, string>> = { ironOre: 'mine' };
 
 /** Follow the prerequisites of `projectId` back to the first project the town
  *  can use now, naming each missing input on the way. */
@@ -550,6 +561,7 @@ export class Council {
       if (
         orderedType &&
         orderedType !== 'woodenHouse' &&
+        !FARMING_PROJECTS.has(project.projectId) &&
         (board.underway?.get(orderedType) ?? 0) >= councilData.maxUnfinishedPerType
       ) {
         continue; // enough of these are already being built; wait for them
@@ -743,12 +755,15 @@ export class Council {
       cheese: 'dairy',
       remedies: 'herbalist',
       pottery: 'potter',
+      ironOre: 'build-mine',
     };
 
     if (problem.id.endsWith('-shortfall')) {
       const resourceId = problem.id.slice(0, -'-shortfall'.length);
       const wanted = projectByResource[resourceId];
       if (!wanted) return null;
+      const site = SOURCE_SITES[resourceId];
+      if (site !== undefined && hasBuilding(board, site)) return null;
       const { projectId, missing } = resolvePrerequisites(wanted, board);
       if (!this.tuning.projectCost.has(projectId)) return null;
       const stock = board.stocks.get(resourceId) ?? 0;
@@ -782,9 +797,11 @@ export class Council {
     return null;
   }
   /** Map a council project id to a building type id, or null when the
-   *  project is aggregate (no building, e.g. expand-farming) or unknown. */
+   *  project is unknown. A farming project's books are aggregate, but it lays
+   *  a field plot so its farmers have somewhere to work. */
   private projectToBuildingType(projectId: string): string | null {
     if (projectId === 'build-house') return 'woodenHouse';
+    if (FARMING_PROJECTS.has(projectId)) return 'field';
     if (projectId.startsWith('build-')) {
       const id = projectId.slice('build-'.length);
       return BUILDING_TYPES.has(id) ? id : null;

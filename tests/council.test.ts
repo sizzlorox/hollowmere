@@ -476,6 +476,27 @@ describe('council: act with site selection — scores a candidate and lays roads
     expect(build!.roadTiles).toContain('2,4');
   });
 
+  it('sites a field plot for expand-farming, so the farm has a place to be farmed', () => {
+    // Farming was books only: no field stood on the map, so no farmer ever
+    // worked one (devlog 42). The order now carries a site like any build.
+    const council = new Council(7, housingTuning, CAUTIOUS);
+    const knowledge = shortfallBoard();
+    const problems = council.prioritise(council.assess(knowledge), knowledge);
+    const decisions = council.act(
+      knowledge.tick,
+      knowledge,
+      problems,
+      siteContext([
+        { x: 30, y: 30, fertility: 0.1 },
+        { x: 3, y: 3, fertility: 0.9 },
+      ]),
+    );
+    const farm = decisionsOfType(decisions, 'project').find((p) => p.projectId === 'expand-farming');
+    expect(farm).toBeDefined();
+    expect(farm!.buildingTypeId).toBe('field');
+    expect(farm!.site).toEqual({ x: 3, y: 3 });
+  });
+
   it('every returned project decision has a matching chronicle entry with reasons', () => {
     const council = new Council(7, housingTuning, CAUTIOUS);
     const knowledge = crowdedBoard();
@@ -694,6 +715,36 @@ describe('council: survival first: shelter, food, firewood before crafts and civ
     expect(orders).not.toContain('mill');
     expect(orders).not.toContain('bakery');
     expect(orders).toContain('sow-grain');
+  });
+
+  describe('iron ore: the bloomery drains the ore, and a mine is where miners dig it', () => {
+    // The council raised ironOre-shortfall every month from the first bloomery
+    // and mapped it to no project, so no mine was ever built and no miner ever
+    // worked (devlog 42). A mine adds nothing to the forecast books (its ore
+    // comes in as work loads), so one standing or underway mine meets the need;
+    // without that the council would order a mine every month.
+    const oreBoard = (over: Partial<TownBoardKnowledge> = {}): TownBoardKnowledge =>
+      campBoard({
+        stocks: new Map([['food', 2000], ['ironOre', 200]]),
+        consumptionPerMonth: new Map([['food', 24], ['ironOre', 1]]),
+        standing: new Map([...foundations, ['bloomery', 1]]),
+        ...over,
+      });
+
+    it('orders a mine for an ore shortfall when no mine stands', () => {
+      const decisions = plan(new Council(42), oreBoard());
+      expect(ordered(decisions)).toContain('build-mine');
+      const mine = decisions.find((d) => d.projectId === 'build-mine')!;
+      expect(mine.buildingTypeId).toBe('mine');
+      expect(mine.decision).toMatch(/ironOre/);
+    });
+
+    it('orders no second mine while one stands or is underway', () => {
+      const standing = oreBoard({ standing: new Map([...foundations, ['bloomery', 1], ['mine', 1]]) });
+      expect(ordered(plan(new Council(42), standing))).not.toContain('build-mine');
+      const underway = oreBoard({ underway: new Map([['mine', 1]]) });
+      expect(ordered(plan(new Council(42), underway))).not.toContain('build-mine');
+    });
   });
 
   it('writes one chronicle line for all of a month\'s deferrals, naming each project once', () => {

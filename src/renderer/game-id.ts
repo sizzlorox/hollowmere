@@ -184,13 +184,17 @@ export const ACTION_ANIMATION: Readonly<Record<string, VillagerAnimation | typeo
 /**
  * The pose of 'work at job' by the skill practised (src/sim/skills-social.ts
  * ALL_SKILLS). Crafting is bench hammering; healing is gathering herbs.
- * Hunting and teaching have no work pose of their own yet: explicit idle.
+ * Hunting is worked at the hunter's lodge or fisher's hut (jobs.ts), where
+ * the worker dresses the catch: crouched, as in the gather pose. It was idle,
+ * so every hunter stood all day at the lodge under a filling work bar
+ * (tests/renderer/job-work-poses.test.ts). Teaching posts no job (no school
+ * worker), so it stays an explicit idle.
  */
 export const WORK_ANIMATION: Readonly<Record<string, VillagerAnimation>> = {
   farming: 'farm',
   woodcutting: 'chop',
   building: 'build',
-  hunting: 'idle',
+  hunting: 'gather',
   crafting: 'build',
   healing: 'gather',
   teaching: 'idle',
