@@ -39,10 +39,11 @@ describe('harvest labour: hands and fields', () => {
   });
 });
 
-/** Food the first harvest adds to a settlement of `settlers` with `farms` fields. */
-function firstHarvestGain(seed: number, settlers: number, farms: number): number {
+/** Food the first harvest adds to a settlement of `settlers` with `farms` fields
+ *  (and `food` kg in store at tick 0, when given). */
+function firstHarvestGain(seed: number, settlers: number, farms: number, food?: number): number {
   const s = new Settlement(seed, undefined, { settlers });
-  s.setState({ ...s.getState(), farms });
+  s.setState({ ...s.getState(), farms, ...(food === undefined ? {} : { food }) });
   for (let t = 0; t < TICKS_PER_YEAR; t++) {
     const before = s.getFood();
     s.tick();
@@ -67,5 +68,37 @@ describe('settlement harvest: a field needs hands', () => {
     const two = firstHarvestGain(7, 20, 2);
     // Same-day spoilage scales with the stock, so allow 1%.
     expect(Math.abs(two - 2 * one) / (2 * one)).toBeLessThan(0.01);
+  });
+});
+
+describe('settlement harvest: only hands that starved work less', () => {
+  // 20 settlers eat 2 kg a day, 540 kg until the harvest on day 270. Every
+  // run has hands for all 10 fields when fed (workersPerField 2).
+  const daysToHarvest = 270;
+  const need = 20 * 0.1 * daysToHarvest;
+
+  it('a town that rationed at 70 % (above the safe half) brings in the full harvest', () => {
+    // Rationing spreads the store to the harvest, so it ends near empty: below
+    // the famine reserve. Nobody went hungry enough to work less, though.
+    const rationed = firstHarvestGain(7, 20, 10, 0.7 * need);
+    const fed = firstHarvestGain(7, 20, 10, 1.3 * need);
+    expect(rationed).toBeGreaterThan(0.9 * fed);
+  });
+
+  it('a save keeps whether the town starved since the harvest; an older save reads as fed', () => {
+    const s = new Settlement(7, undefined, { settlers: 8 });
+    s.setState({ ...s.getState(), starvedSinceHarvest: true });
+    expect(s.getState().starvedSinceHarvest).toBe(true);
+    const old = { ...s.getState() };
+    delete old.starvedSinceHarvest;
+    s.setState(old);
+    expect(s.getState().starvedSinceHarvest).toBe(false);
+    expect(() => s.setState({ ...old, starvedSinceHarvest: 1 as unknown as boolean })).toThrow(RangeError);
+  });
+
+  it('a town that starved (20 % rations) brings in less than a fed one', () => {
+    const starved = firstHarvestGain(7, 20, 10, 0.2 * need);
+    const fed = firstHarvestGain(7, 20, 10, 1.3 * need);
+    expect(starved).toBeLessThan(0.6 * fed);
   });
 });
