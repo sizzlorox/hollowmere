@@ -132,9 +132,10 @@ export class Camera {
    *  zoom, up to `maxZoom`, at which every point plus `pad` (unscaled sprite
    *  pixels around its foot: tall roofs need more above) fits, with their
    *  bounds centred in the area. A town too big for zoom 1 is still centred.
-   *  Programmatic, so it does not count as a user pan. */
+   *  A point with its own `pad` (a villager, far shorter than a roof) is
+   *  padded by that instead. Programmatic, so it does not count as a user pan. */
   fitTo(
-    points: ReadonlyArray<{ x: number; y: number; elevation?: number }>,
+    points: ReadonlyArray<{ x: number; y: number; elevation?: number; pad?: ScreenRect }>,
     area: ScreenRect,
     pad: ScreenRect,
     maxZoom = 3,
@@ -146,15 +147,12 @@ export class Camera {
     let maxY = -Infinity;
     for (const p of points) {
       const s = worldToScreen(p.x, p.y, p.elevation ?? 0);
-      minX = Math.min(minX, s.x);
-      maxX = Math.max(maxX, s.x);
-      minY = Math.min(minY, s.y);
-      maxY = Math.max(maxY, s.y);
+      const own = p.pad ?? pad;
+      minX = Math.min(minX, s.x - own.left);
+      maxX = Math.max(maxX, s.x + own.right);
+      minY = Math.min(minY, s.y - own.top);
+      maxY = Math.max(maxY, s.y + own.bottom);
     }
-    minX -= pad.left;
-    maxX += pad.right;
-    minY -= pad.top;
-    maxY += pad.bottom;
     // Two pixels of slack for toScreen's per-point rounding.
     const fit = Math.min((area.right - area.left - FIT_SLACK) / (maxX - minX), (area.bottom - area.top - FIT_SLACK) / (maxY - minY));
     this.zoomTo(Math.min(Math.max(Math.floor(fit), 1), maxZoom));

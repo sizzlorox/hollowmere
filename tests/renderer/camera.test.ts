@@ -225,6 +225,29 @@ describe('isometric camera', () => {
       expect(cam.state.zoom).toBe(1);
     });
 
+    it('pads each point by its own sprite when it has one, so short sprites do not need roof room', () => {
+      // Two villagers 576 px apart on screen with a house between: with the
+      // roof pad (80 above, 20 below) on everyone that is 676 px, more than
+      // the 630 px area. Padded as the small sprites they are, all fit.
+      const short = { top: 10, right: 12, bottom: 5, left: 12 };
+      const house = { x: 100, y: 100 };
+      const people = [
+        { x: 90, y: 90, pad: short },
+        { x: 108, y: 108, pad: short },
+      ];
+      const cam = new Camera(1280, 800);
+      cam.fitTo([house, ...people], area, pad);
+      expect(cam.state.zoom).toBe(1);
+      const inside = (p: { x: number; y: number }, own: typeof pad): boolean => {
+        const s = cam.toScreen(p.x, p.y, 0);
+        return s.x - own.left >= area.left && s.x + own.right <= area.right && s.y - own.top >= area.top && s.y + own.bottom <= area.bottom;
+      };
+      expect(inside(house, pad)).toBe(true);
+      for (const p of people) expect(inside(p, short)).toBe(true);
+      // The shared pad on everyone cannot fit them: the per-point pad is what made room.
+      expect(insideArea(cam, [house, ...people], 1)).toBe(false);
+    });
+
     it('leaves the camera alone with no points, and does not count as a user pan', () => {
       const cam = new Camera(1280, 800);
       cam.focus(7, 9);

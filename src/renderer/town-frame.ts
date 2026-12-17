@@ -8,17 +8,23 @@ import type { Camera, CameraState, ScreenRect } from './camera.js';
 import { buildingFootprint } from './atlas.js';
 import type { PlaceEntity } from './frame-types.js';
 
-/** Room around each building corner and villager foot (unscaled pixels) so
- *  whole sprites, roofs and chimneys included, stay in the framed area. */
+/** Room around each building corner (unscaled pixels) so whole sprites,
+ *  roofs and chimneys included, stay in the framed area. */
 export const TOWN_PAD: ScreenRect = { left: 48, right: 48, top: 104, bottom: 32 };
+/** Room around each villager foot: the biggest villager frame (68x68 work
+ *  sprites, foot at 34,53) with its work bar and carried goods, plus a few
+ *  pixels. Far less than a roof needs, so settlers spread round the camp on
+ *  day 2 still fit at zoom 1 and stay followed. */
+export const VILLAGER_PAD: ScreenRect = { left: 40, right: 40, top: 64, bottom: 20 };
 /** The opening view zooms in on a small camp, but no further than this. */
 export const TOWN_MAX_ZOOM = 2;
 
-/** Every building's footprint corners and every villager's tile. */
-function townPoints(entities: ReadonlyArray<PlaceEntity>): { x: number; y: number }[] {
-  const points: { x: number; y: number }[] = [];
+/** Every building's footprint corners and every villager's tile (padded as
+ *  a villager sprite). */
+function townPoints(entities: ReadonlyArray<PlaceEntity>): { x: number; y: number; pad?: ScreenRect }[] {
+  const points: { x: number; y: number; pad?: ScreenRect }[] = [];
   for (const e of entities) {
-    if (e.kind === 'villager') points.push({ x: e.tx, y: e.ty });
+    if (e.kind === 'villager') points.push({ x: e.tx, y: e.ty, pad: VILLAGER_PAD });
     if (e.kind !== 'building') continue;
     const { w, h } = buildingFootprint(e.buildingType);
     points.push({ x: e.tx, y: e.ty }, { x: e.tx + w - 1, y: e.ty }, { x: e.tx, y: e.ty + h - 1 }, { x: e.tx + w - 1, y: e.ty + h - 1 });
@@ -78,15 +84,16 @@ export class TownFraming {
   }
 }
 
-/** True when some villager's foot, padded like a sprite (TOWN_PAD), lies
- *  outside `clear` in the camera's current view. */
+/** True when some villager's foot, padded like a villager sprite
+ *  (VILLAGER_PAD), lies outside `clear` in the camera's current view. */
 function villagerOutOfView(camera: Camera, entities: ReadonlyArray<PlaceEntity>, clear: ScreenRect): boolean {
   const z = camera.state.zoom;
+  const pad = VILLAGER_PAD;
   for (const e of entities) {
     if (e.kind !== 'villager') continue;
     const s = camera.toScreen(e.tx, e.ty);
-    if (s.x - TOWN_PAD.left * z < clear.left || s.x + TOWN_PAD.right * z > clear.right) return true;
-    if (s.y - TOWN_PAD.top * z < clear.top || s.y + TOWN_PAD.bottom * z > clear.bottom) return true;
+    if (s.x - pad.left * z < clear.left || s.x + pad.right * z > clear.right) return true;
+    if (s.y - pad.top * z < clear.top || s.y + pad.bottom * z > clear.bottom) return true;
   }
   return false;
 }

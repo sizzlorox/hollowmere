@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Camera } from '../../src/renderer/camera.js';
-import { TownFraming, TOWN_PAD } from '../../src/renderer/town-frame.js';
+import { TownFraming, TOWN_PAD, VILLAGER_PAD } from '../../src/renderer/town-frame.js';
 import type { PlaceEntity } from '../../src/renderer/frame.js';
 
 const W = 1280;
@@ -33,7 +35,40 @@ function framed(cam: Camera, entities: PlaceEntity[]): boolean {
   });
 }
 
+/** Every villager's foot padded like a villager sprite (VILLAGER_PAD), and
+ *  every building's like a building (TOWN_PAD), lies in the clear map. */
+function framedBySprite(cam: Camera, entities: PlaceEntity[]): boolean {
+  const z = cam.state.zoom;
+  return entities.every((e) => {
+    const pad = e.kind === 'villager' ? VILLAGER_PAD : TOWN_PAD;
+    const s = cam.toScreen(e.tx, e.ty);
+    return s.x - pad.left * z >= CLEAR.left && s.x + pad.right * z <= CLEAR.right && s.y - pad.top * z >= CLEAR.top && s.y + pad.bottom * z <= CLEAR.bottom;
+  });
+}
+
 describe('TownFraming', () => {
+  it('pads villagers enough for every villager frame in the manifest', () => {
+    // Each villager sheet's frame, measured from its foot anchor: the pad
+    // must hold the biggest (the 68x68 work frames) whole.
+    const dir = join(__dirname, '..', '..', 'assets', 'manifest.d');
+    let frames = 0;
+    for (const file of readdirSync(dir).filter((f) => f.startsWith('villager-') && f.endsWith('.json'))) {
+      const { assets } = JSON.parse(readFileSync(join(dir, file), 'utf8')) as {
+        assets: Record<string, { anchor?: [number, number]; frameData?: { frameWidth: number; frameHeight: number } }>;
+      };
+      for (const a of Object.values(assets)) {
+        if (!a.anchor || !a.frameData) continue;
+        frames += 1;
+        const [ax, ay] = a.anchor;
+        expect(VILLAGER_PAD.left).toBeGreaterThanOrEqual(ax);
+        expect(VILLAGER_PAD.right).toBeGreaterThanOrEqual(a.frameData.frameWidth - ax);
+        expect(VILLAGER_PAD.top).toBeGreaterThanOrEqual(ay);
+        expect(VILLAGER_PAD.bottom).toBeGreaterThanOrEqual(a.frameData.frameHeight - ay);
+      }
+    }
+    expect(frames).toBeGreaterThan(10);
+  });
+
   it('waits for a town and a measurable clear map, then frames it', () => {
     const cam = new Camera(W, H);
     cam.focus(500, 500);
@@ -95,6 +130,33 @@ describe('TownFraming', () => {
     expect(framed(cam, out)).toBe(false);
     expect(f.update(cam, out, () => CLEAR)).toBe(true);
     expect(framed(cam, out)).toBe(true);
+  });
+
+  // Day 2 (seed 42, 07:00): the settlers stand 16 tiles apart top to bottom
+  // round the camp. Padded with roof room (TOWN_PAD) that is too tall for the
+  // clear map even at zoom 1, so the framing gave up following them; padded
+  // as the 68 px villager sprites they are, the camp and all 8 fit, and the
+  // view keeps up as they walk on.
+  it('frames settlers by their own sprite size, so a spread camp fits and stays followed', () => {
+    const spread = [
+      at('building', 1, 100, 100),
+      at('building', 2, 103, 101),
+      at('villager', 1, 95, 95),
+      at('villager', 2, 111, 111),
+      at('villager', 3, 108, 96),
+      at('villager', 4, 96, 107),
+    ];
+    const cam = new Camera(W, H);
+    const f = new TownFraming();
+    expect(f.update(cam, spread, () => CLEAR)).toBe(true);
+    expect(cam.state.zoom).toBe(1);
+    expect(framedBySprite(cam, spread)).toBe(true);
+    expect(framed(cam, spread)).toBe(false); // roof room on everyone would not fit
+    // A settler walks on to a tree 6 tiles further east: still framed.
+    const walked = spread.map((e) => (e.kind === 'villager' && e.id === 3 ? { ...e, tx: e.tx + 6, ty: e.ty - 2 } : e));
+    expect(framedBySprite(cam, walked)).toBe(false);
+    expect(f.update(cam, walked, () => CLEAR)).toBe(true);
+    expect(framedBySprite(cam, walked)).toBe(true);
   });
 
   it('does not chase villagers step by step round a town too big to fit', () => {
