@@ -50,6 +50,11 @@
         "timeoutSec": 600
       },
       {
+        "name": "app-memory",
+        "run": "npm run check-memory",
+        "timeoutSec": 300
+      },
+      {
         "name": "app",
         "app": {
           "start": "npx vite --port 5199 --strictPort",
