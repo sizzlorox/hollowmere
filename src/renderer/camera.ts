@@ -46,6 +46,7 @@ export class Camera {
   private cy = 0;
   private zoom = 1;
   private pans = 0;
+  private zooms = 0;
 
   constructor(
     private readonly screenW: number,
@@ -104,8 +105,23 @@ export class Camera {
     this.cy = y;
   }
 
-  /** Zoom to an integer level, clamped to [1, maxZoom]. */
+  /** How many times the user has changed the zoom (the wheel: zoomTo,
+   *  zoomIn, zoomOut). Follow reads it to leave a zoom the user chose alone;
+   *  framing and follow set theirs with setViewZoom, which does not count. */
+  get zoomCount(): number {
+    return this.zooms;
+  }
+
+  /** The user zooms to an integer level, clamped to [1, 8]. */
   zoomTo(level: number): void {
+    const before = this.zoom;
+    this.setViewZoom(level);
+    if (this.zoom !== before) this.zooms += 1;
+  }
+
+  /** Set the zoom to an integer level, clamped to [1, 8], without counting
+   *  it as the user's (town framing, follow). */
+  setViewZoom(level: number): void {
     let z = Math.floor(level);
     if (!Number.isFinite(z)) {
       z = 1;
@@ -155,7 +171,7 @@ export class Camera {
     }
     // Two pixels of slack for toScreen's per-point rounding.
     const fit = Math.min((area.right - area.left - FIT_SLACK) / (maxX - minX), (area.bottom - area.top - FIT_SLACK) / (maxY - minY));
-    this.zoomTo(Math.min(Math.max(Math.floor(fit), 1), maxZoom));
+    this.setViewZoom(Math.min(Math.max(Math.floor(fit), 1), maxZoom));
     const ux = (minX + maxX) / 2;
     const uy = (minY + maxY) / 2;
     this.focusAt(

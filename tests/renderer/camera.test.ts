@@ -21,6 +21,21 @@ describe('isometric camera', () => {
     expect(cam.state.zoom).toBe(2);
   });
 
+  it('counts user zooms (zoomTo, zoomIn, zoomOut) that change the zoom; framing and follow zooms do not count', () => {
+    const cam = new Camera(W, H);
+    expect(cam.zoomCount).toBe(0);
+    cam.fitTo([{ x: 10, y: 10 }], { left: 0, top: 0, right: W, bottom: H }, { left: 8, top: 8, right: 8, bottom: 8 });
+    expect(cam.state.zoom).toBeGreaterThan(1); // the fit did zoom in
+    cam.setViewZoom(1);
+    expect(cam.state.zoom).toBe(1);
+    expect(cam.zoomCount).toBe(0);
+    cam.zoomOut(); // already at 1: the wheel changed nothing
+    expect(cam.zoomCount).toBe(0);
+    cam.zoomIn();
+    cam.zoomTo(4);
+    expect(cam.zoomCount).toBe(2);
+  });
+
   it('zoom levels are always integers, whatever the input', () => {
     const cam = new Camera(W, H);
     for (const level of [1.5, 2.999, -3.2, 7.01, 0.4, 4]) {

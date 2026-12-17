@@ -21,6 +21,13 @@ function followed(entities: ReadonlyArray<PlaceEntity>, s: FollowSelection): Pla
   return null;
 }
 
+/** The zoom follow takes when it starts on a new selection and the user has
+ *  not chosen a zoom: wide enough that a grown town (seed 42 at Y2 M5: 12
+ *  villagers over a 8x13-tile spread) keeps most of its people in view
+ *  around the followed one, the inspector open. The opening framing's zoom 2
+ *  showed a corner of it. */
+export const FOLLOW_ZOOM = 1;
+
 function keyOf(s: FollowSelection): string | null {
   return (s.kind === 'villager' || s.kind === 'animal') && s.id !== null ? `${s.kind}:${s.id}` : null;
 }
@@ -29,7 +36,9 @@ function keyOf(s: FollowSelection): string | null {
  * Follow mode: keeps the selected villager or animal centred each frame at its
  * interpolated (gliding) position, the same glide the frame renderer draws.
  *
- * - Selecting a new villager or animal turns follow on (`ctx.follow`).
+ * - Selecting a new villager or animal turns follow on (`ctx.follow`) and,
+ *   unless the user has zoomed, zooms out to FOLLOW_ZOOM so the town around
+ *   it stays in view.
  * - Any camera move it did not make (a drag or arrow-key pan) turns it off;
  *   the camera stays where the user put it.
  * - Turning `ctx.follow` back on (the F key) recentres on the selection.
@@ -70,7 +79,11 @@ export class FollowSystem implements RendererSystem {
       this.targetKey = key;
       this.glide.prune(new Set());
       this.stopFollowing();
-      if (key !== null) ctx.follow = true;
+      if (key !== null) {
+        ctx.follow = true;
+        // A zoom the user wheeled to is theirs; a framing zoom is not.
+        if (ctx.camera.zoomCount === 0) ctx.camera.setViewZoom(Math.min(ctx.camera.state.zoom, FOLLOW_ZOOM));
+      }
     }
     if (!ctx.follow || key === null) {
       this.stopFollowing();
