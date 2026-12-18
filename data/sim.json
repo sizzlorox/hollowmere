@@ -437,7 +437,9 @@
     "skillBonus": 0.2,
     "groupSize": 2,
     "groupsPerYear": 1,
-    "foodReserveDays": 180
+    "foodReserveDays": 180,
+    "smallTownPopulation": 20,
+    "smallTownGroupsPerYear": 3
   },
   "disasters": {
     "fire": {

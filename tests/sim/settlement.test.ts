@@ -796,10 +796,12 @@ describe('trade and migration: save/load preserves the annual intake cap', () =>
     // The save point is the last tick of month 2 in the shared seed-11 run: month 2
     // is processed and month 3 (a consideration month) starts on the next tick.
     // The saves are the real save with only the cap counter set: one group
-    // short of the cap (data/sim.json migrant.groupsPerYear) is the control,
-    // at the cap is the case under test.
-    const cap = simData.migrant.groupsPerYear;
+    // short of the cap (data/sim.json migrant.groupsPerYear, or
+    // smallTownGroupsPerYear for a town under smallTownPopulation) is the
+    // control, at the cap is the case under test.
     const run = shared();
+    const { groupsPerYear, smallTownPopulation, smallTownGroupsPerYear } = simData.migrant;
+    const cap = run.capSave.population < smallTownPopulation ? smallTownGroupsPerYear : groupsPerYear;
     expect(run.capSave.tickCount).toBe(CAP_SAVE_TICK);
     expect(run.capSave.tradeMigration.lastMonth).toBe(2);
     expect(run.capSave.tradeMigration.nextMigrantMonth).toBe(3);

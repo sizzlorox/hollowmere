@@ -8,12 +8,21 @@
  * whole town, newcomers included, for `foodReserveDays`, and the year's intake
  * cap not reached. The stock test makes immigration follow prosperity: a town
  * short of food, or in a famine, stops taking people in.
+ *
+ * A small town (under `smallTownPopulation`) may take `smallTownGroupsPerYear`
+ * groups a year instead. Its founders' couples share 4-bed homes, so few can
+ * have children until more houses stand, and births alone left seed 42 at 13
+ * people in month 17 (docs/devlog/43-early-growth.md). Newcomers seek out a
+ * young settlement; an established town keeps the normal cap.
  */
 
 export interface MigrantIntakeTuning {
   readonly groupSize: number;
   readonly groupsPerYear: number;
   readonly foodReserveDays: number;
+  /** Below this population the town takes `smallTownGroupsPerYear` groups a year. Omitted: no small-town rule. */
+  readonly smallTownPopulation?: number;
+  readonly smallTownGroupsPerYear?: number;
 }
 
 export interface MigrantIntakeTown {
@@ -31,15 +40,29 @@ export interface MigrantIntakeVerdict {
 }
 
 export function migrantIntake(town: MigrantIntakeTown, tuning: MigrantIntakeTuning): MigrantIntakeVerdict {
-  const { groupSize, groupsPerYear, foodReserveDays } = tuning;
-  if (town.admittedThisYear >= groupsPerYear) {
-    return { accept: false, reasons: [`annual migrant intake cap of ${groupsPerYear} group(s) reached`] };
+  const { groupSize, foodReserveDays, smallTownPopulation } = tuning;
+  const small = smallTownPopulation !== undefined && town.population < smallTownPopulation;
+  const cap = small ? Math.max(tuning.groupsPerYear, tuning.smallTownGroupsPerYear ?? 0) : tuning.groupsPerYear;
+  if (town.admittedThisYear >= cap) {
+    const which = small ? ` for a town under ${smallTownPopulation}` : '';
+    return { accept: false, reasons: [`annual migrant intake cap of ${cap} group(s)${which} reached`] };
   }
   const freeHousing = town.housingCapacity - town.population;
   if (freeHousing < groupSize) {
     return { accept: false, reasons: [`only ${Math.max(0, freeHousing)} free home(s) for ${groupSize} newcomer(s)`] };
   }
   const reasons = [`${freeHousing} free home(s) for ${groupSize} newcomer(s)`];
+  if (small && town.admittedThisYear >= tuning.groupsPerYear) {
+    // An extra group must not take the beds the town's own couples need for
+    // children (a mother conceives only with a free slot at home).
+    if (freeHousing < 2 * groupSize) {
+      return {
+        accept: false,
+        reasons: [`only ${freeHousing} free home(s) for ${groupSize} newcomer(s) and ${groupSize} left free for births in a small town`],
+      };
+    }
+    reasons.push(`small town of ${town.population} (under ${smallTownPopulation}) takes up to ${cap} group(s) a year`);
+  }
   const mouths = town.population + groupSize;
   const reserve = mouths * town.foodPerPersonPerDay * foodReserveDays;
   if (town.food < reserve) {
