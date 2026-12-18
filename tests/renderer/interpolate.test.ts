@@ -63,6 +63,26 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
     }
   });
 
+  it('a step posted late then one on time (worker or message jitter at 1x) does not dash a tile in a frame', () => {
+    // 1x posts a tile every 250 ms, but a busy main thread or a late worker
+    // timer bunches two arrivals: one 200 ms late, the next on schedule 50 ms
+    // after it. Gliding the second step in that 50 ms gap moves the sprite a
+    // tile and a half in a couple of frames: the teleport check-pace saw.
+    const arrivals = [0, 250, 500, 750, 1200, 1250, 1500, 1750, 2000, 2250, 2700, 2730, 3000, 3250, 3500];
+    const g = new Glide(250, 4);
+    const probe = new MotionProbe();
+    let lag = 0;
+    for (let now = 0; now <= 4500; now += 26) {
+      const tile = arrivals.filter((t) => t <= now).length;
+      const p = g.at('v', tile, 0, now);
+      probe.begin(now); probe.see('v', p.x, p.y); probe.end();
+      lag = Math.max(lag, tile - p.x);
+    }
+    expect(probe.report().maxJump).toBeLessThanOrEqual(0.5);
+    expect(lag).toBeLessThanOrEqual(2.5);
+    expect(g.at('v', arrivals.length, 0, 4500)).toEqual({ x: arrivals.length, y: 0 });
+  });
+
   it('tracks each key separately and forgets keys that are pruned', () => {
     const g = new Glide(300);
     g.at('a', 0, 0, 0);
@@ -110,6 +130,16 @@ describe('MotionProbe: the largest step any sprite takes between two drawn frame
     p.begin(); p.see('a', 9, 0); p.end();
     p.reset();
     p.begin(); p.see('a', 9.5, 0); p.end();
-    expect(p.report()).toEqual({ frames: 1, maxJump: 0, maxJumpKey: null, walked: 0 });
+    expect(p.report()).toEqual({ frames: 1, maxJump: 0, maxJumpKey: null, maxJumpFrameMs: null, walked: 0 });
+  });
+
+  it('records how long the frame of the biggest jump took, so a stalled page reads apart from a teleport', () => {
+    const p = new MotionProbe();
+    p.begin(0); p.see('a', 0, 0); p.end();
+    p.begin(16); p.see('a', 0.1, 0); p.end();
+    p.begin(316); p.see('a', 1.3, 0); p.end(); // the page stalled 300 ms
+    p.begin(332); p.see('a', 1.4, 0); p.end();
+    expect(p.report().maxJump).toBeCloseTo(1.2, 9);
+    expect(p.report().maxJumpFrameMs).toBeCloseTo(300, 9);
   });
 });
