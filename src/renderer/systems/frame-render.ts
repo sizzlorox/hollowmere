@@ -57,7 +57,7 @@ export class FrameRenderSystem implements RendererSystem {
     gliding.clear();
     this.placeholders.begin();
     this.standIns.begin();
-    this.motion.begin();
+    this.motion.begin(now);
     for (let command of commands) {
       if (command.entityKind === 'villager' || command.entityKind === 'animal') {
         gliding.add(command.key);
