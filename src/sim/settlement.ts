@@ -23,7 +23,7 @@ import { Xoshiro128StarStar } from './rng.js';
 import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
 import { Genealogy, type VillagerRecord } from './genealogy.js';
 import { LifecycleSystem, PregnancyComponent } from './lifecycle.js';
-import { EconomySystem, fieldsWanted } from './economy.js';
+import { EconomySystem, fieldSown, fieldsWanted } from './economy.js';
 import type { TownBoardKnowledge, CouncilDecision, DamagedBuildingKnowledge } from './council.js';
 import type { EconomyState } from './economy.js';
 import {
@@ -2567,14 +2567,16 @@ export class Settlement {
   /**
    * Every economy field, in creation order, with the world tiles it covers:
    * field i lies on the i-th 'field' building (in entity order). A field with
-   * no field building has no tiles. `crop` null means fallow. Pure read.
+   * no field building has no tiles. `crop` null means fallow; `sown` is
+   * false while the ground is bare (fallow, or waiting for the sowing month,
+   * economy fieldSown). Pure read.
    */
-  getFields(): Array<{ crop: string | null; growth: number; fertility: number; tiles: Array<{ x: number; y: number }> }> {
+  getFields(): Array<{ crop: string | null; sown: boolean; growth: number; fertility: number; tiles: Array<{ x: number; y: number }> }> {
     const plots = this.getBuildingSites().filter((b) => b.typeId === 'field');
     return this.economy.getFields().map((f, i) => {
       const plot = plots[i];
       const tiles = plot ? plot.footprint.map((t) => ({ x: plot.x + t.dx, y: plot.y + t.dy })) : [];
-      return { crop: f.crop, growth: f.growth, fertility: f.fertility, tiles };
+      return { crop: f.crop, sown: fieldSown(f), growth: f.growth, fertility: f.fertility, tiles };
     });
   }
 

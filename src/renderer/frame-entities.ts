@@ -136,6 +136,17 @@ function memoFor(cache: FrameCache | undefined, world: World, art: ArtLookup | n
   return memo;
 }
 
+/**
+ * A field's crop lies inside its fenced plot. The plot (building/field)
+ * stands like every building, the front corner of its drawing on the tile
+ * centre (art.ts footAnchor), so its fenced ground diamond is centred half a
+ * tile up; the crop art is anchored on its own diamond's centre, so it is
+ * lifted the same half tile to fill the plot instead of the grass in front.
+ */
+function inPlot(sprite: SpriteArt): SpriteArt {
+  return { ...sprite, anchor: [sprite.anchor[0], sprite.anchor[1] + TILE_HEIGHT / 2] };
+}
+
 /** The prep of `e`, or null when it is not drawn (asleep, or off the map). */
 function prepOf(memo: EntityMemo, cache: FrameCache | undefined, e: PlaceEntity, renderTime: number): EntityPrep | null {
   let prep = memo.preps.get(e);
@@ -145,7 +156,8 @@ function prepOf(memo: EntityMemo, cache: FrameCache | undefined, e: PlaceEntity,
     prep = null;
   } else {
     const art = memo.art;
-    const sprite = art ? entityArt(art, e, renderTime) : null;
+    const drawn = art ? entityArt(art, e, renderTime) : null;
+    const sprite = drawn && e.kind === 'field' ? inPlot(drawn) : drawn;
     const animates = art !== null && sprite !== null && entityArtAnimates(art, e, sprite.gameId);
     const front = frontTile(e);
     prep = {
@@ -217,7 +229,8 @@ export function entityCommands(f: EntityFrame): DrawCommand[] {
     const p = memo.sorted[i];
     const e = p.e;
     const { x, y } = worldToScreenFoot(e.tx, e.ty, p.elevation, f.cameraX, f.cameraY, f.zoom, f.screenW, f.screenH);
-    const sprite = p.animates && art ? entityArt(art, e, renderTime) : p.still;
+    const animated = p.animates && art ? entityArt(art, e, renderTime) : null;
+    const sprite = animated ? (e.kind === 'field' ? inPlot(animated) : animated) : p.still;
     out[i] = {
       key: p.key,
       layer: LAYER_ENTITY,

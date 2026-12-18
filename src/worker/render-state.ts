@@ -76,7 +76,8 @@ export interface RenderFire {
 
 /** One economy field: what grows, how far, and the world tiles it covers
  *  (empty when the field has no field building yet). `stage` is the crop
- *  growth stage name ('fallow' when nothing is planted). */
+ *  growth stage name; 'fallow', and `fallow` true, while nothing is in the
+ *  ground (no crop, or the crop waits for the sowing month). */
 export interface RenderField {
   index: number;
   crop: string | null;
@@ -366,8 +367,8 @@ function build(trees: RenderTrees): SimRenderState {
     index,
     crop: f.crop,
     growth: f.growth,
-    stage: cropStage(f.crop, f.growth),
-    fallow: f.crop === null,
+    stage: f.sown ? cropStage(f.crop, f.growth) : 'fallow',
+    fallow: !f.sown,
     tiles: f.tiles,
   }));
   // Wild animals from the ecology, then the settlers' herd in its pen.
