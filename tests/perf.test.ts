@@ -78,20 +78,29 @@ describe('M8 performance: one headless game-year', () => {
  * The year's budget uses sums, because there every one of those must count.
  */
 describe('perf measurement: catches a slower sim, ignores a slower machine', () => {
-  const SPAN = TICKS_PER_YEAR / 24;
-  /** Small chunks: ~216 units per half, so a few preempted units do not swing the halves. */
-  const CHUNK = 50;
+  const SPAN = TICKS_PER_YEAR / 12;
+  /**
+   * Chunks about as long as a calibration unit (200 ticks: 2.5-10 ms of sim
+   * next to a 2-6 ms unit; ~108 pairs), so load hits both sides alike.
+   *
+   * Why not smaller: with 50-tick chunks (~0.8 ms) the delayed chunks read
+   * 3.2-4.4x for a 3x delay while the delayed units read an exact 3.1x, and
+   * the slow machine read 1.2-1.5 (failed a gate at 1.27 on 2026-12-18). The
+   * delay itself was exact in the median chunk; a quarter of the delayed
+   * chunks overshot to 4-6x even with an idle spin. That is OS preemption,
+   * which arrives in lumps of a few ms: a lump next to a 0.8 ms chunk is a
+   * large share, next to a 4 ms unit a small one, so it did not cancel.
+   * With 200 ticks the 75th percentile overshoot fell from ~4.5x to ~3.3x.
+   */
+  const CHUNK = 200;
   /**
    * Large next to the noise: on a busy machine the A/B with no delay at all
    * reads 0.88-1.16 (2026-12-16), so a 1.5x effect could not be told apart
    * reliably and the test would flake like the one it guards.
    *
-   * Bias: the unit right after a long (slowed) chunk runs ~1.2x slower than
-   * the one after its plain neighbour, even with no delay in the units (the
-   * OS and V8 settle debts left by the long stretch). So a slow sim reads
-   * ~2.4-2.7 instead of 3 and a slow machine ~0.6-0.8 instead of 1. It is
-   * an artefact of this A/B's pairing: in the year, units sit evenly between
-   * equal chunks. The bounds sit well clear of both readings.
+   * Readings on a loaded machine (2026-12-18): no delay 0.93-0.97, slow sim
+   * cost 2.7-2.9, slow machine cost 1.02-1.04, delayed units alone 0.29-0.33.
+   * The bounds sit well clear of all of them.
    */
   const SLOWDOWN = 3;
 
@@ -122,23 +131,18 @@ describe('perf measurement: catches a slower sim, ignores a slower machine', () 
   };
 
   const span = (slowSim: boolean, slowCalibration: boolean) => {
-    // Most ticks take a few microseconds, near the cost of reading the clock,
-    // so the delay for a chunk's ticks goes into its last tick in one piece.
-    let ticksInChunk = 0;
-    let chunkTicksMs = 0;
+    // Both delays go in the same way: inside the timed span, after the work,
+    // scaled by the time that span's work just took.
     const run = runCalibrated({
       ticks: SPAN,
       setup: () => init(42),
-      step: (k) => {
-        const t0 = performance.now();
+      step: () => {
         tick();
-        chunkTicksMs += performance.now() - t0;
-        if (++ticksInChunk < CHUNK) return;
-        if (slowSim && slowed(k)) spin((SLOWDOWN - 1) * chunkTicksMs);
-        ticksInChunk = 0;
-        chunkTicksMs = 0;
       },
       chunkTicks: CHUNK,
+      chunkHook: (k, simMs) => {
+        if (slowSim && slowed(k)) spin((SLOWDOWN - 1) * simMs);
+      },
       calibrationHook: (k, unitMs) => {
         if (slowCalibration && slowed(k)) spin((SLOWDOWN - 1) * unitMs);
       },
@@ -163,7 +167,7 @@ describe('perf measurement: catches a slower sim, ignores a slower machine', () 
     console.log(`perf: slow machine: slowed/plain sim ${r.sim.toFixed(2)}, cost ${r.cost.toFixed(2)}`);
     // A raw budget sees the slowed half just as slow as in the slow-sim case...
     expect(r.sim).toBeGreaterThan(2);
-    // ...the calibrated cost does not rise (it reads ~0.6-0.8: see the bias note above).
+    // ...the calibrated cost does not rise (it reads ~1.0: see the readings above).
     expect(r.cost).toBeLessThan(1.25);
     expect(r.cost).toBeGreaterThan(0.4);
   });

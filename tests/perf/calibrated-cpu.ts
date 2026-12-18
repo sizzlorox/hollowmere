@@ -120,6 +120,13 @@ export interface CalibratedRunOptions {
    * the unit itself took.
    */
   calibrationHook?: (chunk: number, unitMs: number) => void;
+  /**
+   * Test seam, the sim-side twin of `calibrationHook`: runs inside each
+   * chunk's timed span, after its ticks, with the chunk's index and the ms
+   * its ticks took. Both sides inject a delay the same way, so a delay that
+   * scales both alike reads as no change in cost.
+   */
+  chunkHook?: (chunk: number, simMs: number) => void;
 }
 
 /** Simulates `ticks` ticks with calibration units interleaved. */
@@ -143,6 +150,7 @@ export function runCalibrated(o: CalibratedRunOptions): CalibratedRun {
     const n = Math.min(o.chunkTicks, o.ticks - done);
     t0 = performance.now();
     for (let i = 0; i < n; i++) o.step(k);
+    if (o.chunkHook) o.chunkHook(k, performance.now() - t0);
     const simMs = performance.now() - t0;
     done += n;
     chunks.push({ simMs, unitMs: calibrate(k) });
