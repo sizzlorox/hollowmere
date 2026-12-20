@@ -67,12 +67,26 @@ describe('hudStatus', () => {
     const big = state({
       year: 49, month: 11, dayOfMonth: 29, season: 3, timeOfDay: 23 * 60 + 59, population: 500, food: 123_456.7,
       climate: { ...renderClimate(null), temperature: -25.3, precipitation: 4 },
-      buildings: new Array(999).fill({}),
+      // 999 drawn buildings: standing, sites, 3 tents and the stockpile yard.
+      buildings: [...new Array(900).fill({ stage: 'active' }), ...new Array(95).fill({ stage: 'under construction' })],
+      camp: { fire: { x: 0, y: 0 }, tents: new Array(3).fill({ x: 0, y: 0 }), stockpile: { x: 0, y: 0 } },
       animals: [...new Array(9999).fill({ id: 1 }), ...new Array(99).fill({ id: LIVESTOCK_ID_BASE })],
     });
     const line = hudStatus(big, 65_536);
     expect(line).toContain('Year 50  M12 day 30');
+    // The full row has no room for the sites detail; the total stays.
+    expect(line).toContain(`${HUD_SEP}999 buildings${HUD_SEP}`);
     expect(line.length).toBeLessThanOrEqual(HUD_STATUS_MAX_CHARS);
+  });
+
+  it('counts the camp\'s tents and yard as buildings and names sites apart while there is room', () => {
+    const camp = { fire: { x: 0, y: 0 }, tents: new Array(3).fill({ x: 0, y: 0 }), stockpile: { x: 0, y: 0 } };
+    const sites = [{ stage: 'planned' }, { stage: 'materials delivered' }] as SimRenderState['buildings'];
+    const standing = [{ stage: 'active' }, { stage: 'damaged' }, { stage: 'ruin' }] as SimRenderState['buildings'];
+    expect(hudStatus(state({ camp }), 0)).toContain(`${HUD_SEP}4 buildings${HUD_SEP}`);
+    expect(hudStatus(state({ camp, buildings: sites }), 0)).toContain('6 buildings (2 sites)');
+    expect(hudStatus(state({ camp, buildings: [...standing, sites[0]] }), 0)).toContain('8 buildings (1 site)');
+    expect(hudStatus(state({ buildings: [standing[0]] }), 0)).toContain(`${HUD_SEP}1 building${HUD_SEP}`);
   });
 });
 
