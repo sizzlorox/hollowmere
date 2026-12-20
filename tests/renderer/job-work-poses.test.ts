@@ -10,7 +10,7 @@
  * Two checks:
  * - every building type that posts a job (jobs.ts jobSkillOf), and every
  *   unfinished site, draws its worker in a work pose;
- * - seeds 3 and 2 watched for one game day in Y4 (day 1500, every tick a frame,
+ * - seeds 6 and 1 watched for one game day in Y4 (day 1500, every tick a frame,
  *   as the renderer sees it): every worker drawn at 'work at job' on its job
  *   tile is in a work pose, and its work bar (workProgress) takes many values
  *   over the day, so the pose and the bar both change between frames.
@@ -50,13 +50,16 @@ describe('every job has a work pose', () => {
   });
 });
 
-describe('a watched Y4 day: every worker at its site animates its work (seeds 3 and 2, day 1500)', () => {
+describe('a watched Y4 day: every worker at its site animates its work (seeds 6 and 1, day 1500)', () => {
   /** Two towns: since fields are laid on the map their farmers take workers, and
    *  no one town staffs every workplace the same day. Day 1500, not 1000: once
    *  the council builds a mine its miners come from the same pool, and at day
-   *  1000 (~18 people) no town of 11 seeds staffed the tailor. At day 1500
-   *  (25-28 people) both towns staff the mine and the tailor. */
-  const SEEDS = [3, 2];
+   *  1000 (~18 people) no town of 11 seeds staffed the tailor. Since fields
+   *  follow the farming year (economy SOWING_MONTH), day 1500 (Y5 M3, sowing)
+   *  finds every town at 18 people; of seeds 0-9, seeds 3 and 2 staff no tailor
+   *  then (their clothing store is full), seed 6 staffs the tailor, smithy,
+   *  woodcutter, hunter's lodge, bakery, field and mine, and seed 1 the dairy. */
+  const SEEDS = [6, 1];
   const START_TICK = 1500 * TICKS_PER_DAY;
   /** Per workplace type: ticks drawn working at the site, by pose, and the work-bar values seen. */
   const seen = new Map<string, { poses: Map<string, number>; bars: Set<number> }>();

@@ -61,8 +61,23 @@ interface FieldState {
   growth: number;
   /** Soil fertility 0..1. Declines with each harvest, recovers while fallow. */
   fertility: number;
-  /** Day-of-year the crop was planted (for frost/planting-window checks). */
+  /** Day-of-year the crop was sown; null while the field waits for the
+   *  sowing month (fieldSown). */
   plantedDay: number | null;
+}
+
+/** Month of the year (0-based) the farmers sow: the last month of spring,
+ *  once the ground has thawed. The crop then grows through the summer and is
+ *  cut in the first days of autumn. */
+export const SOWING_MONTH = 2;
+
+/**
+ * Whether a field has a crop in the ground: it was sown (plantedDay set) or
+ * it is already growing (a crop from a save made before sowing was recorded).
+ * A field with a crop chosen but not yet sown lies bare until SOWING_MONTH.
+ */
+export function fieldSown(f: Readonly<Pick<FieldState, 'crop' | 'growth' | 'plantedDay'>>): boolean {
+  return f.crop !== null && (f.plantedDay !== null || f.growth > 0);
 }
 
 /** A pasture with livestock. */
@@ -107,6 +122,8 @@ export interface EconomyState {
 
 /** Season index → growth factor for crops (winter = no growth). */
 const SEASON_GROWTH = [0.8, 1.0, 0.4, 0.0];
+
+const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
 
 /** Grain from one harvest of a field at full fertility (kg). */
 const FIELD_YIELD_KG = agricultureData.fieldYieldKg;
@@ -424,7 +441,7 @@ export class EconomySystem {
     const day = Math.floor(tick / TICKS_PER_DAY);
 
     // Field growth happens daily.
-    this.growFields(season, events);
+    this.growFields(day, season, events);
 
     const isWinter = season === 3;
 
@@ -621,14 +638,23 @@ export class EconomySystem {
     }
   }
 
-  /** Agriculture: fields grow daily, mature fields are harvested, soil depletes. */
-  private growFields(season: number, events: string[]): void {
+  /**
+   * Agriculture, once a game day (`day` counts from tick 0): a field is sown
+   * in SOWING_MONTH, grows with the season's warmth, is harvested when
+   * mature and then lies bare, resting its soil, until the next sowing.
+   * Fertility sets the size of the harvest, not how fast the crop ripens.
+   */
+  private growFields(day: number, season: number, events: string[]): void {
     const factor = SEASON_GROWTH[season] ?? 0;
+    const dayOfYear = ((day % DAYS_PER_YEAR) + DAYS_PER_YEAR) % DAYS_PER_YEAR;
+    const sowingTime = Math.floor(dayOfYear / DAYS_PER_MONTH) === SOWING_MONTH;
+    const rest = agricultureData.fallowRestorePerYear / DAYS_PER_YEAR;
     for (const field of this.fields) {
       if (field.crop === null) {
-        // Fallow: recover fertility slowly; sow again in spring once the soil
-        // is good enough (a frost-killed field is resown the next spring).
-        field.fertility = Math.min(1, field.fertility + agricultureData.fallowRestorePerYear / 360);
+        // Fallow: recover fertility slowly; take it back into the farming
+        // year in spring once the soil is good enough (a frost-killed field
+        // is sown again the next spring).
+        field.fertility = Math.min(1, field.fertility + rest);
         if (season === 0 && field.fertility >= agricultureData.replantFertility) {
           field.crop = 'grain';
           field.growth = 0;
@@ -636,10 +662,15 @@ export class EconomySystem {
         }
         continue;
       }
+      if (!fieldSown(field)) {
+        // Bare stubble waiting for the sowing month; the soil rests meanwhile.
+        field.fertility = Math.min(1, field.fertility + rest);
+        if (sowingTime) field.plantedDay = dayOfYear;
+        continue;
+      }
       const maturity = agricultureData.growingDegreeDaysToMature[field.crop];
       if (!maturity) continue;
-      const dailyGrowth =
-        (agricultureData.baseGDDPerDay / maturity) * factor * field.fertility;
+      const dailyGrowth = (agricultureData.baseGDDPerDay / maturity) * factor;
       field.growth = Math.min(1, field.growth + dailyGrowth);
 
       // Frost risk in winter can kill a growing crop.
@@ -661,14 +692,14 @@ export class EconomySystem {
         this.add('grain', yieldKg);
         field.fertility = Math.max(0, field.fertility - agricultureData.soilDepletionPerHarvest);
         field.growth = 0;
+        // Cut: the field lies bare until the next sowing.
+        field.plantedDay = null;
         this.exercise('field→grain', `harvested ${yieldKg.toFixed(1)} kg, fertility ${field.fertility.toFixed(2)}`);
         events.push(`economy: field harvested ${yieldKg.toFixed(1)} kg grain`);
         // Soil too poor: go fallow until fertility recovers.
         if (field.fertility < 0.3) {
           field.crop = null;
           events.push(`economy: field went fallow (fertility ${field.fertility.toFixed(2)})`);
-        } else {
-          field.plantedDay = null;
         }
       }
     }
@@ -932,7 +963,7 @@ export class EconomySystem {
     if (!window || !window.includes(month)) return false;
     field.crop = crop;
     field.growth = 0;
-    field.plantedDay = null;
+    field.plantedDay = month * DAYS_PER_MONTH;
     return true;
   }
 
@@ -1026,14 +1057,12 @@ export class EconomySystem {
       const perMonth = (recipe.outputQuantity * count) / recipe.ticksPerBatch * ticksPerMonth * kgPerUnit;
       out.set(outputId, (out.get(outputId) ?? 0) + perMonth);
     }
-    // Sown fields: a harvest of FIELD_YIELD_KG × fertility every time the crop
-    // matures, averaged over the year's growing seasons.
-    const meanGrowth = SEASON_GROWTH.reduce((a, b) => a + b, 0) / SEASON_GROWTH.length;
+    // Fields with a crop: one harvest of FIELD_YIELD_KG × fertility a year
+    // (sown once, in SOWING_MONTH), spread over the year's months.
     for (const field of this.fields) {
       const maturity = field.crop ? agricultureData.growingDegreeDaysToMature[field.crop] : 0;
       if (!maturity) continue;
-      const harvestsPerMonth = (agricultureData.baseGDDPerDay * meanGrowth * 30) / maturity;
-      out.set('grain', (out.get('grain') ?? 0) + FIELD_YIELD_KG * field.fertility * harvestsPerMonth);
+      out.set('grain', (out.get('grain') ?? 0) + (FIELD_YIELD_KG * field.fertility) / MONTHS_PER_YEAR);
     }
     return out;
   }

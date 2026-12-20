@@ -32,12 +32,27 @@ interface Track {
   duration: number;
 }
 
+/** Arrival gaps the glide time is the median of. */
+const GAP_WINDOW = 3;
+
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
+
 export class Glide {
   private readonly tracks = new Map<string, Track>();
   /** When the latest step (of any key) arrived; null before the first. */
   private lastArrival: number | null = null;
-  /** Time between the last two arrivals, capped at durationMs: how long the
-   *  stream takes to post a step, so how long a step glides. */
+  /** The last few gaps between arrivals (ms), oldest first. */
+  private readonly gaps: number[] = [];
+  /** Median of {@link gaps}, capped at durationMs: how long the stream takes
+   *  to post a step, so how long a step glides. A median, not the latest gap:
+   *  one late post followed by an on-time one (a busy main thread, a late
+   *  worker timer) leaves a single short gap, and gliding a step in it dashes
+   *  the sprite a tile in a frame. A real speed change moves the median
+   *  within two arrivals. */
   private interval: number;
 
   /**
@@ -88,7 +103,11 @@ export class Glide {
    *  sprite keeps up instead of lagging into a snap. */
   private arrived(now: number): number {
     if (now !== this.lastArrival) {
-      if (this.lastArrival !== null) this.interval = Math.min(this.durationMs, Math.max(0, now - this.lastArrival));
+      if (this.lastArrival !== null) {
+        this.gaps.push(Math.max(0, now - this.lastArrival));
+        if (this.gaps.length > GAP_WINDOW) this.gaps.shift();
+        this.interval = Math.min(this.durationMs, median(this.gaps));
+      }
       this.lastArrival = now;
     }
     return this.interval;
@@ -117,6 +136,10 @@ export interface MotionReport {
   maxJump: number;
   /** The sprite that made it; null when nothing moved. */
   maxJumpKey: string | null;
+  /** How long (ms) the frame of that jump took after the one before it; null
+   *  when nothing moved or the caller passed no clock. A long frame means the
+   *  page stalled; a short one means the sprite itself dashed. */
+  maxJumpFrameMs: number | null;
   /** Total tiles walked by every sprite, summed frame to frame. */
   walked: number;
 }
@@ -135,9 +158,15 @@ export class MotionProbe {
   private lastY: number[] = [];
   private nextX: number[] = [];
   private nextY: number[] = [];
-  private result: MotionReport = { frames: 0, maxJump: 0, maxJumpKey: null, walked: 0 };
+  private result: MotionReport = emptyReport();
+  /** When the previous and the current frame began (ms); null without a clock. */
+  private lastNow: number | null = null;
+  private frameMs: number | null = null;
 
-  begin(): void {
+  /** @param now the frame's clock (ms), so a jump reports its frame time */
+  begin(now?: number): void {
+    this.frameMs = now !== undefined && this.lastNow !== null ? now - this.lastNow : null;
+    this.lastNow = now ?? null;
     this.next.clear();
     this.nextX.length = 0;
     this.nextY.length = 0;
@@ -151,6 +180,7 @@ export class MotionProbe {
       if (d > this.result.maxJump) {
         this.result.maxJump = d;
         this.result.maxJumpKey = key;
+        this.result.maxJumpFrameMs = this.frameMs;
       }
     }
     this.next.set(key, this.nextX.length);
@@ -174,6 +204,11 @@ export class MotionProbe {
     this.last.clear();
     this.lastX.length = 0;
     this.lastY.length = 0;
-    this.result = { frames: 0, maxJump: 0, maxJumpKey: null, walked: 0 };
+    this.lastNow = null;
+    this.result = emptyReport();
   }
+}
+
+function emptyReport(): MotionReport {
+  return { frames: 0, maxJump: 0, maxJumpKey: null, maxJumpFrameMs: null, walked: 0 };
 }
