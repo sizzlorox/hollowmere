@@ -25,7 +25,8 @@ import {
   compactColumns,
   withRoom,
 } from './animals-state.js';
-import { type WolfGrid, buildWolfGrid, nearestWolf, nearestOfSpecies, markHungriest } from './animals-spatial.js';
+import { type WolfGrid, buildWolfGrid, moveWolf, nearestWolf, nearestOfSpecies, markHungriest } from './animals-spatial.js';
+import { TICKS_PER_DAY } from './config.js';
 
 export type { AnimalsState } from './animals-state.js';
 
@@ -60,6 +61,15 @@ export interface AnimalView {
   readonly state: AnimalBehaviour;
 }
 
+/** 32-bit mix of three integers to [0, 1): an animal's own draw for a slot,
+ *  apart from every random stream, so there is nothing extra to save. */
+function hash01(a: number, b: number, c: number): number {
+  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35) ^ Math.imul(c + 0x27d4eb2f, 0x165667b1);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
 function sign(n: number): number {
   return n > 0 ? 1 : n < 0 ? -1 : 0;
 }
@@ -82,8 +92,22 @@ export class Animals {
   private readonly forage: Uint8Array;
   readonly landTiles: number;
   private c: AnimalColumns = emptyColumns();
-  /** The wolf buckets, rebuilt in place each step (a cache, never saved). */
+  /** The wolf buckets (a cache, never saved): rebuilt in place when a wolf
+   *  changes bucket or the columns change. */
   private wolfGrid: WolfGrid | undefined;
+  private gridStale = true;
+  /** The current slot's step layout (a cache, never saved; see schedule()):
+   *  the animals in step order, where each minute's run of them starts, and
+   *  scratch for building it. */
+  private order = new Int32Array(0);
+  private minuteStart = new Int32Array(0);
+  private minuteOf = new Int32Array(0);
+  private cursor = new Int32Array(0);
+  private scheduledSlot = -1;
+  private slotBase = 0;
+  private slotSpan = 0;
+  /** Animals were added, removed or replaced since the layout was made. */
+  private columnsChanged = true;
 
   constructor(seed: number, world: World, populations: readonly number[]) {
     // Own stream, decorrelated from the ecology stream (seed * 0x9e3779b1).
@@ -167,63 +191,132 @@ export class Animals {
 
   // ---- movement --------------------------------------------------------
 
-  /** Behaviour steps taken so far today (0..stepsPerDay). */
-  get stepsToday(): number {
+  /** Game minutes of today the herd has walked through (0..TICKS_PER_DAY). */
+  get minutesWalked(): number {
     return this.c.stepsToday;
   }
 
   /**
-   * Walk the herd through the day as it passes: take the steps due by
-   * `dayFraction` (0..1) of the current day, so animals cover ground every
-   * few game minutes instead of all at once at midnight. `season` is the
-   * season of the day being walked (what moveDay will be given).
+   * Walk the herd through the day as it passes, up to `dayFraction` (0..1) of
+   * the current day. `season` is the season of the day being walked (what
+   * moveDay will be given).
+   *
+   * Every animal takes `stepsPerDay` behaviour steps a day, one in each of
+   * the day's equal slots, but at its own minute of the slot (stepMinute): a
+   * deterministic draw from its id, its age and the slot, so each animal
+   * keeps its own rhythm, the gap between two of its steps varies, and the
+   * herd never sets off together. Steps run in order of their minute (ties:
+   * column order), so walking minute by minute, in a few calls or in one
+   * moveDay ends the day in the same state.
    */
   moveUntil(season: number, dayFraction: number): void {
-    const due = Math.min(tuning.stepsPerDay, Math.floor(Math.max(0, dayFraction) * tuning.stepsPerDay));
-    while (this.c.stepsToday < due) {
-      this.step(season);
-      this.c.stepsToday += 1;
-    }
+    const due = Math.min(TICKS_PER_DAY, Math.floor(Math.max(0, dayFraction) * TICKS_PER_DAY));
+    const from = this.c.stepsToday;
+    if (due <= from) return;
+    const slot = TICKS_PER_DAY / tuning.stepsPerDay;
+    const firstSlot = Math.floor(from / slot);
+    const lastSlot = Math.min(tuning.stepsPerDay - 1, Math.floor((due - 1) / slot));
+    for (let k = firstSlot; k <= lastSlot; k++) this.stepSlot(season, k, from, due);
+    this.c.stepsToday = due;
   }
 
-  /** End of a day of movement: the `stepsPerDay` behaviour steps not yet
-   *  taken by moveUntil, then the count starts over for the next day. A
-   *  caller that never calls moveUntil gets the whole day here. */
+  /** End of a day of movement: the steps not yet taken by moveUntil, then
+   *  the day starts over. A caller that never calls moveUntil (a headless
+   *  run) gets the whole day here, in the same order. */
   moveDay(season: number): void {
     this.moveUntil(season, 1);
     this.c.stepsToday = 0;
   }
 
-  private step(season: number): void {
+  /** The minute of today animal `i` takes its step of slot `k` in. */
+  private stepMinute(i: number, k: number, slot: number): number {
+    return Math.floor((k + hash01(this.c.id[i], this.c.age[i], k)) * slot);
+  }
+
+  /** The steps of slot `k` that fall in minutes [from, due), in minute order. */
+  private stepSlot(season: number, k: number, from: number, due: number): void {
+    if (this.scheduledSlot !== k || this.columnsChanged) this.schedule(k);
+    const base = this.slotBase;
+    const span = this.slotSpan;
+    const { order, minuteStart } = this;
+    for (let r = Math.max(0, from - base); r < Math.min(span, due - base); r++) {
+      for (let j = minuteStart[r]; j < minuteStart[r + 1]; j++) this.step(order[j], season);
+    }
+  }
+
+  /** Lay out slot `k`: every animal in order of its step minute (a counting
+   *  sort, so ties keep column order), with where each minute's run starts.
+   *  Done once per slot, not every tick: the worker walks the herd each
+   *  minute, and drawing every animal's minute each time cost a third of a
+   *  headless year. Steps never add, drop or reorder animals, so the layout
+   *  holds until the columns change (a day ends, a hunt, a load). */
+  private schedule(k: number): void {
+    const c = this.c;
+    const slot = TICKS_PER_DAY / tuning.stepsPerDay;
+    const base = Math.floor(k * slot);
+    const span = Math.ceil(slot) + 1;
+    if (this.order.length < c.n) {
+      this.order = new Int32Array(c.n * 2);
+      this.minuteOf = new Int32Array(c.n * 2);
+    }
+    if (this.minuteStart.length < span + 1) {
+      this.minuteStart = new Int32Array(span + 1);
+      this.cursor = new Int32Array(span + 1);
+    }
+    const { order, minuteOf, minuteStart, cursor } = this;
+    minuteStart.fill(0, 0, span + 1);
+    for (let i = 0; i < c.n; i++) {
+      const r = this.stepMinute(i, k, slot) - base;
+      minuteOf[i] = r;
+      minuteStart[r + 1] += 1;
+    }
+    for (let r = 1; r <= span; r++) minuteStart[r] += minuteStart[r - 1];
+    cursor.set(minuteStart.subarray(0, span + 1));
+    for (let i = 0; i < c.n; i++) order[cursor[minuteOf[i]]++] = i;
+    this.scheduledSlot = k;
+    this.slotBase = base;
+    this.slotSpan = span;
+    this.columnsChanged = false;
+  }
+
+  /** One behaviour step of animal `i`: flee a wolf, feed, court or wander. */
+  private step(i: number, season: number): void {
     const c = this.c;
     const fleeRadius = tuning.fleeRadius;
-    const wolves = (this.wolfGrid = buildWolfGrid(c, SPECIES_WOLF, this.width, this.height, fleeRadius, this.wolfGrid));
     const { hungerPerStep, speedTilesPerStep, matureAgeDays, feedThreshold, migrateHunger } = tuning;
-    const breeding = season === tuning.breedSeason;
-    for (let i = 0; i < c.n; i++) {
-      const s = c.species[i];
-      const x0 = c.x[i];
-      const y0 = c.y[i];
-      c.hunger[i] = Math.min(1, c.hunger[i] + hungerPerStep[s]);
-      const wolf = s === SPECIES_WOLF ? -1 : nearestWolf(wolves, c, x0, y0, fleeRadius);
-      let intent: number;
-      if (wolf >= 0) {
-        intent = FLEE;
-        const sp = speedTilesPerStep[s];
-        this.tryMove(i, x0 + sign(x0 - c.x[wolf]) * sp, y0 + sign(y0 - c.y[wolf]) * sp, fleeRadius);
-      } else if (c.hunger[i] > feedThreshold) {
-        intent = FEED;
-        this.feed(i);
-      } else if (breeding && c.age[i] >= matureAgeDays[s]) {
-        intent = BREED;
-        this.wander(i, 1);
-      } else {
-        intent = WANDER;
-        this.wander(i, speedTilesPerStep[s]);
-      }
-      c.state[i] = observedBehaviour(intent, c.x[i] !== x0 || c.y[i] !== y0);
-      if (c.hunger[i] >= migrateHunger) this.migrate(i);
+    const s = c.species[i];
+    const x0 = c.x[i];
+    const y0 = c.y[i];
+    c.hunger[i] = Math.min(1, c.hunger[i] + hungerPerStep[s]);
+    const wolf = s === SPECIES_WOLF ? -1 : nearestWolf(this.wolves(), c, x0, y0, fleeRadius);
+    let intent: number;
+    if (wolf >= 0) {
+      intent = FLEE;
+      const sp = speedTilesPerStep[s];
+      this.tryMove(i, x0 + sign(x0 - c.x[wolf]) * sp, y0 + sign(y0 - c.y[wolf]) * sp, fleeRadius);
+    } else if (c.hunger[i] > feedThreshold) {
+      intent = FEED;
+      this.feed(i);
+    } else if (season === tuning.breedSeason && c.age[i] >= matureAgeDays[s]) {
+      intent = BREED;
+      this.wander(i, 1);
+    } else {
+      intent = WANDER;
+      this.wander(i, speedTilesPerStep[s]);
     }
+    c.state[i] = observedBehaviour(intent, c.x[i] !== x0 || c.y[i] !== y0);
+    if (c.hunger[i] >= migrateHunger) this.migrate(i);
+    // Keep the wolf buckets true to where the wolves stand.
+    if (s === SPECIES_WOLF && this.wolfGrid && !this.gridStale) moveWolf(this.wolfGrid, i, x0, y0, c.x[i], c.y[i]);
+  }
+
+  /** The wolf buckets for where the wolves stand now (rebuilt when stale). */
+  private wolves(): WolfGrid {
+    if (!this.wolfGrid || this.gridStale) {
+      this.wolfGrid = buildWolfGrid(this.c, SPECIES_WOLF, this.width, this.height, tuning.fleeRadius, this.wolfGrid);
+      this.gridStale = false;
+    }
+    return this.wolfGrid;
   }
 
   /** Herbivores graze where they stand if it is forage, else roam; wolves stalk prey. */
@@ -314,7 +407,7 @@ export class Animals {
       for (let k = 0; k < eaten[s]; k++) this.markEaten(s, dead);
       markHungriest(c, s, died[s], dead);
     }
-    compactColumns(this.c, dead);
+    this.compact(dead);
     this.reconcile(target);
   }
 
@@ -325,10 +418,23 @@ export class Animals {
     for (let s = 0; s < SPECIES_COUNT; s++) {
       if (counts[s] > target[s]) markHungriest(this.c, s, counts[s] - target[s], dead);
     }
-    compactColumns(this.c, dead);
+    this.compact(dead);
     for (let s = 0; s < SPECIES_COUNT; s++) {
       for (let k = counts[s]; k < target[s]; k++) this.birth(s);
     }
+  }
+
+  /** Drop the animals marked in `dead`. */
+  private compact(dead: Uint8Array): void {
+    compactColumns(this.c, dead);
+    this.columnsAltered();
+  }
+
+  /** Animals were added, removed or replaced: indices shift, so the wolf
+   *  buckets and the slot's step layout must be made again. */
+  private columnsAltered(): void {
+    this.gridStale = true;
+    this.columnsChanged = true;
   }
 
   private markEaten(prey: number, dead: Uint8Array): void {
@@ -380,7 +486,7 @@ export class Animals {
     const s = this.c.species[i];
     const dead = new Uint8Array(this.c.n);
     dead[i] = 1;
-    compactColumns(this.c, dead);
+    this.compact(dead);
     return s;
   }
 
@@ -393,7 +499,7 @@ export class Animals {
       if (i < 0) break;
       dead[i] = 1;
     }
-    compactColumns(this.c, dead);
+    this.compact(dead);
     return removed;
   }
 
@@ -411,6 +517,7 @@ export class Animals {
     c.homeY[i] = Math.floor(home / this.width);
     c.state[i] = WANDER;
     c.n += 1;
+    this.columnsAltered();
   }
 
   // ---- tiles -----------------------------------------------------------
@@ -448,5 +555,6 @@ export class Animals {
   applyParsed(parsed: { columns: AnimalColumns; rng: [number, number, number, number] }): void {
     this.c = parsed.columns;
     this.rng.setState(parsed.rng);
+    this.columnsAltered();
   }
 }
