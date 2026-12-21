@@ -3,6 +3,7 @@ import type { RendererContext, RendererSystem } from '../Renderer.js';
 import { glideCommand, type DrawCommand } from '../frame.js';
 import { GLIDE_MS, Glide } from '../interpolate.js';
 import type { ArtManifest, AssetEntry } from '../art.js';
+import type { CameraState } from '../camera.js';
 import { placeholderSpecs, buildingFootprint } from '../atlas.js';
 import { HALF_TH, HALF_TW } from '../iso.js';
 import { BUILDING_ENTITY_ID_OFFSET } from '../sim-feed.js';
@@ -61,6 +62,25 @@ export interface SmokePuff {
   age: number;
   /** Radius in screen px at birth. */
   size: number;
+}
+
+/** Where the camera puts the world: the screen point of world tile (0, 0)
+ *  and the zoom. Puffs are kept in screen px, so the field re-places them by
+ *  this when the camera pans or zooms: smoke stays over its chimney. */
+export interface SmokeViewport {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+/** The smoke viewport of a camera at `camera` on a screenW x screenH canvas:
+ *  the same (unrounded) projection frame-floor places every sprite with. */
+export function smokeView(camera: CameraState, screenW: number, screenH: number): SmokeViewport {
+  return {
+    x: screenW / 2 - (camera.x - camera.y) * HALF_TW * camera.zoom,
+    y: screenH / 2 - (camera.x + camera.y) * HALF_TH * camera.zoom,
+    zoom: camera.zoom,
+  };
 }
 
 /** World-tile wind (dx, dy) as a screen-space direction (2:1 iso). */
@@ -332,6 +352,8 @@ export class SmokeField {
   private readonly random: () => number;
   /** Fractional puffs owed per chimney key. */
   private readonly owed = new Map<string, number>();
+  /** The camera the live puffs were placed under (null: never told). */
+  private view: SmokeViewport | null = null;
 
   constructor(seed: number, private readonly zoom = 1) {
     this.random = mulberry32(seed);
@@ -352,7 +374,14 @@ export class SmokeField {
 
   /** Advance by `dtMs`: age and move live puffs, retire dead ones, and emit
    *  new puffs from each chimney in `emitters`. */
-  update(emitters: ReadonlyArray<Emitter>, wind: { dx: number; dy: number }, dtMs: number, zoom = this.zoom): void {
+  update(
+    emitters: ReadonlyArray<Emitter>,
+    wind: { dx: number; dy: number },
+    dtMs: number,
+    zoom = this.zoom,
+    view: SmokeViewport | null = null,
+  ): void {
+    if (view) this.follow(view);
     const dt = Number.isFinite(dtMs) && dtMs > 0 ? Math.min(dtMs, 100) / 1000 : 0;
     for (let i = 0; i < this.live; ) {
       const p = this.pool[i];
@@ -381,6 +410,25 @@ export class SmokeField {
       this.owed.set(e.key, Math.min(owed, 1));
     }
     for (const k of [...this.owed.keys()]) if (!keys.has(k)) this.owed.delete(k);
+  }
+
+  /** The camera moved since the last update: carry every live puff with the
+   *  world (pan by the origin's shift, scale about it by the zoom change), so
+   *  a plume stays over its chimney instead of hanging where it was on screen
+   *  while the town slides away under it. */
+  private follow(view: SmokeViewport): void {
+    const was = this.view;
+    this.view = { ...view };
+    if (!was || (was.x === view.x && was.y === view.y && was.zoom === view.zoom)) return;
+    const k = was.zoom > 0 && view.zoom > 0 ? view.zoom / was.zoom : 1;
+    for (let i = 0; i < this.live; i++) {
+      const p = this.pool[i];
+      p.x = view.x + (p.x - was.x) * k;
+      p.y = view.y + (p.y - was.y) * k;
+      p.vx *= k;
+      p.vy *= k;
+      p.size *= k;
+    }
   }
 
   /** A chimney seen for the first time (page just opened, house scrolled into
@@ -626,7 +674,8 @@ export class EffectsSystem implements RendererSystem {
     this.chimneys = chimneys.length;
     this.flames = fires.length - campfire.fire.length;
     this.campfire = campfire.fire.length > 0;
-    this.smoke.update([...chimneys, ...campfire.smoke], s.wind, dt, zoom);
+    const view = smokeView(ctx.camera.state, ctx.screenW, ctx.screenH);
+    this.smoke.update([...chimneys, ...campfire.smoke], s.wind, dt, zoom, view);
     g.clear();
     this.drawLoads(ctx, s, commands, zoom);
     // PixelLab art when it is loaded; the drawn shapes only stand in without it.
