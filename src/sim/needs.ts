@@ -115,6 +115,36 @@ export function rationShare(foodKg: number, needKgPerDay: number, daysToHarvest:
   return Math.min(1, foodKg / (needKgPerDay * Math.max(1, daysToHarvest)));
 }
 
+/** What the town eats today, and from which store. */
+export interface DayOfEating {
+  /** Share of full meals eaten (rationShare over both stores). */
+  ration: number;
+  /** Kilograms taken from the settlement food pool. */
+  fromPoolKg: number;
+  /** Kilograms taken from the granary (the economy's grain, flour, bread...). */
+  fromGranaryKg: number;
+}
+
+/**
+ * The day's meals from the food pool and, once it is bare, the granary. The
+ * ration is set by both together: a town with an empty pool and a full
+ * granary eats full meals, and a thin granary is stretched to the harvest
+ * like a thin pool (manual:a7c2853c: towns starved beside a full granary).
+ */
+export function eatFromStores(
+  poolKg: number,
+  granaryKg: number,
+  needKgPerDay: number,
+  daysToHarvest: number,
+): DayOfEating {
+  const pool = Number.isFinite(poolKg) ? Math.max(0, poolKg) : 0;
+  const granary = Number.isFinite(granaryKg) ? Math.max(0, granaryKg) : 0;
+  const ration = rationShare(pool + granary, needKgPerDay, daysToHarvest);
+  const eaten = needKgPerDay > 0 ? needKgPerDay * ration : 0;
+  const fromPoolKg = Math.min(pool, eaten);
+  return { ration, fromPoolKg, fromGranaryKg: Math.min(granary, eaten - fromPoolKg) };
+}
+
 /**
  * How short of full meals the town eats today (0 fed, 1 nothing): one minus
  * its rationShare. A rationing town is malnourished long before its store is

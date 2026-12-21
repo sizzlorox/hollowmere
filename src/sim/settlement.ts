@@ -38,8 +38,8 @@ import {
   harvestHands,
   isDrinkTime,
   isMealtime,
+  eatFromStores,
   malnutritionShare,
-  rationShare,
   starvationDeathsToday,
   starvingPersonDays,
   famineSafeShare,
@@ -634,10 +634,18 @@ export class FoodSystem implements SimSystem {
   readonly name = 'food';
   onDay(ctx: SimContext): void {
     const need = ctx.state.population * ctx.tuning.foodPerPersonPerDay;
-    // A store that will not last to the harvest at full meals is rationed
-    // (needs.ts rationShare); half rations or more starve nobody.
-    const ration = rationShare(Math.max(0, ctx.state.food), need, daysToHarvest(ctx.clock.dayOfYear));
-    ctx.state.food = Math.max(0, ctx.state.food - need * ration);
+    // The pool first, then the granary (needs.ts eatFromStores): a store that
+    // will not last to the harvest at full meals is rationed; half rations or
+    // more starve nobody. A context without an economy has no granary.
+    const granaryKg = ctx.economy?.famineFoodKg() ?? 0;
+    const { ration, fromPoolKg, fromGranaryKg } = eatFromStores(
+      ctx.state.food,
+      granaryKg,
+      need,
+      daysToHarvest(ctx.clock.dayOfYear),
+    );
+    ctx.state.food = Math.max(0, ctx.state.food - fromPoolKg);
+    if (fromGranaryKg > 0) ctx.economy.drawFamineFood(fromGranaryKg, ctx.clock.season);
     // Half rations are safe only while the body has a reserve to burn
     // (needs.ts famineSafeShare): a spell of failed years spends it, and then
     // a remnant living on 60 % of its meals keeps dying until a good harvest.
@@ -700,8 +708,10 @@ class DisastersDaySystem implements SimSystem {
 
     const need = ctx.state.population * ctx.tuning.foodPerPersonPerDay;
     // What the town eats today, not whether its store is bare: a rationing
-    // town is malnourished with grain still in the granary.
-    const malnutrition = malnutritionShare(Math.max(0, ctx.state.food), need, daysToHarvest(dayOfYear));
+    // town is malnourished with grain still in the granary. The granary
+    // counts too: FoodSystem eats it once the pool is bare.
+    const stores = Math.max(0, ctx.state.food) + ctx.economy.famineFoodKg();
+    const malnutrition = malnutritionShare(stores, need, daysToHarvest(dayOfYear));
     const capacity = ctx.state.houses * ctx.tuning.houseCapacity;
     const crowding = capacity > 0 ? Math.min(1, ctx.state.population / capacity) : 0;
 
@@ -1173,7 +1183,10 @@ export class Settlement {
         // starves (starvationDeathsToday: an unfed villager survives about
         // starvationGraceDays). The survivors eat scraps, so the needs engine
         // must not also starve every villager two days after the store empties.
-        this.foodAvailable = ctx.state.food > 0 || ctx.disasters.isFamine();
+        // An empty pool beside a stocked granary is not hunger: FoodSystem
+        // feeds the town from the granary.
+        this.foodAvailable =
+          ctx.state.food > 0 || ctx.disasters.isFamine() || ctx.economy.famineFoodKg() > 0;
         // One read, not a copy of every stock each tick.
         this.firewoodAvailable = ctx.economy.getStock('firewood') > 0;
         this.countHomeOccupancy(this.homeOccupancy);
