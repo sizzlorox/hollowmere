@@ -27,10 +27,6 @@ const TOWN = [
   'woodenHouse', 'mill', 'bakery', 'dairy', 'smithy', 'woodcutter',
   'potter', 'herbalist', 'tailor', 'tanner', 'bloomery', 'charcoalKiln',
 ];
-/** Drawn from a blank canvas with the free pixel tools: no PixelLab object to
- *  make a state of, so its winter damage is a pixel-tool edit too. */
-const WORKBENCH_ONLY = new Set(['charcoalKiln']);
-
 const key = (id: string, stage: string, season = 'Summer') => `building/${id}/${stage}/${season}`;
 const entry = (k: string): Json | undefined => manifest.assets[k];
 function image(k: string): DecodedPng {
@@ -61,15 +57,9 @@ describe('damaged buildings in winter', () => {
     expect(e, id).toBeDefined();
     expect(e).toMatchObject({ category: 'building', stage: 'damaged', season: 'Winter' });
     const activeId = entry(key(id, 'active'))!.pixellab.id;
-    if (WORKBENCH_ONLY.has(id)) {
-      expect(e.pixellab.tool).toBe('pixelart_workbench');
-      // an edit of its own damaged picture, itself an edit of the active one
-      expect(e.pixellab.params.source).toBe(entry(key(id, 'damaged'))!.pixellab.id);
-    } else {
-      expect(e.pixellab.tool).toBe('create_object_state');
-      expect(e.pixellab.params.object_id).toBe(activeId);
-      expect(e.pixellab.chargedGenerations).toBeGreaterThan(0);
-    }
+    expect(e.pixellab.tool).toBe('create_object_state');
+    expect(e.pixellab.params.object_id).toBe(activeId);
+    expect(e.pixellab.chargedGenerations).toBeGreaterThan(0);
     const summer = snowShare(image(key(id, 'damaged')));
     const winter = snowShare(image(key(id, 'damaged', 'Winter')));
     expect(winter).toBeGreaterThanOrEqual(summer + 0.1);

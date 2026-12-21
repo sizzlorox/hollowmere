@@ -30,12 +30,10 @@ const sources: Record<string, string> = read.sources as Record<string, string>;
 const palette: string[] = JSON.parse(readFileSync(join(REPO, 'assets', 'style', 'palette.json'), 'utf8')).colors;
 const sim: Json = JSON.parse(readFileSync(join(REPO, 'data', 'sim.json'), 'utf8'));
 
-/** Generated as PixelLab objects (create_object_pro_flash). */
-const GENERATED = ['smithy', 'tailor', 'potter', 'herbalist', 'well', 'tradingPost', 'bloomery', 'tanner', 'dairy'];
-/** Drawn by hand with PixelLab's pixel tools (pixelart_workbench): the
- *  generation pool had no room above its floor (docs/devlog/art-budget.md). */
-const DRAWN = ['charcoalKiln', 'field'];
-const BUILDINGS = [...GENERATED, ...DRAWN];
+/** Every building here is a PixelLab object (create_object_pro_flash). The
+ *  charcoal kiln and the field were drawn with the free pixel tools until the
+ *  allowance reset on 2026-12-21 (docs/devlog/art-budget.md). */
+const BUILDINGS = ['smithy', 'tailor', 'potter', 'herbalist', 'well', 'tradingPost', 'bloomery', 'tanner', 'dairy', 'charcoalKiln', 'field'];
 /** Buildings with a forge, kiln or hearth: every standing entry has a smoke point. */
 const SMOKE = ['smithy', 'bloomery', 'potter', 'herbalist', 'dairy', 'charcoalKiln'];
 const STANDING = ['active', 'damaged', 'abandoned'];
@@ -154,20 +152,12 @@ describe('building art B: crafts, care, community and the rest of data/sim.json'
   });
 
   describe('the finished building', () => {
-    it.each(GENERATED)('%s active: a high top-down PixelLab object in the shared style, wide enough for its footprint', (id) => {
+    it.each(BUILDINGS)('%s active: a high top-down PixelLab object in the shared style, wide enough for its footprint', (id) => {
       const e = entry(key(id, 'active'));
       expect(e.pixellab.tool).toBe('create_object_pro_flash');
+      expect(e.pixellab.chargedGenerations).toBeGreaterThan(0);
       expect(e.pixellab.params.view).toBe('high top-down');
       expect(e.pixellab.params.style_image).toBe(manifest.style.reference.file);
-      const box = opaqueBox(image(key(id, 'active')))!;
-      expect(box.maxX - box.minX + 1).toBeGreaterThanOrEqual(tilesAcross(id) * TILE_WIDTH * 0.6);
-    });
-
-    it.each(DRAWN)('%s active: drawn with PixelLab pixel tools on its footprint, its recipe recorded', (id) => {
-      const e = entry(key(id, 'active'));
-      expect(e.pixellab.tool).toBe('pixelart_workbench');
-      expect(e.pixellab.params.palette).toBe('assets/style/palette.json');
-      expect(String(e.pixellab.params.edit).length).toBeGreaterThan(40);
       const box = opaqueBox(image(key(id, 'active')))!;
       expect(box.maxX - box.minX + 1).toBeGreaterThanOrEqual(tilesAcross(id) * TILE_WIDTH * 0.6);
     });
@@ -184,15 +174,17 @@ describe('building art B: crafts, care, community and the rest of data/sim.json'
   describe('construction, damage, ruin and winter are edits of the same building', () => {
     const EDITED = [...STATES.map((s) => [s, 'Summer']), ['active', 'Winter']];
 
-    it.each(BUILDINGS)('%s: scaffold, damaged, ruin and winter are pixel-tool edits of its own active picture', (id) => {
+    it.each(BUILDINGS)('%s: scaffold, damaged, ruin and winter are paid PixelLab states of its own active object', (id) => {
       const active = entry(key(id, 'active'));
       const base = image(key(id, 'active'));
       const seen = new Set([Buffer.from(base.rgba).toString('base64')]);
       for (const [stage, season] of EDITED) {
         const e = entry(key(id, stage, season));
-        expect(e.pixellab.tool, stage).toBe('pixelart_workbench');
-        expect(e.pixellab.params.source, `${stage} edits ${id}'s active picture`).toContain(active.pixellab.id);
-        expect(String(e.pixellab.params.edit).length, `${stage} records what the edit did`).toBeGreaterThan(20);
+        expect(e.pixellab.tool, stage).toBe('create_object_state');
+        expect(e.pixellab.id, `${stage} is its own object`).not.toBe(active.pixellab.id);
+        expect(e.pixellab.params.object_id, `${stage} is a state of ${id}'s active object`).toBe(active.pixellab.id);
+        expect(e.pixellab.chargedGenerations, `${stage} was paid for`).toBe(10);
+        expect(String(e.pixellab.params.edit_description).length, `${stage} records the edit asked for`).toBeGreaterThan(20);
         const img = image(key(id, stage, season));
         expect([img.width, img.height], stage).toEqual([base.width, base.height]);
         seen.add(Buffer.from(img.rgba).toString('base64'));
