@@ -1,0 +1,74 @@
+sim commit: ae187bb
+seed 37 done: peak 121, end 121, RECOVERED
+seed 30 done: peak 140, end 140, RECOVERED
+seed 3 done: peak 164, end 157
+Hollowmere balance subset [3 30 37] x 50 year(s), 3 job(s), 2708 s
+M2 first winter: PASS 100.0% of 3 seeds survived (need >= 70.0%)
+M3 growth: PASS 100.0% of 3 seeds reached 40+ within 15 years (need >= 60.0%)
+M3 reasons: PASS 5296/5296 decisions logged with a reason (5296 chronicle entries)
+M2 strict: 2/3 seeds lost nobody in year one; mean year-one deaths 0.33
+M4 lifecycle: PASS 3/3 surviving seeds plausible at year 40 (need >= 90.0%); left out 0 seed(s) whose town collapsed before year 40 (counted for M6 only): []; 0 seed(s) alive but did not reach year 40; mean living generations 3.0, mean life expectancy 30.0 y
+M5 economy: FAIL 2/3 surviving seeds exercised every chain within 30 years with no resource stuck at zero or unbounded (need all); left out 0 seed(s) whose town collapsed before year 30 (counted for M6 only): []
+  chain: log→firewood: exercised in 3/3 seeds, first in year 1-1
+  chain: log→plank: exercised in 3/3 seeds, first in year 1-1
+  chain: log→charcoal: exercised in 3/3 seeds, first in year 2-2
+  chain: ironOre+charcoal→iron: exercised in 3/3 seeds, first in year 2-2
+  chain: iron→tool: exercised in 3/3 seeds, first in year 2-2
+  chain: wool→cloth: exercised in 3/3 seeds, first in year 1-1
+  chain: leather→hide: exercised in 3/3 seeds, first in year 2-2
+  chain: hide+cloth→clothing: exercised in 3/3 seeds, first in year 2-2
+  chain: grain→flour: exercised in 3/3 seeds, first in year 1-1
+  chain: flour+firewood→bread: exercised in 3/3 seeds, first in year 1-1
+  chain: milk→cheese: exercised in 3/3 seeds, first in year 1-1
+  chain: herbs→remedies: exercised in 3/3 seeds, first in year 1-1
+  chain: clay→pottery: exercised in 3/3 seeds, first in year 1-1
+  food: min 0 max 11340, at zero 1.2% of months, stuck at zero in 0/3, unbounded in 0/3
+  log: min 41 max 3001, at zero 0.0% of months, stuck at zero in 0/3, unbounded in 0/3
+  firewood: min 60 max 2098, at zero 0.0% of months, stuck at zero in 0/3, unbounded in 0/3
+  plank: min 0 max 20, at zero 0.6% of months, stuck at zero in 0/3, unbounded in 0/3
+  charcoal: min 0 max 20, at zero 4.4% of months, stuck at zero in 0/3, unbounded in 0/3
+  ironOre: min 0 max 200, at zero 4.1% of months, stuck at zero in 0/3, unbounded in 0/3
+  iron: min 0 max 20, at zero 4.4% of months, stuck at zero in 0/3, unbounded in 0/3
+  tool: min 0 max 22.96, at zero 0.1% of months, stuck at zero in 0/3, unbounded in 0/3
+  wool: min 0 max 40.23, at zero 4.1% of months, stuck at zero in 0/3, unbounded in 0/3
+  cloth: min 0 max 20, at zero 4.0% of months, stuck at zero in 0/3, unbounded in 0/3
+  leather: min 0 max 122, at zero 28.9% of months, stuck at zero in 0/3, unbounded in 0/3
+  hide: min 0 max 20.99, at zero 7.5% of months, stuck at zero in 0/3, unbounded in 0/3
+  clothing: min 5.68 max 20.99, at zero 0.0% of months, stuck at zero in 0/3, unbounded in 0/3
+  grain: min 0 max 3877, at zero 0.8% of months, stuck at zero in 0/3, unbounded in 1/3
+  flour: min 0 max 321, at zero 1.4% of months, stuck at zero in 0/3, unbounded in 0/3
+  bread: min 0 max 5.93, at zero 32.7% of months, stuck at zero in 0/3, unbounded in 0/3
+  milk: min 0 max 165, at zero 0.6% of months, stuck at zero in 0/3, unbounded in 0/3
+  cheese: min 0 max 31.9, at zero 3.5% of months, stuck at zero in 0/3, unbounded in 0/3
+  herbs: min 0 max 99, at zero 0.6% of months, stuck at zero in 0/3, unbounded in 0/3
+  remedies: min 0 max 10.81, at zero 0.6% of months, stuck at zero in 0/3, unbounded in 0/3
+  clay: min 0 max 200, at zero 2.3% of months, stuck at zero in 0/3, unbounded in 0/3
+  pottery: min 0 max 20.99, at zero 2.3% of months, stuck at zero in 0/3, unbounded in 0/3
+M6 disasters: PASS 10/10 types occurred across 3 seeds x 50 years, below the brief's 50 x 50
+M6 collapse and recovery: FAIL 0 collapsed, 2 recovered (need >= 1 of each) — collapsed [], recovered [30 37]
+alive at end of run: 100.0% (3/3); median year reaching 40: 9; 0 seed(s) stopped early once M2 and M3 were decided
+causes of death (all seeds): starvation=115, cold=0, thirst=0, health=0, oldAge=9, infant=57, fire=8, disease=145, famine=0, storm=0, flood=0, wolf=2, blight=0, livestock=0, accident=3, other=0
+disaster census (all seeds): fire=58, disease=4517, famine=10, cold=21, storm=1104, flood=26, wolf=30, blight=45, livestock=63, accident=34 | collapsed=0 recovered=2
+average population by year (seeds still running): 1:10.0 2:16.0 3:15.7 4:20.3 5:22.3 6:25.7 7:30.0 8:34.3 9:36.0 10:38.7 11:42.3 12:45.0 13:48.0 14:51.3 15:55.0 16:57.3 17:59.0 18:63.3 19:67.3 20:72.0 21:74.7 22:77.7 23:81.3 24:83.0 25:74.0 26:76.0 27:80.0 28:82.3 29:85.0 30:90.7 31:87.3 32:79.7 33:79.0 34:83.7 35:88.0 36:91.7 37:94.3 38:98.7 39:104.0 40:108.7 41:111.7 42:117.3 43:120.3 44:122.3 45:126.3 46:124.7 47:130.3 48:133.3 49:136.7 50:137.3
+seed,population,peak,yearReached40,survivedFirstWinter,yearsRun,starvation,cold,thirst,health,oldAge,infant,fire,disease,famine,storm,flood,wolf,blight,livestock,accident,other,food,farms,houses,councilDecisions,m4Generations,m4LifeExpectancy,m4Under15,m4Over60,m5Chains,m5Pass,collapsed,recovered
+3,157,164,9,1,50,0,0,0,0,7,13,2,52,0,0,0,0,0,0,0,0,15589,46,49,2003,3,45.7,32,20,13,0,0,0
+30,140,140,9,1,50,75,0,0,0,0,21,4,36,0,0,0,1,0,0,3,0,13239,43,44,1675,3,19.5,47,7,13,1,0,1
+37,121,121,11,1,50,40,0,0,0,2,23,2,57,0,0,0,1,0,0,0,0,11399,39,36,1618,3,24.7,33,7,13,1,0,1
+seed 3 judgeM4 at year 40: PASS
+  PASS generations: 3 in the deepest living line (need >= 3)
+  PASS age pyramid: 136 alive, 32 under 15, 20 aged 60+, oldest 77
+  PASS life expectancy: 45.7 y at birth over 43 death(s) (need 15-60, life table); mean age at death 21.2 y, 35.0 y for those who died at 15+
+  pyramid (5-year bands) 12,14,6,8,10,10,13,12,5,11,5,10,10,3,6,1,0
+  deepest fall 164 -> 155 (month 597, year 50); starvation deaths 0
+seed 30 judgeM4 at year 40: PASS
+  PASS generations: 3 in the deepest living line (need >= 3)
+  PASS age pyramid: 100 alive, 47 under 15, 7 aged 60+, oldest 66
+  PASS life expectancy: 19.5 y at birth over 130 death(s) (need 15-60, life table); mean age at death 21.0 y, 38.0 y for those who died at 15+
+  pyramid (5-year bands) 28,17,2,1,8,9,10,6,4,5,2,1,5,2,0,0,0
+  deepest fall 109 -> 45 (month 378, year 32); starvation deaths 75
+seed 37 judgeM4 at year 40: PASS
+  PASS generations: 3 in the deepest living line (need >= 3)
+  PASS age pyramid: 96 alive, 33 under 15, 7 aged 60+, oldest 72
+  PASS life expectancy: 24.7 y at birth over 90 death(s) (need 15-60, life table); mean age at death 21.0 y, 36.7 y for those who died at 15+
+  pyramid (5-year bands) 10,12,11,1,10,10,9,10,5,4,2,5,2,3,2,0,0
+  deepest fall 74 -> 36 (month 306, year 26); starvation deaths 40
