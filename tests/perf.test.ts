@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { init, tick, villagers } from '../src/worker/index.js';
 import { TICKS_PER_YEAR } from '../src/sim/config.js';
-import { runCalibrated, spin, type Chunk } from './perf/calibrated-cpu.js';
+import { runCalibrated } from './perf/calibrated-cpu.js';
 
 /**
  * M8 acceptance (BRIEF milestone 9): one game-year headless in under 10 s.
@@ -58,113 +58,107 @@ describe('M8 performance: one headless game-year', () => {
 });
 
 /**
- * The measurement itself, proven with injected delays (never by loading the
- * machine), on the first weeks of the year: a slower sim must raise the cost,
- * and a uniformly slower machine must not. A raw time check cannot tell these
- * two apart; both stretch the sim's time by the same factor.
+ * The measurement itself, proven on a simulated machine with an injected
+ * clock: no real time is read, so this check gives the same numbers on an idle
+ * laptop and inside a saturated merge gate, and can fail only when
+ * runCalibrated or the budget stops telling a slower sim from a slower machine.
  *
- * Each case is an A/B inside one run: the delays go into about half of the
- * chunks (the "slowed" ones), and those are compared with the rest. The halves
- * interleave at a few ms, so they see the same real load; two separate runs on
- * a busy machine differ by up to a fifth on their own.
+ * Why: the previous self-check timed the real sim with real `spin()` delays
+ * and compared the halves of an A/B. Under CPU load its "machine 3x slower"
+ * case read 1.37-1.99 against a bound of 1.25 (2026-12-16/17) with no code
+ * change, so it flaked exactly like the raw budget it was meant to guard.
  *
- * Each delay is (SLOWDOWN - 1) times the time the work it follows just took,
- * so "3x slower" holds at whatever speed the machine has at that moment (a
- * fixed delay estimated beforehand drifts as the real load changes).
- *
- * The halves are compared by their median chunk and median unit, not sums: a
- * few chunks carry a major GC or a monthly job worth dozens of ordinary ones,
- * and which half they land in moved the sums by 25-40% with no delay at all.
- * The year's budget uses sums, because there every one of those must count.
+ * The machine: one virtual clock. Work of `ms` idle-machine milliseconds
+ * advances it by `ms * load(now)`. A sim tick and a calibration unit are both
+ * such work, so load stretches them alike, the way real load stretches the
+ * allocation-bound sim and the allocation-bound unit (calibrated-cpu.ts).
+ * A slower sim makes each tick more idle-machine work; a slower machine
+ * raises `load`.
  */
 describe('perf measurement: catches a slower sim, ignores a slower machine', () => {
-  const SPAN = TICKS_PER_YEAR / 24;
-  /** Small chunks: ~216 units per half, so a few preempted units do not swing the halves. */
-  const CHUNK = 50;
-  /**
-   * Large next to the noise: on a busy machine the A/B with no delay at all
-   * reads 0.88-1.16 (2026-12-16), so a 1.5x effect could not be told apart
-   * reliably and the test would flake like the one it guards.
-   *
-   * Bias: the unit right after a long (slowed) chunk runs ~1.2x slower than
-   * the one after its plain neighbour, even with no delay in the units (the
-   * OS and V8 settle debts left by the long stretch). So a slow sim reads
-   * ~2.4-2.7 instead of 3 and a slow machine ~0.6-0.8 instead of 1. It is
-   * an artefact of this A/B's pairing: in the year, units sit evenly between
-   * equal chunks. The bounds sit well clear of both readings.
-   */
-  const SLOWDOWN = 3;
+  /** One calibration unit on an idle core (measured 1.60-1.64 ms, 2026-12-16). */
+  const UNIT_MS = 1.6;
+  /** `init(42)` on an idle core, roughly. */
+  const SETUP_MS = 150;
 
+  type Load = (nowMs: number) => number;
+
+  const idle: Load = () => 1;
+  const uniform =
+    (factor: number): Load =>
+    () =>
+      factor;
   /**
-   * Chunks go in neighbouring pairs, and a hash picks which one of each pair
-   * gets the delays: not always the odd one, because the sim has periodic
-   * work (every hour, day, ...) that would then fall on one side.
+   * A busy gate: idle for the first second, then (other gate steps start)
+   * every 200 ms the load jumps to a new level between 1x and 3x, and 1 window
+   * in 16 a 6x spike (a parallel build, a GC elsewhere). Levels come from a
+   * hash of the window, so every run sees the same profile.
    */
-  const slowed = (k: number): boolean => ((Math.imul((k >> 1) + 1, 2654435761) >>> 16) & 1) === (k & 1);
-  const median = (xs: number[]): number => {
-    const s = [...xs].sort((a, b) => a - b);
-    return s[s.length >> 1];
-  };
-  /**
-   * Slowed over plain, per pair of neighbouring chunks (which saw the same
-   * load), as medians: `sim` for the sim time alone (what a raw budget sees),
-   * `cost` for sim time in calibration units (what the budget checks).
-   */
-  const compare = (chunks: Chunk[]): { sim: number; cost: number } => {
-    const sim: number[] = [];
-    const unit: number[] = [];
-    for (let k = 0; k + 1 < chunks.length; k += 2) {
-      const [s, p] = slowed(k) ? [chunks[k], chunks[k + 1]] : [chunks[k + 1], chunks[k]];
-      sim.push(s.simMs / p.simMs);
-      unit.push(s.unitMs / p.unitMs);
-    }
-    return { sim: median(sim), cost: median(sim) / median(unit) };
+  const busy: Load = (now) => {
+    if (now < 1000) return 1;
+    const h = Math.imul(Math.floor(now / 200) + 1, 2654435761) >>> 0;
+    return (h & 15) === 0 ? 6 : 1 + 2 * ((h >>> 8) & 255) / 255;
   };
 
-  const span = (slowSim: boolean, slowCalibration: boolean) => {
-    // Most ticks take a few microseconds, near the cost of reading the clock,
-    // so the delay for a chunk's ticks goes into its last tick in one piece.
-    let ticksInChunk = 0;
-    let chunkTicksMs = 0;
+  /**
+   * One seed-42 year (same tick count and chunking as the budget test) whose
+   * ticks together cost `yearCpuS` seconds on an idle core, timed on a machine
+   * with the given load. Returns the run and the raw sim time a plain
+   * wall-clock budget would have seen.
+   */
+  const year = (yearCpuS: number, load: Load) => {
+    let t = 0;
+    const work = (ms: number): void => {
+      t += ms * load(t);
+    };
+    const tickMs = (yearCpuS * 1000 - SETUP_MS) / TICKS_PER_YEAR;
     const run = runCalibrated({
-      ticks: SPAN,
-      setup: () => init(42),
-      step: (k) => {
-        const t0 = performance.now();
-        tick();
-        chunkTicksMs += performance.now() - t0;
-        if (++ticksInChunk < CHUNK) return;
-        if (slowSim && slowed(k)) spin((SLOWDOWN - 1) * chunkTicksMs);
-        ticksInChunk = 0;
-        chunkTicksMs = 0;
-      },
-      chunkTicks: CHUNK,
-      calibrationHook: (k, unitMs) => {
-        if (slowCalibration && slowed(k)) spin((SLOWDOWN - 1) * unitMs);
-      },
+      ticks: TICKS_PER_YEAR,
+      setup: () => work(SETUP_MS),
+      step: () => work(tickMs),
+      chunkTicks: CHUNK_TICKS,
+      unit: () => work(UNIT_MS),
+      now: () => t,
     });
-    return compare(run.chunks);
+    return { cost: run.cost, rawS: run.simMs / 1000, passes: run.cost < BUDGET_UNITS };
   };
 
-  beforeAll(() => {
-    span(false, false); // warm-up: JIT the sim so neither case runs it cold
+  it('reads a year in idle-core CPU units: 6.5 s of sim on an idle machine is 6500 / 1.6 units', () => {
+    const r = year(6.5, idle);
+    expect(r.cost).toBeCloseTo(6500 / UNIT_MS, 6);
+    expect(r.passes).toBe(true);
   });
 
-  it(`fails a sim that got ${SLOWDOWN}x slower (delay injected into the sim's ticks)`, () => {
-    const r = span(true, false);
-    console.log(`perf: slow sim: slowed/plain sim ${r.sim.toFixed(2)}, cost ${r.cost.toFixed(2)}`);
-    expect(r.sim).toBeGreaterThan(2);
-    // The cost sees the slowdown: the sim is dearer in calibration units.
-    expect(r.cost).toBeGreaterThan(1.5);
+  it('passes a 6.5 s year when the machine got 3x slower, where a raw 10 s budget fails it', () => {
+    const r = year(6.5, uniform(3));
+    console.log(`perf self-check: machine 3x slower: raw ${r.rawS.toFixed(1)} s, cost ${r.cost.toFixed(0)}`);
+    expect(r.rawS).toBeGreaterThan(10);
+    expect(r.cost).toBeCloseTo(6500 / UNIT_MS, 6);
+    expect(r.passes).toBe(true);
   });
 
-  it(`passes when the machine got ${SLOWDOWN}x slower (delay injected into the ticks and the calibration units)`, () => {
-    const r = span(true, true);
-    console.log(`perf: slow machine: slowed/plain sim ${r.sim.toFixed(2)}, cost ${r.cost.toFixed(2)}`);
-    // A raw budget sees the slowed half just as slow as in the slow-sim case...
-    expect(r.sim).toBeGreaterThan(2);
-    // ...the calibrated cost does not rise (it reads ~0.6-0.8: see the bias note above).
-    expect(r.cost).toBeLessThan(1.25);
-    expect(r.cost).toBeGreaterThan(0.4);
+  it('passes a 6.5 s year on a busy machine whose load swings 1x-6x through the year', () => {
+    const r = year(6.5, busy);
+    console.log(`perf self-check: busy machine: raw ${r.rawS.toFixed(1)} s, cost ${r.cost.toFixed(0)}`);
+    expect(r.rawS).toBeGreaterThan(10);
+    // Interleaving puts every unit right next to the chunk it calibrates, so
+    // swings in load cancel to within a few percent.
+    expect(Math.abs(r.cost / (6500 / UNIT_MS) - 1)).toBeLessThan(0.05);
+    expect(r.passes).toBe(true);
+  });
+
+  it('fails a sim that got 3x slower (19.5 s a year), idle or busy', () => {
+    for (const load of [idle, busy]) {
+      const r = year(19.5, load);
+      expect(r.cost).toBeGreaterThan(2.9 * (6500 / UNIT_MS));
+      expect(r.passes).toBe(false);
+    }
+  });
+
+  it('puts the line at 10 s of idle-core CPU: 9 s passes and 11 s fails, idle, 3x slower or busy', () => {
+    for (const load of [idle, uniform(3), busy]) {
+      expect(year(9, load).passes).toBe(true);
+      expect(year(11, load).passes).toBe(false);
+    }
   });
 });

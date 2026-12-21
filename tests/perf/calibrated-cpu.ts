@@ -35,23 +35,6 @@ export function cpuMs(): number {
   return (user + system) / 1000;
 }
 
-/**
- * Busy-works (burns CPU, never sleeps) for `ms` of wall time: the test seam
- * for "this code got slower". It allocates like the sim does, because an
- * idle spin lets V8's concurrent GC finish and hands the pause to whatever
- * allocates next, which made the unit after a spin ~1.4x dearer.
- */
-export function spin(ms: number): void {
-  if (ms <= 0) return;
-  const end = performance.now() + ms;
-  let junk: { x: number; y: number }[] = [];
-  while (performance.now() < end) {
-    for (let i = 0; i < 16; i++) junk.push({ x: i, y: junk.length });
-    if (junk.length > 1024) junk = [];
-  }
-  calibrationSink += junk.length;
-}
-
 const STEPS_PER_UNIT = 7_500;
 
 /** Kept so the optimiser cannot drop the calibration work. */
@@ -115,37 +98,40 @@ export interface CalibratedRunOptions {
   /** Run one calibration unit after this many ticks (and one before setup). */
   chunkTicks: number;
   /**
-   * Test seam: runs inside each calibration unit's timed span, with the index
-   * of the chunk the unit follows (-1 for the unit before setup) and the ms
-   * the unit itself took.
+   * Test seam: the clock spans are timed with (ms). Defaults to
+   * performance.now. The self-check in tests/perf.test.ts passes a virtual
+   * clock so it can prove the measurement without reading real time.
    */
-  calibrationHook?: (chunk: number, unitMs: number) => void;
+  now?: () => number;
+  /** Test seam: the calibration work. Defaults to `calibrationUnit`. */
+  unit?: () => void;
 }
 
 /** Simulates `ticks` ticks with calibration units interleaved. */
 export function runCalibrated(o: CalibratedRunOptions): CalibratedRun {
+  const now = o.now ?? (() => performance.now());
+  const unit = o.unit ?? calibrationUnit;
   for (let i = 0; i < 5; i++) calibrationUnit(); // warm up: JIT outside the timed spans
   const startCpu = cpuMs();
 
-  const calibrate = (chunk: number): number => {
-    const t0 = performance.now();
-    calibrationUnit();
-    if (o.calibrationHook) o.calibrationHook(chunk, performance.now() - t0);
-    return performance.now() - t0;
+  const calibrate = (): number => {
+    const t0 = now();
+    unit();
+    return now() - t0;
   };
 
-  const firstUnitMs = calibrate(-1);
-  let t0 = performance.now();
+  const firstUnitMs = calibrate();
+  let t0 = now();
   o.setup();
-  const setupMs = performance.now() - t0;
+  const setupMs = now() - t0;
   const chunks: Chunk[] = [];
   for (let done = 0, k = 0; done < o.ticks; k++) {
     const n = Math.min(o.chunkTicks, o.ticks - done);
-    t0 = performance.now();
+    t0 = now();
     for (let i = 0; i < n; i++) o.step(k);
-    const simMs = performance.now() - t0;
+    const simMs = now() - t0;
     done += n;
-    chunks.push({ simMs, unitMs: calibrate(k) });
+    chunks.push({ simMs, unitMs: calibrate() });
   }
 
   const simMs = chunks.reduce((s, c) => s + c.simMs, setupMs);
