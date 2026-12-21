@@ -137,21 +137,27 @@ function memoFor(cache: FrameCache | undefined, world: World, art: ArtLookup | n
 }
 
 /**
- * A field's crop lies inside its fenced plot. The plot (building/field)
- * stands like every building, the front corner of its drawing on the tile
- * centre (art.ts footAnchor), so its fenced ground diamond is centred above
- * the tile centre: by its manifest groundCentre (measured from its pixels by
- * scripts/building-manifest.js), else half a tile. The crop art is anchored
- * on its own diamond's centre, so it is lifted the same height to fill the
- * plot instead of the grass in front.
+ * A field plot lies flat on its own tile. Every other building stands with
+ * the front corner of its drawing on the tile centre (art.ts footAnchor), but
+ * the plot (building/field) is ground, not a wall: its fenced ground diamond
+ * must cover the field's floor tile, where the field soil is drawn
+ * (terrain-tiles.ts), or the soil shows half a tile in front of the fence and
+ * the fence encloses grass. So the plot is sunk by the height of its ground
+ * diamond's centre above its foot: its manifest groundCentre (measured from
+ * its pixels by scripts/building-manifest.js), else half a tile. The crop art
+ * is anchored on its own diamond's centre, which then is the tile centre.
  */
 const PLOT_KEY = 'building/field/active/Summer';
 function plotLift(art: ArtLookup | null): number {
   const plot = art?.entry(PLOT_KEY);
   return plot?.groundCentre ? plot.anchor[1] - plot.groundCentre[1] : TILE_HEIGHT / 2;
 }
-function inPlot(sprite: SpriteArt, art: ArtLookup | null): SpriteArt {
-  return { ...sprite, anchor: [sprite.anchor[0], sprite.anchor[1] + plotLift(art)] };
+function onTile(sprite: SpriteArt, art: ArtLookup | null): SpriteArt {
+  return { ...sprite, anchor: [sprite.anchor[0], sprite.anchor[1] - plotLift(art)] };
+}
+/** The sprite as drawn: a field plot sunk onto its tile, anything else as is. */
+function placed(e: PlaceEntity, sprite: SpriteArt, art: ArtLookup | null): SpriteArt {
+  return e.kind === 'building' && e.buildingType === 'field' ? onTile(sprite, art) : sprite;
 }
 
 /** The prep of `e`, or null when it is not drawn (asleep, or off the map). */
@@ -164,7 +170,7 @@ function prepOf(memo: EntityMemo, cache: FrameCache | undefined, e: PlaceEntity,
   } else {
     const art = memo.art;
     const drawn = art ? entityArt(art, e, renderTime) : null;
-    const sprite = drawn && e.kind === 'field' ? inPlot(drawn, art) : drawn;
+    const sprite = drawn && placed(e, drawn, art);
     const animates = art !== null && sprite !== null && entityArtAnimates(art, e, sprite.gameId);
     const front = frontTile(e);
     prep = {
@@ -237,7 +243,7 @@ export function entityCommands(f: EntityFrame): DrawCommand[] {
     const e = p.e;
     const { x, y } = worldToScreenFoot(e.tx, e.ty, p.elevation, f.cameraX, f.cameraY, f.zoom, f.screenW, f.screenH);
     const animated = p.animates && art ? entityArt(art, e, renderTime) : null;
-    const sprite = animated ? (e.kind === 'field' ? inPlot(animated, art) : animated) : p.still;
+    const sprite = animated ? placed(e, animated, art) : p.still;
     out[i] = {
       key: p.key,
       layer: LAYER_ENTITY,

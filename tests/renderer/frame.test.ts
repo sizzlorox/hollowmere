@@ -390,6 +390,11 @@ describe('real manifest: every entity kind draws with its own manifest foot anch
       for (const { e, key } of placed) {
         const cmd = byId.get(`${e.kind}:${e.id}`)!;
         expect(cmd.texture, `${e.kind} ${key} draws its own manifest art`).toBe(key);
+        // A field plot is flat ground on its tile (frame-entities.ts onTile):
+        // its fenced ground diamond's centre, not its front corner, lands on
+        // the tile centre. tests/renderer/field-plot.test.ts measures that
+        // from every field stage's pixels.
+        if (e.kind === 'building' && e.buildingType === 'field') continue;
         const foot = assets[key].anchor;
         const p = spritePlacement(cmd.x, cmd.y, cmd.anchor, zoom);
         const drawn = [p.x + foot[0] * zoom, p.y + foot[1] * zoom];

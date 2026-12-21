@@ -232,12 +232,18 @@ export function terrainLevels(elevation: ArrayLike<number>, width: number, heigh
   return lv;
 }
 
-/** Ground shown at vertex (vx, vy), the top (NW) corner of tile (vx, vy). */
-export function vertexGround(g: GroundGrid, vx: number, vy: number): Ground {
+/** Field soil: fenced, so it never spills onto the tiles around a field. */
+const FIELD_SOIL: ReadonlySet<Ground> = new Set(['tilled', 'planted']);
+
+/** Ground shown at vertex (vx, vy), the top (NW) corner of tile (vx, vy).
+ *  `soil` false: as a tile outside a field sees it, ignoring field soil (a
+ *  field's soil ends at its fence; the field tile itself draws it whole). */
+export function vertexGround(g: GroundGrid, vx: number, vy: number, soil = true): Ground {
   let best: Ground | null = null;
   for (const [tx, ty] of [[vx - 1, vy - 1], [vx, vy - 1], [vx - 1, vy], [vx, vy]]) {
     const ground = g.ground(tx, ty);
-    if (ground && (best === null || GROUND_RANK[ground] > GROUND_RANK[best])) best = ground;
+    if (!ground || (!soil && FIELD_SOIL.has(ground))) continue;
+    if (best === null || GROUND_RANK[ground] > GROUND_RANK[best]) best = ground;
   }
   return best ?? 'grass';
 }
@@ -341,7 +347,7 @@ export function pickTerrain(g: GroundGrid, tx: number, ty: number, season: strin
   // both levels, so a river stepping down a terrace, or a lake below a bank,
   // would read as a green band across the water.
   const vertices: [number, number][] = [[tx, ty], [tx + 1, ty], [tx, ty + 1], [tx + 1, ty + 1]];
-  const corners = vertices.map(([vx, vy]) => vertexGround(g, vx, vy)) as Corners;
+  const corners = vertices.map(([vx, vy]) => vertexGround(g, vx, vy, FIELD_SOIL.has(own))) as Corners;
   const wet = corners.includes('water');
   const high = vertices.map(([vx, vy]) => vertexLevel(g, vx, vy) >= level);
   const cliffMask = high.reduce((m, h, i) => (h ? m | (8 >> i) : m), 0);
