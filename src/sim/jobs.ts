@@ -279,13 +279,9 @@ export function assignJobs(
     o.filled++;
   };
 
-  /** Fill `o` up to `upTo` workers with the free villagers most skilled at
-   *  its skill (then nearest home, then entity order). `keep`: whoever
-   *  worked here last hour stays first, the first in entity order among
-   *  them, so skills growing by the hour do not swap workers between like
-   *  workplaces, or between the work tiles of one (each swap left both
-   *  standing idle until their next think, about an hour of game time). */
-  const fillBest = (o: Opening, upTo: number, keep = false): void => {
+  /** Fill `o` up to `upTo` workers with the free villagers that rank highest
+   *  (then nearest home, then entity order). */
+  const fillBest = (o: Opening, upTo: number, rank: (v: Villager) => number): void => {
     while (o.filled < Math.min(upTo, o.tiles.length)) {
       let best: [Entity, Villager] | null = null;
       for (const w of workers) {
@@ -294,11 +290,7 @@ export function assignJobs(
           best = w;
           continue;
         }
-        if (keep && (w[1].workplace === o.entity || best[1].workplace === o.entity)) {
-          if (best[1].workplace !== o.entity) best = w;
-          continue;
-        }
-        const ds = w[1].skills[o.skill] - best[1].skills[o.skill];
+        const ds = rank(w[1]) - rank(best[1]);
         if (ds > 0 || (ds === 0 && distance(w[1], o.origin) < distance(best[1], o.origin))) best = w;
       }
       if (best === null) break;
@@ -307,10 +299,16 @@ export function assignJobs(
   };
 
   // The council's orders come first: one builder per unfinished site.
-  for (const o of openings) if (o.unfinished) fillBest(o, o.tiles.length);
-  // Then a farmer on every field in its farming year.
+  for (const o of openings) if (o.unfinished) fillBest(o, o.tiles.length, (v) => v.skills.building);
+  // Then a farmer on every field in its farming year, ranked by whole skill
+  // levels (tenths): skills move by the hour (most near the top), and ranking
+  // the raw value swapped farmers between fields, each swap leaving both idle
+  // until their next think. Last hour's jobs cannot settle it: they are not
+  // saved, and a loaded town must assign as the run it was saved from.
   if (tendedFields !== undefined) {
-    for (const o of openings) if (!o.unfinished && tendedFields.has(o.entity)) fillBest(o, 1, true);
+    for (const o of openings) {
+      if (!o.unfinished && tendedFields.has(o.entity)) fillBest(o, 1, (v) => Math.round(v.skills.farming * 10));
+    }
   }
 
   // Everyone else picks the open job that suits them best.
