@@ -533,12 +533,16 @@ describe('economy: dry and tanned goods keep (BRIEF: dry goods last)', () => {
 describe('economy: a grain field yields the data/sim.json harvest', () => {
   it('a field at full fertility harvests agriculture.fieldYieldKg of grain', () => {
     const econ = new EconomySystem(3);
+    // A town with a mill and bakery whose bread needs more grain than one field
+    // grows, so the farmers bring the whole crop in (economy-grain-harvest.test.ts).
+    econ.addBuilding('mill');
+    econ.addBuilding('bakery');
     econ.addField('grain');
     const state = econ.getState();
     econ.setState({ ...state, fields: [{ crop: 'grain', growth: 0.999, fertility: 1, plantedDay: null }] });
-    // One summer day finishes the crop; nothing consumes grain here, and the
-    // same day's spoilage takes under 1%.
-    econ.tick(0, 1, 0, true);
+    // One summer day finishes the crop; the mill does not run on day 0's
+    // daily step, and the same day's spoilage takes under 1%.
+    econ.tick(0, 1, 50, true);
     const yieldKg = simData.agriculture.fieldYieldKg;
     expect(econ.getStock('grain')).toBeGreaterThan(yieldKg * 0.99);
     expect(econ.getStock('grain')).toBeLessThanOrEqual(yieldKg);
