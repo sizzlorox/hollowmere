@@ -226,8 +226,19 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
  * skill against walking distance. A villager with no open job stays
  * unemployed (workplace null), unless `chores` offers a camp chore site it
  * can reach. Writes `Villager.workplace`; returns each worker's job.
+ *
+ * `tendedFields`: the field plots in their farming year (a crop to ready,
+ * sow, tend or bring in; Settlement.tendedFieldPlots). Right after the
+ * builders each takes its first farmer, the best farmer free (farming skill,
+ * then nearest home): without it both farming jobs of the nearest field
+ * took the town's farmers and the other fields grew with nobody on them.
  */
-export function assignJobs(world: World, walkable: (x: number, y: number) => boolean, chores?: CampChores): Map<Entity, Job> {
+export function assignJobs(
+  world: World,
+  walkable: (x: number, y: number) => boolean,
+  chores?: CampChores,
+  tendedFields?: ReadonlySet<Entity>,
+): Map<Entity, Job> {
   const blocked = new Set<string>();
   const buildings: [Entity, Building, Position][] = [];
   for (const [entity, b, pos] of world.query(Building, Position)) {
@@ -268,10 +279,14 @@ export function assignJobs(world: World, walkable: (x: number, y: number) => boo
     o.filled++;
   };
 
-  // The council's orders come first: one builder per unfinished site.
-  for (const o of openings) {
-    if (!o.unfinished) continue;
-    while (o.filled < o.tiles.length) {
+  /** Fill `o` up to `upTo` workers with the free villagers most skilled at
+   *  its skill (then nearest home, then entity order). `keep`: whoever
+   *  worked here last hour stays first, the first in entity order among
+   *  them, so skills growing by the hour do not swap workers between like
+   *  workplaces, or between the work tiles of one (each swap left both
+   *  standing idle until their next think, about an hour of game time). */
+  const fillBest = (o: Opening, upTo: number, keep = false): void => {
+    while (o.filled < Math.min(upTo, o.tiles.length)) {
       let best: [Entity, Villager] | null = null;
       for (const w of workers) {
         if (jobs.has(w[0])) continue;
@@ -279,12 +294,23 @@ export function assignJobs(world: World, walkable: (x: number, y: number) => boo
           best = w;
           continue;
         }
-        const ds = w[1].skills.building - best[1].skills.building;
+        if (keep && (w[1].workplace === o.entity || best[1].workplace === o.entity)) {
+          if (best[1].workplace !== o.entity) best = w;
+          continue;
+        }
+        const ds = w[1].skills[o.skill] - best[1].skills[o.skill];
         if (ds > 0 || (ds === 0 && distance(w[1], o.origin) < distance(best[1], o.origin))) best = w;
       }
       if (best === null) break;
       take(best[0], best[1], o);
     }
+  };
+
+  // The council's orders come first: one builder per unfinished site.
+  for (const o of openings) if (o.unfinished) fillBest(o, o.tiles.length);
+  // Then a farmer on every field in its farming year.
+  if (tendedFields !== undefined) {
+    for (const o of openings) if (!o.unfinished && tendedFields.has(o.entity)) fillBest(o, 1, true);
   }
 
   // Everyone else picks the open job that suits them best.

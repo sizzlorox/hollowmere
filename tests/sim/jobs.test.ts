@@ -137,9 +137,11 @@ describe('assignHomeTiles: villagers sleep where their home is', () => {
 
 const SEED = 42;
 /** The workshop watch's town: since farming orders lay field plots, seed 42's
- *  13 villagers farm them and leave its dairy unstaffed; seed 1 works both
- *  that day, so the watch sees a farmer and a dairy hand. */
-const WORKSHOP_SEED = 1;
+ *  13 villagers farm them and leave its dairy unstaffed. Since every field
+ *  in its farming year takes a farmer first (jobs.ts tendedFields), seed 1's
+ *  twelve adults fill its three fields and leave the dairy too; seed 7 works
+ *  both that day, so the watch sees a farmer and a dairy hand. */
+const WORKSHOP_SEED = 7;
 /** The watched step's date: day 495, 10:00 (wololo.config.json app-day495-work-running). */
 const START_TICK = 495 * TICKS_PER_DAY + 10 * 60;
 /** 30 real seconds at 3x: 3 x 60 game minutes per second (src/worker/pacing.ts). */
