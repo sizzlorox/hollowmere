@@ -151,14 +151,16 @@ export function nextBodyReserve(reserveDays: number, ration: number, capacityDay
 
 /**
  * Share of full meals at or above which nobody starves today: `safeShare`
- * while the body has a reserve to burn, full meals once it is spent. Half
- * rations carry a town through a lean season, not through a spell of failed
- * years: a famished remnant whose own failed harvest gives it 60 % of its
- * meals keeps dying until a good year comes.
+ * while the body has a reserve to burn, `spentShare` once it is spent (a
+ * wasted body burns less, but still works the fields). Half rations carry a
+ * town through a lean season, not through a spell of failed years: a famished
+ * remnant whose own failed harvest gives it 60 % of its meals keeps dying
+ * until a good year comes. A missing `spentShare` reads as full meals.
  */
-export function famineSafeShare(safeShare: number, reserveDays: number, capacityDays: number): number {
+export function famineSafeShare(safeShare: number, reserveDays: number, capacityDays: number, spentShare: number): number {
   if (!(capacityDays > 0)) throw new RangeError(`body reserve: capacity must be positive, got ${capacityDays}`);
-  return reserveDays > 0 ? safeShare : 1;
+  if (reserveDays > 0) return safeShare;
+  return Number.isFinite(spentShare) ? Math.min(1, Math.max(safeShare, spentShare)) : 1;
 }
 
 /** How the harvest depends on who is left to bring it in (data/sim.json settlement.harvestLabour). */

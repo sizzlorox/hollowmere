@@ -33,6 +33,7 @@
     "birthMinFood": 400,
     "starvationGraceDays": 80,
     "rationSafeShare": 0.5,
+    "spentReserveSafeShare": 0.75,
     "bodyReserveRefillDays": 160,
     "harvestLabour": {
       "workersPerField": 2,

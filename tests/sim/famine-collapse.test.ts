@@ -134,7 +134,10 @@ describe('settlement harvest: only hands that starved work less', () => {
 // are safe only while the body has something to burn: the Minnesota men were
 // at the end of their reserves after 24 weeks at 55 %. The reserve is
 // starvationGraceDays of full meals (what an unfed villager lives on); every
-// day short of full meals spends the shortfall, and full meals refill it.
+// day short of full meals spends the shortfall, and full meals refill it. A
+// spent body burns less (their expenditure fell by about 40 %) but works the
+// fields, so it needs three quarters of full meals (spentReserveSafeShare).
+// Full meals (1.0) emptied 5 of 8 crashed towns, the brief wants most to recover.
 
 describe('body reserve: half rations are safe only while it lasts', () => {
   it('a day short of full meals spends the shortfall; full meals refill it', () => {
@@ -145,15 +148,17 @@ describe('body reserve: half rations are safe only while it lasts', () => {
     expect(nextBodyReserve(79.9, 1, 80, 160)).toBe(80);
   });
 
-  it('with a full reserve the safe share is the tuning; with none, anything short of full meals starves', () => {
-    expect(famineSafeShare(0.5, 80, 80)).toBe(0.5);
-    expect(famineSafeShare(0.5, 1, 80)).toBe(0.5);
-    expect(famineSafeShare(0.5, 0, 80)).toBe(1);
+  it('with a reserve the safe share is the tuning; spent, it is the spent share', () => {
+    expect(famineSafeShare(0.5, 80, 80, 0.75)).toBe(0.5);
+    expect(famineSafeShare(0.5, 1, 80, 0.75)).toBe(0.5);
+    expect(famineSafeShare(0.5, 0, 80, 0.75)).toBe(0.75);
+    // A spent body never needs less than a full one.
+    expect(famineSafeShare(0.5, 0, 80, 0.3)).toBe(0.5);
   });
 
   it('rejects a reserve capacity that is not positive', () => {
     expect(() => nextBodyReserve(10, 0.5, 0, 160)).toThrow(RangeError);
-    expect(() => famineSafeShare(0.5, 10, 0)).toThrow(RangeError);
+    expect(() => famineSafeShare(0.5, 10, 0, 0.75)).toThrow(RangeError);
   });
 });
 
@@ -181,7 +186,13 @@ function runHungry(town: Omit<Hungry, 'starved'>, days: number): Hungry {
     const ctx = {
       clock: { dayOfYear: (HARVEST_DAY_OF_YEAR + 1 + d) % 360 },
       rng: { nextFloat: () => (rolls++ * 0.618034) % 1 },
-      tuning: { foodPerPersonPerDay: 0.1, starvationGraceDays: 80, rationSafeShare: 0.5, bodyReserveRefillDays: 160 },
+      tuning: {
+        foodPerPersonPerDay: 0.1,
+        starvationGraceDays: 80,
+        rationSafeShare: 0.5,
+        spentReserveSafeShare: 0.75,
+        bodyReserveRefillDays: 160,
+      },
       state,
       genealogy,
       markGenealogyDeath: () => {},
@@ -204,24 +215,24 @@ describe('FoodSystem: a second hungry year kills where the first did not', () =>
   it('a whole year at 60 % rations runs the reserve out and starts to kill', () => {
     const town = runHungry({ population: 100, food: sixtyPercent, bodyReserveDays: 80 }, 360);
     expect(town.bodyReserveDays).toBe(0);
-    expect(town.starved).toBeGreaterThanOrEqual(20);
+    expect(town.starved).toBeGreaterThanOrEqual(10);
   });
 
   it('a town that went into the year with no reserve starves from the first months', () => {
     const fresh = runHungry({ population: 100, food: sixtyPercent, bodyReserveDays: 80 }, 90);
     const spent = runHungry({ population: 100, food: sixtyPercent, bodyReserveDays: 0 }, 90);
     expect(fresh.starved).toBe(0);
-    expect(spent.starved).toBeGreaterThanOrEqual(25);
+    expect(spent.starved).toBeGreaterThanOrEqual(10);
   });
 
-  it('a famished town shrinks to what its store feeds at full meals, not at half', () => {
+  it('a famished town shrinks to what its store feeds at three-quarter meals, not at half', () => {
     // A year's store for 46 % of 20 people's meals. The dead leave their share
-    // to the living, so the town settles near the 9 it can feed in full. With
-    // half rations safe for good it would have lost one or two, and a spell of
-    // failed years would stop at a floor twice as high every year.
+    // to the living, so the town settles near the 12 it can feed at 75 %.
+    // With half rations safe for good it would settle near 18, and a spell of
+    // failed years would stop at a floor half again as high every year.
     const town = runHungry({ population: 20, food: 0.46 * 20 * 0.1 * 360, bodyReserveDays: 0 }, 360);
-    expect(town.population).toBeGreaterThanOrEqual(6);
-    expect(town.population).toBeLessThanOrEqual(12);
+    expect(town.population).toBeGreaterThanOrEqual(9);
+    expect(town.population).toBeLessThanOrEqual(15);
   });
 });
 

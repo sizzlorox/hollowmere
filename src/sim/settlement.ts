@@ -223,6 +223,8 @@ interface SettlementTuning {
   starvationGraceDays: number;
   /** Share of full meals at or above which a rationing town starves nobody. */
   rationSafeShare: number;
+  /** The safe share once the body reserve is spent (needs.ts famineSafeShare). */
+  spentReserveSafeShare: number;
   /** Days of full meals that refill a spent body reserve (needs.ts nextBodyReserve). */
   bodyReserveRefillDays: number;
   /** A field needs hands to bring in (needs.ts harvestHands, fieldsBroughtIn). */
@@ -641,7 +643,7 @@ export class FoodSystem implements SimSystem {
     // a remnant living on 60 % of its meals keeps dying until a good harvest.
     const capacity = ctx.tuning.starvationGraceDays;
     const reserve = Number.isFinite(ctx.state.bodyReserveDays) ? ctx.state.bodyReserveDays : capacity;
-    const safe = famineSafeShare(ctx.tuning.rationSafeShare, reserve, capacity);
+    const safe = famineSafeShare(ctx.tuning.rationSafeShare, reserve, capacity, ctx.tuning.spentReserveSafeShare);
     ctx.state.bodyReserveDays = nextBodyReserve(reserve, ration, capacity, ctx.tuning.bodyReserveRefillDays);
     const unfed = starvingPersonDays(ctx.state.population, ration, safe);
     if (unfed <= 0) return;
