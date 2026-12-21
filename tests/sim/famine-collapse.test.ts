@@ -1,7 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { Settlement } from '../../src/sim/settlement.js';
 import { TICKS_PER_YEAR } from '../../src/sim/config.js';
-import { fieldsBroughtIn, harvestHands, type HarvestLabourTuning } from '../../src/sim/needs.js';
+import {
+  famineSafeShare,
+  fieldsBroughtIn,
+  harvestHands,
+  nextBodyReserve,
+  type HarvestLabourTuning,
+} from '../../src/sim/needs.js';
+import { Genealogy } from '../../src/sim/genealogy.js';
+import { FoodSystem, HARVEST_DAY_OF_YEAR } from '../../src/sim/settlement.js';
 
 // M6 (docs/devlog/27-acceptance-m6.md): no town ever collapsed. The harvest was
 // farms × yield × weather whoever was left alive, so a famine that killed half
@@ -14,6 +22,7 @@ const T: HarvestLabourTuning = {
   childWorkShare: 0.25,
   elderWorkShare: 0.5,
   famineWorkShare: 0.5,
+  choreHands: 0,
 };
 
 describe('harvest labour: hands and fields', () => {
@@ -32,6 +41,19 @@ describe('harvest labour: hands and fields', () => {
     expect(fieldsBroughtIn(5, 10, 4)).toBe(2.5);
     expect(fieldsBroughtIn(5, 0, 4)).toBe(0);
     expect(fieldsBroughtIn(0, 10, 4)).toBe(0);
+  });
+
+  it('chores take their hands first: a town of a hundred barely notices, a famished remnant has nothing left', () => {
+    const chores = { ...T, famineWorkShare: 0.35, choreHands: 0.5 };
+    const town = { infant: 8, child: 25, adult: 55, elder: 12 };
+    const big = harvestHands(town, true, chores);
+    expect(big / harvestHands(town, true, { ...chores, choreHands: 0 })).toBeGreaterThan(0.97);
+    // A lone starving survivor: 0.35 of a hand, all of it gone on keeping alive.
+    expect(harvestHands({ infant: 0, child: 0, adult: 1, elder: 0 }, true, chores)).toBe(0);
+    // Fed, the same survivor still farms.
+    expect(harvestHands({ infant: 0, child: 0, adult: 1, elder: 0 }, false, chores)).toBeCloseTo(0.5);
+    // Three famished adults keep half a hand for the fields: a quarter of one.
+    expect(harvestHands({ infant: 0, child: 0, adult: 3, elder: 0 }, true, chores)).toBeCloseTo(0.55);
   });
 
   it('rejects nonsense tuning instead of dividing by zero', () => {
@@ -77,10 +99,12 @@ describe('settlement harvest: only hands that starved work less', () => {
   const daysToHarvest = 270;
   const need = 20 * 0.1 * daysToHarvest;
 
-  it('a town that rationed at 70 % (above the safe half) brings in the full harvest', () => {
+  it('a town that rationed at 75 % (above the safe half) brings in the full harvest', () => {
     // Rationing spreads the store to the harvest, so it ends near empty: below
-    // the famine reserve. Nobody went hungry enough to work less, though.
-    const rationed = firstHarvestGain(7, 20, 10, 0.7 * need);
+    // the famine reserve. Nobody went hungry enough to work less, though: 270
+    // days a quarter short is 67 days of the 80-day body reserve. (At 70 % the
+    // reserve runs out in the last days and the town does start to starve.)
+    const rationed = firstHarvestGain(7, 20, 10, 0.75 * need);
     const fed = firstHarvestGain(7, 20, 10, 1.3 * need);
     expect(rationed).toBeGreaterThan(0.9 * fed);
   });
@@ -100,5 +124,134 @@ describe('settlement harvest: only hands that starved work less', () => {
     const starved = firstHarvestGain(7, 20, 10, 0.2 * need);
     const fed = firstHarvestGain(7, 20, 10, 1.3 * need);
     expect(starved).toBeLessThan(0.6 * fed);
+  });
+});
+
+// M6 (docs/devlog/41): 0 collapsed in 50 seeds x 50 years. Half rations
+// starved nobody however long they lasted, so a famished remnant whose own
+// failed harvest gave it 60 % of its meals lived on at that floor until a good
+// year came (seed 45: 47 → 6 over a five-year spell, then regrew). Half rations
+// are safe only while the body has something to burn: the Minnesota men were
+// at the end of their reserves after 24 weeks at 55 %. The reserve is
+// starvationGraceDays of full meals (what an unfed villager lives on); every
+// day short of full meals spends the shortfall, and full meals refill it. A
+// spent body burns less (their expenditure fell by about 40 %) but works the
+// fields, so it needs three quarters of full meals (spentReserveSafeShare).
+// Full meals (1.0) emptied 5 of 8 crashed towns, the brief wants most to recover.
+
+describe('body reserve: half rations are safe only while it lasts', () => {
+  it('a day short of full meals spends the shortfall; full meals refill it', () => {
+    expect(nextBodyReserve(80, 0.6, 80, 160)).toBeCloseTo(79.6);
+    expect(nextBodyReserve(80, 0, 80, 160)).toBeCloseTo(79);
+    expect(nextBodyReserve(0.2, 0.5, 80, 160)).toBe(0);
+    expect(nextBodyReserve(40, 1, 80, 160)).toBeCloseTo(40.5);
+    expect(nextBodyReserve(79.9, 1, 80, 160)).toBe(80);
+  });
+
+  it('with a reserve the safe share is the tuning; spent, it is the spent share', () => {
+    expect(famineSafeShare(0.5, 80, 80, 0.75)).toBe(0.5);
+    expect(famineSafeShare(0.5, 1, 80, 0.75)).toBe(0.5);
+    expect(famineSafeShare(0.5, 0, 80, 0.75)).toBe(0.75);
+    // A spent body never needs less than a full one.
+    expect(famineSafeShare(0.5, 0, 80, 0.3)).toBe(0.5);
+  });
+
+  it('rejects a reserve capacity that is not positive', () => {
+    expect(() => nextBodyReserve(10, 0.5, 0, 160)).toThrow(RangeError);
+    expect(() => famineSafeShare(0.5, 10, 0, 0.75)).toThrow(RangeError);
+  });
+});
+
+interface Hungry {
+  population: number;
+  food: number;
+  bodyReserveDays: number;
+  starved: number;
+}
+
+/** Run FoodSystem `days` days from the day after the harvest, with no income. */
+function runHungry(town: Omit<Hungry, 'starved'>, days: number): Hungry {
+  const genealogy = new Genealogy(5);
+  genealogy.init(town.population);
+  let rolls = 0;
+  const state = {
+    population: town.population,
+    food: town.food,
+    bodyReserveDays: town.bodyReserveDays,
+    starvedSinceHarvest: false,
+    deathsThisYear: 0,
+    deathsByCause: { starvation: 0 },
+  };
+  for (let d = 0; d < days; d++) {
+    const ctx = {
+      clock: { dayOfYear: (HARVEST_DAY_OF_YEAR + 1 + d) % 360 },
+      rng: { nextFloat: () => (rolls++ * 0.618034) % 1 },
+      tuning: {
+        foodPerPersonPerDay: 0.1,
+        starvationGraceDays: 80,
+        rationSafeShare: 0.5,
+        spentReserveSafeShare: 0.75,
+        bodyReserveRefillDays: 160,
+      },
+      state,
+      genealogy,
+      markGenealogyDeath: () => {},
+    } as never;
+    new FoodSystem().onDay(ctx);
+  }
+  return { ...state, starved: state.deathsByCause.starvation };
+}
+
+describe('FoodSystem: a second hungry year kills where the first did not', () => {
+  // 100 people, a year to the harvest, store for 60 % of their meals.
+  const sixtyPercent = 0.6 * 100 * 0.1 * 360;
+
+  it('a well-fed town lives through four months at 60 % rations and spends a third of its reserve', () => {
+    const town = runHungry({ population: 100, food: sixtyPercent, bodyReserveDays: 80 }, 120);
+    expect(town.starved).toBe(0);
+    expect(town.bodyReserveDays).toBeCloseTo(80 - 0.4 * 120, 6);
+  });
+
+  it('a whole year at 60 % rations runs the reserve out and starts to kill', () => {
+    const town = runHungry({ population: 100, food: sixtyPercent, bodyReserveDays: 80 }, 360);
+    expect(town.bodyReserveDays).toBe(0);
+    expect(town.starved).toBeGreaterThanOrEqual(10);
+  });
+
+  it('a town that went into the year with no reserve starves from the first months', () => {
+    const fresh = runHungry({ population: 100, food: sixtyPercent, bodyReserveDays: 80 }, 90);
+    const spent = runHungry({ population: 100, food: sixtyPercent, bodyReserveDays: 0 }, 90);
+    expect(fresh.starved).toBe(0);
+    expect(spent.starved).toBeGreaterThanOrEqual(10);
+  });
+
+  it('a famished town shrinks to what its store feeds at three-quarter meals, not at half', () => {
+    // A year's store for 46 % of 20 people's meals. The dead leave their share
+    // to the living, so the town settles near the 12 it can feed at 75 %.
+    // With half rations safe for good it would settle near 18, and a spell of
+    // failed years would stop at a floor half again as high every year.
+    const town = runHungry({ population: 20, food: 0.46 * 20 * 0.1 * 360, bodyReserveDays: 0 }, 360);
+    expect(town.population).toBeGreaterThanOrEqual(9);
+    expect(town.population).toBeLessThanOrEqual(15);
+  });
+});
+
+describe('settlement save: the body reserve', () => {
+  it('a new town starts with a full reserve, and a save keeps it', () => {
+    const s = new Settlement(7, undefined, { settlers: 8 });
+    expect(s.getState().bodyReserveDays).toBe(80);
+    s.setState({ ...s.getState(), bodyReserveDays: 12.5 });
+    expect(s.getState().bodyReserveDays).toBe(12.5);
+  });
+
+  it('an older save without it reads as well fed; nonsense is rejected', () => {
+    const s = new Settlement(7, undefined, { settlers: 8 });
+    const old: ReturnType<Settlement['getState']> = { ...s.getState(), bodyReserveDays: 3 };
+    delete old.bodyReserveDays;
+    s.setState(old);
+    expect(s.getState().bodyReserveDays).toBe(80);
+    expect(() => s.setState({ ...old, bodyReserveDays: -1 })).toThrow(RangeError);
+    expect(() => s.setState({ ...old, bodyReserveDays: Number.NaN })).toThrow(RangeError);
+    expect(() => s.setState({ ...old, bodyReserveDays: '5' as unknown as number })).toThrow(RangeError);
   });
 });
