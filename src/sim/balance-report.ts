@@ -547,10 +547,11 @@ export const M5_YEARS = 30;
 /** A stock below this counts as empty (stocks are fractional kg). */
 const M5_ZERO = 0.01;
 /**
- * "Unbounded" (BRIEF M5: the stock itself has no ceiling): over the final third of the run the
- * absolute stock is still climbing, each of three whole-year windows at least this share above
- * the one before, and it peaks in the final year. A stock flat at a cap is bounded however far the
- * town shrinks, and a stock that refills after a famine and levels off is recovery.
+ * "Unbounded" (BRIEF M5, judge decision 2: runaway accumulation with no limit): over the final
+ * third of the run BOTH the absolute stock AND the stock per head are still climbing, each of three
+ * whole-year windows at least this share above the one before, and each peaks in the final year.
+ * A plateau in either is bounded: a stock flat at a cap while the town shrinks, a stock held at a
+ * per-head need target while the town grows, and a famine refill that levels off.
  */
 const M5_UNBOUNDED_RISE = 0.05;
 
@@ -583,22 +584,35 @@ export interface ResourceStats {
   monthsAtZero: number;
   /** Empty in every month of the final third of the run. */
   permanentlyZero: boolean;
-  /** Absolute stock still climbing through the end of the run, with no plateau. */
+  /** Absolute and per-head stock both still climbing through the end of the run, with no plateau. */
   unbounded: boolean;
 }
 
-export function resourceStats(resource: string, series: readonly number[]): ResourceStats {
+/**
+ * One resource's stats over monthly stock samples. `population` (same months) adds the per-head
+ * test; without it only the absolute stock is judged.
+ */
+export function resourceStats(
+  resource: string,
+  series: readonly number[],
+  population?: readonly number[],
+): ResourceStats {
   const n = series.length;
-  const max = n ? Math.max(...series) : 0;
+  const perHead = population && series.map((v, m) => v / Math.max(1, population[m] ?? 0));
   return {
     resource,
     min: n ? Math.min(...series) : 0,
-    max,
+    max: n ? Math.max(...series) : 0,
     months: n,
     monthsAtZero: series.filter((v) => v < M5_ZERO).length,
     permanentlyZero: n > 0 && series.slice(2 * Math.floor(n / 3)).every((v) => v < M5_ZERO),
-    unbounded: stillClimbing(series) && series.lastIndexOf(max) >= n - MONTHS_PER_YEAR,
+    unbounded: runaway(series) && (!perHead || runaway(perHead)),
   };
+}
+
+/** Still climbing at the end of the run and peaking in its final year. */
+function runaway(series: readonly number[]): boolean {
+  return stillClimbing(series) && series.lastIndexOf(Math.max(...series)) >= series.length - MONTHS_PER_YEAR;
 }
 
 /** Whether the final third ends in three back-to-back whole-year windows, each mean M5_UNBOUNDED_RISE above the last. */
@@ -625,12 +639,15 @@ export interface M5Verdict {
 export function judgeM5(input: {
   chainsFirstYear: Record<string, number>;
   stocks: ReadonlyArray<Record<string, number>>;
+  /** Population at the same monthly samples as `stocks`, for the per-head unbounded test. */
+  population?: readonly number[];
   years: number;
 }): M5Verdict {
   const months = input.years * MONTHS_PER_YEAR;
   const stocks = input.stocks.slice(0, months);
+  const population = input.population?.slice(0, months);
   const missingChains = requiredChains().filter((c) => !(input.chainsFirstYear[c] <= input.years));
-  const stats = trackedResources().map((r) => resourceStats(r, stocks.map((s) => s[r] ?? 0)));
+  const stats = trackedResources().map((r) => resourceStats(r, stocks.map((s) => s[r] ?? 0), population));
   const zeroResources = stats.filter((s) => s.permanentlyZero).map((s) => s.resource);
   const unboundedResources = stats.filter((s) => s.unbounded).map((s) => s.resource);
   return {

@@ -271,6 +271,39 @@ describe('resourceStats (min, max, time at zero, permanently zero, unbounded)', 
     expect(resourceStats('grain', series).unbounded).toBe(true);
   });
 
+  // Judge decision 2 (coordinator): unbounded needs BOTH the absolute and the per-head stock still
+  // climbing; a plateau in either one is bounded.
+  const growingTown = Array.from({ length: months }, (_, m) => 30 + m / 4); // 30 -> 120 people
+
+  it('does not flag a stock held at a fixed per-head target in a town that is still growing', () => {
+    // Seed 23 (doc 41 rerun): firewood at exactly 19.5 kg/head while the town grows 78 -> 109.
+    const series = growingTown.map((p) => p * 19.5);
+    expect(resourceStats('firewood', series).unbounded).toBe(true); // absolute alone: climbing
+    expect(resourceStats('firewood', series, growingTown).unbounded).toBe(false);
+  });
+
+  it('flags a stock rising faster than the town grows (per-head climbs too)', () => {
+    const series = growingTown.map((p, m) => p * (1 + m / 20));
+    expect(resourceStats('cheese', series, growingTown).unbounded).toBe(true);
+  });
+
+  it('does not flag a per-head stock rising only because the town shrinks under a flat stock', () => {
+    const shrinking = Array.from({ length: months }, (_, m) => 120 - m / 4);
+    const series = Array.from({ length: months }, () => 2400);
+    expect(resourceStats('flour', series, shrinking).unbounded).toBe(false);
+  });
+
+  it('judgeM5 reads the population series for the per-head check', () => {
+    const allChains = Object.fromEntries(requiredChains().map((c) => [c, 1]));
+    const stocks = growingTown.map((p) =>
+      Object.fromEntries(trackedResources().map((r) => [r, r === 'grain' ? p * 40 : 20 + (p % 7)])),
+    );
+    expect(judgeM5({ chainsFirstYear: allChains, stocks, years: 30 }).unboundedResources).toEqual(['grain']);
+    const v = judgeM5({ chainsFirstYear: allChains, stocks, population: growingTown, years: 30 });
+    expect(v.unboundedResources).toEqual([]);
+    expect(v.pass).toBe(true);
+  });
+
   it('flags a stock stuck at zero (and does not call it unbounded)', () => {
     const series = Array.from({ length: months }, (_, m) => (m < 60 ? 5 : 0));
     const s = resourceStats('cheese', series);
