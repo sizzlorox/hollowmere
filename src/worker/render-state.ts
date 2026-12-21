@@ -200,6 +200,31 @@ export function renderCamp(camp: { fire: RenderCamp['fire']; tents: ReadonlyArra
   };
 }
 
+/** Building states before a building stands: the renderer draws these as a
+ *  site (outline, frame), not as a building. */
+export const SITE_STAGES: ReadonlySet<string> = new Set(['planned', 'cleared', 'materials delivered', 'under construction']);
+
+/** The structures a render state draws, by what they read as on screen:
+ *  standing buildings (including damaged and ruined ones), construction
+ *  sites, and the camp's tents and stockpile yard (drawn as buildings but
+ *  not council buildings). */
+export interface TownStructures {
+  buildings: number;
+  sites: number;
+  tents: number;
+  stockpile: boolean;
+}
+
+export function townStructures(s: Pick<SimRenderState, 'buildings' | 'camp'>): TownStructures {
+  const sites = s.buildings.filter((b) => SITE_STAGES.has(b.stage)).length;
+  return {
+    buildings: s.buildings.length - sites,
+    sites,
+    tents: s.camp?.tents.length ?? 0,
+    stockpile: s.camp != null,
+  };
+}
+
 /** No tree present at a tile (ecology treeStage sentinel). */
 const TREE_NONE = -1;
 
