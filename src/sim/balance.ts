@@ -202,7 +202,6 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
   const m5 = judgeM5({
     chainsFirstYear,
     stocks: monthlyStocks,
-    population: monthlyPopulation,
     years: Math.min(M5_YEARS, yearsRun),
   });
 

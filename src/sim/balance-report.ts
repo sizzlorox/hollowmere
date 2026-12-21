@@ -546,8 +546,13 @@ export function m4Summary(
 export const M5_YEARS = 30;
 /** A stock below this counts as empty (stocks are fractional kg). */
 const M5_ZERO = 0.01;
-/** "Unbounded": per-person stock over the final third at least this multiple of the middle third, peaking in the final year. */
-const M5_UNBOUNDED_GROWTH = 2;
+/**
+ * "Unbounded" (BRIEF M5: the stock itself has no ceiling): over the final third of the run the
+ * absolute stock is still climbing, each of three whole-year windows at least this share above
+ * the one before, and it peaks in the final year. A stock flat at a cap is bounded however far the
+ * town shrinks, and a stock that refills after a famine and levels off is recovery.
+ */
+const M5_UNBOUNDED_RISE = 0.05;
 
 /** Each recipe's output and input ids, in data/sim.json order (the economy names chains the same way). */
 const RECIPES: ReadonlyArray<{ outputId: string; inputs: string[] }> = simData.economy.recipes.map((r) => ({
@@ -578,27 +583,32 @@ export interface ResourceStats {
   monthsAtZero: number;
   /** Empty in every month of the final third of the run. */
   permanentlyZero: boolean;
-  /** Per-person stock still multiplying at the end of the run. */
+  /** Absolute stock still climbing through the end of the run, with no plateau. */
   unbounded: boolean;
 }
 
-export function resourceStats(resource: string, series: readonly number[], population: readonly number[]): ResourceStats {
+export function resourceStats(resource: string, series: readonly number[]): ResourceStats {
   const n = series.length;
-  const third = Math.floor(n / 3);
-  const perCapita = series.map((v, i) => ((population[i] ?? 0) > 0 ? v / population[i] : v));
-  const middle = mean(perCapita.slice(third, 2 * third)) ?? 0;
-  const final = mean(perCapita.slice(2 * third)) ?? 0;
   const max = n ? Math.max(...series) : 0;
-  const peakMonth = series.lastIndexOf(max);
   return {
     resource,
     min: n ? Math.min(...series) : 0,
     max,
     months: n,
     monthsAtZero: series.filter((v) => v < M5_ZERO).length,
-    permanentlyZero: n > 0 && series.slice(2 * third).every((v) => v < M5_ZERO),
-    unbounded: third > 0 && middle > 0 && final >= middle * M5_UNBOUNDED_GROWTH && peakMonth >= n - MONTHS_PER_YEAR,
+    permanentlyZero: n > 0 && series.slice(2 * Math.floor(n / 3)).every((v) => v < M5_ZERO),
+    unbounded: stillClimbing(series) && series.lastIndexOf(max) >= n - MONTHS_PER_YEAR,
   };
+}
+
+/** Whether the final third ends in three back-to-back whole-year windows, each mean M5_UNBOUNDED_RISE above the last. */
+function stillClimbing(series: readonly number[]): boolean {
+  const third = Math.floor(series.length / 3);
+  const window = Math.floor(third / 3 / MONTHS_PER_YEAR) * MONTHS_PER_YEAR || Math.floor(third / 3);
+  if (window === 0) return false;
+  const end = series.length;
+  const [a, b, c] = [3, 2, 1].map((k) => mean(series.slice(end - k * window, end - (k - 1) * window)) ?? 0);
+  return a > M5_ZERO && b >= a * (1 + M5_UNBOUNDED_RISE) && c >= b * (1 + M5_UNBOUNDED_RISE);
 }
 
 export interface M5Verdict {
@@ -615,14 +625,12 @@ export interface M5Verdict {
 export function judgeM5(input: {
   chainsFirstYear: Record<string, number>;
   stocks: ReadonlyArray<Record<string, number>>;
-  population: readonly number[];
   years: number;
 }): M5Verdict {
   const months = input.years * MONTHS_PER_YEAR;
   const stocks = input.stocks.slice(0, months);
-  const population = input.population.slice(0, months);
   const missingChains = requiredChains().filter((c) => !(input.chainsFirstYear[c] <= input.years));
-  const stats = trackedResources().map((r) => resourceStats(r, stocks.map((s) => s[r] ?? 0), population));
+  const stats = trackedResources().map((r) => resourceStats(r, stocks.map((s) => s[r] ?? 0)));
   const zeroResources = stats.filter((s) => s.permanentlyZero).map((s) => s.resource);
   const unboundedResources = stats.filter((s) => s.unbounded).map((s) => s.resource);
   return {

@@ -224,11 +224,10 @@ describe('requiredChains and trackedResources (M5 scope from data/sim.json)', ()
 
 describe('resourceStats (min, max, time at zero, permanently zero, unbounded)', () => {
   const months = 360;
-  const flatPop = Array.from({ length: months }, () => 40);
 
   it('reports min, max and months at zero', () => {
     const series = Array.from({ length: months }, (_, m) => (m % 10 === 0 ? 0 : 50 + (m % 7)));
-    const s = resourceStats('firewood', series, flatPop);
+    const s = resourceStats('firewood', series);
     expect(s.min).toBe(0);
     expect(s.max).toBe(56);
     expect(s.monthsAtZero).toBe(36);
@@ -238,24 +237,50 @@ describe('resourceStats (min, max, time at zero, permanently zero, unbounded)', 
 
   it('flags a resource that sits at zero for the whole final third', () => {
     const series = Array.from({ length: months }, (_, m) => (m < 200 ? 30 : 0));
-    expect(resourceStats('iron', series, flatPop).permanentlyZero).toBe(true);
+    expect(resourceStats('iron', series).permanentlyZero).toBe(true);
   });
 
-  it('flags a stock still climbing at the end, faster than the population', () => {
+  it('flags a stock still climbing faster and faster at the end', () => {
     const series = Array.from({ length: months }, (_, m) => m * m);
-    expect(resourceStats('pottery', series, flatPop).unbounded).toBe(true);
+    expect(resourceStats('pottery', series).unbounded).toBe(true);
   });
 
-  it('does not flag a stock that grows only in step with the population', () => {
-    const pop = Array.from({ length: months }, (_, m) => 10 + m);
-    const series = pop.map((p) => p * 20);
-    expect(resourceStats('food', series, pop).unbounded).toBe(false);
+  it('does not flag a stock held flat at a cap while the town shrinks (per-head rises, stock does not)', () => {
+    // Seed 15 (doc 41): the town falls 72 -> 7 while flour sits at its store cap.
+    const series = Array.from({ length: months }, (_, m) => (m < 24 ? m * 10 : 240));
+    const s = resourceStats('flour', series);
+    expect(s.unbounded).toBe(false);
+    expect(s.permanentlyZero).toBe(false);
+  });
+
+  it('does not flag a stock with a seasonal swing around a flat level', () => {
+    const series = Array.from({ length: months }, (_, m) => 1000 + 600 * Math.sin((2 * Math.PI * m) / 12));
+    expect(resourceStats('food', series).unbounded).toBe(false);
+  });
+
+  it('does not flag a stock that refills after a famine and levels off at its cap', () => {
+    // Full until a famine in the middle third, empty for two years, then refilling to a cap by year 21.
+    const series = Array.from({ length: months }, (_, m) =>
+      m < 150 ? 2000 : m < 174 ? 50 : Math.min(4000, 50 + (m - 174) * 60),
+    );
+    expect(resourceStats('food', series).unbounded).toBe(false);
+  });
+
+  it('flags a stock that grows without limit, steadily (the town size does not excuse it)', () => {
+    const series = Array.from({ length: months }, (_, m) => 10 + m * 3);
+    expect(resourceStats('grain', series).unbounded).toBe(true);
+  });
+
+  it('flags a stock stuck at zero (and does not call it unbounded)', () => {
+    const series = Array.from({ length: months }, (_, m) => (m < 60 ? 5 : 0));
+    const s = resourceStats('cheese', series);
+    expect(s.permanentlyZero).toBe(true);
+    expect(s.unbounded).toBe(false);
   });
 });
 
 describe('judgeM5 and m5Summary', () => {
   const months = 360;
-  const pop = Array.from({ length: months }, () => 40);
   const healthy = (): Array<Record<string, number>> =>
     Array.from({ length: months }, (_, m) =>
       Object.fromEntries(trackedResources().map((r) => [r, 20 + ((m * 7) % 13)])),
@@ -263,7 +288,7 @@ describe('judgeM5 and m5Summary', () => {
   const allChains = (): Record<string, number> => Object.fromEntries(requiredChains().map((c, i) => [c, 1 + (i % 5)]));
 
   it('passes when every chain ran by year 30 and every resource stays bounded and off zero', () => {
-    const v = judgeM5({ chainsFirstYear: allChains(), stocks: healthy(), population: pop, years: 30 });
+    const v = judgeM5({ chainsFirstYear: allChains(), stocks: healthy(), years: 30 });
     expect(v.missingChains).toEqual([]);
     expect(v.zeroResources).toEqual([]);
     expect(v.unboundedResources).toEqual([]);
@@ -274,24 +299,23 @@ describe('judgeM5 and m5Summary', () => {
     const chains = allChains();
     delete chains['chain: clay→pottery'];
     chains['chain: milk→cheese'] = 31;
-    const v = judgeM5({ chainsFirstYear: chains, stocks: healthy(), population: pop, years: 30 });
+    const v = judgeM5({ chainsFirstYear: chains, stocks: healthy(), years: 30 });
     expect(v.pass).toBe(false);
     expect(v.missingChains.sort()).toEqual(['chain: clay→pottery', 'chain: milk→cheese']);
   });
 
   it('fails a resource that is never stocked at all', () => {
     const stocks = healthy().map((s) => ({ ...s, leather: 0 }));
-    const v = judgeM5({ chainsFirstYear: allChains(), stocks, population: pop, years: 30 });
+    const v = judgeM5({ chainsFirstYear: allChains(), stocks, years: 30 });
     expect(v.pass).toBe(false);
     expect(v.zeroResources).toEqual(['leather']);
   });
 
   it('summarises seeds with per-resource min/max/time-at-zero lines', () => {
-    const good = judgeM5({ chainsFirstYear: allChains(), stocks: healthy(), population: pop, years: 30 });
+    const good = judgeM5({ chainsFirstYear: allChains(), stocks: healthy(), years: 30 });
     const bad = judgeM5({
       chainsFirstYear: {},
       stocks: healthy().map((s) => ({ ...s, leather: 0 })),
-      population: pop,
       years: 30,
     });
     const alive = (seed: number, verdict: typeof good) => ({ seed, verdict, alive: true });
@@ -302,18 +326,17 @@ describe('judgeM5 and m5Summary', () => {
     expect(m5Summary([alive(1, good), alive(2, good)], 30)[0]).toMatch(/^M5 economy: PASS 2\/2 surviving seeds/);
   });
 
-  // A town that starves in the last third keeps its stocks while the population hits 0:
-  // per-capita stocks then read as "unbounded" (doc 29 bug 3).
+  // A town that dies in the last third fails M5 on its own (here a log pile still climbing with
+  // nobody left to burn it), but a collapsed seed is judged for M6 only (doc 29 bug 3).
   const collapsedLate = (): ReturnType<typeof judgeM5> =>
     judgeM5({
       chainsFirstYear: allChains(),
-      stocks: healthy().map((s, m) => (m >= 300 ? { ...s, log: 500 } : s)),
-      population: pop.map((p, m) => (m >= 300 ? 0 : p)),
+      stocks: healthy().map((s, m) => (m >= 300 ? { ...s, log: 500 + (m - 300) * 40 } : s)),
       years: 30,
     });
 
   it('leaves a collapsed seed out of M5, chain and resource lines included: it counts for M6 only', () => {
-    const good = judgeM5({ chainsFirstYear: allChains(), stocks: healthy(), population: pop, years: 30 });
+    const good = judgeM5({ chainsFirstYear: allChains(), stocks: healthy(), years: 30 });
     const dead = collapsedLate();
     expect(dead.pass).toBe(false);
     const lines = m5Summary(
@@ -329,11 +352,10 @@ describe('judgeM5 and m5Summary', () => {
   });
 
   it('still fails a surviving seed with a stuck resource when a collapsed one is left out', () => {
-    const good = judgeM5({ chainsFirstYear: allChains(), stocks: healthy(), population: pop, years: 30 });
+    const good = judgeM5({ chainsFirstYear: allChains(), stocks: healthy(), years: 30 });
     const stuck = judgeM5({
       chainsFirstYear: allChains(),
       stocks: healthy().map((s) => ({ ...s, leather: 0 })),
-      population: pop,
       years: 30,
     });
     const lines = m5Summary(
