@@ -3242,9 +3242,25 @@ export class Settlement {
   ): void {
     this.startConstruction(typeId, site);
     this.state.buildings.push({ x: site.x, y: site.y, typeId, state: 'planned' });
+    // A road runs up to a field, never onto it: the council's road path ends
+    // on the site tile, which under a house is its door but on a field is
+    // the ground the crop grows on (the floor there would draw a cart track,
+    // not soil).
+    const fieldGround = this.fieldGround();
     for (const road of roadTiles) {
-      this.state.roadTiles.add(road);
+      if (!fieldGround.has(road)) this.state.roadTiles.add(road);
     }
+  }
+
+  /** Every field plot's tiles as "x,y" (planned plots included). */
+  private fieldGround(): Set<string> {
+    const tiles = new Set<string>();
+    const { footprint } = buildingType('field');
+    for (const b of this.state.buildings) {
+      if (b.typeId !== 'field') continue;
+      for (const f of footprint) tiles.add(`${b.x + f.dx},${b.y + f.dy}`);
+    }
+    return tiles;
   }
 
   /**
