@@ -22,7 +22,10 @@
  * The anchor is the footprint's front corner: the centre of the drawing's
  * opaque width, on its lowest opaque row (the world-slice convention).
  * `chimney` (houses; hearth smoke, src/renderer/systems/effects.ts) is given
- * per file in the spec. An active or state with `tool: "pixelart_workbench"`
+ * per file in the spec. An active with `plot: true` (the field marker) is a
+ * flat plot something lies inside: its entry gets `groundCentre`, the centre
+ * of its ground diamond measured from its pixels (src/renderer/frame-entities.ts
+ * lifts the crop there). An active or state with `tool: "pixelart_workbench"`
  * was drawn or edited with PixelLab's free pixel tools: its `edit` says what
  * was done and a state's `source` defaults to its active picture. An image's charge sits on its first key (0 on reuses);
  * the ledger is docs/devlog/art-budget.md.
@@ -58,6 +61,34 @@ function footAnchor(file) {
   }
   if (maxX < 0) throw new Error(`${file} is fully transparent`);
   return { anchor: [Math.round((minX + maxX) / 2), maxY], width: img.width, height: img.height };
+}
+
+/** Ground-diamond centre of a flat plot drawing: x midway between its
+ *  leftmost and rightmost opaque columns, y the lowest row reaching both
+ *  (its side corners). */
+function groundCentre(file) {
+  const img = decodePng(fs.readFileSync(path.join(ROOT, file)));
+  const spans = [];
+  let minX = Infinity, maxX = -1;
+  for (let y = 0; y < img.height; y++) {
+    let lo = -1, hi = -1;
+    for (let x = 0; x < img.width; x++) {
+      if (img.rgba[(y * img.width + x) * 4 + 3] === 0) continue;
+      if (lo < 0) lo = x;
+      hi = x;
+    }
+    spans.push([lo, hi]);
+    if (lo >= 0) {
+      minX = Math.min(minX, lo);
+      maxX = Math.max(maxX, hi);
+    }
+  }
+  let sideY = -1;
+  spans.forEach(([lo, hi], y) => {
+    if (lo === minX && hi === maxX) sideY = y;
+  });
+  if (sideY < 0) throw new Error(`${file} is fully transparent`);
+  return [(minX + maxX) / 2, sideY];
 }
 
 /** Pro Flash object params, with the shared style lock filled in. */
@@ -127,7 +158,7 @@ function workbenchSource(o, source) {
 
 function objectSource(o) {
   if (o.tool === WORKBENCH) return workbenchSource(o, o.source);
-  const { file, chimney, params, ...rest } = o; // eslint-disable-line no-unused-vars
+  const { file, chimney, params, plot, ...rest } = o; // eslint-disable-line no-unused-vars
   return { tool: 'create_object_pro_flash', ...rest, assembly: 'the one-direction PNG saved unchanged', params: objectParams(params) };
 }
 
@@ -183,7 +214,7 @@ for (const b of spec.buildings) {
     activeAnchor = ext.anchor;
   } else {
     const e = makeEntry({ file: b.active.file, stage: 'active', season: 'Summer', footprint: n, pixellab: objectSource(b.active), chimney: chimneyOf(b.active) });
-    put(key('active'), e);
+    put(key('active'), b.active.plot ? { ...e, groundCentre: groundCentre(b.active.file) } : e);
     activeId = b.active.id;
     activeAnchor = e.anchor;
   }

@@ -59,6 +59,18 @@ describe('chronicle: disaster duplicates', () => {
     ui.setChronicleFilter('disasters');
     expect(ui.chronicleEntries().map((e) => e.decision)).toEqual(['Fire at the storehouse']);
   });
+
+  // The worker keeps natural disasters (townEvents) and the debug menu's
+  // (disasterEvents) in separate logs; a debug fire must still be chronicled.
+  it('lists a debug-menu disaster that only the debug feed carries', () => {
+    const sim = {
+      ...town(),
+      disasterEvents: () => [{ tick: 300 * DAY, type: 'storm', description: 'Disaster: storm triggered', foodLost: 0, populationLost: 0 }],
+    } as unknown as SimBindings;
+    const ui = new ObserverUI(sim);
+    ui.setChronicleFilter('disasters');
+    expect(ui.chronicleEntries().map((e) => e.decision)).toEqual(['Disaster: storm triggered', 'Fire at the storehouse']);
+  });
 });
 
 describe('chronicle: death dates', () => {

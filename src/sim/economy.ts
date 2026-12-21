@@ -128,6 +128,9 @@ const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
 /** Grain from one harvest of a field at full fertility (kg). */
 const FIELD_YIELD_KG = agricultureData.fieldYieldKg;
 
+/** Item ids a starving town eats from its stores (data/sim.json items, edible). */
+const EDIBLE_IDS: readonly string[] = [...ITEM_TYPES.values()].filter((t) => t.edible).map((t) => t.id);
+
 /** Cap on batches a single recipe may complete in one tick, so a corrupted
  *  recipeProgress cannot run an unbounded production loop. */
 const MAX_BATCHES_PER_TICK = 50;
@@ -398,6 +401,31 @@ export class EconomySystem {
   private add(id: string, quantity: number): void {
     if (!ITEM_TYPES.has(id) || !Number.isFinite(quantity) || quantity <= 0) return;
     this.stocks.set(id, (this.stocks.get(id) ?? 0) + quantity);
+  }
+
+  /** Kilograms of food in the granary and stores the town can eat when its
+   *  food pool runs dry: every edible stock (grain, flour, bread, cheese...). */
+  famineFoodKg(): number {
+    let total = 0;
+    for (const id of EDIBLE_IDS) total += this.stocks.get(id) ?? 0;
+    return total;
+  }
+
+  /** Eat up to `kg` of the granary in a famine, the food that would rot
+   *  soonest in `season` first (bread before grain), and return what was
+   *  taken. A town with an empty food pool eats its grain before it starves
+   *  (manual:a7c2853c: seed 45 starved 46 -> 6 beside 1200-2700 kg of grain). */
+  drawFamineFood(kg: number, season: number): number {
+    if (!Number.isFinite(kg) || kg <= 0) return 0;
+    const byRot = EDIBLE_IDS.filter((id) => (this.stocks.get(id) ?? 0) > 0).sort(
+      (a, b) => spoilageRatePerTick(b, season) - spoilageRatePerTick(a, season) || (a < b ? -1 : 1),
+    );
+    let taken = 0;
+    for (const id of byRot) {
+      if (taken >= kg) break;
+      taken += this.take(id, kg - taken);
+    }
+    return taken;
   }
 
 

@@ -8,12 +8,15 @@
  * practise at work (ALL_SKILLS). A new sim action or skill with no entry
  * fails here until someone decides what it looks like, even if that is idle.
  *
- * The art is derived from the base villager's real PixelLab chop, walk and
- * idle sheets by scripts/derive-villager-variant.js (the art budget is at its
- * 400-generation floor, docs/devlog/art-budget.md). Each checked-in sheet
- * must be exactly its recorded recipe applied to its source, stay on the
- * locked palette, and look clearly different from its source and from the
- * other work poses.
+ * The art is real PixelLab art (task 50, 2026-12-21): each sheet is an
+ * animate_character motion of the worker's own character, and carry is a walk
+ * of a sack-carrying create_character_state of that character, so the sack is
+ * there from the first frame. scripts/villager-manifest.js writes the entries
+ * from assets/characters/villager/villager.spec.json. Each sheet must stay on
+ * the locked palette and actually move, frame to frame, in every direction.
+ *
+ * deriveSheet (scripts/derive-villager-variant.js) made the stand-ins these
+ * replaced; its unit tests stay while the script does.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -206,19 +209,30 @@ describe('villager work art', () => {
     }
   });
 
-  it.each(FRAGMENT_KEYS)('%s is exactly its recorded recipe applied to its PixelLab source', (key) => {
+  /** The character a worker's walk animates: the one its work must animate too. */
+  const ownCharacter = (variant: string): string =>
+    variant === BASE_VILLAGER ? entry('character/villager_base').pixellab.id : entry(`animation/${variant}/walk`).pixellab.characterId;
+
+  it.each(FRAGMENT_KEYS)('%s is a paid PixelLab animation of the worker\'s own character', (key) => {
+    const [, variant, action] = key.split('/');
     const e = entry(key);
-    const d = e.derivation;
-    expect(d.script).toBe('scripts/derive-villager-variant.js');
-    const from = entry(d.from);
-    expect(from, `${key}: source ${d.from}`).toBeDefined();
+    expect(e.derivation).toBeUndefined();
     expect(e.pixellab.tool).toBe('animate_character');
-    expect(e.pixellab.chargedGenerations).toBe(0);
-    expect(e.anchor).toEqual(from.anchor);
-    expect({ ...e.frameData, animations: undefined }).toEqual({ ...from.frameData, animations: undefined });
-    expect(Object.keys(e.frameData.animations)).toEqual([key.split('/')[2]]);
-    const want = deriveSheet(sheet(d.from), from.frameData, from.anchor, d.ops);
-    expect(Buffer.from(sheet(key).rgba).equals(Buffer.from(want))).toBe(true);
+    expect(e.pixellab.chargedGenerations).toBeGreaterThan(0);
+    expect(Object.keys(e.frameData.animations)).toEqual([action]);
+    if (action === 'carry') {
+      // A sack-carrying state of the worker, so the sack is there in every frame.
+      expect(e.pixellab.character.tool).toBe('create_character_state');
+      expect(e.pixellab.character.sourceId).toBe(ownCharacter(variant));
+      expect(e.pixellab.character.params.edit_description).toMatch(/sack/);
+    } else {
+      expect(e.pixellab.characterId).toBe(ownCharacter(variant));
+    }
+  });
+
+  it('no two work sheets share a PixelLab animation', () => {
+    const ids = FRAGMENT_KEYS.map((k) => entry(k).pixellab.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it.each(FRAGMENT_KEYS)('%s draws only locked palette colours', (key) => {
@@ -228,57 +242,50 @@ describe('villager work art', () => {
     expect([...off]).toEqual([]);
   });
 
-  /** Share of pixels (opaque in either) that differ between two same-size sheets. */
-  const difference = (a: DecodedPng, b: DecodedPng) => {
-    let diff = 0, any = 0;
-    for (let i = 0; i < a.rgba.length; i += 4) {
-      if (a.rgba[i + 3] === 0 && b.rgba[i + 3] === 0) continue;
-      any++;
-      if (a.rgba[i + 3] !== b.rgba[i + 3] || a.rgba[i] !== b.rgba[i] || a.rgba[i + 1] !== b.rgba[i + 1] || a.rgba[i + 2] !== b.rgba[i + 2]) diff++;
-    }
-    return diff / any;
-  };
-
-  const POSES = ['build', 'farm', 'gather'].map((a) => `animation/${BASE_VILLAGER}/${a}`);
-
-  it.each(POSES)('%s looks clearly different from the sheet it was made from', (key) => {
-    expect(difference(sheet(key), sheet(entry(key).derivation.from))).toBeGreaterThan(0.15);
-  });
-
-  it('carry adds a sack (40+ changed pixels) to every frame of every direction of the walk', () => {
-    const key = `animation/${BASE_VILLAGER}/carry`;
+  /** The burlap palette ramp the sack is drawn in. */
+  const SACK = new Set(['#d4c4a8', '#b5a28a', '#988470', '#7a6857']);
+  /** Sack-coloured pixels of every cell, in sheet order. */
+  const sackPixels = (key: string) => {
     const fd = entry(key).frameData;
-    const [a, b] = [sheet(key), sheet(entry(key).derivation.from)];
-    const cols = fd.frameCount / fd.directions;
+    const s = sheet(key);
+    const out: number[] = [];
     for (let r = 0; r < fd.directions; r++) {
-      for (let c = 0; c < cols; c++) {
-        let changed = 0;
+      for (let c = 0; c < fd.frameCount / fd.directions; c++) {
+        let n = 0;
         for (let y = 0; y < fd.frameHeight; y++) {
           for (let x = 0; x < fd.frameWidth; x++) {
-            const i = ((r * fd.frameHeight + y) * a.width + c * fd.frameWidth + x) * 4;
-            if (a.rgba[i + 3] !== b.rgba[i + 3] || a.rgba[i] !== b.rgba[i] || a.rgba[i + 1] !== b.rgba[i + 1]) changed++;
+            const i = ((r * fd.frameHeight + y) * s.width + c * fd.frameWidth + x) * 4;
+            if (s.rgba[i + 3] > 0 && SACK.has(hex(s, i))) n++;
           }
         }
-        expect(changed, `direction ${r} frame ${c}`).toBeGreaterThanOrEqual(40);
+        out.push(n);
       }
     }
+    return out;
+  };
+  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+  it.each(WORKERS)('%s carries a sack: more burlap than its own walk in every frame, and 40+ px more on average', (variant) => {
+    // Seen from behind the sack overlaps the head, so it is counted by colour,
+    // not by outline. An undyed tunic is burlap too (base, elder), hence the
+    // per-frame floor is the walk's mean and the 40 px margin is on average.
+    const walk = mean(sackPixels(`animation/${variant}/walk`));
+    const carry = sackPixels(`animation/${variant}/carry`);
+    carry.forEach((n, i) => expect(n, `cell ${i}`).toBeGreaterThan(walk));
+    expect(mean(carry)).toBeGreaterThanOrEqual(walk + 40);
+    // Laden steps are slower than the same villager's walk.
+    expect(entry(`animation/${variant}/carry`).frameData.animations.carry.fps).toBeLessThan(
+      entry(`animation/${variant}/walk`).frameData.animations.walk.fps,
+    );
   });
 
-  it('build and gather (both from the idle) differ from each other', () => {
-    const [a, b] = [sheet(`animation/${BASE_VILLAGER}/build`), sheet(`animation/${BASE_VILLAGER}/gather`)];
-    expect([a.width, a.height]).toEqual([b.width, b.height]);
-    expect(difference(a, b)).toBeGreaterThan(0.15);
-  });
-
-  it('build is its own hammer stroke, not the axe swing: from idle, with the hammer moving frame to frame', () => {
-    const key = `animation/${BASE_VILLAGER}/build`;
-    const e = entry(key);
-    expect(e.derivation.from).toBe(`animation/${BASE_VILLAGER}/idle`);
-    const fd = e.frameData;
+  it.each(FRAGMENT_KEYS)('%s moves: in every direction most frames change from the last, and the stroke is big', (key) => {
+    // A motion may hold a frame (the hoe resting in the soil); it may not freeze.
+    const fd = entry(key).frameData;
     const s = sheet(key);
     const cols = fd.frameCount / fd.directions;
-    // Every frame of a direction differs from the next: raised, level, strike.
     for (let r = 0; r < fd.directions; r++) {
+      const steps: number[] = [];
       for (let c = 0; c < cols; c++) {
         let changed = 0;
         const n = (c + 1) % cols;
@@ -289,8 +296,10 @@ describe('villager work art', () => {
             if (s.rgba[i + 3] !== s.rgba[j + 3] || s.rgba[i] !== s.rgba[j]) changed++;
           }
         }
-        expect(changed, `direction ${r} frame ${c} -> ${n}`).toBeGreaterThanOrEqual(15);
+        steps.push(changed);
       }
+      expect(steps.filter((d) => d >= 15).length, `direction ${r} moving steps of ${steps}`).toBeGreaterThanOrEqual(cols / 2);
+      expect(Math.max(...steps), `direction ${r} biggest step`).toBeGreaterThanOrEqual(40);
     }
   });
 });

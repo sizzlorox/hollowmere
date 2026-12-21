@@ -110,13 +110,19 @@ function recordEntries(sim: SimBindings): ChronicleViewEntry[] {
 
 /** Every chronicle entry matching `filter`, newest first. */
 export function buildChronicleEntries(sim: SimBindings, filter: ChronicleFilter): ChronicleViewEntry[] {
-  // townEvents already carries every disaster (with its tile); the raw feed is
-  // only a fallback for bindings without it, or each disaster would list twice.
-  const rawDisasters = sim.townEvents ? [] : sim.disasterEvents();
-  const debugDisasters = rawDisasters.map((e) => entry(e.tick, 'disasters', e.description));
+  // townEvents carries the natural disasters (with their tile); the debug
+  // menu's spawns live only in the disasterEvents log. List each of those
+  // unless townEvents already lists it (same tick and text), so no disaster
+  // shows twice and none goes missing.
+  const towns = townEventEntries(sim);
+  const listed = new Set(towns.filter((e) => e.category === 'disasters').map((e) => `${e.tick}|${e.decision}`));
+  const debugDisasters = sim
+    .disasterEvents()
+    .filter((e) => !listed.has(`${e.tick}|${e.description}`))
+    .map((e) => entry(e.tick, 'disasters', e.description));
   const all = [
     ...villagerEntries(sim),
-    ...townEventEntries(sim),
+    ...towns,
     ...councilEntries(sim),
     ...debugDisasters,
     ...recordEntries(sim),

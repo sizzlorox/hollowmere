@@ -581,6 +581,8 @@ describe('settlement: disasters occur naturally (M6)', () => {
       name: 'test-drain-food',
       onTick(ctx) {
         ctx.state.food = 0;
+        // The town eats its granary once the pool is bare: empty that too.
+        ctx.economy.drawFamineFood(ctx.economy.famineFoodKg(), ctx.clock.season);
       },
     });
     for (let t = 0; t < 360 * TICKS_PER_DAY && s.getPopulation() > 0; t++) s.tick();
