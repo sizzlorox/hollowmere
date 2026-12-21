@@ -135,6 +135,14 @@ const EDIBLE_IDS: readonly string[] = [...ITEM_TYPES.values()].filter((t) => t.e
  *  recipeProgress cannot run an unbounded production loop. */
 const MAX_BATCHES_PER_TICK = 50;
 
+/** The town barters (with traders, at market) only stock above this many kg. */
+const BARTER_KEEP_KG = 100;
+
+/** Whether the town barters `id` away: never its food pool or its firewood. */
+function isBarterable(id: string): boolean {
+  return id !== 'food' && id !== 'firewood';
+}
+
 
 /** Build the recipe table from data/sim.json. */
 function buildRecipes(): Map<string, Recipe> {
@@ -469,7 +477,7 @@ export class EconomySystem {
     const day = Math.floor(tick / TICKS_PER_DAY);
 
     // Field growth happens daily.
-    this.growFields(day, season, events);
+    this.growFields(day, season, population, events);
 
     const isWinter = season === 3;
 
@@ -672,8 +680,10 @@ export class EconomySystem {
    * mature and then lies bare, resting its soil, until the next sowing.
    * Fertility sets the size of the harvest, not how fast the crop ripens.
    */
-  private growFields(day: number, season: number, events: string[]): void {
+  private growFields(day: number, season: number, population: number, events: string[]): void {
     const factor = SEASON_GROWTH[season] ?? 0;
+    // Worked out at the first ripe field of the day, not for every field every day.
+    let grainWanted: number | null = null;
     const dayOfYear = ((day % DAYS_PER_YEAR) + DAYS_PER_YEAR) % DAYS_PER_YEAR;
     const sowingTime = Math.floor(dayOfYear / DAYS_PER_MONTH) === SOWING_MONTH;
     const rest = agricultureData.fallowRestorePerYear / DAYS_PER_YEAR;
@@ -717,13 +727,18 @@ export class EconomySystem {
       // Harvest when mature.
       if (field.growth >= 1) {
         const yieldKg = FIELD_YIELD_KG * field.fertility; // kg of grain per field
-        this.add('grain', yieldKg);
-        field.fertility = Math.max(0, field.fertility - agricultureData.soilDepletionPerHarvest);
+        // Only what the store will draw before the next harvest is brought in;
+        // the rest is ploughed back, so the soil loses only the share taken.
+        grainWanted ??= this.grainWantedKg(population);
+        const takenKg = Math.min(yieldKg, Math.max(0, grainWanted - this.getStock('grain')));
+        if (takenKg > 0) this.add('grain', takenKg);
+        const share = yieldKg > 0 ? takenKg / yieldKg : 0;
+        field.fertility = Math.max(0, field.fertility - agricultureData.soilDepletionPerHarvest * share);
         field.growth = 0;
         // Cut: the field lies bare until the next sowing.
         field.plantedDay = null;
-        this.exercise('field→grain', `harvested ${yieldKg.toFixed(1)} kg, fertility ${field.fertility.toFixed(2)}`);
-        events.push(`economy: field harvested ${yieldKg.toFixed(1)} kg grain`);
+        this.exercise('field→grain', `harvested ${takenKg.toFixed(1)} of ${yieldKg.toFixed(1)} kg, fertility ${field.fertility.toFixed(2)}`);
+        events.push(`economy: field harvested ${takenKg.toFixed(1)} kg grain`);
         // Soil too poor: go fallow until fertility recovers.
         if (field.fertility < 0.3) {
           field.crop = null;
@@ -731,6 +746,68 @@ export class EconomySystem {
         }
       }
     }
+  }
+
+  /**
+   * Kilograms of grain the store should hold after the harvest: what the mill
+   * draws for the town's bread in a year and the herd's winter fodder, times
+   * the council's field margin (as fieldsWanted does for food farms), never
+   * below the mill's own stock target. Without it every field was brought in
+   * whole, and fields sown for a bigger town filled the granary after a crash
+   * (M5 grain "unbounded", docs/devlog/41-balance-50x50.md bug 1).
+   */
+  private grainWantedKg(population: number): number {
+    const millPerYear = (this.getConsumptionPerMonth(population, false).get('grain') ?? 0) * MONTHS_PER_YEAR;
+    let fodder = 0;
+    for (const pasture of this.pastures) {
+      for (const [speciesId, count] of pasture.animals) {
+        fodder += count * (livestockData.species.find((s) => s.id === speciesId)?.fodderPerWinter ?? 0);
+      }
+    }
+    const margin = simData.council.foodFieldMargin;
+    return Math.max(this.inputTarget('grain', population) ?? 0, (millPerYear + fodder) * margin);
+  }
+
+  /**
+   * Spring market: for each species whose product a standing workshop works
+   * (milk at the dairy, wool at the tailor) and that the town keeps fewer than
+   * a breeding pair of, a herder buys a pair, bartering surplus goods worth
+   * their meat (kg for kg). One animal cannot breed, and a trader comes about
+   * once in three years, so a town that lost its cows kept a dairy with no
+   * milk for a decade (M5 milk and cheese stuck at zero, seed 45 in
+   * docs/devlog/41-balance-50x50.md).
+   */
+  private restockHerds(events: string[]): void {
+    for (const species of livestockData.species) {
+      if (this.herdCount(species.id) >= 2 || !this.workshopUses(Object.keys(species.yieldPerAnimalPerDay))) continue;
+      const price = 2 * species.meatPerSlaughter;
+      if (!this.barterSurplus(price)) continue;
+      this.addAnimals(species.id, 2);
+      events.push(`economy: bartered ${price} kg of surplus goods for a pair of ${species.id} at market`);
+    }
+  }
+
+  /** Goods the town can barter: every stock above BARTER_KEEP_KG, never the
+   *  food pool or firewood. Takes `kg` of them in stock order and returns
+   *  true, or takes nothing and returns false when the surplus falls short. */
+  private barterSurplus(kg: number): boolean {
+    const surplus = [...this.stocks].filter(([id, qty]) => isBarterable(id) && qty > BARTER_KEEP_KG);
+    if (surplus.reduce((sum, [, qty]) => sum + qty - BARTER_KEEP_KG, 0) < kg) return false;
+    let owed = kg;
+    for (const [id, qty] of surplus) {
+      owed -= this.take(id, Math.min(owed, qty - BARTER_KEEP_KG));
+      if (owed <= 1e-9) break;
+    }
+    return true;
+  }
+
+  /** Whether a standing workshop takes any of `items` as a recipe input. */
+  private workshopUses(items: readonly string[]): boolean {
+    for (const recipe of this.recipes.values()) {
+      if (!this.hasBuilding(recipe.building)) continue;
+      for (const id of items) if (recipe.inputs.has(id)) return true;
+    }
+    return false;
   }
 
   /** Livestock: seasonal breeding, winter fodder, products, disease. */
@@ -741,6 +818,7 @@ export class EconomySystem {
       const last = pasture.lastBreedSeason ?? -1;
       if (last !== season) {
         pasture.lastBreedSeason = season;
+        if (season === 0 && pasture === this.pastures[0]) this.restockHerds(events);
         for (const species of livestockData.species) {
           const have = pasture.animals.get(species.id) ?? 0;
           if (have < 2) continue; // need a breeding pair
@@ -1024,7 +1102,7 @@ export class EconomySystem {
     // Town barters away a portion of surplus non-essential stock.
     let barteredKg = 0;
     for (const [id, qty] of this.stocks) {
-      if (qty > 100 && id !== 'food' && id !== 'firewood') {
+      if (qty > BARTER_KEEP_KG && isBarterable(id)) {
         const give = qty * 0.05;
         this.take(id, give);
         barteredKg += give;
