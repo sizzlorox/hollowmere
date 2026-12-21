@@ -2,6 +2,8 @@ import type { RendererContext, RendererSystem } from './Renderer.js';
 import { SEASONS, type DrawCommand, type PlaceEntity } from './frame.js';
 import type { RenderTree, RenderTrees, SimRenderState } from '../worker/render-state.js';
 import { CHILD_MAX_YEARS } from './game-id.js';
+import { hudDateLabel } from '../ui/calendar.js';
+import { hudStatus } from './hud.js';
 
 export type { SimRenderState, RenderTree, RenderTrees, RenderField, RenderFire } from '../worker/render-state.js';
 
@@ -14,6 +16,10 @@ export const BUILDING_ENTITY_ID_OFFSET = 100000;
  *  expect. Sprite keys include the entity kind, so ids only need to be unique
  *  within a kind. */
 export const ANIMAL_ENTITY_ID_OFFSET = 200000;
+/** Camp structure ids (tents, then the stockpile) start here. They are drawn
+ *  as buildings but are not council buildings: ClickToInspectSystem inspects
+ *  their tile instead. */
+export const CAMP_ENTITY_ID_OFFSET = 300000;
 
 /** Ecology tree stage names, indexed by tree stage (0..5). */
 export const TREE_STAGE_NAMES: readonly string[] = ['seedling', 'sapling', 'young', 'mature', 'old', 'ancient'];
@@ -96,10 +102,15 @@ export class SimFeed implements RendererSystem {
     ctx.entities = this.entities;
   }
 
+  /** The viewer's one-line HUD status (hud.ts). */
+  onStatus(_ctx: RendererContext): string[] {
+    return this.state ? [hudStatus(this.state, this.treeList.length)] : [];
+  }
+
   onOverlay(_ctx: RendererContext, _commands: DrawCommand[]): string[] {
     if (!this.state) return [];
     return [
-      `sim tick ${this.state.tickCount}  Year ${this.state.year}  day ${this.state.dayOfMonth}/${this.state.month}  season ${SEASONS[this.state.season % SEASONS.length]}`,
+      `sim tick ${this.state.tickCount}  ${hudDateLabel(this.state.year, this.state.month, this.state.dayOfMonth)}  season ${SEASONS[this.state.season % SEASONS.length]}`,
       `population ${this.state.population}  food ${Math.round(this.state.food)}`,
       `animals ${this.state.animals.length}  trees ${this.treeList.length}  buildings ${this.state.buildings.length}`,
     ];
@@ -129,6 +140,7 @@ export function buildEntities(
       action: v.action,
       work: v.work,
       carrying: v.carrying,
+      asleep: v.asleep,
       child: v.ageYears < CHILD_MAX_YEARS,
       ageYears: v.ageYears,
       sex: v.sex,
@@ -148,6 +160,25 @@ export function buildEntities(
       stage: BUILDING_STAGE_KEYS[b.stage] ?? b.stage,
     });
   });
+  // The founders' camp: pitched tents and the stockpile yard, drawn with the
+  // tent and stockpileYard building art (the fire is an effect, effects.ts).
+  const camp = state.camp;
+  if (camp) {
+    const structures = [...camp.tents.map((t) => ({ ...t, type: 'tent' })), { ...camp.stockpile, type: 'stockpileYard' }];
+    structures.forEach((s, i) => {
+      entities.push({
+        id: CAMP_ENTITY_ID_OFFSET + i,
+        kind: 'building',
+        tx: s.x,
+        ty: s.y,
+        season,
+        direction: 0,
+        action: '',
+        buildingType: s.type,
+        stage: 'active',
+      });
+    });
+  }
   for (const a of state.animals) {
     entities.push({
       id: ANIMAL_ENTITY_ID_OFFSET + a.id,

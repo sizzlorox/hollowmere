@@ -27,8 +27,9 @@ function board(overrides: Partial<TownBoardKnowledge> = {}): TownBoardKnowledge 
     month: 5,
     season: 1,
     population: 20,
-    // Plenty of food and housing, so the only problem in play is bread.
-    stocks: new Map([['food', 5000], ['bread', 0]]),
+    // Plenty of food and housing, so the only problem in play is bread. Flour
+    // in store: without it the council orders the mill first (council.test).
+    stocks: new Map([['food', 5000], ['bread', 0], ['flour', 50]]),
     consumptionPerMonth: new Map([['food', 100], ['bread', 20]]),
     productionPerMonth: new Map([['food', 200]]),
     housingCapacity: 100,

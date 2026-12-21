@@ -6,6 +6,7 @@ import {
   entityGameId,
   animalAnimation,
   PlaceholderTally,
+  StandInTally,
   villagerVariant,
   VILLAGER_OUTFITS,
   CHILD_MAX_YEARS,
@@ -189,12 +190,13 @@ describe('entitySubject of other kinds', () => {
     expect(gameIdOf(entitySubject(a, 'wander'))).toBe('animal/deer/wander');
   });
 
-  it('an animal walks while it wanders or flees and stands idle while it feeds or breeds', () => {
+  it('an animal walks while it wanders or flees and stands idle while it feeds, breeds or rests', () => {
     expect(ANIMAL_BEHAVIOURS.map((b) => [b, animalAnimation(b)])).toEqual([
       ['wander', 'walk'],
       ['feed', 'idle'],
       ['flee', 'walk'],
       ['breed', 'idle'],
+      ['rest', 'idle'],
     ]);
     expect(animalAnimation('')).toBe('idle');
     expect(animalAnimation('something-new')).toBe('idle');
@@ -225,14 +227,75 @@ describe('PlaceholderTally', () => {
     const target: Record<string, unknown> = {};
     const tally = new PlaceholderTally();
     tally.begin();
-    tally.hit();
-    tally.hit();
+    tally.hit('building/well/active/Summer');
+    tally.hit('building/well/active/Summer');
     tally.publish(target);
     expect(target.placeholderCount).toBe(2);
     tally.begin(); // a new frame starts from zero
-    tally.hit();
+    tally.hit('tree/oak/mature/Summer');
     tally.publish(target);
     expect(target.placeholderCount).toBe(1);
+  });
+
+  it('publishes which keys fell back to the placeholder in the last frame, with counts', () => {
+    const target: Record<string, unknown> = {};
+    const tally = new PlaceholderTally();
+    tally.begin();
+    tally.hit('building/well/active/Summer');
+    tally.hit('tree/oak/mature/Summer');
+    tally.hit('building/well/active/Summer');
+    tally.publish(target);
+    const keys = target.placeholderKeys as () => Record<string, number>;
+    expect(keys()).toEqual({ 'building/well/active/Summer': 2, 'tree/oak/mature/Summer': 1 });
+    // A frame in progress does not show until it is published.
+    tally.begin();
+    tally.hit('crop/grain/ripe');
+    expect(keys()).toEqual({ 'building/well/active/Summer': 2, 'tree/oak/mature/Summer': 1 });
+    tally.publish(target);
+    expect((target.placeholderKeys as () => Record<string, number>)()).toEqual({ 'crop/grain/ripe': 1 });
+  });
+});
+
+describe('StandInTally', () => {
+  const art = {
+    entry: (k: string) =>
+      k === 'building/smithy/ruin/Summer'
+        ? ({ standIn: true, standInReason: 'pixel tools edit' } as unknown as AssetEntry)
+        : k === 'terrain/grass/Summer'
+          ? ({} as AssetEntry)
+          : null,
+  };
+
+  it('counts only frames whose manifest entry is a stand-in, under its own name', () => {
+    const target: Record<string, unknown> = { placeholderCount: 7 };
+    const tally = new StandInTally();
+    tally.begin();
+    tally.drew(art, 'building/smithy/ruin/Summer');
+    tally.drew(art, 'building/smithy/ruin/Summer');
+    tally.drew(art, 'terrain/grass/Summer');
+    tally.drew(art, 'no/such/key');
+    tally.publish(target);
+    expect(target.standInCount).toBe(2);
+    expect(target.placeholderCount).toBe(7); // a separate count, not mixed in
+    tally.begin();
+    tally.drew(art, 'terrain/grass/Summer');
+    tally.publish(target);
+    expect(target.standInCount).toBe(0);
+  });
+
+  it('publishes which stand-in keys the last frame drew, with counts, and no real art', () => {
+    const target: Record<string, unknown> = {};
+    const tally = new StandInTally();
+    tally.begin();
+    tally.drew(art, 'building/smithy/ruin/Summer');
+    tally.drew(art, 'terrain/grass/Summer');
+    tally.drew(art, 'building/smithy/ruin/Summer');
+    tally.publish(target);
+    expect((target.standInKeys as () => Record<string, number>)()).toEqual({ 'building/smithy/ruin/Summer': 2 });
+    tally.begin();
+    tally.drew(art, 'terrain/grass/Summer');
+    tally.publish(target);
+    expect((target.standInKeys as () => Record<string, number>)()).toEqual({});
   });
 });
 

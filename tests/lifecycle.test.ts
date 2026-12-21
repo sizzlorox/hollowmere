@@ -90,12 +90,16 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     runTicks(world, system, Math.floor(0.5 * TICKS_PER_YEAR));
     expect(world.hasComponent(wife, PregnancyComponent)).toBe(false);
 
-    // Phase 3: a free house appears; conception can now occur.
+    // Phase 3: a free house appears; conception can now occur. It is a daily
+    // chance (data/sim.json conceptionChancePerDay), so allow two years: the
+    // chance of no conception in 720 days is far below one in a million.
     const house = world.createEntity();
     world.addComponent(house, Building, { typeId: 'woodenHouse', state: 'active' });
     world.getComponent(husband, Villager)!.home = house;
     world.getComponent(wife, Villager)!.home = house;
-    runTicks(world, system, Math.floor(0.5 * TICKS_PER_YEAR));
+    for (let d = 0; d < 720 && !world.hasComponent(wife, PregnancyComponent); d++) {
+      runTicks(world, system, TICKS_PER_YEAR / 360);
+    }
     expect(world.hasComponent(wife, PregnancyComponent)).toBe(true);
 
     // Phase 4: the pregnancy comes to term and the child is born.
@@ -265,14 +269,14 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     marryTwo(world, w1, h1);
     marryTwo(world, w2, h2);
 
-    // Conception is immediate when the mother's home has a free slot: both
-    // wives conceive in the same tick (space was free for both at conception).
-    system.tick(world, 0);
-    expect(world.hasComponent(w1, PregnancyComponent)).toBe(true);
-    expect(world.hasComponent(w2, PregnancyComponent)).toBe(true);
+    // Space is checked per mother at conception, so both wives may conceive
+    // into the house's one free slot. Conception is a daily chance, so set the
+    // two pregnancies up directly, both due on the same tick.
+    world.addComponent(w1, PregnancyComponent, { mother: w1, father: h1, dueTick: 129600 });
+    world.addComponent(w2, PregnancyComponent, { mother: w2, father: h2, dueTick: 129600 });
 
     // Advance to the due tick (gestation = 129600 ticks).
-    for (let t = 1; t <= 129600; t++) system.tick(world, t);
+    for (let t = 0; t <= 129600; t++) system.tick(world, t);
 
     // Invariant: no home may exceed houseCapacity (4), even though two
     // pregnancies were conceived when the house had room for both of them.
@@ -284,6 +288,10 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     }
     expect(occ).toBeLessThanOrEqual(4);
     expect(infants).toBeLessThanOrEqual(1);
+    // One baby is born into the free slot; the other birth waits for space,
+    // it is not lost: exactly one wife is still pregnant.
+    expect([...world.query(Villager)].filter(([, v]) => !v.dead && v.ageYears < 1).length).toBe(1);
+    expect([w1, w2].filter((w) => world.hasComponent(w, PregnancyComponent)).length).toBe(1);
   });
   it('M4 acceptance: founders court and marry within the first year', () => {
     const s = new Settlement(42);
@@ -298,7 +306,9 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     for (let t = 0; t < 2 * TICKS_PER_YEAR; t++) s.tick();
     const state = s.getState();
     const genealogy: VillagerRecord[] = state.genealogy as VillagerRecord[];
-    const children = genealogy.filter((g) => g.bornTick !== 0);
+    // Born in town: after tick 0 and younger than any migrant (migrants arrive
+    // as adults, Settlement.admitSettlers), so a parentless one is a foundling.
+    const children = genealogy.filter((g) => g.bornTick !== 0 && g.ageDays < 16 * 360);
     expect(children.length).toBeGreaterThan(0);
     for (const child of children) {
       expect(child.mother).not.toBeNull();
@@ -319,5 +329,84 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     expect(survivors.length).toBeGreaterThan(0);
     const depth = genealogyAnalysis.maxGenerationDepth(genealogy);
     expect(depth).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('M4: births are spaced the way a pre-industrial town spaced them', () => {
+  // Seed 4 (docs/devlog/29-acceptance-final): two-thirds of the living were
+  // under 15. A wife bore a child about every 0.9 years (a 3-month pregnancy,
+  // 6 months nursing), so a few adults fed a crowd of children, the fields
+  // went short of hands, and each failed harvest starved the town back down:
+  // life expectancy 9.9 y, no child surviving to have children by year 40.
+  // A 9-month pregnancy and 1.5 years of nursing give a 2-3 year interval.
+  it('a married, housed wife bears a child every 2 to 3.5 years, not every year', () => {
+    const world = new World();
+    const system = new LifecycleSystem(17);
+    const wives: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const home = world.createEntity();
+      world.addComponent(home, Building, { typeId: 'woodenHouse', state: 'active' });
+      const wife = spawn(world, `wife-${i}`, 'female', 18, home);
+      const husband = spawn(world, `husband-${i}`, 'male', 20, home);
+      marryTwo(world, wife, husband);
+      wives.push(wife);
+    }
+    const housing = { totalHouses: 1000, houseCapacity: 4, population: 0 };
+    const birthDays = new Map<number, number[]>(wives.map((w) => [w, []]));
+    const years = 20;
+    const ticksPerDay = TICKS_PER_YEAR / 360;
+    for (let day = 0; day < years * 360; day++) {
+      const { births } = system.tick(world, day * ticksPerDay, housing);
+      for (const child of births) {
+        const c = world.getComponent(child, Villager)!;
+        birthDays.get(c.mother!)?.push(day);
+        // The child moves to a house of its own, so the mother's home never
+        // fills and only her fertility spaces the births.
+        const own = world.createEntity();
+        world.addComponent(own, Building, { typeId: 'woodenHouse', state: 'active' });
+        c.home = own;
+      }
+    }
+    const intervals = [...birthDays.values()].flatMap((days) =>
+      days.slice(1).map((d, i) => (d - days[i]) / 360),
+    );
+    const total = [...birthDays.values()].reduce((a, d) => a + d.length, 0);
+    expect(total).toBeGreaterThan(0);
+    const meanInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+    expect(meanInterval).toBeGreaterThanOrEqual(2);
+    expect(meanInterval).toBeLessThanOrEqual(3.5);
+    // From 18 to 38: a large family, not one child a year for twenty years.
+    expect(total / wives.length).toBeLessThanOrEqual(10);
+    expect(total / wives.length).toBeGreaterThanOrEqual(5);
+  });
+
+  // Seeds 3, 6 and 11 (balance 12 x 40): towns grew to 130-220 while the
+  // store held only weeks of food, and a failed-harvest spell starved 80-90 %
+  // of them (life expectancy 10-13 y). Births in a pre-industrial town fell
+  // in dear years, long before famine: a thin store means fewer conceptions.
+  it('a town with little food in store conceives far less than a well-stocked one', () => {
+    const conceptionsIn = (foodReserveDays: number): number => {
+      const world = new World();
+      const system = new LifecycleSystem(23);
+      const wives: number[] = [];
+      for (let i = 0; i < 40; i++) {
+        const home = world.createEntity();
+        world.addComponent(home, Building, { typeId: 'woodenHouse', state: 'active' });
+        const wife = spawn(world, `wife-${i}`, 'female', 20, home);
+        marryTwo(world, wife, spawn(world, `husband-${i}`, 'male', 22, home));
+        wives.push(wife);
+      }
+      const housing = { totalHouses: 1000, houseCapacity: 4, population: 80, foodReserveDays };
+      const ticksPerDay = TICKS_PER_YEAR / 360;
+      for (let day = 0; day < 120; day++) system.tick(world, day * ticksPerDay, housing);
+      return wives.filter((w) => world.hasComponent(w, PregnancyComponent)).length;
+    };
+    const stocked = conceptionsIn(2 * 360);
+    const thin = conceptionsIn(45);
+    // A daily 2 % chance over 120 days: most of 40 wives conceive when fed.
+    expect(stocked).toBeGreaterThanOrEqual(25);
+    expect(thin).toBeLessThanOrEqual(stocked / 3);
+    // A thin store slows births; it does not stop them (famine does that).
+    expect(thin).toBeGreaterThan(0);
   });
 });

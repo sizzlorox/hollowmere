@@ -8,6 +8,7 @@ import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR } from '../sim/config.js
 import type { ObserverContext, ObserverSystem } from './observer-context.js';
 import { escapeHtml, injectStyle } from './html.js';
 import { deathTick } from './inspector.js';
+import { dateLabel } from './calendar.js';
 import {
   CHRONICLE_CATEGORIES,
   SELECTION_BUILDING,
@@ -83,7 +84,8 @@ function councilEntries(sim: SimBindings): ChronicleViewEntry[] {
     // A project decision points at the newest building of that type, if built.
     const b = e.projectId ? [...buildings].reverse().find((x) => x.typeId === e.projectId) : undefined;
     const at = b ? { subject: { kind: SELECTION_BUILDING, id: b.id }, x: b.x, y: b.y } : {};
-    return { ...entry(e.tick, 'council', e.decision, { reasons: [...e.reasons], ...at }), year: e.year, month: e.month };
+    const fold = e.type === 'deferral' ? { foldReasons: true } : {};
+    return { ...entry(e.tick, 'council', e.decision, { reasons: [...e.reasons], ...at }), year: e.year, month: e.month, ...fold };
   });
 }
 
@@ -92,7 +94,8 @@ function recordEntries(sim: SimBindings): ChronicleViewEntry[] {
   let peakPop = 0;
   let peakBirths = 0;
   for (const r of sim.yearlyRecords()) {
-    const tick = (r.year + 1) * TICKS_PER_YEAR - 1;
+    // r.year is 1-based (the year just completed): its last minute.
+    const tick = r.year * TICKS_PER_YEAR - 1;
     if (r.population > peakPop) {
       if (peakPop > 0) out.push(entry(tick, 'records', `Year ${r.year}: record population of ${r.population}`));
       peakPop = r.population;
@@ -121,6 +124,15 @@ export function buildChronicleEntries(sim: SimBindings, filter: ChronicleFilter)
   return all.filter((e) => filter === 'all' || e.category === filter).sort((a, b) => b.tick - a.tick);
 }
 
+/** What a click on the entry selects (ObserverUI.jumpToEntry), written as the
+ *  canvas's data-selection-marker reads it ("villager:4", "tile:90,91");
+ *  null when the entry has no place. */
+export function jumpTarget(e: ChronicleViewEntry): string | null {
+  if (e.subject) return `${e.subject.kind}:${e.subject.id}`;
+  if (e.x !== null && e.y !== null) return `tile:${e.x},${e.y}`;
+  return null;
+}
+
 /** How many entries the panel lists (the newest). */
 const PANEL_LIMIT = 80;
 
@@ -129,9 +141,15 @@ function renderList(entries: readonly ChronicleViewEntry[]): string {
   return entries
     .slice(0, PANEL_LIMIT)
     .map((e, i) => {
-      const reasons = e.reasons.map((r) => `<div class="chronicle-reason">${escapeHtml(r)}</div>`).join('');
-      const date = `Y${e.year + 1} M${e.month + 1}`;
-      return `<div class="chronicle-entry" data-category="${e.category}" data-entry="${i}" role="button" tabindex="0"><span class="chronicle-date">${date}</span> <span class="chronicle-decision">${escapeHtml(e.decision)}</span>${reasons}</div>`;
+      const listed = e.reasons.map((r) => `<div class="chronicle-reason">${escapeHtml(r)}</div>`).join('');
+      const reasons =
+        e.foldReasons && e.reasons.length > 0
+          ? `<details class="chronicle-why"><summary>why (${e.reasons.length})</summary>${listed}</details>`
+          : listed;
+      const date = dateLabel(e.year, e.month);
+      const target = jumpTarget(e);
+      const jump = target === null ? '' : ` data-jump="${escapeHtml(target)}"`;
+      return `<div class="chronicle-entry" data-category="${e.category}" data-entry="${i}"${jump} role="button" tabindex="0"><span class="chronicle-date">${date}</span> <span class="chronicle-decision">${escapeHtml(e.decision)}</span>${reasons}</div>`;
     })
     .join('');
 }
@@ -160,6 +178,7 @@ const STYLE = `
 .shell.chronicle button[aria-pressed=true]{background:#7a6a3e}
 .chronicle-entry{padding:2px 0;border-top:1px solid #3a3328;cursor:pointer}.chronicle-entry:hover{background:#2e281f}
 .chronicle-date{color:#a99c80}.chronicle-reason{color:#a99c80;padding-left:12px;font-size:11px}
+.chronicle-why{display:inline;margin-left:6px}.chronicle-why summary{display:inline;color:#a99c80;font-size:11px;cursor:pointer}.chronicle-why[open]{display:block;margin-left:0}
 `;
 
 /** Delegate filter and entry clicks on #chronicle so they survive re-renders.
@@ -176,6 +195,8 @@ function wireClicks(ctx: ObserverContext, shown: () => readonly ChronicleViewEnt
       ctx.setChronicleFilter(filter as ChronicleFilter);
       return;
     }
+    // Opening a deferral's "why" reads it; it is not a jump.
+    if (target.closest('summary')) return;
     const index = target.closest('[data-entry]')?.getAttribute('data-entry');
     if (index === null || index === undefined) return;
     const e = shown()[Number(index)];
@@ -183,17 +204,29 @@ function wireClicks(ctx: ObserverContext, shown: () => readonly ChronicleViewEnt
   });
 }
 
+/** Whether #chronicle still holds a rendered panel (no DOM: never). */
+function isDrawn(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.getElementById('chronicle')?.querySelector?.('.observer-panel') != null;
+}
+
 /** Renders the chronicle panel and wires its filter and jump clicks. */
 export class ChronicleSystem implements ObserverSystem {
   readonly name = 'chronicle';
   private shown: ChronicleViewEntry[] = [];
+  private html = '';
   onMount(ctx: ObserverContext): void {
     injectStyle('observer-chronicle-style', STYLE);
+    this.html = '';
     this.render(ctx);
     wireClicks(ctx, () => this.shown);
   }
   render(ctx: ObserverContext): void {
     this.shown = ctx.chronicleEntries().slice(0, PANEL_LIMIT);
-    ctx.renderRegion('chronicle', chronicleHtml(ctx.getChronicleFilter(), this.shown));
+    const html = chronicleHtml(ctx.getChronicleFilter(), this.shown);
+    // Unchanged entries keep their DOM, so an opened "why" stays open.
+    if (html === this.html && isDrawn()) return;
+    this.html = html;
+    ctx.renderRegion('chronicle', html);
   }
 }

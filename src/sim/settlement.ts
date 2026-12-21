@@ -23,15 +23,46 @@ import { Xoshiro128StarStar } from './rng.js';
 import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
 import { Genealogy, type VillagerRecord } from './genealogy.js';
 import { LifecycleSystem, PregnancyComponent } from './lifecycle.js';
-import { EconomySystem } from './economy.js';
+import { EconomySystem, fieldSown, fieldsWanted } from './economy.js';
 import type { TownBoardKnowledge, CouncilDecision, DamagedBuildingKnowledge } from './council.js';
 import type { EconomyState } from './economy.js';
-import { Disasters, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome } from './disasters.js';
-import { starvationDeathsToday, type DeathCause } from './needs.js';
+import {
+  Disasters,
+  diseaseCaseFatalityPerDay,
+  diseaseDeathsToday,
+  type DisasterEvent,
+  type DisasterOutcome,
+} from './disasters.js';
+import {
+  fieldsBroughtIn,
+  harvestHands,
+  isDrinkTime,
+  isMealtime,
+  malnutritionShare,
+  rationShare,
+  starvationDeathsToday,
+  starvingPersonDays,
+  type DeathCause,
+  type HarvestLabourTuning,
+  type NeedsInputs,
+} from './needs.js';
 import simData from '../../data/sim.json';
 import { World, type Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
-import { campOrigin, type CampOrigin } from './camp.js';
+import {
+  campChoreSites,
+  campGround,
+  campLayout,
+  campOrigin,
+  isCampable,
+  pitchedTents,
+  spreadHomes,
+  type CampChoreSite,
+  type CampLayout,
+  type CampOrigin,
+  type CampTile,
+} from './camp.js';
+import { campClearing, inTreelineGrove } from './ecology-trees.js';
 import { CivicSystem, civicTuning, findBridgeSite } from './civic.js';
 import {
   Clothing,
@@ -44,21 +75,26 @@ import {
   type SkillSet,
   type TraitSet,
 } from './villager.js';
-import { think, shouldThink, MindComponent, type MindContextBuilder } from './mind.js';
-import { type Motive, type MotiveType, type ScoreContext } from './scorer.js';
+import { think, shouldThink, interrupt, MindComponent, type MindContextBuilder } from './mind.js';
+import { isNightTime, type Motive, type MotiveType, type ScoreContext } from './scorer.js';
 import { plan, type Action, type Goal, type PlanResult, type WorldState as PlanWorldState } from './planner.js';
 import { KnowledgeComponent } from './knowledge.js';
 import { Position } from './position.js';
 import { MovementSystem, buildCostGrid } from './movement.js';
 import { CostGrid } from './pathfind.js';
-import { HaulSystem, ItemPile, HaulJob, Hauling } from './haul.js';
+import { HaulSystem, ItemPile, HaulJob, Hauling, WorkLoadSystem, carriedItem, isLoadDue, loadProgress, type WorkerAtWork } from './haul.js';
 import { StorageSystem, Stockpile } from './storage.js';
 import { itemType } from './items.js';
 import { ConstructionSystem, type Weather } from './construction.js';
 import { Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
-import { assignJobs, type Job } from './jobs.js';
+import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from './skills-save.js';
+import { loadKey, readHomesSave, saveKey, type SavedHomes } from './homes-save.js';
+import { assignHomeTiles, assignJobs, type CampChores, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
+import { situationMoods } from './mood-situation.js';
+import { migrantIntake, type MigrantIntakeTuning } from './migrant-intake.js';
+import { NO_CONSTRUCTION, readConstructionSave, restoreConstruction, snapshotConstruction, type ConstructionSave } from './construction-save.js';
 
 export interface SettlementRecord {
   year: number;
@@ -96,6 +132,9 @@ export interface WorldState {
   deathsThisYear: number;
   completedYears: number;
   lastHarvestYear: number;
+  /** The town went hungry (below the ration safe share) since the last harvest.
+   *  Optional: older saves lack it and restore as false. */
+  starvedSinceHarvest?: boolean;
   records: SettlementRecord[];
   rng: [number, number, number, number];
   /** Dedicated weather stream for disaster inputs (temperature, precipitation,
@@ -119,8 +158,24 @@ export interface WorldState {
   genealogy: unknown[];
   /** Per-villager needs state, parallel to genealogy.getVillagers() (index == entity id). */
   needs: Needs[];
+  /** Per-villager skill levels and practice (xp, last-practice tick; null
+   *  before the villager first practised), parallel to
+   *  genealogy.getVillagers(). Optional: states built before it existed load
+   *  with unskilled villagers. */
+  skills?: SavedSkills[];
+  /** Per-villager ticks spent waiting behind an occupied tile (movement.ts),
+   *  parallel to genealogy.getVillagers(). Optional: older states load with
+   *  nobody waiting. */
+  blockedWaits?: number[];
+  /** Each villager's home and the home rebalance keys (homes-save.ts).
+   *  Optional: older states re-spread homes on the first tick. */
+  homes?: SavedHomes;
   /** Wolf population, driven by season and prey (used by the wolf disaster). */
   wolfPop: number;
+  /** Building entities, site piles, the town stockpile and open haul jobs
+   *  (construction-save.ts). Optional: states built before it existed have
+   *  no construction. */
+  construction?: ConstructionSave;
   /** The town economy: stocks, buildings, fields, pastures and RNG. */
   economy: EconomyState;
   /** Disaster system state (fire, disease, famine, cold, storms, wildlife). */
@@ -156,12 +211,20 @@ interface SettlementTuning {
   startingHouses: number;
   foodPerPersonPerDay: number;
   farmYieldPerYear: number;
+  /** Farmers fill the food store to this many days of eating (economy.ts fieldsWanted). */
+  foodStoreTargetDays: number;
   houseCapacity: number;
   /** How many days without food a villager can survive before starving to death. */
   starvationGraceDays: number;
+  /** Share of full meals at or above which a rationing town starves nobody. */
+  rationSafeShare: number;
+  /** A field needs hands to bring in (needs.ts harvestHands, fieldsBroughtIn). */
+  harvestLabour: HarvestLabourTuning;
 }
 
 const tuning = simData.settlement as unknown as SettlementTuning;
+/** Migrant group size, yearly cap and food reserve (data/sim.json migrant). */
+const migrantTuning: MigrantIntakeTuning = simData.migrant;
 /** Default traits for founding settlers; skills and traits are wired in later steps. */
 const defaultTraits: TraitSet = { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 };
 /** Default skills for founding settlers; skills are wired in later steps. */
@@ -190,6 +253,10 @@ const WORKING_STATES: ReadonlySet<string> = new Set(['active', 'damaged']);
 const UNFINISHED_STATES: ReadonlySet<string> = new Set(['planned', 'cleared', 'materials delivered', 'under construction']);
 /** A need above this value is considered satisfied and is not a motive. */
 const NEED_SATISFIED = 0.6;
+/** Score of the night 'sleep' motive (src/sim/scorer.ts): work scores at most
+ *  0.4 + 0.5 diligence at night; a need motive (base 0.5) under the
+ *  threshold scores 0.5 + (1 - value) > 0.9. */
+const SLEEP_PRIORITY = 1.0;
 /** Cheapest-first GOAP actions available to every villager. Fallback actions
  *  are always applicable so the planner always returns a plan for an
  *  unsatisfied goal. */
@@ -204,6 +271,13 @@ const mindActions: readonly Action[] = Object.freeze([
   { id: 'rest where you stand', cost: 1, isApplicable: (s: PlanWorldState) => !s.rested, apply: (s: PlanWorldState) => ({ ...s, rested: true }) },
   { id: 'work at job', cost: 1, isApplicable: (s: PlanWorldState) => !s.worked, apply: (s: PlanWorldState) => ({ ...s, worked: true }) },
   { id: 'visit friends', cost: 1, isApplicable: (s: PlanWorldState) => !s.socialized, apply: (s: PlanWorldState) => ({ ...s, socialized: true }) },
+  // Purpose comes from a job and safety from a home: the labour market and the
+  // homes rebalance hand those out, so the villager waits on them where it is.
+  { id: 'look for work', cost: 1, isApplicable: (s: PlanWorldState) => !s.purposeful, apply: (s: PlanWorldState) => ({ ...s, purposeful: true }) },
+  { id: 'seek a home', cost: 1, isApplicable: (s: PlanWorldState) => !s.safe, apply: (s: PlanWorldState) => ({ ...s, safe: true }) },
+  { id: 'recover', cost: 1, isApplicable: (s: PlanWorldState) => !s.healthy, apply: (s: PlanWorldState) => ({ ...s, healthy: true }) },
+  // Leisure: stand where you are. The renderer draws it (and an empty plan) idle.
+  { id: 'idle', cost: 1, isApplicable: (s: PlanWorldState) => !s.idled, apply: (s: PlanWorldState) => ({ ...s, idled: true }) },
 ]);
 /** Every plan action id a villager can carry (getVillagers().currentPlan):
  *  the renderer must map each one to an animation (game-id ACTION_ANIMATION). */
@@ -216,11 +290,16 @@ const mindGoals: Record<string, Goal> = {
   drink: { id: 'drink', facts: { drunk: true }, isSatisfied: (s: PlanWorldState) => s.drunk === true || ((s.thirst ?? 1) as number) > NEED_SATISFIED },
   warmth: { id: 'warmth', facts: { warm: true }, isSatisfied: (s: PlanWorldState) => s.warm === true || ((s.warmth ?? 1) as number) > NEED_SATISFIED },
   rest: { id: 'rest', facts: { rested: true }, isSatisfied: (s: PlanWorldState) => s.rested === true || ((s.rest ?? 1) as number) > NEED_SATISFIED },
+  // Night sleep is a routine, not a need gone low: rest never falls far by
+  // day, and a villager who slept on its job tile never walked anywhere. Met
+  // only by sleeping at home, so the plan from away is [go home, sleep at home].
+  sleep: { id: 'sleep', facts: { rested: true, at: 'home' }, isSatisfied: (s: PlanWorldState) => s.rested === true && s.at === 'home' },
   socialize: { id: 'socialize', facts: { socialized: true }, isSatisfied: (s: PlanWorldState) => s.socialized === true || ((s.social ?? 1) as number) > NEED_SATISFIED },
   work: { id: 'work', facts: { worked: true }, isSatisfied: (s: PlanWorldState) => s.worked === true },
-  purpose: { id: 'purpose', facts: { purposeful: true }, isSatisfied: (s: PlanWorldState) => ((s.purpose ?? 1) as number) > NEED_SATISFIED },
-  safety: { id: 'safety', facts: { safe: true }, isSatisfied: (s: PlanWorldState) => ((s.safety ?? 1) as number) > NEED_SATISFIED },
-  health: { id: 'health', facts: { healthy: true }, isSatisfied: (s: PlanWorldState) => ((s.health ?? 1) as number) > NEED_SATISFIED },
+  purpose: { id: 'purpose', facts: { purposeful: true }, isSatisfied: (s: PlanWorldState) => s.purposeful === true || ((s.purpose ?? 1) as number) > NEED_SATISFIED },
+  safety: { id: 'safety', facts: { safe: true }, isSatisfied: (s: PlanWorldState) => s.safe === true || ((s.safety ?? 1) as number) > NEED_SATISFIED },
+  health: { id: 'health', facts: { healthy: true }, isSatisfied: (s: PlanWorldState) => s.healthy === true || ((s.health ?? 1) as number) > NEED_SATISFIED },
+  leisure: { id: 'leisure', facts: { idled: true }, isSatisfied: (s: PlanWorldState) => s.idled === true },
 };
 /** The villager GOAP actions and goals, for tests that check `planMind`. */
 export const MIND_ACTIONS: readonly Action[] = mindActions;
@@ -241,6 +320,7 @@ function mindPlanKey(s: PlanWorldState, goal: Goal): string {
   return [
     goal.id, s.at === 'home' ? 'h' : 'a',
     flagKey(s.fed), flagKey(s.drunk), flagKey(s.warm), flagKey(s.rested), flagKey(s.worked), flagKey(s.socialized),
+    flagKey(s.purposeful), flagKey(s.safe), flagKey(s.healthy), flagKey(s.idled),
     stockKey(s.foodStock), stockKey(s.firewoodStock),
     needKey(s.hunger), needKey(s.thirst), needKey(s.warmth), needKey(s.rest), needKey(s.social),
     needKey(s.purpose), needKey(s.safety), needKey(s.health),
@@ -322,6 +402,21 @@ function readStateField(state: WorldState, key: string): unknown {
   }
 }
 
+/** The saved per-villager blocked-wait ticks: absent (older saves) means nobody
+ *  waits; otherwise one non-negative integer per genealogy villager. */
+function readBlockedWaits(value: unknown, villagers: number): number[] {
+  if (value === undefined) return new Array<number>(villagers).fill(0);
+  if (!Array.isArray(value) || value.length !== villagers) {
+    throw new RangeError(`settlement.setState: blockedWaits must be an array of ${villagers} entries, got ${safeString(value)}`);
+  }
+  return value.map((ticks: unknown, i) => {
+    if (typeof ticks !== 'number' || !Number.isInteger(ticks) || ticks < 0) {
+      throw new RangeError(`settlement.setState: blockedWaits entry ${i} must be a non-negative integer, got ${safeString(ticks)}`);
+    }
+    return ticks;
+  });
+}
+
 /** Read one field of the restore record. A hostile record whose accessor throws
  * is rejected as RangeError, never a raw Error. */
 function readRecordField(record: unknown, key: string): unknown {
@@ -342,6 +437,17 @@ function readNumberField(state: WorldState, key: string): number {
     throw new RangeError(
       `settlement: ${safeString(key)} must be a finite number, got ${safeString(value)}`,
     );
+  }
+  return value;
+}
+/** Read whether the town went hungry since the last harvest (HarvestSystem's
+ *  starving-hands flag). Absent (an older save) defaults to false; a present
+ *  value must be a boolean. Every read happens before any mutation. */
+function readStarvedSinceHarvest(state: WorldState): boolean {
+  const value = readStateField(state, 'starvedSinceHarvest');
+  if (value === undefined) return false;
+  if (typeof value !== 'boolean') {
+    throw new RangeError(`settlement: starvedSinceHarvest must be a boolean, got ${safeString(value)}`);
   }
   return value;
 }
@@ -425,6 +531,8 @@ interface SimState {
   deathsThisYear: number;
   completedYears: number; // count of fully completed years (1-indexed records)
   lastHarvestYear: number; // 0-indexed elapsed year last harvested
+  /** True once anyone ate below the ration safe share since the last harvest. */
+  starvedSinceHarvest: boolean;
   deathsByCause: Record<DeathCause, number>; // deaths this year, by cause
   records: SettlementRecord[];
   /** Road tiles ("x,y") laid by the council to connect construction sites. */
@@ -455,8 +563,12 @@ export interface SimContext {
    *  and the ECS `dead` flag in sync. Used by FoodSystem for starvation deaths. */
   markGenealogyDeath(genealogyId: number, cause: DeathCause): void;
   recordDisasterEvent(event: DisasterEvent): void;
-  applyDisasterEffects(outcome: DisasterOutcome): void;
+  /** `malnutrition` (0..1, needs.ts malnutritionShare) raises the day's disease deaths. */
+  applyDisasterEffects(outcome: DisasterOutcome, malnutrition: number): void;
 }
+
+/** The callbacks a SimContext carries into the settlement. */
+type ContextHooks = Pick<SimContext, 'applyKill' | 'markGenealogyDeath' | 'recordDisasterEvent' | 'applyDisasterEffects'>;
 
 /** A simulation system plugs into the settlement tick. Implement the hooks you
  * need and register with {@link Settlement.registerSystem}. Hooks run in
@@ -501,16 +613,16 @@ export class FoodSystem implements SimSystem {
   readonly name = 'food';
   onDay(ctx: SimContext): void {
     const need = ctx.state.population * ctx.tuning.foodPerPersonPerDay;
-    if (ctx.state.food >= need) {
-      ctx.state.food -= need;
-      return;
-    }
-    // Not enough food for everyone today. shortfallPersonDays is the number of
-    // person-days that went unfed; an unfed villager survives starvationGraceDays
-    // on average (starvationDeathsToday), so hunger thins the town.
-    const shortfallPersonDays = (need - Math.max(0, ctx.state.food)) / ctx.tuning.foodPerPersonPerDay;
-    ctx.state.food = 0;
-    const deaths = starvationDeathsToday(shortfallPersonDays, ctx.tuning.starvationGraceDays, ctx.rng.nextFloat());
+    // A store that will not last to the harvest at full meals is rationed
+    // (needs.ts rationShare); half rations or more starve nobody.
+    const ration = rationShare(Math.max(0, ctx.state.food), need, daysToHarvest(ctx.clock.dayOfYear));
+    ctx.state.food = Math.max(0, ctx.state.food - need * ration);
+    const unfed = starvingPersonDays(ctx.state.population, ration, ctx.tuning.rationSafeShare);
+    if (unfed <= 0) return;
+    ctx.state.starvedSinceHarvest = true;
+    // An unfed villager survives starvationGraceDays on average
+    // (starvationDeathsToday), so hunger thins the town.
+    const deaths = starvationDeathsToday(unfed, ctx.tuning.starvationGraceDays, ctx.rng.nextFloat());
     const actual = Math.min(deaths, ctx.state.population);
     ctx.state.population -= actual;
     ctx.state.deathsThisYear += actual;
@@ -559,7 +671,9 @@ class DisastersDaySystem implements SimSystem {
     };
 
     const need = ctx.state.population * ctx.tuning.foodPerPersonPerDay;
-    const malnutrition = need > 0 ? Math.min(1, Math.max(0, (need - ctx.state.food) / need)) : 0;
+    // What the town eats today, not whether its store is bare: a rationing
+    // town is malnourished with grain still in the granary.
+    const malnutrition = malnutritionShare(Math.max(0, ctx.state.food), need, daysToHarvest(dayOfYear));
     const capacity = ctx.state.houses * ctx.tuning.houseCapacity;
     const crowding = capacity > 0 ? Math.min(1, ctx.state.population / capacity) : 0;
 
@@ -585,7 +699,7 @@ class DisastersDaySystem implements SimSystem {
     };
 
     const outcome = ctx.disasters.advanceDay(inputs);
-    ctx.applyDisasterEffects(outcome);
+    ctx.applyDisasterEffects(outcome, malnutrition);
     for (const event of outcome.events) {
       ctx.recordDisasterEvent(event);
     }
@@ -620,6 +734,22 @@ class YearFlushSystem implements SimSystem {
   }
 }
 
+const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
+/** Day of the year the harvest comes in: the first day of winter (season 3). */
+export const HARVEST_DAY_OF_YEAR = 3 * (MONTHS_PER_YEAR / 4) * DAYS_PER_MONTH;
+
+/**
+ * Daily meals the store must cover from `dayOfYear` until the harvest is in,
+ * today included (1 on harvest day). The town eats on harvest day before the
+ * crop is brought in (FoodSystem runs at the day boundary, HarvestSystem on
+ * that day's tick), so a store rationed to the harvest must keep that meal.
+ * Without it the last day before the harvest ate the whole store and harvest
+ * day counted as a starving day for every town that rationed.
+ */
+function daysToHarvest(dayOfYear: number): number {
+  return ((HARVEST_DAY_OF_YEAR - dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR) + 1;
+}
+
 /** Harvest at the start of winter (season 3, day 0), once per year. */
 class HarvestSystem implements SimSystem {
   readonly name = 'harvest';
@@ -636,7 +766,24 @@ class HarvestSystem implements SimSystem {
     // spells) times the crop blight, storms and floods left standing
     // (Disasters.harvest). A failed harvest can starve the town.
     const harvest = ctx.disasters.harvest(year);
-    ctx.state.food += ctx.state.farms * ctx.tuning.farmYieldPerYear * harvest.factor;
+    // Only the fields the town has hands for are brought in, and starving hands
+    // do less: a famine that thins and weakens the town shrinks the next harvest.
+    const labour = ctx.tuning.harvestLabour;
+    const hands = harvestHands(ctx.genealogy.byStage(), ctx.state.starvedSinceHarvest, labour);
+    ctx.state.starvedSinceHarvest = false;
+    const kgPerField = ctx.tuning.farmYieldPerYear * harvest.factor;
+    // And only what the store wants: a full store leaves the surplus in the field.
+    const wanted = fieldsWanted({
+      fields: ctx.state.farms,
+      storeKg: ctx.state.food,
+      population: ctx.state.population,
+      foodPerPersonPerDay: ctx.tuning.foodPerPersonPerDay,
+      kgPerField,
+      targetDays: ctx.tuning.foodStoreTargetDays,
+      yearMargin: simData.council.foodFieldMargin,
+    });
+    const fields = Math.min(wanted, fieldsBroughtIn(ctx.state.farms, hands, labour.workersPerField));
+    ctx.state.food += fields * kgPerField;
   }
 }
 
@@ -659,12 +806,13 @@ class TradeAndMigrationSystem implements SimSystem {
   private lastMonth = -1;
   /** Earliest month a new migrant group may be considered (cooldown between groups). */
   private nextMigrantMonth = 0;
-  /** Migrant groups admitted this calendar year (keeps inflow bounded for balance). */
+  /** Migrant groups admitted this calendar year (capped by migrant.groupsPerYear). */
   private migrantsThisYear = 0;
-  /** Maximum migrant groups the council admits per year. */
-  private readonly MIGRANT_CAP_PER_YEAR = 4;
   /** Trade and migrant decisions logged this run, drained by the settlement layer. */
   private readonly events: string[] = [];
+
+  /** @param admit brings an admitted group into the town as villagers (Settlement.admitSettlers). */
+  constructor(private readonly admit: (count: number, tick: number) => void) {}
 
   onInit(ctx: SimContext): void {
     this.lastMonth = ctx.clock.month;
@@ -700,34 +848,20 @@ class TradeAndMigrationSystem implements SimSystem {
   }
 
   private considerMigrants(ctx: SimContext): void {
-    const groupSize = 2;
-    const freeHousing = ctx.state.houses * ctx.tuning.houseCapacity - ctx.state.population;
-    const fitsHousing = freeHousing >= groupSize;
-    const foodReserve = groupSize * ctx.tuning.foodPerPersonPerDay * 30; // one month of food for the group
-    const foodSurplus = ctx.state.food > foodReserve;
-
-    const reasons: string[] = [];
-    let accept = true;
-
-    if (this.migrantsThisYear >= this.MIGRANT_CAP_PER_YEAR) {
-      accept = false;
-      reasons.push(`annual migrant intake cap of ${this.MIGRANT_CAP_PER_YEAR} group(s) reached`);
-    } else if (!fitsHousing) {
-      accept = false;
-      reasons.push(`only ${Math.max(0, freeHousing)} free home(s) for ${groupSize} newcomer(s)`);
-    } else {
-      reasons.push(`${freeHousing} free home(s) for ${groupSize} newcomer(s)`);
-    }
-
-    if (accept && !foodSurplus) {
-      accept = false;
-      reasons.push(`food stock ${Math.floor(ctx.state.food)} kg below the ${Math.floor(foodReserve)} kg reserve for ${groupSize} newcomer(s)`);
-    } else if (accept) {
-      reasons.push(`food stock holds ${Math.floor(ctx.state.food / ctx.tuning.foodPerPersonPerDay)} person-day(s), above the reserve`);
-    }
-
+    const groupSize = migrantTuning.groupSize;
+    const { accept, reasons } = migrantIntake(
+      {
+        population: ctx.state.population,
+        housingCapacity: ctx.state.houses * ctx.tuning.houseCapacity,
+        food: ctx.state.food,
+        foodPerPersonPerDay: ctx.tuning.foodPerPersonPerDay,
+        admittedThisYear: this.migrantsThisYear,
+      },
+      migrantTuning,
+    );
     if (accept) {
       this.migrantsThisYear += 1;
+      this.admit(groupSize, ctx.clock.ticks);
       const disease = ctx.economy.admitMigrants(groupSize);
       this.events.push(`economy: admitted ${groupSize} migrant(s); disease=${disease}`);
       if (disease) {
@@ -762,6 +896,9 @@ class TradeAndMigrationSystem implements SimSystem {
   }
 }
 
+/** Which houses stand, as a key (Settlement.homesStanding). */
+const standingKey = (standing: readonly boolean[]): string => standing.map((s) => (s ? '1' : '0')).join('');
+
 export class Settlement {
   private readonly clock: GameClock;
   private readonly rng: Xoshiro128StarStar;
@@ -786,11 +923,18 @@ export class Settlement {
   private readonly systems: SimSystem[] = [];
   /** ECS world holding the settlers as Villager entities with Needs components. */
   private world!: World;
-  /** "population:houses" at the last home rebalance; null forces one (fresh or restored world). */
-  private homesKey: string | null = null;
+  /** Population and houses at the last home rebalance; NaN forces one (fresh
+   *  or restored world). Two numbers, not a string key: compared every tick. */
+  private homesPopulation = NaN;
+  private homesHouses = NaN;
+  /** Standing houses at the last home rebalance: when one is finished (or
+   *  ruined) the town re-spreads its homes on the next game hour. */
+  private homesStanding = '';
   /** Cached grief/joy mood offsets and the key they were computed for (lifeEventMoodNow). */
   private lifeMood: Float64Array | null = null;
-  private lifeMoodKey = '';
+  private readonly lifeMoodKey = { day: -1, records: -1, population: -1 };
+  /** Each villager's home/family/work/food mood offset, refreshed hourly (situationMoodNow). */
+  private situationMood: Map<Entity, number> | null = null;
   /** Steps every villager's needs each tick and reports needs-driven deaths. */
   private readonly needsSystem: NeedsSystem;
   /** The lifecycle system: aging, courtship, conception, birth, death, burial, grief. */
@@ -807,6 +951,8 @@ export class Settlement {
   private foodAvailable = false;
   /** Cached once per tick: whether the firewood stock can heat homes. */
   private firewoodAvailable = false;
+  /** Cached once per tick: living villagers per home (index == home id). */
+  private homeOccupancy: number[] = [];
   /** Movement cost grid built from the world terrain (null when no world is bound). */
   private readonly moveGrid: CostGrid | null = null;
   /** Moves villagers toward their destination each tick (null when no world is bound). */
@@ -818,6 +964,8 @@ export class Settlement {
   /** Hauls items between stockpiles and item piles each tick (no-op until haul
    *  jobs and item piles exist in the world; construction creates those later). */
   private readonly haulSystem = new HaulSystem();
+  /** Workers carry their workplace's output to the town stockpile (haul.ts). */
+  private workLoads = new WorkLoadSystem();
   /** Applies spoilage to stored stocks each tick, keyed to the current season
    *  (no-op until stockpile entities exist in the world). */
   private readonly storageSystem = new StorageSystem();
@@ -833,12 +981,18 @@ export class Settlement {
   /** The nearest one-tile water crossing to the camp (null without a map). */
   private readonly bridgeSite: { x: number; y: number } | null;
   /** Monthly trader visits and council migrant intake (trading post, migration). */
-  private readonly tradeMigration = new TradeAndMigrationSystem();
+  private readonly tradeMigration = new TradeAndMigrationSystem((count, tick) => this.admitSettlers(count, tick));
   /** The town stockpile ECS entity that supplies construction materials (created lazily). */
   private townStockpile: Entity | null = null;
   /** Where the founders camp: settlers spawn around it and the council treats
    *  it as home until the town has homes. (0,0) when no world is bound. */
   private readonly camp: CampOrigin;
+  /** The founders' camp around a fire on `camp`: tents, stockpile and a spot
+   *  by the fire per founder. Null for a world founded with no settlers. */
+  private readonly campPlan: CampLayout | null;
+  /** Where a founder with no job chops or gathers while the camp stands
+   *  (camp.ts campChoreSites); empty without a map. */
+  private readonly choreSites: ReadonlyArray<CampChoreSite> = [];
 
   /** Construction weather for the current game day, computed once per day. */
   private constructionTemperature = 6;
@@ -870,6 +1024,23 @@ export class Settlement {
       );
     }
     const settlers: number = rawSettlers;
+    this.campPlan =
+      settlers > 0
+        ? campLayout(this.camp, {
+            tents: tuning.startingHouses,
+            settlers,
+            campable: world ? (x, y) => isCampable(world, x, y) : (x, y) => x >= 0 && y >= 0,
+          })
+        : null;
+    // Camp chores need a map to walk out on; without one everyone is at work anyway.
+    if (world && this.campPlan) {
+      const clearing = campClearing(world);
+      this.choreSites = campChoreSites(this.camp, {
+        count: settlers,
+        campable: (x, y) => isCampable(world, x, y),
+        grove: (x, y) => inTreelineGrove(clearing, x, y),
+      });
+    }
     if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
       let seedRepr: string;
       try {
@@ -890,6 +1061,7 @@ export class Settlement {
       deathsThisYear: 0,
       completedYears: 0,
       lastHarvestYear: -1,
+      starvedSinceHarvest: false,
       deathsByCause: emptyDeathsByCause(),
       records: [],
       /** Road tiles ("x,y") laid by the council to connect construction sites. */
@@ -975,6 +1147,12 @@ export class Settlement {
         this.foodAvailable = ctx.state.food > 0 || ctx.disasters.isFamine();
         // One read, not a copy of every stock each tick.
         this.firewoodAvailable = ctx.economy.getStock('firewood') > 0;
+        this.countHomeOccupancy(this.homeOccupancy);
+        // Purpose reads each villager's workplace. A fresh world (init or a
+        // load) has none until the jobs system runs later this tick, so assign
+        // them first; otherwise a loaded town would feel idle for one tick and
+        // diverge from the continuous run.
+        if (this.jobsHour === -1) this.refreshJobs(ctx.clock.ticks);
         this.needsDeathsThisTick.length = 0;
         for (const { cause, entity } of this.needsSystem.tick(
           this.world,
@@ -999,12 +1177,17 @@ export class Settlement {
         // A mother conceives and gives birth only with a free slot in her own home,
         // so homes must be spread evenly over the living whenever anyone was born or
         // died (by any cause) or a house was added. Only the lifecycle reads homes.
-        const homesKey = `${_ctx.state.population}:${_ctx.state.houses}`;
-        if (homesKey !== this.homesKey) this.rebalanceHomes();
+        if (_ctx.state.population !== this.homesPopulation || _ctx.state.houses !== this.homesHouses) {
+          this.rebalanceHomes();
+        }
         const { births, deaths } = this.lifecycle.tick(this.world, _ctx.tick, {
           totalHouses: _ctx.state.houses,
           houseCapacity: _ctx.tuning.houseCapacity,
           population: _ctx.state.population,
+          famine: _ctx.disasters.isFamine(),
+          // Fewer conceptions on a thin store (lifecycle fertilityFoodFactor).
+          foodReserveDays:
+            Math.max(0, _ctx.state.food) / (Math.max(1, _ctx.state.population) * _ctx.tuning.foodPerPersonPerDay),
         });
         this.reconcileLifecycle(_ctx, births, deaths);
         if (births.length > 0 || deaths.length > 0) this.rebalanceHomes();
@@ -1016,13 +1199,7 @@ export class Settlement {
     // somewhere once the founding sites are finished.
     this.registerSystem({
       name: 'jobs',
-      onTick: (ctx: SimContext): void => {
-        const hour = Math.floor(ctx.clock.ticks / 60);
-        if (hour === this.jobsHour) return;
-        this.jobsHour = hour;
-        const grid = this.moveGrid;
-        this.jobs = assignJobs(this.world, (x, y) => grid === null || grid.cost(x, y).walkable);
-      },
+      onTick: (ctx: SimContext): void => this.refreshJobs(ctx.clock.ticks),
     });
 
     // Wire utility AI and the GOAP planner into the tick. Every thinking
@@ -1035,10 +1212,20 @@ export class Settlement {
         const tick = ctx.clock.ticks;
         // Thinking is staggered: on most ticks nobody is due, so skip building
         // the per-tick context (a stocks copy and a closure set) entirely.
+        // Dawn wakes the sleepers. Waiting for each one's think slot kept the
+        // whole town in bed until nearly 07:00 (villager ids are small, so the
+        // slots bunch at the end of the hour).
+        const dawn = !isNightTime(ctx.clock.timeOfDay) && isNightTime((ctx.clock.timeOfDay + TICKS_PER_DAY - 1) % TICKS_PER_DAY);
+        if (dawn) {
+          for (const [, villager, mind] of this.world.query(Villager, MindComponent)) {
+            if (!villager.dead && mind.currentGoalId === 'sleep') interrupt(mind);
+          }
+        }
         if (!this.anyMindDue(tick)) return;
         const foodStock = ctx.economy.getStock('food');
         const firewoodStock = ctx.economy.getStock('firewood');
         const timeOfDay = ctx.clock.timeOfDay;
+        const night = isNightTime(timeOfDay);
         const season = ctx.clock.season;
         const temperature = this.currentTemperature;
         const weather = 'clear';
@@ -1058,22 +1245,47 @@ export class Settlement {
             consider('eat', 'survival', 'hunger', 0.5);
             consider('drink', 'survival', 'thirst', 0.5);
             consider('warmth', 'survival', 'warmth', 0.5);
-            consider('rest', 'personal', 'rest', 0.5);
-            consider('socialize', 'social', 'social', 0.3);
-            consider('work', 'duty', undefined, 0.4);
-            consider('purpose', 'personal', 'purpose', 0.3);
-            consider('safety', 'personal', 'safety', 0.3);
+            // At night everyone goes home to sleep; a tired villager by day
+            // rests where it stands. Sleep scores a flat SLEEP_PRIORITY: above
+            // work at night (base plus diligence, no day boost), level with or
+            // below any need gone under the threshold, so a hungry or sick
+            // villager sees to that first.
+            if (night) consider('sleep', 'personal', undefined, SLEEP_PRIORITY);
+            else consider('rest', 'personal', 'rest', 0.5);
+            // Company, purpose and safety wait for the morning: their urgency
+            // grows past SLEEP_PRIORITY as the need falls, and a jobless
+            // villager low on purpose stood 'looking for work' in the street
+            // all night instead of going to bed. At home asleep it is sheltered.
+            if (!night) consider('socialize', 'social', 'social', 0.3);
+            // Work is a duty only for a villager with a job: one with none
+            // used to keep the 'work' goal for days with nowhere to go.
+            if (self.jobs.has(entity)) consider('work', 'duty', undefined, 0.4);
+            if (!night) consider('purpose', 'personal', 'purpose', 0.3);
+            if (!night) consider('safety', 'personal', 'safety', 0.3);
             consider('health', 'survival', 'health', 0.8);
+            // Lowest of all and need-free, so it wins only when nothing else
+            // is on the list: a villager with no job and no pressing need
+            // takes leisure instead of thinking up no goal at all.
+            consider('leisure', 'personal', undefined, 0.1);
             return m;
           },
           build: (entity: number, _tick: number, knowledge: KnowledgeComponent): ScoreContext => {
             const needsC = self.world.getComponent(entity, NeedsComponent)!;
             const villager = self.world.getComponent(entity, Villager)!;
-            const knownFacts: Record<string, unknown> = {};
-            for (const [key, entry] of Object.entries(knowledge.knownFacts)) {
-              knownFacts[key] = entry.value;
-            }
+            // The fact copy is built on first read: a villager knows ever more
+            // facts as gossip spreads, and the scorer does not read them, so
+            // copying them on every think was a steady share of the tick.
+            let knownFacts: Record<string, unknown> | null = null;
             return {
+              get knownFacts(): Record<string, unknown> {
+                if (knownFacts === null) {
+                  knownFacts = {};
+                  for (const [key, entry] of Object.entries(knowledge.knownFacts)) {
+                    knownFacts[key] = entry.value;
+                  }
+                }
+                return knownFacts;
+              },
               needs: {
                 hunger: needsC.hunger, thirst: needsC.thirst, warmth: needsC.warmth, rest: needsC.rest,
                 health: needsC.health, social: needsC.social, safety: needsC.safety, purpose: needsC.purpose, mood: needsC.mood,
@@ -1085,16 +1297,20 @@ export class Settlement {
               weather,
               jobDuty: null,
               familyObligations: [],
-              knownFacts,
             };
           },
           worldState: (entity: number): PlanWorldState => {
             const needsC = self.world.getComponent(entity, NeedsComponent)!;
             return {
-              at: 'home',
+              // Where the villager really stands: a plan that needs home
+              // (sleep, the hearth, the larder) walks there first.
+              at: self.isAtHome(entity) ? 'home' : 'away',
               fed: false, drunk: false, warm: false, rested: false, worked: false, socialized: false,
+              purposeful: false, safe: false, healthy: false, idled: false,
               hunger: needsC.hunger, thirst: needsC.thirst, warmth: needsC.warmth, rest: needsC.rest,
-              health: needsC.health, social: needsC.social,
+              // Every need a goal reads: without purpose and safety here those
+              // goals read as met (?? 1) and a villager in want of them idled.
+              health: needsC.health, social: needsC.social, purpose: needsC.purpose, safety: needsC.safety,
               foodStock, firewoodStock, timeOfDay, season, temperature, weather,
             };
           },
@@ -1139,14 +1355,30 @@ export class Settlement {
     this.registerSystem({
       name: 'haul',
       onTick: (ctx: SimContext): void => {
+        // Workers due a load pick it up at their job and carry it to the
+        // town stockpile (once construction has made one).
+        if (this.townStockpile) {
+          const loaded = this.workLoads.tick(this.world, ctx.clock.ticks, this.workersDueLoad(ctx.clock.ticks), this.townStockpile);
+          // Its 'work at job' step ended on arrival; re-plan so it walks
+          // straight back to work once the load is in.
+          for (const entity of loaded) {
+            const mind = this.world.getComponent(entity, MindComponent);
+            if (mind) interrupt(mind);
+          }
+          if (ctx.dayChanged) {
+            this.workLoads.useYardGoods(this.world, this.townStockpile);
+            this.workLoads.pruneJobs(this.world);
+          }
+        }
         this.haulSystem.tick(this.world);
         // Finished jobs are done: drop them once a day so every haul and
         // construction scan stays proportional to live work, not to the
-        // whole history of the settlement.
+        // whole history of the settlement. Workers' load jobs are kept for
+        // their next load (WorkLoadSystem).
         if (ctx.dayChanged) {
           const delivered: Entity[] = [];
           for (const [job, comp] of this.world.query(HaulJob)) {
-            if (comp.state === 'delivered') delivered.push(job);
+            if (comp.state === 'delivered' && !this.workLoads.ownsJob(job)) delivered.push(job);
           }
           for (const job of delivered) this.world.destroyEntity(job);
         }
@@ -1187,9 +1419,12 @@ export class Settlement {
         // Skills practiced this tick are spared; everything else decays slowly.
         this.skills.decay(this.world, tick);
         const lifeMood = this.lifeEventMoodNow(ctx);
+        const situation = this.situationMoodNow(tick);
         const mourning = this.civic.burialMoodPenalty();
 
         const socializers: Entity[] = [];
+        // Once a game hour, villagers at work at the same workplace bond as a crew.
+        const crews = tick % 60 === 0 ? new Map<Entity, Entity[]>() : null;
         for (const [entity, villager, needs, mind] of this.world.query(
           Villager,
           NeedsComponent,
@@ -1200,13 +1435,13 @@ export class Settlement {
           if (!knowledge) continue;
 
           // A villager standing at their job practices that job's skill.
-          if (mind.currentGoalId === 'work') {
-            const job = this.jobs.get(entity);
-            const pos = this.world.getComponent(entity, Position);
-            // With no map bound there is no travel: a worker is at their job.
-            const atJob = this.movement === null || (pos !== undefined && pos.x === job?.tile[0] && pos.y === job.tile[1]);
-            if (job && atJob) {
-              this.skills.practice(this.world, entity, job.skill, tick);
+          if (this.isAtWork(entity, mind)) {
+            const job = this.jobs.get(entity)!;
+            this.skills.practice(this.world, entity, job.skill, tick);
+            if (crews !== null) {
+              const crew = crews.get(job.workplace);
+              if (crew) crew.push(entity);
+              else crews.set(job.workplace, [entity]);
             }
           }
           // Villagers seeking company meet and exchange gossip.
@@ -1214,11 +1449,12 @@ export class Settlement {
             socializers.push(entity);
           }
 
-          // Mood: felt needs, moved by grief/joy and recorded mood events.
+          // Mood: felt needs, moved by their own lot (home, family, work,
+          // food), grief/joy and recorded mood events.
           const gid = this.entityToGenealogy.get(entity);
           needs.mood = villagerMood(
             needs,
-            (gid === undefined ? 0 : (lifeMood[gid] ?? 0)) - mourning,
+            (gid === undefined ? 0 : (lifeMood[gid] ?? 0)) + (situation.get(entity) ?? 0) - mourning,
             this.skills.moodScore(this.world, entity, tick),
           );
         }
@@ -1232,6 +1468,7 @@ export class Settlement {
           this.skills.meet(this.world, a, b, tick, this.civic.atGatheringPlace());
           this.skills.exchangeGossip(knowA, knowB, tick);
         }
+        if (crews !== null) this.skills.workTogether(this.world, [...crews.values()], tick);
       },
     });
   }
@@ -1287,7 +1524,7 @@ export class Settlement {
     return this.tradeMigration.drainEvents();
   }
   private buildContext(dayChanged = false, yearChanged = false): SimContext {
-    const self = this;
+    const hooks = (this.contextHooks ??= this.makeContextHooks());
     return {
       clock: this.clock,
       tick: this.clock.ticks,
@@ -1301,6 +1538,19 @@ export class Settlement {
       disasters: this.disasters,
       hasRiver: this.hasRiver,
       weatherRng: this.weatherRng,
+      applyKill: hooks.applyKill,
+      markGenealogyDeath: hooks.markGenealogyDeath,
+      recordDisasterEvent: hooks.recordDisasterEvent,
+      applyDisasterEffects: hooks.applyDisasterEffects,
+    };
+  }
+
+  /** The context's callbacks into the settlement. Made once, not per tick:
+   *  a context is built every game minute and they only close over `this`. */
+  private contextHooks: ContextHooks | null = null;
+  private makeContextHooks(): ContextHooks {
+    const self = this;
+    return {
       applyKill(count: number, cause: DeathCause = 'health'): void {
         self.applyKill(count, cause);
       },
@@ -1320,8 +1570,8 @@ export class Settlement {
       recordDisasterEvent(event: DisasterEvent): void {
         self.disasterEvents.push(event);
       },
-      applyDisasterEffects(outcome: DisasterOutcome): void {
-        self.applyDisasterEffects(outcome);
+      applyDisasterEffects(outcome: DisasterOutcome, malnutrition: number): void {
+        self.applyDisasterEffects(outcome, malnutrition);
       },
     };
   }
@@ -1355,13 +1605,13 @@ export class Settlement {
   }
 
   /** Apply one day's disaster effects to population, food, livestock and buildings. */
-  private applyDisasterEffects(outcome: DisasterOutcome): void {
+  private applyDisasterEffects(outcome: DisasterOutcome, malnutrition = 0): void {
     let diseaseDeaths = 0;
     for (const event of outcome.events) {
       if (event.type === 'disease') {
         // Severity is the infected share of the town (disasters.ts processDisease).
         const infected = event.severity * Math.max(1, this.state.population);
-        diseaseDeaths += diseaseDeathsToday(infected, simData.disasters.disease.caseFatalityPerDay, this.rng.nextFloat());
+        diseaseDeaths += diseaseDeathsToday(infected, diseaseCaseFatalityPerDay(malnutrition), this.rng.nextFloat());
       }
     }
     this.applyKill(diseaseDeaths, 'disease');
@@ -1414,6 +1664,55 @@ export class Settlement {
     return this.jobs.get(entity)?.skill ?? null;
   }
 
+  /** The tile `entity` stands on at its job (src/sim/jobs.ts), or null while
+   *  it has none. */
+  jobTileOf(entity: Entity): readonly [number, number] | null {
+    return this.jobs.get(entity)?.tile ?? null;
+  }
+
+  /** True while `entity` stands on its home tile. With no map bound there is
+   *  no travel: everyone is at home. */
+  private isAtHome(entity: Entity): boolean {
+    if (this.movement === null) return true;
+    const villager = this.world.getComponent(entity, Villager);
+    const pos = this.world.getComponent(entity, Position);
+    return villager !== undefined && pos !== undefined && pos.x === villager.homeTile[0] && pos.y === villager.homeTile[1];
+  }
+
+  /** True while `entity` works its job: goal 'work', with a job, standing on
+   *  the job's tile. With no map bound there is no travel: a worker is at
+   *  their job. */
+  private isAtWork(entity: Entity, mind: MindComponent): boolean {
+    if (mind.currentGoalId !== 'work') return false;
+    const job = this.jobs.get(entity);
+    if (!job) return false;
+    if (this.movement === null) return true;
+    const pos = this.world.getComponent(entity, Position);
+    return pos !== undefined && pos.x === job.tile[0] && pos.y === job.tile[1];
+  }
+
+  /** How far `entity`'s work toward its next load is (0..1; haul.ts
+   *  loadProgress), or null while it is not at work. */
+  workProgress(entity: Entity): number | null {
+    const mind = this.world.getComponent(entity, MindComponent);
+    return mind && this.isAtWork(entity, mind) ? loadProgress(this.clock.ticks, entity) : null;
+  }
+
+  /** Villagers standing at their job whose next work load is due this tick. */
+  private *workersDueLoad(tick: number): Generator<WorkerAtWork> {
+    for (const [entity, job] of this.jobs) {
+      if (!isLoadDue(tick, entity)) continue;
+      const mind = this.world.getComponent(entity, MindComponent);
+      if (mind && this.isAtWork(entity, mind)) yield { entity, workplace: job.workplace, good: job.good };
+    }
+  }
+
+  /** Goods lying in the town stockpile, by item type (empty before it exists). */
+  getStockpileGoods(): ReadonlyMap<string, number> {
+    const yard = this.townStockpile ? this.world.getComponent(this.townStockpile, Stockpile) : undefined;
+    return new Map([...(yard?.stacks ?? [])].map(([id, s]) => [id, s.quantity]));
+  }
+
   /** True while `entity` serves a haul job that is past pickup (carrying). */
   private isCarrying(entity: Entity): boolean {
     const job = this.world.getComponent(entity, Hauling)?.jobEntity;
@@ -1444,6 +1743,7 @@ export class Settlement {
       deathsThisYear: this.state.deathsThisYear,
       completedYears: this.state.completedYears,
       lastHarvestYear: this.state.lastHarvestYear,
+      starvedSinceHarvest: this.state.starvedSinceHarvest,
       records: [...this.state.records],
       rng: this.rng.getState(),
       weatherRng: this.weatherRng.getState(),
@@ -1483,6 +1783,21 @@ export class Settlement {
           mood: needs?.mood ?? 1,
         };
       }),
+      skills: this.genealogy.getVillagers().map((_, index) => snapshotSkills(this.world, this.genealogyToEntity.get(index))),
+      blockedWaits: this.genealogy.getVillagers().map((_, index) => {
+        const entity = this.genealogyToEntity.get(index);
+        return entity === undefined || this.movement === null ? 0 : this.movement.waitedTicks(entity);
+      }),
+      homes: {
+        of: this.genealogy.getVillagers().map((_, index) => {
+          const entity = this.genealogyToEntity.get(index);
+          return entity === undefined ? null : (this.world.getComponent(entity, Villager)?.home ?? null);
+        }),
+        population: saveKey(this.homesPopulation),
+        houses: saveKey(this.homesHouses),
+        standing: this.homesStanding,
+      },
+      construction: snapshotConstruction(this.world, this.townStockpile, (e) => this.entityToGenealogy.get(e)),
       economy: this.economy.getState(),
       disasters: this.disasters.getState(),
       tradeMigration: this.tradeMigration.getState(),
@@ -1595,6 +1910,7 @@ export class Settlement {
         `settlement.setState: lastHarvestYear must be an integer >= -1, got ${safeString(lastHarvestYear)}`,
       );
     }
+    const starvedSinceHarvest = readStarvedSinceHarvest(state);
 
     const recordsValue = readStateField(state, 'records');
     if (!Array.isArray(recordsValue)) {
@@ -1780,6 +2096,14 @@ export class Settlement {
       }
       needs.push({ hunger, thirst, warmth, rest, health, social, safety, purpose, mood });
     }
+    const skills = readSkillsSave(readStateField(state, 'skills'), genealogy.getVillagers().length);
+    const blockedWaits = readBlockedWaits(readStateField(state, 'blockedWaits'), genealogy.getVillagers().length);
+    const homes = readHomesSave(readStateField(state, 'homes'), genealogy.getVillagers().length);
+    const constructionValue = readStateField(state, 'construction');
+    const construction =
+      constructionValue === undefined
+        ? NO_CONSTRUCTION
+        : readConstructionSave(constructionValue, genealogy.getVillagers().length);
     // Restore in-progress pregnancies so a conception made before the save
     // still produces its birth on the same tick a continuous run would.
     // Validated before any mutation so a corrupt pregnancies payload leaves
@@ -1908,6 +2232,7 @@ export class Settlement {
     this.state.deathsThisYear = deathsThisYear;
     this.state.completedYears = completedYears;
     this.state.lastHarvestYear = lastHarvestYear;
+    this.state.starvedSinceHarvest = starvedSinceHarvest;
     this.state.records.length = 0;
     this.state.records.push(...records);
     // Restore genealogy from the payload already read and validated above
@@ -1915,7 +2240,23 @@ export class Settlement {
     // hand a different payload to the restore than the one validated, silently
     // desyncing population from the genealogy. Read once, restore once.
     this.genealogy.setState(genealogyValue as unknown[]);
-    this.rebuildWorldFromGenealogy(needs);
+    this.rebuildWorldFromGenealogy(needs, skills);
+    if (homes !== undefined) {
+      homes.of.forEach((home, gid) => {
+        const villager = this.world.getComponent(this.genealogyToEntity.get(gid) ?? -1, Villager);
+        if (villager !== undefined) villager.home = home;
+      });
+      this.homesPopulation = loadKey(homes.population);
+      this.homesHouses = loadKey(homes.houses);
+      this.homesStanding = homes.standing;
+    }
+    this.movement?.restoreWaited(
+      blockedWaits.flatMap((ticks, gid) => {
+        const entity = this.genealogyToEntity.get(gid);
+        return entity === undefined ? [] : [[entity, ticks] as const];
+      }),
+    );
+    this.townStockpile = restoreConstruction(this.world, construction, (gid) => this.genealogyToEntity.get(gid));
     // Restore in-progress pregnancies so a conception made before the save
     // still produces its birth on the same tick a continuous run would. The
     // father is the mother's spouse (conception requires a spouse).
@@ -1975,9 +2316,22 @@ export class Settlement {
   /** Road tiles ("x,y") laid by the council, for the worker to build site context. */
   /** Living villagers per home slot (index == home id); unhoused villagers are not counted. */
   getHomeOccupancy(): number[] {
-    const occupancy = new Array<number>(this.state.houses).fill(0);
+    return this.countHomeOccupancy([]);
+  }
+
+  /** Fill `occupancy` (resized to one slot per house) with living villagers
+   *  per home and return it. The needs system reuses one array: it runs every
+   *  game minute. */
+  private countHomeOccupancy(occupancy: number[]): number[] {
+    const houses = this.state.houses;
+    if (occupancy.length !== houses) {
+      occupancy.length = 0;
+      for (let i = 0; i < houses; i++) occupancy.push(0);
+    } else {
+      for (let i = 0; i < houses; i++) occupancy[i] = 0;
+    }
     for (const [, v] of this.world.query(Villager)) {
-      if (!v.dead && v.home !== null && v.home < occupancy.length) occupancy[v.home] += 1;
+      if (!v.dead && v.home !== null && v.home < houses) occupancy[v.home] += 1;
     }
     return occupancy;
   }
@@ -1994,6 +2348,61 @@ export class Settlement {
   /** The founders' camp tile (settlers spawn around it). */
   getCamp(): CampOrigin {
     return this.camp;
+  }
+
+  /** The founders' camp (fire, stockpile, settler spots and the tents still
+   *  lived in: camp.ts pitchedTents strikes an emptied tent), or null for a
+   *  world founded with no settlers. */
+  getCampLayout(): CampLayout | null {
+    return this.campPlan ? pitchedTents(this.campPlan, this.livingHomes()) : null;
+  }
+
+  /** Where the living live: in a tent, in a standing house, and how many
+   *  tents are still lived in. The rest wait on an unfinished house or have
+   *  no home, and sleep at the camp. */
+  getHousing(): { living: number; inTents: number; inHouses: number; tentsLivedIn: number } {
+    const tents = tuning.startingHouses;
+    const standing = this.houseStanding();
+    const homes = this.livingHomes();
+    const inTents = homes.filter((h) => h !== null && h < tents).length;
+    const inHouses = homes.filter((h) => h !== null && h >= tents && standing[h - tents] === true).length;
+    const tentsLivedIn = new Set(homes.filter((h) => h !== null && h < tents)).size;
+    return { living: homes.length, inTents, inHouses, tentsLivedIn };
+  }
+
+  /** Each living villager's home index (null: no home), in entity order. */
+  private livingHomes(): Array<number | null> {
+    const out: Array<number | null> = [];
+    for (const [, v] of this.world.query(Villager)) if (!v.dead) out.push(v.home);
+    return out;
+  }
+
+  /** Whether each house (home tents + k: the k-th housing building in entity
+   *  order, as jobs.ts assignHomeTiles indexes them) stands and is lived in;
+   *  one flag per house the council ordered. */
+  private houseStanding(): boolean[] {
+    const flags: boolean[] = [];
+    for (const [, b] of this.world.query(Building)) {
+      if (buildingType(b.typeId).category === 'housing') flags.push(b.state === 'active' || b.state === 'damaged');
+    }
+    const ordered = Math.max(0, this.state.houses - tuning.startingHouses);
+    while (flags.length < ordered) flags.push(false);
+    flags.length = ordered;
+    return flags;
+  }
+
+  /** The camp ground (camp.ts campGround); the council keeps its building
+   *  sites off it. Empty without a camp. */
+  getCampTiles(): ReadonlyArray<CampTile> {
+    return this.campPlan ? campGround(this.campPlan) : [];
+  }
+
+  /** The camp spot of the `n`th settler to arrive, where it spawns and idles;
+   *  without a camp, a 16-wide block beside the camp origin. */
+  private campSpot(n: number): CampTile {
+    const spots = this.campPlan?.spots ?? [];
+    if (spots.length > 0) return spots[n % spots.length];
+    return { x: this.camp.x + (n % 16), y: this.camp.y + Math.floor(n / 16) };
   }
 
   /** Deaths this year, by cause (one bucket per DeathCause). Reset at each
@@ -2026,8 +2435,17 @@ export class Settlement {
     /** The skill the villager practises at 'work at job' (what its work
      *  looks like); null while unemployed. */
     workSkill: SkillId | null;
+    /** True while the villager works its job right now: goal 'work' and
+     *  standing on its job tile. Only then is it drawn in its work pose. */
+    atWork: boolean;
     /** True while the villager carries a haul load to its destination. */
     carrying: boolean;
+    /** The good it carries (e.g. 'log'), or null while it carries nothing. */
+    carryingItem: string | null;
+    /** True while the villager sleeps at home: goal 'sleep' and standing on
+     *  its home tile. It is indoors (its house or tent), so the renderer does
+     *  not draw it standing outside. */
+    asleep: boolean;
   }> {
     const out: Array<{
       entity: Entity;
@@ -2047,7 +2465,10 @@ export class Settlement {
       currentGoalId: string | null;
       currentPlan: string[];
       workSkill: SkillId | null;
+      atWork: boolean;
       carrying: boolean;
+      carryingItem: string | null;
+      asleep: boolean;
     }> = [];
     for (const [entity, villager, needs, mind] of this.world.query(
       Villager,
@@ -2072,7 +2493,10 @@ export class Settlement {
         currentGoalId: mind.currentGoalId,
         currentPlan: mind.currentPlan.map((step) => step.actionId),
         workSkill: this.skillForVillager(entity),
+        atWork: this.isAtWork(entity, mind),
         carrying: this.isCarrying(entity),
+        carryingItem: carriedItem(this.world, entity),
+        asleep: !villager.dead && mind.currentGoalId === 'sleep' && this.isAtHome(entity),
       });
     }
     return out;
@@ -2143,14 +2567,16 @@ export class Settlement {
   /**
    * Every economy field, in creation order, with the world tiles it covers:
    * field i lies on the i-th 'field' building (in entity order). A field with
-   * no field building has no tiles. `crop` null means fallow. Pure read.
+   * no field building has no tiles. `crop` null means fallow; `sown` is
+   * false while the ground is bare (fallow, or waiting for the sowing month,
+   * economy fieldSown). Pure read.
    */
-  getFields(): Array<{ crop: string | null; growth: number; fertility: number; tiles: Array<{ x: number; y: number }> }> {
+  getFields(): Array<{ crop: string | null; sown: boolean; growth: number; fertility: number; tiles: Array<{ x: number; y: number }> }> {
     const plots = this.getBuildingSites().filter((b) => b.typeId === 'field');
     return this.economy.getFields().map((f, i) => {
       const plot = plots[i];
       const tiles = plot ? plot.footprint.map((t) => ({ x: plot.x + t.dx, y: plot.y + t.dy })) : [];
-      return { crop: f.crop, growth: f.growth, fertility: f.fertility, tiles };
+      return { crop: f.crop, sown: fieldSown(f), growth: f.growth, fertility: f.fertility, tiles };
     });
   }
 
@@ -2198,46 +2624,114 @@ export class Settlement {
    *  so a loaded game gets the same values. */
   private lifeEventMoodNow(ctx: SimContext): Float64Array {
     const records = this.genealogy.getVillagers();
-    const key = `${Math.floor(ctx.clock.ticks / TICKS_PER_DAY)}:${records.length}:${ctx.state.population}`;
-    if (this.lifeMood === null || key !== this.lifeMoodKey) {
+    // Compared field by field, not as a string: this runs every game minute.
+    const key = this.lifeMoodKey;
+    const day = Math.floor(ctx.clock.ticks / TICKS_PER_DAY);
+    if (this.lifeMood === null || key.day !== day || key.records !== records.length || key.population !== ctx.state.population) {
       this.lifeMood = lifeEventMood(records, ctx.clock.ticks);
-      this.lifeMoodKey = key;
+      key.day = day;
+      key.records = records.length;
+      key.population = ctx.state.population;
     }
     return this.lifeMood;
   }
+
+  /** Situation mood offsets per villager entity (mood-situation.ts), once a
+   *  game hour: homes, jobs and families change on that scale, and this runs
+   *  every game minute. */
+  private situationMoodNow(tick: number): Map<Entity, number> {
+    if (this.situationMood === null || tick % 60 === 0) {
+      this.situationMood = situationMoods({
+        world: this.world,
+        tents: tuning.startingHouses,
+        jobs: this.jobs,
+        genealogyOf: this.entityToGenealogy,
+        records: this.genealogy.getVillagers(),
+        stocks: this.economy.getStocks(),
+      });
+    }
+    return this.situationMood;
+  }
+
+  /** Reassign every working-age villager's job once per game hour. */
+  private refreshJobs(ticks: number): void {
+    const hour = Math.floor(ticks / 60);
+    if (hour === this.jobsHour) return;
+    this.jobsHour = hour;
+    const grid = this.moveGrid;
+    const before = this.jobs;
+    const walkable = (x: number, y: number): boolean => grid === null || grid.cost(x, y).walkable;
+    // Homes first: a villager whose house now stands sleeps there, and jobs
+    // weigh the walk from home. A house just finished takes people out of
+    // the tents (rebalanceHomes).
+    if (standingKey(this.houseStanding()) !== this.homesStanding) this.rebalanceHomes();
+    if (this.campPlan !== null) {
+      assignHomeTiles(this.world, { tents: tuning.startingHouses, spots: this.campPlan.spots.map((s) => [s.x, s.y] as [number, number]) }, walkable);
+    }
+    this.jobs = assignJobs(this.world, walkable, this.campChores());
+    // Work is a motive only with a job: a villager who just gained or lost
+    // one re-thinks now, instead of idling (or heading for a job it no longer
+    // has) until its staggered think slot comes round.
+    for (const [entity, , , mind] of this.world.query(Villager, NeedsComponent, MindComponent)) {
+      if (before.has(entity) !== this.jobs.has(entity)) interrupt(mind);
+    }
+  }
+
+  /** Camp chores for villagers with no job, while the camp stands (a tent
+   *  still lived in) and its stockpile exists to gather into; else none. */
+  private campChores(): CampChores | undefined {
+    if (this.townStockpile === null || this.choreSites.length === 0) return undefined;
+    if ((this.getCampLayout()?.tents.length ?? 0) === 0) return undefined;
+    return { workplace: this.townStockpile, sites: this.choreSites };
+  }
+
+  /** One inputs record, refilled for each villager: the needs engine reads it
+   *  and keeps nothing, and this runs for every villager every game minute. */
+  private readonly needsInput: NeedsInputs = {
+    temperature: 0,
+    sheltered: false,
+    homeFirewood: false,
+    clothingCondition: 1,
+    ate: false,
+    drank: true,
+    slept: false,
+    socialized: false,
+    feltSafe: false,
+    feltPurposeful: false,
+    ageYears: 0,
+  };
 
   private makeNeedsInput(
     _entity: Entity,
     villager: Villager,
     _needs: Needs,
     clothing: Clothing | null | undefined,
-  ): {
-    temperature: number;
-    sheltered: boolean;
-    homeFirewood: boolean;
-    clothingCondition: number;
-    ate: boolean;
-    drank: boolean;
-    slept: boolean;
-    socialized: boolean;
-    feltSafe: boolean;
-    feltPurposeful: boolean;
-    ageYears: number;
-  } {
+  ): NeedsInputs {
     const night = this.clock.timeOfDay >= 1080 || this.clock.timeOfDay < 360;
-    return {
-      temperature: this.currentTemperature,
-      sheltered: this.state.houses > 0,
-      homeFirewood: this.firewoodAvailable,
-      clothingCondition: clothing?.condition ?? 1,
-      ate: this.foodAvailable,
-      drank: true,
-      slept: night,
-      socialized: true,
-      feltSafe: true,
-      feltPurposeful: true,
-      ageYears: villager.ageYears,
-    };
+    // BRIEF "Social and family", "Safety and comfort", "Purpose and mood":
+    // company comes from housemates; safety from a home of one's own; purpose
+    // from work (children have play and chores). These were hard-coded true,
+    // which pinned mood at 100% in a town with no deaths (devlog 29, item 5).
+    // Only saved or rebuilt state is read: mind goals are not saved, so an
+    // input from the current goal would make a loaded town diverge.
+    const housemates = villager.home === null ? 0 : (this.homeOccupancy[villager.home] ?? 0) - 1;
+    const child = villager.ageYears < simData.lifecycle.childMaxYears;
+    const input = this.needsInput;
+    input.temperature = this.currentTemperature;
+    input.sheltered = this.state.houses > 0;
+    input.homeFirewood = this.firewoodAvailable;
+    input.clothingCondition = clothing?.condition ?? 1;
+    // Meals and drinks come at their hours (needs.mealHours / drinkHours),
+    // and company is the family at home in the evening and night: inputs true
+    // every minute pinned hunger, thirst and social at 100% for everyone.
+    input.ate = this.foodAvailable && isMealtime(this.clock.timeOfDay);
+    input.drank = isDrinkTime(this.clock.timeOfDay);
+    input.slept = night;
+    input.socialized = night && housemates > 0;
+    input.feltSafe = villager.home !== null;
+    input.feltPurposeful = child || villager.workplace !== null;
+    input.ageYears = villager.ageYears;
+    return input;
   }
 
 
@@ -2340,17 +2834,76 @@ export class Settlement {
     ctx.state.deathsByCause[cause] += 1;
   }
 
+  /** The components every villager entity carries beyond Villager, Position and Needs. */
+  private addSettlerComponents(entity: Entity): void {
+    this.world.addComponent(entity, Clothing);
+    this.world.addComponent(entity, KnowledgeComponent);
+    this.world.addComponent(entity, Hauling);
+    this.world.addComponent(entity, MindComponent, MIND_THINK_INTERVAL);
+    // Without it the movement system never walks the villager anywhere:
+    // not home, not to work (devlog 24 bug 2).
+    this.world.addComponent(entity, Movement);
+  }
+
+  /**
+   * Bring an admitted migrant group into the town as `count` adults: one man
+   * and one woman in turn, aged like the founders, arriving at the camp. Each
+   * gets a genealogy record (no parents, `bornTick` = arrival) and a villager
+   * entity built as a founder's is, so it eats, works, marries, has children
+   * and dies like everyone else, and a save restores it as a founder-like
+   * record (rebuildWorldFromGenealogy). Until docs/devlog/30 an admitted group
+   * only added grain, so no newcomer ever lived in the town (M3).
+   */
+  private admitSettlers(count: number, tick: number): void {
+    const daysPerYear = DAYS_PER_MONTH * MONTHS_PER_YEAR;
+    const minAge = simData.villager.startingAgeMinYears;
+    const maxAge = simData.villager.startingAgeMaxYears;
+    for (let i = 0; i < count; i++) {
+      const sex: 'male' | 'female' = i % 2 === 0 ? 'male' : 'female';
+      const ageDays = this.rng.nextInt(minAge * daysPerYear, maxAge * daysPerYear);
+      const genealogyId = this.genealogy.recordMigrant(sex, ageDays, tick);
+      const record = this.genealogy.getVillagers()[genealogyId]!;
+      // Its camp spot by order of arrival, as a restore gives it (rebuildWorldFromGenealogy).
+      const spot = this.campSpot(this.genealogy.getVillagers().filter((r) => r.mother === null).length - 1);
+      const entity = this.world.createEntity();
+      this.world.addComponent(entity, Villager, {
+        name: record.name,
+        sex,
+        ageYears: record.ageDays / daysPerYear,
+        mother: null,
+        father: null,
+        spouse: null,
+        children: [],
+        traits: defaultTraits,
+        skills: defaultSkills,
+        weightLimitKg: simData.villager.weightLimitKg,
+        home: null, // the lifecycle re-spreads homes on the next tick (population changed)
+        workplace: null,
+        homeTile: [spot.x, spot.y],
+      });
+      this.world.addComponent(entity, Position, { x: spot.x, y: spot.y });
+      this.world.addComponent(entity, NeedsComponent);
+      this.addSettlerComponents(entity);
+      this.genealogyToEntity.set(genealogyId, entity);
+      this.entityToGenealogy.set(entity, genealogyId);
+      this.state.population += 1;
+    }
+  }
+
   /**
    * (Re)build the ECS world from the genealogy's villager records, so the
    * settlers that own needs and can die are kept in sync with the restored
    * aggregate population. Used at init and after setState().
    */
-  private rebuildWorldFromGenealogy(savedNeeds?: Needs[]): void {
+  private rebuildWorldFromGenealogy(savedNeeds?: Needs[], savedSkills?: SavedSkills[]): void {
     this.world = new World();
-    this.homesKey = null; // the first lifecycle tick re-spreads homes, as a continuous run has
+    this.townStockpile = null; // its entity belonged to the old world
+    this.homesPopulation = NaN; // the first lifecycle tick re-spreads homes, as a continuous run has
     this.jobs = new Map(); // entities are new: the next tick reassigns jobs
     this.jobsHour = -1;
+    this.workLoads = new WorkLoadSystem(); // its kept load jobs were old-world entities
     this.lifeMood = null; // recomputed from the restored genealogy on the next tick
+    this.situationMood = null; // keyed by old-world entities
 
     const weightLimitKg = simData.villager.weightLimitKg;
     const daysPerYear = DAYS_PER_MONTH * MONTHS_PER_YEAR;
@@ -2361,10 +2914,17 @@ export class Settlement {
     let needIndex = 0;
     /** genealogy record id -> world entity id, built as villagers are created. */
     const genealogyIdToEntity = new Map<number, Entity>();
+    /** Settlers who arrived (founders, migrants: no mother) so far. */
+    let arrivals = 0;
     for (const record of this.genealogy.getVillagers()) {
       const entity = this.world.createEntity();
-      const spawnX = this.camp.x + (entity % 16);
-      const spawnY = this.camp.y + Math.floor(entity / 16);
+      // An arrival spawns on its camp spot; a child's home tile is its
+      // mother's, as LifecycleSystem.births gives it in a continuous run.
+      const motherTile =
+        record.mother === null ? undefined : this.world.getComponent(genealogyIdToEntity.get(record.mother) ?? -1, Villager)?.homeTile;
+      const spot = record.mother === null ? this.campSpot(arrivals++) : { x: motherTile?.[0] ?? 0, y: motherTile?.[1] ?? 0 };
+      const spawnX = spot.x;
+      const spawnY = spot.y;
       // Assign a home matching the continuous run: founders are placed
       // round-robin at construction; a child is born into its mother's home
       // (LifecycleSystem.births sets home: mother.home). Genealogy records are
@@ -2411,8 +2971,15 @@ export class Settlement {
         workplace: null,
         homeTile: [spawnX, spawnY],
       });
-      this.world.addComponent(entity, Position, { x: spawnX, y: spawnY });
-      // Needs are parallel to the genealogy, so the index advances for every record.
+      // A child born during the run has no Position in a continuous run either
+      // (LifecycleSystem.births adds only Villager and LifeStage); giving it one on
+      // load would put it in the saved construction positions and diverge.
+      if (record.mother === null) {
+        this.world.addComponent(entity, Position, { x: spawnX, y: spawnY });
+      }
+      // Needs and skills are parallel to the genealogy, so the index advances for every record.
+      const recordSkills = savedSkills?.[needIndex];
+      if (recordSkills) restoreSkills(this.world, entity, recordSkills);
       const recordNeeds = savedNeeds?.[needIndex++];
       // A child born during the run (it has a recorded mother; founders do not) has
       // no NeedsComponent in a continuous run (LifecycleSystem.births adds only
@@ -2421,13 +2988,7 @@ export class Settlement {
       if (record.mother === null) {
         this.world.addComponent(entity, NeedsComponent, recordNeeds);
       }
-      this.world.addComponent(entity, Clothing);
-      this.world.addComponent(entity, KnowledgeComponent);
-      this.world.addComponent(entity, Hauling);
-      this.world.addComponent(entity, MindComponent, MIND_THINK_INTERVAL);
-      // Without it the movement system never walks the villager anywhere:
-      // not home, not to work (devlog 24 bug 2).
-      this.world.addComponent(entity, Movement);
+      this.addSettlerComponents(entity);
       if (record.dead) {
         const villager = this.world.getComponent(entity, Villager);
         if (villager) {
@@ -2498,7 +3059,9 @@ export class Settlement {
       stocks,
       consumptionPerMonth: fullConsumption,
       productionPerMonth: fullProduction,
-      housingCapacity: this.state.houses * tuning.houseCapacity,
+      // Houses only: the founders' tents are a camp to move out of, not
+      // housing to plan with, so the council builds a house for everyone.
+      housingCapacity: Math.max(0, this.state.houses - tuning.startingHouses) * tuning.houseCapacity,
       housingOccupied: population,
       underway: this.unfinishedBuildingCounts(),
       damagedBuildings: this.damagedBuildings(),
@@ -2545,30 +3108,23 @@ export class Settlement {
   }
   /** Spread the living round-robin over the houses; dead villagers lose their home. */
   private rebalanceHomes(): void {
-    this.homesKey = `${this.state.population}:${this.state.houses}`;
-    const houseCapacity = tuning.houseCapacity;
-    const numHouses = this.state.houses;
-    const occupants = new Array(numHouses > 0 ? numHouses : 1).fill(0);
-    let nextHome = 0;
-    for (const [, v] of this.world.query(Villager)) {
-      if (v.dead) {
-        v.home = null;
-        continue;
-      }
-      let homeId: number | null = null;
-      if (numHouses > 0) {
-        for (let k = 0; k < numHouses; k++) {
-          const idx = (nextHome + k) % numHouses;
-          if (occupants[idx] < houseCapacity) {
-            homeId = idx;
-            occupants[idx] += 1;
-            nextHome = (idx + 1) % numHouses;
-            break;
-          }
-        }
-      }
-      v.home = homeId;
-    }
+    this.homesPopulation = this.state.population;
+    this.homesHouses = this.state.houses;
+    const standing = this.houseStanding();
+    this.homesStanding = standingKey(standing);
+    // Standing houses first, then the founders' tents, then houses still
+    // being built (camp.ts spreadHomes): the town moves out of the camp as
+    // its houses go up, and an emptied tent is struck (getCampLayout).
+    const living = Array.from(this.world.query(Villager)).filter(([, v]) => !v.dead);
+    const homes = spreadHomes({
+      tents: Math.min(tuning.startingHouses, this.state.houses),
+      houses: standing,
+      capacity: tuning.houseCapacity,
+      residents: living.length,
+      current: living.map(([, v]) => v.home),
+    });
+    for (const [, v] of this.world.query(Villager)) if (v.dead) v.home = null;
+    living.forEach(([, v], i) => (v.home = homes[i]));
   }
 
   /**
@@ -2591,12 +3147,16 @@ export class Settlement {
       // The new farm is also a grain field in the economy: its harvest feeds
       // the mill (grain → flour → bread) and winter fodder.
       this.economy.addField('grain');
+      if (decision.site) this.placeBuilding('field', decision.site, decision.roadTiles);
       return true;
     }
     if (decision.projectId === 'sow-grain') {
       // Grain for the economy (mill, winter fodder) only: the town's food
       // pool grows with farms, which the council orders for food.
       this.economy.addField('grain');
+      // Its plot on the map, where its farmers work (getFields: field i lies
+      // on the i-th field plot).
+      if (decision.site) this.placeBuilding('field', decision.site, decision.roadTiles);
       return true;
     }
     if (decision.projectId === 'repair') {
@@ -2622,19 +3182,24 @@ export class Settlement {
       if (buildingTypeId === 'woodenHouse') {
         this.rebalanceHomes();
       }
-      this.startConstruction(buildingTypeId, decision.site);
-      this.state.buildings.push({
-        x: decision.site.x,
-        y: decision.site.y,
-        typeId: buildingTypeId,
-        state: 'planned',
-      });
-      for (const road of decision.roadTiles ?? []) {
-        this.state.roadTiles.add(road);
-      }
+      this.placeBuilding(buildingTypeId, decision.site, decision.roadTiles);
       return true;
     }
     return false;
+  }
+
+  /** Put an ordered building on the map: its construction site, its entry in
+   *  the town's building list and the road the council laid to it. */
+  private placeBuilding(
+    typeId: string,
+    site: { x: number; y: number },
+    roadTiles: ReadonlyArray<string> = [],
+  ): void {
+    this.startConstruction(typeId, site);
+    this.state.buildings.push({ x: site.x, y: site.y, typeId, state: 'planned' });
+    for (const road of roadTiles) {
+      this.state.roadTiles.add(road);
+    }
   }
 
   /**
@@ -2679,11 +3244,14 @@ export class Settlement {
     return false;
   }
 
-  /** The town stockpile that supplies construction materials, created on first need. */
+  /** The town stockpile that supplies construction materials, created on
+   *  first need at the camp's stockpile (haulers fetch from it, so at the map corner
+   *  every build sent the whole town on a trek). */
   private ensureTownStockpile(): Entity {
     if (!this.townStockpile) {
       this.townStockpile = this.world.createEntity();
-      this.world.addComponent(this.townStockpile, Position, { x: 0, y: 0 });
+      const at = this.campPlan?.stockpile ?? this.camp;
+      this.world.addComponent(this.townStockpile, Position, { x: at.x, y: at.y });
       this.world.addComponent(this.townStockpile, Stockpile, {
         type: 'stockpileYard',
         capacityKg: 20000,

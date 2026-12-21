@@ -34,6 +34,51 @@ export function findOverlaps(boxes: readonly Box[]): Overlap[] {
   return out;
 }
 
+/** The middle of a width x height canvas: its central half in each direction.
+ *  Follow mode centres the followed villager on the canvas (renderer/follow.ts),
+ *  so the villager and the work site beside it are in here while watching. */
+export function centreRegion(width: number, height: number): Rect {
+  return { left: width / 4, top: height / 4, right: (width * 3) / 4, bottom: (height * 3) / 4 };
+}
+
+/** Ids of the boxes covering part of the canvas centre region (touching its
+ *  edge is clear): the panels that hide the watched villager and its work. */
+export function panelsOverCentre(boxes: readonly Box[], width: number, height: number): string[] {
+  const centre: Box = { id: '\u0000centre', rect: centreRegion(width, height) };
+  return boxes.filter((b) => findOverlaps([b, centre]).length > 0).map((b) => b.id);
+}
+
+/** The biggest rectangle of a width x height screen that no box covers (boxes
+ *  may touch its edges): the clear map the camera frames the town in. Every
+ *  maximal clear rectangle has each side on the screen edge or a box edge, so
+ *  those edges are the only candidates. Ties keep the first found. */
+export function largestClearRect(width: number, height: number, boxes: readonly Box[]): Rect {
+  const clamp = (v: number, max: number): number => Math.min(Math.max(v, 0), max);
+  const rects = boxes.map((b) => b.rect);
+  const lefts = [0, ...rects.map((r) => clamp(r.right, width))];
+  const rights = [width, ...rects.map((r) => clamp(r.left, width))];
+  const tops = [0, ...rects.map((r) => clamp(r.bottom, height))];
+  const bottoms = [height, ...rects.map((r) => clamp(r.top, height))];
+  let best: Rect = { left: 0, top: 0, right: 0, bottom: 0 };
+  let bestArea = 0;
+  for (const left of lefts) {
+    for (const right of rights) {
+      if (right <= left) continue;
+      for (const top of tops) {
+        for (const bottom of bottoms) {
+          const area = (right - left) * (bottom - top);
+          if (bottom <= top || area <= bestArea) continue;
+          const covered = rects.some((r) => r.left < right && r.right > left && r.top < bottom && r.bottom > top);
+          if (covered) continue;
+          best = { left, top, right, bottom };
+          bestArea = area;
+        }
+      }
+    }
+  }
+  return best;
+}
+
 type Measurable = {
   getBoundingClientRect(): { left: number; top: number; right: number; bottom: number; width: number; height: number };
 };

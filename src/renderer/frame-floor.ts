@@ -4,12 +4,14 @@
  */
 
 import type { World } from '../sim/worldgen.js';
-import { TILE_WIDTH, TILE_HEIGHT } from './iso.js';
+import { TILE_WIDTH, TILE_HEIGHT, depthKey } from './iso.js';
 import { footAnchor, terrainArt, type ArtLookup, type SpriteArt } from './art.js';
-import { pickTerrain, type GroundGrid } from './terrain-tiles.js';
-import { CHUNK_SIZE } from './culling.js';
-import type { CliffSide, FloorChunk, FloorTile } from './frame-cache.js';
-import { SEASONS } from './frame-types.js';
+import { waterDepth, type GroundGrid } from './terrain-tiles.js';
+import { waterTint } from './tile-shade.js';
+import { pickSeasonGround } from './season-ground.js';
+import { CHUNK_SIZE, chunkRange, tileOnScreen, type TileRange } from './culling.js';
+import type { CliffSide, FloorChunk, FloorFrame, FloorTile, FloorView } from './frame-cache.js';
+import { LAYER_FLOOR, SEASONS, drawOrder, type DrawCommand } from './frame-types.js';
 
 function seasonTint(seasonIndex: number): number {
   switch (SEASONS[seasonIndex]) {
@@ -81,7 +83,7 @@ function floorArt(
   season: string,
 ): SpriteArt | null {
   if (!art) return null;
-  const pick = ground ? pickTerrain(ground, tx, ty, season, (key) => art.entry(key) !== null) : null;
+  const pick = ground ? pickSeasonGround(ground, tx, ty, season, (key) => art.entry(key) !== null) : null;
   const pickEntry = pick ? art.entry(pick.key) : null;
   if (pick && pickEntry) return { gameId: pick.key, frame: null, anchor: footAnchor(pickEntry.anchor) };
   return terrainArt(art, terrain, season);
@@ -114,6 +116,8 @@ export function floorChunk(
       tiles.push({
         tx,
         ty,
+        key: `${LAYER_FLOOR}:${tx}:${ty}`,
+        zIndex: depthKey(tx, ty, LAYER_FLOOR),
         standElevation: art ? 0 : tile.elevation,
         texture: sprite?.gameId ?? floorPlaceholder,
         placeholder: floorPlaceholder,
@@ -125,6 +129,7 @@ export function floorChunk(
         // and opaque so neighbouring tiles leave no dark seams.
         tint: sprite ? 0xffffff : seasonTint(seasonIndex),
         alpha: sprite ? 1 : 1 - Math.min(tile.elevation * 0.35, 0.5),
+        waterDepth: sprite && ground ? waterDepth(ground, tx, ty) : -1,
       });
       // Tiles drawn by terrain art paint their own banks: no cliff sides.
       if (sprite) continue;
@@ -138,6 +143,8 @@ export function floorChunk(
           tx,
           ty,
           sideIdx,
+          key: `cliff:${tx}:${ty}:${sideIdx}`,
+          zIndex: depthKey(tx, ty, 0.5),
           offsetX: dx < 0 ? -TILE_WIDTH / 2 : dx > 0 ? TILE_WIDTH / 2 : 0,
           offsetY: dy < 0 ? -TILE_HEIGHT / 2 : dy > 0 ? TILE_HEIGHT / 2 : 0,
           elevation: tile.elevation,
@@ -146,4 +153,86 @@ export function floorChunk(
     }
   }
   return { tiles, cliffs };
+}
+
+/**
+ * The floor and cliff commands of a frame, in drawOrder: every floor tile and
+ * cliff side of the chunks covering `range` whose sprite can reach the
+ * screen (culling.ts). `chunk` returns a chunk's cached floor. Water
+ * commands are listed apart, with their depth, so a still frame can re-tint
+ * them without rebuilding the rest.
+ */
+export function floorCommands(
+  range: TileRange,
+  view: FloorView,
+  chunk: (cx: number, cy: number) => FloorChunk,
+  world: { readonly width: number; readonly height: number },
+  renderTime: number,
+): Omit<FloorFrame, 'generation'> {
+  const { cameraX, cameraY, zoom, screenW, screenH } = view;
+  const commands: DrawCommand[] = [];
+  const water: DrawCommand[] = [];
+  const depths: number[] = [];
+  const chunks = chunkRange(range, world.width, world.height);
+  const inRange = (tx: number, ty: number): boolean =>
+    tx >= range.minTx && tx <= range.maxTx && ty >= range.minTy && ty <= range.maxTy;
+  for (let cy = chunks.minCy; cy <= chunks.maxCy; cy++) {
+    for (let cx = chunks.minCx; cx <= chunks.maxCx; cx++) {
+      const { tiles, cliffs } = chunk(cx, cy);
+      for (const t of tiles) {
+        if (!inRange(t.tx, t.ty)) continue;
+        const { x, y } = worldToScreenFoot(t.tx, t.ty, t.standElevation, cameraX, cameraY, zoom, screenW, screenH);
+        if (!tileOnScreen(x, y, zoom, screenW, screenH)) continue;
+        const isSelected = view.selTx === t.tx && view.selTy === t.ty;
+        const rippling = !isSelected && t.waterDepth > 0;
+        const cmd: DrawCommand = {
+          key: t.key,
+          layer: LAYER_FLOOR,
+          tx: t.tx,
+          ty: t.ty,
+          x,
+          y,
+          zIndex: t.zIndex,
+          texture: t.texture,
+          placeholder: t.placeholder,
+          frame: t.frame,
+          anchor: t.anchor,
+          // Open water darkens with depth and ripples (tile-shade waterTint).
+          tint: isSelected ? 0xffff00 : rippling ? waterTint(t.waterDepth, t.tx, t.ty, renderTime) : t.tint,
+          alpha: t.alpha,
+          kind: 'floor',
+        };
+        commands.push(cmd);
+        if (rippling) {
+          water.push(cmd);
+          depths.push(t.waterDepth);
+        }
+      }
+      for (const c of cliffs) {
+        if (!inRange(c.tx, c.ty)) continue;
+        const { x, y } = worldToScreenFoot(c.tx, c.ty, c.elevation, cameraX, cameraY, zoom, screenW, screenH);
+        if (!tileOnScreen(x, y, zoom, screenW, screenH)) continue;
+        commands.push({
+          key: c.key,
+          layer: LAYER_FLOOR,
+          tx: c.tx,
+          ty: c.ty,
+          x: x + c.offsetX,
+          y: y + c.offsetY - c.elevation * TILE_HEIGHT,
+          zIndex: c.zIndex,
+          texture: 'cliff/side',
+          placeholder: 'cliff/side',
+          frame: null,
+          // Atlas-only placeholder (no manifest art): drawn from its
+          // top-left, offset by the side it faces.
+          anchor: [0, 0],
+          tint: 0xffffff,
+          alpha: 1,
+          kind: 'cliff',
+        });
+      }
+    }
+  }
+  commands.sort(drawOrder);
+  return { view, commands, water, waterDepth: depths };
 }

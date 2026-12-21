@@ -34,18 +34,72 @@ function tileKey(x: number, y: number): number {
   return x * 65536 + y;
 }
 
-/** Count one more villager on tile (x, y). */
-function enter(occupied: Map<number, number>, x: number, y: number): void {
-  const key = tileKey(x, y);
-  occupied.set(key, (occupied.get(key) ?? 0) + 1);
-}
+/**
+ * Villagers per tile for one tick. Counts live in a flat array over the grid,
+ * stamped with the tick's generation, so starting a new tick is one increment
+ * rather than clearing a map: this runs every game minute. A position off the
+ * grid (none should be) is counted in a map.
+ */
+export class TileOccupancy {
+  private readonly stamp: Uint32Array;
+  private readonly count: Uint16Array;
+  private readonly offGrid = new Map<number, number>();
+  private generation = 0;
 
-/** Count one villager fewer on tile (x, y). */
-function leave(occupied: Map<number, number>, x: number, y: number): void {
-  const key = tileKey(x, y);
-  const n = (occupied.get(key) ?? 1) - 1;
-  if (n > 0) occupied.set(key, n);
-  else occupied.delete(key);
+  constructor(private readonly width: number, private readonly height: number) {
+    this.stamp = new Uint32Array(width * height);
+    this.count = new Uint16Array(width * height);
+  }
+
+  /** Forget every count: a new tick. */
+  reset(): void {
+    this.generation++;
+    if (this.generation === 0xffffffff) {
+      this.stamp.fill(0);
+      this.generation = 1;
+    }
+    if (this.offGrid.size > 0) this.offGrid.clear();
+  }
+
+  private index(x: number, y: number): number {
+    return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < this.width && y < this.height
+      ? y * this.width + x
+      : -1;
+  }
+
+  /** Count one more villager on tile (x, y). */
+  enter(x: number, y: number): void {
+    const i = this.index(x, y);
+    if (i < 0) {
+      const key = tileKey(x, y);
+      this.offGrid.set(key, (this.offGrid.get(key) ?? 0) + 1);
+    } else if (this.stamp[i] !== this.generation) {
+      this.stamp[i] = this.generation;
+      this.count[i] = 1;
+    } else {
+      this.count[i]++;
+    }
+  }
+
+  /** Count one villager fewer on tile (x, y). */
+  leave(x: number, y: number): void {
+    const i = this.index(x, y);
+    if (i < 0) {
+      const key = tileKey(x, y);
+      const n = (this.offGrid.get(key) ?? 1) - 1;
+      if (n > 0) this.offGrid.set(key, n);
+      else this.offGrid.delete(key);
+    } else if (this.stamp[i] === this.generation && this.count[i] > 0) {
+      this.count[i]--;
+    }
+  }
+
+  /** True when some villager stands on tile (x, y). */
+  has(x: number, y: number): boolean {
+    const i = this.index(x, y);
+    if (i < 0) return this.offGrid.has(tileKey(x, y));
+    return this.stamp[i] === this.generation && this.count[i] > 0;
+  }
 }
 /** Trips up to this many tiles (Manhattan) use flat A* rather than HPA*. */
 const SHORT_TRIP_TILES = 32;
@@ -87,16 +141,31 @@ export class MovementSystem {
   private readonly grid: CostGrid;
   /** The tile `entity` stands on at its job (src/sim/jobs.ts), or null. */
   private readonly workTile: (entity: Entity) => Pt | null;
-  /** Ticks each villager has waited behind an occupied tile. */
+  /** Ticks each villager has waited behind an occupied tile. Saved: a loaded
+   *  villager that forgot it would wait longer than a continuous run's. */
   private readonly waited = new Map<Entity, number>();
+
+  /** Ticks `entity` has waited behind an occupied tile (0 when not blocked). */
+  waitedTicks(entity: Entity): number {
+    return this.waited.get(entity) ?? 0;
+  }
+
+  /** Replace every wait count (a load: the entities are new). */
+  restoreWaited(waits: Iterable<readonly [Entity, number]>): void {
+    this.waited.clear();
+    for (const [entity, ticks] of waits) if (ticks > 0) this.waited.set(entity, ticks);
+  }
   /** Villagers walk the same routes (home, job) every day. Only setTile edits
    *  the grid (a bridge opening or lost), and it drops every cached path. */
   private readonly paths: PathCache;
   /** Unfinished building sites this tick, gathered on first need. */
   private sites: Pt[] | null = null;
+  /** Villagers per tile this tick (tick() resets and refills it). */
+  private readonly occupied: TileOccupancy;
 
   constructor(grid: CostGrid, workTile: (entity: Entity) => Pt | null = () => null) {
     this.grid = grid;
+    this.occupied = new TileOccupancy(grid.width, grid.height);
     this.workTile = workTile;
     this.paths = new PathCache((from, to) => this.search(from, to));
   }
@@ -126,12 +195,21 @@ export class MovementSystem {
     // Occupied tiles: every villager's current position, refreshed as we move
     // so later villagers in the same tick see the updated positions.
     // Counted, because a villager squeezing past shares a tile for a tick.
-    const occupied = new Map<number, number>();
-    const entries: [Entity, Position, Movement, Villager, MindComponent][] = [];
-    for (const entry of world.query(Position, Movement, Villager, MindComponent)) {
-      entries.push(entry);
-      enter(occupied, entry[1].x, entry[1].y);
-    }
+    // One grid reused across ticks (reset, not reallocated): this runs every
+    // game minute. The query result is a frozen snapshot, so it is iterated
+    // directly even if a step below adds or removes a component.
+    // Filled on the first step that needs it: positions change only by a step
+    // below, so until then they are the positions at the start of the tick,
+    // and on most ticks nobody steps at all.
+    const occupied = this.occupied;
+    const entries = world.query(Position, Movement, Villager, MindComponent);
+    let counted = false;
+    const countOccupied = (): void => {
+      if (counted) return;
+      counted = true;
+      occupied.reset();
+      for (const entry of entries) occupied.enter(entry[1].x, entry[1].y);
+    };
 
     // Unfinished building sites, gathered at most once per tick.
     this.sites = null;
@@ -195,7 +273,8 @@ export class MovementSystem {
       // would block it forever, so after BLOCKED_PATIENCE ticks it squeezes
       // past onto the shared tile, still one tile per tick.
       const intended = move.path[move.pathIndex];
-      if (occupied.has(tileKey(intended[0], intended[1]))) {
+      countOccupied();
+      if (occupied.has(intended[0], intended[1])) {
         const waited = (this.waited.get(entity) ?? 0) + 1;
         if (waited <= BLOCKED_PATIENCE) {
           this.waited.set(entity, waited);
@@ -203,16 +282,18 @@ export class MovementSystem {
         }
       }
       this.waited.delete(entity);
-      leave(occupied, pos.x, pos.y);
+      occupied.leave(pos.x, pos.y);
       pos.x = intended[0];
       pos.y = intended[1];
-      enter(occupied, pos.x, pos.y);
+      occupied.enter(pos.x, pos.y);
       move.pathIndex++;
     }
   }
 
   private destinationFor(world: World, actionId: string, entity: Entity, villager: Villager, from: Position): Pt | null {
-    if (actionId === 'go home') return villager.homeTile;
+    // Leisure and waiting for work happen at home (a founder's spot by the
+    // camp fire), not on the building site where the last job ended.
+    if (actionId === 'go home' || actionId === 'idle' || actionId === 'look for work') return villager.homeTile;
     // A worker goes to their job. Construction only advances while a
     // villager stands on the site, so one with no job goes and builds.
     if (actionId === 'work at job') return this.workTile(entity) ?? nearest((this.sites ??= unfinishedSites(world)), from);

@@ -1,0 +1,31 @@
+{
+  "id": "list-running-node-processes-with-pid-and-6d462959",
+  "title": "List running node processes with PID and command line",
+  "kind": "script",
+  "body": "Run `node {{script}}` to list running node processes (PID and command line) on Windows or POSIX. Use it instead of hand-writing the PowerShell Get-CimInstance query. It only lists and kills nothing; you decide which PIDs to stop.",
+  "trigger": {
+    "roles": [
+      "builder"
+    ],
+    "files": []
+  },
+  "status": "retired",
+  "evidence": {
+    "calls": [
+      "bash: powershell -NoProfile -Command \"Get-CimInstance WinN_Process -Filter /\"name='node.exe'/\" | Where-Object { /$_.CommandLin"
+    ],
+    "runs": [
+      "2026-12-16T23-36-18-895Z-62704-builder-make-at-least-one-town-collapse-naturally-m6-collapse",
+      "2026-12-16T18-30-37-588Z-30844-builder-re-run-balance-on-current-sim-and-record-m4-m5-m6-verdicts",
+      "2026-12-16T16-12-41-045Z-30844-builder-re-run-balance-on-current-sim-and-record-m4-m5-m6-verdicts"
+    ],
+    "tasks": [
+      "plan-finish-hollowmere-close--eca58397-107",
+      "plan-finish-hollowmere-close--eca58397-105"
+    ],
+    "baselineTurns": 38
+  },
+  "created": "2026-12-17T03:08:52.204Z",
+  "reason": "no gain: matched runs took 58 turns (median) vs 38 before",
+  "decided": "2026-12-17T09:55:50.397Z"
+}

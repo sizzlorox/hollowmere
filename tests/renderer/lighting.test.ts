@@ -96,6 +96,44 @@ describe('lighting: day/night tint', () => {
     const winter = channels(lightTint(NOON, EQUINOX, 3));
     expect(winter[2] - winter[0]).toBeGreaterThan(autumn[2] - autumn[0]);
   });
+
+  it('spring daylight on snow-covered ground is snow light, not a green cast', () => {
+    // The snow tile is near-white (230,234,230): a green daylight turns it mint.
+    const snowy = channels(lightTint(NOON, { ...EQUINOX, temperature: -2, snowCover: 10 }, 0));
+    expect(snowy[2]).toBeGreaterThanOrEqual(snowy[1]);
+    expect(snowy).toEqual(channels(lightTint(NOON, EQUINOX, 3)));
+    // Bare spring ground keeps spring's green daylight.
+    const bare = channels(lightTint(NOON, EQUINOX, 0));
+    expect(bare[1]).toBeGreaterThan(bare[2]);
+  });
+
+  it('the snow light fades with the snow cover, not in one jump', () => {
+    const blue = (cover: number) => channels(lightTint(NOON, { ...EQUINOX, snowCover: cover }, 0))[2];
+    const covers = [0, 0.5, 1, 1.5, 2];
+    const blues = covers.map(blue);
+    for (let i = 1; i < blues.length; i++) expect(blues[i]).toBeGreaterThan(blues[i - 1]);
+  });
+
+  it('Y1 M1 day 2 at noon, a thaw with snow patches, is lit by spring daylight', () => {
+    for (const seed of [1, 42, 99]) {
+      const c = new Climate(seed);
+      c.advanceDay();
+      c.advanceDay();
+      const sky = renderClimate(c.snapshot());
+      expect(sky.snowCover, `seed ${seed}`).toBeGreaterThan(0);
+      const [, g, b] = channels(lightTint(NOON, sky, 0));
+      expect(g, `seed ${seed}: green cast`).toBeGreaterThan(b);
+    }
+  });
+
+  it('a later Year\'s March 1 under the snowpack is still lit with snow light', () => {
+    const c = new Climate(42);
+    for (let d = 0; d < 361; d++) c.advanceDay();
+    const snap = c.snapshot();
+    expect([snap.year, snap.dayOfYear]).toEqual([1, 0]);
+    const [, g, b] = channels(lightTint(NOON, renderClimate(snap), 0));
+    expect(b).toBeGreaterThanOrEqual(g);
+  });
 });
 
 describe('lighting: season-varying day length from the climate system', () => {
@@ -139,6 +177,28 @@ describe('render snapshot carries the live climate', () => {
     expect(s.climate.snowCover).toBe(snap.snowCover);
     expect(s.climate.sunset - s.climate.sunrise).toBeCloseTo(snap.daylightTicks, 0);
     expect(s.climate.sunrise).toBeLessThan(360);
+  });
+});
+
+describe('first day (seed 42, Y1 M1 day 1): the dark tint is the hour, not the season', () => {
+  // A capture at tick 124 looked night-dark under a "Spring" HUD: tick 124 is
+  // 02:04, two hours past midnight. Noon the same day is full Spring daylight.
+  it('tick 124 is night and noon is day, with Spring daylight at noon', () => {
+    init(42);
+    const at = new Map<number, SimRenderState>();
+    for (let t = 1; t <= 720; t++) {
+      tick();
+      if (t === 124 || t === 720) at.set(t, renderState() as SimRenderState);
+    }
+    const night = at.get(124)!;
+    const noon = at.get(720)!;
+    expect(night.season).toBe(0); // Spring, what the HUD shows
+    expect(lightPhase(night.timeOfDay, night.climate)).toBe('night');
+    expect(lightPhase(noon.timeOfDay, noon.climate)).toBe('day');
+    const brightness = (c: number) => ((c >> 16) & 0xff) + ((c >> 8) & 0xff) + (c & 0xff);
+    expect(brightness(lightTint(noon.timeOfDay, noon.climate, noon.season))).toBeGreaterThan(
+      brightness(lightTint(night.timeOfDay, night.climate, night.season)) + 200,
+    );
   });
 });
 

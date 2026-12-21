@@ -381,6 +381,17 @@ function flagWorld(n: number): { state: WorldState; actions: Action[] } {
   return { state, actions };
 }
 
+/**
+ * CPU time (user + system, this process only), in ms. As in tests/perf.test.ts:
+ * the merge gate runs test files side by side on shared cores, so wall time
+ * there measures the neighbours (about 60 ms alone, 5 s in a loaded gate);
+ * CPU time measures this search.
+ */
+function cpuMs(): number {
+  const { user, system } = process.cpuUsage();
+  return (user + system) / 1000;
+}
+
 describe('planner: exhaustive search stays bounded and fast', () => {
   // 2^13 = 8192 states, under MAX_EXPANSIONS, each reachable by up to 13 paths.
   const FLAGS = 13;
@@ -396,9 +407,9 @@ describe('planner: exhaustive search stays bounded and fast', () => {
         return false;
       },
     };
-    const start = performance.now();
+    const start = cpuMs();
     const result = plan(state, goal, actions);
-    const elapsed = performance.now() - start;
+    const elapsed = cpuMs() - start;
     expect(result).toBeNull();
     // One check up front, then one per distinct state: every state is visited
     // exactly once, none twice.
@@ -413,9 +424,9 @@ describe('planner: exhaustive search stays bounded and fast', () => {
       facts: {},
       isSatisfied: (s: WorldState) => Object.values(s).every((v) => v === true),
     };
-    const start = performance.now();
+    const start = cpuMs();
     const result = plan(state, goal, actions);
-    const elapsed = performance.now() - start;
+    const elapsed = cpuMs() - start;
     expect(result).not.toBeNull();
     expect(result!.cost).toBe(FLAGS);
     // Ties break by insertion order, so the flags are set in action order.
@@ -428,6 +439,9 @@ describe('planner: exhaustive search stays bounded and fast', () => {
  * -------------------------------------------------------------------------- */
 
 import { Settlement } from '../src/sim/settlement.js';
+import { NeedsComponent } from '../src/sim/villager.js';
+import { init as initWorker, tick as tickWorker } from '../src/worker/index.js';
+import { ww } from '../src/worker/state.js';
 
 /** Run `ticks` minutes and return every villager's goal/plan snapshots. */
 function snapVillagers(s: Settlement): Array<{ goal: string | null; plan: string[] }> {
@@ -444,15 +458,49 @@ function runSeed(seed: number, ticks: number): Array<{ goal: string | null; plan
 }
 
 describe('settlement: utility AI and planner wired into the tick', () => {
-  it('every living villager produces a goal id and a non-empty plan each think tick', () => {
-    // Think interval is 60 minutes, staggered by entity id, so running 120
-    // minutes gives every villager at least one think tick.
-    const villagers = runSeed(42, 120);
-    expect(villagers.length).toBeGreaterThan(0);
-    for (const v of villagers) {
-      expect(v.goal).not.toBeNull();
-      expect(v.plan.length).toBeGreaterThan(0);
+  // Think interval is 60 minutes, staggered by entity id, so running 120
+  // minutes gives every villager at least one think tick.
+  //
+  // A goal comes from an unmet need or a job. Since jobless villagers stopped
+  // taking a 'work' goal with nowhere to go (tests/sim/motion-and-work.test.ts),
+  // a villager with neither takes 'leisure' with the plan ['idle'] (drawn idle).
+  // Every think ends in a goal and a plan (tests/sim/mind-goals.test.ts).
+
+  it('a villager with an unmet need plans for it; one with no need and no job takes leisure', () => {
+    // By day (from 08:00): at night the no-need, no-job villager sleeps
+    // (the night sleep block at the end of this file).
+    const s = new Settlement(42);
+    for (let t = 0; t < 8 * 60; t++) s.tick();
+    const [hungry, ...rest] = s.getVillagers();
+    expect(rest.length).toBeGreaterThan(0);
+    s.agentView().world.getComponent(hungry.entity, NeedsComponent)!.hunger = 0.2;
+    for (let t = 1; t < 120; t++) s.tick();
+
+    const after = s.getVillagers();
+    const h = after.find((v) => v.entity === hungry.entity)!;
+    expect(h.currentGoalId).toBe('eat');
+    expect(h.currentPlan.length).toBeGreaterThan(0);
+    for (const v of after.filter((x) => x.entity !== hungry.entity && !x.dead)) {
+      // The bare settlement binds no map, so nobody has a job here.
+      expect(v.workSkill).toBeNull();
+      expect(v.currentGoalId).toBe('leisure');
+      expect(v.currentPlan).toEqual(['idle']);
     }
+  });
+
+  it('every living villager produces a goal id and a non-empty plan each think tick', () => {
+    // The worker binds the map and founds the camp's sites, so builders get jobs.
+    initWorker(42);
+    for (let t = 0; t < 120; t++) tickWorker();
+    const villagers = ww.settlement!.getVillagers().filter((v) => !v.dead);
+    const employed = villagers.filter((v) => v.workSkill !== null);
+    expect(employed.length).toBeGreaterThan(0);
+    for (const v of villagers) {
+      expect(v.currentGoalId).not.toBeNull();
+      expect(v.currentPlan.length).toBeGreaterThan(0);
+    }
+    // Work is a duty only with a job: the jobless take a need or leisure.
+    for (const v of villagers.filter((x) => x.workSkill === null)) expect(v.currentGoalId).not.toBe('work');
   });
 
   it('plans are deterministic per seed: identical seeds yield identical goals and plans', () => {
@@ -460,12 +508,62 @@ describe('settlement: utility AI and planner wired into the tick', () => {
   });
 
   it('goal and plan persist across ticks until the think tick re-evaluates them', () => {
-    const first = runSeed(42, 1);
-    const later = runSeed(42, 120);
-    expect(later.length).toBe(first.length);
-    for (const v of later) {
-      expect(v.goal).not.toBeNull();
-      expect(v.plan.length).toBeGreaterThan(0);
+    initWorker(42);
+    for (let t = 0; t < 120; t++) tickWorker();
+    const snap = (): string => JSON.stringify(
+      ww.settlement!.getVillagers().map((v) => [v.entity, v.currentGoalId, v.currentPlan]),
+    );
+    const thought = snap();
+    expect(JSON.parse(thought).some((v: [number, string | null]) => v[1] !== null)).toBe(true);
+    // One minute later most villagers have no think tick due; with needs
+    // still met, the ones that re-think choose the same goal again.
+    tickWorker();
+    expect(snap()).toBe(thought);
+  });
+});
+
+/** ---------------------------------------------------------------------------
+ * Night sleep: villagers walk home to sleep (tests/sim/villagers-walk.test.ts).
+ * The planner sees where the villager really stands, and the sleep goal is met
+ * only by sleeping at home, so a worker on its job tile walks home first.
+ * -------------------------------------------------------------------------- */
+
+import { MIND_ACTIONS, MIND_GOALS, planMind } from '../src/sim/settlement.js';
+import { Villager } from '../src/sim/villager.js';
+import { Position } from '../src/sim/position.js';
+
+describe('planner: the night sleep goal walks home', () => {
+  const rested = { rest: 0.95, hunger: 1, thirst: 1, warmth: 1, social: 1, purpose: 1, safety: 1, health: 1 };
+
+  it('from away (at the job) the plan is go home, then sleep at home', () => {
+    const result = planMind({ at: 'away', rested: false, ...rested }, MIND_GOALS.sleep, MIND_ACTIONS);
+    expect(result?.steps.map((s) => s.actionId)).toEqual(['go home', 'sleep at home']);
+  });
+
+  it('at home the plan is just sleep at home', () => {
+    const result = planMind({ at: 'home', rested: false, ...rested }, MIND_GOALS.sleep, MIND_ACTIONS);
+    expect(result?.steps.map((s) => s.actionId)).toEqual(['sleep at home']);
+  });
+
+  it('a well-rested villager still sleeps: the goal is not met by the rest need alone', () => {
+    // The daytime rest goal counts rest 0.95 as met; sleep is a routine.
+    expect(MIND_GOALS.rest.isSatisfied({ at: 'away', rested: false, ...rested })).toBe(true);
+    expect(MIND_GOALS.sleep.isSatisfied({ at: 'away', rested: false, ...rested })).toBe(false);
+  });
+
+  it('settlement: at 02:00 a worker stands on its home tile with the sleep goal', () => {
+    initWorker(42);
+    // Day 3, 02:00: the founding jobs are handed out and night has fallen.
+    for (let t = 0; t < 3 * 1440 + 2 * 60; t++) tickWorker();
+    const s = ww.settlement!;
+    const world = s.agentView().world;
+    const workers = s.getVillagers().filter((v) => !v.dead && s.jobTileOf(v.entity) !== null);
+    expect(workers.length).toBeGreaterThan(0);
+    for (const v of workers) {
+      expect(v.currentGoalId, `villager ${v.entity}`).toBe('sleep');
+      const pos = world.getComponent(v.entity, Position)!;
+      const home = world.getComponent(v.entity, Villager)!.homeTile;
+      expect([pos.x, pos.y], `villager ${v.entity}`).toEqual(home);
     }
   });
 });

@@ -4,7 +4,7 @@ import type { DrawCommand } from './frame.js';
 import { placeholderSpecs, type PlaceholderSpec } from './atlas.js';
 import { spritePlacement } from './camera.js';
 import { HALF_TH, HALF_TW } from './iso.js';
-import { ANIMAL_ENTITY_ID_OFFSET, BUILDING_ENTITY_ID_OFFSET } from './sim-feed.js';
+import { ANIMAL_ENTITY_ID_OFFSET, BUILDING_ENTITY_ID_OFFSET, CAMP_ENTITY_ID_OFFSET } from './sim-feed.js';
 
 /** The inspector calls a click can make. */
 export type InspectUI = Pick<
@@ -82,6 +82,8 @@ function inspect(ui: InspectUI, cmd: DrawCommand): void {
     case 'animal':
       return ui.selectAnimal(id - ANIMAL_ENTITY_ID_OFFSET);
     case 'building':
+      // A camp tent or stockpile is no council building: inspect its tile.
+      if (id >= CAMP_ENTITY_ID_OFFSET) return ui.selectTile(cmd.tx, cmd.ty);
       return ui.selectBuilding(id - BUILDING_ENTITY_ID_OFFSET);
     case 'tree':
       return ui.selectTree(cmd.tx, cmd.ty);

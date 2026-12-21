@@ -8,7 +8,7 @@ import {
   getDeathsByCause, triggerDisaster, save, load, SAVE_SCHEMA_VERSION,
 } from '../../src/worker/index.js';
 import { ObserverUI } from '../../src/ui/observer.js';
-import { loadFromFile, parseSeed, saveFileName, saveToFile } from '../../src/ui/controls.js';
+import { loadFromFile, parseSeed, saveFileName, saveToFile, speedReadout } from '../../src/ui/controls.js';
 import { DEBUG_DISASTERS, isDebugMode } from '../../src/ui/debug-menu.js';
 import { SPEEDS, type SimBindings, type Speed } from '../../src/ui/types.js';
 
@@ -141,6 +141,28 @@ describe('controls: seed, new world, speed', () => {
     expect(html).toContain('id="observer-seed"');
     expect(html).toContain('value="1234"');
     for (const a of ['new-world', 'save', 'load']) expect(html).toContain(`data-action="${a}"`);
+    ui.unmount();
+  });
+
+  it('speedReadout names the speed and the real time one game day takes', () => {
+    expect(speedReadout(0)).toBe('Paused');
+    expect(speedReadout(1)).toBe('1× · a day in 360 s');
+    expect(speedReadout(3)).toBe('3× · a day in 120 s');
+    expect(speedReadout(10)).toBe('10× · a day in 36 s');
+    expect(speedReadout(30)).toBe('30× · a day in 12 s');
+    expect(speedReadout(100)).toBe('100× · a day in 3.6 s');
+  });
+
+  it('the control bar shows the running speed and follows a speed change', () => {
+    const ui = new ObserverUI(bindings());
+    ui.mount(dom.body as unknown as HTMLElement);
+    expect(controlsHtml()).toMatch(/id="observer-speed-readout"[^>]*>1× · a day in 360 s</);
+    ui.setSpeed(0);
+    ui.renderAll();
+    expect(controlsHtml()).toMatch(/id="observer-speed-readout"[^>]*>Paused</);
+    ui.setSpeed(100);
+    ui.renderAll();
+    expect(controlsHtml()).toMatch(/id="observer-speed-readout"[^>]*>100× · a day in 3.6 s</);
     ui.unmount();
   });
 

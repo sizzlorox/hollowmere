@@ -127,8 +127,9 @@ export class ConstructionSystem {
 
     for (const [entity, building] of world.query(Building)) {
       const pos = world.getComponent(entity, Position);
-      const pile = world.getComponent(entity, ItemPile);
       if (!pos) continue;
+      // The materials pile is looked up only by the states that use it, not
+      // for every standing building every game minute.
 
       switch (building.state) {
         case 'planned':
@@ -144,7 +145,7 @@ export class ConstructionSystem {
           break;
 
         case 'cleared':
-          if (materialsPresent(building, pile)) {
+          if (materialsPresent(building, world.getComponent(entity, ItemPile))) {
             building.state = 'materials delivered';
             building.materialsDelivered = true;
           }
@@ -161,7 +162,7 @@ export class ConstructionSystem {
           if (!canBuild) break;
           const builder = findBuilderAt(builders(), pos);
           if (!builder) break;
-          buildTick(building, pile, builder.skill, multiplier);
+          buildTick(building, world.getComponent(entity, ItemPile), builder.skill, multiplier);
           if (building.progress >= 1) {
             building.state = 'active';
             building.progress = 0;
@@ -177,7 +178,7 @@ export class ConstructionSystem {
           break;
 
         case 'damaged':
-          repairTick(building, pile, () => findBuilderAt(builders(), pos), multiplier);
+          repairTick(building, world.getComponent(entity, ItemPile), () => findBuilderAt(builders(), pos), multiplier);
           break;
 
         case 'abandoned':

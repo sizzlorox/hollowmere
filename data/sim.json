@@ -25,12 +25,20 @@
     "startingHouses": 3,
     "foodPerPersonPerDay": 0.1,
     "farmYieldPerYear": 400,
+    "foodStoreTargetDays": 1080,
     "houseCapacity": 4,
     "birthChancePerTick": 0.00000015,
     "deathChancePerTick": 0.00000001,
     "winterDeathChancePerTick": 0.00000002,
     "birthMinFood": 400,
-    "starvationGraceDays": 80
+    "starvationGraceDays": 80,
+    "rationSafeShare": 0.5,
+    "harvestLabour": {
+      "workersPerField": 2,
+      "childWorkShare": 0.25,
+      "elderWorkShare": 0.5,
+      "famineWorkShare": 0.35
+    }
   },
   "ecology": {
     "tree": {
@@ -52,18 +60,18 @@
       "predation": {
         "wolfEatsRabbit": 0.003,
         "wolfEatsDeer": 0.0015,
-        "wolfEatsBoar": 0.0008
+        "wolfEatsBoar": 0.0013
       },
       "individual": {
-        "stepsPerDay": 8,
+        "stepsPerDay": 48,
         "wanderRadius": [6, 12, 10, 20],
         "speedTilesPerStep": [1, 2, 1, 2],
         "herdSize": [4, 6, 5, 4],
         "spawnRadius": 2,
         "fleeRadius": 4,
         "matureAgeDays": [60, 360, 360, 540],
-        "hungerPerStep": [0.02, 0.015, 0.015, 0.012],
-        "feedPerStep": [0.08, 0.06, 0.06, 0.0],
+        "hungerPerStep": [0.00333, 0.0025, 0.0025, 0.002],
+        "feedPerStep": [0.01333, 0.01, 0.01, 0.0],
         "feedThreshold": 0.5,
         "migrateHunger": 0.9,
         "breedSeason": 0
@@ -98,8 +106,10 @@
     },
     "healthDamagePerDay": 0.5,
     "restRestorePerDay": 0.8,
-    "thirstRestorePerDay": 0.6,
-    "hungerRestorePerDay": 1.0,
+    "thirstRestorePerDay": 4.0,
+    "hungerRestorePerDay": 6.0,
+    "mealHours": [7, 12, 18],
+    "drinkHours": [7, 10, 12, 15, 18],
     "warmth": {
       "comfortTemperature": 10,
       "coldDecayPerDegreePerDay": 0.1,
@@ -136,6 +146,10 @@
     "educationSpeedBonus": 0.25,
     "affinityMeetBonus": 0.01,
     "affinityGatheringBonus": 0.05,
+    "coworkerClashDiligenceGap": 0.3,
+    "friendAffinity": 0.3,
+    "rivalAffinity": -0.1,
+    "familyBond": { "spouse": 0.8, "parent": 0.7, "child": 0.7, "sibling": 0.5 },
     "moodEventMemoryTicks": 4320
   },
   "mood": {
@@ -148,7 +162,20 @@
     "townJoyDays": 30,
     "townJoyMax": 0.15,
     "familyJoy": 0.2,
-    "familyJoyDays": 90
+    "familyJoyDays": 90,
+    "situation": {
+      "home": { "none": -0.3, "tent": -0.16, "unfinished": -0.16, "woodenHouse": -0.1, "stoneHouse": -0.04 },
+      "perStranger": -0.02,
+      "strangersMax": 3,
+      "spouse": 0.04,
+      "perChild": 0.01,
+      "childrenMax": 0.03,
+      "noKin": -0.06,
+      "jobSkill": 0.08,
+      "foodVarietyPerKind": 0.01,
+      "foodVarietyNeutral": 3,
+      "foodVarietyMax": 5
+    }
   },
   "pathfinding": {
     "clusterSize": 8,
@@ -197,6 +224,18 @@
     "stockpileYard": {"capacityKg":5000,"coldStorage":false},
     "storehouse": {"capacityKg":3000,"coldStorage":false},
     "cellar": {"capacityKg":2000,"coldStorage":true}
+  },
+  "workLoads": {
+    "ticksPerLoad": 120,
+    "yardDailyUse": 0.5,
+    "products": {
+      "woodcutter": "log", "forester": "log", "charcoalKiln": "charcoal",
+      "quarry": "stone", "mine": "ironOre",
+      "hunterLodge": "game", "fisherHut": "fish", "foragerHut": "wildFood",
+      "field": "grain", "orchard": "fruit", "pasture": "wool", "dairy": "cheese",
+      "herbalist": "herbs", "mill": "flour", "bakery": "bread", "smokehouse": "driedFood",
+      "bloomery": "iron", "smithy": "tool", "tanner": "hide", "tailor": "clothing", "potter": "pottery"
+    }
   },
   "council": {
     "forecastHorizonMonths": 6,
@@ -250,7 +289,8 @@
     },
     "foodShortfallRiskThreshold": 0.4,
     "housingOccupancyThreshold": 0.85,
-    "safetyMarginMultiplier": 1.5
+    "safetyMarginMultiplier": 1.5,
+    "foodFieldMargin": 1.5
   },
   "civic": {
     "townBoardMinPopulation": 8,
@@ -275,11 +315,18 @@
     "marriageChancePerTick": 0.002,
     "pregnancyMinAgeYears": 16,
     "pregnancyMaxAgeYears": 45,
-    "conceptionChancePerTick": 0.001,
-    "gestationTicks": 129600,
+    "conceptionChancePerDay": 0.02,
+    "nursingYears": 1.5,
+    "gestationTicks": 388800,
+    "fullFertilityFoodDays": 360,
     "infantDeathChancePerTick": 0.0002,
     "griefInitialIntensity": 1.0,
-    "griefDecayPerYear": 0.5
+    "griefDecayPerYear": 0.5,
+    "exposureFrailtyByAge": [
+      {"fromYears": 0, "weight": 1.0},
+      {"fromYears": 5, "weight": 0.5},
+      {"fromYears": 60, "weight": 4.0}
+    ]
   },
   "buildings": [
     {"id":"tent","category":"housing","materials":{"log":5},"labourTicks":60,"conditionDecayPerDay":0.001,"footprint":[{"dx":0,"dy":0}]},
@@ -387,7 +434,10 @@
   },
   "migrant": {
     "diseaseChance": 0.15,
-    "skillBonus": 0.2
+    "skillBonus": 0.2,
+    "groupSize": 2,
+    "groupsPerYear": 1,
+    "foodReserveDays": 180
   },
   "disasters": {
     "fire": {
@@ -414,7 +464,8 @@
       "crowdingMultiplier": 1.4,
       "quarantineReduction": 0.5,
       "healerReduction": 0.4,
-      "caseFatalityPerDay": 0.0025
+      "caseFatalityPerDay": 0.0025,
+      "malnutritionFatalityMultiplier": 2
     },
     "famine": {
       "reserveDays": 30,

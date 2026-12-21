@@ -67,9 +67,11 @@ function makeCtx(
     // Roll 0: the fractional starvation death always happens, so the counts
     // below are exact (starvationDeathsToday rounds up on a roll of 0).
     rng: { nextFloat: () => 0 },
+    clock: { dayOfYear: 0 },
     tuning: {
       foodPerPersonPerDay: 0.1,
       starvationGraceDays: 7,
+      rationSafeShare: 0.5,
     } as never,
     state: {
       population,

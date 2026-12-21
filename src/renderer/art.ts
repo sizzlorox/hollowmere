@@ -62,6 +62,10 @@ export interface AssetEntry {
    *  smoke starts (src/renderer/systems/effects.ts). */
   chimney?: [number, number];
   frameData: FrameData;
+  /** Made without a paid generation, in place of one (scripts/stand-ins.js);
+   *  standInReason says how and what real art it waits for. */
+  standIn?: true;
+  standInReason?: string;
   category?: string;
   season?: string;
   stage?: string;
@@ -228,12 +232,26 @@ function spriteArt(
   };
 }
 
+/** The animation the renderer plays for a placed entity: a villager's pose
+ *  (villagerAnimation), an animal's walk or idle for its sim behaviour, else
+ *  the entity's own action. */
+export function entityAnimation(e: PlaceEntity): string {
+  return e.kind === 'villager' ? villagerAnimation(e) : e.kind === 'animal' ? animalAnimation(e.action) : e.action;
+}
+
 /** Art for a placed entity, or null to draw its placeholder. */
 export function entityArt(art: ArtLookup, e: PlaceEntity, renderTimeMs: number): SpriteArt | null {
-  const action =
-    e.kind === 'villager' ? villagerAnimation(e) : e.kind === 'animal' ? animalAnimation(e.action) : e.action;
+  const action = entityAnimation(e);
   const footprint = e.kind === 'building' ? buildingFootprint(e.buildingType) : undefined;
   return spriteArt(art, entitySubject(e, action), e.direction, action, renderTimeMs + e.id * PHASE_MS_PER_ID, footprint);
+}
+
+/** True when entityArt(art, e, t) for an entity drawn with manifest key
+ *  `gameId` changes with t: its animation has more than one frame
+ *  (animationFrame). Otherwise one entityArt per entity serves every frame. */
+export function entityArtAnimates(art: ArtLookup, e: PlaceEntity, gameId: string): boolean {
+  const def = art.entry(gameId)?.frameData.animations?.[entityAnimation(e)];
+  return def !== undefined && def.framesPerDirection > 1;
 }
 
 /** Art for a terrain tile in a season, or null to draw its placeholder. */

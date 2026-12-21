@@ -41,6 +41,7 @@ export interface PlaceEntity {
   // Villagers: what their work looks like (game-id.ts villagerAnimation inputs).
   work?: string; // skill practised at 'work at job'
   carrying?: boolean; // hauling a load
+  asleep?: boolean; // villagers: sleeping indoors, kept for follow/inspect but not drawn (game-id.ts isDrawn)
 }
 
 export interface DrawCommand {
@@ -90,6 +91,11 @@ export interface FrameOptions {
 }
 
 export interface VisibleFrame {
+  /** One per sprite: keys are unique within a frame. */
   commands: DrawCommand[];
-  spriteCount: number; // distinct sprites required this frame
+}
+
+/** Stable back-to-front order of draw commands: depth, then world x, then world y. */
+export function drawOrder(a: DrawCommand, b: DrawCommand): number {
+  return a.zIndex - b.zIndex || a.tx - b.tx || a.ty - b.ty;
 }

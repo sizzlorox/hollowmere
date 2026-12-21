@@ -9,7 +9,8 @@
  */
 
 import type { Xoshiro128StarStar } from './rng.js';
-import type { Tile } from './worldgen.js';
+import type { Tile, World } from './worldgen.js';
+import { campOrigin } from './camp.js';
 import simData from '../../data/sim.json';
 import type { SimEcology } from '../../data/sim.d.js';
 
@@ -18,11 +19,136 @@ export const TREE_STAGE_COUNT = 6; // seedling, sapling, young, mature, old, anc
 
 const tuning = (simData.ecology as unknown as SimEcology).tree;
 
+/** Tiles within this (Euclidean) distance of the camp fire start bare and
+ *  never take a seedling: the founders cleared the ground for the camp and
+ *  the first buildings (camp.ts CAMP_CLEARANCE plus the first sites). Small
+ *  enough that the opening view (zoom 2 on the camp reaches 7-11 tiles out)
+ *  shows the treeline beyond it. */
+export const CAMP_TREE_CLEARING_RADIUS = 6;
+/** Out to this distance the forest is thinned to groves: clumps of trees
+ *  with saplings at their rims and open grass between, where the town grows
+ *  in its first years (seed 42 reaches about 15 tiles out by Y2). Building
+ *  sites, fields and roads fell the trees on their own ground
+ *  (clearTreeGround). Beyond it the wild forest stands as worldgen made it. */
+export const CAMP_TREELINE_EDGE = 16;
+
+/** Grove lattice: one candidate grove per GROVE_SPACING-tile cell. */
+const GROVE_SPACING = 5;
+/** Share of lattice cells that hold a grove. */
+const GROVE_CHANCE = 0.6;
+/** Grove radius range (tiles). */
+const GROVE_RADIUS_MIN = 1.5;
+const GROVE_RADIUS_MAX = 2.6;
+/** The outer ring of a grove this deep is rim: saplings, the bushy edge. */
+const GROVE_RIM = 1;
+/** Chance a grove tile holds a tree, before forest density. */
+const GROVE_FILL = 0.65;
+
+/** Ground around the founding site: bare within `radius`, groves only out to
+ *  `edge` (no band when `edge` is absent or not beyond `radius`). `seed`
+ *  places the groves, so each world rings its camp differently. */
+export interface TreeClearing {
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+  readonly edge?: number;
+  readonly seed?: number;
+}
+
 /** Grid the tree layer lives on. */
 export interface TreeGrid {
   readonly tiles: ReadonlyArray<Tile>;
   readonly width: number;
   readonly height: number;
+  /** Ground kept free of trees (the founding site); none when absent. */
+  readonly clearing?: TreeClearing;
+  /** Per tile, 1 where the town has taken the ground (building sites,
+   *  fields, roads): no tree stands or takes root there. */
+  readonly taken?: Uint8Array;
+}
+
+/** The founding site's clearing around the camp fire: bare to
+ *  CAMP_TREE_CLEARING_RADIUS, groves out to CAMP_TREELINE_EDGE. */
+export function campClearing(world: World): TreeClearing {
+  const { x, y } = campOrigin(world);
+  return { x, y, radius: CAMP_TREE_CLEARING_RADIUS, edge: CAMP_TREELINE_EDGE, seed: world.seed };
+}
+
+/** Uniform [0, 1) from integers (a stateless hash: the groves draw nothing
+ *  from the ecology PRNG, so the forest beyond is unchanged). */
+function hash01(seed: number, a: number, b: number, salt: number): number {
+  let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(a, 0x27d4eb2f) ^ Math.imul(b, 0x165667b1) ^ Math.imul(salt, 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  h ^= h >>> 15;
+  return (h >>> 0) / 4294967296;
+}
+
+/** Which part of a treeline grove tile (x, y) lies in: 'core', 'rim', or
+ *  null between groves. Groves sit on a jittered lattice, so they are
+ *  clumps spread all round the ring. Ignores the band limits. */
+function groveAt(c: TreeClearing, x: number, y: number): 'core' | 'rim' | null {
+  const seed = c.seed ?? 0;
+  const ci = Math.floor(x / GROVE_SPACING);
+  const cj = Math.floor(y / GROVE_SPACING);
+  let best: 'core' | 'rim' | null = null;
+  for (let j = cj - 1; j <= cj + 1; j++) {
+    for (let i = ci - 1; i <= ci + 1; i++) {
+      if (hash01(seed, i, j, 0) >= GROVE_CHANCE) continue;
+      const gx = (i + hash01(seed, i, j, 1)) * GROVE_SPACING;
+      const gy = (j + hash01(seed, i, j, 2)) * GROVE_SPACING;
+      const r = GROVE_RADIUS_MIN + (GROVE_RADIUS_MAX - GROVE_RADIUS_MIN) * hash01(seed, i, j, 3);
+      const d = Math.hypot(x + 0.5 - gx, y + 0.5 - gy);
+      if (d > r) continue;
+      if (d <= r - GROVE_RIM) return 'core';
+      best = 'rim';
+    }
+  }
+  return best;
+}
+
+/** Whether tile (x, y) lies in one of the clearing's treeline groves (the
+ *  band between its bare radius and its edge). */
+export function inTreelineGrove(c: TreeClearing, x: number, y: number): boolean {
+  const z = zoneOf(c, x, y);
+  return z === 'core' || z === 'rim';
+}
+
+/** Where tile (x, y) lies relative to a clearing. */
+type Zone = 'bare' | 'gap' | 'core' | 'rim' | 'wild';
+function zoneOf(c: TreeClearing, x: number, y: number): Zone {
+  const dx = x - c.x;
+  const dy = y - c.y;
+  const d2 = dx * dx + dy * dy;
+  if (d2 <= c.radius * c.radius) return 'bare';
+  const edge = c.edge ?? c.radius;
+  if (d2 > edge * edge) return 'wild';
+  return groveAt(c, x, y) ?? 'gap';
+}
+
+/** Where tile `i` of the grid lies: taken ground counts as bare. */
+function zone(grid: TreeGrid, i: number): Zone {
+  if (grid.taken && grid.taken[i]) return 'bare';
+  const c = grid.clearing;
+  if (!c) return 'wild';
+  return zoneOf(c, i % grid.width, Math.floor(i / grid.width));
+}
+
+/** Fell every tree on `tiles` and mark them taken in `grid.taken`, so no
+ *  seedling roots there again. Tiles off the grid are skipped. Returns how
+ *  many trees were felled. */
+export function clearTreeGround(grid: TreeGrid, stages: Int8Array, tiles: Iterable<{ x: number; y: number }>): number {
+  let felled = 0;
+  for (const { x, y } of tiles) {
+    if (x < 0 || y < 0 || x >= grid.width || y >= grid.height) continue;
+    const i = y * grid.width + x;
+    if (grid.taken) grid.taken[i] = 1;
+    if (stages[i] !== TREE_NONE) {
+      stages[i] = TREE_NONE;
+      felled += 1;
+    }
+  }
+  return felled;
 }
 
 /** Births and deaths produced by one day of tree dynamics. */
@@ -41,8 +167,16 @@ export function initTrees(grid: TreeGrid, rng: Xoshiro128StarStar): Int8Array {
     if (tile.terrain === 'water') {
       continue; // no trees on water
     }
-    if (rng.nextFloat() < tile.forestDensity * maxDensity) {
-      stages[i] = stageForAge(tile.forestAge);
+    // One draw per land tile wherever it lies, so the forest beyond the
+    // clearing is the same as without one.
+    const r = rng.nextFloat();
+    const z = zone(grid, i);
+    if (z === 'wild') {
+      if (r < tile.forestDensity * maxDensity) stages[i] = stageForAge(tile.forestAge);
+    } else if (z === 'core' || z === 'rim') {
+      if (r < GROVE_FILL * Math.min(1, 0.4 + tile.forestDensity)) {
+        stages[i] = z === 'rim' ? 1 : Math.max(2, stageForAge(tile.forestAge)); // saplings fringe the grove
+      }
     }
   }
   return stages;
@@ -138,6 +272,10 @@ export function updateTrees(
       if (rng.nextFloat() > tile.forestDensity * maxDensity) {
         continue;
       }
+      // A seed landing on bare ground or between groves is spent, as if it
+      // had rooted: the draws stay those of a forest without a clearing.
+      const z = zone(grid, ni);
+      if (z === 'bare' || z === 'gap') break;
       stages[ni] = 0; // seedling
       result.births += 1;
       break;

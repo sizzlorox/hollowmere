@@ -13,21 +13,26 @@
         "name": "banished-docs-exists"
       },
       {
-        "run": "npx tsx verify_min.mts",
+        "run": "npx tsx scripts/verify-min.mts",
         "name": "verify-min"
       },
       {
-        "run": "npx tsx verify_fast.mts",
+        "run": "npx tsx scripts/verify-fast.mts",
         "name": "verify-fast"
       },
       {
-        "run": "npx tsx verify_lifecycle.mts",
+        "run": "npx tsx scripts/verify-lifecycle.mts",
         "name": "verify-lifecycle"
       },
       {
         "name": "test-fast",
         "run": "npx vitest run --minWorkers=1 --maxWorkers=3 --exclude \"**/*fuzz*\" --exclude \"tests/ui.test.ts\" --exclude \"tests/ecology.test.ts\" --exclude \"tests/lifecycle.test.ts\" --exclude \"tests/sim/settlement.test.ts\" --exclude \"tests/sim/settlement-registry.test.ts\" --exclude \"tests/sim/m4.test.ts\" --exclude \"tests/sim/economy.test.ts\" --exclude \"tests/sim/balance.test.ts\" --exclude \"tests/sim/lifecycle-wiring.test.ts\" --exclude \"tests/sim/death-causes.test.ts\"",
         "timeoutSec": 600
+      },
+      {
+        "name": "test-perf",
+        "run": "npx vitest run --minWorkers=1 --maxWorkers=1 tests/perf.test.ts",
+        "timeoutSec": 120
       },
       {
         "name": "test",
@@ -40,10 +45,21 @@
         "run": "npm run build"
       },
       {
+        "name": "app-panels",
+        "run": "node scripts/check-panels.mjs --seasons summer --out out/check-panels",
+        "timeoutSec": 600
+      },
+      {
+        "name": "app-memory",
+        "run": "npm run check-memory",
+        "timeoutSec": 300
+      },
+      {
         "name": "app",
         "app": {
           "start": "npx vite --port 5199 --strictPort",
-          "url": "http://localhost:5199/"
+          "url": "http://localhost:5199/",
+          "expect": "canvas"
         }
       },
       {
@@ -53,6 +69,40 @@
           "url": "http://localhost:5198/?seed=42&day=495&hour=10&select=villager:0",
           "expect": "canvas",
           "waitMs": 90000
+        }
+      },
+      {
+        "name": "app-day495-work-running",
+        "app": {
+          "start": "npx vite --port 5197 --strictPort",
+          "url": "http://localhost:5197/?seed=42&day=495&hour=10&select=villager:0&speed=3",
+          "expect": "canvas",
+          "waitMs": 90000
+        }
+      },
+      {
+        "name": "app-watch-diff",
+        "run": "npm run check-watch",
+        "timeoutSec": 600
+      },
+      {
+        "name": "app-watch-days",
+        "run": "npm run check-watch-days",
+        "timeoutSec": 600
+      },
+      {
+        "name": "app-pace",
+        "run": "npm run check-pace",
+        "timeoutSec": 600
+      },
+      {
+        "name": "app-follow-selected",
+        "app": {
+          "start": "npx vite --port 5196 --strictPort",
+          "url": "http://localhost:5196/?seed=42&day=200&hour=11&select=villager:2&speed=3",
+          "expect": "canvas[data-selection-marker=\"villager:2\"][data-follow-moved=\"villager:2\"]",
+          "waitMs": 20000,
+          "settleMs": 120000
         }
       }
     ]
@@ -65,7 +115,7 @@
     "verifiers": 1,
     "maxIterations": 5,
     "workers": 2,
-    "agentTimeoutMinutes": 90,
+    "agentTimeoutMinutes": 240,
     "hillClimb": 0,
     "hillClimbVisual": 2,
     "roles": {

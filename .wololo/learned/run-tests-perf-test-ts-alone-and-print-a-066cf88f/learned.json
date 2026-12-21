@@ -1,0 +1,33 @@
+{
+  "id": "run-tests-perf-test-ts-alone-and-print-a-066cf88f",
+  "title": "Run tests/perf.test.ts alone and print a CPU verdict",
+  "kind": "script",
+  "body": "Run `node {{script}}` from the repo root to run tests/perf.test.ts alone. It prints PASS or FAIL with the CPU seconds against the 10 s budget, and the last lines of output on FAIL. A FAIL near 10 s is usually load noise from parallel runs: re-run this alone before profiling, and never edit the budget or the test.",
+  "trigger": {
+    "roles": [
+      "merger",
+      "fixer"
+    ],
+    "files": [
+      "tests/perf.test.ts"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "bash: npx vitest run tests/perf.test.ts N>&N | tail -N"
+    ],
+    "runs": [
+      "2026-12-15T06-45-17-654Z-52420-merger-make-water-and-ice-read-as-water-in-the-renderer",
+      "2026-12-15T05-48-58-565Z-37228-fixer-make-sleeping-villagers-go-indoors-or-lie-down-not-stand-outside",
+      "2026-12-14T08-17-46-806Z-12060-merger-show-villagers-at-work-sites-not-clustered-at-camp-in-watched-frames"
+    ],
+    "tasks": [
+      "2026-12-15T06-45-17-654Z-52420-merger-make-water-and-ice-read-as-water-in-the-renderer",
+      "plan-finish-hollowmere-close--eca58397-87",
+      "2026-12-14T08-17-46-806Z-12060-merger-show-villagers-at-work-sites-not-clustered-at-camp-in-watched-frames"
+    ],
+    "baselineTurns": 10
+  },
+  "created": "2026-12-15T07:22:07.257Z"
+}

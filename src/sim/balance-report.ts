@@ -9,6 +9,8 @@
  * - M4: age pyramid, life expectancy and living generations at year 40.
  * - M5: every production chain exercised within 30 years; per-resource
  *   min/max/time-at-zero, and whether a resource sits at zero or grows unbounded.
+ * - M4 and M5 judge only the seeds whose town is alive at the judged year; a
+ *   collapsed town counts for M6 only (human decision 2026-12-08, docs/devlog/29).
  * - M6: the natural disaster census, and towns that collapse or recover.
  *
  * The judgement thresholds below are acceptance criteria (what "plausible"
@@ -19,7 +21,7 @@ import { Ecology, type EcologyYearlyRecord } from './ecology.js';
 import { generateWorld } from './worldgen.js';
 import { speciesCaps, SPECIES_COUNT } from './animal-population.js';
 import { ANIMAL_SPECIES } from './animals.js';
-import { DAYS_PER_MONTH, MONTHS_PER_YEAR } from './config.js';
+import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
 import { genealogyAnalysis, type VillagerRecord } from './genealogy.js';
 import type { BalanceReport } from './balance.js';
 import simData from '../../data/sim.json';
@@ -36,6 +38,13 @@ export interface EcologySample {
 /** Brief thresholds. */
 export const M2_FIRST_WINTER_SURVIVAL = 0.7;
 export const M3_REACHED_40_RATE = 0.6;
+/** M3's window: "reaches 40+ people within 15 years", however long the run. */
+export const M3_YEARS = 15;
+
+/** Whether a seed that first hit 40+ in 1-indexed `yearReached40` counts for M3. */
+export function reached40Within(yearReached40: number | null): boolean {
+  return yearReached40 !== null && yearReached40 <= M3_YEARS;
+}
 
 /** A turning point counts only when the series moves at least this share of its mean. */
 const CYCLE_SWING_OF_MEAN = 0.1;
@@ -345,7 +354,7 @@ export function acceptanceLines(r: AcceptanceInput): string[] {
     r.totalDecisionsWithReason === r.totalCouncilDecisions;
   return [
     `M2 first winter: ${m2 ? 'PASS' : 'FAIL'} ${pct(r.firstWinterSurvivalRate)} of ${r.seeds} seeds survived (need >= ${pct(M2_FIRST_WINTER_SURVIVAL)})`,
-    `M3 growth: ${m3 ? 'PASS' : 'FAIL'} ${pct(r.reached40Rate)} of ${r.seeds} seeds reached 40+ (need >= ${pct(M3_REACHED_40_RATE)})`,
+    `M3 growth: ${m3 ? 'PASS' : 'FAIL'} ${pct(r.reached40Rate)} of ${r.seeds} seeds reached 40+ within ${M3_YEARS} years (need >= ${pct(M3_REACHED_40_RATE)})`,
     `M3 reasons: ${reasons ? 'PASS' : 'FAIL'} ${r.totalDecisionsWithReason}/${r.totalCouncilDecisions} decisions logged with a reason (${r.totalChronicleEntries} chronicle entries)`,
   ];
 }
@@ -403,7 +412,8 @@ const LIFE_TABLE_BAND = 5;
  * from the age they entered the record: birth for anyone born in town, and for a
  * founder (bornTick 0, no parents) their age at founding, `year` years before the
  * snapshot (for a dead founder, a lower bound, since the death tick is not
- * recorded). A band nobody was observed in reuses the nearest observed band's
+ * recorded), and for a migrant (no parents, bornTick = arrival > 0) their age on
+ * arrival. A band nobody was observed in reuses the nearest observed band's
  * rate. Survivors to `lifecycle.maxAgeYears` die then (lifecycle.ts).
  */
 export function lifeTableE0(records: readonly VillagerRecord[], year: number): number | null {
@@ -413,8 +423,13 @@ export function lifeTableE0(records: readonly VillagerRecord[], year: number): n
   const deaths = new Array<number>(bands).fill(0);
   for (const r of records) {
     const end = r.dead && r.ageAtDeath !== null ? r.ageAtDeath : r.ageDays / DAYS_PER_YEAR;
-    const founder = r.bornTick === 0 && r.mother === null && r.father === null;
-    const entry = founder ? Math.max(0, end - year) : 0;
+    const parentless = r.mother === null && r.father === null;
+    const founder = parentless && r.bornTick === 0;
+    // A migrant (parentless, arrived at bornTick > 0) enters at its age on arrival.
+    const migrant = parentless && r.bornTick > 0;
+    const arrivedYearsAgo = (yearTick: number): number => (yearTick - r.bornTick) / TICKS_PER_YEAR;
+    const until = r.dead && r.deathTick != null ? r.deathTick : year * TICKS_PER_YEAR;
+    const entry = founder ? Math.max(0, end - year) : migrant ? Math.max(0, end - arrivedYearsAgo(until)) : 0;
     for (let b = 0; b < bands; b++) {
       const lo = b * LIFE_TABLE_BAND;
       exposure[b] += Math.max(0, Math.min(end, lo + LIFE_TABLE_BAND) - Math.max(entry, lo));
@@ -481,17 +496,44 @@ export function judgeM4(s: M4Snapshot): { pass: boolean; reasons: string[] } {
   return { pass: gens && pyramidProblems.length === 0 && lifeOk, reasons };
 }
 
-/** The across-seed M4 line; `null` is a seed that did not reach `year` alive. */
-export function m4Summary(snapshots: ReadonlyArray<M4Snapshot | null>, year: number): string {
-  const n = snapshots.length;
-  const reached = snapshots.filter((s): s is M4Snapshot => s !== null);
+/**
+ * Whether a seed's town is alive at the end of 1-indexed `year`: the population
+ * sampled at the start of the next month, or the final population when `year`
+ * is the run's last (or later). M4 and M5 judge only the seeds alive at their year.
+ */
+export function aliveAtYear(e: { monthlyPopulation: readonly number[]; population: number }, year: number): boolean {
+  return (e.monthlyPopulation[year * MONTHS_PER_YEAR] ?? e.population) > 0;
+}
+
+/**
+ * Human decision 2026-12-08: M4 and M5 judge only the towns still alive at the
+ * judged year. A collapsed town counts for M6 only, and the line says which seeds
+ * were left out and why.
+ */
+const leftOutClause = (seeds: ReadonlyArray<{ seed: number; alive: boolean }>, year: number): string => {
+  const out = seeds.filter((s) => !s.alive).map((s) => s.seed);
+  return `left out ${out.length} seed(s) whose town collapsed before year ${year} (counted for M6 only): [${out.join(' ')}]`;
+};
+
+/**
+ * The across-seed M4 line over the seeds alive at `year`. A seed alive with no
+ * snapshot (a run stopped before `year`) counts against the verdict.
+ */
+export function m4Summary(
+  seeds: ReadonlyArray<{ seed: number; snapshot: M4Snapshot | null; alive: boolean }>,
+  year: number,
+): string {
+  const judged = seeds.filter((s) => s.alive);
+  const n = judged.length;
+  const reached = judged.flatMap((s) => (s.snapshot === null ? [] : [s.snapshot]));
   const passed = reached.filter((s) => judgeM4(s).pass).length;
   const ok = n > 0 && passed / n >= M4_MIN_PASS_SHARE;
   const depth = mean(reached.map((s) => s.generationDepth + 1));
   const e0 = mean(reached.flatMap((s) => (s.lifeExpectancy === null ? [] : [s.lifeExpectancy])));
   return (
-    `M4 lifecycle: ${ok ? 'PASS' : 'FAIL'} ${passed}/${n} seeds plausible at year ${year} ` +
-    `(need >= ${pct(M4_MIN_PASS_SHARE)}); ${n - reached.length} seed(s) did not reach year ${year}; ` +
+    `M4 lifecycle: ${ok ? 'PASS' : 'FAIL'} ${passed}/${n} surviving seeds plausible at year ${year} ` +
+    `(need >= ${pct(M4_MIN_PASS_SHARE)}); ${leftOutClause(seeds, year)}; ` +
+    `${n - reached.length} seed(s) alive but did not reach year ${year}; ` +
     `mean living generations ${depth === null ? 'n/a' : depth.toFixed(1)}, mean life expectancy ${yrs(e0)}`
   );
 }
@@ -596,13 +638,17 @@ export function judgeM5(input: {
 
 const num = (v: number): string => (v >= 100 ? v.toFixed(0) : v.toFixed(2).replace(/\.?0+$/, ''));
 
-/** The across-seed M5 verdict, then one line per chain and one per resource. */
-export function m5Summary(verdicts: readonly M5Verdict[], years: number): string[] {
+/** The across-seed M5 verdict over the seeds alive at `years`, then one line per chain and one per resource. */
+export function m5Summary(
+  seeds: ReadonlyArray<{ seed: number; verdict: M5Verdict; alive: boolean }>,
+  years: number,
+): string[] {
+  const verdicts = seeds.filter((s) => s.alive).map((s) => s.verdict);
   const n = verdicts.length;
   const passed = verdicts.filter((v) => v.pass).length;
   const lines = [
-    `M5 economy: ${passed === n && n > 0 ? 'PASS' : 'FAIL'} ${passed}/${n} seeds exercised every chain within ${years} years ` +
-      `with no resource stuck at zero or unbounded (need all)`,
+    `M5 economy: ${passed === n && n > 0 ? 'PASS' : 'FAIL'} ${passed}/${n} surviving seeds exercised every chain within ${years} years ` +
+      `with no resource stuck at zero or unbounded (need all); ${leftOutClause(seeds, years)}`,
   ];
   for (const chain of requiredChains()) {
     const firsts = verdicts.flatMap((v) => (v.chainsFirstYear[chain] <= years ? [v.chainsFirstYear[chain]] : []));
@@ -689,9 +735,11 @@ export function summaryLines(report: BalanceReport): string[] {
   const lines = [...acceptanceLines(report), firstYearLosses(report.perSeed).line];
   // A seed missing the M4-M6 fields came from an older report shape; skip those verdicts.
   if (report.perSeed.every((e) => e.m5 !== undefined)) {
+    const m4Year = Math.min(M4_YEAR, years);
+    const m5Year = Math.min(M5_YEARS, years);
     lines.push(
-      m4Summary(report.perSeed.map((e) => e.m4), Math.min(M4_YEAR, years)),
-      ...m5Summary(report.perSeed.map((e) => e.m5), Math.min(M5_YEARS, years)),
+      m4Summary(report.perSeed.map((e) => ({ seed: e.seed, snapshot: e.m4, alive: aliveAtYear(e, m4Year) })), m4Year),
+      ...m5Summary(report.perSeed.map((e) => ({ seed: e.seed, verdict: e.m5, alive: aliveAtYear(e, m5Year) })), m5Year),
       ...m6Lines(report),
     );
   }

@@ -11,6 +11,8 @@
  * worker threads (`--jobs`); the report is identical to a serial run.
  *
  * `npm run balance -- --seeds 50 --years 15 [--stop-when-decided]`
+ * `npm run balance -- --seeds 50 --years 50 --jobs 4 --checkpoint out/run.jsonl` (resumable)
+ * `npm run balance -- --seeds 50 --years 50 --checkpoint out/run.jsonl --report-only` (finished seeds only)
  * `npm run balance -- --m1 --seeds 50 --years 20 --svg docs/devlog/m1-cycles.svg`
  */
 import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
@@ -28,6 +30,7 @@ import {
   m1Summary,
   m2m3Decided,
   m4Snapshot,
+  reached40Within,
   M4_YEAR,
   M5_YEARS,
   renderCyclesSvg,
@@ -39,7 +42,7 @@ import {
   type M5Verdict,
 } from './balance-report.js';
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -63,7 +66,7 @@ export interface PerSeedResult {
   population: number; // final population
   survived: boolean; // population > 0 at end of the final year
   survivedFirstWinter: boolean; // population > 0 at the end of year one (the year ends with winter)
-  reached40: boolean; // population hit 40+ at any point within the horizon
+  reached40: boolean; // population hit 40+ within M3_YEARS (15), whatever the horizon
   yearReached40: number | null; // 1-indexed year in which population first hit 40+
   peakPopulation: number;
   deathsByCause: DeathCauseTally;
@@ -99,7 +102,7 @@ export interface BalanceReport {
   survivalRate: number;
   /** Fraction of seeds alive at the end of year one, i.e. through the first winter (M2). */
   firstWinterSurvivalRate: number;
-  /** Fraction of seeds that reached 40+ people at any point within the horizon (M3). */
+  /** Fraction of seeds that reached 40+ people within M3_YEARS (M3). */
   reached40Rate: number;
   survivedSeeds: number[];
   reached40Seeds: number[];
@@ -226,7 +229,7 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
     population,
     survived,
     survivedFirstWinter,
-    reached40: peakPopulation >= 40,
+    reached40: reached40Within(yearReached40),
     yearReached40,
     peakPopulation,
     disasters,
@@ -299,20 +302,85 @@ export function runBalance(options: { seeds: readonly number[]; years: number; s
 }
 
 /**
+ * Finished seeds from a checkpoint file (one PerSeedResult JSON per line), keyed
+ * by seed. A brief-scale run takes hours, so `--checkpoint` lets it stop and
+ * resume. Skips a torn line (a run killed mid-write), a result for another
+ * horizon, and a seed stopped early unless this run also stops when decided.
+ */
+export function readCheckpoint(
+  path: string,
+  run: { years: number; stopWhenDecided?: boolean },
+): Map<number, PerSeedResult> {
+  const done = new Map<number, PerSeedResult>();
+  if (!existsSync(path)) return done;
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    if (line.trim() === '') continue;
+    let result: PerSeedResult;
+    try {
+      result = JSON.parse(line) as PerSeedResult;
+    } catch {
+      continue;
+    }
+    if (result.years !== run.years) continue;
+    if (result.yearsRun < run.years && !run.stopWhenDecided) continue;
+    done.set(result.seed, result);
+  }
+  return done;
+}
+
+/**
+ * The report over only the seeds of `seeds` already in `done`, in seed-list order,
+ * running nothing (`--report-only`). Lets an unfinished brief-scale run be reported
+ * honestly as "N of M seeds" instead of not at all.
+ */
+export function checkpointReport(
+  seeds: readonly number[],
+  years: number,
+  done: ReadonlyMap<number, PerSeedResult>,
+): BalanceReport {
+  const finished = seeds.flatMap((seed) => {
+    const result = done.get(seed);
+    return result ? [result] : [];
+  });
+  return aggregate(finished, years);
+}
+
+/** Append one finished seed to a checkpoint file as a single JSON line. */
+export function appendCheckpoint(path: string, result: PerSeedResult): void {
+  mkdirSync(dirname(path), { recursive: true });
+  // A run killed mid-write leaves an unterminated fragment; start a fresh line so
+  // this result is not glued onto it and lost.
+  const torn = existsSync(path) && !readFileSync(path, 'utf8').endsWith('\n') && statSync(path).size > 0;
+  appendFileSync(path, (torn ? '\n' : '') + JSON.stringify(result) + '\n', 'utf8');
+}
+
+/**
  * Same report as runBalance, with seeds spread over `jobs` worker threads. Each
  * worker takes the next seed when it finishes one, so slow seeds don't stall a batch.
+ * Seeds in `done` (from readCheckpoint) are reported as they are, not run again.
  */
 export async function runBalanceParallel(options: {
   seeds: readonly number[];
   years: number;
   jobs: number;
   stopWhenDecided?: boolean;
+  /** Finished seeds to reuse instead of running, e.g. from a checkpoint. */
+  done?: ReadonlyMap<number, PerSeedResult>;
   /** Called as each seed finishes (in completion order), e.g. for progress output. */
   onSeed?: (result: PerSeedResult) => void;
 }): Promise<BalanceReport> {
-  const { seeds, years, stopWhenDecided = false } = options;
+  const { years, stopWhenDecided = false, done } = options;
+  const results = new Array<PerSeedResult>(options.seeds.length);
+  // Indices into options.seeds still to run; the rest come from `done`.
+  const todo: number[] = [];
+  options.seeds.forEach((seed, i) => {
+    const prior = done?.get(seed);
+    if (prior) results[i] = prior;
+    else todo.push(i);
+  });
+  const seeds = todo.map((i) => options.seeds[i]);
+  if (seeds.length === 0) return aggregate(results, years);
   const jobs = Math.max(1, Math.min(options.jobs, seeds.length));
-  const results = new Array<PerSeedResult>(seeds.length);
   const self = new URL(import.meta.url);
   // A .ts source (tsx, vitest) needs the tsx loader inside the thread too.
   const execArgv = self.pathname.endsWith('.ts') ? ['--import', 'tsx'] : [];
@@ -330,13 +398,13 @@ export async function runBalanceParallel(options: {
         worker.postMessage(seeds[current]);
       };
       worker.on('message', (result: PerSeedResult) => {
-        results[current] = result;
+        results[todo[current]] = result;
         options.onSeed?.(result);
         feed();
       });
       worker.on('error', reject);
       worker.on('exit', (code) => {
-        if (next < seeds.length || results[current] === undefined) {
+        if (next < seeds.length || results[todo[current]] === undefined) {
           reject(new Error(`balance worker exited early (code ${code})`));
         }
       });
@@ -418,18 +486,36 @@ async function main(): Promise<void> {
         `winter ${e.survivedFirstWinter ? 'ok' : 'lost'}${e.collapsed ? ', COLLAPSED' : ''}${e.recovered ? ', RECOVERED' : ''}`,
     );
   const stopWhenDecided = flags['stop-when-decided'] === 'true';
-  const report = jobs > 1
-    ? await runBalanceParallel({ seeds, years, jobs, stopWhenDecided, onSeed })
+  const checkpoint = flags.checkpoint;
+  const done = checkpoint ? readCheckpoint(checkpoint, { years, stopWhenDecided }) : undefined;
+  if (checkpoint) console.error(`checkpoint ${checkpoint}: ${done?.size ?? 0} seed(s) already done`);
+  const reportOnly = flags['report-only'] === 'true';
+  if (reportOnly && !done) throw new Error('--report-only needs --checkpoint <file>');
+  const report = reportOnly && done
+    ? checkpointReport(seeds, years, done)
+    : jobs > 1 || checkpoint
+    ? await runBalanceParallel({
+        seeds,
+        years,
+        jobs,
+        stopWhenDecided,
+        done,
+        onSeed: (e) => {
+          if (checkpoint) appendCheckpoint(checkpoint, e);
+          onSeed(e);
+        },
+      })
     : runBalance({ seeds, years, stopWhenDecided });
 
   console.log(
-    `Hollowmere balance — ${report.seeds} seed(s) x ${report.years} year(s), ${jobs} job(s), ` +
+    `Hollowmere balance — ${report.seeds}${reportOnly ? ` of ${seedCount} (report-only, from checkpoint)` : ''} ` +
+      `seed(s) x ${report.years} year(s), ${jobs} job(s), ` +
       `${((Date.now() - started) / 1000).toFixed(0)} s${stopWhenDecided ? ', --stop-when-decided' : ''}`,
   );
   for (const line of summaryLines(report)) console.log(line);
 
   mkdirSync('out', { recursive: true });
-  const outPath = join('out', `balance_seed${seedCount}_years${years}.json`);
+  const outPath = join('out', `balance_seed${seedCount}_years${years}${reportOnly ? '_partial' : ''}.json`);
   writeFileSync(outPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
   console.log(`wrote ${outPath}`);
 }

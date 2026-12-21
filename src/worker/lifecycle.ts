@@ -115,6 +115,15 @@ registerSystem({
   },
 });
 
+/** Animals walk through the day as it passes, a step every few game minutes,
+ *  rather than all their steps at once when the day changes. */
+registerSystem({
+  name: 'animal-movement',
+  onTick: (ctx: WorkerContext): void => {
+    ctx.ecology.moveAnimals(ctx.tick % TICKS_PER_DAY);
+  },
+});
+
 /** Run the council once per game month and dispatch each of its decisions to
  *  the registered decision appliers. */
 registerSystem({
@@ -182,11 +191,6 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   // A new world starts with a clean disaster log: old events must not leak
   // into the new world's chronicle.
   ww.disasterEventLog = [];
-  // Let every registered system observe the fresh world.
-  const initCtx = makeContext(0, false, false);
-  for (const system of systems) {
-    system.onInit?.(initCtx);
-  }
   climate.advanceDay();
   // Initialise day 0 before the first tick so climate/ecology report the
   // starting day's weather and ecology state.
@@ -194,6 +198,12 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   ecology.advanceDay(climate.snapshot());
   // Last game day for which climate/ecology have been advanced.
   ww.lastDay = 0;
+  // Let every registered system observe the fresh world, day 0's weather
+  // and ecology included (the statistics' tick-0 sample reads them).
+  const initCtx = makeContext(0, false, false);
+  for (const system of systems) {
+    system.onInit?.(initCtx);
+  }
   return { ticksPerYear: TICKS_PER_YEAR };
 }
 
@@ -204,9 +214,11 @@ export function tick(): number {
   }
   // 1. onTick systems: the settlement ticks the world first, then any
   //    registered onTick systems observe the new state.
-  const preTick = settlement.getTickCount();
+  //    One context for all of them: it was built once per registered system,
+  //    hooks or not, every game minute.
+  const tickCtx = makeContext(settlement.getTickCount(), false, false);
   for (const system of systems) {
-    system.onTick?.(makeContext(preTick, false, false));
+    system.onTick?.(tickCtx);
   }
   const tickCount = settlement.getTickCount();
   // 2. Day / month boundaries.

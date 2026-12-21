@@ -20,13 +20,17 @@
  * folds into its MERGE_INTO target (dirt beside water becomes a grassy bank;
  * snow where the season has no snow tile becomes that season's grass, which
  * in winter already is snow). A transition is never borrowed from another
- * season; a solid tile, cliff or road may fall back to Summer.
+ * season; a solid tile, cliff or road may fall back to Summer. A cliff or
+ * road on snow ground first borrows the (snowy) Winter piece, so a road
+ * through spring snow is not a green strip.
  *
  * Elevation is drawn in terraces of LEVEL_STEP (terrainLevels): neighbouring
  * tiles differ by at most one level, and a tile with some corners lower than
  * itself draws the terrace tile for that mask (set bit = high corner). The
  * PixelLab terrace set paints both levels and the bank between them inside
- * one flat diamond, so nothing is lifted on screen. A mask the set lacks
+ * one flat diamond, so nothing is lifted on screen. Only an edge where the
+ * ground falls CLIFF_DROP or more across the tile is a cliff; a gentler step
+ * is a slope and draws as plain ground. A mask the set lacks
  * (PixelLab returned no mask-3 tile) is drawn as plain ground.
  *
  * Pure: no PixiJS, no DOM.
@@ -57,6 +61,14 @@ export const MERGE_INTO: Readonly<Partial<Record<Ground, Ground>>> = {
 /** Elevation (0..1) per terrace level. */
 export const LEVEL_STEP = 0.125;
 
+/** Least elevation a terrace edge must fall across one tile to draw as a
+ *  cliff: half a level. The cliff art paints a whole bank inside one flat
+ *  diamond; on a gentler slope a run of those banks reads as a stone wall
+ *  across open grass, so a softer level step is a slope, drawn as plain
+ *  ground (there is no slope art). Generated relief is rolling (about 0.04 a
+ *  tile at its steepest), so worldgen maps draw no cliffs today. */
+export const CLIFF_DROP = LEVEL_STEP / 2;
+
 /** Road edge bits N1 E2 S4 W8 as tile offsets. PixelLab's isometric path set
  *  names its diamond edges by compass with north at the top-right edge, which
  *  is the -ty neighbour on our grid (see the manifest's road entries). */
@@ -79,6 +91,9 @@ export interface GroundGrid {
   ground(tx: number, ty: number): Ground | null;
   /** Terrace level of a tile (terrainLevels). */
   level(tx: number, ty: number): number;
+  /** Raw elevation (0..1) of a tile; without it a level step counts as a
+   *  full LEVEL_STEP drop. */
+  elevation?(tx: number, ty: number): number;
   road(tx: number, ty: number): boolean;
 }
 
@@ -94,6 +109,93 @@ type Corners = [Ground, Ground, Ground, Ground]; // NW, NE, SW, SE
 /** Elevation at or above which snow lies, for the climate's snow cover. */
 export function snowLine(snowCover: number): number {
   return snowCover <= 0 ? Infinity : 1 - snowCover / SNOW_FULL;
+}
+
+/** Share of the ground below the snow line still under drifts at full cover. */
+const DRIFT_SHARE_MAX = 0.3;
+
+/** Share of the ground below the snow line that holds a drift: thin cover is
+ *  not only a white hilltop but patches left in hollows and shade everywhere,
+ *  so a thaw shows snow wherever the camera is, whatever the camp's height. */
+export function driftShare(snowCover: number): number {
+  if (!(snowCover > 0)) return 0;
+  return DRIFT_SHARE_MAX * Math.min(1, snowCover / SNOW_FULL);
+}
+
+/** Drift blobs are DRIFT_CELL tiles across (value noise lattice). */
+const DRIFT_CELL = 4;
+/** Measured quantiles of driftValue on a 256x256 map: [share above, value]. */
+const DRIFT_QUANTILES: ReadonlyArray<readonly [number, number]> = [
+  [0, 1.05],
+  [0.02, 0.914],
+  [0.05, 0.856],
+  [0.1, 0.795],
+  [0.15, 0.747],
+  [0.2, 0.707],
+  [0.3, 0.636],
+];
+
+function hash01(x: number, y: number): number {
+  let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** Smooth value noise in 0..1: clumps of DRIFT_CELL tiles, fixed per tile. */
+export function driftNoise(tx: number, ty: number): number {
+  const gx = Math.floor(tx / DRIFT_CELL);
+  const gy = Math.floor(ty / DRIFT_CELL);
+  const fx = (tx - gx * DRIFT_CELL + 0.5) / DRIFT_CELL;
+  const fy = (ty - gy * DRIFT_CELL + 0.5) / DRIFT_CELL;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const a = hash01(gx, gy) + (hash01(gx + 1, gy) - hash01(gx, gy)) * sx;
+  const b = hash01(gx, gy + 1) + (hash01(gx + 1, gy + 1) - hash01(gx, gy + 1)) * sx;
+  return a + (b - a) * sy;
+}
+
+/** Per-tile jitter on the drift value: frays what is left of a straight rim. */
+const DRIFT_JITTER = 0.1;
+
+/** What a drift threshold cuts: driftNoise on a lattice turned 45 degrees,
+ *  plus DRIFT_JITTER. Value noise contours follow its lattice; on the tile
+ *  grid those are long straight runs of rim, which the flat white snow art
+ *  draws as hard white diamonds. Turned, the rims step across the grid and
+ *  draw as ragged patches. Fixed per tile, so a shrinking drift only ever
+ *  loses tiles. */
+export function driftValue(tx: number, ty: number): number {
+  const sample = driftNoise((tx - ty) * Math.SQRT1_2, (tx + ty) * Math.SQRT1_2);
+  return sample + DRIFT_JITTER * (hash01(tx - 31337, ty + 31337) - 0.5);
+}
+
+/** Air temperature (C) above which thin snow starts to melt off the art. */
+const MELT_START_C = 0;
+/** Air temperature (C) at and above which no thin snow is drawn. */
+const MELT_GONE_C = 5;
+
+/** Snow cover the ground art shows on a day of `temperature` C: in Spring and
+ *  Autumn the cover fades from full at MELT_START_C to none at MELT_GONE_C, so
+ *  a mild rainy spring day is green, not green with white diamonds. Winter
+ *  keeps its snow through a thaw day (the sim's cover is the deep pack). */
+export function meltedSnowCover(cover: number, temperature: number, season: string): number {
+  if (!(cover > 0)) return 0;
+  if (season === 'Winter' || !(temperature > MELT_START_C)) return cover;
+  if (temperature >= MELT_GONE_C) return 0;
+  return cover * (1 - (temperature - MELT_START_C) / (MELT_GONE_C - MELT_START_C));
+}
+
+/** driftValue above which `share` of the tiles lie. */
+function driftThreshold(share: number): number {
+  if (share <= 0) return Infinity;
+  for (let i = 1; i < DRIFT_QUANTILES.length; i++) {
+    const [s1, v1] = DRIFT_QUANTILES[i];
+    if (share <= s1) {
+      const [s0, v0] = DRIFT_QUANTILES[i - 1];
+      return v0 + ((v1 - v0) * (share - s0)) / (s1 - s0);
+    }
+  }
+  return DRIFT_QUANTILES[DRIFT_QUANTILES.length - 1][1];
 }
 
 /** Terrace level per tile: elevation / LEVEL_STEP, then cut down so no two
@@ -154,8 +256,37 @@ function vertexLevel(g: GroundGrid, vx: number, vy: number): number {
   return low;
 }
 
-function seasonal(has: (key: string) => boolean, season: string, make: (s: string) => string): string | null {
-  for (const s of season === FALLBACK_SEASON ? [season] : [season, FALLBACK_SEASON]) {
+/** Largest elevation fall from (tx, ty) to a neighbour (diagonals included)
+ *  on a lower terrace level: the drop its terrace edge stands for. */
+function steepestDrop(g: GroundGrid, tx: number, ty: number): number {
+  const level = g.level(tx, ty);
+  const elev = (x: number, y: number) => g.elevation?.(x, y) ?? g.level(x, y) * LEVEL_STEP;
+  let drop = 0;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const nx = tx + dx;
+      const ny = ty + dy;
+      if (g.ground(nx, ny) === null || g.level(nx, ny) >= level) continue;
+      drop = Math.max(drop, elev(tx, ty) - elev(nx, ny));
+    }
+  }
+  return drop;
+}
+
+/** Season whose road and cliff art lies under snow: a snow-covered tile in a
+ *  season without its own piece borrows this before the green fallback. */
+const SNOW_SEASON = 'Winter';
+
+function seasonal(
+  has: (key: string) => boolean,
+  season: string,
+  make: (s: string) => string,
+  snowy = false,
+): string | null {
+  const order = [season];
+  if (snowy && !order.includes(SNOW_SEASON)) order.push(SNOW_SEASON);
+  if (!order.includes(FALLBACK_SEASON)) order.push(FALLBACK_SEASON);
+  for (const s of order) {
     if (has(make(s))) return make(s);
   }
   return null;
@@ -202,25 +333,50 @@ export function pickTerrain(g: GroundGrid, tx: number, ty: number, season: strin
   const own = g.ground(tx, ty);
   if (own === null) return null;
   const level = g.level(tx, ty);
+  const snowy = own === 'snow';
 
   // Terraces: a tile with some corners lower than itself is a terrace edge.
   // (All corners lower is a one-tile knoll: drawn as plain ground.)
+  // Water and its shore never draw a terrace: the cliff art is dry grass on
+  // both levels, so a river stepping down a terrace, or a lake below a bank,
+  // would read as a green band across the water.
   const vertices: [number, number][] = [[tx, ty], [tx + 1, ty], [tx, ty + 1], [tx + 1, ty + 1]];
+  const corners = vertices.map(([vx, vy]) => vertexGround(g, vx, vy)) as Corners;
+  const wet = corners.includes('water');
   const high = vertices.map(([vx, vy]) => vertexLevel(g, vx, vy) >= level);
   const cliffMask = high.reduce((m, h, i) => (h ? m | (8 >> i) : m), 0);
-  if (cliffMask !== 0 && cliffMask !== 15) {
-    const key = seasonal(has, season, (s) => `terrain-cliff/${s}/${cliffMask}`);
+  if (!wet && cliffMask !== 0 && cliffMask !== 15 && steepestDrop(g, tx, ty) >= CLIFF_DROP) {
+    const key = seasonal(has, season, (s) => `terrain-cliff/${s}/${cliffMask}`, snowy);
     if (key) return { key, kind: 'cliff' };
   }
 
   if (g.road(tx, ty)) {
     const mask = ROAD_NEIGHBOURS.reduce((m, [dx, dy], i) => (g.road(tx + dx, ty + dy) ? m | (1 << i) : m), 0);
-    const key = seasonal(has, season, (s) => `terrain-road/${s}/${mask}`);
+    const key = seasonal(has, season, (s) => `terrain-road/${s}/${mask}`, snowy);
     if (key) return { key, kind: 'road' };
   }
 
-  const corners = vertices.map(([vx, vy]) => vertexGround(g, vx, vy)) as Corners;
   return groundPick(has, own, corners, season);
+}
+
+/** Depth steps the renderer shades open water by (waterTint). */
+export const WATER_DEPTH_MAX = 3;
+
+/** How far open water lies from land: 1 for water beside a shore tile, up
+ *  to WATER_DEPTH_MAX; -1 for a tile that is not water. The map edge is not
+ *  a shore. Measured in tile rings (diagonals count as adjacent). */
+export function waterDepth(g: GroundGrid, tx: number, ty: number): number {
+  if (g.ground(tx, ty) !== 'water') return -1;
+  for (let d = 1; d < WATER_DEPTH_MAX; d++) {
+    for (let dy = -d; dy <= d; dy++) {
+      for (let dx = -d; dx <= d; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
+        const n = g.ground(tx + dx, ty + dy);
+        if (n !== null && n !== 'water') return d;
+      }
+    }
+  }
+  return WATER_DEPTH_MAX;
 }
 
 /** Terrace levels per world, computed once (worlds are immutable terrain). */
@@ -241,7 +397,8 @@ function worldLevels(world: World): Int8Array {
 
 export interface WorldGroundOptions {
   season: string;
-  /** Climate snow cover (render state); snow lies above snowLine(snowCover). */
+  /** Climate snow cover (render state); snow lies above snowLine(snowCover)
+   *  and in drift patches (driftShare) below it. */
   snowCover: number;
   /** Field tiles: fallow fields are tilled soil, sown ones planted. */
   entities: ReadonlyArray<PlaceEntity>;
@@ -256,7 +413,9 @@ export function worldGroundGrid(world: World, opts: WorldGroundOptions): GroundG
   for (const e of opts.entities) {
     if (e.kind === 'field') fields.set(`${e.tx},${e.ty}`, !e.crop || e.stage === 'fallow' ? 'tilled' : 'planted');
   }
-  const line = opts.season === 'Summer' ? Infinity : snowLine(opts.snowCover);
+  const summer = opts.season === 'Summer';
+  const line = summer ? Infinity : snowLine(opts.snowCover);
+  const drift = summer ? Infinity : driftThreshold(driftShare(opts.snowCover));
   return {
     width: world.width,
     height: world.height,
@@ -264,10 +423,11 @@ export function worldGroundGrid(world: World, opts: WorldGroundOptions): GroundG
       const tile = world.getTile(tx, ty);
       if (!tile) return null;
       if (tile.terrain === 'water') return 'water';
-      if (tile.elevation >= line) return 'snow';
+      if (tile.elevation >= line || driftValue(tx, ty) >= drift) return 'snow';
       return fields.get(`${tx},${ty}`) ?? tile.terrain;
     },
     level: (tx, ty) => (tx < 0 || ty < 0 || tx >= world.width || ty >= world.height ? 0 : lv[ty * world.width + tx]),
+    elevation: (tx, ty) => world.getTile(tx, ty)?.elevation ?? 0,
     road: (tx, ty) => opts.roads.has(`${tx},${ty}`),
   };
 }

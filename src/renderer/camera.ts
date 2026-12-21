@@ -30,11 +30,23 @@ export function spritePlacement(
   return { x: x - anchor[0] * zoom, y: y - anchor[1] * zoom, scale: zoom };
 }
 
+/** A screen rectangle (px), or per-side insets when used as padding. */
+export interface ScreenRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Pixels fitTo leaves spare so toScreen rounding cannot push a point out. */
+const FIT_SLACK = 2;
+
 export class Camera {
   private cx = 0;
   private cy = 0;
   private zoom = 1;
   private pans = 0;
+  private zooms = 0;
 
   constructor(
     private readonly screenW: number,
@@ -93,8 +105,23 @@ export class Camera {
     this.cy = y;
   }
 
-  /** Zoom to an integer level, clamped to [1, maxZoom]. */
+  /** How many times the user has changed the zoom (the wheel: zoomTo,
+   *  zoomIn, zoomOut). Follow reads it to leave a zoom the user chose alone;
+   *  framing and follow set theirs with setViewZoom, which does not count. */
+  get zoomCount(): number {
+    return this.zooms;
+  }
+
+  /** The user zooms to an integer level, clamped to [1, 8]. */
   zoomTo(level: number): void {
+    const before = this.zoom;
+    this.setViewZoom(level);
+    if (this.zoom !== before) this.zooms += 1;
+  }
+
+  /** Set the zoom to an integer level, clamped to [1, 8], without counting
+   *  it as the user's (town framing, follow). */
+  setViewZoom(level: number): void {
     let z = Math.floor(level);
     if (!Number.isFinite(z)) {
       z = 1;
@@ -114,6 +141,55 @@ export class Camera {
   focus(tx: number, ty: number): void {
     this.cx = tx;
     this.cy = ty;
+  }
+
+  /** Frame a set of world points (a town's buildings and people) in the
+   *  screen rectangle `area` (the map no panel covers): the largest integer
+   *  zoom, up to `maxZoom`, at which every point plus `pad` (unscaled sprite
+   *  pixels around its foot: tall roofs need more above) fits, with their
+   *  bounds centred in the area. A town too big for zoom 1 is still centred.
+   *  A point with its own `pad` (a villager, far shorter than a roof) is
+   *  padded by that instead. Programmatic, so it does not count as a user pan. */
+  fitTo(
+    points: ReadonlyArray<{ x: number; y: number; elevation?: number; pad?: ScreenRect }>,
+    area: ScreenRect,
+    pad: ScreenRect,
+    maxZoom = 3,
+  ): void {
+    if (points.length === 0) return;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const p of points) {
+      const s = worldToScreen(p.x, p.y, p.elevation ?? 0);
+      const own = p.pad ?? pad;
+      minX = Math.min(minX, s.x - own.left);
+      maxX = Math.max(maxX, s.x + own.right);
+      minY = Math.min(minY, s.y - own.top);
+      maxY = Math.max(maxY, s.y + own.bottom);
+    }
+    // Two pixels of slack for toScreen's per-point rounding.
+    const fit = Math.min((area.right - area.left - FIT_SLACK) / (maxX - minX), (area.bottom - area.top - FIT_SLACK) / (maxY - minY));
+    this.setViewZoom(Math.min(Math.max(Math.floor(fit), 1), maxZoom));
+    const ux = (minX + maxX) / 2;
+    const uy = (minY + maxY) / 2;
+    this.focusAt(
+      (ux / HALF_TW + uy / HALF_TH) / 2,
+      (uy / HALF_TH - ux / HALF_TW) / 2,
+      (area.left + area.right) / 2,
+      (area.top + area.bottom) / 2,
+    );
+  }
+
+  /** Move the view so world point (tx, ty) is drawn on screen pixel (sx, sy):
+   *  centre on it, then shift the centre by the screen offset from (sx, sy)
+   *  to the screen centre, unprojected at the current zoom. */
+  focusAt(tx: number, ty: number, sx: number, sy: number): void {
+    const dx = (this.screenW / 2 - sx) / this.zoom;
+    const dy = (this.screenH / 2 - sy) / this.zoom;
+    this.cx = tx + (dx / HALF_TW + dy / HALF_TH) / 2;
+    this.cy = ty + (dy / HALF_TH - dx / HALF_TW) / 2;
   }
 
   /** Convert a world point to an integer screen pixel (rounded for crisp rendering). */

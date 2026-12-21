@@ -53,9 +53,11 @@ function makeCtx(
     dayChanged: true,
     yearChanged: false,
     rng: { nextFloat: opts.roll ?? (() => 0) },
+    clock: { dayOfYear: 0 },
     tuning: {
       foodPerPersonPerDay: 0.1,
       starvationGraceDays: 40,
+      rationSafeShare: 0.5,
     } as never,
     state: {
       population: opts.population ?? 1,

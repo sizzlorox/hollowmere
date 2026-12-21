@@ -7,12 +7,19 @@
 import type { Entity, World } from '../sim/ecs.js';
 import { Villager, NeedsComponent } from '../sim/villager.js';
 import { MindComponent } from '../sim/mind.js';
-import { RelationshipsComponent, MoodComponent, EducationComponent } from '../sim/skills-social.js';
-import { GriefMemoryComponent } from '../sim/lifecycle.js';
+import {
+  RelationshipsComponent,
+  EducationComponent,
+  relationshipKind,
+  relationshipStrength,
+  type RelationshipKind,
+} from '../sim/skills-social.js';
+import type { VillagerRecord } from '../sim/genealogy.js';
+import { kinOf, memoriesOf, type Memory } from './memories.js';
 import { KnowledgeComponent } from '../sim/knowledge.js';
 import { Position } from '../sim/position.js';
 import { Building, buildingType } from '../sim/building.js';
-import { ItemPile } from '../sim/haul.js';
+import { ItemPile, haulDestination } from '../sim/haul.js';
 import { Stockpile } from '../sim/storage.js';
 import { ITEM_TYPES } from '../sim/items.js';
 import simData from '../../data/sim.json';
@@ -50,13 +57,22 @@ export interface VillagerAgentDetail {
   readonly currentGoal: string | null;
   readonly plan: readonly string[];
   readonly planStep: number;
-  readonly memories: ReadonlyArray<{ readonly tick: number; readonly text: string }>;
-  readonly relationships: ReadonlyArray<{ readonly id: number | null; readonly name: string; readonly affinity: number; readonly lastMet: number | null }>;
+  /** Key memories (wedding, births, deaths, disasters, finished buildings),
+   *  newest first. */
+  readonly memories: ReadonlyArray<Memory>;
+  /** Living kin first, then friends, acquaintances and rivals. */
+  readonly relationships: ReadonlyArray<Relationship>;
   readonly skills: Readonly<Record<string, number>>;
   readonly traits: Readonly<Record<string, number>>;
   readonly inventory: ReadonlyArray<{ readonly type: string; readonly quantity: number }>;
+  /** Where it carries its load ('stockpile' or a site's building type), null
+   *  while it carries nothing. Optional: test fakes predate it. */
+  readonly haulingTo?: string | null;
   readonly home: string | null;
   readonly workplace: string | null;
+  /** While at work, how far its next load is, 0..1; null away from work.
+   *  Optional: test fakes predate it. */
+  readonly workProgress?: number | null;
   readonly educated: boolean;
   readonly knownFacts: number;
 }
@@ -131,12 +147,28 @@ function buildingEntities(): Array<{ entity: Entity; typeId: string }> {
   return ww.settlement!.getBuildingSites().map((b) => ({ entity: b.entity, typeId: b.typeId }));
 }
 
-/** Housing buildings in render order; a villager's `home` is an index into this. */
+/** The camp's tents: homes 0..TENTS-1 (Settlement.rebalanceHomes spreads the
+ *  living over the starting tents, then the housing buildings). */
+const TENTS: number = simData.settlement.startingHouses;
+
+/** A villager's `home` index as a name: `tent #n` for the camp, else the
+ *  (home - TENTS)-th housing building in render order. Numbered from 1. */
 function homeLabel(home: number | null): string | null {
   if (home === null) return null;
-  const houses = buildingEntities().filter((b) => buildingType(b.typeId).category === 'housing');
-  const house = houses[home];
-  return house ? `${house.typeId} #${home}` : `house #${home}`;
+  if (home < TENTS) return `tent #${home + 1}`;
+  const k = home - TENTS;
+  const house = buildingEntities().filter((b) => buildingType(b.typeId).category === 'housing')[k];
+  return `${house?.typeId ?? 'house'} #${k + 1}`;
+}
+
+/** A villager's workplace as a name: the building type, or 'camp chores'
+ *  for a founder chopping or gathering for the camp stockpile (sim/jobs.ts
+ *  CampChores). */
+function workplaceLabel(world: World, workplace: Entity | null): string | null {
+  if (workplace === null) return null;
+  const typeId = world.getComponent(workplace, Building)?.typeId;
+  if (typeId !== undefined) return typeId;
+  return world.hasComponent(workplace, Stockpile) ? 'camp chores' : `#${workplace}`;
 }
 
 /** One villager's full agent state, by genealogy id. Null when the villager
@@ -149,23 +181,10 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
   if (!v) return null;
   const needs = world.getComponent(entity, NeedsComponent);
   const mind = world.getComponent(entity, MindComponent);
-  const rel = world.getComponent(entity, RelationshipsComponent);
-  const mood = world.getComponent(entity, MoodComponent);
-  const grief = world.getComponent(entity, GriefMemoryComponent);
   const knowledge = world.getComponent(entity, KnowledgeComponent);
   const pos = world.getComponent(entity, Position);
-
-  const memories = [
-    ...(grief?.memories ?? []).map((m) => ({ tick: m.acquiredAt, text: `Grieves ${m.relationship} ${m.deceasedName}` })),
-    ...(mood?.events ?? []).map((e) => ({ tick: e.tick, text: `${e.kind} (${e.intensity >= 0 ? '+' : ''}${e.intensity.toFixed(2)})` })),
-  ].sort((a, b) => b.tick - a.tick);
-
-  const relationships = Object.entries(rel?.affinity ?? {})
-    .map(([other, affinity]) => {
-      const e = Number(other);
-      return { ...nameOf(world, e, genealogyOf), affinity, lastMet: rel?.metAt[e] ?? null };
-    })
-    .sort((a, b) => b.affinity - a.affinity);
+  const records = ww.settlement!.getGenealogyRecords();
+  const me = records[id];
 
   return {
     id,
@@ -177,16 +196,68 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
     currentGoal: mind?.currentGoalId ?? null,
     plan: mind?.currentPlan.map((s) => s.actionId) ?? [],
     planStep: mind?.planStepIndex ?? 0,
-    memories,
-    relationships,
+    memories: me ? memoriesOf(world, entity, me, records, genealogyOf) : [],
+    relationships: relationshipsOf(world, entity, me ?? null, records, entityOf, genealogyOf),
     skills: { ...v.skills },
     traits: { ...v.traits },
     inventory: v.inventory.map((i) => ({ type: i.type, quantity: i.quantity })),
+    haulingTo: haulDestination(world, entity),
     home: homeLabel(v.home),
-    workplace: v.workplace === null ? null : (world.getComponent(v.workplace, Building)?.typeId ?? `#${v.workplace}`),
+    workplace: workplaceLabel(world, v.workplace),
+    workProgress: ww.settlement!.workProgress(entity),
     educated: world.getComponent(entity, EducationComponent)?.educated ?? false,
     knownFacts: knowledge ? Object.keys(knowledge.knownFacts).length : 0,
   };
+}
+
+/** Living kin first (spouse, children, parents, siblings), then everyone met,
+ *  strongest bond first: friends above acquaintances, rivals last. The dead
+ *  are memories, not relationships. */
+function relationshipsOf(
+  world: World,
+  entity: Entity,
+  me: VillagerRecord | null,
+  records: ReadonlyArray<VillagerRecord>,
+  entityOf: (id: number) => Entity | null,
+  genealogyOf: (e: Entity) => number | null,
+): Relationship[] {
+  const rel = world.getComponent(entity, RelationshipsComponent);
+  const affinityTo = (e: Entity | null): number => (e === null ? 0 : (rel?.affinity[e] ?? 0));
+  const lastMet = (e: Entity | null): number | null => (e === null ? null : (rel?.metAt[e] ?? null));
+  const out: Relationship[] = [];
+  const kin = new Set<number>();
+  for (const k of me ? kinOf(records, me) : []) {
+    if (k.record.dead || kin.has(k.record.id)) continue;
+    kin.add(k.record.id);
+    const e = entityOf(k.record.id);
+    out.push({
+      id: k.record.id,
+      name: k.record.name,
+      kind: k.tie,
+      affinity: relationshipStrength(affinityTo(e), k.tie),
+      lastMet: lastMet(e),
+    });
+  }
+  const others: Relationship[] = [];
+  for (const [other, affinity] of Object.entries(rel?.affinity ?? {})) {
+    const e = Number(other);
+    const who = nameOf(world, e, genealogyOf);
+    if (who.id !== null && kin.has(who.id)) continue;
+    if (world.getComponent(e, Villager)?.dead ?? true) continue;
+    others.push({ ...who, kind: relationshipKind(affinity, null), affinity: relationshipStrength(affinity, null), lastMet: lastMet(e) });
+  }
+  others.sort((a, b) => b.affinity - a.affinity || (a.id ?? 0) - (b.id ?? 0));
+  return [...out, ...others];
+}
+
+/** One relationship as the inspector shows it: who, what they are to the
+ *  villager, and how strong the bond is (-1..1). */
+export interface Relationship {
+  readonly id: number | null;
+  readonly name: string;
+  readonly kind: RelationshipKind;
+  readonly affinity: number;
+  readonly lastMet: number | null;
 }
 
 /** One building's live state, by render index (SimBindings.building id). */

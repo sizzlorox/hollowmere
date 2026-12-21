@@ -43,9 +43,11 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close();
-  await new Promise<void>((done) => (server ? server.httpServer.close(() => done()) : done()));
+  // PreviewServer.close() also drops keep-alive sockets; httpServer.close()
+  // alone can wait on them past the default hook timeout under suite load.
+  await server?.close();
   rmSync(outDir, { recursive: true, force: true });
-});
+}, 60_000);
 
 describe('production build ships assets/', () => {
   it('npm run build runs the copy step into dist (postbuild) after vite build', () => {

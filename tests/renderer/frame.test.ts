@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   campFocus,
   computeVisibleFrame,
+  drawOrder,
   glideCommand,
+  mergeSorted,
   type DrawCommand,
   type FrameOptions,
   type PlaceEntity,
@@ -11,6 +13,11 @@ import { spritePlacement } from '../../src/renderer/camera.js';
 import { TILE_HEIGHT, TILE_WIDTH } from '../../src/renderer/iso.js';
 import { generateWorld, type World } from '../../src/sim/worldgen.js';
 import type { AssetEntry } from '../../src/renderer/art.js';
+import { buildingFootprint } from '../../src/renderer/atlas.js';
+import { SEE_THROUGH_ALPHA } from '../../src/renderer/see-through.js';
+import { composeManifest } from '../../scripts/manifest-compose.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 function makeWorld(): World {
   return generateWorld(42);
@@ -79,6 +86,21 @@ describe('computeVisibleFrame: headless per-frame compute', () => {
     expect(new Set(keys).size).toBe(4);
     const moved = keysOf([{ ...base, kind: 'villager', tx: cx + 1 }]);
     expect(moved).toEqual([keysOf([{ ...base, kind: 'villager' }])[0]]);
+  });
+
+  it('gives every command of a frame its own key (one pooled sprite each)', () => {
+    const world = makeWorld();
+    const cx = Math.floor(world.width / 2);
+    const cy = Math.floor(world.height / 2);
+    const base = { tx: cx, ty: cy, season: 'Summer', direction: 0, action: '' };
+    const es: PlaceEntity[] = [
+      { ...base, id: 1, kind: 'villager' },
+      { ...base, id: 1, kind: 'animal' },
+      { ...base, id: 2, kind: 'villager', tx: cx + 1 },
+    ];
+    const { commands } = computeVisibleFrame(makeOptions(world, es));
+    expect(commands.length).toBeGreaterThan(100); // floor tiles too
+    expect(new Set(commands.map((c) => c.key)).size).toBe(commands.length);
   });
 
   it('orders commands back-to-front by zIndex', () => {
@@ -153,12 +175,17 @@ describe('computeVisibleFrame: headless per-frame compute', () => {
     const opts = makeOptions(world, villagers);
     // Warm up.
     computeVisibleFrame(opts);
-    const start = performance.now();
+    // CPU time (user + system, this process) rather than wall time: the gate
+    // runs test files side by side on shared cores, so wall time there measures
+    // the neighbours (1.4 ms alone, 8 ms in the gate). Same reasoning as
+    // tests/perf.test.ts.
+    const start = process.cpuUsage();
     const iterations = 50;
     for (let i = 0; i < iterations; i++) {
       computeVisibleFrame(opts);
     }
-    const msPerFrame = (performance.now() - start) / iterations;
+    const { user, system } = process.cpuUsage(start);
+    const msPerFrame = (user + system) / 1000 / iterations;
     // 60 fps => 16.67 ms per frame. We require comfortably under budget.
     expect(msPerFrame).toBeLessThan(5);
     console.log(
@@ -292,6 +319,95 @@ describe('manifest foot anchor: floor art and entity art put their foot on the s
   }
 });
 
+describe('real manifest: every entity kind draws with its own manifest foot anchor on its ground centre', () => {
+  const world = makeWorld();
+  const cx = Math.floor(world.width / 2);
+  const cy = Math.floor(world.height / 2);
+  const fragDir = join(__dirname, '..', '..', 'assets', 'manifest.d');
+  const root: unknown = JSON.parse(readFileSync(join(__dirname, '..', '..', 'assets', 'manifest.json'), 'utf8'));
+  const fragments = readdirSync(fragDir)
+    .filter((f) => f.endsWith('.json'))
+    .map((name) => ({ name, data: JSON.parse(readFileSync(join(fragDir, name), 'utf8')) as unknown }));
+  const assets = (composeManifest(root, fragments).manifest as { assets: Record<string, AssetEntry> }).assets;
+  const art = { entry: (k: string): AssetEntry | null => assets[k] ?? null };
+  const keys = Object.keys(assets);
+
+  /** One entity per manifest key of each kind, built from the key itself. */
+  function entitiesFromManifest(): { e: PlaceEntity; key: string }[] {
+    const out: { e: PlaceEntity; key: string }[] = [];
+    let id = 0;
+    const base = { tx: cx, ty: cy, season: 'Summer', direction: 0 } as const;
+    for (const key of keys) {
+      const [kind, a, b, c] = key.split('/');
+      if (kind === 'building' && c === 'Summer') {
+        out.push({ key, e: { ...base, id: id++, kind: 'building', action: '', buildingType: a, stage: b } });
+      } else if (kind === 'tree' && c === 'Summer') {
+        out.push({ key, e: { ...base, id: id++, kind: 'tree', action: '', species: a, stage: b } });
+      } else if (kind === 'animal' && b === 'idle') {
+        out.push({ key, e: { ...base, id: id++, kind: 'animal', action: 'idle', species: a } });
+      }
+    }
+    out.push({ key: 'animation/villager_base/idle', e: { ...base, id: id++, kind: 'villager', action: 'idle' } });
+    // Moved since the last state: the walk sheet, its own foot anchor.
+    out.push({
+      key: 'animation/villager_base/walk',
+      e: { ...base, id: id++, kind: 'villager', action: 'idle', prevTx: cx - 1, prevTy: cy },
+    });
+    return out;
+  }
+
+  /** Centre of tile (tx, ty) on screen, read off the placeholder floor
+   *  diamond (64x32, drawn from its top-left) with its elevation lift undone
+   *  (art ground is drawn flat). Knows nothing about the manifest. */
+  function tileCentre(tx: number, ty: number, zoom: number): [number, number] {
+    const floor = computeVisibleFrame({ ...makeOptions(world, []), zoom }).commands.find(
+      (c) => c.kind === 'floor' && c.tx === tx && c.ty === ty,
+    )!;
+    const p = spritePlacement(floor.x, floor.y, floor.anchor, zoom);
+    const lift = Math.round(-world.getTile(tx, ty)!.elevation * TILE_HEIGHT * zoom);
+    return [p.x + (TILE_WIDTH / 2) * zoom, p.y - lift + (TILE_HEIGHT / 2) * zoom];
+  }
+
+  const placed = entitiesFromManifest();
+
+  it('covers every entity kind with real manifest art', () => {
+    const kinds = new Set(placed.map((p) => p.e.kind));
+    expect([...kinds].sort()).toEqual(['animal', 'building', 'tree', 'villager']);
+    expect(placed.filter((p) => p.e.kind === 'building').length).toBeGreaterThan(50);
+    expect(placed.filter((p) => p.e.kind === 'tree').length).toBeGreaterThan(5);
+    expect(placed.filter((p) => p.e.kind === 'animal').length).toBeGreaterThan(3);
+  });
+
+  for (const zoom of [1, 2]) {
+    it(`each entity's manifest foot pixel lands on its tile centre, or a building's footprint centre (zoom ${zoom})`, () => {
+      const opts = { ...makeOptions(world, placed.map((p) => p.e)), zoom, artReady: true, art };
+      const byId = new Map(
+        computeVisibleFrame(opts)
+          .commands.filter((c) => c.kind === 'entity')
+          .map((c) => [`${c.entityKind}:${c.id}`, c]),
+      );
+      const misses: string[] = [];
+      for (const { e, key } of placed) {
+        const cmd = byId.get(`${e.kind}:${e.id}`)!;
+        expect(cmd.texture, `${e.kind} ${key} draws its own manifest art`).toBe(key);
+        const foot = assets[key].anchor;
+        const p = spritePlacement(cmd.x, cmd.y, cmd.anchor, zoom);
+        const drawn = [p.x + foot[0] * zoom, p.y + foot[1] * zoom];
+        // Ground centre: a 1x1 entity's tile centre; a w x h building's
+        // footprint centre, midway between its back and front tile centres.
+        const { w, h } = buildingFootprint(e.kind === 'building' ? e.buildingType : undefined);
+        const back = tileCentre(e.tx, e.ty, zoom);
+        const front = tileCentre(e.tx + w - 1, e.ty + h - 1, zoom);
+        const want = [(back[0] + front[0]) / 2, (back[1] + front[1]) / 2];
+        if (drawn[0] !== want[0] || drawn[1] !== want[1]) {
+          misses.push(`${key} (${w}x${h}) anchor ${JSON.stringify(foot)}: foot at ${drawn} want ${want}`);
+        }
+      }
+      expect(misses).toEqual([]);
+    });
+  }
+});
+
 describe('glideCommand: an interpolated entity moves on screen and in depth', () => {
   it('shifts a villager half a tile toward its next tile', () => {
     const world = makeWorld();
@@ -317,5 +433,93 @@ describe('campFocus: the camera starts on the camp', () => {
   it('falls back to the villagers, and to null when there is no one', () => {
     expect(campFocus([at('villager', 4, 6), at('villager', 6, 8), at('animal', 50, 50)])).toEqual({ x: 5, y: 7 });
     expect(campFocus([at('tree', 1, 1)])).toBeNull();
+  });
+});
+
+describe('see-through: what stands in front of the selected villager fades', () => {
+  const world = makeWorld();
+  const cx = Math.floor(world.width / 2);
+  const cy = Math.floor(world.height / 2);
+  const villager: PlaceEntity = { id: 2, kind: 'villager', tx: cx, ty: cy, season: 'Summer', direction: 0, action: 'walk' };
+  // A 2x2 house the villager stands in (its left tile, at work inside): the
+  // box hides its whole body. (Standing beside a low placeholder box only
+  // hides its feet, and that no longer fades: see-through.test.ts.)
+  const house: PlaceEntity = {
+    id: 1, kind: 'building', tx: cx, ty: cy - 1, season: 'Summer', direction: 0, action: '', buildingType: 'woodenHouse', stage: 'active',
+  };
+  const tree = (id: number, tx: number, ty: number): PlaceEntity => ({
+    id, kind: 'tree', tx, ty, season: 'Summer', direction: 0, action: '', species: 'pine', stage: 'ancient',
+  });
+  const scene = [villager, house, tree(3, cx + 1, cy + 1), tree(4, cx - 1, cy - 1), tree(5, cx + 8, cy - 8)];
+
+  function alphas(selected: { tx: number; ty: number } | null): Map<string, number> {
+    const { commands } = computeVisibleFrame({ ...makeOptions(world, scene), selected });
+    return new Map(commands.filter((c) => c.kind === 'entity').map((c) => [`${c.entityKind}:${c.id}`, c.alpha]));
+  }
+
+  it('fades the house and tree drawn over the selected villager, and nothing else', () => {
+    const a = alphas({ tx: cx, ty: cy });
+    expect(a.get('building:1')).toBe(SEE_THROUGH_ALPHA);
+    expect(a.get('tree:3')).toBe(SEE_THROUGH_ALPHA);
+    expect(a.get('villager:2')).toBe(1); // the villager itself stays solid
+    expect(a.get('tree:4')).toBe(1); // behind the villager: drawn under it anyway
+    expect(a.get('tree:5')).toBe(1); // in front, but far off to the side
+  });
+
+  it('draws everything solid when nothing is selected, or the selection is open ground', () => {
+    for (const selected of [null, { tx: cx - 20, ty: cy - 20 }]) {
+      expect([...alphas(selected).values()].every((v) => v === 1)).toBe(true);
+    }
+  });
+
+  it('keeps solid a tree in front whose sprite only grazes the villager\'s feet, not its body', () => {
+    // A mature placeholder tree (36 px tall) one tile straight in front: its
+    // frame reaches 2 px above the villager's foot, short of its body.
+    const mature: PlaceEntity = { ...tree(6, cx + 1, cy + 1), stage: 'mature' };
+    const { commands } = computeVisibleFrame({ ...makeOptions(world, [villager, mature]), selected: { tx: cx, ty: cy } });
+    const t = commands.find((c) => c.entityKind === 'tree')!;
+    const v = commands.find((c) => c.entityKind === 'villager')!;
+    expect(t.zIndex).toBeGreaterThan(v.zIndex); // drawn over the villager
+    expect(t.y - 34).toBeLessThan(v.y); // its frame top is above the villager's foot
+    expect(t.alpha).toBe(1);
+  });
+
+  it('fades for a selected animal the same way', () => {
+    const deer: PlaceEntity = { ...villager, id: 9, kind: 'animal', action: 'idle', species: 'deer' };
+    const { commands } = computeVisibleFrame({
+      ...makeOptions(world, [deer, tree(3, cx + 1, cy + 1)]),
+      selected: { tx: cx, ty: cy },
+    });
+    expect(commands.find((c) => c.entityKind === 'tree')!.alpha).toBe(SEE_THROUGH_ALPHA);
+  });
+});
+
+describe('mergeSorted', () => {
+  it('orders two sorted lists as a stable sort of the first followed by the second', () => {
+    let s = 7;
+    const next = (n: number): number => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) >>> 8) % n;
+    // Few distinct depths and tiles, so ties across the two lists are common.
+    const make = (n: number, tag: string): DrawCommand[] =>
+      Array.from({ length: n }, (_, i) => ({
+        key: `${tag}${i}`,
+        layer: 0,
+        tx: next(3),
+        ty: next(3),
+        x: 0,
+        y: 0,
+        zIndex: next(5),
+        texture: 't',
+        placeholder: 't',
+        frame: null,
+        anchor: [0, 0] as [number, number],
+        tint: 0xffffff,
+        alpha: 1,
+        kind: 'floor' as const,
+      }));
+    for (let round = 0; round < 50; round++) {
+      const a = make(next(30), 'a').sort(drawOrder);
+      const b = make(next(30), 'b').sort(drawOrder);
+      expect(mergeSorted(a, b).map((c) => c.key)).toEqual([...a, ...b].sort(drawOrder).map((c) => c.key));
+    }
   });
 });

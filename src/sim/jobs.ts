@@ -13,10 +13,12 @@
  */
 
 import type { Entity, World } from './ecs.js';
-import { Building, type BuildingState } from './building.js';
+import { Building, buildingType, type BuildingState } from './building.js';
+import { ItemPile } from './haul.js';
 import { Position } from './position.js';
 import { Villager } from './villager.js';
 import type { SkillId } from './skills-social.js';
+import type { CampChore, CampChoreSite } from './camp.js';
 import simData from '../../data/sim.json';
 
 type Pt = [number, number];
@@ -80,6 +82,9 @@ export interface Job {
   readonly workplace: Entity;
   readonly skill: SkillId;
   readonly tile: Pt;
+  /** What a camp chore carries to the stockpile; a workplace building's
+   *  jobs carry its own product (data/sim.json workLoads.products). */
+  readonly good?: string;
 }
 
 interface Opening {
@@ -90,6 +95,39 @@ interface Opening {
   /** Tiles workers stand on, slot by slot. */
   readonly tiles: readonly Pt[];
   filled: number;
+}
+
+/**
+ * True when a builder standing on this site would move the work on now
+ * (src/sim/construction.ts): a planned site to clear, a stocked site to build,
+ * a repair whose materials are on site. A site still waiting for its haulers
+ * (cleared, or a repair not yet stocked) posts no builder job: the builder
+ * used to stand on it hammering for days without progress.
+ */
+export function builderCanWork(b: Building, pile: ItemPile | undefined): boolean {
+  switch (b.state) {
+    case 'planned':
+    case 'materials delivered':
+      return true;
+    case 'under construction': {
+      // Progress is capped by what the site has consumed plus what is on it.
+      for (const [typeId, required] of buildingType(b.typeId).materials) {
+        if (required <= 0) continue;
+        const supported = ((b.consumed.get(typeId) ?? 0) + (pile?.quantityOf(typeId) ?? 0)) / required;
+        if (supported < 1 - 1e-9 && supported <= b.progress) return false;
+      }
+      return true;
+    }
+    case 'damaged': {
+      const order = b.repair;
+      if (order === null) return false;
+      if (order.stocked) return true;
+      for (const [typeId, qty] of order.materials) if ((pile?.quantityOf(typeId) ?? 0) < qty) return false;
+      return true;
+    }
+    default:
+      return false;
+  }
 }
 
 /**
@@ -116,14 +154,80 @@ function workTiles(origin: Pt, footprint: readonly { dx: number; dy: number }[],
 }
 
 /**
+ * `tiles` with those that share a side with the footprint first, corners
+ * last, each group in its given order. A worker on a corner tile only touches
+ * its workshop diagonally and reads as standing beside it on the road (the
+ * dairy in app-day495-work), so corners are the last resort.
+ */
+function sidesFirst(tiles: readonly Pt[], origin: Pt, footprint: readonly { dx: number; dy: number }[]): Pt[] {
+  const side = (t: Pt): boolean => footprint.some((f) => Math.abs(origin[0] + f.dx - t[0]) + Math.abs(origin[1] + f.dy - t[1]) === 1);
+  return [...tiles.filter(side), ...tiles.filter((t) => !side(t))];
+}
+
+/** States a house is lived in (a damaged house still shelters until ruined). */
+const LIVED_IN: ReadonlySet<BuildingState> = WORKING;
+
+/** Where homes are: the camp's tents and spots (src/sim/camp.ts). */
+export interface HomeCamp {
+  /** Home indices below this are the founders' tents (data/sim.json
+   *  settlement.startingHouses); index `tents + k` is the k-th house. */
+  readonly tents: number;
+  /** Camp spots by the fire, where tent dwellers sleep and idle. */
+  readonly spots: readonly Pt[];
+}
+
+/**
+ * Give every living villager the tile of the home it has (`homeTile`: where
+ * it sleeps, idles and is 'at home'). `Villager.home` indexes the town's
+ * homes: the tents first, then housing buildings in entity order (the order
+ * the council ordered them). A villager in a standing house sleeps on a tile
+ * round it, housemates spread over the ring; one in a tent, with no home, or
+ * given a house still being built, takes the next camp spot (entity order).
+ * Pure in the world, so a loaded town assigns exactly as a continuous run.
+ */
+export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: number, y: number) => boolean): void {
+  const blocked = new Set<string>();
+  const houses: { building: Building; origin: Pt }[] = [];
+  for (const [, b, pos] of world.query(Building, Position)) {
+    for (const f of b.footprint) blocked.add(`${pos.x + f.dx},${pos.y + f.dy}`);
+    if (buildingType(b.typeId).category === 'housing') houses.push({ building: b, origin: [pos.x, pos.y] });
+  }
+  const rings = new Map<number, Pt[]>();
+  const residents = new Map<number, number>();
+  let campers = 0;
+  for (const [, v] of world.query(Villager)) {
+    if (v.dead) continue;
+    const k = v.home === null ? -1 : v.home - camp.tents;
+    const house = k >= 0 ? houses[k] : undefined;
+    let ring: Pt[] | undefined;
+    if (house !== undefined && LIVED_IN.has(house.building.state)) {
+      ring = rings.get(k);
+      if (ring === undefined) {
+        ring = workTiles(house.origin, house.building.footprint, blocked, walkable);
+        rings.set(k, ring);
+      }
+    }
+    if (ring !== undefined && ring.length > 0) {
+      const n = residents.get(k) ?? 0;
+      residents.set(k, n + 1);
+      const tile = ring[n % ring.length];
+      v.homeTile = [tile[0], tile[1]];
+    } else if (camp.spots.length > 0) {
+      const spot = camp.spots[campers++ % camp.spots.length];
+      v.homeTile = [spot[0], spot[1]];
+    }
+  }
+}
+
+/**
  * Assign every working-age villager a job. Unfinished sites are filled first,
  * each by the best builder (building skill, then nearest home, then lowest
  * id); everyone else, in entity order, takes the open job that best trades
  * skill against walking distance. A villager with no open job stays
- * unemployed (workplace null). Writes `Villager.workplace`; returns each
- * worker's job.
+ * unemployed (workplace null), unless `chores` offers a camp chore site it
+ * can reach. Writes `Villager.workplace`; returns each worker's job.
  */
-export function assignJobs(world: World, walkable: (x: number, y: number) => boolean): Map<Entity, Job> {
+export function assignJobs(world: World, walkable: (x: number, y: number) => boolean, chores?: CampChores): Map<Entity, Job> {
   const blocked = new Set<string>();
   const buildings: [Entity, Building, Position][] = [];
   for (const [entity, b, pos] of world.query(Building, Position)) {
@@ -133,14 +237,16 @@ export function assignJobs(world: World, walkable: (x: number, y: number) => boo
   const openings: Opening[] = [];
   for (const [entity, b, pos] of buildings) {
     // A damaged building under a repair order is a builder's job, like an
-    // unfinished site, until the repair is done.
+    // unfinished site, until the repair is done; but only while a builder
+    // there can work (not while the site waits for its materials).
     const unfinished = b.wantsBuilder();
+    if (unfinished && !builderCanWork(b, world.getComponent(entity, ItemPile))) continue;
     const skill = unfinished ? 'building' : jobSkillOf(b.typeId, b.state);
     if (skill === null) continue;
     const origin: Pt = [pos.x, pos.y];
     const tiles = unfinished
       ? [origin].slice(0, BUILDERS_PER_SITE)
-      : workTiles(origin, b.footprint, blocked, walkable).slice(0, WORKERS_PER_WORKPLACE);
+      : sidesFirst(workTiles(origin, b.footprint, blocked, walkable), origin, b.footprint).slice(0, WORKERS_PER_WORKPLACE);
     if (tiles.length === 0) continue;
     // Neighbouring workshops share ring tiles; the first claims it.
     for (const [x, y] of tiles) blocked.add(`${x},${y}`);
@@ -197,5 +303,43 @@ export function assignJobs(world: World, walkable: (x: number, y: number) => boo
     if (best === null) v.workplace = null;
     else take(entity, v, best);
   }
+
+  // While the camp stands, whoever is left does a camp chore, one per site,
+  // choosing like any job (skill against the walk). Without this the
+  // founders had two sites between eight and six sat by the fire all day 1.
+  if (chores !== undefined) {
+    const sites = chores.sites.filter((s) => !blocked.has(`${s.x},${s.y}`) && walkable(s.x, s.y));
+    const free = new Set(sites.keys());
+    for (const [entity, v] of workers) {
+      if (jobs.has(entity)) continue;
+      let best = -1;
+      let bestScore = -Infinity;
+      for (const i of free) {
+        const s = sites[i];
+        const score = v.skills[CHORE_SKILL[s.chore]] - distance(v, [s.x, s.y]) / TILES_PER_SKILL_LEVEL;
+        if (score > bestScore) {
+          best = i;
+          bestScore = score;
+        }
+      }
+      if (best < 0) break;
+      free.delete(best);
+      const s = sites[best];
+      v.workplace = chores.workplace;
+      jobs.set(entity, { workplace: chores.workplace, skill: CHORE_SKILL[s.chore], tile: [s.x, s.y], good: CHORE_GOOD[s.chore] });
+    }
+  }
   return jobs;
+}
+
+/** The skill a camp chore trains. */
+const CHORE_SKILL: Readonly<Record<CampChore, SkillId>> = { chop: 'woodcutting', gather: 'farming' };
+/** What a camp chore's worker carries to the stockpile (haul.ts work loads). */
+const CHORE_GOOD: Readonly<Record<CampChore, string>> = { chop: 'log', gather: 'wildFood' };
+
+/** Camp chores for settlers with no job (camp.ts campChoreSites): the
+ *  entity they work for (the town stockpile they gather into) and the sites. */
+export interface CampChores {
+  readonly workplace: Entity;
+  readonly sites: ReadonlyArray<CampChoreSite>;
 }

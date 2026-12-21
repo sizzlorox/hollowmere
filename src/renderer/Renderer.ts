@@ -37,14 +37,22 @@ import {
   type PlaceEntity,
 } from './frame.js';
 import { FrameCache } from './frame-cache.js';
+import { capBatchTextures } from './batch-limit.js';
 import { ArtLoadSystem } from './systems/art-load.js';
 import { FrameRenderSystem } from './systems/frame-render.js';
 import { InputSystem } from './systems/input.js';
 import { OverlaySystem } from './systems/overlay.js';
 
 import { viewportSize } from './viewport.js';
+import { hudText } from './hud.js';
 
 const WORLD_SEED = 42;
+
+/** The HUD text is rebuilt at most this often. Writing it relayouts the page;
+ *  on every frame that cost the 4x CPU-throttled bench real fps
+ *  (docs/devlog/34-throttled-fps.md). Four updates a second still shows every
+ *  game hour at 1x, and the world itself still draws every frame. */
+export const HUD_REFRESH_MS = 250;
 
 // ============================================================================
 // Renderer registry — presentation systems plug in here.
@@ -87,6 +95,8 @@ export interface RendererContext {
   /** Ground state the terrain autotiler reads (systems/terrain-state.ts):
    *  climate snow cover and council roads. Absent: no snow, no roads. */
   ground?: { snowCover: number; roads: ReadonlySet<string> };
+  /** The HUD shows every system's debug line (toggled with the ` key). */
+  hudDebug?: boolean;
 }
 
 /** A presentation system that plugs into the Renderer. */
@@ -96,6 +106,9 @@ export interface RendererSystem {
   onFrame?(ctx: RendererContext, commands: DrawCommand[]): void;
   onDrawCommand?(ctx: RendererContext, command: DrawCommand): void;
   onOverlay?(ctx: RendererContext, commands: DrawCommand[]): string[];
+  /** Short viewer-facing HUD status lines (hud.ts); onOverlay lines are the
+   *  debug detail behind the ` key. */
+  onStatus?(ctx: RendererContext): string[];
   onInput?(ctx: RendererContext, event: PointerEvent): boolean;
   onDestroy?(ctx: RendererContext): void;
 }
@@ -116,6 +129,8 @@ export class Renderer implements RendererFeed {
   private readonly systems: RendererSystem[] = [];
   private initialized = false;
   private renderTime = 0; // ms, drives animation frame cycling
+  /** performance.now() of the last HUD write; null before the first. */
+  private hudWrittenAt: number | null = null;
   private tickerCb: ((ticker: PIXI.Ticker) => void) | null = null;
   private readonly canvas: HTMLCanvasElement;
   private readonly frameRender: FrameRenderSystem;
@@ -134,7 +149,7 @@ export class Renderer implements RendererFeed {
       atlasTextures.set(
         name,
         new PIXI.Texture({
-          source: atlas.texture.baseTexture,
+          source: atlas.texture.source,
           frame: new PIXI.Rectangle(f.x, f.y, f.w, f.h),
         }),
       );
@@ -168,14 +183,12 @@ export class Renderer implements RendererFeed {
     overlay.style.padding = '0 12px';
     overlay.style.border = '6px solid transparent';
     overlay.style.borderRadius = '4px';
-    // At most two lines, clear of the toolbar (top 78px) and the inspector
-    // (top 62px); the clipped tail is debug detail.
+    // A status line and the controls (hud.ts), each short enough for one
+    // row: clear of the inspector (top 62px) and the toolbar (top 78px) with
+    // nothing clipped. Rows wrap rather than end in an ellipsis.
     overlay.style.right = '10px';
     overlay.style.lineHeight = '16px';
-    overlay.style.display = '-webkit-box';
-    overlay.style.webkitBoxOrient = 'vertical';
-    overlay.style.webkitLineClamp = '2';
-    overlay.style.overflow = 'hidden';
+    overlay.style.whiteSpace = 'pre-line';
     overlay.style.pointerEvents = 'none';
     container.appendChild(overlay);
 
@@ -250,7 +263,7 @@ export class Renderer implements RendererFeed {
    *  registered system (art loads in the background), then starts rendering. */
   async init(): Promise<void> {
     await this.context.app.init({
-      view: this.canvas,
+      canvas: this.canvas,
       width: this.context.screenW,
       height: this.context.screenH,
       antialias: false,
@@ -258,6 +271,9 @@ export class Renderer implements RendererFeed {
       backgroundColor: 0x1a1a1a,
       preference: 'webgl',
     });
+    // Before the first frame: Pixi builds its batch shader from this limit.
+    // Test fakes of the Pixi app have no renderer.
+    capBatchTextures(this.context.app.renderer?.limits);
 
     this.context.stage.addChild(this.context.worldContainer);
     this.initialized = true;
@@ -308,12 +324,20 @@ export class Renderer implements RendererFeed {
 
     ctx.worldContainer.sortChildren();
 
-    const lines: string[] = [];
+    // The HUD: first frame, then at most every HUD_REFRESH_MS.
+    const now = performance.now();
+    if (this.hudWrittenAt !== null && now - this.hudWrittenAt < HUD_REFRESH_MS) return;
+    this.hudWrittenAt = now;
+    const status: string[] = [];
+    const debug: string[] = [];
     for (const system of this.systems) {
+      const s = system.onStatus?.(ctx);
+      if (s) status.push(...s);
       const extra = system.onOverlay?.(ctx, commands);
-      if (extra) lines.push(...extra);
+      if (extra) debug.push(...extra.filter((l) => l !== ''));
     }
-    ctx.overlay.textContent = lines.join('\n');
+    const text = hudText(status, debug, ctx.hudDebug === true);
+    if (ctx.overlay.textContent !== text) ctx.overlay.textContent = text;
   }
 
   destroy(): void {

@@ -4,6 +4,8 @@ import type { AnimalView } from '../src/sim/animals.js';
 import type { ClimateSnapshot } from '../src/sim/climate.js';
 import { generateWorld, type World } from '../src/sim/worldgen.js';
 import simData from '../data/sim.json';
+import { SPECIES_BOAR, speciesCaps, stepPopulations } from '../src/sim/animal-population.js';
+import { Xoshiro128StarStar } from '../src/sim/rng.js';
 
 const SPECIES = ['rabbit', 'deer', 'boar', 'wolf'] as const;
 const tuning = simData.ecology.animal.individual;
@@ -44,6 +46,63 @@ function countBySpecies(list: readonly AnimalView[]): number[] {
 function isWater(world: World, x: number, y: number): boolean {
   const t = world.tiles[y * world.width + x];
   return t.terrain === 'water' || t.river || t.lake;
+}
+
+/**
+ * Walk the herd minute by minute, as the worker does, from `fromMinute` for
+ * `minutes` game minutes: per minute, how many animals set off (their tile
+ * changed), and every gap (minutes) between two moves of the same animal.
+ */
+function watchMoveStarts(
+  eco: Ecology,
+  minutes: number,
+  fromMinute = 0,
+): { starts: number[]; intervals: number[]; count: number } {
+  const count = eco.animals().length;
+  const at = new Map(eco.animals().map((a) => [a.id, a.x * 100_000 + a.y]));
+  const lastMove = new Map<number, number>();
+  const starts: number[] = [];
+  const intervals: number[] = [];
+  for (let m = fromMinute; m < fromMinute + minutes; m++) {
+    eco.moveAnimals(m);
+    let n = 0;
+    for (const a of eco.animals()) {
+      const p = a.x * 100_000 + a.y;
+      if (at.get(a.id) === p) continue;
+      at.set(a.id, p);
+      n += 1;
+      const prev = lastMove.get(a.id);
+      if (prev !== undefined) intervals.push(m - prev);
+      lastMove.set(a.id, m);
+    }
+    starts.push(n);
+  }
+  return { starts, intervals, count };
+}
+
+/** How synchronised a herd's movement is: the largest share of animals that
+ *  set off in one minute, the largest autocorrelation of the per-minute start
+ *  counts at any lag up to half the window (a fixed period shows near 1), and
+ *  the share of move-to-move gaps that have the single most common length. */
+function pulseReport(
+  starts: readonly number[],
+  intervals: readonly number[],
+  count: number,
+): { maxShare: number; maxAutocorrelation: number; modalIntervalShare: number } {
+  const maxShare = Math.max(...starts) / count;
+  const mean = starts.reduce((a, b) => a + b, 0) / starts.length;
+  const dev = starts.map((s) => s - mean);
+  const variance = dev.reduce((a, d) => a + d * d, 0);
+  let maxAutocorrelation = 0;
+  for (let lag = 1; lag <= starts.length / 2; lag++) {
+    let sum = 0;
+    for (let t = 0; t + lag < dev.length; t++) sum += dev[t] * dev[t + lag];
+    maxAutocorrelation = Math.max(maxAutocorrelation, variance === 0 ? 0 : sum / variance);
+  }
+  const freq = new Map<number, number>();
+  for (const g of intervals) freq.set(g, (freq.get(g) ?? 0) + 1);
+  const modal = Math.max(0, ...freq.values());
+  return { maxShare, maxAutocorrelation, modalIntervalShare: intervals.length === 0 ? 0 : modal / intervals.length };
 }
 
 describe('individual animals', () => {
@@ -99,6 +158,105 @@ describe('individual animals', () => {
     expect(moved / survivors).toBeGreaterThan(0.5);
   });
 
+  it('walks through the day: animals move every few game minutes, not all at midnight', () => {
+    const eco = new Ecology(5, world);
+    run(eco, 3);
+    const { starts } = watchMoveStarts(eco, 1440);
+    // Somebody sets off in nearly every minute of the day, not in a few bursts.
+    const busy = starts.filter((n) => n > 0).length;
+    expect(busy).toBeGreaterThan(1440 * 0.9);
+    // The day's steps are all taken: the day change adds no movement.
+    const positions = eco.animals().map((a) => `${a.id}:${a.x},${a.y}`);
+    eco.advanceDay(climate(3));
+    const after = new Map(eco.animals().map((a) => [a.id, `${a.id}:${a.x},${a.y}`]));
+    for (const p of positions) {
+      const id = Number(p.split(':')[0]);
+      if (after.has(id)) expect(after.get(id)).toBe(p);
+    }
+  });
+
+  it('a walking or fleeing animal moved in its latest step; a resting one stood still', () => {
+    const eco = new Ecology(5, world);
+    run(eco, 3);
+    let walking = 0;
+    let still = 0;
+    for (let minute = 0; minute < 1440; minute++) {
+      const before = new Map(eco.animals().map((a) => [a.id, `${a.x},${a.y}|${a.state}`]));
+      eco.moveAnimals(minute);
+      for (const a of eco.animals()) {
+        // Each animal keeps its own rhythm, so judge only the ones that took
+        // a step this minute: those that moved, or changed what they do.
+        const was = before.get(a.id)!;
+        if (was === `${a.x},${a.y}|${a.state}`) continue;
+        const moved = !was.startsWith(`${a.x},${a.y}|`);
+        if (a.state === 'wander' || a.state === 'flee') {
+          walking += 1;
+          expect(moved, `${a.species} ${a.id} ${a.state} at ${a.x},${a.y}`).toBe(true);
+        } else {
+          still += 1;
+          expect(moved, `${a.species} ${a.id} ${a.state} at ${a.x},${a.y}`).toBe(false);
+        }
+      }
+    }
+    expect(walking).toBeGreaterThan(0);
+    expect(still).toBeGreaterThan(0);
+  });
+
+  it('each animal keeps its own rhythm: no shared pulse of animals setting off together', () => {
+    for (const seed of [5, 42]) {
+      const w = seed === 5 ? world : generateWorld(seed);
+      const eco = new Ecology(seed, w);
+      run(eco, 3);
+      // A few game hours mid-morning: twelve of the old 30-minute pulses.
+      for (let minute = 0; minute < 420; minute++) eco.moveAnimals(minute);
+      const { starts, intervals, count } = watchMoveStarts(eco, 360, 420);
+      const pulse = pulseReport(starts, intervals, count);
+      // Never more than a fifth of the animals set off in the same minute.
+      expect(pulse.maxShare, `seed ${seed}: ${JSON.stringify(pulse)}`).toBeLessThanOrEqual(0.2);
+      // Starts do not repeat at a fixed period (autocorrelation of the
+      // per-minute start counts stays low at every lag up to three hours) ...
+      expect(pulse.maxAutocorrelation, `seed ${seed}: ${JSON.stringify(pulse)}`).toBeLessThan(0.4);
+      // ... and no single gap between one animal's moves dominates.
+      expect(pulse.modalIntervalShare, `seed ${seed}: ${JSON.stringify(pulse)}`).toBeLessThan(0.25);
+    }
+  });
+
+  it('the pulse measure fails a herd that sets off together every 30 minutes', () => {
+    // The old behaviour: 400 animals, 340 of them stepping on every 30th minute.
+    const starts = Array.from({ length: 360 }, (_, m) => (m % 30 === 29 ? 340 : 0));
+    const intervals = Array.from({ length: 3000 }, () => 30);
+    const pulse = pulseReport(starts, intervals, 400);
+    expect(pulse.maxShare).toBeGreaterThan(0.2);
+    expect(pulse.maxAutocorrelation).toBeGreaterThan(0.9);
+    expect(pulse.modalIntervalShare).toBe(1);
+  });
+
+  it('walking minute by minute ends the day exactly like a headless run of whole days', () => {
+    const live = new Ecology(5, world);
+    const headless = new Ecology(5, world);
+    run(live, 2);
+    run(headless, 2);
+    for (let d = 2; d < 4; d++) {
+      for (let minute = 0; minute < 1440; minute++) live.moveAnimals(minute);
+      live.advanceDay(climate(d));
+      headless.advanceDay(climate(d));
+    }
+    expect(live.getState()).toEqual(headless.getState());
+  });
+
+  it('a mid-day save continues exactly like the run that was not saved', () => {
+    const ref = new Ecology(5, world);
+    run(ref, 20);
+    for (let minute = 0; minute < 700; minute++) ref.moveAnimals(minute);
+    const copy = new Ecology(9, world);
+    copy.setState(structuredClone(ref.getState()));
+    for (const eco of [ref, copy]) {
+      for (let minute = 700; minute < 1440; minute++) eco.moveAnimals(minute);
+      eco.advanceDay(climate(20));
+    }
+    expect(copy.getState()).toEqual(ref.getState());
+  });
+
   it('gives each animal a full state: species, sex, age, hunger, home territory and a behaviour', () => {
     const eco = new Ecology(5, world);
     run(eco, 120);
@@ -107,7 +265,7 @@ describe('individual animals', () => {
     const sexes = new Set(list.map((a) => a.sex));
     expect([...sexes].sort()).toEqual(['female', 'male']);
     for (const a of list) {
-      expect(['wander', 'feed', 'flee', 'breed']).toContain(a.state);
+      expect(['wander', 'feed', 'flee', 'breed', 'rest']).toContain(a.state);
       expect(a.hunger).toBeGreaterThanOrEqual(0);
       expect(a.hunger).toBeLessThanOrEqual(1);
       expect(Number.isInteger(a.ageDays) && a.ageDays >= 0).toBe(true);
@@ -206,5 +364,18 @@ describe('individual animals', () => {
     expect(eco.applyDisasterEffect('animalLoss', a0.x, a0.y, 20)).toBe(true);
     expect(eco.animals().length).toBeLessThan(before);
     expect(countBySpecies(eco.animals())).toEqual(eco.snapshot().animalsBySpecies);
+  });
+});
+
+describe('boar population dynamics', () => {
+  it('wolves hunt boar at half of the boar cap, not only once boar crowd near it', () => {
+    // A daily kill is the expected count rounded down, so a too-small boar
+    // predation rate means wolves only ever eat boar above some ceiling and the
+    // herd sits flat under it (M1: seeds 18 and 42 showed a single boar peak).
+    const pop = [600, 150, speciesCaps()[SPECIES_BOAR] / 2, 12];
+    let eaten = 0;
+    const rng = new Xoshiro128StarStar(7);
+    for (let d = 0; d < 30; d++) eaten += stepPopulations(pop, rng, false).eaten[SPECIES_BOAR];
+    expect(eaten).toBeGreaterThanOrEqual(30);
   });
 });

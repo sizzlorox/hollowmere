@@ -4,7 +4,8 @@
  * Runs once per tick over every villager. Handles:
  *  - aging and life-stage transitions (infant → child → adult → elder)
  *  - courtship and marriage (age, availability, no close relatives)
- *  - conception (requires a married couple and a free house)
+ *  - conception (a married couple, a free house, no living infant to nurse,
+ *    no famine; then a daily chance)
  *  - birth (after gestation, creates a child with family links)
  *  - death (old age, infant mortality) with grave creation and grief memories
  *
@@ -98,6 +99,30 @@ export class GriefMemoryComponent {
   }
 }
 
+/** What the settlement tells the lifecycle about the town each tick. */
+export interface LifecycleTown {
+  totalHouses: number;
+  houseCapacity: number;
+  population: number;
+  /** In famine nobody conceives. */
+  famine?: boolean;
+  /** Days the food store feeds the whole town. Omitted: fertility is not food-limited. */
+  foodReserveDays?: number;
+}
+
+/**
+ * Share of the full daily conception chance a town with `foodReserveDays` of
+ * food in store has: full at `lifecycle.fullFertilityFoodDays` or more, falling
+ * linearly to none at an empty store. Births fell in dear years long before
+ * famine (the preventive check), so a town grows while it holds a buffer,
+ * not until its store is weeks from empty.
+ */
+export function fertilityFoodFactor(foodReserveDays: number | undefined): number {
+  if (foodReserveDays === undefined) return 1;
+  if (!(foodReserveDays > 0)) return 0;
+  return Math.min(1, foodReserveDays / tuning.fullFertilityFoodDays);
+}
+
 function stageForAge(age: number): 'infant' | 'child' | 'adult' | 'elder' {
   if (age < tuning.infantMaxYears) return 'infant';
   if (age < tuning.childMaxYears) return 'child';
@@ -117,6 +142,12 @@ export class LifecycleSystem {
   set lastInfantDeathDay(day: number) {
     this.infantDeathRollDay = day;
   }
+  /** World, day and ECS structure version of the last full age/death pass.
+   *  Ages only change on a new day, so until the day or the set of villagers
+   *  changes a second pass would find the same stages and no one past max age. */
+  private agedWorld: World | null = null;
+  private agedDay = -1;
+  private agedVersion = -1;
   constructor(seed: number) {
     this.rng = new Xoshiro128StarStar(seed);
   }
@@ -143,19 +174,31 @@ export class LifecycleSystem {
   tick(
     world: World,
     tick: number,
-    /** Optional settlement-level housing for the free-house conception check. */
-    housing?: { totalHouses: number; houseCapacity: number; population: number },
+    /** Optional settlement-level housing for the free-house conception check,
+     *  and the town's food (see {@link LifecycleTown}). */
+    housing?: LifecycleTown,
   ): { births: Entity[]; deaths: Array<{ entity: Entity; cause: DeathCause }> } {
     const day = Math.floor(tick / TICKS_PER_DAY);
     const births: Entity[] = [];
     const deaths: Array<{ entity: Entity; cause: DeathCause }> = [];
-    this.ageAndStage(world, day);
+    // ageYears and stage are written only by ageAndStage, and only change on
+    // a new day; old-age deaths follow ageYears and infant deaths roll once a
+    // day. So within a day, with the same villagers, both passes are no-ops.
+    // The version is taken right after the age pass, so a child born (or a
+    // grave dug) later this tick makes the next tick pass again, as it would
+    // for a newcomer: its age starts then, not at the next day.
+    const aging = day !== this.agedDay || world !== this.agedWorld || world.structureVersion !== this.agedVersion;
+    if (aging) this.ageAndStage(world, day);
+    const agedVersion = world.structureVersion;
     this.marriages(world);
     this.conceptions(world, tick, housing);
     for (const child of this.births(world, tick)) {
       births.push(child);
     }
-    this.deaths(world, tick, deaths);
+    if (aging || world.structureVersion !== agedVersion) this.deaths(world, tick, deaths);
+    this.agedWorld = world;
+    this.agedDay = day;
+    this.agedVersion = agedVersion;
     return { births, deaths };
   }
 
@@ -181,10 +224,13 @@ export class LifecycleSystem {
   private marriages(world: World): void {
     const unmarried: Entity[] = [];
     for (const [e, v] of world.query(Villager)) {
-      if (v.dead || v.spouse !== null) continue;
-      if (v.ageYears < tuning.marriageMinAgeYears) continue;
+      // Age first: a field read, where isFree looks the spouse up.
+      if (v.dead || v.ageYears < tuning.marriageMinAgeYears) continue;
+      if (!this.isFree(world, v)) continue;
       unmarried.push(e);
     }
+    // No pair to roll for (no draw is made below either); this runs every tick.
+    if (unmarried.length < 2) return;
 
     const marriedThisTick = new Set<Entity>();
     for (const e of unmarried) {
@@ -217,8 +263,17 @@ export class LifecycleSystem {
     world: World,
     tick: number,
     /** Optional settlement-level housing for the free-house conception check. */
-    housing?: { totalHouses: number; houseCapacity: number; population: number },
+    housing?: LifecycleTown,
   ): void {
+    // Fertility is rolled once a day, on the day's first tick (stateless, so a
+    // loaded game rolls on the same ticks as a continuous run). A per-tick
+    // certainty made every free bed a baby within a tick: 8 founders had 12
+    // babies a year, outgrew their fields, and the famine after killed mostly
+    // infants (docs/devlog/29).
+    if (tick % TICKS_PER_DAY !== 0) return;
+    // Hungry women do not conceive (famine amenorrhoea): a famine is not
+    // followed by a wave of babies born into it.
+    if (housing?.famine === true) return;
     if (housing !== undefined) {
       // Settlement-level free-house count: no new conceptions while the town's
       // housed population is at or above total housing capacity. Unhoused
@@ -236,6 +291,7 @@ export class LifecycleSystem {
       return;
     }
 
+    const chance = tuning.conceptionChancePerDay * fertilityFoodFactor(housing?.foodReserveDays);
     for (const [e, v] of world.query(Villager)) {
       if (v.dead || v.sex !== 'female' || v.spouse === null) continue;
       if (world.hasComponent(e, PregnancyComponent)) continue;
@@ -249,6 +305,13 @@ export class LifecycleSystem {
       const spouseId = v.spouse;
       const spouse = world.getComponent(spouseId, Villager);
       if (!spouse || spouse.dead) continue;
+      // A mother nursing a living baby does not conceive (lactational
+      // amenorrhoea): with a 9-month gestation, 1.5 years nursing and the
+      // daily chance, births come 2-3 years apart (data/sim.json lifecycle).
+      // At one a year, two-thirds of seed 4 was under 15 and too few hands
+      // fed it (docs/devlog/29-acceptance-final, life expectancy 9.9 y).
+      if (this.isNursing(world, v)) continue;
+      if (this.rng.nextFloat() >= chance) continue;
 
       world.addComponent(e, PregnancyComponent, {
         mother: e,
@@ -436,6 +499,23 @@ export class LifecycleSystem {
     }
     return false;
   }
+  /** Never married, or widowed: a dead spouse's id stays in `spouse` (the
+   *  inspector and family tree read it) until the villager marries again. */
+  private isFree(world: World, v: Villager): boolean {
+    if (v.spouse === null) return true;
+    const spouse = world.getComponent(v.spouse, Villager);
+    return !spouse || spouse.dead;
+  }
+
+  /** Whether any of `mother`'s children is alive and younger than `nursingYears`. */
+  private isNursing(world: World, mother: Villager): boolean {
+    for (const childId of mother.children) {
+      const child = world.getComponent(childId, Villager);
+      if (child && !child.dead && child.ageYears < tuning.nursingYears) return true;
+    }
+    return false;
+  }
+
   private homeHasSpace(world: World, home: Entity): boolean {
     let occ = 0;
     for (const [, v] of world.query(Villager)) {

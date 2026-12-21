@@ -75,6 +75,19 @@ export function getNeedsTuning(): NeedsTuning {
   return tuning;
 }
 
+/** True during the hour that starts at one of `hours` (0..23), for the
+ *  minute of the day `timeOfDay` (0..1439). */
+export function inHour(timeOfDay: number, hours: readonly number[]): boolean {
+  return hours.includes(Math.floor(timeOfDay / 60));
+}
+
+/** A villager eats at meals (data/sim.json needs.mealHours), not every minute:
+ *  hunger falls between meals and most of all overnight. */
+export const isMealtime = (timeOfDay: number): boolean => inHour(timeOfDay, tuning.mealHours);
+
+/** A villager drinks at meals and at work breaks (needs.drinkHours). */
+export const isDrinkTime = (timeOfDay: number): boolean => inHour(timeOfDay, tuning.drinkHours);
+
 /**
  * Starvation deaths on a day the food pool could not feed everyone.
  * `unfedPersonDays` people went without food today; an unfed villager survives
@@ -88,6 +101,100 @@ export function starvationDeathsToday(unfedPersonDays: number, survivalDays: num
   const expected = unfedPersonDays / survivalDays;
   const whole = Math.floor(expected);
   return Math.min(Math.ceil(unfedPersonDays), whole + (roll < expected - whole ? 1 : 0));
+}
+
+/**
+ * Share of a full day's food the town eats today: all of it while the store
+ * covers full meals until the harvest, otherwise the store spread evenly over
+ * the `daysToHarvest` days left. A town that saw a lean year coming rationed
+ * its grain; it did not eat full meals until the granary was bare.
+ */
+export function rationShare(foodKg: number, needKgPerDay: number, daysToHarvest: number): number {
+  if (!(needKgPerDay > 0)) return 1;
+  if (!(foodKg > 0)) return 0;
+  return Math.min(1, foodKg / (needKgPerDay * Math.max(1, daysToHarvest)));
+}
+
+/**
+ * How short of full meals the town eats today (0 fed, 1 nothing): one minus
+ * its rationShare. A rationing town is malnourished long before its store is
+ * empty, and malnutrition is what makes disease worse in a famine.
+ */
+export function malnutritionShare(foodKg: number, needKgPerDay: number, daysToHarvest: number): number {
+  return 1 - rationShare(foodKg, needKgPerDay, daysToHarvest);
+}
+
+/**
+ * Person-days that count as unfed (for starvationDeathsToday) when `population`
+ * eats `ration` of a full share. People live through months at half rations
+ * (the 1944 Minnesota experiment: about 55 % for 6 months, no deaths), so at
+ * `safeShare` or more nobody starves; below it the hazard rises linearly to an
+ * empty store's, where everyone is unfed.
+ */
+export function starvingPersonDays(population: number, ration: number, safeShare: number): number {
+  if (!(population > 0) || ration >= safeShare) return 0;
+  return population * (1 - Math.max(0, ration) / safeShare);
+}
+
+/** How the harvest depends on who is left to bring it in (data/sim.json settlement.harvestLabour). */
+export interface HarvestLabourTuning {
+  /** Adult hands it takes to bring in one field. */
+  workersPerField: number;
+  /** A child's hands, as a share of an adult's. */
+  childWorkShare: number;
+  /** An elder's hands, as a share of an adult's. */
+  elderWorkShare: number;
+  /** A starving hand's work during a famine, as a share of a fed one's. */
+  famineWorkShare: number;
+}
+
+export type LifeStageCounts = Record<'infant' | 'child' | 'adult' | 'elder', number>;
+
+/**
+ * Hands the town can put in the fields at harvest: adults whole, children and
+ * elders by their share, infants not at all. In a famine the hungry work at
+ * `famineWorkShare`. This is the worker-shortage spiral: a famine that kills
+ * people and weakens the rest brings in a smaller next harvest.
+ */
+export function harvestHands(stages: LifeStageCounts, famine: boolean, t: HarvestLabourTuning): number {
+  const hands = stages.adult + stages.child * t.childWorkShare + stages.elder * t.elderWorkShare;
+  return famine ? hands * t.famineWorkShare : hands;
+}
+
+/** Fields brought in: every field when hands suffice, otherwise only what the hands can work. */
+export function fieldsBroughtIn(fields: number, hands: number, workersPerField: number): number {
+  if (!(workersPerField > 0)) {
+    throw new RangeError(`harvest: workersPerField must be positive, got ${workersPerField}`);
+  }
+  return Math.min(Math.max(0, fields), Math.max(0, hands) / workersPerField);
+}
+
+/** A year's harvest for a town with fields to spare, against what the town eats. */
+export interface HarvestShareInputs {
+  stages: LifeStageCounts;
+  famine: boolean;
+  /** The season's harvest factor (Disasters.harvest): ~1 normal, 0.1-0.5 failed. */
+  harvestFactor: number;
+  /** Food one fully worked field brings in at a normal harvest (settlement.farmYieldPerYear). */
+  yieldPerFieldKg: number;
+  /** Food one villager eats in a year at full meals. */
+  foodPerPersonPerYearKg: number;
+}
+
+/**
+ * Share of a year's full meals the town's own hands bring in when fields are
+ * not short (harvestHands at workersPerField, times the field yield and the
+ * season). It does not depend on the town's size, only on its make-up and
+ * whether it is starving. This is what lets a town die out: when a famished
+ * town's share in a failed year is below the ration safe share, hunger keeps
+ * thinning it for as long as the spell of failed years lasts, and the fewer
+ * left bring in proportionally less. A store or a good year saves it, or not.
+ */
+export function harvestShareOfNeed(i: HarvestShareInputs, labour: HarvestLabourTuning): number {
+  const people = i.stages.infant + i.stages.child + i.stages.adult + i.stages.elder;
+  if (!(people > 0) || !(i.foodPerPersonPerYearKg > 0)) return 0;
+  const fields = fieldsBroughtIn(Infinity, harvestHands(i.stages, i.famine, labour), labour.workersPerField);
+  return (fields * i.yieldPerFieldKg * Math.max(0, i.harvestFactor)) / (people * i.foodPerPersonPerYearKg);
 }
 
 export function createNeeds(): Needs {
@@ -106,6 +213,18 @@ export function createNeeds(): Needs {
 
 const critical = (need: NeedStat): number => tuning.critical[need];
 const decay = (need: NeedStat): number => tuning.decayPerDay[need];
+
+// Read once: applyNeeds runs for every villager every game minute.
+const DECAY_HUNGER = decay('hunger');
+const DECAY_THIRST = decay('thirst');
+const DECAY_REST = decay('rest');
+const DECAY_SOCIAL = decay('social');
+const DECAY_SAFETY = decay('safety');
+const DECAY_PURPOSE = decay('purpose');
+const CRITICAL_HUNGER = critical('hunger');
+const CRITICAL_THIRST = critical('thirst');
+const CRITICAL_WARMTH = critical('warmth');
+const CRITICAL_REST = critical('rest');
 
 /** Result of one needs update. */
 export interface NeedsUpdate {
@@ -137,14 +256,14 @@ export class NeedsEngine {
     if (inputs.ate) {
       needs.hunger = clamp(needs.hunger + tuning.hungerRestorePerDay * fraction);
     } else {
-      needs.hunger = clamp(needs.hunger - decay('hunger') * fraction);
+      needs.hunger = clamp(needs.hunger - DECAY_HUNGER * fraction);
     }
 
     // --- Thirst ---
     if (inputs.drank) {
       needs.thirst = clamp(needs.thirst + tuning.thirstRestorePerDay * fraction);
     } else {
-      needs.thirst = clamp(needs.thirst - decay('thirst') * fraction);
+      needs.thirst = clamp(needs.thirst - DECAY_THIRST * fraction);
     }
 
     // --- Warmth (temperature, shelter, firewood, clothing) ---
@@ -173,28 +292,28 @@ export class NeedsEngine {
     if (inputs.slept) {
       needs.rest = clamp(needs.rest + tuning.restRestorePerDay * fraction);
     } else {
-      needs.rest = clamp(needs.rest - decay('rest') * fraction);
+      needs.rest = clamp(needs.rest - DECAY_REST * fraction);
     }
 
     // --- Social ---
     if (inputs.socialized) {
-      needs.social = clamp(needs.social + decay('social') * fraction);
+      needs.social = clamp(needs.social + DECAY_SOCIAL * fraction);
     } else {
-      needs.social = clamp(needs.social - decay('social') * fraction);
+      needs.social = clamp(needs.social - DECAY_SOCIAL * fraction);
     }
 
     // --- Safety ---
     if (inputs.feltSafe) {
-      needs.safety = clamp(needs.safety + decay('safety') * fraction);
+      needs.safety = clamp(needs.safety + DECAY_SAFETY * fraction);
     } else {
-      needs.safety = clamp(needs.safety - decay('safety') * fraction);
+      needs.safety = clamp(needs.safety - DECAY_SAFETY * fraction);
     }
 
     // --- Purpose ---
     if (inputs.feltPurposeful) {
-      needs.purpose = clamp(needs.purpose + decay('purpose') * fraction);
+      needs.purpose = clamp(needs.purpose + DECAY_PURPOSE * fraction);
     } else {
-      needs.purpose = clamp(needs.purpose - decay('purpose') * fraction);
+      needs.purpose = clamp(needs.purpose - DECAY_PURPOSE * fraction);
     }
 
     // --- Mood (aggregates the other needs, slowly) ---
@@ -204,23 +323,15 @@ export class NeedsEngine {
       7;
     needs.mood = clamp(needs.mood + (averageNeed - needs.mood) * 0.5 * fraction);
 
-    // --- Health: unmet needs deal damage ---
-    let anyUnmet = false;
-    for (const need of [
-      'hunger',
-      'thirst',
-      'warmth',
-      'rest',
-      'social',
-      'safety',
-      'purpose',
-      'mood',
-    ] as const) {
-      if (needs[need] < critical(need)) {
-        anyUnmet = true;
-        break;
-      }
-    }
+    // --- Health: unmet bodily needs deal damage ---
+    // Social, safety and purpose act through mood (work speed, fertility,
+    // leaving; BRIEF "Purpose and mood"), not through the body: an idle,
+    // lonely villager is unhappy, not wounded.
+    const anyUnmet =
+      needs.hunger < CRITICAL_HUNGER ||
+      needs.thirst < CRITICAL_THIRST ||
+      needs.warmth < CRITICAL_WARMTH ||
+      needs.rest < CRITICAL_REST;
     if (anyUnmet) {
       needs.health = clamp(needs.health - tuning.healthDamagePerDay * fraction);
     } else {

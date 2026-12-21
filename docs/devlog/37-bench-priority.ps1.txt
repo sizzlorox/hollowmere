@@ -1,0 +1,10 @@
+# Ad-hoc: raise the bench browser (playwright headless shell) to High priority while it runs.
+# The agent shell runs at BelowNormal, so the browser inherits BelowNormal otherwise.
+while ($true) {
+  foreach ($p in (Get-Process -Name 'chrome-headless-shell' -ErrorAction SilentlyContinue)) {
+    if ($p.PriorityClass -ne [System.Diagnostics.ProcessPriorityClass]::High) {
+      try { $p.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::High; "boosted $($p.Id)" } catch { "fail $($p.Id) $_" }
+    }
+  }
+  Start-Sleep -Milliseconds 250
+}

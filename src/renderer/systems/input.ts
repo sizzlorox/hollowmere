@@ -1,4 +1,5 @@
 import type { RendererContext, RendererSystem } from '../Renderer.js';
+import { HUD_DEBUG_KEY } from '../hud.js';
 
 /** Squared pointer travel (px) above which a press becomes a drag; matches the
  *  click slop in inspect.ts. */
@@ -106,6 +107,11 @@ export class InputSystem implements RendererSystem {
       if (evt.key === 'f' || evt.key === 'F') {
         // FollowSystem (follow.ts) recentres on the selected villager/animal.
         this.ctx.follow = !this.ctx.follow;
+        return;
+      }
+      if (evt.key === HUD_DEBUG_KEY) {
+        // The HUD's debug detail (hud.ts): camera, sprites, fps, particles.
+        this.ctx.hudDebug = !this.ctx.hudDebug;
         return;
       }
       if (

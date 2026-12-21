@@ -39,8 +39,9 @@ function town(): SimBindings {
     ],
     disasterEvents: () => [],
     yearlyRecords: () => [
-      { year: 0, population: 10, births: 1, deaths: 0, food: 0, deathsByCause: {} },
-      { year: 1, population: 14, births: 3, deaths: 1, food: 0, deathsByCause: {} },
+      // 1-based, as the sim writes them (year: completedYears + 1).
+      { year: 1, population: 10, births: 1, deaths: 0, food: 0, deathsByCause: {} },
+      { year: 2, population: 14, births: 3, deaths: 1, food: 0, deathsByCause: {} },
     ],
     tile: () => undefined,
     animal: () => undefined,
@@ -126,7 +127,7 @@ describe('chronicle: filters', () => {
     marriages: 'Alda and Bram are married',
     council: 'Council orders a woodenHouse',
     disasters: 'Fire at the storehouse',
-    records: 'Year 1: record population of 14',
+    records: 'Year 2: record population of 14',
   };
   for (const category of CHRONICLE_CATEGORIES) {
     it(`"${category}" shows only ${category}`, () => {
@@ -153,6 +154,37 @@ describe('chronicle: filters', () => {
     expect(html).toContain('data-chronicle-filter="births" aria-pressed="false"');
     expect(html).toContain('data-category="deaths"');
     expect(html).not.toContain('data-category="births"');
+  });
+});
+
+describe('chronicle: deferrals stay one line', () => {
+  // Y1 M1 opened on a 'Defer woodcutter, mill, dairy, …' entry whose seven
+  // reasons filled the panel and pushed the council's orders out of view.
+  const deferReasons = ['woodcutter costs 5 budget, only 0 remains', 'mill costs 7 budget, only 0 remains', 'dairy costs 6 budget, only 0 remains'];
+  const sim = (): SimBindings => ({
+    ...town(),
+    chronicle: () => [
+      { tick: 30 * DAY, year: 0, month: 1, decision: 'Council orders a woodenHouse', type: 'project', projectId: 'woodenHouse', reasons: ['housing 12/10'] },
+      { tick: 30 * DAY, year: 0, month: 1, decision: 'Defer woodcutter, mill, dairy: planning budget spent this month', type: 'deferral', reasons: deferReasons },
+    ],
+  }) as unknown as SimBindings;
+
+  function rows(): string[] {
+    const ui = new ObserverUI(sim());
+    ui.setChronicleFilter('council');
+    return chronicleHtml('council', ui.chronicleEntries()).split('<div class="chronicle-entry"').slice(1);
+  }
+
+  it('folds a deferral\'s reasons behind a "why" toggle', () => {
+    const defer = rows().find((r) => r.includes('Defer woodcutter'))!;
+    expect(defer).toMatch(/<details class="chronicle-why"><summary>why \(3\)<\/summary>/);
+    for (const reason of deferReasons) expect(defer.indexOf(reason)).toBeGreaterThan(defer.indexOf('<details'));
+  });
+
+  it('still prints an order\'s reasons in full', () => {
+    const order = rows().find((r) => r.includes('Council orders a woodenHouse'))!;
+    expect(order).toContain('<div class="chronicle-reason">housing 12/10</div>');
+    expect(order).not.toContain('<details');
   });
 });
 
@@ -202,5 +234,30 @@ describe('chronicle: click-to-jump', () => {
     const { ui, camera } = jumpTo('records');
     expect([camera.state.x, camera.state.y]).toEqual([0, 0]);
     expect(ui.getFocusTick()).toBe(2 * 518_400 - 1);
+  });
+
+  // The canvas reports the marked selection as data-selection-marker
+  // ("villager:2", "tile:90,91"); each row names the same target as
+  // data-jump, so a live check can click a row and compare the two.
+  it.each([
+    ['births', 'villager:2'],
+    ['deaths', 'villager:3'],
+    ['marriages', 'villager:0'],
+    ['council', 'building:0'],
+    ['disasters', 'tile:90,91'],
+  ] as const)('a %s row names what a click selects (data-jump="%s")', (category, target) => {
+    const ui = new ObserverUI(town());
+    ui.setChronicleFilter(category);
+    const html = chronicleHtml(category, ui.chronicleEntries());
+    expect(html).toContain(`data-jump="${target}"`);
+    ui.jumpToEntry(ui.chronicleEntries()[0]);
+    const s = ui.getSelected();
+    expect(`${s.kind}:${s.id ?? `${s.x},${s.y}`}`).toBe(target);
+  });
+
+  it('a record row has no jump target', () => {
+    const ui = new ObserverUI(town());
+    ui.setChronicleFilter('records');
+    expect(chronicleHtml('records', ui.chronicleEntries())).not.toContain('data-jump');
   });
 });

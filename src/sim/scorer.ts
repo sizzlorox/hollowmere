@@ -41,6 +41,12 @@ const NIGHT_END = 360;
 const DAY_START = 360;
 const DAY_END = 1260;
 
+/** True in the night window (21:00–06:00), when rest gets its night boost
+ *  and villagers go home to sleep (settlement mind motives). */
+export function isNightTime(timeOfDay: number): boolean {
+  return timeOfDay >= NIGHT_START || timeOfDay < NIGHT_END;
+}
+
 export type TraitSet = {
   diligence: number;
   sociability: number;
@@ -106,7 +112,7 @@ function scoreOne(ctx: ScoreContext, motive: Motive): ScoredMotive {
 
   // --- Time of day ---
   const timeOfDay = ctx.timeOfDay;
-  const isNight = timeOfDay >= NIGHT_START || timeOfDay < NIGHT_END;
+  const isNight = isNightTime(timeOfDay);
   if (motive.need === 'rest' && isNight) {
     score += NIGHT_BOOST;
     reasons.push('night');

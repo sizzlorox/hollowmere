@@ -7,8 +7,10 @@
  *   through experience; idling decays it slowly. Levels raise work speed
  *   (`speedFactor`) and output quality (`qualityFactor`); educated adults
  *   work faster (`educationSpeedBonus`).
- * - Relationships: affinity scores between villagers, bumped when they meet
- *   (more at a gathering place).
+ * - Relationships: affinity scores (-1..1) between villagers, bumped when they
+ *   meet (more at a gathering place) and each hour coworkers work side by
+ *   side (down, towards rivalry, when their diligence clashes). Family ties
+ *   (spouse, parent, child, sibling) name a relationship whatever its affinity.
  * - Mood: recent events (festivals, gatherings, work variety, good and bad
  *   events) push a 0..1 mood score around a 0.5 baseline; events fade out of
  *   the memory window.
@@ -65,8 +67,22 @@ interface SimSkills {
   educationSpeedBonus: number;
   affinityMeetBonus: number;
   affinityGatheringBonus: number;
+  /** Coworkers whose diligence differs by more than this grate on each other:
+   *  working side by side lowers their affinity instead of raising it. */
+  coworkerClashDiligenceGap: number;
+  /** Affinity at or above which an unrelated villager is a friend. */
+  friendAffinity: number;
+  /** Affinity at or below which an unrelated villager is a rival. */
+  rivalAffinity: number;
+  /** Base strength of a family tie, before any affinity earned by meeting. */
+  familyBond: Record<FamilyTie, number>;
   moodEventMemoryTicks: number;
 }
+
+/** A tie of blood or marriage, as the genealogy records it. */
+export type FamilyTie = 'spouse' | 'parent' | 'child' | 'sibling';
+/** What one villager is to another, as the inspector names it. */
+export type RelationshipKind = FamilyTie | 'friend' | 'rival' | 'acquaintance';
 
 const skills = (simData as unknown as { skills: SimSkills }).skills;
 
@@ -74,6 +90,45 @@ const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
 
 const clamp01 = (value: number): number => clamp(value, 0, 1);
+
+/** What `other` is to a villager: a family tie names it whatever the
+ *  affinity; otherwise affinity makes a friend, a rival or an acquaintance. */
+export function relationshipKind(affinity: number, family: FamilyTie | null): RelationshipKind {
+  if (family !== null) return family;
+  if (affinity >= skills.friendAffinity) return 'friend';
+  if (affinity <= skills.rivalAffinity) return 'rival';
+  return 'acquaintance';
+}
+
+/** Strength of a relationship in -1..1: affinity earned by meeting, but a
+ *  family tie is never weaker than its kind's base bond. */
+export function relationshipStrength(affinity: number, family: FamilyTie | null): number {
+  const a = clamp(Number.isFinite(affinity) ? affinity : 0, -1, 1);
+  return family === null ? a : Math.max(a, skills.familyBond[family]);
+}
+
+/** A skill's level after one tick of decay, given the tick it was last
+ *  practiced: unchanged while within the grace period or already at the
+ *  floor (clamping would put it straight back), else one step down. */
+function decayedLevel(level: number, practicedAt: number, tick: number): number {
+  const { minLevel, maxLevel } = skills;
+  if (level === minLevel && minLevel <= maxLevel) return level;
+  if (tick - practicedAt <= skills.decayGracePeriodTicks) return level;
+  return clamp(level - skills.decayPerTickUnpracticed, minLevel, maxLevel);
+}
+
+/** The skills SkillSocialSystem.decay names one by one. Adding a SkillId
+ *  without decaying it there fails to compile here. */
+const DECAYED_SKILLS = {
+  farming: true,
+  woodcutting: true,
+  building: true,
+  hunting: true,
+  crafting: true,
+  healing: true,
+  teaching: true,
+} as const satisfies Record<SkillId, true>;
+void DECAYED_SKILLS;
 
 /** Work speed multiplier (>= 1) for skill `level` in 0..1: an unskilled villager
  *  works at 1, a master at 1 + `skills.speedFactorPerLevel`. */
@@ -173,17 +228,19 @@ export class SkillSocialSystem {
     if (!practice) {
       practice = world.addComponent(entity, SkillPracticeComponent, {});
     }
-    practice.xp[skill] += skills.xpPerPracticeTick * dtTicks;
-    while (practice.xp[skill] >= skills.xpToNextLevel) {
-      practice.xp[skill] -= skills.xpToNextLevel;
-      villager.skills[skill] = Math.min(
-        skills.maxLevel,
-        villager.skills[skill] + skills.levelStep,
-      );
+    // Locals, one read and one write per field: every worker practices every
+    // game minute, and a property access under a changing key is slow.
+    let xp = practice.xp[skill] + skills.xpPerPracticeTick * dtTicks;
+    let level = villager.skills[skill];
+    while (xp >= skills.xpToNextLevel) {
+      xp -= skills.xpToNextLevel;
+      level = Math.min(skills.maxLevel, level + skills.levelStep);
     }
-    villager.skills[skill] = clamp01(villager.skills[skill]);
+    practice.xp[skill] = xp;
+    level = clamp01(level);
+    villager.skills[skill] = level;
     practice.practicedAt[skill] = tick;
-    return villager.skills[skill];
+    return level;
   }
 
   /** Decay every skill that was not practiced on `tick`. Skills practiced
@@ -193,20 +250,22 @@ export class SkillSocialSystem {
     if (!Number.isFinite(tick) || tick < 0) {
       throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
     }
-    const grace = skills.decayGracePeriodTicks;
-    const rate = skills.decayPerTickUnpracticed;
-    const { minLevel, maxLevel } = skills;
+    // Every skill by name, not `levels[skill]` over ALL_SKILLS: this runs for
+    // every villager every game minute, and a property read under a changing
+    // key is several times slower. DECAYED_SKILLS is checked against SkillId.
     for (const [, villager, practice] of world.query(Villager, SkillPracticeComponent)) {
       if (villager.dead) continue;
       const levels = villager.skills;
-      for (const skill of ALL_SKILLS) {
-        const level = levels[skill];
-        // A skill already at the floor would be clamped straight back to it;
-        // this runs every tick, so skip the write.
-        if (level === minLevel && minLevel <= maxLevel) continue;
-        if (tick - practice.practicedAt[skill] <= grace) continue;
-        levels[skill] = clamp(level - rate, minLevel, maxLevel);
-      }
+      const at = practice.practicedAt;
+      let l: number;
+      let n: number;
+      l = levels.farming; n = decayedLevel(l, at.farming, tick); if (n !== l) levels.farming = n;
+      l = levels.woodcutting; n = decayedLevel(l, at.woodcutting, tick); if (n !== l) levels.woodcutting = n;
+      l = levels.building; n = decayedLevel(l, at.building, tick); if (n !== l) levels.building = n;
+      l = levels.hunting; n = decayedLevel(l, at.hunting, tick); if (n !== l) levels.hunting = n;
+      l = levels.crafting; n = decayedLevel(l, at.crafting, tick); if (n !== l) levels.crafting = n;
+      l = levels.healing; n = decayedLevel(l, at.healing, tick); if (n !== l) levels.healing = n;
+      l = levels.teaching; n = decayedLevel(l, at.teaching, tick); if (n !== l) levels.teaching = n;
     }
   }
 
@@ -263,13 +322,47 @@ export class SkillSocialSystem {
     const bonus = atGatheringPlace
       ? skills.affinityGatheringBonus
       : skills.affinityMeetBonus;
+    this.bond(world, a, b, bonus, tick);
+    return bonus;
+  }
+
+  /** Move the affinity of `a` and `b` for each other by `delta` (kept in
+   *  -1..1) and record that they met on `tick`. */
+  private bond(world: World, a: Entity, b: Entity, delta: number, tick: number): void {
     const ra = this.relationships(world, a);
     const rb = this.relationships(world, b);
-    ra.affinity[b] = clamp01((ra.affinity[b] ?? 0) + bonus);
-    rb.affinity[a] = clamp01((rb.affinity[a] ?? 0) + bonus);
+    ra.affinity[b] = clamp((ra.affinity[b] ?? 0) + delta, -1, 1);
+    rb.affinity[a] = clamp((rb.affinity[a] ?? 0) + delta, -1, 1);
     ra.metAt[b] = tick;
     rb.metAt[a] = tick;
-    return bonus;
+  }
+
+  /**
+   * An hour's work side by side: every pair within a crew (villagers at work
+   * at the same workplace) meets. Like-minded coworkers grow fond of each
+   * other; a diligent and an idle one, whose diligence differs by more than
+   * `coworkerClashDiligenceGap`, grate and drift towards rivalry. Call it
+   * once per game hour, not per tick.
+   */
+  workTogether(world: World, crews: ReadonlyArray<ReadonlyArray<Entity>>, tick: number): void {
+    if (!Number.isFinite(tick) || tick < 0) {
+      throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
+    }
+    for (const crew of crews) {
+      for (let i = 0; i < crew.length; i++) {
+        const a = crew[i]!;
+        const va = world.getComponent(a, Villager);
+        if (!va || va.dead) continue;
+        for (let j = i + 1; j < crew.length; j++) {
+          const b = crew[j]!;
+          if (a === b) continue;
+          const vb = world.getComponent(b, Villager);
+          if (!vb || vb.dead) continue;
+          const gap = Math.abs(va.traits.diligence - vb.traits.diligence);
+          this.bond(world, a, b, skills.affinityMeetBonus * (1 - gap / skills.coworkerClashDiligenceGap), tick);
+        }
+      }
+    }
   }
 
   /**
@@ -335,17 +428,21 @@ export class SkillSocialSystem {
     if (!mood) {
       return 0.5;
     }
+    // One pass, no filtered copy: the skills system calls this for every
+    // villager every game minute.
     const window = skills.moodEventMemoryTicks;
-    const recent = mood.events.filter((e) => nowTick - e.tick <= window);
-    if (recent.length === 0) {
-      return 0.5;
-    }
+    let recent = 0;
     let weighted = 0;
-    for (const e of recent) {
+    for (const e of mood.events) {
       const age = nowTick - e.tick;
+      if (!(age <= window)) continue;
+      recent += 1;
       weighted += e.intensity * (1 - age / window);
     }
-    return clamp01(0.5 + weighted / recent.length);
+    if (recent === 0) {
+      return 0.5;
+    }
+    return clamp01(0.5 + weighted / recent);
   }
 }
 

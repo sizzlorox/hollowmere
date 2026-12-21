@@ -1,5 +1,9 @@
 # 25 — M5 acceptance: every production chain in every seed
 
+> **Superseded.** This is a dated record of a 6 x 30 run on an older sim. The current M5
+> verdict (FAIL: 6 of 8 seeds at 8 x 50, food and bread unbounded) is in
+> [24-final.md](24-final.md), the one final table.
+
 Follows [22-acceptance-m4-m6.md](22-acceptance-m4-m6.md), which left M5 at
 **PASS on 4 of 6 seeds** (6 × 10): wool/cloth/leather/hide stuck at zero in 1 seed,
 clothing in 2, food unbounded in 1. The judge is unchanged (`judgeM5` in

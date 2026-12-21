@@ -3,6 +3,7 @@ import { TICKS_PER_DAY } from '../sim/config.js';
 import type { Ecology } from '../sim/ecology.js';
 import type { World } from '../sim/worldgen.js';
 import { ww } from './state.js';
+import { herdAnimals, herdCounts, herdGroundsFor, type HerdAnimal } from './render-livestock.js';
 
 /** A living or dead villager, with the position the client last received
  *  (`prevX`, `prevY`) and the current one, so the renderer can interpolate. */
@@ -24,8 +25,18 @@ export interface RenderVillager {
    *  pose); absent while unemployed, which draws idle. Optional so older
    *  saved states and test fakes still type-check. */
   work?: string;
+  /** While at work, how far the next load is, 0..1 (it leaves with the load
+   *  when that comes due). Absent away from work. */
+  workProgress?: number;
   /** True while carrying a haul load: drawn with the carry walk. */
   carrying?: boolean;
+  /** The good it carries (item id, e.g. 'log'): drawn as a load on its back
+   *  (renderer effects.ts). Absent while it carries nothing. */
+  carry?: string;
+  /** True while it sleeps at home (settlement getVillagers().asleep): it is
+   *  indoors, so the renderer does not draw it. Optional so older saved
+   *  states and test fakes still type-check. */
+  asleep?: boolean;
   /** 0..7, 0 = screen south, clockwise. */
   direction: number;
 }
@@ -65,7 +76,8 @@ export interface RenderFire {
 
 /** One economy field: what grows, how far, and the world tiles it covers
  *  (empty when the field has no field building yet). `stage` is the crop
- *  growth stage name ('fallow' when nothing is planted). */
+ *  growth stage name; 'fallow', and `fallow` true, while nothing is in the
+ *  ground (no crop, or the crop waits for the sowing month). */
 export interface RenderField {
   index: number;
   crop: string | null;
@@ -162,6 +174,55 @@ export interface SimRenderState {
   /** Today's wind in world tiles (each component -1..1; 0,0 = calm): smoke
    *  drifts along it. */
   wind: { dx: number; dy: number };
+  /** Goods lying in the town stockpile (all types, whole units): rises as
+   *  workers haul loads in. Optional so test fakes without it type-check. */
+  stockpileGoods?: number;
+  /** The founders' camp (tents, stockpile, fire), drawn from Y1 M1 on; null
+   *  for a world with no settlers. Optional so older saved states and test
+   *  fakes without it still type-check. */
+  camp?: RenderCamp | null;
+}
+
+/** The founders' camp: the fire pit, a tent per founding home, the stockpile. */
+export interface RenderCamp {
+  fire: { x: number; y: number };
+  tents: Array<{ x: number; y: number }>;
+  stockpile: { x: number; y: number };
+}
+
+/** The render view of a camp layout (null without one). */
+export function renderCamp(camp: { fire: RenderCamp['fire']; tents: ReadonlyArray<RenderCamp['fire']>; stockpile: RenderCamp['fire'] } | null): RenderCamp | null {
+  if (!camp) return null;
+  return {
+    fire: { x: camp.fire.x, y: camp.fire.y },
+    tents: camp.tents.map((t) => ({ x: t.x, y: t.y })),
+    stockpile: { x: camp.stockpile.x, y: camp.stockpile.y },
+  };
+}
+
+/** Building states before a building stands: the renderer draws these as a
+ *  site (outline, frame), not as a building. */
+export const SITE_STAGES: ReadonlySet<string> = new Set(['planned', 'cleared', 'materials delivered', 'under construction']);
+
+/** The structures a render state draws, by what they read as on screen:
+ *  standing buildings (including damaged and ruined ones), construction
+ *  sites, and the camp's tents and stockpile yard (drawn as buildings but
+ *  not council buildings). */
+export interface TownStructures {
+  buildings: number;
+  sites: number;
+  tents: number;
+  stockpile: boolean;
+}
+
+export function townStructures(s: Pick<SimRenderState, 'buildings' | 'camp'>): TownStructures {
+  const sites = s.buildings.filter((b) => SITE_STAGES.has(b.stage)).length;
+  return {
+    buildings: s.buildings.length - sites,
+    sites,
+    tents: s.camp?.tents.length ?? 0,
+    stockpile: s.camp != null,
+  };
 }
 
 /** No tree present at a tile (ecology treeStage sentinel). */
@@ -225,10 +286,59 @@ function changedTrees(before: Int8Array, after: ArrayLike<number>, width: number
   return out;
 }
 
+/** The plan action a villager is drawn doing: its plan's action, 'idle' with
+ *  no plan. 'work at job' only while it stands working at its job: a worker
+ *  still on the way, waiting behind a blocked path or at a stale tile is
+ *  drawn idle (walking, when it moves), never hammering away from work. */
+export function drawnAction(plan: readonly string[], atWork: boolean): string {
+  const action = plan.length > 0 ? plan[0] : 'idle';
+  return action === 'work at job' && !atWork ? 'idle' : action;
+}
+
 /** Ecology day key: changes once per game day. */
 function ecologyDay(ecology: Ecology): number {
   const snap = ecology.snapshot();
   return snap.year * 1000 + snap.dayOfYear;
+}
+
+/** The live settlement's herd at `tick`, from its pastures' head counts
+ *  (WorldState.economy.pastures: callers already hold the state), penned by
+ *  the first standing pasture, else by the camp fire (render-livestock.ts).
+ *  Empty before init or without room for a pen. */
+export function liveHerd(pastures: ReadonlyArray<{ animals: ReadonlyMap<string, number> }>, tick: number): HerdAnimal[] {
+  const { settlement, currentWorld: world, ecology } = ww;
+  if (!settlement || !world) return [];
+  const herd = herdCounts(pastures);
+  if (herd.size === 0) return [];
+  const occupied = new Set<string>();
+  let pasture: { x: number; y: number } | null = null;
+  for (const b of settlement.getBuildingSites()) {
+    for (const f of b.footprint) occupied.add(`${b.x + f.dx},${b.y + f.dy}`);
+    if (!pasture && b.typeId === 'pasture' && b.state === 'active') pasture = { x: b.x, y: b.y };
+  }
+  for (const t of settlement.getCampTiles()) occupied.add(`${t.x},${t.y}`);
+  for (const f of settlement.getFields()) for (const t of f.tiles) occupied.add(`${t.x},${t.y}`);
+  for (const r of settlement.getRoadTiles()) occupied.add(r);
+  // Trees only matter when a pen is chosen (rare); the ecology state is a
+  // full copy, so read it only then.
+  let stages: ArrayLike<number> | null = null;
+  const tree = (x: number, y: number): boolean => {
+    if (!ecology) return false;
+    stages ??= ecology.getState().treeStage;
+    return stages[y * world.width + x] >= 0;
+  };
+  const anchor = pasture ?? settlement.getCampLayout()?.fire ?? settlement.getCamp();
+  const grounds = herdGroundsFor(settlement, anchor, { world, occupied, tree });
+  return grounds ? herdAnimals(herd, grounds, tick) : [];
+}
+
+/** Villager entity -> the id the renderer and the Observer UI share: the
+ *  genealogy record id (inspector, entity picker, ?select=villager:N,
+ *  chronicle). A villager without a record (none in practice) gets a negative
+ *  id that cannot collide with one. */
+function villagerIdOf(settlement: NonNullable<typeof ww.settlement>): (entity: number) => number {
+  const view = settlement.agentView();
+  return (entity) => view.genealogyOf(entity) ?? -1 - entity;
 }
 
 /** Build the snapshot. `trees` is decided by the caller (full list or diff). */
@@ -237,15 +347,17 @@ function build(trees: RenderTrees): SimRenderState {
   if (!settlement) return emptyState();
   const state = settlement.getState();
   const positions = new Map(settlement.getVillagerPositions().map((p) => [p.entity, p] as const));
+  const genealogyId = villagerIdOf(settlement);
   const villagers = settlement.getVillagers().map((v): RenderVillager => {
+    const id = genealogyId(v.entity);
     const pos = positions.get(v.entity);
     const x = pos?.x ?? 0;
     const y = pos?.y ?? 0;
-    const last = sent.villagers.get(v.entity);
+    const last = sent.villagers.get(id);
     const prevX = last?.x ?? x;
     const prevY = last?.y ?? y;
     return {
-      id: v.entity,
+      id,
       name: v.name,
       sex: v.sex,
       ageYears: v.ageYears,
@@ -255,9 +367,12 @@ function build(trees: RenderTrees): SimRenderState {
       y,
       prevX,
       prevY,
-      action: v.currentPlan.length > 0 ? v.currentPlan[0] : 'idle',
+      action: drawnAction(v.currentPlan, v.atWork),
       work: v.workSkill ?? undefined,
+      workProgress: settlement.workProgress(v.entity) ?? undefined,
       carrying: v.carrying,
+      carry: v.carryingItem ?? undefined,
+      asleep: v.asleep,
       direction: directionOf(x - prevX, y - prevY, last?.direction ?? 0),
     };
   });
@@ -277,11 +392,14 @@ function build(trees: RenderTrees): SimRenderState {
     index,
     crop: f.crop,
     growth: f.growth,
-    stage: cropStage(f.crop, f.growth),
-    fallow: f.crop === null,
+    stage: f.sown ? cropStage(f.crop, f.growth) : 'fallow',
+    fallow: !f.sown,
     tiles: f.tiles,
   }));
-  const animals = (ww.ecology?.animals() ?? []).map((a): RenderAnimal => {
+  // Wild animals from the ecology, then the settlers' herd in its pen.
+  const wild: ReadonlyArray<{ id: number; species: string; x: number; y: number; state: string }> = ww.ecology?.animals() ?? [];
+  const herd = liveHerd(state.economy.pastures, state.tickCount);
+  const animals = [...wild, ...herd].map((a): RenderAnimal => {
     const last = sent.animals.get(a.id);
     return {
       id: a.id,
@@ -308,8 +426,10 @@ function build(trees: RenderTrees): SimRenderState {
     trees,
     fires,
     wind: settlement.getWind(),
+    stockpileGoods: Math.round([...settlement.getStockpileGoods().values()].reduce((a, b) => a + b, 0)),
     fields,
     roads: [...settlement.getRoadTiles()].sort(),
+    camp: renderCamp(settlement.getCampLayout()),
   };
 }
 
@@ -486,7 +606,10 @@ export function streamPacket(full: boolean): StreamPacket {
  *  known position (not yet initialised, dead, or off-map). Used by the
  *  Observer UI to follow the camera on a selected villager. */
 export function villagerPosition(id: number): { x: number; y: number } | null {
-  const p = ww.settlement?.getVillagerPositions().find((v) => v.entity === id);
+  const settlement = ww.settlement;
+  if (!settlement) return null;
+  const entity = settlement.agentView().entityOf(id);
+  const p = settlement.getVillagerPositions().find((v) => v.entity === entity);
   return p ? { x: p.x, y: p.y } : null;
 }
 
@@ -494,5 +617,7 @@ export function villagerPosition(id: number): { x: number; y: number } | null {
  *  current villager positions. Used for click-to-inspect hit tests.
  */
 export function hitVillager(x: number, y: number): number | undefined {
-  return ww.settlement?.getVillagerPositions().find((v) => v.x === x && v.y === y)?.entity;
+  const settlement = ww.settlement;
+  const p = settlement?.getVillagerPositions().find((v) => v.x === x && v.y === y);
+  return p && settlement ? villagerIdOf(settlement)(p.entity) : undefined;
 }

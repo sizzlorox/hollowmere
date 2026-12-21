@@ -23,6 +23,7 @@ import type { OverlayId, Speed } from '../ui/types.js';
 import { renderState, streamPacket } from './render-state.js';
 import { save, load } from './save.js';
 import { ww } from './state.js';
+import { STREAM_ACK, StreamFlow } from './stream-flow.js';
 
 /** A request from the renderer. Every request carries an optional `id` that
  *  is echoed on its reply, so the renderer can match requests to responses. */
@@ -64,7 +65,9 @@ export interface WorkerRequest {
  *    'load'            { bytes }            'loadResult' { seed, tickCount, state }
  *    'setSpeed'        { speed }            'speedResult' { speed }
  * While the speed is above 0 the worker also posts unsolicited 'tickResult'
- * messages (no id) as its clock advances the sim (see pacing.ts).
+ * messages (no id) as its clock advances the sim (see pacing.ts). The main
+ * thread answers each with `{ kind: 'streamAck' }` (no reply); at most
+ * STREAM_WINDOW are unacked at once (stream-flow.ts).
  */
 export async function handleMessage(data: WorkerRequest | null | undefined): Promise<Record<string, unknown>> {
   const { kind, seed, type, id, bytes, toTick, target, speed, settlers } = data ?? {};
@@ -158,24 +161,32 @@ export function attachWorkerBridge(self: WorkerGlobalLike = globalThis as unknow
   const post = self.postMessage;
   const listen = self.addEventListener;
   if (typeof post !== 'function' || typeof listen !== 'function') return false;
+  const flow = startClock((message) => post.call(self, message));
   listen.call(self, 'message', async (e: { data: unknown }): Promise<void> => {
-    post.call(self, await handleMessage(e.data as WorkerRequest | null | undefined));
+    const data = e.data as WorkerRequest | null | undefined;
+    if (data?.kind === STREAM_ACK) {
+      flow.acked();
+      return;
+    }
+    post.call(self, await handleMessage(data));
   });
-  startClock((message) => post.call(self, message));
   return true;
 }
+
 
 /** How often the worker clock pumps. Each pump runs every tick owed since the
  *  last (see pacing.ts), so this sets stream latency, not sim speed. */
 const PUMP_INTERVAL_MS = 16;
 
 /** Run the worker clock: pump it on a timer and post the render stream after
- *  every pump that advanced the sim. A failing tick pauses the clock and
- *  reports the error instead of looping on it. */
-function startClock(post: (message: unknown) => void): void {
-  setClockListener(() => {
+ *  every pump that advanced the sim, while the main thread keeps reading it
+ *  (stream-flow.ts). A failing tick pauses the clock and reports the error
+ *  instead of looping on it. Returns the stream's flow control. */
+function startClock(post: (message: unknown) => void): StreamFlow {
+  const flow = new StreamFlow(() => {
     post({ type: 'tickResult', tickCount: ww.settlement?.getTickCount() ?? 0, state: streamPacket(false) });
   });
+  setClockListener(() => flow.advanced());
   const pump = (): void => {
     try {
       if (ww.settlement) workerClock.pump();
@@ -192,4 +203,5 @@ function startClock(post: (message: unknown) => void): void {
     handle.unref?.();
   };
   schedule();
+  return flow;
 }

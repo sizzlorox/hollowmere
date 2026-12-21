@@ -31,6 +31,49 @@ const DAYS_PER_YEAR = 360;
 const DAYS_PER_SEASON = 90;
 const TICKS_PER_DAY = 1440;
 
+/**
+ * The settlers arrive with the thaw. March 1 of this climate averages
+ * -2.5 C under a deep pack (later years' Spring day 0 lies under 8-13 units),
+ * but the exiles set out once the snow broke: Year 1 opens in a warm spell
+ * that lifts the seasonal curve by OPENING_THAW_WARMTH on day 0 and fades
+ * linearly to nothing by OPENING_THAW_DAYS, where the curve itself reaches
+ * the same ~6 C. Year 1 Spring M1-M2 therefore sits near 6 C (5-10 C before
+ * the +/-4 C daily noise) instead of dipping below freezing.
+ *
+ * What is left of the winter are drifts, OPENING_DRIFTS of snow cover on
+ * day 0, shrinking linearly to nothing by OPENING_DRIFT_DAYS. The renderer
+ * draws snow above snowLine(cover) = 1 - cover / 2 (at 0.5, elevation 0.75:
+ * the peaks, ~1% of worldgen land, above even a camp on a rise) and in drift
+ * patches on driftShare(cover) of the ground below it (~7% at 0.5). The
+ * drifts follow the calendar, not the daily temperature: melting them by the
+ * +/-4 C noise turned the map all white or all green within a day. They are
+ * reported on top of the weather's own pack (snapshot), and being a function
+ * of the date they need no saved state.
+ *
+ * None of this draws RNG, so the weather series is unchanged. Only
+ * presentation and ecology read this climate's temperature and snow cover.
+ */
+export const OPENING_THAW_WARMTH = 9;
+export const OPENING_THAW_DAYS = 45;
+export const OPENING_DRIFTS = 0.6;
+export const OPENING_DRIFT_DAYS = 6;
+
+/** Snow cover of the opening drifts on `dayOfYear` of `year`. */
+export function openingDrifts(year: number, dayOfYear: number): number {
+  if (year !== 0 || dayOfYear < 0 || dayOfYear >= OPENING_DRIFT_DAYS) return 0;
+  return OPENING_DRIFTS * (1 - dayOfYear / OPENING_DRIFT_DAYS);
+}
+/** Year 1's last spring frost fell before the settlers arrived (day -1), so
+ *  the growing season is open from day 0 (ecology needs a known last frost)
+ *  and a frost inside the thaw still moves it later. */
+export const OPENING_LAST_FROST = -1;
+
+/** Extra warmth of the Year 1 opening thaw on `dayOfYear` of `year`. */
+export function openingThaw(year: number, dayOfYear: number): number {
+  if (year !== 0 || dayOfYear < 0 || dayOfYear >= OPENING_THAW_DAYS) return 0;
+  return OPENING_THAW_WARMTH * (1 - dayOfYear / OPENING_THAW_DAYS);
+}
+
 export interface ClimateSnapshot {
   dayOfYear: number; // 0..359
   month: number; // 0..11
@@ -58,9 +101,9 @@ export class Climate {
   private dayLengthFraction = 0.5;
   private daylightTicks = TICKS_PER_DAY / 2;
   private precipitation = 0;
-  private snowCover = 0;
+  private snowCover = 0; // the weather's own pack; see openingDrifts()
   private growingDegreeDays = 0;
-  private lastFrost: number | null = null;
+  private lastFrost: number | null = OPENING_LAST_FROST;
   private firstFrost: number | null = null;
 
   constructor(seed: number) {
@@ -106,7 +149,8 @@ export class Climate {
     const phase = (2 * Math.PI * (today - this.tuning.temperaturePeakDay)) / DAYS_PER_YEAR;
     const baseTemp =
       this.tuning.temperatureAnnualMean +
-      this.tuning.temperatureAnnualAmplitude * Math.cos(phase);
+      this.tuning.temperatureAnnualAmplitude * Math.cos(phase) +
+      openingThaw(this.year, today);
     let temp = baseTemp + (this.rng.nextFloat() - 0.5) * 8; // +/- 4 °C noise
     if (
       season === 3 &&
@@ -169,7 +213,7 @@ export class Climate {
       dayLengthFraction: this.dayLengthFraction,
       daylightTicks: this.daylightTicks,
       precipitation: this.precipitation,
-      snowCover: this.snowCover,
+      snowCover: this.snowCover + openingDrifts(this.year, this.dayOfYear),
       growingDegreeDays: this.growingDegreeDays,
       frostDates: { lastFrost: this.lastFrost, firstFrost: this.firstFrost },
     };

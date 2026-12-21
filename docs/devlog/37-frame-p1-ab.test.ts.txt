@@ -1,0 +1,184 @@
+// Devlog 37's p1 A/B: the frame compute and sprite apply of the bench scene,
+// before (../before-108 = e99cd27) and after (this tree), replayed many times
+// so scheduler gaps drop out per frame. Kept as .txt so it is not built or run.
+// To run: extract the base build next to this worktree
+// (git archive e99cd27 | tar -x -C ../before-108, then junction its
+// node_modules to this tree's), copy this file to
+// tests/tmpbench/frame-p1-ab.test.ts and run
+// npx vitest run tests/tmpbench/frame-p1-ab.test.ts --testTimeout 1800000
+// It appends its lines to out/frame-p1-ab.txt.
+import { it } from 'vitest';
+import * as PIXI from 'pixi.js';
+import { PerformanceObserver, performance as perf } from 'node:perf_hooks';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import * as afterFrame from '../../src/renderer/frame.js';
+import { FrameCache as AfterCache } from '../../src/renderer/frame-cache.js';
+import { FrameRenderSystem as AfterRender } from '../../src/renderer/systems/frame-render.js';
+import * as beforeFrame from '../../../before-108/src/renderer/frame.js';
+import { FrameCache as BeforeCache } from '../../../before-108/src/renderer/frame-cache.js';
+import { FrameRenderSystem as BeforeRender } from '../../../before-108/src/renderer/systems/frame-render.js';
+import { Camera } from '../../src/renderer/camera.js';
+import { generateWorld } from '../../src/sim/worldgen.js';
+import { composeManifest } from '../../scripts/manifest-compose.js';
+import type { AssetEntry } from '../../src/renderer/art.js';
+import type { PlaceEntity } from '../../src/renderer/frame.js';
+
+it('frame A/B', async () => {
+  const root = join(__dirname, '..', '..');
+  const fragDir = join(root, 'assets', 'manifest.d');
+  const manifestRoot: unknown = JSON.parse(readFileSync(join(root, 'assets', 'manifest.json'), 'utf8'));
+  const fragments = readdirSync(fragDir)
+    .filter((f) => f.endsWith('.json'))
+    .map((name) => ({ name, data: JSON.parse(readFileSync(join(fragDir, name), 'utf8')) as unknown }));
+  const assets = (composeManifest(manifestRoot, fragments).manifest as { assets: Record<string, AssetEntry> }).assets;
+  const source = new PIXI.TextureSource({ width: 4096, height: 4096 });
+  const textures = new Map<string, PIXI.Texture>();
+  const tex = (k: string): PIXI.Texture => {
+    let t = textures.get(k);
+    if (!t) textures.set(k, (t = new PIXI.Texture({ source })));
+    return t;
+  };
+  const art = { entry: (k: string): AssetEntry | null => assets[k] ?? null, textureSync: (k: string) => (assets[k] ? tex(k) : null) };
+  const atlas = new Proxy(new Map<string, PIXI.Texture>(), { get: (m, p) => (p === 'get' ? (k: string) => tex(k) : Reflect.get(m, p)) });
+
+  const world = generateWorld(42);
+  const cx = Math.floor(world.width / 2);
+  const cy = Math.floor(world.height / 2);
+  let seed = 9;
+  const rnd = (n: number): number => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 8) % n;
+  const trees: PlaceEntity[] = [];
+  for (let ty = 0; ty < world.height; ty++)
+    for (let tx = 0; tx < world.width; tx++)
+      if (world.getTile(tx, ty)?.terrain !== 'water' && rnd(5) === 0)
+        trees.push({ id: trees.length, kind: 'tree', tx, ty, season: 'Spring', direction: 0, action: '', stage: 'mature', species: 'pine' } as PlaceEntity);
+  const animals: PlaceEntity[] = Array.from({ length: 400 }, (_, i) => ({ id: i, kind: 'animal', tx: rnd(world.width), ty: rnd(world.height), season: 'Spring', direction: rnd(8), action: 'walk', species: 'deer' }) as PlaceEntity);
+  const villagerPos = Array.from({ length: 500 }, () => ({ x: cx - 15 + rnd(30), y: cy - 15 + rnd(30) }));
+  const building = { id: 1, kind: 'building', tx: cx, ty: cy, season: 'Spring', direction: 0, action: '', buildingType: 'house', stage: 'complete' } as PlaceEntity;
+  /** A new list per sim state, as the feed sends: villagers step a tile. */
+  const state = (): PlaceEntity[] => {
+    for (const p of villagerPos) {
+      p.x += rnd(3) - 1;
+      p.y += rnd(3) - 1;
+    }
+    const villagers = villagerPos.map((p, i) => ({ id: i, kind: 'villager', tx: p.x, ty: p.y, season: 'Spring', direction: rnd(8), action: rnd(2) ? 'walk' : 'chop', ageGroup: 'adult', sex: i % 2 ? 'male' : 'female' }) as PlaceEntity);
+    return [building, ...trees, ...animals.map((a) => ({ ...a })), ...villagers];
+  };
+
+  // One fixed frame sequence, replayed REPS times per build from a fresh
+  // renderer and cache, builds alternating per replay. Same inputs every time,
+  // so a frame's cost differs between replays only by the machine (descheduling,
+  // which only adds time). Per frame index, the median across replays drops a
+  // gap that hits that frame in fewer than half the replays. The minimum is the
+  // pure work floor. p99 of those per-frame series is the work-bound tail.
+  const STATE_EVERY = 68; // ~225 fps x 300 ms, as the bench feed
+  const WARM = 2 * STATE_EVERY;
+  const TIMED = 10 * STATE_EVERY;
+  const REPS = 21;
+  const states: PlaceEntity[][] = Array.from({ length: (WARM + TIMED) / STATE_EVERY }, () => state());
+
+  type Build = { name: string; compute: typeof afterFrame.computeVisibleFrame; cache: unknown; render: { onFrame: (ctx: never, c: never) => void }; ctx: Record<string, unknown> };
+  type Maker = () => Build;
+  const maker = (name: string, compute: typeof afterFrame.computeVisibleFrame, Cache: new () => unknown, Render: new (m: Map<string, PIXI.Texture>) => { onFrame: (ctx: never, c: never) => void }): Maker => () => {
+    const camera = new Camera(1280, 720);
+    camera.focus(cx, cy);
+    return { name, compute, cache: new Cache(), render: new Render(atlas), ctx: { worldContainer: new PIXI.Container(), camera, entities: [], art, artReady: true } };
+  };
+  const makers: Maker[] = [
+    maker('before', beforeFrame.computeVisibleFrame as typeof afterFrame.computeVisibleFrame, BeforeCache, BeforeRender as never),
+    maker('after', afterFrame.computeVisibleFrame, AfterCache, AfterRender as never),
+  ];
+  let lastStarts = new Float64Array(0);
+  const starts: Record<string, Float64Array[]> = { before: [], after: [] };
+  const replay = (b: Build): Float64Array => {
+    const out = new Float64Array(TIMED);
+    const at = new Float64Array(TIMED);
+    lastStarts = at;
+    let entities = states[0];
+    let renderTime = 0;
+    for (let f = 0; f < WARM + TIMED; f++) {
+      // A fresh list of fresh objects per state, as the worker's structured
+      // clone delivers it (made outside the timed span).
+      if (f % STATE_EVERY === 0) entities = states[f / STATE_EVERY].map((e) => ({ ...e }));
+      renderTime += 4.4;
+      const cam = (b.ctx.camera as Camera).state;
+      b.ctx.entities = entities;
+      const s = perf.now();
+      const { commands } = b.compute({
+        cameraX: cam.x, cameraY: cam.y, zoom: cam.zoom, world, entities, seasonIndex: 0, artReady: true, art,
+        screenW: 1280, screenH: 720, selected: null, renderTime, cache: b.cache as never,
+      });
+      b.render.onFrame(b.ctx as never, commands as never);
+      (b.ctx.worldContainer as PIXI.Container).sortChildren();
+      if (f >= WARM) {
+        out[f - WARM] = perf.now() - s;
+        at[f - WARM] = s;
+      }
+    }
+    return out;
+  };
+  const runs: Record<string, Float64Array[]> = { before: [], after: [] };
+  makers.forEach((m) => replay(m())); // JIT warm-up, not kept
+  const gcs: { start: number; ms: number }[] = [];
+  const obs = new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) gcs.push({ start: e.startTime, ms: e.duration });
+  });
+  obs.observe({ entryTypes: ['gc'] });
+  const spans: { name: string; a: number; b: number }[] = [];
+  for (let r = 0; r < REPS; r++) {
+    for (const m of r % 2 ? [makers[1], makers[0]] : makers) {
+      const b = m();
+      const a = perf.now();
+      runs[b.name].push(replay(b));
+      starts[b.name].push(lastStarts);
+      spans.push({ name: b.name, a, b: perf.now() });
+    }
+  }
+  await new Promise((r) => setTimeout(r, 200)); // gc entries arrive asynchronously
+  obs.disconnect();
+  // GC per replay (whole replay, warm-up frames included), median across replays.
+  const gcOf = (name: string): string => {
+    const per = spans.filter((s) => s.name === name).map((s) => gcs.filter((g) => g.start >= s.a && g.start < s.b));
+    const tot = per.map((g) => g.reduce((x, y) => x + y.ms, 0));
+    const longest = per.map((g) => Math.max(0, ...g.map((y) => y.ms)));
+    // Work + GC: each frame's median work, plus the GC pauses that began
+    // inside that frame in that replay. Pooled over replays.
+    const med = perFrame(runs[name], 0.5);
+    const pooled: number[] = [];
+    runs[name].forEach((dt, r) => {
+      const at = starts[name][r];
+      for (let i = 0; i < TIMED; i++) {
+        let g = 0;
+        for (const e of gcs) if (e.start >= at[i] && e.start < at[i] + dt[i]) g += e.ms;
+        pooled.push(med[i] + g);
+      }
+    });
+    const p99 = q(pooled, 0.99);
+    return `GC per replay: median total ${q(tot, 0.5).toFixed(1)} ms, median longest pause ${q(longest, 0.5).toFixed(1)} ms, median count ${q(per.map((g) => g.length), 0.5)}; ` +
+      `work+GC p99 ${p99.toFixed(2)} ms (${(1000 / p99).toFixed(0)} fps), p99.9 ${q(pooled, 0.999).toFixed(2)} ms, frames with GC ${pooled.filter((x, k) => x > med[k % TIMED] + 1e-9).length} of ${pooled.length}`;
+  };
+  const q = (xs: ArrayLike<number>, p: number): number => Array.from(xs).sort((x, y) => x - y)[Math.min(xs.length - 1, Math.floor(p * xs.length))];
+  const perFrame = (rs: Float64Array[], p: number): number[] => Array.from({ length: TIMED }, (_, i) => q(rs.map((x) => x[i]), p));
+  const isState = (i: number): boolean => i % STATE_EVERY === 0;
+  const lines: string[] = [`p1 A/B: ${TIMED} frames x ${REPS} replays per build, state every ${STATE_EVERY}`];
+  for (const name of ['before', 'after']) {
+    const rs = runs[name];
+    const med = perFrame(rs, 0.5);
+    const min = perFrame(rs, 0);
+    const raw = rs.flatMap((x) => Array.from(x));
+    const st = med.filter((_, i) => isState(i));
+    const top = med.map((ms, i) => ({ ms, i })).sort((a, b) => b.ms - a.ms).slice(0, 7);
+    lines.push(
+      `${name}: per-frame median series p50 ${q(med, 0.5).toFixed(2)} ms, p99 ${q(med, 0.99).toFixed(2)} ms (${(1000 / q(med, 0.99)).toFixed(0)} fps), max ${Math.max(...med).toFixed(2)} ms; ` +
+        `min series p99 ${q(min, 0.99).toFixed(2)} ms, max ${Math.max(...min).toFixed(2)} ms; state frames median ${q(st, 0.5).toFixed(2)} ms; ` +
+        `raw p99 ${q(raw, 0.99).toFixed(2)} ms; slowest median frames ${top.map((t) => `${t.i}${isState(t.i) ? '*' : ''}=${t.ms.toFixed(1)}`).join(' ')}; ${gcOf(name)}`,
+    );
+  }
+  // Per frame, which build is faster across the replays: a paired count.
+  const mb = perFrame(runs.before, 0.5);
+  const ma = perFrame(runs.after, 0.5);
+  lines.push(`after faster on ${ma.filter((x, i) => x < mb[i]).length} of ${TIMED} frames (medians)`);
+  console.log(lines.join('\n'));
+  writeFileSync(join(root, 'out', 'frame-p1-ab.txt'), lines.join('\n') + '\n', { flag: 'a' });
+}, 1800000);
+

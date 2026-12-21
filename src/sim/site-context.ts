@@ -12,14 +12,18 @@ export interface SiteSource {
   getBuildings(): ReadonlyArray<{ readonly x: number; readonly y: number; readonly typeId: string }>;
   getRoadTiles(): ReadonlySet<string>;
   getCamp(): { readonly x: number; readonly y: number };
+  /** Tiles of the founders' camp (fire, tents, stockpile, settler spots): no
+   *  building site goes on them. Optional for sources with no camp. */
+  getCampTiles?(): ReadonlyArray<{ readonly x: number; readonly y: number }>;
 }
 
-/** Candidates are buildable tiles (no water, river or lake) not already occupied by a building. */
+/** Candidates are buildable tiles (no water, river or lake) not already occupied by a building or the camp. */
 export function buildSiteContext(settlement: SiteSource, world: World): SiteContext {
   const occupied = new Set<string>();
   const homes: Array<{ x: number; y: number }> = [];
   const storage: Array<{ x: number; y: number }> = [];
   const buildings: Array<{ x: number; y: number }> = [];
+  for (const t of settlement.getCampTiles?.() ?? []) occupied.add(`${t.x},${t.y}`);
   for (const b of settlement.getBuildings()) {
     occupied.add(`${b.x},${b.y}`);
     buildings.push({ x: b.x, y: b.y });

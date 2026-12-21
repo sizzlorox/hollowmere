@@ -15,30 +15,26 @@
  * module re-exports the types, so importers use frame.ts alone.
  */
 
-import {
-  TILE_WIDTH,
-  TILE_HEIGHT,
-  depthKey,
-  visibleTileRange,
-} from './iso.js';
-import { entityArt } from './art.js';
-import { buildingFootprint, placeholderFrameName, placeholderSpecs, type PlaceholderSpec } from './atlas.js';
+import { TILE_WIDTH, TILE_HEIGHT, visibleTileRange } from './iso.js';
 import { snowLine, worldGroundGrid, type GroundGrid } from './terrain-tiles.js';
-import { EntityChunks, chunkRange, tileOnScreen } from './culling.js';
-import { FrameCache, type FloorChunk } from './frame-cache.js';
-import { floorChunk, worldToScreenFoot } from './frame-floor.js';
+import { waterTint } from './tile-shade.js';
+import { FrameCache, type FloorView } from './frame-cache.js';
+import { floorChunk, floorCommands } from './frame-floor.js';
+import { entityCommands, entityDepth } from './frame-entities.js';
+import { fadeOccluders } from './see-through.js';
 import {
-  LAYER_ENTITY,
-  LAYER_FLOOR,
   SEASONS,
+  drawOrder,
   type DrawCommand,
-  type EntityKind,
   type FrameOptions,
   type PlaceEntity,
   type VisibleFrame,
 } from './frame-types.js';
+
+export { buildingStageTint, entityDepth } from './frame-entities.js';
 
 export {
+  drawOrder,
   LAYER_ENTITY,
   LAYER_FLOOR,
   SEASONS,
@@ -48,64 +44,6 @@ export {
   type PlaceEntity,
   type VisibleFrame,
 } from './frame-types.js';
-
-/** Every entity draws above every floor tile and cliff. */
-const ENTITY_DEPTH_BASE = depthKey(0, 0, LAYER_ENTITY);
-/** Draw order among entities whose foot rows tie: a villager on a tree's or a
- *  building's front row stands in front of it. */
-const ENTITY_SUBLAYER: Record<EntityKind, number> = { field: -0.5, building: 0, tree: 1, animal: 2, villager: 3 };
-const SUBLAYERS = 4;
-
-/** Placeholder specs by frame name (pure; the atlas draws the same specs). */
-const PLACEHOLDERS: ReadonlyMap<string, PlaceholderSpec> = new Map(placeholderSpecs().map((s) => [s.name, s]));
-
-/** Tint for a building that is no longer in good repair. */
-const BUILDING_STAGE_TINT: Readonly<Record<string, number>> = {
-  damaged: 0xd8b8a0,
-  abandoned: 0xa0a0a0,
-  ruin: 0x808080,
-};
-
-/** Stages whose manifest key is an alias of another stage's picture
- *  (building-manifest.js: abandoned is the damaged state), so only the tint
- *  tells them apart. */
-const ALIASED_STAGES: ReadonlySet<string> = new Set(['abandoned']);
-
-/**
- * Tint for a building at `stage` drawn with manifest key `gameId` (null: the
- * placeholder). Disrepair is tinted only where the art does not show it: on a
- * placeholder, on art borrowed from another stage, or on an aliased stage.
- */
-export function buildingStageTint(stage: string, gameId: string | null): number {
-  const tint = BUILDING_STAGE_TINT[stage];
-  if (tint === undefined) return 0xffffff;
-  const ownArt = gameId !== null && gameId.split('/')[2] === stage && !ALIASED_STAGES.has(stage);
-  return ownArt ? 0xffffff : tint;
-}
-
-/**
- * zIndex of an entity whose front-most foot tile is (fx, fy); fractional while
- * gliding between tiles.
- *
- * Order is foot position, then layer: first the foot's screen row (fx + fy,
- * the "y" of the foot on screen), then the entity layer, then the foot's
- * screen column (fx - fy). The layer comes before the column on purpose: a 2x2
- * house sorts on its front corner, and a villager beside its front face can
- * share that corner's row while having a smaller column; the layer keeps it in
- * front, as the brief requires. Objects on the same row never overlap, so the
- * column only makes the order stable.
- */
-export function entityDepth(fx: number, fy: number, kind: EntityKind): number {
-  const column = (fx - fy + 4096) / 8192; // 0..1
-  return ENTITY_DEPTH_BASE + (fx + fy) * SUBLAYERS + ENTITY_SUBLAYER[kind] + column * 0.5;
-}
-
-/** Front-most foot tile of an entity: a building sorts on its footprint's front edge. */
-function frontTile(e: PlaceEntity): { fx: number; fy: number } {
-  if (e.kind !== 'building') return { fx: e.tx, fy: e.ty };
-  const { w, h } = buildingFootprint(e.buildingType);
-  return { fx: e.tx + w - 1, fy: e.ty + h - 1 };
-}
 
 /**
  * The same command drawn at the fractional tile (gx, gy) instead of its tile:
@@ -171,12 +109,9 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
 
   const range = visibleTileRange(cameraX, cameraY, screenW, screenH, zoom);
 
-  const commands: DrawCommand[] = [];
-
   // With art, the ground is autotiled (transitions, terrace banks, roads) on
   // the flat 2:1 grid: terrace tiles paint height inside their own diamond,
   // so floor and everything standing on it is drawn unlifted.
-  const standElevation = (elevation: number): number => (art ? 0 : elevation);
   const roads = options.roads ?? NO_ROADS;
   const snowCover = options.snowCover ?? 0;
 
@@ -196,127 +131,72 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
   let ground: GroundGrid | null | undefined;
   const groundGrid = (): GroundGrid | null =>
     (ground ??= art ? worldGroundGrid(world, { season, snowCover, entities, roads }) : null);
-  const buildChunk = (cx: number, cy: number): FloorChunk =>
-    floorChunk(world, art, season, seasonIndex, groundGrid(), cx, cy);
-  const chunks = chunkRange(range, world.width, world.height);
-  const inRange = (tx: number, ty: number): boolean =>
-    tx >= range.minTx && tx <= range.maxTx && ty >= range.minTy && ty <= range.maxTy;
-  for (let cy = chunks.minCy; cy <= chunks.maxCy; cy++) {
-    for (let cx = chunks.minCx; cx <= chunks.maxCx; cx++) {
-      const chunk = cache.floor.get(cx, cy, () => buildChunk(cx, cy));
-      for (const t of chunk.tiles) {
-        if (!inRange(t.tx, t.ty)) continue;
-        const { x, y } = worldToScreenFoot(t.tx, t.ty, t.standElevation, cameraX, cameraY, zoom, screenW, screenH);
-        if (!tileOnScreen(x, y, zoom, screenW, screenH)) continue;
-        const isSelected = selected?.tx === t.tx && selected?.ty === t.ty;
-        commands.push({
-          key: `${LAYER_FLOOR}:${t.tx}:${t.ty}`,
-          layer: LAYER_FLOOR,
-          tx: t.tx,
-          ty: t.ty,
-          x,
-          y,
-          zIndex: depthKey(t.tx, t.ty, LAYER_FLOOR),
-          texture: t.texture,
-          placeholder: t.placeholder,
-          frame: t.frame,
-          anchor: t.anchor,
-          tint: isSelected ? 0xffff00 : t.tint,
-          alpha: t.alpha,
-          kind: 'floor',
-        });
-      }
-      for (const c of chunk.cliffs) {
-        if (!inRange(c.tx, c.ty)) continue;
-        const { x, y } = worldToScreenFoot(c.tx, c.ty, c.elevation, cameraX, cameraY, zoom, screenW, screenH);
-        if (!tileOnScreen(x, y, zoom, screenW, screenH)) continue;
-        commands.push({
-          key: `cliff:${c.tx}:${c.ty}:${c.sideIdx}`,
-          layer: LAYER_FLOOR,
-          tx: c.tx,
-          ty: c.ty,
-          x: x + c.offsetX,
-          y: y + c.offsetY - c.elevation * TILE_HEIGHT,
-          zIndex: depthKey(c.tx, c.ty, 0.5),
-          texture: 'cliff/side',
-          placeholder: 'cliff/side',
-          frame: null,
-          // Atlas-only placeholder (no manifest art): drawn from its
-          // top-left, offset by the side it faces.
-          anchor: [0, 0],
-          tint: 0xffffff,
-          alpha: 1,
-          kind: 'cliff',
-        });
-      }
+  const view: FloorView = {
+    cameraX,
+    cameraY,
+    zoom,
+    screenW,
+    screenH,
+    selTx: selected ? selected.tx : NaN,
+    selTy: selected ? selected.ty : NaN,
+  };
+  const kept = cache.floorFrameFor(view);
+  if (kept) {
+    // Same camera, selection and ground as last frame: the same commands;
+    // only the water's ripple moves with time.
+    for (let i = 0; i < kept.water.length; i++) {
+      const c = kept.water[i];
+      c.tint = waterTint(kept.waterDepth[i], c.tx, c.ty, renderTime);
     }
   }
-
-  // Entities near the camera (chunk index), art when available, coloured
-  // placeholders otherwise.
-  const entityRange = {
-    minTx: range.minTx - 1,
-    maxTx: range.maxTx + 1,
-    minTy: range.minTy - 1,
-    maxTy: range.maxTy + 1,
-  };
-  for (const e of EntityChunks.of(entities).within(entityRange)) {
-    const tile = world.getTile(e.tx, e.ty);
-    if (!tile) continue;
-    const { x: footX, y: footY } = worldToScreenFoot(
-      e.tx,
-      e.ty,
-      standElevation(tile.elevation),
-      cameraX,
-      cameraY,
-      zoom,
-      screenW,
-      screenH,
+  const floor =
+    kept ??
+    floorCommands(
+      range,
+      view,
+      (cx, cy) => cache.floor.get(cx, cy, () => floorChunk(world, art, season, seasonIndex, groundGrid(), cx, cy)),
+      world,
+      renderTime,
     );
-    // One stable sprite per entity: ids are unique within a kind, and the key
-    // does not change when the entity moves.
-    const key = `${LAYER_ENTITY}:${e.kind}:${e.id}`;
+  if (!kept) cache.keepFloorFrame(floor);
 
-    const placeholder = placeholderFrameName(e);
-    const spec = PLACEHOLDERS.get(placeholder);
-    // Placeholder pivot: the spec's foot pixel lands on the tile centre, which
-    // is half a tile right and down of the floor sprite's top-left.
-    const placeholderAnchor: [number, number] = spec
-      ? [spec.foot[0] - TILE_WIDTH / 2, spec.foot[1] - TILE_HEIGHT / 2]
-      : [0, 0];
-    const sprite = art ? entityArt(art, e, renderTime) : null;
-    const texture = sprite?.gameId ?? placeholder;
-    const frame = sprite?.frame ?? null;
-    const anchor = sprite?.anchor ?? placeholderAnchor;
-    // Disrepair keeps its tint only where the art does not show it.
-    const stageTint = e.kind === 'building' && e.stage ? buildingStageTint(e.stage, sprite?.gameId ?? null) : 0xffffff;
-    const tint = sprite && selected && selected.tx === e.tx && selected.ty === e.ty ? 0xffaa00 : stageTint;
+  // Entities near the camera, in draw order (frame-entities.ts): art when
+  // available, coloured placeholders otherwise.
+  const entityList = entityCommands({
+    world,
+    entities,
+    art,
+    range,
+    cameraX,
+    cameraY,
+    zoom,
+    screenW,
+    screenH,
+    selected,
+    renderTime,
+    cache,
+  });
 
-    const front = frontTile(e);
-    commands.push({
-      key,
-      layer: LAYER_ENTITY,
-      tx: e.tx,
-      ty: e.ty,
-      x: footX,
-      y: footY,
-      zIndex: entityDepth(front.fx, front.fy, e.kind),
-      texture,
-      placeholder,
-      frame,
-      anchor,
-      tint,
-      alpha: 1,
-      kind: 'entity',
-      id: e.id,
-      entityKind: e.kind,
-    });
+  // Stable back-to-front order: layer, then world y, then world x. Floor and
+  // entities each come sorted; merge the two.
+  const commands = mergeSorted(floor.commands, entityList);
+  // Houses and trees in front of the watched villager fade (see-through.ts).
+  fadeOccluders(commands, selected, zoom);
+
+  return { commands };
+}
+
+/** Two lists each in drawOrder as one, as a stable sort of `first` followed
+ *  by `second` would order them (ties keep `first`'s command first). */
+export function mergeSorted(first: readonly DrawCommand[], second: readonly DrawCommand[]): DrawCommand[] {
+  const out: DrawCommand[] = new Array(first.length + second.length);
+  let i = 0;
+  let j = 0;
+  let k = 0;
+  while (i < first.length && j < second.length) {
+    out[k++] = drawOrder(second[j], first[i]) < 0 ? second[j++] : first[i++];
   }
-
-  // Stable back-to-front order: layer, then world y, then world x.
-  commands.sort((a, b) => a.zIndex - b.zIndex || a.tx - b.tx || a.ty - b.ty);
-
-  const spriteCount = new Set(commands.map((c) => c.key)).size;
-
-  return { commands, spriteCount };
+  while (i < first.length) out[k++] = first[i++];
+  while (j < second.length) out[k++] = second[j++];
+  return out;
 }

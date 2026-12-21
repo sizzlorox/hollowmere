@@ -1,8 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { BASE_TICKS_PER_SECOND, PacedLoop, TickPacer, type PacedLoopHost } from '../../src/worker/pacing.js';
-import { init, tick, getState, state } from '../../src/worker/index.js';
+import {
+  BASE_TICKS_PER_SECOND, PacedLoop, TickPacer, realSecondsPerGameDay, ticksPerRealSecond, type PacedLoopHost,
+} from '../../src/worker/pacing.js';
+import { init, tick, getState, state, renderState } from '../../src/worker/index.js';
+import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { handleMessage } from '../../src/worker/router.js';
 import { SPEEDS, type Speed } from '../../src/ui/types.js';
+import { PACE_GAME_MINUTES_PER_SECOND } from '../../scripts/pace-check.js';
 
 /** A fake real-time clock and a counting tick, so a "second" is exact. */
 function fakeHost(): PacedLoopHost & { clock: number; ticks: number; advanced: number[] } {
@@ -45,6 +49,63 @@ describe('tick pacing', () => {
     for (const s of SPEEDS) expect(ticksInOneSecond(s)).toBe(s * one);
   });
 
+  it('ticks per real second at each control speed: 0, 4, 12, 40, 120, 400', () => {
+    const measured = SPEEDS.map((s) => ticksInOneSecond(s));
+    expect(measured).toEqual([0, 4, 12, 40, 120, 400]);
+    expect(SPEEDS.map((s) => ticksPerRealSecond(s))).toEqual(measured);
+  });
+
+  it('1x is the Banished pace of docs/notes/pace.md: 4 game minutes a real second, a day in 6 real minutes', () => {
+    // One tick is one game minute, and an unladen villager steps one tile a
+    // tick (movement.ts): 1x walks villagers 4 tiles a real second, a calm
+    // walk across the screen, not the 60 tiles a second that read as teleporting.
+    expect(1440 / TICKS_PER_DAY).toBe(1);
+    expect(ticksInOneSecond(1)).toBe(4);
+    expect(realSecondsPerGameDay(1)).toBe(6 * 60);
+    expect(PACE_GAME_MINUTES_PER_SECOND).toBe(ticksInOneSecond(1));
+  });
+
+  it('1x runs one game day in 4-12 real minutes; 100x is the top speed', () => {
+    const secondsPerDay = TICKS_PER_DAY / ticksInOneSecond(1);
+    expect(secondsPerDay).toBeGreaterThanOrEqual(4 * 60);
+    expect(secondsPerDay).toBeLessThanOrEqual(12 * 60);
+    expect(realSecondsPerGameDay(1)).toBeCloseTo(secondsPerDay, 9);
+    expect(realSecondsPerGameDay(100)).toBeCloseTo(secondsPerDay / 100, 9);
+    expect(realSecondsPerGameDay(0)).toBe(Infinity);
+    expect(Math.max(...SPEEDS)).toBe(100);
+  });
+
+  it('at 1x a working villager crosses 5+ tiles in 10 real seconds of the real sim', () => {
+    // 10 s at 1x through the real pacer and the real worker tick, from the
+    // start of day 1: the camp is set up and builders walk out to the
+    // council's first sites. Tiles are counted as stepped, not as net
+    // displacement: those sites sit a few tiles from camp, and a builder who
+    // walks out and back has crossed the tiles even if it ends where it began.
+    init(42);
+    const last = new Map(renderState().villagers.map((v) => [v.id, { x: v.x, y: v.y }]));
+    const crossed = new Map<number, number>();
+    let clock = 0;
+    const loop = new PacedLoop({
+      now: () => clock,
+      tick,
+      onAdvanced: () => {
+        for (const v of renderState().villagers) {
+          const p = last.get(v.id);
+          if (p) crossed.set(v.id, (crossed.get(v.id) ?? 0) + Math.max(Math.abs(v.x - p.x), Math.abs(v.y - p.y)));
+          last.set(v.id, { x: v.x, y: v.y });
+        }
+      },
+    });
+    loop.setSpeed(1);
+    const startTick = state().tickCount;
+    for (let f = 0; f < 600; f++) {
+      clock += 1000 / 60;
+      loop.pump();
+    }
+    expect(state().tickCount - startTick).toBe(10 * ticksPerRealSecond(1));
+    expect(Math.max(0, ...crossed.values())).toBeGreaterThanOrEqual(5);
+  });
+
   it('pause advances 0 ticks however much time passes', () => {
     expect(ticksInOneSecond(0)).toBe(0);
     const host = fakeHost();
@@ -78,8 +139,8 @@ describe('tick pacing', () => {
       return ++host.ticks;
     };
     const loop = new PacedLoop(host, 10);
-    loop.setSpeed(1);
-    host.clock += 500; // owes 30 ticks
+    loop.setSpeed(30);
+    host.clock += 500; // owes 60 ticks at 30x
     expect(loop.pump()).toBe(10);
     // The owed 20 are still owed; no new time has passed beyond the ticks' own cost.
     let ran = 10;

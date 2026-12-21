@@ -127,11 +127,18 @@ export function statsHistory(): StatsHistory {
 
 registerSystem({
   name: 'observer-stats',
+  // The founders as they arrive: the charts start at tick 0, not at the
+  // month hook's first call (tick 1), and the opening week draws a line.
   onInit: () => {
     owner = ww.settlement;
-    samples = [];
+    samples = [sampleNow()];
   },
   onMonth: () => {
-    ownSamples().push(sampleNow());
+    const now = sampleNow();
+    const own = ownSamples();
+    // The month hook fires on tick 1 too, still month 0: the tick-0 sample
+    // already stands for it.
+    if (own.length > 0 && own[own.length - 1].monthIndex === now.monthIndex) return;
+    own.push(now);
   },
 });

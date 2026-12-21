@@ -19,12 +19,22 @@
  */
 
 import { Xoshiro128StarStar } from './rng.js';
+import { TICKS_PER_DAY } from './config.js';
 import type { Tile, World } from './worldgen.js';
 import type { ClimateSnapshot } from './climate.js';
 import simData from '../../data/sim.json';
 import type { SimEcology } from '../../data/sim.d.js';
 import type { DisasterEffect } from './disasters.js';
-import { TREE_NONE, initTrees, updateTrees, countTrees, parseTreeStage } from './ecology-trees.js';
+import {
+  TREE_NONE,
+  campClearing,
+  clearTreeGround,
+  initTrees,
+  updateTrees,
+  countTrees,
+  parseTreeStage,
+  type TreeGrid,
+} from './ecology-trees.js';
 import { SPECIES_COUNT, initPopulations, stepPopulations } from './animal-population.js';
 import { Animals, type AnimalView, type AnimalsState } from './animals.js';
 import {
@@ -80,6 +90,8 @@ export class Ecology {
 
   // Tree stage per tile: TREE_NONE = no tree, 0..5 = age stage.
   private treeStage: Int8Array;
+  // Where the tree layer lives: the world grid and the founders' clearing.
+  private readonly treeGrid: TreeGrid;
   // Animal populations: [rabbit, deer, boar, wolf].
   private animalPop: number[];
   // The individuals behind animalPop.
@@ -119,7 +131,14 @@ export class Ecology {
     }
     this.waterTileIndices = water;
 
-    this.treeStage = initTrees(world, this.rng);
+    this.treeGrid = {
+      tiles: world.tiles,
+      width: world.width,
+      height: world.height,
+      clearing: campClearing(world),
+      taken: new Uint8Array(world.tiles.length),
+    };
+    this.treeStage = initTrees(this.treeGrid, this.rng);
     this.animalPop = initPopulations(this.rng);
     this.fishStock = new Float64Array(water.length);
     for (let i = 0; i < water.length; i++) {
@@ -149,8 +168,7 @@ export class Ecology {
       this.dayOfYear > climate.frostDates.lastFrost &&
       this.dayOfYear < climate.frostDates.firstFrost;
 
-    const grid = { tiles: this.tiles, width: this.width, height: this.tiles.length / this.width };
-    const trees = updateTrees(grid, this.treeStage, this.rng, inGrowingSeason, winter);
+    const trees = updateTrees(this.treeGrid, this.treeStage, this.rng, inGrowingSeason, winter);
     this.treeBirths += trees.births;
     this.treeDeaths += trees.deaths;
 
@@ -230,6 +248,20 @@ export class Ecology {
     };
   }
 
+  /**
+   * Let the animals walk through the game day as it passes: the herd takes
+   * the behaviour steps due by the end of game minute `minuteOfDay`
+   * (0..TICKS_PER_DAY-1) of the day that the next advanceDay() completes;
+   * advanceDay() takes any left over. The worker calls this every tick, so
+   * animals never stand for a day and then jump (the last step lands in the
+   * day's last minute); headless runs that only call advanceDay() move the
+   * same way, all at once.
+   */
+  moveAnimals(minuteOfDay: number): void {
+    const nextDay = (this.dayOfYear + 1) % DAYS_PER_YEAR;
+    this.herd.moveUntil(Math.floor(nextDay / DAYS_PER_SEASON), (minuteOfDay + 1) / TICKS_PER_DAY);
+  }
+
   /** Every individual animal (copies). */
   animals(): AnimalView[] {
     return this.herd.list();
@@ -300,6 +332,7 @@ export class Ecology {
     this.dayOfYear = dayOfYear;
     this.year = year;
     this.treeStage = treeStage;
+    this.treeGrid.taken?.fill(0); // the loaded town re-takes its ground (clearGround)
     this.animalPop = animalPop;
     this.herd.applyParsed(animals);
     this.fishStock = fishStock;
@@ -316,6 +349,15 @@ export class Ecology {
   /** Completed yearly records (copies). */
   yearlyRecords(): EcologyYearlyRecord[] {
     return this.records.map((r) => ({ ...r, treesByStage: [...r.treesByStage] }));
+  }
+
+  /** The town has taken these tiles (building sites, fields, roads): fell
+   *  the trees on them (counted as tree deaths) and keep seedlings off them
+   *  from now on. Returns how many trees were felled. */
+  clearGround(tiles: Iterable<{ x: number; y: number }>): number {
+    const felled = clearTreeGround(this.treeGrid, this.treeStage, tiles);
+    this.treeDeaths += felled;
+    return felled;
   }
 
   /** Apply a disaster effect to trees, animals, or fish. Returns true when state changed. */

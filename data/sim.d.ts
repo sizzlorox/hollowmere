@@ -1,3 +1,5 @@
+// Hand-written typings for ./sim.json: not generated (tsc runs with noEmit). Guarded by tests/repo-hygiene.test.ts.
+// src/sim/config.ts and src/sim/climate.ts import these interfaces; keep them in step with sim.json.
 export interface SimCalendar {
   ticksPerDay: number;
   daysPerMonth: number;
@@ -100,6 +102,12 @@ export interface SimNeeds {
   restRestorePerDay: number;
   thirstRestorePerDay: number;
   hungerRestorePerDay: number;
+  /** Hours of the day (0..23) a villager eats: each meal lasts the hour, and
+   *  hungerRestorePerDay is the rate while eating. */
+  mealHours: number[];
+  /** Hours of the day (0..23) a villager drinks (meals and work breaks), at
+   *  thirstRestorePerDay while drinking. */
+  drinkHours: number[];
   warmth: {
     comfortTemperature: number;
     coldDecayPerDegreePerDay: number;
@@ -169,6 +177,8 @@ export interface SimCouncil {
   foodShortfallRiskThreshold: number;
   housingOccupancyThreshold: number;
   safetyMarginMultiplier: number;
+  /** Fields are planned for food consumption times this, for rot and bad harvests. */
+  foodFieldMargin: number;
 };
 export interface SimLifecycle {
   maxAgeYears: number;
@@ -180,11 +190,22 @@ export interface SimLifecycle {
   marriageChancePerTick: number;
   pregnancyMinAgeYears: number;
   pregnancyMaxAgeYears: number;
-  conceptionChancePerTick: number;
+  /** Chance a fertile, married, housed woman who is not nursing conceives, rolled once a day. */
+  conceptionChancePerDay: number;
+  /** A mother with a living child younger than this is nursing and does not conceive. */
+  nursingYears: number;
   gestationTicks: number;
+  /** Days of food in store at which conception reaches its full daily chance; less store, fewer births. */
+  fullFertilityFoodDays: number;
   infantDeathChancePerTick: number;
   griefInitialIntensity: number;
   griefDecayPerYear: number;
+  /**
+   * Relative chance of being the one who dies of an exposure death (starvation,
+   * cold), by age band: a band runs from `fromYears` to the next band's start.
+   * The first band starts at 0. Famines kill the old and the very young first.
+   */
+  exposureFrailtyByAge: Array<{ fromYears: number; weight: number }>;
 }
 export interface SimRecipe {
   outputId: string;
@@ -267,6 +288,12 @@ export interface SimTrader {
 export interface SimMigrant {
   diseaseChance: number;
   skillBonus: number;
+  /** Newcomers per migrant group (one man and one woman in turn). */
+  groupSize: number;
+  /** Most migrant groups the town admits in a year. */
+  groupsPerYear: number;
+  /** A group is admitted only if the food stock feeds the whole town, newcomers included, this many days. */
+  foodReserveDays: number;
 }
 export interface SimDisasters {
   fire: {
@@ -295,6 +322,8 @@ export interface SimDisasters {
     healerReduction: number;
     /** Chance each infected villager dies on a given day of illness. */
     caseFatalityPerDay: number;
+    /** Case fatality rises by this share of itself per unit of malnutrition (0..1). */
+    malnutritionFatalityMultiplier: number;
   };
   famine: {
     /** Famine starts when the food pool covers fewer than this many days of the
@@ -377,6 +406,33 @@ export interface SimMood {
   /** Personal joy of a parent or grandparent at a birth. */
   familyJoy: number;
   familyJoyDays: number;
+  /** A villager's own lot, as a steady mood offset (mood.ts situationMood). */
+  situation: SimMoodSituation;
+}
+
+export interface SimMoodSituation {
+  /** By home: 'none' (homeless), 'tent', 'unfinished' (a house still being
+   *  built) or a housing building type id. Unknown types count as 0. */
+  home: Record<string, number>;
+  /** Per housemate who is not kin (one family to a house is best), counting
+   *  at most strangersMax. */
+  perStranger: number;
+  strangersMax: number;
+  /** A living spouse under the same roof. */
+  spouse: number;
+  /** Per living child, up to childrenMax in all. */
+  perChild: number;
+  childrenMax: number;
+  /** No living spouse, parent, child or sibling. */
+  noKin: number;
+  /** Times (skill at their job - 0.5): the skilled like their work, the
+   *  unskilled struggle at it. No job, no effect (purpose covers idleness). */
+  jobSkill: number;
+  /** Per kind of food in store above foodVarietyNeutral (below it, a drop),
+   *  counting at most foodVarietyMax kinds. */
+  foodVarietyPerKind: number;
+  foodVarietyNeutral: number;
+  foodVarietyMax: number;
 }
 
 declare const simData: {
@@ -390,6 +446,8 @@ declare const simData: {
     startingHouses: number;
     foodPerPersonPerDay: number;
     farmYieldPerYear: number;
+    /** Days of the town's eating farmers fill the food store to at harvest (economy.ts fieldsWanted). */
+    foodStoreTargetDays: number;
     houseCapacity: number;
     birthChancePerTick: number;
     deathChancePerTick: number;
@@ -398,6 +456,20 @@ declare const simData: {
     /** Mean days an unfed villager survives (foraging, seed corn); deaths per
      *  hungry day are unfed people / this (needs.ts starvationDeathsToday). */
     starvationGraceDays: number;
+    /** Share of full meals at or above which a town rationing its store to the
+     *  harvest starves nobody (needs.ts rationShare, starvingPersonDays). */
+    rationSafeShare: number;
+    /** A field needs hands to bring in (needs.ts harvestHands, fieldsBroughtIn). */
+    harvestLabour: {
+      /** Adult hands it takes to bring in one field. */
+      workersPerField: number;
+      /** A child's hands, as a share of an adult's. */
+      childWorkShare: number;
+      /** An elder's hands, as a share of an adult's. */
+      elderWorkShare: number;
+      /** A starving hand's work during a famine, as a share of a fed one's. */
+      famineWorkShare: number;
+    };
   };
   ecology: {
     tree: {

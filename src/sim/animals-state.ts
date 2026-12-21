@@ -13,6 +13,10 @@ import { Xoshiro128StarStar } from './rng.js';
 export interface AnimalColumns {
   n: number;
   nextId: number;
+  /** Game minutes of today the herd has walked through (Animals.moveUntil;
+   *  each animal steps at its own minutes). Named for the old meaning, the
+   *  herd's shared step count, so saves keep their field. */
+  stepsToday: number;
   id: Int32Array;
   species: Uint8Array;
   /** 0 = female, 1 = male. */
@@ -23,13 +27,18 @@ export interface AnimalColumns {
   y: Int32Array;
   homeX: Int32Array;
   homeY: Int32Array;
-  /** Index into ANIMAL_BEHAVIOURS: 0 wander, 1 feed, 2 flee, 3 breed. */
+  /** Index into ANIMAL_BEHAVIOURS: 0 wander, 1 feed, 2 flee, 3 breed, 4 rest. */
   state: Uint8Array;
 }
 
 /** Serialisable animals: one plain array per column, all the same length. */
 export interface AnimalsState {
   nextId: number;
+  /** Behaviour steps taken so far today. Absent in saves from before animals
+   *  walked through the day, when every step ran at midnight: 0. Game
+   *  minutes walked since animals kept their own rhythm; an older mid-day
+   *  save (then a shared step count) just replays part of that day's steps. */
+  stepsToday?: number;
   rng: [number, number, number, number];
   id: number[];
   species: number[];
@@ -44,7 +53,9 @@ export interface AnimalsState {
 }
 
 const SPECIES_COUNT = 4;
-const BEHAVIOUR_COUNT = 4;
+const BEHAVIOUR_COUNT = 5;
+/** Far above any steps-per-day setting: rejects absurd saves. */
+const MAX_STEPS_TODAY = 100_000;
 /** Far above any carrying capacity: rejects absurd saves before allocating. */
 const MAX_ANIMALS = 100_000;
 
@@ -52,6 +63,7 @@ export function emptyColumns(capacity = 0): AnimalColumns {
   return {
     n: 0,
     nextId: 0,
+    stepsToday: 0,
     id: new Int32Array(capacity),
     species: new Uint8Array(capacity),
     sex: new Uint8Array(capacity),
@@ -87,6 +99,7 @@ export function withRoom(c: AnimalColumns): AnimalColumns {
   for (const k of COLUMN_KEYS) bigger[k].set(c[k]);
   bigger.n = c.n;
   bigger.nextId = c.nextId;
+  bigger.stepsToday = c.stepsToday;
   return bigger;
 }
 
@@ -94,6 +107,7 @@ export function columnsToState(c: AnimalColumns, rng: [number, number, number, n
   const take = (a: ArrayLike<number>): number[] => Array.from({ length: c.n }, (_, i) => a[i]);
   return {
     nextId: c.nextId,
+    stepsToday: c.stepsToday,
     rng,
     id: take(c.id),
     species: take(c.species),
@@ -147,6 +161,10 @@ export function parseAnimalsState(
   if (typeof nextId !== 'number' || !Number.isInteger(nextId) || nextId < 0 || nextId > 0x7fffffff) {
     throw new RangeError('ecology.setState: animals.nextId must be a non-negative 32-bit integer');
   }
+  const stepsToday = s.stepsToday ?? 0;
+  if (typeof stepsToday !== 'number' || !Number.isInteger(stepsToday) || stepsToday < 0 || stepsToday > MAX_STEPS_TODAY) {
+    throw new RangeError(`ecology.setState: animals.stepsToday must be an integer in [0, ${MAX_STEPS_TODAY}]`);
+  }
   const id = intColumn(s, 'id', n, 0, nextId - 1);
   if (new Set(id).size !== n) {
     throw new RangeError('ecology.setState: animals.id must be unique');
@@ -177,6 +195,7 @@ export function parseAnimalsState(
   const c = emptyColumns(n);
   c.n = n;
   c.nextId = nextId;
+  c.stepsToday = stepsToday;
   c.id.set(id);
   c.species.set(species);
   c.sex.set(sex);

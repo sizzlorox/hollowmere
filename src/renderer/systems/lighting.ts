@@ -6,6 +6,9 @@ import type { ArtLookup, ArtManifest } from '../art.js';
 import { buildingFootprint, placeholderSpecs } from '../atlas.js';
 import { HALF_TH, HALF_TW } from '../iso.js';
 import { BUILDING_ENTITY_ID_OFFSET } from '../sim-feed.js';
+import { gameClockLabel } from '../hud.js';
+import { snowLine } from '../terrain-tiles.js';
+import { groundSnowCover } from './weather.js';
 import type { RenderClimate, SimRenderState } from '../../worker/render-state.js';
 
 /**
@@ -66,12 +69,23 @@ function pack(rgb: readonly number[]): number {
   return rgb.reduce((acc, c) => (acc << 8) | Math.round(Math.max(NIGHT_FLOOR, Math.min(255, c))), 0);
 }
 
+/** Daylight over snow: winter's cool white. Spring's green daylight turns the
+ *  near-white snow tile mint, so an early-spring snowpack read as green grass. */
+const SNOW_DAY = SEASON_DAY[3];
+
+/** Share of the map's elevation range the ground art shows under snow (0..1),
+ *  the same snow line terrain-tiles draws. */
+function snowedShare(sky: RenderClimate): number {
+  return clamp01(1 - snowLine(groundSnowCover(sky)));
+}
+
 /** World tint (0xRRGGBB) at game minute `t` on a day with `sky`, in season
- *  `season` (0..3, SEASONS order). */
+ *  `season` (0..3, SEASONS order). Daylight blends toward snow light as much
+ *  of the ground as lies under snow. */
 export function lightTint(t: number, sky: RenderClimate, season: number): number {
   const d = daylight(t, sky);
   const s = d * d * (3 - 2 * d); // smoothstep: soft edges to the twilight ramp
-  const day = SEASON_DAY[((season % 4) + 4) % 4];
+  const day = pack(mix(SEASON_DAY[((season % 4) + 4) % 4], SNOW_DAY, snowedShare(sky)));
   const base = pack(mix(NIGHT, day, s));
   // Peaks mid-twilight, zero in full day and full night.
   const glow = (1 - Math.abs(2 * d - 1)) * TWILIGHT_GLOW_STRENGTH;
@@ -315,13 +329,7 @@ export class LightingSystem implements RendererSystem {
     const s = this.source.latest;
     if (!s) return [];
     const { sunrise, sunset } = s.climate;
+    const clock = gameClockLabel;
     return [`light ${lightPhase(s.timeOfDay, s.climate)} ${clock(s.timeOfDay)}  sunrise ${clock(sunrise)}  sunset ${clock(sunset)}  ${this.lit} windows lit`];
   }
-}
-
-/** Game minute as HH:MM. */
-function clock(minute: number): string {
-  const h = Math.floor(minute / 60) % 24;
-  const m = Math.floor(minute % 60);
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }

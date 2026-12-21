@@ -85,20 +85,53 @@ export interface Placed {
  */
 export class EntityChunks<T extends Placed> {
   private static readonly cache = new WeakMap<readonly Placed[], EntityChunks<Placed>>();
-  /** chunk key -> indices into `entities`, ascending. */
-  private readonly buckets = new Map<number, number[]>();
+  /** The chunk grid the entities span: chunk (minCx + c, minCy + r) is cell r * cols + c. */
+  private readonly minCx: number;
+  private readonly minCy: number;
+  private readonly cols: number;
+  private readonly rows: number;
+  /** Cell c holds order[start[c] .. start[c + 1]): indices into `entities`, ascending. */
+  private readonly start: Int32Array;
+  private readonly order: Int32Array;
 
+  /** A counting sort into flat typed arrays: the sim feed hands over a new
+   *  list (20,000+ trees) with every state, and the per-chunk Map of growing
+   *  arrays this replaced was a visible cost in the frames that took it. */
   constructor(private readonly entities: readonly T[]) {
-    for (let i = 0; i < entities.length; i++) {
-      const e = entities[i];
-      const key = chunkKey(Math.floor(e.tx / CHUNK_SIZE), Math.floor(e.ty / CHUNK_SIZE));
-      let bucket = this.buckets.get(key);
-      if (!bucket) {
-        bucket = [];
-        this.buckets.set(key, bucket);
-      }
-      bucket.push(i);
+    const n = entities.length;
+    const cxs = new Int32Array(n);
+    const cys = new Int32Array(n);
+    let minCx = Infinity;
+    let maxCx = -Infinity;
+    let minCy = Infinity;
+    let maxCy = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const cx = Math.floor(entities[i].tx / CHUNK_SIZE);
+      const cy = Math.floor(entities[i].ty / CHUNK_SIZE);
+      cxs[i] = cx;
+      cys[i] = cy;
+      if (cx < minCx) minCx = cx;
+      if (cx > maxCx) maxCx = cx;
+      if (cy < minCy) minCy = cy;
+      if (cy > maxCy) maxCy = cy;
     }
+    this.minCx = n > 0 ? minCx : 0;
+    this.minCy = n > 0 ? minCy : 0;
+    this.cols = n > 0 ? maxCx - minCx + 1 : 0;
+    this.rows = n > 0 ? maxCy - minCy + 1 : 0;
+    const cells = this.cols * this.rows;
+    const start = new Int32Array(cells + 1);
+    const cell = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      cell[i] = (cys[i] - this.minCy) * this.cols + (cxs[i] - this.minCx);
+      start[cell[i] + 1]++;
+    }
+    for (let c = 0; c < cells; c++) start[c + 1] += start[c];
+    const fill = start.slice(0, cells);
+    const order = new Int32Array(n);
+    for (let i = 0; i < n; i++) order[fill[cell[i]]++] = i;
+    this.start = start;
+    this.order = order;
   }
 
   /** The index for `entities`, built on first use. */
@@ -111,25 +144,48 @@ export class EntityChunks<T extends Placed> {
     return index;
   }
 
-  /** Entities whose tile lies in `range`, in list order. */
-  within(range: TileRange): T[] {
-    const minCx = Math.floor(range.minTx / CHUNK_SIZE);
-    const maxCx = Math.floor(range.maxTx / CHUNK_SIZE);
-    const minCy = Math.floor(range.minTy / CHUNK_SIZE);
-    const maxCy = Math.floor(range.maxTy / CHUNK_SIZE);
+  /** Entities whose tile lies in `range`, in list order. The same array
+   *  while the range holds (a still camera asks every frame): callers must
+   *  not change it. */
+  within(range: TileRange): readonly T[] {
+    const last = this.lastWithin;
+    if (
+      last &&
+      last.range.minTx === range.minTx &&
+      last.range.maxTx === range.maxTx &&
+      last.range.minTy === range.minTy &&
+      last.range.maxTy === range.maxTy
+    ) {
+      return last.hits;
+    }
+    const hits = this.scan(range);
+    this.lastWithin = { range: { ...range }, hits };
+    return hits;
+  }
+
+  private lastWithin: { readonly range: TileRange; readonly hits: readonly T[] } | null = null;
+
+  private scan(range: TileRange): T[] {
+    // The range's chunks, clamped to the grid the entities span.
+    const c0 = Math.max(0, Math.floor(range.minTx / CHUNK_SIZE) - this.minCx);
+    const c1 = Math.min(this.cols - 1, Math.floor(range.maxTx / CHUNK_SIZE) - this.minCx);
+    const r0 = Math.max(0, Math.floor(range.minTy / CHUNK_SIZE) - this.minCy);
+    const r1 = Math.min(this.rows - 1, Math.floor(range.maxTy / CHUNK_SIZE) - this.minCy);
     const hits: number[] = [];
-    for (let cy = minCy; cy <= maxCy; cy++) {
-      for (let cx = minCx; cx <= maxCx; cx++) {
-        const bucket = this.buckets.get(chunkKey(cx, cy));
-        if (!bucket) continue;
-        for (const i of bucket) {
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        const cellNo = r * this.cols + c;
+        for (let k = this.start[cellNo]; k < this.start[cellNo + 1]; k++) {
+          const i = this.order[k];
           const e = this.entities[i];
           if (e.tx >= range.minTx && e.tx <= range.maxTx && e.ty >= range.minTy && e.ty <= range.maxTy) hits.push(i);
         }
       }
     }
     hits.sort((a, b) => a - b);
-    return hits.map((i) => this.entities[i]);
+    const out: T[] = new Array(hits.length);
+    for (let k = 0; k < hits.length; k++) out[k] = this.entities[hits[k]];
+    return out;
   }
 }
 
@@ -148,6 +204,9 @@ export class ChunkCache<T> {
   private readonly chunks = new Map<number, T>();
   /** Chunks computed since construction (for tests and the devlog). */
   builds = 0;
+  /** Bumped whenever the chunks are dropped: anything derived from them
+   *  (the frame's floor commands, frame-cache.ts) is stale once it moves. */
+  generation = 0;
 
   use(signature: readonly unknown[]): void {
     const same =
@@ -155,6 +214,7 @@ export class ChunkCache<T> {
     if (!same) {
       this.chunks.clear();
       this.signature = [...signature];
+      this.generation++;
     }
   }
 

@@ -9,32 +9,36 @@ import { TerrainStateSystem } from './systems/terrain-state.js';
 import { EffectsSystem } from './systems/effects.js';
 import { ClickToInspectSystem } from './inspect.js';
 import { FollowSystem } from './follow.js';
+import { SelectionMarkerSystem } from './systems/selection.js';
 import { OverlayLayerSystem } from './systems/overlays.js';
 import { FpsSystem } from './systems/fps.js';
 import { OVERLAY_IDS } from '../ui/types.js';
 import { createSimClient } from './sim-client.js';
-import { parseUrlParams, targetTick, type UrlParams } from './url-params.js';
+import { parseUrlParams, startSpeed, targetTick, type UrlParams } from './url-params.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
+import { screenshotReady, type ScreenshotStatus } from './screenshot-status.js';
+import type { RendererContext } from './Renderer.js';
+import type { Camera } from './camera.js';
+import { HALF_TH, HALF_TW } from './iso.js';
+import { coalesce } from './coalesce.js';
 
 /** How often the inspector and chronicle re-read the worker caches. */
 const OBSERVER_REFRESH_MS = 1000;
 
-/** What `window.Hollowmere.status()` reports, for `npm run screenshot`. */
-interface ScreenshotStatus {
-  /** The world is on screen at its start date (after any fast-forward). */
-  readonly ready: boolean;
-  readonly tickCount: number;
-  /** Game day (0-based) of the latest render state. */
-  readonly day: number;
-  /** Rejected URL params. */
-  readonly errors: readonly string[];
-}
 
 /** Merge into `window.Hollowmere` (index.html also puts the registry there). */
 function exposeOnWindow(fields: Record<string, unknown>): void {
   if (typeof window === 'undefined') return;
   const w = window as unknown as { Hollowmere?: Record<string, unknown> };
   w.Hollowmere = Object.assign(w.Hollowmere ?? {}, fields);
+}
+
+/** The canvas pixel an entity on tile (tx, ty) stands on: the camera
+ *  projects the tile's top-left, the foot is the tile centre (art.ts footAnchor). */
+function footOnScreen(camera: Camera, tx: number, ty: number): { x: number; y: number } {
+  const p = camera.toScreen(tx, ty);
+  const zoom = camera.state.zoom;
+  return { x: p.x + HALF_TW * zoom, y: p.y + HALF_TH * zoom };
 }
 
 /** Apply the URL selection, open panel and debug overlays once the world is
@@ -99,16 +103,48 @@ export async function bootstrap(): Promise<void> {
   const { params, errors } = parseUrlParams(typeof location === 'undefined' ? '' : location.search);
   for (const e of errors) console.error(e);
   let ready = false;
+  // The renderer context, for whether the art has loaded (ArtLoadSystem).
+  let rendered: RendererContext | null = null;
+  renderer.registerSystem({ name: 'screenshot-status', onInit: (ctx) => (rendered = ctx) });
   const status = (): ScreenshotStatus => {
     const tickCount = feed.latest?.tickCount ?? 0;
-    return { ready: ready && requestedDataArrived(), tickCount, day: Math.floor(tickCount / TICKS_PER_DAY), errors };
+    return {
+      ready: screenshotReady({ simReady: ready, artReady: rendered?.artReady ?? false, dataArrived: requestedDataArrived() }),
+      tickCount,
+      day: Math.floor(tickCount / TICKS_PER_DAY),
+      errors,
+    };
   };
   /** The URL's debug overlays have their grids, and an open statistics panel
    *  has its history, so a screenshot shows them rather than an empty frame. */
   const requestedDataArrived = (): boolean =>
     params.debug.every((id) => !!sim.bindings.overlayGrid?.(id)) &&
     (params.panel !== 'statistics' || !!sim.bindings.statsHistory?.());
-  exposeOnWindow({ urlParams: params, status });
+  /** Where every villager is and what it is doing in the latest render state,
+   *  so `npm run screenshot -- --watch` can prove a watched sequence moves.
+   *  `screen` is its foot's canvas pixel at the camera's `zoom` (null before
+   *  the renderer is up); `drawn` is false while it is asleep indoors or dead,
+   *  so the frame diff (scripts/screenshot-frame-diff.mjs) masks only drawn villagers. */
+  const villagers = () =>
+    (feed.latest?.villagers ?? []).map((v) => ({
+      id: v.id,
+      x: v.x,
+      y: v.y,
+      action: v.action,
+      work: v.work ?? null,
+      carrying: !!v.carrying,
+      carry: v.carry ?? null,
+      drawn: !v.dead && !v.asleep,
+      screen: rendered ? footOnScreen(rendered.camera, v.x, v.y) : null,
+      zoom: rendered?.camera.state.zoom ?? 1,
+    }));
+  /** What work has visibly done so far: goods in the town stockpile and each
+   *  building's construction stage, so `--watch` can prove work progresses. */
+  const progress = () => ({
+    stockpileGoods: feed.latest?.stockpileGoods ?? 0,
+    stages: Object.fromEntries((feed.latest?.buildings ?? []).map((b) => [b.id, b.stage])),
+  });
+  exposeOnWindow({ urlParams: params, status, villagers, progress });
 
   // ?bench=N (dev builds only): an N-villager world and the fps counter, for
   // the M8 performance target (docs/devlog/23-performance.md).
@@ -117,15 +153,15 @@ export async function bootstrap(): Promise<void> {
   if (bench !== null) renderer.registerSystem(new FpsSystem(`bench ${bench}`));
 
   // A requested date (?day=/?hour=) opens paused on that date so a screenshot
-  // shows it; otherwise the world runs at 1×.
-  const startSpeed = targetTick(params) === null ? 1 : 0;
+  // shows it, unless ?speed= asks it to keep running; otherwise 1×.
+  const speed = startSpeed(params);
   const sim = createSimClient(renderer, feed, {
     seed: params.seed,
     settlers: bench,
     fastForwardToTick: targetTick(params),
-    startSpeed,
+    startSpeed: speed,
     onReady: () => {
-      ui.setSpeed(startSpeed);
+      ui.setSpeed(speed);
       ui.renderAll();
       applyUrlParams(ui, params);
       ready = true;
@@ -133,18 +169,21 @@ export async function bootstrap(): Promise<void> {
       // re-render both panels while the world runs.
       setInterval(() => {
         sim.refresh();
-        ui.renderInspectorDetail();
-        ui.renderChronicle();
-        ui.renderStatistics();
+        renderPanels();
       }, OBSERVER_REFRESH_MS);
     },
-    // Observer data arrived (caches or on-demand detail): redraw the panels.
-    onObserverData: () => {
+    // Observer data arrived (caches or on-demand detail): redraw the panels,
+    // once per frame however many replies of a refresh batch arrive.
+    onObserverData: () => renderPanels(),
+  });
+  const renderPanels = coalesce(
+    () => {
       ui.renderInspectorDetail();
       ui.renderChronicle();
       ui.renderStatistics();
     },
-  });
+    (cb) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : setTimeout(cb, 0)),
+  );
 
   const ui = new ObserverUI(sim.bindings);
   ui.mount(document.body);
@@ -152,6 +191,8 @@ export async function bootstrap(): Promise<void> {
   // Follows whatever the inspector selects (a click, the entity picker or the
   // URL's select=), so every way of selecting a villager or animal follows it.
   renderer.registerSystem(new FollowSystem(() => ui.getSelected()));
+  // A ring and pointer on whatever the inspector shows, every kind.
+  renderer.registerSystem(new SelectionMarkerSystem(() => ui.getSelected()));
   // Chronicle click-to-jump moves the renderer's camera.
   renderer.registerSystem({ name: 'observer-camera', onInit: (ctx) => ui.attachCamera(ctx.camera) });
   // Debug overlays toggled in the overlays panel, tinted from worker grids.

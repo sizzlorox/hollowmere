@@ -34,10 +34,23 @@ export interface WeatherParticle {
   vy: number;
 }
 
-/** What falls today. */
+/** What falls today. Snow at or below freezing, the same line at which the
+ *  climate (src/sim/climate.ts) settles precipitation as snow cover. */
 export function weatherKind(c: RenderClimate): WeatherKind {
   if (!(c.precipitation > 0)) return 'none';
-  return c.temperature < 0 ? 'snow' : 'rain';
+  return c.temperature <= 0 ? 'snow' : 'rain';
+}
+
+/** Snow cover the ground art shows while snow is falling: the upper half of
+ *  the terrain (terrain-tiles snowLine 0.5) turns white, so flakes never drift
+ *  over an all-green map on a light flurry. */
+export const FALLING_SNOW_DUSTING = 1;
+
+/** Snow cover for the ground art: the climate's cover, raised to a dusting
+ *  while snow falls. */
+export function groundSnowCover(c: RenderClimate): number {
+  const cover = Number.isFinite(c.snowCover) && c.snowCover > 0 ? c.snowCover : 0;
+  return weatherKind(c) === 'snow' ? Math.max(cover, FALLING_SNOW_DUSTING) : cover;
 }
 
 /** Live particles wanted for `c` on a `w` x `h` screen: proportional to

@@ -10,7 +10,11 @@ import { Camera } from '../src/renderer/camera.js';
 import * as worker from '../src/worker/index.js';
 import { ww } from '../src/worker/state.js';
 import { renderState } from '../src/worker/render-state.js';
-import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../src/sim/config.js';
+import { isLivestockId } from '../src/worker/render-livestock.js';
+import { hudStatus } from '../src/renderer/hud.js';
+import { DAYS_PER_MONTH, TICKS_PER_DAY, TICKS_PER_YEAR } from '../src/sim/config.js';
+
+const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
 
 // ---- helpers ---------------------------------------------------------------
 
@@ -127,23 +131,20 @@ describe('statistics from a live worker run', () => {
   }, 60_000);
 
   it('mood follows how well the living villagers\' needs are met, not a flat 50%', () => {
-    // No mood events have happened, so each villager's mood is the mean of
-    // their seven felt needs; read them straight from the settlement state.
+    // Each villager's mood (felt needs moved by their situation; mood.ts),
+    // read straight from the settlement state: the chart must show its mean.
     const { needs } = ww.settlement!.getState();
     const living = worker
       .villagers()
       .map((v, i) => ({ dead: v.dead, n: needs[i] }))
       .filter((v) => !v.dead);
     expect(living.length).toBe(worker.getState().population);
-    const meanNeed =
-      living
-        .map(({ n }) => (n.hunger + n.thirst + n.warmth + n.rest + n.social + n.safety + n.purpose) / 7)
-        .reduce((a, b) => a + b, 0) / living.length;
+    const meanMood = living.map(({ n }) => n.mood).reduce((a, b) => a + b, 0) / living.length;
     const live = h.samples[h.samples.length - 1];
-    expect(Math.abs(meanNeed - 0.5)).toBeGreaterThan(0.02); // the check can tell 50% apart
-    expect(live.avgMood).toBeCloseTo(meanNeed, 6);
+    expect(Math.abs(meanMood - 0.5)).toBeGreaterThan(0.02); // the check can tell 50% apart
+    expect(live.avgMood).toBeCloseTo(meanMood, 6);
     const moodLine = byId(charts, 'mood').series![0].points;
-    expect(moodLine[moodLine.length - 1].y).toBeCloseTo(meanNeed * 100, 4);
+    expect(moodLine[moodLine.length - 1].y).toBeCloseTo(meanMood * 100, 4);
   });
 
   it('the wildlife chart counts every animal the HUD counts', () => {
@@ -158,8 +159,9 @@ describe('statistics from a live worker run', () => {
     }
   });
 
-  it('the worker records a monthly sample and a live one', () => {
+  it('the worker records the founding sample at tick 0 and a live one', () => {
     expect(h.samples.length).toBe(2);
+    expect(h.samples[0].tick).toBe(0);
     expect(h.samples[0].monthIndex).toBe(0);
     expect(h.samples[1].tick).toBe(worker.state().tickCount);
     expect(h.samples[1].population).toBeGreaterThan(0);
@@ -185,6 +187,68 @@ describe('statistics from a live worker run', () => {
       const next = html.indexOf('observer-chart-panel', start + 30);
       expect(html.slice(start, next === -1 ? undefined : next), id).toContain('<svg');
     }
+  });
+});
+
+// ---- the opening week -------------------------------------------------------
+// The panel opened on two samples dated Y1 M1 to Y1 M1: the first was taken on
+// tick 1 by the month hook, so the founding state was never recorded.
+
+describe('statistics from the founding tick', () => {
+  it('records the founders at tick 0, before the first tick runs', () => {
+    worker.init(42);
+    const h = worker.statsHistory();
+    expect(h.samples.map((s) => s.tick)).toEqual([0]);
+    expect(h.samples[0].population).toBe(worker.getState().population);
+    expect(h.samples[0].population).toBeGreaterThan(0);
+    // Day 0's weather, as the temperature chart's headline reads it (the
+    // sample was once taken before the climate set day 0, and read 0 °C).
+    expect(h.samples[0].temperature).toBe(worker.climateSnapshot().temperature);
+    expect(h.samples[0].temperature).not.toBe(0);
+  });
+
+  it('dates the axis of a one-sample chart by that sample, not by padding months', () => {
+    const html = renderStatisticsShell(fakeSim(history({ samples: [sample(0)] })));
+    const population = html.slice(html.indexOf('id="observer-chart-population"'), html.indexOf('id="observer-chart-age-pyramid"'));
+    expect(population).toContain('>Y1 M1 d1<');
+    expect(population).not.toMatch(/>Y0|M0|M2/);
+    expect(population).toContain('each month since the founding, and today');
+  });
+
+  it('footnotes a line chart in player words, not a debug sample count', () => {
+    const week = history({ samples: [sample(0), sample(0, { tick: 7 * TICKS_PER_DAY })] });
+    const html = renderStatisticsShell(fakeSim(week));
+    const population = html.slice(html.indexOf('id="observer-chart-population"'), html.indexOf('id="observer-chart-age-pyramid"'));
+    expect(population).toContain('each month since the founding, and today');
+    expect(population).not.toMatch(/samples?,|tick 0/);
+  });
+
+  it('keeps the tick-0 sample once the clock runs, with one sample per month after it', () => {
+    worker.init(42);
+    const founding = worker.statsHistory().samples[0];
+    worker.tick();
+    expect(worker.statsHistory().samples.map((s) => s.tick)).toEqual([0, 1]);
+    expect(worker.statsHistory().samples[0]).toEqual(founding);
+    for (let i = 1; i < TICKS_PER_MONTH + TICKS_PER_DAY; i++) worker.tick();
+    const months = worker.statsHistory().samples.map((s) => s.monthIndex);
+    // tick 0 (month 0), the month-1 sample, then the live one in month 1.
+    expect(months).toEqual([0, 1, 1]);
+    expect(worker.statsHistory().samples[0].tick).toBe(0);
+  }, 60_000);
+
+  it('labels the x axis by day while the history spans less than a month', () => {
+    const week = history({ samples: [sample(0), sample(0, { tick: 7 * TICKS_PER_DAY })] });
+    const html = renderStatisticsShell(fakeSim(week));
+    const population = html.slice(html.indexOf('id="observer-chart-population"'));
+    expect(population).toContain('>Y1 M1 d1<');
+    expect(population).toContain('>Y1 M1 d8<');
+  });
+
+  it('keeps month labels once the history spans months', () => {
+    const html = renderStatisticsShell(fakeSim(history()));
+    const population = html.slice(html.indexOf('id="observer-chart-population"'));
+    expect(population).toContain('>Y1 M1<');
+    expect(population).toContain('>Y1 M3<');
   });
 });
 
@@ -216,8 +280,11 @@ describe('statistics on seed 42 at day 495 match the sim', () => {
 
   it('the wildlife chart totals what the HUD counts, species by species', () => {
     // The HUD prints the streamed render state's animal list length (sim-feed.ts).
-    const hudAnimals = renderState().animals;
+    // The settlers' herd is drawn too, but counted apart ("N livestock").
+    const rs = renderState();
+    const hudAnimals = rs.animals.filter((a) => !isLivestockId(a.id));
     expect(hudAnimals.length).toBeGreaterThan(0);
+    expect(hudStatus(rs, 0)).toContain(`${hudAnimals.length} animals`);
     const p = byId(charts, 'ecology');
     expect(p.value).toBe(hudAnimals.length);
     expect(p.bars!.reduce((n, b) => n + b.value, 0)).toBe(hudAnimals.length);
@@ -304,7 +371,8 @@ describe('statistics charts carry the history', () => {
 
   it('deaths by cause stack per year', () => {
     const p = byId(charts, 'deaths-by-cause');
-    expect(p.stacks!.map((s) => s.label)).toEqual(['Y0', 'Y1']);
+    // Sim years 0 and 1, labelled in the human calendar (src/ui/calendar.ts).
+    expect(p.stacks!.map((s) => s.label)).toEqual(['Y1', 'Y2']);
     const y0 = p.stacks![0].segments.filter((g) => g.value > 0);
     expect(y0).toEqual([{ name: 'Cold', value: 1 }, { name: 'Old age', value: 2 }]);
     expect(p.value).toBe(6);

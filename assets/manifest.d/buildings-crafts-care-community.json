@@ -132,6 +132,8 @@
         104
       ],
       "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:c750ef9c-d485-4959-905e-d97ad9395848:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -165,6 +167,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "materials delivered: the scaffold state",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:c750ef9c-d485-4959-905e-d97ad9395848:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -201,6 +205,8 @@
         64,
         18
       ],
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:c750ef9c-d485-4959-905e-d97ad9395848:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -238,6 +244,8 @@
         18
       ],
       "note": "abandoned: the damaged state",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:c750ef9c-d485-4959-905e-d97ad9395848:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -270,6 +278,8 @@
         104
       ],
       "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "ruin: drawn with the free pixelart_workbench (an edit of object:c750ef9c-d485-4959-905e-d97ad9395848:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -306,6 +316,8 @@
         64,
         18
       ],
+      "standIn": true,
+      "standInReason": "snow: drawn with the free pixelart_workbench (an edit of object:c750ef9c-d485-4959-905e-d97ad9395848:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -529,6 +541,8 @@
         100
       ],
       "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:9befd078-bd54-4992-b596-865974ec92fa:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -562,6 +576,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "materials delivered: the scaffold state",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:9befd078-bd54-4992-b596-865974ec92fa:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -594,6 +610,8 @@
         100
       ],
       "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:9befd078-bd54-4992-b596-865974ec92fa:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -627,6 +645,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "abandoned: the damaged state",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:9befd078-bd54-4992-b596-865974ec92fa:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -659,6 +679,8 @@
         100
       ],
       "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "ruin: drawn with the free pixelart_workbench (an edit of object:9befd078-bd54-4992-b596-865974ec92fa:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -691,6 +713,8 @@
         100
       ],
       "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "snow: drawn with the free pixelart_workbench (an edit of object:9befd078-bd54-4992-b596-865974ec92fa:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -845,6 +869,8 @@
         100
       ],
       "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:be72a675-eed5-4f82-98d7-984252581ab4:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -878,6 +904,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "materials delivered: the scaffold state",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:be72a675-eed5-4f82-98d7-984252581ab4:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -914,6 +942,8 @@
         80,
         31
       ],
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:be72a675-eed5-4f82-98d7-984252581ab4:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -951,6 +981,8 @@
         31
       ],
       "note": "abandoned: the damaged state",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:be72a675-eed5-4f82-98d7-984252581ab4:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -983,6 +1015,8 @@
         100
       ],
       "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "ruin: drawn with the free pixelart_workbench (an edit of object:be72a675-eed5-4f82-98d7-984252581ab4:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -1019,6 +1053,8 @@
         80,
         31
       ],
+      "standIn": true,
+      "standInReason": "snow: drawn with the free pixelart_workbench (an edit of object:be72a675-eed5-4f82-98d7-984252581ab4:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -1246,6 +1282,8 @@
         103
       ],
       "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:380843bd-c2b8-4e81-b59f-96e8ebb385ec:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -1279,6 +1317,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "materials delivered: the scaffold state",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:380843bd-c2b8-4e81-b59f-96e8ebb385ec:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -1315,6 +1355,8 @@
         78,
         22
       ],
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:380843bd-c2b8-4e81-b59f-96e8ebb385ec:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -1352,6 +1394,8 @@
         22
       ],
       "note": "abandoned: the damaged state",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:380843bd-c2b8-4e81-b59f-96e8ebb385ec:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -1384,6 +1428,8 @@
         103
       ],
       "anchorNote": "the active object's anchor (front corner of the 2x2 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "ruin: drawn with the free pixelart_workbench (an edit of object:380843bd-c2b8-4e81-b59f-96e8ebb385ec:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -1420,6 +1466,8 @@
         78,
         22
       ],
+      "standIn": true,
+      "standInReason": "snow: drawn with the free pixelart_workbench (an edit of object:380843bd-c2b8-4e81-b59f-96e8ebb385ec:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -1643,6 +1691,8 @@
         62
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:4ac8cf5d-6654-4d3b-9082-2e1824cc7fb4:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -1676,6 +1726,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "materials delivered: the scaffold state",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:4ac8cf5d-6654-4d3b-9082-2e1824cc7fb4:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -1708,6 +1760,8 @@
         62
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:4ac8cf5d-6654-4d3b-9082-2e1824cc7fb4:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -1741,6 +1795,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "abandoned: the damaged state",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:4ac8cf5d-6654-4d3b-9082-2e1824cc7fb4:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -1773,6 +1829,8 @@
         62
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "ruin: drawn with the free pixelart_workbench (an edit of object:4ac8cf5d-6654-4d3b-9082-2e1824cc7fb4:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -1805,6 +1863,8 @@
         62
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "snow: drawn with the free pixelart_workbench (an edit of object:4ac8cf5d-6654-4d3b-9082-2e1824cc7fb4:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2024,6 +2084,8 @@
         61
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:07046fb1-6e47-4bea-93e2-dddee411240a:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2057,6 +2119,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "materials delivered: the scaffold state",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:07046fb1-6e47-4bea-93e2-dddee411240a:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2093,6 +2157,8 @@
         48,
         7
       ],
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:07046fb1-6e47-4bea-93e2-dddee411240a:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2130,6 +2196,8 @@
         7
       ],
       "note": "abandoned: the damaged state",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:07046fb1-6e47-4bea-93e2-dddee411240a:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2162,6 +2230,8 @@
         61
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "ruin: drawn with the free pixelart_workbench (an edit of object:07046fb1-6e47-4bea-93e2-dddee411240a:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2198,6 +2268,8 @@
         48,
         7
       ],
+      "standIn": true,
+      "standInReason": "snow: drawn with the free pixelart_workbench (an edit of object:07046fb1-6e47-4bea-93e2-dddee411240a:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2425,6 +2497,8 @@
         61
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:fd3f6a0e-7e26-42cd-ab0a-170d3c8ee345:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2458,6 +2532,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "materials delivered: the scaffold state",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:fd3f6a0e-7e26-42cd-ab0a-170d3c8ee345:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2494,6 +2570,8 @@
         48,
         4
       ],
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:fd3f6a0e-7e26-42cd-ab0a-170d3c8ee345:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2531,6 +2609,8 @@
         4
       ],
       "note": "abandoned: the damaged state",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:fd3f6a0e-7e26-42cd-ab0a-170d3c8ee345:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2563,6 +2643,8 @@
         61
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "ruin: drawn with the free pixelart_workbench (an edit of object:fd3f6a0e-7e26-42cd-ab0a-170d3c8ee345:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2599,6 +2681,8 @@
         48,
         4
       ],
+      "standIn": true,
+      "standInReason": "snow: drawn with the free pixelart_workbench (an edit of object:fd3f6a0e-7e26-42cd-ab0a-170d3c8ee345:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2822,6 +2906,8 @@
         63
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:874030d5-f1bf-4d4f-bed1-adebb0c36a6a:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2855,6 +2941,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "materials delivered: the scaffold state",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:874030d5-f1bf-4d4f-bed1-adebb0c36a6a:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2887,6 +2975,8 @@
         63
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:874030d5-f1bf-4d4f-bed1-adebb0c36a6a:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2920,6 +3010,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "abandoned: the damaged state",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:874030d5-f1bf-4d4f-bed1-adebb0c36a6a:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2952,6 +3044,8 @@
         63
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "ruin: drawn with the free pixelart_workbench (an edit of object:874030d5-f1bf-4d4f-bed1-adebb0c36a6a:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -2984,6 +3078,8 @@
         63
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "snow: drawn with the free pixelart_workbench (an edit of object:874030d5-f1bf-4d4f-bed1-adebb0c36a6a:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3134,6 +3230,8 @@
         59
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:7ae3e6a1-c7f4-4d72-86ae-9a30b6c5eb55:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3167,6 +3265,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "materials delivered: the scaffold state",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of object:7ae3e6a1-c7f4-4d72-86ae-9a30b6c5eb55:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3199,6 +3299,8 @@
         59
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:7ae3e6a1-c7f4-4d72-86ae-9a30b6c5eb55:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3232,6 +3334,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "abandoned: the damaged state",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of object:7ae3e6a1-c7f4-4d72-86ae-9a30b6c5eb55:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3264,6 +3368,8 @@
         59
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "ruin: drawn with the free pixelart_workbench (an edit of object:7ae3e6a1-c7f4-4d72-86ae-9a30b6c5eb55:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3296,6 +3402,8 @@
         59
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "snow: drawn with the free pixelart_workbench (an edit of object:7ae3e6a1-c7f4-4d72-86ae-9a30b6c5eb55:unknown), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3397,6 +3505,8 @@
         31,
         16
       ],
+      "standIn": true,
+      "standInReason": "drawn with locked-palette brushes: drawn with the free pixelart_workbench (an edit of a blank transparent 64x64 canvas), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3515,6 +3625,8 @@
         55
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of c99b5ba6-fd84-42ba-a681-eb6a1bb3cafb), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3548,6 +3660,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "materials delivered: the scaffold state",
+      "standIn": true,
+      "standInReason": "under construction: drawn with the free pixelart_workbench (an edit of c99b5ba6-fd84-42ba-a681-eb6a1bb3cafb), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3584,6 +3698,8 @@
         31,
         16
       ],
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of c99b5ba6-fd84-42ba-a681-eb6a1bb3cafb), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3621,6 +3737,8 @@
         16
       ],
       "note": "abandoned: the damaged state",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of c99b5ba6-fd84-42ba-a681-eb6a1bb3cafb), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3653,6 +3771,8 @@
         55
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "ruin: drawn with the free pixelart_workbench (an edit of c99b5ba6-fd84-42ba-a681-eb6a1bb3cafb), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3689,6 +3809,8 @@
         31,
         16
       ],
+      "standIn": true,
+      "standInReason": "snow: drawn with the free pixelart_workbench (an edit of c99b5ba6-fd84-42ba-a681-eb6a1bb3cafb), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3725,6 +3847,8 @@
         31,
         16
       ],
+      "standIn": true,
+      "standInReason": "snow: drawn with the free pixelart_workbench (an edit of a2037c25-05c0-4fbd-b4ef-f92fa65a0ac3), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3762,6 +3886,8 @@
         16
       ],
       "note": "abandoned: the damaged state",
+      "standIn": true,
+      "standInReason": "snow: drawn with the free pixelart_workbench (an edit of a2037c25-05c0-4fbd-b4ef-f92fa65a0ac3), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3794,6 +3920,8 @@
         55
       ],
       "anchorNote": "front corner of the 1x1 footprint: centre of the drawing's opaque width, on its lowest opaque row",
+      "standIn": true,
+      "standInReason": "drawn with locked-palette brushes: drawn with the free pixelart_workbench (an edit of a blank transparent 64x64 canvas), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3913,6 +4041,8 @@
         55
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "being laid out: drawn with the free pixelart_workbench (an edit of a8264015-24f3-4ba7-9bd0-bd342d0ca532), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3946,6 +4076,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "materials delivered: the scaffold state",
+      "standIn": true,
+      "standInReason": "being laid out: drawn with the free pixelart_workbench (an edit of a8264015-24f3-4ba7-9bd0-bd342d0ca532), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3978,6 +4110,8 @@
         55
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of a8264015-24f3-4ba7-9bd0-bd342d0ca532), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -4011,6 +4145,8 @@
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
       "note": "abandoned: the damaged state",
+      "standIn": true,
+      "standInReason": "damaged: drawn with the free pixelart_workbench (an edit of a8264015-24f3-4ba7-9bd0-bd342d0ca532), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -4043,6 +4179,8 @@
         55
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "ruin: drawn with the free pixelart_workbench (an edit of a8264015-24f3-4ba7-9bd0-bd342d0ca532), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -4075,6 +4213,8 @@
         55
       ],
       "anchorNote": "the active object's anchor (front corner of the 1x1 footprint): a state is an edit of the same canvas, so the building stands on the same pixels",
+      "standIn": true,
+      "standInReason": "snow: drawn with the free pixelart_workbench (an edit of a8264015-24f3-4ba7-9bd0-bd342d0ca532), not generated: waits for a paid PixelLab generation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,

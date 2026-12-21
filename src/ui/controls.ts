@@ -9,6 +9,7 @@ import { DEFAULT_SEED, OVERLAY_IDS, SPEEDS, type OverlayId, type Speed } from '.
 import { injectStyle } from './html.js';
 import { publishBottom } from './layout.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
+import { realSecondsPerGameDay } from '../worker/pacing.js';
 import { DEBUG_DISASTERS, debugMenuHtml, disasterFromClick } from './debug-menu.js';
 
 // ---- overlays --------------------------------------------------------------
@@ -107,6 +108,14 @@ function speedLabel(s: Speed): string {
   return s === 0 ? '❚❚' : `${s}×`;
 }
 
+/** The running speed as the control bar shows it: the multiplier and the real
+ *  time one game day takes ("1× · a day in 360 s"), or "Paused". */
+export function speedReadout(s: Speed): string {
+  if (s === 0) return 'Paused';
+  const seconds = Number(realSecondsPerGameDay(s).toPrecision(2));
+  return `${s}× · a day in ${seconds} s`;
+}
+
 function escapeAttr(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
@@ -118,25 +127,30 @@ function typedSeed(): string | null {
   return typeof input?.value === 'string' ? input.value : null;
 }
 
-function renderControlsShell(ctx: ObserverContext, status: string): string {
+/** The control bar: a one-row strip of speeds, the readout and a World toggle;
+ *  the seed field, New world, Save and Load fold behind the toggle (open
+ *  while `worldOpen`, or while a status line reports on them). */
+export function controlsShellHtml(ctx: Pick<ObserverContext, 'getSpeed' | 'sim'>, status: string, worldOpen: boolean): string {
   const current = ctx.getSpeed();
   const speeds = SPEEDS.map(
     (s) =>
       `<button type="button" data-speed="${s}" aria-pressed="${current === s}" title="${s === 0 ? 'Pause' : `${s}× speed`}">${speedLabel(s)}</button>`,
   ).join('');
   const seed = typedSeed() ?? String(ctx.sim.seed?.() ?? DEFAULT_SEED);
+  const open = worldOpen || status !== '';
   return [
     '<div class="observer-panel control-bar">',
     '<h2>Controls</h2>',
     '<div class="control-row">',
-    `<div class="observer-section" id="observer-speed-list" role="group" aria-label="Speed">${speeds}</div>`,
-    '<div class="observer-section" id="observer-action-buttons">',
+    `<div class="observer-section" id="observer-speed-list" role="group" aria-label="Speed">${speeds}<span id="observer-speed-readout" class="speed-readout" aria-live="polite">${speedReadout(current)}</span></div>`,
+    `<button type="button" data-action="world" aria-expanded="${open}" title="Seed, new world, save and load">World ${open ? '▾' : '▸'}</button>`,
+    '</div>',
+    `<div class="observer-section control-row" id="observer-action-buttons"${open ? '' : ' hidden'}>`,
     `<label>Seed <input type="text" inputmode="numeric" id="observer-seed" value="${escapeAttr(seed)}" size="9" /></label>`,
     '<button type="button" data-action="new-world">New world</button>',
     '<button type="button" data-action="save">Save</button>',
     '<button type="button" data-action="load">Load</button>',
     '<input type="file" id="observer-load-file" accept=".save,.gz,application/gzip" hidden />',
-    '</div>',
     '</div>',
     debugMenuHtml(),
     status ? `<div class="observer-section control-status" role="status">${escapeAttr(status)}</div>` : '',
@@ -144,20 +158,25 @@ function renderControlsShell(ctx: ObserverContext, status: string): string {
   ].join('');
 }
 
+/** A compact strip in the top-left corner under the HUD, clear of the canvas
+ *  centre where follow mode keeps the watched villager (layout.ts
+ *  centreRegion); it used to sit top centre over the town. */
 const CONTROLS_STYLE = `
-.shell.controls{position:fixed;top:78px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 680px);z-index:7;background:rgba(20,18,14,.9);color:#e8e0cc;font:12px monospace;padding:4px 8px;border:1px solid #5a4e3a;border-radius:4px}
-.shell.controls .control-bar{display:flex;flex-direction:column;align-items:center;gap:4px}
-.shell.controls .control-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
+.shell.controls{position:fixed;top:62px;left:8px;width:max-content;max-width:calc(50% - 24px);z-index:7;background:rgba(20,18,14,.9);color:#e8e0cc;font:12px monospace;padding:3px 6px;border:1px solid #5a4e3a;border-radius:4px}
+.shell.controls .control-bar{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.shell.controls .control-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.shell.controls .control-bar .observer-section[hidden]{display:none}
 .shell.controls h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
 .shell.controls .observer-section{display:flex;align-items:center;gap:3px}
 .shell.controls button{font:12px monospace;min-width:34px;background:#3a3328;color:#e8e0cc;border:1px solid #5a4e3a;border-radius:3px;padding:2px 6px;cursor:pointer}
 .shell.controls button:hover{background:#4a4234}
 .shell.controls button[aria-pressed=true]{background:#7a6a3e;color:#fff;border-color:#b09a5a}
 .shell.controls input[type=text]{font:12px monospace;background:#14120e;color:#e8e0cc;border:1px solid #5a4e3a;border-radius:3px;padding:2px 4px}
-.shell.controls .debug-menu{flex-wrap:wrap;justify-content:center;border-top:1px solid #7a3a2a;padding-top:4px}
+.shell.controls .debug-menu{flex-wrap:wrap;border-top:1px solid #7a3a2a;padding-top:4px}
 .shell.controls .debug-menu .debug-label{color:#e07a5a}
 .shell.controls .debug-menu button{background:#4a2a20;border-color:#7a3a2a}
 .shell.controls .control-status{color:#c8b88a}
+.shell.controls .speed-readout{margin-left:6px;color:#c8b88a;white-space:nowrap}
 `;
 
 /** Renders the control bar and wires its clicks (delegated on #controls so
@@ -166,6 +185,8 @@ export class ControlsSystem implements ObserverSystem {
   readonly name = 'controls';
   /** Last action's outcome, shown in the bar ("Saved …", "Load failed: …"). */
   private status = '';
+  /** Whether the World toggle has the seed / New world / Save / Load row open. */
+  private worldOpen = false;
 
   onMount(ctx: ObserverContext): void {
     injectStyle('observer-controls-style', CONTROLS_STYLE);
@@ -178,7 +199,7 @@ export class ControlsSystem implements ObserverSystem {
   }
 
   render(ctx: ObserverContext): void {
-    ctx.renderRegion('controls', renderControlsShell(ctx, this.status));
+    ctx.renderRegion('controls', controlsShellHtml(ctx, this.status, this.worldOpen));
   }
 
   private report(ctx: ObserverContext, status: string): void {
@@ -233,7 +254,13 @@ export class ControlsSystem implements ObserverSystem {
       return;
     }
     const action = target.closest('button[data-action]')?.getAttribute('data-action');
-    if (action === 'new-world') {
+    if (action === 'world') {
+      // Folding also clears the last status, which otherwise holds the row open.
+      const open = this.worldOpen || this.status !== '';
+      this.worldOpen = !open;
+      this.status = '';
+      this.render(ctx);
+    } else if (action === 'new-world') {
       this.newWorld(ctx);
     } else if (action === 'save') {
       try {
@@ -262,9 +289,10 @@ export class ControlsSystem implements ObserverSystem {
   }
 }
 
-/** The overlays panel floats at the top left, under the debug text. */
+/** The overlays panel floats at the top left, under the control strip however
+ *  tall it grows (publishBottom keeps --controls-bottom on it). */
 const OVERLAYS_STYLE = `
-.shell.overlays{position:fixed;left:8px;top:84px;z-index:5;background:rgba(20,18,14,.88);color:#e8e0cc;font:12px monospace;padding:4px 8px 6px;border:1px solid #5a4e3a;border-radius:4px}
+.shell.overlays{position:fixed;left:8px;top:calc(var(--controls-bottom, 96px) + 6px);z-index:5;background:rgba(20,18,14,.88);color:#e8e0cc;font:12px monospace;padding:4px 8px 6px;border:1px solid #5a4e3a;border-radius:4px}
 .shell.overlays h2{font-size:12px;margin:2px 0 4px}
 .shell.overlays #observer-overlay-list{display:flex;flex-direction:column;gap:2px}
 .shell.overlays button{font:11px monospace;text-align:left;background:#3a3328;color:#e8e0cc;border:1px solid #5a4e3a;border-radius:3px;cursor:pointer}

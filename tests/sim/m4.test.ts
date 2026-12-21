@@ -11,9 +11,14 @@ import { runYears, type SimState } from './run-years.js';
 // four decades (~20 min), so they live in m4-decades.test.ts, which runs only with
 // `npx vitest run --mode decades tests/sim/m4-decades.test.ts`.
 
-// Seed 1, measured: in two years it has a birth linked to its founder parents
-// (generation depth 1) and a death (so life expectancy is defined).
-const SEED = 1;
+// Seed 5, measured: in two years it has a birth linked to its founder parents
+// (generation depth 1) and a death (so life expectancy is defined). Seed 4 had both
+// until admitted migrants became villagers (docs/devlog/30); then seed 1 did, until
+// the M4 life-expectancy merge (57cb947, fewer early deaths) left it with no death by
+// year 2. Re-measured seeds 0-17 over two years after that: only 3, 5, 9, 11, 16 and 17
+// lose anyone, all with depth 1. Seed 3's only death is an infant (1.1 y); seed 5 is
+// the lowest with an adult death (life expectancy 21.5 y).
+const SEED = 5;
 const YEARS = 2;
 
 describe('M4: age pyramid and family trees (first years)', () => {

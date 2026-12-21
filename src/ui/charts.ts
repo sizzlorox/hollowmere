@@ -96,7 +96,10 @@ export function lineChart(
   let yMin = Math.min(...all.map((p) => p.y));
   let yMax = Math.max(...all.map((p) => p.y));
   if (opts.zeroBased !== false) yMin = Math.min(0, yMin);
-  if (xMax === xMin) (xMin -= 1), (xMax += 1);
+  // A single x is padded either side to draw; the axis still names the data.
+  const single = xMax === xMin;
+  const xData = xMin;
+  if (single) (xMin -= 1), (xMax += 1);
   if (yMax === yMin) yMax = yMin + 1;
   const pw = W - PAD.left - PAD.right;
   const ph = H - PAD.top - PAD.bottom;
@@ -108,8 +111,12 @@ export function lineChart(
     parts.push(`<line x1="${PAD.left}" x2="${W - PAD.right}" y1="${sy(y).toFixed(1)}" y2="${sy(y).toFixed(1)}" stroke="${AXIS}" stroke-width="0.5" stroke-dasharray="2 2"/>`);
     parts.push(text(PAD.left - 3, sy(y) + 3, yFmt(y), 'end'));
   }
-  parts.push(text(PAD.left, H - 5, xFmt(xMin), 'start'));
-  parts.push(text(W - PAD.right, H - 5, xFmt(xMax), 'end'));
+  if (single) {
+    parts.push(text(sx(xData), H - 5, xFmt(xData), 'middle'));
+  } else {
+    parts.push(text(PAD.left, H - 5, xFmt(xMin), 'start'));
+    parts.push(text(W - PAD.right, H - 5, xFmt(xMax), 'end'));
+  }
   const keys: Array<{ name: string; colour: string }> = [];
   series.forEach((s, i) => {
     const colour = s.colour ?? colourAt(i);

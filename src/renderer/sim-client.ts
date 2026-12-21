@@ -1,6 +1,8 @@
 import type { Renderer } from './Renderer.js';
 import { TREE_STAGE_NAMES, type SimFeed, type SimRenderState } from './sim-feed.js';
 import { generateWorld, type World } from '../sim/worldgen.js';
+import { openingTick } from '../sim/clock.js';
+import { TICKS_PER_DAY } from '../sim/config.js';
 import {
   TICKS_PER_YEAR,
   type AnimalRecord,
@@ -18,8 +20,13 @@ import type { DeathCause } from '../sim/needs.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import type { BuildingAgentDetail, DisasterEvent, TownEvent, VillagerAgentDetail } from '../worker/index.js';
 import { StreamDecoder, type StreamPacket } from '../worker/render-state.js';
+import { STREAM_ACK } from '../worker/stream-flow.js';
 
 const WORLD_SEED = 42;
+
+/** A world opens on day 1 in the morning light with its settlers at work
+ *  (src/sim/clock.ts); its first night is simulated headlessly. */
+const OPENING_TICK = openingTick(TICKS_PER_DAY);
 
 /** Speed the first world runs at once it is ready. The worker's own clock
  *  paces ticks (worker/pacing.ts); the client only sets the speed and draws
@@ -73,7 +80,8 @@ export interface SimClientOptions {
   /** World seed; default 42. */
   readonly seed?: number;
   /** Fast-forward the new world headlessly to this tick before live ticking
-   *  starts (every tick simulated). null/undefined: start at tick 0. */
+   *  starts (every tick simulated). null/undefined: open in the morning of
+   *  day 1 (OPENING_TICK), as every new world does. */
   readonly fastForwardToTick?: number | null;
   /** Called once the first world is ready to watch (after any fast-forward)
    *  with the tick it starts at. */
@@ -93,7 +101,7 @@ export interface SimClientOptions {
  *  swapped into `renderer` once the worker reports its seed. */
 export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimClientOptions = {}): SimClient {
   const startSeed = options.seed ?? WORLD_SEED;
-  let pendingFastForward = options.fastForwardToTick ?? null;
+  let pendingFastForward: number | null = options.fastForwardToTick ?? OPENING_TICK;
   let onReady = options.onReady;
   /** The world is live: run the worker clock at the requested speed and tell
    *  the starter once. */
@@ -230,6 +238,8 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
     init: (seed) => {
       const s = seed ?? WORLD_SEED;
       worldCache = generateWorld(s);
+      // A new world opens in the morning too, not in the dark at midnight.
+      pendingFastForward = OPENING_TICK;
       worker?.postMessage({ kind: 'init', id: ++nextMessageId, seed: s });
       return { ticksPerYear: TICKS_PER_YEAR };
     },
@@ -360,6 +370,9 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       case 'tickResult': {
         latest = stream.decode(m.state);
         feed.accept(latest);
+        // Read: the worker may send the next packet (worker/stream-flow.ts).
+        // Clock packets carry no id; a reply to a 'tick' request does.
+        if (m.id === undefined) worker?.postMessage({ kind: STREAM_ACK });
         break;
       }
       case 'renderStateResult':

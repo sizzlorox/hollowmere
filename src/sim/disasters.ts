@@ -47,8 +47,9 @@ export interface DisasterEvent {
   dayOfYear: number;
   season: number;
   severity: number; // 0..1
-  x: number;
-  y: number;
+  /** The tile it struck; null for a town-wide event (storm, wolves, famine…). */
+  x: number | null;
+  y: number | null;
   description: string;
 }
 
@@ -108,6 +109,8 @@ interface DisasterTuning extends SimDisasters {
     quarantineReduction: number;
     healerReduction: number;
     caseFatalityPerDay: number;
+    /** Case fatality rises by this share of itself per unit of malnutrition. */
+    malnutritionFatalityMultiplier: number;
   };
   famine: SimDisasters['famine'];
   cold: { temperatureThresholdC: number };
@@ -128,6 +131,14 @@ export function diseaseDeathsToday(infected: number, caseFatalityPerDay: number,
   const expected = Math.max(0, infected) * caseFatalityPerDay;
   const whole = Math.floor(expected);
   return whole + (roll < expected - whole ? 1 : 0);
+}
+
+/** A sick villager's daily chance of dying: the disease's case fatality, raised
+ *  by malnutrition (0..1, needs.ts malnutritionShare). In a famine most of the
+ *  dying is fever among the starving, and it does not stop at half rations. */
+export function diseaseCaseFatalityPerDay(malnutrition: number): number {
+  const m = Math.min(1, Math.max(0, malnutrition));
+  return tuning.disease.caseFatalityPerDay * (1 + tuning.disease.malnutritionFatalityMultiplier * m);
 }
 
 /** The food pool below which a town of `population` is in famine: fewer than
@@ -378,8 +389,8 @@ export class Disasters {
       dayOfYear: 0,
       season: 0,
       severity,
-      x: 0,
-      y: 0,
+      x: null,
+      y: null,
       description: `disease arrives — ${count} infected`,
     });
   }
@@ -438,16 +449,17 @@ export class Disasters {
     const { tick, dayOfYear, season } = inputs;
     this.todayWind = { dx: inputs.wind.dx, dy: inputs.wind.dy };
 
-    const stamp = (type: DisasterType, index: number, severity: number, description: string): void => {
-      const cfg = this.tiles.get(index);
+    /** Log an event at tile `index`, or town-wide when index is null. */
+    const stamp = (type: DisasterType, index: number | null, severity: number, description: string): void => {
+      const cfg = index === null ? undefined : this.tiles.get(index);
       this.events.push({
         type,
         tick,
         dayOfYear,
         season,
         severity,
-        x: cfg?.x ?? 0,
-        y: cfg?.y ?? 0,
+        x: cfg?.x ?? null,
+        y: cfg?.y ?? null,
         description,
       });
     };
@@ -651,7 +663,7 @@ export class Disasters {
 
   private processFire(
     inputs: AdvanceInputs,
-    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    stamp: (type: DisasterType, index: number | null, severity: number, description: string) => void,
     effects: DisasterEffect[],
   ): void {
     const f = tuning.fire;
@@ -719,7 +731,7 @@ export class Disasters {
 
   private processDisease(
     inputs: AdvanceInputs,
-    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    stamp: (type: DisasterType, index: number | null, severity: number, description: string) => void,
     effects: DisasterEffect[],
   ): void {
     const N = Math.max(1, inputs.population);
@@ -770,7 +782,7 @@ export class Disasters {
 
     if (this.infected > 0) {
       const severity = Math.min(1, this.infected / Math.max(1, N));
-      stamp('disease', 0, severity, `disease spreads — ${Math.round(this.infected)} infected`);
+      stamp('disease', null, severity, `disease spreads — ${Math.round(this.infected)} infected`);
       effects.push({ kind: 'infect', target: 'population', x: 0, y: 0, amount: newInfections });
       effects.push({ kind: 'recover', target: 'population', x: 0, y: 0, amount: newRecoveries });
     }
@@ -781,7 +793,7 @@ export class Disasters {
 
   private processFamine(
     inputs: AdvanceInputs,
-    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    stamp: (type: DisasterType, index: number | null, severity: number, description: string) => void,
   ): void {
     // Famine is the town running short, not an extra loss: hunger kills through
     // the food system and weakens the sick (malnutrition feeds the SIR model).
@@ -791,7 +803,7 @@ export class Disasters {
         this.famineActive = true;
         const severity = Math.min(1, 1 - inputs.foodStockKg / threshold);
         const days = Math.floor(inputs.foodStockKg / (threshold / tuning.famine.reserveDays));
-        stamp('famine', 0, severity, `famine — ${Math.round(inputs.foodStockKg)} kg of food left, ${days} day(s) for ${inputs.population} people`);
+        stamp('famine', null, severity, `famine — ${Math.round(inputs.foodStockKg)} kg of food left, ${days} day(s) for ${inputs.population} people`);
       }
     } else {
       this.famineActive = false;
@@ -800,7 +812,7 @@ export class Disasters {
 
   private processCold(
     inputs: AdvanceInputs,
-    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    stamp: (type: DisasterType, index: number | null, severity: number, description: string) => void,
     effects: DisasterEffect[],
   ): void {
     const c = tuning.cold;
@@ -808,7 +820,7 @@ export class Disasters {
       if (!this.coldActive) {
         this.coldActive = true;
         const severity = Math.min(1, (c.temperatureThresholdC - inputs.temperature) / 20);
-        stamp('cold', 0, severity, `extreme cold — ${inputs.temperature.toFixed(1)} °C`);
+        stamp('cold', null, severity, `extreme cold — ${inputs.temperature.toFixed(1)} °C`);
         effects.push({ kind: 'kill', target: 'villager', x: 0, y: 0, amount: severity, cause: 'cold' });
       }
     } else {
@@ -818,13 +830,13 @@ export class Disasters {
 
   private processStorm(
     season: number,
-    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    stamp: (type: DisasterType, index: number | null, severity: number, description: string) => void,
     effects: DisasterEffect[],
   ): void {
     const s = tuning.storm;
     if (this.rng.nextFloat() < s.stormChancePerDay) {
       const severity = 0.3 + 0.7 * this.rng.nextFloat();
-      stamp('storm', 0, severity, `storm — wind damages buildings and crops`);
+      stamp('storm', null, severity, `storm — wind damages buildings and crops`);
       if (this.rng.nextFloat() < s.buildingDamageChance) {
         effects.push({ kind: 'damageBuilding', target: 'building', x: 0, y: 0, amount: severity });
       }
@@ -836,14 +848,14 @@ export class Disasters {
 
   private processFlood(
     inputs: AdvanceInputs,
-    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    stamp: (type: DisasterType, index: number | null, severity: number, description: string) => void,
     effects: DisasterEffect[],
   ): void {
     const fl = tuning.flood;
     if (inputs.hasRiver && inputs.precipitation > fl.riverOverflowRainMm) {
       if (this.rng.nextFloat() < fl.floodChancePerDay) {
         const severity = 0.4 + 0.6 * this.rng.nextFloat();
-        stamp('flood', 0, severity, 'river floods the floodplain');
+        stamp('flood', null, severity, 'river floods the floodplain');
         if (inputs.season !== WINTER) this.damageCrop(severity * fl.cropLossFraction, effects);
         effects.push({ kind: 'damageBuilding', target: 'building', x: 0, y: 0, amount: severity * 0.5 });
       }
@@ -852,13 +864,13 @@ export class Disasters {
 
   private processWolf(
     inputs: AdvanceInputs,
-    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    stamp: (type: DisasterType, index: number | null, severity: number, description: string) => void,
     effects: DisasterEffect[],
   ): void {
     const w = tuning.wolf;
     if (inputs.wolfPop > w.wolfPopThreshold && this.rng.nextFloat() < w.attackChancePerDay) {
       const severity = 0.3 + 0.5 * this.rng.nextFloat();
-      stamp('wolf', 0, severity, 'wolf attack on livestock and villagers');
+      stamp('wolf', null, severity, 'wolf attack on livestock and villagers');
       effects.push({ kind: 'kill', target: 'villager', x: 0, y: 0, amount: severity * 0.25, cause: 'wolf' });
       effects.push({ kind: 'animalLoss', target: 'herd', x: 0, y: 0, amount: severity * inputs.herdSize });
     }
@@ -866,7 +878,7 @@ export class Disasters {
 
   private processBlight(
     inputs: AdvanceInputs,
-    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    stamp: (type: DisasterType, index: number | null, severity: number, description: string) => void,
     effects: DisasterEffect[],
   ): void {
     const b = tuning.blight;
@@ -874,32 +886,32 @@ export class Disasters {
     // harvest at the start of winter.
     if (inputs.cropAcres > 0 && inputs.season !== WINTER && this.rng.nextFloat() < b.blightChancePerDay) {
       const severity = 0.3 + 0.7 * this.rng.nextFloat();
-      stamp('blight', 0, severity, 'crop blight in the fields');
+      stamp('blight', null, severity, 'crop blight in the fields');
       this.damageCrop(severity * b.cropLossFraction, effects);
     }
   }
 
   private processLivestock(
     inputs: AdvanceInputs,
-    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    stamp: (type: DisasterType, index: number | null, severity: number, description: string) => void,
     effects: DisasterEffect[],
   ): void {
     const l = tuning.livestock;
     if (inputs.herdSize > 0 && this.rng.nextFloat() < l.diseaseChancePerDay) {
       const severity = 0.3 + 0.7 * this.rng.nextFloat();
-      stamp('livestock', 0, severity, 'livestock disease in the pasture');
+      stamp('livestock', null, severity, 'livestock disease in the pasture');
       effects.push({ kind: 'animalLoss', target: 'herd', x: 0, y: 0, amount: severity * inputs.herdSize * l.herdLossFraction });
     }
   }
 
   private processAccident(
-    stamp: (type: DisasterType, index: number, severity: number, description: string) => void,
+    stamp: (type: DisasterType, index: number | null, severity: number, description: string) => void,
     effects: DisasterEffect[],
   ): void {
     const a = tuning.accident;
     if (this.rng.nextFloat() < a.accidentChancePerDay) {
       const severity = 0.2 + 0.6 * this.rng.nextFloat();
-      stamp('accident', 0, severity, 'work accident');
+      stamp('accident', null, severity, 'work accident');
       effects.push({ kind: 'kill', target: 'villager', x: 0, y: 0, amount: severity, cause: 'accident' });
     }
   }

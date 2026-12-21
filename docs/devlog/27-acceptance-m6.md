@@ -1,5 +1,9 @@
 # 27 — M6 acceptance: famine happens, towns crash and recover
 
+> **Superseded.** This is a dated record of an 8 x 25 run on an older sim. The current M6
+> verdicts (10 of 10 disaster types; 0 collapsed, 2 recovered at 8 x 50) are in
+> [24-final.md](24-final.md), the one final table.
+
 Follows [25-acceptance-m5.md](25-acceptance-m5.md) and
 [22-acceptance-m4-m6.md](22-acceptance-m4-m6.md). Doc 22 left M6 at **9 of 10**:
 famine never fired, because food never fell below 1314 kg against a fixed 400 kg
