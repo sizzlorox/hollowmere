@@ -38,7 +38,6 @@ Stand-ins still in the manifest that wait for real generations. A stand-in is an
 `derivation` (made by a script from other art) or a `building/...` entry drawn with the free
 `pixelart_workbench` (an edit of another state). `tests/art/remaining-art.test.ts` checks
 these counts against `assets/manifest.d/`: add a row here if a stand-in is ever made again.
-these counts against `assets/manifest.d/`: update this table when art replaces a stand-in.
 Each stand-in carries `"standIn": true` and a `standInReason` (`scripts/stand-ins.js`; the
 validator fails an unflagged one). `npm run validate-art` prints the count and lists them by
 fragment; `npm run season-shots` and `npm run screenshot` count stand-in frames on screen.

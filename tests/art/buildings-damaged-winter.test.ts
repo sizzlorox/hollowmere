@@ -58,7 +58,9 @@ describe('damaged buildings in winter', () => {
     expect(e).toMatchObject({ category: 'building', stage: 'damaged', season: 'Winter' });
     const activeId = entry(key(id, 'active'))!.pixellab.id;
     expect(e.pixellab.tool).toBe('create_object_state');
+    expect(e.pixellab.id, 'its own object, not the active picture reused').not.toBe(activeId);
     expect(e.pixellab.params.object_id).toBe(activeId);
+    expect(e.pixellab.params.edit_description, 'the edit asked for winter').toMatch(/snow|winter/i);
     expect(e.pixellab.chargedGenerations).toBeGreaterThan(0);
     const summer = snowShare(image(key(id, 'damaged')));
     const winter = snowShare(image(key(id, 'damaged', 'Winter')));

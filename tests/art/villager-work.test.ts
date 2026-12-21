@@ -273,6 +273,10 @@ describe('villager work art', () => {
     const carry = sackPixels(`animation/${variant}/carry`);
     carry.forEach((n, i) => expect(n, `cell ${i}`).toBeGreaterThan(walk));
     expect(mean(carry)).toBeGreaterThanOrEqual(walk + 40);
+    // Laden steps are slower than the same villager's walk.
+    expect(entry(`animation/${variant}/carry`).frameData.animations.carry.fps).toBeLessThan(
+      entry(`animation/${variant}/walk`).frameData.animations.walk.fps,
+    );
   });
 
   it.each(FRAGMENT_KEYS)('%s moves: in every direction most frames change from the last, and the stroke is big', (key) => {

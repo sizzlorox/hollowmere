@@ -1,8 +1,6 @@
 {
   "assets": {
     "animation/villager_child/walk": {
-      "standIn": true,
-      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/walk, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_child_walk.png",
       "anchor": [
         24,
@@ -76,8 +74,6 @@
       }
     },
     "animation/villager_child/idle": {
-      "standIn": true,
-      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/idle, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_child_idle.png",
       "anchor": [
         24,
@@ -151,8 +147,6 @@
       }
     },
     "animation/villager_elder/walk": {
-      "standIn": true,
-      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/walk, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_elder_walk.png",
       "anchor": [
         32,
@@ -228,8 +222,6 @@
       }
     },
     "animation/villager_elder/idle": {
-      "standIn": true,
-      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/idle, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_elder_idle.png",
       "anchor": [
         32,
@@ -301,8 +293,6 @@
       }
     },
     "animation/villager_sick/walk": {
-      "standIn": true,
-      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/walk, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_sick_walk.png",
       "anchor": [
         40,
@@ -374,8 +364,6 @@
       }
     },
     "animation/villager_sick/idle": {
-      "standIn": true,
-      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/idle, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_sick_idle.png",
       "anchor": [
         40,
@@ -447,8 +435,6 @@
       }
     },
     "animation/villager_moss/walk": {
-      "standIn": true,
-      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/walk, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_moss_walk.png",
       "anchor": [
         40,
@@ -520,8 +506,6 @@
       }
     },
     "animation/villager_moss/idle": {
-      "standIn": true,
-      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/idle, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_moss_idle.png",
       "anchor": [
         40,
@@ -593,8 +577,6 @@
       }
     },
     "animation/villager_moss/chop": {
-      "standIn": true,
-      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/chop, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_moss_chop.png",
       "anchor": [
         34,
@@ -668,8 +650,6 @@
       }
     },
     "animation/villager_woad/walk": {
-      "standIn": true,
-      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/walk, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_woad_walk.png",
       "anchor": [
         32,
@@ -743,8 +723,6 @@
       }
     },
     "animation/villager_woad/idle": {
-      "standIn": true,
-      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/idle, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_woad_idle.png",
       "anchor": [
         32,
@@ -818,8 +796,6 @@
       }
     },
     "animation/villager_woad/chop": {
-      "standIn": true,
-      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/chop, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_woad_chop.png",
       "anchor": [
         32,
@@ -895,8 +871,6 @@
       }
     },
     "animation/villager_madder/walk": {
-      "standIn": true,
-      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/walk, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_madder_walk.png",
       "anchor": [
         32,
@@ -968,8 +942,6 @@
       }
     },
     "animation/villager_madder/idle": {
-      "standIn": true,
-      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/idle, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_madder_idle.png",
       "anchor": [
         32,
@@ -1041,8 +1013,6 @@
       }
     },
     "animation/villager_madder/chop": {
-      "standIn": true,
-      "standInReason": "made by scripts/derive-villager-variant.js from animation/villager_base/chop, not generated: waits for a paid PixelLab animation (credits ran out; docs/devlog/art-budget.md, Remaining art)",
       "file": "assets/characters/villager/villager_madder_chop.png",
       "anchor": [
         32,

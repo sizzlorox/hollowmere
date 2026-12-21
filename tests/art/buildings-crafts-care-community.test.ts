@@ -156,6 +156,7 @@ describe('building art B: crafts, care, community and the rest of data/sim.json'
       const e = entry(key(id, 'active'));
       expect(e.pixellab.tool).toBe('create_object_pro_flash');
       expect(e.pixellab.chargedGenerations).toBeGreaterThan(0);
+      expect(e.pixellab.params.object_id, 'the active is the root object, not a state of another').toBeUndefined();
       expect(e.pixellab.params.view).toBe('high top-down');
       expect(e.pixellab.params.style_image).toBe(manifest.style.reference.file);
       const box = opaqueBox(image(key(id, 'active')))!;
