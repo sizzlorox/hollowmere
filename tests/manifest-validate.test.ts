@@ -354,10 +354,11 @@ describe('validate-manifest stand-ins in the checked-in manifest', () => {
     expect(r.status).toBe(0);
     const listed = listedStandIns(r.out);
     const expected = ledgerDefinition();
-    expect(ledgerTotal()).toBe(106);
-    expect(expected.size).toBe(106);
+    // Task 50 (2026-12-21) replaced all 106 stand-ins with real PixelLab art.
+    expect(ledgerTotal()).toBe(0);
+    expect(expected.size).toBe(0);
     expect([...listed.keys()].sort()).toEqual([...expected.keys()].sort());
-    expect(r.out).toMatch(/^stand-ins: 106\b/m);
+    expect(r.out).toMatch(/^stand-ins: 0\b/m);
     for (const reason of listed.values()) expect(reason.length).toBeGreaterThan(20);
   });
 
@@ -461,7 +462,10 @@ describe('docs/devlog/season-shots: the committed four-season table', () => {
     expect(head, 'the --shots report has a "stand-ins on screen" line').toBeTruthy();
     const keys = [...r.out.matchAll(/^ {2}(\S+): \d+ frames in .+$/gm)].map((m) => m[1]);
     expect(keys.length).toBe(Number(head![1]));
-    expect(keys.length).toBeGreaterThan(0); // the committed set does draw stand-ins
+    // Task 50 (2026-12-21) replaced every stand-in with real art, so the committed set draws none.
+    expect(keys.length).toBe(0);
+    const { results } = JSON.parse(readFileSync(`${base}.json`, 'utf8')) as { results: ShotResult[] };
+    for (const s of results) expect(s.standInCount, s.name).toBe(0);
     const { manifest } = readManifest(REPO) as { manifest: { assets: Record<string, { standIn?: unknown }> } };
     for (const k of keys) expect(manifest.assets[k]?.standIn, k).toBe(true);
   });

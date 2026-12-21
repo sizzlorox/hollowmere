@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
+import { BASE_TICKS_PER_SECOND } from '../src/worker/pacing';
 // @ts-expect-error plain .mjs script without type declarations
-import { DEFAULT_BENCH_FPS_SECONDS, benchLine, benchQuery, chromiumArgs, parseArgs, progressProblems, walkProblems, watchFramePath, watchProblems } from '../scripts/screenshot.mjs';
+import { BASE_TICKS_PER_SECOND as SCRIPT_BASE_TICKS_PER_SECOND, DEFAULT_BENCH_FPS_SECONDS, benchLine, benchQuery, chromiumArgs, parseArgs, progressProblems, walkProblems, watchFrameStep, watchFramePath, watchProblems, watchStartTick } from '../scripts/screenshot.mjs';
 
 const UNCAP = ['--disable-gpu-vsync', '--disable-frame-rate-limit'];
 
@@ -206,5 +207,41 @@ describe('watchFramePath', () => {
   it('names watched frames like the wololo app step: <name>-t<N>s.png', () => {
     expect(watchFramePath('docs/devlog/work.png', 5)).toBe('docs/devlog/work-t5s.png');
     expect(watchFramePath('work', 30)).toBe('work-t30s.png');
+  });
+});
+
+describe('watchStartTick: a watch starts at the requested hour', () => {
+  const DAY = 1440;
+  it('starts now when the clock is within an hour of the requested time', () => {
+    expect(watchStartTick(10 * DAY + 720 + 30, 10 * DAY + 720, DAY)).toBe(10 * DAY + 720 + 30);
+  });
+
+  it('waits for the same hour of a later day when loading ran the clock past it', () => {
+    // asked for noon, the fast clock is already at 20:39: start at noon tomorrow
+    expect(watchStartTick(10 * DAY + 1239, 10 * DAY + 720, DAY)).toBe(11 * DAY + 720);
+    expect(watchStartTick(12 * DAY + 100, 10 * DAY + 720, DAY)).toBe(12 * DAY + 720);
+  });
+});
+
+describe('watchFrameStep: ticks between watched frames never alias with the game day', () => {
+  const DAY = 1440;
+  it('uses the same 1x tick rate as the worker', () => {
+    expect(SCRIPT_BASE_TICKS_PER_SECOND).toBe(BASE_TICKS_PER_SECOND);
+  });
+
+  it('keeps the nominal spacing when frames are under a game day apart', () => {
+    // 3x (12 ticks/s) over 30 s, 6 frames: 72 ticks apart
+    expect(watchFrameStep(3, 30, 6, DAY)).toBe(72);
+  });
+
+  it('puts frames a day and a half apart at 100x, not ~2 days (every frame at night)', () => {
+    // 100x (400 ticks/s) over 35 s, 6 frames: nominal 2800 ticks = 1.94 days
+    expect(watchFrameStep(100, 35, 6, DAY)).toBe(DAY * 1.5);
+  });
+
+  it('alternates noon and midnight from a noon start, so first and last frames differ', () => {
+    const step = watchFrameStep(100, 35, 6, DAY);
+    const phases = [0, 1, 2, 3, 4, 5].map((i) => (720 + i * step) % DAY);
+    expect(phases).toEqual([720, 0, 720, 0, 720, 0]);
   });
 });
