@@ -20,7 +20,9 @@ import { Villager } from '../src/sim/villager.js';
 import { Genealogy } from '../src/sim/genealogy.js';
 import { starvationDeathsToday, type DeathCause } from '../src/sim/needs.js';
 import { Xoshiro128StarStar } from '../src/sim/rng.js';
-import { FoodSystem } from '../src/sim/settlement.js';
+import { FoodSystem, HARVEST_DAY_OF_YEAR, Settlement, type WorldState } from '../src/sim/settlement.js';
+import { EconomySystem } from '../src/sim/economy.js';
+import { TICKS_PER_DAY } from '../src/sim/config.js';
 
 function spawnMother(world: World): number {
   const e = world.createEntity();
@@ -148,5 +150,134 @@ describe('FoodSystem: a town that runs out of food', () => {
 
   it('a whole year without food kills everyone', () => {
     expect(starve(40, 360, 9)).toBe(0);
+  });
+});
+
+/**
+ * Towns starved beside a full granary (queue manual:a7c2853c): the settlement
+ * food pool (FoodSystem) never drew on the economy's grain, flour and bread.
+ * Seed 45 starved from 46 to 6 people holding 1200-2700 kg of grain. A town
+ * whose pool is empty eats from its granary before anyone goes hungry.
+ */
+describe('famine draws on the settlement granary', () => {
+  const STARVE_TUNING = { foodPerPersonPerDay: 0.1, starvationGraceDays: 40, rationSafeShare: 0.5 };
+
+  /** FoodSystem for `days` days from `startDay` on an empty pool, beside `economy`. */
+  const runOnEmptyPool = (economy: EconomySystem, population: number, days: number, startDay: number) => {
+    const genealogy = new Genealogy(7);
+    genealogy.init(population);
+    const rng = new Xoshiro128StarStar(7);
+    const state = { population, food: 0, deathsThisYear: 0, deathsByCause: { starvation: 0 } };
+    const food = new FoodSystem();
+    for (let d = 0; d < days; d++) {
+      food.onDay({
+        clock: { dayOfYear: (startDay + d) % 360, season: 1 },
+        rng: { nextFloat: () => rng.nextFloat() },
+        tuning: STARVE_TUNING,
+        state,
+        genealogy,
+        economy,
+        markGenealogyDeath: () => {},
+      } as never);
+    }
+    return state;
+  };
+
+  it('a town with an empty pool and a full granary loses nobody, and eats the grain', () => {
+    // 40 people eat 4 kg a day: 60 days is 240 kg of a 2000 kg granary.
+    const economy = new EconomySystem(1, new Map([['grain', 2000]]));
+    const state = runOnEmptyPool(economy, 40, 60, HARVEST_DAY_OF_YEAR - 120);
+    expect(state.deathsByCause.starvation).toBe(0);
+    expect(state.population).toBe(40);
+    expect(economy.getStock('grain')).toBeCloseTo(2000 - 60 * 4, 5);
+  });
+
+  it('the same town with a bare granary starves, so the granary is what saved it', () => {
+    const economy = new EconomySystem(1, new Map());
+    const state = runOnEmptyPool(economy, 40, 60, HARVEST_DAY_OF_YEAR - 120);
+    expect(state.deathsByCause.starvation).toBeGreaterThan(10);
+  });
+
+  it('a thin granary is rationed to the harvest, not eaten at full meals then nothing', () => {
+    // 60 days to harvest x 4 kg = 240 kg wanted; 150 kg is 62 % rations, above
+    // the safe half (and 60 days of it does not spend the 40-day body reserve).
+    // Eaten at full meals, it would be gone in 37 days and 23 bare days kill.
+    const economy = new EconomySystem(1, new Map([['grain', 150]]));
+    const state = runOnEmptyPool(economy, 40, 60, HARVEST_DAY_OF_YEAR - 60);
+    expect(state.deathsByCause.starvation).toBe(0);
+    expect(economy.getStock('grain')).toBeLessThan(5);
+  });
+
+  it('eats the pool before the granary: grain stays put while the pool feeds the town', () => {
+    const economy = new EconomySystem(1, new Map([['grain', 500]]));
+    const genealogy = new Genealogy(3);
+    genealogy.init(10);
+    const state = { population: 10, food: 1000, deathsThisYear: 0, deathsByCause: { starvation: 0 } };
+    new FoodSystem().onDay({
+      clock: { dayOfYear: HARVEST_DAY_OF_YEAR - 30, season: 1 },
+      rng: { nextFloat: () => 0 },
+      tuning: STARVE_TUNING,
+      state,
+      genealogy,
+      economy,
+      markGenealogyDeath: () => {},
+    } as never);
+    expect(state.food).toBeCloseTo(999);
+    expect(economy.getStock('grain')).toBe(500);
+  });
+});
+
+describe('EconomySystem famine food', () => {
+  it('counts every edible stock and nothing else', () => {
+    const economy = new EconomySystem(
+      1,
+      new Map([['grain', 100], ['flour', 20], ['bread', 5], ['log', 400], ['firewood', 50]]),
+    );
+    expect(economy.famineFoodKg()).toBeCloseTo(125);
+  });
+
+  it('draws the most perishable food first and never more than is stored', () => {
+    const economy = new EconomySystem(1, new Map([['grain', 100], ['bread', 5], ['log', 400]]));
+    // Bread rots in days, grain keeps for years: the bread goes first.
+    expect(economy.drawFamineFood(3, 1)).toBeCloseTo(3);
+    expect(economy.getStock('bread')).toBeCloseTo(2);
+    expect(economy.getStock('grain')).toBe(100);
+    expect(economy.drawFamineFood(500, 1)).toBeCloseTo(102);
+    expect(economy.famineFoodKg()).toBe(0);
+    expect(economy.getStock('log')).toBe(400);
+  });
+
+  it('draws nothing for a non-positive or non-finite request', () => {
+    const economy = new EconomySystem(1, new Map([['grain', 100]]));
+    expect(economy.drawFamineFood(0, 0)).toBe(0);
+    expect(economy.drawFamineFood(-5, 0)).toBe(0);
+    expect(economy.drawFamineFood(Number.NaN, 0)).toBe(0);
+    expect(economy.getStock('grain')).toBe(100);
+  });
+});
+
+describe('Settlement: agent villagers eat from the granary when the pool is empty', () => {
+  const EDIBLE = ['grain', 'flour', 'bread', 'driedFood', 'milk', 'cheese', 'fruit', 'wildFood', 'game', 'fish', 'eggs'];
+
+  /** Seed 42 with an empty food pool and the given granary, run `days` days. */
+  const starvedAfter = (granaryGrainKg: number, days: number): number => {
+    const s = new Settlement(42);
+    const state: WorldState = s.getState();
+    state.food = 0;
+    state.economy.stocks = [
+      ...state.economy.stocks.filter(([id]) => !EDIBLE.includes(id)),
+      ...(granaryGrainKg > 0 ? [['grain', granaryGrainKg] as [string, number]] : []),
+    ];
+    s.setState(state);
+    for (let t = 0; t < days * TICKS_PER_DAY; t++) s.tick();
+    return s.getDeathsByCause().starvation;
+  };
+
+  it('nobody starves in a week beside a full granary', () => {
+    expect(starvedAfter(2000, 7)).toBe(0);
+  });
+
+  it('with a bare granary the same town starves within the week', () => {
+    expect(starvedAfter(0, 7)).toBeGreaterThan(0);
   });
 });

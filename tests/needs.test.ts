@@ -6,9 +6,17 @@ import {
   NeedsEngine,
   createNeeds,
 } from '../src/sim/needs.js';
-import { Settlement } from '../src/sim/settlement.js';
+import { Settlement, type WorldState } from '../src/sim/settlement.js';
+import { ITEM_TYPES } from '../src/sim/items.js';
 import { NeedsSystem, Villager, NeedsComponent } from '../src/sim/villager.js';
 import simData from '../data/sim.json';
+
+/** No food anywhere: the pool is bare and so is the granary (the settler
+ *  cart's grain), which the town eats once the pool is empty. */
+function emptyAllFood(state: WorldState): void {
+  state.food = 0;
+  state.economy.stocks = state.economy.stocks.filter(([id]) => !ITEM_TYPES.get(id)?.edible);
+}
 
 const TICKS_PER_DAY = 1440;
 const tuning = simData.needs as unknown as Record<string, unknown>;
@@ -317,7 +325,7 @@ describe('settlement: per-villager needs wired into the tick (M2)', () => {
   it('updates needs every tick', () => {
     const s = new Settlement(3);
     const state = s.getState();
-    state.food = 0; // unfed: hunger must decay, so needs demonstrably update
+    emptyAllFood(state); // unfed: hunger must decay, so needs demonstrably update
     // Today's day block already ran, so no famine is declared yet and nobody
     // is on famine rations: the empty store means nobody eats.
     state.tickCount = TICKS_PER_DAY;
@@ -338,7 +346,7 @@ describe('settlement: per-villager needs wired into the tick (M2)', () => {
     const starveToDeath = (seed: number): { deathTick: number; cause: DeathCause } => {
       const s = new Settlement(seed);
       const state = s.getState();
-      state.food = 0;
+      emptyAllFood(state);
       s.setState(state);
       let deathTick = 0;
       let cause: DeathCause | null = null;
@@ -363,7 +371,7 @@ describe('settlement: per-villager needs wired into the tick (M2)', () => {
     // days: hunger reaches 0 at ~tick 2880 for a villager who eats nothing.
     const s = new Settlement(2);
     const state = s.getState();
-    state.food = 0;
+    emptyAllFood(state);
     s.setState(state);
     for (let t = 0; t < 4 * TICKS_PER_DAY; t++) s.tick();
     // Rations are the famine's doing: the empty store was declared one.
@@ -377,7 +385,7 @@ describe('settlement: needs survive save/load (M2)', () => {
   it('restores per-villager needs from setState instead of resetting to full', () => {
     const s = new Settlement(7);
     const state = s.getState();
-    state.food = 0; // unfed: needs decay
+    emptyAllFood(state); // unfed: needs decay
     state.tickCount = TICKS_PER_DAY; // day block already ran: no famine rations yet
     s.setState(state);
     for (let t = 0; t < 600; t++) s.tick(); // ~8.3h, hunger decays below 1
@@ -405,7 +413,7 @@ describe('settlement: population stays in sync with ECS after non-needs deaths',
   it('marks ECS villagers dead when consumeDailyFood starves them', () => {
     const s = new Settlement(1);
     const state = s.getState();
-    state.food = 0; // no food: the next day change starves via consumeDailyFood
+    emptyAllFood(state); // no food: the next day change starves via consumeDailyFood
     state.tickCount = 0; // force the day block to run on the very next tick
     s.setState(state as never);
 
@@ -430,7 +438,7 @@ describe('settlement: needs-driven deaths keep ECS and genealogy in sync', () =>
   it('marks ECS and genealogy dead for a needs death, and keeps it after save/load', () => {
     const s = new Settlement(1);
     const state = s.getState();
-    state.food = 0; // foodAvailable=false → ate=false
+    emptyAllFood(state); // foodAvailable=false → ate=false
     state.tickCount = TICKS_PER_DAY; // day already processed; keep consumeDailyFood from running
     const needs = state.needs;
     needs[0].hunger = 0; // already at 0 → starvation on the next tick
