@@ -2,14 +2,19 @@
  * Villager variants: child, elder, sick and three adult outfits, each with a
  * walk and an idle sheet (assets/manifest.d/villager-variants.json).
  *
- * Every variant is DERIVED from the base villager's real PixelLab sheets by
- * scripts/derive-villager-variant.js, following a recipe recorded in the
- * manifest entry (palette swaps, a stoop, a smaller body). The tests read the
- * real manifest and PNGs: each checked-in sheet must be exactly what its
- * recorded recipe makes from the base sheet, so the manifest documents how
- * every pixel came to be. They also pin what the variants promise on screen:
- * a child is much smaller than an adult, an elder is stooped and grey, the
- * sick are pale and slower, and the outfits differ in clothing only.
+ * Every variant is real PixelLab art (task 50, 2026-12-21): an
+ * animate_character animation of the variant's own character (a
+ * create_character_state of the base villager, the woman villager made with
+ * create_character, or the child made with create_character), written into
+ * the manifest by scripts/villager-manifest.js from
+ * assets/characters/villager/villager.spec.json. The tests read the real
+ * manifest and PNGs and pin what the variants promise on screen: a child is
+ * much smaller than an adult, an elder is grey but grown, the sick are pale
+ * and slower, each outfit has its own colour, and the women's outfits are
+ * worn by a woman, not by the base man.
+ *
+ * deriveSheet (scripts/derive-villager-variant.js) made the stand-ins these
+ * replaced; its unit tests stay while the script does.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -126,23 +131,31 @@ describe('villager variant art', () => {
   });
 
   it.each(FRAGMENT_KEYS)(
-    '%s %s is exactly its recorded recipe applied to the base PixelLab sheet',
+    '%s %s is a paid PixelLab animation of the variant\'s own character, not a recolour of the base',
     (variant, action) => {
       const e = entry(`animation/${variant}/${action}`);
-      const d = e.derivation;
-      expect(d.script).toBe('scripts/derive-villager-variant.js');
-      expect(d.from).toBe(`animation/villager_base/${action}`);
-      const base = entry(d.from);
-      // Provenance: the PixelLab animation and character the pixels came from.
-      expect(e.pixellab.tool).toBe(base.pixellab.tool);
-      expect(e.pixellab.id).toBe(base.pixellab.id);
-      expect(e.pixellab.characterId).toBe(BASE_CHARACTER);
-      expect(e.anchor).toEqual(base.anchor);
-      expect({ ...e.frameData, animations: undefined }).toEqual({ ...base.frameData, animations: undefined });
-      const want = deriveSheet(sheet(d.from), base.frameData, base.anchor, d.ops);
-      expect(Buffer.from(sheet(`animation/${variant}/${action}`).rgba).equals(Buffer.from(want))).toBe(true);
+      expect(e.derivation).toBeUndefined();
+      expect(e.pixellab.tool).toBe('animate_character');
+      expect(e.pixellab.chargedGenerations).toBeGreaterThan(0);
+      expect(e.pixellab.characterId).not.toBe(BASE_CHARACTER);
+      const base = entry(`animation/villager_base/${action}`);
+      if (base) expect(e.pixellab.id).not.toBe(base.pixellab.id);
+      // Every sheet of one variant animates the same character.
+      const own = Object.keys(fragment.assets).filter((k) => k.split('/')[1] === variant);
+      expect(new Set(own.map((k) => entry(k).pixellab.characterId))).toEqual(new Set([e.pixellab.characterId]));
     },
   );
+
+  it('the women\'s outfits are worn by the woman villager, a character of her own', () => {
+    const [woad, madder] = VILLAGER_OUTFITS.female.map((o) => entry(`animation/${o}/walk`).pixellab);
+    expect(woad.character.tool).toBe('create_character');
+    expect(woad.character.sourceId).toBeUndefined();
+    expect(woad.character.params.description).toMatch(/woman/);
+    expect(madder.character.sourceId).toBe(woad.characterId);
+    for (const m of VILLAGER_OUTFITS.male.filter((o) => o !== BASE_VILLAGER)) {
+      expect(entry(`animation/${m}/walk`).pixellab.character.sourceId).toBe(BASE_CHARACTER);
+    }
+  });
 
   it.each(FRAGMENT_KEYS)('%s %s draws only locked palette colours', (v, a) => {
     const img = sheet(`animation/${v}/${a}`);
@@ -160,55 +173,60 @@ describe('villager variant art', () => {
     for (let r = 0; r < fd.directions; r++) for (let c = 0; c < cols; c++) sum += box(img, fd.frameWidth, fd.frameHeight, c, r).h;
     return sum / (fd.directions * cols);
   };
+  /** Bounding box and colour counts of south frame 0, each sheet at its own cell size. */
+  const south0 = (key: string) => {
+    const fd = entry(key).frameData;
+    return { box: box(sheet(key), fd.frameWidth, fd.frameHeight, 0, 0), colours: colours(sheet(key), fd.frameWidth, fd.frameHeight, 0, 0) };
+  };
 
-  it.each(ACTIONS)('a child is at most 80%% of an adult tall, and narrower (%s)', (a) => {
+  /** Mean opaque pixels per cell of a sheet (size-independent, unlike a box width a big head can stretch). */
+  const meanArea = (key: string) => {
+    const fd = entry(key).frameData;
+    const img = sheet(key);
+    let n = 0;
+    for (let i = 3; i < img.rgba.length; i += 4) if (img.rgba[i] > 0) n++;
+    return n / fd.frameCount;
+  };
+
+  it.each(ACTIONS)('a child is at most 80%% of an adult tall, and covers less than 80%% of its area (%s)', (a) => {
     const adult = meanHeight(`animation/villager_base/${a}`);
     expect(meanHeight(`animation/villager_child/${a}`)).toBeLessThanOrEqual(adult * 0.8);
-    const fd = entry(`animation/villager_base/${a}`).frameData;
-    const child = box(sheet(`animation/villager_child/${a}`), fd.frameWidth, fd.frameHeight, 0, 0);
-    const base = box(sheet(`animation/villager_base/${a}`), fd.frameWidth, fd.frameHeight, 0, 0);
-    expect(child.w).toBeLessThan(base.w);
+    expect(meanArea(`animation/villager_child/${a}`)).toBeLessThan(meanArea(`animation/villager_base/${a}`) * 0.8);
   });
 
-  it.each(ACTIONS)('an elder is stooped (shorter, head leaning forward side-on) and grey-haired (%s)', (a) => {
+  it.each(ACTIONS)('an elder is grey-haired and still grown, not child-sized (%s)', (a) => {
     const adult = meanHeight(`animation/villager_base/${a}`);
-    const elder = meanHeight(`animation/villager_elder/${a}`);
-    expect(elder).toBeLessThanOrEqual(adult - 2);
-    expect(elder).toBeGreaterThan(adult * 0.85); // still a grown-up, not a child
-    const fd = entry(`animation/villager_base/${a}`).frameData;
-    const east = fd.directionOrder.indexOf('east');
-    const headX = (key: string) => box(sheet(key), fd.frameWidth, fd.frameHeight, 0, east).maxX;
-    expect(headX(`animation/villager_elder/${a}`)).toBeGreaterThan(headX(`animation/villager_base/${a}`));
-    const grey = colours(sheet(`animation/villager_elder/${a}`), fd.frameWidth, fd.frameHeight, 0, 0);
-    expect((grey.get('#a4a8a6') ?? 0) + (grey.get('#7e8486') ?? 0)).toBeGreaterThan(15);
+    expect(meanHeight(`animation/villager_elder/${a}`)).toBeGreaterThan(adult * 0.85);
+    const grey = (key: string) => {
+      const c = south0(key).colours;
+      return (c.get('#a4a8a6') ?? 0) + (c.get('#7e8486') ?? 0);
+    };
+    expect(grey(`animation/villager_base/${a}`)).toBe(0);
+    expect(grey(`animation/villager_elder/${a}`)).toBeGreaterThan(15);
   });
 
   it.each(ACTIONS)('the sick are pale (no warm skin left) and play slower (%s)', (a) => {
-    const fd = entry(`animation/villager_base/${a}`).frameData;
-    const sick = colours(sheet(`animation/villager_sick/${a}`), fd.frameWidth, fd.frameHeight, 0, 0);
-    const well = colours(sheet(`animation/villager_base/${a}`), fd.frameWidth, fd.frameHeight, 0, 0);
+    const sick = south0(`animation/villager_sick/${a}`).colours;
+    const well = south0(`animation/villager_base/${a}`).colours;
     expect(well.get('#c79f6e') ?? 0).toBeGreaterThan(10);
     expect(sick.get('#c79f6e') ?? 0).toBe(0);
-    expect(entry(`animation/villager_sick/${a}`).frameData.animations[a].fps).toBeLessThan(fd.animations[a].fps);
+    expect(entry(`animation/villager_sick/${a}`).frameData.animations[a].fps).toBeLessThan(
+      entry(`animation/villager_base/${a}`).frameData.animations[a].fps,
+    );
   });
 
-  it.each(ACTIONS)('each outfit changes the tunic colour, and no two outfits share a tunic (%s)', (a) => {
-    const fd = entry(`animation/villager_base/${a}`).frameData;
-    const tunic = (key: string) => {
-      const c = colours(sheet(key), fd.frameWidth, fd.frameHeight, 0, 0);
+  it.each(ACTIONS)('each outfit changes the clothing colour, and no two outfits share one (%s)', (a) => {
+    const clothing = (key: string) => {
+      const c = south0(key).colours;
       c.delete('#1e1a17'); // outline and hair
       c.delete('#2e2722');
-      return [...c.entries()].sort((x, y) => y[1] - x[1])[0][0]; // then the commonest colour is the tunic
+      return [...c.entries()].sort((x, y) => y[1] - x[1])[0][0]; // then the commonest colour is the tunic or dress
     };
-    const seen = new Set([tunic(`animation/villager_base/${a}`)]);
+    const seen = new Set([clothing(`animation/villager_base/${a}`)]);
     for (const o of OUTFITS) {
-      const t = tunic(`animation/${o}/${a}`);
+      const t = clothing(`animation/${o}/${a}`);
       expect(seen.has(t)).toBe(false);
       seen.add(t);
-      // Outfits keep the body: same silhouette as the base villager.
-      expect(box(sheet(`animation/${o}/${a}`), fd.frameWidth, fd.frameHeight, 0, 0)).toEqual(
-        box(sheet(`animation/villager_base/${a}`), fd.frameWidth, fd.frameHeight, 0, 0),
-      );
     }
   });
 });

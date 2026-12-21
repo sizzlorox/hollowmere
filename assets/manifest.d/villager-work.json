@@ -2,541 +2,1530 @@
   "assets": {
     "animation/villager_base/build": {
       "file": "assets/characters/villager/villager_build.png",
-      "anchor": [24, 41],
+      "anchor": [
+        34,
+        53
+      ],
       "frameData": {
-        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "build": { "framesPerDirection": 4, "fps": 6, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/idle",
-        "why": "hammering: the PixelLab idle crouched over a beam with a peg in it, in front of the feet; an iron sledge held up overhead, swung forward and struck straight down on the peg, then forward again (a vertical stroke in front of the body, not chop's swing out to the side)",
-        "ops": [
-          {
-            "op": "stamp",
-            "top": 31, "front": 12, "side": 12,
-            "colours": { "O": "#1e1a17", "L": "#c79f6e", "M": "#a97b52", "c": "#6b4430" },
-            "rows": [
-              ".....OO.....",
-              "....OcLO....",
-              "OOOOOOOOOOOO",
-              "OLLLLLLLLMMO",
-              "OMMMMMMMcccO",
-              "OOOOOOOOOOOO"
-            ]
-          },
-          {
-            "op": "stamp",
-            "colours": { "O": "#1e1a17", "W": "#8a5c3c", "H": "#5a6066", "h": "#a4a8a6", "k": "#3a3f44" },
-            "frames": [
-              { "top": -4, "front": 10, "side": 7, "rows": ["OOOOOOO", "OhhhhHO", "OHHHHkO", "OkkkkkO", "OOOWOOO", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OOO.."] },
-              { "top": 6, "front": 9, "side": 9, "rows": [".......OOOO", "......OhhHO", ".....OOHHkO", "....OWOkkkO", "...OWO.OOOO", "..OWO......", ".OWO.......", "OWO........", "OO........."] },
-              { "top": 22, "front": 9, "side": 9, "rows": ["OO.........", "OWO........", ".OWO.......", "..OWO......", "...OWOOOOO.", "....OOhhHO.", ".....OHHkO.", ".....OkkkO.", ".....OOOOO."] },
-              { "top": 6, "front": 9, "side": 9, "rows": [".......OOOO", "......OhhHO", ".....OOHHkO", "....OWOkkkO", "...OWO.OOOO", "..OWO......", ".OWO.......", "OWO........", "OO........."] }
-            ]
-          },
-          { "op": "sink", "above": 16, "by": 0, "byFrame": [4, 4, 6, 4], "lean": 2 }
-        ]
+        "frameWidth": 68,
+        "frameHeight": 68,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "build": {
+            "framesPerDirection": 6,
+            "fps": 6,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
         "tool": "animate_character",
-        "id": "5d5f8c33-9c65-4578-840f-e678f32a894c",
+        "id": "7f5b3c65-52f0-4196-8eda-9e985244c495",
         "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0,
-        "createdAt": "2026-12-07",
-        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
-        "notes": "derived from the base villager idle (see derivation); no new generation: the art budget is at its 400-generation floor (docs/devlog/art-budget.md). Queued for a human: animate_character v3 'hammering a wooden peg with a mallet, kneeling', 5 directions + mirror_animation"
+        "character": {
+          "tool": "create_character",
+          "params": {
+            "note": "the base villager of the vertical slice (assets/manifest.d/villager-slice.json, character/villager_base)"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "carpentry: squats low with both knees deeply bent, holding a big wooden mallet with a large dark head in both hands, swings the mallet high above the head and slams it down to the ground in front of the feet, the mallet head clearly visible, then raises it again",
+          "frame_count": 6,
+          "keep_first_frame": false,
+          "animation_name": "build",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
     "animation/villager_base/farm": {
       "file": "assets/characters/villager/villager_farm.png",
-      "anchor": [34, 53],
+      "anchor": [
+        34,
+        53
+      ],
       "frameData": {
-        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "farm": { "framesPerDirection": 8, "fps": 8, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/chop",
-        "why": "hoeing: the PixelLab overhead swing with the axe head turned dark iron (a hoe blade), the body bent 2 rows and leaning 3 px forward over the soil, a slower stroke",
-        "ops": [
-          {
-            "op": "map", "beyond": 13,
-            "colours": {
-              "#ece2cc": "#a4a8a6", "#d4c4a8": "#7e8486", "#b5a28a": "#5a6066", "#988470": "#3a3f44", "#7a6857": "#3a3f44",
-              "#a4a8a6": "#5a6066", "#7e8486": "#3a3f44", "#5a6066": "#2e2722"
-            }
-          },
-          { "op": "sink", "above": 16, "by": 3, "lean": 3 }
-        ]
+        "frameWidth": 68,
+        "frameHeight": 68,
+        "frameCount": 64,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "farm": {
+            "framesPerDirection": 8,
+            "fps": 8,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
         "tool": "animate_character",
-        "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a",
+        "id": "9dea301c-68d6-455e-993f-c7e8fd5ddab2",
         "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0,
-        "createdAt": "2026-12-07",
-        "params": { "mode": "v3", "action_description": "chopping wood with an axe: raises a woodcutter's axe overhead with both hands and swings it down hard, then lifts it again", "animation_name": "chop", "frame_count": 8 },
-        "notes": "derived from the base villager chop (see derivation); no new generation (budget floor). Queued for a human: animate_character v3 'hoeing the soil, bent forward, chopping the hoe down in front of the feet', 5 directions + mirror_animation"
+        "character": {
+          "tool": "create_character",
+          "params": {
+            "note": "the base villager of the vertical slice (assets/manifest.d/villager-slice.json, character/villager_base)"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "hoeing a field: holds a long-handled farming hoe with both hands, raises it to shoulder height and chops the iron blade down into the soil in front of the feet, then pulls it back towards the body, bending a little at the waist",
+          "frame_count": 8,
+          "keep_first_frame": false,
+          "animation_name": "farm",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
     "animation/villager_base/gather": {
       "file": "assets/characters/villager/villager_gather.png",
-      "anchor": [24, 41],
+      "anchor": [
+        34,
+        53
+      ],
       "frameData": {
-        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "gather": { "framesPerDirection": 4, "fps": 4, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/idle",
-        "why": "harvesting and foraging: the PixelLab idle bending down to the ground and up again (head and torso sink 2, 5, 7, 5 rows, leaning 2 px forward), picking from the crop or the bushes",
-        "ops": [{ "op": "sink", "above": 16, "by": 0, "byFrame": [2, 5, 7, 5], "lean": 2 }]
+        "frameWidth": 68,
+        "frameHeight": 68,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "gather": {
+            "framesPerDirection": 6,
+            "fps": 4,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
         "tool": "animate_character",
-        "id": "5d5f8c33-9c65-4578-840f-e678f32a894c",
+        "id": "69bcacd1-2d6c-4de0-b269-94f31e86117f",
         "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0,
-        "createdAt": "2026-12-07",
-        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
-        "notes": "derived from the base villager idle (see derivation); no new generation (budget floor). Queued for a human: animate_character v3 'bending down to pick crops with both hands and standing up', 5 directions + mirror_animation"
+        "character": {
+          "tool": "create_character",
+          "params": {
+            "note": "the base villager of the vertical slice (assets/manifest.d/villager-slice.json, character/villager_base)"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "gathering: bends forward at the waist and reaches down with both hands to the ground, picks up a bundle of plants, straightens up and holds it at the chest, then bends down again",
+          "frame_count": 6,
+          "keep_first_frame": false,
+          "animation_name": "gather",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
     "animation/villager_base/carry": {
       "file": "assets/characters/villager/villager_carry.png",
-      "anchor": [24, 41],
+      "anchor": [
+        34,
+        53
+      ],
       "frameData": {
-        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "carry": { "framesPerDirection": 6, "fps": 8, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/walk",
-        "why": "carrying a sack: the PixelLab walk with a burlap sack (locked palette browns) slung over the shoulder, riding the walk's bob; on the back shoulder side-on, a slower laden step",
-        "ops": [
-          {
-            "op": "stamp",
-            "top": 12, "front": 7, "side": -6,
-            "colours": { "O": "#1e1a17", "L": "#c79f6e", "M": "#a97b52", "S": "#8a5c3c", "c": "#6b4430" },
-            "rows": [
-              "..OOOOO..",
-              ".OLLcLLO.",
-              "OLLLLLMMO",
-              "OLLLLLMMO",
-              "OLLLLMMMO",
-              "OLMMMMMSO",
-              "OMMMSSSSO",
-              ".OOOOOOO."
-            ]
+        "frameWidth": 68,
+        "frameHeight": 68,
+        "frameCount": 64,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "carry": {
+            "framesPerDirection": 8,
+            "fps": 8,
+            "loop": true,
+            "directionRows": true
           }
-        ]
+        }
       },
       "pixellab": {
         "tool": "animate_character",
-        "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c",
-        "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0,
-        "createdAt": "2026-12-07",
-        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
-        "notes": "derived from the base villager walk (see derivation); no new generation (budget floor). Queued for a human: animate_character v3 'walking while carrying a heavy sack over one shoulder', 5 directions + mirror_animation"
+        "id": "91347c4a-cbb1-484b-9d55-636edc8796b2",
+        "characterId": "fb46c2ab-e4da-4f49-bff3-78ca603bee9e",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+          "params": {
+            "edit_description": "the same villager carrying a big lumpy pale brown burlap sack on top of the right shoulder beside the head, both hands raised holding the sack in place, standing pose, everything else the same",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "walking forward with slow heavy laden steps, legs stepping in a walk cycle, both hands keep holding the big sack on the shoulder, the sack stays on the shoulder in every frame",
+          "frame_count": 8,
+          "keep_first_frame": false,
+          "animation_name": "carry",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
-
     "animation/villager_moss/build": {
       "file": "assets/characters/villager/villager_moss_build.png",
-      "anchor": [24, 41],
+      "anchor": [
+        34,
+        53
+      ],
       "frameData": {
-        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "build": { "framesPerDirection": 4, "fps": 6, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/build",
-        "why": "moss outfit: the villager_moss tunic recolour (villager-variants.json) on the base build",
-        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#9aa86c", "#b5a28a": "#7a8f55", "#988470": "#5c7444", "#7a6857": "#445a37" } }]
+        "frameWidth": 68,
+        "frameHeight": 68,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "build": {
+            "framesPerDirection": 6,
+            "fps": 6,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
-        "notes": "derived from the base villager build, itself derived from the PixelLab idle; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "da95eb8d-1c4e-4ad9-87e2-b5fa2cebfa19",
+        "characterId": "b5f25272-e16f-4487-8772-52d76a7b2bcb",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+          "params": {
+            "edit_description": "the same villager wearing a moss green dyed wool tunic instead of the undyed one, belted with a leather cord, the same brown trousers, leather shoes and short messy dark hair, empty hands, neutral standing pose",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "carpentry: squats low with both knees deeply bent, holding a big wooden mallet with a large dark head in both hands, swings the mallet high above the head and slams it down to the ground in front of the feet, the mallet head clearly visible, then raises it again",
+          "frame_count": 6,
+          "keep_first_frame": false,
+          "animation_name": "build",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
     "animation/villager_moss/farm": {
       "file": "assets/characters/villager/villager_moss_farm.png",
-      "anchor": [34, 53],
+      "anchor": [
+        34,
+        53
+      ],
       "frameData": {
-        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "farm": { "framesPerDirection": 8, "fps": 8, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/farm",
-        "why": "moss outfit on the base farm",
-        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#9aa86c", "#b5a28a": "#7a8f55", "#988470": "#5c7444", "#7a6857": "#445a37" } }]
+        "frameWidth": 68,
+        "frameHeight": 68,
+        "frameCount": 64,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "farm": {
+            "framesPerDirection": 8,
+            "fps": 8,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
-        "notes": "derived from the base villager farm, itself derived from the PixelLab chop; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "7ac1e85b-b7ca-42d4-aaad-04d8ae5082e4",
+        "characterId": "b5f25272-e16f-4487-8772-52d76a7b2bcb",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+          "params": {
+            "edit_description": "the same villager wearing a moss green dyed wool tunic instead of the undyed one, belted with a leather cord, the same brown trousers, leather shoes and short messy dark hair, empty hands, neutral standing pose",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "hoeing a field: holds a long-handled farming hoe with both hands, raises it to shoulder height and chops the iron blade down into the soil in front of the feet, then pulls it back towards the body, bending a little at the waist",
+          "frame_count": 8,
+          "keep_first_frame": false,
+          "animation_name": "farm",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
     "animation/villager_moss/gather": {
       "file": "assets/characters/villager/villager_moss_gather.png",
-      "anchor": [24, 41],
+      "anchor": [
+        34,
+        53
+      ],
       "frameData": {
-        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "gather": { "framesPerDirection": 4, "fps": 4, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/gather",
-        "why": "moss outfit on the base gather",
-        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#9aa86c", "#b5a28a": "#7a8f55", "#988470": "#5c7444", "#7a6857": "#445a37" } }]
+        "frameWidth": 68,
+        "frameHeight": 68,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "gather": {
+            "framesPerDirection": 6,
+            "fps": 4,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
-        "notes": "derived from the base villager gather, itself derived from the PixelLab idle; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "c964a590-e65e-4791-8c87-619973cd7d0c",
+        "characterId": "b5f25272-e16f-4487-8772-52d76a7b2bcb",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+          "params": {
+            "edit_description": "the same villager wearing a moss green dyed wool tunic instead of the undyed one, belted with a leather cord, the same brown trousers, leather shoes and short messy dark hair, empty hands, neutral standing pose",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "gathering: bends forward at the waist and reaches down with both hands to the ground, picks up a bundle of plants, straightens up and holds it at the chest, then bends down again",
+          "frame_count": 6,
+          "keep_first_frame": false,
+          "animation_name": "gather",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
     "animation/villager_moss/carry": {
       "file": "assets/characters/villager/villager_moss_carry.png",
-      "anchor": [24, 41],
+      "anchor": [
+        34,
+        54
+      ],
       "frameData": {
-        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "carry": { "framesPerDirection": 6, "fps": 8, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/carry",
-        "why": "moss outfit on the base carry",
-        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#9aa86c", "#b5a28a": "#7a8f55", "#988470": "#5c7444", "#7a6857": "#445a37" } }]
+        "frameWidth": 68,
+        "frameHeight": 68,
+        "frameCount": 64,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "carry": {
+            "framesPerDirection": 8,
+            "fps": 8,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
-        "notes": "derived from the base villager carry, itself derived from the PixelLab walk; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "99b5727c-8512-4f8e-ab9c-6ad3012d9643",
+        "characterId": "12494f3b-4a87-425b-b49d-5cfca56444aa",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "b5f25272-e16f-4487-8772-52d76a7b2bcb",
+          "params": {
+            "edit_description": "the same villager in the moss green tunic carrying a big lumpy pale brown burlap sack on top of the right shoulder beside the head, both hands raised holding the sack in place, standing pose, everything else the same",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "walking forward with slow heavy laden steps, legs stepping in a walk cycle, both hands keep holding the big sack on the shoulder, the sack stays on the shoulder in every frame",
+          "frame_count": 8,
+          "keep_first_frame": false,
+          "animation_name": "carry",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
-
     "animation/villager_woad/build": {
       "file": "assets/characters/villager/villager_woad_build.png",
-      "anchor": [24, 41],
+      "anchor": [
+        32,
+        51
+      ],
       "frameData": {
-        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "build": { "framesPerDirection": 4, "fps": 6, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/build",
-        "why": "woad outfit: the villager_woad tunic recolour (villager-variants.json) on the base build",
-        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a9bfc8", "#b5a28a": "#7590a0", "#988470": "#4a6273", "#7a6857": "#2c3d4c" } }]
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "build": {
+            "framesPerDirection": 6,
+            "fps": 6,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
-        "notes": "derived from the base villager build, itself derived from the PixelLab idle; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "c6019cfb-4a26-43a6-b06c-2812e79895d5",
+        "characterId": "b36f443b-b390-4bbc-988b-045463edeeca",
+        "character": {
+          "tool": "create_character",
+          "params": {
+            "mode": "pro",
+            "size": 48,
+            "view": "high top-down",
+            "style_character_id": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+            "description": "medieval frontier peasant woman villager, a long woad blue dyed wool dress to the ankles belted with a leather cord, a pale linen headscarf over long dark hair tied back in a braid, simple leather shoes, empty hands, neutral standing pose, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "carpentry: squats low with both knees deeply bent, holding a big wooden mallet with a large dark head in both hands, swings the mallet high above the head and slams it down to the ground in front of the feet, the mallet head clearly visible, then raises it again",
+          "frame_count": 6,
+          "keep_first_frame": false,
+          "animation_name": "build",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
     "animation/villager_woad/farm": {
       "file": "assets/characters/villager/villager_woad_farm.png",
-      "anchor": [34, 53],
+      "anchor": [
+        32,
+        51
+      ],
       "frameData": {
-        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "farm": { "framesPerDirection": 8, "fps": 8, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/farm",
-        "why": "woad outfit on the base farm",
-        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a9bfc8", "#b5a28a": "#7590a0", "#988470": "#4a6273", "#7a6857": "#2c3d4c" } }]
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 64,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "farm": {
+            "framesPerDirection": 8,
+            "fps": 8,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
-        "notes": "derived from the base villager farm, itself derived from the PixelLab chop; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "8f1fdcd8-3c33-40b0-a404-f8e17ea15a22",
+        "characterId": "b36f443b-b390-4bbc-988b-045463edeeca",
+        "character": {
+          "tool": "create_character",
+          "params": {
+            "mode": "pro",
+            "size": 48,
+            "view": "high top-down",
+            "style_character_id": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+            "description": "medieval frontier peasant woman villager, a long woad blue dyed wool dress to the ankles belted with a leather cord, a pale linen headscarf over long dark hair tied back in a braid, simple leather shoes, empty hands, neutral standing pose, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "hoeing a field: holds a long-handled farming hoe with both hands, raises it to shoulder height and chops the iron blade down into the soil in front of the feet, then pulls it back towards the body, bending a little at the waist",
+          "frame_count": 8,
+          "keep_first_frame": false,
+          "animation_name": "farm",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
     "animation/villager_woad/gather": {
       "file": "assets/characters/villager/villager_woad_gather.png",
-      "anchor": [24, 41],
+      "anchor": [
+        32,
+        51
+      ],
       "frameData": {
-        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "gather": { "framesPerDirection": 4, "fps": 4, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/gather",
-        "why": "woad outfit on the base gather",
-        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a9bfc8", "#b5a28a": "#7590a0", "#988470": "#4a6273", "#7a6857": "#2c3d4c" } }]
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "gather": {
+            "framesPerDirection": 6,
+            "fps": 4,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
-        "notes": "derived from the base villager gather, itself derived from the PixelLab idle; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "05cd63f3-7ab7-48d2-b3df-122a6b6f914d",
+        "characterId": "b36f443b-b390-4bbc-988b-045463edeeca",
+        "character": {
+          "tool": "create_character",
+          "params": {
+            "mode": "pro",
+            "size": 48,
+            "view": "high top-down",
+            "style_character_id": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+            "description": "medieval frontier peasant woman villager, a long woad blue dyed wool dress to the ankles belted with a leather cord, a pale linen headscarf over long dark hair tied back in a braid, simple leather shoes, empty hands, neutral standing pose, earthy muted colours, clean dark outline, readable chunky shapes",
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "gathering: bends forward at the waist and reaches down with both hands to the ground, picks up a bundle of plants, straightens up and holds it at the chest, then bends down again",
+          "frame_count": 6,
+          "keep_first_frame": false,
+          "animation_name": "gather",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
     "animation/villager_woad/carry": {
       "file": "assets/characters/villager/villager_woad_carry.png",
-      "anchor": [24, 41],
+      "anchor": [
+        32,
+        51
+      ],
       "frameData": {
-        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "carry": { "framesPerDirection": 6, "fps": 8, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/carry",
-        "why": "woad outfit on the base carry",
-        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a9bfc8", "#b5a28a": "#7590a0", "#988470": "#4a6273", "#7a6857": "#2c3d4c" } }]
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 64,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "carry": {
+            "framesPerDirection": 8,
+            "fps": 8,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
-        "notes": "derived from the base villager carry, itself derived from the PixelLab walk; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "e490e21a-54db-495a-8438-cdd95e7f758c",
+        "characterId": "fb4a5e12-6ad4-458c-b6bd-f29d49cc71de",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "b36f443b-b390-4bbc-988b-045463edeeca",
+          "params": {
+            "edit_description": "the same woman in the woad blue dress carrying a big lumpy pale brown burlap sack on top of the right shoulder beside the head, both hands raised holding the sack in place, standing pose, everything else the same",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "walking forward with slow heavy laden steps, legs stepping in a walk cycle, both hands keep holding the big sack on the shoulder, the sack stays on the shoulder in every frame",
+          "frame_count": 8,
+          "keep_first_frame": false,
+          "animation_name": "carry",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
-
     "animation/villager_madder/build": {
       "file": "assets/characters/villager/villager_madder_build.png",
-      "anchor": [24, 41],
+      "anchor": [
+        32,
+        51
+      ],
       "frameData": {
-        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "build": { "framesPerDirection": 4, "fps": 6, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/build",
-        "why": "madder outfit: the villager_madder tunic recolour (villager-variants.json) on the base build",
-        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a3562a", "#b5a28a": "#a3562a", "#988470": "#7d2f26", "#7a6857": "#4a2f22" } }]
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "build": {
+            "framesPerDirection": 6,
+            "fps": 6,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
-        "notes": "derived from the base villager build, itself derived from the PixelLab idle; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "838c848a-5dfa-454b-a32f-e38b6201f07d",
+        "characterId": "8ca9639c-370b-44d0-83c7-1dace767ebc9",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "b36f443b-b390-4bbc-988b-045463edeeca",
+          "params": {
+            "edit_description": "the same woman wearing a madder red dyed wool dress to the ankles instead of the blue one, belted with a leather cord, the same pale linen headscarf, dark braid and leather shoes, empty hands, neutral standing pose",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "carpentry: squats low with both knees deeply bent, holding a big wooden mallet with a large dark head in both hands, swings the mallet high above the head and slams it down to the ground in front of the feet, the mallet head clearly visible, then raises it again",
+          "frame_count": 6,
+          "keep_first_frame": false,
+          "animation_name": "build",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
     "animation/villager_madder/farm": {
       "file": "assets/characters/villager/villager_madder_farm.png",
-      "anchor": [34, 53],
+      "anchor": [
+        32,
+        51
+      ],
       "frameData": {
-        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "farm": { "framesPerDirection": 8, "fps": 8, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/farm",
-        "why": "madder outfit on the base farm",
-        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a3562a", "#b5a28a": "#a3562a", "#988470": "#7d2f26", "#7a6857": "#4a2f22" } }]
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 64,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "farm": {
+            "framesPerDirection": 8,
+            "fps": 8,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
-        "notes": "derived from the base villager farm, itself derived from the PixelLab chop; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "f048cce7-1f47-4979-845b-130a16509968",
+        "characterId": "8ca9639c-370b-44d0-83c7-1dace767ebc9",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "b36f443b-b390-4bbc-988b-045463edeeca",
+          "params": {
+            "edit_description": "the same woman wearing a madder red dyed wool dress to the ankles instead of the blue one, belted with a leather cord, the same pale linen headscarf, dark braid and leather shoes, empty hands, neutral standing pose",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "hoeing a field: holds a long-handled farming hoe with both hands, raises it to shoulder height and chops the iron blade down into the soil in front of the feet, then pulls it back towards the body, bending a little at the waist",
+          "frame_count": 8,
+          "keep_first_frame": false,
+          "animation_name": "farm",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
     "animation/villager_madder/gather": {
       "file": "assets/characters/villager/villager_madder_gather.png",
-      "anchor": [24, 41],
+      "anchor": [
+        32,
+        51
+      ],
       "frameData": {
-        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "gather": { "framesPerDirection": 4, "fps": 4, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/gather",
-        "why": "madder outfit on the base gather",
-        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a3562a", "#b5a28a": "#a3562a", "#988470": "#7d2f26", "#7a6857": "#4a2f22" } }]
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "gather": {
+            "framesPerDirection": 6,
+            "fps": 4,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
-        "notes": "derived from the base villager gather, itself derived from the PixelLab idle; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "e4a2b0b3-967e-4fc9-9537-b0b8058b5118",
+        "characterId": "8ca9639c-370b-44d0-83c7-1dace767ebc9",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "b36f443b-b390-4bbc-988b-045463edeeca",
+          "params": {
+            "edit_description": "the same woman wearing a madder red dyed wool dress to the ankles instead of the blue one, belted with a leather cord, the same pale linen headscarf, dark braid and leather shoes, empty hands, neutral standing pose",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "gathering: bends forward at the waist and reaches down with both hands to the ground, picks up a bundle of plants, straightens up and holds it at the chest, then bends down again",
+          "frame_count": 6,
+          "keep_first_frame": false,
+          "animation_name": "gather",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
     "animation/villager_madder/carry": {
       "file": "assets/characters/villager/villager_madder_carry.png",
-      "anchor": [24, 41],
+      "anchor": [
+        32,
+        52
+      ],
       "frameData": {
-        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "carry": { "framesPerDirection": 6, "fps": 8, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/carry",
-        "why": "madder outfit on the base carry",
-        "ops": [{ "op": "map", "fromFoot": [25, 4], "halfWidth": 12, "colours": { "#d4c4a8": "#a3562a", "#b5a28a": "#a3562a", "#988470": "#7d2f26", "#7a6857": "#4a2f22" } }]
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 64,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "carry": {
+            "framesPerDirection": 8,
+            "fps": 8,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
-        "notes": "derived from the base villager carry, itself derived from the PixelLab walk; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "2ed60004-4c29-4103-a0dc-540fa991f18c",
+        "characterId": "5434fbbc-adc6-462b-bd7c-979034a21ebf",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "8ca9639c-370b-44d0-83c7-1dace767ebc9",
+          "params": {
+            "edit_description": "the same woman in the madder red dress carrying a big lumpy pale brown burlap sack on top of the right shoulder beside the head, both hands raised holding the sack in place, standing pose, everything else the same",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "walking forward with slow heavy laden steps, legs stepping in a walk cycle, both hands keep holding the big sack on the shoulder, the sack stays on the shoulder in every frame",
+          "frame_count": 8,
+          "keep_first_frame": false,
+          "animation_name": "carry",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
-
     "animation/villager_elder/chop": {
       "file": "assets/characters/villager/villager_elder_chop.png",
-      "anchor": [34, 53],
+      "anchor": [
+        32,
+        51
+      ],
       "frameData": {
-        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "chop": { "framesPerDirection": 8, "fps": 8, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/chop",
-        "why": "elder: the villager_elder recipe (grey hair, stooped; villager-variants.json) on the base chop, a slower swing",
-        "ops": [
-          { "op": "map", "fromTop": [0, 8], "interior": true, "colours": { "#1e1a17": "#7e8486", "#2e2722": "#a4a8a6" } },
-          { "op": "sink", "above": 21, "by": 3, "lean": 2 }
-        ]
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 64,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "chop": {
+            "framesPerDirection": 8,
+            "fps": 8,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
-        "notes": "derived from the PixelLab base villager chop; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "913d23ef-71a6-403b-b045-c5ac48154625",
+        "characterId": "21e9e7ed-00c8-4a1f-b132-ab755f0deabe",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+          "params": {
+            "edit_description": "the same villager grown old, an elder of about seventy: grey-white thinning hair and a short grey beard, a slightly stooped back with the head forward, thin frame, the same plain undyed wool tunic belted with a cord, brown trousers and leather shoes, empty hands, neutral standing pose",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "chopping wood with an axe: raises a woodcutter's axe overhead with both hands and swings it down hard, then lifts it again",
+          "frame_count": 8,
+          "keep_first_frame": false,
+          "animation_name": "chop",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
     "animation/villager_elder/build": {
       "file": "assets/characters/villager/villager_elder_build.png",
-      "anchor": [24, 41],
+      "anchor": [
+        32,
+        51
+      ],
       "frameData": {
-        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "build": { "framesPerDirection": 4, "fps": 5, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/idle",
-        "why": "elder recipe (grey hair, stooped) on the base idle first, then the base build's beam, sledge and crouch, a slower stroke (greyed before the sledge goes on, so the raised sledge never stands in for the top of the head)",
-        "ops": [
-          { "op": "map", "fromTop": [0, 8], "interior": true, "colours": { "#1e1a17": "#7e8486", "#2e2722": "#a4a8a6" } },
-          { "op": "sink", "above": 21, "by": 3, "lean": 2 },
-          {
-            "op": "stamp",
-            "top": 31, "front": 12, "side": 12,
-            "colours": { "O": "#1e1a17", "L": "#c79f6e", "M": "#a97b52", "c": "#6b4430" },
-            "rows": [".....OO.....", "....OcLO....", "OOOOOOOOOOOO", "OLLLLLLLLMMO", "OMMMMMMMcccO", "OOOOOOOOOOOO"]
-          },
-          {
-            "op": "stamp",
-            "colours": { "O": "#1e1a17", "W": "#8a5c3c", "H": "#5a6066", "h": "#a4a8a6", "k": "#3a3f44" },
-            "frames": [
-              { "top": -4, "front": 10, "side": 7, "rows": ["OOOOOOO", "OhhhhHO", "OHHHHkO", "OkkkkkO", "OOOWOOO", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OWO..", "..OOO.."] },
-              { "top": 6, "front": 9, "side": 9, "rows": [".......OOOO", "......OhhHO", ".....OOHHkO", "....OWOkkkO", "...OWO.OOOO", "..OWO......", ".OWO.......", "OWO........", "OO........."] },
-              { "top": 22, "front": 9, "side": 9, "rows": ["OO.........", "OWO........", ".OWO.......", "..OWO......", "...OWOOOOO.", "....OOhhHO.", ".....OHHkO.", ".....OkkkO.", ".....OOOOO."] },
-              { "top": 6, "front": 9, "side": 9, "rows": [".......OOOO", "......OhhHO", ".....OOHHkO", "....OWOkkkO", "...OWO.OOOO", "..OWO......", ".OWO.......", "OWO........", "OO........."] }
-            ]
-          },
-          { "op": "sink", "above": 16, "by": 0, "byFrame": [4, 4, 6, 4], "lean": 2 }
-        ]
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "build": {
+            "framesPerDirection": 6,
+            "fps": 5,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
-        "notes": "derived from the base villager build, itself derived from the PixelLab idle; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "29c06cef-c9ac-436d-a8d5-9475f32ca44c",
+        "characterId": "21e9e7ed-00c8-4a1f-b132-ab755f0deabe",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+          "params": {
+            "edit_description": "the same villager grown old, an elder of about seventy: grey-white thinning hair and a short grey beard, a slightly stooped back with the head forward, thin frame, the same plain undyed wool tunic belted with a cord, brown trousers and leather shoes, empty hands, neutral standing pose",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "carpentry: squats low with both knees deeply bent, holding a big wooden mallet with a large dark head in both hands, swings the mallet high above the head and slams it down to the ground in front of the feet, the mallet head clearly visible, then raises it again",
+          "frame_count": 6,
+          "keep_first_frame": false,
+          "animation_name": "build",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
     "animation/villager_elder/farm": {
       "file": "assets/characters/villager/villager_elder_farm.png",
-      "anchor": [34, 53],
+      "anchor": [
+        32,
+        51
+      ],
       "frameData": {
-        "frameWidth": 68, "frameHeight": 68, "frameCount": 64, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "farm": { "framesPerDirection": 8, "fps": 6, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/farm",
-        "why": "elder recipe on the base farm, a slower stroke",
-        "ops": [
-          { "op": "map", "fromTop": [0, 8], "interior": true, "colours": { "#1e1a17": "#7e8486", "#2e2722": "#a4a8a6" } },
-          { "op": "sink", "above": 21, "by": 3, "lean": 2 }
-        ]
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 64,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "farm": {
+            "framesPerDirection": 8,
+            "fps": 6,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "3e41c903-afbe-4eab-9f46-d2fd0d6d9f9a", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "v3", "animation_name": "chop", "frame_count": 8 },
-        "notes": "derived from the base villager farm, itself derived from the PixelLab chop; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "7a0cb5b3-e54b-449b-a4dc-939e12801732",
+        "characterId": "21e9e7ed-00c8-4a1f-b132-ab755f0deabe",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+          "params": {
+            "edit_description": "the same villager grown old, an elder of about seventy: grey-white thinning hair and a short grey beard, a slightly stooped back with the head forward, thin frame, the same plain undyed wool tunic belted with a cord, brown trousers and leather shoes, empty hands, neutral standing pose",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "hoeing a field: holds a long-handled farming hoe with both hands, raises it to shoulder height and chops the iron blade down into the soil in front of the feet, then pulls it back towards the body, bending a little at the waist",
+          "frame_count": 8,
+          "keep_first_frame": false,
+          "animation_name": "farm",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     },
     "animation/villager_elder/gather": {
       "file": "assets/characters/villager/villager_elder_gather.png",
-      "anchor": [24, 41],
+      "anchor": [
+        32,
+        51
+      ],
       "frameData": {
-        "frameWidth": 48, "frameHeight": 48, "frameCount": 32, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "gather": { "framesPerDirection": 4, "fps": 3, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/gather",
-        "why": "elder recipe on the base gather, slower",
-        "ops": [
-          { "op": "map", "fromTop": [0, 8], "interior": true, "colours": { "#1e1a17": "#7e8486", "#2e2722": "#a4a8a6" } },
-          { "op": "sink", "above": 21, "by": 3, "lean": 2 }
-        ]
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "gather": {
+            "framesPerDirection": 6,
+            "fps": 3,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "5d5f8c33-9c65-4578-840f-e678f32a894c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "template", "template_animation_id": "breathing-idle", "animation_name": "idle" },
-        "notes": "derived from the base villager gather, itself derived from the PixelLab idle; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "ecc23f84-a0a2-4e9e-aee8-9faf1da9089b",
+        "characterId": "21e9e7ed-00c8-4a1f-b132-ab755f0deabe",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+          "params": {
+            "edit_description": "the same villager grown old, an elder of about seventy: grey-white thinning hair and a short grey beard, a slightly stooped back with the head forward, thin frame, the same plain undyed wool tunic belted with a cord, brown trousers and leather shoes, empty hands, neutral standing pose",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 7,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "gathering: bends forward at the waist and reaches down with both hands to the ground, picks up a bundle of plants, straightens up and holds it at the chest, then bends down again",
+          "frame_count": 6,
+          "keep_first_frame": false,
+          "animation_name": "gather",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        },
+        "notes": "the generated north is the third try, its motion described as seen from behind (the first two turned to face the viewer in the last frame)"
       }
     },
     "animation/villager_elder/carry": {
       "file": "assets/characters/villager/villager_elder_carry.png",
-      "anchor": [24, 41],
+      "anchor": [
+        32,
+        51
+      ],
       "frameData": {
-        "frameWidth": 48, "frameHeight": 48, "frameCount": 48, "directions": 8, "seasons": 1,
-        "directionOrder": ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"],
-        "animations": { "carry": { "framesPerDirection": 6, "fps": 6, "loop": true, "directionRows": true } }
-      },
-      "derivation": {
-        "script": "scripts/derive-villager-variant.js",
-        "from": "animation/villager_base/carry",
-        "why": "elder recipe on the base carry, a slower laden step",
-        "ops": [
-          { "op": "map", "fromTop": [0, 8], "interior": true, "colours": { "#1e1a17": "#7e8486", "#2e2722": "#a4a8a6" } },
-          { "op": "sink", "above": 21, "by": 3, "lean": 2 }
-        ]
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 64,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "carry": {
+            "framesPerDirection": 8,
+            "fps": 6,
+            "loop": true,
+            "directionRows": true
+          }
+        }
       },
       "pixellab": {
-        "tool": "animate_character", "id": "7c6256dc-e62d-4879-a109-a4b0794fc73c", "characterId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
-        "chargedGenerations": 0, "createdAt": "2026-12-07",
-        "params": { "mode": "template", "template_animation_id": "walking", "animation_name": "walk" },
-        "notes": "derived from the base villager carry, itself derived from the PixelLab walk; no new generation (budget floor)"
+        "tool": "animate_character",
+        "id": "c26cf5b3-1356-42cb-b60f-c65930366159",
+        "characterId": "62d5618b-8cda-4e7c-af8c-fe682496add3",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "21e9e7ed-00c8-4a1f-b132-ab755f0deabe",
+          "params": {
+            "edit_description": "the same old man carrying a big lumpy pale brown burlap sack on top of the right shoulder beside the head, both hands raised holding the sack in place, stooped standing pose, everything else the same",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-21",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "walking forward with slow heavy laden steps, legs stepping in a walk cycle, both hands keep holding the big sack on the shoulder, the sack stays on the shoulder in every frame",
+          "frame_count": 8,
+          "keep_first_frame": false,
+          "animation_name": "carry",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
       }
     }
   }
