@@ -139,12 +139,19 @@ function memoFor(cache: FrameCache | undefined, world: World, art: ArtLookup | n
 /**
  * A field's crop lies inside its fenced plot. The plot (building/field)
  * stands like every building, the front corner of its drawing on the tile
- * centre (art.ts footAnchor), so its fenced ground diamond is centred half a
- * tile up; the crop art is anchored on its own diamond's centre, so it is
- * lifted the same half tile to fill the plot instead of the grass in front.
+ * centre (art.ts footAnchor), so its fenced ground diamond is centred above
+ * the tile centre: by its manifest groundCentre (measured from its pixels by
+ * scripts/building-manifest.js), else half a tile. The crop art is anchored
+ * on its own diamond's centre, so it is lifted the same height to fill the
+ * plot instead of the grass in front.
  */
-function inPlot(sprite: SpriteArt): SpriteArt {
-  return { ...sprite, anchor: [sprite.anchor[0], sprite.anchor[1] + TILE_HEIGHT / 2] };
+const PLOT_KEY = 'building/field/active/Summer';
+function plotLift(art: ArtLookup | null): number {
+  const plot = art?.entry(PLOT_KEY);
+  return plot?.groundCentre ? plot.anchor[1] - plot.groundCentre[1] : TILE_HEIGHT / 2;
+}
+function inPlot(sprite: SpriteArt, art: ArtLookup | null): SpriteArt {
+  return { ...sprite, anchor: [sprite.anchor[0], sprite.anchor[1] + plotLift(art)] };
 }
 
 /** The prep of `e`, or null when it is not drawn (asleep, or off the map). */
@@ -157,7 +164,7 @@ function prepOf(memo: EntityMemo, cache: FrameCache | undefined, e: PlaceEntity,
   } else {
     const art = memo.art;
     const drawn = art ? entityArt(art, e, renderTime) : null;
-    const sprite = drawn && e.kind === 'field' ? inPlot(drawn) : drawn;
+    const sprite = drawn && e.kind === 'field' ? inPlot(drawn, art) : drawn;
     const animates = art !== null && sprite !== null && entityArtAnimates(art, e, sprite.gameId);
     const front = frontTile(e);
     prep = {
@@ -230,7 +237,7 @@ export function entityCommands(f: EntityFrame): DrawCommand[] {
     const e = p.e;
     const { x, y } = worldToScreenFoot(e.tx, e.ty, p.elevation, f.cameraX, f.cameraY, f.zoom, f.screenW, f.screenH);
     const animated = p.animates && art ? entityArt(art, e, renderTime) : null;
-    const sprite = animated ? (e.kind === 'field' ? inPlot(animated) : animated) : p.still;
+    const sprite = animated ? (e.kind === 'field' ? inPlot(animated, art) : animated) : p.still;
     out[i] = {
       key: p.key,
       layer: LAYER_ENTITY,

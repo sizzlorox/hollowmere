@@ -61,6 +61,9 @@ export interface AssetEntry {
   /** Houses: chimney top in pixels from the frame top-left, where hearth
    *  smoke starts (src/renderer/systems/effects.ts). */
   chimney?: [number, number];
+  /** Flat plots (the field marker): centre of the ground diamond in pixels
+   *  from the frame top-left, where the crop lies (frame-entities.ts). */
+  groundCentre?: [number, number];
   frameData: FrameData;
   /** Made without a paid generation, in place of one (scripts/stand-ins.js);
    *  standInReason says how and what real art it waits for. */

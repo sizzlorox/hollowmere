@@ -12,6 +12,15 @@ export interface PanelSnapshot {
   overlaps: { a: string; b: string; rect: { left: number; top: number; right: number; bottom: number } }[];
 }
 
+/** A live ?debug=1 session: the debug menu's buttons, and per click whether
+ *  the control bar confirmed the spawn and the chronicle listed it. */
+export interface DebugMenuSnapshot {
+  /** The menu rendered on a page opened without ?debug=1. */
+  normalModeMenu: boolean;
+  buttons: string[];
+  spawns: { type: string; status: string; chronicled: boolean }[];
+}
+
 export const MIN_CANVAS_SHARE: number;
 export const OPENED_PANELS: readonly string[];
 
@@ -21,3 +30,5 @@ export function panelCheckProblems(
   snap: PanelSnapshot,
   expect: { overlayIds: readonly string[]; briefCharts: readonly string[] },
 ): string[];
+
+export function debugMenuProblems(snap: DebugMenuSnapshot, expect: { disasters: readonly string[] }): string[];

@@ -47,12 +47,14 @@
       {
         "name": "app-panels",
         "run": "node scripts/check-panels.mjs --seasons summer --out out/check-panels",
-        "timeoutSec": 600
+        "timeoutSec": 600,
+        "browser": true
       },
       {
         "name": "app-memory",
         "run": "npm run check-memory",
-        "timeoutSec": 300
+        "timeoutSec": 300,
+        "browser": true
       },
       {
         "name": "app",
@@ -83,17 +85,20 @@
       {
         "name": "app-watch-diff",
         "run": "npm run check-watch",
-        "timeoutSec": 600
+        "timeoutSec": 600,
+        "browser": true
       },
       {
         "name": "app-watch-days",
         "run": "npm run check-watch-days",
-        "timeoutSec": 600
+        "timeoutSec": 600,
+        "browser": true
       },
       {
         "name": "app-pace",
         "run": "npm run check-pace",
-        "timeoutSec": 600
+        "timeoutSec": 600,
+        "browser": true
       },
       {
         "name": "app-follow-selected",

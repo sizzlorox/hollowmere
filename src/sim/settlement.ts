@@ -42,6 +42,8 @@ import {
   rationShare,
   starvationDeathsToday,
   starvingPersonDays,
+  famineSafeShare,
+  nextBodyReserve,
   type DeathCause,
   type HarvestLabourTuning,
   type NeedsInputs,
@@ -135,6 +137,9 @@ export interface WorldState {
   /** The town went hungry (below the ration safe share) since the last harvest.
    *  Optional: older saves lack it and restore as false. */
   starvedSinceHarvest?: boolean;
+  /** The townsfolk's body reserve in days of full meals (needs.ts nextBodyReserve).
+   *  Optional: older saves lack it and restore as full (starvationGraceDays). */
+  bodyReserveDays?: number;
   records: SettlementRecord[];
   rng: [number, number, number, number];
   /** Dedicated weather stream for disaster inputs (temperature, precipitation,
@@ -218,6 +223,10 @@ interface SettlementTuning {
   starvationGraceDays: number;
   /** Share of full meals at or above which a rationing town starves nobody. */
   rationSafeShare: number;
+  /** The safe share once the body reserve is spent (needs.ts famineSafeShare). */
+  spentReserveSafeShare: number;
+  /** Days of full meals that refill a spent body reserve (needs.ts nextBodyReserve). */
+  bodyReserveRefillDays: number;
   /** A field needs hands to bring in (needs.ts harvestHands, fieldsBroughtIn). */
   harvestLabour: HarvestLabourTuning;
 }
@@ -451,6 +460,16 @@ function readStarvedSinceHarvest(state: WorldState): boolean {
   }
   return value;
 }
+/** Read the townsfolk's body reserve (FoodSystem). Absent (an older save)
+ *  defaults to full; a present value must be a finite number >= 0. */
+function readBodyReserveDays(state: WorldState): number {
+  const value = readStateField(state, 'bodyReserveDays');
+  if (value === undefined) return tuning.starvationGraceDays;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    throw new RangeError(`settlement: bodyReserveDays must be a finite number >= 0, got ${safeString(value)}`);
+  }
+  return Math.min(tuning.starvationGraceDays, value);
+}
 /** Read the infant-death roll day from the restore state. Absent (an older
  *  save written before the field existed) defaults to -1, which makes the
  *  next tick roll as a fresh world would; a present value must be a finite
@@ -533,6 +552,8 @@ interface SimState {
   lastHarvestYear: number; // 0-indexed elapsed year last harvested
   /** True once anyone ate below the ration safe share since the last harvest. */
   starvedSinceHarvest: boolean;
+  /** Days of full meals the townsfolk's bodies have left to burn (needs.ts nextBodyReserve). */
+  bodyReserveDays: number;
   deathsByCause: Record<DeathCause, number>; // deaths this year, by cause
   records: SettlementRecord[];
   /** Road tiles ("x,y") laid by the council to connect construction sites. */
@@ -617,7 +638,14 @@ export class FoodSystem implements SimSystem {
     // (needs.ts rationShare); half rations or more starve nobody.
     const ration = rationShare(Math.max(0, ctx.state.food), need, daysToHarvest(ctx.clock.dayOfYear));
     ctx.state.food = Math.max(0, ctx.state.food - need * ration);
-    const unfed = starvingPersonDays(ctx.state.population, ration, ctx.tuning.rationSafeShare);
+    // Half rations are safe only while the body has a reserve to burn
+    // (needs.ts famineSafeShare): a spell of failed years spends it, and then
+    // a remnant living on 60 % of its meals keeps dying until a good harvest.
+    const capacity = ctx.tuning.starvationGraceDays;
+    const reserve = Number.isFinite(ctx.state.bodyReserveDays) ? ctx.state.bodyReserveDays : capacity;
+    const safe = famineSafeShare(ctx.tuning.rationSafeShare, reserve, capacity, ctx.tuning.spentReserveSafeShare);
+    ctx.state.bodyReserveDays = nextBodyReserve(reserve, ration, capacity, ctx.tuning.bodyReserveRefillDays);
+    const unfed = starvingPersonDays(ctx.state.population, ration, safe);
     if (unfed <= 0) return;
     ctx.state.starvedSinceHarvest = true;
     // An unfed villager survives starvationGraceDays on average
@@ -1062,6 +1090,7 @@ export class Settlement {
       completedYears: 0,
       lastHarvestYear: -1,
       starvedSinceHarvest: false,
+      bodyReserveDays: tuning.starvationGraceDays,
       deathsByCause: emptyDeathsByCause(),
       records: [],
       /** Road tiles ("x,y") laid by the council to connect construction sites. */
@@ -1744,6 +1773,7 @@ export class Settlement {
       completedYears: this.state.completedYears,
       lastHarvestYear: this.state.lastHarvestYear,
       starvedSinceHarvest: this.state.starvedSinceHarvest,
+      bodyReserveDays: this.state.bodyReserveDays,
       records: [...this.state.records],
       rng: this.rng.getState(),
       weatherRng: this.weatherRng.getState(),
@@ -1911,6 +1941,7 @@ export class Settlement {
       );
     }
     const starvedSinceHarvest = readStarvedSinceHarvest(state);
+    const bodyReserveDays = readBodyReserveDays(state);
 
     const recordsValue = readStateField(state, 'records');
     if (!Array.isArray(recordsValue)) {
@@ -2233,6 +2264,7 @@ export class Settlement {
     this.state.completedYears = completedYears;
     this.state.lastHarvestYear = lastHarvestYear;
     this.state.starvedSinceHarvest = starvedSinceHarvest;
+    this.state.bodyReserveDays = bodyReserveDays;
     this.state.records.length = 0;
     this.state.records.push(...records);
     // Restore genealogy from the payload already read and validated above
