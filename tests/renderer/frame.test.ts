@@ -18,6 +18,15 @@ import { SEE_THROUGH_ALPHA } from '../../src/renderer/see-through.js';
 import { composeManifest } from '../../scripts/manifest-compose.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { runCalibrated } from '../perf/calibrated-cpu.js';
+
+/**
+ * Per-frame compute budget for 500 villagers, in calibration units
+ * (tests/perf/calibrated-cpu.ts). One unit costs 1.60-1.64 ms of CPU on an
+ * idle core (2026-12-16), so the old 5 ms CPU budget is 5 / 1.6 = 3.1 units:
+ * under a third of the 16.67 ms frame at 60 fps.
+ */
+const FRAME_BUDGET_UNITS = 3.1;
 
 function makeWorld(): World {
   return generateWorld(42);
@@ -173,24 +182,31 @@ describe('computeVisibleFrame: headless per-frame compute', () => {
       });
     }
     const opts = makeOptions(world, villagers);
-    // Warm up.
-    computeVisibleFrame(opts);
-    // CPU time (user + system, this process) rather than wall time: the gate
-    // runs test files side by side on shared cores, so wall time there measures
-    // the neighbours (1.4 ms alone, 8 ms in the gate). Same reasoning as
-    // tests/perf.test.ts.
-    const start = process.cpuUsage();
+    // Warm up: JIT outside the timed spans.
+    for (let i = 0; i < 5; i++) computeVisibleFrame(opts);
+    // Measured in calibration units, not raw time (tests/perf/calibrated-cpu.ts).
+    // A raw budget measured the machine: wall time read 1.4 ms alone and 8 ms
+    // in the gate, and process CPU time (which on Windows moves in 15.6 ms
+    // steps) read 1.9 ms alone and exactly 5.000 ms in a loaded gate on
+    // 2026-12-22, failing byte-identical code. One calibration unit after
+    // every frame lets load stretch both sides alike, so the ratio stays put.
     const iterations = 50;
-    for (let i = 0; i < iterations; i++) {
-      computeVisibleFrame(opts);
-    }
-    const { user, system } = process.cpuUsage(start);
-    const msPerFrame = (user + system) / 1000 / iterations;
-    // 60 fps => 16.67 ms per frame. We require comfortably under budget.
-    expect(msPerFrame).toBeLessThan(5);
+    const run = runCalibrated({
+      ticks: iterations,
+      setup: () => {},
+      step: () => {
+        computeVisibleFrame(opts);
+      },
+      chunkTicks: 1,
+    });
+    const unitMs = run.calibrationMs / run.calibrationUnits;
+    const unitsPerFrame = run.cost / iterations;
     console.log(
-      `per-frame compute (500 villagers): ${msPerFrame.toFixed(3)} ms/frame`,
+      `per-frame compute (500 villagers): ${unitsPerFrame.toFixed(3)} of ${FRAME_BUDGET_UNITS} units/frame ` +
+        `(${(run.simMs / iterations).toFixed(3)} ms raw, unit ${unitMs.toFixed(2)} ms)`,
     );
+    // 60 fps => 16.67 ms per frame. We require comfortably under budget.
+    expect(unitsPerFrame).toBeLessThan(FRAME_BUDGET_UNITS);
   });
 });
 
