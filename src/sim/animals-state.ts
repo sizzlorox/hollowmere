@@ -13,7 +13,9 @@ import { Xoshiro128StarStar } from './rng.js';
 export interface AnimalColumns {
   n: number;
   nextId: number;
-  /** Behaviour steps the herd has taken today (Animals.moveUntil). */
+  /** Game minutes of today the herd has walked through (Animals.moveUntil;
+   *  each animal steps at its own minutes). Named for the old meaning, the
+   *  herd's shared step count, so saves keep their field. */
   stepsToday: number;
   id: Int32Array;
   species: Uint8Array;
@@ -33,7 +35,9 @@ export interface AnimalColumns {
 export interface AnimalsState {
   nextId: number;
   /** Behaviour steps taken so far today. Absent in saves from before animals
-   *  walked through the day, when every step ran at midnight: 0. */
+   *  walked through the day, when every step ran at midnight: 0. Game
+   *  minutes walked since animals kept their own rhythm; an older mid-day
+   *  save (then a shared step count) just replays part of that day's steps. */
   stepsToday?: number;
   rng: [number, number, number, number];
   id: number[];
