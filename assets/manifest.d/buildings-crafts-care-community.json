@@ -3821,7 +3821,11 @@
           "style_image": "assets/style/reference.png",
           "style_image_note": "sent as style_image.url (upload of the 64x64 crop at (24,16) of assets/style/reference.png, the same crop the slice and part A buildings used); usage_description 'art style only: palette, outline, shading and detail of this frontier settlement'"
         }
-      }
+      },
+      "groundCentre": [
+        31,
+        34
+      ]
     },
     "building/field/planned/Summer": {
       "file": "assets/buildings/stakes_1x1.png",

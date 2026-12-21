@@ -11,11 +11,11 @@ import type { PlaceEntity } from './frame-types.js';
 /** Room around each building corner (unscaled pixels) so whole sprites,
  *  roofs and chimneys included, stay in the framed area. */
 export const TOWN_PAD: ScreenRect = { left: 48, right: 48, top: 104, bottom: 32 };
-/** Room around each villager foot: the biggest villager frame (68x68 work
- *  sprites, foot at 34,53) with its work bar and carried goods, plus a few
- *  pixels. Far less than a roof needs, so settlers spread round the camp on
- *  day 2 still fit at zoom 1 and stay followed. */
-export const VILLAGER_PAD: ScreenRect = { left: 40, right: 40, top: 64, bottom: 20 };
+/** Room around each villager foot: the biggest villager frame (80x80
+ *  variant and work sheets, foot at 40,59) with its work bar and carried
+ *  goods, plus a few pixels. Far less than a roof needs, so settlers spread
+ *  round the camp on day 2 still fit at zoom 1 and stay followed. */
+export const VILLAGER_PAD: ScreenRect = { left: 40, right: 40, top: 64, bottom: 24 };
 /** The opening view zooms in on a small camp, but no further than this. */
 export const TOWN_MAX_ZOOM = 2;
 

@@ -248,6 +248,7 @@
       "footprint": 1,
       "active": {
         "file": "assets/buildings/field_active_summer.png",
+        "plot": true,
         "id": "b4d73815-b49c-4681-8de1-1551e326dbf8",
         "jobId": "b8e915d8-bd8b-4018-92fb-b55550cbb9c4",
         "chargedGenerations": 5, "createdAt": "2026-12-21",

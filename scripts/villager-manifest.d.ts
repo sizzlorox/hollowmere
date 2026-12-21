@@ -1,4 +1,4 @@
-/** Types for villager-manifest.js. */
+// Hand-written typings for ./villager-manifest.js: not generated (tsc runs with noEmit). Guarded by tests/repo-hygiene.test.ts.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = Record<string, any>;
 
