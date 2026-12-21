@@ -33,11 +33,13 @@
     "birthMinFood": 400,
     "starvationGraceDays": 80,
     "rationSafeShare": 0.5,
+    "bodyReserveRefillDays": 160,
     "harvestLabour": {
       "workersPerField": 2,
       "childWorkShare": 0.25,
       "elderWorkShare": 0.5,
-      "famineWorkShare": 0.35
+      "famineWorkShare": 0.35,
+      "choreHands": 0.5
     }
   },
   "ecology": {

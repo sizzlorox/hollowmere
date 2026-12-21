@@ -136,6 +136,31 @@ export function starvingPersonDays(population: number, ration: number, safeShare
   return population * (1 - Math.max(0, ration) / safeShare);
 }
 
+/**
+ * The town's body reserve, in days of full meals, after a day at `ration`.
+ * Every day short of full meals spends the shortfall (a day at 60 % spends
+ * 0.4); a day of full meals refills `capacityDays / refillDays`. The capacity
+ * is starvationGraceDays, what an unfed villager lives on: the Minnesota men
+ * spent about that at 55 % over 24 weeks and were at the end of it.
+ */
+export function nextBodyReserve(reserveDays: number, ration: number, capacityDays: number, refillDays: number): number {
+  if (!(capacityDays > 0)) throw new RangeError(`body reserve: capacity must be positive, got ${capacityDays}`);
+  const change = ration >= 1 ? capacityDays / Math.max(1, refillDays) : -(1 - Math.max(0, ration));
+  return Math.min(capacityDays, Math.max(0, reserveDays + change));
+}
+
+/**
+ * Share of full meals at or above which nobody starves today: `safeShare`
+ * while the body has a reserve to burn, full meals once it is spent. Half
+ * rations carry a town through a lean season, not through a spell of failed
+ * years: a famished remnant whose own failed harvest gives it 60 % of its
+ * meals keeps dying until a good year comes.
+ */
+export function famineSafeShare(safeShare: number, reserveDays: number, capacityDays: number): number {
+  if (!(capacityDays > 0)) throw new RangeError(`body reserve: capacity must be positive, got ${capacityDays}`);
+  return reserveDays > 0 ? safeShare : 1;
+}
+
 /** How the harvest depends on who is left to bring it in (data/sim.json settlement.harvestLabour). */
 export interface HarvestLabourTuning {
   /** Adult hands it takes to bring in one field. */
@@ -146,6 +171,9 @@ export interface HarvestLabourTuning {
   elderWorkShare: number;
   /** A starving hand's work during a famine, as a share of a fed one's. */
   famineWorkShare: number;
+  /** Adult hands the town's daily chores (water, firewood, cooking, the sick)
+   *  take, whatever its size, before anyone goes to the fields. */
+  choreHands: number;
 }
 
 export type LifeStageCounts = Record<'infant' | 'child' | 'adult' | 'elder', number>;
@@ -155,10 +183,15 @@ export type LifeStageCounts = Record<'infant' | 'child' | 'adult' | 'elder', num
  * elders by their share, infants not at all. In a famine the hungry work at
  * `famineWorkShare`. This is the worker-shortage spiral: a famine that kills
  * people and weakens the rest brings in a smaller next harvest.
+ *
+ * The town's chores take `choreHands` first, however few are left. A town of
+ * a hundred never notices; a famished remnant of two or three has almost
+ * nothing left for the fields (an Allee effect), so a failed spell that
+ * brings a town that low can finish it.
  */
 export function harvestHands(stages: LifeStageCounts, famine: boolean, t: HarvestLabourTuning): number {
   const hands = stages.adult + stages.child * t.childWorkShare + stages.elder * t.elderWorkShare;
-  return famine ? hands * t.famineWorkShare : hands;
+  return Math.max(0, (famine ? hands * t.famineWorkShare : hands) - Math.max(0, t.choreHands));
 }
 
 /** Fields brought in: every field when hands suffice, otherwise only what the hands can work. */
@@ -184,8 +217,9 @@ export interface HarvestShareInputs {
 /**
  * Share of a year's full meals the town's own hands bring in when fields are
  * not short (harvestHands at workersPerField, times the field yield and the
- * season). It does not depend on the town's size, only on its make-up and
- * whether it is starving. This is what lets a town die out: when a famished
+ * season). Past the few hands the chores take, it depends on the town's
+ * make-up and whether it is starving, hardly on its size; a remnant of a
+ * handful gets much less. This is what lets a town die out: when a famished
  * town's share in a failed year is below the ration safe share, hunger keeps
  * thinning it for as long as the spell of failed years lasts, and the fewer
  * left bring in proportionally less. A store or a good year saves it, or not.
