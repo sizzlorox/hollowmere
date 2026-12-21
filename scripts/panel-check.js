@@ -64,3 +64,17 @@ export function panelCheckProblems(snap, { overlayIds, briefCharts }) {
   }
   return out;
 }
+
+/** @type {import('./panel-check.d.ts').debugMenuProblems} */
+export function debugMenuProblems(snap, { disasters }) {
+  const out = [];
+  if (snap.normalModeMenu) out.push('debug menu: shown in normal mode, without ?debug=1');
+  for (const type of disasters) {
+    if (!snap.buttons.includes(type)) out.push(`debug menu: no ${type} button`);
+  }
+  for (const s of snap.spawns) {
+    if (!/spawned/i.test(s.status)) out.push(`debug menu: clicking ${s.type} did not report a spawn`);
+    if (!s.chronicled) out.push(`debug menu: spawned ${s.type}, but the chronicle disasters filter does not list it`);
+  }
+  return out;
+}

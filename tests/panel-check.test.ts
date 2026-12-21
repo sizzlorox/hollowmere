@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isConsoleProblem, panelCheckProblems, type PanelSnapshot } from '../scripts/panel-check.js';
+import { debugMenuProblems, isConsoleProblem, panelCheckProblems, type DebugMenuSnapshot, type PanelSnapshot } from '../scripts/panel-check.js';
 import { OVERLAY_IDS } from '../src/ui/types.js';
 import { BRIEF_CHARTS } from '../src/ui/statistics.js';
 
@@ -91,5 +91,40 @@ describe('panelCheckProblems', () => {
   it('fails when panels cover each other or the HUD', () => {
     const s = { ...good(), overlaps: [{ a: 'hud', b: 'statistics', rect: { left: 0, top: 0, right: 10, bottom: 4 } }] };
     expect(panelCheckProblems(s, EXPECT)).toEqual(['spring: #hud overlaps #statistics over 10x4 px']);
+  });
+});
+
+describe('debugMenuProblems', () => {
+  const DISASTERS = ['fire', 'storm'];
+  /** A ?debug=1 session where every spawn was confirmed and chronicled. */
+  function ok(): DebugMenuSnapshot {
+    return {
+      normalModeMenu: false,
+      buttons: [...DISASTERS],
+      spawns: DISASTERS.map((type) => ({ type, status: `Debug: spawned ${type}`, chronicled: true })),
+    };
+  }
+
+  it('passes when the menu is hidden in normal mode and every spawn is chronicled', () => {
+    expect(debugMenuProblems(ok(), { disasters: DISASTERS })).toEqual([]);
+  });
+
+  it('fails a menu that shows in normal mode (no god powers)', () => {
+    expect(debugMenuProblems({ ...ok(), normalModeMenu: true }, { disasters: DISASTERS })).toEqual([
+      'debug menu: shown in normal mode, without ?debug=1',
+    ]);
+  });
+
+  it('fails a missing disaster button and a spawn the chronicle never lists', () => {
+    const s = { ...ok(), buttons: ['fire'], spawns: [{ type: 'fire', status: 'Debug: spawned Fire', chronicled: false }] };
+    expect(debugMenuProblems(s, { disasters: DISASTERS })).toEqual([
+      'debug menu: no storm button',
+      'debug menu: spawned fire, but the chronicle disasters filter does not list it',
+    ]);
+  });
+
+  it('fails a spawn the control bar did not confirm', () => {
+    const s = { ...ok(), spawns: [{ type: 'fire', status: '', chronicled: true }, ok().spawns[1]!] };
+    expect(debugMenuProblems(s, { disasters: DISASTERS })).toEqual(['debug menu: clicking fire did not report a spawn']);
   });
 });
