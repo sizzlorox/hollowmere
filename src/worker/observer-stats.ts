@@ -70,6 +70,12 @@ function ownSamples(): StatsSample[] {
   return samples;
 }
 
+/** Drop the history: a save was loaded. A load of this seed keeps the same
+ *  settlement, and one of another seed samples the fresh town it is built on. */
+export function restartStatsHistory(): void {
+  samples = [];
+}
+
 /** Read the town now. Throws before init(). */
 export function sampleNow(): StatsSample {
   const settlement = ww.settlement;

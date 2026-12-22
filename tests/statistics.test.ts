@@ -382,6 +382,23 @@ describe('the town view on a live town', () => {
     expect(logs.at(-1)!.y).toBeGreaterThan(40);
   });
 
+  it('starts the history again after loading a save, of this seed or another', async () => {
+    worker.init(42);
+    worker.fastForward(20 * TICKS_PER_DAY);
+    const early = await worker.save();
+    const savedTick = worker.statsHistory().samples.at(-1)!.tick;
+    const ticksAfterLoad = async (): Promise<number[]> => {
+      await worker.load(early);
+      return worker.statsHistory().samples.map((s) => s.tick);
+    };
+    // Back to an earlier save: no sample from the abandoned future.
+    worker.fastForward(200 * TICKS_PER_DAY);
+    expect(await ticksAfterLoad()).toEqual([savedTick]);
+    // Another seed's save: no founding sample of the fresh town built for it.
+    worker.init(7);
+    expect(await ticksAfterLoad()).toEqual([savedTick]);
+  }, 60_000);
+
   it('names the trade of every building that posts a job', () => {
     const working = simData.buildings.filter((b) => jobSkillOf(b.id, 'active') !== null).map((b) => b.id);
     expect(working.length).toBeGreaterThan(10);
