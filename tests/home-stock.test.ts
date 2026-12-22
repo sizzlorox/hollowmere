@@ -12,7 +12,8 @@ import { TICKS_PER_DAY } from '../src/sim/config.js';
 import { NeedsEngine, createNeeds } from '../src/sim/needs.js';
 import { HOME_STOCK, HomeStock } from '../src/sim/home-stock.js';
 import { Position } from '../src/sim/position.js';
-import { Villager } from '../src/sim/villager.js';
+import { Movement, Villager } from '../src/sim/villager.js';
+import { Hauling, householdTrip } from '../src/sim/haul.js';
 import simData from '../data/sim.json';
 
 const SEED = 42;
@@ -116,9 +117,16 @@ describe('a home running low', () => {
 
   it('walks every trip one tile a tick, from setting off to back at work', () => {
     const s = at(8 * 60 - 30, 60, { foodKg: 0, firewoodKg: 0 });
+    const ecs = s.agentView().world;
     let last = new Map(s.getVillagerPositions().map((p) => [p.entity, p]));
-    for (let i = 0; i < 6 * 60; i++) {
+    // Two days of trips, one from every home on every hour: some set off in
+    // the middle of a walk, whose route must not be picked up again after.
+    let setOffWalking = 0;
+    for (let i = 0; i < 2 * TICKS_PER_DAY; i++) {
+      if (s.getTickCount() % 60 === 59) for (const [, stock] of ecs.query(HomeStock)) stock.foodKg = 0;
+      const walking = new Set([...ecs.query(Villager, Movement, Hauling)].filter(([, , m, h]) => m.path.length > 0 && h.jobEntity === null).map(([e]) => e));
       s.tick();
+      for (const e of walking) if (householdTrip(ecs, e) !== null) setOffWalking++;
       const now = new Map(s.getVillagerPositions().map((p) => [p.entity, p]));
       for (const [entity, p] of now) {
         const was = last.get(entity)!;
@@ -126,7 +134,8 @@ describe('a home running low', () => {
       }
       last = now;
     }
-    expect(lived(s).every((h) => h.foodKg > 0 && h.firewoodKg > 0)).toBe(true);
+    expect(setOffWalking).toBeGreaterThan(0);
+    expect(lived(s).every((h) => h.firewoodKg > 0)).toBe(true);
   });
 
   it('leaves a well stocked home alone', () => {
