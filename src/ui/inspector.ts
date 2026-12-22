@@ -8,6 +8,7 @@
  */
 import type { VillagerRecord } from '../sim/genealogy.js';
 import type { Tile } from '../sim/worldgen.js';
+import type { HomeStockDetail } from '../worker/agent-detail.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
 import type { ObserverContext, ObserverSystem } from './observer-context.js';
 import { escapeHtml, injectStyle } from './html.js';
@@ -218,6 +219,12 @@ function workPercent(progress: number): string {
   return `${(Math.floor(progress * 1000) / 10).toFixed(1)}%`;
 }
 
+/** A household's own food and firewood, and how many days each lasts it. */
+function homeStockRow(s: HomeStockDetail): string {
+  const days = (n: number | null): string => (n === null ? '' : ` (${n} ${n === 1 ? 'day' : 'days'})`);
+  return row('At home', `${s.foodKg.toFixed(1)} kg food${days(s.foodDays)}, ${s.firewoodKg.toFixed(1)} kg firewood${days(s.firewoodDays)}`);
+}
+
 function renderVillager(v: VillagerDetail, open: ReadonlySet<string>): string {
   const a = v.agent;
   const parts = [
@@ -240,7 +247,8 @@ function renderVillager(v: VillagerDetail, open: ReadonlySet<string>): string {
   parts.push(row('Plan', v.currentPlan.map((s, i) => (a && i === a.planStep ? `<u>${escapeHtml(s)}</u>` : escapeHtml(s))).join(' → ')));
   if (a) {
     const doing = a.workProgress == null ? '' : ` · ${escapeHtml(a.siteWork ?? 'next load')} ${workPercent(a.workProgress)}`;
-    parts.push(row('Home', escapeHtml(a.home ?? 'homeless')) + row('Work', escapeHtml(a.workplace ?? 'none') + doing));
+    parts.push(row('Home', escapeHtml(a.home ?? 'homeless')) + (a.homeStock ? homeStockRow(a.homeStock) : ''));
+    parts.push(row('Work', escapeHtml(a.workplace ?? 'none') + doing));
     const to = a.haulingTo ? ` → ${escapeHtml(a.haulingTo)}` : '';
     const carried = a.inventory.map((i) => `${quantity(i.quantity)} ${escapeHtml(i.type)}`).join(', ') + (a.inventory.length > 0 ? to : '');
     const making = a.loadInHand ? `${a.loadInHand.made} of ${a.loadInHand.of} ${escapeHtml(a.loadInHand.type)}` : '';
@@ -293,6 +301,7 @@ function renderBuilding(b: BuildingDetail): string {
       row('State', escapeHtml(l.state)),
       bar('condition', l.condition),
       l.state === 'under construction' ? bar('progress', l.progress) : '',
+      l.homeStock ? homeStockRow(l.homeStock) : '',
       row('Stock', l.stock.map((s) => `${quantity(s.quantity)} ${escapeHtml(s.type)}`).join(', ')),
       row('Workers', list(l.workers.map((w) => w.name))),
       row('Residents', list(l.residents.map((r) => r.name))),

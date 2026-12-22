@@ -525,6 +525,10 @@ describe('settlement: farms, houses and board knowledge (M3)', () => {
     // twelve founders include two fertile married couples.
     const settlers = 12;
     const s = new Settlement(7, undefined, { settlers });
+    // No council, so no woodcutter: give the hearths wood for both winters, or
+    // the town freezes when the cart's 60 kg runs out.
+    const start = s.getState();
+    s.setState({ ...start, economy: { ...start.economy, stocks: [...start.economy.stocks.filter(([id]) => id !== 'firewood'), ['firewood', 1000]] } });
     expect(s.getHousingCapacity()).toBe(settlers);
     // Houses at capacity -> no births. 300 days is longer than a gestation (270 days),
     // so a conception allowed on day 0 would already have given a birth.

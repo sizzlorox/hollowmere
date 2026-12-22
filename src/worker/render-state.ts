@@ -380,7 +380,7 @@ function build(trees: RenderTrees): SimRenderState {
     y: b.y,
     stage: b.state,
     footprint: b.footprint.map((f) => ({ dx: f.dx, dy: f.dy })),
-    hearth: settlement.hearthBurning(b.typeId, b.state),
+    hearth: settlement.hearthBurning(b.entity),
     burning: b.footprint.some((f) => fireTiles.has(`${b.x + f.dx},${b.y + f.dy}`)),
   }));
   const fields = settlement.getFields().map((f, index): RenderField => ({

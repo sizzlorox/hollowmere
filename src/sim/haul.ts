@@ -76,6 +76,17 @@ export class ItemPile {
 
 }
 
+/** What a household keeps at home (home-stock.ts), counted in kg. */
+export type HouseholdGood = 'food' | 'firewood';
+
+/** The two ends of a household trip: the town's books and the homes' stocks. */
+export interface TownStore {
+  /** Take up to `kg` of `good` out of the town store; returns the kg taken. */
+  withdraw(good: HouseholdGood, kg: number): number;
+  /** Put `kg` of `good` into the home at entity `home`. */
+  deposit(home: Entity, good: HouseholdGood, kg: number): void;
+}
+
 /** One haul job: move `quantity` of `typeId` from source to destination. */
 export class HaulJob {
   sourceEntity: Entity;
@@ -88,6 +99,10 @@ export class HaulJob {
   assignedVillager: Entity | null = null;
   /** Quantity already picked up (for partial loads). */
   pickedUp: number = 0;
+  /** A household's trip (home-stock.ts): `quantity` kg of a `HouseholdGood`
+   *  from the town store (kept in the town's books, `TownStore`) at the source
+   *  building into the stock of the home at the destination. */
+  household: boolean;
 
   constructor(...args: unknown[]) {
     const [source] = args as [
@@ -96,9 +111,11 @@ export class HaulJob {
           destEntity?: Entity;
           typeId?: string;
           quantity?: number;
+          household?: boolean;
         }
       | undefined,
     ];
+    this.household = source?.household ?? false;
     this.sourceEntity = source?.sourceEntity ?? 0;
     this.destEntity = source?.destEntity ?? 0;
     this.typeId = source?.typeId ?? '';
@@ -160,6 +177,37 @@ function isIdle(world: World, villager: Entity): boolean {
 export class HaulSystem {
   private completedThisTick = 0;
 
+  /** @param store the town store and homes that household trips move goods
+   *  between; without one there are no household trips. */
+  constructor(private readonly store: TownStore | null = null) {}
+
+  /** Step one household trip: walk to the storage, take the goods out of the
+   *  town store, walk home, put them in the home's stock. */
+  private stepHousehold(world: World, job: HaulJob, pos: Position, villager: Villager, hauling: Hauling): void {
+    const store = this.store;
+    const good = job.typeId as HouseholdGood;
+    const finish = (): void => {
+      job.state = 'delivered';
+      this.completedThisTick += 1;
+      hauling.jobEntity = null;
+    };
+    const target = world.getComponent(job.state === 'assigned' ? job.sourceEntity : job.destEntity, Position);
+    if (store === null || !target || villager.dead) return finish(); // a dead carrier's load stays with the body
+    if (!pos.equals(target)) return stepTowards(pos, target);
+    if (job.state === 'assigned') {
+      const kg = store.withdraw(good, job.quantity);
+      if (kg <= 0) return finish(); // somebody else took the last of it
+      job.quantity = kg;
+      job.pickedUp = kg;
+      job.state = 'carrying';
+      villager.inventory.push({ type: good, quantity: kg, weightKg: 1 });
+      return;
+    }
+    villager.inventory = villager.inventory.filter((item) => item.type !== good);
+    store.deposit(job.destEntity, good, job.pickedUp);
+    finish();
+  }
+
   tick(world: World): void {
     this.completedThisTick = 0;
 
@@ -192,6 +240,11 @@ export class HaulSystem {
       const villagerComp = world.getComponent(villager, Villager);
       const hauling = world.getComponent(villager, Hauling);
       if (!villagerPos || !villagerComp || !hauling) continue;
+
+      if (job.household) {
+        this.stepHousehold(world, job, villagerPos, villagerComp, hauling);
+        continue;
+      }
 
       if (villagerComp.dead) {
         // The dead do not walk: a carrier who died leaves its job. Before
@@ -383,11 +436,22 @@ export function carriedItem(world: World, villager: Entity): string | null {
   return job?.state === 'carrying' ? job.typeId : null;
 }
 
-/** Where a villager carrying a load takes it: 'stockpile', the building type
- *  of a site (e.g. 'woodenHouse'), or null while it carries nothing. */
+/** The household trip `villager` is on (what it fetches, and whether it has it
+ *  on its back yet), or null while it is on none. */
+export function householdTrip(world: World, villager: Entity): { good: HouseholdGood; carrying: boolean } | null {
+  const jobEntity = world.getComponent(villager, Hauling)?.jobEntity;
+  const job = jobEntity == null ? undefined : world.getComponent(jobEntity, HaulJob);
+  if (!job?.household || job.state === 'delivered') return null;
+  return { good: job.typeId as HouseholdGood, carrying: job.state === 'carrying' };
+}
+
+/** Where a villager carrying a load takes it: 'stockpile', 'home' on a
+ *  household trip, the building type of a site (e.g. 'woodenHouse'), or null
+ *  while it carries nothing. */
 export function haulDestination(world: World, villager: Entity): string | null {
   if (carriedItem(world, villager) === null) return null;
   const job = world.getComponent(world.getComponent(villager, Hauling)!.jobEntity!, HaulJob)!;
+  if (job.household) return 'home';
   if (world.hasComponent(job.destEntity, Stockpile)) return 'stockpile';
   return world.getComponent(job.destEntity, Building)?.typeId ?? null;
 }

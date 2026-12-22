@@ -505,6 +505,7 @@ declare const simData: {
     };
   };
   needs: SimNeeds;
+  homeStock: { lowDays: number; targetDays: number };
   items: SimItemType[];
   storage: Record<string, SimStorageType>;
   buildings: SimBuildingType[];

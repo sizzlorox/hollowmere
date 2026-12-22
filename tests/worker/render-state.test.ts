@@ -12,6 +12,7 @@ import { isLivestockId, PEN_H, PEN_W } from '../../src/worker/render-livestock.j
 import { animal } from '../../src/worker/handlers.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from '../../src/sim/config.js';
 import type { WorldState } from '../../src/sim/settlement.js';
+import { Building } from '../../src/sim/building.js';
 import { Camera } from '../../src/renderer/camera.js';
 import { ANIMAL_ENTITY_ID_OFFSET, buildEntities } from '../../src/renderer/sim-feed.js';
 import { computeVisibleFrame, SEASONS } from '../../src/renderer/frame.js';
@@ -397,44 +398,63 @@ describe('renderState: hearths burn while firewood is consumed today', () => {
     // Autumn eve: no heating yet, so no hearth burns, finished or not.
     for (let i = 0; i < WINTER_START - TICKS_PER_DAY; i++) tick();
     const settlement = ww.settlement!;
-    expect(settlement.hearthBurning('tent', 'active')).toBe(false);
     for (const b of renderState().buildings) expect(b.hearth, b.typeId).toBe(false);
 
-    // Cross into the first winter day: the town burns its firewood.
+    // Cross into the first winter day: each home burns its own firewood.
     for (let i = 0; i < 2 * TICKS_PER_DAY; i++) tick();
+    const unbuilt = place('stoneHouse', -6, -6);
+    tick();
     const winter = renderState();
     expect(winter.season).toBe(3);
-    expect(settlement.hearthBurning('tent', 'active')).toBe(true);
-    expect(settlement.hearthBurning('woodenHouse', 'active')).toBe(true);
-    // A house still being built (or a site fire marked damaged), and
-    // workshops, have no lit hearth.
-    expect(settlement.hearthBurning('woodenHouse', 'damaged')).toBe(false);
-    expect(settlement.hearthBurning('woodenHouse', 'planned')).toBe(false);
-    expect(settlement.hearthBurning('woodenHouse', 'under construction')).toBe(false);
-    expect(settlement.hearthBurning('smithy', 'active')).toBe(false);
+    // A house still being built (or damaged), and workshops, have no lit hearth.
+    const standing = winter.buildings.filter((b) => b.stage === 'active');
+    expect(standing.some((b) => !b.typeId.endsWith('House'))).toBe(true);
+    for (const b of standing) if (!b.typeId.endsWith('House')) expect(b.hearth, b.typeId).toBe(false);
+    const site2 = winter.buildings.find((b) => b.x === unbuilt.x && b.y === unbuilt.y)!;
+    expect(site2.stage).not.toBe('active');
+    expect(site2.hearth).toBe(false);
     // The house placed in spring was built by the settlers and still stands
     // (condition decays per day, so a new house does not rot by winter): lit.
     const house = winter.buildings.find((b) => b.x === site.x && b.y === site.y)!;
     expect(house.stage).toBe('active');
     expect(house.hearth).toBe(true);
-    for (const b of winter.buildings) expect(b.hearth, `${b.typeId} ${b.stage}`).toBe(settlement.hearthBurning(b.typeId, b.stage));
+    for (const b of winter.buildings) expect(b.hearth, `${b.typeId} ${b.stage}`).toBe(settlement.hearthBurning(b.id));
+    const live = settlement.agentView().world.getComponent(house.id, Building)!;
+    live.state = 'damaged';
+    expect(settlement.hearthBurning(house.id)).toBe(false);
+    live.state = 'active';
+    expect(settlement.hearthBurning(house.id)).toBe(true);
     // Today's wind (for smoke drift) is the sim's, and not calm by default.
     expect(winter.wind).toEqual(settlement.getWind());
     expect(Math.hypot(winter.wind.dx, winter.wind.dy)).toBeGreaterThan(0);
   }, 120_000);
 
   it('stays dark on a winter day with no firewood in stock', () => {
-    init(42);
-    jumpToWinterEve(0);
-    tick();
-    expect(renderState().season).toBe(3);
-    expect(ww.settlement!.hearthBurning('tent', 'active')).toBe(false);
-    // Same day boundary with firewood in stock: the hearths light.
-    init(42);
-    jumpToWinterEve(500);
-    tick();
-    expect(ww.settlement!.hearthBurning('tent', 'active')).toBe(true);
-  });
+    // A house standing by day 20, its woodpile bare on the first winter day.
+    const winterDay = (storeKg: number): SimRenderState['buildings'][number] => {
+      init(42);
+      const site = place('woodenHouse', 3, -3);
+      for (let i = 0; i < 20 * TICKS_PER_DAY; i++) tick();
+      jumpToWinterEve(storeKg);
+      patch((s) => ({ ...s, homeStocks: s.homeStocks!.map((h) => ({ ...h, firewoodKg: 0, lit: false })) }));
+      tick();
+      expect(renderState().season).toBe(3);
+      const house = renderState().buildings.find((b) => b.x === site.x && b.y === site.y)!;
+      expect(house.stage).toBe('active');
+      return house;
+    };
+    const hearth = (id: number): boolean => renderState().buildings.find((b) => b.id === id)!.hearth;
+    const bare = winterDay(0);
+    expect(bare.hearth).toBe(false);
+    for (let i = 0; i < 12 * 60; i++) tick();
+    expect(hearth(bare.id)).toBe(false);
+    // Same day with firewood in the town store: dark until a resident has
+    // carried some home in the morning.
+    const stocked = winterDay(500);
+    expect(stocked.hearth).toBe(false);
+    for (let i = 0; i < 12 * 60; i++) tick();
+    expect(hearth(stocked.id)).toBe(true);
+  }, 60_000);
 });
 
 describe('renderState: burning tiles from the disaster system', () => {

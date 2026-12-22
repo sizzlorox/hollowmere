@@ -268,10 +268,6 @@ export class EconomySystem {
   private readonly exercisedChains = new Set<string>();
   /** Detailed events this run, for the chronicle / audit. */
   private readonly events: string[] = [];
-  /** Kilograms of firewood the town's hearths burned on the current day (set
-   *  at each day boundary). Derived, not saved: a restore resets it to 0 until
-   *  the next day boundary. Read-only for the sim: changes no balance. */
-  private firewoodBurnedTodayKg = 0;
   /** Cached workshop stock targets by output (see stockTarget), each filled on
    *  first use, and the monthly demand behind them; derived, never saved. */
   private readonly stockTargets = new Map<string, number>();
@@ -431,13 +427,32 @@ export class EconomySystem {
   }
 
 
+  /** Take up to `kg` of `id` out of the store (a villager carrying it home,
+   *  home-stock.ts); returns the kg taken. */
+  withdraw(id: string, kg: number): number {
+    return this.take(id, kg);
+  }
+
+  /** Put `kg` of `id` back in the store (what an emptied home left behind). */
+  putBack(id: string, kg: number): void {
+    this.add(id, kg);
+  }
+
+  /** Whether the hearths burn in `season`: winter only. */
+  static heatingSeason(season: number): boolean {
+    return season === 3;
+  }
+
   /** Advance the economy one game minute. `dayChanged` is true at the first
-   *  tick of a new game day (daily consumption, spoilage, growth run then). */
+   *  tick of a new game day (daily consumption, spoilage, growth run then).
+   *  `hearthKg` is the firewood burned straight from the store that day; homes
+   *  burn their own (home-stock.ts). Without it everyone burns the store's. */
   tick(
     tick: number,
     season: number,
     population: number,
     dayChanged: boolean,
+    hearthKg: number = population * economyData.consumptionPerPersonPerDay.firewoodKg,
   ): TickSummary {
     const events: string[] = [];
 
@@ -446,11 +461,10 @@ export class EconomySystem {
     let firewoodConsumedKg = 0;
 
     if (dayChanged) {
-      const dayResult = this.daily(tick, season, population);
+      const dayResult = this.daily(tick, season, population, hearthKg);
       foodConsumedCalories = dayResult.foodConsumedCalories;
       unfedPeople = dayResult.unfedPeople;
       firewoodConsumedKg = dayResult.firewoodConsumedKg;
-      this.firewoodBurnedTodayKg = firewoodConsumedKg;
       events.push(...dayResult.events);
     }
 
@@ -469,7 +483,7 @@ export class EconomySystem {
   }
 
   /** Once-per-day: food consumption, firewood (winter), wear, spoilage, field growth. */
-  private daily(tick: number, season: number, population: number): {
+  private daily(tick: number, season: number, population: number, hearthKg: number): {
     foodConsumedCalories: number;
     unfedPeople: number;
     firewoodConsumedKg: number;
@@ -480,8 +494,6 @@ export class EconomySystem {
 
     // Field growth happens daily.
     this.growFields(day, season, population, events);
-
-    const isWinter = season === 3;
 
     // Food: the town's calories come from the settlement's food pool (it
     // decides who starves). On top of that, households eat the prepared foods
@@ -495,13 +507,12 @@ export class EconomySystem {
       if (taken > 0 && type) foodConsumedCalories += (taken / type.weightKg) * type.calories;
     }
 
-    // Firewood: winter heating, one kg per person per day (cold months only).
+    // Firewood: winter heating (cold months only).
     let firewoodConsumedKg = 0;
-    if (isWinter && population > 0) {
-      const need = population * economyData.consumptionPerPersonPerDay.firewoodKg;
-      firewoodConsumedKg = this.take('firewood', need);
-      if (firewoodConsumedKg < need) {
-        events.push(`economy: day ${day} — firewood short ${(need - firewoodConsumedKg).toFixed(1)} kg`);
+    if (EconomySystem.heatingSeason(season) && population > 0) {
+      firewoodConsumedKg = this.take('firewood', hearthKg);
+      if (firewoodConsumedKg < hearthKg) {
+        events.push(`economy: day ${day} — firewood short ${(hearthKg - firewoodConsumedKg).toFixed(1)} kg`);
       }
     }
 
@@ -1040,12 +1051,6 @@ export class EconomySystem {
     }
   }
 
-  /** Kilograms of firewood burned in the town's hearths today (0 outside the
-   *  heating season or when the stock ran dry). Pure read. */
-  getFirewoodBurnedTodayKg(): number {
-    return this.firewoodBurnedTodayKg;
-  }
-
   /** Every field, in creation order: crop (null = fallow), growth 0..1,
    *  fertility. Copies; pure read. */
   getFields(): ReadonlyArray<Readonly<FieldState>> {
@@ -1396,7 +1401,6 @@ export class EconomySystem {
     for (const [id, p] of recipeProgress) this.recipeProgress.set(id, p);
     this.fields.length = 0;
     for (const f of fields) this.fields.push(f);
-    this.firewoodBurnedTodayKg = 0;
     this.pastures.length = 0;
     for (const p of pastures) this.pastures.push(p);
     this.forestLogsKg = forestLogsKg;

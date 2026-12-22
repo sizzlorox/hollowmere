@@ -203,7 +203,8 @@ const LOAD_DEPTH_EPSILON = 1e-7;
 
 const LOG_GOODS = new Set(['log', 'plank', 'firewood', 'charcoal']);
 const ROCK_GOODS = new Set(['stone', 'ironOre', 'clay', 'iron']);
-const FOOD_GOODS = new Set(simData.items.filter((i) => i.category === 'food').map((i) => i.id));
+/** 'food' is a load from the town's food store on its way home (haul.ts HouseholdGood). */
+const FOOD_GOODS = new Set(['food', ...simData.items.filter((i) => i.category === 'food').map((i) => i.id)]);
 
 /** The shape a load of `item` is drawn as. */
 export function loadShape(item: string): LoadShape {
