@@ -46,6 +46,9 @@ function resourceUnit(id: string): string {
   return category === 'tool' || category === 'clothing' ? '' : 'kg';
 }
 
+/** A count below this would print as "0.0": the crumbs of a used-up stock. */
+const SMALLEST_COUNT = 0.05;
+
 /** Each resource the town has tracked, with its stock at every sample. One
  *  that ran out (absent from a sample) keeps its row and reads 0. */
 function resourceHistory(sim: SimBindings): ChartData | null {
@@ -55,7 +58,8 @@ function resourceHistory(sim: SimBindings): ChartData | null {
   const ids = [...RESOURCE_ORDER.filter((id) => tracked.has(id)), ...[...tracked].filter((id) => !RESOURCE_ORDER.includes(id))];
   const resources: ResourceRow[] = ids.map((id) => {
     const points = h.samples.map((s) => ({ x: sampleX(s), y: Math.max(0, s.stocks[id] ?? 0) }));
-    return { id, label: resourceLabel(id), unit: resourceUnit(id), count: points[points.length - 1].y, points };
+    const now = points[points.length - 1].y;
+    return { id, label: resourceLabel(id), unit: resourceUnit(id), count: now < SMALLEST_COUNT ? 0 : now, points };
   });
   const inStore = resources.filter((r) => r.count > 0).length;
   return { kind: 'resources', resources, value: `${inStore} in store`, subtitle: 'stock now, and each month since the founding; every line has its own scale from 0' };

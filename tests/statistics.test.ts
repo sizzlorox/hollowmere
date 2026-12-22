@@ -428,6 +428,14 @@ describe('the town view panel', () => {
     expect(rows.find((r) => r.id === 'wildFood')).toMatchObject({ label: 'wild food', count: 0, points: [{ y: 5 }, { y: 0 }, { y: 0 }] });
   });
 
+  it('reads 0, not in store, for the crumbs a used-up stock leaves behind', () => {
+    // Seed 99 after some years holds leather=3.8e-7 kg: too little to print.
+    const crumbs = fakeSim(history({ samples: [sample(0, { stocks: { leather: 3.8e-7, flour: 0.047, hay: 0.06 } })] }));
+    const p = byId(gatherAll(crumbs), 'resources');
+    expect(p.resources!.map((r) => [r.id, r.count]).sort()).toEqual([['flour', 0], ['hay', 0.06], ['leather', 0]]);
+    expect(p.value).toBe('1 in store');
+  });
+
   it('draws one labelled line and count per resource, before the other charts', () => {
     const html = renderStatisticsShell(sim);
     const start = html.indexOf('id="observer-chart-resources"');
