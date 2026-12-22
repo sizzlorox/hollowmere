@@ -1,0 +1,37 @@
+Yearly probe, 8 years: before = 22cfaf8, after = af6cb35 or later (same sim files). fw = firewood kg in the store
+== seed 42 before
+s42 y1 pop 16 walkers 16 fwShortDays 0 fw 273 food 1922 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {}
+s42 y2 pop 30 walkers 22 fwShortDays 0 fw 546 food 879 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {}
+s42 y3 pop 32 walkers 24 fwShortDays 0 fw 587 food 726 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {"infant":2,"disease":1}
+s42 y4 pop 34 walkers 24 fwShortDays 0 fw 665 food 456 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {"infant":2,"disease":1}
+s42 y5 pop 28 walkers 21 fwShortDays 0 fw 547 food 531 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {"infant":2,"disease":1,"starvation":8}
+s42 y6 pop 38 walkers 25 fwShortDays 0 fw 704 food 2866 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {"infant":3,"disease":1,"starvation":8}
+s42 y7 pop 40 walkers 26 fwShortDays 0 fw 743 food 3572 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {"infant":4,"disease":2,"starvation":8}
+s42 y8 pop 46 walkers 28 fwShortDays 0 fw 859 food 3948 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {"infant":4,"disease":3,"starvation":8}
+== seed 42 after
+s42 y1 pop 16 walkers 16 fwShortDays 0 fw 274 food 1915 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 1410 deathsSoFar {}
+s42 y2 pop 30 walkers 22 fwShortDays 0 fw 549 food 857 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 2446 deathsSoFar {}
+s42 y3 pop 32 walkers 24 fwShortDays 0 fw 588 food 725 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 3162 deathsSoFar {"infant":2,"disease":1}
+s42 y4 pop 34 walkers 24 fwShortDays 0 fw 664 food 433 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 3265 deathsSoFar {"infant":2,"disease":1}
+s42 y5 pop 30 walkers 22 fwShortDays 0 fw 586 food 564 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 3819 deathsSoFar {"infant":2,"disease":1,"starvation":6}
+s42 y6 pop 42 walkers 26 fwShortDays 0 fw 783 food 2947 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 3960 deathsSoFar {"infant":3,"disease":1,"starvation":6}
+s42 y7 pop 43 walkers 28 fwShortDays 0 fw 803 food 3854 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 4477 deathsSoFar {"infant":5,"disease":2,"starvation":6}
+s42 y8 pop 47 walkers 30 fwShortDays 0 fw 881 food 3580 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 4680 deathsSoFar {"infant":6,"disease":3,"starvation":6}
+== seed 31 before
+s31 y1 pop 18 walkers 16 fwShortDays 0 fw 313 food 1794 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {}
+s31 y2 pop 27 walkers 21 fwShortDays 0 fw 491 food 2135 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {"infant":1,"disease":1}
+s31 y3 pop 31 walkers 23 fwShortDays 0 fw 569 food 904 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {"infant":2,"disease":1}
+s31 y4 pop 29 walkers 21 fwShortDays 0 fw 569 food 131 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {"infant":3,"disease":3,"starvation":3}
+s31 y5 pop 12 walkers 7 fwShortDays 0 fw 398 food 106 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {"infant":3,"disease":3,"starvation":24}
+s31 y6 pop 12 walkers 10 fwShortDays 0 fw 273 food 235 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {"infant":3,"disease":3,"starvation":29}
+s31 y7 pop 18 walkers 14 fwShortDays 0 fw 314 food 914 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {"infant":3,"disease":3,"starvation":29}
+s31 y8 pop 26 walkers 19 fwShortDays 0 fw 472 food 2119 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 0 deathsSoFar {"infant":3,"disease":3,"starvation":29,"accident":1}
+== seed 31 after
+s31 y1 pop 18 walkers 16 fwShortDays 0 fw 315 food 1786 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 1410 deathsSoFar {}
+s31 y2 pop 27 walkers 21 fwShortDays 0 fw 491 food 2122 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 2517 deathsSoFar {"infant":1,"disease":1}
+s31 y3 pop 31 walkers 23 fwShortDays 0 fw 567 food 884 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 3157 deathsSoFar {"infant":2,"disease":1}
+s31 y4 pop 29 walkers 21 fwShortDays 0 fw 567 food 107 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 3562 deathsSoFar {"infant":3,"disease":3,"starvation":3}
+s31 y5 pop 12 walkers 7 fwShortDays 0 fw 404 food 103 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 3557 deathsSoFar {"infant":3,"disease":3,"starvation":24}
+s31 y6 pop 12 walkers 10 fwShortDays 0 fw 281 food 233 minWarm 0.99 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 3172 deathsSoFar {"infant":3,"disease":3,"starvation":29}
+s31 y7 pop 17 walkers 14 fwShortDays 0 fw 295 food 915 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 3600 deathsSoFar {"infant":3,"disease":3,"starvation":29}
+s31 y8 pop 26 walkers 19 fwShortDays 0 fw 470 food 2013 minWarm 1.00 minHunger 0.92 coldVillagerDays 0 bareFood/Wood 0/0 of 3600 deathsSoFar {"infant":3,"disease":3,"starvation":29,"accident":1}
