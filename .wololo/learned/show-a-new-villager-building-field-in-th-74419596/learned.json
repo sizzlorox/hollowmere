@@ -1,0 +1,34 @@
+{
+  "id": "show-a-new-villager-building-field-in-th-74419596",
+  "title": "Show a new villager/building field in the inspector",
+  "kind": "skill",
+  "body": "Inspector fields are two halves. (1) Data: src/worker/agent-detail.ts builds VillagerAgentDetail / BuildingAgentDetail (villagerAgent(id), buildingAgent(id)). Add the field to the interface and fill it there, not in the UI. (2) Render: src/ui/inspector.ts inspectorHtml() turns the detail into HTML. Add the row there, escaping any text. Edit both in one change, then add a test in tests/ui-layout.test.ts that fails before the change (assert the label and value appear). Check the field is set for both living and dead villagers if the code has a death path (see deathTick/lifeHistory). Run `wololo verify` before `wololo gate`. Pitfall: villager ids are genealogy ids (see select-ids-vs-render-ids memory), so look up by the id the selection carries.",
+  "trigger": {
+    "roles": [
+      "builder"
+    ],
+    "files": [
+      "src/worker/agent-detail.ts",
+      "src/ui/inspector.ts"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "edit: src/worker/agent-detail.ts",
+      "edit: src/ui/inspector.ts"
+    ],
+    "runs": [
+      "2026-12-22T21-50-18-703Z-32660-builder-stock-each-home-with-food-and-firewood-that-villagers-carry-there",
+      "2026-12-22T14-02-32-276Z-51368-builder-log-carried-goods-and-job-progress-on-the-followed-villager",
+      "2026-12-22T07-59-22-155Z-48744-builder-confirm-villagers-visibly-progress-work-across-the-3x-watched-sequence"
+    ],
+    "tasks": [
+      "plan-finish-hollowmere-close--eca58397-140",
+      "plan-finish-hollowmere-close--eca58397-139-s2",
+      "plan-finish-hollowmere-close--eca58397-139"
+    ],
+    "baselineTurns": 29
+  },
+  "created": "2026-12-22T22:37:43.489Z"
+}
