@@ -146,7 +146,7 @@ describe.each([1, 2, 3])('click-to-inspect at zoom %i', (zoom) => {
     const { ui, ctx, claimed } = click(entities, zoom, () => head);
     expect(claimed).toBe(true);
     expect(ui.calls).toEqual([['villager', 7]]);
-    expect(ctx.selected).toEqual({ tx: 32, ty: 32 });
+    expect(ctx.selected).toEqual({ tx: 32, ty: 32, kind: 'villager' });
   });
 
   it('picks the tree on a tree tile, not the ground under it', () => {
@@ -163,8 +163,9 @@ describe.each([1, 2, 3])('click-to-inspect at zoom %i', (zoom) => {
       [30, 31],
       [31, 31],
     ]) {
-      const { ui } = click(entities, zoom, (c) => tileCentre(c, tx, ty, zoom));
+      const { ui, ctx } = click(entities, zoom, (c) => tileCentre(c, tx, ty, zoom));
       expect(ui.calls, `footprint tile ${tx},${ty}`).toEqual([['building', 4]]);
+      expect(ctx.selected).toEqual({ tx: 30, ty: 30, kind: 'building' });
     }
     // The tile just outside the footprint's front corner is ground.
     const { ui } = click(entities, zoom, (c) => tileCentre(c, 33, 33, zoom));
@@ -183,7 +184,7 @@ describe.each([1, 2, 3])('click-to-inspect at zoom %i', (zoom) => {
   it('selects the bare tile under the cursor when no entity is there', () => {
     const { ui, ctx } = click([], zoom, (c) => tileCentre(c, 34, 29, zoom));
     expect(ui.calls).toEqual([['tile', 34, 29]]);
-    expect(ctx.selected).toEqual({ tx: 34, ty: 29 });
+    expect(ctx.selected).toEqual({ tx: 34, ty: 29, kind: 'tile' });
   });
 });
 
