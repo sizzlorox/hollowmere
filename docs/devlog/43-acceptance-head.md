@@ -9,8 +9,9 @@ One verdict row per acceptance criterion in BRIEF.md. This replaces the verdicts
 real mid-range machine. The rest pass, but two passes are weak:** M4 sits exactly on its 90 %
 floor, and M5 passes only under a judge that was changed after doc 41 (gaps 3 and 4).
 
-**These verdicts are for 730d099**, the commit this branch was cut from. This branch changes
-nothing under `src/` or `data/`. The main feature branch has changed the sim since then (gap 5).
+**The M1-M6 verdicts are for 730d099, not for the newest sim.** The run took 16 hours, and sim
+changes landed on the feature branch meanwhile (gap 5). M0, M7 and the M8 headless year were
+checked again after merging that branch (at b871589), and still pass.
 
 ## Runs
 
@@ -27,7 +28,7 @@ and every seed ran all 50 years.
 
 | Criterion | Verdict | Evidence |
 | --- | --- | --- |
-| M0: same seed gives identical state hashes after 10,000 ticks in the browser worker and Node | **PASS** (4 of 4 checks) | [tests/determinism.test.ts](../../tests/determinism.test.ts), run 2026-12-22: Node, the worker bundle, Node against the worker bundle, and seed sensitivity. The test loads the bundle in Node, not in a browser |
+| M0: same seed gives identical state hashes after 10,000 ticks in the browser worker and Node | **PASS** (4 of 4 checks) | [tests/determinism.test.ts](../../tests/determinism.test.ts), run 2026-12-22 on b871589: Node, the worker bundle, Node against the worker bundle, and seed sensitivity. The test loads the bundle in Node, not in a browser |
 | M1: 20 years with no settlers shows plausible forest and animal cycles | **PASS: 49 of 50 seeds** (allows 5 soft misses) | [43-m1-50x20-head.txt](43-m1-50x20-head.txt): "M1 cycles: PASS 49/50 seeds plausible on every series; 0 hard failure(s)". The miss is seed 41, where boar has 1 population peak and needs 2. Chart from an earlier run: [24-final-m1-cycles.svg](24-final-m1-cycles.svg) |
 | M2: 8 settlers survive the first winter in >= 70% of seeds | **PASS: 50 of 50 seeds** | "M2 first winter: PASS 100.0% of 50 seeds survived (need >= 70.0%)". "M2 strict: 44/50 seeds lost nobody in year one" |
 | M3: >= 60% of seeds reach 40+ people within 15 years | **PASS: 50 of 50 seeds** | "M3 growth: PASS 100.0% of 50 seeds reached 40+ within 15 years (need >= 60.0%)". They get there in year 8 to 11, median 9 |
@@ -37,9 +38,9 @@ and every seed ran all 50 years.
 | M5: no resource sits permanently at zero or unbounded | **PASS: 50 of 50 seeds**, under the judge changed since doc 41 | "M5 economy: PASS 50/50 surviving seeds exercised every chain within 30 years with no resource stuck at zero or unbounded (need all)". Doc 41's judge gives 45 of 50 on this same run. Gap 4 |
 | M6: each disaster occurs naturally | **PASS: 10 of 10 types** | "M6 disasters: PASS 10/10 types occurred across 50 seeds x 50 years". Rarest: "famine=146" |
 | M6: towns collapse and some recover | **FAIL: 0 collapsed, 10 recovered** | "M6 collapse and recovery: FAIL 0 collapsed, 10 recovered (need >= 1 of each)". Recovered: "recovered [0 4 5 15 29 30 34 37 43 45]". Gap 1 |
-| M7: screenshot set across all four seasons, no placeholders left | **PASS** (0 placeholders and 0 stand-ins in 10 of 10 frames) | `npm run season-shots`, re-run on this branch 2026-12-22: same table as [season-shots.md](season-shots.md). `node scripts/validate-manifest.js`: 693 assets, 0 stand-ins. The committed frames in [33-seasons.md](33-seasons.md) are from 2026-12-17 and still show older art |
+| M7: screenshot set across all four seasons, no placeholders left | **PASS** (0 placeholders and 0 stand-ins in 10 of 10 frames) | `npm run season-shots`, re-run 2026-12-22 on b871589: same table as [season-shots.md](season-shots.md). `node scripts/validate-manifest.js`: 693 assets, 0 stand-ins. The committed frames in [33-seasons.md](33-seasons.md) are from 2026-12-17 and still show older art |
 | M8: 500 villagers at 60 fps on mid-range hardware | **NOT RUN on mid-range hardware**; passes on a throttled proxy | [41-p1-entity-state.md](41-p1-entity-state.md), 2026-12-17, not repeated for this doc: with the CPU throttled 4x on hardware GL, the slowest 1% of frames ran at 62.9-69.9 fps in 6 of 6 runs. On software GL they were below 60. Gap 2 |
-| M8: 1 game-year headless in under 10 s | **PASS** (7.4-8.2 s) | [43-headless-year-head.txt](43-headless-year-head.txt): 8155, 7703 and 7355 ms, including start-up |
+| M8: 1 game-year headless in under 10 s | **PASS** (7.0-8.2 s) | [43-headless-year-head.txt](43-headless-year-head.txt): 8155, 7703 and 7355 ms on 730d099, including start-up. Again on b871589: 7551, 7362 and 7011 ms |
 
 ## Gaps
 
