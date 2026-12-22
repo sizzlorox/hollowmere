@@ -1,0 +1,324 @@
+sim commit: 730d099
+Hollowmere M1 ecology baseline — 50 seed(s) x 20 year(s), no settlers
+seed 0: PASS
+  PASS rabbit: range 40-551 (cap 1200), 6 peak(s) / 7 trough(s) in annual means
+  PASS deer: range 35-141 (cap 300), 5 peak(s) / 6 trough(s) in annual means
+  PASS boar: range 38-105 (cap 150), 3 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 5-19 (cap 50), 4 peak(s) / 4 trough(s) in annual means
+  PASS trees: 14322 -> 25619 (min 14322, max 25946), final-5-year drift 0.1%/year
+  year | trees | rabbit | deer | boar | wolf   (month-end of each year)
+     1 | 18923 | 95 | 40 | 47 | 17
+     2 | 21995 | 145 | 74 | 76 | 8
+     3 | 23826 | 75 | 55 | 54 | 12
+     4 | 24756 | 355 | 125 | 81 | 11
+     5 | 25325 | 125 | 53 | 60 | 14
+     6 | 25516 | 77 | 44 | 51 | 14
+     7 | 25631 | 132 | 77 | 76 | 10
+     8 | 25614 | 98 | 74 | 61 | 13
+     9 | 25613 | 151 | 68 | 74 | 11
+    10 | 25667 | 153 | 58 | 64 | 12
+    11 | 25609 | 125 | 75 | 81 | 9
+    12 | 25637 | 48 | 39 | 45 | 17
+    13 | 25660 | 219 | 76 | 82 | 9
+    14 | 25694 | 71 | 35 | 40 | 19
+    15 | 25744 | 122 | 53 | 59 | 13
+    16 | 25762 | 53 | 42 | 44 | 18
+    17 | 25755 | 180 | 83 | 83 | 9
+    18 | 25717 | 65 | 45 | 54 | 15
+    19 | 25680 | 120 | 65 | 69 | 11
+    20 | 25619 | 235 | 72 | 75 | 11
+seed 1: PASS
+  PASS rabbit: range 37-404 (cap 1200), 5 peak(s) / 5 trough(s) in annual means
+  PASS deer: range 34-90 (cap 300), 6 peak(s) / 6 trough(s) in annual means
+  PASS boar: range 38-88 (cap 150), 5 peak(s) / 5 trough(s) in annual means
+  PASS wolf: range 8-20 (cap 50), 6 peak(s) / 6 trough(s) in annual means
+  PASS trees: 14681 -> 26777 (min 14681, max 27504), final-5-year drift 0.1%/year
+seed 2: PASS
+  PASS rabbit: range 40-574 (cap 1200), 6 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 35-117 (cap 300), 5 peak(s) / 5 trough(s) in annual means
+  PASS boar: range 37-94 (cap 150), 3 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 4-21 (cap 50), 5 peak(s) / 4 trough(s) in annual means
+  PASS trees: 13966 -> 26257 (min 13966, max 26464), final-5-year drift 0.1%/year
+seed 3: PASS
+  PASS rabbit: range 48-399 (cap 1200), 6 peak(s) / 5 trough(s) in annual means
+  PASS deer: range 35-115 (cap 300), 4 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 37-108 (cap 150), 3 peak(s) / 2 trough(s) in annual means
+  PASS wolf: range 6-19 (cap 50), 4 peak(s) / 4 trough(s) in annual means
+  PASS trees: 13605 -> 26729 (min 13605, max 27037), final-5-year drift 0.0%/year
+seed 4: PASS
+  PASS rabbit: range 41-578 (cap 1200), 6 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 35-120 (cap 300), 5 peak(s) / 5 trough(s) in annual means
+  PASS boar: range 40-100 (cap 150), 4 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 5-19 (cap 50), 4 peak(s) / 4 trough(s) in annual means
+  PASS trees: 15080 -> 25887 (min 15080, max 26319), final-5-year drift 0.1%/year
+seed 5: PASS
+  PASS rabbit: range 48-604 (cap 1200), 4 peak(s) / 4 trough(s) in annual means
+  PASS deer: range 37-123 (cap 300), 3 peak(s) / 2 trough(s) in annual means
+  PASS boar: range 31-108 (cap 150), 3 peak(s) / 2 trough(s) in annual means
+  PASS wolf: range 6-19 (cap 50), 3 peak(s) / 4 trough(s) in annual means
+  PASS trees: 13590 -> 25942 (min 13590, max 26098), final-5-year drift 0.3%/year
+seed 6: PASS
+  PASS rabbit: range 35-631 (cap 1200), 6 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 43-156 (cap 300), 4 peak(s) / 3 trough(s) in annual means
+  PASS boar: range 33-108 (cap 150), 2 peak(s) / 2 trough(s) in annual means
+  PASS wolf: range 4-19 (cap 50), 2 peak(s) / 2 trough(s) in annual means
+  PASS trees: 14711 -> 26828 (min 14711, max 27276), final-5-year drift 0.1%/year
+seed 7: PASS
+  PASS rabbit: range 47-442 (cap 1200), 5 peak(s) / 5 trough(s) in annual means
+  PASS deer: range 35-111 (cap 300), 3 peak(s) / 3 trough(s) in annual means
+  PASS boar: range 39-96 (cap 150), 4 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 7-19 (cap 50), 4 peak(s) / 4 trough(s) in annual means
+  PASS trees: 15368 -> 26791 (min 15368, max 27859), final-5-year drift 0.1%/year
+seed 8: PASS
+  PASS rabbit: range 62-427 (cap 1200), 4 peak(s) / 4 trough(s) in annual means
+  PASS deer: range 38-115 (cap 300), 5 peak(s) / 5 trough(s) in annual means
+  PASS boar: range 31-98 (cap 150), 3 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 6-18 (cap 50), 5 peak(s) / 5 trough(s) in annual means
+  PASS trees: 15193 -> 26768 (min 15193, max 27819), final-5-year drift 0.3%/year
+seed 9: PASS
+  PASS rabbit: range 57-396 (cap 1200), 6 peak(s) / 5 trough(s) in annual means
+  PASS deer: range 41-108 (cap 300), 5 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 40-98 (cap 150), 4 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 7-18 (cap 50), 4 peak(s) / 3 trough(s) in annual means
+  PASS trees: 14251 -> 26573 (min 14251, max 27099), final-5-year drift 0.1%/year
+seed 10: PASS
+  PASS rabbit: range 54-526 (cap 1200), 5 peak(s) / 5 trough(s) in annual means
+  PASS deer: range 39-146 (cap 300), 5 peak(s) / 5 trough(s) in annual means
+  PASS boar: range 27-109 (cap 150), 5 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 6-19 (cap 50), 5 peak(s) / 5 trough(s) in annual means
+  PASS trees: 14230 -> 26027 (min 14230, max 26278), final-5-year drift 0.0%/year
+seed 11: PASS
+  PASS rabbit: range 60-568 (cap 1200), 4 peak(s) / 5 trough(s) in annual means
+  PASS deer: range 37-132 (cap 300), 3 peak(s) / 3 trough(s) in annual means
+  PASS boar: range 22-110 (cap 150), 3 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 6-18 (cap 50), 3 peak(s) / 3 trough(s) in annual means
+  PASS trees: 14120 -> 25870 (min 14120, max 26067), final-5-year drift 0.1%/year
+seed 12: PASS
+  PASS rabbit: range 37-637 (cap 1200), 6 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 37-150 (cap 300), 4 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 28-109 (cap 150), 4 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 5-20 (cap 50), 4 peak(s) / 4 trough(s) in annual means
+  PASS trees: 14200 -> 26602 (min 14200, max 26861), final-5-year drift 0.0%/year
+seed 13: PASS
+  PASS rabbit: range 54-411 (cap 1200), 4 peak(s) / 4 trough(s) in annual means
+  PASS deer: range 35-121 (cap 300), 5 peak(s) / 5 trough(s) in annual means
+  PASS boar: range 42-98 (cap 150), 4 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 5-19 (cap 50), 4 peak(s) / 4 trough(s) in annual means
+  PASS trees: 14902 -> 26755 (min 14902, max 27475), final-5-year drift 0.2%/year
+seed 14: PASS
+  PASS rabbit: range 66-436 (cap 1200), 6 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 39-108 (cap 300), 5 peak(s) / 6 trough(s) in annual means
+  PASS boar: range 42-99 (cap 150), 4 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 6-18 (cap 50), 4 peak(s) / 4 trough(s) in annual means
+  PASS trees: 14494 -> 26443 (min 14494, max 26822), final-5-year drift 0.1%/year
+seed 15: PASS
+  PASS rabbit: range 43-477 (cap 1200), 5 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 37-121 (cap 300), 3 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 27-100 (cap 150), 5 peak(s) / 5 trough(s) in annual means
+  PASS wolf: range 6-21 (cap 50), 5 peak(s) / 4 trough(s) in annual means
+  PASS trees: 14341 -> 26832 (min 14341, max 27345), final-5-year drift 0.0%/year
+seed 16: PASS
+  PASS rabbit: range 64-412 (cap 1200), 7 peak(s) / 7 trough(s) in annual means
+  PASS deer: range 39-123 (cap 300), 5 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 45-105 (cap 150), 4 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 7-17 (cap 50), 4 peak(s) / 5 trough(s) in annual means
+  PASS trees: 14916 -> 26556 (min 14916, max 27080), final-5-year drift 0.1%/year
+seed 17: PASS
+  PASS rabbit: range 40-371 (cap 1200), 4 peak(s) / 4 trough(s) in annual means
+  PASS deer: range 30-117 (cap 300), 5 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 25-96 (cap 150), 4 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 6-22 (cap 50), 3 peak(s) / 4 trough(s) in annual means
+  PASS trees: 14291 -> 26975 (min 14291, max 27537), final-5-year drift 0.1%/year
+seed 18: PASS
+  PASS rabbit: range 39-476 (cap 1200), 7 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 35-123 (cap 300), 5 peak(s) / 5 trough(s) in annual means
+  PASS boar: range 33-99 (cap 150), 4 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 6-20 (cap 50), 3 peak(s) / 4 trough(s) in annual means
+  PASS trees: 13881 -> 26189 (min 13881, max 26432), final-5-year drift 0.1%/year
+seed 19: PASS
+  PASS rabbit: range 40-631 (cap 1200), 4 peak(s) / 5 trough(s) in annual means
+  PASS deer: range 37-149 (cap 300), 6 peak(s) / 5 trough(s) in annual means
+  PASS boar: range 34-113 (cap 150), 4 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 5-19 (cap 50), 3 peak(s) / 4 trough(s) in annual means
+  PASS trees: 15121 -> 26654 (min 15121, max 27253), final-5-year drift 0.1%/year
+seed 20: PASS
+  PASS rabbit: range 28-747 (cap 1200), 4 peak(s) / 4 trough(s) in annual means
+  PASS deer: range 31-217 (cap 300), 4 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 34-119 (cap 150), 3 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 3-22 (cap 50), 4 peak(s) / 4 trough(s) in annual means
+  PASS trees: 14115 -> 26277 (min 14115, max 26488), final-5-year drift 0.1%/year
+seed 21: PASS
+  PASS rabbit: range 38-540 (cap 1200), 4 peak(s) / 5 trough(s) in annual means
+  PASS deer: range 39-137 (cap 300), 5 peak(s) / 5 trough(s) in annual means
+  PASS boar: range 26-103 (cap 150), 3 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 5-19 (cap 50), 4 peak(s) / 4 trough(s) in annual means
+  PASS trees: 14001 -> 26305 (min 14001, max 26519), final-5-year drift 0.1%/year
+seed 22: PASS
+  PASS rabbit: range 38-643 (cap 1200), 5 peak(s) / 4 trough(s) in annual means
+  PASS deer: range 37-123 (cap 300), 5 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 35-111 (cap 150), 3 peak(s) / 2 trough(s) in annual means
+  PASS wolf: range 6-19 (cap 50), 3 peak(s) / 4 trough(s) in annual means
+  PASS trees: 14515 -> 26533 (min 14515, max 26738), final-5-year drift 0.0%/year
+seed 23: PASS
+  PASS rabbit: range 39-509 (cap 1200), 5 peak(s) / 5 trough(s) in annual means
+  PASS deer: range 37-117 (cap 300), 5 peak(s) / 5 trough(s) in annual means
+  PASS boar: range 40-100 (cap 150), 4 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 6-19 (cap 50), 3 peak(s) / 3 trough(s) in annual means
+  PASS trees: 14691 -> 26619 (min 14691, max 27247), final-5-year drift 0.1%/year
+seed 24: PASS
+  PASS rabbit: range 36-535 (cap 1200), 6 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 35-147 (cap 300), 3 peak(s) / 3 trough(s) in annual means
+  PASS boar: range 39-100 (cap 150), 3 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 6-20 (cap 50), 3 peak(s) / 3 trough(s) in annual means
+  PASS trees: 14698 -> 26295 (min 14698, max 27047), final-5-year drift 0.2%/year
+seed 25: PASS
+  PASS rabbit: range 46-760 (cap 1200), 6 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 38-174 (cap 300), 4 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 40-108 (cap 150), 4 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 2-19 (cap 50), 4 peak(s) / 4 trough(s) in annual means
+  PASS trees: 14315 -> 26658 (min 14315, max 26883), final-5-year drift 0.0%/year
+seed 26: PASS
+  PASS rabbit: range 36-430 (cap 1200), 5 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 33-125 (cap 300), 3 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 16-103 (cap 150), 4 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 6-20 (cap 50), 5 peak(s) / 4 trough(s) in annual means
+  PASS trees: 15148 -> 26636 (min 15148, max 27503), final-5-year drift 0.1%/year
+seed 27: PASS
+  PASS rabbit: range 26-592 (cap 1200), 6 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 34-147 (cap 300), 6 peak(s) / 6 trough(s) in annual means
+  PASS boar: range 28-114 (cap 150), 6 peak(s) / 5 trough(s) in annual means
+  PASS wolf: range 5-21 (cap 50), 4 peak(s) / 3 trough(s) in annual means
+  PASS trees: 14526 -> 26114 (min 14526, max 26276), final-5-year drift 0.1%/year
+seed 28: PASS
+  PASS rabbit: range 38-502 (cap 1200), 7 peak(s) / 8 trough(s) in annual means
+  PASS deer: range 34-155 (cap 300), 6 peak(s) / 7 trough(s) in annual means
+  PASS boar: range 38-103 (cap 150), 4 peak(s) / 5 trough(s) in annual means
+  PASS wolf: range 6-19 (cap 50), 5 peak(s) / 4 trough(s) in annual means
+  PASS trees: 14120 -> 26200 (min 14120, max 26326), final-5-year drift 0.2%/year
+seed 29: PASS
+  PASS rabbit: range 44-527 (cap 1200), 5 peak(s) / 5 trough(s) in annual means
+  PASS deer: range 35-117 (cap 300), 5 peak(s) / 5 trough(s) in annual means
+  PASS boar: range 31-103 (cap 150), 6 peak(s) / 5 trough(s) in annual means
+  PASS wolf: range 7-20 (cap 50), 5 peak(s) / 6 trough(s) in annual means
+  PASS trees: 15320 -> 26394 (min 15320, max 27454), final-5-year drift 0.2%/year
+seed 30: PASS
+  PASS rabbit: range 41-452 (cap 1200), 7 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 38-115 (cap 300), 6 peak(s) / 6 trough(s) in annual means
+  PASS boar: range 42-106 (cap 150), 4 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 7-19 (cap 50), 5 peak(s) / 6 trough(s) in annual means
+  PASS trees: 14428 -> 26062 (min 14428, max 26228), final-5-year drift 0.0%/year
+seed 31: PASS
+  PASS rabbit: range 40-559 (cap 1200), 4 peak(s) / 4 trough(s) in annual means
+  PASS deer: range 34-162 (cap 300), 3 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 24-108 (cap 150), 4 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 4-20 (cap 50), 4 peak(s) / 3 trough(s) in annual means
+  PASS trees: 14228 -> 26480 (min 14228, max 26803), final-5-year drift 0.0%/year
+seed 32: PASS
+  PASS rabbit: range 29-506 (cap 1200), 3 peak(s) / 4 trough(s) in annual means
+  PASS deer: range 31-154 (cap 300), 3 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 32-109 (cap 150), 4 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 4-21 (cap 50), 5 peak(s) / 4 trough(s) in annual means
+  PASS trees: 14323 -> 26372 (min 14323, max 27022), final-5-year drift 0.2%/year
+seed 33: PASS
+  PASS rabbit: range 46-587 (cap 1200), 4 peak(s) / 4 trough(s) in annual means
+  PASS deer: range 39-143 (cap 300), 3 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 45-101 (cap 150), 4 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 5-17 (cap 50), 5 peak(s) / 5 trough(s) in annual means
+  PASS trees: 14946 -> 26207 (min 14946, max 26541), final-5-year drift 0.1%/year
+seed 34: PASS
+  PASS rabbit: range 32-438 (cap 1200), 7 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 35-130 (cap 300), 6 peak(s) / 5 trough(s) in annual means
+  PASS boar: range 25-98 (cap 150), 6 peak(s) / 5 trough(s) in annual means
+  PASS wolf: range 6-20 (cap 50), 5 peak(s) / 5 trough(s) in annual means
+  PASS trees: 14201 -> 25822 (min 14201, max 26132), final-5-year drift 0.1%/year
+seed 35: PASS
+  PASS rabbit: range 38-662 (cap 1200), 6 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 39-143 (cap 300), 5 peak(s) / 5 trough(s) in annual means
+  PASS boar: range 39-104 (cap 150), 4 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 5-20 (cap 50), 4 peak(s) / 4 trough(s) in annual means
+  PASS trees: 15187 -> 26353 (min 15187, max 26681), final-5-year drift 0.1%/year
+seed 36: PASS
+  PASS rabbit: range 50-496 (cap 1200), 6 peak(s) / 7 trough(s) in annual means
+  PASS deer: range 37-134 (cap 300), 6 peak(s) / 7 trough(s) in annual means
+  PASS boar: range 41-98 (cap 150), 6 peak(s) / 7 trough(s) in annual means
+  PASS wolf: range 5-19 (cap 50), 7 peak(s) / 6 trough(s) in annual means
+  PASS trees: 14684 -> 26394 (min 14684, max 26951), final-5-year drift 0.0%/year
+seed 37: PASS
+  PASS rabbit: range 47-676 (cap 1200), 6 peak(s) / 7 trough(s) in annual means
+  PASS deer: range 39-148 (cap 300), 4 peak(s) / 5 trough(s) in annual means
+  PASS boar: range 27-107 (cap 150), 5 peak(s) / 5 trough(s) in annual means
+  PASS wolf: range 4-20 (cap 50), 5 peak(s) / 5 trough(s) in annual means
+  PASS trees: 14597 -> 25952 (min 14597, max 26124), final-5-year drift 0.1%/year
+seed 38: PASS
+  PASS rabbit: range 25-534 (cap 1200), 5 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 33-116 (cap 300), 4 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 24-94 (cap 150), 5 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 7-21 (cap 50), 4 peak(s) / 4 trough(s) in annual means
+  PASS trees: 14542 -> 25837 (min 14542, max 26086), final-5-year drift 0.1%/year
+seed 39: PASS
+  PASS rabbit: range 55-434 (cap 1200), 4 peak(s) / 4 trough(s) in annual means
+  PASS deer: range 36-159 (cap 300), 4 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 33-105 (cap 150), 4 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 4-19 (cap 50), 5 peak(s) / 5 trough(s) in annual means
+  PASS trees: 14679 -> 26376 (min 14679, max 26550), final-5-year drift 0.0%/year
+seed 40: PASS
+  PASS rabbit: range 61-412 (cap 1200), 5 peak(s) / 5 trough(s) in annual means
+  PASS deer: range 36-126 (cap 300), 4 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 36-99 (cap 150), 5 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 6-19 (cap 50), 4 peak(s) / 4 trough(s) in annual means
+  PASS trees: 14357 -> 26596 (min 14357, max 26913), final-5-year drift 0.0%/year
+seed 41: FAIL
+  PASS rabbit: range 56-442 (cap 1200), 4 peak(s) / 4 trough(s) in annual means
+  PASS deer: range 37-124 (cap 300), 4 peak(s) / 3 trough(s) in annual means
+  FAIL boar: range 42-93 (cap 150), 1 peak(s) / 1 trough(s) in annual means — only 1 peak(s), need 2
+  PASS wolf: range 5-18 (cap 50), 3 peak(s) / 3 trough(s) in annual means
+  PASS trees: 14832 -> 26442 (min 14832, max 26911), final-5-year drift 0.1%/year
+seed 42: PASS
+  PASS rabbit: range 44-655 (cap 1200), 4 peak(s) / 4 trough(s) in annual means
+  PASS deer: range 40-119 (cap 300), 5 peak(s) / 6 trough(s) in annual means
+  PASS boar: range 42-96 (cap 150), 4 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 5-19 (cap 50), 6 peak(s) / 5 trough(s) in annual means
+  PASS trees: 13890 -> 26683 (min 13890, max 27096), final-5-year drift 0.1%/year
+seed 43: PASS
+  PASS rabbit: range 53-496 (cap 1200), 6 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 37-151 (cap 300), 5 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 36-109 (cap 150), 5 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 5-21 (cap 50), 4 peak(s) / 5 trough(s) in annual means
+  PASS trees: 14826 -> 26349 (min 14826, max 27028), final-5-year drift 0.1%/year
+seed 44: PASS
+  PASS rabbit: range 41-359 (cap 1200), 5 peak(s) / 5 trough(s) in annual means
+  PASS deer: range 39-115 (cap 300), 4 peak(s) / 3 trough(s) in annual means
+  PASS boar: range 43-98 (cap 150), 3 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 7-18 (cap 50), 3 peak(s) / 3 trough(s) in annual means
+  PASS trees: 14586 -> 26349 (min 14586, max 26674), final-5-year drift 0.0%/year
+seed 45: PASS
+  PASS rabbit: range 48-597 (cap 1200), 8 peak(s) / 8 trough(s) in annual means
+  PASS deer: range 31-132 (cap 300), 6 peak(s) / 6 trough(s) in annual means
+  PASS boar: range 32-118 (cap 150), 6 peak(s) / 5 trough(s) in annual means
+  PASS wolf: range 6-21 (cap 50), 6 peak(s) / 6 trough(s) in annual means
+  PASS trees: 14697 -> 26460 (min 14697, max 26851), final-5-year drift 0.0%/year
+seed 46: PASS
+  PASS rabbit: range 44-408 (cap 1200), 5 peak(s) / 5 trough(s) in annual means
+  PASS deer: range 39-107 (cap 300), 5 peak(s) / 5 trough(s) in annual means
+  PASS boar: range 43-96 (cap 150), 4 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 7-17 (cap 50), 3 peak(s) / 3 trough(s) in annual means
+  PASS trees: 14855 -> 25900 (min 14855, max 26787), final-5-year drift 0.2%/year
+seed 47: PASS
+  PASS rabbit: range 33-600 (cap 1200), 5 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 33-136 (cap 300), 5 peak(s) / 5 trough(s) in annual means
+  PASS boar: range 38-105 (cap 150), 5 peak(s) / 4 trough(s) in annual means
+  PASS wolf: range 5-20 (cap 50), 5 peak(s) / 5 trough(s) in annual means
+  PASS trees: 14364 -> 26164 (min 14364, max 26360), final-5-year drift 0.0%/year
+seed 48: PASS
+  PASS rabbit: range 67-401 (cap 1200), 6 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 41-113 (cap 300), 6 peak(s) / 6 trough(s) in annual means
+  PASS boar: range 32-98 (cap 150), 4 peak(s) / 3 trough(s) in annual means
+  PASS wolf: range 7-19 (cap 50), 3 peak(s) / 4 trough(s) in annual means
+  PASS trees: 14134 -> 26323 (min 14134, max 26535), final-5-year drift 0.2%/year
+seed 49: PASS
+  PASS rabbit: range 38-406 (cap 1200), 5 peak(s) / 6 trough(s) in annual means
+  PASS deer: range 36-118 (cap 300), 5 peak(s) / 4 trough(s) in annual means
+  PASS boar: range 27-101 (cap 150), 6 peak(s) / 6 trough(s) in annual means
+  PASS wolf: range 6-20 (cap 50), 6 peak(s) / 6 trough(s) in annual means
+  PASS trees: 14654 -> 26442 (min 14654, max 27103), final-5-year drift 0.1%/year
+M1 cycles: PASS 49/50 seeds plausible on every series; 0 hard failure(s) (need 0), 1 seed(s) with a species missing a second peak (allow <= 5)
