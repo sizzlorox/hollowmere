@@ -176,11 +176,11 @@ describe('inspector folds its long sections', () => {
   });
 
   it("a builder's Work row reads its site's progress, anyone else's the next load", () => {
-    expect(inspectorHtml(ctx)).toContain('Work:</b> dairy · next load 30%');
+    expect(inspectorHtml(ctx)).toContain('Work:</b> dairy · next load 30.0%');
     const base = longVillagerSim();
     const builder = { ...base.villagerAgent!(0)!, workplace: 'woodenHouse', siteWork: 'under construction', workProgress: 0.459 };
     const html = inspectorHtml({ ...ctx, sim: { ...base, villagerAgent: () => builder } });
-    expect(html).toContain('Work:</b> woodenHouse · under construction 45%');
+    expect(html).toContain('Work:</b> woodenHouse · under construction 45.9%');
     expect(html).not.toContain('next load');
   });
 

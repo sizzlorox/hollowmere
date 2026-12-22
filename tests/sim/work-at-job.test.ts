@@ -14,6 +14,9 @@ import { init, tick, fastForward, save, load } from '../../src/worker/index.js';
 import { ww } from '../../src/worker/state.js';
 import { renderState, type SimRenderState } from '../../src/worker/render-state.js';
 import { villagerAgent } from '../../src/worker/agent-detail.js';
+import { villager, villagers, townEvents } from '../../src/worker/index.js';
+import { inspectorHtml } from '../../src/ui/inspector.js';
+import type { SimBindings } from '../../src/ui/types.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { Villager } from '../../src/sim/villager.js';
 import { Building, type BuildingState } from '../../src/sim/building.js';
@@ -305,4 +308,68 @@ describe('jobs follow the frost the same way in a loaded town (seed 42, winter)'
       expect(jobsNow(), `day ${day}`).toBe(jobs);
     }
   }, 240_000);
+});
+
+/**
+ * What a viewer reads in the inspector while following a worker. The Carrying
+ * row used to stay '—' for two game hours and then jump to a full load, and
+ * the Work row's whole percents stood still on some ticks.
+ */
+describe("the followed worker's readout moves with its work (seed 42, day 1)", () => {
+  interface Readout {
+    /** The Work row's percent. */
+    percent: number;
+    /** The Carrying row's text. */
+    carrying: string;
+  }
+  const sim = { villager, villagers, villagerAgent, townEvents } as unknown as SimBindings;
+
+  function readout(id: number): Readout {
+    const html = inspectorHtml({ sim, selection: { kind: 'villager', id, x: null, y: null } });
+    const row = (label: string): string => new RegExp(`<b>${label}:</b> ([^<]*)`).exec(html)![1];
+    return { percent: Number(/next load ([\d.]+)%/.exec(row('Work'))?.[1] ?? NaN), carrying: row('Carrying') };
+  }
+
+  /** Tick the town on until a villager (not a builder, whose work is its
+   *  site) is in the first minutes of a load. */
+  function workerStartingALoad(): number {
+    for (let t = 0; t < TICKS_PER_DAY; t++) {
+      tick();
+      const starting = renderState({ trees: false }).villagers.find((v) => (v.workProgress ?? 1) < 0.02 && villagerAgent(v.id)!.siteWork === null);
+      if (starting) return starting.id;
+    }
+    throw new Error('nobody started a load within a game day');
+  }
+
+  /** Follow workers until one works a whole load without leaving to eat or
+   *  sleep: its readout on every tick, the last one as it sets off. */
+  function watchOneLoad(): { id: number; shown: Readout[] } {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const id = workerStartingALoad();
+      const shown = [readout(id)];
+      while (villagerAgent(id)!.workProgress !== null && shown.length <= simData.workLoads.ticksPerLoad) {
+        tick();
+        shown.push(readout(id));
+      }
+      if (villagerAgent(id)!.inventory.length > 0) return { id, shown };
+    }
+    throw new Error('no worker finished a load in 20 tries');
+  }
+
+  // Starts its own town, so it stays after the blocks that share seed 42's run.
+  it('over one load, progress rises every tick and the goods in hand grow into the load carried off', () => {
+    init(42);
+    const { id, shown } = watchOneLoad();
+    const carriedOff = shown.pop()!;
+    expect(shown.length, 'ticks watched at work').toBeGreaterThan(100);
+
+    const stalled = shown.filter((r, i) => i > 0 && !(r.percent > shown[i - 1].percent));
+    expect(stalled, 'ticks on which the percent did not rise').toEqual([]);
+
+    const load = villagerAgent(id)!.inventory[0];
+    expect(carriedOff.carrying).toBe(`${load.quantity} ${load.type} → stockpile`);
+    // One unit at a time, from none to one short of the whole load.
+    const amounts = [...new Set(shown.map((r) => r.carrying))];
+    expect(amounts).toEqual(Array.from({ length: load.quantity }, (_, n) => `${n} of ${load.quantity} ${load.type}`));
+  }, 60_000);
 });
