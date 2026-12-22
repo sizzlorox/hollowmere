@@ -294,6 +294,10 @@ export interface SimMigrant {
   groupsPerYear: number;
   /** A group is admitted only if the food stock feeds the whole town, newcomers included, this many days. */
   foodReserveDays: number;
+  /** Below this population the town may admit `smallTownGroupsPerYear` groups a year instead. */
+  smallTownPopulation: number;
+  /** Most migrant groups a town under `smallTownPopulation` admits in a year. */
+  smallTownGroupsPerYear: number;
 }
 export interface SimDisasters {
   fire: {
