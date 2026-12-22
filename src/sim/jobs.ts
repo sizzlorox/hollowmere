@@ -19,7 +19,6 @@ import { Position } from './position.js';
 import { Villager } from './villager.js';
 import type { SkillId } from './skills-social.js';
 import type { CampChore, CampChoreSite } from './camp.js';
-import { TICKS_PER_DAY } from './config.js';
 import simData from '../../data/sim.json';
 
 type Pt = [number, number];
@@ -70,20 +69,32 @@ const BUILDERS_PER_SITE = 1;
  *  only from housemates, so one who lives alone leaves work for it every day
  *  (onWorkBreak): a site's only place goes to someone steadier. */
 export const LONELY_BELOW = 0.5;
-/** Hour of the day in which a worker's break starts. */
-const BREAK_HOUR = 12;
+/** Minute of the day the first breaks start, and how long one lasts. */
+const BREAKS_FROM = 12 * 60;
+const BREAK_MINUTES = 60;
+/** Minutes between the breaks of consecutive ids. Coprime to BREAK_MINUTES,
+ *  so even a town of eight spreads its breaks over the hour. */
+const BREAK_STAGGER = 7;
 
 /**
- * True while `entity` is on its daily break from work: from its think slot in
- * the noon hour (mind.ts shouldThink) to its next one. Only then may a villager
+ * Minutes since villager `id`'s daily break started (negative before it). The
+ * breaks are staggered over the noon hour by villager (genealogy) id: entity
+ * ids are renumbered by a load, which moved a loaded town's breaks.
+ */
+export function minutesIntoBreak(timeOfDay: number, id: number): number {
+  return timeOfDay - BREAKS_FROM - ((id * BREAK_STAGGER) % BREAK_MINUTES);
+}
+
+/**
+ * True while villager `id` is on its break from work. Only then may a villager
  * with a job seek company or fret about a home. Standing about by day eases
  * neither need, so a lonely worker used to stand 'visiting friends' from dawn
- * to dusk, every day. A function of the clock alone: a town loaded mid-break
- * carries on as the run it was saved from.
+ * to dusk, every day. A function of the clock and the villager alone: a town
+ * loaded mid-break carries on as the run it was saved from.
  */
-export function onWorkBreak(tick: number, entity: Entity, thinkInterval: number): boolean {
-  const slot = tick - ((tick + entity) % thinkInterval);
-  return Math.floor((slot % TICKS_PER_DAY) / 60) === BREAK_HOUR;
+export function onWorkBreak(timeOfDay: number, id: number): boolean {
+  const minutes = minutesIntoBreak(timeOfDay, id);
+  return minutes >= 0 && minutes < BREAK_MINUTES;
 }
 /** Tiles of walking from home worth one full skill level when choosing a job. */
 const TILES_PER_SKILL_LEVEL = 40;

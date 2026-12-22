@@ -483,10 +483,10 @@ describe('a villager with a job never looks the same for 25 s of a working day (
   const MORNING = 8 * 60;
   const EVENING = 18 * 60;
 
-  /** Every adult in dire want of `need`, at 08:00 on day 1. */
-  function townInWantOf(need: 'social' | 'safety' | 'purpose'): void {
+  /** Every adult in dire want of `need`, at 08:00 on `day`. */
+  function townInWantOf(need: 'social' | 'safety' | 'purpose', day = 1): void {
     init(42);
-    fastForward(TICKS_PER_DAY + MORNING);
+    fastForward(day * TICKS_PER_DAY + MORNING);
     for (const [, v, needs] of ww.settlement!.agentView().world.query(Villager, NeedsComponent)) {
       if (!v.dead && v.ageYears >= simData.lifecycle.childMaxYears) needs[need] = 0;
     }
@@ -540,6 +540,25 @@ describe('a villager with a job never looks the same for 25 s of a working day (
     await load(bytes);
     fastForward(later);
     expect(plans()).toBe(continued);
+  }, 60_000);
+
+  // A load renumbers the entities of a grown town, so a break timed by entity
+  // id moved: on day 40 a villager visiting at 12:32 went on working instead.
+  it('a town of day 40 loaded during the break sends the same villagers for company at the same minutes', async () => {
+    const day = 40 * TICKS_PER_DAY;
+    townInWantOf('social', 40);
+    fastForward(day + 12 * 60 + 30);
+    const bytes = await save();
+    /** Who is seeking company, minute by minute until the break is over. */
+    const visitors = (): string[] =>
+      Array.from({ length: 100 }, () => {
+        tick();
+        return [...looks()].filter(([, look]) => look.startsWith('visit friends')).map(([id]) => id).join();
+      });
+    const continued = visitors();
+    expect(continued.some((ids) => ids !== '')).toBe(true);
+    await load(bytes);
+    expect(visitors()).toEqual(continued);
   }, 60_000);
 });
 
