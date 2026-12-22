@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import * as PIXI from 'pixi.js';
+import type { RendererContext } from '../../src/renderer/Renderer.js';
 import {
+  EffectsSystem,
   chimneyEmitters,
   fireEmitters,
   flameShapes,
@@ -264,6 +267,25 @@ describe('chimney smoke stays on the world when the camera moves (no stray puffs
     field.update(b.emitters, s.wind, 0, 3, b.view);
     expect(field.active).toBeGreaterThan(10);
     expect(strays(field, b.emitters, 3)).toEqual([]);
+  });
+
+  it('the running effects system hands its camera to the smoke: no stray puffs in a followed autumn evening', () => {
+    const evening = { ...s, season: 2, month: 6, timeOfDay: 20 * 60 + 30 };
+    const camera = { state: { x: 100, y: 100, zoom: 2 } };
+    const ctx = {
+      worldContainer: new PIXI.Container(), camera, screenW: 1280, screenH: 720,
+      app: { ticker: { deltaMS: 1000 / 60 } }, artReady: false, art: null,
+    } as unknown as RendererContext;
+    const system = new EffectsSystem({ latest: evening });
+    system.onInit(ctx);
+    for (let i = 0; i < 4 * 60; i++) {
+      camera.state = { x: 100 + i / 60, y: 100 - i / 120, zoom: 2 };
+      const { commands, emitters } = viewAt(evening, camera.state.x, camera.state.y, 2);
+      system.onFrame(ctx, commands);
+      expect(strays(system.smoke, emitters, 2)).toEqual([]);
+    }
+    expect(system.smoke.active).toBeGreaterThan(20);
+    system.onDestroy();
   });
 });
 
