@@ -80,7 +80,8 @@ describe('a watched day: every worker at its site animates its work (seed 6 day 
       tick();
       const rs = renderState();
       const byId = new Map<number, RenderVillager>(rs.villagers.map((v) => [v.id, v]));
-      for (const e of buildEntities(rs, 'Summer')) {
+      // Only villagers are read: no trees, or every frame builds thousands.
+      for (const e of buildEntities(rs, 'Summer', [])) {
         if (e.kind !== 'villager') continue;
         const v = byId.get(e.id)!;
         const before = prev.get(e.id);
