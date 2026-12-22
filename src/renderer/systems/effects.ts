@@ -1,7 +1,7 @@
 import * as PIXI from 'pixi.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 import { glideCommand, type DrawCommand } from '../frame.js';
-import { GLIDE_MS, Glide } from '../interpolate.js';
+import { walkGlide } from '../interpolate.js';
 import type { ArtManifest, AssetEntry } from '../art.js';
 import { placeholderSpecs, buildingFootprint } from '../atlas.js';
 import { HALF_TH, HALF_TW } from '../iso.js';
@@ -524,7 +524,7 @@ export class EffectsSystem implements RendererSystem {
   private loads = 0;
   /** Pooled Graphics, one per carried load on screen. */
   private readonly loadGraphics: PIXI.Graphics[] = [];
-  private readonly glide = new Glide(GLIDE_MS);
+  private readonly glide = walkGlide();
 
   constructor(private readonly source: RenderStateSource) {}
 
