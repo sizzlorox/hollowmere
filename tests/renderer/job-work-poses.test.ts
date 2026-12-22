@@ -10,7 +10,7 @@
  * Two checks:
  * - every building type that posts a job (jobs.ts jobSkillOf), and every
  *   unfinished site, draws its worker in a work pose;
- * - seeds 6 and 3 each watched for one game day (every tick a frame, as the
+ * - towns 3 and 6 watched for three game days (every tick a frame, as the
  *   renderer sees it): every worker drawn at 'work at job' on its job tile is
  *   in a work pose, and its work bar (workProgress) takes many values over the
  *   day, so the pose and the bar both change between frames.
@@ -50,37 +50,39 @@ describe('every job has a work pose', () => {
   });
 });
 
-describe('a watched day: every worker at its site animates its work (seed 6 day 810, seed 3 day 510)', () => {
+describe('watched days: every worker at its site animates its work (seed 3 days 360 and 510, seed 6 day 240)', () => {
   /** Two towns: fields and the mine draw workers from one pool, and a workshop
    *  with a full store posts no job, so no one town staffs every workplace the
-   *  same day. Seed 6 on day 810 staffs all the workplaces below but the mine,
-   *  and seed 3 on day 510 the mine. These are among the earliest such days:
-   *  the test's cost is the days simulated to get there, and it runs in
-   *  test-fast, which has a 600 s wall-clock cap (both towns at day 1500 took
-   *  240-380 s of it). If a sim change moves the staffing, look for other early
-   *  days before going later. */
+   *  same day. Seed 3 staffs the smithy and the dairy on day 360 and the mine
+   *  on day 510, and seed 6 the tailor on day 240. These are among the earliest
+   *  such days: the test's cost is the days simulated to get there (a town's
+   *  days are one run), and it runs in test-fast, which has a 600 s wall-clock
+   *  cap (both towns at day 1500 took 240-380 s of it). If a sim change moves
+   *  the staffing, look for other early days before going later. */
   const WATCHED = [
-    { seed: 6, day: 810 },
-    { seed: 3, day: 510 },
+    { seed: 3, days: [360, 510] },
+    { seed: 6, days: [240] },
   ];
   /** Per workplace type: ticks drawn working at the site, by pose, and the work-bar values seen. */
   const seen = new Map<string, { poses: Map<string, number>; bars: Set<number> }>();
 
   beforeAll(() => {
-    for (const { seed, day } of WATCHED) watchDay(seed, day);
+    for (const { seed, days } of WATCHED) {
+      init(seed);
+      for (const day of days) watchDay(day);
+    }
   }, 600_000);
 
-  /** One game day of `seed` from `day`, every tick a frame as the renderer sees it. */
-  function watchDay(seed: number, day: number): void {
-    init(seed);
+  /** The live town's `day`, every tick a frame as the renderer sees it. */
+  function watchDay(day: number): void {
     fastForward(day * TICKS_PER_DAY);
     const view = ww.settlement!.agentView();
     let prev = new Map<number, RenderVillager>(renderState().villagers.map((v) => [v.id, v]));
     for (let t = 0; t < TICKS_PER_DAY; t++) {
       tick();
-      const rs = renderState();
-      const byId = new Map<number, RenderVillager>(rs.villagers.map((v) => [v.id, v]));
       // Only villagers are read: no trees, or every frame builds thousands.
+      const rs = renderState({ trees: false });
+      const byId = new Map<number, RenderVillager>(rs.villagers.map((v) => [v.id, v]));
       for (const e of buildEntities(rs, 'Summer', [])) {
         if (e.kind !== 'villager') continue;
         const v = byId.get(e.id)!;

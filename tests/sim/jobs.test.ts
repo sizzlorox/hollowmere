@@ -137,9 +137,14 @@ describe('assignHomeTiles: villagers sleep where their home is', () => {
 
 const SEED = 42;
 /** The workshop watch's town: since farming orders lay field plots, seed 42's
- *  13 villagers farm them and leave its dairy unstaffed; seed 1 works both
- *  that day, so the watch sees a farmer and a dairy hand. */
-const WORKSHOP_SEED = 1;
+ *  13 villagers farm them and leave its dairy unstaffed. Since every field
+ *  in its farming year takes a farmer first (jobs.ts tendedFields), seed 1's
+ *  twelve adults fill its three fields and leave the dairy too; seed 9 works
+ *  both, so the watch sees a farmer and a dairy hand. It has since early Y2
+ *  spring, with six other trades beside them: watching then, not on day 495,
+ *  saves simulating the days between in test-fast's 600 s. */
+const WORKSHOP_SEED = 9;
+const WORKSHOP_DAY = 370;
 /** The watched step's date: day 495, 10:00 (wololo.config.json app-day495-work-running). */
 const START_TICK = 495 * TICKS_PER_DAY + 10 * 60;
 /** 30 real seconds at 3x: 3 x 60 game minutes per second (src/worker/pacing.ts). */
@@ -172,8 +177,8 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: villagers go to work, wor
 
     for (let t = 1; t <= WINDOW_TICKS; t++) {
       tick();
-      const rs = renderState();
       // Only villagers are read: no trees, or each of the 5400 frames builds thousands.
+      const rs = renderState({ trees: false });
       const entities = buildEntities(rs, 'Summer', []);
       for (const e of entities) {
         if (e.kind !== 'villager') continue;
@@ -398,7 +403,7 @@ describe('assignJobs: workers stand at their workshop, not off its corner', () =
  * the yard with a load, back), or drawn working on a tile at its workshop,
  * and that work comes out as loads of the workshop's own product.
  */
-describe(`seed ${WORKSHOP_SEED} from day 495 10:00, 30 s at 3x: workshop workers work at their workshop`, () => {
+describe(`seed ${WORKSHOP_SEED} from day ${WORKSHOP_DAY} 10:00, 30 s at 3x: workshop workers work at their workshop`, () => {
   const PRODUCTS: Readonly<Record<string, string>> = simData.workLoads.products;
   /** Ticks a worker may stand still, away from work and empty-handed (a
    *  wait behind someone on the path), before it counts as idling at the door. */
@@ -428,13 +433,13 @@ describe(`seed ${WORKSHOP_SEED} from day 495 10:00, 30 s at 3x: workshop workers
 
   beforeAll(() => {
     init(WORKSHOP_SEED);
-    fastForward(START_TICK);
+    fastForward(WORKSHOP_DAY * TICKS_PER_DAY + 10 * 60);
     const view = ww.settlement!.agentView();
     const last = new Map<number, string>();
     const wasCarrying = new Map<number, boolean>();
     for (let t = 1; t <= WINDOW_TICKS; t++) {
       tick();
-      const feed = new Map(renderState().villagers.map((v) => [v.id, v] as const));
+      const feed = new Map(renderState({ trees: false }).villagers.map((v) => [v.id, v] as const));
       for (const [entity, v, mind] of view.world.query(Villager, MindComponent)) {
         if (v.dead || v.workplace === null || mind.currentGoalId !== 'work') continue;
         const b = view.world.getComponent(v.workplace, Building);

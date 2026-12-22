@@ -10,7 +10,7 @@
  * evening, and mood follows.
  */
 import { describe, it, expect } from 'vitest';
-import { init, tick } from '../../src/worker/index.js';
+import { init, tick, fastForward } from '../../src/worker/index.js';
 import { villagerAgent } from '../../src/worker/agent-detail.js';
 import { ww } from '../../src/worker/state.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
@@ -21,6 +21,18 @@ function needsOf(id: number): Bars | null {
   const a = villagerAgent(id);
   if (!a?.needs) return null;
   return Object.fromEntries(a.needs.map((n) => [n.id, n.value]));
+}
+
+/** Bring the seed-42 town to `tickCount`. The tests below only read it and ask
+ *  for later and later dates, so they share one run; a test run on its own (or
+ *  out of order) starts a fresh town. */
+let town: typeof ww.settlement = null;
+function townAt(tickCount: number): void {
+  if (town === null || town !== ww.settlement || town.getTickCount() > tickCount) {
+    init(42);
+    town = ww.settlement;
+  }
+  fastForward(tickCount);
 }
 
 /** Tick until the clock reads `minute` (0..1439) of the day. */
@@ -37,8 +49,7 @@ function livingIds(): number[] {
 
 describe('villager needs over a day (seed 42)', () => {
   it('rest drops through the work shift and recovers asleep; meals move hunger and thirst', () => {
-    init(42);
-    for (let t = 0; t < TICKS_PER_DAY * 20; t++) tick();
+    townAt(TICKS_PER_DAY * 20);
 
     tickTo(6 * 60); // dawn, before breakfast, after a night's sleep
     const dawn = new Map(livingIds().map((id) => [id, needsOf(id)!]));
@@ -73,10 +84,9 @@ describe('villager needs over a day (seed 42)', () => {
   // make it pass or fail. Every month sampled here must now show the spread
   // (before, any one month was enough).
   it('mood differs between villagers and is below 100% for some, every month of the first season', () => {
-    init(42);
     const ticksPerMonth = TICKS_PER_YEAR / 12;
     for (let month = 1; month <= 3; month++) {
-      for (let t = 0; t < ticksPerMonth; t++) tick();
+      townAt(month * ticksPerMonth);
       // Noon, mid-shift: a sample at the hour the inspector is usually read.
       tickTo(12 * 60);
       const moods = livingIds().map((id) => needsOf(id)?.mood).filter((m): m is number => m !== undefined);
@@ -94,11 +104,9 @@ describe('villager needs over a day (seed 42)', () => {
   // their home, their family, how well they know their trade. Sampled in
   // months 5-8 (the camp is struck by month 5), housed villagers only.
   it('mood differs between villagers once the town is housed', () => {
-    init(42);
     const ticksPerMonth = TICKS_PER_YEAR / 12;
-    for (let t = 0; t < ticksPerMonth * 4; t++) tick();
     for (let month = 5; month <= 8; month++) {
-      for (let t = 0; t < ticksPerMonth; t++) tick();
+      townAt(month * ticksPerMonth);
       tickTo(12 * 60);
       const housed = livingIds()
         .map((id) => villagerAgent(id))

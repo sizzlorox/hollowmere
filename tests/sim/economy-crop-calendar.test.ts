@@ -10,8 +10,11 @@
  * field lies bare until the next sowing. Poor soil gives a smaller harvest,
  * not a later one.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { EconomySystem, fieldSown } from '../../src/sim/economy.js';
+import { init, fastForward } from '../../src/worker/index.js';
+import { buildingAgent } from '../../src/worker/agent-detail.js';
+import { ww } from '../../src/worker/state.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
 import simData from '../../data/sim.json';
 
@@ -101,5 +104,68 @@ describe('economy: fields follow the farming year', () => {
     expect(econ.getProductionPerMonth().get('grain')).toBeCloseTo(
       (simData.agriculture.fieldYieldKg * fertility) / (DAYS_PER_YEAR / DAYS_PER_MONTH),
     );
+  });
+});
+
+/**
+ * Seen in app-day495-work (seed 42, Y2 M5): of the town's three fields only
+ * the first ever had a farmer; both its farming jobs went to it and the
+ * other two grew with nobody working them all year (inspect one: no
+ * workers). The big bare cross in that frame is a natural dirt patch, not a
+ * field; the town's fields are the plots by the houses.
+ *
+ * BRIEF: every field has its own state and a farmer tends it. From the start
+ * of the farming year (spring: readied, then sown in SOWING_MONTH) until it
+ * is harvested, every field plot of a town of 8+ people has a farmer working
+ * it at the latest FIELD_GRACE_DAYS after the plot is laid out, and through
+ * the summer it has a crop in the ground. A field resting fallow (no crop)
+ * needs no hands.
+ */
+describe('seed 42, Y2: no field lies untended in the farming year', () => {
+  const FIELD_GRACE_DAYS = 2;
+  /** Late Y1 autumn: seed 42 lays its first field out in Y1 autumn, so a
+   *  single jump to here skips no farming season (daily steps cost twice). */
+  const FIRST_DAY = 3 * SEASON_DAYS - 30;
+  const LAST_DAY = DAYS_PER_YEAR + 2 * SEASON_DAYS - 1; // end of Y2 summer
+  type Gap = { day: number; field: number; crop: string | null; sown: boolean; workers: number };
+  const unworked: Gap[] = [];
+  const unsownInSummer: Gap[] = [];
+  let samples = 0;
+
+  beforeAll(() => {
+    init(42);
+    const settlement = ww.settlement!;
+    const firstSeen = new Map<number, number>();
+    for (let day = FIRST_DAY; day <= LAST_DAY; day++) {
+      fastForward(day * TICKS_PER_DAY + 10 * 60);
+      const season = Math.floor((day % DAYS_PER_YEAR) / SEASON_DAYS);
+      const plots = settlement.getBuildingSites().flatMap((s, id) => (s.typeId === 'field' ? [{ id, entity: s.entity }] : []));
+      for (const p of plots) if (!firstSeen.has(p.entity)) firstSeen.set(p.entity, day);
+      // Spring and summer only: after the harvest a field lies bare by design.
+      if (season > 1 || settlement.getState().population < 8) continue;
+      const fields = settlement.getFields();
+      plots.forEach((p, i) => {
+        const f = fields[i];
+        if (!f || f.crop === null || day - firstSeen.get(p.entity)! < FIELD_GRACE_DAYS) return;
+        const workers = buildingAgent(p.id)?.workers.length ?? 0;
+        const gap = { day, field: i, crop: f.crop, sown: f.sown, workers };
+        samples++;
+        if (workers === 0) unworked.push(gap);
+        if (season === 1 && !f.sown) unsownInSummer.push(gap);
+      });
+    }
+  }, 600_000);
+
+  it('the town has fields in its second farming year', () => {
+    // Three fields through Y2 spring and summer: well over a season of samples.
+    expect(samples).toBeGreaterThan(2 * SEASON_DAYS);
+  });
+
+  it('every field has a farmer working it from spring until its harvest', () => {
+    expect(unworked.slice(0, 8)).toEqual([]);
+  });
+
+  it('every field has a crop in the ground all summer', () => {
+    expect(unsownInSummer.slice(0, 8)).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { glideCommand, type DrawCommand, type PlaceEntity } from '../frame.js';
-import { GLIDE_MS, Glide, MotionProbe } from '../interpolate.js';
+import { MotionProbe, walkGlide } from '../interpolate.js';
 import { spritePlacement, type Camera, type ScreenRect } from '../camera.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 import { PlaceholderTally, StandInTally } from '../game-id.js';
@@ -21,7 +21,7 @@ function clearMap(camera: Camera): ScreenRect | null {
  *  animals glide between tick positions; the camera opens framing the town. */
 export class FrameRenderSystem implements RendererSystem {
   readonly name = 'frame-render';
-  private readonly glide = new Glide(GLIDE_MS);
+  private readonly glide = walkGlide();
   /** How far each drawn villager moves frame to frame (window.Hollowmere.motion()). */
   private readonly motion = new MotionProbe();
   private readonly framing = new TownFraming();

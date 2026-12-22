@@ -49,8 +49,16 @@ No tick is ever skipped at any speed.
 
 The glide now takes, for each step, the time since the stream last posted a
 step (capped at one 1x tick, 250 ms), so drawn villagers move at the pace
-tiles arrive at any speed and never lag into a snap. The snap distance (4
-tiles) is kept for real teleports: a load or a new world.
+tiles arrive at any speed and never lag into a snap.
+
+A page can still go a second or two without a frame on a busy machine
+(measured 2026-12-22: 1564 ms, page idle, no long task) while the worker walks
+on. The backlog then lands in one frame, often the on-time one after the late
+one. At 1x and 3x villagers walk it off at up to three times their pace, and
+no frame draws them more than 0.9 tiles from where the last one did. Only a
+move of more than 16 tiles (a load, a new world, a stall of over four seconds
+at 1x) snaps. From 10x up steps arrive about as fast as frames, so the old
+4-tile snap stays there.
 
 ## Measured after (`npm run check-pace`, the gate step `app-pace`)
 

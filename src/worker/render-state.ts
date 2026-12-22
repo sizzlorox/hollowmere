@@ -429,8 +429,12 @@ function build(trees: RenderTrees): SimRenderState {
 
 /** Current renderable snapshot of the live simulation with the full tree
  *  list. Pure read: mutates nothing (not even the stream baseline). Returns
- *  empty collections until init() has been called. */
-export function renderState(): SimRenderState {
+ *  empty collections until init() has been called.
+ *  `trees: false` sends no tree changes instead: listing every tree scans the
+ *  whole map, most of a frame's cost, wasted on a caller that reads a frame
+ *  every tick for its villagers or animals. */
+export function renderState({ trees = true }: { trees?: boolean } = {}): SimRenderState {
+  if (!trees) return build({ full: false, tiles: [] });
   const { ecology, currentWorld } = ww;
   const tiles = ecology && currentWorld ? allTrees(ecology.treeStages(), currentWorld.width) : [];
   return build({ full: true, tiles });

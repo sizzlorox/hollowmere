@@ -1,7 +1,7 @@
 import * as PIXI from 'pixi.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 import { glideCommand, type DrawCommand, type PlaceEntity } from '../frame.js';
-import { GLIDE_MS, Glide } from '../interpolate.js';
+import { walkGlide } from '../interpolate.js';
 import { buildingFootprint } from '../atlas.js';
 import { HALF_TH, HALF_TW } from '../iso.js';
 import { ANIMAL_ENTITY_ID_OFFSET, BUILDING_ENTITY_ID_OFFSET } from '../sim-feed.js';
@@ -107,7 +107,7 @@ const BOB_MS = 900;
  */
 export class SelectionMarkerSystem implements RendererSystem {
   readonly name = 'selection-marker';
-  private readonly glide = new Glide(GLIDE_MS);
+  private readonly glide = walkGlide();
   private ring: PIXI.Graphics | null = null;
   private pointer: PIXI.Graphics | null = null;
   private marked: string | null = null;
