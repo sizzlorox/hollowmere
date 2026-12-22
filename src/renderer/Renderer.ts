@@ -174,19 +174,19 @@ export class Renderer implements RendererFeed {
     overlay.id = 'hud';
     overlay.style.position = 'absolute';
     overlay.style.left = '10px';
-    overlay.style.top = '10px';
+    overlay.style.top = '4px';
     overlay.style.color = '#eee';
     overlay.style.fontFamily = 'monospace, sans-serif';
     overlay.style.fontSize = '13px';
     overlay.style.background = 'rgba(0,0,0,0.6)';
     // Vertical inset is a transparent border, not padding: overflow clips at
-    // the padding edge, so padding would show a sliver of the third line.
+    // the padding edge, so padding would show a sliver of the next line.
     overlay.style.padding = '0 12px';
-    overlay.style.border = '6px solid transparent';
+    overlay.style.border = '3px solid transparent';
     overlay.style.borderRadius = '4px';
-    // A status line and the controls (hud.ts), each short enough for one
-    // row: clear of the inspector (top 62px) and the toolbar (top 78px) with
-    // nothing clipped. Rows wrap rather than end in an ellipsis.
+    // The status, the town's stocks and the controls (hud.ts), each short
+    // enough for one row: 3 rows of 16px end at 58px, clear of the inspector
+    // and the toolbar (top 62px). Rows wrap rather than end in an ellipsis.
     overlay.style.right = '10px';
     overlay.style.lineHeight = '16px';
     overlay.style.whiteSpace = 'pre-line';

@@ -4,6 +4,7 @@ import type { Ecology } from '../sim/ecology.js';
 import type { World } from '../sim/worldgen.js';
 import { ww } from './state.js';
 import { herdAnimals, herdCounts, herdGroundsFor, type HerdAnimal } from './render-livestock.js';
+import { townPeople, townStocks, type TownPeople, type TownStocks } from './render-town.js';
 
 /** A living or dead villager, with the position the client last received
  *  (`prevX`, `prevY`) and the current one, so the renderer can interpolate. */
@@ -160,6 +161,10 @@ export interface SimRenderState {
   timeOfDay: number;
   population: number;
   food: number;
+  /** Who `population` is, and the town's stocks by group, for the HUD.
+   *  Optional so older saved states and test fakes still type-check. */
+  people?: TownPeople;
+  stocks?: TownStocks;
   climate: RenderClimate;
   villagers: RenderVillager[];
   buildings: RenderBuilding[];
@@ -414,6 +419,8 @@ function build(trees: RenderTrees): SimRenderState {
     timeOfDay: state.timeOfDay,
     population: state.population,
     food: state.food,
+    people: townPeople(settlement.getGenealogyRecords()),
+    stocks: townStocks(state.food, new Map(state.economy.stocks), state.population),
     climate: renderClimate(ww.climate?.snapshot() ?? null),
     villagers,
     buildings,
