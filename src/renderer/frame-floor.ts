@@ -183,8 +183,7 @@ export function floorCommands(
         if (!inRange(t.tx, t.ty)) continue;
         const { x, y } = worldToScreenFoot(t.tx, t.ty, t.standElevation, cameraX, cameraY, zoom, screenW, screenH);
         if (!tileOnScreen(x, y, zoom, screenW, screenH)) continue;
-        const isSelected = view.selTx === t.tx && view.selTy === t.ty;
-        const rippling = !isSelected && t.waterDepth > 0;
+        const rippling = t.waterDepth > 0;
         const cmd: DrawCommand = {
           key: t.key,
           layer: LAYER_FLOOR,
@@ -198,7 +197,7 @@ export function floorCommands(
           frame: t.frame,
           anchor: t.anchor,
           // Open water darkens with depth and ripples (tile-shade waterTint).
-          tint: isSelected ? 0xffff00 : rippling ? waterTint(t.waterDepth, t.tx, t.ty, renderTime) : t.tint,
+          tint: rippling ? waterTint(t.waterDepth, t.tx, t.ty, renderTime) : t.tint,
           alpha: t.alpha,
           kind: 'floor',
         };

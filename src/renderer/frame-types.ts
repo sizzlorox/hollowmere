@@ -66,6 +66,15 @@ export interface DrawCommand {
   entityKind?: EntityKind; // set for entities only
 }
 
+/** The selected tile and, when known, what on it was selected. Nothing is
+ *  recoloured for it: the ring and pointer (systems/selection.ts) are the mark. */
+export interface SelectedTile {
+  tx: number;
+  ty: number;
+  /** Absent: whoever stands on the tile (follow mode). */
+  kind?: EntityKind | 'tile';
+}
+
 export interface FrameOptions {
   cameraX: number; // world-space center x (tile units)
   cameraY: number; // world-space center y (tile units)
@@ -79,7 +88,7 @@ export interface FrameOptions {
   art?: ArtLookup | null;
   screenW: number;
   screenH: number;
-  selected: { tx: number; ty: number } | null;
+  selected: SelectedTile | null;
   renderTime: number; // ms, drives animation frame cycling
   /** Climate snow cover: snow lies on the ground above snowLine() (terrain-tiles.ts). */
   snowCover?: number;

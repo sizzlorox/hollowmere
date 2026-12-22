@@ -1,5 +1,5 @@
 import type { RendererContext, RendererSystem } from './Renderer.js';
-import type { DrawCommand, PlaceEntity } from './frame.js';
+import type { DrawCommand, PlaceEntity, SelectedTile } from './frame.js';
 import { walkGlide } from './interpolate.js';
 import { ANIMAL_ENTITY_ID_OFFSET } from './sim-feed.js';
 
@@ -53,6 +53,8 @@ export class FollowSystem implements RendererSystem {
   private pansSeen: number | null = null;
   /** Tile the followed entity stood on last frame, while following. */
   private lastTile: string | null = null;
+  /** The selected tile as this system last set it, to tell it from a click's. */
+  private marked: SelectedTile | null = null;
   private steps = 0;
   private reported: string | null = null;
 
@@ -79,6 +81,10 @@ export class FollowSystem implements RendererSystem {
       this.targetKey = key;
       this.glide.prune(new Set());
       this.stopFollowing();
+      // Its own mark goes with the old target, or the house just picked would
+      // still fade for whoever stands there; a click's newer mark stays.
+      if (ctx.selected === this.marked) ctx.selected = null;
+      this.marked = null;
       if (key !== null) {
         ctx.follow = true;
         // A zoom the user wheeled to is theirs; a framing zoom is not.
@@ -107,7 +113,7 @@ export class FollowSystem implements RendererSystem {
     const flat = ctx.artReady && ctx.art !== null;
     const elevation = flat ? 0 : ctx.world.getTile(entity.tx, entity.ty)?.elevation ?? 0;
     ctx.camera.centreOnTile(p.x, p.y, elevation);
-    ctx.selected = { tx: entity.tx, ty: entity.ty };
+    ctx.selected = this.marked = { tx: entity.tx, ty: entity.ty };
   }
 
   private stopFollowing(): void {

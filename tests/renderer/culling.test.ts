@@ -296,14 +296,23 @@ describe('computeVisibleFrame with chunk culling', () => {
       expect(b.some((c, i) => c.tint !== firstTints[i])).toBe(true);
     });
 
-    it('are rebuilt when the camera, the selected tile or the ground changes', () => {
+    it('are kept when only the selected tile changes: selecting does not recolour the ground', () => {
+      const cache = new FrameCache();
+      const ref = floorOf(computeVisibleFrame(artFrame({ cache })));
+      const refTints = ref.map((c) => c.tint);
+      const got = floorOf(computeVisibleFrame(artFrame({ cache, selected: { tx: lake.x, ty: lake.y } })));
+      expect(got.some((c) => c.tx === lake.x && c.ty === lake.y)).toBe(true);
+      expect(got.every((c, i) => c === ref[i])).toBe(true);
+      expect(got.map((c) => c.tint)).toEqual(refTints);
+    });
+
+    it('are rebuilt when the camera or the ground changes', () => {
       const cache = new FrameCache();
       const ref = floorOf(computeVisibleFrame(artFrame({ cache })));
       const cases: Partial<FrameOptions>[] = [
         { cameraX: lake.x + 1 },
         { zoom: 3 },
         { screenW: 1000 },
-        { selected: { tx: lake.x, ty: lake.y } },
         { seasonIndex: 2 },
       ];
       for (const over of cases) {

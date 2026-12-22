@@ -109,6 +109,23 @@ describe('FollowSystem', () => {
     expect(follow.followedSteps).toBe(0);
   });
 
+  it('drops its tile when a building is picked instead, so nobody left there fades it; a click\'s own tile stays', () => {
+    const { ctx, follow, select } = setup([villager(3, 40, 50)], { kind: 'villager', id: 3 });
+    follow.update(ctx, 0);
+    expect(ctx.selected).not.toBeNull();
+    select({ kind: 'building', id: 1 }); // the entity picker: no click, no new tile
+    follow.update(ctx, 16);
+    expect(ctx.selected).toBeNull();
+
+    select({ kind: 'villager', id: 3 });
+    follow.update(ctx, 32);
+    const clicked = { tx: 40, ty: 50, kind: 'building' } as const;
+    ctx.selected = clicked; // inspect.ts, then the UI selection
+    select({ kind: 'building', id: 1 });
+    follow.update(ctx, 48);
+    expect(ctx.selected).toBe(clicked);
+  });
+
   it('follows an individual animal by its ecology id, not another of its herd', () => {
     const herd = [deer(1, 10, 10), deer(2, 20, 20)];
     const { ctx, camera, follow } = setup(herd, { kind: 'animal', id: 2 });
