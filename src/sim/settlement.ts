@@ -92,7 +92,7 @@ import { Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
 import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from './skills-save.js';
 import { loadKey, readHomesSave, saveKey, type SavedHomes } from './homes-save.js';
-import { assignHomeTiles, assignJobs, type CampChores, type Job } from './jobs.js';
+import { assignHomeTiles, assignJobs, LONELY_BELOW, type CampChores, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
 import { situationMoods } from './mood-situation.js';
 import { migrantIntake, type MigrantIntakeTuning } from './migrant-intake.js';
@@ -1197,7 +1197,7 @@ export class Settlement {
         // load) has none until the jobs system runs later this tick, so assign
         // them first; otherwise a loaded town would feel idle for one tick and
         // diverge from the continuous run.
-        if (this.jobsHour === -1) this.refreshJobs(ctx.clock.ticks);
+        if (this.jobsHour === -1) this.refreshJobs(ctx.clock.ticks, true);
         this.needsDeathsThisTick.length = 0;
         for (const { cause, entity } of this.needsSystem.tick(
           this.world,
@@ -2737,11 +2737,40 @@ export class Settlement {
     return tended;
   }
 
+  /**
+   * Villagers too lonely to count on for work (jobs.ts LONELY_BELOW), judged
+   * by their social need as it stood at the start of the hour. A town loaded
+   * mid-hour assigns jobs then and there; the need moves every minute, so
+   * reading it raw would pick other builders than the run it was saved from.
+   */
+  private lonelyVillagers(ticks: number, beforeNeeds: boolean): Set<Entity> {
+    // The hour's start is just after its first needs update. Assigning before
+    // this minute's update (a loaded or thawed town, needs system), the need
+    // has moved a minute less than the clock: on the hour, a minute short.
+    const minutes = (ticks % 60) - (beforeNeeds ? 1 : 0);
+    const drift = (simData.needs.decayPerDay.social / TICKS_PER_DAY) * minutes;
+    const lonely = new Set<Entity>();
+    for (const [entity, villager, needs] of this.world.query(Villager, NeedsComponent)) {
+      if (villager.dead) continue;
+      const atHourStart = needs.social + (this.hasCompany(villager) ? -drift : drift);
+      if (atHourStart < LONELY_BELOW) lonely.add(entity);
+    }
+    return lonely;
+  }
+
+  /** Whether `villager` has company now: housemates, home for the evening and
+   *  night. Constant within an hour, bar a move, a birth or a death. */
+  private hasCompany(villager: Villager): boolean {
+    const night = this.clock.timeOfDay >= 1080 || this.clock.timeOfDay < 360;
+    return night && villager.home !== null && (this.homeOccupancy[villager.home] ?? 0) > 1;
+  }
+
   /** Reassign every working-age villager's job once per game hour. */
-  private refreshJobs(ticks: number): void {
+  private refreshJobs(ticks: number, beforeNeeds = false): void {
     const hour = Math.floor(ticks / 60);
     if (hour === this.jobsHour) return;
     this.jobsHour = hour;
+    const lonely = this.lonelyVillagers(ticks, beforeNeeds);// before homes move: it reads who lived together this hour
     const grid = this.moveGrid;
     const before = this.jobs;
     const walkable = (x: number, y: number): boolean => grid === null || grid.cost(x, y).walkable;
@@ -2753,7 +2782,7 @@ export class Settlement {
       assignHomeTiles(this.world, { tents: tuning.startingHouses, spots: this.campPlan.spots.map((s) => [s.x, s.y] as [number, number]) }, walkable);
     }
     this.jobsFrozen = buildingFrozen(this.lastConstructionWeather());
-    this.jobs = assignJobs(this.world, walkable, this.campChores(), this.tendedFieldPlots(), this.jobsFrozen);
+    this.jobs = assignJobs(this.world, walkable, this.campChores(), this.tendedFieldPlots(), this.jobsFrozen, lonely);
     // Work is a motive only with a job: a villager who just gained or lost
     // one re-thinks now, instead of idling (or heading for a job it no longer
     // has) until its staggered think slot comes round.
@@ -2799,7 +2828,6 @@ export class Settlement {
     // which pinned mood at 100% in a town with no deaths (devlog 29, item 5).
     // Only saved or rebuilt state is read: mind goals are not saved, so an
     // input from the current goal would make a loaded town diverge.
-    const housemates = villager.home === null ? 0 : (this.homeOccupancy[villager.home] ?? 0) - 1;
     const child = villager.ageYears < simData.lifecycle.childMaxYears;
     const input = this.needsInput;
     input.temperature = this.currentTemperature;
@@ -2812,7 +2840,7 @@ export class Settlement {
     input.ate = this.foodAvailable && isMealtime(this.clock.timeOfDay);
     input.drank = isDrinkTime(this.clock.timeOfDay);
     input.slept = night;
-    input.socialized = night && housemates > 0;
+    input.socialized = this.hasCompany(villager);
     input.feltSafe = villager.home !== null;
     input.feltPurposeful = child || villager.workplace !== null;
     input.ageYears = villager.ageYears;

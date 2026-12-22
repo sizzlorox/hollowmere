@@ -64,6 +64,11 @@ export const WORKERS_PER_WORKPLACE = 2;
 /** Builders an unfinished site takes: construction advances with one villager
  *  on the site tile (construction.ts), and only one can stand there. */
 const BUILDERS_PER_SITE = 1;
+/** Social need below which a villager may seek company instead of working (the
+ *  scorer's extra pull towards company starts here, scorer.ts). Company comes
+ *  only from housemates, so one who lives alone stays away every waking hour:
+ *  given a site's only place, they left it untouched for a month. */
+export const LONELY_BELOW = 0.5;
 /** Tiles of walking from home worth one full skill level when choosing a job. */
 const TILES_PER_SKILL_LEVEL = 40;
 /** Villagers younger than this are children and do not work. */
@@ -237,6 +242,9 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
  * took the town's farmers and the other fields grew with nobody on them.
  *
  * `frozen`: frost has stopped all building, so no site posts a builder job.
+ *
+ * `lonely`: villagers whose social need is below LONELY_BELOW. A site has one
+ * builder's place, so it goes to one of them only when nobody else is free.
  */
 export function assignJobs(
   world: World,
@@ -244,6 +252,7 @@ export function assignJobs(
   chores?: CampChores,
   tendedFields?: ReadonlySet<Entity>,
   frozen = false,
+  lonely?: ReadonlySet<Entity>,
 ): Map<Entity, Job> {
   const blocked = new Set<string>();
   const buildings: [Entity, Building, Position][] = [];
@@ -287,7 +296,7 @@ export function assignJobs(
 
   /** Fill `o` up to `upTo` workers with the free villagers that rank highest
    *  (then nearest home, then entity order). */
-  const fillBest = (o: Opening, upTo: number, rank: (v: Villager) => number): void => {
+  const fillBest = (o: Opening, upTo: number, rank: (v: Villager, entity: Entity) => number): void => {
     while (o.filled < Math.min(upTo, o.tiles.length)) {
       let best: [Entity, Villager] | null = null;
       for (const w of workers) {
@@ -296,7 +305,7 @@ export function assignJobs(
           best = w;
           continue;
         }
-        const ds = rank(w[1]) - rank(best[1]);
+        const ds = rank(w[1], w[0]) - rank(best[1], best[0]);
         if (ds > 0 || (ds === 0 && distance(w[1], o.origin) < distance(best[1], o.origin))) best = w;
       }
       if (best === null) break;
@@ -304,8 +313,11 @@ export function assignJobs(
     }
   };
 
-  // The council's orders come first: one builder per unfinished site.
-  for (const o of openings) if (o.unfinished) fillBest(o, o.tiles.length, (v) => v.skills.building);
+  // The council's orders come first: one builder per unfinished site. Skills
+  // are 0..1, so 2 off puts a lonely master behind even the unskilled.
+  for (const o of openings) {
+    if (o.unfinished) fillBest(o, o.tiles.length, (v, entity) => v.skills.building - (lonely?.has(entity) ? 2 : 0));
+  }
   // Then a farmer on every field in its farming year, ranked by whole skill
   // levels (tenths): skills move by the hour (most near the top), and ranking
   // the raw value swapped farmers between fields, each swap leaving both idle
