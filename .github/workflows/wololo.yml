@@ -10,4 +10,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm i -g github:sizzlorox/wololo
-      - run: wololo gate
+      # a pull request gets the PR gate: the review checks (when: pr) run there too
+      - run: wololo gate $([ "$GITHUB_EVENT_NAME" = pull_request ] && echo --pr)

@@ -13,6 +13,12 @@ import {
   occupiedHouses,
   windowGlow,
 } from '../../src/renderer/systems/lighting.js';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { composeManifest } from '../../scripts/manifest-compose.js';
+import { decodePng } from '../../scripts/png-pixels.js';
+import { ArtManifest, type Manifest } from '../../src/renderer/art.js';
+import { bundledManifestFragments } from '../../src/renderer/manifest-fragments.js';
 import type { RendererContext } from '../../src/renderer/Renderer.js';
 import { buildEntities, BUILDING_ENTITY_ID_OFFSET, type SimRenderState } from '../../src/renderer/sim-feed.js';
 import { computeVisibleFrame, type DrawCommand } from '../../src/renderer/frame.js';
@@ -257,15 +263,61 @@ describe('night windows: lived-in houses glow after dark', () => {
     expect(windows.map((w) => w.key)).toEqual(['window:1:0', 'window:1:1']);
     const cmd = commandsFor(s).find((c) => c.entityKind === 'building' && c.id === BUILDING_ENTITY_ID_OFFSET)!;
     const [left, right] = windows;
-    // One on the left wall, one on the right, both above the ground line of
-    // the footprint and below the roof (within one tile height above the foot).
-    expect(left.x).toBeLessThan(right.x);
+    // The 2x2 footprint's front corner: a command's x, y is the origin tile's
+    // top-left, so half a tile right, and two tile heights down.
+    const front = { x: cmd.x + 32 * ZOOM, y: cmd.y + 2 * 32 * ZOOM };
+    // One either side of that corner, each above its wall's ground line (which
+    // rises 1 px in 2 from the corner) by less than a storey.
+    expect(left.x).toBeLessThan(front.x);
+    expect(right.x).toBeGreaterThan(front.x);
     for (const w of windows) {
       expect(w.strength).toBe(1);
-      expect(w.y).toBeLessThan(cmd.y + 2 * 16 * ZOOM);
-      expect(w.y).toBeGreaterThan(cmd.y - 32 * ZOOM);
-      expect(Math.abs(w.x - cmd.x)).toBeLessThan(2 * 32 * ZOOM);
+      const out = Math.abs(w.x - front.x);
+      expect(out).toBeLessThan(2 * 32 * ZOOM);
+      const ground = front.y - out / 2;
+      expect(w.y).toBeLessThan(ground);
+      expect(w.y).toBeGreaterThan(ground - 24 * ZOOM);
     }
+  });
+
+  /** Window panes (a tent's door opening) measured on the house art, in frame
+   *  pixels: x0, y0, x1, y1. The same in every stage and season drawing. */
+  const PANES: Record<string, Array<[number, number, number, number]>> = {
+    tent: [[26, 42, 39, 58]],
+    woodenHouse: [[67, 84, 83, 96]],
+    stoneHouse: [[32, 82, 45, 96], [83, 82, 97, 96]],
+  };
+  const ASSETS = resolve(__dirname, '..', '..', 'assets');
+  const ROOT: unknown = JSON.parse(readFileSync(resolve(ASSETS, 'manifest.json'), 'utf8'));
+  const art = new ArtManifest(composeManifest(ROOT, bundledManifestFragments()).manifest as Manifest);
+  const cases = Object.keys(PANES).flatMap((typeId) =>
+    ['active', 'damaged'].flatMap((stage) => [1, 2, 3].map((season) => ({ typeId, stage, season }))));
+
+  it.each(cases)('$typeId $stage in season $season glows at the windows of its art, never beside the house', ({ typeId, stage, season }) => {
+    const b = { ...house(1, 98, 98, stage, typeId), ...(typeId === 'tent' ? { footprint: [{ dx: 0, dy: 0 }] } : {}) };
+    const s = { ...town(MIDNIGHT, 4, [b]), season };
+    const { commands } = computeVisibleFrame({
+      cameraX: 100, cameraY: 100, zoom: ZOOM, world,
+      entities: buildEntities(s, ['Spring', 'Summer', 'Autumn', 'Winter'][season]), seasonIndex: season, artReady: true, art,
+      screenW: 1280, screenH: 720, selected: null, renderTime: 0,
+    });
+    const cmd = commands.find((c) => c.entityKind === 'building')!;
+    expect(cmd.texture).not.toBe(cmd.placeholder);
+    const file = art.entry(cmd.texture)!.file;
+    const png = decodePng(readFileSync(resolve(ASSETS, '..', file)));
+    const at = litWindows(s, commands, ZOOM, art).map((w) => [
+      (w.x - cmd.x) / ZOOM + cmd.anchor[0],
+      (w.y - cmd.y) / ZOOM + cmd.anchor[1],
+    ]);
+    expect(at).toHaveLength(PANES[typeId].length);
+    at.forEach(([x, y], n) => {
+      const [x0, y0, x1, y1] = PANES[typeId][n];
+      expect(x).toBeGreaterThanOrEqual(x0);
+      expect(x).toBeLessThanOrEqual(x1);
+      expect(y).toBeGreaterThanOrEqual(y0);
+      expect(y).toBeLessThanOrEqual(y1);
+      expect(png.rgba[(Math.floor(y) * png.width + Math.floor(x)) * 4 + 3]).toBe(255);
+    });
   });
 
   it('no windows glow at noon, and none in a town with nobody in it', () => {

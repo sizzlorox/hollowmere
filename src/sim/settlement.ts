@@ -889,6 +889,7 @@ class TradeAndMigrationSystem implements SimSystem {
     const groupSize = migrantTuning.groupSize;
     const { accept, reasons } = migrantIntake(
       {
+        everSettled: ctx.genealogy.getVillagers().length > 0,
         population: ctx.state.population,
         housingCapacity: ctx.state.houses * ctx.tuning.houseCapacity,
         food: ctx.state.food,
