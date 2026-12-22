@@ -25,8 +25,9 @@ export interface RenderVillager {
    *  pose); absent while unemployed, which draws idle. Optional so older
    *  saved states and test fakes still type-check. */
   work?: string;
-  /** While at work, how far the next load is, 0..1 (it leaves with the load
-   *  when that comes due). Absent away from work. */
+  /** While at work, how far the work is, 0..1: a builder's site, anyone else's
+   *  next load (it leaves with the load when that comes due). Absent away from
+   *  work. */
   workProgress?: number;
   /** True while carrying a haul load: drawn with the carry walk. */
   carrying?: boolean;

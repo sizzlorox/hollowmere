@@ -87,7 +87,7 @@ import { CostGrid } from './pathfind.js';
 import { HaulSystem, ItemPile, HaulJob, Hauling, WorkLoadSystem, carriedItem, isLoadDue, loadProgress, type WorkerAtWork } from './haul.js';
 import { StorageSystem, Stockpile } from './storage.js';
 import { itemType } from './items.js';
-import { ConstructionSystem, type Weather } from './construction.js';
+import { ConstructionSystem, buildingFrozen, type Weather } from './construction.js';
 import { Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
 import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from './skills-save.js';
@@ -999,6 +999,8 @@ export class Settlement {
   private jobs = new Map<Entity, Job>();
   /** The game hour `jobs` was assigned in; -1 forces an assignment. */
   private jobsHour = -1;
+  /** Whether `jobs` was assigned with building stopped by frost. */
+  private jobsFrozen = false;
   /** Hauls items between stockpiles and item piles each tick (no-op until haul
    *  jobs and item piles exist in the world; construction creates those later). */
   private readonly haulSystem = new HaulSystem();
@@ -1429,7 +1431,12 @@ export class Settlement {
     this.registerSystem({
       name: 'construction',
       onTick: (ctx: SimContext): void => {
-        this.construction.tick(this.world, this.constructionWeather(ctx));
+        const weather = this.constructionWeather(ctx);
+        this.construction.tick(this.world, weather);
+        // The day's weather is drawn after midnight's job round: when frost
+        // sets in or lifts, the next tick assigns jobs again, just as the
+        // first tick of a town loaded here does.
+        if (buildingFrozen(weather) !== this.jobsFrozen) this.jobsHour = -1;
         // Once a day the economy learns which workshops stand (active or
         // damaged), so a finished smithy smiths and a burned one stops.
         if (ctx.dayChanged) this.economy.setBuildingCounts(this.workingBuildingCounts());
@@ -1733,11 +1740,14 @@ export class Settlement {
     return pos !== undefined && pos.x === job.tile[0] && pos.y === job.tile[1];
   }
 
-  /** How far `entity`'s work toward its next load is (0..1; haul.ts
-   *  loadProgress), or null while it is not at work. */
+  /** How far `entity`'s work is (0..1): a builder's site (building.ts
+   *  siteProgress), anyone else's next load (haul.ts loadProgress). Null while
+   *  it is not at work. */
   workProgress(entity: Entity): number | null {
     const mind = this.world.getComponent(entity, MindComponent);
-    return mind && this.isAtWork(entity, mind) ? loadProgress(this.clock.ticks, entity) : null;
+    if (!mind || !this.isAtWork(entity, mind)) return null;
+    const workplace = this.jobs.get(entity)!.workplace;
+    return this.world.getComponent(workplace, Building)?.siteProgress() ?? loadProgress(this.clock.ticks, entity);
   }
 
   /** Villagers standing at their job whose next work load is due this tick. */
@@ -2730,7 +2740,8 @@ export class Settlement {
     if (this.campPlan !== null) {
       assignHomeTiles(this.world, { tents: tuning.startingHouses, spots: this.campPlan.spots.map((s) => [s.x, s.y] as [number, number]) }, walkable);
     }
-    this.jobs = assignJobs(this.world, walkable, this.campChores(), this.tendedFieldPlots());
+    this.jobsFrozen = buildingFrozen(this.lastConstructionWeather());
+    this.jobs = assignJobs(this.world, walkable, this.campChores(), this.tendedFieldPlots(), this.jobsFrozen);
     // Work is a motive only with a job: a villager who just gained or lost
     // one re-thinks now, instead of idling (or heading for a job it no longer
     // has) until its staggered think slot comes round.
@@ -3397,8 +3408,14 @@ export class Settlement {
       this.constructionTemperature = temperature;
       this.constructionPrecipitation = precipitation;
     }
+    return this.lastConstructionWeather();
+  }
+
+  /** The construction weather last drawn: today's, or yesterday's before the
+   *  construction system has run on a new day. Pure read. */
+  private lastConstructionWeather(): Weather {
     return {
-      season: ctx.clock.season,
+      season: this.clock.season,
       temperature: this.constructionTemperature,
       precipitation: this.constructionPrecipitation,
     };
