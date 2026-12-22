@@ -178,6 +178,17 @@ Since there is no human player, a **Council** AI makes the decisions a player wo
 - **Controls:** speed controls, seed entry, new world, save/load.
 - **No god powers in normal mode.** Add a separate debug menu that can spawn disasters for testing.
 
+## Genre reference: Banished (how it plays and what it shows, never how it looks)
+
+Banished (Shining Rock, 2014) is the reference for how this genre plays, how its villagers behave and what its screens tell you. Match its behaviour and its information; never its names, art, icons, layout or look. Hollowmere stays original (see the top of this brief). Where Banished has the player decide, the council decides here.
+
+- **Villagers live a visible daily round.** Adults work their job and walk home to eat and warm up. They carry food and firewood from storage or market into their own home's stock, and go to fetch more when the home runs low. In winter, someone without a coat or firewood gets cold, and is seen going home or to a fire. Labourers (the unassigned) haul goods, clear and gather; workers fall back to hauling when their own job has nothing to do. A long walk between home, work and storage visibly costs work time, so where people live matters.
+- **Families drive population.** A couple needs a free home of their own to have children; homeless or crowded families wait. Children grow up, go to school if there is one (and are more productive for it), then take a job; people age, slow down and die. Too few homes stalls growth; too many young families at once strains food a few years later.
+- **Shortages cascade.** No firewood means cold; cold means sickness; sick workers mean less food and firewood. Starvation and freezing deaths come in waves after a bad harvest or a long winter, and a town can die out.
+- **Tools and clothing wear out.** Workers without tools work slower; without coats they freeze. The blacksmith's and tailor's chains are visible needs, not decoration.
+- **Newcomers bring risk.** Migrant groups arrive at the town hall, add workers, and can bring disease.
+- **What the screen tells you at a glance:** the population (adults, students or children, and totals) and the stock of each resource, grouped (food, firewood, building materials, tools, clothing), always visible; a town-hall view with each resource's count and its history over time; a list of jobs with how many people hold each; and for any building, its workers, its stock and what it is doing now. A watcher can tell from these alone that winter firewood is short before anyone freezes.
+
 ## Art pipeline with the PixelLab MCP
 
 The `pixellab` MCP server is configured. Before generating anything, call `search_help` for each tool you plan to use and read its full reference. Key facts from the docs:
