@@ -53,6 +53,12 @@ function weatherMultiplier(weather: Weather): number {
   return 1;
 }
 
+/** True while the weather stops all building: a builder on a site gets nowhere,
+ *  so the job market posts none (jobs.ts assignJobs). */
+export function buildingFrozen(weather: Weather): boolean {
+  return weatherMultiplier(weather) === 0;
+}
+
 /** True when every required material is present on the site pile. */
 function materialsPresent(building: Building, pile: ItemPile | undefined): boolean {
   const type = buildingType(building.typeId);

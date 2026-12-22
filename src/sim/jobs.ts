@@ -102,9 +102,12 @@ interface Opening {
  * (src/sim/construction.ts): a planned site to clear, a stocked site to build,
  * a repair whose materials are on site. A site still waiting for its haulers
  * (cleared, or a repair not yet stocked) posts no builder job: the builder
- * used to stand on it hammering for days without progress.
+ * used to stand on it hammering for days without progress. Nor does any site
+ * while the weather stops building (`frozen`, construction.ts buildingFrozen):
+ * builders used to hammer at 0% all winter.
  */
-export function builderCanWork(b: Building, pile: ItemPile | undefined): boolean {
+export function builderCanWork(b: Building, pile: ItemPile | undefined, frozen = false): boolean {
+  if (frozen) return false;
   switch (b.state) {
     case 'planned':
     case 'materials delivered':
@@ -232,12 +235,15 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
  * builders each takes its first farmer, the best farmer free (farming skill,
  * then nearest home): without it both farming jobs of the nearest field
  * took the town's farmers and the other fields grew with nobody on them.
+ *
+ * `frozen`: frost has stopped all building, so no site posts a builder job.
  */
 export function assignJobs(
   world: World,
   walkable: (x: number, y: number) => boolean,
   chores?: CampChores,
   tendedFields?: ReadonlySet<Entity>,
+  frozen = false,
 ): Map<Entity, Job> {
   const blocked = new Set<string>();
   const buildings: [Entity, Building, Position][] = [];
@@ -251,7 +257,7 @@ export function assignJobs(
     // unfinished site, until the repair is done; but only while a builder
     // there can work (not while the site waits for its materials).
     const unfinished = b.wantsBuilder();
-    if (unfinished && !builderCanWork(b, world.getComponent(entity, ItemPile))) continue;
+    if (unfinished && !builderCanWork(b, world.getComponent(entity, ItemPile), frozen)) continue;
     const skill = unfinished ? 'building' : jobSkillOf(b.typeId, b.state);
     if (skill === null) continue;
     const origin: Pt = [pos.x, pos.y];

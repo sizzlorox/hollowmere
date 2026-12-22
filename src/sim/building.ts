@@ -180,6 +180,12 @@ export class Building {
   wantsBuilder(): boolean {
     return UNFINISHED_STATES.has(this.state) || (this.state === 'damaged' && this.repair !== null);
   }
+  /** How far the builder's work here is, 0..1: the clearing or the build, or
+   *  the condition a repair has restored. Null when no builder is wanted. */
+  siteProgress(): number | null {
+    if (!this.wantsBuilder()) return null;
+    return this.state === 'damaged' ? this.condition : this.progress;
+  }
   /** Apply a disaster effect to this building. Returns true when the building state changed. */
   applyDisasterEffect(kind: DisasterEffect['kind'], severity: number): boolean {
     if (this.state === 'abandoned' || this.state === 'ruin') return false;
