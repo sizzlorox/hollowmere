@@ -92,7 +92,7 @@ import { Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
 import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from './skills-save.js';
 import { loadKey, readHomesSave, saveKey, type SavedHomes } from './homes-save.js';
-import { assignHomeTiles, assignJobs, LONELY_BELOW, type CampChores, type Job } from './jobs.js';
+import { assignHomeTiles, assignJobs, breaksMayTurn, LONELY_BELOW, minutesIntoBreak, onWorkBreak, type CampChores, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
 import { situationMoods } from './mood-situation.js';
 import { migrantIntake, type MigrantIntakeTuning } from './migrant-intake.js';
@@ -1266,6 +1266,15 @@ export class Settlement {
             if (!villager.dead && mind.currentGoalId === 'sleep') interrupt(mind);
           }
         }
+        // A worker thinks as its break starts and ends (jobs.ts onWorkBreak).
+        // Only around noon: scanning the town on every tick cost real time.
+        if (breaksMayTurn(ctx.clock.timeOfDay)) {
+          for (const [entity, villager, mind] of this.world.query(Villager, MindComponent)) {
+            if (villager.dead || !this.jobs.has(entity)) continue;
+            const minutes = minutesIntoBreak(ctx.clock.timeOfDay, this.entityToGenealogy.get(entity) ?? 0);
+            if (minutes === 0 || minutes === 60) interrupt(mind);
+          }
+        }
         if (!this.anyMindDue(tick)) return;
         const foodStock = ctx.economy.getStock('food');
         const firewoodStock = ctx.economy.getStock('firewood');
@@ -1301,12 +1310,16 @@ export class Settlement {
             // grows past SLEEP_PRIORITY as the need falls, and a jobless
             // villager low on purpose stood 'looking for work' in the street
             // all night instead of going to bed. At home asleep it is sheltered.
-            if (!night) consider('socialize', 'social', 'social', 0.3);
+            // One with a job works by day and leaves it for company or a home
+            // only on its break (jobs.ts onWorkBreak); its purpose is its job.
+            const employed = self.jobs.has(entity);
+            const free = !night && (!employed || onWorkBreak(timeOfDay, self.entityToGenealogy.get(entity) ?? 0));
+            if (free) consider('socialize', 'social', 'social', 0.3);
             // Work is a duty only for a villager with a job: one with none
             // used to keep the 'work' goal for days with nowhere to go.
-            if (self.jobs.has(entity)) consider('work', 'duty', undefined, 0.4);
-            if (!night) consider('purpose', 'personal', 'purpose', 0.3);
-            if (!night) consider('safety', 'personal', 'safety', 0.3);
+            if (employed) consider('work', 'duty', undefined, 0.4);
+            if (!night && !employed) consider('purpose', 'personal', 'purpose', 0.3);
+            if (free) consider('safety', 'personal', 'safety', 0.3);
             consider('health', 'survival', 'health', 0.8);
             // Lowest of all and need-free, so it wins only when nothing else
             // is on the list: a villager with no job and no pressing need

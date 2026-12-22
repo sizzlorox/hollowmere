@@ -66,9 +66,42 @@ export const WORKERS_PER_WORKPLACE = 2;
 const BUILDERS_PER_SITE = 1;
 /** Social need below which a villager may seek company instead of working (the
  *  scorer's extra pull towards company starts here, scorer.ts). Company comes
- *  only from housemates, so one who lives alone stays away every waking hour:
- *  given a site's only place, they left it untouched for a month. */
+ *  only from housemates, so one who lives alone leaves work for it every day
+ *  (onWorkBreak): a site's only place goes to someone steadier. */
 export const LONELY_BELOW = 0.5;
+/** Minute of the day the first breaks start, and how long one lasts. */
+const BREAKS_FROM = 12 * 60;
+const BREAK_MINUTES = 60;
+/** Minutes between the breaks of consecutive ids. Coprime to BREAK_MINUTES,
+ *  so even a town of eight spreads its breaks over the hour. */
+const BREAK_STAGGER = 7;
+
+/**
+ * Minutes since villager `id`'s daily break started (negative before it). The
+ * breaks are staggered over the noon hour by villager (genealogy) id: entity
+ * ids are renumbered by a load, which moved a loaded town's breaks.
+ */
+export function minutesIntoBreak(timeOfDay: number, id: number): number {
+  return timeOfDay - BREAKS_FROM - ((id * BREAK_STAGGER) % BREAK_MINUTES);
+}
+
+/** False on the minutes when no villager's break can start or end, whatever its
+ *  id: most of the day, so the per-tick check can skip the town. */
+export function breaksMayTurn(timeOfDay: number): boolean {
+  return timeOfDay >= BREAKS_FROM && timeOfDay < BREAKS_FROM + 2 * BREAK_MINUTES;
+}
+
+/**
+ * True while villager `id` is on its break from work. Only then may a villager
+ * with a job seek company or fret about a home. Standing about by day eases
+ * neither need, so a lonely worker used to stand 'visiting friends' from dawn
+ * to dusk, every day. A function of the clock and the villager alone: a town
+ * loaded mid-break carries on as the run it was saved from.
+ */
+export function onWorkBreak(timeOfDay: number, id: number): boolean {
+  const minutes = minutesIntoBreak(timeOfDay, id);
+  return minutes >= 0 && minutes < BREAK_MINUTES;
+}
 /** Tiles of walking from home worth one full skill level when choosing a job. */
 const TILES_PER_SKILL_LEVEL = 40;
 /** Villagers younger than this are children and do not work. */
