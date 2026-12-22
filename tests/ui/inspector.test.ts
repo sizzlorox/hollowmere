@@ -223,8 +223,8 @@ describe('inspector: a worker at work shows its next load filling', () => {
     const ui = new ObserverUI(bindings());
     ui.selectVillager(id);
     const before = workRow(ui.inspectorHtml());
-    const percent = (row: string): number => Number(/next load (\d+)%/.exec(row)?.[1] ?? NaN);
-    expect(before).toMatch(/next load \d+%/);
+    const percent = (row: string): number => Number(/next load (\d+\.\d)%/.exec(row)?.[1] ?? NaN);
+    expect(before).toMatch(/next load \d+\.\d%/);
     for (let t = 0; t < 30; t++) tick();
     expect(s.workProgress(worker!), 'still at work 30 ticks on').not.toBeNull();
     ui.selectVillager(id);

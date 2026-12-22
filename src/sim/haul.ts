@@ -427,6 +427,24 @@ export function loadProgress(tick: number, worker: Entity, config: WorkLoadConfi
   return ((tick + worker * 37) % config.ticksPerLoad) / config.ticksPerLoad;
 }
 
+/** The whole load `worker` makes at its job: its workplace's good, as much as
+ *  the worker can carry. Null when it makes none: a builder (its site makes no
+ *  goods before it stands), a building with no product, or full hands. */
+export function workLoadOf(
+  world: World,
+  { entity, workplace, good: choreGood }: WorkerAtWork,
+  config: WorkLoadConfig = WORK_LOADS,
+): { readonly type: string; readonly quantity: number } | null {
+  const building = world.getComponent(workplace, Building);
+  if (building?.wantsBuilder()) return null;
+  const type = building ? config.products[building.typeId] : choreGood;
+  if (type === undefined || !ITEM_TYPES.has(type)) return null;
+  const villager = world.getComponent(entity, Villager);
+  if (!villager || villager.dead) return null;
+  const quantity = Math.floor((villager.weightLimitKg - villager.carriedWeightKg()) / itemType(type).weightKg);
+  return quantity < 1 ? null : { type, quantity };
+}
+
 /** Kilograms already on their way into `stockpile` (undelivered haul jobs). */
 function incomingKg(world: World, stockpile: Entity): number {
   let kg = 0;
@@ -462,20 +480,15 @@ export class WorkLoadSystem {
     const yard = world.getComponent(stockpile, Stockpile);
     if (!yard) return started;
     let incoming: number | null = null;
-    for (const { entity, workplace, good: choreGood } of workers) {
+    for (const worker of workers) {
+      const { entity, workplace } = worker;
       if (!isLoadDue(tick, entity, this.config)) continue;
-      const building = world.getComponent(workplace, Building);
-      // A builder stays on the site: it makes no goods before it stands.
-      if (building?.wantsBuilder()) continue;
-      const good = building ? this.config.products[building.typeId] : choreGood;
-      if (good === undefined || !ITEM_TYPES.has(good)) continue;
-      const villager = world.getComponent(entity, Villager);
+      const load = workLoadOf(world, worker, this.config);
       const hauling = world.getComponent(entity, Hauling);
-      if (!villager || villager.dead || !hauling || hauling.jobEntity !== null) continue;
-      const unitKg = itemType(good).weightKg;
-      const quantity = Math.floor((villager.weightLimitKg - villager.carriedWeightKg()) / unitKg);
-      if (quantity < 1) continue;
-      const weightKg = unitKg * quantity;
+      if (!load || !hauling || hauling.jobEntity !== null) continue;
+      const { type: good, quantity } = load;
+      const villager = world.getComponent(entity, Villager)!;
+      const weightKg = itemType(good).weightKg * quantity;
       incoming ??= incomingKg(world, stockpile);
       if (yard.freeCapacityKg() - incoming < weightKg) continue; // no room: keep working
       incoming += weightKg;

@@ -76,6 +76,9 @@ export interface VillagerAgentDetail {
   /** What a builder does at its workplace now ('under construction', …,
    *  'repair'); null at a workplace that needs no builder. Optional too. */
   readonly siteWork?: string | null;
+  /** The load it is making at work: `made` units so far of the `of` it will
+   *  carry off; null away from work and for a builder. Optional too. */
+  readonly loadInHand?: { readonly type: string; readonly made: number; readonly of: number } | null;
   readonly educated: boolean;
   readonly knownFacts: number;
 }
@@ -217,6 +220,7 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
     workplace: workplaceLabel(world, v.workplace),
     workProgress: ww.settlement!.workProgress(entity),
     siteWork: siteWork(world, v.workplace),
+    loadInHand: ww.settlement!.loadInHand(entity),
     educated: world.getComponent(entity, EducationComponent)?.educated ?? false,
     knownFacts: knowledge ? Object.keys(knowledge.knownFacts).length : 0,
   };

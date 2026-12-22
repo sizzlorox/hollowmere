@@ -84,7 +84,7 @@ import { KnowledgeComponent } from './knowledge.js';
 import { Position } from './position.js';
 import { MovementSystem, buildCostGrid } from './movement.js';
 import { CostGrid } from './pathfind.js';
-import { HaulSystem, ItemPile, HaulJob, Hauling, WorkLoadSystem, carriedItem, isLoadDue, loadProgress, type WorkerAtWork } from './haul.js';
+import { HaulSystem, ItemPile, HaulJob, Hauling, WorkLoadSystem, carriedItem, isLoadDue, loadProgress, workLoadOf, type WorkerAtWork } from './haul.js';
 import { StorageSystem, Stockpile } from './storage.js';
 import { itemType } from './items.js';
 import { ConstructionSystem, buildingFrozen, type Weather } from './construction.js';
@@ -1749,6 +1749,17 @@ export class Settlement {
     if (!mind || !this.isAtWork(entity, mind)) return null;
     const workplace = this.jobs.get(entity)!.workplace;
     return this.world.getComponent(workplace, Building)?.siteProgress() ?? loadProgress(this.clock.ticks, entity);
+  }
+
+  /** The load `entity` is making at its job: `made` whole units so far of the
+   *  `of` it will carry off (haul.ts workLoadOf). Null while it is not at work
+   *  or its work makes no goods. */
+  loadInHand(entity: Entity): { type: string; made: number; of: number } | null {
+    const progress = this.workProgress(entity);
+    if (progress === null) return null;
+    const { workplace, good } = this.jobs.get(entity)!;
+    const load = workLoadOf(this.world, { entity, workplace, good });
+    return load && { type: load.type, made: Math.floor(load.quantity * progress), of: load.quantity };
   }
 
   /** Villagers standing at their job whose next work load is due this tick. */
