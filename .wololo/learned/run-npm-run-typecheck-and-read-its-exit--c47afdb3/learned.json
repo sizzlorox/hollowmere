@@ -1,0 +1,35 @@
+{
+  "id": "run-npm-run-typecheck-and-read-its-exit--c47afdb3",
+  "title": "Run npm run typecheck and read its exit code",
+  "kind": "skill",
+  "body": "Typecheck is two tsc passes chained with && in package.json (root tsconfig.json, then src/sim/tsconfig.json). Run `npm run typecheck` once and keep its exit code. Do not rely on `npm run typecheck 2>&1 | tail -N`: the pipe hides the exit status, and the second pass never runs if the first fails. If you need a short view, capture the full output to a file first (`npm run typecheck > typecheck.log 2>&1; echo $?`), then read the last ~40 lines of that file. A non-zero exit means the typecheck failed, even when the tail looks clean. Fix the errors at their file:line, then rerun. Do not add @ts-ignore or loosen tsconfig to get green.",
+  "trigger": {
+    "roles": [
+      "merger",
+      "fixer"
+    ],
+    "files": [
+      "package.json",
+      "tsconfig.json",
+      "src/sim/tsconfig.json"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "bash: npm run typecheck N>&N | tail -N"
+    ],
+    "runs": [
+      "2026-12-22T09-36-28-946Z-7652-merger-explain-and-fix-the-blue-white-orbs-around-buildings-in-the-autumn-frame",
+      "2026-12-22T05-13-04-971Z-7652-fixer",
+      "2026-12-22T04-24-52-180Z-7652-merger-farm-the-big-bare-field-visible-in-every-summer-autumn-frame"
+    ],
+    "tasks": [
+      "2026-12-22T09-36-28-946Z-7652-merger-explain-and-fix-the-blue-white-orbs-around-buildings-in-the-autumn-frame",
+      "2026-12-22T05-13-04-971Z-7652-fixer",
+      "2026-12-22T04-24-52-180Z-7652-merger-farm-the-big-bare-field-visible-in-every-summer-autumn-frame"
+    ],
+    "baselineTurns": 21
+  },
+  "created": "2026-12-22T11:29:25.500Z"
+}
