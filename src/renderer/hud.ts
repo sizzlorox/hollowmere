@@ -95,7 +95,7 @@ export function hudStocks(s: Pick<SimRenderState, 'stocks'>): string | null {
   const t = s.stocks;
   if (!t) return null;
   const n = (amount: number): string => String(Math.round(amount));
-  const heat = t.firewoodDays === null ? '' : ` (${Math.floor(t.firewoodDays)} winter days)`;
+  const heat = t.firewoodDays === null ? '' : ` (${plural(Math.floor(t.firewoodDays), 'winter day')})`;
   const materials = `building materials ${n(t.materials.reduce((sum, m) => sum + m.amount, 0))} kg`;
   const split = ` (${t.materials.map((m) => `${m.id} ${n(m.amount)}`).join(', ')})`;
   return firstThatFits([materials + split, materials].map((group) => [

@@ -143,6 +143,11 @@ describe('hudStocks', () => {
     expect(row).toContain(`${HUD_SEP}building materials 3999996 kg${HUD_SEP}tools 99999${HUD_SEP}clothing 99999`);
   });
 
+  it('counts one winter day of firewood in the singular', () => {
+    // 60 kg heats 500 people for just over a day at 0.1 kg each.
+    expect(stocksRow(0, { firewood: 60 }, 500)).toContain('firewood 60 kg (1 winter day)');
+  });
+
   it('is absent, not zero, for a state without stocks', () => {
     expect(hudStocks({})).toBeNull();
   });
