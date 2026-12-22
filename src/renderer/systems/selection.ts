@@ -4,6 +4,7 @@ import { glideCommand, type DrawCommand, type PlaceEntity } from '../frame.js';
 import { GLIDE_MS, Glide } from '../interpolate.js';
 import { buildingFootprint } from '../atlas.js';
 import { HALF_TH, HALF_TW } from '../iso.js';
+import { ROOF_SHARE } from '../see-through.js';
 import { ANIMAL_ENTITY_ID_OFFSET, BUILDING_ENTITY_ID_OFFSET } from '../sim-feed.js';
 
 /** What the inspector has selected (ObserverUI.getSelected() fits): an id for
@@ -73,8 +74,10 @@ function markerOf(cmd: DrawCommand, entities: ReadonlyArray<PlaceEntity>, zoom: 
   const rx = HALF_TW * UNIT_RING * span * zoom;
   let pointer: SelectionMarker['pointer'] = null;
   if (cmd.kind === 'entity') {
-    // The sprite's frame top: its anchor pixel lands on (cmd.x, cmd.y).
-    pointer = { x, y: cmd.y - cmd.anchor[1] * zoom - POINTER_GAP_PX * zoom };
+    // The sprite's frame top (its anchor pixel lands on (cmd.x, cmd.y)), or a
+    // building's roof: its frame's empty top would lift the pointer off it.
+    const rise = cmd.anchor[1] * (cmd.entityKind === 'building' ? ROOF_SHARE : 1);
+    pointer = { x, y: cmd.y - Math.round(rise + POINTER_GAP_PX) * zoom };
   }
   return { x, y, rx, ry: rx / 2, zIndex: cmd.zIndex - 0.001, pointer };
 }

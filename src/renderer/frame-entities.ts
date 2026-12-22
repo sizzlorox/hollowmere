@@ -2,8 +2,8 @@
  * The entity half of a frame (frame.ts): culled, depth-sorted draw commands
  * for trees, buildings, fields, animals and villagers.
  *
- * Everything about an entity but its screen position, its animation frame
- * and the selection tint is fixed for the life of the entity object, and the
+ * Everything about an entity but its screen position and its animation frame
+ * is fixed for the life of the entity object, and the
  * sim feed hands the renderer new objects only with a new state (every 300
  * ms; the renderer draws 40-250 frames in between). So that work is done once
  * per entity object (EntityPrep): sprite key, placeholder, art key and pivot,
@@ -107,8 +107,8 @@ interface EntityPrep {
   readonly still: SpriteArt | null;
   /** The art animates: entityArt runs each frame for the current frame. */
   readonly animates: boolean;
-  /** Tint when not selected (disrepair; see buildingStageTint). */
-  readonly stageTint: number;
+  /** Disrepair (buildingStageTint), else white: the sprite's own colours. */
+  readonly tint: number;
 }
 
 /** Preps and the last frame's sorted view, valid for one world and one art
@@ -183,7 +183,7 @@ function prepOf(memo: EntityMemo, cache: FrameCache | undefined, e: PlaceEntity,
       elevation: art ? 0 : tile.elevation,
       still: animates ? null : sprite,
       animates,
-      stageTint: e.kind === 'building' && e.stage ? buildingStageTint(e.stage, sprite?.gameId ?? null) : 0xffffff,
+      tint: e.kind === 'building' && e.stage ? buildingStageTint(e.stage, sprite?.gameId ?? null) : 0xffffff,
     };
   }
   memo.preps.set(e, prep);
@@ -206,7 +206,6 @@ export interface EntityFrame {
   readonly zoom: number;
   readonly screenW: number;
   readonly screenH: number;
-  readonly selected: { tx: number; ty: number } | null;
   readonly renderTime: number;
   readonly cache?: FrameCache;
 }
@@ -236,7 +235,7 @@ export function entityCommands(f: EntityFrame): DrawCommand[] {
     memo.sorted = sorted;
   }
 
-  const { art, selected, renderTime } = f;
+  const { art, renderTime } = f;
   const out: DrawCommand[] = new Array(memo.sorted.length);
   for (let i = 0; i < memo.sorted.length; i++) {
     const p = memo.sorted[i];
@@ -256,7 +255,7 @@ export function entityCommands(f: EntityFrame): DrawCommand[] {
       placeholder: p.placeholder,
       frame: sprite?.frame ?? null,
       anchor: sprite?.anchor ?? placeholderAnchor(p.placeholder),
-      tint: sprite && selected && selected.tx === e.tx && selected.ty === e.ty ? 0xffaa00 : p.stageTint,
+      tint: p.tint,
       alpha: 1,
       kind: 'entity',
       id: e.id,

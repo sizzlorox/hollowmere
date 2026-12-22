@@ -128,7 +128,7 @@ export class ClickToInspectSystem implements RendererSystem {
     const rect = canvas.getBoundingClientRect();
     const hit = pickAt(this.commands, evt.clientX - rect.left, evt.clientY - rect.top, ctx.camera.state.zoom);
     if (!hit) return false;
-    ctx.selected = { tx: hit.tx, ty: hit.ty };
+    ctx.selected = { tx: hit.tx, ty: hit.ty, kind: hit.entityKind ?? 'tile' };
     inspect(this.ui, hit);
     return true;
   }
