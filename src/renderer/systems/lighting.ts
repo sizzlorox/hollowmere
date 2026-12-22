@@ -137,10 +137,29 @@ const WINDOW_RAISE_PX = 9;
 /** A tent's door glow sits lower: it has no wall to speak of. */
 const DOOR_RAISE_PX = 5;
 
-/** Window centres in frame-free screen offsets (zoom 1) from the building's
- *  foot (its origin tile centre): one in the middle of each front wall of a
- *  w x h footprint, or a single door glow on the front corner of a 1x1. */
-function windowOffsets(typeId: string): Array<[number, number]> {
+/** Window centres (a tent's door opening) on the house art, in frame pixels.
+ *  Every stage and season of a house is an edit of the same drawing on the
+ *  same canvas, so one set of pixels per type fits them all. The art faces the
+ *  viewer and is narrower than its footprint: the footprint's walls are not
+ *  where its windows are. */
+const ART_WINDOWS: Readonly<Record<string, ReadonlyArray<readonly [number, number]>>> = {
+  tent: [[32, 51]],
+  woodenHouse: [[75, 90]],
+  stoneHouse: [[38, 89], [90, 89]],
+};
+
+/** Window centres as screen offsets (zoom 1) from the draw command's (x, y),
+ *  the top-left of the building's origin tile: the art's own windows, or on
+ *  the placeholder box (or art not measured above) the wall middles. */
+function windowOffsets(cmd: DrawCommand, typeId: string): Array<[number, number]> {
+  const drawn = cmd.texture !== cmd.placeholder ? ART_WINDOWS[typeId] : undefined;
+  if (drawn) return drawn.map(([px, py]) => [px - cmd.anchor[0], py - cmd.anchor[1]]);
+  return wallOffsets(typeId).map(([dx, dy]) => [dx + HALF_TW, dy + HALF_TH]);
+}
+
+/** Offsets (zoom 1) from the origin tile's centre: the middle of each front
+ *  wall of a w x h footprint, or a single door on the front corner of a 1x1. */
+function wallOffsets(typeId: string): Array<[number, number]> {
   const { w, h } = buildingFootprint(typeId);
   if (w === 1 && h === 1) return [[0, HALF_TH - DOOR_RAISE_PX]];
   // Footprint corners relative to the origin tile centre (2:1 iso).
@@ -214,7 +233,7 @@ export function litWindows(
     if (cmd.entityKind !== 'building' || cmd.id === undefined) continue;
     const b = byEntity.get(cmd.id);
     if (!b) continue;
-    windowOffsets(b.typeId).forEach(([dx, dy], n) => {
+    windowOffsets(cmd, b.typeId).forEach(([dx, dy], n) => {
       const w = { key: `window:${b.id}:${n}`, x: cmd.x + dx * zoom, y: cmd.y + dy * zoom, strength };
       out.push(w);
       const k = `${Math.floor(w.x / CELL)},${Math.floor(w.y / CELL)}`;

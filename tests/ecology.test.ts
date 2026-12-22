@@ -20,10 +20,10 @@ const YEARS = 20;
 // and animals), so a nondeterministic path shows within five years.
 const DETERMINISM_YEARS = 5;
 
-// Cost (docs/devlog/04-test-budget.md): with zero settlers a worker year is ~3.6 s;
-// with the default founders it is ~20 s, and the ecology records are identical
-// (the settlement does not feed the ecology). So the 20-year run (~72 s) is done
-// once in beforeAll and shared by every long-run test below.
+// Cost (2026-12-22): a zero-settler worker year is ~2 s of CPU in Node, more under
+// vitest and load (this file: 186 s on the busy gate machine). It must stay unsettled:
+// when migrants moved in, the 20-year run simulated a growing town and never finished
+// in 400 s. The run is done once in beforeAll and shared by every long-run test below.
 
 /** Start a zero-settler world: the BRIEF M1 ecology acceptance run. */
 function initEcologyWorld(seed: number): void {
@@ -56,6 +56,7 @@ describe('ecology: 20-year headless run, zero settlers', () => {
   let hash42Early: string;
   let tileCount: number;
   let landTiles: number;
+  let populationAtEnd: number;
 
   beforeAll(() => {
     initEcologyWorld(42);
@@ -66,7 +67,12 @@ describe('ecology: 20-year headless run, zero settlers', () => {
       if (t + 1 === DETERMINISM_YEARS * TICKS_PER_YEAR) hash42Early = hashState(getState());
     }
     run42 = structuredClone(ecologyYearlyRecords());
+    populationAtEnd = getState().population;
   }, 5 * 60_000);
+
+  it('stays unsettled for all 20 years (BRIEF M1: no settlers)', () => {
+    expect(populationAtEnd).toBe(0);
+  });
 
   it('emits one yearly record per simulated year with well-formed fields', () => {
     const records = run42;

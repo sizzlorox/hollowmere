@@ -21,6 +21,21 @@ describe('settlement: founding settler count', () => {
     expect(s.getVillagers()).toHaveLength(0);
   });
 
+  it('an unsettled world draws no migrants, before or after a save and load', () => {
+    // Three days end before the first monthly intake. Migrants used to move into
+    // the empty camp there, and the "no settlers" ecology run grew a whole town.
+    const s = new Settlement(3, undefined, { settlers: 0 });
+    for (let t = 0; t < 90 * TICKS_PER_DAY; t++) s.tick();
+    expect(s.getPopulation()).toBe(0);
+    expect(s.getGenealogyRecords()).toHaveLength(0);
+
+    const loaded = new Settlement(3);
+    loaded.setState(structuredClone(s.getState()));
+    for (let t = 0; t < 90 * TICKS_PER_DAY; t++) loaded.tick();
+    expect(loaded.getPopulation()).toBe(0);
+    expect(loaded.getGenealogyRecords()).toHaveLength(0);
+  });
+
   it('honours a custom founder count', () => {
     const s = new Settlement(3, undefined, { settlers: 4 });
     expect(s.getState().population).toBe(4);
