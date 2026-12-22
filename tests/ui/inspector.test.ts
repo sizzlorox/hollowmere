@@ -8,6 +8,8 @@ import { handleMessage } from '../../src/worker/router.js';
 import { ww } from '../../src/worker/state.js';
 import { ObserverUI } from '../../src/ui/observer.js';
 import { Villager } from '../../src/sim/villager.js';
+import { HomeStock } from '../../src/sim/home-stock.js';
+import simData from '../../data/sim.json';
 import { buildingType } from '../../src/sim/building.js';
 import type {
   AnimalDetail, BuildingDetail, SimBindings, TileDetail, TreeDetail, VillagerDetail,
@@ -30,6 +32,10 @@ const MONTH = 43_200;
 /** Sample at midday, not at the month's midnight: villagers sleep the night
  *  through, so rest is back at 1 by midnight and only drains in daylight. */
 const HALF_DAY = 720;
+
+/** Building ids of the town's houses, in home order. */
+const housing = (): number[] =>
+  ww.settlement!.getBuildingSites().flatMap((b, i) => (buildingType(b.typeId).category === 'housing' ? [i] : []));
 
 beforeAll(() => {
   init(42);
@@ -151,6 +157,42 @@ describe('inspector: other kinds', () => {
     expect(ui.inspectorHtml()).toContain('Residents');
   });
 
+  it('a lived-in house shows its residents and its own food and firewood', () => {
+    const homes = ww.settlement!.getHomeStocks();
+    const tents = simData.settlement.startingHouses;
+    const lived = homes.find((h) => h.home >= tents && h.residents > 0)!;
+    const site = housing()[lived.home - tents];
+    const ui = new ObserverUI(bindings());
+    ui.selectBuilding(site);
+    const live = (ui.inspector().detail as BuildingDetail).live!;
+    expect(live.residents).toHaveLength(lived.residents);
+    expect(live.homeStock).toMatchObject({ foodKg: lived.foodKg, firewoodKg: lived.firewoodKg });
+    expect(lived.foodKg).toBeGreaterThan(0);
+    const days = Math.floor(lived.foodKg / (lived.residents * 0.1) + 1e-9);
+    expect(ui.inspectorHtml()).toContain(`${lived.foodKg.toFixed(1)} kg food (${days} day`);
+    // A resident shows the same home stock, and a workshop none.
+    ui.selectVillager(live.residents[0].id!);
+    expect((ui.inspector().detail as VillagerDetail).agent!.homeStock).toEqual(live.homeStock);
+    const workshop = ww.settlement!.getBuildingSites().findIndex((b) => buildingType(b.typeId).category !== 'housing');
+    expect(buildingAgent(workshop)!.homeStock).toBeNull();
+  });
+
+  it('a villager fetching for its home shows the trip as its goal', () => {
+    const settlement = ww.settlement!;
+    for (const [, stock] of settlement.agentView().world.query(HomeStock)) stock.foodKg = 0;
+    let hauler: number | null = null;
+    for (let t = 0; t < 120 && hauler === null; t++) {
+      tick();
+      hauler = settlement.getState().construction!.hauls.find((h) => h.household && h.state === 'carrying')?.hauler ?? null;
+    }
+    const ui = new ObserverUI(bindings());
+    ui.selectVillager(hauler!);
+    const v = ui.inspector().detail as VillagerDetail;
+    expect(v.currentGoal).toBe('fetch food for the home');
+    expect(v.currentPlan[v.agent!.planStep]).toBe('carry food home');
+    expect(ui.inspectorHtml()).toMatch(/Carrying:<\/b> \d+ food → home/);
+  });
+
   it('tiles show fertility, moisture, forest and deposits', () => {
     const ui = new ObserverUI(bindings());
     ui.selectTile(10, 12);
@@ -188,7 +230,8 @@ describe('inspector: a hauler shows what it carries', () => {
     let carrier: ReturnType<typeof s.getVillagers>[number] | undefined;
     for (let t = 0; t < 1440 && !carrier; t++) {
       tick();
-      carrier = s.getVillagers().find((v) => v.carryingItem !== null);
+      // A load of its work's goods; food and firewood go home (tested above).
+      carrier = s.getVillagers().find((v) => v.carryingItem !== null && v.carryingItem !== 'food' && v.carryingItem !== 'firewood');
     }
     expect(carrier, 'nobody carried a load within a game day').toBeDefined();
     const id = s.agentView().genealogyOf(carrier!.entity)!;
