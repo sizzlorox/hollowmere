@@ -233,8 +233,8 @@ function renderVillager(v: VillagerDetail, open: ReadonlySet<string>): string {
   parts.push(row('Goal', escapeHtml(v.currentGoal ?? 'idle')));
   parts.push(row('Plan', v.currentPlan.map((s, i) => (a && i === a.planStep ? `<u>${escapeHtml(s)}</u>` : escapeHtml(s))).join(' → ')));
   if (a) {
-    const load = a.workProgress == null ? '' : ` · next load ${Math.floor(a.workProgress * 100)}%`;
-    parts.push(row('Home', escapeHtml(a.home ?? 'homeless')) + row('Work', escapeHtml(a.workplace ?? 'none') + load));
+    const doing = a.workProgress == null ? '' : ` · ${escapeHtml(a.siteWork ?? 'next load')} ${Math.floor(a.workProgress * 100)}%`;
+    parts.push(row('Home', escapeHtml(a.home ?? 'homeless')) + row('Work', escapeHtml(a.workplace ?? 'none') + doing));
     const to = a.haulingTo ? ` → ${escapeHtml(a.haulingTo)}` : '';
     parts.push(row('Carrying', a.inventory.map((i) => `${quantity(i.quantity)} ${escapeHtml(i.type)}`).join(', ') + (a.inventory.length > 0 ? to : '')));
   }

@@ -465,6 +465,8 @@ export class WorkLoadSystem {
     for (const { entity, workplace, good: choreGood } of workers) {
       if (!isLoadDue(tick, entity, this.config)) continue;
       const building = world.getComponent(workplace, Building);
+      // A builder stays on the site: it makes no goods before it stands.
+      if (building?.wantsBuilder()) continue;
       const good = building ? this.config.products[building.typeId] : choreGood;
       if (good === undefined || !ITEM_TYPES.has(good)) continue;
       const villager = world.getComponent(entity, Villager);
