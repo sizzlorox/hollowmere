@@ -227,6 +227,21 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
     }
   });
 
+  it('keeps up with a tile that moves several tiles a frame: 10x and 30x on a slow page', () => {
+    // A walker catching up at 3 tiles a step (0.9 a frame) fell without bound
+    // behind a villager that moves more: 30x at 30 fps, 10x and up at 20 fps.
+    for (const [tickMs, frameMs] of [[1000 / 120, 33], [25, 50], [1000 / 120, 50]] as const) {
+      const g = walkGlide();
+      let lag = 0;
+      // Twelve seconds of walking.
+      for (let now = 0; now <= 12000; now += frameMs) {
+        const tile = Math.floor(now / tickMs);
+        lag = tile - g.at('v', tile, 0, now).x;
+        if (now > 3000) expect(lag, `a tile every ${tickMs} ms, ${frameMs} ms frames, ${now} ms`).toBeLessThanOrEqual(8);
+      }
+    }
+  });
+
   it('the game glide still snaps on a load or a new world', () => {
     const g = walkGlide();
     g.at('v', 0, 0, 0);

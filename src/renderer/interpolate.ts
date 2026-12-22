@@ -30,8 +30,13 @@ const WALK_INTERVAL_MS = 40;
 /** A walker that fell behind hurries at most this many tiles per interval. */
 const CATCH_UP_TILES = 3;
 /** Furthest a walker is drawn from where the previous frame drew it, however
- *  late this frame is. */
+ *  late this frame is, on top of its tile's own {@link pace}. */
 const MAX_FRAME_TILES = 0.9;
+/** Steps in a row that say how fast a tile moves (see {@link pace}). */
+const LEAP_WINDOW = 4;
+/** A step this long (ms) after the one before it is a stall's backlog, or 1x:
+ *  it says nothing about a tile that moves several tiles a frame. */
+const PACE_GAP_MS = 150;
 
 /** The glide every system draws villagers and animals with; systems that must
  *  agree on where a sprite is (sprite, load, ring, camera) each keep one. */
@@ -55,6 +60,16 @@ interface Track {
   /** Where the last call drew it. */
   drawnX: number;
   drawnY: number;
+  /** How far the tile moved in each of its last LEAP_WINDOW steps. */
+  leaps: number[];
+}
+
+/** Tiles a step the tile keeps moving, when that is more than one: a walker
+ *  slower than this would fall behind without bound. 0 otherwise. The smallest
+ *  of the latest steps, so one backlog packet is no pace. */
+function pace(t: Track): number {
+  const least = Math.min(...t.leaps);
+  return least > 1 ? least : 0;
 }
 
 /** Arrival gaps the glide time is the mean of. */
@@ -81,6 +96,8 @@ export class Glide {
    *  when that is longer: slowing down shows within three arrivals, speeding
    *  up only once it can be no burst (the sprite hurries meanwhile). */
   private interval: number;
+  /** Whether the latest arrival came more than PACE_GAP_MS after the last. */
+  private late = true;
 
   /**
    * @param durationMs longest one move takes to draw (the 1x tick interval);
@@ -114,6 +131,7 @@ export class Glide {
     if (!track) {
       this.tracks.set(key, {
         fromX: tx, fromY: ty, toX: tx, toY: ty, start: now, duration: this.durationMs, drawnX: tx, drawnY: ty,
+        leaps: Array<number>(LEAP_WINDOW).fill(0),
       });
       return { x: tx, y: ty };
     }
@@ -125,6 +143,8 @@ export class Glide {
         here.x = tx;
         here.y = ty;
       }
+      track.leaps.shift();
+      track.leaps.push(this.late ? 0 : Math.max(Math.abs(tx - track.toX), Math.abs(ty - track.toY)));
       track.toX = tx;
       track.toY = ty;
       this.restart(track, here, now);
@@ -140,6 +160,7 @@ export class Glide {
    *  lagging into a snap. */
   private arrived(now: number): void {
     if (now === this.lastArrival) return;
+    this.late = this.lastArrival === null || now - this.lastArrival > PACE_GAP_MS;
     if (this.lastArrival !== null) {
       this.gaps.push(Math.min(this.durationMs, Math.max(0, now - this.lastArrival)));
       if (this.gaps.length > PACE_WINDOW) this.gaps.shift();
@@ -177,7 +198,7 @@ export class Glide {
     t.fromY = here.y;
     t.start = now;
     const behind = Math.hypot(t.toX - here.x, t.toY - here.y);
-    t.duration = this.walkSnapDistance === null ? this.interval : this.interval * Math.max(1, behind / CATCH_UP_TILES);
+    t.duration = this.walkSnapDistance === null ? this.interval : this.interval * Math.max(1, behind / Math.max(CATCH_UP_TILES, pace(t) + MAX_FRAME_TILES));
   }
 
   /** Where the glide has got to at `now`. A frame so late that the sprite
@@ -188,8 +209,9 @@ export class Glide {
     const dx = p.x - t.drawnX;
     const dy = p.y - t.drawnY;
     const step = Math.hypot(dx, dy);
-    if (step <= MAX_FRAME_TILES) return p;
-    const here = { x: t.drawnX + (dx / step) * MAX_FRAME_TILES, y: t.drawnY + (dy / step) * MAX_FRAME_TILES };
+    const most = MAX_FRAME_TILES + pace(t);
+    if (step <= most) return p;
+    const here = { x: t.drawnX + (dx / step) * most, y: t.drawnY + (dy / step) * most };
     this.restart(t, here, now);
     return here;
   }
