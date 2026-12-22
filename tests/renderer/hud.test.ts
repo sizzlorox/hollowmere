@@ -5,7 +5,8 @@
  * controls; the debug detail is behind a key.
  */
 import { describe, expect, it } from 'vitest';
-import { HUD_CONTROLS, HUD_SEP, HUD_STATUS_MAX_CHARS, gameClockLabel, hudStatus, hudText } from '../../src/renderer/hud.js';
+import { HUD_CONTROLS, HUD_SEP, HUD_STATUS_MAX_CHARS, gameClockLabel, hudStatus, hudStocks, hudText } from '../../src/renderer/hud.js';
+import { townPeople, townStocks } from '../../src/worker/render-town.js';
 import { renderClimate, type SimRenderState } from '../../src/worker/render-state.js';
 import { LIVESTOCK_ID_BASE } from '../../src/worker/render-livestock.js';
 
@@ -27,7 +28,8 @@ describe('hudStatus', () => {
     expect(line).toContain('12:00');
     expect(line).toContain('-3 °C');
     expect(line).toContain('8 people');
-    expect(line).toContain('food 1993 kg');
+    // Food is with the other stocks, on their own row (hudStocks below).
+    expect(line).not.toContain('food');
     expect(line).toContain('2 buildings');
     expect(line).toContain('414 animals');
     expect(line).toContain('13503 trees (standing)');
@@ -71,9 +73,11 @@ describe('hudStatus', () => {
       buildings: [...new Array(900).fill({ stage: 'active' }), ...new Array(95).fill({ stage: 'under construction' })],
       camp: { fire: { x: 0, y: 0 }, tents: new Array(3).fill({ x: 0, y: 0 }), stockpile: { x: 0, y: 0 } },
       animals: [...new Array(9999).fill({ id: 1 }), ...new Array(99).fill({ id: LIVESTOCK_ID_BASE })],
+      people: { adults: 380, children: 120 },
     });
     const line = hudStatus(big, 65_536);
     expect(line).toContain('Year 50  M12 day 30');
+    expect(line).toContain('500 people (380 adults, 120 children)');
     // The full row has no room for the sites detail; the total stays.
     expect(line).toContain(`${HUD_SEP}999 buildings${HUD_SEP}`);
     expect(line.length).toBeLessThanOrEqual(HUD_STATUS_MAX_CHARS);
@@ -87,6 +91,60 @@ describe('hudStatus', () => {
     expect(hudStatus(state({ camp, buildings: sites }), 0)).toContain('6 buildings (2 sites)');
     expect(hudStatus(state({ camp, buildings: [...standing, sites[0]] }), 0)).toContain('8 buildings (1 site)');
     expect(hudStatus(state({ buildings: [standing[0]] }), 0)).toContain(`${HUD_SEP}1 building${HUD_SEP}`);
+  });
+
+  it('breaks the total into adults and children, not counting the dead', () => {
+    // Grown up at 13 years of 360 days.
+    const records = [[40 * 360, false], [13 * 360, false], [13 * 360 - 1, false], [70 * 360, true], [3 * 360, true]] as const;
+    const people = townPeople(records.map(([ageDays, dead]) => ({ ageDays, dead })));
+    const line = hudStatus(state({ population: 3, people }), 0);
+    expect(line).toContain(`${HUD_SEP}3 people (2 adults, 1 child)${HUD_SEP}`);
+  });
+
+  it('drops the map\'s counts, never the town\'s, when the row cannot hold both', () => {
+    const line = hudStatus(state({
+      year: 9999, month: 11, dayOfMonth: 29, population: 100_000,
+      people: { adults: 60_000, children: 40_000 },
+      buildings: new Array(20_000).fill({ stage: 'planned' }),
+      animals: new Array(10_000).fill({ id: 1 }),
+    }), 1e20);
+    expect(line.length).toBeLessThanOrEqual(HUD_STATUS_MAX_CHARS);
+    expect(line).toContain('100000 people (60000 adults, 40000 children)');
+    expect(line).toContain('20000 buildings');
+    expect(line).not.toContain('trees');
+  });
+});
+
+describe('hudStocks', () => {
+  const stocksRow = (food: number, stocks: Record<string, number>, population: number): string =>
+    hudStocks({ stocks: townStocks(food, new Map(Object.entries(stocks)), population) })!;
+
+  it('groups food, firewood, building materials, tools and clothing', () => {
+    // Food is the pool plus what is edible (bread, not herbs or cloth).
+    const row = stocksRow(1993.4, { bread: 6, herbs: 50, cloth: 9, firewood: 60, log: 40, stone: 12.4, clay: 7, tool: 2, clothing: 8 }, 8);
+    expect(row.split(HUD_SEP)).toEqual([
+      'food 1999 kg',
+      'firewood 60 kg (75 winter days)',
+      'building materials 52 kg (log 40, plank 0, iron 0, stone 12)',
+      'tools 2',
+      'clothing 8',
+    ]);
+  });
+
+  it('shows firewood running short: the same pile lasts a bigger town fewer days', () => {
+    expect(stocksRow(0, { firewood: 60 }, 40)).toContain('firewood 60 kg (15 winter days)');
+    expect(stocksRow(0, {}, 40)).toContain('firewood 0 kg (0 winter days)');
+    expect(stocksRow(0, { firewood: 60 }, 0)).toContain(`firewood 60 kg${HUD_SEP}`);
+  });
+
+  it('fits one row for a rich late town: the material split gives way, no group does', () => {
+    const row = stocksRow(1_234_567, { firewood: 999_999, log: 999_999, plank: 999_999, stone: 999_999, iron: 999_999, tool: 99_999, clothing: 99_999 }, 500);
+    expect(row.length).toBeLessThanOrEqual(HUD_STATUS_MAX_CHARS);
+    expect(row).toContain(`${HUD_SEP}building materials 3999996 kg${HUD_SEP}tools 99999${HUD_SEP}clothing 99999`);
+  });
+
+  it('is absent, not zero, for a state without stocks', () => {
+    expect(hudStocks({})).toBeNull();
   });
 });
 
