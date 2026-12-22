@@ -2698,6 +2698,23 @@ export class Settlement {
     return this.situationMood;
   }
 
+  /**
+   * The field plots in their farming year, which each take a farmer first
+   * (jobs.ts assignJobs): a crop in the ground, or a crop chosen in spring
+   * or summer (readied for the spring sowing). A field cut for the year or
+   * resting fallow needs no hands. Field i lies on the i-th field plot
+   * (getFields).
+   */
+  private tendedFieldPlots(): Set<Entity> {
+    const plots = this.getBuildingSites().filter((b) => b.typeId === 'field');
+    const farmingYear = this.clock.season <= 1;
+    const tended = new Set<Entity>();
+    this.economy.getFields().forEach((f, i) => {
+      if (plots[i] && f.crop !== null && (fieldSown(f) || farmingYear)) tended.add(plots[i].entity);
+    });
+    return tended;
+  }
+
   /** Reassign every working-age villager's job once per game hour. */
   private refreshJobs(ticks: number): void {
     const hour = Math.floor(ticks / 60);
@@ -2713,7 +2730,7 @@ export class Settlement {
     if (this.campPlan !== null) {
       assignHomeTiles(this.world, { tents: tuning.startingHouses, spots: this.campPlan.spots.map((s) => [s.x, s.y] as [number, number]) }, walkable);
     }
-    this.jobs = assignJobs(this.world, walkable, this.campChores());
+    this.jobs = assignJobs(this.world, walkable, this.campChores(), this.tendedFieldPlots());
     // Work is a motive only with a job: a villager who just gained or lost
     // one re-thinks now, instead of idling (or heading for a job it no longer
     // has) until its staggered think slot comes round.

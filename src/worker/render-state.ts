@@ -319,14 +319,8 @@ export function liveHerd(pastures: ReadonlyArray<{ animals: ReadonlyMap<string, 
   for (const t of settlement.getCampTiles()) occupied.add(`${t.x},${t.y}`);
   for (const f of settlement.getFields()) for (const t of f.tiles) occupied.add(`${t.x},${t.y}`);
   for (const r of settlement.getRoadTiles()) occupied.add(r);
-  // Trees only matter when a pen is chosen (rare); the ecology state is a
-  // full copy, so read it only then.
-  let stages: ArrayLike<number> | null = null;
-  const tree = (x: number, y: number): boolean => {
-    if (!ecology) return false;
-    stages ??= ecology.getState().treeStage;
-    return stages[y * world.width + x] >= 0;
-  };
+  const stages = ecology?.treeStages();
+  const tree = (x: number, y: number): boolean => stages !== undefined && stages[y * world.width + x] >= 0;
   const anchor = pasture ?? settlement.getCampLayout()?.fire ?? settlement.getCamp();
   const grounds = herdGroundsFor(settlement, anchor, { world, occupied, tree });
   return grounds ? herdAnimals(herd, grounds, tick) : [];
@@ -435,10 +429,14 @@ function build(trees: RenderTrees): SimRenderState {
 
 /** Current renderable snapshot of the live simulation with the full tree
  *  list. Pure read: mutates nothing (not even the stream baseline). Returns
- *  empty collections until init() has been called. */
-export function renderState(): SimRenderState {
+ *  empty collections until init() has been called.
+ *  `trees: false` sends no tree changes instead: listing every tree scans the
+ *  whole map, most of a frame's cost, wasted on a caller that reads a frame
+ *  every tick for its villagers or animals. */
+export function renderState({ trees = true }: { trees?: boolean } = {}): SimRenderState {
+  if (!trees) return build({ full: false, tiles: [] });
   const { ecology, currentWorld } = ww;
-  const tiles = ecology && currentWorld ? allTrees(ecology.getState().treeStage, currentWorld.width) : [];
+  const tiles = ecology && currentWorld ? allTrees(ecology.treeStages(), currentWorld.width) : [];
   return build({ full: true, tiles });
 }
 
@@ -455,13 +453,13 @@ export function streamRenderState(): SimRenderState {
     const fresh = sent.ecology !== ecology || sent.world !== currentWorld || !sent.treeStage;
     const day = ecologyDay(ecology);
     if (fresh) {
-      const stages = Int8Array.from(ecology.getState().treeStage);
+      const stages = Int8Array.from(ecology.treeStages());
       trees = { full: true, tiles: allTrees(stages, currentWorld.width) };
       sent.treeStage = stages;
       sent.villagers.clear();
       sent.animals.clear();
     } else if (day !== sent.day) {
-      const stages = Int8Array.from(ecology.getState().treeStage);
+      const stages = Int8Array.from(ecology.treeStages());
       trees = { full: false, tiles: changedTrees(sent.treeStage!, stages, currentWorld.width) };
       sent.treeStage = stages;
     }
