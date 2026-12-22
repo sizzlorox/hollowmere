@@ -293,6 +293,41 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     expect([...world.query(Villager)].filter(([, v]) => !v.dead && v.ageYears < 1).length).toBe(1);
     expect([w1, w2].filter((w) => world.hasComponent(w, PregnancyComponent)).length).toBe(1);
   });
+  describe('a due birth in a full home, in a settlement that re-spreads homes after births', () => {
+    // The mother conceived with room at home; the camp packed or newcomers moved
+    // in during the pregnancy, so her home is full now. The settlement re-spreads
+    // homes right after a birth, so the birth waits only for a free bed in town.
+    const setup = (): { world: World; system: LifecycleSystem; mother: number } => {
+      const world = new World();
+      const system = new LifecycleSystem(11);
+      const house = world.createEntity();
+      world.addComponent(house, Building, { typeId: 'woodenHouse', state: 'active' });
+      const mother = spawn(world, 'w', 'female', 30, house);
+      const father = spawn(world, 'h', 'male', 30, house);
+      spawn(world, 'a', 'male', 30, house);
+      spawn(world, 'b', 'female', 30, house);
+      marryTwo(world, mother, father);
+      world.addComponent(mother, PregnancyComponent, { mother, father, dueTick: 100 });
+      return { world, system, mother };
+    };
+    const babies = (world: World): number => [...world.query(Villager)].filter(([, v]) => v.ageYears < 1).length;
+
+    it('is born when another home in town has a free bed', () => {
+      const { world, system, mother } = setup();
+      // 4 housed in 2 homes of 4: 4 free beds in town, none in the mother's home.
+      for (let t = 0; t <= 100; t++) system.tick(world, t, { totalHouses: 2, houseCapacity: 4, population: 4 });
+      expect(babies(world)).toBe(1);
+      expect(world.hasComponent(mother, PregnancyComponent)).toBe(false);
+    });
+
+    it('waits while the whole town is full', () => {
+      const { world, system, mother } = setup();
+      for (let t = 0; t <= 100; t++) system.tick(world, t, { totalHouses: 1, houseCapacity: 4, population: 4 });
+      expect(babies(world)).toBe(0);
+      expect(world.hasComponent(mother, PregnancyComponent)).toBe(true);
+    });
+  });
+
   it('M4 acceptance: founders court and marry within the first year', () => {
     const s = new Settlement(42);
     for (let t = 0; t < TICKS_PER_YEAR; t++) s.tick();

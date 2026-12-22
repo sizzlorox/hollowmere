@@ -192,7 +192,7 @@ export class LifecycleSystem {
     const agedVersion = world.structureVersion;
     this.marriages(world);
     this.conceptions(world, tick, housing);
-    for (const child of this.births(world, tick)) {
+    for (const child of this.births(world, tick, housing)) {
       births.push(child);
     }
     if (aging || world.structureVersion !== agedVersion) this.deaths(world, tick, deaths);
@@ -321,10 +321,24 @@ export class LifecycleSystem {
     }
   }
 
-  private births(world: World, tick: number): Entity[] {
+  private births(world: World, tick: number, housing?: LifecycleTown): Entity[] {
     const due: Entity[] = [];
     for (const [e, , p] of world.query(Villager, PregnancyComponent)) {
       if (tick >= p.dueTick) due.push(e);
+    }
+    if (due.length === 0) return [];
+    // Free beds in the whole town. A settlement re-spreads homes right after
+    // a birth (Settlement.rebalanceHomes), so there a birth needs a free bed
+    // somewhere in town, not in the mother's own home: the camp packs its
+    // tents, and newcomers move in, while she is pregnant. Without a town
+    // (bare-ECS use) nothing re-spreads homes, so her own home must have room.
+    let townBeds = 0;
+    if (housing !== undefined) {
+      let housed = 0;
+      for (const [, v] of world.query(Villager)) {
+        if (!v.dead && v.home !== null) housed += 1;
+      }
+      townBeds = housing.totalHouses * housing.houseCapacity - housed;
     }
 
     const born: Entity[] = [];
@@ -343,8 +357,14 @@ export class LifecycleSystem {
 
       // The child is raised in the mother's home, so it must still have a free
       // slot at birth time. Space was checked at conception, but the home may
-      // have filled during gestation; delay the birth until a slot frees.
-      if (mother.home !== null && !this.homeHasSpace(world, mother.home)) continue;
+      // have filled during gestation; delay the birth until a slot frees (in
+      // a settlement: until a bed frees anywhere in town, see above).
+      if (housing !== undefined) {
+        if (mother.home !== null && townBeds <= 0) continue;
+      } else if (mother.home !== null && !this.homeHasSpace(world, mother.home)) {
+        continue;
+      }
+      if (mother.home !== null) townBeds -= 1;
       const childId = world.createEntity();
       const sex: Sex = this.rng.nextBoolean() ? 'male' : 'female';
       world.addComponent(childId, Villager, {

@@ -797,11 +797,15 @@ describe('trade and migration: save/load preserves the annual intake cap', () =>
   it('does not admit migrants after a load when the cap was already reached this year', () => {
     // The save point is the last tick of month 2 in the shared seed-11 run: month 2
     // is processed and month 3 (a consideration month) starts on the next tick.
-    // The saves are the real save with only the cap counter set: one group
-    // short of the cap (data/sim.json migrant.groupsPerYear) is the control,
-    // at the cap is the case under test.
-    const cap = simData.migrant.groupsPerYear;
+    // The saves are the real save with only the cap counter set. The control is
+    // one group short of the normal cap (data/sim.json migrant.groupsPerYear):
+    // the extra small-town groups also need spare beds for births, which this
+    // 10-person town lacks, so only the normal-cap intake is a fair control.
+    // The case under test is at the town's own cap (smallTownGroupsPerYear
+    // for a town under smallTownPopulation).
     const run = shared();
+    const { groupsPerYear, smallTownPopulation, smallTownGroupsPerYear } = simData.migrant;
+    const cap = run.capSave.population < smallTownPopulation ? smallTownGroupsPerYear : groupsPerYear;
     expect(run.capSave.tickCount).toBe(CAP_SAVE_TICK);
     expect(run.capSave.tradeMigration.lastMonth).toBe(2);
     expect(run.capSave.tradeMigration.nextMigrantMonth).toBe(3);
@@ -816,7 +820,7 @@ describe('trade and migration: save/load preserves the annual intake cap', () =>
     // Control: with intake left this year, the same load admits a group, so the
     // capped case below is refused by the cap and not by housing or food.
     const control = structuredClone(run.capSave);
-    control.tradeMigration = { ...control.tradeMigration, migrantsThisYear: cap - 1 };
+    control.tradeMigration = { ...control.tradeMigration, migrantsThisYear: groupsPerYear - 1 };
     expect(admittedAfterLoad(control)).toBe(true);
 
     // With the cap reached, a load must keep it. If setState dropped

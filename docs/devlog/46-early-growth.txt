@@ -1,0 +1,101 @@
+sim commit: aebf96a
+Hollowmere balance — 50 of 50 (report-only, from checkpoint) seed(s) x 15 year(s), 4 job(s), 0 s, --stop-when-decided
+M2 first winter: PASS 100.0% of 50 seeds survived (need >= 70.0%)
+M3 growth: PASS 100.0% of 50 seeds reached 40+ within 15 years (need >= 60.0%)
+M3 reasons: PASS 6769/6769 decisions logged with a reason (6769 chronicle entries)
+M2 strict: 42/50 seeds lost nobody in year one; mean year-one deaths 0.26
+M4 lifecycle: FAIL 0/50 surviving seeds plausible at year 15 (need >= 90.0%); left out 0 seed(s) whose town collapsed before year 15 (counted for M6 only): []; 50 seed(s) alive but did not reach year 15; mean living generations n/a, mean life expectancy n/a
+M5 economy: FAIL 45/50 surviving seeds exercised every chain within 15 years with no resource stuck at zero or unbounded (need all); left out 0 seed(s) whose town collapsed before year 15 (counted for M6 only): []
+  chain: log→firewood: exercised in 50/50 seeds, first in year 1-1
+  chain: log→plank: exercised in 50/50 seeds, first in year 1-1
+  chain: log→charcoal: exercised in 50/50 seeds, first in year 2-2
+  chain: ironOre+charcoal→iron: exercised in 50/50 seeds, first in year 2-2
+  chain: iron→tool: exercised in 50/50 seeds, first in year 2-2
+  chain: wool→cloth: exercised in 50/50 seeds, first in year 1-2
+  chain: leather→hide: exercised in 50/50 seeds, first in year 2-5
+  chain: hide+cloth→clothing: exercised in 50/50 seeds, first in year 2-5
+  chain: grain→flour: exercised in 50/50 seeds, first in year 1-1
+  chain: flour+firewood→bread: exercised in 50/50 seeds, first in year 1-1
+  chain: milk→cheese: exercised in 50/50 seeds, first in year 1-1
+  chain: herbs→remedies: exercised in 50/50 seeds, first in year 1-1
+  chain: clay→pottery: exercised in 50/50 seeds, first in year 1-2
+  food: min 0 max 4212, at zero 0.8% of months, stuck at zero in 0/50, unbounded in 0/50
+  log: min 41 max 3001, at zero 0.0% of months, stuck at zero in 0/50, unbounded in 0/50
+  firewood: min 60 max 765, at zero 0.0% of months, stuck at zero in 0/50, unbounded in 0/50
+  plank: min 0 max 20, at zero 2.9% of months, stuck at zero in 0/50, unbounded in 0/50
+  charcoal: min 0 max 20, at zero 24.0% of months, stuck at zero in 0/50, unbounded in 0/50
+  ironOre: min 0 max 200, at zero 22.5% of months, stuck at zero in 0/50, unbounded in 0/50
+  iron: min 0 max 20, at zero 24.0% of months, stuck at zero in 0/50, unbounded in 0/50
+  tool: min 0 max 23.12, at zero 1.9% of months, stuck at zero in 0/50, unbounded in 0/50
+  wool: min 0.01 max 40.28, at zero 0.0% of months, stuck at zero in 0/50, unbounded in 0/50
+  cloth: min 0 max 20, at zero 17.9% of months, stuck at zero in 0/50, unbounded in 0/50
+  leather: min 0 max 124, at zero 57.9% of months, stuck at zero in 0/50, unbounded in 1/50
+  hide: min 0 max 20.99, at zero 44.0% of months, stuck at zero in 0/50, unbounded in 2/50
+  clothing: min 0 max 20.99, at zero 1.1% of months, stuck at zero in 0/50, unbounded in 0/50
+  grain: min 0 max 448, at zero 2.0% of months, stuck at zero in 0/50, unbounded in 0/50
+  flour: min 0 max 118, at zero 5.9% of months, stuck at zero in 0/50, unbounded in 1/50
+  bread: min 0 max 2.88, at zero 50.6% of months, stuck at zero in 0/50, unbounded in 0/50
+  milk: min 0 max 91.83, at zero 0.5% of months, stuck at zero in 0/50, unbounded in 1/50
+  cheese: min 0 max 12.32, at zero 12.2% of months, stuck at zero in 0/50, unbounded in 0/50
+  herbs: min 0 max 99, at zero 2.9% of months, stuck at zero in 0/50, unbounded in 0/50
+  remedies: min 0 max 10.81, at zero 2.9% of months, stuck at zero in 0/50, unbounded in 0/50
+  clay: min 0 max 200, at zero 16.0% of months, stuck at zero in 0/50, unbounded in 0/50
+  pottery: min 0 max 20.99, at zero 16.0% of months, stuck at zero in 0/50, unbounded in 0/50
+M6 disasters: PASS 10/10 types occurred across 50 seeds x 15 years, below the brief's 50 x 50
+M6 collapse and recovery: FAIL 0 collapsed, 1 recovered (need >= 1 of each) — collapsed [], recovered [31]
+alive at end of run: 100.0% (50/50); median year reaching 40: 6; 50 seed(s) stopped early once M2 and M3 were decided
+causes of death (all seeds): starvation=33, cold=0, thirst=0, health=0, oldAge=0, infant=73, fire=18, disease=63, famine=0, storm=0, flood=0, wolf=7, blight=0, livestock=0, accident=4, other=0
+disaster census (all seeds): fire=157, disease=6894, famine=15, cold=54, storm=2054, flood=60, wolf=68, blight=130, livestock=135, accident=38 | collapsed=0 recovered=1
+average population by year (seeds still running): 1:14.6 2:25.4 3:29.2 4:32.3 5:34.8 6:35.0 7:32.7 8:24.5 9:20.0 10:26.0 11:30.0 12:34.0 13:37.0
+seed,population,peak,yearReached40,survivedFirstWinter,yearsRun,starvation,cold,thirst,health,oldAge,infant,fire,disease,famine,storm,flood,wolf,blight,livestock,accident,other,food,farms,houses,councilDecisions,m4Generations,m4LifeExpectancy,m4Under15,m4Over60,m5Chains,m5Pass,collapsed,recovered
+0,40,40,7,1,7,0,0,0,0,0,3,0,3,0,0,0,0,0,0,0,0,1680,9,15,97,,,,,13,1,0,0
+1,40,40,7,1,7,0,0,0,0,0,1,0,3,0,0,0,0,0,0,0,0,2331,9,15,143,,,,,13,1,0,0
+2,40,40,5,1,5,0,0,0,0,0,1,3,0,0,0,0,0,0,0,0,0,2622,6,15,100,,,,,13,1,0,0
+3,40,40,5,1,5,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,3471,10,15,117,,,,,13,1,0,0
+4,40,40,5,1,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1467,9,15,132,,,,,13,1,0,0
+5,40,40,7,1,7,0,0,0,0,0,5,1,3,0,0,0,2,0,0,0,0,1374,6,15,165,,,,,13,1,0,0
+6,40,40,5,1,5,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,2812,7,14,101,,,,,13,0,0,0
+7,40,40,7,1,7,0,0,0,0,0,1,3,0,0,0,0,1,0,0,0,0,3500,9,15,134,,,,,13,1,0,0
+8,40,40,7,1,7,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,3404,9,15,166,,,,,13,1,0,0
+9,40,40,7,1,7,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,2084,13,15,159,,,,,13,1,0,0
+10,41,41,5,1,5,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,2723,7,15,159,,,,,13,1,0,0
+11,40,40,5,1,5,0,0,0,0,0,4,0,1,0,0,0,0,0,0,0,0,1858,6,14,89,,,,,13,1,0,0
+12,40,40,5,1,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1875,9,15,97,,,,,13,1,0,0
+13,40,40,5,1,5,0,0,0,0,0,1,0,2,0,0,0,1,0,0,0,0,3674,9,15,129,,,,,13,1,0,0
+14,41,41,5,1,5,0,0,0,0,0,2,0,2,0,0,0,0,0,0,0,0,1220,10,16,117,,,,,13,1,0,0
+15,40,40,5,1,5,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,2483,7,15,130,,,,,13,1,0,0
+16,41,41,6,1,6,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,3376,14,15,176,,,,,13,0,0,0
+17,41,41,5,1,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2576,7,16,110,,,,,13,1,0,0
+18,40,40,7,1,7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1525,6,15,123,,,,,13,1,0,0
+19,41,41,6,1,6,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3520,6,15,154,,,,,13,1,0,0
+20,41,41,7,1,7,0,0,0,0,0,0,1,0,0,0,0,1,0,0,1,0,3770,7,16,170,,,,,13,1,0,0
+21,40,40,5,1,5,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,2108,7,15,124,,,,,13,1,0,0
+22,41,41,4,1,4,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,3061,5,14,88,,,,,13,1,0,0
+23,40,40,6,1,6,0,0,0,0,0,2,0,4,0,0,0,0,0,0,1,0,1023,12,15,154,,,,,13,1,0,0
+24,40,40,7,1,7,0,0,0,0,0,1,0,2,0,0,0,0,0,0,0,0,3188,12,15,131,,,,,13,1,0,0
+25,40,40,5,1,5,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,2940,12,14,94,,,,,13,0,0,0
+26,40,40,6,1,6,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,3484,10,15,149,,,,,13,1,0,0
+27,40,40,5,1,5,0,0,0,0,0,1,0,2,0,0,0,0,0,0,0,0,1580,6,15,101,,,,,13,1,0,0
+28,40,40,6,1,6,0,0,0,0,0,2,0,2,0,0,0,0,0,0,0,0,3481,10,14,156,,,,,13,1,0,0
+29,40,40,5,1,5,0,0,0,0,0,5,0,0,0,0,0,0,0,0,0,0,3571,12,14,140,,,,,13,1,0,0
+30,40,40,8,1,8,0,0,0,0,0,3,1,6,0,0,0,0,0,0,1,0,2328,8,15,118,,,,,13,1,0,0
+31,40,40,14,1,14,25,0,0,0,0,1,2,1,0,0,0,0,0,0,0,0,2629,40,15,404,,,,,13,1,0,1
+32,40,40,6,1,6,0,0,0,0,0,2,0,4,0,0,0,0,0,0,0,0,3258,7,15,131,,,,,13,1,0,0
+33,40,40,6,1,6,0,0,0,0,0,5,0,1,0,0,0,0,0,0,0,0,3480,10,15,143,,,,,13,1,0,0
+34,40,40,5,1,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2537,6,15,117,,,,,13,1,0,0
+35,41,41,7,1,7,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,3208,8,16,131,,,,,13,1,0,0
+36,40,40,6,1,6,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,3010,7,15,123,,,,,13,1,0,0
+37,40,40,5,1,5,0,0,0,0,0,3,0,1,0,0,0,0,0,0,1,0,3441,7,15,90,,,,,13,1,0,0
+38,40,40,5,1,5,0,0,0,0,0,1,0,3,0,0,0,0,0,0,0,0,3001,7,15,86,,,,,13,1,0,0
+39,40,40,5,1,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3568,9,14,115,,,,,13,0,0,0
+40,40,40,5,1,5,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,1913,13,15,83,,,,,13,1,0,0
+41,40,40,8,1,8,0,0,0,0,0,0,3,6,0,0,0,0,0,0,0,0,3570,14,15,158,,,,,13,0,0,0
+42,40,40,7,1,7,8,0,0,0,0,4,0,2,0,0,0,0,0,0,0,0,3572,27,15,303,,,,,13,1,0,0
+43,40,40,6,1,6,0,0,0,0,0,1,0,2,0,0,0,0,0,0,0,0,3386,8,15,160,,,,,13,1,0,0
+44,41,41,6,1,6,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,3668,8,16,124,,,,,13,1,0,0
+45,41,41,6,1,6,0,0,0,0,0,2,0,1,0,0,0,0,0,0,0,0,3770,7,15,133,,,,,13,1,0,0
+46,40,40,7,1,7,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,2798,10,15,113,,,,,13,1,0,0
+47,40,40,5,1,5,0,0,0,0,0,1,0,3,0,0,0,0,0,0,0,0,3367,10,14,122,,,,,13,1,0,0
+48,40,40,5,1,5,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1928,6,15,109,,,,,13,1,0,0
+49,40,40,6,1,6,0,0,0,0,0,2,0,3,0,0,0,1,0,0,0,0,2201,7,15,101,,,,,13,1,0,0
+wrote out\balance_seed50_years15_partial.json

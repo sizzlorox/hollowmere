@@ -1,0 +1,37 @@
+{
+  "id": "editing-src-sim-jobs-ts-and-settlement-t-c284bbe6",
+  "title": "Editing src/sim/jobs.ts and settlement.ts",
+  "kind": "skill",
+  "body": "Edit sim code with the Edit tool only, never sed, heredocs or scripts that write strings (they drop backslashes).\n\nsettlement.ts is ~3500 lines: change it in place with small edits, and put new logic in its own file in src/sim/ instead of growing it.\n\nAfter each edit:\n1. npm run typecheck (checks both tsconfig.json and src/sim/tsconfig.json).\n2. npx vitest run tests/<matching>.test.ts, e.g. tests/construction.test.ts or the test that names the job or settlement behaviour you changed. Add a failing test first (TDD).\n3. npx vitest run tests/determinism.test.ts. Sim changes can shift seeded output.\n\nThen run wololo verify. Merge only when wololo gate exits 0. Never loosen a test to pass.",
+  "trigger": {
+    "roles": [
+      "builder",
+      "fixer",
+      "verifier"
+    ],
+    "files": [
+      "src/sim/jobs.ts",
+      "src/sim/settlement.ts"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "edit: src/sim/jobs.ts",
+      "edit: src/sim/settlement.ts"
+    ],
+    "runs": [
+      "2026-12-22T19-27-15-382Z-46760-verifier-edge-cases-and-invalid-input-stop-the-watched-villager-from-idling-for-25-s-with",
+      "2026-12-22T18-58-57-811Z-46760-builder-stop-the-watched-villager-from-idling-for-25-s-without-change",
+      "2026-12-22T17-38-20-306Z-37032-builder-advance-house-and-field-build-queues-during-work",
+      "2026-12-21T18-44-51-493Z-29388-builder-farm-the-big-bare-field-visible-in-every-summer-autumn-frame"
+    ],
+    "tasks": [
+      "plan-finish-hollowmere-close--eca58397-139-s4",
+      "plan-finish-hollowmere-close--eca58397-139-s3",
+      "plan-finish-hollowmere-close--eca58397-135"
+    ],
+    "baselineTurns": 27.5
+  },
+  "created": "2026-12-22T19:46:09.732Z"
+}
