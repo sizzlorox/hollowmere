@@ -1,6 +1,6 @@
 import type { RendererContext, RendererSystem } from './Renderer.js';
 import type { DrawCommand, PlaceEntity, SelectedTile } from './frame.js';
-import { walkGlide } from './interpolate.js';
+import { walkGlide, type GlidePoint } from './interpolate.js';
 import { ANIMAL_ENTITY_ID_OFFSET } from './sim-feed.js';
 
 /** What the inspector has selected (ObserverUI.getSelected() fits). Villager
@@ -47,7 +47,11 @@ function keyOf(s: FollowSelection): string | null {
 export class FollowSystem implements RendererSystem {
   readonly name = 'follow';
   private readonly selection: () => FollowSelection;
+  /** A twin of frame-render's glide, fed every mover: a glide judges the pace
+   *  of the stream by all the steps it sees, so one fed only the followed
+   *  villager trailed its sprite by tiles at 30x and 100x. */
   private readonly glide = walkGlide();
+  private readonly gliding = new Set<string>();
   private targetKey: string | null = null;
   /** Camera pan count when follow last held the camera; null when it did not. */
   private pansSeen: number | null = null;
@@ -77,9 +81,9 @@ export class FollowSystem implements RendererSystem {
   update(ctx: RendererContext, now: number): void {
     const selection = this.selection();
     const key = keyOf(selection);
+    const p = this.glideMovers(ctx.entities, key, now);
     if (key !== this.targetKey) {
       this.targetKey = key;
-      this.glide.prune(new Set());
       this.stopFollowing();
       // Its own mark goes with the old target, or the house just picked would
       // still fade for whoever stands there; a click's newer mark stays.
@@ -103,17 +107,31 @@ export class FollowSystem implements RendererSystem {
     }
     this.pansSeen = pans;
     const entity = followed(ctx.entities, selection);
-    if (!entity) return; // gone for now (died, culled): hold the camera
+    if (!entity || !p) return; // gone for now (died, culled): hold the camera
     const tile = `${entity.tx},${entity.ty}`;
     if (this.lastTile !== null && tile !== this.lastTile) this.steps += 1;
     this.lastTile = tile;
-    const p = this.glide.at(key, entity.tx, entity.ty, now);
     // Drawn where computeVisibleFrame puts it: at its tile's elevation on the
     // placeholder ground, unlifted on autotiled terrain art (terrain-tiles.ts).
     const flat = ctx.artReady && ctx.art !== null;
     const elevation = flat ? 0 : ctx.world.getTile(entity.tx, entity.ty)?.elevation ?? 0;
     ctx.camera.centreOnTile(p.x, p.y, elevation);
     ctx.selected = this.marked = { tx: entity.tx, ty: entity.ty };
+  }
+
+  /** Glide every villager and animal; where `key`'s one is drawn, if here. */
+  private glideMovers(entities: ReadonlyArray<PlaceEntity>, key: string | null, now: number): GlidePoint | null {
+    let mine: GlidePoint | null = null;
+    this.gliding.clear();
+    for (const e of entities) {
+      if (e.kind !== 'villager' && e.kind !== 'animal') continue;
+      const own = `${e.kind}:${e.kind === 'animal' ? e.id - ANIMAL_ENTITY_ID_OFFSET : e.id}`;
+      this.gliding.add(own);
+      const p = this.glide.at(own, e.tx, e.ty, now);
+      if (own === key) mine = p;
+    }
+    this.glide.prune(this.gliding);
+    return mine;
   }
 
   private stopFollowing(): void {
