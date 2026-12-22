@@ -85,6 +85,12 @@ export function minutesIntoBreak(timeOfDay: number, id: number): number {
   return timeOfDay - BREAKS_FROM - ((id * BREAK_STAGGER) % BREAK_MINUTES);
 }
 
+/** False on the minutes when no villager's break can start or end, whatever its
+ *  id: most of the day, so the per-tick check can skip the town. */
+export function breaksMayTurn(timeOfDay: number): boolean {
+  return timeOfDay >= BREAKS_FROM && timeOfDay < BREAKS_FROM + 2 * BREAK_MINUTES;
+}
+
 /**
  * True while villager `id` is on its break from work. Only then may a villager
  * with a job seek company or fret about a home. Standing about by day eases

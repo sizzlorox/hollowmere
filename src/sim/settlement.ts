@@ -92,7 +92,7 @@ import { Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
 import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from './skills-save.js';
 import { loadKey, readHomesSave, saveKey, type SavedHomes } from './homes-save.js';
-import { assignHomeTiles, assignJobs, LONELY_BELOW, minutesIntoBreak, onWorkBreak, type CampChores, type Job } from './jobs.js';
+import { assignHomeTiles, assignJobs, breaksMayTurn, LONELY_BELOW, minutesIntoBreak, onWorkBreak, type CampChores, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
 import { situationMoods } from './mood-situation.js';
 import { migrantIntake, type MigrantIntakeTuning } from './migrant-intake.js';
@@ -1267,10 +1267,13 @@ export class Settlement {
           }
         }
         // A worker thinks as its break starts and ends (jobs.ts onWorkBreak).
-        for (const [entity, villager, mind] of this.world.query(Villager, MindComponent)) {
-          if (villager.dead || !this.jobs.has(entity)) continue;
-          const minutes = minutesIntoBreak(ctx.clock.timeOfDay, this.entityToGenealogy.get(entity) ?? 0);
-          if (minutes === 0 || minutes === 60) interrupt(mind);
+        // Only around noon: scanning the town on every tick cost real time.
+        if (breaksMayTurn(ctx.clock.timeOfDay)) {
+          for (const [entity, villager, mind] of this.world.query(Villager, MindComponent)) {
+            if (villager.dead || !this.jobs.has(entity)) continue;
+            const minutes = minutesIntoBreak(ctx.clock.timeOfDay, this.entityToGenealogy.get(entity) ?? 0);
+            if (minutes === 0 || minutes === 60) interrupt(mind);
+          }
         }
         if (!this.anyMindDue(tick)) return;
         const foodStock = ctx.economy.getStock('food');
