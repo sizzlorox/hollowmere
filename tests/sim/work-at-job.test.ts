@@ -27,6 +27,7 @@ import { actionAnimation } from '../../src/renderer/game-id.js';
 import { assignJobs, jobSkillOf, LONELY_BELOW } from '../../src/sim/jobs.js';
 import { buildingFrozen, ConstructionSystem } from '../../src/sim/construction.js';
 import { World } from '../../src/sim/ecs.js';
+import { BASE_TICKS_PER_SECOND } from '../../src/worker/pacing.js';
 
 const DAY = 495;
 const HOUR = 10;
@@ -468,6 +469,77 @@ describe('a lonely master builder does not hold up the town (seed 42, day 1)', (
     await load(bytes);
     fastForward(10 * 60);
     expect(jobsNow()).toBe(jobs);
+  }, 60_000);
+});
+
+/**
+ * A lonely villager with a job stood on 'visit friends' from 06:00 to 20:00,
+ * every day: company comes only from housemates in the evening, so by day the
+ * need never eased and work never won (seed 7 day 200, seed 1 day 395).
+ * 25 s at 1x is 100 game minutes.
+ */
+describe('a villager with a job never looks the same for 25 s of a working day (seed 42, day 1)', () => {
+  const MAX_STILL_TICKS = 25 * BASE_TICKS_PER_SECOND;
+  const MORNING = 8 * 60;
+  const EVENING = 18 * 60;
+
+  /** Every adult in dire want of `need`, at 08:00 on day 1. */
+  function townInWantOf(need: 'social' | 'safety' | 'purpose'): void {
+    init(42);
+    fastForward(TICKS_PER_DAY + MORNING);
+    for (const [, v, needs] of ww.settlement!.agentView().world.query(Villager, NeedsComponent)) {
+      if (!v.dead && v.ageYears >= simData.lifecycle.childMaxYears) needs[need] = 0;
+    }
+  }
+
+  /** What each villager with a job shows now: action, tile, load and work bar. */
+  function looks(): Map<number, string> {
+    const { world, entityOf } = ww.settlement!.agentView();
+    const out = new Map<number, string>();
+    for (const v of renderState({ trees: false }).villagers) {
+      if (v.dead || world.getComponent(entityOf(v.id)!, Villager)!.workplace === null) continue;
+      out.set(v.id, `${v.action}|${v.x},${v.y}|${v.carry ?? ''}|${v.workProgress ?? ''}`);
+    }
+    return out;
+  }
+
+  it.each(['social', 'safety', 'purpose'] as const)('however low its %s need, it goes back to work', (need) => {
+    townInWantOf(need);
+    const since = new Map<number, { look: string; tick: number }>();
+    const employed = new Set<number>();
+    const worked = new Set<number>();
+    const stuck = new Map<number, string>();
+    for (let t = MORNING; t < EVENING; t++) {
+      tick();
+      const now = looks();
+      for (const id of since.keys()) if (!now.has(id)) since.delete(id);
+      for (const [id, look] of now) {
+        employed.add(id);
+        if (look.startsWith('work at job')) worked.add(id);
+        const last = since.get(id);
+        if (last?.look !== look) since.set(id, { look, tick: t });
+        else if (t - last.tick > MAX_STILL_TICKS) stuck.set(id, `${look} for ${t - last.tick} minutes`);
+      }
+    }
+    expect(employed.size).toBeGreaterThanOrEqual(6);
+    expect([...stuck]).toEqual([]);
+    expect([...worked].sort()).toEqual([...employed].sort());
+  }, 60_000);
+
+  it('it still takes a midday break for company, and a town saved during it carries on as the run it was saved from', async () => {
+    townInWantOf('social');
+    const plans = (): string => JSON.stringify([...looks().keys()].map((id) => [id, villagerAgent(id)!.plan]));
+    fastForward(TICKS_PER_DAY + 13 * 60 - 1);
+    const visiting = [...looks().values()].filter((look) => look.startsWith('visit friends'));
+    expect(visiting.length).toBeGreaterThan(0);
+    const bytes = await save();
+    const later = TICKS_PER_DAY + 13 * 60 + 10;
+    fastForward(later);
+    const continued = plans();
+    expect(continued).toContain('visit friends');
+    await load(bytes);
+    fastForward(later);
+    expect(plans()).toBe(continued);
   }, 60_000);
 });
 

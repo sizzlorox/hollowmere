@@ -19,6 +19,7 @@ import { Position } from './position.js';
 import { Villager } from './villager.js';
 import type { SkillId } from './skills-social.js';
 import type { CampChore, CampChoreSite } from './camp.js';
+import { TICKS_PER_DAY } from './config.js';
 import simData from '../../data/sim.json';
 
 type Pt = [number, number];
@@ -66,9 +67,24 @@ export const WORKERS_PER_WORKPLACE = 2;
 const BUILDERS_PER_SITE = 1;
 /** Social need below which a villager may seek company instead of working (the
  *  scorer's extra pull towards company starts here, scorer.ts). Company comes
- *  only from housemates, so one who lives alone stays away every waking hour:
- *  given a site's only place, they left it untouched for a month. */
+ *  only from housemates, so one who lives alone leaves work for it every day
+ *  (onWorkBreak): a site's only place goes to someone steadier. */
 export const LONELY_BELOW = 0.5;
+/** Hour of the day in which a worker's break starts. */
+const BREAK_HOUR = 12;
+
+/**
+ * True while `entity` is on its daily break from work: from its think slot in
+ * the noon hour (mind.ts shouldThink) to its next one. Only then may a villager
+ * with a job seek company or fret about a home. Standing about by day eases
+ * neither need, so a lonely worker used to stand 'visiting friends' from dawn
+ * to dusk, every day. A function of the clock alone: a town loaded mid-break
+ * carries on as the run it was saved from.
+ */
+export function onWorkBreak(tick: number, entity: Entity, thinkInterval: number): boolean {
+  const slot = tick - ((tick + entity) % thinkInterval);
+  return Math.floor((slot % TICKS_PER_DAY) / 60) === BREAK_HOUR;
+}
 /** Tiles of walking from home worth one full skill level when choosing a job. */
 const TILES_PER_SKILL_LEVEL = 40;
 /** Villagers younger than this are children and do not work. */

@@ -441,7 +441,12 @@ describe(`seed ${WORKSHOP_SEED} from day ${WORKSHOP_DAY} 10:00, 30 s at 3x: work
       tick();
       const feed = new Map(renderState({ trees: false }).villagers.map((v) => [v.id, v] as const));
       for (const [entity, v, mind] of view.world.query(Villager, MindComponent)) {
-        if (v.dead || v.workplace === null || mind.currentGoalId !== 'work') continue;
+        if (v.dead || v.workplace === null || mind.currentGoalId !== 'work') {
+          // Away on a break: its next working frame does not follow this one.
+          const away = seen.get(entity);
+          if (away) away.lastProgress = undefined;
+          continue;
+        }
         const b = view.world.getComponent(v.workplace, Building);
         const at = view.world.getComponent(v.workplace, Position);
         if (!b || !at || PRODUCTS[b.typeId] === undefined) continue;
