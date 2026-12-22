@@ -18,13 +18,14 @@ import { villager, villagers, townEvents } from '../../src/worker/index.js';
 import { inspectorHtml } from '../../src/ui/inspector.js';
 import type { SimBindings } from '../../src/ui/types.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
-import { Villager } from '../../src/sim/villager.js';
-import { Building, type BuildingState } from '../../src/sim/building.js';
+import { NeedsComponent, Villager } from '../../src/sim/villager.js';
+import { Building, buildingType, type BuildingState } from '../../src/sim/building.js';
+import { ItemPile } from '../../src/sim/haul.js';
 import { Position } from '../../src/sim/position.js';
-import { SkillPracticeComponent } from '../../src/sim/skills-social.js';
+import { SkillPracticeComponent, skillSpeedFactor } from '../../src/sim/skills-social.js';
 import { actionAnimation } from '../../src/renderer/game-id.js';
-import { assignJobs, jobSkillOf } from '../../src/sim/jobs.js';
-import { buildingFrozen } from '../../src/sim/construction.js';
+import { assignJobs, jobSkillOf, LONELY_BELOW } from '../../src/sim/jobs.js';
+import { buildingFrozen, ConstructionSystem } from '../../src/sim/construction.js';
 import { World } from '../../src/sim/ecs.js';
 
 const DAY = 495;
@@ -308,6 +309,144 @@ describe('jobs follow the frost the same way in a loaded town (seed 42, winter)'
       expect(jobsNow(), `day ${day}`).toBe(jobs);
     }
   }, 240_000);
+});
+
+/**
+ * Company comes from housemates, so a villager living alone ends up seeking it
+ * every waking hour and never goes to work. The market still gave such a
+ * villager the one builder's place of a site: in seed 1 the field ordered on
+ * day 390 lay untouched for 30 days, in seed 7 a potter and a charcoal kiln.
+ */
+describe('queued houses and fields advance by a fixed amount per work tick until they are done', () => {
+  const open = (): boolean => true;
+
+  function addSettler(world: World, building: number, home: [number, number]): number {
+    const e = world.createEntity();
+    world.addComponent(e, Position, { x: home[0], y: home[1] });
+    world.addComponent(e, Villager, {
+      name: 'Test', sex: 'female', ageYears: 30, mother: null, father: null, spouse: null, children: [],
+      traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
+      skills: { farming: 0, woodcutting: 0, building, hunting: 0, crafting: 0, healing: 0, teaching: 0 },
+      weightLimitKg: 40, home: null, homeTile: home, workplace: null,
+    });
+    return e;
+  }
+
+  /** A site at (x, y) with all its materials already on the pile. */
+  function addSite(world: World, typeId: string, x: number, y: number): number {
+    const e = world.createEntity();
+    world.addComponent(e, Position, { x, y });
+    world.addComponent(e, Building, { typeId });
+    const pile = world.addComponent(e, ItemPile);
+    for (const [good, quantity] of buildingType(typeId).materials) pile.stacks.set(good, { quantity, spoilageTicks: 0 });
+    return e;
+  }
+
+  it('the best builder is passed over while they seek company; the house and the field go from 0 to done in the expected ticks', () => {
+    const world = new World();
+    const house = addSite(world, 'woodenHouse', 10, 10);
+    const field = addSite(world, 'field', 20, 10);
+    const lonely = addSettler(world, 1, [11, 12]);
+    const builders = [addSettler(world, 0.9, [40, 40]), addSettler(world, 0.9, [42, 40])];
+    const effort = skillSpeedFactor(0.9) / skillSpeedFactor(1);
+    const construction = new ConstructionSystem();
+    const sites = [house, field].map((entity) => {
+      const b = world.getComponent(entity, Building)!;
+      return { entity, b, labour: buildingType(b.typeId).labourTicks, steps: { planned: [] as number[], 'under construction': [] as number[] }, doneAt: 0 };
+    });
+
+    for (let t = 1; t <= 1000 && sites.some((s) => s.doneAt === 0); t++) {
+      const jobs = assignJobs(world, open, undefined, undefined, false, new Set([lonely]));
+      // The two who go to work are at their site; the lonely one stays home.
+      for (const e of builders) {
+        const job = jobs.get(e);
+        if (job) Object.assign(world.getComponent(e, Position)!, { x: job.tile[0], y: job.tile[1] });
+      }
+      const before = sites.map(({ b }) => ({ state: b.state, progress: b.progress }));
+      construction.tick(world, { season: 1, temperature: 18, precipitation: 0 });
+      sites.forEach((s, i) => {
+        const { state, progress } = before[i];
+        if ((state === 'planned' || state === 'under construction') && s.b.state === state) s.steps[state].push(s.b.progress - progress);
+        if (s.doneAt === 0 && s.b.state === 'active') s.doneAt = t;
+      });
+    }
+
+    for (const s of sites) {
+      // Clearing at 1/40 a tick for a master, one tick to take stock of the
+      // materials, one to start, then labourTicks for a master.
+      expect(s.doneAt, s.b.typeId).toBe(Math.ceil(40 / effort) + 2 + Math.ceil(s.labour / effort));
+      for (const step of s.steps.planned) expect(step).toBeCloseTo(effort / 40, 10);
+      for (const step of s.steps['under construction']) expect(step).toBeCloseTo(effort / s.labour, 10);
+    }
+  });
+
+  it('even an unskilled villager from across the map goes before a lonely master next door', () => {
+    const world = new World();
+    const site = addSite(world, 'field', 10, 10);
+    const lonely = addSettler(world, 1, [12, 10]);
+    const unskilled = addSettler(world, 0, [60, 60]);
+    expect(assignJobs(world, open, undefined, undefined, false, new Set([lonely])).get(unskilled)?.workplace).toBe(site);
+  });
+
+  it('a villager seeking company still builds when nobody else is free', () => {
+    const world = new World();
+    const site = addSite(world, 'field', 10, 10);
+    const lonely = addSettler(world, 0.5, [12, 10]);
+    expect(assignJobs(world, open, undefined, undefined, false, new Set([lonely])).get(lonely)?.workplace).toBe(site);
+  });
+});
+
+describe('a lonely master builder does not hold up the town (seed 42, day 1)', () => {
+  /** Everyone's part in the scene: adults, by entity. */
+  function adults(): [number, Villager][] {
+    return [...ww.settlement!.agentView().world.query(Villager)].filter(([, v]) => !v.dead && v.ageYears >= simData.lifecycle.childMaxYears);
+  }
+  const needsOf = (e: number): NeedsComponent => ww.settlement!.agentView().world.getComponent(e, NeedsComponent)!;
+
+  it('the house the council ordered and a queued field are both finished within two days', () => {
+    init(42);
+    tick();
+    const settlement = ww.settlement!;
+    const { world } = settlement.agentView();
+    const master = adults()[0];
+    master[1].skills.building = 1;
+    needsOf(master[0]).social = 0;
+    const house = [...world.query(Building)].find(([, b]) => b.typeId === 'woodenHouse')![1];
+    expect(house.state).toBe('planned');
+    const camp = settlement.getCampLayout()!;
+    const site = { x: camp.tents[0].x + 8, y: camp.tents[0].y + 8 };
+    settlement.applyProject({
+      decision: 'sow', type: 'project', projectId: 'sow-grain', buildingTypeId: 'field', site, roadTiles: [], budgetSpent: 0, reasons: [],
+    });
+    const field = [...world.query(Building)].find(([, b]) => b.typeId === 'field')![1];
+    fastForward(2 * TICKS_PER_DAY);
+    expect([house.state, field.state]).toEqual(['active', 'active']);
+  }, 60_000);
+
+  it('a town saved mid-hour, just after its best builder grew lonely, keeps the builders of the run it was saved from', async () => {
+    init(42);
+    fastForward(10 * 60 - 1);
+    const [first, second] = adults();
+    first[1].skills.building = 1;
+    second[1].skills.building = 0.8;
+    // Half the hour's drift above the line at 10:00, so below it by 10:45.
+    needsOf(first[0]).social = LONELY_BELOW + (simData.needs.decayPerDay.social / TICKS_PER_DAY) * 30;
+    // A fresh order, so there is a builder's place to give at 10:00.
+    ww.settlement!.applyProject({
+      decision: 'sow', type: 'project', projectId: 'sow-grain', buildingTypeId: 'field',
+      site: { x: first[1].homeTile[0] + 8, y: first[1].homeTile[1] + 8 }, roadTiles: [], budgetSpent: 0, reasons: [],
+    });
+    fastForward(10 * 60);
+    expect(ww.settlement!.agentView().world.getComponent(first[1].workplace!, Building)?.wantsBuilder()).toBe(true);
+    fastForward(10 * 60 + 45);
+    expect(needsOf(first[0]).social).toBeLessThan(LONELY_BELOW);
+    const bytes = await save();
+    fastForward(10 * 60 + 50);
+    const jobs = jobsNow();
+    await load(bytes);
+    fastForward(10 * 60 + 50);
+    expect(jobsNow()).toBe(jobs);
+  }, 60_000);
 });
 
 /**
