@@ -41,6 +41,15 @@ export interface Stack {
   readonly segments: ReadonlyArray<{ readonly name: string; readonly value: number }>;
 }
 
+/** One resource: its count now and its history. */
+export interface ResourceRow {
+  readonly id: string;
+  readonly label: string;
+  readonly unit: string;
+  readonly count: number;
+  readonly points: ReadonlyArray<Point>;
+}
+
 /** Distinct, readable on the dark panel background. */
 export const PALETTE: readonly string[] = [
   '#e8b04a', '#6fc06a', '#5aa0e0', '#e0606a', '#b48ae0', '#4ac0b8', '#e0884a', '#c0c060',
@@ -161,6 +170,34 @@ export function barChart(bars: ReadonlyArray<Bar>, opts: { readonly format?: (v:
     );
   });
   return svg(parts.join(''), height);
+}
+
+const SPARK_W = 100;
+const SPARK_H = 16;
+
+/** A bare line from 0 to the series' own peak, over the x range given. */
+function sparkline(points: ReadonlyArray<Point>, xMin: number, xMax: number): string {
+  const peak = Math.max(0, ...points.map((p) => p.y));
+  const sx = (x: number): string => (xMax > xMin ? ((x - xMin) / (xMax - xMin)) * SPARK_W : 0).toFixed(1);
+  const sy = (y: number): string => (SPARK_H - 1 - (peak > 0 ? y / peak : 0) * (SPARK_H - 2)).toFixed(1);
+  const d = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.x)},${sy(p.y)}`).join('');
+  // One moment has no line of its own: draw it level across.
+  const level = xMax > xMin ? '' : `L${SPARK_W},${sy(points[points.length - 1].y)}`;
+  return `<svg viewBox="0 0 ${SPARK_W} ${SPARK_H}" preserveAspectRatio="none" role="img" xmlns="http://www.w3.org/2000/svg"><title>peak ${shortNumber(peak)}</title><path d="${d}${level}" fill="none" stroke="${PALETTE[0]}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+/** One row per resource: its name, its history as a line, its count now. The
+ *  lines share one time axis; each has its own scale. */
+export function resourceTable(rows: ReadonlyArray<ResourceRow>): string {
+  const xs = rows.flatMap((r) => r.points.map((p) => p.x));
+  if (xs.length === 0) return '<div class="observer-no-data">no data yet</div>';
+  const xMin = Math.min(...xs);
+  const xMax = Math.max(...xs);
+  const cells = rows.map((r) => {
+    const count = `${shortNumber(r.count)}${r.unit ? ` ${r.unit}` : ''}`;
+    return `<div class="observer-resource" data-resource="${escapeHtml(r.id)}"><span>${escapeHtml(r.label)}</span>${sparkline(r.points, xMin, xMax)}<b>${escapeHtml(count)}</b></div>`;
+  });
+  return `<div class="observer-resources">${cells.join('')}</div>`;
 }
 
 /** Age pyramid: one row per age band (youngest at the bottom), `left` bars

@@ -13,19 +13,20 @@
  */
 
 import { registry, type ObserverSystem, type ObserverContext } from './observer.js';
-import { statisticsRegistry, type StatisticsProvider, type SimBindings, type StatsHistory, type StatsSample } from './types.js';
+import { statisticsRegistry, type StatisticsProvider, type SimBindings, type StatsSample } from './types.js';
 import type { DeathCause } from '../sim/needs.js';
 import { ANIMAL_SPECIES } from '../sim/animals.js';
-import { TICKS_PER_DAY, DAYS_PER_MONTH } from '../sim/config.js';
 import { escapeHtml, injectStyle } from './html.js';
 import { monthIndexDayLabel, monthIndexLabel, yearLabel } from './calendar.js';
-import { barChart, lineChart, pyramidChart, stackedChart, type Bar, type PyramidRow, type Series, type Stack } from './charts.js';
+import { barChart, lineChart, pyramidChart, resourceTable, stackedChart, type Bar, type PyramidRow, type ResourceRow, type Series, type Stack } from './charts.js';
+import { sampleX, townHistory as history } from './stats-history.js';
+import './town-view.js'; // registers first: jobs and stores open the panel
 
 // ---------------------------------------------------------------------------
 // Chart payload
 // ---------------------------------------------------------------------------
 
-export type ChartKind = 'line' | 'bar' | 'stat' | 'pyramid' | 'stacked';
+export type ChartKind = 'line' | 'bar' | 'stat' | 'pyramid' | 'stacked' | 'resources';
 
 /** A chart produced by a provider and drawn by the panel. */
 export interface StatisticsPayload {
@@ -36,6 +37,7 @@ export interface StatisticsPayload {
   readonly bars?: ReadonlyArray<Bar>;
   readonly rows?: ReadonlyArray<PyramidRow>;
   readonly stacks?: ReadonlyArray<Stack>;
+  readonly resources?: ReadonlyArray<ResourceRow>;
   /** Headline value shown next to the title. */
   readonly value?: number | string;
   readonly subtitle?: string;
@@ -79,19 +81,6 @@ export function gatherAll(sim: SimBindings): StatisticsPayload[] {
 // ---------------------------------------------------------------------------
 // Built-in chart providers
 // ---------------------------------------------------------------------------
-
-const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
-
-function history(sim: SimBindings): StatsHistory | null {
-  const h = sim.statsHistory?.() ?? null;
-  return h && h.samples.length > 0 ? h : null;
-}
-
-/** x position of a sample: fractional months since world start, so the live
- *  sample sits between monthly ones. */
-function sampleX(s: StatsSample): number {
-  return s.tick / TICKS_PER_MONTH;
-}
 
 /** A one-series line chart of a sample field, or null without history. */
 function sampleLine(
@@ -284,6 +273,8 @@ function renderChart(p: StatisticsPayload): string {
       return pyramidChart(p.rows ?? []);
     case 'stacked':
       return stackedChart(p.stacks ?? []);
+    case 'resources':
+      return resourceTable(p.resources ?? []);
     default:
       return `<div class="observer-chart-stat-value">${escapeHtml(String(p.value ?? ''))}</div>`;
   }
@@ -306,6 +297,11 @@ body[data-panel="statistics"] .observer-charts { grid-template-columns: 1fr 1fr 
 .observer-chart-sub { color: #9a9078; font-size: 10px; }
 .observer-chart-legend { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 10px; }
 .observer-chart-key i { display: inline-block; width: 8px; height: 8px; margin-right: 3px; }
+#observer-chart-resources { grid-column: span 2; }
+.observer-resources { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; margin: 3px 0; }
+.observer-resource { display: grid; grid-template-columns: 74px 1fr 56px; gap: 6px; align-items: center; font-size: 11px; line-height: 16px; }
+.observer-resource svg { display: block; width: 100%; height: 12px; }
+.observer-resource b { text-align: right; font-weight: normal; }
 .observer-chart-stat-value { font-size: 20px; padding: 10px 0; }
 `;
 
