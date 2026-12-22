@@ -22,6 +22,7 @@ import { init, fastForward } from '../../src/worker/index.js';
 import { renderState } from '../../src/worker/render-state.js';
 import { ww } from '../../src/worker/state.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
+import { Building } from '../../src/sim/building.js';
 
 import { SEASONS } from '../../src/renderer/frame-types.js';
 
@@ -180,20 +181,30 @@ describe('every stage of a field plot lies on its own tile', () => {
 });
 
 /**
- * The live town in summer (the app-day495-work date, and a later summer with
- * storm-damaged plots): every field plot the sim lays is a field with its
+ * The live town in summer (the app-day495-work date, and a second town with a
+ * storm-damaged plot): every field plot the sim lays is a field with its
  * crop up, every field has its plot, and no tree stands on field ground (the
  * worker's town-ground system fells them daily).
+ *
+ * The storm is struck the day before (the `damageBuilding` effect a storm
+ * applies): seed 3 first has a damaged plot in summer on its own in Y3, and
+ * simulating to day 860 for it took a tenth of test-fast's 600 s.
  */
 describe('the live town farms every field plot it lays, tree-free', () => {
-  for (const [seed, day] of [[42, 495], [3, 860]] as const) {
-    it(`seed ${seed}, day ${day}: no orphaned plot, no bare summer field, no tree on a field tile`, () => {
+  for (const [seed, day, storm] of [[42, 495, false], [3, 510, true]] as const) {
+    it(`seed ${seed}, day ${day}${storm ? ', a plot storm-damaged' : ''}: no orphaned plot, no bare summer field, no tree on a field tile`, () => {
       init(seed);
+      if (storm) {
+        fastForward((day - 1) * TICKS_PER_DAY + 10 * 60);
+        const plot = [...ww.settlement!.agentView().world.query(Building)].map(([, b]) => b).find((b) => b.typeId === 'field')!;
+        for (let i = 0; i < 2; i++) plot.applyDisasterEffect('damageBuilding', 1);
+      }
       fastForward(day * TICKS_PER_DAY + 10 * 60);
       const s = renderState();
       expect(s.season, 'a summer date').toBe(SUMMER_INDEX);
       const plots = s.buildings.filter((b) => b.typeId === 'field');
       expect(plots.length).toBeGreaterThan(0);
+      expect(plots.some((b) => b.stage === 'damaged'), 'a plot still damaged').toBe(storm);
       // One field per plot, each on its plot's tiles.
       expect(s.fields.length).toBe(plots.length);
       const plotTiles = new Set(plots.flatMap((b) => b.footprint.map((f) => `${b.x + f.dx},${b.y + f.dy}`)));

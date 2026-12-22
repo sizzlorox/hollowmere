@@ -95,7 +95,7 @@ const BUILDERS: Record<OverlayId, Builder> = {
     return 'soil fertility (0..1)';
   },
   forestAge: (_world, _s, out) => {
-    const stages = ww.ecology!.getState().treeStage;
+    const stages = ww.ecology!.treeStages();
     for (let i = 0; i < out.length; i++) out[i] = stages[i] >= 0 ? stages[i] : NaN;
     return 'tree growth stage (seedling 0 .. ancient 5)';
   },

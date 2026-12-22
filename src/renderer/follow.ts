@@ -1,6 +1,6 @@
 import type { RendererContext, RendererSystem } from './Renderer.js';
 import type { DrawCommand, PlaceEntity, SelectedTile } from './frame.js';
-import { GLIDE_MS, Glide } from './interpolate.js';
+import { walkGlide } from './interpolate.js';
 import { ANIMAL_ENTITY_ID_OFFSET } from './sim-feed.js';
 
 /** What the inspector has selected (ObserverUI.getSelected() fits). Villager
@@ -47,7 +47,7 @@ function keyOf(s: FollowSelection): string | null {
 export class FollowSystem implements RendererSystem {
   readonly name = 'follow';
   private readonly selection: () => FollowSelection;
-  private readonly glide = new Glide(GLIDE_MS);
+  private readonly glide = walkGlide();
   private targetKey: string | null = null;
   /** Camera pan count when follow last held the camera; null when it did not. */
   private pansSeen: number | null = null;

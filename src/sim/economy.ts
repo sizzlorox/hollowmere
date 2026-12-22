@@ -272,8 +272,10 @@ export class EconomySystem {
    *  at each day boundary). Derived, not saved: a restore resets it to 0 until
    *  the next day boundary. Read-only for the sim: changes no balance. */
   private firewoodBurnedTodayKg = 0;
-  /** Cached workshop stock targets (see stockTarget); derived, never saved. */
-  private stockTargets = new Map<string, number>();
+  /** Cached workshop stock targets by output (see stockTarget), each filled on
+   *  first use, and the monthly demand behind them; derived, never saved. */
+  private readonly stockTargets = new Map<string, number>();
+  private monthlyDemand: ReadonlyMap<string, number> = new Map();
   /** Population and buildingsVersion the cached targets were derived for. */
   private stockTargetsPopulation = -1;
   private stockTargetsVersion = -1;
@@ -581,11 +583,17 @@ export class EconomySystem {
     if (population !== this.stockTargetsPopulation || this.buildingsVersion !== this.stockTargetsVersion) {
       this.stockTargetsPopulation = population;
       this.stockTargetsVersion = this.buildingsVersion;
-      this.stockTargets = this.getConsumptionPerMonth(population, true);
+      this.monthlyDemand = this.getConsumptionPerMonth(population, true);
+      this.stockTargets.clear();
     }
-    const { targetMonths, minUnits } = economyData.workshopStock;
-    const months = Math.min(targetMonths, this.keepsMonths(outputId));
-    return Math.max((minUnits * months) / targetMonths, (this.stockTargets.get(outputId) ?? 0) * months);
+    let target = this.stockTargets.get(outputId);
+    if (target === undefined) {
+      const { targetMonths, minUnits } = economyData.workshopStock;
+      const months = Math.min(targetMonths, this.keepsMonths(outputId));
+      target = Math.max((minUnits * months) / targetMonths, (this.monthlyDemand.get(outputId) ?? 0) * months);
+      this.stockTargets.set(outputId, target);
+    }
+    return target;
   }
 
   /** Months a store of `id` keeps: one over its mean daily spoilage (a cellar
