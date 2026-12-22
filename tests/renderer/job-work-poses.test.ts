@@ -10,10 +10,10 @@
  * Two checks:
  * - every building type that posts a job (jobs.ts jobSkillOf), and every
  *   unfinished site, draws its worker in a work pose;
- * - seeds 6 and 3 watched for one game day in Y4 (day 1500, every tick a frame,
- *   as the renderer sees it): every worker drawn at 'work at job' on its job
- *   tile is in a work pose, and its work bar (workProgress) takes many values
- *   over the day, so the pose and the bar both change between frames.
+ * - towns 3 and 6 watched for three game days (every tick a frame, as the
+ *   renderer sees it): every worker drawn at 'work at job' on its job tile is
+ *   in a work pose, and its work bar (workProgress) takes many values over the
+ *   day, so the pose and the bar both change between frames.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import simData from '../../data/sim.json';
@@ -50,37 +50,40 @@ describe('every job has a work pose', () => {
   });
 });
 
-describe('a watched Y4 day: every worker at its site animates its work (seeds 6 and 3, day 1500)', () => {
-  /** Two towns: since fields are laid on the map their farmers take workers, and
-   *  no one town staffs every workplace the same day. Day 1500, not 1000: once
-   *  the council builds a mine its miners come from the same pool, and at day
-   *  1000 (~18 people) no town of 11 seeds staffed the tailor. Since fields
-   *  follow the farming year (economy SOWING_MONTH), day 1500 (Y5 M3, sowing)
-   *  finds every town at 22-27 people. A workshop with a full store posts no
-   *  job that day: seed 6 staffs the tailor, smithy, woodcutter, hunter's lodge,
-   *  bakery, field and mine but not the dairy, and seed 3 the dairy. (Seed 1
-   *  staffed the dairy until the economy's grain harvest was capped to what the
-   *  town uses; on day 1500 its cheese store is now full.) */
-  const SEEDS = [6, 3];
-  const START_TICK = 1500 * TICKS_PER_DAY;
+describe('watched days: every worker at its site animates its work (seed 3 days 360 and 510, seed 6 day 240)', () => {
+  /** Two towns: fields and the mine draw workers from one pool, and a workshop
+   *  with a full store posts no job, so no one town staffs every workplace the
+   *  same day. Seed 3 staffs the smithy and the dairy on day 360 and the mine
+   *  on day 510, and seed 6 the tailor on day 240. These are among the earliest
+   *  such days: the test's cost is the days simulated to get there (a town's
+   *  days are one run), and it runs in test-fast, which has a 600 s wall-clock
+   *  cap (both towns at day 1500 took 240-380 s of it). If a sim change moves
+   *  the staffing, look for other early days before going later. */
+  const WATCHED = [
+    { seed: 3, days: [360, 510] },
+    { seed: 6, days: [240] },
+  ];
   /** Per workplace type: ticks drawn working at the site, by pose, and the work-bar values seen. */
   const seen = new Map<string, { poses: Map<string, number>; bars: Set<number> }>();
 
   beforeAll(() => {
-    for (const seed of SEEDS) watchDay(seed);
+    for (const { seed, days } of WATCHED) {
+      init(seed);
+      for (const day of days) watchDay(day);
+    }
   }, 600_000);
 
-  /** One game day of `seed` from day 1500, every tick a frame as the renderer sees it. */
-  function watchDay(seed: number): void {
-    init(seed);
-    fastForward(START_TICK);
+  /** The live town's `day`, every tick a frame as the renderer sees it. */
+  function watchDay(day: number): void {
+    fastForward(day * TICKS_PER_DAY);
     const view = ww.settlement!.agentView();
     let prev = new Map<number, RenderVillager>(renderState().villagers.map((v) => [v.id, v]));
     for (let t = 0; t < TICKS_PER_DAY; t++) {
       tick();
-      const rs = renderState();
+      // Only villagers are read: no trees, or every frame builds thousands.
+      const rs = renderState({ trees: false });
       const byId = new Map<number, RenderVillager>(rs.villagers.map((v) => [v.id, v]));
-      for (const e of buildEntities(rs, 'Summer')) {
+      for (const e of buildEntities(rs, 'Summer', [])) {
         if (e.kind !== 'villager') continue;
         const v = byId.get(e.id)!;
         const before = prev.get(e.id);
@@ -100,7 +103,7 @@ describe('a watched Y4 day: every worker at its site animates its work (seeds 6 
     }
   }
 
-  it('sees the Y4 towns at work: farmer, woodcutter, miner, baker, smith, weaver, herder and hunter among them', () => {
+  it('sees the towns at work: farmer, woodcutter, miner, baker, smith, weaver, herder and hunter among them', () => {
     for (const id of ['field', 'woodcutter', 'mine', 'bakery', 'smithy', 'tailor', 'dairy', 'hunterLodge']) expect([...seen.keys()]).toContain(id);
   });
 

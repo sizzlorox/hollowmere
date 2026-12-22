@@ -9,7 +9,7 @@ import { ChunkCache } from './culling.js';
 import { LAYER_ENTITY, type DrawCommand, type PlaceEntity } from './frame-types.js';
 
 /** One floor tile as the chunk cache stores it: everything but its screen
- *  position (camera) and selection tint (input). */
+ *  position (camera). */
 export interface FloorTile {
   readonly tx: number;
   readonly ty: number;
@@ -56,9 +56,6 @@ export interface FloorView {
   readonly zoom: number;
   readonly screenW: number;
   readonly screenH: number;
-  /** Selected tile (tinted), or NaN for none. */
-  readonly selTx: number;
-  readonly selTy: number;
 }
 
 /** The floor commands of the last frame, sorted back to front, and the
@@ -77,9 +74,7 @@ function sameView(a: FloorView, b: FloorView): boolean {
     a.cameraY === b.cameraY &&
     a.zoom === b.zoom &&
     a.screenW === b.screenW &&
-    a.screenH === b.screenH &&
-    Object.is(a.selTx, b.selTx) &&
-    Object.is(a.selTy, b.selTy)
+    a.screenH === b.screenH
   );
 }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Glide, MotionProbe } from '../../src/renderer/interpolate.js';
+import { Glide, MotionProbe, walkGlide } from '../../src/renderer/interpolate.js';
 
 describe('Glide: villagers and animals move smoothly between tick positions', () => {
   it('snaps to the first position it sees', () => {
@@ -81,6 +81,52 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
     expect(probe.report().maxJump).toBeLessThanOrEqual(0.5);
     expect(lag).toBeLessThanOrEqual(2.5);
     expect(g.at('v', arrivals.length, 0, 4500)).toEqual({ x: arrivals.length, y: 0 });
+  });
+
+  /** Draw a villager walking one tile per 250 ms at 1x on `frames` (ms), each
+   *  frame seeing the tile `tileAt` gives; what check-pace would measure. */
+  function walk(frames: readonly number[], tileAt: (now: number) => number) {
+    const g = walkGlide();
+    const probe = new MotionProbe();
+    let lag = 0;
+    for (const now of frames) {
+      const tile = tileAt(now);
+      const p = g.at('v', tile, 0, now);
+      probe.begin(now); probe.see('v', p.x, p.y); probe.end();
+      lag = tile - p.x;
+    }
+    return { ...probe.report(), lag };
+  }
+
+  it('walks off the backlog of a stalled page instead of teleporting across it', () => {
+    // Measured by check-pace on a busy machine: no frame for 1564 ms, then the
+    // stream's 7-tile backlog lands in the frame 15 ms after the late one.
+    for (const stallMs of [600, 1564, 2100, 3000]) {
+      const frames: number[] = [];
+      for (let now = 0; now <= 2000; now += 16) frames.push(now);
+      const back = 2000 + stallMs;
+      for (let now = back; now <= back + 4000; now += 15) frames.push(now);
+      const r = walk(frames, (now) => Math.floor((now === back ? 2000 : now) / 250));
+      expect(r.maxJump, `stall ${stallMs} ms`).toBeLessThan(1);
+      expect(r.lag, `stall ${stallMs} ms`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('stalls that follow each other, even mid catch-up, never move it a tile in a frame', () => {
+    // Late and prompt frames alternate, so arrival gaps alternate too, then
+    // the page recovers for two seconds; five times over.
+    const cluster = [700, 16, 500, 16, 16, 300, ...Array<number>(125).fill(16)];
+    const frames: number[] = [];
+    for (let now = 0, i = 0; i < 5 * cluster.length; now += cluster[i++ % cluster.length]!) frames.push(now);
+    const r = walk(frames, (now) => Math.floor(now / 250));
+    expect(r.maxJump).toBeLessThan(1);
+    expect(r.walked).toBeGreaterThan(20);
+  });
+
+  it('the game glide still snaps on a load or a new world', () => {
+    const g = walkGlide();
+    g.at('v', 0, 0, 0);
+    expect(g.at('v', 40, 40, 16)).toEqual({ x: 40, y: 40 });
   });
 
   it('tracks each key separately and forgets keys that are pruned', () => {

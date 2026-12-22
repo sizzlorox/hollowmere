@@ -42,6 +42,7 @@ export {
   type EntityKind,
   type FrameOptions,
   type PlaceEntity,
+  type SelectedTile,
   type VisibleFrame,
 } from './frame-types.js';
 
@@ -137,12 +138,10 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
     zoom,
     screenW,
     screenH,
-    selTx: selected ? selected.tx : NaN,
-    selTy: selected ? selected.ty : NaN,
   };
   const kept = cache.floorFrameFor(view);
   if (kept) {
-    // Same camera, selection and ground as last frame: the same commands;
+    // Same camera and ground as last frame: the same commands;
     // only the water's ripple moves with time.
     for (let i = 0; i < kept.water.length; i++) {
       const c = kept.water[i];
@@ -172,7 +171,6 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
     zoom,
     screenW,
     screenH,
-    selected,
     renderTime,
     cache,
   });

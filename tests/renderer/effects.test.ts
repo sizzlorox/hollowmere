@@ -1,9 +1,13 @@
 import { describe, it, expect } from 'vitest';
+import * as PIXI from 'pixi.js';
+import type { RendererContext } from '../../src/renderer/Renderer.js';
 import {
+  EffectsSystem,
   chimneyEmitters,
   fireEmitters,
   flameShapes,
   SmokeField,
+  smokeView,
   MAX_SMOKE_PUFFS,
   windToScreen,
   fireSprites,
@@ -195,6 +199,96 @@ describe('chimney smoke: only while the hearth burns', () => {
   });
 });
 
+describe('chimney smoke stays on the world when the camera moves (no stray puffs)', () => {
+  /** Commands and the smoke view for the camera at (cx, cy, zoom). */
+  function viewAt(s: SimRenderState, cx: number, cy: number, zoom: number) {
+    const commands = computeVisibleFrame({
+      cameraX: cx, cameraY: cy, zoom, world,
+      entities: buildEntities(s, 'Winter'), seasonIndex: 3, artReady: false,
+      screenW: 1280, screenH: 720, selected: null, renderTime: 0,
+    }).commands;
+    return { commands, emitters: chimneyEmitters(s, commands, zoom, null), view: smokeView({ x: cx, y: cy, zoom }, 1280, 720) };
+  }
+
+  /** Every live puff lies in the plume of a chimney on screen this frame:
+   *  above it by at most a whole life's rise, beside it by at most the
+   *  jitter (no wind). Anything else is a stray sprite nothing explains. */
+  function strays(field: SmokeField, emitters: ReadonlyArray<{ x: number; y: number }>, zoom: number) {
+    return field.puffs().filter(
+      (p) => !emitters.some((e) => Math.abs(p.x - e.x) <= 12 * zoom && p.y <= e.y + 2 * zoom && e.y - p.y <= 64 * zoom),
+    );
+  }
+
+  const s = state({ buildings: [house(1, 98, 98, true), house(2, 103, 99, true)], wind: { dx: 0, dy: 0 } });
+
+  it('the view follows the projection: a building command moves with the view origin', () => {
+    const a = viewAt(s, 100, 100, 2);
+    const b = viewAt(s, 101.5, 99.25, 2);
+    const ca = buildingCommand(a.commands, 0);
+    const cb = buildingCommand(b.commands, 0);
+    expect(Math.abs(cb.x - ca.x - (b.view.x - a.view.x))).toBeLessThanOrEqual(1);
+    expect(Math.abs(cb.y - ca.y - (b.view.y - a.view.y))).toBeLessThanOrEqual(1);
+  });
+
+  it('following a walking villager (camera panning every frame) leaves no puffs behind', () => {
+    const field = new SmokeField(3);
+    for (let i = 0; i < 4 * 60; i++) {
+      // About a tile a second along the road, as follow mode tracks a walker.
+      const { emitters, view } = viewAt(s, 100 + i / 60, 100 - i / 120, 2);
+      field.update(emitters, s.wind, 1000 / 60, 2, view);
+      if (i > 30) expect(strays(field, emitters, 2)).toEqual([]);
+    }
+    expect(field.active).toBeGreaterThan(20);
+  });
+
+  it('a camera jump carries every puff by the same screen offset as the chimneys', () => {
+    const field = new SmokeField(4);
+    const a = viewAt(s, 100, 100, 2);
+    for (let i = 0; i < 120; i++) field.update(a.emitters, s.wind, 1000 / 60, 2, a.view);
+    const before = field.puffs();
+    const b = viewAt(s, 102, 101, 2);
+    field.update(b.emitters, s.wind, 0, 2, b.view);
+    const after = field.puffs().slice(0, before.length);
+    const dx = b.view.x - a.view.x;
+    const dy = b.view.y - a.view.y;
+    expect(Math.abs(dx) + Math.abs(dy)).toBeGreaterThan(50);
+    after.forEach((p, i) => {
+      expect(p.x).toBeCloseTo(before[i].x + dx, 6);
+      expect(p.y).toBeCloseTo(before[i].y + dy, 6);
+    });
+    expect(strays(field, b.emitters, 2)).toEqual([]);
+  });
+
+  it('zooming scales the plume with the town instead of stranding it', () => {
+    const field = new SmokeField(5);
+    const a = viewAt(s, 100, 100, 2);
+    for (let i = 0; i < 120; i++) field.update(a.emitters, s.wind, 1000 / 60, 2, a.view);
+    const b = viewAt(s, 100, 100, 3);
+    field.update(b.emitters, s.wind, 0, 3, b.view);
+    expect(field.active).toBeGreaterThan(10);
+    expect(strays(field, b.emitters, 3)).toEqual([]);
+  });
+
+  it('the running effects system hands its camera to the smoke: no stray puffs in a followed autumn evening', () => {
+    const evening = { ...s, season: 2, month: 6, timeOfDay: 20 * 60 + 30 };
+    const camera = { state: { x: 100, y: 100, zoom: 2 } };
+    const ctx = {
+      worldContainer: new PIXI.Container(), camera, screenW: 1280, screenH: 720,
+      app: { ticker: { deltaMS: 1000 / 60 } }, artReady: false, art: null,
+    } as unknown as RendererContext;
+    const system = new EffectsSystem({ latest: evening });
+    system.onInit(ctx);
+    for (let i = 0; i < 4 * 60; i++) {
+      camera.state = { x: 100 + i / 60, y: 100 - i / 120, zoom: 2 };
+      const { commands, emitters } = viewAt(evening, camera.state.x, camera.state.y, 2);
+      system.onFrame(ctx, commands);
+      expect(strays(system.smoke, emitters, 2)).toEqual([]);
+    }
+    expect(system.smoke.active).toBeGreaterThan(20);
+    system.onDestroy();
+  });
+});
+
 describe('fire: only on burning tiles', () => {
   it('has no flames when nothing burns', () => {
     const s = state({ buildings: [house(1, 98, 98, true)] });
@@ -323,11 +417,14 @@ describe('carried goods: a hauler shows its load on its back', () => {
     expect(byId.get(1)!.shape).toBe('logs');
     expect(byId.get(3)!.shape).toBe('sack');
     expect(byId.get(4)!.shape).toBe('rock');
-    // Above (screen y less than) the villager's foot, horizontally on it.
+    // On the villager's back: above its foot (the tile centre; a command's x, y
+    // is the tile's corner) by less than its ~30 px figure, horizontally on it.
     for (const l of loads) {
       const cmd = commands.find((c) => c.entityKind === 'villager' && c.id === l.villager)!;
-      expect(l.y).toBeLessThan(cmd.y);
-      expect(Math.abs(l.x - cmd.x)).toBeLessThanOrEqual(6 * ZOOM);
+      const foot = { x: cmd.x + HALF_TW * ZOOM, y: cmd.y + HALF_TH * ZOOM };
+      expect(foot.y - l.y).toBeGreaterThan(8 * ZOOM);
+      expect(foot.y - l.y).toBeLessThan(28 * ZOOM);
+      expect(Math.abs(l.x - foot.x)).toBeLessThanOrEqual(6 * ZOOM);
     }
   });
 

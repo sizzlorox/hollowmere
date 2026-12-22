@@ -14,7 +14,7 @@
 
 import { buildingFootprint } from './atlas.js';
 import { spritePlacement } from './camera.js';
-import type { DrawCommand, EntityKind } from './frame-types.js';
+import type { DrawCommand, EntityKind, SelectedTile } from './frame-types.js';
 import { HALF_TH, HALF_TW } from './iso.js';
 
 /** Alpha of a building or tree hiding the watched one: still clearly solid,
@@ -37,6 +37,12 @@ const COVER_SHARE = 0.5;
  *  side corners: the art rarely reaches the diamond's tips. A quarter of a
  *  half-tile keeps a villager beside a house's corner outside it. */
 const SIDE_INSET = HALF_TW / 4;
+/** Share of a building sprite's height above its footprint's back corner that
+ *  its roof fills: frames keep an empty margin on top. Fitted to the PNGs:
+ *  0.86 fades every building that hides most of a villager; 0.84 misses the
+ *  mill and 1 ghosts houses the villager stands clear behind
+ *  (tests/renderer/selection-art.test.ts). */
+export const ROOF_SHARE = 0.86;
 /** Half the width (px at zoom 1) of a tree's crown column. */
 const CROWN_HALF_WIDTH = HALF_TW * 0.6;
 /** Half the width (px at zoom 1) of a villager's or animal's body. */
@@ -72,7 +78,7 @@ function spriteTop(cmd: DrawCommand, zoom: number): number {
 
 /**
  * A building as a prism: its footprint diamond, raised so its back corner
- * reaches the top of its art. Seen from above, the drawing can hide a point
+ * reaches its roof (ROOF_SHARE). Seen from above, the drawing can hide a point
  * between the prism's front edges and its raised back edges.
  */
 function buildingShape(cmd: DrawCommand, zoom: number): Shape {
@@ -84,7 +90,7 @@ function buildingShape(cmd: DrawCommand, zoom: number): Shape {
   const right = backX + w * HALF_TW * zoom - SIDE_INSET * zoom;
   const frontX = backX + (w - h) * HALF_TW * zoom;
   const frontY = backY + (w + h) * HALF_TH * zoom;
-  const height = Math.max(0, backY - spriteTop(cmd, zoom));
+  const height = Math.max(0, backY - spriteTop(cmd, zoom)) * ROOF_SHARE;
   return ({ x, y }) => {
     if (x <= left || x >= right) return false;
     const backEdge = backY + Math.abs(x - backX) / 2;
@@ -126,9 +132,12 @@ function bodySamples(cmd: DrawCommand, zoom: number): Point[] {
   return out;
 }
 
-/** The villager (else animal) command standing on the selected tile, if any. */
-function watched(commands: ReadonlyArray<DrawCommand>, selected: { tx: number; ty: number }): DrawCommand | null {
+/** The villager (else animal) command standing on the selected tile, if any.
+ *  Null when something else there was selected: a selected house is what the
+ *  player looks at, not what hides the villager inside it. */
+function watched(commands: ReadonlyArray<DrawCommand>, selected: SelectedTile): DrawCommand | null {
   for (const kind of WATCHED) {
+    if (selected.kind !== undefined && selected.kind !== kind) continue;
     const hit = commands.find(
       (c) => c.kind === 'entity' && c.entityKind === kind && c.tx === selected.tx && c.ty === selected.ty,
     );
@@ -145,7 +154,7 @@ function watched(commands: ReadonlyArray<DrawCommand>, selected: { tx: number; t
  */
 export function fadeOccluders(
   commands: DrawCommand[],
-  selected: { tx: number; ty: number } | null,
+  selected: SelectedTile | null,
   zoom: number,
 ): void {
   if (!selected) return;

@@ -262,6 +262,13 @@ export class Ecology {
     this.herd.moveUntil(Math.floor(nextDay / DAYS_PER_SEASON), (minuteOfDay + 1) / TICKS_PER_DAY);
   }
 
+  /** Per-tile tree stage (TREE_NONE = no tree): the live array, read-only and
+   *  uncopied, for readers that run every frame. It changes as the ecology
+   *  does, so copy it to keep it. getState() copies everything for a save. */
+  treeStages(): ArrayLike<number> {
+    return this.treeStage;
+  }
+
   /** Every individual animal (copies). */
   animals(): AnimalView[] {
     return this.herd.list();
