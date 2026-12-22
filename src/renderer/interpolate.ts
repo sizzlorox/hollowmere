@@ -21,8 +21,8 @@ export const GLIDE_MS = 1000 / BASE_TICKS_PER_SECOND;
  *  At 1x it is four seconds of walking, so the backlog of a page that got no
  *  frames for a second or two is walked off, not teleported across. */
 const WALK_SNAP_TILES = 16;
-/** The same limit when steps arrive about as fast as frames (10x and up): a
- *  villager covers tiles in a frame there, so catching up slowly only lags. */
+/** When steps arrive about as fast as frames (10x and up), a tile that itself
+ *  moves further than this in one step is drawn there (100x: 6-7 a frame). */
 const FAST_SNAP_TILES = 4;
 /** Steps arriving at least this far apart (ms) are watched as walking: 250 at
  *  1x, 83 at 3x. 10x posts one every 25. */
@@ -59,20 +59,27 @@ interface Track {
 
 /** Arrival gaps the glide time is the mean of. */
 const GAP_WINDOW = 3;
+/** Arrival gaps a walker's pace is judged over. A page that stalled reads its
+ *  unread packets a frame apart (two queued, one with the backlog, then the
+ *  next tick: worker/stream-flow.ts), so a few short gaps in a row are no sign
+ *  of 10x. Such a burst is three gaps long; 10x fills six in 150 ms. */
+const PACE_WINDOW = 6;
 
 export class Glide {
   private readonly tracks = new Map<string, Track>();
   /** When the latest step (of any key) arrived; null before the first. */
   private lastArrival: number | null = null;
-  /** The last few gaps between arrivals (ms, each at most durationMs), oldest
-   *  first. */
-  private readonly gaps: number[] = [];
-  /** Mean of {@link gaps}: how long the stream takes to post a step, so how
+  /** The last PACE_WINDOW gaps between arrivals (ms, each at most durationMs),
+   *  oldest first. A walker's start out as 1x gaps, so a burst in a fresh page
+   *  is not taken for 10x either. */
+  private readonly gaps: number[];
+  /** Mean of the last GAP_WINDOW {@link gaps}: how long the stream takes to post a step, so how
    *  long a step glides. Not the latest gap: a late post followed by an
    *  on-time one leaves a short gap, and gliding a step in it dashes the
    *  sprite a tile in a frame. Not the median either: a page that stalls twice
-   *  sees two short gaps in three. A real speed change shows within three
-   *  arrivals. */
+   *  sees two short gaps in three. A walker takes the mean of all the gaps
+   *  when that is longer: slowing down shows within three arrivals, speeding
+   *  up only once it can be no burst (the sprite hurries meanwhile). */
   private interval: number;
 
   /**
@@ -81,9 +88,11 @@ export class Glide {
    *        shorter time, so a walk keeps pace with the tiles at any speed
    * @param snapDistance a move longer than this many tiles (load, new world,
    *        respawn) snaps instead of sliding across the map
-   * @param walkSnapDistance the same limit while steps arrive slowly enough to
-   *        watch (WALK_INTERVAL_MS). Setting it makes a sprite that fell
-   *        behind hurry after its tile, never a tile in one frame; null: off
+   * @param walkSnapDistance set for walkers: a sprite up to this many tiles
+   *        behind hurries after its tile, never a tile in one frame while
+   *        steps arrive slowly enough to watch (WALK_INTERVAL_MS); past that
+   *        speed `snapDistance` limits what the tile moves in one step.
+   *        null: off
    */
   constructor(
     private readonly durationMs: number,
@@ -91,6 +100,7 @@ export class Glide {
     private readonly walkSnapDistance: number | null = null,
   ) {
     this.interval = durationMs;
+    this.gaps = walkSnapDistance === null ? [] : Array<number>(PACE_WINDOW).fill(durationMs);
   }
 
   /** Number of entities currently tracked. */
@@ -111,8 +121,7 @@ export class Glide {
     if (moved) this.arrived(now);
     const here = this.advance(track, now);
     if (moved) {
-      const limit = this.hurries() ? this.walkSnapDistance! : this.snapDistance;
-      if (Math.max(Math.abs(tx - here.x), Math.abs(ty - here.y)) > limit) {
+      if (this.snaps(track, here, tx, ty)) {
         here.x = tx;
         here.y = ty;
       }
@@ -133,8 +142,9 @@ export class Glide {
     if (now === this.lastArrival) return;
     if (this.lastArrival !== null) {
       this.gaps.push(Math.min(this.durationMs, Math.max(0, now - this.lastArrival)));
-      if (this.gaps.length > GAP_WINDOW) this.gaps.shift();
-      this.interval = this.gaps.reduce((sum, gap) => sum + gap, 0) / this.gaps.length;
+      if (this.gaps.length > PACE_WINDOW) this.gaps.shift();
+      const latest = meanOfLast(this.gaps, GAP_WINDOW);
+      this.interval = this.walkSnapDistance === null ? latest : Math.max(latest, meanOfLast(this.gaps, PACE_WINDOW));
     }
     this.lastArrival = now;
   }
@@ -146,8 +156,19 @@ export class Glide {
     }
   }
 
-  /** Whether a sprite that fell behind walks after its tile (see constructor). */
-  private hurries(): boolean {
+  /** Whether the move to (tx, ty) of a sprite drawn at `here` is too long to
+   *  draw. A walker's tile that itself moves far in one step snaps at speeds
+   *  too fast to watch; one that only fell behind its tile (the player just
+   *  sped up) hurries after it. */
+  private snaps(t: Track, here: GlidePoint, tx: number, ty: number): boolean {
+    const behind = Math.max(Math.abs(tx - here.x), Math.abs(ty - here.y));
+    if (this.walkSnapDistance === null) return behind > this.snapDistance;
+    if (behind > this.walkSnapDistance) return true;
+    return !this.watchable() && Math.max(Math.abs(tx - t.toX), Math.abs(ty - t.toY)) > this.snapDistance;
+  }
+
+  /** Whether steps arrive slowly enough to watch a sprite walk each one. */
+  private watchable(): boolean {
     return this.walkSnapDistance !== null && this.interval >= WALK_INTERVAL_MS;
   }
 
@@ -157,14 +178,14 @@ export class Glide {
     t.fromY = here.y;
     t.start = now;
     const behind = Math.hypot(t.toX - here.x, t.toY - here.y);
-    t.duration = this.hurries() ? this.interval * Math.max(1, behind / CATCH_UP_TILES) : this.interval;
+    t.duration = this.walkSnapDistance === null ? this.interval : this.interval * Math.max(1, behind / CATCH_UP_TILES);
   }
 
   /** Where the glide has got to at `now`. A frame so late that the sprite
    *  would skip ahead moves it MAX_FRAME_TILES, and it glides on from there. */
   private advance(t: Track, now: number): GlidePoint {
     const p = position(t, now);
-    if (!this.hurries()) return p;
+    if (!this.watchable()) return p;
     const dx = p.x - t.drawnX;
     const dy = p.y - t.drawnY;
     const step = Math.hypot(dx, dy);
@@ -173,6 +194,14 @@ export class Glide {
     this.restart(t, here, now);
     return here;
   }
+}
+
+/** Mean of the last `count` of `values` (of all, when there are fewer). */
+function meanOfLast(values: readonly number[], count: number): number {
+  const from = Math.max(0, values.length - count);
+  let sum = 0;
+  for (let i = from; i < values.length; i++) sum += values[i]!;
+  return sum / (values.length - from);
 }
 
 function position(t: Track, now: number): GlidePoint {

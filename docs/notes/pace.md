@@ -54,11 +54,22 @@ tiles arrive at any speed and never lag into a snap.
 A page can still go a second or two without a frame on a busy machine
 (measured 2026-12-22: 1564 ms, page idle, no long task) while the worker walks
 on. The backlog then lands in one frame, often the on-time one after the late
-one. At 1x and 3x villagers walk it off at up to three times their pace, and
-no frame draws them more than 0.9 tiles from where the last one did. Only a
-move of more than 16 tiles (a load, a new world, a stall of over four seconds
-at 1x) snaps. From 10x up steps arrive about as fast as frames, so the old
-4-tile snap stays there.
+one. At 1x and 3x villagers hurry after it, and no frame draws them more than
+0.9 tiles from where the last one did. Only a move of more than 16 tiles (a
+load, a new world, a stall of over four seconds at 1x) snaps. From 10x up
+steps arrive about as fast as frames, so there is no such cap, and a tile that
+itself moves more than 4 tiles in one step (100x) is drawn where it is.
+
+The glide tells 1x from 10x by the gaps between arrivals, and a stall can fake
+10x: the unread packets (at most two, then one with the whole backlog,
+`src/worker/stream-flow.ts`) are read a frame apart, and when the next tick
+falls in the frame after them, three gaps in a row are a frame long. Judged on
+three gaps, villagers up to 12 tiles behind snapped to their tile: the
+intermittent `app-pace` failure on day 200. Walkers are now judged on the last
+six gaps, which such a burst cannot fill. Measured in the browser on day 200
+with eight ~2 s stalls injected to end just before a tick: 6.36 tiles before,
+0.90 after. Pressing 10x or 30x at 1x takes 150 ms to show; the sprite then
+hurries to its tile (3 tiles a frame at most at 60 fps; 30x used to snap 9).
 
 ## Measured after (`npm run check-pace`, the gate step `app-pace`)
 

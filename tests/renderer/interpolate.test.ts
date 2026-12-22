@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Glide, MotionProbe, walkGlide } from '../../src/renderer/interpolate.js';
+import { StreamFlow } from '../../src/worker/stream-flow.js';
 
 describe('Glide: villagers and animals move smoothly between tick positions', () => {
   it('snaps to the first position it sees', () => {
@@ -121,6 +122,82 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
     const r = walk(frames, (now) => Math.floor(now / 250));
     expect(r.maxJump).toBeLessThan(1);
     expect(r.walked).toBeGreaterThan(20);
+  });
+
+  /** Play a villager walking a tile per tick through the worker's real stream
+   *  flow control. The main thread stalls once: it reads no packet and draws
+   *  no frame for `stallMs`, then reads one packet per frame, so the unread
+   *  packets arrive a frame apart. */
+  function stalledStream(tickMs: number, stallAt: number, stallMs: number) {
+    const inbox: number[] = [];
+    let tile = 0;
+    let shown = 0;
+    const flow = new StreamFlow(() => inbox.push(tile));
+    const g = walkGlide();
+    const probe = new MotionProbe();
+    let drawn = 0;
+    let dash = 0; // furthest moved in an on-time frame
+    let late = true;
+    for (let now = 0, nextFrame = 0; now <= stallAt + stallMs + 6000; now++) {
+      if (now > 0 && now % tickMs === 0) {
+        tile++;
+        flow.advanced();
+      }
+      if (now < nextFrame) continue;
+      if (inbox.length > 0) {
+        shown = inbox.shift()!;
+        flow.acked();
+      }
+      const p = g.at('v', shown, 0, now);
+      probe.begin(now); probe.see('v', p.x, p.y); probe.end();
+      if (!late) dash = Math.max(dash, p.x - drawn);
+      drawn = p.x;
+      late = now < stallAt && now + 16 >= stallAt;
+      nextFrame = late ? stallAt + stallMs : now + 16;
+    }
+    return { ...probe.report(), dash, lag: tile - drawn };
+  }
+
+  it('unread packets landing a frame apart after a stall are not mistaken for 10x: no teleport at 1x or 3x', () => {
+    // The day-200 app-pace failure. The stall leaves two one-tile packets and
+    // one with the whole backlog; when the next tick falls in the frame after
+    // them, three gaps in a row are a frame long, as at 10x. Whether it does
+    // depends on where in the tick the stall ends, so try every phase.
+    for (const tickMs of [250, 83]) {
+      for (const stallMs of [600, 1300, 2000]) {
+        for (let phase = 0; phase < tickMs; phase += 5) {
+          // At 3x a longer stall passes the 16-tile limit, which snaps on purpose.
+          if (stallMs / tickMs > 15) continue;
+          const r = stalledStream(tickMs, 4000 + phase, stallMs);
+          const at = `tick ${tickMs} ms, stall ${stallMs} ms, phase ${phase}`;
+          expect(r.maxJump, at).toBeLessThan(1);
+          // Once frames are on time again it hurries, it does not dash: at 1x
+          // under 0.4 tiles a frame (it walks 0.064).
+          if (tickMs === 250) expect(r.dash, at).toBeLessThanOrEqual(0.4);
+          expect(r.lag, at).toBeLessThanOrEqual(2);
+        }
+      }
+    }
+  });
+
+  it('switching from 1x to 10x or 30x hurries the sprite up to speed: no snap, then no lag', () => {
+    // At 30x a villager covers two tiles a frame, so the bar is three: a snap
+    // to its tile was 9 when the lag alone decided it.
+    for (const tickMs of [25, 1000 / 120]) {
+      for (let phase = 0; phase < 250; phase += 7) {
+        const g = walkGlide();
+        const switched = 1000 + phase;
+        let drawn = 0;
+        for (let now = 0; now <= 4000; now += 16) {
+          const tile = Math.floor(Math.min(now, switched) / 250) + Math.floor(Math.max(0, now - switched) / tickMs);
+          const p = g.at('v', tile, 0, now);
+          const at = `a tile every ${tickMs} ms, phase ${phase}, ${now} ms`;
+          expect(p.x - drawn, at).toBeLessThanOrEqual(3 + 1e-9);
+          if (now > switched + 1000) expect(tile - p.x, at).toBeLessThanOrEqual(4);
+          drawn = p.x;
+        }
+      }
+    }
   });
 
   it('the game glide still snaps on a load or a new world', () => {
