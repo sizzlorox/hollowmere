@@ -7,7 +7,9 @@
  * A group needs room (free beds for all of it), a food stock that feeds the
  * whole town, newcomers included, for `foodReserveDays`, and the year's intake
  * cap not reached. The stock test makes immigration follow prosperity: a town
- * short of food, or in a famine, stops taking people in.
+ * short of food, or in a famine, stops taking people in. A world founded with
+ * no settlers has no town to join and stays wild (BRIEF M1); a town that died
+ * out can be resettled.
  */
 
 export interface MigrantIntakeTuning {
@@ -17,6 +19,8 @@ export interface MigrantIntakeTuning {
 }
 
 export interface MigrantIntakeTown {
+  /** Someone has lived here: false only in a world founded with no settlers. */
+  readonly everSettled: boolean;
   readonly population: number;
   readonly housingCapacity: number;
   readonly food: number;
@@ -32,6 +36,7 @@ export interface MigrantIntakeVerdict {
 
 export function migrantIntake(town: MigrantIntakeTown, tuning: MigrantIntakeTuning): MigrantIntakeVerdict {
   const { groupSize, groupsPerYear, foodReserveDays } = tuning;
+  if (!town.everSettled) return { accept: false, reasons: ['no one has settled here yet'] };
   if (town.admittedThisYear >= groupsPerYear) {
     return { accept: false, reasons: [`annual migrant intake cap of ${groupsPerYear} group(s) reached`] };
   }
