@@ -21,6 +21,10 @@ export const GLIDE_MS = 1000 / BASE_TICKS_PER_SECOND;
  *  At 1x it is four seconds of walking, so the backlog of a page that got no
  *  frames for a second or two is walked off, not teleported across. */
 const WALK_SNAP_TILES = 16;
+/** A walker is never drawn further than this behind its tile: on a page too
+ *  slow to walk every tile it keeps the villager's pace from there on. More
+ *  than the backlog of several stalls in a row, which is walked off. */
+const MAX_LAG_TILES = 3 * WALK_SNAP_TILES;
 /** When steps arrive about as fast as frames (10x and up), a tile that itself
  *  moves further than this in one step is drawn there (100x: 6-7 a frame). */
 const FAST_SNAP_TILES = 4;
@@ -143,6 +147,7 @@ export class Glide {
         here.x = tx;
         here.y = ty;
       }
+      if (this.walkSnapDistance !== null) trail(here, tx, ty);
       track.leaps.shift();
       track.leaps.push(this.late ? 0 : Math.max(Math.abs(tx - track.toX), Math.abs(ty - track.toY)));
       track.toX = tx;
@@ -215,6 +220,15 @@ export class Glide {
     this.restart(t, here, now);
     return here;
   }
+}
+
+/** Pull `here` up to MAX_LAG_TILES behind the tile (tx, ty), if further. */
+function trail(here: GlidePoint, tx: number, ty: number): void {
+  const behind = Math.hypot(tx - here.x, ty - here.y);
+  if (behind <= MAX_LAG_TILES) return;
+  const keep = MAX_LAG_TILES / behind;
+  here.x = tx - (tx - here.x) * keep;
+  here.y = ty - (ty - here.y) * keep;
 }
 
 /** Mean of the last `count` of `values` (of all, when there are fewer). */
