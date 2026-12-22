@@ -1197,7 +1197,7 @@ export class Settlement {
         // load) has none until the jobs system runs later this tick, so assign
         // them first; otherwise a loaded town would feel idle for one tick and
         // diverge from the continuous run.
-        if (this.jobsHour === -1) this.refreshJobs(ctx.clock.ticks);
+        if (this.jobsHour === -1) this.refreshJobs(ctx.clock.ticks, true);
         this.needsDeathsThisTick.length = 0;
         for (const { cause, entity } of this.needsSystem.tick(
           this.world,
@@ -2743,10 +2743,11 @@ export class Settlement {
    * mid-hour assigns jobs then and there; the need moves every minute, so
    * reading it raw would pick other builders than the run it was saved from.
    */
-  private lonelyVillagers(ticks: number): Set<Entity> {
-    // Off the hour, jobs are assigned before this minute's needs update (needs
-    // system): the need has moved one minute less than the clock.
-    const minutes = Math.max(0, (ticks % 60) - 1);
+  private lonelyVillagers(ticks: number, beforeNeeds: boolean): Set<Entity> {
+    // The hour's start is just after its first needs update. Assigning before
+    // this minute's update (a loaded or thawed town, needs system), the need
+    // has moved a minute less than the clock: on the hour, a minute short.
+    const minutes = (ticks % 60) - (beforeNeeds ? 1 : 0);
     const drift = (simData.needs.decayPerDay.social / TICKS_PER_DAY) * minutes;
     const lonely = new Set<Entity>();
     for (const [entity, villager, needs] of this.world.query(Villager, NeedsComponent)) {
@@ -2765,11 +2766,11 @@ export class Settlement {
   }
 
   /** Reassign every working-age villager's job once per game hour. */
-  private refreshJobs(ticks: number): void {
+  private refreshJobs(ticks: number, beforeNeeds = false): void {
     const hour = Math.floor(ticks / 60);
     if (hour === this.jobsHour) return;
     this.jobsHour = hour;
-    const lonely = this.lonelyVillagers(ticks); // before homes move: it reads who lived together this hour
+    const lonely = this.lonelyVillagers(ticks, beforeNeeds);// before homes move: it reads who lived together this hour
     const grid = this.moveGrid;
     const before = this.jobs;
     const walkable = (x: number, y: number): boolean => grid === null || grid.cost(x, y).walkable;

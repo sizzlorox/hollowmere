@@ -447,6 +447,28 @@ describe('a lonely master builder does not hold up the town (seed 42, day 1)', (
     fastForward(10 * 60 + 50);
     expect(jobsNow()).toBe(jobs);
   }, 60_000);
+
+  // The loaded town assigns jobs before its first needs update; the run it was
+  // saved from assigned them after that minute's update.
+  it('a town saved on the last minute of an hour, as its best builder grows lonely, keeps the builders of the run it was saved from', async () => {
+    init(42);
+    fastForward(10 * 60 - 1);
+    const [first, second] = adults();
+    first[1].skills.building = 1;
+    second[1].skills.building = 0.8;
+    // Half a minute's drift above the line at 09:59, so below it at 10:00.
+    needsOf(first[0]).social = LONELY_BELOW + (simData.needs.decayPerDay.social / TICKS_PER_DAY) * 0.5;
+    ww.settlement!.applyProject({
+      decision: 'sow', type: 'project', projectId: 'sow-grain', buildingTypeId: 'field',
+      site: { x: first[1].homeTile[0] + 8, y: first[1].homeTile[1] + 8 }, roadTiles: [], budgetSpent: 0, reasons: [],
+    });
+    const bytes = await save();
+    fastForward(10 * 60);
+    const jobs = jobsNow();
+    await load(bytes);
+    fastForward(10 * 60);
+    expect(jobsNow()).toBe(jobs);
+  }, 60_000);
 });
 
 /**
