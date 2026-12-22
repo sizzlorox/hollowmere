@@ -212,6 +212,12 @@ function quantity(q: number): string {
   return Number.isInteger(q) ? String(q) : q >= 10 ? String(Math.round(q)) : q.toFixed(1);
 }
 
+/** Work done so far, rounded down. To a tenth of a percent: a load grows
+ *  0.83% a tick, so whole percents stood still on every sixth one. */
+function workPercent(progress: number): string {
+  return `${(Math.floor(progress * 1000) / 10).toFixed(1)}%`;
+}
+
 function renderVillager(v: VillagerDetail, open: ReadonlySet<string>): string {
   const a = v.agent;
   const parts = [
@@ -233,10 +239,12 @@ function renderVillager(v: VillagerDetail, open: ReadonlySet<string>): string {
   parts.push(row('Goal', escapeHtml(v.currentGoal ?? 'idle')));
   parts.push(row('Plan', v.currentPlan.map((s, i) => (a && i === a.planStep ? `<u>${escapeHtml(s)}</u>` : escapeHtml(s))).join(' → ')));
   if (a) {
-    const doing = a.workProgress == null ? '' : ` · ${escapeHtml(a.siteWork ?? 'next load')} ${Math.floor(a.workProgress * 100)}%`;
+    const doing = a.workProgress == null ? '' : ` · ${escapeHtml(a.siteWork ?? 'next load')} ${workPercent(a.workProgress)}`;
     parts.push(row('Home', escapeHtml(a.home ?? 'homeless')) + row('Work', escapeHtml(a.workplace ?? 'none') + doing));
     const to = a.haulingTo ? ` → ${escapeHtml(a.haulingTo)}` : '';
-    parts.push(row('Carrying', a.inventory.map((i) => `${quantity(i.quantity)} ${escapeHtml(i.type)}`).join(', ') + (a.inventory.length > 0 ? to : '')));
+    const carried = a.inventory.map((i) => `${quantity(i.quantity)} ${escapeHtml(i.type)}`).join(', ') + (a.inventory.length > 0 ? to : '');
+    const making = a.loadInHand ? `${a.loadInHand.made} of ${a.loadInHand.of} ${escapeHtml(a.loadInHand.type)}` : '';
+    parts.push(row('Carrying', [carried, making].filter(Boolean).join(', ')));
   }
   const t = v.familyTree;
   parts.push(

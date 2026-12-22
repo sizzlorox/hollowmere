@@ -178,6 +178,28 @@ Since there is no human player, a **Council** AI makes the decisions a player wo
 - **Controls:** speed controls, seed entry, new world, save/load.
 - **No god powers in normal mode.** Add a separate debug menu that can spawn disasters for testing.
 
+## Genre reference: Banished (how it plays and what it shows, never how it looks)
+
+Banished (Shining Rock, 2014) is the reference for how this genre plays, how its villagers behave and what its screens tell you. Match its behaviour and its information; never its names, art, icons, layout or look. Hollowmere stays original (see the top of this brief). Where Banished has the player decide, the council decides here.
+
+- **Villagers live a visible daily round.** Adults work their job and walk home to eat and warm up. They carry food and firewood from storage or market into their own home's stock, and go to fetch more when the home runs low. In winter, someone without a coat or firewood gets cold, and is seen going home or to a fire. Labourers (the unassigned) haul goods, clear and gather; workers fall back to hauling when their own job has nothing to do. A long walk between home, work and storage visibly costs work time, so where people live matters.
+- **Families drive population.** A couple needs a free home of their own to have children; homeless or crowded families wait. Children grow up, go to school if there is one (and are more productive for it), then take a job; people age, slow down and die. Too few homes stalls growth; too many young families at once strains food a few years later.
+- **Shortages cascade.** No firewood means cold; cold means sickness; sick workers mean less food and firewood. Starvation and freezing deaths come in waves after a bad harvest or a long winter, and a town can die out.
+- **Tools and clothing wear out.** Workers without tools work slower; without coats they freeze. The blacksmith's and tailor's chains are visible needs, not decoration.
+- **Newcomers bring risk.** Migrant groups arrive at the town hall, add workers, and can bring disease.
+- **What the screen tells you at a glance:** the population (adults, students or children, and totals) and the stock of each resource, grouped (food, firewood, building materials, tools, clothing), always visible; a town-hall view with each resource's count and its history over time; a list of jobs with how many people hold each; and for any building, its workers, its stock and what it is doing now. A watcher can tell from these alone that winter firewood is short before anyone freezes.
+
+### Depth reference: the Colonial Charter mod for Banished
+
+Colonial Charter is the reference for how much more there is to do once the basics work: a far wider economy and more reasons for villagers to go places. Same rule as above: its kind of depth, never its content, names or art. Add it in this spirit, after the base game's loop is sound:
+
+- **Many more foods, and variety matters.** More crops, vegetables, fruit trees and livestock, each with its own season and care. Villagers eat from what their home has, and a varied diet keeps them healthier than one staple does. Preserving (smoking, salting, drying, cellaring) carries food through winter.
+- **Longer production chains with visible middle steps.** For example hides → tannery → leather goods; flax → linen; grain → malt → ale; fruit → cider or preserves; clay → bricks and tiles; stone → cut stone. Each step is a workplace with its own worker, inputs and stock, so a shortage shows where it starts.
+- **Comforts and their pull.** Drink, festivals, a tavern or market day, a church: things that lift mood and draw people across town at set times, so the town has rhythms beyond work and sleep.
+- **Better buildings over time.** Homes and workplaces come in grades (tent → wooden → stone, with more insulation, storage and capacity), and the council replaces old ones as materials allow, so the town's look changes as it matures.
+- **Arrivals on a schedule.** Besides chance migrants and traders, supply arrivals by river or road at known seasons (a founding charter of tools, seed and food at the start; later ships or wagons bringing settlers and goods), which the council plans around.
+- **More professions.** Each new chain brings its own job, and the jobs list grows with the town.
+
 ## Art pipeline with the PixelLab MCP
 
 The `pixellab` MCP server is configured. Before generating anything, call `search_help` for each tool you plan to use and read its full reference. Key facts from the docs:
