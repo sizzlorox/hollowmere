@@ -1,5 +1,8 @@
 # 41: M2-M6 at the brief's scale, 50 seeds x 50 years on f94b06d
 
+**Superseded** by [43-acceptance-head.md](43-acceptance-head.md), the same run on 730d099. The
+verdicts below are a dated record of f94b06d.
+
 Every balance record so far ran 8 seeds ([39](39-m6-balance-8x50.txt), [40](40-m4-m6-verdicts.md)).
 The brief judges M2-M6 over 50 seeds x 50 years, and so does M6's own scale constant in
 `balance-report.ts`. This is that run. Every number below comes from
