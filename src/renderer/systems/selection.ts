@@ -110,7 +110,10 @@ const BOB_MS = 900;
  */
 export class SelectionMarkerSystem implements RendererSystem {
   readonly name = 'selection-marker';
+  /** A twin of frame-render's glide, fed every mover as that one is: a glide
+   *  judges the pace of the stream by all the steps it sees. */
   private readonly glide = walkGlide();
+  private readonly gliding = new Set<string>();
   private ring: PIXI.Graphics | null = null;
   private pointer: PIXI.Graphics | null = null;
   private marked: string | null = null;
@@ -134,13 +137,14 @@ export class SelectionMarkerSystem implements RendererSystem {
     const zoom = ctx.camera.state.zoom;
     const s = this.selection();
     let cmd = markedCommand(s, commands);
-    if (cmd && (cmd.entityKind === 'villager' || cmd.entityKind === 'animal')) {
-      const p = this.glide.at(cmd.key, cmd.tx, cmd.ty, now);
-      if (p.x !== cmd.tx || p.y !== cmd.ty) cmd = glideCommand(cmd, p.x, p.y, zoom);
-      this.glide.prune(new Set([cmd.key]));
-    } else {
-      this.glide.prune(new Set());
+    this.gliding.clear();
+    for (const c of commands) {
+      if (c.entityKind !== 'villager' && c.entityKind !== 'animal') continue;
+      this.gliding.add(c.key);
+      const p = this.glide.at(c.key, c.tx, c.ty, now);
+      if (c.key === cmd?.key && (p.x !== c.tx || p.y !== c.ty)) cmd = glideCommand(c, p.x, p.y, zoom);
     }
+    this.glide.prune(this.gliding);
     const m = cmd ? markerOf(cmd, ctx.entities, zoom) : null;
     ring.clear();
     pointer.clear();

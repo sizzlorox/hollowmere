@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Glide, MotionProbe, walkGlide } from '../../src/renderer/interpolate.js';
+import { StreamFlow } from '../../src/worker/stream-flow.js';
 
 describe('Glide: villagers and animals move smoothly between tick positions', () => {
   it('snaps to the first position it sees', () => {
@@ -121,6 +122,142 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
     const r = walk(frames, (now) => Math.floor(now / 250));
     expect(r.maxJump).toBeLessThan(1);
     expect(r.walked).toBeGreaterThan(20);
+  });
+
+  /** Play a villager walking a tile per tick through the worker's real stream
+   *  flow control. The main thread stalls once: it reads no packet and draws
+   *  no frame for `stallMs`, then reads one packet per frame, so the unread
+   *  packets arrive a frame apart. */
+  function stalledStream(tickMs: number, stallAt: number, stallMs: number) {
+    const inbox: number[] = [];
+    let tile = 0;
+    let shown = 0;
+    const flow = new StreamFlow(() => inbox.push(tile));
+    const g = walkGlide();
+    const probe = new MotionProbe();
+    let drawn = 0;
+    let dash = 0; // furthest moved in an on-time frame
+    let late = true;
+    for (let now = 0, nextFrame = 0; now <= stallAt + stallMs + 6000; now++) {
+      if (now > 0 && now % tickMs === 0) {
+        tile++;
+        flow.advanced();
+      }
+      if (now < nextFrame) continue;
+      if (inbox.length > 0) {
+        shown = inbox.shift()!;
+        flow.acked();
+      }
+      const p = g.at('v', shown, 0, now);
+      probe.begin(now); probe.see('v', p.x, p.y); probe.end();
+      if (!late) dash = Math.max(dash, p.x - drawn);
+      drawn = p.x;
+      late = now < stallAt && now + 16 >= stallAt;
+      nextFrame = late ? stallAt + stallMs : now + 16;
+    }
+    return { ...probe.report(), dash, lag: tile - drawn };
+  }
+
+  it('unread packets landing a frame apart after a stall are not mistaken for 10x: no teleport at 1x or 3x', () => {
+    // The day-200 app-pace failure. The stall leaves two one-tile packets and
+    // one with the whole backlog; when the next tick falls in the frame after
+    // them, three gaps in a row are a frame long, as at 10x. Whether it does
+    // depends on where in the tick the stall ends, so try every phase.
+    for (const tickMs of [250, 83]) {
+      for (const stallMs of [600, 1300, 2000]) {
+        for (let phase = 0; phase < tickMs; phase += 5) {
+          // At 3x a longer stall passes the 16-tile limit, which snaps on purpose.
+          if (stallMs / tickMs > 15) continue;
+          const r = stalledStream(tickMs, 4000 + phase, stallMs);
+          const at = `tick ${tickMs} ms, stall ${stallMs} ms, phase ${phase}`;
+          expect(r.maxJump, at).toBeLessThan(1);
+          // Once frames are on time again it hurries, it does not dash: at 1x
+          // under 0.4 tiles a frame (it walks 0.064).
+          if (tickMs === 250) expect(r.dash, at).toBeLessThanOrEqual(0.4);
+          expect(r.lag, at).toBeLessThanOrEqual(2);
+        }
+      }
+    }
+  });
+
+  it('stalls so close together that their lag adds up past a load-sized gap still walk it off', () => {
+    // No single stall is as long as a load looks (16 tiles), but one frame
+    // between them is no time to catch up, so the sprite ends up 20+ behind.
+    for (const [tickMs, stallMs] of [[250, 2000], [83, 900]] as const) {
+      const frames: number[] = [];
+      let now = 0;
+      for (; now < 2000; now += 16) frames.push(now);
+      for (let i = 0; i < 4; i++) frames.push((now += stallMs));
+      for (const end = now + 6000; now < end; ) frames.push((now += 16));
+      const g = walkGlide();
+      const probe = new MotionProbe();
+      let furthest = 0;
+      let lag = 0;
+      let drawn = 0;
+      for (const at of frames) {
+        const tile = Math.floor(at / tickMs);
+        furthest = Math.max(furthest, tile - drawn);
+        drawn = g.at('v', tile, 0, at).x;
+        probe.begin(at); probe.see('v', drawn, 0); probe.end();
+        lag = tile - drawn;
+      }
+      expect(furthest, `tick ${tickMs} ms: the scenario reaches a load-sized lag`).toBeGreaterThan(16);
+      expect(probe.report().maxJump, `tick ${tickMs} ms`).toBeLessThan(1);
+      expect(lag, `tick ${tickMs} ms`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('switching from 1x to 10x or 30x hurries the sprite up to speed: no snap, then no lag', () => {
+    // At 30x a villager covers two tiles a frame, so the bar is three: a snap
+    // to its tile was 9 when the lag alone decided it.
+    for (const tickMs of [25, 1000 / 120]) {
+      for (let phase = 0; phase < 250; phase += 7) {
+        const g = walkGlide();
+        const switched = 1000 + phase;
+        let drawn = 0;
+        for (let now = 0; now <= 4000; now += 16) {
+          const tile = Math.floor(Math.min(now, switched) / 250) + Math.floor(Math.max(0, now - switched) / tickMs);
+          const p = g.at('v', tile, 0, now);
+          const at = `a tile every ${tickMs} ms, phase ${phase}, ${now} ms`;
+          expect(p.x - drawn, at).toBeLessThanOrEqual(3 + 1e-9);
+          if (now > switched + 1000) expect(tile - p.x, at).toBeLessThanOrEqual(4);
+          drawn = p.x;
+        }
+      }
+    }
+  });
+
+  it('keeps up with a tile that moves several tiles a frame: 10x and 30x on a slow page', () => {
+    // A walker catching up at 3 tiles a step (0.9 a frame) fell without bound
+    // behind a villager that moves more: 30x at 30 fps, 10x and up at 20 fps.
+    for (const [tickMs, frameMs] of [[1000 / 120, 33], [25, 50], [1000 / 120, 50]] as const) {
+      const g = walkGlide();
+      let lag = 0;
+      // Twelve seconds of walking.
+      for (let now = 0; now <= 12000; now += frameMs) {
+        const tile = Math.floor(now / tickMs);
+        lag = tile - g.at('v', tile, 0, now).x;
+        if (now > 3000) expect(lag, `a tile every ${tickMs} ms, ${frameMs} ms frames, ${now} ms`).toBeLessThanOrEqual(8);
+      }
+    }
+  });
+
+  it('never trails without bound on a page too slow to walk each tile: 1x, 3x and 10x', () => {
+    // One or two tiles a frame is no pace and 0.9 a frame is less than the
+    // villager walks, so the sprite ended up hundreds of tiles off the map.
+    for (const [tickMs, frameMs] of [[250, 300], [1000 / 12, 100], [1000 / 12, 200], [25, 160], [25, 300]] as const) {
+      const g = walkGlide();
+      let drawn = 0;
+      for (let now = 0; now <= 60000; now += frameMs) {
+        const tile = Math.floor(now / tickMs);
+        const p = g.at('v', tile, 0, now);
+        const at = `a tile every ${tickMs} ms, ${frameMs} ms frames, ${now} ms`;
+        expect(tile - p.x, at).toBeLessThanOrEqual(48 + 1e-9);
+        // It keeps walking with the villager; it does not teleport to it.
+        expect(p.x - drawn, at).toBeLessThanOrEqual(frameMs / tickMs + 2);
+        drawn = p.x;
+      }
+    }
   });
 
   it('the game glide still snaps on a load or a new world', () => {
