@@ -175,7 +175,8 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: villagers go to work, wor
     for (let t = 1; t <= WINDOW_TICKS; t++) {
       tick();
       const rs = renderState();
-      const entities = buildEntities(rs, 'Summer');
+      // Only villagers are read: no trees, or each of the 5400 frames builds thousands.
+      const entities = buildEntities(rs, 'Summer', []);
       for (const e of entities) {
         if (e.kind !== 'villager') continue;
         const before = prev.get(e.id);

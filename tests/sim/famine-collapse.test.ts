@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import { Settlement } from '../../src/sim/settlement.js';
 import { TICKS_PER_YEAR } from '../../src/sim/config.js';
 import {
@@ -98,6 +98,12 @@ describe('settlement harvest: only hands that starved work less', () => {
   // run has hands for all 10 fields when fed (workersPerField 2).
   const daysToHarvest = 270;
   const need = 20 * 0.1 * daysToHarvest;
+  /** The fed town both tests below compare with: one deterministic run, shared. */
+  let fed: number;
+
+  beforeAll(() => {
+    fed = firstHarvestGain(7, 20, 10, 1.3 * need);
+  }, 180_000);
 
   it('a town that rationed at 75 % (above the safe half) brings in the full harvest', () => {
     // Rationing spreads the store to the harvest, so it ends near empty: below
@@ -105,7 +111,6 @@ describe('settlement harvest: only hands that starved work less', () => {
     // days a quarter short is 67 days of the 80-day body reserve. (At 70 % the
     // reserve runs out in the last days and the town does start to starve.)
     const rationed = firstHarvestGain(7, 20, 10, 0.75 * need);
-    const fed = firstHarvestGain(7, 20, 10, 1.3 * need);
     expect(rationed).toBeGreaterThan(0.9 * fed);
   });
 
@@ -122,7 +127,6 @@ describe('settlement harvest: only hands that starved work less', () => {
 
   it('a town that starved (20 % rations) brings in less than a fed one', () => {
     const starved = firstHarvestGain(7, 20, 10, 0.2 * need);
-    const fed = firstHarvestGain(7, 20, 10, 1.3 * need);
     expect(starved).toBeLessThan(0.6 * fed);
   });
 });

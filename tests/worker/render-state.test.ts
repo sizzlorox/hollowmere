@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { init, tick } from '../../src/worker/lifecycle.js';
 import { ww } from '../../src/worker/state.js';
 import {
@@ -67,6 +67,18 @@ describe('renderState: the live world snapshot for seed 42', () => {
       expect(r!.direction).toBeGreaterThanOrEqual(0);
       expect(r!.direction).toBeLessThan(8);
     }
+  });
+
+  // A frame used to copy the whole ecology save state (every tile, the herd,
+  // fish, yearly records) only to read the trees, on every call.
+  it('reads the trees without serialising the ecology, and still sees one felled', () => {
+    init(42);
+    const before = renderState().trees.tiles;
+    const serialise = vi.spyOn(ww.ecology!, 'getState');
+    expect(ww.ecology!.clearGround([before[0]])).toBe(1);
+    const after = renderState().trees.tiles;
+    expect(serialise).not.toHaveBeenCalled();
+    expect(after).toEqual(before.slice(1));
   });
 
   it('sends villagers with previous and current positions', () => {
