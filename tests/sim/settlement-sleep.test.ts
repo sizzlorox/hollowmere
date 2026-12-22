@@ -37,7 +37,7 @@ const nights: Night[] = [];
 /** Tick until the clock reads 03:00 on day `day` (days since tick 0). */
 function runTo(day: number): void {
   const target = day * TICKS_PER_DAY + THREE_AM;
-  while (ww.settlement!.getState().tickCount < target) tick();
+  while (ww.settlement!.getTickCount() < target) tick();
 }
 
 function sample(day: number): Night {

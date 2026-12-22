@@ -7,13 +7,15 @@
  * A group needs room (free beds for all of it), a food stock that feeds the
  * whole town, newcomers included, for `foodReserveDays`, and the year's intake
  * cap not reached. The stock test makes immigration follow prosperity: a town
- * short of food, or in a famine, stops taking people in.
+ * short of food, or in a famine, stops taking people in. A world founded with
+ * no settlers has no town to join and stays wild (BRIEF M1); a town that died
+ * out can be resettled.
  *
  * A small town (under `smallTownPopulation`) may take `smallTownGroupsPerYear`
  * groups a year instead. Its founders' couples share 4-bed homes, so few can
  * have children until more houses stand, and births alone left seed 42 at 13
- * people in month 17 (docs/devlog/43-early-growth.md). Newcomers seek out a
- * young settlement; an established town keeps the normal cap.
+ * people in month 17 (docs/devlog/46-early-growth.md). A bigger town keeps the
+ * normal cap.
  */
 
 export interface MigrantIntakeTuning {
@@ -26,6 +28,8 @@ export interface MigrantIntakeTuning {
 }
 
 export interface MigrantIntakeTown {
+  /** Someone has lived here: false only in a world founded with no settlers. */
+  readonly everSettled: boolean;
   readonly population: number;
   readonly housingCapacity: number;
   readonly food: number;
@@ -40,6 +44,7 @@ export interface MigrantIntakeVerdict {
 }
 
 export function migrantIntake(town: MigrantIntakeTown, tuning: MigrantIntakeTuning): MigrantIntakeVerdict {
+  if (!town.everSettled) return { accept: false, reasons: ['no one has settled here yet'] };
   const { groupSize, foodReserveDays, smallTownPopulation } = tuning;
   const small = smallTownPopulation !== undefined && town.population < smallTownPopulation;
   const cap = small ? Math.max(tuning.groupsPerYear, tuning.smallTownGroupsPerYear ?? 0) : tuning.groupsPerYear;

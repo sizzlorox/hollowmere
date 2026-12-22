@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { createContext, runInContext } from 'node:vm';
+import { constants, createContext, runInContext } from 'node:vm';
 import { buildSync } from 'esbuild';
 import { init as nodeInit, tick as nodeTick, getState as nodeGetState } from '../src/worker/index.js';
 
@@ -35,7 +35,10 @@ const bundledWorker = buildSync({
   target: 'es2020',
   logLevel: 'silent',
 }).outputFiles![0].text;
-const realm = createContext({});
+// An ordinary global, as a Web Worker has. createContext({}) also gives a
+// separate realm, but sends every global lookup (Math, Map) through an
+// interceptor: 10,000 ticks took 5.4 s of CPU instead of 0.8 s.
+const realm = createContext(constants.DONT_CONTEXTIFY);
 runInContext(bundledWorker, realm);
 
 function runWorkerBundle(seed: number, ticks: number): unknown {

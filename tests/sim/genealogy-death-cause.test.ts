@@ -18,6 +18,7 @@ import { Settlement } from '../../src/sim/settlement.js';
 import type { DeathCause } from '../../src/sim/needs.js';
 import type { WorldState } from '../../src/sim/settlement.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
+import { ITEM_TYPES } from '../../src/sim/items.js';
 
 const CAUSES: DeathCause[] = [
   'starvation',
@@ -161,7 +162,11 @@ describe('genealogy records the tick a villager died on', () => {
 
   it('a settlement starvation death is stamped with the settlement tick', () => {
     const s = new Settlement(3);
-    s.setState({ ...s.getState(), food: 0 } as WorldState);
+    // No food anywhere: the town eats its granary (the cart's grain) once the pool is bare.
+    const state: WorldState = s.getState();
+    state.food = 0;
+    state.economy.stocks = state.economy.stocks.filter(([id]) => !ITEM_TYPES.get(id)?.edible);
+    s.setState(state);
     const start = s.getTickCount();
     // An unfed villager lasts weeks (starvationGraceDays), so the first death can take a while.
     for (let i = 0; i < TICKS_PER_DAY * 120 && s.getGenealogyRecords().every((v) => !v.dead); i++) s.tick();

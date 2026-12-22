@@ -1,0 +1,5 @@
+sim commit: 730d099
+run 1: 8155 ms (npm run sim -- --seed 42 --years 1, wall incl. tsx start-up)
+run 2: 7703 ms (npm run sim -- --seed 42 --years 1, wall incl. tsx start-up)
+run 3: 7355 ms (npm run sim -- --seed 42 --years 1, wall incl. tsx start-up)
+done

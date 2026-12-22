@@ -4,6 +4,7 @@ import { migrantIntake, type MigrantIntakeTown } from '../../src/sim/migrant-int
 const TUNING = { groupSize: 2, groupsPerYear: 2, foodReserveDays: 180 };
 // 20 people with room for 24; 0.1 kg a day each: 22 mouths x 0.1 x 180 = 396 kg reserve.
 const TOWN: MigrantIntakeTown = {
+  everSettled: true,
   population: 20,
   housingCapacity: 24,
   food: 1000,
@@ -71,12 +72,26 @@ describe('migrantIntake', () => {
       expect(migrantIntake({ ...TOWN, population: 10, housingCapacity: 14, admittedThisYear: 1 }, EARLY).accept).toBe(true);
     });
 
+    it('sends nobody to a never-settled world, though its population is under the small-town limit', () => {
+      const v = migrantIntake({ ...TOWN, population: 0, everSettled: false }, EARLY);
+      expect(v.accept).toBe(false);
+      expect(v.reasons).toEqual(['no one has settled here yet']);
+    });
+
     it('still needs room and food in a small town', () => {
       expect(migrantIntake({ ...TOWN, population: 10, housingCapacity: 11, admittedThisYear: 1 }, EARLY).accept).toBe(false);
       // 12 mouths x 0.1 x 180 = 216 kg
       expect(migrantIntake({ ...TOWN, population: 10, food: 215, admittedThisYear: 1 }, EARLY).accept).toBe(false);
       expect(migrantIntake({ ...TOWN, population: 10, food: 217, admittedThisYear: 1 }, EARLY).accept).toBe(true);
     });
+  });
+
+  it('sends nobody to a place no one ever settled, but still resettles a town that died out', () => {
+    const empty = { ...TOWN, population: 0 };
+    const v = migrantIntake({ ...empty, everSettled: false }, TUNING);
+    expect(v.accept).toBe(false);
+    expect(v.reasons).toEqual(['no one has settled here yet']);
+    expect(migrantIntake(empty, TUNING).accept).toBe(true);
   });
 
   it('always gives a reason', () => {

@@ -1,0 +1,33 @@
+{
+  "id": "run-check-pace-without-losing-its-exit-c-4145cedc",
+  "title": "Run check-pace without losing its exit code",
+  "kind": "script",
+  "body": "Run `node {{script}}` (extra flags pass through, e.g. `--at 0:8,200:10`) instead of `npm run check-pace ... | tail`. It prints the per-date check-pace lines and any FAIL reasons, keeps the full log in out/check-pace.log, and exits with check-pace's own status: 0 = every date passes, 1 = a date failed. The pipe through tail hid that status and could cut off the FAIL lines.",
+  "trigger": {
+    "roles": [
+      "builder",
+      "merger"
+    ],
+    "files": [
+      "scripts/check-pace.mjs",
+      "scripts/pace-check.js"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "bash: npm run check-pace N>&N | tail -N"
+    ],
+    "runs": [
+      "2026-12-22T13-20-15-705Z-50888-builder-find-and-fix-the-intermittent-villager-teleport-that-app-pace-catches-on-day-200",
+      "2026-12-22T11-38-33-298Z-11012-builder-find-and-fix-the-intermittent-villager-teleport-that-app-pace-catches-on-day-200",
+      "2026-12-21T10-36-00-262Z-7652-merger-villagers-starve-beside-a-full-granary-famine-and-eating-must-draw-on-the-settlemen"
+    ],
+    "tasks": [
+      "find-and-fix-the-intermi-482c36b3",
+      "2026-12-21T10-36-00-262Z-7652-merger-villagers-starve-beside-a-full-granary-famine-and-eating-must-draw-on-the-settlemen"
+    ],
+    "baselineTurns": 22
+  },
+  "created": "2026-12-22T14:01:53.460Z"
+}

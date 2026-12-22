@@ -17,7 +17,8 @@
  * centres on a --select'ed entity, so this is a close-up of it).
  * --speed N keeps the clock running at N× once the date is reached (a date
  * otherwise opens paused). --watch S then takes --frames frames (default 6)
- * spread over S seconds as out-t<N>s.png, and fails unless the sim tick
+ * spread over S seconds' worth of sim ticks at that speed (from --hour, and
+ * never a whole number of game days apart) as out-t<N>s.png, and fails unless the sim tick
  * advanced and at least one villager changed tile between first and last.
  * It also samples villager positions each second over the first 10 s: when
  * that spans a game day or more, a quarter of the villagers must have walked
@@ -74,6 +75,8 @@ const SPEEDS = ['0', '1', '3', '10', '30', '100'];
 export const DEFAULT_BENCH_FPS_SECONDS = 10;
 /** Frames a --watch takes by default (the wololo app step takes 6 too). */
 const DEFAULT_WATCH_FRAMES = 6;
+/** How often a watch polls the sim tick while it waits for the next frame. */
+const WATCH_POLL_MS = 50;
 
 function fail(message) {
   console.error(`screenshot: ${message}`);
@@ -220,6 +223,46 @@ export function progressProblems(frames, ticksPerDay) {
     `no work progress over ticks ${first.tickCount} -> ${last.tickCount} (a game day or more): the stockpile stock ` +
       `stayed ${first.progress.stockpileGoods} and no building changed stage in ${frames.length} frames`,
   ];
+}
+
+/** Sim ticks a real second at 1x (src/worker/pacing.ts BASE_TICKS_PER_SECOND;
+ *  tests/screenshot-args.test.ts keeps the two equal). */
+export const BASE_TICKS_PER_SECOND = 4;
+
+/**
+ * The tick a watch's first frame waits for. Loading at a fast clock can run
+ * it far past the requested time (asked for noon at 100x, it was 20:39 by
+ * the first frame), so beyond an hour late the watch waits for the same time
+ * of day on a later day; within the hour it starts now.
+ * @param {number} nowTick
+ * @param {number} wantTick the requested --day/--hour
+ * @param {number} ticksPerDay
+ */
+export function watchStartTick(nowTick, wantTick, ticksPerDay) {
+  const late = nowTick - wantTick;
+  if (late <= ticksPerDay / HOURS_PER_DAY) return nowTick;
+  return wantTick + Math.ceil(late / ticksPerDay) * ticksPerDay;
+}
+
+/**
+ * Sim ticks between two watched frames. Frames are locked to ticks, not wall
+ * time, so a loaded machine's slower clock does not change what they show.
+ * Under a game day apart it is the nominal spacing (speed x 1x rate x
+ * seconds / gaps). A day or more apart, a nominal spacing near a whole number
+ * of days shows every frame at the same hour (7 s at 100x is 1.94 days: all
+ * night, everyone asleep), so it rounds to the nearest whole-and-a-half days:
+ * the frames alternate between the start hour and 12 hours later (work and
+ * home), whatever the speed.
+ * @param {number} speed clock multiple (1, 3, 10, 30, 100)
+ * @param {number} seconds the --watch length
+ * @param {number} frames the --frames count (2 or more)
+ * @param {number} ticksPerDay
+ */
+export function watchFrameStep(speed, seconds, frames, ticksPerDay) {
+  const nominal = Math.max(1, Math.round((speed * BASE_TICKS_PER_SECOND * seconds) / (frames - 1)));
+  if (nominal < ticksPerDay) return nominal;
+  const days = Math.max(1, Math.round(nominal / ticksPerDay - 0.5)) + 0.5;
+  return Math.round(days * ticksPerDay);
 }
 
 /** `out.png` -> `out-t5s.png`: a watched frame's file, named like wololo's. */
@@ -441,7 +484,7 @@ export async function captureShot({ base, browser }, args) {
     // and a villager on a different tile.
     let watched = null;
     if (args.watch !== undefined) {
-      watched = await watchSequence(page, args, out, remaining);
+      watched = await watchSequence(page, args, out, remaining, wantTick);
       if (pageErrors.length > 0) throw new Error(`page reported errors:\n  ${pageErrors.join('\n  ')}`);
     }
     return {
@@ -491,11 +534,12 @@ function activitySummary(villagers) {
 }
 
 /**
- * Watch the running page for args.watch seconds: args.frames frames evenly
- * spread over it (the capture just saved is t0), each kept as out-t<N>s.png.
+ * Watch the running page for args.watch seconds of game time at its speed:
+ * args.frames frames, locked to sim ticks (watchStartTick, watchFrameStep),
+ * each kept as out-t<N>s.png (N: its nominal second).
  * Throws when the first and last frames show a paused or frozen world.
  */
-async function watchSequence(page, args, out, remaining) {
+async function watchSequence(page, args, out, remaining, wantTick) {
   const seconds = Number(args.watch);
   const frames = Number(args.frames ?? DEFAULT_WATCH_FRAMES);
   if (seconds * 1000 > remaining()) throw new Error(`--watch ${seconds} does not fit in the --timeout budget`);
@@ -516,27 +560,42 @@ async function watchSequence(page, args, out, remaining) {
     diffFrames.push(diffFrame(png, record));
     return { file, data };
   };
+  // Frames are locked to sim ticks (watchStartTick, watchFrameStep), so the
+  // hours they show do not drift with how fast a loaded machine runs the clock.
+  const tickNow = () => page.evaluate(() => window.Hollowmere.status().tickCount);
+  const waitTick = async (target, onPoll = async () => {}) => {
+    for (;;) {
+      await onPoll();
+      if ((await tickNow()) >= target) return;
+      if (remaining() <= 1) throw new Error(`sim did not reach tick ${target} within the --timeout budget`);
+      await page.waitForTimeout(WATCH_POLL_MS);
+    }
+  };
+  if (args.day !== undefined || args.hour !== undefined) {
+    await waitTick(watchStartTick(await tickNow(), wantTick, TICKS_PER_DAY));
+  }
   const first = (await shoot(0)).data;
   const start = Date.now();
-  console.log(`screenshot: watch t0s tick ${first.tickCount}: ${activitySummary(first.villagers)}; ${progressSummary(first.progress)}`);
+  const step = watchFrameStep(Number(args.speed), seconds, frames, TICKS_PER_DAY);
+  console.log(
+    `screenshot: watch t0s tick ${first.tickCount} (frames every ${step} ticks): ` +
+      `${activitySummary(first.villagers)}; ${progressSummary(first.progress)}`,
+  );
   const frameSnapshots = [first];
   // Villager positions once a second over the first WALK_WINDOW_SECONDS
   // (the page refreshes its villager list each second), for walkProblems.
   const walkSamples = [first];
   const walkEnd = start + Math.min(seconds, WALK_WINDOW_SECONDS) * 1000;
-  const waitSampling = async (until) => {
-    for (;;) {
-      const nextSample = Date.now() < walkEnd ? Math.min(walkEnd, Date.now() + 1000) : Infinity;
-      if (nextSample >= until) break;
-      await page.waitForTimeout(Math.max(0, nextSample - Date.now()));
-      walkSamples.push(await snapshot(page));
-    }
-    await page.waitForTimeout(Math.max(0, until - Date.now()));
+  let nextWalkSample = start + 1000;
+  const sampleWalk = async () => {
+    if (Date.now() < nextWalkSample || nextWalkSample > walkEnd) return;
+    walkSamples.push(await snapshot(page));
+    nextWalkSample += 1000;
   };
   let last = first;
   for (let i = 1; i < frames; i++) {
     const at = Math.round((seconds * i) / (frames - 1));
-    await waitSampling(start + at * 1000);
+    await waitTick(first.tickCount + i * step, sampleWalk);
     const { file, data } = await shoot(at);
     last = data;
     frameSnapshots.push(last);

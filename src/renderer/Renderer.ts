@@ -35,6 +35,7 @@ import {
   type DrawCommand,
   type FrameOptions,
   type PlaceEntity,
+  type SelectedTile,
 } from './frame.js';
 import { FrameCache } from './frame-cache.js';
 import { capBatchTextures } from './batch-limit.js';
@@ -86,7 +87,7 @@ export interface RendererContext {
   readonly overlay: HTMLDivElement;
   world: World;
   entities: PlaceEntity[];
-  selected: { tx: number; ty: number } | null;
+  selected: SelectedTile | null;
   follow: boolean;
   seasonIndex: number;
   readonly systems: RendererSystem[];

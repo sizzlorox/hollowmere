@@ -13,7 +13,11 @@
  *     for the canvas to mark that subject (data-selection-marker);
  *   - reads every statistics chart (SVG marks, "no data yet");
  *   - measures the HUD and panel boxes for overlaps (src/ui/layout.ts);
- *   - collects every console error, warning and page error.
+ *   - collects every console error, warning and page error;
+ *   - checks that normal mode has no debug menu.
+ * Then on a ?debug=1 page it clicks every debug-menu disaster with the
+ * chronicle on its disasters filter: each spawn must be confirmed in the
+ * control bar and listed in the chronicle (debug-menu-chronicle.png).
  * scripts/panel-check.js gives the verdict. Frames land in --out: per season
  * the panels open (<season>-panels.png) and after the chronicle jump
  * (<season>-chronicle-jump.png); for the first season, each overlay
@@ -25,7 +29,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { filledShare, openHarness } from './screenshot.mjs';
-import { isConsoleProblem, panelCheckProblems } from './panel-check.js';
+import { debugMenuProblems, isConsoleProblem, panelCheckProblems } from './panel-check.js';
 
 const calendar = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar;
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
@@ -161,7 +165,43 @@ async function checkSeason(harness, season, args, saved) {
       await shot(page, args.out, `${season}-chronicle-jump`, saved);
     }
 
-    return { label, consoleErrors, canvasShare, folded, overlayButtons, overlaysDrawn, chronicle: { entries, jump }, charts, overlaps };
+    // No god powers in normal mode: this page has no ?debug=1.
+    const normalModeMenu = (await page.locator('#observer-debug-menu').count()) > 0;
+
+    return { label, consoleErrors, canvasShare, folded, overlayButtons, overlaysDrawn, chronicle: { entries, jump }, charts, overlaps, normalModeMenu };
+  } finally {
+    await page.close();
+  }
+}
+
+/** The debug disaster menu (?debug=1): click each disaster button as a person
+ *  would, with the chronicle unfolded on its disasters filter; each spawn must
+ *  be confirmed in the control bar and add a chronicle row. */
+async function checkDebugMenu(harness, args, saved) {
+  const page = await harness.browser.newPage({ viewport: { width: 1280, height: 800 } });
+  try {
+    await page.goto(`${harness.base}?seed=${SEED}&debug=1`, { timeout: args.timeout * 1000 });
+    await page.waitForFunction(() => window.Hollowmere?.status?.()?.ready, null, { timeout: args.timeout * 1000, polling: 250 });
+    await page.keyboard.press('c');
+    await page.click('#chronicle [data-chronicle-filter="disasters"]');
+    const rows = () => page.locator('#chronicle .chronicle-entry[data-category="disasters"]').count();
+    const buttons = await page.$$eval('#observer-debug-menu button[data-disaster]', (bs) => bs.map((b) => b.dataset.disaster));
+    const spawns = [];
+    for (const type of buttons) {
+      const before = await rows();
+      await page.click(`#observer-debug-menu button[data-disaster="${type}"]`);
+      const status = (await page.locator('#controls [role=status]').textContent().catch(() => '')) ?? '';
+      const deadline = Date.now() + SHOW_MS;
+      let after = before;
+      while (after <= before && Date.now() < deadline) {
+        await page.waitForTimeout(200);
+        after = await rows();
+      }
+      spawns.push({ type, status: status.trim(), chronicled: after > before });
+      console.log(`check-panels: debug ${type}: "${status.trim()}", disaster rows ${before} -> ${after}`);
+    }
+    await shot(page, args.out, 'debug-menu-chronicle', saved);
+    return { buttons, spawns };
   } finally {
     await page.close();
   }
@@ -180,16 +220,21 @@ async function main() {
     const expect = await page.evaluate(async () => {
       const { OVERLAY_IDS } = await import('/src/ui/types.ts');
       const { BRIEF_CHARTS } = await import('/src/ui/statistics.ts');
-      return { overlayIds: [...OVERLAY_IDS], briefCharts: [...BRIEF_CHARTS] };
+      const { DEBUG_DISASTERS } = await import('/src/ui/debug-menu.ts');
+      return { overlayIds: [...OVERLAY_IDS], briefCharts: [...BRIEF_CHARTS], disasters: DEBUG_DISASTERS.map((d) => d.type) };
     });
     await page.close();
+    let normalModeMenu = false;
     for (const season of args.seasons) {
       const snap = await checkSeason(harness, season, args, saved);
+      normalModeMenu ||= snap.normalModeMenu;
       const found = panelCheckProblems(snap, expect);
       const charts = snap.charts.map((c) => `${c.id}:${c.noData ? 'no-data' : c.marks}`).join(' ');
       console.log(`check-panels: ${snap.label} ${snap.chronicle.entries} chronicle rows; charts ${charts}; ${found.length} problem(s)`);
       problems = problems.concat(found);
     }
+    const debug = await checkDebugMenu(harness, args, saved);
+    problems = problems.concat(debugMenuProblems({ normalModeMenu, ...debug }, expect));
   } finally {
     await harness.close();
   }

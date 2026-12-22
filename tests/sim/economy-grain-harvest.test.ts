@@ -1,0 +1,86 @@
+/**
+ * docs/devlog/41-balance-50x50.md bug 1 (M5 "grain unbounded", seed 43): the
+ * economy's grain fields were brought in whole every harvest, whatever the
+ * store held. Fields the council sowed for a town of 110 kept filling the
+ * granary after a crash left 56 people: 2400 kg of grain and rising. Seed 45
+ * held 5000 kg of grain for 14 people from 43 fields.
+ *
+ * Like the food farms (fieldsWanted), the farmers bring in the grain the town
+ * will draw before the next harvest (the mill and winter fodder, with the
+ * council's field margin) and leave the rest standing. A hungry store still
+ * takes the whole crop.
+ */
+import { describe, it, expect } from 'vitest';
+import { EconomySystem, fieldSown } from '../../src/sim/economy.js';
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
+import simData from '../../data/sim.json';
+
+const DAYS_PER_YEAR = TICKS_PER_YEAR / TICKS_PER_DAY;
+const SEASON_DAYS = DAYS_PER_YEAR / 4;
+const FIELDS = 30;
+
+/** An economy with a mill and bakery and `FIELDS` ripe grain fields, `grainKg` in store. */
+function town(grainKg: number): EconomySystem {
+  const econ = new EconomySystem(3, new Map([['grain', grainKg]]));
+  econ.addBuilding('mill');
+  econ.addBuilding('bakery');
+  for (let i = 0; i < FIELDS; i++) econ.addField('grain');
+  const fields = econ.getFields().map((f) => ({ ...f, growth: 0.999, fertility: 1, plantedDay: 0 }));
+  econ.setState({ ...econ.getState(), fields });
+  return econ;
+}
+
+/** The first day of autumn: every ripe field is cut. Returns grain brought in. */
+function harvest(econ: EconomySystem, population: number): number {
+  const before = econ.getStock('grain');
+  econ.tick(2 * SEASON_DAYS * TICKS_PER_DAY, 2, population, true);
+  return econ.getStock('grain') - before;
+}
+
+/** Grain the town draws in a year: the mill's share of its bread, times the field margin. */
+function yearDrawKg(econ: EconomySystem, population: number): number {
+  return (econ.getConsumptionPerMonth(population, false).get('grain') ?? 0) * 12 * simData.council.foodFieldMargin;
+}
+
+describe('economy: grain fields bring in what the town will use', () => {
+  it('a hungry store takes the whole crop', () => {
+    const econ = town(0);
+    const population = 200;
+    expect(yearDrawKg(econ, population)).toBeGreaterThan(FIELDS * simData.agriculture.fieldYieldKg);
+    // The day's spoilage takes a little of it at once.
+    expect(harvest(econ, population)).toBeGreaterThan(0.99 * FIELDS * simData.agriculture.fieldYieldKg);
+  });
+
+  it('a small town brings in about a year of its grain and leaves the rest', () => {
+    const econ = town(0);
+    const population = 20;
+    const want = yearDrawKg(econ, population);
+    expect(want).toBeLessThan((FIELDS * simData.agriculture.fieldYieldKg) / 2);
+    const brought = harvest(econ, population);
+    expect(brought).toBeGreaterThan(0.99 * want);
+    expect(brought).toBeLessThan(want + 2 * simData.agriculture.fieldYieldKg);
+  });
+
+  it('a granary still full from before a crash takes nothing in', () => {
+    const econ = town(3000);
+    expect(harvest(econ, 15)).toBeLessThan(1);
+  });
+
+  it('fields left standing are still cut and lie bare until the next sowing', () => {
+    const econ = town(3000);
+    harvest(econ, 15);
+    for (const f of econ.getFields()) {
+      expect(fieldSown(f)).toBe(false);
+      expect(f.growth).toBe(0);
+    }
+  });
+
+  it('winter fodder for the herd counts toward the grain wanted', () => {
+    const without = town(0);
+    const withHerd = town(0);
+    withHerd.addPasture();
+    withHerd.addAnimals('cattle', 20);
+    const population = 20;
+    expect(harvest(withHerd, population)).toBeGreaterThan(harvest(without, population) + 50);
+  });
+});

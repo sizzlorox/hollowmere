@@ -442,6 +442,21 @@ function positiveInt(name: string, raw: string | undefined, fallback: number): n
   return n;
 }
 
+/** `--seeds`: a count runs seeds 0..n-1; a comma list (`15,23,43,45`) runs exactly those seeds. */
+export function parseSeeds(raw: string | undefined, fallback: number): number[] {
+  if (raw === undefined || !raw.includes(',')) {
+    const n = positiveInt('seeds', raw, fallback);
+    return Array.from({ length: n }, (_, i) => i);
+  }
+  return raw.split(',').map((part) => {
+    const seed = Number(part.trim());
+    if (part.trim() === '' || !Number.isInteger(seed) || seed < 0) {
+      throw new TypeError(`balance: --seeds list must hold non-negative integers, got ${raw}`);
+    }
+    return seed;
+  });
+}
+
 /** `--m1`: the ecology with no settlers, judged per seed, charted for the first seed. */
 function mainM1(seedCount: number, years: number, svgPath: string | undefined): void {
   const verdicts: M1Verdict[] = [];
@@ -471,14 +486,15 @@ function mainM1(seedCount: number, years: number, svgPath: string | undefined): 
 /** CLI entry point: `tsx src/sim/balance.ts --seeds <n> --years <n> [--jobs <n>] [--m1 --svg <path>]`. */
 async function main(): Promise<void> {
   const flags = parseArgs(process.argv.slice(2));
-  const seedCount = positiveInt('seeds', flags.seeds, 50);
   if (flags.m1) {
-    mainM1(seedCount, positiveInt('years', flags.years, 20), flags.svg);
+    mainM1(positiveInt('seeds', flags.seeds, 50), positiveInt('years', flags.years, 20), flags.svg);
     return;
   }
+  const seeds = parseSeeds(flags.seeds, 50);
+  const isList = flags.seeds?.includes(',') === true;
+  const seedCount = seeds.length;
   const years = positiveInt('years', flags.years, 15);
   const jobs = positiveInt('jobs', flags.jobs, availableParallelism());
-  const seeds = Array.from({ length: seedCount }, (_, i) => i);
   const started = Date.now();
   const onSeed = (e: PerSeedResult): void =>
     console.error(
@@ -515,7 +531,8 @@ async function main(): Promise<void> {
   for (const line of summaryLines(report)) console.log(line);
 
   mkdirSync('out', { recursive: true });
-  const outPath = join('out', `balance_seed${seedCount}_years${years}${reportOnly ? '_partial' : ''}.json`);
+  const seedTag = isList ? `s${seeds.join('-')}` : `${seedCount}`;
+  const outPath = join('out', `balance_seed${seedTag}_years${years}${reportOnly ? '_partial' : ''}.json`);
   writeFileSync(outPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
   console.log(`wrote ${outPath}`);
 }

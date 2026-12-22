@@ -2,8 +2,8 @@
  * The entity half of a frame (frame.ts): culled, depth-sorted draw commands
  * for trees, buildings, fields, animals and villagers.
  *
- * Everything about an entity but its screen position, its animation frame
- * and the selection tint is fixed for the life of the entity object, and the
+ * Everything about an entity but its screen position and its animation frame
+ * is fixed for the life of the entity object, and the
  * sim feed hands the renderer new objects only with a new state (every 300
  * ms; the renderer draws 40-250 frames in between). So that work is done once
  * per entity object (EntityPrep): sprite key, placeholder, art key and pivot,
@@ -107,8 +107,8 @@ interface EntityPrep {
   readonly still: SpriteArt | null;
   /** The art animates: entityArt runs each frame for the current frame. */
   readonly animates: boolean;
-  /** Tint when not selected (disrepair; see buildingStageTint). */
-  readonly stageTint: number;
+  /** Disrepair (buildingStageTint), else white: the sprite's own colours. */
+  readonly tint: number;
 }
 
 /** Preps and the last frame's sorted view, valid for one world and one art
@@ -136,6 +136,30 @@ function memoFor(cache: FrameCache | undefined, world: World, art: ArtLookup | n
   return memo;
 }
 
+/**
+ * A field plot lies flat on its own tile. Every other building stands with
+ * the front corner of its drawing on the tile centre (art.ts footAnchor), but
+ * the plot (building/field) is ground, not a wall: its fenced ground diamond
+ * must cover the field's floor tile, where the field soil is drawn
+ * (terrain-tiles.ts), or the soil shows half a tile in front of the fence and
+ * the fence encloses grass. So the plot is sunk by the height of its ground
+ * diamond's centre above its foot: its manifest groundCentre (measured from
+ * its pixels by scripts/building-manifest.js), else half a tile. The crop art
+ * is anchored on its own diamond's centre, which then is the tile centre.
+ */
+const PLOT_KEY = 'building/field/active/Summer';
+function plotLift(art: ArtLookup | null): number {
+  const plot = art?.entry(PLOT_KEY);
+  return plot?.groundCentre ? plot.anchor[1] - plot.groundCentre[1] : TILE_HEIGHT / 2;
+}
+function onTile(sprite: SpriteArt, art: ArtLookup | null): SpriteArt {
+  return { ...sprite, anchor: [sprite.anchor[0], sprite.anchor[1] - plotLift(art)] };
+}
+/** The sprite as drawn: a field plot sunk onto its tile, anything else as is. */
+function placed(e: PlaceEntity, sprite: SpriteArt, art: ArtLookup | null): SpriteArt {
+  return e.kind === 'building' && e.buildingType === 'field' ? onTile(sprite, art) : sprite;
+}
+
 /** The prep of `e`, or null when it is not drawn (asleep, or off the map). */
 function prepOf(memo: EntityMemo, cache: FrameCache | undefined, e: PlaceEntity, renderTime: number): EntityPrep | null {
   let prep = memo.preps.get(e);
@@ -145,7 +169,8 @@ function prepOf(memo: EntityMemo, cache: FrameCache | undefined, e: PlaceEntity,
     prep = null;
   } else {
     const art = memo.art;
-    const sprite = art ? entityArt(art, e, renderTime) : null;
+    const drawn = art ? entityArt(art, e, renderTime) : null;
+    const sprite = drawn && placed(e, drawn, art);
     const animates = art !== null && sprite !== null && entityArtAnimates(art, e, sprite.gameId);
     const front = frontTile(e);
     prep = {
@@ -158,7 +183,7 @@ function prepOf(memo: EntityMemo, cache: FrameCache | undefined, e: PlaceEntity,
       elevation: art ? 0 : tile.elevation,
       still: animates ? null : sprite,
       animates,
-      stageTint: e.kind === 'building' && e.stage ? buildingStageTint(e.stage, sprite?.gameId ?? null) : 0xffffff,
+      tint: e.kind === 'building' && e.stage ? buildingStageTint(e.stage, sprite?.gameId ?? null) : 0xffffff,
     };
   }
   memo.preps.set(e, prep);
@@ -181,7 +206,6 @@ export interface EntityFrame {
   readonly zoom: number;
   readonly screenW: number;
   readonly screenH: number;
-  readonly selected: { tx: number; ty: number } | null;
   readonly renderTime: number;
   readonly cache?: FrameCache;
 }
@@ -211,13 +235,14 @@ export function entityCommands(f: EntityFrame): DrawCommand[] {
     memo.sorted = sorted;
   }
 
-  const { art, selected, renderTime } = f;
+  const { art, renderTime } = f;
   const out: DrawCommand[] = new Array(memo.sorted.length);
   for (let i = 0; i < memo.sorted.length; i++) {
     const p = memo.sorted[i];
     const e = p.e;
     const { x, y } = worldToScreenFoot(e.tx, e.ty, p.elevation, f.cameraX, f.cameraY, f.zoom, f.screenW, f.screenH);
-    const sprite = p.animates && art ? entityArt(art, e, renderTime) : p.still;
+    const animated = p.animates && art ? entityArt(art, e, renderTime) : null;
+    const sprite = animated ? placed(e, animated, art) : p.still;
     out[i] = {
       key: p.key,
       layer: LAYER_ENTITY,
@@ -230,7 +255,7 @@ export function entityCommands(f: EntityFrame): DrawCommand[] {
       placeholder: p.placeholder,
       frame: sprite?.frame ?? null,
       anchor: sprite?.anchor ?? placeholderAnchor(p.placeholder),
-      tint: sprite && selected && selected.tx === e.tx && selected.ty === e.ty ? 0xffaa00 : p.stageTint,
+      tint: p.tint,
       alpha: 1,
       kind: 'entity',
       id: e.id,

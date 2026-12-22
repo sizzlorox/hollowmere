@@ -25,8 +25,9 @@ export interface RenderVillager {
    *  pose); absent while unemployed, which draws idle. Optional so older
    *  saved states and test fakes still type-check. */
   work?: string;
-  /** While at work, how far the next load is, 0..1 (it leaves with the load
-   *  when that comes due). Absent away from work. */
+  /** While at work, how far the work is, 0..1: a builder's site, anyone else's
+   *  next load (it leaves with the load when that comes due). Absent away from
+   *  work. */
   workProgress?: number;
   /** True while carrying a haul load: drawn with the carry walk. */
   carrying?: boolean;
@@ -76,7 +77,8 @@ export interface RenderFire {
 
 /** One economy field: what grows, how far, and the world tiles it covers
  *  (empty when the field has no field building yet). `stage` is the crop
- *  growth stage name ('fallow' when nothing is planted). */
+ *  growth stage name; 'fallow', and `fallow` true, while nothing is in the
+ *  ground (no crop, or the crop waits for the sowing month). */
 export interface RenderField {
   index: number;
   crop: string | null;
@@ -199,6 +201,31 @@ export function renderCamp(camp: { fire: RenderCamp['fire']; tents: ReadonlyArra
   };
 }
 
+/** Building states before a building stands: the renderer draws these as a
+ *  site (outline, frame), not as a building. */
+export const SITE_STAGES: ReadonlySet<string> = new Set(['planned', 'cleared', 'materials delivered', 'under construction']);
+
+/** The structures a render state draws, by what they read as on screen:
+ *  standing buildings (including damaged and ruined ones), construction
+ *  sites, and the camp's tents and stockpile yard (drawn as buildings but
+ *  not council buildings). */
+export interface TownStructures {
+  buildings: number;
+  sites: number;
+  tents: number;
+  stockpile: boolean;
+}
+
+export function townStructures(s: Pick<SimRenderState, 'buildings' | 'camp'>): TownStructures {
+  const sites = s.buildings.filter((b) => SITE_STAGES.has(b.stage)).length;
+  return {
+    buildings: s.buildings.length - sites,
+    sites,
+    tents: s.camp?.tents.length ?? 0,
+    stockpile: s.camp != null,
+  };
+}
+
 /** No tree present at a tile (ecology treeStage sentinel). */
 const TREE_NONE = -1;
 
@@ -293,14 +320,8 @@ export function liveHerd(pastures: ReadonlyArray<{ animals: ReadonlyMap<string, 
   for (const t of settlement.getCampTiles()) occupied.add(`${t.x},${t.y}`);
   for (const f of settlement.getFields()) for (const t of f.tiles) occupied.add(`${t.x},${t.y}`);
   for (const r of settlement.getRoadTiles()) occupied.add(r);
-  // Trees only matter when a pen is chosen (rare); the ecology state is a
-  // full copy, so read it only then.
-  let stages: ArrayLike<number> | null = null;
-  const tree = (x: number, y: number): boolean => {
-    if (!ecology) return false;
-    stages ??= ecology.getState().treeStage;
-    return stages[y * world.width + x] >= 0;
-  };
+  const stages = ecology?.treeStages();
+  const tree = (x: number, y: number): boolean => stages !== undefined && stages[y * world.width + x] >= 0;
   const anchor = pasture ?? settlement.getCampLayout()?.fire ?? settlement.getCamp();
   const grounds = herdGroundsFor(settlement, anchor, { world, occupied, tree });
   return grounds ? herdAnimals(herd, grounds, tick) : [];
@@ -366,8 +387,8 @@ function build(trees: RenderTrees): SimRenderState {
     index,
     crop: f.crop,
     growth: f.growth,
-    stage: cropStage(f.crop, f.growth),
-    fallow: f.crop === null,
+    stage: f.sown ? cropStage(f.crop, f.growth) : 'fallow',
+    fallow: !f.sown,
     tiles: f.tiles,
   }));
   // Wild animals from the ecology, then the settlers' herd in its pen.
@@ -409,10 +430,14 @@ function build(trees: RenderTrees): SimRenderState {
 
 /** Current renderable snapshot of the live simulation with the full tree
  *  list. Pure read: mutates nothing (not even the stream baseline). Returns
- *  empty collections until init() has been called. */
-export function renderState(): SimRenderState {
+ *  empty collections until init() has been called.
+ *  `trees: false` sends no tree changes instead: listing every tree scans the
+ *  whole map, most of a frame's cost, wasted on a caller that reads a frame
+ *  every tick for its villagers or animals. */
+export function renderState({ trees = true }: { trees?: boolean } = {}): SimRenderState {
+  if (!trees) return build({ full: false, tiles: [] });
   const { ecology, currentWorld } = ww;
-  const tiles = ecology && currentWorld ? allTrees(ecology.getState().treeStage, currentWorld.width) : [];
+  const tiles = ecology && currentWorld ? allTrees(ecology.treeStages(), currentWorld.width) : [];
   return build({ full: true, tiles });
 }
 
@@ -429,13 +454,13 @@ export function streamRenderState(): SimRenderState {
     const fresh = sent.ecology !== ecology || sent.world !== currentWorld || !sent.treeStage;
     const day = ecologyDay(ecology);
     if (fresh) {
-      const stages = Int8Array.from(ecology.getState().treeStage);
+      const stages = Int8Array.from(ecology.treeStages());
       trees = { full: true, tiles: allTrees(stages, currentWorld.width) };
       sent.treeStage = stages;
       sent.villagers.clear();
       sent.animals.clear();
     } else if (day !== sent.day) {
-      const stages = Int8Array.from(ecology.getState().treeStage);
+      const stages = Int8Array.from(ecology.treeStages());
       trees = { full: false, tiles: changedTrees(sent.treeStage!, stages, currentWorld.width) };
       sent.treeStage = stages;
     }

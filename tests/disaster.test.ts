@@ -368,9 +368,16 @@ describe('famine: a failed-harvest spell can empty a town, a good year lets it r
     expect(diseaseCaseFatalityPerDay(2)).toBe(diseaseCaseFatalityPerDay(1));
   });
 
-  it('does not depend on the size of the town, only its make-up', () => {
+  // The town's chores take a fixed few hands (harvestLabour.choreHands), so
+  // a grown town's share hardly depends on its size, but a remnant's does: a
+  // famished handful has almost nothing left for the fields (an Allee effect).
+  it('hardly depends on the size of a grown town, but a famished remnant of the same make-up gets less', () => {
     const tenTimes = { infant: 80, child: 250, adult: 550, elder: 120 };
-    expect(share(tenTimes, true, 0.3)).toBeCloseTo(share(towns.grown!, true, 0.3), 9);
+    const grown = share(towns.grown!, true, 0.3);
+    expect(share(tenTimes, true, 0.3)).toBeGreaterThanOrEqual(grown);
+    expect(share(tenTimes, true, 0.3)).toBeLessThan(grown * 1.03);
+    const remnant = { infant: 0, child: 1, adult: 2, elder: 0 };
+    expect(share(remnant, true, 0.3)).toBeLessThan(0.6 * share({ infant: 0, child: 10, adult: 20, elder: 0 }, true, 0.3));
     expect(share({ infant: 3, child: 0, adult: 0, elder: 0 }, false, 1)).toBe(0);
   });
 });

@@ -175,6 +175,15 @@ describe('inspector folds its long sections', () => {
     expect(html).toContain('Friend7');
   });
 
+  it("a builder's Work row reads its site's progress, anyone else's the next load", () => {
+    expect(inspectorHtml(ctx)).toContain('Work:</b> dairy · next load 30.0%');
+    const base = longVillagerSim();
+    const builder = { ...base.villagerAgent!(0)!, workplace: 'woodenHouse', siteWork: 'under construction', workProgress: 0.459 };
+    const html = inspectorHtml({ ...ctx, sim: { ...base, villagerAgent: () => builder } });
+    expect(html).toContain('Work:</b> woodenHouse · under construction 45.9%');
+    expect(html).not.toContain('next load');
+  });
+
   it('keeps a section the user unfolded open across re-renders', () => {
     const html = inspectorHtml(ctx, new Set(['Memories']));
     expect(details(html).filter((d) => d.open).map((d) => d.name)).toEqual(['Memories']);

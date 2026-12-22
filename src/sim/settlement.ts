@@ -23,7 +23,7 @@ import { Xoshiro128StarStar } from './rng.js';
 import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
 import { Genealogy, type VillagerRecord } from './genealogy.js';
 import { LifecycleSystem, PregnancyComponent } from './lifecycle.js';
-import { EconomySystem, fieldsWanted } from './economy.js';
+import { EconomySystem, fieldSown, fieldsWanted } from './economy.js';
 import type { TownBoardKnowledge, CouncilDecision, DamagedBuildingKnowledge } from './council.js';
 import type { EconomyState } from './economy.js';
 import {
@@ -38,10 +38,12 @@ import {
   harvestHands,
   isDrinkTime,
   isMealtime,
+  eatFromStores,
   malnutritionShare,
-  rationShare,
   starvationDeathsToday,
   starvingPersonDays,
+  famineSafeShare,
+  nextBodyReserve,
   type DeathCause,
   type HarvestLabourTuning,
   type NeedsInputs,
@@ -82,10 +84,10 @@ import { KnowledgeComponent } from './knowledge.js';
 import { Position } from './position.js';
 import { MovementSystem, buildCostGrid } from './movement.js';
 import { CostGrid } from './pathfind.js';
-import { HaulSystem, ItemPile, HaulJob, Hauling, WorkLoadSystem, carriedItem, isLoadDue, loadProgress, type WorkerAtWork } from './haul.js';
+import { HaulSystem, ItemPile, HaulJob, Hauling, WorkLoadSystem, carriedItem, isLoadDue, loadProgress, workLoadOf, type WorkerAtWork } from './haul.js';
 import { StorageSystem, Stockpile } from './storage.js';
 import { itemType } from './items.js';
-import { ConstructionSystem, type Weather } from './construction.js';
+import { ConstructionSystem, buildingFrozen, type Weather } from './construction.js';
 import { Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
 import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from './skills-save.js';
@@ -135,6 +137,9 @@ export interface WorldState {
   /** The town went hungry (below the ration safe share) since the last harvest.
    *  Optional: older saves lack it and restore as false. */
   starvedSinceHarvest?: boolean;
+  /** The townsfolk's body reserve in days of full meals (needs.ts nextBodyReserve).
+   *  Optional: older saves lack it and restore as full (starvationGraceDays). */
+  bodyReserveDays?: number;
   records: SettlementRecord[];
   rng: [number, number, number, number];
   /** Dedicated weather stream for disaster inputs (temperature, precipitation,
@@ -218,6 +223,10 @@ interface SettlementTuning {
   starvationGraceDays: number;
   /** Share of full meals at or above which a rationing town starves nobody. */
   rationSafeShare: number;
+  /** The safe share once the body reserve is spent (needs.ts famineSafeShare). */
+  spentReserveSafeShare: number;
+  /** Days of full meals that refill a spent body reserve (needs.ts nextBodyReserve). */
+  bodyReserveRefillDays: number;
   /** A field needs hands to bring in (needs.ts harvestHands, fieldsBroughtIn). */
   harvestLabour: HarvestLabourTuning;
 }
@@ -451,6 +460,16 @@ function readStarvedSinceHarvest(state: WorldState): boolean {
   }
   return value;
 }
+/** Read the townsfolk's body reserve (FoodSystem). Absent (an older save)
+ *  defaults to full; a present value must be a finite number >= 0. */
+function readBodyReserveDays(state: WorldState): number {
+  const value = readStateField(state, 'bodyReserveDays');
+  if (value === undefined) return tuning.starvationGraceDays;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    throw new RangeError(`settlement: bodyReserveDays must be a finite number >= 0, got ${safeString(value)}`);
+  }
+  return Math.min(tuning.starvationGraceDays, value);
+}
 /** Read the infant-death roll day from the restore state. Absent (an older
  *  save written before the field existed) defaults to -1, which makes the
  *  next tick roll as a fresh world would; a present value must be a finite
@@ -533,6 +552,8 @@ interface SimState {
   lastHarvestYear: number; // 0-indexed elapsed year last harvested
   /** True once anyone ate below the ration safe share since the last harvest. */
   starvedSinceHarvest: boolean;
+  /** Days of full meals the townsfolk's bodies have left to burn (needs.ts nextBodyReserve). */
+  bodyReserveDays: number;
   deathsByCause: Record<DeathCause, number>; // deaths this year, by cause
   records: SettlementRecord[];
   /** Road tiles ("x,y") laid by the council to connect construction sites. */
@@ -613,11 +634,26 @@ export class FoodSystem implements SimSystem {
   readonly name = 'food';
   onDay(ctx: SimContext): void {
     const need = ctx.state.population * ctx.tuning.foodPerPersonPerDay;
-    // A store that will not last to the harvest at full meals is rationed
-    // (needs.ts rationShare); half rations or more starve nobody.
-    const ration = rationShare(Math.max(0, ctx.state.food), need, daysToHarvest(ctx.clock.dayOfYear));
-    ctx.state.food = Math.max(0, ctx.state.food - need * ration);
-    const unfed = starvingPersonDays(ctx.state.population, ration, ctx.tuning.rationSafeShare);
+    // The pool first, then the granary (needs.ts eatFromStores): a store that
+    // will not last to the harvest at full meals is rationed; half rations or
+    // more starve nobody. A context without an economy has no granary.
+    const granaryKg = ctx.economy?.famineFoodKg() ?? 0;
+    const { ration, fromPoolKg, fromGranaryKg } = eatFromStores(
+      ctx.state.food,
+      granaryKg,
+      need,
+      daysToHarvest(ctx.clock.dayOfYear),
+    );
+    ctx.state.food = Math.max(0, ctx.state.food - fromPoolKg);
+    if (fromGranaryKg > 0) ctx.economy.drawFamineFood(fromGranaryKg, ctx.clock.season);
+    // Half rations are safe only while the body has a reserve to burn
+    // (needs.ts famineSafeShare): a spell of failed years spends it, and then
+    // a remnant living on 60 % of its meals keeps dying until a good harvest.
+    const capacity = ctx.tuning.starvationGraceDays;
+    const reserve = Number.isFinite(ctx.state.bodyReserveDays) ? ctx.state.bodyReserveDays : capacity;
+    const safe = famineSafeShare(ctx.tuning.rationSafeShare, reserve, capacity, ctx.tuning.spentReserveSafeShare);
+    ctx.state.bodyReserveDays = nextBodyReserve(reserve, ration, capacity, ctx.tuning.bodyReserveRefillDays);
+    const unfed = starvingPersonDays(ctx.state.population, ration, safe);
     if (unfed <= 0) return;
     ctx.state.starvedSinceHarvest = true;
     // An unfed villager survives starvationGraceDays on average
@@ -672,8 +708,10 @@ class DisastersDaySystem implements SimSystem {
 
     const need = ctx.state.population * ctx.tuning.foodPerPersonPerDay;
     // What the town eats today, not whether its store is bare: a rationing
-    // town is malnourished with grain still in the granary.
-    const malnutrition = malnutritionShare(Math.max(0, ctx.state.food), need, daysToHarvest(dayOfYear));
+    // town is malnourished with grain still in the granary. The granary
+    // counts too: FoodSystem eats it once the pool is bare.
+    const stores = Math.max(0, ctx.state.food) + ctx.economy.famineFoodKg();
+    const malnutrition = malnutritionShare(stores, need, daysToHarvest(dayOfYear));
     const capacity = ctx.state.houses * ctx.tuning.houseCapacity;
     const crowding = capacity > 0 ? Math.min(1, ctx.state.population / capacity) : 0;
 
@@ -851,6 +889,7 @@ class TradeAndMigrationSystem implements SimSystem {
     const groupSize = migrantTuning.groupSize;
     const { accept, reasons } = migrantIntake(
       {
+        everSettled: ctx.genealogy.getVillagers().length > 0,
         population: ctx.state.population,
         housingCapacity: ctx.state.houses * ctx.tuning.houseCapacity,
         food: ctx.state.food,
@@ -961,6 +1000,8 @@ export class Settlement {
   private jobs = new Map<Entity, Job>();
   /** The game hour `jobs` was assigned in; -1 forces an assignment. */
   private jobsHour = -1;
+  /** Whether `jobs` was assigned with building stopped by frost. */
+  private jobsFrozen = false;
   /** Hauls items between stockpiles and item piles each tick (no-op until haul
    *  jobs and item piles exist in the world; construction creates those later). */
   private readonly haulSystem = new HaulSystem();
@@ -1062,6 +1103,7 @@ export class Settlement {
       completedYears: 0,
       lastHarvestYear: -1,
       starvedSinceHarvest: false,
+      bodyReserveDays: tuning.starvationGraceDays,
       deathsByCause: emptyDeathsByCause(),
       records: [],
       /** Road tiles ("x,y") laid by the council to connect construction sites. */
@@ -1144,7 +1186,10 @@ export class Settlement {
         // starves (starvationDeathsToday: an unfed villager survives about
         // starvationGraceDays). The survivors eat scraps, so the needs engine
         // must not also starve every villager two days after the store empties.
-        this.foodAvailable = ctx.state.food > 0 || ctx.disasters.isFamine();
+        // An empty pool beside a stocked granary is not hunger: FoodSystem
+        // feeds the town from the granary.
+        this.foodAvailable =
+          ctx.state.food > 0 || ctx.disasters.isFamine() || ctx.economy.famineFoodKg() > 0;
         // One read, not a copy of every stock each tick.
         this.firewoodAvailable = ctx.economy.getStock('firewood') > 0;
         this.countHomeOccupancy(this.homeOccupancy);
@@ -1387,7 +1432,12 @@ export class Settlement {
     this.registerSystem({
       name: 'construction',
       onTick: (ctx: SimContext): void => {
-        this.construction.tick(this.world, this.constructionWeather(ctx));
+        const weather = this.constructionWeather(ctx);
+        this.construction.tick(this.world, weather);
+        // The day's weather is drawn after midnight's job round: when frost
+        // sets in or lifts, the next tick assigns jobs again, just as the
+        // first tick of a town loaded here does.
+        if (buildingFrozen(weather) !== this.jobsFrozen) this.jobsHour = -1;
         // Once a day the economy learns which workshops stand (active or
         // damaged), so a finished smithy smiths and a burned one stops.
         if (ctx.dayChanged) this.economy.setBuildingCounts(this.workingBuildingCounts());
@@ -1691,11 +1741,25 @@ export class Settlement {
     return pos !== undefined && pos.x === job.tile[0] && pos.y === job.tile[1];
   }
 
-  /** How far `entity`'s work toward its next load is (0..1; haul.ts
-   *  loadProgress), or null while it is not at work. */
+  /** How far `entity`'s work is (0..1): a builder's site (building.ts
+   *  siteProgress), anyone else's next load (haul.ts loadProgress). Null while
+   *  it is not at work. */
   workProgress(entity: Entity): number | null {
     const mind = this.world.getComponent(entity, MindComponent);
-    return mind && this.isAtWork(entity, mind) ? loadProgress(this.clock.ticks, entity) : null;
+    if (!mind || !this.isAtWork(entity, mind)) return null;
+    const workplace = this.jobs.get(entity)!.workplace;
+    return this.world.getComponent(workplace, Building)?.siteProgress() ?? loadProgress(this.clock.ticks, entity);
+  }
+
+  /** The load `entity` is making at its job: `made` whole units so far of the
+   *  `of` it will carry off (haul.ts workLoadOf). Null while it is not at work
+   *  or its work makes no goods. */
+  loadInHand(entity: Entity): { type: string; made: number; of: number } | null {
+    const progress = this.workProgress(entity);
+    if (progress === null) return null;
+    const { workplace, good } = this.jobs.get(entity)!;
+    const load = workLoadOf(this.world, { entity, workplace, good });
+    return load && { type: load.type, made: Math.floor(load.quantity * progress), of: load.quantity };
   }
 
   /** Villagers standing at their job whose next work load is due this tick. */
@@ -1744,6 +1808,7 @@ export class Settlement {
       completedYears: this.state.completedYears,
       lastHarvestYear: this.state.lastHarvestYear,
       starvedSinceHarvest: this.state.starvedSinceHarvest,
+      bodyReserveDays: this.state.bodyReserveDays,
       records: [...this.state.records],
       rng: this.rng.getState(),
       weatherRng: this.weatherRng.getState(),
@@ -1911,6 +1976,7 @@ export class Settlement {
       );
     }
     const starvedSinceHarvest = readStarvedSinceHarvest(state);
+    const bodyReserveDays = readBodyReserveDays(state);
 
     const recordsValue = readStateField(state, 'records');
     if (!Array.isArray(recordsValue)) {
@@ -2233,6 +2299,7 @@ export class Settlement {
     this.state.completedYears = completedYears;
     this.state.lastHarvestYear = lastHarvestYear;
     this.state.starvedSinceHarvest = starvedSinceHarvest;
+    this.state.bodyReserveDays = bodyReserveDays;
     this.state.records.length = 0;
     this.state.records.push(...records);
     // Restore genealogy from the payload already read and validated above
@@ -2567,14 +2634,16 @@ export class Settlement {
   /**
    * Every economy field, in creation order, with the world tiles it covers:
    * field i lies on the i-th 'field' building (in entity order). A field with
-   * no field building has no tiles. `crop` null means fallow. Pure read.
+   * no field building has no tiles. `crop` null means fallow; `sown` is
+   * false while the ground is bare (fallow, or waiting for the sowing month,
+   * economy fieldSown). Pure read.
    */
-  getFields(): Array<{ crop: string | null; growth: number; fertility: number; tiles: Array<{ x: number; y: number }> }> {
+  getFields(): Array<{ crop: string | null; sown: boolean; growth: number; fertility: number; tiles: Array<{ x: number; y: number }> }> {
     const plots = this.getBuildingSites().filter((b) => b.typeId === 'field');
     return this.economy.getFields().map((f, i) => {
       const plot = plots[i];
       const tiles = plot ? plot.footprint.map((t) => ({ x: plot.x + t.dx, y: plot.y + t.dy })) : [];
-      return { crop: f.crop, growth: f.growth, fertility: f.fertility, tiles };
+      return { crop: f.crop, sown: fieldSown(f), growth: f.growth, fertility: f.fertility, tiles };
     });
   }
 
@@ -2651,6 +2720,23 @@ export class Settlement {
     return this.situationMood;
   }
 
+  /**
+   * The field plots in their farming year, which each take a farmer first
+   * (jobs.ts assignJobs): a crop in the ground, or a crop chosen in spring
+   * or summer (readied for the spring sowing). A field cut for the year or
+   * resting fallow needs no hands. Field i lies on the i-th field plot
+   * (getFields).
+   */
+  private tendedFieldPlots(): Set<Entity> {
+    const plots = this.getBuildingSites().filter((b) => b.typeId === 'field');
+    const farmingYear = this.clock.season <= 1;
+    const tended = new Set<Entity>();
+    this.economy.getFields().forEach((f, i) => {
+      if (plots[i] && f.crop !== null && (fieldSown(f) || farmingYear)) tended.add(plots[i].entity);
+    });
+    return tended;
+  }
+
   /** Reassign every working-age villager's job once per game hour. */
   private refreshJobs(ticks: number): void {
     const hour = Math.floor(ticks / 60);
@@ -2666,7 +2752,8 @@ export class Settlement {
     if (this.campPlan !== null) {
       assignHomeTiles(this.world, { tents: tuning.startingHouses, spots: this.campPlan.spots.map((s) => [s.x, s.y] as [number, number]) }, walkable);
     }
-    this.jobs = assignJobs(this.world, walkable, this.campChores());
+    this.jobsFrozen = buildingFrozen(this.lastConstructionWeather());
+    this.jobs = assignJobs(this.world, walkable, this.campChores(), this.tendedFieldPlots(), this.jobsFrozen);
     // Work is a motive only with a job: a villager who just gained or lost
     // one re-thinks now, instead of idling (or heading for a job it no longer
     // has) until its staggered think slot comes round.
@@ -3195,9 +3282,25 @@ export class Settlement {
   ): void {
     this.startConstruction(typeId, site);
     this.state.buildings.push({ x: site.x, y: site.y, typeId, state: 'planned' });
+    // A road runs up to a field, never onto it: the council's road path ends
+    // on the site tile, which under a house is its door but on a field is
+    // the ground the crop grows on (the floor there would draw a cart track,
+    // not soil).
+    const fieldGround = this.fieldGround();
     for (const road of roadTiles) {
-      this.state.roadTiles.add(road);
+      if (!fieldGround.has(road)) this.state.roadTiles.add(road);
     }
+  }
+
+  /** Every field plot's tiles as "x,y" (planned plots included). */
+  private fieldGround(): Set<string> {
+    const tiles = new Set<string>();
+    const { footprint } = buildingType('field');
+    for (const b of this.state.buildings) {
+      if (b.typeId !== 'field') continue;
+      for (const f of footprint) tiles.add(`${b.x + f.dx},${b.y + f.dy}`);
+    }
+    return tiles;
   }
 
   /**
@@ -3317,8 +3420,14 @@ export class Settlement {
       this.constructionTemperature = temperature;
       this.constructionPrecipitation = precipitation;
     }
+    return this.lastConstructionWeather();
+  }
+
+  /** The construction weather last drawn: today's, or yesterday's before the
+   *  construction system has run on a new day. Pure read. */
+  private lastConstructionWeather(): Weather {
     return {
-      season: ctx.clock.season,
+      season: this.clock.season,
       temperature: this.constructionTemperature,
       precipitation: this.constructionPrecipitation,
     };

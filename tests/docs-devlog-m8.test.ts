@@ -46,8 +46,10 @@ describe('docs/devlog/m8.md', () => {
     const stated = numbers(M8, /\b(\d+) (?:art )?stand-ins?\b/g);
     expect(stated.length).toBeGreaterThan(0);
     for (const n of stated) expect(n).toBe(standIns.length);
+    // Stand-ins are a known issue exactly while the manifest holds any, and
+    // every family with a stand-in is named (none once all art is real).
+    expect(/blocked on PixelLab credits/.test(M8)).toBe(standIns.length > 0);
     const families = [...new Set(standIns.map(family))];
-    expect(families.length).toBeGreaterThan(0);
     const missing = families.filter((f) => !new RegExp(`\\b${f}\\b`).test(M8));
     expect(missing).toEqual([]);
   });

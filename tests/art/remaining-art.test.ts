@@ -55,9 +55,18 @@ function ledgerTable(): { rows: Record<string, number>; total: number | undefine
 }
 
 describe('remaining art table in the art budget ledger', () => {
-  it('finds stand-ins in the manifest (so the table is not trivially empty)', () => {
-    const found = manifestStandIns();
-    expect(Object.keys(found).length).toBeGreaterThan(0);
+  it('recognises both kinds of stand-in (so an empty table means none are left, not a blind check)', () => {
+    // Since task 50 (2026-12-21) the manifest has no stand-ins, so the detector
+    // is pinned on the shapes the stand-ins had instead.
+    expect(isStandIn('animation/villager_moss/walk', { derivation: { script: 'scripts/derive-villager-variant.js' } })).toBe(true);
+    expect(isStandIn('building/smithy/damaged', { pixellab: { tool: 'pixelart_workbench' } })).toBe(true);
+    expect(isStandIn('building/smithy/damaged', { pixellab: { tool: 'create_object_state' } })).toBe(false);
+    expect(isStandIn('animation/villager_moss/walk', { pixellab: { tool: 'animate_character' } })).toBe(false);
+    expect(isStandIn('animation/villager_moss/walk', { pixellab: { tool: 'pixelart_workbench' } })).toBe(false);
+  });
+
+  it('reads the fragments it counts (the manifest is not empty)', () => {
+    expect(readdirSync(FRAGMENTS).filter((n) => n.endsWith('.json')).length).toBeGreaterThan(5);
   });
 
   it('lists exactly the fragments with stand-ins, with the manifest counts', () => {

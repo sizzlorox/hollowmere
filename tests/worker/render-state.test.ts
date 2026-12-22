@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { init, tick } from '../../src/worker/lifecycle.js';
 import { ww } from '../../src/worker/state.js';
 import {
@@ -69,6 +69,29 @@ describe('renderState: the live world snapshot for seed 42', () => {
     }
   });
 
+  // A frame used to copy the whole ecology save state (every tile, the herd,
+  // fish, yearly records) only to read the trees, on every call.
+  it('reads the trees without serialising the ecology, and still sees one felled', () => {
+    init(42);
+    const before = renderState().trees.tiles;
+    const serialise = vi.spyOn(ww.ecology!, 'getState');
+    expect(ww.ecology!.clearGround([before[0]])).toBe(1);
+    const after = renderState().trees.tiles;
+    expect(serialise).not.toHaveBeenCalled();
+    expect(after).toEqual(before.slice(1));
+  });
+
+  it('without trees is the same frame, reporting no tree change', () => {
+    init(42);
+    for (let i = 0; i < 600; i++) tick();
+    const { trees: listed, ...full } = renderState();
+    const { trees, ...rest } = renderState({ trees: false });
+    expect(listed.tiles.length).toBeGreaterThan(0);
+    // A diff, not an empty full list: a client applying it keeps its trees.
+    expect(trees).toEqual({ full: false, tiles: [] });
+    expect(rest).toEqual(full);
+  });
+
   it('sends villagers with previous and current positions', () => {
     init(42);
     const first = streamRenderState();
@@ -136,10 +159,19 @@ function animalsInDefaultView(s: SimRenderState): number[] {
     .map((c) => c.id! - ANIMAL_ENTITY_ID_OFFSET);
 }
 
-/** Run the live sim from a fresh world to Y1 M3 day 1. */
+/** The town toY1M3 last ran, to tell it from one another test started. */
+let y1m3Town: { seed: number; settlement: typeof ww.settlement } | null = null;
+
+/** The live sim at Y1 M3 day 1, run from a fresh world, or as the test before
+ *  left it when that one asked for the same town and ran no tick since. */
 function toY1M3(seed: number): SimRenderState {
-  init(seed);
-  for (let i = 0; i < TICKS_PER_DAY * DAYS_PER_MONTH * 2; i++) tick();
+  const start = TICKS_PER_DAY * DAYS_PER_MONTH * 2;
+  const kept = y1m3Town?.seed === seed && y1m3Town.settlement === ww.settlement && ww.settlement!.getTickCount() === start;
+  if (!kept) {
+    init(seed);
+    for (let i = 0; i < start; i++) tick();
+    y1m3Town = { seed, settlement: ww.settlement };
+  }
   const s = renderState();
   expect([s.year, s.month]).toEqual([0, 2]);
   return s;
@@ -147,8 +179,8 @@ function toY1M3(seed: number): SimRenderState {
 
 describe('renderState: animals in the default camera view', () => {
   // Seed 7's wild herds range 38+ tiles from the camp at Y1 M3: only the
-  // settlers' own herd can be in view there.
-  it.each([42, 7, 3])('seed %i: at least 3 animals, the herd among them, drawn in the clear map at Y1 M3', (seed) => {
+  // settlers' own herd can be in view there. Last, so the next test keeps it.
+  it.each([42, 3, 7])('seed %i: at least 3 animals, the herd among them, drawn in the clear map at Y1 M3', (seed) => {
     const s = toY1M3(seed);
     const seen = animalsInDefaultView(s);
     expect(seen.length, seen.join(',')).toBeGreaterThanOrEqual(3);
@@ -186,6 +218,14 @@ describe('renderState: animals in the default camera view', () => {
     }
   }, 60_000);
 
+  it('a herd animal can be inspected by its render id', () => {
+    const s = toY1M3(42);
+    const a = s.animals.find((x) => isLivestockId(x.id))!;
+    const rec = animal(a.id);
+    expect(rec).toMatchObject({ id: a.id, species: a.species, x: a.x, y: a.y, state: a.state, count: 1 });
+    expect(animal(a.id + 9999)).toBeUndefined();
+  }, 60_000);
+
   it('the herd walks and grazes by day, keeps its ids, and rests at night', () => {
     const before = toY1M3(42);
     const stockAt = (s: SimRenderState) => new Map(s.animals.filter((a) => isLivestockId(a.id)).map((a) => [a.id, a]));
@@ -197,7 +237,7 @@ describe('renderState: animals in the default camera view', () => {
     let last = stockAt(renderState());
     for (let i = 0; i < 6 * 60; i++) {
       tick();
-      const now = stockAt(renderState());
+      const now = stockAt(renderState({ trees: false }));
       expect([...now.keys()]).toEqual([...first.keys()]);
       for (const [id, a] of now) {
         states.add(a.state);
@@ -268,14 +308,6 @@ describe('renderState: animals in the default camera view', () => {
       const inPen = a.x >= minX && a.x <= maxX && a.y >= minY && a.y <= maxY;
       expect(inPen, `noon: ${a.species} ${a.id} at ${a.x},${a.y}`).toBe(false);
     }
-  }, 60_000);
-
-  it('a herd animal can be inspected by its render id', () => {
-    const s = toY1M3(42);
-    const a = s.animals.find((x) => isLivestockId(x.id))!;
-    const rec = animal(a.id);
-    expect(rec).toMatchObject({ id: a.id, species: a.species, x: a.x, y: a.y, state: a.state, count: 1 });
-    expect(animal(a.id + 9999)).toBeUndefined();
   }, 60_000);
 });
 

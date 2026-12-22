@@ -41,20 +41,18 @@ I found no visible regression, so this step changed no code.
 The run drew **0** placeholders in 10 of 10 frames. A placeholder is the coloured iso diamond
 drawn when no manifest art resolves.
 
-Stand-ins are on screen in every frame. Across the set the run counted **92** stand-in frames
-from **16** stand-in keys, between 1 and 15 per shot (the table is in
-[season-shots.md](season-shots.md)). The keys are:
+Update 2026-12-21: the latest seasons run (after task 50 replaced every stand-in with real
+PixelLab art) counted **0** stand-in frames from **0** stand-in keys (the table is in
+[season-shots.md](season-shots.md)). The manifest now holds **0** stand-in manifest entries
+(`node scripts/validate-manifest.js`), so the M7 "no placeholders" criterion passes for final
+art too ([art-budget.md](art-budget.md)).
 
-- the madder, moss and woad outfit walk, idle and build animations;
-- the base villager's farm pose;
-- the active states of the charcoal kiln, and in winter of the bloomery, herbalist, smithy,
-  tailor and tanner.
-
-The manifest still holds **106** stand-in manifest entries (`node scripts/validate-manifest.js`).
-Each one is flagged `"standIn": true` and is not paid PixelLab art. They wait on PixelLab credits
-([art-budget.md](art-budget.md), [36-stand-ins-confirmed.md](36-stand-ins-confirmed.md)). The
-counts are the same as on 2026-12-09, because the same seed-42 entities are on screen. So the
-M7 "no placeholders" criterion still passes for drawn placeholders and still fails for final art.
+At the time these frames were shot, 106 manifest entries were still stand-ins, and the run
+counted 92 frames of them from 16 keys, between 1 and 15 per shot: the madder, moss and woad
+outfit walk, idle and build animations; the base villager's farm pose; and the active states of
+the charcoal kiln, and in winter of the bloomery, herbalist, smithy, tailor and tanner
+([36-stand-ins-confirmed.md](36-stand-ins-confirmed.md)). The frames in this folder still show
+that older art.
 
 ## Checks
 

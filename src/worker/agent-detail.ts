@@ -70,9 +70,15 @@ export interface VillagerAgentDetail {
   readonly haulingTo?: string | null;
   readonly home: string | null;
   readonly workplace: string | null;
-  /** While at work, how far its next load is, 0..1; null away from work.
-   *  Optional: test fakes predate it. */
+  /** While at work, how far the work is, 0..1: its `siteWork` when it builds,
+   *  else its next load; null away from work. Optional: test fakes predate it. */
   readonly workProgress?: number | null;
+  /** What a builder does at its workplace now ('under construction', …,
+   *  'repair'); null at a workplace that needs no builder. Optional too. */
+  readonly siteWork?: string | null;
+  /** The load it is making at work: `made` units so far of the `of` it will
+   *  carry off; null away from work and for a builder. Optional too. */
+  readonly loadInHand?: { readonly type: string; readonly made: number; readonly of: number } | null;
   readonly educated: boolean;
   readonly knownFacts: number;
 }
@@ -171,6 +177,14 @@ function workplaceLabel(world: World, workplace: Entity | null): string | null {
   return world.hasComponent(workplace, Stockpile) ? 'camp chores' : `#${workplace}`;
 }
 
+/** What a builder does at `workplace` now, or null when it needs none. */
+function siteWork(world: World, workplace: Entity | null): string | null {
+  const building = workplace === null ? undefined : world.getComponent(workplace, Building);
+  if (!building?.wantsBuilder()) return null;
+  if (building.state === 'planned') return 'clearing the site';
+  return building.state === 'damaged' ? 'repair' : 'under construction';
+}
+
 /** One villager's full agent state, by genealogy id. Null when the villager
  *  has no live entity (unknown id). */
 export function villagerAgent(id: number): VillagerAgentDetail | null {
@@ -205,6 +219,8 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
     home: homeLabel(v.home),
     workplace: workplaceLabel(world, v.workplace),
     workProgress: ww.settlement!.workProgress(entity),
+    siteWork: siteWork(world, v.workplace),
+    loadInHand: ww.settlement!.loadInHand(entity),
     educated: world.getComponent(entity, EducationComponent)?.educated ?? false,
     knownFacts: knowledge ? Object.keys(knowledge.knownFacts).length : 0,
   };
