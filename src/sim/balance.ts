@@ -42,7 +42,8 @@ import {
   type M5Verdict,
 } from './balance-report.js';
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { appendFileSync,existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -457,6 +458,19 @@ export function parseSeeds(raw: string | undefined, fallback: number): number[] 
   });
 }
 
+/** A longer seed list is named by its ends, size and a hash: a file name holds 255 characters. */
+const MAX_SEED_TAG = 100;
+
+/** The report's file name under out/. */
+export function balanceReportName(seeds: readonly number[], isList: boolean, years: number, partial: boolean): string {
+  let seedTag = isList ? `s${seeds.join('-')}` : `${seeds.length}`;
+  if (seedTag.length > MAX_SEED_TAG) {
+    const hash = createHash('sha1').update(seeds.join(',')).digest('hex').slice(0, 8);
+    seedTag = `s${seeds[0]}-to-${seeds[seeds.length - 1]}_x${seeds.length}_${hash}`;
+  }
+  return `balance_seed${seedTag}_years${years}${partial ? '_partial' : ''}.json`;
+}
+
 /** `--m1`: the ecology with no settlers, judged per seed, charted for the first seed. */
 function mainM1(seedCount: number, years: number, svgPath: string | undefined): void {
   const verdicts: M1Verdict[] = [];
@@ -531,8 +545,7 @@ async function main(): Promise<void> {
   for (const line of summaryLines(report)) console.log(line);
 
   mkdirSync('out', { recursive: true });
-  const seedTag = isList ? `s${seeds.join('-')}` : `${seedCount}`;
-  const outPath = join('out', `balance_seed${seedTag}_years${years}${reportOnly ? '_partial' : ''}.json`);
+  const outPath = join('out', balanceReportName(seeds, isList, years, reportOnly));
   writeFileSync(outPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
   console.log(`wrote ${outPath}`);
 }
