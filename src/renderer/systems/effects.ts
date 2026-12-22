@@ -239,8 +239,9 @@ export function carriedGoods(
       villager: command.id,
       item,
       shape: loadShape(item),
-      x: cmd.x,
-      y: cmd.y - LOAD_RISE_PX * zoom,
+      // The command's x, y is its tile's corner; the foot is the tile centre.
+      x: cmd.x + HALF_TW * zoom,
+      y: cmd.y + (HALF_TH - LOAD_RISE_PX) * zoom,
       zIndex: cmd.zIndex + LOAD_DEPTH_EPSILON,
     });
   }

@@ -417,11 +417,14 @@ describe('carried goods: a hauler shows its load on its back', () => {
     expect(byId.get(1)!.shape).toBe('logs');
     expect(byId.get(3)!.shape).toBe('sack');
     expect(byId.get(4)!.shape).toBe('rock');
-    // Above (screen y less than) the villager's foot, horizontally on it.
+    // On the villager's back: above its foot (the tile centre; a command's x, y
+    // is the tile's corner) by less than its ~30 px figure, horizontally on it.
     for (const l of loads) {
       const cmd = commands.find((c) => c.entityKind === 'villager' && c.id === l.villager)!;
-      expect(l.y).toBeLessThan(cmd.y);
-      expect(Math.abs(l.x - cmd.x)).toBeLessThanOrEqual(6 * ZOOM);
+      const foot = { x: cmd.x + HALF_TW * ZOOM, y: cmd.y + HALF_TH * ZOOM };
+      expect(foot.y - l.y).toBeGreaterThan(8 * ZOOM);
+      expect(foot.y - l.y).toBeLessThan(28 * ZOOM);
+      expect(Math.abs(l.x - foot.x)).toBeLessThanOrEqual(6 * ZOOM);
     }
   });
 
