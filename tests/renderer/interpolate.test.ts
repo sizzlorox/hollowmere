@@ -180,6 +180,33 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
     }
   });
 
+  it('stalls so close together that their lag adds up past a load-sized gap still walk it off', () => {
+    // No single stall is as long as a load looks (16 tiles), but one frame
+    // between them is no time to catch up, so the sprite ends up 20+ behind.
+    for (const [tickMs, stallMs] of [[250, 2000], [83, 900]] as const) {
+      const frames: number[] = [];
+      let now = 0;
+      for (; now < 2000; now += 16) frames.push(now);
+      for (let i = 0; i < 4; i++) frames.push((now += stallMs));
+      for (const end = now + 6000; now < end; ) frames.push((now += 16));
+      const g = walkGlide();
+      const probe = new MotionProbe();
+      let furthest = 0;
+      let lag = 0;
+      let drawn = 0;
+      for (const at of frames) {
+        const tile = Math.floor(at / tickMs);
+        furthest = Math.max(furthest, tile - drawn);
+        drawn = g.at('v', tile, 0, at).x;
+        probe.begin(at); probe.see('v', drawn, 0); probe.end();
+        lag = tile - drawn;
+      }
+      expect(furthest, `tick ${tickMs} ms: the scenario reaches a load-sized lag`).toBeGreaterThan(16);
+      expect(probe.report().maxJump, `tick ${tickMs} ms`).toBeLessThan(1);
+      expect(lag, `tick ${tickMs} ms`).toBeLessThanOrEqual(2);
+    }
+  });
+
   it('switching from 1x to 10x or 30x hurries the sprite up to speed: no snap, then no lag', () => {
     // At 30x a villager covers two tiles a frame, so the bar is three: a snap
     // to its tile was 9 when the lag alone decided it.

@@ -88,11 +88,11 @@ export class Glide {
    *        shorter time, so a walk keeps pace with the tiles at any speed
    * @param snapDistance a move longer than this many tiles (load, new world,
    *        respawn) snaps instead of sliding across the map
-   * @param walkSnapDistance set for walkers: a sprite up to this many tiles
-   *        behind hurries after its tile, never a tile in one frame while
-   *        steps arrive slowly enough to watch (WALK_INTERVAL_MS); past that
-   *        speed `snapDistance` limits what the tile moves in one step.
-   *        null: off
+   * @param walkSnapDistance set for walkers: a sprite hurries after its tile,
+   *        never a tile in one frame, unless the tile itself moves more than
+   *        this in one step. That is while steps arrive slowly enough to
+   *        watch (WALK_INTERVAL_MS); past that speed the limit on what the
+   *        tile moves is `snapDistance`. null: off
    */
   constructor(
     private readonly durationMs: number,
@@ -157,14 +157,13 @@ export class Glide {
   }
 
   /** Whether the move to (tx, ty) of a sprite drawn at `here` is too long to
-   *  draw. A walker's tile that itself moves far in one step snaps at speeds
-   *  too fast to watch; one that only fell behind its tile (the player just
-   *  sped up) hurries after it. */
+   *  draw. A walker is judged on how far its tile itself moved: one that only
+   *  fell behind its tile (the player just sped up, stalls whose lag added up)
+   *  hurries after it, however far that is. */
   private snaps(t: Track, here: GlidePoint, tx: number, ty: number): boolean {
-    const behind = Math.max(Math.abs(tx - here.x), Math.abs(ty - here.y));
-    if (this.walkSnapDistance === null) return behind > this.snapDistance;
-    if (behind > this.walkSnapDistance) return true;
-    return !this.watchable() && Math.max(Math.abs(tx - t.toX), Math.abs(ty - t.toY)) > this.snapDistance;
+    if (this.walkSnapDistance === null) return Math.max(Math.abs(tx - here.x), Math.abs(ty - here.y)) > this.snapDistance;
+    const leap = Math.max(Math.abs(tx - t.toX), Math.abs(ty - t.toY));
+    return leap > (this.watchable() ? this.walkSnapDistance : this.snapDistance);
   }
 
   /** Whether steps arrive slowly enough to watch a sprite walk each one. */

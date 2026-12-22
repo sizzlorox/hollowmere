@@ -55,8 +55,9 @@ A page can still go a second or two without a frame on a busy machine
 (measured 2026-12-22: 1564 ms, page idle, no long task) while the worker walks
 on. The backlog then lands in one frame, often the on-time one after the late
 one. At 1x and 3x villagers hurry after it, and no frame draws them more than
-0.9 tiles from where the last one did. Only a move of more than 16 tiles (a
-load, a new world, a stall of over four seconds at 1x) snaps. From 10x up
+0.9 tiles from where the last one did. Only a tile that itself moves more than
+16 tiles in one step (a load, a new world, one stall of over four seconds at
+1x) snaps; lag that several short stalls add up to is walked off. From 10x up
 steps arrive about as fast as frames, so there is no such cap, and a tile that
 itself moves more than 4 tiles in one step (100x) is drawn where it is.
 
