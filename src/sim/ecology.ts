@@ -27,16 +27,12 @@ import type { SimEcology } from '../../data/sim.d.js';
 import type { DisasterEffect } from './disasters.js';
 import {
   campClearing,
-  clearTreeGround,
-  initTrees,
-  updateTrees,
   countTrees,
-  fellTree,
   parseTreeStage,
   takenTiles,
-  type Forest,
   type TreeGrid,
 } from './ecology-trees.js';
+import { TreeLayer } from './tree-layer.js';
 import { SPECIES_COUNT, initPopulations, stepPopulations } from './animal-population.js';
 import { Animals, type AnimalView, type AnimalsState } from './animals.js';
 import {
@@ -91,15 +87,12 @@ export interface EcologyState {
  * Ecology simulation. One instance per world; advances in lockstep with
  * the game clock (one day per 1440 ticks).
  */
-export class Ecology implements Forest {
+export class Ecology {
   private readonly rng: Xoshiro128StarStar;
   private readonly tiles: ReadonlyArray<Tile>;
-  private readonly width: number;
   private waterTileIndices: number[];
 
-  // Tree stage per tile: TREE_NONE = no tree, 0..5 = age stage.
-  private treeStage: Int8Array;
-  private treeRevision = 0;
+  readonly trees: TreeLayer;
   // Where the tree layer lives: the world grid and the founders' clearing.
   private readonly treeGrid: TreeGrid;
   // Animal populations: [rabbit, deer, boar, wolf].
@@ -112,8 +105,6 @@ export class Ecology implements Forest {
   private dayOfYear = -1;
   private year = 0;
 
-  private treeBirths = 0;
-  private treeDeaths = 0;
   private animalBirths = 0;
   private animalDeaths = 0;
   private readonly records: EcologyYearlyRecord[] = [];
@@ -132,7 +123,6 @@ export class Ecology implements Forest {
     // settlement, climate, worldgen, etc.
     this.rng = new Xoshiro128StarStar((seed * 2654435761) | 0);
     this.tiles = world.tiles;
-    this.width = world.width;
 
     // Water tiles host fish stocks.
     const water: number[] = [];
@@ -148,7 +138,7 @@ export class Ecology implements Forest {
       clearing: campClearing(world),
       taken: new Uint8Array(world.tiles.length),
     };
-    this.treeStage = initTrees(this.treeGrid, this.rng);
+    this.trees = new TreeLayer(this.treeGrid, this.rng);
     this.animalPop = initPopulations(this.rng);
     this.fishStock = new Float64Array(water.length);
     for (let i = 0; i < water.length; i++) {
@@ -178,10 +168,7 @@ export class Ecology implements Forest {
       this.dayOfYear > climate.frostDates.lastFrost &&
       this.dayOfYear < climate.frostDates.firstFrost;
 
-    const trees = updateTrees(this.treeGrid, this.treeStage, this.rng, inGrowingSeason, winter);
-    this.treeBirths += trees.births;
-    this.treeDeaths += trees.deaths;
-    this.treeRevision += 1;
+    this.trees.advanceDay(this.rng, inGrowingSeason, winter);
 
     this.herd.moveDay(season);
     const day = stepPopulations(this.animalPop, this.rng, winter);
@@ -231,23 +218,23 @@ export class Ecology implements Forest {
   private flushYear(recordYear: number): void {
     this.records.push({
       year: recordYear,
-      ...countTrees(this.treeStage),
-      treeBirths: this.treeBirths,
-      treeDeaths: this.treeDeaths,
+      ...countTrees(this.trees.treeStages()),
+      treeBirths: this.trees.births,
+      treeDeaths: this.trees.deaths,
       animalsBySpecies: [...this.animalPop],
       animalBirths: this.animalBirths,
       animalDeaths: this.animalDeaths,
       ...this.fishStats(),
     });
-    this.treeBirths = 0;
-    this.treeDeaths = 0;
+    this.trees.births = 0;
+    this.trees.deaths = 0;
     this.animalBirths = 0;
     this.animalDeaths = 0;
   }
 
   /** Current snapshot (pure read, no mutation). */
   snapshot(): EcologySnapshot {
-    const { treesTotal, treesByStage } = countTrees(this.treeStage);
+    const { treesTotal, treesByStage } = countTrees(this.trees.treeStages());
     return {
       dayOfYear: this.dayOfYear,
       year: this.year,
@@ -277,22 +264,7 @@ export class Ecology implements Forest {
    *  uncopied, for readers that run every frame. It changes as the ecology
    *  does, so copy it to keep it. getState() copies everything for a save. */
   treeStages(): ArrayLike<number> {
-    return this.treeStage;
-  }
-
-  /** Goes up whenever a tree may have grown, sprouted or gone, so a reader
-   *  with a copy of treeStages() knows when to look again. */
-  treesRevision(): number {
-    return this.treeRevision;
-  }
-
-  /** Fell the tree on tile (x, y), counted as a tree death. False when none
-   *  stands there. */
-  fellTree(x: number, y: number): boolean {
-    if (x < 0 || y < 0 || x >= this.width || !fellTree(this.treeStage, y * this.width + x)) return false;
-    this.treeDeaths += 1;
-    this.treeRevision += 1;
-    return true;
+    return this.trees.treeStages();
   }
 
   /** Every individual animal (copies). */
@@ -319,7 +291,7 @@ export class Ecology implements Forest {
     return {
       dayOfYear: this.dayOfYear,
       year: this.year,
-      treeStage: Array.from(this.treeStage),
+      treeStage: Array.from(this.trees.treeStages()),
       animalPop: [...this.animalPop],
       animals: this.herd.getState(),
       fishStock: Array.from(this.fishStock),
@@ -328,8 +300,8 @@ export class Ecology implements Forest {
       records: this.records.map((r) => ({ ...r, treesByStage: [...r.treesByStage] })),
       takenGround: takenTiles(this.treeGrid),
       thisYear: {
-        treeBirths: this.treeBirths,
-        treeDeaths: this.treeDeaths,
+        treeBirths: this.trees.births,
+        treeDeaths: this.trees.deaths,
         animalBirths: this.animalBirths,
         animalDeaths: this.animalDeaths,
       },
@@ -373,8 +345,7 @@ export class Ecology implements Forest {
     // Apply atomically: every field validated above, then mutate.
     this.dayOfYear = dayOfYear;
     this.year = year;
-    this.treeStage = treeStage;
-    this.treeRevision += 1;
+    this.trees.restore(treeStage, thisYear.treeBirths, thisYear.treeDeaths);
     // The town's ground stays bare from the first midnight on: re-taken only
     // after it, a seedling could sprout there and shift every later draw.
     const taken = this.treeGrid.taken;
@@ -389,8 +360,6 @@ export class Ecology implements Forest {
     this.rng.setState(rngWords);
     this.records.length = 0;
     this.records.push(...records);
-    this.treeBirths = thisYear.treeBirths;
-    this.treeDeaths = thisYear.treeDeaths;
     this.animalBirths = thisYear.animalBirths;
     this.animalDeaths = thisYear.animalDeaths;
   }
@@ -400,19 +369,9 @@ export class Ecology implements Forest {
     return this.records.map((r) => ({ ...r, treesByStage: [...r.treesByStage] }));
   }
 
-  /** The town has taken these tiles (building sites, fields, roads): fell
-   *  the trees on them (counted as tree deaths) and keep seedlings off them
-   *  from now on. Returns how many trees were felled. */
-  clearGround(tiles: Iterable<{ x: number; y: number }>): number {
-    const felled = clearTreeGround(this.treeGrid, this.treeStage, tiles);
-    this.treeDeaths += felled;
-    if (felled > 0) this.treeRevision += 1;
-    return felled;
-  }
-
   /** Apply a disaster effect to trees, animals, or fish. Returns true when state changed. */
   applyDisasterEffect(kind: DisasterEffect['kind'], x: number, y: number, amount: number): boolean {
-    if (kind === 'treeLoss') return this.fellTree(x, y);
+    if (kind === 'treeLoss') return this.trees.fellTree(x, y);
 
     if (kind === 'animalLoss') {
       const total = this.animalPop.reduce((a, b) => a + b, 0);

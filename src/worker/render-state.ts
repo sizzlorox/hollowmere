@@ -426,7 +426,7 @@ export function renderState({ trees = true }: { trees?: boolean } = {}): SimRend
 /** The next message of the render stream to the client. Sends the full tree
  *  list when the client has no baseline for the current world (first call,
  *  new world after init/load), otherwise only the tiles whose tree changed,
- *  computed only when the forest has (Ecology.treesRevision). Remembers what it sent so the next
+ *  computed only when the forest has (TreeLayer.revision). Remembers what it sent so the next
  *  message carries previous positions and facings. Each returned message must
  *  reach the client, in order. */
 export function streamRenderState(): SimRenderState {
@@ -434,7 +434,7 @@ export function streamRenderState(): SimRenderState {
   let trees: RenderTrees = { full: false, tiles: [] };
   if (ecology && currentWorld) {
     const fresh = sent.ecology !== ecology || sent.world !== currentWorld || !sent.treeStage;
-    const revision = ecology.treesRevision();
+    const { revision } = ecology.trees;
     if (fresh) {
       const stages = Int8Array.from(ecology.treeStages());
       trees = { full: true, tiles: allTrees(stages, currentWorld.width) };

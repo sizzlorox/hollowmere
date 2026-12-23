@@ -24,32 +24,25 @@ import { MindComponent } from './mind.js';
 import { Position } from './position.js';
 import { MovementSystem, buildCostGrid } from './movement.js';
 import type { CostGrid } from './pathfind.js';
-import { HaulSystem, WorkLoadSystem, type HouseholdGood, type TripGood } from './haul.js';
+import { HaulSystem, type HouseholdGood } from './haul.js';
+import { WorkLoadSystem } from './work-loads.js';
+import { townStore } from './town-store.js';
 import { StorageSystem, Stockpile } from './storage.js';
 import { ConstructionSystem, type Weather } from './construction.js';
 import { Building, buildingType } from './building.js';
 import { SkillSocialSystem } from './skills-social.js';
 import { Households } from './home-stock.js';
-import { putOnCoat } from './coats.js';
 import type { Job } from './jobs.js';
 import { SystemList } from './system-list.js';
 import { applyKill, rebuildWorldFromGenealogy } from './town-people.js';
 import { applyDisasterEffects } from './town-disasters.js';
-import { DISASTER_GRID_CENTRE, emptyDeathsByCause, tuning, type ContextHooks, type SimContext, type SimState } from './town-types.js';
+import { DISASTER_GRID_CENTRE, emptyDeathsByCause, tuning, type ContextHooks, type SimContext, type SimState, type TownOptions } from './town-types.js';
 
 /** Building states a workshop still produces in: a damaged building works until it is repaired or ruined. */
 const WORKING_STATES: ReadonlySet<string> = new Set(['active', 'damaged']);
 
 /** Which houses stand, as a key (Settlement.homesStanding). */
 export const standingKey = (standing: readonly boolean[]): string => standing.map((s) => (s ? '1' : '0')).join('');
-
-/** How a town is founded. */
-export interface TownOptions {
-  /** Founding settlers; defaults to the tuned `startingPopulation`. */
-  readonly settlers?: number;
-  /** The live forest on the map (Ecology). Its loggers fell these trees. */
-  readonly forest?: Forest;
-}
 
 export class Town {
   readonly clock: GameClock;
@@ -128,14 +121,8 @@ export class Town {
   jobsFrozen = false;
   /** Hauls items between stockpiles and item piles each tick (no-op until haul
    *  jobs and item piles exist in the world; construction creates those later). */
-  readonly haulSystem = new HaulSystem({
-    withdraw: (good, kg) => this.withdrawFromStore(good, kg),
-    deposit: (home, good, kg, carrier) => this.depositAtHome(home, good, kg, carrier),
-    received: (typeId, quantity) => {
-      if (typeId === 'log' && this.forest !== null) this.economy.putBack('log', quantity);
-    },
-  });
-  /** Workers carry their workplace's output to the town stockpile (haul.ts). */
+  readonly haulSystem = new HaulSystem(townStore(this));
+  /** Workers carry their workplace's output to the town stockpile (work-loads.ts). */
   workLoads = new WorkLoadSystem();
   /** Applies spoilage to stored stocks each tick, keyed to the current season
    *  (no-op until stockpile entities exist in the world). */
@@ -410,30 +397,6 @@ export class Town {
   inStore(good: HouseholdGood): boolean {
     if (good === 'food') return this.state.food > 0 || this.economy.famineFoodKg() > 0;
     return this.economy.getStock('firewood') > 0;
-  }
-
-  /** Take up to `kg` of `good` out of the town store (food: the pool, then
-   *  the granary) for a villager to carry home. */
-  withdrawFromStore(good: TripGood, kg: number): number {
-    // Coats go out whole: half a coat in the books (a trade) dresses nobody.
-    if (good === 'clothing') return this.economy.getStock('clothing') >= 1 ? this.economy.withdraw('clothing', 1) : 0;
-    if (good === 'firewood') return this.economy.withdraw('firewood', kg);
-    const fromPool = Math.min(this.state.food, kg);
-    this.state.food -= fromPool;
-    return fromPool + this.economy.drawFamineFood(kg - fromPool, this.clock.season);
-  }
-
-  /** Put a carried load in the home at `entity`; back in the store when no
-   *  one can live there any more (a house ruined on the way). A coat goes on
-   *  its `carrier`'s back instead. */
-  depositAtHome(entity: Entity, good: TripGood, kg: number, carrier: Entity): void {
-    if (good === 'clothing') return putOnCoat(this.world, carrier);
-    const stock = this.households.stockIn(entity);
-    if (good === 'food') {
-      if (stock) stock.foodKg += kg;
-      else this.state.food += kg;
-    } else if (stock) stock.firewoodKg += kg;
-    else this.economy.putBack('firewood', kg);
   }
 
   /** The day's outdoor temperature as villagers feel it. Only the heating

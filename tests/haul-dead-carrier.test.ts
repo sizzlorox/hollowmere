@@ -2,7 +2,8 @@ import { it, expect } from 'vitest';
 import { World } from '../src/sim/ecs.js';
 import { Position } from '../src/sim/position.js';
 import { Villager } from '../src/sim/villager.js';
-import { Hauling, HaulSystem, WorkLoadSystem } from '../src/sim/haul.js';
+import { Hauling, HaulSystem } from '../src/sim/haul.js';
+import { WorkLoadSystem } from '../src/sim/work-loads.js';
 import { Stockpile } from '../src/sim/storage.js';
 import { Building } from '../src/sim/building.js';
 

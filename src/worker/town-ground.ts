@@ -8,7 +8,7 @@ import { townGround } from '../sim/land.js';
 import { registerSystem, type WorkerContext } from './lifecycle.js';
 
 function clear(ctx: WorkerContext): void {
-  ctx.ecology.clearGround(townGround(ctx.settlement));
+  ctx.ecology.trees.clearGround(townGround(ctx.settlement));
 }
 
 // Runs after the ecology's day (registered after lifecycle's built-ins), so

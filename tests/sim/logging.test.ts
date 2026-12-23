@@ -15,6 +15,8 @@ import { loggingOf } from '../../src/sim/systems/logging.js';
 import { HaulJob } from '../../src/sim/haul.js';
 import { Villager } from '../../src/sim/villager.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
+import { Building } from '../../src/sim/building.js';
+import { Position } from '../../src/sim/position.js';
 import { campOrigin } from '../../src/sim/camp.js';
 import { buildSiteContext } from '../../src/sim/site-context.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
@@ -25,7 +27,7 @@ import simData from '../../data/sim.json';
 
 const SEED = 42;
 const world = generateWorld(SEED);
-const { logsPerTree, stockCap } = simData.logging;
+const { logsPerTree, stockCap, staffBelow } = simData.logging;
 const MATURE = 3;
 
 interface Town {
@@ -55,7 +57,7 @@ function found(bareFor = 0): Town {
   const near = (i: number): boolean => Math.hypot((i % world.width) - camp.x, Math.floor(i / world.width) - camp.y) < bareFor;
   const state = forest.getState();
   forest.setState({ ...state, treeStage: state.treeStage.map((stage, i) => (stage >= MATURE && near(i) ? TREE_NONE : stage)) });
-  const s = new Settlement(SEED, world, { forest });
+  const s = new Settlement(SEED, world, { forest: forest.trees });
   const free = buildSiteContext(s, world).candidates.find((t) => t.x === camp.x + 6 && t.y >= camp.y)!;
   s.applyProject({ decision: 'order a woodcutter', type: 'project', projectId: 'woodcutter', buildingTypeId: 'woodcutter', site: { x: free.x, y: free.y }, budgetSpent: 0, reasons: ['test'] });
   return { s, forest, delivered: countDeliveries(s) };
@@ -111,6 +113,34 @@ describe('a load of logs is a tree felled', () => {
     expect(stagesOf(forest)).not.toEqual(before);
   }, 60_000);
 
+  // A 40-year run stood 28 years without a log: every worker had a job it was
+  // better at (the fields), and the hut had nobody.
+  it('a town short of logs sends someone to the hut before the work they do best', () => {
+    const { s, delivered } = found();
+    const { world: ecs } = s.agentView();
+    while (s.getBuildingSites()[0].state !== 'active') s.tick();
+    const camp = s.getCamp();
+    for (let i = 0; i < 6; i++) {
+      const lodge = ecs.createEntity();
+      ecs.addComponent(lodge, Building, { typeId: 'hunterLodge', state: 'active' });
+      ecs.addComponent(lodge, Position, { x: camp.x - 6 + 3 * i, y: camp.y + 9 });
+    }
+    for (const [, v] of ecs.query(Villager)) Object.assign(v.skills, { hunting: 1, woodcutting: 0 });
+    const atHut = (): number => [...s.jobs.values()].filter((job) => job.workplace === s.getBuildingSites()[0].entity).length;
+
+    s.economy.putBack('log', staffBelow * 2);
+    for (let t = 0; t < 120; t++) s.tick();
+    expect(atHut(), 'with logs in store they do what they are best at').toBe(0);
+
+    const before = delivered();
+    for (let t = 0; t < 5 * TICKS_PER_DAY; t++) {
+      s.economy.withdraw('log', s.economy.getStock('log'));
+      s.tick();
+      if (t > 120) expect(atHut(), `minute ${t}`).toBe(1);
+    }
+    expect(delivered() - before).toBeGreaterThanOrEqual(4 * logsPerTree);
+  }, 60_000);
+
   it('a store with logs enough leaves the forest alone, and the woodcutters split firewood at the hut', () => {
     const { s, forest } = found();
     const before = stagesOf(forest);
@@ -138,7 +168,7 @@ describe('a load of logs is a tree felled', () => {
 
     const save = JSON.parse(JSON.stringify(s.saveState(), (_k, v) => (v instanceof Map ? [...v] : v)));
     const forest2 = new Ecology(SEED, world);
-    const loaded = new Settlement(SEED, world, { forest: forest2 });
+    const loaded = new Settlement(SEED, world, { forest: forest2.trees });
     loaded.setState(save);
     forest2.setState(forest.getState());
     const atSave = stagesOf(forest);

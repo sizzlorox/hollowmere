@@ -3,7 +3,7 @@
  * world and is hauled). Whoever works for logs, at a woodcutter's or
  * forester's hut or on a camp chore, is given the mature tree nearest on foot
  * to that hut, or to the camp's yard. It walks to the tree, chops it down and
- * carries its logs to the yard, where they enter the town's books (town.ts
+ * carries its logs to the yard, where they enter the town's books (town-store.ts
  * `received`). No tree in reach, no logs.
  *
  * The job stays the hut's (jobs.ts); only the tile the worker stands on moves
@@ -16,7 +16,7 @@ import type { SimLogging } from '../../../data/sim.d.js';
 import { Building } from '../building.js';
 import { MATURE_STAGE, nearestTree, type Forest } from '../ecology-trees.js';
 import type { Entity } from '../ecs.js';
-import type { WorkerAtWork } from '../haul.js';
+import type { WorkerAtWork } from '../work-loads.js';
 import type { Job } from '../jobs.js';
 import { interrupt, MindComponent } from '../mind.js';
 import { Position } from '../position.js';
@@ -29,7 +29,7 @@ import type { World as GameWorld } from '../worldgen.js';
 type Pt = [number, number];
 
 const NAME = 'logging';
-const { treeReach, ticksPerTree, logsPerTree, stockCap }: SimLogging = simData.logging;
+const { treeReach, ticksPerTree, logsPerTree, stockCap, staffBelow }: SimLogging = simData.logging;
 const LOG = 'log';
 const PRODUCTS: Readonly<Record<string, string>> = simData.workLoads.products;
 const TICKS_PER_HOUR = 60;
@@ -274,7 +274,7 @@ export function loggingOf(town: Town): Logging | undefined {
   return town.systems.named(NAME) as Logging | undefined;
 }
 
-/** The work `entity` does at its job by the load (haul.ts WorkLoadSystem), or
+/** The work `entity` does at its job by the load (work-loads.ts WorkLoadSystem), or
  *  null when its loads come some other way: a logger's logs are the tree it
  *  fells. While a woodcutter has no tree it splits the logs in store, if any. */
 export function loadWork(town: Town, entity: Entity): WorkerAtWork | null {
@@ -283,6 +283,14 @@ export function loadWork(town: Town, entity: Entity): WorkerAtWork | null {
   if (town.forest === null || !makesLogs(town, job)) return { entity, workplace, good };
   const splits = loggingOf(town)!.treeOf(entity) === null && town.economy.getStock(LOG) > 0;
   return splits && good === undefined ? { entity, workplace, meanwhile: true } : null;
+}
+
+/** The huts that must have a logger now: all of them while the store runs low
+ *  on logs. The fields would otherwise take every worker and leave the town
+ *  without wood. Empty in a town without a forest. */
+export function hutsShortOfLogs(town: Town): Entity[] {
+  if (town.forest === null || town.economy.getStock(LOG) >= staffBelow) return [];
+  return [...town.world.query(Building)].filter(([, b]) => PRODUCTS[b.typeId] === LOG).map(([entity]) => entity);
 }
 
 /** Whether a job is felling trees: a hut whose product is logs, unless it

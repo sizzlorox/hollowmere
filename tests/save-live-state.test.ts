@@ -66,7 +66,7 @@ const DERIVED: Readonly<Record<string, string>> = {
   'EconomySystem.workingRecipesVersion': 'cache key',
   'Logging.loggers': 'cache of whose job makes logs, a function of the jobs compared here',
   'Logging.seenJobs': 'cache key',
-  'Ecology.treeRevision': 'cache key',
+  'TreeLayer.revision': 'cache key',
   'TavernSystem.seats': 'cache of who sits where this hour, a function of the clock and the world',
   'TavernSystem.host': 'cache of which tavern those seats are at',
   'TavernSystem.seatsKey': 'cache key',

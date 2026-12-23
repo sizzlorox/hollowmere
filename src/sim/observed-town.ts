@@ -9,7 +9,7 @@ import type { DisasterEvent } from './disasters.js';
 import { EconomySystem, fieldSown } from './economy.js';
 import type { Entity, World } from './ecs.js';
 import type { VillagerRecord } from './genealogy.js';
-import { HaulJob, Hauling, carriedItem, loadProgress, workLoadOf } from './haul.js';
+import { HaulJob, Hauling, carriedItem } from './haul.js';
 import type { HomeStockView } from './home-stock.js';
 import { MindComponent } from './mind.js';
 import type { DeathCause } from './needs.js';
@@ -20,6 +20,7 @@ import { loadWork, loggingOf } from './systems/logging.js';
 import { tuning, type SettlementSnapshot } from './town-types.js';
 import { Town } from './town.js';
 import { NeedsComponent, Villager, type Sex } from './villager.js';
+import { loadProgress, workLoadOf } from './work-loads.js';
 
 /** Building states in which a building stands finished and in use. Not
  *  'damaged': fire can mark a site that was never built 'damaged'. */
@@ -55,7 +56,7 @@ export class ObservedTown extends Town {
   }
 
   /** The load `entity` is making at its job: `made` whole units so far of the
-   *  `of` it will carry off (haul.ts workLoadOf). Null while it is not at work
+   *  `of` it will carry off (work-loads.ts workLoadOf). Null while it is not at work
    *  or its work makes no goods. */
   loadInHand(entity: Entity): { type: string; made: number; of: number } | null {
     const progress = this.workProgress(entity);

@@ -19,7 +19,7 @@ import { ObservedTown } from './observed-town.js';
 import { getBoardKnowledge } from './town-board.js';
 import { applyDisasterEffects, strikeDisaster } from './town-disasters.js';
 import { applyProject } from './town-projects.js';
-import type { TownOptions } from './town.js';
+import type { TownOptions } from './town-types.js';
 import { townSystems } from './town-registry.js';
 import { getState, saveState, setState } from './town-save.js';
 import type { SimSystem, WorldState } from './town-types.js';

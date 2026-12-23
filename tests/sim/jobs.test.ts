@@ -138,7 +138,7 @@ describe('assignHomeTiles: villagers sleep where their home is', () => {
 const SEED = 42;
 /** The workshop watch's town: since farming orders lay field plots, seed 42's
  *  13 villagers farm them and leave its dairy unstaffed. Since every field
- *  in its farming year takes a farmer first (jobs.ts tendedFields), seed 1's
+ *  in its farming year takes a farmer first (jobs.ts staffFirst), seed 1's
  *  twelve adults fill its three fields and leave the dairy too; seed 9 works
  *  both, so the watch sees a farmer and a dairy hand. It has since early Y2
  *  spring, with six other trades beside them: watching then, not on day 495,

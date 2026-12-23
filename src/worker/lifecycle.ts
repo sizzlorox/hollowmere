@@ -203,7 +203,7 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   // The land comes with day 0's weather and ecology, before the first tick;
   // the town fells the trees standing on it.
   const { climate, ecology } = foundLand(resolvedSeed, world);
-  ww.settlement = new Settlement(resolvedSeed, world, { settlers, forest: ecology });
+  ww.settlement = new Settlement(resolvedSeed, world, { settlers, forest: ecology.trees });
   ww.climate = climate;
   ww.ecology = ecology;
   ww.worldSeed = resolvedSeed;

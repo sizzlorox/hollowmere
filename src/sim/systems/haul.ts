@@ -1,6 +1,7 @@
 /** Loads on their way: workers' output, building materials, and what rots in store. */
 import type { Entity } from '../ecs.js';
-import { HaulJob, isLoadDue, type WorkerAtWork } from '../haul.js';
+import { HaulJob } from '../haul.js';
+import { isLoadDue, type WorkerAtWork } from '../work-loads.js';
 import { interrupt, MindComponent } from '../mind.js';
 import { loadWork } from './logging.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';

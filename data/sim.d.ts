@@ -271,6 +271,9 @@ export interface SimLogging {
   logsPerTree: number;
   /** No more trees are felled while the town store holds this many logs. */
   stockCap: number;
+  /** With fewer logs than this in store, each hut gets a logger before the
+   *  fields get their farmers. */
+  staffBelow: number;
 }
 
 export interface SimAgriculture {

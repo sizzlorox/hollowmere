@@ -270,11 +270,12 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
  * unemployed (workplace null), unless `chores` offers a camp chore site it
  * can reach. Writes `Villager.workplace`; returns each worker's job.
  *
- * `tendedFields`: the field plots in their farming year (a crop to ready,
- * sow, tend or bring in; Settlement.tendedFieldPlots). Right after the
- * builders each takes its first farmer, the best farmer free (farming skill,
- * then nearest home): without it both farming jobs of the nearest field
- * took the town's farmers and the other fields grew with nobody on them.
+ * `staffFirst`: the workplaces that cannot wait, most urgent first (the huts
+ * of a town short of logs, the field plots in their farming year;
+ * systems/jobs.ts). Right after the builders each takes its first worker, the
+ * best one free (its skill, then nearest home): without it both farming jobs
+ * of the nearest field took the town's farmers and the other fields grew with
+ * nobody on them.
  *
  * `frozen`: frost has stopped all building, so no site posts a builder job.
  *
@@ -285,7 +286,7 @@ export function assignJobs(
   world: World,
   walkable: (x: number, y: number) => boolean,
   chores?: CampChores,
-  tendedFields?: ReadonlySet<Entity>,
+  staffFirst: Iterable<Entity> = [],
   frozen = false,
   lonely?: ReadonlySet<Entity>,
 ): Map<Entity, Job> {
@@ -353,15 +354,14 @@ export function assignJobs(
   for (const o of openings) {
     if (o.unfinished) fillBest(o, o.tiles.length, (v, entity) => v.skills.building - (lonely?.has(entity) ? 2 : 0));
   }
-  // Then a farmer on every field in its farming year, ranked by whole skill
+  // Then one worker on every workplace that cannot wait, ranked by whole skill
   // levels (tenths): skills move by the hour (most near the top), and ranking
   // the raw value swapped farmers between fields, each swap leaving both idle
   // until their next think. Last hour's jobs cannot settle it: they are not
   // saved, and a loaded town must assign as the run it was saved from.
-  if (tendedFields !== undefined) {
-    for (const o of openings) {
-      if (!o.unfinished && tendedFields.has(o.entity)) fillBest(o, 1, (v) => Math.round(v.skills.farming * 10));
-    }
+  for (const entity of staffFirst) {
+    const o = openings.find((p) => p.entity === entity && !p.unfinished);
+    if (o) fillBest(o, 1, (v) => Math.round(v.skills[o.skill] * 10));
   }
 
   // Everyone else picks the open job that suits them best.

@@ -28,7 +28,7 @@ export function foundLand(seed: number, world: World): Land {
 export function liveDay({ climate, ecology }: Land, town?: ObservedTown): void {
   climate.advanceDay();
   ecology.advanceDay(climate.snapshot());
-  if (town) ecology.clearGround(townGround(town));
+  if (town) ecology.trees.clearGround(townGround(town));
 }
 
 /** How far from the camp fire a run counts the trees its loggers thin. */
