@@ -47,21 +47,42 @@
       },
       {
         "name": "app-panels",
-        "paths": ["src/**", "public/**", "index.html", "scripts/**", "package.json", "vite.config.*"],
+        "paths": [
+          "src/**",
+          "public/**",
+          "index.html",
+          "scripts/**",
+          "package.json",
+          "vite.config.*"
+        ],
         "run": "node scripts/check-panels.mjs --seasons summer --out out/check-panels",
         "timeoutSec": 600,
         "browser": true
       },
       {
         "name": "app-memory",
-        "paths": ["src/**", "public/**", "index.html", "scripts/**", "package.json", "vite.config.*"],
+        "paths": [
+          "src/**",
+          "public/**",
+          "index.html",
+          "scripts/**",
+          "package.json",
+          "vite.config.*"
+        ],
         "run": "npm run check-memory",
         "timeoutSec": 300,
         "browser": true
       },
       {
         "name": "app",
-        "paths": ["src/**", "public/**", "index.html", "scripts/**", "package.json", "vite.config.*"],
+        "paths": [
+          "src/**",
+          "public/**",
+          "index.html",
+          "scripts/**",
+          "package.json",
+          "vite.config.*"
+        ],
         "app": {
           "start": "npx vite --port 5199 --strictPort",
           "url": "http://localhost:5199/",
@@ -70,7 +91,14 @@
       },
       {
         "name": "app-day495-work",
-        "paths": ["src/**", "public/**", "index.html", "scripts/**", "package.json", "vite.config.*"],
+        "paths": [
+          "src/**",
+          "public/**",
+          "index.html",
+          "scripts/**",
+          "package.json",
+          "vite.config.*"
+        ],
         "app": {
           "start": "npx vite --port 5198 --strictPort",
           "url": "http://localhost:5198/?seed=42&day=495&hour=10&select=villager:0",
@@ -80,7 +108,14 @@
       },
       {
         "name": "app-day495-work-running",
-        "paths": ["src/**", "public/**", "index.html", "scripts/**", "package.json", "vite.config.*"],
+        "paths": [
+          "src/**",
+          "public/**",
+          "index.html",
+          "scripts/**",
+          "package.json",
+          "vite.config.*"
+        ],
         "app": {
           "start": "npx vite --port 5197 --strictPort",
           "url": "http://localhost:5197/?seed=42&day=495&hour=10&select=villager:0&speed=3",
@@ -90,28 +125,56 @@
       },
       {
         "name": "app-watch-diff",
-        "paths": ["src/**", "public/**", "index.html", "scripts/**", "package.json", "vite.config.*"],
+        "paths": [
+          "src/**",
+          "public/**",
+          "index.html",
+          "scripts/**",
+          "package.json",
+          "vite.config.*"
+        ],
         "run": "npm run check-watch",
         "timeoutSec": 600,
         "browser": true
       },
       {
         "name": "app-watch-days",
-        "paths": ["src/**", "public/**", "index.html", "scripts/**", "package.json", "vite.config.*"],
+        "paths": [
+          "src/**",
+          "public/**",
+          "index.html",
+          "scripts/**",
+          "package.json",
+          "vite.config.*"
+        ],
         "run": "npm run check-watch-days",
         "timeoutSec": 600,
         "browser": true
       },
       {
         "name": "app-pace",
-        "paths": ["src/**", "public/**", "index.html", "scripts/**", "package.json", "vite.config.*"],
+        "paths": [
+          "src/**",
+          "public/**",
+          "index.html",
+          "scripts/**",
+          "package.json",
+          "vite.config.*"
+        ],
         "run": "npm run check-pace",
         "timeoutSec": 600,
         "browser": true
       },
       {
         "name": "app-follow-selected",
-        "paths": ["src/**", "public/**", "index.html", "scripts/**", "package.json", "vite.config.*"],
+        "paths": [
+          "src/**",
+          "public/**",
+          "index.html",
+          "scripts/**",
+          "package.json",
+          "vite.config.*"
+        ],
         "app": {
           "start": "npx vite --port 5196 --strictPort",
           "url": "http://localhost:5196/?seed=42&day=200&hour=11&select=villager:2&speed=3",
@@ -119,6 +182,10 @@
           "waitMs": 20000,
           "settleMs": 120000
         }
+      },
+      {
+        "name": "check-smoke",
+        "run": "npm run -s check-smoke"
       }
     ]
   },

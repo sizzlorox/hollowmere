@@ -3,9 +3,9 @@
  "sets": [
   {
    "dir": "grass-dirt-summer", "kind": "edge", "pair": ["grass", "dirt"], "season": "Summer",
-   "tool": "create_tiles_pro", "id": "ffe546c1-7eaf-4e78-bcaf-54f0f3dd73ea", "chargedGenerations": 0, "createdAt": "2026-12-07",
-   "assembly": "connectable grass-to-dirt tileset (corner rule, set bit = grass)",
-   "params": { "description": "short muted green meadow grass to bare brown packed dirt. Earthy muted cold northern frontier, soft daylight from top-left", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 }
+   "tool": "create_tiles_pro", "id": "da05e231-b38b-4315-ad14-446b392f2037", "chargedGenerations": 10, "createdAt": "2026-12-24",
+   "assembly": "connectable grass-to-worn-earth tileset (corner rule, set bit = grass), keeps the grass of ffe546c1 (redo of ffe546c1's packed dirt, whose straight edges and streaks read as a ploughed plot; first try 27bbb2e6 came out as an orange pit)",
+   "params": { "description": "short muted green meadow grass to thin worn-out meadow grass, half green grass and half dull grey-brown soil showing through in small random blotches, soft low contrast, same brightness as the grass, flat ground", "tile_feature": "tileset", "keep_terrain_from": "ffe546c1-7eaf-4e78-bcaf-54f0f3dd73ea", "keep_terrain": "first", "boundary_amplitude": 0.3, "outline_mode": "segmentation", "seed": 2207 }
   },
   {
    "dir": "grass-water-summer", "kind": "edge", "pair": ["grass", "water"], "season": "Summer",
@@ -30,9 +30,9 @@
   {
    "dir": "grass-dirt-spring", "kind": "edge", "pair": ["grass", "dirt"], "season": "Spring",
    "tool": "create_tiles_pro", "id": "657e2f3d-c837-4c60-ae6a-a6cb9f81d895", "chargedGenerations": 10, "createdAt": "2026-12-07",
-   "assembly": "connectable spring grass-to-dirt tileset (corner rule, set bit = grass), keeps the summer dirt of ffe546c1",
+   "assembly": "connectable spring grass-to-dirt tileset (corner rule, set bit = grass), keeps the packed dirt of ffe546c1",
    "params": { "description": "short fresh light green spring meadow grass to bare brown packed dirt. Earthy muted cold northern frontier, soft daylight from top-left", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 },
-   "solid": { "grass": 15 }
+   "solid": { "grass": 15, "dirt": 0 }
   },
   {
    "dir": "grass-water-spring", "kind": "edge", "pair": ["grass", "water"], "season": "Spring",
@@ -74,7 +74,8 @@
    "tool": "create_tiles_pro", "id": "1eb9d508-f17f-4321-8dd7-11e408e3bf40", "chargedGenerations": 0, "createdAt": "2026-12-07",
    "assembly": "connectable snow-to-dirt tileset (corner rule, set bit = snow, which is winter grass), keeps the summer dirt of ffe546c1",
    "note": "Winter grass is snow: the set's first terrain is snow.",
-   "params": { "description": "fresh white snow with scattered small blue-grey speckles and tiny drifts spread evenly over the whole surface to bare brown packed dirt", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 2207 }
+   "params": { "description": "fresh white snow with scattered small blue-grey speckles and tiny drifts spread evenly over the whole surface to bare brown packed dirt", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 2207 },
+   "solid": { "dirt": 0 }
   },
   {
    "dir": "snow-water-winter", "kind": "edge", "pair": ["grass", "water"], "season": "Winter",

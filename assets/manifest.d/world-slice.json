@@ -37,15 +37,15 @@
       "frameData": { "frameWidth": 64, "frameHeight": 32, "frameCount": 1, "directions": 1, "seasons": 1 },
       "pixellab": {
         "tool": "create_tiles_pro",
-        "id": "ffe546c1-7eaf-4e78-bcaf-54f0f3dd73ea",
+        "id": "da05e231-b38b-4315-ad14-446b392f2037",
         "tile": "tile_0",
         "mask": 0,
         "chargedGenerations": 0,
-        "createdAt": "2026-12-07",
-        "assembly": "same tileset as terrain/grass/Summer (charged there); tile_0 is all dirt. Saved straight from PixelLab's storage URL, 64x32, unedited",
+        "createdAt": "2026-12-24",
+        "assembly": "connectable grass-to-worn-earth tileset that keeps the grass of ffe546c1 pixel for pixel (charged in terrain-transitions.json); tile_0 is all worn earth. Saved straight from PixelLab's storage URL, 64x32, unedited",
         "params": {
-          "description": "short muted green meadow grass to bare brown packed dirt. Earthy muted cold northern frontier, soft daylight from top-left",
-          "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207,
+          "description": "short muted green meadow grass to thin worn-out meadow grass, half green grass and half dull grey-brown soil showing through in small random blotches, soft low contrast, same brightness as the grass, flat ground",
+          "tile_feature": "tileset", "keep_terrain_from": "ffe546c1-7eaf-4e78-bcaf-54f0f3dd73ea", "keep_terrain": "first", "boundary_amplitude": 0.3, "outline_mode": "segmentation", "seed": 2207,
           "palette_name": "Hollowmere Frontier",
           "palette": [
             "#1e1a17", "#2e2722", "#453a31", "#5e4f42", "#7a6857", "#988470", "#b5a28a", "#d4c4a8", "#ece2cc",
