@@ -342,7 +342,12 @@ export interface SimDisasters {
     /** Share of a normal harvest a failed year brings in: [min, max]. */
     failedHarvestYield: [number, number];
   };
-  cold: { temperatureThresholdC: number };
+  cold: {
+    temperatureThresholdC: number;
+    /** A forced cold snap (debug menu): how cold it gets, and for how many days. */
+    snapTemperatureC: number;
+    snapDays: number;
+  };
   storm: {
     stormChancePerDay: number;
     buildingDamageChance: number;

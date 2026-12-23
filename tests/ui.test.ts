@@ -278,11 +278,13 @@ describe('Observer UI: debug menu', () => {
   it('triggers a fire and records it', async () => {
     await oneYearWorld();
     const ui = new ObserverUI(bindings());
-    const foodBefore = getState().food;
+    // All the town's food: a burning house loses its own larder, not the store's.
+    const foodInTown = () => getState().food + (getState().homeStocks ?? []).reduce((kg, h) => kg + h.foodKg, 0);
+    const foodBefore = foodInTown();
     const event = ui.debugTriggerDisaster('fire');
     expect(event.type).toBe('fire');
     expect(event.foodLost).toBeGreaterThan(0);
-    expect(getState().food).toBeLessThan(foodBefore);
+    expect(foodInTown()).toBeCloseTo(foodBefore - event.foodLost, 0);
     const disasters = ui.chronicleEntries().filter((e) => e.category === 'disasters');
     expect(disasters.length).toBeGreaterThan(0);
   });

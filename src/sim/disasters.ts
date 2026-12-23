@@ -26,6 +26,7 @@
 
 import type { SimDisasters } from '../../data/sim.d.js';
 import type { DeathCause } from './needs.js';
+import { TICKS_PER_DAY } from './config.js';
 import { Xoshiro128StarStar } from './rng.js';
 import simData from '../../data/sim.json';
 
@@ -113,7 +114,7 @@ interface DisasterTuning extends SimDisasters {
     malnutritionFatalityMultiplier: number;
   };
   famine: SimDisasters['famine'];
-  cold: { temperatureThresholdC: number };
+  cold: SimDisasters['cold'];
   storm: SimDisasters['storm'];
   flood: SimDisasters['flood'];
   wolf: { attackChancePerDay: number; wolfPopThreshold: number };
@@ -222,6 +223,19 @@ interface AdvanceInputs {
   crowding: number; // 0..1
 }
 
+/** The town a forced disaster strikes, as {@link Disasters.trigger} needs it. */
+export interface StruckTown {
+  readonly tick: number;
+  readonly season: number;
+  readonly population: number;
+  readonly herdSize: number;
+  readonly foodStockKg: number;
+}
+
+/** A `kill` effect of this amount is one certain death (the settlement scales
+ *  kill amounts by 0.4 and rolls for the fraction). */
+const ONE_DEATH = 2.5;
+
 /** How readily a building material carries fire. */
 function materialFactor(material: string): number {
   const m = material.toLowerCase();
@@ -268,6 +282,11 @@ export class Disasters {
   // Whether a given disaster is currently active (avoids repeat daily events).
   private famineActive = false;
   private coldActive = false;
+  /** A forced cold snap: the air stays this cold until `untilTick`. */
+  private coldSnap: { untilTick: number; temperatureC: number } | null = null;
+
+  /** Date of the last advanced day, for events logged between days. */
+  private today = { tick: 0, dayOfYear: 0, season: 0 };
 
   /** Share of this year's standing crop still unharmed by blight, storm and flood (1 = whole). */
   private standingCrop = 1;
@@ -353,6 +372,26 @@ export class Disasters {
     return this.width;
   }
 
+  /** Grid height in tiles. */
+  get gridHeight(): number {
+    return this.height;
+  }
+
+  /** The forced cold snap's air temperature at `tick`, or null when none is on. Pure read. */
+  coldSnapC(tick: number): number | null {
+    return this.coldSnap !== null && tick < this.coldSnap.untilTick ? this.coldSnap.temperatureC : null;
+  }
+
+  /** Whether `index` could catch fire now: it burns, and has not yet. */
+  canIgnite(index: number): boolean {
+    return this.flammableTiles.has(index) && !this.burning.has(index) && !this.burnt.has(index);
+  }
+
+  /** What burnt on `index` has been built up again, so it can burn again. */
+  clearBurnt(index: number): void {
+    this.burnt.delete(index);
+  }
+
   /** Whether `index` has burnt out and cannot readily re-ignite. */
   isBurnt(index: number): boolean {
     return this.burnt.has(index);
@@ -367,13 +406,11 @@ export class Disasters {
     const severity = Math.min(1, 0.6 + 0.2 * this.rng.nextFloat());
     this.events.push({
       type: 'fire',
-      tick: 0,
-      dayOfYear: 0,
-      season: 0,
+      ...this.today,
       severity,
       x: cfg.x,
       y: cfg.y,
-      description: `fire ignited at (${cfg.x},${cfg.y}) — ${source}`,
+      description: `fire breaks out — ${source}`,
     });
   }
 
@@ -385,9 +422,7 @@ export class Disasters {
     const severity = Math.min(1, count / 10);
     this.events.push({
       type: 'disease',
-      tick: 0,
-      dayOfYear: 0,
-      season: 0,
+      ...this.today,
       severity,
       x: null,
       y: null,
@@ -395,58 +430,126 @@ export class Disasters {
     });
   }
 
-  /** Force a disaster type to begin (scenario tests / debug menu). */
+  /**
+   * Force a disaster to begin now (scenario tests / debug menu). Logs one
+   * event at (x, y) and returns the effects its natural counterpart has at
+   * `severity`, for the caller to apply as it applies advanceDay's. Without a
+   * `town` only what this system owns (fire, sickness, the crop) is struck.
+   */
   trigger(
     type: DisasterType,
-    options: { x?: number; y?: number; severity?: number } = {},
-  ): void {
-    const x = options.x ?? 0;
-    const y = options.y ?? 0;
+    options: { x?: number; y?: number; severity?: number; town?: StruckTown } = {},
+  ): DisasterEffect[] {
+    const { town } = options;
+    const x = options.x ?? null;
+    const y = options.y ?? null;
+    const at = { x: x ?? 0, y: y ?? 0 };
     const severity = Math.min(1, Math.max(0, options.severity ?? 0.5));
-    const index = y * this.width + x;
+    const effects: DisasterEffect[] = [];
+    const log = (description: string): void => {
+      this.events.push({ type, ...this.today, severity, x, y, description });
+    };
+    const kill = (amount: number, cause: DeathCause): void => {
+      effects.push({ kind: 'kill', target: 'villager', ...at, amount, cause });
+    };
+    const loseAnimals = (share: number): void => {
+      if (!town || town.herdSize <= 0) return;
+      effects.push({ kind: 'animalLoss', target: 'herd', ...at, amount: Math.max(1, share * town.herdSize) });
+    };
+    const cropStands = town === undefined || town.season !== WINTER;
 
     switch (type) {
       case 'fire': {
-        const cfg = this.tiles.get(index);
-        if (cfg && cfg.flammable) this.ignite(index, 'forced');
-        else this.events.push({ type: 'fire', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: `fire breaks out at (${x},${y})` });
+        const index = x === null || y === null ? this.randomFlammableTile() : y * this.width + x;
+        if (this.canIgnite(index)) {
+          this.ignite(index, 'forced');
+          this.igniteEffects(index, effects);
+        } else {
+          log('fire breaks out, but finds nothing to burn');
+        }
         break;
       }
-      case 'disease':
-        this.seedDisease(Math.max(1, Math.floor(severity * 10)));
+      case 'disease': {
+        const cases = town
+          ? Math.min(town.population - this.infected, Math.max(1, Math.round(severity * 0.4 * town.population)))
+          : Math.max(1, Math.floor(severity * 10));
+        this.infect(cases);
+        log('disease arrives');
         break;
-      case 'famine':
+      }
+      case 'famine': {
+        // Stores gone to half the famine line: the town is short from today.
+        const lost = town ? town.foodStockKg - famineThresholdKg(town.population) / 2 : 0;
+        if (lost > 0) effects.push({ kind: 'foodLoss', target: 'store', ...at, amount: lost });
         this.famineActive = true;
-        this.events.push({ type: 'famine', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'famine — food stocks exhausted' });
+        log('famine — food stocks exhausted');
         break;
-      case 'cold':
+      }
+      case 'cold': {
+        const { temperatureThresholdC, snapTemperatureC, snapDays } = tuning.cold;
+        const day = Math.floor((town?.tick ?? this.today.tick) / TICKS_PER_DAY);
+        this.coldSnap = { untilTick: (day + snapDays) * TICKS_PER_DAY, temperatureC: snapTemperatureC };
         this.coldActive = true;
-        this.events.push({ type: 'cold', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'extreme cold snap' });
+        kill((temperatureThresholdC - snapTemperatureC) / 20, 'cold');
+        log('extreme cold snap');
         break;
+      }
       case 'storm':
-        this.events.push({ type: 'storm', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'storm damages buildings and crops' });
+        effects.push({ kind: 'damageBuilding', target: 'building', ...at, amount: severity });
+        if (cropStands) this.damageCrop(severity * tuning.storm.cropLossFraction, effects);
+        log('storm damages buildings and crops');
         break;
       case 'flood':
-        this.events.push({ type: 'flood', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'river floods the floodplain' });
+        effects.push({ kind: 'damageBuilding', target: 'building', ...at, amount: severity * 0.5 });
+        if (cropStands) this.damageCrop(severity * tuning.flood.cropLossFraction, effects);
+        log('river floods the floodplain');
         break;
       case 'wolf':
-        this.events.push({ type: 'wolf', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'wolf attack on the outskirts' });
+        // The pack takes livestock; with none to take, it takes a villager.
+        loseAnimals(severity);
+        kill(town?.herdSize === 0 ? ONE_DEATH : severity * 0.25, 'wolf');
+        log('wolf attack on the outskirts');
         break;
       case 'blight':
-        this.events.push({ type: 'blight', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'crop blight in the fields' });
+        // In winter it sits in the stubble and takes its share of the next crop.
+        this.damageCrop(severity * tuning.blight.cropLossFraction, effects);
+        log('crop blight in the fields');
         break;
       case 'livestock':
-        this.events.push({ type: 'livestock', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'livestock disease in the pasture' });
+        loseAnimals(severity * tuning.livestock.herdLossFraction);
+        log('livestock disease in the pasture');
         break;
       case 'accident':
-        this.events.push({ type: 'accident', tick: 0, dayOfYear: 0, season: 0, severity, x, y, description: 'work accident' });
+        kill(ONE_DEATH, 'accident');
+        log('work accident');
         break;
     }
+    return effects;
+  }
+
+  /** `count` more people fall ill, out of those still susceptible once an
+   *  outbreak is under way. */
+  private infect(count: number): void {
+    if (count <= 0) return;
+    this.diseaseActive = true;
+    this.infected += count;
+    this.susceptible = Math.max(0, this.susceptible - count);
+  }
+
+  /** Report tile `index` catching fire, and the building on it if there is one. */
+  private igniteEffects(index: number, effects: DisasterEffect[]): void {
+    const cfg = this.tiles.get(index)!;
+    effects.push({ kind: 'ignite', target: 'tile', x: cfg.x, y: cfg.y, amount: 1 });
+    if (cfg.hasBuilding) effects.push({ kind: 'burnBuilding', target: 'building', x: cfg.x, y: cfg.y, amount: 1 });
   }
 
   /** Advance the simulation by exactly one game day. Never skips a day. */
-  advanceDay(inputs: AdvanceInputs): DisasterOutcome {
-    const { tick, dayOfYear, season } = inputs;
+  advanceDay(weather: AdvanceInputs): DisasterOutcome {
+    const { tick, dayOfYear, season } = weather;
+    this.today = { tick, dayOfYear, season };
+    const snapC = this.coldSnapC(tick);
+    if (snapC === null) this.coldSnap = null;
+    const inputs = snapC === null ? weather : { ...weather, temperature: Math.min(weather.temperature, snapC) };
     this.todayWind = { dx: inputs.wind.dx, dy: inputs.wind.dy };
 
     /** Log an event at tile `index`, or town-wide when index is null. */
@@ -515,6 +618,12 @@ export class Disasters {
     effects.push({ kind: 'cropLoss', target: 'field', x: 0, y: 0, amount: s });
   }
 
+  /** Take back the newest event (what trigger just logged), leaving older ones
+   *  waiting for the next day's report. */
+  takeLastEvent(): DisasterEvent | undefined {
+    return this.events.pop();
+  }
+
   /** Drain and return the events accumulated since the last call. */
   takeEvents(): DisasterEvent[] {
     const out = [...this.events];
@@ -527,6 +636,8 @@ export class Disasters {
     rng: [number, number, number, number];
     burning: [number, number][];
     burnt: number[];
+    /** Present while a forced cold snap is on. */
+    coldSnap?: { untilTick: number; temperatureC: number };
     susceptible: number;
     infected: number;
     recovered: number;
@@ -539,6 +650,7 @@ export class Disasters {
       rng: this.rng.getState(),
       burning: [...this.burning.entries()],
       burnt: [...this.burnt.values()],
+      ...(this.coldSnap ? { coldSnap: { ...this.coldSnap } } : {}),
       susceptible: this.susceptible,
       infected: this.infected,
       recovered: this.recovered,
@@ -554,6 +666,7 @@ export class Disasters {
     rng: [number, number, number, number];
     burning: [number, number][];
     burnt: number[];
+    coldSnap?: { untilTick: number; temperatureC: number };
     susceptible: number;
     infected: number;
     recovered: number;
@@ -580,6 +693,10 @@ export class Disasters {
         throw new RangeError(`disasters.setState: burning days ${days} must be a non-negative integer`);
       }
     }
+    const snap = state.coldSnap ?? null;
+    if (snap !== null && !(Number.isFinite(snap.untilTick) && Number.isFinite(snap.temperatureC))) {
+      throw new RangeError('disasters.setState: coldSnap must be two finite numbers');
+    }
     for (const index of state.burnt) {
       if (typeof index !== 'number') {
         throw new RangeError('disasters.setState: burnt entries must be numbers');
@@ -598,6 +715,7 @@ export class Disasters {
     for (const index of state.burnt) {
       this.burnt.add(index);
     }
+    this.coldSnap = snap && { untilTick: snap.untilTick, temperatureC: snap.temperatureC };
     const clampNonNegative = (value: number): number => {
       if (!Number.isFinite(value)) return value > 0 ? 1 : 0; // NaN → 0, ±Infinity → 0 or 1
       return Math.max(0, value); // compartments are counts; values above one person are legitimate
@@ -627,13 +745,7 @@ export class Disasters {
       const index = this.randomFlammableTile();
       if (index !== -1) {
         this.ignite(index, 'lightning');
-        effects.push({
-          kind: 'ignite',
-          target: 'tile',
-          x: this.tiles.get(index)!.x,
-          y: this.tiles.get(index)!.y,
-          amount: 1,
-        });
+        this.igniteEffects(index, effects);
       }
     }
 
@@ -642,19 +754,15 @@ export class Disasters {
       const index = this.randomFlammableTile();
       if (index !== -1) {
         this.ignite(index, 'dry weather');
-        effects.push({
-          kind: 'ignite',
-          target: 'tile',
-          x: this.tiles.get(index)!.x,
-          y: this.tiles.get(index)!.y,
-          amount: 1,
-        });
+        this.igniteEffects(index, effects);
       }
     }
   }
 
   private randomFlammableTile(): number {
-    const list = [...this.flammableTiles];
+    // In grid order, not the order the map was laid, so a loaded town draws
+    // the same tile as the one it was saved from.
+    const list = [...this.flammableTiles].filter((i) => this.canIgnite(i)).sort((a, b) => a - b);
     if (list.length === 0) return -1;
     return list[this.rng.nextInt(0, list.length - 1)]!;
   }
@@ -689,9 +797,8 @@ export class Disasters {
         const chance = base * materialFactor(ncfg.material) * windFactor(inputs.wind, dx, dy);
         if (this.rng.nextFloat() < chance) {
           this.burning.set(nidx, f.burnDurationDays);
-          effects.push({ kind: 'ignite', target: 'tile', x: nx, y: ny, amount: 1 });
+          this.igniteEffects(nidx, effects);
           if (ncfg.hasBuilding) {
-            effects.push({ kind: 'burnBuilding', target: 'building', x: nx, y: ny, amount: 1 });
             effects.push({ kind: 'kill', target: 'villager', x: nx, y: ny, amount: 0.3, cause: 'fire' });
           }
         }
@@ -723,7 +830,7 @@ export class Disasters {
       this.burnt.add(index);
       const cfg = this.tiles.get(index)!;
       effects.push({ kind: 'extinguish', target: 'tile', x: cfg.x, y: cfg.y, amount: 1 });
-      stamp('fire', index, 0, `fire burnt out at (${cfg.x},${cfg.y})`);
+      stamp('fire', index, 0, 'fire burnt out');
     }
   }
 

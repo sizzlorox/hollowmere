@@ -1,0 +1,276 @@
+/**
+ * Every button of the debug disaster menu does to the running town what the
+ * natural disaster does (src/sim/disasters.ts), and its chronicle row has a
+ * place to jump to.
+ */
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  climateSnapshot, disasterEvents, init, renderState, save, load, tick, townEvents, triggerDisaster, villagers,
+} from '../../src/worker/index.js';
+import { attachWorkerBridge } from '../../src/worker/router.js';
+import { ww } from '../../src/worker/state.js';
+import { Building } from '../../src/sim/building.js';
+import { HomeStock } from '../../src/sim/home-stock.js';
+import { TICKS_PER_DAY } from '../../src/sim/config.js';
+import { DEBUG_DISASTERS } from '../../src/ui/debug-menu.js';
+import { buildChronicleEntries, jumpTarget } from '../../src/ui/chronicle.js';
+import type { SimBindings } from '../../src/ui/types.js';
+import simData from '../../data/sim.json';
+
+const settlement = () => ww.settlement!;
+const disasters = () => {
+  const state = settlement().getState().disasters;
+  return { ...state, standingCrop: state.standingCrop! };
+};
+const herd = () => settlement().getState().economy.pastures.reduce((n, p) => n + [...new Map(p.animals).values()].reduce((a, b) => a + b, 0), 0);
+
+/** A finished building of `typeId`, its corner (dx, dy) from the camp tile. */
+function build(typeId: string, dx: number, dy: number): { entity: number; b: Building; x: number; y: number } {
+  const camp = settlement().getCamp();
+  const site = { x: camp.x + dx, y: camp.y + dy };
+  const ok = settlement().applyProject({
+    decision: `build ${typeId}`, type: 'project', projectId: `build-${typeId}`,
+    buildingTypeId: typeId, site, budgetSpent: 0, reasons: ['test'],
+  });
+  expect(ok).toBe(true);
+  const { entity } = settlement().getBuildingSites().find((s) => s.x === site.x && s.y === site.y)!;
+  const b = settlement().agentView().world.getComponent(entity, Building)!;
+  b.state = 'active';
+  return { entity, b, ...site };
+}
+
+const runDays = (days: number): void => {
+  for (let i = 0; i < days * TICKS_PER_DAY; i++) tick();
+};
+
+/** The chronicle as the observer panel lists it, disasters only. */
+function disasterRows() {
+  const none = () => [];
+  const sim = { villagers: none, chronicle: none, yearlyRecords: none, buildings: none, disasterEvents, townEvents } as unknown as SimBindings;
+  return buildChronicleEntries(sim, 'disasters');
+}
+
+beforeEach(() => {
+  init(42);
+});
+
+describe('debug fire', () => {
+  it('sets a finished building alight, wrecks it, and burns what the household kept there', () => {
+    const house = build('woodenHouse', -5, 2);
+    tick();
+    const larder = settlement().agentView().world.getComponent(house.entity, HomeStock)
+      ?? settlement().agentView().world.addComponent(house.entity, HomeStock);
+    larder.foodKg = 12;
+    larder.firewoodKg = 8;
+    expect(renderState().buildings.find((b) => b.x === house.x && b.y === house.y)!.burning).toBe(false);
+
+    const event = triggerDisaster('fire');
+
+    expect(renderState().buildings.find((b) => b.x === house.x && b.y === house.y)!.burning).toBe(true);
+    expect(house.b.state).toBe('damaged');
+    expect(house.b.condition).toBeLessThanOrEqual(0.2);
+    expect([larder.foodKg, larder.firewoodKg]).toEqual([0, 0]);
+    expect(event.foodLost).toBe(12);
+    expect(renderState().fires).toContainEqual({ x: event.x, y: event.y });
+  });
+
+  it('takes the next standing building on a second click, not the one already burning', () => {
+    const a = build('woodenHouse', -5, 2);
+    const b = build('hunterLodge', 0, -4);
+    triggerDisaster('fire');
+    expect([a.b.state, b.b.state]).toEqual(['damaged', 'active']);
+    triggerDisaster('fire');
+    expect(b.b.state).toBe('damaged');
+  });
+
+  it('spreads to a house next door over the following days, then burns out where it stood', () => {
+    build('woodenHouse', -6, 2);
+    const next = build('woodenHouse', -4, 2);
+    triggerDisaster('fire');
+    expect(next.b.state).toBe('active');
+    runDays(12); // 3 days a tile, tile to tile through two houses
+    expect(next.b.condition).toBeLessThanOrEqual(0.2);
+    expect(disasters().burning).toEqual([]);
+    // The rows of the days after also point at the town, not at the map corner.
+    const camp = settlement().getCamp();
+    const later = townEvents().filter((e) => /burnt out/.test(e.text));
+    expect(later.length).toBeGreaterThan(0);
+    for (const e of later) {
+      expect(Math.abs(e.x! - camp.x)).toBeLessThanOrEqual(6);
+      expect(Math.abs(e.y! - camp.y)).toBeLessThanOrEqual(6);
+      expect(e.tick).toBeGreaterThan(0);
+    }
+  });
+
+  it('can burn a building again once it has been repaired', () => {
+    const lodge = build('hunterLodge', 0, -4);
+    triggerDisaster('fire');
+    runDays(5);
+    expect(disasters().burning).toEqual([]);
+    lodge.b.state = 'active';
+    lodge.b.condition = 1;
+    triggerDisaster('fire');
+    expect(lodge.b.state).toBe('damaged');
+  });
+
+  it('burns the camp and a quarter of its stores while nothing is built', () => {
+    const before = settlement().getState().food;
+    const event = triggerDisaster('fire');
+    expect(renderState().fires).toEqual([{ x: event.x, y: event.y }]);
+    expect(settlement().getState().food).toBeCloseTo(before * 0.75, 6);
+    expect(event.foodLost).toBe(Math.round(before * 0.25));
+  });
+});
+
+describe('debug disease', () => {
+  it('seeds cases that go on spreading through the town', () => {
+    expect(disasters().infected).toBe(0);
+    triggerDisaster('disease');
+    const seeded = disasters().infected;
+    expect(seeded).toBeGreaterThanOrEqual(1);
+    expect(seeded).toBeLessThan(settlement().getState().population);
+    runDays(3);
+    expect(disasters().infected).toBeGreaterThan(seeded);
+  });
+
+  it('never infects more people than live in the town', () => {
+    for (let i = 0; i < 20; i++) triggerDisaster('disease');
+    expect(disasters().infected).toBeLessThanOrEqual(settlement().getState().population);
+  });
+});
+
+describe('debug storm and flood', () => {
+  for (const type of ['storm', 'flood'] as const) {
+    it(`${type} wears every standing building and flattens part of the crop`, () => {
+      const houses = [build('woodenHouse', -5, 2), build('hunterLodge', 9, -9)];
+      const crop = disasters().standingCrop;
+      triggerDisaster(type);
+      for (const h of houses) expect(h.b.condition).toBeLessThan(0.95);
+      expect(disasters().standingCrop).toBeLessThan(crop);
+    });
+  }
+});
+
+describe('debug cold snap', () => {
+  const warmth = () => {
+    const alive = settlement().getVillagers();
+    return alive.reduce((sum, v) => sum + v.warmth, 0) / alive.length;
+  };
+
+  it('drops the temperature below the cold line, chills the villagers, and passes', () => {
+    runDays(20);
+    expect(warmth()).toBeGreaterThan(0.95);
+    triggerDisaster('cold');
+    const line = simData.disasters.cold.temperatureThresholdC;
+    expect(climateSnapshot().temperature).toBeLessThanOrEqual(line);
+    runDays(1);
+    // Still freezing the day after: the snap is weather, not one bad minute.
+    expect(climateSnapshot().temperature).toBeLessThanOrEqual(line);
+    expect(warmth()).toBeLessThan(0.9);
+    runDays(simData.disasters.cold.snapDays);
+    expect(climateSnapshot().temperature).toBeGreaterThan(line);
+  });
+
+  it('lasts as long in a loaded game as in the one it was saved from', async () => {
+    triggerDisaster('cold');
+    await load(await save());
+    runDays(1);
+    expect(climateSnapshot().temperature).toBeLessThanOrEqual(simData.disasters.cold.temperatureThresholdC);
+  });
+});
+
+describe('debug wolf attack', () => {
+  it('takes animals from the herd', () => {
+    const before = herd();
+    expect(before).toBeGreaterThan(0);
+    triggerDisaster('wolf');
+    expect(herd()).toBeLessThan(before);
+  });
+
+  it('takes a villager when there is no herd', () => {
+    for (let i = 0; i < 20 && herd() > 0; i++) triggerDisaster('wolf');
+    expect(herd()).toBe(0);
+    const alive = villagers().filter((v) => !v.dead).length;
+    const event = triggerDisaster('wolf');
+    const now = villagers();
+    expect(now.filter((v) => !v.dead)).toHaveLength(alive - 1);
+    expect(now.some((v) => v.causeOfDeath === 'wolf')).toBe(true);
+    expect(event.populationLost).toBe(1);
+  });
+});
+
+describe('debug blight', () => {
+  it('kills part of the standing crop', () => {
+    triggerDisaster('blight');
+    expect(disasters().standingCrop).toBeLessThan(0.9);
+  });
+});
+
+describe('the other disasters the worker accepts', () => {
+  it('famine empties the store below the famine line', () => {
+    const before = settlement().getState().food;
+    const event = triggerDisaster('famine');
+    expect(settlement().getState().food).toBeLessThan(before);
+    expect(event.foodLost).toBeGreaterThan(0);
+    expect(disasters().famineActive).toBe(true);
+    runDays(1);
+    expect(disasters().famineActive).toBe(true);
+  });
+
+  it('livestock disease kills animals and a work accident kills a worker', () => {
+    const animals = herd();
+    triggerDisaster('livestock');
+    expect(herd()).toBeLessThan(animals);
+    expect(triggerDisaster('accident').populationLost).toBe(1);
+  });
+});
+
+describe('chronicle rows of the menu', () => {
+  it('every button writes one row, dated now, with a place on the map near the town', () => {
+    build('woodenHouse', -5, 2);
+    runDays(1);
+    const now = settlement().getTickCount();
+    const camp = settlement().getCamp();
+    for (const { type } of DEBUG_DISASTERS) {
+      const before = disasterRows().length;
+      const event = triggerDisaster(type);
+      const rows = disasterRows();
+      expect(rows, type).toHaveLength(before + 1);
+      const row = rows.find((r) => r.decision === event.description)!;
+      expect(row.tick).toBe(now);
+      expect(jumpTarget(row), type).toBe(`tile:${event.x},${event.y}`);
+      expect(Math.hypot(event.x! - camp.x, event.y! - camp.y), type).toBeLessThan(40);
+      expect(event.description).not.toMatch(/triggered/);
+    }
+  });
+
+  it('shows on a paused map: the worker posts the struck town without waiting for a tick', async () => {
+    const posted: Array<{ type: string; tickCount?: number; state?: { fires?: unknown[] } }> = [];
+    let send: (e: { data: unknown }) => void | Promise<void> = () => {};
+    attachWorkerBridge({
+      postMessage: (m) => void posted.push(m as (typeof posted)[number]),
+      addEventListener: (_type, listener) => void (send = listener),
+    });
+    await send({ data: { kind: 'init', seed: 42, id: 1 } });
+    posted.length = 0;
+    await send({ data: { kind: 'triggerDisaster', type: 'fire', id: 2 } });
+    expect(posted.map((m) => m.type)).toEqual(['disasterResult', 'tickResult']);
+    expect(posted[1]!.tickCount).toBe(0);
+    expect(posted[1]!.state!.fires).toHaveLength(1);
+  });
+
+  it('strikes a world nobody lives in without failing or inventing victims', () => {
+    init(42, { settlers: 0 });
+    for (const { type } of DEBUG_DISASTERS) {
+      expect(triggerDisaster(type).populationLost, type).toBe(0);
+      tick();
+    }
+    expect(disasters().infected).toBe(0);
+    expect(settlement().getState().population).toBe(0);
+  });
+
+  it('a click never touches the natural census', () => {
+    for (const { type } of DEBUG_DISASTERS) triggerDisaster(type);
+    expect(settlement().getDisasterEvents()).toEqual([]);
+  });
+});
