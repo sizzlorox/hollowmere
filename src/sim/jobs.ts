@@ -17,6 +17,7 @@ import { Building, buildingType, type BuildingState } from './building.js';
 import { ItemPile } from './haul.js';
 import { Position } from './position.js';
 import { Villager } from './villager.js';
+import { sidesFirst, workTiles } from './work-tiles.js';
 import type { SkillId } from './skills-social.js';
 import type { CampChore, CampChoreSite } from './camp.js';
 import simData from '../../data/sim.json';
@@ -173,40 +174,6 @@ export function builderCanWork(b: Building, pile: ItemPile | undefined, frozen =
   }
 }
 
-/**
- * Tiles around a finished building's footprint where its workers stand, in a
- * fixed order: the row in front (south) first, then the sides and the back.
- * Skips tiles under any building and tiles `walkable` rejects.
- */
-function workTiles(origin: Pt, footprint: readonly { dx: number; dy: number }[], blocked: ReadonlySet<string>, walkable: (x: number, y: number) => boolean): Pt[] {
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const f of footprint) {
-    minX = Math.min(minX, origin[0] + f.dx);
-    maxX = Math.max(maxX, origin[0] + f.dx);
-    minY = Math.min(minY, origin[1] + f.dy);
-    maxY = Math.max(maxY, origin[1] + f.dy);
-  }
-  const ring: Pt[] = [];
-  for (let x = minX - 1; x <= maxX + 1; x++) ring.push([x, maxY + 1]);
-  for (let y = maxY; y >= minY; y--) ring.push([maxX + 1, y], [minX - 1, y]);
-  for (let x = minX - 1; x <= maxX + 1; x++) ring.push([x, minY - 1]);
-  return ring.filter(([x, y]) => !blocked.has(`${x},${y}`) && walkable(x, y));
-}
-
-/**
- * `tiles` with those that share a side with the footprint first, corners
- * last, each group in its given order. A worker on a corner tile only touches
- * its workshop diagonally and reads as standing beside it on the road (the
- * dairy in app-day495-work), so corners are the last resort.
- */
-function sidesFirst(tiles: readonly Pt[], origin: Pt, footprint: readonly { dx: number; dy: number }[]): Pt[] {
-  const side = (t: Pt): boolean => footprint.some((f) => Math.abs(origin[0] + f.dx - t[0]) + Math.abs(origin[1] + f.dy - t[1]) === 1);
-  return [...tiles.filter(side), ...tiles.filter((t) => !side(t))];
-}
-
 /** States a house is lived in (a damaged house still shelters until ruined). */
 const LIVED_IN: ReadonlySet<BuildingState> = WORKING;
 
@@ -359,9 +326,12 @@ export function assignJobs(
   // the raw value swapped farmers between fields, each swap leaving both idle
   // until their next think. Last hour's jobs cannot settle it: they are not
   // saved, and a loaded town must assign as the run it was saved from.
+  // Whoever was born in the town has no Position yet (LifecycleSystem.births)
+  // and never gets to a workplace, so anyone who can walk there goes first:
+  // 100 is past every skill level.
   for (const entity of staffFirst) {
     const o = openings.find((p) => p.entity === entity && !p.unfinished);
-    if (o) fillBest(o, 1, (v) => Math.round(v.skills[o.skill] * 10));
+    if (o) fillBest(o, 1, (v, worker) => Math.round(v.skills[o.skill] * 10) + (world.hasComponent(worker, Position) ? 100 : 0));
   }
 
   // Everyone else picks the open job that suits them best.

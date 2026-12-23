@@ -97,9 +97,10 @@ export class Logging implements SimSystem {
    *  tree, and a tree whose logger was given other work passes to whoever
    *  took the place. */
   private takeUpJobs(): void {
-    const { jobs } = this.town;
+    const { jobs, world } = this.town;
     this.seenJobs = jobs;
-    this.loggers = [...jobs].filter(([, job]) => makesLogs(this.town, job)).map(([entity]) => entity);
+    // Whoever was born in the town has no body to walk to a tree (jobs.ts).
+    this.loggers = [...jobs].filter(([entity, job]) => makesLogs(this.town, job) && world.hasComponent(entity, Position)).map(([entity]) => entity);
     const before = new Map(this.fellings);
     this.fellings.clear();
     const without: Entity[] = [];

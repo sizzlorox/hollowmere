@@ -141,6 +141,29 @@ describe('a load of logs is a tree felled', () => {
     expect(delivered() - before).toBeGreaterThanOrEqual(4 * logsPerTree);
   }, 60_000);
 
+  // Children born in the town have no Position or mind, grown up or not
+  // (lifecycle.ts births). One held the last tree near seed 1's hut for a year.
+  it('nobody without a body is sent for a tree, however good a woodcutter', () => {
+    const { s, delivered } = found();
+    const { world: ecs } = s.agentView();
+    while (s.getBuildingSites()[0].state !== 'active') s.tick();
+    const born = [0, 1].map(() => {
+      const entity = ecs.createEntity();
+      ecs.addComponent(entity, Villager, { ageYears: 20, children: [], traits: {}, home: 0, homeTile: [s.getCamp().x + 6, s.getCamp().y], skills: { ...[...ecs.query(Villager)][0][1].skills, woodcutting: 1 } });
+      return entity;
+    });
+    const hut = s.getBuildingSites()[0].entity;
+    let staffed = 0;
+    for (let t = 0; t < 3 * TICKS_PER_DAY; t++) {
+      s.economy.withdraw('log', s.economy.getStock('log'));
+      s.tick();
+      for (const entity of born) expect(loggingOf(s)!.treeOf(entity)).toBeNull();
+      if ([...s.jobs].some(([entity, job]) => job.workplace === hut && !born.includes(entity))) staffed++;
+    }
+    expect(staffed).toBeGreaterThan(2 * TICKS_PER_DAY);
+    expect(delivered()).toBeGreaterThan(0);
+  }, 60_000);
+
   it('a store with logs enough leaves the forest alone, and the woodcutters split firewood at the hut', () => {
     const { s, forest } = found();
     const before = stagesOf(forest);
