@@ -11,7 +11,7 @@ import { chronicle, fastForward, getState, init, jsonSerialize, load, save, stat
 import { ww } from '../src/worker/state.js';
 import { snapshotWorld } from '../src/sim/world-save.js';
 import { World } from '../src/sim/ecs.js';
-import { TICKS_PER_DAY } from '../src/sim/config.js';
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../src/sim/config.js';
 
 /** Fields a loaded town may hold otherwise, `Class.field`, and why that is safe. */
 const DERIVED: Readonly<Record<string, string>> = {
@@ -177,6 +177,26 @@ describe('save/load: a save from before the live town was in it', () => {
     tick();
     expect(ww.settlement!.getPopulation()).toBe(old.state.population);
   }, 120_000);
+
+  it('brings nothing of the running town with it: no disasters, roads or buildings', async () => {
+    init(3);
+    fastForward(TICKS_PER_DAY);
+    const old = unpack(await save());
+    delete old.state.live;
+    delete old.council;
+    delete old.systems;
+    // What that save shows in a game that has only just opened.
+    const seen = () => ({ events: townEvents(), roads: [...ww.settlement!.getRoadTiles()], buildings: ww.settlement!.getBuildings() });
+    init(3);
+    await load(pack(old));
+    const fresh = structuredClone(seen());
+    // Same seed, so the load could reuse the running town, years further on.
+    fastForward(2 * TICKS_PER_YEAR);
+    expect(seen().events.length).toBeGreaterThan(fresh.events.length);
+    expect(seen().roads.length).toBeGreaterThan(fresh.roads.length);
+    await load(pack(old));
+    expect(seen()).toEqual(fresh);
+  }, 300_000);
 
   it('keeps the year\'s deaths and causes adding up, so the town can be saved and loaded again', async () => {
     init(42);

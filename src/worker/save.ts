@@ -135,10 +135,13 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
     typeof file.worldSeed === 'number' && Number.isFinite(file.worldSeed) ? file.worldSeed : ww.worldSeed;
   // A save from another seed has other terrain: the settlement and ecology
   // validate (and move on) the terrain they were built with, so restoring
-  // into the running instances would fail ("animal stands on water"). Build
-  // fresh instances on the save's terrain first; on failure the previous
-  // instances, untouched, are put back.
-  const reinit = savedSeed !== ww.worldSeed;
+  // into the running instances would fail ("animal stands on water"). A save
+  // without the live town (live-save.ts) replaces only part of the settlement,
+  // so the running town's roads, buildings and disasters would stay. Build
+  // fresh instances on the save's terrain first in either case; on failure the
+  // previous instances, untouched, are put back.
+  const hasLiveTown = (file.state as { live?: unknown } | null | undefined)?.live !== undefined;
+  const reinit = savedSeed !== ww.worldSeed || !hasLiveTown;
   const previous: WorkerWorld = { ...ww };
   try {
     if (reinit) {
