@@ -1,6 +1,7 @@
 import * as PIXI from 'pixi.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 import { glideCommand, type DrawCommand } from '../frame.js';
+import { besideFire } from '../beside-fire.js';
 import { walkGlide } from '../interpolate.js';
 import type { ArtManifest, AssetEntry } from '../art.js';
 import { placeholderSpecs, buildingFootprint } from '../atlas.js';
@@ -9,8 +10,12 @@ import { BUILDING_ENTITY_ID_OFFSET } from '../sim-feed.js';
 import simData from '../../../data/sim.json';
 import type { RenderBuilding, RenderClimate, SimRenderState } from '../../worker/render-state.js';
 import { occupiedHouses, type RenderStateSource } from './lighting.js';
-import { SmokeField, publishSmoke, puffAlpha, smokeView, type Emitter } from './smoke-field.js';
+import { CampfireSprite, campfireEmitters } from './campfire.js';
+import { EffectPainter, stripFrame, type EffectSprite } from './effect-sprites.js';
+import { SmokeField, publishSmoke, puffAlpha, smokeTint, smokeView, type Emitter } from './smoke-field.js';
 
+export { campfireEmitters } from './campfire.js';
+export type { EffectSprite } from './effect-sprites.js';
 export { MAX_SMOKE_PUFFS, SmokeField, smokeView, windToScreen } from './smoke-field.js';
 
 /**
@@ -65,7 +70,9 @@ export function chimneySmokes(b: RenderBuilding, occupied: ReadonlySet<number>, 
   return b.hearth || climate.temperature < HEATING_BELOW_C;
 }
 
-/** One chimney per visible house that smokes (chimneySmokes). */
+/** One chimney per visible house that smokes (chimneySmokes), and per kiln
+ *  drawn from a picture with smoke painted into it (`paintedSmokeRows`): the
+ *  picture says its fire is in, so its smoke is live too. */
 export function chimneyEmitters(
   state: SimRenderState,
   commands: ReadonlyArray<DrawCommand>,
@@ -73,17 +80,13 @@ export function chimneyEmitters(
   art: ArtManifest | null,
 ): Emitter[] {
   const occupied = occupiedHouses(state);
-  const lit = new Map<number, { id: number; typeId: string }>();
-  state.buildings.forEach((b, index) => {
-    if (chimneySmokes(b, occupied, state.climate)) lit.set(BUILDING_ENTITY_ID_OFFSET + index, { id: b.id, typeId: b.typeId });
-  });
-  if (lit.size === 0) return [];
   const out: Emitter[] = [];
   for (const cmd of commands) {
     if (cmd.entityKind !== 'building' || cmd.id === undefined) continue;
-    const b = lit.get(cmd.id);
+    const b = state.buildings[cmd.id - BUILDING_ENTITY_ID_OFFSET];
     if (!b) continue;
     const entry = cmd.texture !== cmd.placeholder ? art?.entry(cmd.texture) : null;
+    if (!entry?.paintedSmokeRows && !chimneySmokes(b, occupied, state.climate)) continue;
     const px = entry?.chimney ?? placeholderChimney(cmd, b.typeId);
     if (!px) continue;
     const p = framePoint(cmd, px[0], px[1], zoom);
@@ -104,29 +107,6 @@ export function fireEmitters(state: SimRenderState, commands: ReadonlyArray<Draw
     out.push({ key: `fire:${k}`, x: cmd.x + HALF_TW * zoom, y: cmd.y + HALF_TH * zoom });
   }
   return out;
-}
-
-/** Screen px (zoom 1) above the fire's foot where campfire smoke starts: the
- *  top of the flames. */
-const CAMPFIRE_SMOKE_RISE_PX = 12;
-
-/** The founders' campfire (render-state `camp.fire`) when its tile is in
- *  view: a flame on the tile centre (`fire`) and the smoke rising from the
- *  flames (`smoke`). Both empty without a camp or with the tile off screen. */
-export function campfireEmitters(
-  state: SimRenderState,
-  commands: ReadonlyArray<DrawCommand>,
-  zoom: number,
-): { fire: Emitter[]; smoke: Emitter[] } {
-  const at = state.camp?.fire;
-  if (!at) return { fire: [], smoke: [] };
-  for (const cmd of commands) {
-    if (cmd.kind !== 'floor' || cmd.tx !== at.x || cmd.ty !== at.y) continue;
-    const x = cmd.x + HALF_TW * zoom;
-    const y = cmd.y + HALF_TH * zoom;
-    return { fire: [{ key: 'campfire', x, y }], smoke: [{ key: 'campfire', x, y: y - CAMPFIRE_SMOKE_RISE_PX * zoom }] };
-  }
-  return { fire: [], smoke: [] };
 }
 
 /** How a carried load looks: a bundle of logs, a rock, a sack of food, a crate. */
@@ -329,24 +309,6 @@ export function flameShapes(emitters: ReadonlyArray<Emitter>, timeMs: number, zo
 export const FIRE_ART = 'effect/fire';
 export const SMOKE_ART = 'effect/smoke';
 
-/** One effect sprite to draw: which frame of the art's sheet, whose `anchor`
- *  pixel lands on (x, y) in screen px. */
-export interface EffectSprite {
-  gameId: string;
-  x: number;
-  y: number;
-  frame: { x: number; y: number; w: number; h: number };
-  anchor: [number, number];
-  alpha: number;
-}
-
-/** Sheet rectangle of frame `f` of a one-row effect strip. */
-function stripFrame(entry: AssetEntry, f: number): EffectSprite['frame'] {
-  const { frameWidth: w, frameHeight: h, frameCount } = entry.frameData;
-  const i = Math.max(0, Math.min(Math.max(1, frameCount) - 1, f));
-  return { x: i * w, y: 0, w, h };
-}
-
 /** A looping flame sprite on every fire emitter, its foot on the tile centre;
  *  each tile starts its loop at its own phase so a blaze does not flicker in
  *  step. Empty without fire art (the drawn flames stand in). */
@@ -364,17 +326,17 @@ export function fireSprites(entry: AssetEntry | null, emitters: ReadonlyArray<Em
 /** A smoke sprite on every live puff, at the puff, showing the frame of the
  *  puff's own life (born small and dense, swelling, thinning away). Empty
  *  without smoke art (the drawn puffs stand in). */
-export function smokeSprites(entry: AssetEntry | null, field: SmokeField): EffectSprite[] {
+export function smokeSprites(entry: AssetEntry | null, field: SmokeField, tint = 0xffffff): EffectSprite[] {
   if (!entry || !entry.frameData.animations?.puff) return [];
   const n = Math.max(1, entry.frameData.frameCount);
   const out: EffectSprite[] = [];
   field.forEachLive((p, life) => {
-    out.push({ gameId: SMOKE_ART, x: p.x, y: p.y, frame: stripFrame(entry, Math.floor(life * n)), anchor: entry.anchor, alpha: puffAlpha(life) });
+    out.push({ gameId: SMOKE_ART, x: p.x, y: p.y, frame: stripFrame(entry, Math.floor(life * n)), anchor: entry.anchor, alpha: puffAlpha(life), tint });
   });
   return out;
 }
 
-/** Pale grey: reads against dark roofs, grass and snow alike. */
+/** Colour of the drawn stand-in puffs: pale grey, like the art. */
 const SMOKE_COLOUR = 0xcfcfcf;
 /** Above every entity (entity depth is far below this). */
 const EFFECTS_Z = Number.MAX_SAFE_INTEGER;
@@ -387,8 +349,8 @@ export class EffectsSystem implements RendererSystem {
   /** Effect art sprites (fire, smoke), above the drawn fallback. */
   private layer: PIXI.Container | null = null;
   private readonly sprites: PIXI.Sprite[] = [];
-  /** Sub-frame textures by `<gameId>:<frame x>`, made once each. */
-  private readonly frames = new Map<string, PIXI.Texture>();
+  private readonly painter = new EffectPainter();
+  private readonly campfireSprite = new CampfireSprite();
   private timeMs = 0;
   private chimneys = 0;
   private flames = 0;
@@ -417,17 +379,6 @@ export class EffectsSystem implements RendererSystem {
     return ctx.art.textureSync(gameId) ? ctx.art.entry(gameId) : null;
   }
 
-  private frameTexture(ctx: RendererContext, s: EffectSprite): PIXI.Texture {
-    const k = `${s.gameId}:${s.frame.x},${s.frame.y}`;
-    let t = this.frames.get(k);
-    if (!t) {
-      const sheet = ctx.art!.textureSync(s.gameId)!;
-      t = new PIXI.Texture({ source: sheet.source, frame: new PIXI.Rectangle(s.frame.x, s.frame.y, s.frame.w, s.frame.h) });
-      this.frames.set(k, t);
-    }
-    return t;
-  }
-
   /** Show exactly `list`, reusing pooled sprites, scaled by the camera zoom. */
   private drawSprites(ctx: RendererContext, list: EffectSprite[], zoom: number): void {
     const layer = this.layer!;
@@ -438,13 +389,7 @@ export class EffectsSystem implements RendererSystem {
       layer.addChild(s);
     }
     this.sprites.forEach((sprite, i) => {
-      const s = list[i];
-      sprite.visible = s !== undefined;
-      if (!s) return;
-      sprite.texture = this.frameTexture(ctx, s);
-      sprite.scale.set(zoom);
-      sprite.position.set(Math.round(s.x - s.anchor[0] * zoom), Math.round(s.y - s.anchor[1] * zoom));
-      sprite.alpha = s.alpha;
+      this.painter.place(ctx, sprite, list[i], zoom);
     });
   }
 
@@ -460,7 +405,7 @@ export class EffectsSystem implements RendererSystem {
     for (const cmd of commands) {
       if (cmd.entityKind !== 'villager' || cmd.id === undefined) continue;
       gliding.add(cmd.key);
-      const p = this.glide.at(cmd.key, cmd.tx, cmd.ty, now);
+      const p = besideFire(this.glide.at(cmd.key, cmd.tx, cmd.ty, now), ctx.campfire);
       glided.set(cmd.id, p.x !== cmd.tx || p.y !== cmd.ty ? glideCommand(cmd, p.x, p.y, zoom) : cmd);
     }
     this.glide.prune(gliding);
@@ -494,9 +439,9 @@ export class EffectsSystem implements RendererSystem {
     const zoom = ctx.camera.state.zoom;
     const chimneys = chimneyEmitters(s, commands, zoom, ctx.artReady ? ctx.art : null);
     const campfire = campfireEmitters(s, commands, zoom);
-    const fires = [...fireEmitters(s, commands, zoom), ...campfire.fire];
+    const blazes = fireEmitters(s, commands, zoom);
     this.chimneys = chimneys.length;
-    this.flames = fires.length - campfire.fire.length;
+    this.flames = blazes.length;
     this.campfire = campfire.fire.length > 0;
     const view = smokeView(ctx.camera.state, ctx.screenW, ctx.screenH);
     const smoking = [...chimneys, ...campfire.smoke];
@@ -508,7 +453,7 @@ export class EffectsSystem implements RendererSystem {
     const fireArt = this.loaded(ctx, FIRE_ART);
     const smokeArt = this.loaded(ctx, SMOKE_ART);
     if (!fireArt) {
-      for (const f of flameShapes(fires, this.timeMs, zoom)) {
+      for (const f of flameShapes([...blazes, ...campfire.fire], this.timeMs, zoom)) {
         g.poly([f.x - f.width / 2, f.y, f.x + f.width / 2, f.y, f.x, f.y - f.height]);
         g.fill({ color: f.colour, alpha: 0.9 });
       }
@@ -519,8 +464,9 @@ export class EffectsSystem implements RendererSystem {
         g.fill({ color: SMOKE_COLOUR, alpha: puffAlpha(life) });
       });
     }
+    this.campfireSprite.draw(ctx, this.painter, s, fireSprites(fireArt, campfire.fire, this.timeMs)[0], zoom);
     // Fire first, smoke over it.
-    this.drawSprites(ctx, [...fireSprites(fireArt, fires, this.timeMs), ...smokeSprites(smokeArt, this.smoke)], zoom);
+    this.drawSprites(ctx, [...fireSprites(fireArt, blazes, this.timeMs), ...smokeSprites(smokeArt, this.smoke, smokeTint(ctx.ground?.snowCover ?? 0))], zoom);
   }
 
   onOverlay(): string[] {
@@ -532,8 +478,8 @@ export class EffectsSystem implements RendererSystem {
   onDestroy(): void {
     this.graphics?.destroy();
     this.graphics = null;
-    for (const t of this.frames.values()) t.destroy(false);
-    this.frames.clear();
+    this.painter.destroy();
+    this.campfireSprite.destroy();
     this.layer?.destroy({ children: true });
     this.layer = null;
     this.sprites.length = 0;

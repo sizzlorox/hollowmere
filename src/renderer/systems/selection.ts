@@ -1,6 +1,7 @@
 import * as PIXI from 'pixi.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 import { glideCommand, type DrawCommand, type PlaceEntity } from '../frame.js';
+import { besideFire } from '../beside-fire.js';
 import { walkGlide } from '../interpolate.js';
 import { buildingFootprint } from '../atlas.js';
 import { HALF_TH, HALF_TW } from '../iso.js';
@@ -141,7 +142,7 @@ export class SelectionMarkerSystem implements RendererSystem {
     for (const c of commands) {
       if (c.entityKind !== 'villager' && c.entityKind !== 'animal') continue;
       this.gliding.add(c.key);
-      const p = this.glide.at(c.key, c.tx, c.ty, now);
+      const p = besideFire(this.glide.at(c.key, c.tx, c.ty, now), ctx.campfire);
       if (c.key === cmd?.key && (p.x !== c.tx || p.y !== c.ty)) cmd = glideCommand(c, p.x, p.y, zoom);
     }
     this.glide.prune(this.gliding);

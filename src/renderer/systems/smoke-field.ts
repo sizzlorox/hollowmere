@@ -29,6 +29,15 @@ export function puffAlpha(life01: number): number {
   return PUFF_ALPHA * (1 - life01);
 }
 
+/** Shade laid over the puffs while snow lies: pale smoke vanishes against
+ *  snow but for its rim, so there it is a darker wood-smoke grey. */
+const SMOKE_ON_SNOW = 0x8c9198;
+
+/** The tint of the smoke puffs over ground drawn with `snowCover`. */
+export function smokeTint(snowCover: number): number {
+  return snowCover > 0 ? SMOKE_ON_SNOW : 0xffffff;
+}
+
 /** A point in screen pixels where an effect starts, keyed by what emits it. */
 export interface Emitter {
   key: string;

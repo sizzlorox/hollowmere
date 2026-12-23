@@ -18,8 +18,8 @@ export function measureRooflines(root: string = ROOT): Record<string, Roofline> 
   const { assets } = readManifest(root).manifest as unknown as { assets: Record<string, AssetEntry> };
   const out: Record<string, Roofline> = {};
   for (const key of Object.keys(assets).filter((k) => k.startsWith('building/')).sort()) {
-    const { file, frameData } = assets[key];
-    out[key] = measureRoofline(decodePng(readFileSync(resolve(root, file))), frameData.frameWidth, frameData.frameHeight);
+    const { file, frameData, paintedSmokeRows } = assets[key];
+    out[key] = measureRoofline(decodePng(readFileSync(resolve(root, file))), frameData.frameWidth, frameData.frameHeight, paintedSmokeRows);
   }
   return out;
 }

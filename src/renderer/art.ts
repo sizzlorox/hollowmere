@@ -61,6 +61,10 @@ export interface AssetEntry {
   /** Houses: chimney top in pixels from the frame top-left, where hearth
    *  smoke starts (src/renderer/systems/effects.ts). */
   chimney?: [number, number];
+  /** Kilns: how many top rows of the picture hold nothing but smoke PixelLab
+   *  painted there. A painted plume never moves, so these rows are not drawn
+   *  (loadTexture) and live smoke rises from `chimney` instead. */
+  paintedSmokeRows?: number;
   /** Flat plots (the field marker): centre of the ground diamond in pixels
    *  from the frame top-left, where the crop lies (frame-entities.ts). */
   groundCentre?: [number, number];
@@ -262,6 +266,15 @@ export function terrainArt(art: ArtLookup, terrain: string, season: string): Spr
   return spriteArt(art, { kind: 'terrain', type: terrain, season }, 0, '', 0);
 }
 
+/** `texture` with its top `rows` rows left empty: a trim, so its size and
+ *  every pixel position measured on the picture stay as they were. */
+export function withoutTopRows(texture: PIXI.Texture, rows: number): PIXI.Texture {
+  if (rows <= 0) return texture;
+  const { width, height } = texture;
+  const kept = new PIXI.Rectangle(0, rows, width, height - rows);
+  return new PIXI.Texture({ source: texture.source, frame: kept, orig: new PIXI.Rectangle(0, 0, width, height), trim: kept.clone() });
+}
+
 /**
  * Manifest-backed art resolver. Texture loading is lazy and cached by default:
  * the first texture() call for a key loads it (first miss) and the result is
@@ -340,7 +353,7 @@ export class ArtManifest {
       // Crisp pixel art at every integer zoom: nearest-neighbour filtering.
       const texture = (await PIXI.Assets.load(entry.file)) as PIXI.Texture;
       texture.source.scaleMode = 'nearest';
-      return texture;
+      return withoutTopRows(texture, entry.paintedSmokeRows ?? 0);
     } catch {
       return null;
     }

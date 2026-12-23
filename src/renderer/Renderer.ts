@@ -96,6 +96,9 @@ export interface RendererContext {
   /** Ground state the terrain autotiler reads (systems/terrain-state.ts):
    *  climate snow cover and council roads. Absent: no snow, no roads. */
   ground?: { snowCover: number; roads: ReadonlySet<string> };
+  /** The camp's fire tile, which movers are drawn beside (beside-fire.ts);
+   *  set by the sim feed. Absent: no camp. */
+  campfire?: { readonly x: number; readonly y: number } | null;
   /** The HUD shows every system's debug line (toggled with the ` key). */
   hudDebug?: boolean;
 }

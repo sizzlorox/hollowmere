@@ -76,7 +76,7 @@
       "footprint": 2,
       "active": {
         "file": "assets/buildings/bloomery_active_summer.png",
-        "chimney": [80, 31],
+        "chimney": [80, 31], "paintedSmokeRows": 28,
         "id": "be72a675-eed5-4f82-98d7-984252581ab4",
         "jobId": "07c93286-4c82-4219-b734-fcd0d4ccea6c",
         "chargedGenerations": 6, "createdAt": "2026-12-07",
@@ -86,7 +86,7 @@
         }
       },
       "states": {
-        "active/Winter": { "file": "assets/buildings/bloomery_active_winter.png", "chimney": [80, 31], "id": "599dd702-fd4d-4769-b558-633989ebab6a", "chargedGenerations": 10, "createdAt": "2026-12-21", "seed": 1207, "edit": "the same bloomery in deep winter: a thick cap of fresh white snow on the lean-to roof, snow lying on the shoulders of the furnace stack but melted around its warm top vent, snow on the charcoal and ore heaps and drifted at the foot of the walls, the furnace mouth still glowing orange, small icicles on the roof edge" },
+        "active/Winter": { "file": "assets/buildings/bloomery_active_winter.png", "chimney": [80, 31], "paintedSmokeRows": 28, "id": "599dd702-fd4d-4769-b558-633989ebab6a", "chargedGenerations": 10, "createdAt": "2026-12-21", "seed": 1207, "edit": "the same bloomery in deep winter: a thick cap of fresh white snow on the lean-to roof, snow lying on the shoulders of the furnace stack but melted around its warm top vent, snow on the charcoal and ore heaps and drifted at the foot of the walls, the furnace mouth still glowing orange, small icicles on the roof edge" },
         "under-construction": { "file": "assets/buildings/bloomery_under-construction.png", "id": "1faf5b5e-3960-46e3-9d0e-507a40056f50", "chargedGenerations": 10, "createdAt": "2026-12-21", "seed": 1207, "edit": "the same bloomery half built: the furnace stack only half its height, an open ring of stacked fieldstones and clay with no top, no glow and no smoke, the lean-to only bare posts and rafters with no roof, a pile of fieldstones, a mud tub and a shovel beside it" },
         "damaged": { "file": "assets/buildings/bloomery_damaged.png", "chimney": [80, 31], "id": "cffb9b1e-3b98-49f6-91a2-d0c7470b06ac", "chargedGenerations": 10, "createdAt": "2026-12-21", "seed": 1207, "edit": "the same bloomery worn and storm damaged: the furnace cold, no glow and no smoke, a crack running down the furnace stack with a few stones fallen from its top, the lean-to roof missing several planks leaving dark holes, one roof post leaning, broken planks lying on the ground" },
         "damaged/Winter": { "file": "assets/buildings/bloomery_damaged_winter.png", "chimney": [80, 31], "id": "78abdbff-815e-42bd-a72c-24bf95ca8896", "chargedGenerations": 10, "createdAt": "2026-12-07", "seed": 1207, "edit": "the same bloomery damaged and cold in deep winter: no smoke and no glow, the furnace mouth dark and cold, a thick layer of fresh white snow covering the shed roof and the top of the round furnace stack, two ragged holes through the snowy shed roof showing bare dark rafters, a crack down the clay furnace, snow on the ore and charcoal heaps, snow drifted against the base" },
@@ -226,7 +226,7 @@
       "footprint": 1,
       "active": {
         "file": "assets/buildings/charcoalKiln_active_summer.png",
-        "chimney": [31, 16],
+        "chimney": [31, 16], "paintedSmokeRows": 12,
         "id": "182b183f-1f01-4dce-b488-4005705b5f93",
         "jobId": "ad5bbf2b-64da-429e-919d-41b81c335092",
         "chargedGenerations": 5, "createdAt": "2026-12-21",
@@ -236,7 +236,7 @@
         }
       },
       "states": {
-        "active/Winter": { "file": "assets/buildings/charcoalKiln_active_winter.png", "chimney": [31, 16], "id": "dbcd065c-4a8e-48d3-8d2b-8b79ba2d1df2", "chargedGenerations": 10, "createdAt": "2026-12-21", "seed": 1207, "edit": "the same charcoal kiln in deep winter: a thick layer of fresh white snow lying over the turf dome but melted in a dark ring around its warm smoking vent, snow on top of the log stack and the charcoal heap, the stoking opening still glowing orange, snow drifted around the base" },
+        "active/Winter": { "file": "assets/buildings/charcoalKiln_active_winter.png", "chimney": [31, 16], "paintedSmokeRows": 12, "id": "dbcd065c-4a8e-48d3-8d2b-8b79ba2d1df2", "chargedGenerations": 10, "createdAt": "2026-12-21", "seed": 1207, "edit": "the same charcoal kiln in deep winter: a thick layer of fresh white snow lying over the turf dome but melted in a dark ring around its warm smoking vent, snow on top of the log stack and the charcoal heap, the stoking opening still glowing orange, snow drifted around the base" },
         "under-construction": { "file": "assets/buildings/charcoalKiln_under-construction.png", "id": "3c29227e-8603-4bfa-b74e-b05af7b4d9ca", "chargedGenerations": 10, "createdAt": "2026-12-21", "seed": 1207, "edit": "the same charcoal kiln being built: no turf and no earth yet, only a cone of upright split logs stacked tightly around a central pole, unlit with no smoke and no glow, a pile of cut green turf sods and a shovel waiting beside it, the log stack and charcoal heap still there" },
         "damaged": { "file": "assets/buildings/charcoalKiln_damaged.png", "chimney": [31, 16], "id": "904be3dd-bae7-4728-a011-ed4469395ecb", "chargedGenerations": 10, "createdAt": "2026-12-21", "seed": 1207, "edit": "the same charcoal kiln storm damaged: one side of the turf dome caved in leaving a dark hollow with broken earth and charred logs showing, the turf dried brown, the fire out with no smoke and no glow, the log stack knocked over" },
         "damaged/Winter": { "file": "assets/buildings/charcoalKiln_damaged_winter.png", "chimney": [31, 16], "id": "038c958d-21cb-48e4-8151-e9bd1790947c", "chargedGenerations": 10, "createdAt": "2026-12-21", "seed": 1207, "edit": "the same charcoal kiln storm damaged in deep winter: one side of the dome caved in leaving a dark hollow, the rest of the dome covered in fresh white snow, the fire out with no smoke and no glow, the knocked over logs half buried in snow, snow drifted around the base" },

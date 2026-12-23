@@ -100,6 +100,7 @@ export class SimFeed implements RendererSystem {
       this.entitiesSeason = season;
     }
     ctx.entities = this.entities;
+    ctx.campfire = this.state.camp?.fire ?? null;
   }
 
   /** The viewer's HUD rows (hud.ts): the status, then the town's stocks. */

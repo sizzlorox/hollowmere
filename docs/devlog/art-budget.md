@@ -32,7 +32,7 @@ Read with `get_balance` on 2026-12-06, before any Hollowmere art was generated:
 4. Append a ledger row after every batch with the balance actually read back, not the
    estimate. If the charge differs from the quote, say so in the notes.
 
-## Remaining art (none left, 2026-12-21)
+## Remaining art (worn earth only, 2026-12-24)
 
 Stand-ins still in the manifest that wait for real generations. A stand-in is an entry with a
 `derivation` (made by a script from other art) or a `building/...` entry drawn with the free
@@ -46,7 +46,8 @@ When real art replaces one, drop both fields (buildings: regenerate with
 
 | Fragment | What is a stand-in | Stand-ins | Price to make real |
 |---|---|---|---|
-| **total** | | **0** | **0** |
+| `worn-earth.json` | Grass-to-worn-earth edges of natural dirt, 14 each for spring, summer and winter, laid by `scripts/derive-worn-earth.js` from two PixelLab solid tiles. No need to replace them: six paid tilesets were tried and each drew a rim or a grid (devlog 54) | 42 | 30 |
+| **total** | | **42** | **30** |
 
 The 106 stand-ins of 2026-12-08 (villager variants 15, villager work 21, part B building states
 70, priced about 940) were all replaced on 2026-12-21 after the allowance reset (task 50, ledger

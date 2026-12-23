@@ -22,7 +22,8 @@
  * The anchor is the footprint's front corner: the centre of the drawing's
  * opaque width, on its lowest opaque row (the world-slice convention).
  * `chimney` (houses; hearth smoke, src/renderer/systems/effects.ts) is given
- * per file in the spec. An active with `plot: true` (the field marker) is a
+ * per file in the spec, as is `paintedSmokeRows` (top rows that hold only smoke
+ * painted into the picture; not drawn, src/renderer/art.ts). An active with `plot: true` (the field marker) is a
  * flat plot something lies inside: its entry gets `groundCentre`, the centre
  * of its ground diamond measured from its pixels (src/renderer/frame-entities.ts
  * lifts the crop there). An active or state with `tool: "pixelart_workbench"`
@@ -108,7 +109,7 @@ const charged = new Set();
 /** `sameAnchorAs`: a state stands on its active object's anchor. A state is an
  *  edit of the same canvas, so the building keeps its pixels; snow drifts,
  *  rubble and material piles reach lower and would lift it off its tile. */
-function makeEntry({ file, stage, season, footprint, pixellab, chimney, note, sameAnchorAs }) {
+function makeEntry({ file, stage, season, footprint, pixellab, chimney, paintedSmokeRows, note, sameAnchorAs }) {
   const own = footAnchor(file);
   const { width, height } = own;
   const anchor = sameAnchorAs ?? own.anchor;
@@ -124,6 +125,7 @@ function makeEntry({ file, stage, season, footprint, pixellab, chimney, note, sa
       ? `the active object's anchor (front corner of the ${footprint}x${footprint} footprint): a state is an edit of the same canvas, so the building stands on the same pixels`
       : `front corner of the ${footprint}x${footprint} footprint: centre of the drawing's opaque width, on its lowest opaque row`,
     ...(chimney ? { chimney } : {}),
+    ...(paintedSmokeRows ? { paintedSmokeRows } : {}),
     ...(note ? { note } : {}),
     ...standInFields(pixellab),
     frameData: { frameWidth: width, frameHeight: height, frameCount: 1, directions: 1, seasons: 1 },
@@ -158,7 +160,7 @@ function workbenchSource(o, source) {
 
 function objectSource(o) {
   if (o.tool === WORKBENCH) return workbenchSource(o, o.source);
-  const { file, chimney, params, plot, ...rest } = o; // eslint-disable-line no-unused-vars
+  const { file, chimney, paintedSmokeRows, params, plot, ...rest } = o; // eslint-disable-line no-unused-vars
   return { tool: 'create_object_pro_flash', ...rest, assembly: 'the one-direction PNG saved unchanged', params: objectParams(params) };
 }
 
@@ -167,7 +169,7 @@ function stateSource(s, activeId, activeTool) {
     const { source, ...rest } = s;
     return workbenchSource(rest, source ?? (activeTool === WORKBENCH ? activeId : `object:${activeId}:unknown`));
   }
-  const { file, chimney, edit, seed, ...rest } = s; // eslint-disable-line no-unused-vars
+  const { file, chimney, paintedSmokeRows, edit, seed, ...rest } = s; // eslint-disable-line no-unused-vars
   return {
     tool: 'create_object_state',
     ...rest,
@@ -213,7 +215,7 @@ for (const b of spec.buildings) {
     activeId = ext.pixellab.id;
     activeAnchor = ext.anchor;
   } else {
-    const e = makeEntry({ file: b.active.file, stage: 'active', season: 'Summer', footprint: n, pixellab: objectSource(b.active), chimney: chimneyOf(b.active) });
+    const e = makeEntry({ file: b.active.file, stage: 'active', season: 'Summer', footprint: n, pixellab: objectSource(b.active), chimney: chimneyOf(b.active), paintedSmokeRows: b.active.paintedSmokeRows });
     put(key('active'), b.active.plot ? { ...e, groundCentre: groundCentre(b.active.file) } : e);
     activeId = b.active.id;
     activeAnchor = e.anchor;
@@ -226,7 +228,7 @@ for (const b of spec.buildings) {
   const stateEntry = (name, stage, season, note) => {
     const s = states[name];
     if (!s) throw new Error(`${b.id} has no ${name} state`);
-    return makeEntry({ file: s.file, stage, season, footprint: n, pixellab: stateSource(s, activeId, b.active.tool), chimney: chimneyOf(s), note, sameAnchorAs: activeAnchor });
+    return makeEntry({ file: s.file, stage, season, footprint: n, pixellab: stateSource(s, activeId, b.active.tool), chimney: chimneyOf(s), paintedSmokeRows: s.paintedSmokeRows, note, sameAnchorAs: activeAnchor });
   };
   put(key('under-construction'), stateEntry('under-construction', 'under-construction', 'Summer'));
   put(key('materials'), stateEntry('under-construction', 'materials', 'Summer', 'materials delivered: the scaffold state'));
