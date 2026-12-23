@@ -97,6 +97,7 @@ import { HomeStock, Households, readHomeStocks, type HomeStockView, type SavedHo
 import { fireMaterial, layFireMap } from './fire-map.js';
 import { COAT_WEAR_MINUTE, putOnCoat, readCoats, sendForCoats, startingCoat, wearCoats } from './coats.js';
 import { assignHomeTiles, assignJobs, breaksMayTurn, LONELY_BELOW, minutesIntoBreak, onWorkBreak, type CampChores, type Job } from './jobs.js';
+import { TAVERN_ACTION, TAVERN_GOAL, TavernSystem } from './tavern.js';
 import { lifeEventMood, villagerMood } from './mood.js';
 import { situationMoods } from './mood-situation.js';
 import { migrantIntake, type MigrantIntakeTuning } from './migrant-intake.js';
@@ -296,6 +297,9 @@ const WARMED_THROUGH = 0.9;
  *  0.4 + 0.5 diligence at night; a need motive (base 0.5) under the
  *  threshold scores 0.5 + (1 - value) > 0.9. */
 const SLEEP_PRIORITY = 1.0;
+/** Score of an evening at the tavern: just above the most diligent work
+ *  (0.4 + 0.5 by day + 0.5 diligence). */
+const TAVERN_PRIORITY = 1.5;
 /** Cheapest-first GOAP actions available to every villager. Fallback actions
  *  are always applicable so the planner always returns a plan for an
  *  unsatisfied goal. */
@@ -312,6 +316,7 @@ const mindActions: readonly Action[] = Object.freeze([
   { id: 'rest where you stand', cost: 1, isApplicable: (s: PlanWorldState) => !s.rested, apply: (s: PlanWorldState) => ({ ...s, rested: true }) },
   { id: 'work at job', cost: 1, isApplicable: (s: PlanWorldState) => !s.worked, apply: (s: PlanWorldState) => ({ ...s, worked: true }) },
   { id: 'visit friends', cost: 1, isApplicable: (s: PlanWorldState) => !s.socialized, apply: (s: PlanWorldState) => ({ ...s, socialized: true }) },
+  { id: TAVERN_ACTION, cost: 1, isApplicable: (s: PlanWorldState) => !s.merry, apply: (s: PlanWorldState) => ({ ...s, merry: true }) },
   // Purpose comes from a job and safety from a home: the labour market and the
   // homes rebalance hand those out, so the villager waits on them where it is.
   { id: 'look for work', cost: 1, isApplicable: (s: PlanWorldState) => !s.purposeful, apply: (s: PlanWorldState) => ({ ...s, purposeful: true }) },
@@ -336,6 +341,7 @@ const mindGoals: Record<string, Goal> = {
   // only by sleeping at home, so the plan from away is [go home, sleep at home].
   sleep: { id: 'sleep', facts: { rested: true, at: 'home' }, isSatisfied: (s: PlanWorldState) => s.rested === true && s.at === 'home' },
   socialize: { id: 'socialize', facts: { socialized: true }, isSatisfied: (s: PlanWorldState) => s.socialized === true || ((s.social ?? 1) as number) > NEED_SATISFIED },
+  [TAVERN_GOAL]: { id: TAVERN_GOAL, facts: { merry: true }, isSatisfied: (s: PlanWorldState) => s.merry === true },
   work: { id: 'work', facts: { worked: true }, isSatisfied: (s: PlanWorldState) => s.worked === true },
   purpose: { id: 'purpose', facts: { purposeful: true }, isSatisfied: (s: PlanWorldState) => s.purposeful === true || ((s.purpose ?? 1) as number) > NEED_SATISFIED },
   safety: { id: 'safety', facts: { safe: true }, isSatisfied: (s: PlanWorldState) => s.safe === true || ((s.safety ?? 1) as number) > NEED_SATISFIED },
@@ -1093,6 +1099,14 @@ export class Settlement {
   private readonly civic = new CivicSystem(this.skills, (x, y, open) =>
     this.movement?.setTile(x, y, open ? { walkable: true, cost: civicTuning.bridgeMoveCost } : { walkable: false, cost: 0 }),
   );
+  /** Evenings at the tavern: who comes, where they stand, what they drink. */
+  private readonly tavern = new TavernSystem(this.skills, {
+    genealogyOf: (entity) => this.entityToGenealogy.get(entity),
+    walkable: (x, y) => this.moveGrid === null || this.moveGrid.cost(x, y).walkable,
+    aleInStore: () => this.economy.getStock('ale'),
+    drawAle: (amount) => this.economy.withdraw('ale', amount),
+    noTravel: () => this.movement === null,
+  });
   /** The nearest one-tile water crossing to the camp (null without a map). */
   private readonly bridgeSite: { x: number; y: number } | null;
   /** Monthly trader visits and council migrant intake (trading post, migration). */
@@ -1236,7 +1250,9 @@ export class Settlement {
     this.rebuildWorldFromGenealogy();
     if (world) {
       this.moveGrid = buildCostGrid(world);
-      this.movement = new MovementSystem(this.moveGrid, (entity) => this.jobs.get(entity)?.tile ?? null);
+      this.movement = new MovementSystem(this.moveGrid, (entity) => this.jobs.get(entity)?.tile ?? null, (entity) =>
+        this.tavern.seatOf(this.world, entity, this.clock.ticks),
+      );
     }
     // Register the built-in behaviour as systems, in tick order. Integration
     // steps register additional systems via registerSystem(); none of them
@@ -1351,6 +1367,7 @@ export class Settlement {
             if (minutes === 0 || minutes === 60) interrupt(mind);
           }
         }
+        this.tavern.callTime(this.world, tick);
         if (!this.anyMindDue(tick)) return;
         const campFood = ctx.state.food + ctx.economy.famineFoodKg();
         const campFirewood = ctx.economy.getStock('firewood');
@@ -1400,6 +1417,10 @@ export class Settlement {
             if (!night && !employed) consider('purpose', 'personal', 'purpose', 0.3);
             if (free) consider('safety', 'personal', 'safety', 0.3);
             consider('health', 'survival', 'health', 0.8);
+            // An evening at the tavern beats work, never hunger, cold or illness.
+            if (!m.some((motive) => motive.type === 'survival') && self.tavern.seatOf(self.world, entity, tick) !== null) {
+              consider(TAVERN_GOAL, 'personal', undefined, TAVERN_PRIORITY);
+            }
             // Lowest of all and need-free, so it wins only when nothing else
             // is on the list: a villager with no job and no pressing need
             // takes leisure instead of thinking up no goal at all.
@@ -1448,7 +1469,7 @@ export class Settlement {
               // (sleep, the hearth, the larder) walks there first.
               at: self.isAtHome(entity) ? 'home' : 'away',
               fed: false, drunk: false, warm: false, rested: false, worked: false, socialized: false,
-              purposeful: false, safe: false, healthy: false, idled: false,
+              purposeful: false, safe: false, healthy: false, idled: false, merry: false,
               hunger: needsC.hunger, thirst: needsC.thirst, warmth: needsC.warmth, rest: needsC.rest,
               // Every need a goal reads: without purpose and safety here those
               // goals read as met (?? 1) and a villager in want of them idled.
@@ -1584,6 +1605,9 @@ export class Settlement {
         });
       },
     });
+    // The tavern serves whoever has arrived (tavern.ts), before skills reads
+    // the mood it lifts.
+    this.registerSystem({ name: 'tavern', onTick: (ctx: SimContext): void => this.tavern.tick(this.world, ctx.clock.ticks) });
     // Wire skills, relationships, mood and gossip into the tick. Runs after the
     // mind system so it sees each villager's chosen goal, and after the needs
     // system so it can write the computed mood into needs.mood.
@@ -3188,8 +3212,9 @@ export class Settlement {
     // Its own home's hearth and larder; a camper (no home, or one still being
     // built) shares the camp fire and eats at the store.
     const home = this.households.stockOf(villager.home);
-    // Out in the winter cold there is no roof and no hearth, only the coat.
-    const out = this.hearthsBurn && this.isAwayFromHome(entity);
+    // Out in the winter cold there is no roof and no hearth, only the coat;
+    // the tavern's guests share its fire.
+    const out = this.hearthsBurn && this.isAwayFromHome(entity) && !this.tavern.isGuest(this.world, entity, this.clock.ticks);
     input.sheltered = !out && this.state.houses > 0;
     input.homeFirewood = !out && (home ? home.lit || home.firewoodKg > 0 : this.storeHasFirewood);
     input.clothingCondition = clothing?.condition ?? 1;

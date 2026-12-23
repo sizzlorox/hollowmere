@@ -20,10 +20,11 @@
  */
 
 import simData from '../../data/sim.json';
-import type { SimCouncil } from '../../data/sim.d.js';
+import type { SimCouncil, SimRecipe } from '../../data/sim.d.js';
 import type { Tile } from './worldgen.js';
 import { BUILDING_TYPES, buildingType, repairMaterials } from './building.js';
 import { civicTuning } from './civic.js';
+import { tavernTuning } from './tavern.js';
 
 /** A resource the town board tracks: id, current stock, monthly flow. */
 export interface ResourceKnowledge {
@@ -274,6 +275,7 @@ function civicProblems(board: TownBoardKnowledge, problems: ReadonlyArray<Proble
         ? `the river at ${board.bridgeSite.x},${board.bridgeSite.y} cuts the land; ${pop} people need a crossing (from ${civicTuning.bridgeMinPopulation})`
         : 'no water crossing known',
     ],
+    ['tavern', pop >= tavernTuning.minPopulation, `${pop} people and nowhere to spend an evening (from ${tavernTuning.minPopulation})`],
   ];
   const out: Problem[] = [];
   // Listed in priority order; each next one ranks a hair lower, so the cheap,
@@ -296,7 +298,26 @@ function civicProblems(board: TownBoardKnowledge, problems: ReadonlyArray<Proble
 const PREREQUISITES: Readonly<Record<string, { readonly input: string; readonly supplier: string }>> = {
   bakery: { input: 'flour', supplier: 'mill' },
   mill: { input: 'grain', supplier: 'sow-grain' },
+  brewhouse: { input: 'malt', supplier: 'malthouse' },
+  malthouse: { input: 'grain', supplier: 'sow-grain' },
 };
+
+/** Goods made only for a comfort (ale and its malt): nobody lives on them. */
+const COMFORT_GOODS: ReadonlySet<string> = new Set(
+  (simData.economy.recipes as unknown as SimRecipe[]).filter((r) => r.comfort).map((r) => r.outputId),
+);
+/** Below every civic building. */
+const COMFORT_SEVERITY = 0.4;
+
+/** Shortfalls of comforts rank last, and a town in a famine or without its
+ *  survival foundations forgets them (as it does civic buildings). */
+function rankComforts(problems: ReadonlyArray<Problem>): Problem[] {
+  const pressing = problems.some((p) => (p.id === 'food-shortfall' && p.severity >= 3) || p.id.startsWith(FOUNDATION_PREFIX));
+  return problems.flatMap((p) => {
+    if (!COMFORT_GOODS.has(p.id.slice(0, -'-shortfall'.length))) return [p];
+    return pressing ? [] : [{ ...p, severity: COMFORT_SEVERITY }];
+  });
+}
 
 /** Raw goods whose source site adds nothing to the forecast books: a mine's
  *  ore comes in as work loads (data/sim.json workLoads.products), so its
@@ -550,8 +571,7 @@ export class Council {
     }
     problems.push(...foundationProblems(board));
     problems.push(...civicProblems(board, problems));
-    problems.sort((a, b) => b.severity - a.severity || a.id.localeCompare(b.id));
-    return problems;
+    return rankComforts(problems).sort((a, b) => b.severity - a.severity || a.id.localeCompare(b.id));
   }
   /** Phase 3 — act: choose projects within budget, log every decision. */
   act(
@@ -793,6 +813,8 @@ export class Council {
       remedies: 'herbalist',
       pottery: 'potter',
       ironOre: 'build-mine',
+      malt: 'malthouse',
+      ale: 'brewhouse',
     };
 
     if (problem.id.endsWith('-shortfall')) {
@@ -803,6 +825,9 @@ export class Council {
       if (site !== undefined && hasBuilding(board, site)) return null;
       const { projectId, missing } = resolvePrerequisites(wanted, board);
       if (!this.tuning.projectCost.has(projectId)) return null;
+      // One malthouse and one brewhouse supply a whole town, and a comfort
+      // waits for the one ordered instead of getting a second.
+      if (COMFORT_GOODS.has(resourceId) && hasBuilding(board, projectId)) return null;
       const stock = board.stocks.get(resourceId) ?? 0;
       const consumption = board.consumptionPerMonth.get(resourceId) ?? 0;
       const first = missing.length > 0 ? `, needs ${missing.join(', then ')} first` : '';

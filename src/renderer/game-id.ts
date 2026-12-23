@@ -176,6 +176,7 @@ export const ACTION_ANIMATION: Readonly<Record<string, VillagerAnimation | typeo
   'rest where you stand': 'idle',
   'work at job': BY_WORK_SKILL,
   'visit friends': 'idle',
+  'drink at the tavern': 'idle',
   'look for work': 'idle',
   'seek a home': 'idle',
   recover: 'idle',

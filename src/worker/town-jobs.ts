@@ -35,6 +35,8 @@ export const JOB_TITLES: Readonly<Record<string, string>> = {
   tailor: 'tailor',
   potter: 'potter',
   smokehouse: 'smoker',
+  malthouse: 'maltster',
+  brewhouse: 'brewer',
   quarry: 'quarrier',
   mine: 'miner',
   herbalist: 'herbalist',

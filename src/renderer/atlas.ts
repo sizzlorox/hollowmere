@@ -100,6 +100,9 @@ const ROOF: Record<string, string> = {
   dairy: '#e0e0d0',
   well: '#4a7aa8',
   tradingPost: '#c0a030',
+  malthouse: '#c9a24e',
+  brewhouse: '#7a3f1e',
+  tavern: '#b5782a',
 };
 const WALL: Record<string, string> = {
   housing: '#cdb894',

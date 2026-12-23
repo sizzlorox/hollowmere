@@ -41,6 +41,7 @@ const DISASTER_MEMORY: Readonly<Record<string, string>> = {
 const MOOD_MEMORY: Readonly<Record<string, string>> = {
   festival: 'Enjoyed the festival',
   gathering: 'Gathered with the neighbours',
+  tavern: 'Drank with neighbours at the tavern',
 };
 
 /** States of a site still being built. */

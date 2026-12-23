@@ -23,6 +23,7 @@
     "check-watch-days": "node scripts/screenshot.mjs --seed 42 --day 495 --hour 12 --speed 100 --watch 35 --frames 6 --timeout 420 --out out/check-watch-days/watch.png",
     "check-pace": "node scripts/check-pace.mjs",
     "validate-art": "node scripts/validate-manifest.js",
+    "rooflines": "tsx scripts/rooflines.mts",
     "audit-provenance": "node scripts/audit-provenance.mjs",
     "verify-min": "tsx scripts/verify-min.mts",
     "verify-fast": "tsx scripts/verify-fast.mts",

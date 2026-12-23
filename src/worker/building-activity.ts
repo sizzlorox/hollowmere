@@ -32,6 +32,8 @@ const CRAFT: Readonly<Record<string, string>> = {
   cheese: 'turning milk into cheese',
   remedies: 'brewing herbs into remedies',
   pottery: 'firing clay into pottery',
+  malt: 'malting grain',
+  ale: 'brewing malt into ale',
 };
 
 /** The work of the staffed places that follow no recipe. */
@@ -91,6 +93,7 @@ export function buildingActivity(settlement: Settlement, entity: Entity, staff: 
   if (b.wantsBuilder()) return siteActivity(settlement, b, world.getComponent(entity, ItemPile), staff);
   if (buildingType(b.typeId).category === 'housing') return houseActivity(settlement, entity, residents);
   if (b.typeId === 'field') return fieldActivity(settlement, entity, staff);
+  if (b.typeId === 'tavern') return settlement['tavern'].activity(world, settlement['clock'].ticks);
   // Damaged workplaces keep working until they are repaired or fall down.
   if (jobSkillOf(b.typeId, b.state) === null) return SERVICE[b.typeId] ?? 'in use';
   if (staff.workers === 0) return 'no worker';
@@ -153,7 +156,8 @@ function workshopActivity(settlement: Settlement, recipes: readonly SimRecipe[],
     }
     // Without tools a batch is smaller and takes less in.
     const share = r.requiresTool && economy.getStock('tool') <= 0 ? simData.economy.toolRequirementMultiplier : 1;
-    const missing = Object.entries(r.inputs).filter(([id, qty]) => economy.getStock(id) < qty * share);
+    const kept = (r.keepInputPerPerson ?? 0) * population;
+    const missing = Object.entries(r.inputs).filter(([id, qty]) => economy.getStock(id) < qty * share + kept);
     for (const [id] of missing) lacking.add(goods(id));
     if (missing.length === 0) {
       running.push(`${CRAFT[r.outputId] ?? `making ${goods(r.outputId)}`}, ${percent(economy['recipeProgress'].get(r.outputId) ?? 0)}`);

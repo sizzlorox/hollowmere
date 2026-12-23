@@ -146,6 +146,7 @@ const ART_WINDOWS: Readonly<Record<string, ReadonlyArray<readonly [number, numbe
   tent: [[32, 51]],
   woodenHouse: [[75, 90]],
   stoneHouse: [[38, 89], [90, 89]],
+  tavern: [[52, 88], [89, 84]],
 };
 
 /** Window centres as screen offsets (zoom 1) from the draw command's (x, y),
@@ -187,8 +188,8 @@ const CELL = 64;
 /** Whether the sprite `cmd` draws is opaque at its frame pixel (fx, fy). */
 export type OpaqueAt = (cmd: DrawCommand, fx: number, fy: number) => boolean;
 
-/** Every visible lived-in house's windows at the state's time of day; empty
- *  in daylight. Follows the frame's draw commands, so it tracks the camera.
+/** The windows of every visible lived-in house, and of a building serving
+ *  guests (the tavern), at the state's time of day; empty in daylight. Follows the frame's draw commands, so it tracks the camera.
  *  The glow is drawn above the depth-sorted world, so a window is dropped
  *  when an entity sprite drawn after its house (in front of it: a tree, a
  *  villager, another building) is opaque over it. `opaque` reads the
@@ -203,11 +204,11 @@ export function litWindows(
   const strength = windowGlow(state.timeOfDay, state.climate);
   if (strength <= 0) return [];
   const occupied = occupiedHouses(state);
-  if (occupied.size === 0) return [];
   const byEntity = new Map<number, { id: number; typeId: string }>();
   state.buildings.forEach((b, index) => {
-    if (occupied.has(b.id)) byEntity.set(BUILDING_ENTITY_ID_OFFSET + index, b);
+    if (b.serving || occupied.has(b.id)) byEntity.set(BUILDING_ENTITY_ID_OFFSET + index, b);
   });
+  if (byEntity.size === 0) return [];
   const out: Array<LitWindow & { hidden?: boolean }> = [];
   const cells = new Map<string, Array<LitWindow & { hidden?: boolean }>>();
   for (const cmd of commands) {

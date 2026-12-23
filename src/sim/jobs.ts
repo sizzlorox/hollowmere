@@ -42,6 +42,8 @@ const JOB_SKILL: Readonly<Record<string, SkillId>> = {
   tailor: 'crafting',
   potter: 'crafting',
   smokehouse: 'crafting',
+  malthouse: 'crafting',
+  brewhouse: 'crafting',
   quarry: 'building',
   mine: 'building',
   herbalist: 'healing',

@@ -222,7 +222,9 @@
     {"id":"wildFood","weightKg":0.4,"category":"food","spoilagePerDay":[0.05,0.15,0.08,0.03],"coldStorageMultiplier":0.5,"calories":100,"edible":true},
     {"id":"game","weightKg":1.0,"category":"food","spoilagePerDay":[0.08,0.20,0.10,0.04],"coldStorageMultiplier":0.4,"calories":300,"edible":true},
     {"id":"fish","weightKg":0.6,"category":"food","spoilagePerDay":[0.08,0.20,0.10,0.04],"coldStorageMultiplier":0.4,"calories":200,"edible":true},
-    {"id":"eggs","weightKg":0.05,"category":"food","spoilagePerDay":[0.03,0.10,0.04,0.015],"coldStorageMultiplier":0.3,"calories":80,"edible":true}
+    {"id":"eggs","weightKg":0.05,"category":"food","spoilagePerDay":[0.03,0.10,0.04,0.015],"coldStorageMultiplier":0.3,"calories":80,"edible":true},
+    {"id":"malt","weightKg":0.5,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.0005,0.001,0.0005,0.0002],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"ale","weightKg":1.0,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.002,0.005,0.002,0.001],"coldStorageMultiplier":0.5,"calories":0,"edible":false}
   ],
   "storage": {
     "stockpileYard": {"capacityKg":5000,"coldStorage":false},
@@ -240,7 +242,8 @@
       "hunterLodge": "game", "fisherHut": "fish", "foragerHut": "wildFood",
       "field": "grain", "orchard": "fruit", "pasture": "wool", "dairy": "cheese",
       "herbalist": "herbs", "mill": "flour", "bakery": "bread", "smokehouse": "driedFood",
-      "bloomery": "iron", "smithy": "tool", "tanner": "hide", "tailor": "clothing", "potter": "pottery"
+      "bloomery": "iron", "smithy": "tool", "tanner": "hide", "tailor": "clothing", "potter": "pottery",
+      "malthouse": "malt", "brewhouse": "ale"
     }
   },
   "council": {
@@ -291,7 +294,10 @@
       "burialGround": 3,
       "school": 6,
       "chapel": 7,
-      "bridge": 6
+      "bridge": 6,
+      "tavern": 7,
+      "malthouse": 5,
+      "brewhouse": 5
     },
     "foodShortfallRiskThreshold": 0.4,
     "housingOccupancyThreshold": 0.85,
@@ -310,6 +316,16 @@
     "gatheringIntervalDays": 7,
     "gatheringMoodIntensity": 0.3,
     "missingBurialMoodPenalty": 0.05
+  },
+  "tavern": {
+    "minPopulation": 18,
+    "openHour": 19,
+    "closeHour": 21,
+    "minAgeYears": 16,
+    "everyDays": 2,
+    "alePerVisit": 0.1,
+    "alePerPersonPerMonth": 1.0,
+    "moodIntensity": 0.3
   },
   "lifecycle": {
     "maxAgeYears": 80,
@@ -373,7 +389,11 @@
 
     {"id":"chapel","category":"community","materials":{"stone":25,"plank":15,"log":5},"labourTicks":400,"conditionDecayPerDay":0.0002,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
 
-    {"id":"bridge","category":"infrastructure","materials":{"log":15,"plank":10},"labourTicks":200,"conditionDecayPerDay":0.0003,"footprint":[{"dx":0,"dy":0}]}
+    {"id":"bridge","category":"infrastructure","materials":{"log":15,"plank":10},"labourTicks":200,"conditionDecayPerDay":0.0003,"footprint":[{"dx":0,"dy":0}]},
+
+    {"id":"malthouse","category":"craft","materials":{"plank":10,"stone":5},"labourTicks":180,"conditionDecayPerDay":0.0003,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"brewhouse","category":"craft","materials":{"plank":10,"stone":10},"labourTicks":200,"conditionDecayPerDay":0.0003,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"tavern","category":"community","materials":{"plank":20,"log":15,"stone":10},"labourTicks":350,"conditionDecayPerDay":0.0003,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]}
   ],
   "economy": {
     "recipes": [
@@ -389,7 +409,9 @@
       {"outputId":"bread","outputQuantity":1,"inputs":{"flour":2,"firewood":1},"building":"bakery","ticksPerBatch":120,"season":null,"requiresTool":false},
       {"outputId":"cheese","outputQuantity":1,"inputs":{"milk":5},"building":"dairy","ticksPerBatch":150,"season":null,"requiresTool":false},
       {"outputId":"remedies","outputQuantity":1,"inputs":{"herbs":2},"building":"herbalist","ticksPerBatch":120,"season":null,"requiresTool":false},
-      {"outputId":"pottery","outputQuantity":1,"inputs":{"clay":2},"building":"potter","ticksPerBatch":150,"season":null,"requiresTool":false}
+      {"outputId":"pottery","outputQuantity":1,"inputs":{"clay":2},"building":"potter","ticksPerBatch":150,"season":null,"requiresTool":false},
+      {"outputId":"malt","outputQuantity":1,"inputs":{"grain":2},"building":"malthouse","ticksPerBatch":180,"season":null,"requiresTool":false,"comfort":true,"keepInputPerPerson":6},
+      {"outputId":"ale","outputQuantity":4,"inputs":{"malt":1},"building":"brewhouse","ticksPerBatch":240,"season":null,"requiresTool":false,"comfort":true}
     ],
     "consumptionPerPersonPerDay": {"foodCalories": 900, "firewoodKg": 0.1},
     "wearPerPersonPerMonth": {"tool": 0.02, "clothing": 0.025, "pottery": 0.01, "remedies": 0.005},

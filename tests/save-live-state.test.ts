@@ -64,6 +64,11 @@ const DERIVED: Readonly<Record<string, string>> = {
   'EconomySystem.buildingsVersion': 'cache key',
   'EconomySystem.workingRecipes': 'cache',
   'EconomySystem.workingRecipesVersion': 'cache key',
+  'TavernSystem.seats': 'cache of who sits where this hour, a function of the clock and the world',
+  'TavernSystem.host': 'cache of which tavern those seats are at',
+  'TavernSystem.seatsKey': 'cache key',
+  'TavernSystem.seatsTick': 'cache key',
+  'TavernSystem.seatsWorld': 'cache key',
 };
 
 /** Every field reachable from `root` as "path = value" lines. */

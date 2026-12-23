@@ -1,0 +1,190 @@
+{
+  "note": "What PixelLab made for the grain to ale chain (malthouse, brewhouse) and the tavern (src/sim/tavern.ts). scripts/building-manifest.js turns it into the fragment below; edit this, then run: node scripts/building-manifest.js assets/buildings/buildings-ale.spec.json. Actives are create_object_pro_flash objects (16 generations); every stage and winter is a create_object_state of its own active (12 states x 10 = 120), all on the locked palette. Ledger: docs/devlog/art-budget.md, 2026-12-23.",
+  "fragment": "assets/manifest.d/buildings-ale.json",
+  "styleImageNote": "sent as style_image.url (upload of the 64x64 crop at (24,16) of assets/style/reference.png, the same crop the slice and part A buildings used); usage_description 'art style only: palette, outline, shading and detail of this frontier settlement'",
+  "stakes": {
+    "1": {
+      "file": "assets/buildings/stakes_1x1.png",
+      "id": "a586af48-825d-41f6-b642-22bdc386ca31",
+      "jobId": "802064b9-cacb-45b3-986e-77074095b67b",
+      "chargedGenerations": 0,
+      "chargeNote": "made and paid for by building art part A (buildings-a.spec.json); reused here",
+      "createdAt": "2026-12-07",
+      "params": {
+        "description": "Pixel art game sprite, high top-down view looking down at about 35 degrees: a pegged-out building plot for a small frontier hut, a square patch of bare cleared brown earth seen as a flat diamond, a wooden stake with a little cloth flag at each of its four corners joined by a taut string line, a couple of stones and a shovel lying on the dirt. Flat on the ground, filling most of the canvas width, isolated on a transparent background, no building, no people, no grass, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+        "width": 64,
+        "height": 64,
+        "seed": 1207
+      }
+    },
+    "2": {
+      "file": "assets/buildings/stakes_2x2.png",
+      "id": "b760fc67-f430-42af-ac43-e18d9dc460ae",
+      "jobId": "f075e26a-52c6-4ed1-a9aa-053322e04c67",
+      "chargedGenerations": 0,
+      "chargeNote": "made and paid for by building art part A (buildings-a.spec.json); reused here",
+      "createdAt": "2026-12-07",
+      "params": {
+        "description": "Pixel art game sprite, high top-down view looking down at about 35 degrees: a pegged-out building plot for a large frontier house, a wide square patch of bare cleared brown earth seen as a flat diamond, wooden stakes with little cloth flags at its corners and along its edges joined by taut string lines, a few stones, a shovel and a small pile of cut logs waiting on the dirt. Flat on the ground, filling most of the canvas width, isolated on a transparent background, no building, no people, no grass, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+        "width": 128,
+        "height": 128,
+        "seed": 2207
+      }
+    }
+  },
+  "buildings": [
+    {
+      "id": "malthouse",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/malthouse_active_summer.png",
+        "id": "21b76746-580f-4280-8e06-569d429c4eac",
+        "jobId": "cf7b8234-8637-4c16-a306-fae2ce48a4e5",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-23",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a small medieval frontier malt house, the building only. Low fieldstone lower walls with timber boards above, a steep thatched roof with a square wooden slatted drying vent on its ridge, a wide low door, a flat wooden tray of golden sprouting grain and two tied grain sacks beside the door. Square footprint seen as a diamond, filling most of the canvas width, isolated on a transparent background, no people, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64,
+          "height": 64,
+          "seed": 1207
+        }
+      },
+      "states": {
+        "under-construction": {
+          "file": "assets/buildings/malthouse_under-construction.png",
+          "id": "43849993-afe7-40e4-a227-52d77a02df44",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-23",
+          "seed": 1207,
+          "edit": "the same malt house half built: only the low fieldstone lower walls and bare timber wall posts and roof rafters standing, no thatch, no wall boards yet, a ladder leaning on the frame, a bundle of thatching straw and a few planks beside it, no grain"
+        },
+        "active/Winter": {
+          "file": "assets/buildings/malthouse_active_winter.png",
+          "id": "961addfe-973a-4805-8d05-33c6d5073ecf",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-23",
+          "seed": 1207,
+          "edit": "the same malt house in deep winter: a thick layer of fresh white snow lying on the whole thatched roof and on the ridge vent, snow on the grain tray and sacks and drifted against the walls, small icicles hanging from the thatch edge"
+        },
+        "damaged": {
+          "file": "assets/buildings/malthouse_damaged.png",
+          "id": "b5802f67-7867-40a2-9d57-c1ba7c5af167",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-23",
+          "seed": 1207,
+          "edit": "the same malt house worn and storm damaged: a ragged hole torn through the thatched roof showing dark rafters, the ridge vent broken and leaning, loose straw blown about, a couple of wall boards missing, a grain sack split open"
+        },
+        "ruin": {
+          "file": "assets/buildings/malthouse_ruin.png",
+          "id": "67f635fe-7fbe-471b-b23e-3c7e36537682",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-23",
+          "seed": 1207,
+          "edit": "the same malt house as an abandoned burnt ruin: the roof and thatch completely gone, only low broken fieldstone wall stumps and a few charred timber posts standing, blackened beams, ash and burnt straw heaped inside, everything much lower than the building"
+        }
+      }
+    },
+    {
+      "id": "brewhouse",
+      "footprint": 1,
+      "active": {
+        "file": "assets/buildings/brewhouse_active_summer.png",
+        "id": "7b43e5d0-d8ec-43e3-a209-621d5d5be480",
+        "jobId": "563f9ffd-93de-42fe-bd8b-c544cd610a22",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-23",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a small medieval frontier brewhouse, the building only. Dark timber plank walls on a fieldstone base, a steep wooden shingle roof with a short stone chimney, a big round copper-brown wooden brewing vat with iron hoops standing against the front wall, two small oak barrels beside the door. Square footprint seen as a diamond, filling most of the canvas width, isolated on a transparent background, no people, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 64,
+          "height": 64,
+          "seed": 1207
+        }
+      },
+      "states": {
+        "under-construction": {
+          "file": "assets/buildings/brewhouse_under-construction.png",
+          "id": "33a7102f-d8e6-48c5-ad73-e19ce5ad3180",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-23",
+          "seed": 1207,
+          "edit": "the same brewhouse half built: only the fieldstone base, bare dark timber wall frame and bare roof rafters standing, no shingles, no wall planks yet, the chimney only half its height, a ladder leaning on the frame, a pile of planks and cut stones beside it, no vat, no barrels"
+        },
+        "active/Winter": {
+          "file": "assets/buildings/brewhouse_active_winter.png",
+          "id": "0f224ed8-d126-43e3-aed2-0a308907d8e2",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-23",
+          "seed": 1207,
+          "edit": "the same brewhouse in deep winter: a thick layer of fresh white snow lying on the whole shingle roof and on the chimney top, snow on the lid of the brewing vat and on the barrels and drifted against the walls, small icicles hanging from the roof edge"
+        },
+        "damaged": {
+          "file": "assets/buildings/brewhouse_damaged.png",
+          "id": "31a3c328-a21a-4d4f-8a08-02ef5c80f965",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-23",
+          "seed": 1207,
+          "edit": "the same brewhouse worn and storm damaged: a patch of roof shingles torn away leaving a dark hole and bare rafters, the chimney top broken off, some wall planks missing, the brewing vat cracked and leaning, one barrel split open"
+        },
+        "ruin": {
+          "file": "assets/buildings/brewhouse_ruin.png",
+          "id": "ba26c2ca-6bfd-43c6-9d59-ebcc05a435cf",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-23",
+          "seed": 1207,
+          "edit": "the same brewhouse as an abandoned burnt ruin: the roof, chimney and brewing vat completely gone, only low broken fieldstone wall stumps and a few charred timber posts standing, blackened beams, iron hoops and ash heaped inside, everything much lower than the building"
+        }
+      }
+    },
+    {
+      "id": "tavern",
+      "footprint": 2,
+      "active": {
+        "file": "assets/buildings/tavern_active_summer.png",
+        "id": "526ee64c-7312-4504-bb5b-19f44e4fffba",
+        "jobId": "d84908dd-88e4-46ae-bf8c-95dd91d1c81b",
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-23",
+        "params": {
+          "description": "Pixel art game building sprite, high top-down view looking down at about 35 degrees: a medieval frontier village tavern, the building only. A broad welcoming timber-framed hall with pale daub walls and dark beams, a steep thatched roof with a stone chimney, warm amber light in small paned windows, a wide open wooden door, a hanging wooden sign with a plain mug on it, a long wooden bench and table with mugs along the front wall and a stack of ale barrels at the corner. Square building footprint seen as a diamond, wider than tall, filling most of the canvas width, isolated on a transparent background, no people, no characters, no ground, no trees, no shadow. Earthy muted colours, clean dark outline, soft daylight from top-left",
+          "width": 128,
+          "height": 128,
+          "seed": 2207
+        }
+      },
+      "states": {
+        "under-construction": {
+          "file": "assets/buildings/tavern_under-construction.png",
+          "id": "2dcf02b1-bdb9-4e51-bdf9-d3fe51ecc660",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-23",
+          "seed": 1207,
+          "edit": "the same tavern half built: only a stone footing, the bare dark timber wall frame and bare roof rafters standing, no thatch, no daub wall infill yet, a wooden scaffold and ladder along one wall, a stack of cut logs and planks beside it, no sign, no barrels"
+        },
+        "active/Winter": {
+          "file": "assets/buildings/tavern_active_winter.png",
+          "id": "2580f281-1c38-4d7c-bd07-a5361e2212dc",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-23",
+          "seed": 1207,
+          "edit": "the same tavern in deep winter: a thick layer of fresh white snow lying on the whole thatched roof, snow on the bench, on the barrels and drifted against the walls, small icicles hanging from the thatch edge, warm light still in the windows"
+        },
+        "damaged": {
+          "file": "assets/buildings/tavern_damaged.png",
+          "id": "8c6b3021-f32e-43d1-a213-a95b10008549",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-23",
+          "seed": 1207,
+          "edit": "the same tavern worn and storm damaged: a big ragged hole torn through the thatched roof showing dark rafters, loose straw blown about, a cracked wall panel with daub fallen out, a broken dark window, one barrel split open, the door hanging loose"
+        },
+        "ruin": {
+          "file": "assets/buildings/tavern_ruin.png",
+          "id": "4d0c9976-537e-491f-9530-0e8b8e3a8117",
+          "chargedGenerations": 10,
+          "createdAt": "2026-12-23",
+          "seed": 1207,
+          "edit": "the same tavern as an abandoned burnt ruin: the roof and thatch completely gone, only low broken stumps of the walls about waist high and a few charred timber posts standing, blackened beams, rubble and ash heaped inside, everything much lower than the building"
+        }
+      }
+    }
+  ]
+}

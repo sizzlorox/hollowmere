@@ -3,8 +3,11 @@ import { TICKS_PER_DAY } from '../sim/config.js';
 import type { Ecology } from '../sim/ecology.js';
 import type { World } from '../sim/worldgen.js';
 import { ww } from './state.js';
-import { herdAnimals, herdCounts, herdGroundsFor, type HerdAnimal } from './render-livestock.js';
+import { renderBuildings, type RenderBuilding } from './render-buildings.js';
+import { herdAnimals,herdCounts, herdGroundsFor, type HerdAnimal } from './render-livestock.js';
 import { townPeople, townStocks, type TownPeople, type TownStocks } from './render-town.js';
+
+export type { RenderBuilding };
 
 /** A living or dead villager, with the position the client last received
  *  (`prevX`, `prevY`) and the current one, so the renderer can interpolate. */
@@ -52,22 +55,6 @@ export interface RenderAnimal {
   state: string;
   /** 0..7, 0 = screen south, clockwise. */
   direction: number;
-}
-
-/** One building entity: construction site or finished building. `stage` is
- *  the building state machine state; `footprint` is relative to (x, y). */
-export interface RenderBuilding {
-  id: number;
-  typeId: string;
-  x: number;
-  y: number;
-  stage: string;
-  footprint: ReadonlyArray<{ dx: number; dy: number }>;
-  /** The hearth burns today (a standing house on a day firewood was burned):
-   *  the renderer draws chimney smoke. */
-  hearth: boolean;
-  /** Fire is on at least one footprint tile. */
-  burning: boolean;
 }
 
 /** One world tile on fire (DisasterSystem burning tiles). */
@@ -378,16 +365,7 @@ function build(trees: RenderTrees): SimRenderState {
   });
   const fires = settlement.getBurningTiles();
   const fireTiles = new Set(fires.map((f) => `${f.x},${f.y}`));
-  const buildings = settlement.getBuildingSites().map((b): RenderBuilding => ({
-    id: b.entity,
-    typeId: b.typeId,
-    x: b.x,
-    y: b.y,
-    stage: b.state,
-    footprint: b.footprint.map((f) => ({ dx: f.dx, dy: f.dy })),
-    hearth: settlement.hearthBurning(b.entity),
-    burning: b.footprint.some((f) => fireTiles.has(`${b.x + f.dx},${b.y + f.dy}`)),
-  }));
+  const buildings = renderBuildings(settlement, fireTiles);
   const fields = settlement.getFields().map((f, index): RenderField => ({
     index,
     crop: f.crop,
