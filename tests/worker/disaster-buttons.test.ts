@@ -120,6 +120,15 @@ describe('debug fire', () => {
     expect(settlement().getState().food).toBeCloseTo(before * 0.75, 6);
     expect(event.foodLost).toBe(Math.round(before * 0.25));
   });
+
+  it('says nothing is left to burn once the whole camp is alight', () => {
+    // A camp of 4x4 tiles, one a click, and nothing built.
+    for (let i = 0; i < 16; i++) triggerDisaster('fire');
+    const burning = renderState().fires.length;
+    const event = triggerDisaster('fire');
+    expect(renderState().fires).toHaveLength(burning);
+    expect(event.description).toBe('Fire: nothing left to burn');
+  });
 });
 
 describe('debug disease', () => {
@@ -203,6 +212,11 @@ describe('debug blight', () => {
   it('kills part of the standing crop', () => {
     triggerDisaster('blight');
     expect(disasters().standingCrop).toBeLessThan(0.9);
+  });
+
+  it('does not report a cost that rounds to nothing once the crop is all but gone', () => {
+    for (let i = 0; i < 30; i++) triggerDisaster('blight');
+    expect(triggerDisaster('blight').description).toBe('Blight in the fields');
   });
 });
 

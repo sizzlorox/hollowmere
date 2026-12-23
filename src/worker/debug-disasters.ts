@@ -66,6 +66,7 @@ function tally(settlement: Settlement) {
     herd: settlement.herdSize(),
     infected: disasters.infected,
     crop: disasters.standingCrop ?? 1,
+    fires: settlement.getBurningTiles().length,
   };
 }
 
@@ -81,13 +82,15 @@ function describe(type: DisasterType, at: Tile, lost: ReturnType<typeof tally>, 
   const costs: string[] = [];
   if (lost.food >= 0.5) costs.push(`${Math.round(lost.food)} kg of food lost`);
   if (lost.herd > 0) costs.push(`${count(lost.herd, 'animal', 'animals')} killed`);
-  if (lost.crop > 0) costs.push(`${Math.round(lost.crop * 100)}% of the crop lost`);
+  const cropPercent = Math.round(lost.crop * 100);
+  if (cropPercent > 0) costs.push(`${cropPercent}% of the crop lost`);
   if (lost.population > 0) costs.push(`${count(lost.population, 'villager', 'villagers')} killed`);
 
   const headline = ((): string => {
     switch (type) {
       case 'fire': {
-        if (settlement.getBurningTiles().every((t) => t.x !== at.x || t.y !== at.y)) return 'Fire: nothing left to burn';
+        // No new flame: the tile pointed at may still be burning from before.
+        if (lost.fires >= 0) return 'Fire: nothing left to burn';
         const site = sites.find(covers);
         return site ? `Fire breaks out in the ${buildingName(site.typeId)}` : 'Fire breaks out in the camp';
       }
@@ -140,6 +143,7 @@ export function triggerDisaster(type: DisasterType): DisasterEvent {
     herd: before.herd - after.herd,
     infected: before.infected - after.infected,
     crop: before.crop - after.crop,
+    fires: before.fires - after.fires,
   };
   const at = { x: struck.x!, y: struck.y! };
   const event: DisasterEvent = {
