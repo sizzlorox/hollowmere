@@ -7,7 +7,7 @@ both catch one that does not.
 
 ## Count and categories
 
-From `node scripts/validate-manifest.js` on 2026-12-16: `manifest OK: 693 asset(s)`,
+From `node scripts/validate-manifest.js` on 2026-12-16 (at the time): `manifest OK: 693 asset(s)`,
 `stand-ins: 106`.
 
 | Fragment | Category | Stand-ins | How made | pixellab.id |
