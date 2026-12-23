@@ -1047,6 +1047,10 @@ export class Settlement {
   private storeHasFirewood = false;
   /** Cached once per tick: a famine, when FoodSystem alone decides who starves. */
   private famine = false;
+  /** Cached once per tick: winter, when hearths burn and the open is cold. */
+  private hearthsBurn = false;
+  /** Cached once per tick: an hour when villagers eat. */
+  private mealtime = false;
   /** Cached once per tick: living villagers per home (index == home id). */
   private homeOccupancy: number[] = [];
   /** Movement cost grid built from the world terrain (null when no world is bound). */
@@ -1259,6 +1263,7 @@ export class Settlement {
         if (this.jobsHour === -1) this.refreshJobs(ctx.clock.ticks, true);
         if (ctx.clock.timeOfDay === COAT_WEAR_MINUTE) wearCoats(this.world);
         this.needsDeathsThisTick.length = 0;
+        this.setSharedNeedsInput();
         for (const { cause, entity } of this.needsSystem.tick(
           this.world,
           1,
@@ -1588,10 +1593,9 @@ export class Settlement {
           Villager,
           NeedsComponent,
           MindComponent,
+          KnowledgeComponent,
         )) {
           if (villager.dead) continue;
-          const knowledge = this.world.getComponent(entity, KnowledgeComponent);
-          if (!knowledge) continue;
 
           // A villager standing at their job practices that job's skill.
           if (this.isAtWork(entity, mind)) {
@@ -1839,10 +1843,9 @@ export class Settlement {
     return villager !== undefined && pos !== undefined && pos.x === villager.homeTile[0] && pos.y === villager.homeTile[1];
   }
 
-  /** True while `entity` is out in the winter cold, away from its home and the
-   *  fire there. The rest of the year is mild (outdoorTemperature). */
-  private isOutInTheCold(entity: Entity): boolean {
-    return EconomySystem.heatingSeason(this.clock.season) && this.world.hasComponent(entity, Position) && !this.isAtHome(entity);
+  /** True while `entity` walks the map away from its home and the fire there. */
+  private isAwayFromHome(entity: Entity): boolean {
+    return this.world.hasComponent(entity, Position) && !this.isAtHome(entity);
   }
 
   /** Whether the hearth `villager` sits at has a fire: its own home's, or for
@@ -3057,13 +3060,23 @@ export class Settlement {
     ageYears: 0,
   };
 
+  /** The inputs every villager shares this minute, worked out once per tick
+   *  before makeNeedsInput fills in each villager's own. */
+  private setSharedNeedsInput(): void {
+    const minute = this.clock.timeOfDay;
+    this.hearthsBurn = EconomySystem.heatingSeason(this.clock.season);
+    this.mealtime = isMealtime(minute);
+    this.needsInput.temperature = this.outdoorTemperature();
+    this.needsInput.drank = isDrinkTime(minute);
+    this.needsInput.slept = minute >= 1080 || minute < 360;
+  }
+
   private makeNeedsInput(
     entity: Entity,
     villager: Villager,
     _needs: Needs,
     clothing: Clothing | null | undefined,
   ): NeedsInputs {
-    const night = this.clock.timeOfDay >= 1080 || this.clock.timeOfDay < 360;
     // BRIEF "Social and family", "Safety and comfort", "Purpose and mood":
     // company comes from housemates; safety from a home of one's own; purpose
     // from work (children have play and chores). These were hard-coded true,
@@ -3075,19 +3088,16 @@ export class Settlement {
     // Its own home's hearth and larder; a camper (no home, or one still being
     // built) shares the camp fire and eats at the store.
     const home = this.households.stockOf(villager.home);
-    input.temperature = this.outdoorTemperature();
     // Out in the winter cold there is no roof and no hearth, only the coat.
-    const out = this.isOutInTheCold(entity);
+    const out = this.hearthsBurn && this.isAwayFromHome(entity);
     input.sheltered = !out && this.state.houses > 0;
-    input.homeFirewood = !out && this.hasHearth(villager);
+    input.homeFirewood = !out && (home ? home.lit || home.firewoodKg > 0 : this.storeHasFirewood);
     input.clothingCondition = clothing?.condition ?? 1;
     // Meals and drinks come at their hours (needs.mealHours / drinkHours),
     // and company is the family at home in the evening and night: inputs true
     // every minute pinned hunger, thirst and social at 100% for everyone.
     const hasFood = home ? home.fed || home.foodKg > 0 : this.storeHasFood;
-    input.ate = (hasFood || this.famine) && isMealtime(this.clock.timeOfDay);
-    input.drank = isDrinkTime(this.clock.timeOfDay);
-    input.slept = night;
+    input.ate = this.mealtime && (hasFood || this.famine);
     input.socialized = this.hasCompany(villager);
     input.feltSafe = villager.home !== null;
     input.feltPurposeful = child || villager.workplace !== null;
