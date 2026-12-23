@@ -33,6 +33,11 @@ Seed 3, day 914, 24 people, taken from the running game:
 ![In the evening](53-tavern-evening-2005.png)
 ![After closing](53-tavern-after-closing-2205.png)
 
+The tavern's windows glow after dark while it has guests. That was added after the frames above; the
+same evening at 20:00 with it:
+
+![Windows lit](53-tavern-lit-2000.png)
+
 `tests/sim/tavern.test.ts` covers the walk there and home, the drink and the mood: the same villagers
 in the same town are happier by at least 0.05 when there is ale. `tests/ale-chain.test.ts` covers the
 chain and the council's orders.
@@ -53,12 +58,38 @@ Seeds 42, 3, 5 and 45. Full output: [before](53-balance-4x12-before.txt), [after
 
 Malt and ale were made in all four towns and were never stuck at zero or unbounded. M4 and M6 cannot
 be judged at 12 years: both runs fail them. Four seeds are too few to say whether the chain changes
-growth. The "after" run predates a later change to `src/sim/tavern.ts` that caches the seating and
-adds the inspector line.
+growth. A second run after the seating cache was added gave the same verdicts, per-seed lines and
+malt, ale and leather figures.
+
+Seed 45's leather is not piling up. It arrives once a year at the autumn cull and is nearly gone
+within the year. The last three culls left 6, 15 and 51 kg, and at 12 years the check compares single
+years, so it read three rising culls as runaway growth. In the 40-year run below, seed 45 passes.
+
+### 8 seeds x 40 years
+
+Seeds 5, 34, 45, 15, 37, 1, 4 and 42. Full output: [53-balance-8x40.txt](53-balance-8x40.txt).
+
+| Criterion | Verdict |
+| --- | --- |
+| M2: first winter survived | PASS, 8 of 8 |
+| M3: 40+ people within 15 years | PASS, 8 of 8 |
+| M4: plausible ages at year 40 | **FAIL, 5 of 8** (needs 90%): seeds 5, 34 and 1 |
+| M5: chains exercised, nothing stuck or unbounded | PASS, 8 of 8; first ale in year 3 or 4 |
+| M6: every disaster type occurs | PASS, 10 of 10 |
+| M6: towns collapse and some recover | **FAIL: 0 collapsed**, 3 recovered (45, 15, 37) |
+
+[52-town-collapse.md](52-town-collapse.md) passed both M4 and M6 before this change, on 13 seeds that
+include seven of these. The two failures are linked. In doc 52, seeds 5 and 34 died out, which counts
+for M6 and leaves them out of M4. Here they crash too, but one to three people hang on (seed 5 ends
+as one child of 3), so nothing counts as a collapse and M4 judges them. Seed 1 misses narrowly: 24
+people under 15 against 25 over 60.
+
+**It is not known whether ale causes this.** There is no 40-year run without ale on the same commit,
+and doc 52 already found that small changes decide which towns die. The follow-up is queued.
 
 ## Known limits
 
 - **The first ale can take a long time.** In seed 3 the malthouse and brewhouse stood from about day
   720, but there was no grain to spare until the harvest near day 910. Until then the inspector says
   "out of ale".
-- **The tavern's windows stay dark in the evening.** Only houses light up at night.
+- **M4 and M6 fail at 40 years**, as described above.

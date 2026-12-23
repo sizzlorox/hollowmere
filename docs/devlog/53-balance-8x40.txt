@@ -1,0 +1,66 @@
+
+> hollowmere@0.1.0 balance
+> tsx src/sim/balance.ts --seeds 5,34,45,15,37,1,4,42 --years 40 --jobs 4 --checkpoint out/149-y40.jsonl
+
+Hollowmere balance — 8 seed(s) x 40 year(s), 4 job(s), 4072 s
+M2 first winter: PASS 100.0% of 8 seeds survived (need >= 70.0%)
+M3 growth: PASS 100.0% of 8 seeds reached 40+ within 15 years (need >= 60.0%)
+M3 reasons: PASS 12747/12747 decisions logged with a reason (12747 chronicle entries)
+M2 strict: 7/8 seeds lost nobody in year one; mean year-one deaths 0.13
+M4 lifecycle: FAIL 5/8 surviving seeds plausible at year 40 (need >= 90.0%); left out 0 seed(s) whose town collapsed before year 40 (counted for M6 only): []; 0 seed(s) alive but did not reach year 40; mean living generations 3.3, mean life expectancy 25.8 y
+M5 economy: PASS 8/8 surviving seeds exercised every chain within 30 years with no resource stuck at zero or unbounded (need all); left out 0 seed(s) whose town collapsed before year 30 (counted for M6 only): []
+  chain: log→firewood: exercised in 8/8 seeds, first in year 1-1
+  chain: log→plank: exercised in 8/8 seeds, first in year 1-1
+  chain: log→charcoal: exercised in 8/8 seeds, first in year 2-2
+  chain: ironOre+charcoal→iron: exercised in 8/8 seeds, first in year 2-2
+  chain: iron→tool: exercised in 8/8 seeds, first in year 2-2
+  chain: wool→cloth: exercised in 8/8 seeds, first in year 1-2
+  chain: leather→hide: exercised in 8/8 seeds, first in year 2-4
+  chain: hide+cloth→clothing: exercised in 8/8 seeds, first in year 2-4
+  chain: grain→flour: exercised in 8/8 seeds, first in year 1-1
+  chain: flour+firewood→bread: exercised in 8/8 seeds, first in year 1-1
+  chain: milk→cheese: exercised in 8/8 seeds, first in year 1-1
+  chain: herbs→remedies: exercised in 8/8 seeds, first in year 1-1
+  chain: clay→pottery: exercised in 8/8 seeds, first in year 1-1
+  chain: grain→malt: exercised in 8/8 seeds, first in year 3-4
+  chain: malt→ale: exercised in 8/8 seeds, first in year 3-4
+  food: min 0 max 13608, at zero 2.7% of months, stuck at zero in 0/8, unbounded in 0/8
+  log: min 41 max 3001, at zero 0.0% of months, stuck at zero in 0/8, unbounded in 0/8
+  firewood: min 52 max 2556, at zero 0.0% of months, stuck at zero in 0/8, unbounded in 0/8
+  plank: min 0 max 20, at zero 0.6% of months, stuck at zero in 0/8, unbounded in 0/8
+  charcoal: min 0 max 20, at zero 4.5% of months, stuck at zero in 0/8, unbounded in 0/8
+  ironOre: min 0 max 200, at zero 4.2% of months, stuck at zero in 0/8, unbounded in 0/8
+  iron: min 0 max 20, at zero 4.5% of months, stuck at zero in 0/8, unbounded in 0/8
+  tool: min 0 max 23.3, at zero 0.2% of months, stuck at zero in 0/8, unbounded in 0/8
+  wool: min 0.01 max 40.37, at zero 0.0% of months, stuck at zero in 0/8, unbounded in 0/8
+  cloth: min 0 max 20, at zero 3.6% of months, stuck at zero in 0/8, unbounded in 0/8
+  leather: min 0 max 139, at zero 31.7% of months, stuck at zero in 0/8, unbounded in 0/8
+  hide: min 0 max 20.99, at zero 9.4% of months, stuck at zero in 0/8, unbounded in 0/8
+  clothing: min 0 max 20, at zero 4.5% of months, stuck at zero in 0/8, unbounded in 0/8
+  grain: min 0 max 2220, at zero 3.3% of months, stuck at zero in 0/8, unbounded in 0/8
+  flour: min 0 max 392, at zero 1.2% of months, stuck at zero in 0/8, unbounded in 0/8
+  bread: min 0 max 7.38, at zero 39.1% of months, stuck at zero in 0/8, unbounded in 0/8
+  milk: min 0 max 136, at zero 0.2% of months, stuck at zero in 0/8, unbounded in 0/8
+  cheese: min 0 max 37.88, at zero 6.0% of months, stuck at zero in 0/8, unbounded in 0/8
+  herbs: min 0 max 99, at zero 0.6% of months, stuck at zero in 0/8, unbounded in 0/8
+  remedies: min 0 max 10.82, at zero 0.6% of months, stuck at zero in 0/8, unbounded in 0/8
+  clay: min 0 max 200, at zero 2.8% of months, stuck at zero in 0/8, unbounded in 0/8
+  pottery: min 0 max 20.99, at zero 2.8% of months, stuck at zero in 0/8, unbounded in 0/8
+  malt: min 0 max 195, at zero 9.4% of months, stuck at zero in 0/8, unbounded in 0/8
+  ale: min 0 max 787, at zero 9.2% of months, stuck at zero in 0/8, unbounded in 0/8
+M6 disasters: PASS 10/10 types occurred across 8 seeds x 40 years, below the brief's 50 x 50
+M6 collapse and recovery: FAIL 0 collapsed, 3 recovered (need >= 1 of each) — collapsed [], recovered [45 15 37]
+alive at end of run: 100.0% (8/8); median year reaching 40: 6; 0 seed(s) stopped early once M2 and M3 were decided
+causes of death (all seeds): starvation=546, cold=1, thirst=0, health=0, oldAge=1, infant=112, fire=11, disease=174, famine=0, storm=0, flood=0, wolf=3, blight=0, livestock=0, accident=12, other=0
+disaster census (all seeds): fire=146, disease=5607, famine=41, cold=62, storm=2292, flood=66, wolf=64, blight=146, livestock=179, accident=62 | collapsed=0 recovered=3
+average population by year (seeds still running): 1:14.6 2:26.4 3:29.9 4:33.0 5:35.6 6:38.0 7:41.8 8:45.3 9:49.4 10:52.5 11:55.0 12:54.8 13:55.5 14:57.6 15:61.3 16:63.5 17:68.6 18:71.8 19:74.9 20:77.4 21:70.9 22:71.3 23:72.8 24:75.8 25:64.9 26:59.9 27:62.9 28:66.0 29:69.6 30:73.1 31:76.3 32:80.4 33:80.9 34:78.5 35:75.1 36:74.1 37:76.1 38:79.3 39:83.9 40:86.6
+seed,population,peak,yearReached40,survivedFirstWinter,yearsRun,starvation,cold,thirst,health,oldAge,infant,fire,disease,famine,storm,flood,wolf,blight,livestock,accident,other,food,farms,houses,councilDecisions,m4Generations,m4LifeExpectancy,m4Under15,m4Over60,m5Chains,m5Pass,collapsed,recovered
+5,1,92,7,1,40,148,0,0,0,0,14,5,10,0,0,0,1,0,0,3,0,0,86,30,1664,3,9.2,1,0,15,1,0,0
+34,24,91,6,1,40,105,1,0,0,0,4,0,11,0,0,0,0,0,0,2,0,1704,122,30,1376,2,10.0,6,0,15,1,0,0
+45,112,112,6,1,40,52,0,0,0,0,14,0,8,0,0,0,0,0,0,2,0,10618,47,36,1663,3,30.9,23,1,15,1,0,1
+15,132,132,6,1,40,53,0,0,0,0,17,0,22,0,0,0,2,0,0,1,0,12452,40,39,1740,4,29.8,49,14,15,1,0,1
+37,87,101,6,1,40,87,0,0,0,0,21,1,25,0,0,0,0,0,0,1,0,8013,49,33,1338,3,16.1,47,5,15,1,0,1
+1,159,159,5,1,40,0,0,0,0,0,11,0,19,0,0,0,0,0,0,0,0,15178,34,48,1724,4,56.9,24,25,15,1,0,0
+4,75,137,4,1,40,93,0,0,0,0,17,3,35,0,0,0,0,0,0,2,0,1640,62,44,1453,4,21.3,34,3,15,1,0,0
+42,115,124,13,1,40,8,0,0,0,1,14,2,44,0,0,0,0,0,0,1,0,11358,51,40,1789,3,32.2,35,6,15,1,0,0
+wrote out\balance_seeds5-34-45-15-37-1-4-42_years40.json
