@@ -1,11 +1,14 @@
 import { beforeAll, describe, it, expect } from 'vitest';
 import { Settlement } from '../../src/sim/settlement.js';
-import { TICKS_PER_YEAR } from '../../src/sim/config.js';
+import { EconomySystem } from '../../src/sim/economy.js';
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
+import simData from '../../data/sim.json';
 import {
   famineSafeShare,
   fieldsBroughtIn,
   harvestHands,
   nextBodyReserve,
+  starvingPersonDays,
   type HarvestLabourTuning,
 } from '../../src/sim/needs.js';
 import { Genealogy } from '../../src/sim/genealogy.js';
@@ -237,6 +240,50 @@ describe('FoodSystem: a second hungry year kills where the first did not', () =>
     const town = runHungry({ population: 20, food: 0.46 * 20 * 0.1 * 360, bodyReserveDays: 0 }, 360);
     expect(town.population).toBeGreaterThanOrEqual(9);
     expect(town.population).toBeLessThanOrEqual(15);
+  });
+});
+
+// M6 (docs/devlog/43-acceptance-head.md): 0 collapsed in 50 seeds x 50 years.
+// Two things in the shipped tuning (data/sim.json) fed the last few people of a
+// famished town for as long as the spell lasted, so it bottomed out at a handful
+// and always regrew. Three-quarter meals kept a wasted body alive, and a herd
+// wintered on hay that needs no hands and no harvest, then gave its surplus as
+// meat every autumn: plenty for a remnant, next to nothing for a town of 90.
+describe('shipped tuning: nothing feeds a famished remnant for good', () => {
+  const s = simData.settlement;
+
+  it('a town with no body reserve left keeps dying on nine tenths of its meals, and stops on full ones', () => {
+    const safe = famineSafeShare(s.rationSafeShare, 0, s.starvationGraceDays, s.spentReserveSafeShare);
+    expect(starvingPersonDays(10, 0.9, safe)).toBeGreaterThan(0);
+    expect(starvingPersonDays(10, 1, safe)).toBe(0);
+  });
+
+  /** Mean meat (kg a year) the autumn cull gives in the third to fifth year of
+   *  a full breeding herd, with `grainKg` in store at the start of each year. */
+  function meatPerYear(grainKg: number): number {
+    const seeds = [1, 2, 3, 4, 5, 6];
+    let meat = 0;
+    for (const seed of seeds) {
+      const econ = new EconomySystem(seed);
+      econ.addPasture();
+      for (const { id } of simData.livestock.species) econ.addAnimals(id, simData.livestock.cullAbovePerSpecies);
+      let before = 0;
+      for (let day = 0; day < 5 * 360; day++) {
+        if (day % 360 === 0) econ.putBack('grain', Math.max(0, grainKg - econ.getStock('grain')));
+        econ.tick(day * TICKS_PER_DAY, Math.floor(day / 90) % 4, 0, true);
+        const now = econ.getStock('driedFood');
+        // Nobody eats here: the stock only rots, and rises on the day of the cull.
+        if (day >= 2 * 360) meat += Math.max(0, now - before);
+        before = now;
+      }
+    }
+    return meat / seeds.length / 3;
+  }
+
+  it('a herd with no grain to winter on feeds fewer than three people, a fed one more than five', () => {
+    const perPerson = s.foodPerPersonPerDay * 360;
+    expect(meatPerYear(0)).toBeLessThan(3 * perPerson);
+    expect(meatPerYear(2000)).toBeGreaterThan(5 * perPerson);
   });
 });
 
