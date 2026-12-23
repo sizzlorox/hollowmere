@@ -22,7 +22,8 @@ import { Stockpile, type StorageType } from './storage.js';
 import { Villager, type Item } from './villager.js';
 
 type Stacks = Array<[string, { quantity: number; spoilageTicks: number }]>;
-type HaulEnd = 'stockpile' | number;
+/** `tent:N` is home N, a founders' tent (home-stock.ts), on a household trip. */
+type HaulEnd = 'stockpile' | `tent:${number}` | number;
 
 export interface SavedStockpile {
   x: number;
@@ -58,6 +59,8 @@ export interface SavedHaul {
   pickedUp: number;
   /** Genealogy id of the hauler, or null while unassigned. */
   hauler: number | null;
+  /** Set on a household trip (haul.ts HaulJob.household). */
+  household?: true;
 }
 
 export interface ConstructionSave {
@@ -79,11 +82,13 @@ const STORAGE_TYPES: ReadonlySet<string> = new Set<StorageType>(['stockpileYard'
 const stacksOf = (m: Map<string, { quantity: number; spoilageTicks: number }>): Stacks =>
   [...m].map(([k, s]) => [k, { quantity: s.quantity, spoilageTicks: s.spoilageTicks }]);
 
-/** Snapshot the construction world. `genealogyOf` maps a villager entity to its genealogy id. */
+/** Snapshot the construction world. `genealogyOf` maps a villager entity to its
+ *  genealogy id; `tents` are the tents' entities by home index. */
 export function snapshotConstruction(
   world: World,
   stockpileEntity: Entity | null,
   genealogyOf: (entity: Entity) => number | undefined,
+  tents: readonly Entity[] = [],
 ): ConstructionSave {
   let stockpile: SavedStockpile | null = null;
   if (stockpileEntity !== null) {
@@ -113,8 +118,11 @@ export function snapshotConstruction(
       pile: pile ? stacksOf(pile.stacks) : null,
     });
   }
-  const endOf = (entity: Entity): HaulEnd | null =>
-    stockpileEntity !== null && entity === stockpileEntity ? 'stockpile' : buildingIndex.get(entity) ?? null;
+  const endOf = (entity: Entity): HaulEnd | null => {
+    if (stockpileEntity !== null && entity === stockpileEntity) return 'stockpile';
+    const tent = tents.indexOf(entity);
+    return tent >= 0 ? `tent:${tent}` : buildingIndex.get(entity) ?? null;
+  };
   const hauls: SavedHaul[] = [];
   const haulers = new Set<Entity>();
   for (const [, job] of world.query(HaulJob)) {
@@ -130,7 +138,10 @@ export function snapshotConstruction(
       throw new Error(`construction save: haul job ${job.typeId} is assigned to entity ${job.assignedVillager}, which is not a villager`);
     }
     if (job.assignedVillager !== null) haulers.add(job.assignedVillager);
-    hauls.push({ source, dest, typeId: job.typeId, quantity: job.quantity, state: job.state, pickedUp: job.pickedUp, hauler });
+    hauls.push({
+      source, dest, typeId: job.typeId, quantity: job.quantity, state: job.state, pickedUp: job.pickedUp, hauler,
+      ...(job.household ? { household: true as const } : {}),
+    });
   }
   const carried: Array<[number, Item[]]> = [];
   for (const entity of [...haulers].sort((a, b) => a - b)) {
@@ -173,8 +184,9 @@ function counts(v: unknown, what: string): Array<[string, number]> {
   });
 }
 
-/** Parse and check a saved construction world against `villagers` genealogy records, before any mutation. */
-export function readConstructionSave(value: unknown, villagers: number): ConstructionSave {
+/** Parse and check a saved construction world against `villagers` genealogy
+ *  records and the town's `tents`, before any mutation. */
+export function readConstructionSave(value: unknown, villagers: number, tents = 0): ConstructionSave {
   if (!isObj(value)) return fail('must be an object');
   let stockpile: SavedStockpile | null = null;
   if (value.stockpile !== null) {
@@ -213,17 +225,23 @@ export function readConstructionSave(value: unknown, villagers: number): Constru
   });
   const end = (v: unknown, what: string): HaulEnd => {
     if (v === 'stockpile') return stockpile === null ? fail(`${what} is the stockpile, but there is none`) : 'stockpile';
+    if (typeof v === 'string' && /^tent:\d+$/.test(v)) return `tent:${int(Number(v.slice('tent:'.length)), what, 0, tents - 1)}`;
     return int(v, what, 0, buildings.length - 1);
   };
   const hauls = arr(value.hauls, 'hauls').map((raw, i): SavedHaul => {
     const h = isObj(raw) ? raw : fail(`haul ${i} must be an object`);
     const state = h.state === 'assigned' || h.state === 'carrying' ? h.state : fail(`haul ${i} state must be assigned or carrying`);
     const quantity = num(h.quantity, `haul ${i} quantity`, 0);
+    const household = h.household !== undefined && bool(h.household, `haul ${i} household`);
+    const typeId = str(h.typeId, `haul ${i} typeId`);
+    if (household && typeId !== 'food' && typeId !== 'firewood') fail(`haul ${i} takes "${typeId}" home, not food or firewood`);
+    if (household && h.hauler === null) fail(`haul ${i} is a household trip with nobody on it`);
     return {
       source: end(h.source, `haul ${i} source`), dest: end(h.dest, `haul ${i} dest`),
-      typeId: str(h.typeId, `haul ${i} typeId`), quantity, state,
+      typeId, quantity, state,
       pickedUp: num(h.pickedUp, `haul ${i} pickedUp`, 0, quantity),
       hauler: h.hauler === null ? null : int(h.hauler, `haul ${i} hauler`, 0, villagers - 1),
+      ...(household ? { household: true as const } : {}),
     };
   });
   const carried = arr(value.carried, 'carried').map((raw, i): [number, Item[]] => {
@@ -251,6 +269,7 @@ export function restoreConstruction(
   world: World,
   save: ConstructionSave,
   entityOf: (genealogyId: number) => Entity | undefined,
+  tents: readonly Entity[] = [],
 ): Entity | null {
   let stockpile: Entity | null = null;
   if (save.stockpile !== null) {
@@ -277,10 +296,15 @@ export function restoreConstruction(
     c.consumed = new Map(b.consumed);
     c.repair = b.repair === null ? null : { materials: new Map(b.repair.materials), stocked: b.repair.stocked };
   }
-  const endEntity = (end: HaulEnd): Entity => (end === 'stockpile' ? stockpile! : buildingEntities[end]);
+  const endEntity = (end: HaulEnd): Entity => {
+    if (end === 'stockpile') return stockpile!;
+    return typeof end === 'string' ? tents[Number(end.slice('tent:'.length))] : buildingEntities[end];
+  };
   for (const h of save.hauls) {
     const job = world.createEntity();
-    world.addComponent(job, HaulJob, { sourceEntity: endEntity(h.source), destEntity: endEntity(h.dest), typeId: h.typeId, quantity: h.quantity });
+    world.addComponent(job, HaulJob, {
+      sourceEntity: endEntity(h.source), destEntity: endEntity(h.dest), typeId: h.typeId, quantity: h.quantity, household: h.household,
+    });
     const j = world.getComponent(job, HaulJob)!;
     j.state = h.state;
     j.pickedUp = h.pickedUp;

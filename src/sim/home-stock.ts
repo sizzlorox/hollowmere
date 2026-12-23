@@ -1,0 +1,384 @@
+/**
+ * Home stocks (BRIEF "Genre reference": villagers "carry food and firewood
+ * from storage or market into their own home's stock, and go to fetch more
+ * when the home runs low").
+ *
+ * Every lived-in home (a founders' tent, or a standing house) is a household
+ * with its own food and firewood. The town's goods stay in the town store
+ * until a villager walks to storage, takes some and carries it home: a
+ * household `HaulJob` that `HaulSystem` walks (haul.ts). That haul is the only
+ * way stock enters a home. Meals and the hearth draw it down once a day.
+ *
+ * Who does not eat from a home: campers (no home, or one still being built)
+ * eat and warm themselves at the camp, straight from the store. So does a
+ * household with nobody who walks the map (villagers born in town have no
+ * position, lifecycle.ts) for whatever its neighbours have not brought it.
+ *
+ * Deterministic: carriers are picked by saved state only, never by entity id
+ * (ids differ after a load).
+ */
+import type { Entity, World } from './ecs.js';
+import { Building, buildingType } from './building.js';
+import { HaulJob, Hauling, type HouseholdGood } from './haul.js';
+import { Position } from './position.js';
+import { Villager } from './villager.js';
+import simData from '../../data/sim.json';
+
+/** Tuning (data/sim.json `homeStock`). */
+export interface HomeStockTuning {
+  /** A home with less than this many days of a good sends for more. */
+  readonly lowDays: number;
+  /** A trip brings the home up to this many days. */
+  readonly targetDays: number;
+}
+
+export const HOME_STOCK: HomeStockTuning = simData.homeStock;
+
+/** What one villager uses a day, in kg. */
+const PER_DAY: Readonly<Record<HouseholdGood, number>> = {
+  food: simData.settlement.foodPerPersonPerDay,
+  firewood: simData.economy.consumptionPerPersonPerDay.firewoodKg,
+};
+const GOODS: readonly HouseholdGood[] = ['food', 'firewood'];
+
+/** A home that got at least this share of its day counts as fed, or as lit. */
+const ENOUGH_SHARE = 0.5;
+
+/** One home's stock: an ECS component on its tent or house. */
+export class HomeStock {
+  foodKg = 0;
+  firewoodKg = 0;
+  /** The household had its meals today. */
+  fed = false;
+  /** The hearth burned wood today. */
+  lit = false;
+}
+
+const kgOf = (stock: HomeStock, good: HouseholdGood): number => (good === 'food' ? stock.foodKg : stock.firewoodKg);
+function addKg(stock: HomeStock, good: HouseholdGood, kg: number): void {
+  const left = kgOf(stock, good) + kg;
+  const next = left < 1e-9 ? 0 : left;
+  if (good === 'food') stock.foodKg = next;
+  else stock.firewoodKg = next;
+}
+
+/** One home in a save, by home index (camp.ts spreadHomes). */
+export interface SavedHomeStock {
+  home: number;
+  foodKg: number;
+  firewoodKg: number;
+  fed: boolean;
+  lit: boolean;
+}
+
+/** One home as the inspector and tests see it. */
+export interface HomeStockView {
+  readonly home: number;
+  readonly residents: number;
+  readonly foodKg: number;
+  readonly firewoodKg: number;
+  /** Fire in the hearth, or wood to light one. */
+  readonly warm: boolean;
+}
+
+/** What the households read from the settlement. */
+export interface HouseholdHost {
+  /** Tents come first in the home indices; house k is home `tents + k`. */
+  readonly tents: number;
+  /** '1' or '0' per house: whether it stands (Settlement.homesStanding, saved). */
+  standing(): string;
+  genealogyOf(entity: Entity): number;
+}
+
+interface Household {
+  readonly home: number;
+  readonly entity: Entity;
+  readonly stock: HomeStock;
+  readonly residents: Entity[];
+  /** Residents who walk the map, so can fetch. */
+  readonly walkers: Entity[];
+}
+
+/** Where a household trip can start: a storage place and its tile. */
+interface Storage {
+  readonly entity: Entity;
+  readonly pos: Position;
+}
+
+export class Households {
+  private world: World | null = null;
+  private tentEntities: Entity[] = [];
+  /** Home index -> its entity and stock, null where nobody can live yet. */
+  private homes: Array<{ entity: Entity; stock: HomeStock } | null> | null = null;
+  /** `host.standing()` when `homes` was built. */
+  private homesFor = '';
+
+  constructor(private readonly host: HouseholdHost) {}
+
+  /** Start over in a new ECS world, with one bare tent per tile. */
+  reset(world: World, tentTiles: ReadonlyArray<{ readonly x: number; readonly y: number }>): void {
+    this.world = world;
+    this.homes = null;
+    this.tentEntities = tentTiles.map((t) => {
+      const tent = world.createEntity();
+      world.addComponent(tent, Position, { x: t.x, y: t.y });
+      world.addComponent(tent, HomeStock);
+      return tent;
+    });
+  }
+
+  /** The tents' entities, by home index (construction-save.ts haul ends). */
+  tents(): readonly Entity[] {
+    return this.tentEntities;
+  }
+
+  private table(): Array<{ entity: Entity; stock: HomeStock } | null> {
+    const standing = this.host.standing();
+    if (this.homes !== null && this.homesFor === standing) return this.homes;
+    const world = this.world!;
+    const homes: Array<{ entity: Entity; stock: HomeStock } | null> = this.tentEntities.map((entity) => ({
+      entity,
+      stock: world.getComponent(entity, HomeStock)!,
+    }));
+    const houses: Entity[] = [];
+    for (const [entity, b] of world.query(Building)) if (buildingType(b.typeId).category === 'housing') houses.push(entity);
+    houses.forEach((entity, k) => {
+      if (standing[k] !== '1') return void homes.push(null);
+      const stock = world.getComponent(entity, HomeStock) ?? world.addComponent(entity, HomeStock);
+      homes.push({ entity, stock });
+    });
+    this.homes = homes;
+    this.homesFor = standing;
+    return homes;
+  }
+
+  /** The stock of home `home`, or null for a camper (no home, or an unfinished one). */
+  stockOf(home: number | null): HomeStock | null {
+    return home === null ? null : (this.table()[home]?.stock ?? null);
+  }
+
+  /** The stock kept in building or tent `entity`, or null when it is no household's home. */
+  stockIn(entity: Entity): HomeStock | null {
+    return this.table().find((h) => h?.entity === entity)?.stock ?? null;
+  }
+
+  /** Every home someone can live in, with its living residents (maybe none). */
+  private households(): Household[] {
+    const world = this.world!;
+    const byHome = this.table().map((h, home): Household | null => h && { home, ...h, residents: [], walkers: [] });
+    for (const [entity, v] of world.query(Villager)) {
+      const household = v.dead || v.home === null ? null : byHome[v.home];
+      if (!household) continue;
+      household.residents.push(entity);
+      if (world.hasComponent(entity, Position) && world.hasComponent(entity, Hauling)) household.walkers.push(entity);
+    }
+    return byHome.filter((h): h is Household => h !== null);
+  }
+
+  view(): HomeStockView[] {
+    return this.households().map(({ home, stock, residents }) => ({
+      home,
+      residents: residents.length,
+      foodKg: stock.foodKg,
+      firewoodKg: stock.firewoodKg,
+      warm: stock.lit || stock.firewoodKg > 0,
+    }));
+  }
+
+  /** Food in every home, kg. */
+  foodKg(): number {
+    let kg = 0;
+    for (const h of this.table()) kg += h?.stock.foodKg ?? 0;
+    return kg;
+  }
+
+  /** Larders rot as the town's food pool does: `lossKg(kg)` of what each holds. */
+  spoilFood(lossKg: (kg: number) => number): void {
+    for (const h of this.table()) if (h) addKg(h.stock, 'food', -lossKg(h.stock.foodKg));
+  }
+
+  /** The day's meals: each home eats `ration` of its share from its larder.
+   *  Returns the kg that the rest of the `population` eats at the store. */
+  eatDay(population: number, ration: number): number {
+    return this.useDay('food', population, ration);
+  }
+
+  /** The day's heating: each home burns its share of its own wood. Returns
+   *  the kg that the rest of the `population` burns from the store. */
+  burnDay(population: number): number {
+    return this.useDay('firewood', population, 1);
+  }
+
+  /** No heating today: the hearths are out. */
+  hearthsOut(): void {
+    for (const h of this.table()) if (h) h.stock.lit = false;
+  }
+
+  private useDay(good: HouseholdGood, population: number, ration: number): number {
+    const each = PER_DAY[good] * ration;
+    let campers = population;
+    let fromStore = 0;
+    for (const { stock, residents, walkers } of this.households()) {
+      campers -= residents.length;
+      const want = residents.length * each;
+      const used = Math.min(kgOf(stock, good), want);
+      addKg(stock, good, -used);
+      const atStore = walkers.length === 0 ? want - used : 0;
+      fromStore += atStore;
+      const had = want > 0 && used + atStore >= want * ENOUGH_SHARE;
+      if (good === 'food') stock.fed = had;
+      else stock.lit = had;
+    }
+    return fromStore + Math.max(0, campers) * each;
+  }
+
+  /** Take what an emptied home left behind, for the town store. */
+  clearEmptyHomes(): Record<HouseholdGood, number> {
+    const left: Record<HouseholdGood, number> = { food: 0, firewood: 0 };
+    for (const { stock, residents } of this.households()) {
+      if (residents.length > 0) continue;
+      for (const good of GOODS) {
+        left[good] += kgOf(stock, good);
+        addKg(stock, good, -kgOf(stock, good));
+      }
+      stock.fed = false;
+      stock.lit = false;
+    }
+    return left;
+  }
+
+  /**
+   * Send for what each home is running low on, when the store `has` it: a
+   * resident walks to the storage nearest the home and carries it back. A
+   * household with nobody to send gets a neighbour's help. One trip per home
+   * and good at a time. Returns the villagers who set off.
+   */
+  sendForGoods(has: (good: HouseholdGood) => boolean, yard: () => Entity): Entity[] {
+    const low: Array<{ household: Household; good: HouseholdGood }> = [];
+    for (const household of this.households()) {
+      for (const good of GOODS) {
+        const need = household.residents.length * PER_DAY[good] * HOME_STOCK.lowDays;
+        if (need > 0 && kgOf(household.stock, good) < need && has(good)) low.push({ household, good });
+      }
+    }
+    if (low.length === 0) return [];
+
+    const world = this.world!;
+    const underway = new Set<string>();
+    for (const [, job] of world.query(HaulJob)) {
+      if (job.household && job.state !== 'delivered') underway.add(`${job.destEntity} ${job.typeId}`);
+    }
+    const sent: Entity[] = [];
+    let storages: Storage[] | null = null;
+    for (const { household, good } of low) {
+      if (underway.has(`${household.entity} ${good}`)) continue;
+      storages ??= this.storages(yard());
+      const source = nearest(storages, world.getComponent(household.entity, Position)!);
+      const helpers = household.walkers.length > 0 ? household.walkers : this.walkers();
+      const carrier = this.pickCarrier(helpers, source.pos);
+      if (carrier === null) continue; // all busy: asked again next hour
+      const wantKg = household.residents.length * PER_DAY[good] * HOME_STOCK.targetDays - kgOf(household.stock, good);
+      const v = world.getComponent(carrier, Villager)!;
+      const quantity = Math.min(Math.ceil(wantKg), Math.floor(v.weightLimitKg - v.carriedWeightKg()));
+      if (quantity < 1) continue;
+      const jobEntity = world.createEntity();
+      world.addComponent(jobEntity, HaulJob, {
+        sourceEntity: source.entity,
+        destEntity: household.entity,
+        typeId: good,
+        quantity,
+        household: true,
+      });
+      world.getComponent(jobEntity, HaulJob)!.assignedVillager = carrier;
+      world.getComponent(carrier, Hauling)!.jobEntity = jobEntity;
+      sent.push(carrier);
+    }
+    return sent;
+  }
+
+  /** Every living villager who walks the map. */
+  private walkers(): Entity[] {
+    const out: Entity[] = [];
+    for (const [entity, v] of this.world!.query(Villager, Position, Hauling)) if (!v.dead) out.push(entity);
+    return out;
+  }
+
+  /** The town stockpile and every standing storehouse or cellar. */
+  private storages(yard: Entity): Storage[] {
+    const world = this.world!;
+    const out: Storage[] = [{ entity: yard, pos: world.getComponent(yard, Position)! }];
+    for (const [entity, b, pos] of world.query(Building, Position)) {
+      if (b.state === 'active' && buildingType(b.typeId).category === 'storage') out.push({ entity, pos });
+    }
+    return out;
+  }
+
+  /** Of the free `candidates`, one with no job before one with work to leave
+   *  and a builder last (its site stands still without it), then the nearest
+   *  to the storage, then the eldest record. */
+  private pickCarrier(candidates: readonly Entity[], to: Position): Entity | null {
+    const world = this.world!;
+    let best: { entity: Entity; rank: readonly [number, number, number] } | null = null;
+    for (const entity of candidates) {
+      if (world.getComponent(entity, Hauling)!.jobEntity !== null) continue;
+      const workplace = world.getComponent(entity, Villager)!.workplace;
+      const builds = workplace !== null && (world.getComponent(workplace, Building)?.wantsBuilder() ?? false);
+      const rank = [workplace === null ? 0 : builds ? 2 : 1, distance(world.getComponent(entity, Position)!, to), this.host.genealogyOf(entity)] as const;
+      if (best === null || isBefore(rank, best.rank)) best = { entity, rank };
+    }
+    return best?.entity ?? null;
+  }
+
+  snapshot(): SavedHomeStock[] {
+    const out: SavedHomeStock[] = [];
+    this.table().forEach((h, home) => {
+      if (h) out.push({ home, foodKg: h.stock.foodKg, firewoodKg: h.stock.firewoodKg, fed: h.stock.fed, lit: h.stock.lit });
+    });
+    return out;
+  }
+
+  /** Put saved stocks back (after the tents and buildings are). */
+  restore(saved: readonly SavedHomeStock[]): void {
+    this.homes = null;
+    for (const s of saved) {
+      const stock = this.stockOf(s.home);
+      if (stock === null) continue;
+      stock.foodKg = s.foodKg;
+      stock.firewoodKg = s.firewoodKg;
+      stock.fed = s.fed;
+      stock.lit = s.lit;
+    }
+  }
+}
+
+const distance = (a: Position, b: Position): number => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+/** Lexicographic order of two ranks. */
+function isBefore(a: readonly number[], b: readonly number[]): boolean {
+  const i = a.findIndex((n, k) => n !== b[k]);
+  return i >= 0 && a[i] < b[i];
+}
+
+/** The storage nearest to `to` (the first on a tie). */
+function nearest(storages: readonly Storage[], to: Position): Storage {
+  return storages.reduce((best, s) => (distance(s.pos, to) < distance(best.pos, to) ? s : best));
+}
+
+/** Validate a saved `homeStocks` field: absent (older saves) means bare homes.
+ *  Throws a RangeError before any mutation. */
+export function readHomeStocks(value: unknown): SavedHomeStock[] {
+  if (value === undefined) return [];
+  const fail = (what: string): never => {
+    throw new RangeError(`settlement.setState: homeStocks ${what}`);
+  };
+  if (!Array.isArray(value)) return fail('must be an array');
+  return value.map((raw: unknown, i): SavedHomeStock => {
+    if (typeof raw !== 'object' || raw === null) return fail(`entry ${i} must be an object`);
+    const { home, foodKg, firewoodKg, fed, lit } = raw as Record<string, unknown>;
+    if (typeof home !== 'number' || !Number.isInteger(home) || home < 0) return fail(`entry ${i} home must be a non-negative integer`);
+    const kg = (v: unknown, what: string): number =>
+      typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fail(`entry ${i} ${what} must be a finite number >= 0`);
+    if (typeof fed !== 'boolean' || typeof lit !== 'boolean') return fail(`entry ${i} fed and lit must be booleans`);
+    return { home, foodKg: kg(foodKg, 'foodKg'), firewoodKg: kg(firewoodKg, 'firewoodKg'), fed, lit };
+  });
+}

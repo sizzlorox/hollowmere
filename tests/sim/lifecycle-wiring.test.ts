@@ -117,6 +117,10 @@ describe('settlement: lifecycle is the sole population driver', () => {
     // Free a housing slot so a couple can conceive; without it the town is at
     // capacity (2 houses x 4 slots = 8 founders) and no birth can occur.
     const s = new Settlement(1);
+    // No council, so no woodcutter: give the hearths wood for the winter, or
+    // the mothers freeze when the cart's 60 kg runs out.
+    const start = s.getState();
+    s.setState({ ...start, economy: { ...start.economy, stocks: [...start.economy.stocks.filter(([id]) => id !== 'firewood'), ['firewood', 1000]] } });
     s.applyProject(project('build-house', { x: 5, y: 5 }));
     for (let t = 0; t < TICKS_PER_YEAR; t++) {
       s.tick();

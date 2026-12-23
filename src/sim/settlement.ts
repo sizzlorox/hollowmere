@@ -84,7 +84,7 @@ import { KnowledgeComponent } from './knowledge.js';
 import { Position } from './position.js';
 import { MovementSystem, buildCostGrid } from './movement.js';
 import { CostGrid } from './pathfind.js';
-import { HaulSystem, ItemPile, HaulJob, Hauling, WorkLoadSystem, carriedItem, isLoadDue, loadProgress, workLoadOf, type WorkerAtWork } from './haul.js';
+import { HaulSystem, ItemPile, HaulJob, Hauling, WorkLoadSystem, carriedItem, isLoadDue, loadProgress, workLoadOf, type HouseholdGood, type WorkerAtWork } from './haul.js';
 import { StorageSystem, Stockpile } from './storage.js';
 import { itemType } from './items.js';
 import { ConstructionSystem, buildingFrozen, type Weather } from './construction.js';
@@ -92,6 +92,7 @@ import { Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
 import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from './skills-save.js';
 import { loadKey, readHomesSave, saveKey, type SavedHomes } from './homes-save.js';
+import { Households, readHomeStocks, type HomeStockView, type SavedHomeStock } from './home-stock.js';
 import { assignHomeTiles, assignJobs, breaksMayTurn, LONELY_BELOW, minutesIntoBreak, onWorkBreak, type CampChores, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
 import { situationMoods } from './mood-situation.js';
@@ -175,6 +176,9 @@ export interface WorldState {
   /** Each villager's home and the home rebalance keys (homes-save.ts).
    *  Optional: older states re-spread homes on the first tick. */
   homes?: SavedHomes;
+  /** Food and firewood in each home (home-stock.ts). Optional: older states
+   *  load with bare homes, which their residents then stock. */
+  homeStocks?: SavedHomeStock[];
   /** Wolf population, driven by season and prey (used by the wolf disaster). */
   wolfPop: number;
   /** Building entities, site piles, the town stockpile and open haul jobs
@@ -272,10 +276,11 @@ const SLEEP_PRIORITY = 1.0;
 const mindActions: readonly Action[] = Object.freeze([
   { id: 'go home', cost: 1, isApplicable: (s: PlanWorldState) => s.at !== 'home', apply: (s: PlanWorldState) => ({ ...s, at: 'home' }) },
   { id: 'eat stored food', cost: 1, isApplicable: (s: PlanWorldState) => s.at === 'home' && ((s.foodStock ?? 0) as number) > 0 && !s.fed, apply: (s: PlanWorldState) => ({ ...s, fed: true, foodStock: ((s.foodStock ?? 0) as number) - 1 }) },
-  { id: 'forage for food', cost: 1, isApplicable: (s: PlanWorldState) => !s.fed, apply: (s: PlanWorldState) => ({ ...s, fed: true }) },
+  // A last resort, dearer than walking home to a stocked larder.
+  { id: 'forage for food', cost: 3, isApplicable: (s: PlanWorldState) => !s.fed, apply: (s: PlanWorldState) => ({ ...s, fed: true }) },
   { id: 'drink water', cost: 1, isApplicable: (s: PlanWorldState) => !s.drunk, apply: (s: PlanWorldState) => ({ ...s, drunk: true }) },
   { id: 'warm by hearth', cost: 1, isApplicable: (s: PlanWorldState) => s.at === 'home' && ((s.firewoodStock ?? 0) as number) > 0 && !s.warm, apply: (s: PlanWorldState) => ({ ...s, warm: true, firewoodStock: ((s.firewoodStock ?? 0) as number) - 1 }) },
-  { id: 'find shelter', cost: 1, isApplicable: (s: PlanWorldState) => !s.warm, apply: (s: PlanWorldState) => ({ ...s, warm: true }) },
+  { id: 'find shelter', cost: 3, isApplicable: (s: PlanWorldState) => !s.warm, apply: (s: PlanWorldState) => ({ ...s, warm: true }) },
   { id: 'sleep at home', cost: 1, isApplicable: (s: PlanWorldState) => s.at === 'home' && !s.rested, apply: (s: PlanWorldState) => ({ ...s, rested: true }) },
   { id: 'rest where you stand', cost: 1, isApplicable: (s: PlanWorldState) => !s.rested, apply: (s: PlanWorldState) => ({ ...s, rested: true }) },
   { id: 'work at job', cost: 1, isApplicable: (s: PlanWorldState) => !s.worked, apply: (s: PlanWorldState) => ({ ...s, worked: true }) },
@@ -576,6 +581,9 @@ export interface SimContext {
   readonly state: SimState;
   readonly genealogy: Genealogy;
   readonly economy: EconomySystem;
+  /** Each home's food and firewood. Optional: a context without homes (tests
+   *  of one system) eats and burns everything from the store. */
+  readonly households?: Households;
   readonly disasters: Disasters;
   readonly hasRiver: boolean;
   readonly weatherRng: Xoshiro128StarStar;
@@ -626,6 +634,7 @@ export class FoodSpoilageSystem implements SimSystem {
   readonly name = 'food-spoilage';
   onDay(ctx: SimContext): void {
     ctx.state.food -= ctx.economy.foodPoolSpoilageKg(ctx.state.food, ctx.clock.season);
+    ctx.households?.spoilFood((kg) => ctx.economy.foodPoolSpoilageKg(kg, ctx.clock.season));
   }
 }
 
@@ -638,12 +647,14 @@ export class FoodSystem implements SimSystem {
     // will not last to the harvest at full meals is rationed; half rations or
     // more starve nobody. A context without an economy has no granary.
     const granaryKg = ctx.economy?.famineFoodKg() ?? 0;
-    const { ration, fromPoolKg, fromGranaryKg } = eatFromStores(
-      ctx.state.food,
-      granaryKg,
-      need,
-      daysToHarvest(ctx.clock.dayOfYear),
-    );
+    // The ration is set by all the food there is, larders included. Each home
+    // then eats its share from its own larder (home-stock.ts), and only the
+    // rest of the town eats at the store.
+    const larderKg = ctx.households?.foodKg() ?? 0;
+    const { ration } = eatFromStores(ctx.state.food + larderKg, granaryKg, need, daysToHarvest(ctx.clock.dayOfYear));
+    const atStoreKg = ctx.households?.eatDay(ctx.state.population, ration) ?? need * ration;
+    const fromPoolKg = Math.min(Math.max(0, ctx.state.food), atStoreKg);
+    const fromGranaryKg = Math.min(granaryKg, atStoreKg - fromPoolKg);
     ctx.state.food = Math.max(0, ctx.state.food - fromPoolKg);
     if (fromGranaryKg > 0) ctx.economy.drawFamineFood(fromGranaryKg, ctx.clock.season);
     // Half rations are safe only while the body has a reserve to burn
@@ -710,7 +721,7 @@ class DisastersDaySystem implements SimSystem {
     // What the town eats today, not whether its store is bare: a rationing
     // town is malnourished with grain still in the granary. The granary
     // counts too: FoodSystem eats it once the pool is bare.
-    const stores = Math.max(0, ctx.state.food) + ctx.economy.famineFoodKg();
+    const stores = Math.max(0, ctx.state.food) + (ctx.households?.foodKg() ?? 0) + ctx.economy.famineFoodKg();
     const malnutrition = malnutritionShare(stores, need, daysToHarvest(dayOfYear));
     const capacity = ctx.state.houses * ctx.tuning.houseCapacity;
     const crowding = capacity > 0 ? Math.min(1, ctx.state.population / capacity) : 0;
@@ -830,12 +841,14 @@ class HarvestSystem implements SimSystem {
 class EconomyTickSystem implements SimSystem {
   readonly name = 'economy-tick';
   onTick(ctx: SimContext): void {
-    ctx.economy.tick(
-      ctx.clock.ticks,
-      ctx.clock.season,
-      ctx.state.population,
-      ctx.dayChanged,
-    );
+    const { households, clock, state } = ctx;
+    // Each home burns its own wood; only campers burn the store's.
+    let hearthKg: number | undefined;
+    if (ctx.dayChanged && households) {
+      if (EconomySystem.heatingSeason(clock.season)) hearthKg = households.burnDay(state.population);
+      else households.hearthsOut();
+    }
+    ctx.economy.tick(clock.ticks, clock.season, state.population, ctx.dayChanged, hearthKg);
   }
 }
 class TradeAndMigrationSystem implements SimSystem {
@@ -984,12 +997,18 @@ export class Settlement {
   private readonly entityToGenealogy = new Map<Entity, number>();
   /** Needs-driven deaths this tick, filled by the needs system and drained by reconcileLifecycle. */
   private readonly needsDeathsThisTick: Array<{ entity: Entity; cause: DeathCause }> = [];
-  /** Outdoor temperature for the current day, refreshed by advanceDisasters(). */
-  private currentTemperature = 6;
-  /** Cached once per tick: whether the food stock can feed the population. */
-  private foodAvailable = false;
-  /** Cached once per tick: whether the firewood stock can heat homes. */
-  private firewoodAvailable = false;
+  /** Each home's own food and firewood, filled by residents' hauls (home-stock.ts). */
+  private readonly households = new Households({
+    tents: tuning.startingHouses,
+    standing: () => this.homesStanding,
+    genealogyOf: (entity) => this.entityToGenealogy.get(entity) ?? Infinity,
+  });
+  /** Cached once per tick: whether the town store can feed those who eat at it. */
+  private storeHasFood = false;
+  /** Cached once per tick: whether the store has wood for the camp fire. */
+  private storeHasFirewood = false;
+  /** Cached once per tick: a famine, when FoodSystem alone decides who starves. */
+  private famine = false;
   /** Cached once per tick: living villagers per home (index == home id). */
   private homeOccupancy: number[] = [];
   /** Movement cost grid built from the world terrain (null when no world is bound). */
@@ -1004,7 +1023,10 @@ export class Settlement {
   private jobsFrozen = false;
   /** Hauls items between stockpiles and item piles each tick (no-op until haul
    *  jobs and item piles exist in the world; construction creates those later). */
-  private readonly haulSystem = new HaulSystem();
+  private readonly haulSystem = new HaulSystem({
+    withdraw: (good, kg) => this.withdrawFromStore(good, kg),
+    deposit: (home, good, kg) => this.depositAtHome(home, good, kg),
+  });
   /** Workers carry their workplace's output to the town stockpile (haul.ts). */
   private workLoads = new WorkLoadSystem();
   /** Applies spoilage to stored stocks each tick, keyed to the current season
@@ -1188,10 +1210,9 @@ export class Settlement {
         // must not also starve every villager two days after the store empties.
         // An empty pool beside a stocked granary is not hunger: FoodSystem
         // feeds the town from the granary.
-        this.foodAvailable =
-          ctx.state.food > 0 || ctx.disasters.isFamine() || ctx.economy.famineFoodKg() > 0;
-        // One read, not a copy of every stock each tick.
-        this.firewoodAvailable = ctx.economy.getStock('firewood') > 0;
+        this.famine = ctx.disasters.isFamine();
+        this.storeHasFood = this.inStore('food');
+        this.storeHasFirewood = this.inStore('firewood');
         this.countHomeOccupancy(this.homeOccupancy);
         // Purpose reads each villager's workplace. A fresh world (init or a
         // load) has none until the jobs system runs later this tick, so assign
@@ -1276,12 +1297,12 @@ export class Settlement {
           }
         }
         if (!this.anyMindDue(tick)) return;
-        const foodStock = ctx.economy.getStock('food');
-        const firewoodStock = ctx.economy.getStock('firewood');
+        const campFood = ctx.state.food + ctx.economy.famineFoodKg();
+        const campFirewood = ctx.economy.getStock('firewood');
         const timeOfDay = ctx.clock.timeOfDay;
         const night = isNightTime(timeOfDay);
         const season = ctx.clock.season;
-        const temperature = this.currentTemperature;
+        const temperature = this.outdoorTemperature();
         const weather = 'clear';
         const self = this;
         const builder: MindContextBuilder = {
@@ -1359,6 +1380,11 @@ export class Settlement {
           },
           worldState: (entity: number): PlanWorldState => {
             const needsC = self.world.getComponent(entity, NeedsComponent)!;
+            // It eats and warms itself from its own home's stock; a camper,
+            // from the store beside the camp fire.
+            const home = self.households.stockOf(self.world.getComponent(entity, Villager)!.home);
+            const foodStock = home ? home.foodKg : campFood;
+            const firewoodStock = home ? home.firewoodKg : campFirewood;
             return {
               // Where the villager really stands: a plan that needs home
               // (sleep, the hearth, the larder) walks there first.
@@ -1439,6 +1465,30 @@ export class Settlement {
             if (comp.state === 'delivered' && !this.workLoads.ownsJob(job)) delivered.push(job);
           }
           for (const job of delivered) this.world.destroyEntity(job);
+        }
+      },
+    });
+    // Homes: by day, on the hour, each home running low sends someone to
+    // storage for more (home-stock.ts). After movement and hauling, so whoever
+    // sets off takes its first step next tick, not a second one this tick.
+    this.registerSystem({
+      name: 'home-stocks',
+      onDay: (ctx: SimContext): void => {
+        const left = this.households.clearEmptyHomes();
+        ctx.state.food += left.food;
+        ctx.economy.putBack('firewood', left.firewood);
+      },
+      onTick: (ctx: SimContext): void => {
+        if (ctx.clock.ticks % 60 !== 0 || isNightTime(ctx.clock.timeOfDay)) return;
+        const sent = this.households.sendForGoods((good) => this.inStore(good), () => this.ensureTownStockpile());
+        for (const entity of sent) {
+          // Its old route starts where it no longer is once the trip is done,
+          // and a worker's 'work at job' step ended on arrival: drop the route
+          // and think again, so it walks back to work from its door.
+          const move = this.world.getComponent(entity, Movement);
+          if (move) Object.assign(move, new Movement());
+          const mind = this.world.getComponent(entity, MindComponent);
+          if (mind) mind.interrupted = true;
         }
       },
     });
@@ -1598,6 +1648,7 @@ export class Settlement {
       state: this.state,
       genealogy: this.genealogy,
       economy: this.economy,
+      households: this.households,
       disasters: this.disasters,
       hasRiver: this.hasRiver,
       weatherRng: this.weatherRng,
@@ -1790,6 +1841,48 @@ export class Settlement {
     return new Map([...(yard?.stacks ?? [])].map(([id, s]) => [id, s.quantity]));
   }
 
+  /** Whether the town store has any of `good`. The granary counts as food: the
+   *  town eats it once the food pool is bare (FoodSystem). */
+  private inStore(good: HouseholdGood): boolean {
+    if (good === 'food') return this.state.food > 0 || this.economy.famineFoodKg() > 0;
+    return this.economy.getStock('firewood') > 0;
+  }
+
+  /** Take up to `kg` of `good` out of the town store (food: the pool, then
+   *  the granary) for a villager to carry home. */
+  private withdrawFromStore(good: HouseholdGood, kg: number): number {
+    if (good === 'firewood') return this.economy.withdraw('firewood', kg);
+    const fromPool = Math.min(this.state.food, kg);
+    this.state.food -= fromPool;
+    return fromPool + this.economy.drawFamineFood(kg - fromPool, this.clock.season);
+  }
+
+  /** Put a carried load in the home at `entity`; back in the store when no
+   *  one can live there any more (a house ruined on the way). */
+  private depositAtHome(entity: Entity, good: HouseholdGood, kg: number): void {
+    const stock = this.households.stockIn(entity);
+    if (good === 'food') {
+      if (stock) stock.foodKg += kg;
+      else this.state.food += kg;
+    } else if (stock) stock.firewoodKg += kg;
+    else this.economy.putBack('firewood', kg);
+  }
+
+  /** Every home someone can live in, by home index (tents first, then the
+   *  houses as jobs.ts assignHomeTiles numbers them): its residents and its
+   *  own food and firewood. Pure read. */
+  getHomeStocks(): HomeStockView[] {
+    return this.households.view();
+  }
+
+  /** The day's outdoor temperature as villagers feel it. Only the heating
+   *  season is cold: hearths burn in winter alone (economy heatingSeason), so
+   *  the rest of the year stays mild. */
+  private outdoorTemperature(): number {
+    const winter = EconomySystem.heatingSeason(this.clock.season);
+    return winter ? this.constructionTemperature : simData.climate.temperatureAnnualMean;
+  }
+
   /** True while `entity` serves a haul job that is past pickup (carrying). */
   private isCarrying(entity: Entity): boolean {
     const job = this.world.getComponent(entity, Hauling)?.jobEntity;
@@ -1875,7 +1968,8 @@ export class Settlement {
         houses: saveKey(this.homesHouses),
         standing: this.homesStanding,
       },
-      construction: snapshotConstruction(this.world, this.townStockpile, (e) => this.entityToGenealogy.get(e)),
+      homeStocks: this.households.snapshot(),
+      construction: snapshotConstruction(this.world, this.townStockpile, (e) => this.entityToGenealogy.get(e), this.households.tents()),
       economy: this.economy.getState(),
       disasters: this.disasters.getState(),
       tradeMigration: this.tradeMigration.getState(),
@@ -2182,7 +2276,8 @@ export class Settlement {
     const construction =
       constructionValue === undefined
         ? NO_CONSTRUCTION
-        : readConstructionSave(constructionValue, genealogy.getVillagers().length);
+        : readConstructionSave(constructionValue, genealogy.getVillagers().length, this.households.tents().length);
+    const homeStocks = readHomeStocks(readStateField(state, 'homeStocks'));
     // Restore in-progress pregnancies so a conception made before the save
     // still produces its birth on the same tick a continuous run would.
     // Validated before any mutation so a corrupt pregnancies payload leaves
@@ -2336,7 +2431,8 @@ export class Settlement {
         return entity === undefined ? [] : [[entity, ticks] as const];
       }),
     );
-    this.townStockpile = restoreConstruction(this.world, construction, (gid) => this.genealogyToEntity.get(gid));
+    this.townStockpile = restoreConstruction(this.world, construction, (gid) => this.genealogyToEntity.get(gid), this.households.tents());
+    this.households.restore(homeStocks);
     // Restore in-progress pregnancies so a conception made before the save
     // still produces its birth on the same tick a continuous run would. The
     // father is the mother's spouse (conception requires a spouse).
@@ -2617,15 +2713,15 @@ export class Settlement {
     return out;
   }
 
-  /** Whether the hearth of a building of `typeId` in state `state` is burning
-   *  today: only standing (active) houses have a hearth, and it
-   *  burns on days the town's hearths burned firewood. The economy draws
-   *  firewood from the shared stock for every household at once, so all
-   *  standing houses light and go out together. Pure read. */
-  hearthBurning(typeId: string, state: string): boolean {
-    if (!STANDING_STATES.has(state)) return false;
-    if (buildingType(typeId).category !== 'housing') return false;
-    return this.economy.getFirewoodBurnedTodayKg() > 0;
+  /** Whether the hearth of building `entity` burns today: a standing (active)
+   *  house in the heating season whose household has wood of its own
+   *  (home-stock.ts). Each house lights and goes out by itself. Pure read. */
+  hearthBurning(entity: Entity): boolean {
+    if (!EconomySystem.heatingSeason(this.clock.season)) return false;
+    const building = this.world.getComponent(entity, Building);
+    if (!building || !STANDING_STATES.has(building.state)) return false;
+    const home = this.households.stockIn(entity);
+    return home !== null && (home.lit || home.firewoodKg > 0);
   }
 
   /** World tile of disaster grid tile (gx, gy). */
@@ -2843,14 +2939,18 @@ export class Settlement {
     // input from the current goal would make a loaded town diverge.
     const child = villager.ageYears < simData.lifecycle.childMaxYears;
     const input = this.needsInput;
-    input.temperature = this.currentTemperature;
+    // Its own home's hearth and larder; a camper (no home, or one still being
+    // built) shares the camp fire and eats at the store.
+    const home = this.households.stockOf(villager.home);
+    input.temperature = this.outdoorTemperature();
     input.sheltered = this.state.houses > 0;
-    input.homeFirewood = this.firewoodAvailable;
+    input.homeFirewood = home ? home.lit || home.firewoodKg > 0 : this.storeHasFirewood;
     input.clothingCondition = clothing?.condition ?? 1;
     // Meals and drinks come at their hours (needs.mealHours / drinkHours),
     // and company is the family at home in the evening and night: inputs true
     // every minute pinned hunger, thirst and social at 100% for everyone.
-    input.ate = this.foodAvailable && isMealtime(this.clock.timeOfDay);
+    const hasFood = home ? home.fed || home.foodKg > 0 : this.storeHasFood;
+    input.ate = (hasFood || this.famine) && isMealtime(this.clock.timeOfDay);
     input.drank = isDrinkTime(this.clock.timeOfDay);
     input.slept = night;
     input.socialized = this.hasCompany(villager);
@@ -3136,6 +3236,8 @@ export class Settlement {
     // Rebuild the genealogy-to-entity map: villagers were created in genealogy
     // order, so the i-th record maps to the i-th world entity.
     this.rebuildLifecycleMap(this.world);
+    const tents = this.campPlan?.tents ?? new Array<CampTile>(tuning.startingHouses).fill(this.camp);
+    this.households.reset(this.world, tents);
   }
 
   /**
@@ -3399,6 +3501,9 @@ export class Settlement {
         capacityKg: 20000,
         coldStorage: false,
       });
+      // Camp chores gather into it (campChores): assign jobs again, as a town
+      // loaded from here does, rather than at the next hour.
+      this.jobsHour = -1;
     }
     return this.townStockpile;
   }

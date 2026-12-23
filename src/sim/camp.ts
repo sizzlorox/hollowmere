@@ -133,8 +133,8 @@ export function spreadHomes(options: {
     left -= n;
     return n;
   });
-  // Houses stay even (a free slot in most for a baby); a tent may fill up,
-  // so the camp packs into fewer tents as it empties.
+  // Houses stay even (a free slot in most for a baby); once a house stands a
+  // tent may fill up, so the camp packs into fewer tents as it empties.
   const most = tiers.map((homes, t) =>
     homes.length === 0 ? 0 : t === TENT_TIER ? capacity : Math.min(capacity, Math.ceil(need[t] / homes.length)),
   );
@@ -177,13 +177,25 @@ export function spreadHomes(options: {
     occupants.set(home, (occupants.get(home) ?? 0) + 1);
     placed[t] += 1;
   };
+  // Before any house stands the tents stay within one of each other: all may
+  // keep the even share, and only as many as there are people over hold one more.
+  const tentShare = tents > 0 ? Math.floor(need[TENT_TIER] / tents) : 0;
+  let tentsOver = need[TENT_TIER] - tentShare * tents;
+  const mayKeep = (home: number, t: number): boolean => {
+    const held = occupants.get(home) ?? 0;
+    if (t !== TENT_TIER || standing.length > 0) return held < most[t];
+    if (held !== tentShare) return held < tentShare;
+    if (tentsOver === 0) return false;
+    tentsOver -= 1;
+    return true;
+  };
   // Keep everyone whose home is still in a tier with room and below its share.
   const moving: number[] = [];
   for (const i of keepOrder) {
     const home = current(i);
     const t = home === null ? undefined : tierOf.get(home);
     const open = t !== TENT_TIER || openTents.has(home!);
-    if (home !== null && t !== undefined && open && placed[t] < need[t] && (occupants.get(home) ?? 0) < most[t]) settle(i, home, t);
+    if (home !== null && t !== undefined && open && placed[t] < need[t] && mayKeep(home, t)) settle(i, home, t);
     else moving.push(i);
   }
   // The rest go, in order, to the least crowded home of the best tier with

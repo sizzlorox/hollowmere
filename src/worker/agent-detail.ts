@@ -19,7 +19,7 @@ import { kinOf, memoriesOf, type Memory } from './memories.js';
 import { KnowledgeComponent } from '../sim/knowledge.js';
 import { Position } from '../sim/position.js';
 import { Building, buildingType } from '../sim/building.js';
-import { ItemPile, haulDestination } from '../sim/haul.js';
+import { ItemPile, haulDestination, householdTrip } from '../sim/haul.js';
 import { Stockpile } from '../sim/storage.js';
 import { ITEM_TYPES } from '../sim/items.js';
 import simData from '../../data/sim.json';
@@ -31,15 +31,15 @@ export interface NeedBar {
   readonly value: number;
 }
 
-/** Calories and variety behind the hunger bar. The sim feeds the town from
- *  one shared larder, so both are the larder as seen by this villager. */
+/** Calories and variety behind the hunger bar: the town store each home fetches
+ *  its food from. What the villager's own home holds is `homeStock`. */
 export interface DietDetail {
   /** Calories one person eats per day (data/sim.json economy). */
   readonly caloriesPerDay: number;
   /** Edible calories in the town's item stocks, per living villager. */
   readonly caloriesInStorePerHead: number;
-  /** Days the town's food store feeds everyone (the store the hunger need
-   *  draws on: settlement food kg / (population x food per person per day)). */
+  /** Days the town's food store feeds everyone (settlement food kg /
+   *  (population x food per person per day)). */
   readonly foodDaysInStore: number;
   /** Distinct edible foods in stock. */
   readonly variety: number;
@@ -69,6 +69,9 @@ export interface VillagerAgentDetail {
    *  while it carries nothing. Optional: test fakes predate it. */
   readonly haulingTo?: string | null;
   readonly home: string | null;
+  /** Its home's own food and firewood; null for a camper. Optional: test
+   *  fakes predate it. */
+  readonly homeStock?: HomeStockDetail | null;
   readonly workplace: string | null;
   /** While at work, how far the work is, 0..1: its `siteWork` when it builds,
    *  else its next load; null away from work. Optional: test fakes predate it. */
@@ -95,6 +98,19 @@ export interface BuildingAgentDetail {
   readonly stock: ReadonlyArray<{ readonly type: string; readonly quantity: number }>;
   readonly workers: ReadonlyArray<{ readonly id: number | null; readonly name: string }>;
   readonly residents: ReadonlyArray<{ readonly id: number | null; readonly name: string }>;
+  /** The household's own food and firewood; null for a workshop or a house
+   *  still being built. Optional: test fakes predate it. */
+  readonly homeStock?: HomeStockDetail | null;
+}
+
+/** What a household has at home, and how long it lasts (home-stock.ts). */
+export interface HomeStockDetail {
+  readonly foodKg: number;
+  readonly firewoodKg: number;
+  /** Whole days each lasts its residents (firewood: of heating); null with
+   *  nobody living there. */
+  readonly foodDays: number | null;
+  readonly firewoodDays: number | null;
 }
 
 const NEED_IDS: readonly NeedBar['id'][] = [
@@ -103,6 +119,7 @@ const NEED_IDS: readonly NeedBar['id'][] = [
 
 const CALORIES_PER_DAY: number = simData.economy.consumptionPerPersonPerDay.foodCalories;
 const FOOD_KG_PER_PERSON_DAY: number = simData.settlement.foodPerPersonPerDay;
+const FIREWOOD_KG_PER_PERSON_DAY: number = simData.economy.consumptionPerPersonPerDay.firewoodKg;
 
 function view(): ReturnType<NonNullable<typeof ww.settlement>['agentView']> {
   if (!ww.settlement) {
@@ -167,6 +184,19 @@ function homeLabel(home: number | null): string | null {
   return `${house?.typeId ?? 'house'} #${k + 1}`;
 }
 
+/** The food and firewood in home `home`, or null when it has no stock of its own. */
+function homeStockOf(home: number | null): HomeStockDetail | null {
+  const h = home === null ? undefined : ww.settlement!.getHomeStocks().find((s) => s.home === home);
+  if (!h) return null;
+  const days = (kg: number, perDay: number): number | null => (h.residents === 0 ? null : Math.floor(kg / (h.residents * perDay) + 1e-9));
+  return {
+    foodKg: h.foodKg,
+    firewoodKg: h.firewoodKg,
+    foodDays: days(h.foodKg, FOOD_KG_PER_PERSON_DAY),
+    firewoodDays: days(h.firewoodKg, FIREWOOD_KG_PER_PERSON_DAY),
+  };
+}
+
 /** A villager's workplace as a name: the building type, or 'camp chores'
  *  for a founder chopping or gathering for the camp stockpile (sim/jobs.ts
  *  CampChores). */
@@ -199,6 +229,8 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
   const pos = world.getComponent(entity, Position);
   const records = ww.settlement!.getGenealogyRecords();
   const me = records[id];
+  // Fetching for the home comes before the mind's own plan (haul.ts walks it).
+  const trip = householdTrip(world, entity);
 
   return {
     id,
@@ -207,9 +239,9 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
     y: pos ? pos.y : null,
     needs: needs ? NEED_IDS.map((n) => ({ id: n, value: needs[n] })) : null,
     diet: diet(),
-    currentGoal: mind?.currentGoalId ?? null,
-    plan: mind?.currentPlan.map((s) => s.actionId) ?? [],
-    planStep: mind?.planStepIndex ?? 0,
+    currentGoal: trip ? `fetch ${trip.good} for the home` : (mind?.currentGoalId ?? null),
+    plan: trip ? ['walk to storage', `carry ${trip.good} home`] : (mind?.currentPlan.map((s) => s.actionId) ?? []),
+    planStep: trip ? (trip.carrying ? 1 : 0) : (mind?.planStepIndex ?? 0),
     memories: me ? memoriesOf(world, entity, me, records, genealogyOf) : [],
     relationships: relationshipsOf(world, entity, me ?? null, records, entityOf, genealogyOf),
     skills: { ...v.skills },
@@ -217,6 +249,7 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
     inventory: v.inventory.map((i) => ({ type: i.type, quantity: i.quantity })),
     haulingTo: haulDestination(world, entity),
     home: homeLabel(v.home),
+    homeStock: homeStockOf(v.home),
     workplace: workplaceLabel(world, v.workplace),
     workProgress: ww.settlement!.workProgress(entity),
     siteWork: siteWork(world, v.workplace),
@@ -285,14 +318,15 @@ export function buildingAgent(id: number): BuildingAgentDetail | null {
   const b = world.getComponent(site.entity, Building);
   if (!b) return null;
   const category = buildingType(b.typeId).category;
-  const houseIndex =
-    category === 'housing' ? sites.slice(0, id).filter((s) => buildingType(s.typeId).category === 'housing').length : -1;
+  // Home indices start with the camp's tents (homeLabel).
+  const home =
+    category === 'housing' ? TENTS + sites.slice(0, id).filter((s) => buildingType(s.typeId).category === 'housing').length : null;
   const workers: Array<{ id: number | null; name: string }> = [];
   const residents: Array<{ id: number | null; name: string }> = [];
   for (const [e, v] of world.query(Villager)) {
     if (v.dead) continue;
     if (v.workplace === site.entity) workers.push(nameOf(world, e, genealogyOf));
-    if (houseIndex >= 0 && v.home === houseIndex) residents.push(nameOf(world, e, genealogyOf));
+    if (home !== null && v.home === home) residents.push(nameOf(world, e, genealogyOf));
   }
   return {
     id,
@@ -306,5 +340,6 @@ export function buildingAgent(id: number): BuildingAgentDetail | null {
     stock: stacksOf(world, site.entity),
     workers,
     residents,
+    homeStock: homeStockOf(home),
   };
 }
