@@ -70,6 +70,23 @@ describe('repo hygiene', () => {
     expect(targets.filter((t) => !existsSync(join(root, t)))).toEqual([]);
   });
 
+  // A gate step that opens a browser must say so: wololo then gives it the
+  // run's browser turn instead of running it beside another gate's browser.
+  it('marks every gate step that runs a browser script with browser: true', () => {
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
+    const cfg = JSON.parse(readFileSync(join(root, 'wololo.config.json'), 'utf8')) as {
+      verify: { steps: { name: string; run?: string; browser?: boolean }[] };
+    };
+    const opensBrowser = (command: string): boolean => {
+      const script = /\bnpm run (?:-s )?([\w:-]+)/.exec(command)?.[1];
+      const file = /\bscripts\/[\w-]+\.mjs\b/.exec(script ? pkg.scripts[script] : command)?.[0];
+      return !!file && /\bopenHarness\b|from 'playwright'/.test(readFileSync(join(root, file), 'utf8'));
+    };
+    const browserSteps = cfg.verify.steps.filter((s) => s.run && opensBrowser(s.run));
+    expect(browserSteps.map((s) => s.name)).toContain('check-smoke');
+    expect(browserSteps.filter((s) => !s.browser).map((s) => s.name)).toEqual([]);
+  });
+
   // Nothing may emit .d.ts or .js next to sources: both tsconfigs stay noEmit
   // with no declaration output.
   it('keeps every tsconfig from emitting files', () => {

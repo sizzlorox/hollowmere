@@ -185,7 +185,9 @@
       },
       {
         "name": "check-smoke",
-        "run": "npm run -s check-smoke"
+        "run": "npm run -s check-smoke",
+        "timeoutSec": 600,
+        "browser": true
       }
     ]
   },
