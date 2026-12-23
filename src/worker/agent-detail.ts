@@ -332,7 +332,7 @@ export function buildingAgent(id: number): BuildingAgentDetail | null {
     if (v.workplace === site.entity) workers.push(nameOf(world, e, genealogyOf));
     if (home !== null && v.home === home) residents.push(nameOf(world, e, genealogyOf));
   }
-  const atWork = ww.settlement!.getVillagers().some((v) => v.atWork && world.getComponent(v.entity, Villager)?.workplace === site.entity);
+  const atWork = ww.settlement!.getVillagers().some((v) => !v.dead && v.atWork && world.getComponent(v.entity, Villager)?.workplace === site.entity);
   return {
     id,
     typeId: b.typeId,

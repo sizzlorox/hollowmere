@@ -183,6 +183,20 @@ describe('what a building is doing now', () => {
     expect(hunting).toBe(true);
   });
 
+  it('a worker who dies at the job is no longer seen working there', () => {
+    init(42);
+    const { entity } = place({ typeId: 'hunterLodge', state: 'active' });
+    staff(entity);
+    for (let t = 0; t < simData.calendar.ticksPerDay && doing(entity) !== 'hunting game'; t++) tick();
+    expect(doing(entity)).toBe('hunting game');
+    const dying = town().getVillagers().filter((v) => v.atWork && world().getComponent(v.entity, Villager)!.workplace === entity);
+    // A second hunter who is elsewhere at this moment.
+    const other = town().getVillagers().find((v) => !v.dead && !v.atWork && !dying.includes(v))!;
+    world().getComponent(other.entity, Villager)!.workplace = entity;
+    for (const v of dying) world().getComponent(v.entity, Villager)!.dead = true; // as the sim's deaths do
+    expect(doing(entity)).toBe('workers away');
+  });
+
   it('every building in the data has a line of its own, never the fallback', () => {
     for (const { id } of simData.buildings) {
       const { entity } = place({ typeId: id, state: 'active' });
