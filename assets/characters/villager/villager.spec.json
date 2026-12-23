@@ -7,7 +7,8 @@
       "animation/villager_sick/walk", "animation/villager_sick/idle",
       "animation/villager_moss/walk", "animation/villager_moss/idle", "animation/villager_moss/chop",
       "animation/villager_woad/walk", "animation/villager_woad/idle", "animation/villager_woad/chop",
-      "animation/villager_madder/walk", "animation/villager_madder/idle", "animation/villager_madder/chop"
+      "animation/villager_madder/walk", "animation/villager_madder/idle", "animation/villager_madder/chop",
+      "animation/villager_trader/walk", "animation/villager_trader/idle"
     ],
     "assets/manifest.d/villager-work.json": [
       "animation/villager_base/build", "animation/villager_base/farm", "animation/villager_base/gather", "animation/villager_base/carry",
@@ -62,6 +63,10 @@
       "id": "5434fbbc-adc6-462b-bd7c-979034a21ebf", "tool": "create_character_state", "sourceId": "8ca9639c-370b-44d0-83c7-1dace767ebc9",
       "params": { "edit_description": "the same woman in the madder red dress carrying a big lumpy pale brown burlap sack on top of the right shoulder beside the head, both hands raised holding the sack in place, standing pose, everything else the same", "seed": 1207, "palette_name": "Hollowmere Frontier", "palette": "assets/style/palette.json" }
     },
+    "trader": {
+      "id": "d9d461c9-ef77-4f44-8842-4bea3c65614c", "tool": "create_character_state", "sourceId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+      "params": { "edit_description": "a travelling trader: a big bulging leather pack with a rolled ochre blanket strapped high on the back, a wide-brimmed dark felt hat, a long barn red travelling cloak over a tunic, a short brown beard, sturdy leather boots, empty hands, neutral standing pose", "seed": 1207, "palette_name": "Hollowmere Frontier", "palette": "assets/style/palette.json" }
+    },
     "elder_carrying": {
       "id": "62d5618b-8cda-4e7c-af8c-fe682496add3", "tool": "create_character_state", "sourceId": "21e9e7ed-00c8-4a1f-b132-ab755f0deabe",
       "params": { "edit_description": "the same old man carrying a big lumpy pale brown burlap sack on top of the right shoulder beside the head, both hands raised holding the sack in place, stooped standing pose, everything else the same", "seed": 1207, "palette_name": "Hollowmere Frontier", "palette": "assets/style/palette.json" }
@@ -94,6 +99,8 @@
     { "key": "animation/villager_woad/chop", "character": "woad", "motion": "chop", "fps": 10, "groupId": "1dddf32d-d8fe-4c66-851a-62ca5a4b6ade", "chargedGenerations": 6 },
     { "key": "animation/villager_madder/walk", "character": "madder", "motion": "walk", "fps": 10, "groupId": "6d267736-1492-4394-aa85-5d7f52974d83", "chargedGenerations": 15 },
     { "key": "animation/villager_madder/idle", "character": "madder", "motion": "idle", "fps": 5, "groupId": "29cbc08d-da69-4198-b923-c281a5ac3952", "chargedGenerations": 15 },
+    { "key": "animation/villager_trader/walk", "character": "trader", "motion": "walk", "fps": 10, "groupId": "3a18f342-0136-4a7c-ace9-5200e2675d70", "chargedGenerations": 15, "createdAt": "2026-12-24" },
+    { "key": "animation/villager_trader/idle", "character": "trader", "motion": "idle", "fps": 5, "groupId": "ab4e46fc-3874-4213-8e18-14bf0f82f530", "chargedGenerations": 15, "createdAt": "2026-12-24" },
     { "key": "animation/villager_madder/chop", "character": "madder", "motion": "chop", "fps": 10, "groupId": "76be5841-c405-4390-a305-9b461d1b8d65", "chargedGenerations": 6 },
     { "key": "animation/villager_base/build", "character": "base", "motion": "build", "fps": 6, "groupId": "7f5b3c65-52f0-4196-8eda-9e985244c495", "chargedGenerations": 5 },
     { "key": "animation/villager_base/farm", "character": "base", "motion": "farm", "fps": 8, "groupId": "9dea301c-68d6-455e-993f-c7e8fd5ddab2", "chargedGenerations": 5 },

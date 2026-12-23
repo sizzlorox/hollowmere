@@ -12,9 +12,11 @@ import { buildingFrozen } from '../sim/construction.js';
 import type { Entity } from '../sim/ecs.js';
 import { EconomySystem } from '../sim/economy.js';
 import { ItemPile } from '../sim/haul.js';
+import { goodsName as goods } from '../sim/items.js';
 import { builderCanWork, jobSkillOf } from '../sim/jobs.js';
 import type { Settlement } from '../sim/settlement.js';
 import { tavernOf } from '../sim/systems/tavern.js';
+import { traderOf } from '../sim/systems/trader.js';
 
 const RECIPES = simData.economy.recipes as unknown as readonly SimRecipe[];
 
@@ -56,7 +58,6 @@ const SERVICE: Readonly<Record<string, string>> = {
   storehouse: 'storing goods',
   cellar: 'keeping food cool',
   well: 'giving water',
-  tradingPost: 'open to passing traders',
   townBoard: 'showing the stock levels',
   burialGround: 'resting place of the dead',
   school: 'open for lessons',
@@ -64,16 +65,6 @@ const SERVICE: Readonly<Record<string, string>> = {
   bridge: 'open to cross',
 };
 
-/** Items whose id does not read as the name of the goods. */
-const GOODS: Readonly<Record<string, string>> = {
-  log: 'logs',
-  plank: 'planks',
-  tool: 'tools',
-  hide: 'hides',
-  ironOre: 'iron ore',
-};
-
-const goods = (id: string): string => GOODS[id] ?? id;
 /** Rounded as the inspector's bars are, so the line agrees with them. */
 const percent = (share: number): string => `${Math.round(share * 100)}%`;
 
@@ -95,6 +86,7 @@ export function buildingActivity(settlement: Settlement, entity: Entity, staff: 
   if (buildingType(b.typeId).category === 'housing') return houseActivity(settlement, entity, residents);
   if (b.typeId === 'field') return fieldActivity(settlement, entity, staff);
   if (b.typeId === 'tavern') return tavernOf(settlement).activity(world, settlement['clock'].ticks);
+  if (b.typeId === 'tradingPost') return traderOf(settlement).activity();
   // Damaged workplaces keep working until they are repaired or fall down.
   if (jobSkillOf(b.typeId, b.state) === null) return SERVICE[b.typeId] ?? 'in use';
   if (staff.workers === 0) return 'no worker';

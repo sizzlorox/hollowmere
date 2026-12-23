@@ -1,4 +1,4 @@
-/** Monthly trader visits and the council's intake of migrants. */
+/** The council's monthly intake of migrants (traders: trader.ts). */
 import simData from '../../../data/sim.json';
 import { migrantIntake, type MigrantIntakeTuning } from '../migrant-intake.js';
 import { admitSettlers } from '../town-people.js';
@@ -17,7 +17,7 @@ class TradeAndMigrationSystem implements SimSystem {
   private nextMigrantMonth = 0;
   /** Migrant groups admitted this calendar year (capped by migrant.groupsPerYear). */
   private migrantsThisYear = 0;
-  /** Trade and migrant decisions logged this run, drained by the settlement layer. */
+  /** Migrant decisions logged this run, drained by the settlement layer. */
   private readonly events: string[] = [];
 
   /** @param admit brings an admitted group into the town as villagers (Settlement.admitSettlers). */
@@ -43,13 +43,6 @@ class TradeAndMigrationSystem implements SimSystem {
 
   private handleMonthChange(ctx: SimContext): void {
     const month = ctx.clock.month;
-    const season = ctx.clock.season;
-    const arrived = ctx.economy.traderVisit(season);
-    if (arrived) {
-      const seasonName = ['Spring', 'Summer', 'Autumn', 'Winter'][season] ?? 'Spring';
-      this.events.push(`economy: trader arrived in ${seasonName} and bartered at the trading post`);
-    }
-
     if (month >= this.nextMigrantMonth) {
       this.nextMigrantMonth = month + 2; // consider a new group every other month
       this.considerMigrants(ctx);
@@ -83,7 +76,7 @@ class TradeAndMigrationSystem implements SimSystem {
     }
   }
 
-  /** Drain the trade/migrant decision log. */
+  /** Drain the migrant decision log. */
   drainEvents(): string[] {
     const out = [...this.events];
     this.events.length = 0;

@@ -25,6 +25,7 @@ import type { Tile } from './worldgen.js';
 import { BUILDING_TYPES, buildingType, repairMaterials } from './building.js';
 import { civicTuning } from './civic.js';
 import { tavernTuning } from './tavern.js';
+import { traderTuning } from './barter.js';
 
 /** A resource the town board tracks: id, current stock, monthly flow. */
 export interface ResourceKnowledge {
@@ -248,7 +249,8 @@ function foundationProblems(board: TownBoardKnowledge): Problem[] {
  * Civic demand (BRIEF care and community): a town board once the town is big
  * enough to need one, a burial ground once someone has died, a school once
  * there are children, a chapel (gathering hall) for a grown town, a bridge
- * over the nearest water crossing. One of each, never while one stands or is
+ * over the nearest water crossing, a trading post for passing traders, a
+ * tavern. One of each, never while one stands or is
  * being built, none while food runs out within the month, and none before the
  * survival foundations are at least under way.
  */
@@ -275,6 +277,7 @@ function civicProblems(board: TownBoardKnowledge, problems: ReadonlyArray<Proble
         ? `the river at ${board.bridgeSite.x},${board.bridgeSite.y} cuts the land; ${pop} people need a crossing (from ${civicTuning.bridgeMinPopulation})`
         : 'no water crossing known',
     ],
+    ['tradingPost', pop >= traderTuning.minPopulation, `${pop} people and nowhere for travelling traders to barter (from ${traderTuning.minPopulation}): seeds, livestock and rare tools pass the town by`],
     ['tavern', pop >= tavernTuning.minPopulation, `${pop} people and nowhere to spend an evening (from ${tavernTuning.minPopulation})`],
   ];
   const out: Problem[] = [];

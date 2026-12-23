@@ -99,7 +99,6 @@ interface DisasterTuning extends SimDisasters {
     bucketRangeTiles: number;
   };
   disease: {
-    arrivalTraderPerYear: number;
     arrivalBackgroundPerDay: number;
     arrivalMigrantPerYear: number;
     beta: number;
@@ -216,7 +215,6 @@ interface AdvanceInputs {
   wolfPop: number;
   hasHealer: boolean;
   hasQuarantine: boolean;
-  hasTrader: boolean;
   hasMigrant: boolean;
   hasRiver: boolean;
   malnutrition: number; // 0..1
@@ -866,13 +864,11 @@ export class Disasters {
     const N = Math.max(1, inputs.population);
     const d = tuning.disease;
 
-    // Arrival with traders and migrants: can seed a new outbreak even when no
-    // disease is currently active (background arrivals, traders, migrants). This
+    // Arrival with migrants or from nowhere known: can seed a new outbreak even
+    // when no disease is active (a trader's comes with the visit: trader.ts). This
     // runs before the early return so a fresh outbreak can begin on any day.
     if (!this.diseaseActive) {
-      const arrivalRate =
-        (inputs.hasTrader ? d.arrivalTraderPerYear : 0) +
-        (inputs.hasMigrant ? d.arrivalMigrantPerYear : 0);
+      const arrivalRate = inputs.hasMigrant ? d.arrivalMigrantPerYear : 0;
       const dailyArrival = arrivalRate / TICKS_PER_YEAR + d.arrivalBackgroundPerDay;
       if (dailyArrival > 0 && this.rng.nextFloat() < dailyArrival) {
         this.seedDisease(1);

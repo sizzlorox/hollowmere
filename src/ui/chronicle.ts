@@ -72,7 +72,7 @@ function townEventEntries(sim: SimBindings): ChronicleViewEntry[] {
         y: pos?.y ?? null,
       });
     }
-    return entry(e.tick, 'disasters', e.text, { x: e.x, y: e.y });
+    return entry(e.tick, e.kind === 'trade' ? 'trade' : 'disasters', e.text, { x: e.x, y: e.y });
   });
 }
 

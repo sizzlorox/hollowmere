@@ -47,7 +47,6 @@ function baseInputs(overrides: Partial<Parameters<Disasters['advanceDay']>[0]> =
     wolfPop: 4,
     hasHealer: false,
     hasQuarantine: false,
-    hasTrader: false,
     hasMigrant: false,
     hasRiver: false,
     malnutrition: 0,

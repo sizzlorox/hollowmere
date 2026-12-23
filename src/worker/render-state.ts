@@ -2,10 +2,12 @@ import type { ClimateSnapshot } from '../sim/climate.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
 import type { Ecology } from '../sim/ecology.js';
 import type { World } from '../sim/worldgen.js';
+import { directionOf } from './facing.js';
 import { ww } from './state.js';
 import { renderBuildings, type RenderBuilding } from './render-buildings.js';
 import { herdAnimals,herdCounts, herdGroundsFor, type HerdAnimal } from './render-livestock.js';
-import { townPeople, townStocks, type TownPeople, type TownStocks } from './render-town.js';
+import { renderTrader, type RenderTrader } from './render-trader.js';
+import { townPeople, townStocks,type TownPeople, type TownStocks } from './render-town.js';
 
 export type { RenderBuilding };
 
@@ -174,6 +176,9 @@ export interface SimRenderState {
    *  for a world with no settlers. Optional so older saved states and test
    *  fakes without it still type-check. */
   camp?: RenderCamp | null;
+  /** The travelling trader on the map now; null when there is none. Optional
+   *  so test fakes without it still type-check. */
+  trader?: RenderTrader | null;
 }
 
 /** The founders' camp: the fire pit, a tent per founding home, the stockpile. */
@@ -240,17 +245,6 @@ const sent: StreamBaseline = {
   villagers: new Map(),
   animals: new Map(),
 };
-
-/** 8-way facing of a world-tile step (dx, dy): 0 = screen south (+x+y),
- *  clockwise on screen (1 = south-west, 2 = west, ... 7 = south-east).
- *  A zero step keeps `fallback`. */
-export function directionOf(dx: number, dy: number, fallback: number): number {
-  if (dx === 0 && dy === 0) return fallback;
-  const sx = dx - dy;
-  const sy = dx + dy;
-  const angle = Math.atan2(-sx, sy);
-  return (Math.round(angle / (Math.PI / 4)) + 8) % 8;
-}
 
 function emptyState(): SimRenderState {
   return {
@@ -410,6 +404,7 @@ function build(trees: RenderTrees): SimRenderState {
     fields,
     roads: [...settlement.getRoadTiles()].sort(),
     camp: renderCamp(settlement.getCampLayout()),
+    trader: renderTrader(settlement),
   };
 }
 
