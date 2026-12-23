@@ -13,7 +13,7 @@
       "scripts/pace-check.js"
     ]
   },
-  "status": "trial",
+  "status": "retired",
   "evidence": {
     "calls": [
       "bash: npm run check-pace N>&N | tail -N"
@@ -29,5 +29,7 @@
     ],
     "baselineTurns": 22
   },
-  "created": "2026-12-22T14:01:53.460Z"
+  "created": "2026-12-22T14:01:53.460Z",
+  "reason": "never matched in 15 agent runs",
+  "decided": "2026-12-23T02:14:02.135Z"
 }
