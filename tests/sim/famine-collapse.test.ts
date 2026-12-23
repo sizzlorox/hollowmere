@@ -7,10 +7,12 @@ import {
   famineSafeShare,
   fieldsBroughtIn,
   harvestHands,
+  harvestShareOfNeed,
   nextBodyReserve,
   starvingPersonDays,
   type HarvestLabourTuning,
 } from '../../src/sim/needs.js';
+import { migrantIntake } from '../../src/sim/migrant-intake.js';
 import { Genealogy } from '../../src/sim/genealogy.js';
 import { FoodSystem, HARVEST_DAY_OF_YEAR } from '../../src/sim/settlement.js';
 
@@ -142,9 +144,8 @@ describe('settlement harvest: only hands that starved work less', () => {
 // at the end of their reserves after 24 weeks at 55 %. The reserve is
 // starvationGraceDays of full meals (what an unfed villager lives on); every
 // day short of full meals spends the shortfall, and full meals refill it. A
-// spent body burns less (their expenditure fell by about 40 %) but works the
-// fields, so it needs three quarters of full meals (spentReserveSafeShare).
-// Full meals (1.0) emptied 5 of 8 crashed towns, the brief wants most to recover.
+// spent body has nothing left to burn, so it is safe only at spentReserveSafeShare.
+// These tests use 0.75 as an example; the shipped value is pinned below.
 
 describe('body reserve: half rations are safe only while it lasts', () => {
   it('a day short of full meals spends the shortfall; full meals refill it', () => {
@@ -284,6 +285,40 @@ describe('shipped tuning: nothing feeds a famished remnant for good', () => {
     const perPerson = s.foodPerPersonPerDay * 360;
     expect(meatPerYear(0)).toBeLessThan(3 * perPerson);
     expect(meatPerYear(2000)).toBeGreaterThan(5 * perPerson);
+  });
+
+  it('two starving survivors bring in no harvest even in a normal year, ten do', () => {
+    const share = (adult: number): number =>
+      harvestShareOfNeed(
+        {
+          stages: { infant: 0, child: 0, adult, elder: 0 },
+          famine: true,
+          harvestFactor: 1,
+          yieldPerFieldKg: s.farmYieldPerYear,
+          foodPerPersonPerYearKg: s.foodPerPersonPerDay * 360,
+        },
+        s.harvestLabour,
+      );
+    expect(share(2)).toBe(0);
+    expect(share(10)).toBeGreaterThan(1);
+  });
+
+  it('newcomers join a remnant with a year of food in store, not one with half a year', () => {
+    const daily = (3 + simData.migrant.groupSize) * s.foodPerPersonPerDay;
+    const remnant = (foodDays: number): boolean =>
+      migrantIntake(
+        {
+          everSettled: true,
+          population: 3,
+          housingCapacity: 80,
+          food: daily * foodDays,
+          foodPerPersonPerDay: s.foodPerPersonPerDay,
+          admittedThisYear: 0,
+        },
+        simData.migrant,
+      ).accept;
+    expect(remnant(200)).toBe(false);
+    expect(remnant(361)).toBe(true);
   });
 });
 
