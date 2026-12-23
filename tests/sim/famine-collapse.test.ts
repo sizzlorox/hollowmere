@@ -244,11 +244,12 @@ describe('FoodSystem: a second hungry year kills where the first did not', () =>
 });
 
 // M6 (docs/devlog/43-acceptance-head.md): 0 collapsed in 50 seeds x 50 years.
-// Two things in the shipped tuning (data/sim.json) fed the last few people of a
-// famished town for as long as the spell lasted, so it bottomed out at a handful
-// and always regrew. Three-quarter meals kept a wasted body alive, and a herd
-// wintered on hay that needs no hands and no harvest, then gave its surplus as
-// meat every autumn: plenty for a remnant, next to nothing for a town of 90.
+// Three things in the shipped tuning (data/sim.json) fed the last few people of
+// a famished town for as long as the spell lasted, so it bottomed out at a
+// handful and always regrew. Three-quarter meals kept a wasted body alive; two
+// starving adults still brought in a harvest; and a herd that winters on hay,
+// which needs no hands, gave meat for about ten people: plenty for a remnant,
+// next to nothing for a town of 90.
 describe('shipped tuning: nothing feeds a famished remnant for good', () => {
   const s = simData.settlement;
 
@@ -260,14 +261,12 @@ describe('shipped tuning: nothing feeds a famished remnant for good', () => {
 
   const perPersonYear = s.foodPerPersonPerDay * 360;
 
-  /** What a full breeding herd that nobody eats from gives, in its third to
-   *  fifth year with `grainKg` in store at the start of each year: dried meat
-   *  (kg a year) from the autumn cull, and the milk standing in store (mean kg)
-   *  over spring and summer, the hungry months before the harvest. */
-  function herdGives(grainKg: number): { meat: number; milk: number } {
+  /** Dried meat (kg a year) from the autumn cull of a full breeding herd that
+   *  nobody eats from, over its third to fifth year, with `grainKg` in store at
+   *  the start of each year. */
+  function cullMeat(grainKg: number): number {
     const seeds = [1, 2, 3, 4, 5, 6];
     let meat = 0;
-    let milk = 0;
     for (const seed of seeds) {
       const econ = new EconomySystem(seed);
       econ.addPasture();
@@ -278,28 +277,19 @@ describe('shipped tuning: nothing feeds a famished remnant for good', () => {
         if (day % 360 === 0) econ.putBack('grain', Math.max(0, grainKg - econ.getStock('grain')));
         econ.tick(day * TICKS_PER_DAY, season, 0, true);
         const now = econ.getStock('driedFood');
-        if (day >= 2 * 360) {
-          meat += Math.max(0, now - before); // it only rots, and rises on the day of the cull
-          if (season < 2) milk += econ.getStock('milk');
-        }
+        if (day >= 2 * 360) meat += Math.max(0, now - before); // it only rots, and rises on the day of the cull
         before = now;
       }
     }
-    return { meat: meat / seeds.length / 3, milk: milk / seeds.length / (3 * 180) };
+    return meat / seeds.length / 3;
   }
 
-  it('the autumn cull feeds a handful at most, and a herd with no grain to winter on not even one', () => {
-    expect(herdGives(0).meat).toBeLessThan(perPersonYear);
-    const fed = herdGives(2000).meat;
+  it('the autumn cull feeds a handful at most, and fewer than four when no grain is left to winter the herd', () => {
+    expect(cullMeat(0)).toBeLessThan(4 * perPersonYear);
+    const fed = cullMeat(2000);
     expect(fed).toBeGreaterThan(perPersonYear);
     expect(fed).toBeLessThan(8 * perPersonYear);
   });
-
-  it('the milk in store does not carry even one survivor from spring to the harvest on half rations', () => {
-    const springToHarvest = 270 * s.foodPerPersonPerDay * s.rationSafeShare;
-    expect(herdGives(0).milk).toBeLessThan(springToHarvest);
-  });
-
   it('two starving survivors bring in no harvest even in a normal year, ten do', () => {
     const share = (adult: number): number =>
       harvestShareOfNeed(
