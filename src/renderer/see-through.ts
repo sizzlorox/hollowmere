@@ -7,8 +7,8 @@
  * "Really hides" is judged on shapes, not sprite rectangles: art frames carry
  * wide transparent margins (and un-framed art has no size in its command),
  * so a rectangle test ghosted houses beside or well in front of the watched
- * villager. A building is its footprint diamond raised into a prism as tall
- * as its art; a tree is a crown column over its foot. The occluder fades
+ * villager. A building is its art's measured skyline down to its footprint's
+ * front; a tree is a crown column over its foot. The occluder fades
  * when it covers most of the villager's body.
  */
 
@@ -16,15 +16,16 @@ import { buildingFootprint } from './atlas.js';
 import { spritePlacement } from './camera.js';
 import type { DrawCommand, EntityKind, SelectedTile } from './frame-types.js';
 import { HALF_TH, HALF_TW } from './iso.js';
+import { roofAt, rooflineOf } from './roofline.js';
 
 /** Alpha of a building or tree hiding the watched one: still clearly solid,
  *  just enough to show who is behind it. */
 export const SEE_THROUGH_ALPHA = 0.6;
 
 /*
- * Shape approximations. They are not measured per sprite: the commands carry
- * no pixel data, so each is one fixed proportion of the tile or of the
- * sprite's height. The values below match the art in the frames that
+ * Shape approximations, for whatever has no measured skyline (roofline.ts has
+ * one for every building sprite): each is one fixed proportion of the tile or
+ * of the sprite's height. The values below match the art in the frames that
  * prompted this rule (seed 42, days 200 and 495).
  * tests/renderer/see-through.test.ts pins the behaviour they give on those
  * frames, so a retune that ghosts a neighbour or stops fading a real
@@ -38,17 +39,9 @@ const COVER_SHARE = 0.5;
  *  half-tile keeps a villager beside a house's corner outside it. */
 const SIDE_INSET = HALF_TW / 4;
 /** Share of a building sprite's height above its footprint's back corner that
- *  its roof fills: frames keep an empty margin on top. Fitted to the PNGs:
- *  0.86 fades every building that hides most of a villager; 0.84 misses the
- *  mill and 1 ghosts houses the villager stands clear behind
- *  (tests/renderer/selection-art.test.ts). */
+ *  its roof fills: frames keep an empty margin on top. Used where no skyline
+ *  is measured, and by the selection pointer (systems/selection.ts). */
 export const ROOF_SHARE = 0.86;
-/** The same share for art whose top is only a chimney or a gable's peak, by
- *  building type: over most of its width the roof is much lower than that.
- *  Measured on the PNGs; a type not listed fills ROOF_SHARE. */
-const PEAKED_ROOF_SHARE: Readonly<Record<string, number>> = {
-  tavern: 0.6,
-};
 /** Half the width (px at zoom 1) of a tree's crown column. */
 const CROWN_HALF_WIDTH = HALF_TW * 0.6;
 /** Half the width (px at zoom 1) of a villager's or animal's body. */
@@ -83,9 +76,9 @@ function spriteTop(cmd: DrawCommand, zoom: number): number {
 }
 
 /**
- * A building as a prism: its footprint diamond, raised so its back corner
- * reaches its roof (ROOF_SHARE). Seen from above, the drawing can hide a point
- * between the prism's front edges and its raised back edges.
+ * A building: what lies between its footprint's front edges and the skyline
+ * measured on its art (roofline.ts). Without art it is a prism: its footprint
+ * diamond, raised so its back corner reaches its roof (ROOF_SHARE).
  */
 function buildingShape(cmd: DrawCommand, zoom: number): Shape {
   const type = cmd.placeholder.split('/')[1];
@@ -96,12 +89,18 @@ function buildingShape(cmd: DrawCommand, zoom: number): Shape {
   const right = backX + w * HALF_TW * zoom - SIDE_INSET * zoom;
   const frontX = backX + (w - h) * HALF_TW * zoom;
   const frontY = backY + (w + h) * HALF_TH * zoom;
-  const height = Math.max(0, backY - spriteTop(cmd, zoom)) * (PEAKED_ROOF_SHARE[type] ?? ROOF_SHARE);
+  const height = Math.max(0, backY - spriteTop(cmd, zoom)) * ROOF_SHARE;
+  const roofline = rooflineOf(cmd.texture);
+  const frame = spritePlacement(cmd.x, cmd.y, cmd.anchor, zoom);
+  /** Screen y the drawing starts at in column x, or null where it has none. */
+  const roof = (x: number): number | null => {
+    if (!roofline) return x <= left || x >= right ? null : backY + Math.abs(x - backX) / 2 - height;
+    const top = roofAt(roofline, (x - frame.x) / zoom);
+    return top === null ? null : frame.y + top * zoom;
+  };
   return ({ x, y }) => {
-    if (x <= left || x >= right) return false;
-    const backEdge = backY + Math.abs(x - backX) / 2;
-    const frontEdge = frontY - Math.abs(x - frontX) / 2;
-    return y >= backEdge - height && y <= frontEdge;
+    const top = roof(x);
+    return top !== null && y >= top && y <= frontY - Math.abs(x - frontX) / 2;
   };
 }
 
