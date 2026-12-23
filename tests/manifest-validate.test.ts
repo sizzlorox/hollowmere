@@ -354,11 +354,11 @@ describe('validate-manifest stand-ins in the checked-in manifest', () => {
     expect(r.status).toBe(0);
     const listed = listedStandIns(r.out);
     const expected = ledgerDefinition();
-    // Task 50 (2026-12-21) replaced all 106 stand-ins with real PixelLab art.
-    expect(ledgerTotal()).toBe(0);
-    expect(expected.size).toBe(0);
+    // Only the worn earth edges (devlog 54); tests/art/remaining-art.test.ts pins the fragment.
+    expect(ledgerTotal()).toBe(42);
+    expect(expected.size).toBe(42);
     expect([...listed.keys()].sort()).toEqual([...expected.keys()].sort());
-    expect(r.out).toMatch(/^stand-ins: 0\b/m);
+    expect(r.out).toMatch(/^stand-ins: 42\b/m);
     for (const reason of listed.values()) expect(reason.length).toBeGreaterThan(20);
   });
 
