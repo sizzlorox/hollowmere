@@ -21,7 +21,7 @@ those rows out and live puffs rise from the vent. The PNGs are unchanged.
 
 **The campfire** was drawn over everyone, with its smoke starting inside the flames. The flame is
 now sorted by depth among the villagers, the smoke starts at its tip, and a villager on the fire's
-own tile is drawn beside it (`src/renderer/beside-fire.ts`).
+own tile is drawn beside it (`src/renderer/stand-beside.ts`, a list of such tiles every walk glide uses).
 
 **Natural dirt** was a hard-edged brown block that read as an abandoned plot. Grass now grows back
 over some corners of every patch (`src/renderer/bare-ground.ts`), and pale worn earth frays into the
@@ -37,7 +37,7 @@ are still dirt to the sim: nothing about movement or balance changed.
 
 ## Checks
 
-- `tests/renderer/smoke-plume.test.ts`, `kiln-smoke.test.ts`, `beside-fire.test.ts`,
+- `tests/renderer/smoke-plume.test.ts`, `kiln-smoke.test.ts`, `stand-beside.test.ts`,
   `natural-dirt.test.ts`, and `tests/art/worn-earth.test.ts`
 - `npm run check-smoke`: the running game's chimney smoke moves between frames and stays below a
   villager's height.

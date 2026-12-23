@@ -4,6 +4,7 @@ import type { RenderTree, RenderTrees, SimRenderState } from '../worker/render-s
 import { CHILD_MAX_YEARS } from './game-id.js';
 import { hudDateLabel } from '../ui/calendar.js';
 import { hudStatus, hudStocks } from './hud.js';
+import { standBeside } from './stand-beside.js';
 
 export type { SimRenderState, RenderTree, RenderTrees, RenderField, RenderFire } from '../worker/render-state.js';
 
@@ -100,7 +101,7 @@ export class SimFeed implements RendererSystem {
       this.entitiesSeason = season;
     }
     ctx.entities = this.entities;
-    ctx.campfire = this.state.camp?.fire ?? null;
+    standBeside.tiles = this.state.camp ? [this.state.camp.fire] : [];
   }
 
   /** The viewer's HUD rows (hud.ts): the status, then the town's stocks. */

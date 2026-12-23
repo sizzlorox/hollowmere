@@ -1,7 +1,6 @@
 import * as PIXI from 'pixi.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 import { glideCommand, type DrawCommand } from '../frame.js';
-import { besideFire } from '../beside-fire.js';
 import { walkGlide } from '../interpolate.js';
 import type { ArtManifest, AssetEntry } from '../art.js';
 import { placeholderSpecs, buildingFootprint } from '../atlas.js';
@@ -405,7 +404,7 @@ export class EffectsSystem implements RendererSystem {
     for (const cmd of commands) {
       if (cmd.entityKind !== 'villager' || cmd.id === undefined) continue;
       gliding.add(cmd.key);
-      const p = besideFire(this.glide.at(cmd.key, cmd.tx, cmd.ty, now), ctx.campfire);
+      const p = this.glide.at(cmd.key, cmd.tx, cmd.ty, now);
       glided.set(cmd.id, p.x !== cmd.tx || p.y !== cmd.ty ? glideCommand(cmd, p.x, p.y, zoom) : cmd);
     }
     this.glide.prune(gliding);
