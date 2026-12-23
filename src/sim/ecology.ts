@@ -21,7 +21,7 @@
 import { Xoshiro128StarStar } from './rng.js';
 import { TICKS_PER_DAY } from './config.js';
 import type { Tile, World } from './worldgen.js';
-import type { ClimateSnapshot } from './climate.js';
+import { inGrowingSeason, type ClimateSnapshot } from './climate.js';
 import simData from '../../data/sim.json';
 import type { SimEcology } from '../../data/sim.d.js';
 import type { DisasterEffect } from './disasters.js';
@@ -162,13 +162,7 @@ export class Ecology {
 
     const season = Math.floor(this.dayOfYear / DAYS_PER_SEASON);
     const winter = season === 3;
-    const inGrowingSeason =
-      climate.frostDates.lastFrost !== null &&
-      climate.frostDates.firstFrost !== null &&
-      this.dayOfYear > climate.frostDates.lastFrost &&
-      this.dayOfYear < climate.frostDates.firstFrost;
-
-    this.trees.advanceDay(this.rng, inGrowingSeason, winter);
+    this.trees.advanceDay(this.rng, inGrowingSeason(climate.frostDates, this.dayOfYear), winter);
 
     this.herd.moveDay(season);
     const day = stepPopulations(this.animalPop, this.rng, winter);
