@@ -32,6 +32,7 @@ import {
   diseaseDeathsToday,
   type DisasterEvent,
   type DisasterOutcome,
+  type DisasterType,
 } from './disasters.js';
 import {
   fieldsBroughtIn,
@@ -88,11 +89,12 @@ import { HaulSystem, ItemPile, HaulJob, Hauling, WorkLoadSystem, carriedItem, is
 import { StorageSystem, Stockpile } from './storage.js';
 import { itemType } from './items.js';
 import { ConstructionSystem, buildingFrozen, type Weather } from './construction.js';
-import { Building, buildingType } from './building.js';
+import { BURNT_CONDITION, Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
 import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from './skills-save.js';
 import { loadKey, readHomesSave, saveKey, type SavedHomes } from './homes-save.js';
-import { Households, readHomeStocks, type HomeStockView, type SavedHomeStock } from './home-stock.js';
+import { HomeStock, Households, readHomeStocks, type HomeStockView, type SavedHomeStock } from './home-stock.js';
+import { fireMaterial, layFireMap } from './fire-map.js';
 import { COAT_WEAR_MINUTE, putOnCoat, readCoats, sendForCoats, startingCoat, wearCoats } from './coats.js';
 import { assignHomeTiles, assignJobs, breaksMayTurn, LONELY_BELOW, minutesIntoBreak, onWorkBreak, type CampChores, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
@@ -205,6 +207,8 @@ export interface WorldState {
     diseaseActive: boolean;
     famineActive: boolean;
     coldActive: boolean;
+    /** Share of the standing crop unharmed; absent in older saves (whole). */
+    standingCrop?: number;
   };
   /** Trade-and-migration system state (month cooldown and annual intake cap).
    *  Preserved across save/load so a restored town keeps the same intake budget
@@ -271,9 +275,15 @@ const MIND_THINK_INTERVAL = 60;
 /** Disaster grid tile that sits on the camp tile (the well at the town
  *  centre). Maps the abstract fire grid onto world tiles. */
 const DISASTER_GRID_CENTRE = 6;
+/** Share of the town's food lost when a building that stores it burns. */
+const STORE_FIRE_LOSS = 0.25;
+/** How hard a forced disaster (debug menu) strikes, 0..1. */
+const DEBUG_SEVERITY = 0.6;
 /** Building states in which a building stands finished and in use. Not
  *  'damaged': fire can mark a site that was never built 'damaged'. */
 const STANDING_STATES: ReadonlySet<string> = new Set(['active']);
+/** A building that was finished and still stands, to burn: damaged counts. */
+const isStandingSite = (state: string): boolean => state === 'active' || state === 'damaged';
 /** Building states a workshop still produces in: a damaged building works until it is repaired or ruined. */
 const WORKING_STATES: ReadonlySet<string> = new Set(['active', 'damaged']);
 /** Building states between the council's order and completion. */
@@ -1234,6 +1244,7 @@ export class Settlement {
     this.registerSystem(new GenealogyAgeingSystem());
     this.registerSystem(new FoodSpoilageSystem());
     this.registerSystem(new FoodSystem());
+    this.registerSystem({ name: 'fire-map', onDay: () => this.layFireMap() });
     this.registerSystem(new DisastersDaySystem());
     this.registerSystem(new YearFlushSystem());
     this.registerSystem(new HarvestSystem());
@@ -1732,7 +1743,9 @@ export class Settlement {
         }
       },
       recordDisasterEvent(event: DisasterEvent): void {
-        self.disasterEvents.push(event);
+        // The disaster system speaks in fire-grid tiles; the record in world tiles.
+        const at = event.x === null || event.y === null ? null : self.disasterToWorld(event.x, event.y);
+        self.disasterEvents.push(at ? { ...event, x: at.x, y: at.y } : event);
       },
       applyDisasterEffects(outcome: DisasterOutcome, malnutrition: number): void {
         self.applyDisasterEffects(outcome, malnutrition);
@@ -1809,8 +1822,7 @@ export class Settlement {
           }
           break;
         case 'burnBuilding':
-          // Fire burns tiles on the disaster grid; the event is recorded in
-          // the census regardless.
+          this.burnBuildingAt(this.disasterToWorld(effect.x, effect.y));
           break;
         case 'infect':
         case 'recover':
@@ -1822,6 +1834,40 @@ export class Settlement {
       }
     }
   }
+
+  /** Fire reaches the standing building on world tile `at`, if there is one:
+   *  it is wrecked until repaired, and what it held burns: a household's food
+   *  and firewood, or a storehouse's share of the town's food. */
+  private burnBuildingAt(at: { x: number; y: number }): void {
+    const site = this.standingBuildingAt(at);
+    if (!site) return;
+    const building = this.world.getComponent(site.entity, Building)!;
+    // A fire crossing a building's tiles takes the storehouse share only once.
+    const unburnt = building.state === 'active' || building.condition > BURNT_CONDITION;
+    building.applyDisasterEffect('burnBuilding', 1);
+    const home = this.world.getComponent(site.entity, HomeStock);
+    if (home) {
+      home.foodKg = 0;
+      home.firewoodKg = 0;
+    }
+    if (unburnt && buildingType(site.typeId).category === 'storage') this.state.food *= 1 - STORE_FIRE_LOSS;
+  }
+
+  /** The finished building, damaged or not, covering world tile `at`. */
+  private standingBuildingAt(at: { x: number; y: number }) {
+    return this.getBuildingSites().find(
+      (b) => isStandingSite(b.state) && b.footprint.some((f) => b.x + f.dx === at.x && b.y + f.dy === at.y),
+    );
+  }
+
+  /** Lay the disaster system's fire grid over the buildings standing now. */
+  private layFireMap(): void {
+    const sites = this.getBuildingSites().flatMap((b) =>
+      b.footprint.map((f) => ({ ...this.worldToDisaster(b.x + f.dx, b.y + f.dy), typeId: b.typeId, state: b.state })),
+    );
+    layFireMap(this.disasters, DISASTER_GRID_CENTRE * this.disasters.gridWidth + DISASTER_GRID_CENTRE, sites);
+  }
+
   /** The skill `entity` works at: their job's (src/sim/jobs.ts), or null
    *  while unemployed (drawn idle, not in some trade's pose). */
   private skillForVillager(entity: Entity): SkillId | null {
@@ -1855,9 +1901,19 @@ export class Settlement {
     return home ? home.lit || home.firewoodKg > 0 : this.storeHasFirewood;
   }
 
-  /** True while `entity` is at home by a burning winter fire. */
+  /** Winter, or a cold snap out of season. */
+  private isColdOut(): boolean {
+    return EconomySystem.heatingSeason(this.clock.season) || this.coldSnapC() !== null;
+  }
+
+  /** The air temperature of the forced cold snap now on, or null. Pure read. */
+  coldSnapC(): number | null {
+    return this.disasters.coldSnapC(this.clock.ticks);
+  }
+
+  /** True while `entity` is at home by a burning fire in the cold. */
   private warmingAtHome(entity: Entity): boolean {
-    return EconomySystem.heatingSeason(this.clock.season) && this.isAtHome(entity) && this.hasHearth(this.world.getComponent(entity, Villager)!);
+    return this.isColdOut() &&this.isAtHome(entity) && this.hasHearth(this.world.getComponent(entity, Villager)!);
   }
 
   /** True while `entity` works its job: goal 'work', with a job, standing on
@@ -1948,10 +2004,11 @@ export class Settlement {
 
   /** The day's outdoor temperature as villagers feel it. Only the heating
    *  season is cold: hearths burn in winter alone (economy heatingSeason), so
-   *  the rest of the year stays mild. */
+   *  the rest of the year stays mild, but for a forced cold snap. */
   private outdoorTemperature(): number {
     const winter = EconomySystem.heatingSeason(this.clock.season);
-    return winter ? this.constructionTemperature : simData.climate.temperatureAnnualMean;
+    const usual = winter ? this.constructionTemperature : simData.climate.temperatureAnnualMean;
+    return Math.min(usual, this.coldSnapC() ?? usual);
   }
 
   /** True while `entity` serves a haul job that is past pickup (carrying). */
@@ -2860,9 +2917,76 @@ export class Settlement {
     return home !== null && (home.lit || home.firewoodKg > 0);
   }
 
+  /** Livestock in the town's pastures. Pure read. */
+  herdSize(): number {
+    return this.economy.getTotalAnimals();
+  }
+
   /** World tile of disaster grid tile (gx, gy). */
   private disasterToWorld(gx: number, gy: number): { x: number; y: number } {
     return { x: this.camp.x + gx - DISASTER_GRID_CENTRE, y: this.camp.y + gy - DISASTER_GRID_CENTRE };
+  }
+
+  /** Disaster grid tile of world tile (x, y); may lie outside the grid. */
+  private worldToDisaster(x: number, y: number): { gx: number; gy: number } {
+    return { gx: x - this.camp.x + DISASTER_GRID_CENTRE, gy: y - this.camp.y + DISASTER_GRID_CENTRE };
+  }
+
+  /**
+   * Force a disaster on the town now (observer debug menu): the disaster
+   * system strikes and its effects land as a natural day's do. A fire picks
+   * its own tile (fireTarget); any other is logged at world tile `at`.
+   * Returns the event, in world tiles and dated now, for the caller to log:
+   * it is not part of the natural census.
+   */
+  strikeDisaster(type: DisasterType, at: { x: number; y: number }): DisasterEvent {
+    this.layFireMap();
+    const target = type === 'fire' ? this.fireTarget() : at;
+    const { gx, gy } = this.worldToDisaster(target.x, target.y);
+    const effects = this.disasters.trigger(type, {
+      x: gx,
+      y: gy,
+      severity: DEBUG_SEVERITY,
+      town: {
+        tick: this.clock.ticks,
+        season: this.clock.season,
+        population: this.state.population,
+        herdSize: this.herdSize(),
+        foodStockKg: this.state.food,
+      },
+    });
+    const event = this.disasters.takeLastEvent()!;
+    const campBurns = effects.some((e) => e.kind === 'burnBuilding') && this.standingBuildingAt(target) === undefined;
+    if (campBurns) effects.push({ kind: 'foodLoss', target: 'camp stores', x: gx, y: gy, amount: this.state.food * STORE_FIRE_LOSS });
+    this.applyDisasterEffects({ events: [], effects, burning: new Map(), burnt: new Set() });
+    return { ...event, ...target, tick: this.clock.ticks, dayOfYear: this.clock.dayOfYear, season: this.clock.season };
+  }
+
+  /** Where a forced fire breaks out: a standing building that can burn, is
+   *  inside the fire grid and has not caught yet, else a camp tile not burnt yet, nearest the
+   *  north-west of the well, else the camp itself. */
+  private fireTarget(): { x: number; y: number } {
+    const canBurn = (x: number, y: number): boolean => {
+      const { gx, gy } = this.worldToDisaster(x, y);
+      if (gx < 0 || gy < 0 || gx >= this.disasters.gridWidth || gy >= this.disasters.gridHeight) return false;
+      return this.disasters.canIgnite(gy * this.disasters.gridWidth + gx);
+    };
+    const caught = (x: number, y: number): boolean => {
+      const { gx, gy } = this.worldToDisaster(x, y);
+      if (gx < 0 || gy < 0 || gx >= this.disasters.gridWidth || gy >= this.disasters.gridHeight) return false;
+      const index = gy * this.disasters.gridWidth + gx;
+      return this.disasters.isBurning(index) || this.disasters.isBurnt(index);
+    };
+    for (const b of this.getBuildingSites()) {
+      if (!isStandingSite(b.state) || fireMaterial(b.typeId) === null) continue;
+      const tiles = b.footprint.map((f) => ({ x: b.x + f.dx, y: b.y + f.dy }));
+      if (tiles.some((t) => caught(t.x, t.y))) continue;
+      const tile = tiles.find((t) => canBurn(t.x, t.y));
+      if (tile) return tile;
+    }
+    const camp: Array<{ x: number; y: number }> = [{ x: this.camp.x - 1, y: this.camp.y - 1 }];
+    for (let y = -2; y < 2; y++) for (let x = -2; x < 2; x++) camp.push({ x: this.camp.x + x, y: this.camp.y + y });
+    return camp.find((t) => canBurn(t.x, t.y)) ?? { x: this.camp.x, y: this.camp.y };
   }
 
   /** Today's wind in world tiles per unit (the vector fire spreads along).
@@ -2890,30 +3014,6 @@ export class Settlement {
       const tiles = plot ? plot.footprint.map((t) => ({ x: plot.x + t.dx, y: plot.y + t.dy })) : [];
       return { crop: f.crop, sown: fieldSown(f), growth: f.growth, fertility: f.fertility, tiles };
     });
-  }
-
-  /**
-   * Debug fire (observer god power): ignite the town's flammable fire-grid
-   * tile under the first building that stands on one, else the tile just
-   * north-west of the well. Returns the world tile set burning, or null when
-   * nothing could ignite (already burning or burnt out).
-   */
-  debugIgnite(): { x: number; y: number } | null {
-    const w = this.disasters.gridWidth;
-    const toGrid = (x: number, y: number) => ({ gx: x - this.camp.x + DISASTER_GRID_CENTRE, gy: y - this.camp.y + DISASTER_GRID_CENTRE });
-    const candidates: Array<{ gx: number; gy: number }> = [];
-    for (const b of this.getBuildingSites()) {
-      for (const f of b.footprint) candidates.push(toGrid(b.x + f.dx, b.y + f.dy));
-    }
-    candidates.push({ gx: DISASTER_GRID_CENTRE - 1, gy: DISASTER_GRID_CENTRE - 1 });
-    for (const { gx, gy } of candidates) {
-      if (gx < 0 || gy < 0 || gx >= w || gy >= w) continue;
-      const index = gy * w + gx;
-      if (this.disasters.isBurning(index)) continue;
-      this.disasters.ignite(index, 'debug fire');
-      if (this.disasters.isBurning(index)) return this.disasterToWorld(gx, gy);
-    }
-    return null;
   }
 
   /** Read-only view of the ECS world for the observer inspector: the world
@@ -3064,7 +3164,7 @@ export class Settlement {
    *  before makeNeedsInput fills in each villager's own. */
   private setSharedNeedsInput(): void {
     const minute = this.clock.timeOfDay;
-    this.hearthsBurn = EconomySystem.heatingSeason(this.clock.season);
+    this.hearthsBurn = this.isColdOut();
     this.mealtime = isMealtime(minute);
     this.needsInput.temperature = this.outdoorTemperature();
     this.needsInput.drank = isDrinkTime(minute);

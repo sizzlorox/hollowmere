@@ -54,7 +54,7 @@ function fakeBindings(): { sim: SimBindings; calls: CallLog } {
     }),
     triggerDisaster: (type: DisasterType) => {
       disasterCalls.push(type);
-      return { type, tick: 0, description: `Triggered ${type}`, foodLost: 0, populationLost: 0 };
+      return { type, tick: 0, description: `Triggered ${type}`, foodLost: 0, populationLost: 0, x: null, y: null };
     },
     save: async () => {
       saveCalls += 1;

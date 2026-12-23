@@ -9,7 +9,7 @@ import {
   type SimRenderState,
 } from '../../src/worker/render-state.js';
 import { isLivestockId, PEN_H, PEN_W } from '../../src/worker/render-livestock.js';
-import { animal } from '../../src/worker/handlers.js';
+import { animal, triggerDisaster } from '../../src/worker/handlers.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from '../../src/sim/config.js';
 import type { WorldState } from '../../src/sim/settlement.js';
 import { Building } from '../../src/sim/building.js';
@@ -461,10 +461,10 @@ describe('renderState: burning tiles from the disaster system', () => {
   it('has no fires in a fresh world, and the debug fire shows as burning world tiles', () => {
     init(42);
     expect(renderState().fires).toEqual([]);
-    const lit = ww.settlement!.debugIgnite();
-    expect(lit).not.toBeNull();
+    const lit = triggerDisaster('fire');
+    expect(lit.x).not.toBeNull();
     const s = renderState();
-    expect(s.fires).toContainEqual(lit);
+    expect(s.fires).toContainEqual({ x: lit.x, y: lit.y });
     expect(s.fires.length).toBe(ww.settlement!.getState().disasters.burning.length);
     // The fire is in the town, near the camp.
     const camp = ww.settlement!.getCamp();
@@ -477,7 +477,7 @@ describe('renderState: burning tiles from the disaster system', () => {
   it('marks a building burning when fire is on one of its tiles', () => {
     init(42);
     const site = place('woodenHouse', -1, -1);
-    const lit = ww.settlement!.debugIgnite();
+    const lit = triggerDisaster('fire');
     const s = renderState();
     const house = s.buildings.find((b) => b.x === site.x && b.y === site.y)!;
     const onHouse = house.footprint.some((f) => s.fires.some((t) => t.x === site.x + f.dx && t.y === site.y + f.dy));

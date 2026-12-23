@@ -15,7 +15,10 @@ import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../src/sim/config.js';
 
 /** Fields a loaded town may hold otherwise, `Class.field`, and why that is safe. */
 const DERIVED: Readonly<Record<string, string>> = {
-  'World.stores': 'stale slots of destroyed entities; live components are compared by snapshotWorld',
+  'Disasters.tiles': 'the fire grid, laid from the standing buildings before every use (fire-map.ts)',
+  'Disasters.flammableTiles': 'the same grid',
+  'Disasters.today': 'set by each day of disasters before it dates an event; a strike brings its own date',
+  'World.stores':'stale slots of destroyed entities; live components are compared by snapshotWorld',
   'World.members': 'insertion order; queries sort by id',
   'World.unordered': 'whether a query must sort',
   'World.maxInserted': 'whether a query must sort',

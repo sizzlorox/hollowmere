@@ -84,6 +84,8 @@ export function buildingType(id: string): BuildingType {
 
 /** At or below this condition an active building becomes damaged. */
 export const DAMAGE_THRESHOLD = 0.4;
+/** The most a building is still worth once fire has been through it. */
+export const BURNT_CONDITION = 0.2;
 
 /** Condition at which a decaying abandoned/ruin building is fully collapsed. */
 export const RUIN_THRESHOLD = 0;
@@ -192,7 +194,7 @@ export class Building {
 
     if (kind === 'burnBuilding') {
       this.state = 'damaged';
-      this.condition = Math.min(this.condition, 0.2);
+      this.condition = Math.min(this.condition, BURNT_CONDITION);
       return true;
     }
 
