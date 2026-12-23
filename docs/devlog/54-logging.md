@@ -48,7 +48,7 @@ Seeds 42, 3, 5 and 45, the same as doc 53.
 | M5: chains exercised, nothing stuck or unbounded | **3 of 4** | 4 of 4 | **3 of 4**, leather again |
 | People at the end, seeds 42 / 3 / 5 / 45 | 38 / 57 / 60 / 23 | 14 / 20 / 22 / 21 | 38 / 57 / 60 / 23 |
 | Deaths by cold | 0 | **130** | 0 |
-| Highest log stock | 3001 | 664 | 664 |
+| Highest log stock | 3001 | 664 | 646 |
 
 **The first version froze the towns.** Loggers went at most 32 steps from the hut. They had cleared that
 ground by about year 9, the firewood ran out, and 130 people froze. They now go up to 96 steps, nearest
@@ -61,10 +61,10 @@ The forest near the camp thins, in the kept run:
 
 | Seed | Trees felled | Mature trees within 25 tiles of the camp, start to end |
 | --- | --- | --- |
-| 42 | 246 | 199 to 19 |
-| 3 | 351 | 175 to 3 |
-| 5 | 436 | 251 to 0 |
-| 45 | 386 | 278 to 2 |
+| 42 | 291 | 199 to 94 |
+| 3 | 371 | 175 to 61 |
+| 5 | 434 | 251 to 48 |
+| 45 | 386 | 278 to 99 |
 
 ## Known limits
 
