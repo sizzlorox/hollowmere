@@ -4,6 +4,7 @@
  * bad data, also from a hostile accessor, and changes nothing.
  */
 import { TICKS_PER_DAY } from './config.js';
+import { readEconomySave } from './economy-save.js';
 import { Xoshiro128StarStar } from './rng.js';
 import { Genealogy } from './genealogy.js';
 import type { DeathCause } from './needs.js';
@@ -546,8 +547,10 @@ export function readTownSave(state: WorldState, tents: number) {
       ? null
       : Xoshiro128StarStar.validateState(lifecycleRngRaw as [number, number, number, number]);
 
+  const economy = readEconomySave(readStateField(state, 'economy'));
+
   return {
-    ticks, population, wolfPop, food, farms, houses, birthsThisYear, deathsThisYear, deathsByCause,
+    economy, ticks, population, wolfPop, food, farms, houses, birthsThisYear, deathsThisYear, deathsByCause,
     completedYears, lastHarvestYear, starvedSinceHarvest, bodyReserveDays, records,
     lastInfantDeathDay, constructionWeather, genealogy: genealogyValue as unknown[], needs, skills, blockedWaits,
     homes, homeStocks, coats, construction, pregnancies, live, rngState, weatherRngState, lifecycleRngState,

@@ -4,7 +4,6 @@
  */
 import { TICKS_PER_DAY } from './config.js';
 import type { Disasters } from './disasters.js';
-import type { EconomyState } from './economy.js';
 import { PregnancyComponent } from './lifecycle.js';
 import { Clothing, NeedsComponent, Villager } from './villager.js';
 import { snapshotSkills } from './skills-save.js';
@@ -182,29 +181,18 @@ function restoreTown(town: Town, state: WorldState, checked: ReturnType<typeof r
     ticks, population, wolfPop, food, farms, houses, birthsThisYear, deathsThisYear, deathsByCause,
     completedYears, lastHarvestYear, starvedSinceHarvest, bodyReserveDays, records,
     lastInfantDeathDay, constructionWeather, genealogy, needs, skills, blockedWaits,
-    homes, homeStocks, coats, construction, pregnancies, live, rngState, weatherRngState, lifecycleRngState,
+    homes, homeStocks, coats, construction, pregnancies, live, rngState, weatherRngState, lifecycleRngState, economy,
   } = checked;
-  // Restore the disasters state before the economy so a rejected disasters
-  // restore (e.g. an out-of-bounds burning index) leaves the economy — and
-  // the rest of the world — untouched. Reads and validation happen before
-  // any mutation.
+  // Disasters check themselves as they are restored, so they go first: a
+  // rejected restore (e.g. an out-of-bounds burning index) leaves the rest of
+  // the town untouched. The economy was checked by readTownSave.
   const disastersValue = readStateField(state, 'disasters');
   if (typeof disastersValue !== 'object' || disastersValue === null) {
     throw new RangeError('settlement.setState: disasters state is unreadable');
   }
   town.disasters.setState(disastersValue as Parameters<Disasters['setState']>[0]);
 
-  // Restore the economy (stocks, buildings, fields, pastures, RNG) before
-  // mutating the settlement, so a rejected restore leaves it untouched.
-  let economyState: EconomyState | undefined;
-  try {
-    economyState = state.economy;
-  } catch {
-    throw new RangeError('settlement.setState: economy state is unreadable');
-  }
-  if (economyState !== undefined) {
-    town.economy.setState(economyState);
-  }
+  if (economy !== undefined) town.economy.setState(economy);
 
   town.rng.setState(rngState);
   town.weatherRng.setState(weatherRngState);
