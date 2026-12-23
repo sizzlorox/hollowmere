@@ -1,12 +1,6 @@
 {
- "#": "PixelLab connectable tilesets behind assets/manifest.d/terrain-transitions.json (node scripts/terrain-manifest.js). pair = [first, second] terrain of the set: a set mask bit means the first terrain holds that corner. Winter sets are registered as grass-* because winter grass is snow (terrain/grass/Winter). chargedGenerations 0 = already charged in world-slice.json.",
+ "#": "PixelLab connectable tilesets behind assets/manifest.d/terrain-transitions.json (node scripts/terrain-manifest.js). pair = [first, second] terrain of the set: a set mask bit means the first terrain holds that corner. Winter sets are registered as grass-* because winter grass is snow (terrain/grass/Winter). chargedGenerations 0 = already charged in world-slice.json. Natural dirt's edges to grass are not here: scripts/derive-worn-earth.js lays them.",
  "sets": [
-  {
-   "dir": "grass-dirt-summer", "kind": "edge", "pair": ["grass", "dirt"], "season": "Summer",
-   "tool": "create_tiles_pro", "id": "ffe546c1-7eaf-4e78-bcaf-54f0f3dd73ea", "chargedGenerations": 0, "createdAt": "2026-12-07",
-   "assembly": "connectable grass-to-dirt tileset (corner rule, set bit = grass)",
-   "params": { "description": "short muted green meadow grass to bare brown packed dirt. Earthy muted cold northern frontier, soft daylight from top-left", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 }
-  },
   {
    "dir": "grass-water-summer", "kind": "edge", "pair": ["grass", "water"], "season": "Summer",
    "tool": "create_tiles_pro", "id": "fbf7e2aa-8be9-41ab-bd11-8c7409c63922", "chargedGenerations": 0, "createdAt": "2026-12-07",
@@ -28,9 +22,9 @@
    "solid": { "planted": 15 }
   },
   {
-   "dir": "grass-dirt-spring", "kind": "edge", "pair": ["grass", "dirt"], "season": "Spring",
+   "dir": "grass-dirt-spring", "kind": "solid", "season": "Spring",
    "tool": "create_tiles_pro", "id": "657e2f3d-c837-4c60-ae6a-a6cb9f81d895", "chargedGenerations": 10, "createdAt": "2026-12-07",
-   "assembly": "connectable spring grass-to-dirt tileset (corner rule, set bit = grass), keeps the summer dirt of ffe546c1",
+   "assembly": "connectable spring grass-to-dirt tileset (corner rule, set bit = grass), keeps the packed dirt of ffe546c1",
    "params": { "description": "short fresh light green spring meadow grass to bare brown packed dirt. Earthy muted cold northern frontier, soft daylight from top-left", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 1207 },
    "solid": { "grass": 15 }
   },
@@ -68,13 +62,6 @@
    "assembly": "connectable autumn grass-to-snow tileset (corner rule, set bit = grass), keeps the autumn grass of 34958862 (third try: c8cc4a46 and a991a88f speckled the snow along its tile edges, drawing a grid)",
    "params": { "description": "dry golden-orange autumn meadow grass with scattered fallen russet leaves to plain smooth pure white snow, completely uniform flat white, no speckles, no drifts, no shading", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 2207 },
    "solid": { "snow": 0 }
-  },
-  {
-   "dir": "snow-dirt-winter", "kind": "edge", "pair": ["grass", "dirt"], "season": "Winter",
-   "tool": "create_tiles_pro", "id": "1eb9d508-f17f-4321-8dd7-11e408e3bf40", "chargedGenerations": 0, "createdAt": "2026-12-07",
-   "assembly": "connectable snow-to-dirt tileset (corner rule, set bit = snow, which is winter grass), keeps the summer dirt of ffe546c1",
-   "note": "Winter grass is snow: the set's first terrain is snow.",
-   "params": { "description": "fresh white snow with scattered small blue-grey speckles and tiny drifts spread evenly over the whole surface to bare brown packed dirt", "tile_feature": "tileset", "tile_type": "isometric", "tile_size": 64, "tile_view_angle": 30, "tile_depth_ratio": 0, "outline_mode": "segmentation", "seed": 2207 }
   },
   {
    "dir": "snow-water-winter", "kind": "edge", "pair": ["grass", "water"], "season": "Winter",

@@ -9,6 +9,7 @@
  * Pure and DOM-free: callers pass the clock in, so it is unit tested headless.
  */
 import { BASE_TICKS_PER_SECOND } from '../worker/pacing.js';
+import { standBeside } from './stand-beside.js';
 
 /** How long one villager/animal step takes to draw at most: one sim tick at
  *  1x (250 ms). Faster speeds post tiles more often and each step glides in
@@ -45,7 +46,7 @@ const PACE_GAP_MS = 150;
 /** The glide every system draws villagers and animals with; systems that must
  *  agree on where a sprite is (sprite, load, ring, camera) each keep one. */
 export function walkGlide(): Glide {
-  return new Glide(GLIDE_MS, FAST_SNAP_TILES, WALK_SNAP_TILES);
+  return new Glide(GLIDE_MS, FAST_SNAP_TILES, WALK_SNAP_TILES, standBeside.draw);
 }
 
 export interface GlidePoint {
@@ -114,11 +115,14 @@ export class Glide {
    *        this in one step. That is while steps arrive slowly enough to
    *        watch (WALK_INTERVAL_MS); past that speed the limit on what the
    *        tile moves is `snapDistance`. null: off
+   * @param draw where a mover that has glided to a point is drawn; the glide
+   *        itself goes on from the point (stand-beside.ts). Default: right there
    */
   constructor(
     private readonly durationMs: number,
     private readonly snapDistance = 4,
     private readonly walkSnapDistance: number | null = null,
+    private readonly draw: (p: GlidePoint) => GlidePoint = (p) => p,
   ) {
     this.interval = durationMs;
     this.gaps = walkSnapDistance === null ? [] : Array<number>(PACE_WINDOW).fill(durationMs);
@@ -131,6 +135,11 @@ export class Glide {
 
   /** Where to draw `key` at time `now`, given it is on tile (tx, ty). */
   at(key: string, tx: number, ty: number, now: number): GlidePoint {
+    return this.draw(this.glided(key, tx, ty, now));
+  }
+
+  /** How far `key` has glided at time `now`. */
+  private glided(key: string, tx: number, ty: number, now: number): GlidePoint {
     const track = this.tracks.get(key);
     if (!track) {
       this.tracks.set(key, {

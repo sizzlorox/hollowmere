@@ -727,6 +727,7 @@
         80,
         31
       ],
+      "paintedSmokeRows": 28,
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -1019,6 +1020,7 @@
         80,
         31
       ],
+      "paintedSmokeRows": 28,
       "frameData": {
         "frameWidth": 128,
         "frameHeight": 128,
@@ -3397,6 +3399,7 @@
         31,
         16
       ],
+      "paintedSmokeRows": 12,
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
@@ -3689,6 +3692,7 @@
         31,
         16
       ],
+      "paintedSmokeRows": 12,
       "frameData": {
         "frameWidth": 64,
         "frameHeight": 64,
