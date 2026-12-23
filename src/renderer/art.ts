@@ -316,6 +316,12 @@ export class ArtManifest {
     return this.textures.get(gameId) ?? null;
   }
 
+  /** Whether any picture has loaded; false after a preload means there is
+   *  nothing to draw but placeholders. */
+  get hasTextures(): boolean {
+    return [...this.textures.values()].some((t) => t !== null);
+  }
+
   /**
    * Eagerly load every manifest key up front, reusing the cached lazy
    * texture() path so results are shared and there are no double loads.

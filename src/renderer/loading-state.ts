@@ -11,7 +11,7 @@ export interface WorldInputs {
   readonly simReady: boolean;
   /** The art has finished loading (whether or not it was there). */
   readonly artReady: boolean;
-  /** There is art to draw; without it every entity is a placeholder. */
+  /** At least one picture loaded; without any, every entity is a placeholder. */
   readonly hasArt: boolean;
 }
 
@@ -65,11 +65,13 @@ export class LoadingScreen {
       name: 'loading-screen',
       onFrame: (ctx) => {
         if (this.state !== 'loading') return;
-        if (ctx.artReady && !ctx.art) {
+        // No manifest, or a manifest whose every picture failed.
+        const hasArt = ctx.art?.hasTextures === true;
+        if (ctx.artReady && !hasArt) {
           this.fail('The art could not be loaded. Reload the page to try again.');
           return;
         }
-        const inputs = { simReady: simReady(), artReady: ctx.artReady, hasArt: ctx.art !== null };
+        const inputs = { simReady: simReady(), artReady: ctx.artReady, hasArt };
         if (!this.readiness.frame(inputs, performance.now())) return;
         this.state = 'lifted';
         document.body.removeAttribute('data-loading');

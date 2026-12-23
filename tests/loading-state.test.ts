@@ -193,6 +193,26 @@ describe('first open in a browser', () => {
     });
   });
 
+  it('says so when the manifest loads but none of its pictures do', async () => {
+    await withPage(async (page) => {
+      await page.route(/\.png$/, (route) => route.fulfill({ status: 404, body: '' }));
+      await go(page);
+      // Either outcome ends the wait, so lifting over placeholders fails fast.
+      await page.waitForFunction(
+        () =>
+          !document.body.hasAttribute('data-loading') ||
+          document.getElementById('loading-text')!.textContent!.includes('could not'),
+        undefined,
+        { timeout: 120_000 },
+      );
+      expect(await page.evaluate(look)).toMatchObject({
+        loading: true,
+        text: expect.stringContaining('art could not'),
+        leaks: [],
+      });
+    });
+  });
+
   it('says so, rather than loading forever, when the sim cannot start', async () => {
     await withPage(async (page) => {
       await page.addInitScript(() => {
