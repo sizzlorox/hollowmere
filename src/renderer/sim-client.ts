@@ -86,6 +86,9 @@ export interface SimClientOptions {
   /** Called once the first world is ready to watch (after any fast-forward)
    *  with the tick it starts at. */
   readonly onReady?: (tickCount: number) => void;
+  /** Called when the first world cannot start: no worker, or it failed before
+   *  the world was ready. */
+  readonly onStartFailed?: () => void;
   /** Called when observer data arrives from the worker (villagers, chronicle,
    *  town events, on-demand villager/building detail), so panels can redraw. */
   readonly onObserverData?: () => void;
@@ -448,6 +451,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       case 'error': {
         console.error('sim worker:', m.message);
         settle(m.id, (p) => p.reject(new Error(m.message)));
+        if (!live) options.onStartFailed?.();
         break;
       }
       default: {
@@ -461,9 +465,9 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
     try {
       w = new Worker(new URL('../worker/index.js', import.meta.url), { type: 'module' });
     } catch {
-      // No Web Worker support in this environment: the renderer keeps drawing
-      // its placeholder world and the observer bindings degrade to read-only
-      // caches. The renderer itself is unaffected.
+      // No Web Worker support in this environment: there is no town to show,
+      // and the observer bindings degrade to read-only caches.
+      options.onStartFailed?.();
       return;
     }
     worker = w;
@@ -471,6 +475,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
     worker.onerror = (err) => {
       console.error('sim worker error:', err);
       worker = null;
+      if (!live) options.onStartFailed?.();
     };
     // A bench world (?bench=) founds the first world with that many settlers.
     const settlers = options.settlers ?? undefined;

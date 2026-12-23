@@ -21,6 +21,7 @@ import type { RendererContext } from './Renderer.js';
 import type { Camera } from './camera.js';
 import { HALF_TH, HALF_TW } from './iso.js';
 import { coalesce } from './coalesce.js';
+import { LoadingScreen } from './loading-state.js';
 
 /** How often the inspector and chronicle re-read the worker caches. */
 const OBSERVER_REFRESH_MS = 1000;
@@ -84,8 +85,19 @@ registry.registerSystem(new EffectsSystem(feed));
 /** Wire the renderer, the worker-backed SimBindings and the Observer UI
  *  together. index.html calls this; it reads the index.html registry, so any
  *  system registered there (built-in or added by a later step) is picked up
- *  without editing this file. */
+ *  without editing this file. The loading screen covers the page until the
+ *  finished world is drawn, and says so when it cannot be. */
 export async function bootstrap(): Promise<void> {
+  const loading = new LoadingScreen();
+  try {
+    await start(loading);
+  } catch (err) {
+    loading.fail('The game could not start. Reload the page to try again.');
+    throw err;
+  }
+}
+
+async function start(loading: LoadingScreen): Promise<void> {
   if (!app) {
     throw new Error('renderer: #app container not found in index.html');
   }
@@ -109,7 +121,7 @@ export async function bootstrap(): Promise<void> {
   const status = (): ScreenshotStatus => {
     const tickCount = feed.latest?.tickCount ?? 0;
     return {
-      ready: screenshotReady({ simReady: ready, artReady: rendered?.artReady ?? false, dataArrived: requestedDataArrived() }),
+      ready: loading.lifted && screenshotReady({ simReady: ready, artReady: rendered?.artReady ?? false, dataArrived: requestedDataArrived() }),
       tickCount,
       day: Math.floor(tickCount / TICKS_PER_DAY),
       errors,
@@ -172,6 +184,7 @@ export async function bootstrap(): Promise<void> {
         renderPanels();
       }, OBSERVER_REFRESH_MS);
     },
+    onStartFailed: () => loading.fail('The town could not be simulated. Reload the page to try again.'),
     // Observer data arrived (caches or on-demand detail): redraw the panels,
     // once per frame however many replies of a refresh batch arrive.
     onObserverData: () => renderPanels(),
@@ -202,6 +215,7 @@ export async function bootstrap(): Promise<void> {
       grid: (id) => sim.bindings.overlayGrid?.(id),
     }),
   );
+  renderer.registerSystem(loading.system(() => ready));
 
   await renderer.init();
   sim.start();
