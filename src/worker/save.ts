@@ -4,6 +4,7 @@ import { generateWorld } from '../sim/worldgen.js';
 import type { EcologyState } from '../sim/ecology.js';
 import { ww, type WorkerWorld } from './state.js';
 import { init } from './lifecycle.js';
+import { restartStatsHistory } from './observer-stats.js';
 
 /**
  * Increment whenever the serialised save format changes. Older saves are rejected
@@ -167,6 +168,7 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
     // A restored world starts with a clean disaster log: old debug-triggered
     // events must not leak into the restored world's chronicle.
     ww.disasterEventLog = [];
+    restartStatsHistory();
   } catch (err) {
     if (reinit) {
       // The running instances were never touched: put them back.
