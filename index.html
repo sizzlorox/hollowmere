@@ -16,9 +16,43 @@
         overflow: hidden;
         background: #1a1a1a;
       }
+      /* First open: only the loading screen, until the finished world is drawn
+         (src/renderer/loading-state.ts removes data-loading). Hidden with
+         visibility, so the HUD and panels are still laid out and measured. */
+      body[data-loading] #app,
+      body[data-loading] .shell {
+        visibility: hidden;
+      }
+      body:not([data-loading]) #loading {
+        display: none;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        background: #1a1a1a;
+        color: #e8e0cc;
+        font: 13px monospace;
+      }
+      #loading p {
+        margin: 0;
+      }
+      #loading .loading-name {
+        font-size: 24px;
+      }
     </style>
   </head>
-  <body>
+  <body data-loading>
+    <div id="loading" role="status">
+      <p class="loading-name">Hollowmere</p>
+      <p id="loading-text">Loading the town…</p>
+    </div>
+
     <div id="app"></div>
 
     <aside id="inspector" class="shell inspector" aria-label="Inspector"></aside>
