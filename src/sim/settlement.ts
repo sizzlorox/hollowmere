@@ -98,7 +98,9 @@ import { assignHomeTiles, assignJobs, breaksMayTurn, LONELY_BELOW, minutesIntoBr
 import { lifeEventMood, villagerMood } from './mood.js';
 import { situationMoods } from './mood-situation.js';
 import { migrantIntake, type MigrantIntakeTuning } from './migrant-intake.js';
-import { NO_CONSTRUCTION, readConstructionSave, restoreConstruction, snapshotConstruction, type ConstructionSave } from './construction-save.js';
+import { snapshotWorld } from './world-save.js';
+import { readLiveSave, type LiveSave, type LiveTown } from './live-save.js';
+import { NO_CONSTRUCTION, readConstructionSave,restoreConstruction, snapshotConstruction, type ConstructionSave } from './construction-save.js';
 
 export interface SettlementRecord {
   year: number;
@@ -216,6 +218,13 @@ export interface WorldState {
     /** Migrant groups admitted this calendar year (annual cap counter). */
     migrantsThisYear: number;
   };
+  /** This year's deaths by cause; they add up to `deathsThisYear`. Optional:
+   *  saves from before it existed load the year's deaths as 'other'. */
+  deathsByCause?: Record<DeathCause, number>;
+  /** The running town, entity by entity (live-save.ts): only in what
+   *  Settlement.saveState() returns. Without it a restore rebuilds the town
+   *  from the fields above, with new entity ids and jobs assigned afresh. */
+  live?: LiveSave;
 }
 
 interface SettlementTuning {
@@ -422,6 +431,27 @@ function readStateField(state: WorldState, key: string): unknown {
   } catch {
     throw new RangeError(`settlement: state field ${safeString(key)} is unreadable`);
   }
+}
+
+/** This year's deaths by cause, adding up to `deaths`. Older saves lack the
+ *  causes: those deaths count as 'other', or the year's record would hold more
+ *  deaths than causes and every later save of the town would be rejected. */
+function readDeathsThisYear(state: WorldState, deaths: number): Record<DeathCause, number> {
+  const causes = emptyDeathsByCause();
+  const value = readStateField(state, 'deathsByCause') ?? {};
+  if (typeof value !== 'object') throw new RangeError('settlement.setState: deathsByCause must be an object');
+  let known = 0;
+  for (const cause of Object.keys(causes) as DeathCause[]) {
+    const n = readRecordField(value, cause) ?? 0;
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) {
+      throw new RangeError(`settlement.setState: deathsByCause.${cause} must be a non-negative integer, got ${safeString(n)}`);
+    }
+    causes[cause] = n;
+    known += n;
+  }
+  if (known > deaths) throw new RangeError(`settlement.setState: deathsByCause holds ${known} deaths but the year has ${deaths}`);
+  causes.other += deaths - known;
+  return causes;
 }
 
 /** The saved per-villager blocked-wait ticks: absent (older saves) means nobody
@@ -1330,7 +1360,7 @@ export class Settlement {
             consider('drink', 'survival', 'thirst', 0.5);
             // Cold sends a villager home; once by its fire it warms right
             // through before it goes out again, not back out at the first
-            // degree. Read off where it stands (saved), not its goal (not).
+            // degree.
             consider('warmth', 'survival', 'warmth', 0.5, !night && self.warmingAtHome(entity) ? WARMED_THROUGH : NEED_SATISFIED);
             // At night everyone goes home to sleep; a tired villager by day
             // rests where it stands. Sleep scores a flat SLEEP_PRIORITY: above
@@ -2016,7 +2046,61 @@ export class Settlement {
       economy: this.economy.getState(),
       disasters: this.disasters.getState(),
       tradeMigration: this.tradeMigration.getState(),
+      deathsByCause: this.getDeathsByCause(),
     };
+  }
+
+  /** getState() plus the running town itself: what a save file holds, so the
+   *  loaded town goes on exactly as this one would. Costs a copy of the whole
+   *  ECS world, so readers of the state use getState(). */
+  saveState(): WorldState & { live: LiveSave } {
+    return {
+      ...this.getState(),
+      live: {
+        world: snapshotWorld(this.world),
+        villagers: this.genealogy.getVillagers().map((v) => this.genealogyToEntity.get(v.id) ?? null),
+        tents: [...this.households.tents()],
+        stockpile: this.townStockpile,
+        jobs: { hour: this.jobsHour, frozen: this.jobsFrozen, of: [...this.jobs] },
+        loadJobs: this.workLoads.getState(),
+        lifeMood: this.lifeMood && { ...this.lifeMoodKey, offsets: [...this.lifeMood] },
+        situationMood: this.situationMood && [...this.situationMood],
+        genealogyRng: this.genealogy.getRngState(),
+        civic: this.civic.getState(),
+        roadTiles: [...this.state.roadTiles],
+        buildings: this.state.buildings.map((b) => ({ ...b })),
+        disasterEvents: this.disasterEvents.map((e) => ({ ...e })),
+      },
+    };
+  }
+
+  /** Take over the town of a save's live part (readLiveSave), in place of
+   *  the one rebuildWorldFromGenealogy makes from summaries. */
+  private adoptLiveTown(live: LiveTown): void {
+    this.world = live.world;
+    this.genealogyToEntity.clear();
+    this.entityToGenealogy.clear();
+    live.villagers.forEach((entity, id) => {
+      if (entity === null) return;
+      this.genealogyToEntity.set(id, entity);
+      this.entityToGenealogy.set(entity, id);
+    });
+    this.households.adopt(live.world, live.tents);
+    this.townStockpile = live.stockpile;
+    this.jobs = new Map(live.jobs.of);
+    this.jobsHour = live.jobs.hour;
+    this.jobsFrozen = live.jobs.frozen;
+    this.workLoads.setState(live.loadJobs);
+    this.lifeMood = live.lifeMood && Float64Array.from(live.lifeMood.offsets);
+    const { day, records, population } = live.lifeMood ?? { day: -1, records: -1, population: -1 };
+    Object.assign(this.lifeMoodKey, { day, records, population });
+    this.situationMood = live.situationMood && new Map(live.situationMood);
+    this.genealogy.setRngState(live.genealogyRng);
+    this.civic.setState(live.civic);
+    this.state.roadTiles = new Set(live.roadTiles);
+    this.state.buildings = [...live.buildings];
+    this.disasterEvents.length = 0;
+    for (const event of live.disasterEvents) this.disasterEvents.push(event);
   }
 
   /**
@@ -2322,6 +2406,8 @@ export class Settlement {
         : readConstructionSave(constructionValue, genealogy.getVillagers().length, this.households.tents().length);
     const homeStocks = readHomeStocks(readStateField(state, 'homeStocks'));
     const coats = readCoats(readStateField(state, 'clothing'), genealogy.getVillagers().length);
+    const deathsByCause = readDeathsThisYear(state, deathsThisYear);
+    const live = readLiveSave(readStateField(state, 'live'), genealogy.getVillagers().length);
     // Restore in-progress pregnancies so a conception made before the save
     // still produces its birth on the same tick a continuous run would.
     // Validated before any mutation so a corrupt pregnancies payload leaves
@@ -2448,6 +2534,7 @@ export class Settlement {
     this.state.houses = houses;
     this.state.birthsThisYear = birthsThisYear;
     this.state.deathsThisYear = deathsThisYear;
+    this.state.deathsByCause = deathsByCause;
     this.state.completedYears = completedYears;
     this.state.lastHarvestYear = lastHarvestYear;
     this.state.starvedSinceHarvest = starvedSinceHarvest;
@@ -2459,7 +2546,8 @@ export class Settlement {
     // hand a different payload to the restore than the one validated, silently
     // desyncing population from the genealogy. Read once, restore once.
     this.genealogy.setState(genealogyValue as unknown[]);
-    this.rebuildWorldFromGenealogy(needs, skills, coats);
+    if (live !== undefined) this.adoptLiveTown(live);
+    else this.rebuildWorldFromGenealogy(needs, skills, coats);
     if (homes !== undefined) {
       homes.of.forEach((home, gid) => {
         const villager = this.world.getComponent(this.genealogyToEntity.get(gid) ?? -1, Villager);
@@ -2475,6 +2563,7 @@ export class Settlement {
         return entity === undefined ? [] : [[entity, ticks] as const];
       }),
     );
+    if (live !== undefined) return; // its world already holds everything below
     this.townStockpile = restoreConstruction(this.world, construction, (gid) => this.genealogyToEntity.get(gid), this.households.tents());
     this.civic.syncBridges(this.world);
     this.households.restore(homeStocks);
@@ -2494,8 +2583,7 @@ export class Settlement {
         dueTick,
       });
     }
-
- }
+  }
 
   /** Current snapshot: clock state plus all completed yearly records. */
   snapshot(): SettlementSnapshot {
@@ -2980,8 +3068,8 @@ export class Settlement {
     // company comes from housemates; safety from a home of one's own; purpose
     // from work (children have play and chores). These were hard-coded true,
     // which pinned mood at 100% in a town with no deaths (devlog 29, item 5).
-    // Only saved or rebuilt state is read: mind goals are not saved, so an
-    // input from the current goal would make a loaded town diverge.
+    // Read off homes and workplaces, not the current goal: a save from before
+    // the live town was in it (live-save.ts) loads with no goals.
     const child = villager.ageYears < simData.lifecycle.childMaxYears;
     const input = this.needsInput;
     // Its own home's hearth and larder; a camper (no home, or one still being

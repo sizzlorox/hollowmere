@@ -64,6 +64,14 @@ function standingCivic(world: World): Map<string, number> {
   return counts;
 }
 
+/** What the civic buildings set at the last midnight, in a save. */
+export interface SavedCivic {
+  gathering: boolean;
+  missingBurial: boolean;
+  /** Bridge tiles open to walking. */
+  openTiles: Array<[number, number]>;
+}
+
 export class CivicSystem {
   private gathering = false;
   private missingBurial = false;
@@ -122,6 +130,11 @@ export class CivicSystem {
       const pos = world.getComponent(entity, Position);
       if (pos) want.set(`${pos.x},${pos.y}`, [pos.x, pos.y]);
     }
+    this.setOpenTiles(want);
+  }
+
+  /** Open exactly the `want`ed bridge tiles ("x,y" -> tile) and close the rest. */
+  private setOpenTiles(want: ReadonlyMap<string, readonly [number, number]>): void {
     for (const key of [...this.open]) {
       if (want.has(key)) continue;
       const [x, y] = key.split(',').map(Number);
@@ -133,6 +146,20 @@ export class CivicSystem {
       this.open.add(key);
       this.openTile(x, y, true);
     }
+  }
+
+  getState(): SavedCivic {
+    return {
+      gathering: this.gathering,
+      missingBurial: this.missingBurial,
+      openTiles: [...this.open].map((key) => key.split(',').map(Number) as [number, number]),
+    };
+  }
+
+  setState(saved: SavedCivic): void {
+    this.gathering = saved.gathering;
+    this.missingBurial = saved.missingBurial;
+    this.setOpenTiles(new Map(saved.openTiles.map((tile) => [tile.join(','), tile])));
   }
 
   /** True while a chapel stands: villagers who meet, meet at a gathering place. */

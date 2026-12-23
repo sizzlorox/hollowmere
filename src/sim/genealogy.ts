@@ -619,6 +619,14 @@ export class Genealogy {
     return out;
   }
 
+  /** The stream that picks who dies and who bears a child. */
+  getRngState(): [number, number, number, number] {
+    return this.rng.getState();
+  }
+  setRngState(state: [number, number, number, number]): void {
+    this.rng.setState(state);
+  }
+
   /** Full serialisable state (plain data, lossless round-trip). */
   getState(): unknown[] {
     return this.villagers.map((v) => ({

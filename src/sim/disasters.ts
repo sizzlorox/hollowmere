@@ -343,7 +343,7 @@ export class Disasters {
   }
 
   /** Today's wind (grid tiles, the vector fire spreads along): from the last
-   *  advanceDay; calm before the first day and after a restore. Pure read. */
+   *  advanceDay; calm before the first day. Pure read. */
   get wind(): { dx: number; dy: number } {
     return { dx: this.todayWind.dx, dy: this.todayWind.dy };
   }
@@ -534,6 +534,10 @@ export class Disasters {
     famineActive: boolean;
     coldActive: boolean;
     standingCrop: number;
+    /** Today's wind: smoke and fire drift along it until the next day. */
+    wind: { dx: number; dy: number };
+    /** Events since the last day closed (a trader's fever), reported at the next. */
+    pending: DisasterEvent[];
   } {
     return {
       rng: this.rng.getState(),
@@ -546,6 +550,8 @@ export class Disasters {
       famineActive: this.famineActive,
       coldActive: this.coldActive,
       standingCrop: this.standingCrop,
+      wind: { ...this.todayWind },
+      pending: this.events.map((e) => ({ ...e })),
     };
   }
 
@@ -562,6 +568,10 @@ export class Disasters {
     coldActive: boolean;
     /** Absent in saves from before crop damage was tracked: the crop is whole. */
     standingCrop?: number;
+    /** Absent in older saves: calm until the next day. */
+    wind?: { dx: number; dy: number };
+    /** Absent in older saves: nothing waiting. */
+    pending?: DisasterEvent[];
   }): void {
     if (typeof state !== 'object' || state === null) {
       throw new TypeError('disasters.setState: state must be an object');
@@ -589,7 +599,19 @@ export class Disasters {
       }
     }
 
+    const wind = state.wind ?? { dx: 0, dy: 0 };
+    if (!Number.isFinite(wind.dx) || !Number.isFinite(wind.dy)) {
+      throw new RangeError('disasters.setState: wind must be two numbers');
+    }
+    const pending = state.pending ?? [];
+    if (!Array.isArray(pending) || pending.some((e) => typeof e?.type !== 'string' || typeof e.description !== 'string')) {
+      throw new RangeError('disasters.setState: pending must be a list of events');
+    }
+
     this.rng.setState(state.rng);
+    this.todayWind = { dx: wind.dx, dy: wind.dy };
+    this.events.length = 0;
+    for (const e of pending) this.events.push({ ...e });
     this.burning.clear();
     for (const [index, days] of state.burning) {
       this.burning.set(index, days);

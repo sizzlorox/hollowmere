@@ -342,6 +342,43 @@ function nearest(
   }
   return best;
 }
+/** What a council remembers (Council.getState). */
+export interface CouncilState {
+  entries: ChronicleEntry[];
+  /** projectId -> council meetings left until it is done. */
+  activeProjects: Array<[string, number]>;
+  deferredMonth: string;
+  deferredThisMonth: string[];
+}
+
+/** Check a saved council, copying it. Throws a RangeError when malformed. */
+function readCouncilState(value: unknown): CouncilState {
+  const fail = (what: string): never => {
+    throw new RangeError(`council.setState: ${what}`);
+  };
+  if (typeof value !== 'object' || value === null) return fail('state must be an object');
+  const { entries, activeProjects, deferredMonth, deferredThisMonth } = value as Record<string, unknown>;
+  const strings = (v: unknown, what: string): string[] =>
+    Array.isArray(v) && v.every((s) => typeof s === 'string') ? [...v] : fail(`${what} must be a list of strings`);
+  if (!Array.isArray(entries)) return fail('entries must be a list');
+  if (!Array.isArray(activeProjects)) return fail('activeProjects must be a list');
+  if (typeof deferredMonth !== 'string') return fail('deferredMonth must be a string');
+  return {
+    entries: entries.map((raw: unknown, i): ChronicleEntry => {
+      const e = (typeof raw === 'object' && raw !== null ? raw : fail(`entry ${i} must be an object`)) as ChronicleEntry;
+      if (typeof e.decision !== 'string' || (e.type !== 'project' && e.type !== 'deferral')) return fail(`entry ${i} is malformed`);
+      if (![e.tick, e.year, e.month].every(Number.isFinite)) return fail(`entry ${i} has no date`);
+      return { ...e, reasons: strings(e.reasons, `entry ${i} reasons`) };
+    }),
+    activeProjects: activeProjects.map((raw: unknown, i): [string, number] => {
+      const [id, left] = Array.isArray(raw) ? (raw as unknown[]) : [];
+      return typeof id === 'string' && typeof left === 'number' && Number.isFinite(left) ? [id, left] : fail(`active project ${i} is malformed`);
+    }),
+    deferredMonth,
+    deferredThisMonth: strings(deferredThisMonth, 'deferredThisMonth'),
+  };
+}
+
 export class Council {
   private readonly tuning: CouncilTuning;
   private readonly personality: CouncilPersonality;
@@ -909,6 +946,30 @@ export class Council {
   /** Every decision ever made, with reasons — the explainable chronicle. */
   chronicle(): ReadonlyArray<ChronicleEntry> {
     return [...this.entries];
+  }
+
+  /** The council's memory for a save: its chronicle, the projects under way
+   *  and the deferrals already logged this month. Tuning and personality come
+   *  from the constructor. */
+  getState(): CouncilState {
+    return {
+      entries: this.entries.map((e) => ({ ...e, reasons: [...e.reasons] })),
+      activeProjects: [...this.activeProjects],
+      deferredMonth: this.deferredMonth,
+      deferredThisMonth: [...this.deferredThisMonth],
+    };
+  }
+
+  /** Restore state produced by getState(). Rejects malformed state before
+   *  changing anything. */
+  setState(state: CouncilState): void {
+    const { entries, activeProjects, deferredMonth, deferredThisMonth } = readCouncilState(state);
+    this.entries.length = 0;
+    for (const entry of entries) this.entries.push(entry);
+    this.activeProjects = new Map(activeProjects);
+    this.deferredMonth = deferredMonth;
+    this.deferredThisMonth.clear();
+    for (const id of deferredThisMonth) this.deferredThisMonth.add(id);
   }
 
   /** Accept or refuse a migrant group, based on food and housing forecasts. */
