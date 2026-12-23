@@ -11,6 +11,7 @@ import { Position } from '../../src/sim/position.js';
 import { NeedsComponent, Villager } from '../../src/sim/villager.js';
 import { MoodComponent } from '../../src/sim/skills-social.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
+import { makeNeedsInput } from '../../src/sim/systems/needs.js';
 import { TAVERN_ACTION, tavernSeats } from '../../src/sim/tavern.js';
 import { init, fastForward, tick, save, load, renderState } from '../../src/worker/index.js';
 import { buildingActivity } from '../../src/worker/building-activity.js';
@@ -179,7 +180,7 @@ describe('what the evening does', () => {
     s['hearthsBurn'] = true; // a winter's cold, on this evening
     const { world } = s.agentView();
     const input = (entity: number) =>
-      ({ ...s['makeNeedsInput'](entity, world.getComponent(entity, Villager)!, world.getComponent(entity, NeedsComponent)!, null) });
+      ({ ...makeNeedsInput(s, entity, world.getComponent(entity, Villager)!, world.getComponent(entity, NeedsComponent)!, null) });
     const [guest] = gathered().filter((v) => v.currentPlan.includes(TAVERN_ACTION) && (v.pos.x !== v.home[0] || v.pos.y !== v.home[1]));
     expect(input(guest.entity)).toMatchObject({ sheltered: true });
     world.getComponent(guest.entity, Position)!.x += 9; // out in the open

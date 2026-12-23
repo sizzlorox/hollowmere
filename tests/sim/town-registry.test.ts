@@ -1,0 +1,236 @@
+/**
+ * A new piece of town life plugs in from its own module (town-registry.ts),
+ * with no edit to settlement.ts. The piece here is a wishing well: it uses
+ * every hook a system can implement, registered as a real module would be.
+ */
+import { describe, expect, it } from 'vitest';
+import type { CouncilDecision } from '../../src/sim/council.js';
+import type { Entity } from '../../src/sim/ecs.js';
+import { flagKey, registerMindPieces, MIND_ACTIONS, MIND_GOALS, planMind } from '../../src/sim/mind-tables.js';
+import { interrupt, MindComponent } from '../../src/sim/mind.js';
+import { Position } from '../../src/sim/position.js';
+import { Settlement, type SimSystem, type WorldState } from '../../src/sim/settlement.js';
+import { makeNeedsInput } from '../../src/sim/systems/needs.js';
+import { registerTownSystem, TICK_ORDER, townSystems } from '../../src/sim/town-registry.js';
+import type { MotiveCall } from '../../src/sim/town-types.js';
+import type { Town } from '../../src/sim/town.js';
+import { NeedsComponent, Villager } from '../../src/sim/villager.js';
+import { generateWorld } from '../../src/sim/worldgen.js';
+import { jsonSerialize } from '../../src/worker/save.js';
+
+const WISH = 'make a wish';
+registerMindPieces({
+  actions: [{ id: WISH, cost: 1, isApplicable: (s) => !s.wished && s.hasCoin === true, apply: (s) => ({ ...s, wished: true }) }],
+  goals: [{ id: 'wish', facts: { wished: true }, isSatisfied: (s) => s.wished === true }],
+  facts: { wished: { start: false, key: flagKey }, hasCoin: { start: false, key: flagKey } },
+});
+
+class WishingWell implements SimSystem {
+  readonly name = 'wishing-well';
+  wishes = 0;
+  coins = new Set<Entity>();
+  rousedAt: number[] = [];
+  tile: [number, number] | null = null;
+  private log: string[] = [];
+
+  constructor(readonly town: Town) {}
+
+  rouse(ctx: { tick: number }): void {
+    this.rousedAt.push(ctx.tick);
+  }
+  motives({ entity, consider }: MotiveCall): void {
+    if (this.coins.has(entity)) consider('wish', 'personal', undefined, 5);
+  }
+  mindFacts(entity: Entity): Record<string, unknown> {
+    return { hasCoin: this.coins.has(entity) };
+  }
+  placeFor(_entity: Entity, actionId: string): [number, number] | null | undefined {
+    return actionId === WISH ? this.tile : undefined;
+  }
+  needsInput(entity: Entity, _villager: Villager, input: { temperature: number; drank: boolean; slept: boolean }): void {
+    if (this.coins.has(entity)) Object.assign(input, { temperature: 99, drank: true, slept: true });
+  }
+  readonly projects = {
+    'dig-wishing-well': ({ site }: CouncilDecision): boolean => {
+      if (!site) return false;
+      this.tile = [site.x, site.y];
+      this.log.push('wishes: the council dug a well');
+      return true;
+    },
+  };
+  board() {
+    return { dead: 1234 };
+  }
+  drainEvents(): string[] {
+    return this.log.splice(0);
+  }
+  readonly saved = {
+    key: 'wishingWell',
+    take: () => ({ wishes: this.wishes }),
+    read: (value: unknown) => {
+      const wishes = value === undefined ? 0 : (value as { wishes: unknown }).wishes;
+      if (typeof wishes !== 'number') throw new RangeError('wishingWell.wishes must be a number');
+      return () => void (this.wishes = wishes);
+    },
+  };
+}
+
+/** Which of the order probes ran this tick, in order. */
+let ran: string[] = [];
+const probe = (name: string, order: number): void =>
+  registerTownSystem({ name, order, create: () => ({ name, onTick: () => void ran.push(name) }) });
+// Registered back to front, as parallel steps' modules may load in any order.
+probe('z-after-mind', TICK_ORDER.mind + 10);
+probe('a-after-mind', TICK_ORDER.mind + 10);
+probe('before-needs', TICK_ORDER.needs - 10);
+registerTownSystem({ name: 'wishing-well', order: TICK_ORDER.civic + 10, create: (town) => new WishingWell(town) });
+let offered = 0;
+registerTownSystem({ name: 'mapless', order: 0, create: (town) => (offered++, town.map ? { name: 'mapless' } : null) });
+
+const map = generateWorld(42);
+const well = (s: Settlement): WishingWell => s.systems.named('wishing-well') as WishingWell;
+const found = (): Settlement => new Settlement(42, map);
+const dig = (site?: { x: number; y: number }): CouncilDecision =>
+  ({ projectId: 'dig-wishing-well', type: 'project', site }) as unknown as CouncilDecision;
+
+describe('town registry: a new piece plugs in without editing settlement.ts', () => {
+  it('runs registered pieces by order, then name, whatever order they loaded in', () => {
+    const s = found();
+    ran = [];
+    s.tick();
+    expect(ran).toEqual(['before-needs', 'a-after-mind', 'z-after-mind']);
+  });
+
+  it('keeps the built-in systems in their tick order', () => {
+    const names = townSystems().map((e) => e.name);
+    const builtIn = [
+      'genealogy-ageing', 'food-spoilage', 'food', 'fire-map', 'disasters-day', 'year-flush', 'harvest', 'economy-tick',
+      'trade-and-migration', 'needs', 'lifecycle', 'jobs', 'mind', 'movement', 'storage', 'haul', 'home-stocks',
+      'construction', 'civic', 'tavern', 'skills',
+    ];
+    expect(names.filter((n) => builtIn.includes(n))).toEqual(builtIn);
+  });
+
+  it('gives each town its own instance and skips one the town has no use for', () => {
+    const [a, b] = [found(), found()];
+    expect(well(a)).not.toBe(well(b));
+    expect(a.systems.named('mapless')).toBeDefined();
+    const before = offered;
+    expect(new Settlement(42).systems.named('mapless')).toBeUndefined();
+    expect(offered).toBe(before + 1);
+  });
+
+  it('refuses a second piece, action, goal or fact under a taken name', () => {
+    expect(() => registerTownSystem({ name: 'food', order: 1, create: () => null })).toThrow(/already registered/);
+    expect(() => registerTownSystem({ name: 'nowhere', order: NaN, create: () => null })).toThrow(RangeError);
+    const [action] = MIND_ACTIONS;
+    expect(() => registerMindPieces({ actions: [action] })).toThrow(/already registered/);
+    expect(() => registerMindPieces({ goals: [MIND_GOALS.eat] })).toThrow(/already registered/);
+    expect(() => registerMindPieces({ facts: { wished: { start: 0, key: flagKey } } })).toThrow(/already registered/);
+  });
+});
+
+describe('town registry: what a piece can hook into', () => {
+  it('sends a villager to its place for its own reason', () => {
+    const s = found();
+    const [entity, , mind, pos] = [...s.world.query(Villager, MindComponent, Position)][0];
+    const goal = { x: pos.x + 3, y: pos.y };
+    expect(map.getTile(goal.x, goal.y)?.terrain).not.toBe('water');
+    expect(s.applyProject(dig(goal))).toBe(true);
+    for (let i = 0; i < 12 * 60; i++) s.tick(); // broad daylight
+    well(s).coins.add(entity);
+    interrupt(mind);
+    s.tick();
+    expect(mind.currentGoalId).toBe('wish');
+    expect(mind.currentPlan.map((step) => step.actionId)).toEqual([WISH]);
+    const walk = [];
+    for (let i = 0; i < 40 && (pos.x !== goal.x || pos.y !== goal.y); i++) {
+      s.tick();
+      walk.push([pos.x, pos.y]);
+    }
+    expect([pos.x, pos.y], `walked ${JSON.stringify(walk)}`).toEqual([goal.x, goal.y]);
+    expect(well(s).rousedAt).toHaveLength(s.getTickCount());
+  });
+
+  it('plans afresh when only its own facts differ (the plan memo reads them)', () => {
+    const plan = (hasCoin: boolean) => planMind({ at: 'away', hasCoin, wished: false }, MIND_GOALS.wish, MIND_ACTIONS);
+    expect(plan(false)).toBeNull();
+    expect(plan(true)?.steps).toEqual([{ actionId: WISH }]);
+    expect(plan(false)).toBeNull();
+  });
+
+  it('changes what one villager feels, and nobody after them', () => {
+    const s = found();
+    for (let i = 0; i < 9 * 60 + 30; i++) s.tick();
+    const [first, second] = [...s.world.query(Villager, NeedsComponent)];
+    const input = ([entity, villager, needs]: typeof first) => ({ ...makeNeedsInput(s, entity, villager, needs, null) });
+    const plain = input(second);
+    expect(plain).toMatchObject({ slept: false });
+    well(s).coins.add(first[0]);
+    expect(input(first)).toMatchObject({ temperature: 99, drank: true, slept: true });
+    expect(input(second)).toEqual(plain);
+  });
+
+  it('carries out its own council project and leaves the rest alone', () => {
+    const s = found();
+    expect(s.applyProject(dig())).toBe(false);
+    const { x, y } = s.getCamp();
+    expect(s.applyProject(dig({ x: x + 5, y }))).toBe(true);
+    expect(s.getBuildings()).toHaveLength(0);
+    expect(s.applyProject({ projectId: 'no-such-project', type: 'project' } as unknown as CouncilDecision)).toBe(false);
+    expect(s.applyProject({ projectId: 'toString', type: 'project' } as unknown as CouncilDecision)).toBe(false);
+    const farms = s.getFarms();
+    expect(s.applyProject({ projectId: 'expand-farming', type: 'project' } as unknown as CouncilDecision)).toBe(true);
+    expect(s.getFarms()).toBe(farms + 1);
+  });
+
+  it('posts on the town board and logs to the town', () => {
+    const s = found();
+    expect(s.getBoardKnowledge()).toMatchObject({ dead: 1234, children: 0, population: s.getPopulation() });
+    s.applyProject(dig(s.getCamp()));
+    expect(s.drainTradeEvents()).toContain('wishes: the council dug a well');
+    expect(s.drainTradeEvents()).toEqual([]);
+  });
+});
+
+describe('town registry: a piece in the save', () => {
+  const copy = (state: WorldState): Record<string, unknown> => JSON.parse(jsonSerialize(state)); // as a save file holds it
+
+  for (const kind of ['getState', 'saveState'] as const) {
+    it(`goes out and comes back with ${kind}`, () => {
+      const s = found();
+      for (let i = 0; i < 100; i++) s.tick();
+      well(s).wishes = 7;
+      const state = copy(s[kind]());
+      expect(state.wishingWell).toEqual({ wishes: 7 });
+      const loaded = found();
+      loaded.setState(state as unknown as WorldState);
+      expect(well(loaded).wishes).toBe(7);
+    });
+  }
+
+  it('starts afresh from a save made before the piece existed', () => {
+    const s = found();
+    const state = copy(s.saveState());
+    delete state.wishingWell;
+    well(s).wishes = 3;
+    s.setState(state as unknown as WorldState);
+    expect(well(s).wishes).toBe(0);
+  });
+
+  it('rejects a save with a bad part before touching the town', () => {
+    const s = found();
+    const state = copy(s.saveState());
+    for (let i = 0; i < 100; i++) s.tick();
+    const before = JSON.stringify(s.saveState());
+    expect(() => s.setState({ ...state, wishingWell: { wishes: 'many' } } as unknown as WorldState)).toThrow(RangeError);
+    expect(() => s.setState({ ...state, tradeMigration: { lastMonth: 0.5, nextMigrantMonth: 0, migrantsThisYear: 0 } } as unknown as WorldState)).toThrow(RangeError);
+    expect(JSON.stringify(s.saveState())).toBe(before);
+  });
+
+  it('refuses to save over a field that is taken', () => {
+    const s = found();
+    s.registerSystem({ name: 'greedy', saved: { key: 'food', take: () => 0, read: () => () => {} } });
+    expect(() => s.getState()).toThrow(/greedy.*food/);
+  });
+});

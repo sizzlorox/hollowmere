@@ -1,0 +1,183 @@
+/**
+ * What the council's projects do to the town: ordering a building and its road,
+ * a repair, a field. A system adds projects of its own (SimSystem.projects).
+ */
+import simData from '../../data/sim.json';
+import type { CouncilDecision } from './council.js';
+import type { Entity } from './ecs.js';
+import { Building, buildingType } from './building.js';
+import { Position } from './position.js';
+import { HaulJob, ItemPile } from './haul.js';
+import { Stockpile } from './storage.js';
+import { itemType } from './items.js';
+import type { Town } from './town.js';
+
+/** The projects every town knows, by id. */
+const PROJECTS: Readonly<Record<string, (town: Town, decision: CouncilDecision) => boolean>> = {
+  'expand-farming': (town, decision) => {
+    town.state.farms += 1;
+    // The new farm is also a grain field in the economy: its harvest feeds
+    // the mill (grain → flour → bread) and winter fodder.
+    town.economy.addField('grain');
+    if (decision.site) placeBuilding(town, 'field', decision.site, decision.roadTiles);
+    return true;
+  },
+  'sow-grain': (town, decision) => {
+    // Grain for the economy (mill, winter fodder) only: the town's food
+    // pool grows with farms, which the council orders for food.
+    town.economy.addField('grain');
+    // Its plot on the map, where its farmers work (getFields: field i lies
+    // on the i-th field plot).
+    if (decision.site) placeBuilding(town, 'field', decision.site, decision.roadTiles);
+    return true;
+  },
+  repair: (town, { site, buildingTypeId }) => site !== undefined && startRepair(town, site, buildingTypeId),
+  demolish: (town, { site }) => {
+    if (!site) return false;
+    const idx = town.state.buildings.findIndex((b) => b.x === site.x && b.y === site.y);
+    if (idx >= 0) town.state.buildings.splice(idx, 1);
+    return true;
+  },
+};
+
+/**
+ * Apply one council decision to the settlement. Returns true when the
+ * decision was recognised and applied, false for an unknown project id.
+ *
+ * A project belongs to the system that names it (SimSystem.projects), else to
+ * the table above; any other id orders a building.
+ */
+export function applyProject(town: Town, decision: CouncilDecision): boolean {
+  const id = decision.projectId;
+  if (!id) return false;
+  for (const { projects } of town.systems.with('projects')) {
+    if (Object.hasOwn(projects, id)) return projects[id](decision);
+  }
+  return Object.hasOwn(PROJECTS, id) ? PROJECTS[id](town, decision) : orderBuilding(town, decision, id);
+}
+
+/** Create the scored construction site (a planned building) and lay the road
+ *  tiles that connect it to the existing road network. */
+function orderBuilding(town: Town, decision: CouncilDecision, projectId: string): boolean {
+  const buildingTypeId =
+    decision.buildingTypeId ??
+    (projectId.startsWith('build-') ? projectId.slice('build-'.length) : null);
+  if (buildingTypeId && decision.site) {
+    town.state.houses +=
+      buildingType(buildingTypeId).category === 'housing' ? 1 : 0;
+    if (buildingTypeId === 'woodenHouse') {
+      town.rebalanceHomes();
+    }
+    placeBuilding(town, buildingTypeId, decision.site, decision.roadTiles);
+    return true;
+  }
+  return false;
+}
+
+/** Put an ordered building on the map: its construction site, its entry in
+ *  the town's building list and the road the council laid to it. */
+export function placeBuilding(
+  town: Town,
+  typeId: string,
+  site: { x: number; y: number },
+  roadTiles: ReadonlyArray<string> = [],
+): void {
+  startConstruction(town, typeId, site);
+  town.state.buildings.push({ x: site.x, y: site.y, typeId, state: 'planned' });
+  // A road runs up to a field, never onto it: the council's road path ends
+  // on the site tile, which under a house is its door but on a field is
+  // the ground the crop grows on (the floor there would draw a cart track,
+  // not soil).
+  const plots = fieldGround(town);
+  for (const road of roadTiles) {
+    if (!plots.has(road)) town.state.roadTiles.add(road);
+  }
+}
+
+/** Every field plot's tiles as "x,y" (planned plots included). */
+function fieldGround(town: Town): Set<string> {
+  const tiles = new Set<string>();
+  const { footprint } = buildingType('field');
+  for (const b of town.state.buildings) {
+    if (b.typeId !== 'field') continue;
+    for (const f of footprint) tiles.add(`${b.x + f.dx},${b.y + f.dy}`);
+  }
+  return tiles;
+}
+
+/**
+ * Create a construction site for `typeId` at `site`, stock the town
+ * stockpile with its required materials and post haul jobs that move them
+ * to the site. Builders then haul and build through the registered
+ * ConstructionSystem each tick. Haul jobs are split into chunks a single
+ * settler can carry, so no job is stranded by the weight limit.
+ */
+export function startConstruction(town: Town, typeId: string, site: { x: number; y: number }): void {
+  // The stockpile predates the site, as it always has (stable entity ids).
+  town.ensureTownStockpile();
+  // Create the construction site: a Position, an (empty) site pile and a
+  // Building. The site is placed at the council-scored tile.
+  const siteEntity = town.world.createEntity();
+  town.world.addComponent(siteEntity, Position, { x: site.x, y: site.y });
+  town.world.addComponent(siteEntity, ItemPile);
+  town.world.addComponent(siteEntity, Building, { typeId });
+  supplySite(town, siteEntity, buildingType(typeId).materials);
+  if (typeId === 'bridge') town.civic.syncBridges(town.world);
+}
+
+/**
+ * Open a repair order on the damaged building standing at `site` (of
+ * `typeId`, when given: two buildings can share a tile): post haul jobs for
+ * its repair materials, which builders bring and then work on site
+ * (ConstructionSystem). False when no such damaged building stands there or
+ * its repair is already under way.
+ */
+export function startRepair(town: Town, site: { x: number; y: number }, typeId?: string): boolean {
+  for (const [entity, building, pos] of town.world.query(Building, Position)) {
+    if (pos.x !== site.x || pos.y !== site.y) continue;
+    if (typeId !== undefined && building.typeId !== typeId) continue;
+    const materials = building.orderRepair();
+    if (!materials) continue;
+    if (!town.world.hasComponent(entity, ItemPile)) town.world.addComponent(entity, ItemPile);
+    supplySite(town, entity, materials);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Stock `materials` at the town stockpile and post haul jobs that move them
+ * to `siteEntity`'s pile, split into chunks a single settler can carry.
+ */
+export function supplySite(town: Town, siteEntity: Entity, materials: ReadonlyMap<string, number>): void {
+  const weightLimitKg = simData.villager.weightLimitKg;
+  const source = town.ensureTownStockpile();
+  const stockpile = town.world.getComponent(source, Stockpile)!;
+
+  // Stock the required materials at the town stockpile so haulers can fetch
+  // them.
+  for (const [matId, qty] of materials) {
+    const cur = stockpile.stacks.get(matId)?.quantity ?? 0;
+    // Stock this project's materials on top of what is already stored, so
+    // concurrent build projects each get their own haulable quantity.
+    stockpile.stacks.set(matId, { quantity: cur + qty, spoilageTicks: 0 });
+  }
+
+  // Post one haul job per material, split into carryable chunks.
+  for (const [matId, qty] of materials) {
+    const weightKg = itemType(matId).weightKg;
+    const chunk = Math.max(1, Math.floor(weightLimitKg / weightKg));
+    let remaining = qty;
+    while (remaining > 0) {
+      const jobQty = Math.min(remaining, chunk);
+      const job = town.world.createEntity();
+      town.world.addComponent(job, HaulJob, {
+        sourceEntity: town.townStockpile,
+        destEntity: siteEntity,
+        typeId: matId,
+        quantity: jobQty,
+      });
+      remaining -= jobQty;
+    }
+  }
+}
