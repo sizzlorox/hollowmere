@@ -229,10 +229,11 @@ describe('a house with no firewood', () => {
     run(s, 3 * 60);
     const homes = lived(s);
     expect(homes.every((h) => h.firewoodKg > 0 && h.warm)).toBe(true);
-    // From here they warm up again.
+    // Those out at work by day are in the cold; a night by the lit hearth
+    // warms them all up again.
     const chilled = warmth(s);
-    run(s, 60);
-    expect(warmth(s)).toBeGreaterThan(chilled);
+    run(s, 21 * 60);
+    expect(warmth(s)).toBeGreaterThan(chilled + 0.05);
   });
 });
 

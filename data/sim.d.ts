@@ -114,7 +114,9 @@ export interface SimNeeds {
     shelterBonusTemperature: number;
     firewoodBonusTemperature: number;
     clothingProtection: number;
+    /** Warmth regained a day out of the cold with no fire, and by a fire. */
     recoveryPerDay: number;
+    hearthRecoveryPerDay: number;
   };
   food: {
     groups: string[];

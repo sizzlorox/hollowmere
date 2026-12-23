@@ -30,6 +30,7 @@ import { MovementSystem } from '../../src/sim/movement.js';
 import { Movement } from '../../src/sim/villager.js';
 import { MindComponent } from '../../src/sim/mind.js';
 import { Settlement } from '../../src/sim/settlement.js';
+import { generateWorld } from '../../src/sim/worldgen.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 
 const civic = (simData as unknown as { civic: Record<string, number> }).civic;
@@ -397,6 +398,30 @@ describe('civic buildings: wired into the settlement', () => {
     expect(b.dead).toBe(0);
     expect(b.standing).toBeInstanceOf(Map);
     expect(b.bridgeSite).toBeNull(); // no map bound: no water to cross
+  });
+
+  it('nobody who stands on a bridge site the day it is ordered is stranded there, loaded or not', () => {
+    const map = generateWorld(42);
+    const s = new Settlement(42, map);
+    for (let t = 0; t < 20 * 60; t++) s.tick();
+    const site = s.getBoardKnowledge().bridgeSite!;
+    expect(map.getTile(site.x, site.y)!.terrain).toBe('water');
+    s.applyProject({
+      decision: 'Council orders bridge', type: 'project', projectId: 'build-bridge', buildingTypeId: 'bridge',
+      site, budgetSpent: 1, reasons: ['test'],
+    });
+    const saved = s.getState();
+    const at = saved.construction!.positions.findIndex(([id]) => id === 0);
+    saved.construction!.positions[at] = [0, site.x, site.y];
+    const loaded = new Settlement(42, map);
+    loaded.setState(saved);
+    Object.assign(s.agentView().world.getComponent(s.agentView().entityOf(0)!, Position)!, site);
+    for (const town of [s, loaded]) {
+      for (let t = 0; t < 3.5 * 60; t++) town.tick(); // 23:30, before the daily civic round
+      const { world, entityOf } = town.agentView();
+      const p = world.getComponent(entityOf(0)!, Position)!;
+      expect([p.x, p.y]).toEqual(world.getComponent(entityOf(0)!, Villager)!.homeTile);
+    }
   });
 
   it('a council-ordered town board, once standing, posts stocks to the settlers within a day', () => {

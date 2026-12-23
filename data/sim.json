@@ -119,7 +119,8 @@
       "shelterBonusTemperature": 6,
       "firewoodBonusTemperature": 14,
       "clothingProtection": 0.8,
-      "recoveryPerDay": 0.2
+      "recoveryPerDay": 0.2,
+      "hearthRecoveryPerDay": 2.0
     },
     "food": {
       "groups": ["grain", "vegetable", "fruit", "meat", "fish", "dairyEggs", "foraged"],
@@ -229,6 +230,7 @@
     "cellar": {"capacityKg":2000,"coldStorage":true}
   },
   "homeStock": {"lowDays": 3, "targetDays": 10},
+  "coats": {"replaceBelow": 0.3, "idleWearShare": 0.5},
   "workLoads": {
     "ticksPerLoad": 120,
     "yardDailyUse": 0.5,
@@ -390,7 +392,7 @@
       {"outputId":"pottery","outputQuantity":1,"inputs":{"clay":2},"building":"potter","ticksPerBatch":150,"season":null,"requiresTool":false}
     ],
     "consumptionPerPersonPerDay": {"foodCalories": 900, "firewoodKg": 0.1},
-    "wearPerPersonPerMonth": {"tool": 0.02, "clothing": 0.01, "pottery": 0.01, "remedies": 0.005},
+    "wearPerPersonPerMonth": {"tool": 0.02, "clothing": 0.025, "pottery": 0.01, "remedies": 0.005},
     "foodDemandPerPersonPerMonth": {"bread": 0.25, "cheese": 0.25},
     "workshopStock": {"targetMonths": 6, "minUnits": 20},
     "naturalSources": {

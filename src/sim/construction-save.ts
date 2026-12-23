@@ -234,7 +234,7 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
     const quantity = num(h.quantity, `haul ${i} quantity`, 0);
     const household = h.household !== undefined && bool(h.household, `haul ${i} household`);
     const typeId = str(h.typeId, `haul ${i} typeId`);
-    if (household && typeId !== 'food' && typeId !== 'firewood') fail(`haul ${i} takes "${typeId}" home, not food or firewood`);
+    if (household && typeId !== 'food' && typeId !== 'firewood' && typeId !== 'clothing') fail(`haul ${i} takes "${typeId}" home, not food, firewood or a coat`);
     if (household && h.hauler === null) fail(`haul ${i} is a household trip with nobody on it`);
     return {
       source: end(h.source, `haul ${i} source`), dest: end(h.dest, `haul ${i} dest`),

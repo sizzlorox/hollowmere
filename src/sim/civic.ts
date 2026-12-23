@@ -110,8 +110,10 @@ export class CivicSystem {
     this.syncBridges(world);
   }
 
-  /** Open every standing bridge's tile, close any whose bridge is gone. */
-  private syncBridges(world: World): void {
+  /** Open every standing or ordered bridge's tile, close any whose bridge is
+   *  gone. Daily, and at once when a bridge is ordered or a town is loaded:
+   *  whoever carries materials onto a tile still closed could not walk off it. */
+  syncBridges(world: World): void {
     const want = new Map<string, [number, number]>();
     for (const [entity, b] of world.query(Building)) {
       // An unfinished bridge's tile is open too: builders (and haulers) must
