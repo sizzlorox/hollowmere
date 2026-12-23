@@ -15,6 +15,7 @@ import { loggingOf } from '../../src/sim/systems/logging.js';
 import { HaulJob } from '../../src/sim/haul.js';
 import { Villager } from '../../src/sim/villager.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
+import { campOrigin } from '../../src/sim/camp.js';
 import { buildSiteContext } from '../../src/sim/site-context.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { init, tick } from '../../src/worker/index.js';
@@ -24,7 +25,7 @@ import simData from '../../data/sim.json';
 
 const SEED = 42;
 const world = generateWorld(SEED);
-const { logsPerTree, stockCap, treeReach } = simData.logging;
+const { logsPerTree, stockCap } = simData.logging;
 const MATURE = 3;
 
 interface Town {
@@ -46,16 +47,15 @@ function countDeliveries(s: Settlement): () => number {
 }
 
 /** A town with a woodcutter's hut on order. Its forest stands still (no
- *  ecology days), so a tree can go only by the axe. `treeless` fells the
- *  mature trees of the whole map first. */
-function found(treeless = false): Town {
+ *  ecology days), so a tree can go only by the axe. The mature trees within
+ *  `bareFor` tiles of the camp are taken out first. */
+function found(bareFor = 0): Town {
   const forest = new Ecology(SEED, world);
-  if (treeless) {
-    const state = forest.getState();
-    forest.setState({ ...state, treeStage: state.treeStage.map((stage) => (stage >= MATURE ? TREE_NONE : stage)) });
-  }
+  const camp = campOrigin(world);
+  const near = (i: number): boolean => Math.hypot((i % world.width) - camp.x, Math.floor(i / world.width) - camp.y) < bareFor;
+  const state = forest.getState();
+  forest.setState({ ...state, treeStage: state.treeStage.map((stage, i) => (stage >= MATURE && near(i) ? TREE_NONE : stage)) });
   const s = new Settlement(SEED, world, { forest });
-  const camp = s.getCamp();
   const free = buildSiteContext(s, world).candidates.find((t) => t.x === camp.x + 6 && t.y >= camp.y)!;
   s.applyProject({ decision: 'order a woodcutter', type: 'project', projectId: 'woodcutter', buildingTypeId: 'woodcutter', site: { x: free.x, y: free.y }, budgetSpent: 0, reasons: ['test'] });
   return { s, forest, delivered: countDeliveries(s) };
@@ -87,7 +87,7 @@ describe('a load of logs is a tree felled', () => {
   }, 60_000);
 
   it('with no mature tree standing no log is made', () => {
-    const { s, forest, delivered } = found(true);
+    const { s, forest, delivered } = found(Infinity);
     const before = stagesOf(forest);
     let last = s.economy.getStock('log');
     for (let t = 0; t < 40 * TICKS_PER_DAY; t++) {
@@ -99,6 +99,16 @@ describe('a load of logs is a tree felled', () => {
     expect(s.getBuildingSites()[0].state).toBe('active');
     expect(delivered()).toBe(0);
     expect(stagesOf(forest)).toEqual(before);
+  }, 60_000);
+
+  // A town clears the wood around it in about nine years. With loggers kept to
+  // 32 steps from the hut the hearths then went out and most of it froze.
+  it('a town that has cleared the wood around it logs further out', () => {
+    const { s, forest, delivered } = found(50);
+    const before = stagesOf(forest);
+    for (let t = 0; t < 10 * TICKS_PER_DAY; t++) s.tick();
+    expect(delivered()).toBeGreaterThanOrEqual(5 * logsPerTree);
+    expect(stagesOf(forest)).not.toEqual(before);
   }, 60_000);
 
   it('a store with logs enough leaves the forest alone, and the woodcutters split firewood at the hut', () => {
@@ -212,9 +222,5 @@ describe('nearestTree', () => {
   it('leaves taken trees and stands to others', () => {
     expect(search([[5, 4, 3], [7, 4, 3]], { free: (x, y) => !(x === 5 && y === 4) })!.tree).toEqual([7, 4]);
     expect(search([[5, 4, 3]], { free: (x, y) => !(x === 5 && y === 5) })!.stand).toEqual([6, 4]);
-  });
-
-  it('reach is wide enough to see forest past the bare camp', () => {
-    expect(treeReach).toBeGreaterThan(16);
   });
 });
