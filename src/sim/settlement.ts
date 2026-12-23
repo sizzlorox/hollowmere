@@ -2476,6 +2476,7 @@ export class Settlement {
       }),
     );
     this.townStockpile = restoreConstruction(this.world, construction, (gid) => this.genealogyToEntity.get(gid), this.households.tents());
+    this.civic.syncBridges(this.world);
     this.households.restore(homeStocks);
     // Restore in-progress pregnancies so a conception made before the save
     // still produces its birth on the same tick a continuous run would. The
@@ -3514,6 +3515,7 @@ export class Settlement {
     this.world.addComponent(siteEntity, ItemPile);
     this.world.addComponent(siteEntity, Building, { typeId });
     this.supplySite(siteEntity, buildingType(typeId).materials);
+    if (typeId === 'bridge') this.civic.syncBridges(this.world);
   }
 
   /**

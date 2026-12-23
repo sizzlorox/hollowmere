@@ -172,7 +172,9 @@ describe('a winter day outdoors', () => {
     const bare = workday(0);
     expect(bare.warmedAtHome).toBeGreaterThan(0);
     expect(bare.backAtWork).toBeGreaterThan(0);
+    // A good coat, or one half worn, lasts the whole day out.
     expect(workday(1).warmedAtHome).toBe(0);
+    expect(workday(0.6).warmedAtHome).toBe(0);
   });
 
   it('does not chill anyone in the mild seasons, coat or none', () => {
