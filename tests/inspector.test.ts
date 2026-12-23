@@ -149,6 +149,27 @@ describe('what a building is doing now', () => {
     clock.ticks = ticks;
   });
 
+  it('a damaged house still lived in does not claim its household is out of wood', () => {
+    init(42);
+    const { entity, b } = place({ typeId: 'woodenHouse', state: 'active' });
+    town()['state'].houses += 1;
+    town()['rebalanceHomes']();
+    b.state = 'damaged'; // no repair ordered yet: the household stays on
+    town()['rebalanceHomes']();
+    const clock = town()['clock'];
+    const ticks = clock.ticks;
+    clock.ticks = ticks + simData.calendar.ticksPerDay * 300;
+    const stock = town()['households'].stockIn(entity)!; // the sim counts it a home
+    stock.lit = true;
+    stock.firewoodKg = 5;
+    expect(buildingAgent(town().getBuildingSites().findIndex((s) => s.entity === entity))!.residents.length).toBeGreaterThan(0);
+    expect(doing(entity)).toBe('hearth lit');
+    stock.lit = false;
+    stock.firewoodKg = 0;
+    expect(doing(entity)).toBe('hearth cold: no firewood');
+    clock.ticks = ticks;
+  });
+
   it('a founder at the hunting ground is seen hunting, and away from it is not', () => {
     init(42);
     const { entity } = place({ typeId: 'hunterLodge', state: 'active' });

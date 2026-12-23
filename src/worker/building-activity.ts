@@ -122,7 +122,11 @@ function siteActivity(settlement: Settlement, b: Building, pile: ItemPile | unde
 function houseActivity(settlement: Settlement, entity: Entity, residents: number): string {
   if (settlement.hearthBurning(entity)) return 'hearth lit';
   if (residents === 0) return 'standing empty';
-  return EconomySystem.heatingSeason(settlement['clock'].season) ? 'hearth cold: no firewood' : 'hearth out until winter';
+  if (!EconomySystem.heatingSeason(settlement['clock'].season)) return 'hearth out until winter';
+  // A damaged house is still a home that burns its wood (home-stock.ts), though
+  // hearthBurning counts only sound ones.
+  const home = settlement['households'].stockIn(entity);
+  return home !== null && (home.lit || home.firewoodKg > 0) ? 'hearth lit' : 'hearth cold: no firewood';
 }
 
 /** Field i of the economy lies on the i-th field building (Settlement.getFields). */
