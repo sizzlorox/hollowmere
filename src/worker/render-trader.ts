@@ -17,15 +17,17 @@ export interface RenderTrader {
 }
 
 export function renderTrader(settlement: Settlement): RenderTrader | null {
-  const trader = traderOf(settlement).seen();
+  const traders = traderOf(settlement);
+  const trader = traders.seen();
   if (trader === null) return null;
   const { name, x, y, next } = trader;
+  const post = traders.postEntity();
   return {
     name,
     x,
     y,
     direction: next ? directionOf(next[0] - x, next[1] - y, 0) : 0,
     action: next ? 'walk' : 'idle',
-    post: settlement.getBuildingSites().findIndex((b) => b.typeId === 'tradingPost'),
+    post: settlement.getBuildingSites().findIndex((b) => b.entity === post),
   };
 }

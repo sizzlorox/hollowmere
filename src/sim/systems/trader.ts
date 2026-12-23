@@ -216,6 +216,11 @@ export class TravellingTraders implements SimSystem {
     return SPECIES.reduce((best, id) => (this.herd(id) < this.herd(best) ? id : best));
   }
 
+  /** The trading post traders come to, or null when none stands. */
+  postEntity(): Entity | null {
+    return this.post()?.entity ?? null;
+  }
+
   /** The first standing trading post, or null. */
   private post(): { entity: Entity; building: Building; at: Pt } | null {
     for (const [entity, building, pos] of this.town.world.query(Building, Position)) {

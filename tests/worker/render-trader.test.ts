@@ -13,6 +13,7 @@ import { ClickToInspectSystem, type InspectUI } from '../../src/renderer/inspect
 import { bundledManifestFragments } from '../../src/renderer/manifest-fragments.js';
 import type { RendererContext } from '../../src/renderer/Renderer.js';
 import { buildEntities } from '../../src/renderer/sim-feed.js';
+import { Building } from '../../src/sim/building.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import type { Entity } from '../../src/sim/ecs.js';
 import { traderOf } from '../../src/sim/systems/trader.js';
@@ -104,6 +105,15 @@ describe('the trader on screen', () => {
     expect(buildingAgent(index)?.activity).toMatch(/is laying out wares$/);
     passTime(ww.settlement!, 61);
     expect(buildingAgent(index)?.activity).toMatch(/is packing up$/);
+  });
+
+  it('opens the post they come for, not an older one left in ruins', () => {
+    ww.settlement!.world.getComponent(post, Building)!.state = 'ruin';
+    const rebuilt = raisePost(ww.settlement!);
+    const index = ww.settlement!.getBuildingSites().findIndex((b) => b.entity === rebuilt);
+    awaitTrader(ww.settlement!);
+    expect(clicked(drawn()[0])).toEqual([['building', index]]);
+    expect(buildingAgent(index)?.activity).toMatch(/is on the way$/);
   });
 
   it('is still a figure on a tile once the post has burned down', () => {
