@@ -12,7 +12,7 @@ import { NeedsComponent, Villager } from '../../src/sim/villager.js';
 import { MoodComponent } from '../../src/sim/skills-social.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { TAVERN_ACTION, tavernSeats } from '../../src/sim/tavern.js';
-import { init, fastForward, tick, save, load } from '../../src/worker/index.js';
+import { init, fastForward, tick, save, load, renderState } from '../../src/worker/index.js';
 import { buildingActivity } from '../../src/worker/building-activity.js';
 import { ww } from '../../src/worker/state.js';
 
@@ -120,6 +120,16 @@ describe('what the inspector says the tavern is doing', () => {
     const guests = gathered().filter((v) => v.drinks > 0).length;
     expect(guests).toBeGreaterThanOrEqual(3);
     expect(doing()).toBe(`pouring ale for ${guests} guests`);
+  }, 60_000);
+
+  it('and the renderer is told only while guests are there, so its windows light', () => {
+    const serving = (): string[] => renderState({ trees: false }).buildings.filter((b) => b.serving).map((b) => b.typeId);
+    townWithTavern(100);
+    expect(serving()).toEqual([]);
+    fastForward(at(OPEN + 45));
+    expect(serving()).toEqual(['tavern']);
+    fastForward(at(CLOSE + 1));
+    expect(serving()).toEqual([]);
   }, 60_000);
 
   it('that it is out of ale when the store is dry', () => {

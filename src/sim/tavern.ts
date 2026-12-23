@@ -82,6 +82,8 @@ export interface TavernTown {
 export class TavernSystem {
   /** This hour's invited guests and their places; derived, never saved. */
   private seats = new Map<Entity, Pt>();
+  /** The tavern those seats are at. */
+  private host: Entity | null = null;
   private seatsKey = '';
   private seatsTick = -1;
   /** The world they were seated in: a load brings a new one with other entities. */
@@ -111,6 +113,13 @@ export class TavernSystem {
     if (this.town.noTravel()) return true;
     const pos = world.getComponent(entity, Position);
     return pos !== undefined && pos.x === seat[0] && pos.y === seat[1];
+  }
+
+  /** Whether building `entity` is the tavern with guests at it now. */
+  servingAt(world: World, entity: Entity, tick: number): boolean {
+    if (world.getComponent(entity, Building)?.typeId !== 'tavern' || !tavernHours(tick % TICKS_PER_DAY)) return false;
+    this.assignSeats(world, tick);
+    return entity === this.host && [...this.seats.keys()].some((guest) => this.isGuest(world, guest, tick));
   }
 
   /** What the tavern is doing now, in one line for the inspector. */
@@ -185,6 +194,7 @@ export class TavernSystem {
     this.seatsKey = key;
     this.seatsWorld = world;
     this.seats = new Map();
+    this.host = tavern?.[0] ?? null;
     if (!tavern) return;
     const blocked = new Set<string>();
     for (const [, b, pos] of buildings) for (const f of b.footprint) blocked.add(`${pos.x + f.dx},${pos.y + f.dy}`);
