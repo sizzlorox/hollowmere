@@ -33,14 +33,14 @@
     "birthMinFood": 400,
     "starvationGraceDays": 80,
     "rationSafeShare": 0.5,
-    "spentReserveSafeShare": 0.75,
+    "spentReserveSafeShare": 1.0,
     "bodyReserveRefillDays": 160,
     "harvestLabour": {
       "workersPerField": 2,
       "childWorkShare": 0.25,
       "elderWorkShare": 0.5,
       "famineWorkShare": 0.35,
-      "choreHands": 0.5
+      "choreHands": 0.75
     }
   },
   "ecology": {
@@ -420,10 +420,10 @@
   },
   "livestock": {
     "species": [
-      {"id":"sheep","products":["wool","meat"],"breedChancePerSeason":0.25,"fodderPerWinter":2.0,"meatPerSlaughter":8,"leatherPerSlaughter":2,"yieldPerAnimalPerDay":{"wool":0.05}},
-      {"id":"cattle","products":["milk","meat"],"breedChancePerSeason":0.15,"fodderPerWinter":4.0,"meatPerSlaughter":40,"leatherPerSlaughter":6,"yieldPerAnimalPerDay":{"milk":4}},
-      {"id":"chicken","products":["eggs","meat"],"breedChancePerSeason":0.4,"fodderPerWinter":0.3,"meatPerSlaughter":1,"leatherPerSlaughter":0,"yieldPerAnimalPerDay":{"eggs":0.0028}},
-      {"id":"pig","products":["meat"],"breedChancePerSeason":0.3,"fodderPerWinter":1.5,"meatPerSlaughter":15,"leatherPerSlaughter":3,"yieldPerAnimalPerDay":{}}
+      {"id":"sheep","products":["wool","meat"],"breedChancePerSeason":0.25,"fodderPerWinter":2.0,"meatPerSlaughter":3,"leatherPerSlaughter":2,"yieldPerAnimalPerDay":{"wool":0.05}},
+      {"id":"cattle","products":["milk","meat"],"breedChancePerSeason":0.15,"fodderPerWinter":4.0,"meatPerSlaughter":13,"leatherPerSlaughter":6,"yieldPerAnimalPerDay":{"milk":1.5}},
+      {"id":"chicken","products":["eggs","meat"],"breedChancePerSeason":0.4,"fodderPerWinter":0.3,"meatPerSlaughter":0.3,"leatherPerSlaughter":0,"yieldPerAnimalPerDay":{"eggs":0.0028}},
+      {"id":"pig","products":["meat"],"breedChancePerSeason":0.3,"fodderPerWinter":1.5,"meatPerSlaughter":5,"leatherPerSlaughter":3,"yieldPerAnimalPerDay":{}}
     ],
     "cullAbovePerSpecies": 6,
     "startingHerd": {"chicken": 6, "sheep": 2, "cattle": 2},
@@ -443,7 +443,7 @@
     "skillBonus": 0.2,
     "groupSize": 2,
     "groupsPerYear": 1,
-    "foodReserveDays": 180,
+    "foodReserveDays": 360,
     "smallTownPopulation": 20,
     "smallTownGroupsPerYear": 3
   },
