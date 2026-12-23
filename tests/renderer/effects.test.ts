@@ -163,13 +163,13 @@ describe('chimney smoke: only while the hearth burns', () => {
     const field = new SmokeField(1);
     const s = state({ buildings: [house(1, 98, 98, true)], wind: { dx: 0, dy: 0 } });
     run(field, s, 1 / 60);
-    // A steady plume (about 6 puffs/s for 3.2 s), not one or two fresh puffs.
-    expect(field.active).toBeGreaterThanOrEqual(15);
+    // A steady plume of separate puffs, not one or two fresh ones.
+    expect(field.active).toBeGreaterThanOrEqual(6);
     const [e] = chimneyEmitters(s, commandsFor(s), ZOOM, null);
-    // Spread up the column (the field moves puffs at zoom 1): the highest puff
-    // is near where a puff rises in its whole 3.2 s life, far above the chimney.
+    // Spread up the plume (the field moves puffs at zoom 1): the highest puff
+    // is near where a puff rises in its whole life, well above the chimney.
     const top = Math.min(...field.puffs().map((p) => p.y));
-    expect(e.y - top).toBeGreaterThan(40);
+    expect(e.y - top).toBeGreaterThan(18);
     // Steady state, not a growing pile: a second later it is about the same size.
     const first = field.active;
     run(field, s, 1);
@@ -238,7 +238,7 @@ describe('chimney smoke stays on the world when the camera moves (no stray puffs
       field.update(emitters, s.wind, 1000 / 60, 2, view);
       if (i > 30) expect(strays(field, emitters, 2)).toEqual([]);
     }
-    expect(field.active).toBeGreaterThan(20);
+    expect(field.active).toBeGreaterThan(10);
   });
 
   it('a camera jump carries every puff by the same screen offset as the chimneys', () => {
@@ -284,7 +284,7 @@ describe('chimney smoke stays on the world when the camera moves (no stray puffs
       system.onFrame(ctx, commands);
       expect(strays(system.smoke, emitters, 2)).toEqual([]);
     }
-    expect(system.smoke.active).toBeGreaterThan(20);
+    expect(system.smoke.active).toBeGreaterThan(10);
     system.onDestroy();
   });
 });

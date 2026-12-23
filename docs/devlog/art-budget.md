@@ -32,7 +32,7 @@ Read with `get_balance` on 2026-12-06, before any Hollowmere art was generated:
 4. Append a ledger row after every batch with the balance actually read back, not the
    estimate. If the charge differs from the quote, say so in the notes.
 
-## Remaining art (none left, 2026-12-21)
+## Remaining art (worn earth only, 2026-12-24)
 
 Stand-ins still in the manifest that wait for real generations. A stand-in is an entry with a
 `derivation` (made by a script from other art) or a `building/...` entry drawn with the free
@@ -46,7 +46,8 @@ When real art replaces one, drop both fields (buildings: regenerate with
 
 | Fragment | What is a stand-in | Stand-ins | Price to make real |
 |---|---|---|---|
-| **total** | | **0** | **0** |
+| `worn-earth.json` | Grass-to-worn-earth edges of natural dirt, 14 each for spring, summer and winter, laid by `scripts/derive-worn-earth.js` from two PixelLab solid tiles. No need to replace them: six paid tilesets were tried and each drew a rim or a grid (devlog 54) | 42 | 30 |
+| **total** | | **42** | **30** |
 
 The 106 stand-ins of 2026-12-08 (villager variants 15, villager work 21, part B building states
 70, priced about 940) were all replaced on 2026-12-21 after the allowance reset (task 50, ledger
@@ -138,3 +139,5 @@ sack-carrying state of each worker.
 | 2026-12-23 | Ale chain and tavern (task 149), tavern states | `get_balance` + `create_object_state` (palette, seed 1207) | read **1069** (as quoted); priced 4 x 10 = 40. under-construction `2dcf02b1`, active/Winter `2580f281`, damaged `8c6b3021`, ruin `4d0c9976`; all kept | 40 | 1029 |
 | 2026-12-23 | Ale chain and tavern (task 149), malthouse states | `get_balance` + `create_object_state` (palette, seed 1207) | read **1029** (as quoted); priced 4 x 10 = 40. under-construction `43849993`, active/Winter `961addfe`, damaged `b5802f67`, ruin `67f635fe`; all kept | 40 | 989 |
 | 2026-12-23 | Ale chain and tavern (task 149), brewhouse states | `get_balance` + `create_object_state` (palette, seed 1207) | read **989** (as quoted); priced 4 x 10 = 40. under-construction `33a7102f`, active/Winter `0f224ed8`, damaged `31a3c328`, ruin `ba26c2ca`; all kept. Read back **949**. The step used 136 in four batches, each under the 50 cap | 40 | 949 |
+| 2026-12-24 | Smoke and wild dirt (task 157), summer worn earth | `get_balance` + `create_tiles_pro` (tileset, palette, boundary 0.3, keeps the grass of `ffe546c1`) | read **949**; 10 each, one at a time. `27bbb2e6` (**discarded**: an orange pit), `da05e231` (kept: the new summer grass-dirt set, which also draws autumn). The new smoke puff `1d20a649` is a free `vfx_workbench` part | 20 | |
+| 2026-12-24 | Smoke and wild dirt (task 157), spring worn earth | `create_tiles_pro` (as above, keeps the spring grass of `657e2f3d`) | 10 each, one at a time: `0540d504`, `3fb7b357`, `d28bbf67`, `e72dd60f`, all **discarded** (each drew a grid laid side by side, `d28bbf67` also read as a puddle); spring keeps `657e2f3d`. Read back **889** after both rows. The step used 60 | 40 | 889 |

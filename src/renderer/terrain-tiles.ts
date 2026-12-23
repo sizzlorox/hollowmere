@@ -7,7 +7,9 @@
  * corner mask, NW<<3 | NE<<2 | SW<<1 | SE (set bit = the pair's first ground).
  * A corner shows the highest-ranked ground of the (up to) four tiles sharing
  * it (GROUND_RANK), so water always gets a shore and a lone dirt or field tile
- * is drawn whole.
+ * is drawn whole. In a real world natural dirt is patchier than that: grass
+ * grows back over some of its corners (bare-ground.ts), so a patch reads as
+ * worn ground and only field soil has furrows and straight edges.
  *
  * Keys (game-id.ts convention, extended here):
  *
@@ -36,7 +38,9 @@
  * Pure: no PixiJS, no DOM.
  */
 import type { World } from '../sim/worldgen.js';
+import { cornerIsBare } from './bare-ground.js';
 import type { PlaceEntity } from './frame.js';
+import { hash01 } from './tile-noise.js';
 
 export type Ground = 'grass' | 'dirt' | 'water' | 'snow' | 'tilled' | 'planted';
 
@@ -95,6 +99,9 @@ export interface GroundGrid {
    *  full LEVEL_STEP drop. */
   elevation?(tx: number, ty: number): number;
   road(tx: number, ty: number): boolean;
+  /** Whether natural dirt lies bare at vertex (vx, vy), with `dirtAround`
+   *  dirt tiles sharing it, or is grown over; without it dirt is always bare. */
+  bare?(vx: number, vy: number, dirtAround: number): boolean;
 }
 
 /** Every pick is drawn on the flat 2:1 grid: a PixelLab terrace tile draws
@@ -134,13 +141,6 @@ const DRIFT_QUANTILES: ReadonlyArray<readonly [number, number]> = [
   [0.2, 0.707],
   [0.3, 0.636],
 ];
-
-function hash01(x: number, y: number): number {
-  let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1);
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 
 /** Smooth value noise in 0..1: clumps of DRIFT_CELL tiles, fixed per tile. */
 export function driftNoise(tx: number, ty: number): number {
@@ -237,14 +237,18 @@ const FIELD_SOIL: ReadonlySet<Ground> = new Set(['tilled', 'planted']);
 
 /** Ground shown at vertex (vx, vy), the top (NW) corner of tile (vx, vy).
  *  `soil` false: as a tile outside a field sees it, ignoring field soil (a
- *  field's soil ends at its fence; the field tile itself draws it whole). */
+ *  field's soil ends at its fence; the field tile itself draws it whole).
+ *  Natural dirt is grown over with grass where the grid says so (`bare`). */
 export function vertexGround(g: GroundGrid, vx: number, vy: number, soil = true): Ground {
   let best: Ground | null = null;
+  let dirt = 0;
   for (const [tx, ty] of [[vx - 1, vy - 1], [vx, vy - 1], [vx - 1, vy], [vx, vy]]) {
     const ground = g.ground(tx, ty);
     if (!ground || (!soil && FIELD_SOIL.has(ground))) continue;
+    if (ground === 'dirt') dirt++;
     if (best === null || GROUND_RANK[ground] > GROUND_RANK[best]) best = ground;
   }
+  if (best === 'dirt' && g.bare && !g.bare(vx, vy, dirt)) return 'grass';
   return best ?? 'grass';
 }
 
@@ -435,5 +439,6 @@ export function worldGroundGrid(world: World, opts: WorldGroundOptions): GroundG
     level: (tx, ty) => (tx < 0 || ty < 0 || tx >= world.width || ty >= world.height ? 0 : lv[ty * world.width + tx]),
     elevation: (tx, ty) => world.getTile(tx, ty)?.elevation ?? 0,
     road: (tx, ty) => opts.roads.has(`${tx},${ty}`),
+    bare: cornerIsBare,
   };
 }

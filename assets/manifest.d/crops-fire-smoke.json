@@ -220,28 +220,32 @@
     "effect/smoke": {
       "file": "assets/effects/smoke_puff.png",
       "category": "effect",
-      "anchor": [11, 11],
-      "anchorNote": "the effect's origin as exported (puff centre): placed on each live chimney puff",
+      "anchor": [8, 8],
+      "anchorNote": "the frame centre (the puff's own centre within a pixel): placed on each live chimney puff",
       "frameData": {
-        "frameWidth": 23, "frameHeight": 23, "frameCount": 8, "directions": 1, "seasons": 1,
+        "frameWidth": 16, "frameHeight": 16, "frameCount": 8, "directions": 1, "seasons": 1,
         "animations": { "puff": { "framesPerDirection": 8, "fps": 10, "loop": false } }
       },
       "pixellab": {
         "tool": "vfx_workbench",
-        "id": "c1acb9b8-8713-4ff4-bd03-935499fe2a17",
-        "effectId": "c1acb9b8-8713-4ff4-bd03-935499fe2a17",
+        "id": "1d20a649-2d72-4c9b-8195-8de820c7cc3e",
+        "effectId": "1d20a649-2d72-4c9b-8195-8de820c7cc3e",
         "chargedGenerations": 0,
-        "createdAt": "2026-12-07",
-        "assembly": "vfx_workbench export (image 3f9b0407-8fa8-42be-ba55-07a07954c5e6); pixelart_workbench join d1a0344a-3048-4b4f-998c-52c88c77e9e4 laid the 8 frames out as one row; edit 1ad1b6ae-ea40-4397-ba1b-d462feeffe34 mapped its one off-palette outline colour #120f19 to the soft stone grey #5a6066 (240 px); saved unchanged. The renderer picks the frame from each puff's age (src/renderer/systems/effects.ts smokeSprites)",
+        "createdAt": "2026-12-24",
+        "assembly": "vfx_workbench export (image 39077c7a-1218-45f7-90af-08a82bc428bb), a small puff in two light greys with no outline; pixelart_workbench join f3358248-23ec-4841-ab64-8ef460119ab5 laid the 8 frames out as one row; saved unchanged. Replaces c1acb9b8, whose larger dark-rimmed puffs stacked into a solid column. The renderer picks the frame and the opacity from each puff's age (src/renderer/systems/effects.ts smokeSprites)",
         "params": {
           "part": "smoke_puff",
           "around": "canvas",
-          "colour": ["#5a6066", "#7e8486", "#a4a8a6", "#d4c4a8", "#e6eae6"],
-          "patch": [{ "op": "scale", "factor": 0.45 }, { "op": "retime", "frames": 8 }],
+          "colour": ["#a4a8a6", "#a4a8a6", "#e6eae6", "#e6eae6", "#e6eae6"],
+          "patch": [
+            { "op": "scale", "factor": 0.32 }, { "op": "retime", "frames": 8 },
+            { "op": "set", "path": "outline.mode", "value": "none" },
+            { "op": "set", "path": "layers.smoke_puff_puff.dissolve", "value": { "from": 0, "to": 0.62, "start": 0.45, "end": 1 } }
+          ],
           "fit_canvas": true,
           "fps": 10,
           "loop": false,
-          "name": "Hollowmere chimney smoke puff"
+          "name": "Hollowmere soft chimney puff"
         }
       }
     }

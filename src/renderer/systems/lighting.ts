@@ -282,7 +282,7 @@ class ArtAlpha {
       if (!sheet) return true;
       const sx = (cmd.frame?.x ?? 0) + fx;
       const sy = (cmd.frame?.y ?? 0) + fy;
-      if (sx < 0 || sy < 0 || sx >= sheet.w || sy >= sheet.h) return false;
+      if (sx < 0 || sy < (texture?.trim?.y ?? 0) || sx >= sheet.w || sy >= sheet.h) return false;
       return sheet.data[(sy * sheet.w + sx) * 4 + 3] > SEE_THROUGH_ALPHA;
     };
   }
