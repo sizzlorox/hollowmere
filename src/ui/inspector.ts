@@ -306,6 +306,7 @@ function renderBuilding(b: BuildingDetail): string {
   if (l) {
     parts.push(
       row('State', escapeHtml(l.state)),
+      l.activity ? row('Doing', escapeHtml(l.activity)) : '',
       bar('condition', l.condition),
       l.state === 'under construction' ? bar('progress', l.progress) : '',
       l.homeStock ? homeStockRow(l.homeStock) : '',

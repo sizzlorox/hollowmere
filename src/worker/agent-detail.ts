@@ -24,6 +24,7 @@ import { ItemPile, haulDestination, householdTrip } from '../sim/haul.js';
 import { Stockpile } from '../sim/storage.js';
 import { ITEM_TYPES } from '../sim/items.js';
 import simData from '../../data/sim.json';
+import { buildingActivity } from './building-activity.js';
 import { ww } from './state.js';
 
 /** One needs bar, 0 (critical) .. 1 (satisfied). */
@@ -105,6 +106,9 @@ export interface BuildingAgentDetail {
   /** The household's own food and firewood; null for a workshop or a house
    *  still being built. Optional: test fakes predate it. */
   readonly homeStock?: HomeStockDetail | null;
+  /** What it is doing now, in words (building-activity.ts). Optional: test
+   *  fakes predate it. */
+  readonly activity?: string;
 }
 
 /** What a household has at home, and how long it lasts (home-stock.ts). */
@@ -335,6 +339,7 @@ export function buildingAgent(id: number): BuildingAgentDetail | null {
     if (v.workplace === site.entity) workers.push(nameOf(world, e, genealogyOf));
     if (home !== null && v.home === home) residents.push(nameOf(world, e, genealogyOf));
   }
+  const atWork = ww.settlement!.getVillagers().some((v) => !v.dead && v.atWork && world.getComponent(v.entity, Villager)?.workplace === site.entity);
   return {
     id,
     typeId: b.typeId,
@@ -348,5 +353,6 @@ export function buildingAgent(id: number): BuildingAgentDetail | null {
     workers,
     residents,
     homeStock: homeStockOf(home),
+    activity: buildingActivity(ww.settlement!, site.entity, { workers: workers.length, atWork }, residents.length),
   };
 }
