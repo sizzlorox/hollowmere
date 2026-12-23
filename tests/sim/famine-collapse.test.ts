@@ -259,32 +259,54 @@ describe('shipped tuning: nothing feeds a famished remnant for good', () => {
     expect(starvingPersonDays(10, 1, safe)).toBe(0);
   });
 
-  /** Mean meat (kg a year) the autumn cull gives in the third to fifth year of
-   *  a full breeding herd, with `grainKg` in store at the start of each year. */
-  function meatPerYear(grainKg: number): number {
+  const perPersonYear = s.foodPerPersonPerDay * 360;
+
+  /** What a full breeding herd that nobody eats from gives, in its third to
+   *  fifth year with `grainKg` in store at the start of each year: dried meat
+   *  (kg a year) from the autumn cull, and the milk standing in store (mean kg)
+   *  over spring and summer, the hungry months before the harvest. */
+  function herdGives(grainKg: number): { meat: number; milk: number } {
     const seeds = [1, 2, 3, 4, 5, 6];
     let meat = 0;
+    let milk = 0;
     for (const seed of seeds) {
       const econ = new EconomySystem(seed);
       econ.addPasture();
       for (const { id } of simData.livestock.species) econ.addAnimals(id, simData.livestock.cullAbovePerSpecies);
       let before = 0;
       for (let day = 0; day < 5 * 360; day++) {
+        const season = Math.floor(day / 90) % 4;
         if (day % 360 === 0) econ.putBack('grain', Math.max(0, grainKg - econ.getStock('grain')));
-        econ.tick(day * TICKS_PER_DAY, Math.floor(day / 90) % 4, 0, true);
+        econ.tick(day * TICKS_PER_DAY, season, 0, true);
         const now = econ.getStock('driedFood');
-        // Nobody eats here: the stock only rots, and rises on the day of the cull.
-        if (day >= 2 * 360) meat += Math.max(0, now - before);
+        if (day >= 2 * 360) {
+          meat += Math.max(0, now - before); // it only rots, and rises on the day of the cull
+          if (season < 2) milk += econ.getStock('milk');
+        }
         before = now;
       }
     }
-    return meat / seeds.length / 3;
+    return { meat: meat / seeds.length / 3, milk: milk / seeds.length / (3 * 180) };
   }
 
-  it('a herd with no grain to winter on feeds fewer than three people, a fed one more than five', () => {
-    const perPerson = s.foodPerPersonPerDay * 360;
-    expect(meatPerYear(0)).toBeLessThan(3 * perPerson);
-    expect(meatPerYear(2000)).toBeGreaterThan(5 * perPerson);
+  it('the autumn cull feeds a handful at most, and a herd with no grain to winter on not even one', () => {
+    expect(herdGives(0).meat).toBeLessThan(perPersonYear);
+    const fed = herdGives(2000).meat;
+    expect(fed).toBeGreaterThan(perPersonYear);
+    expect(fed).toBeLessThan(8 * perPersonYear);
+  });
+
+  it('the milk in store does not carry even one survivor from spring to the harvest on half rations', () => {
+    const springToHarvest = 270 * s.foodPerPersonPerDay * s.rationSafeShare;
+    expect(herdGives(0).milk).toBeLessThan(springToHarvest);
+  });
+
+  it('a wasted body takes more than a year of full meals to refill', () => {
+    const capacity = s.starvationGraceDays;
+    let reserve = 0;
+    for (let day = 0; day < 360; day++) reserve = nextBodyReserve(reserve, 1, capacity, s.bodyReserveRefillDays);
+    expect(reserve).toBeLessThan(capacity);
+    expect(reserve).toBeGreaterThan(capacity / 2);
   });
 
   it('two starving survivors bring in no harvest even in a normal year, ten do', () => {
