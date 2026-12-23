@@ -165,7 +165,7 @@ describe('civic buildings: the council demands each from what the board knows', 
       .prioritise(council.assess(b), b)
       .map((p) => p.id)
       .filter((id) => id.startsWith('civic-'));
-    expect(civicIds).toEqual(['civic-townBoard', 'civic-burialGround', 'civic-school', 'civic-chapel', 'civic-bridge']);
+    expect(civicIds).toEqual(['civic-townBoard', 'civic-burialGround', 'civic-school', 'civic-chapel', 'civic-bridge', 'civic-tavern']);
   });
 
   it('asks for nothing civic when the board does not post which buildings stand', () => {

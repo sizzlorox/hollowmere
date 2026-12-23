@@ -13,6 +13,7 @@ import { MoodComponent } from '../../src/sim/skills-social.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { TAVERN_ACTION, tavernSeats } from '../../src/sim/tavern.js';
 import { init, fastForward, tick, save, load } from '../../src/worker/index.js';
+import { buildingActivity } from '../../src/worker/building-activity.js';
 import { ww } from '../../src/worker/state.js';
 
 const T = simData.tavern;
@@ -103,6 +104,28 @@ describe('an evening at the tavern (seed 42, day 40)', () => {
       expect([v.pos.x, v.pos.y], v.name).toEqual([...v.home]);
     }
   });
+});
+
+describe('what the inspector says the tavern is doing', () => {
+  const doing = (): string => {
+    const s = ww.settlement!;
+    const [entity] = [...s.agentView().world.query(Building)].find(([, b]) => b.typeId === 'tavern')!;
+    return buildingActivity(s, entity, { workers: 0, atWork: false }, 0);
+  };
+
+  it('its opening hour by day, its guests in the evening', () => {
+    townWithTavern(100);
+    expect(doing()).toBe(`opens at ${T.openHour}:00`);
+    fastForward(at(OPEN + 45));
+    const guests = gathered().filter((v) => v.drinks > 0).length;
+    expect(guests).toBeGreaterThanOrEqual(3);
+    expect(doing()).toBe(`pouring ale for ${guests} guests`);
+  }, 60_000);
+
+  it('that it is out of ale when the store is dry', () => {
+    townWithTavern(0);
+    expect(doing()).toBe('out of ale');
+  }, 60_000);
 });
 
 describe('what the evening does', () => {
