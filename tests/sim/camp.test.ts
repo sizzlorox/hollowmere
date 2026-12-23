@@ -244,6 +244,22 @@ describe('spreadHomes: the town moves out of the tents as houses stand', () => {
     expect([0, 1].map((h) => count(homes, h))).toEqual([2, 2]);
   });
 
+  it('evens out the camp after deaths while no house stands, moving as few as it can', () => {
+    const camp = (current: number[]): { spread: number[]; moved: number } => {
+      const homes = spreadHomes({ tents: 3, houses: [false], capacity: 4, residents: current.length, current });
+      return {
+        spread: [0, 1, 2].map((t) => count(homes, t)),
+        moved: homes.filter((h, i) => h !== current[i]).length,
+      };
+    };
+    // Tent 1 loses three of its four: each full tent sends one over.
+    expect(camp([0, 0, 0, 0, 1, 2, 2, 2, 2])).toEqual({ spread: [3, 3, 3], moved: 2 });
+    // 10 over 3 tents is 4, 3, 3: only one tent may stay full.
+    expect(camp([0, 0, 0, 0, 1, 1, 1, 1, 2, 2])).toEqual({ spread: [4, 3, 3], moved: 1 });
+    // Already even: nobody moves.
+    expect(camp([0, 0, 1, 1, 1, 2, 2, 2])).toEqual({ spread: [2, 3, 3], moved: 0 });
+  });
+
   it('puts overflow past the tents into unfinished houses, and nobody past full capacity', () => {
     expect(spreadHomes({ tents: 1, houses: [false], capacity: 2, residents: 5 })).toEqual([0, 0, 1, 1, null]);
   });

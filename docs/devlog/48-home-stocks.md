@@ -70,6 +70,10 @@ An unlit home still gets cold.
   as a finding.
 - **Campers use the store.** People with no home, or an unfinished one, eat and warm themselves
   from it directly.
+- **A town with no council freezes.** Nobody makes firewood without one, so the founders' 50 kg runs
+  out. In the seed 5 town of `tests/sim/home-balance.test.ts`, that is around day 318 of year one,
+  and 11 of its 12 people die of cold. The game always has a council. Those deaths showed that the
+  founders' tents did not even out after a loss; `spreadHomes` now does that until a house stands.
 - **Hearths burn in winter only**, as before.
 - **The house inspector also shows "Stock: 0.0 log, 0.0 plank"**, an older row that says nothing
   useful for a home. Queued as a finding.
