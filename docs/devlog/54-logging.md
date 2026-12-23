@@ -21,9 +21,9 @@ Tuning is in `data/sim.json` (`logging`). The code is `src/sim/systems/logging.t
 ## A watched tree
 
 Seed 42, day 1, taken from the running game by `npm run check-logging`, which is now a gate step.
-The large pine by Elric's axe is gone in the second frame, and the HUD counts 13377 trees, then 13376.
+The large pine by Elric's axe is gone in the second frame, and the HUD counts 13392 trees, then 13391.
 
-![15:22, chopping](54-logging-before.png)
+![15:21, chopping](54-logging-before.png)
 ![15:26, carrying 7 logs](54-logging-after.png)
 
 ## Acceptance
