@@ -4,7 +4,8 @@
  * Tracks physical stocks of every item, runs the processing chains
  * (logs → firewood/planks/charcoal, iron ore + charcoal → iron → tools,
  * wool/leather → cloth/hides → clothing, grain → flour → bread,
- * milk → cheese, herbs → remedies, clay → pottery), agriculture (fields,
+ * grain → malt → ale, milk → cheese, herbs → remedies, clay → pottery),
+ * agriculture (fields,
  * soil fertility, fallow, orchards), livestock (breeding, winter fodder,
  * slaughter, wool/milk/eggs), tool and clothing wear, spoilage, travelling
  * traders and migrant intake.
@@ -51,6 +52,10 @@ interface Recipe {
   /** null = any season; otherwise the only season index this recipe runs in. */
   readonly season: number | null;
   readonly requiresTool: boolean;
+  /** Makes a comfort (ale, or the malt for it), not something the town lives on. */
+  readonly comfort: boolean;
+  /** Units of each input per villager left in the store (grain for bread and hunger). */
+  readonly keepInputPerPerson: number;
 }
 
 /** A cultivated field. */
@@ -161,6 +166,8 @@ function buildRecipes(): Map<string, Recipe> {
       ticksPerBatch: r.ticksPerBatch,
       season: r.season,
       requiresTool: r.requiresTool,
+      comfort: r.comfort ?? false,
+      keepInputPerPerson: r.keepInputPerPerson ?? 0,
     });
   }
   return map;
@@ -294,8 +301,10 @@ export class EconomySystem {
     }
     // Initialize recipe progress so each recipe starts partway through its
     // first batch, avoiding a perfectly synchronized first production tick.
-    for (const [outputId] of this.recipes) {
-      this.recipeProgress.set(outputId, this.rng.nextFloat() * 0.5);
+    // A comfort's workshops come years later and start empty: a draw for them
+    // here would shift every later roll of the seed (herds, traders, frost).
+    for (const [outputId, recipe] of this.recipes) {
+      this.recipeProgress.set(outputId, recipe.comfort ? 0 : this.rng.nextFloat() * 0.5);
     }
     this.log(`economy: seed ${seed} initialised with ${this.stocks.size} stocked item types`);
   }
@@ -628,6 +637,8 @@ export class EconomySystem {
     for (const [outputId, recipe] of this.recipes) {
       const perUnit = recipe.inputs.get(inputId);
       if (perUnit === undefined) continue;
+      // No grain is brought in for ale nobody brews.
+      if (recipe.comfort && !this.hasBuilding(recipe.building)) continue;
       target = (target ?? 0) + (this.stockTarget(outputId, population) * perUnit) / recipe.outputQuantity;
     }
     return target;
@@ -669,7 +680,7 @@ export class EconomySystem {
         // Check inputs.
         let feasible = true;
         for (const [inputId, inputQty] of recipe.inputs) {
-          if ((this.stocks.get(inputId) ?? 0) < inputQty * efficiency) {
+          if ((this.stocks.get(inputId) ?? 0) < inputQty * efficiency + recipe.keepInputPerPerson * population) {
             feasible = false;
             break;
           }
@@ -1205,6 +1216,8 @@ export class EconomySystem {
     }
     for (const [id, monthly] of Object.entries(economyData.wearPerPersonPerMonth)) add(id, population * monthly);
     for (const [id, monthly] of Object.entries(economyData.foodDemandPerPersonPerMonth)) add(id, population * monthly);
+    // Only a tavern pours ale (tavern.ts): without one nobody asks for any.
+    if (this.hasBuilding('tavern')) add('ale', population * simData.tavern.alePerPersonPerMonth);
     // Walk down each chain from the finished goods; a recipe is visited once
     // per pass, and a pass per recipe reaches the deepest chain.
     const derived = new Set<string>();

@@ -183,7 +183,7 @@ export class RelationshipsComponent {
 
 export interface MoodEvent {
   readonly tick: number;
-  readonly kind: 'festival' | 'gathering' | 'variety' | 'event';
+  readonly kind: 'festival' | 'gathering' | 'tavern' | 'variety' | 'event';
   readonly intensity: number; // -1..1
 }
 

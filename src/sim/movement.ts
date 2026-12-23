@@ -24,6 +24,7 @@ import { MindComponent, advance } from './mind.js';
 import { CostGrid, PathCache, hpaFindPath, syncAst, type PathResult } from './pathfind.js';
 import { Building } from './building.js';
 import { Hauling } from './haul.js';
+import { TAVERN_ACTION } from './tavern.js';
 
 type Pt = [number, number];
 
@@ -163,7 +164,12 @@ export class MovementSystem {
   /** Villagers per tile this tick (tick() resets and refills it). */
   private readonly occupied: TileOccupancy;
 
-  constructor(grid: CostGrid, workTile: (entity: Entity) => Pt | null = () => null) {
+  constructor(
+    grid: CostGrid,
+    workTile: (entity: Entity) => Pt | null = () => null,
+    /** The place `entity` has at the tavern this evening (src/sim/tavern.ts), or null. */
+    private readonly tavernSeat: (entity: Entity) => Pt | null = () => null,
+  ) {
     this.grid = grid;
     this.occupied = new TileOccupancy(grid.width, grid.height);
     this.workTile = workTile;
@@ -224,9 +230,10 @@ export class MovementSystem {
       const step = mind.currentPlan[mind.planStepIndex];
       // Jobs are reassigned hourly: a worker walking to a tile that is no
       // longer their job turns toward the new one.
-      if (move.destination !== null && step?.actionId === 'work at job') {
-        const job = this.workTile(entity);
-        if (job !== null && (job[0] !== move.destination[0] || job[1] !== move.destination[1])) {
+      // So does one called to the tavern on its way somewhere else.
+      if (move.destination !== null && (step?.actionId === 'work at job' || step?.actionId === TAVERN_ACTION)) {
+        const place = step.actionId === TAVERN_ACTION ? this.tavernSeat(entity) : this.workTile(entity);
+        if (place !== null && (place[0] !== move.destination[0] || place[1] !== move.destination[1])) {
           move.destination = null;
         }
       }
@@ -294,6 +301,7 @@ export class MovementSystem {
     // Leisure and waiting for work happen at home (a founder's spot by the
     // camp fire), not on the building site where the last job ended.
     if (actionId === 'go home' || actionId === 'idle' || actionId === 'look for work') return villager.homeTile;
+    if (actionId === TAVERN_ACTION) return this.tavernSeat(entity);
     // A worker goes to their job. Construction only advances while a
     // villager stands on the site, so one with no job goes and builds.
     if (actionId === 'work at job') return this.workTile(entity) ?? nearest((this.sites ??= unfinishedSites(world)), from);

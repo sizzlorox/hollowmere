@@ -23,13 +23,16 @@ type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FRAGMENT = 'buildings-civic.json';
+/** The tavern (src/sim/tavern.ts) and the workplaces that supply it. */
+const ALE_FRAGMENT = 'buildings-ale.json';
+const ALE_BUILDINGS = ['malthouse', 'brewhouse', 'tavern'];
 const read = readManifest(REPO);
 const manifest: Json = read.manifest!;
 const sources: Record<string, string> = read.sources as Record<string, string>;
 const palette: string[] = JSON.parse(readFileSync(join(REPO, 'assets', 'style', 'palette.json'), 'utf8')).colors;
 const sim: Json = JSON.parse(readFileSync(join(REPO, 'data', 'sim.json'), 'utf8'));
 
-const BUILDINGS: string[] = [...CIVIC_TYPES];
+const BUILDINGS: string[] = [...CIVIC_TYPES, ...ALE_BUILDINGS];
 const STAGES = STAGE_ORDER.building.flat();
 const STATES = ['under-construction', 'damaged', 'ruin'];
 const SNOW = new Set(['#e6eae6', '#ece2cc', '#d4c4a8', '#a9bfc8']);
@@ -74,7 +77,7 @@ function tilesAcross(id: string): number {
 
 const ALL_KEYS = BUILDINGS.flatMap((id) => [...STAGES.map((s) => key(id, s)), key(id, 'active', 'Winter')]);
 
-describe('civic building art: school, chapel, burial ground, town board, bridge', () => {
+describe('civic building art: school, chapel, burial ground, town board, bridge, and the ale chain with its tavern', () => {
   it.each(BUILDINGS)('%s is a real building id in data/sim.json', (id) => {
     expect((sim.buildings as Json[]).map((b) => b.id)).toContain(id);
   });
@@ -85,7 +88,8 @@ describe('civic building art: school, chapel, burial ground, town board, bridge'
   });
 
   it('registers every one of those keys in its own fragment', () => {
-    expect(ALL_KEYS.filter((k) => sources[k] !== FRAGMENT)).toEqual([]);
+    const own = (k: string): string => (ALE_BUILDINGS.includes(k.split('/')[1]) ? ALE_FRAGMENT : FRAGMENT);
+    expect(ALL_KEYS.filter((k) => sources[k] !== own(k))).toEqual([]);
   });
 
   it('every entry: real PixelLab id, one frame of the declared size covering the footprint', () => {

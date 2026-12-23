@@ -217,6 +217,29 @@ export interface SimRecipe {
   ticksPerBatch: number;
   season: number | null;
   requiresTool: boolean;
+  /** A step towards a comfort (ale): the council orders it after everything the town lives on. */
+  comfort?: boolean;
+  /** Units of each input per villager the workshop leaves in the store for other uses. */
+  keepInputPerPerson?: number;
+}
+
+/** The tavern's evenings (src/sim/tavern.ts). */
+export interface SimTavern {
+  /** The council orders a tavern once the town has this many people. */
+  minPopulation: number;
+  /** Game hours it opens and closes. */
+  openHour: number;
+  closeHour: number;
+  /** Guests are at least this old. */
+  minAgeYears: number;
+  /** Each guest comes every this many days. */
+  everyDays: number;
+  /** Ale one guest drinks in an evening. */
+  alePerVisit: number;
+  /** Ale the council and the brewhouse plan for, once a tavern stands. */
+  alePerPersonPerMonth: number;
+  /** Mood event intensity (-1..1) of an evening with ale. */
+  moodIntensity: number;
 }
 
 export interface SimEconomy {
@@ -527,5 +550,6 @@ declare const simData: {
   migrant: SimMigrant;
   disasters: SimDisasters;
   mood: SimMood;
+  tavern: SimTavern;
 };
 export default simData;

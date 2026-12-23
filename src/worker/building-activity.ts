@@ -32,6 +32,8 @@ const CRAFT: Readonly<Record<string, string>> = {
   cheese: 'turning milk into cheese',
   remedies: 'brewing herbs into remedies',
   pottery: 'firing clay into pottery',
+  malt: 'malting grain',
+  ale: 'brewing malt into ale',
 };
 
 /** The work of the staffed places that follow no recipe. */
@@ -153,7 +155,8 @@ function workshopActivity(settlement: Settlement, recipes: readonly SimRecipe[],
     }
     // Without tools a batch is smaller and takes less in.
     const share = r.requiresTool && economy.getStock('tool') <= 0 ? simData.economy.toolRequirementMultiplier : 1;
-    const missing = Object.entries(r.inputs).filter(([id, qty]) => economy.getStock(id) < qty * share);
+    const kept = (r.keepInputPerPerson ?? 0) * population;
+    const missing = Object.entries(r.inputs).filter(([id, qty]) => economy.getStock(id) < qty * share + kept);
     for (const [id] of missing) lacking.add(goods(id));
     if (missing.length === 0) {
       running.push(`${CRAFT[r.outputId] ?? `making ${goods(r.outputId)}`}, ${percent(economy['recipeProgress'].get(r.outputId) ?? 0)}`);
