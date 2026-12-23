@@ -12,6 +12,7 @@ import {
   starvingPersonDays,
   type HarvestLabourTuning,
 } from '../../src/sim/needs.js';
+import { migrantIntake } from '../../src/sim/migrant-intake.js';
 import { Genealogy } from '../../src/sim/genealogy.js';
 import { FoodSystem, HARVEST_DAY_OF_YEAR } from '../../src/sim/settlement.js';
 
@@ -304,6 +305,26 @@ describe('shipped tuning: nothing feeds a famished remnant for good', () => {
       );
     expect(share(2)).toBe(0);
     expect(share(10)).toBeGreaterThan(1);
+  });
+
+  // At half a year, newcomers refilled towns that had stood at one or two
+  // people for years, so they never finished dying.
+  it('newcomers join a remnant with a year of food in store, not one with half a year', () => {
+    const daily = (3 + simData.migrant.groupSize) * s.foodPerPersonPerDay;
+    const joins = (foodDays: number): boolean =>
+      migrantIntake(
+        {
+          everSettled: true,
+          population: 3,
+          housingCapacity: 80,
+          food: daily * foodDays,
+          foodPerPersonPerDay: s.foodPerPersonPerDay,
+          admittedThisYear: 0,
+        },
+        simData.migrant,
+      ).accept;
+    expect(joins(200)).toBe(false);
+    expect(joins(361)).toBe(true);
   });
 });
 
