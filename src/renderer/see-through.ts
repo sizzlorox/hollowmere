@@ -43,6 +43,12 @@ const SIDE_INSET = HALF_TW / 4;
  *  mill and 1 ghosts houses the villager stands clear behind
  *  (tests/renderer/selection-art.test.ts). */
 export const ROOF_SHARE = 0.86;
+/** The same share for art whose top is only a chimney or a gable's peak, by
+ *  building type: over most of its width the roof is much lower than that.
+ *  Measured on the PNGs; a type not listed fills ROOF_SHARE. */
+const PEAKED_ROOF_SHARE: Readonly<Record<string, number>> = {
+  tavern: 0.6,
+};
 /** Half the width (px at zoom 1) of a tree's crown column. */
 const CROWN_HALF_WIDTH = HALF_TW * 0.6;
 /** Half the width (px at zoom 1) of a villager's or animal's body. */
@@ -90,7 +96,7 @@ function buildingShape(cmd: DrawCommand, zoom: number): Shape {
   const right = backX + w * HALF_TW * zoom - SIDE_INSET * zoom;
   const frontX = backX + (w - h) * HALF_TW * zoom;
   const frontY = backY + (w + h) * HALF_TH * zoom;
-  const height = Math.max(0, backY - spriteTop(cmd, zoom)) * ROOF_SHARE;
+  const height = Math.max(0, backY - spriteTop(cmd, zoom)) * (PEAKED_ROOF_SHARE[type] ?? ROOF_SHARE);
   return ({ x, y }) => {
     if (x <= left || x >= right) return false;
     const backEdge = backY + Math.abs(x - backX) / 2;
