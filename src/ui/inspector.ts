@@ -225,6 +225,12 @@ function homeStockRow(s: HomeStockDetail): string {
   return row('At home', `${s.foodKg.toFixed(1)} kg food${days(s.foodDays)}, ${s.firewoodKg.toFixed(1)} kg firewood${days(s.firewoodDays)}`);
 }
 
+/** How good a villager's coat still is. */
+function coatText(coat: { readonly condition: number; readonly wornOut: boolean }): string {
+  if (coat.condition <= 0) return 'none, needs a new one';
+  return `${pct(coat.condition)}${coat.wornOut ? ', worn out, needs a new one' : ''}`;
+}
+
 function renderVillager(v: VillagerDetail, open: ReadonlySet<string>): string {
   const a = v.agent;
   const parts = [
@@ -248,6 +254,7 @@ function renderVillager(v: VillagerDetail, open: ReadonlySet<string>): string {
   if (a) {
     const doing = a.workProgress == null ? '' : ` · ${escapeHtml(a.siteWork ?? 'next load')} ${workPercent(a.workProgress)}`;
     parts.push(row('Home', escapeHtml(a.home ?? 'homeless')) + (a.homeStock ? homeStockRow(a.homeStock) : ''));
+    if (a.coat) parts.push(row('Coat', coatText(a.coat)));
     parts.push(row('Work', escapeHtml(a.workplace ?? 'none') + doing));
     const to = a.haulingTo ? ` → ${escapeHtml(a.haulingTo)}` : '';
     const carried = a.inventory.map((i) => `${quantity(i.quantity)} ${escapeHtml(i.type)}`).join(', ') + (a.inventory.length > 0 ? to : '');

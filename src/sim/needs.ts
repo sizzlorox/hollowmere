@@ -343,7 +343,9 @@ export class NeedsEngine {
     const clothingProtection =
       inputs.clothingCondition * tuning.warmth.clothingProtection; // 0..clothingProtection
     if (effectiveTemperature >= tuning.warmth.comfortTemperature) {
-      needs.warmth = clamp(needs.warmth + tuning.warmth.recoveryPerDay * fraction);
+      // A fire warms a chilled villager through in hours, mild air in days.
+      const recovery = inputs.homeFirewood ? tuning.warmth.hearthRecoveryPerDay : tuning.warmth.recoveryPerDay;
+      needs.warmth = clamp(needs.warmth + recovery * fraction);
     } else {
       const coldDegrees = tuning.warmth.comfortTemperature - effectiveTemperature;
       const coldDecay =

@@ -5,7 +5,8 @@
  * workers and residents. Pure reads: nothing here mutates the sim.
  */
 import type { Entity, World } from '../sim/ecs.js';
-import { Villager, NeedsComponent } from '../sim/villager.js';
+import { Clothing, Villager, NeedsComponent } from '../sim/villager.js';
+import { COAT } from '../sim/coats.js';
 import { MindComponent } from '../sim/mind.js';
 import {
   RelationshipsComponent,
@@ -72,6 +73,9 @@ export interface VillagerAgentDetail {
   /** Its home's own food and firewood; null for a camper. Optional: test
    *  fakes predate it. */
   readonly homeStock?: HomeStockDetail | null;
+  /** Condition of its coat, 0 (none left of it) .. 1 (new), and whether it is
+   *  worn out, so due for a new one (sim/coats.ts). Optional too. */
+  readonly coat?: { readonly condition: number; readonly wornOut: boolean } | null;
   readonly workplace: string | null;
   /** While at work, how far the work is, 0..1: its `siteWork` when it builds,
    *  else its next load; null away from work. Optional: test fakes predate it. */
@@ -231,6 +235,8 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
   const me = records[id];
   // Fetching for the home comes before the mind's own plan (haul.ts walks it).
   const trip = householdTrip(world, entity);
+  const forCoat = trip?.good === 'clothing';
+  const coat = world.getComponent(entity, Clothing);
 
   return {
     id,
@@ -239,8 +245,8 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
     y: pos ? pos.y : null,
     needs: needs ? NEED_IDS.map((n) => ({ id: n, value: needs[n] })) : null,
     diet: diet(),
-    currentGoal: trip ? `fetch ${trip.good} for the home` : (mind?.currentGoalId ?? null),
-    plan: trip ? ['walk to storage', `carry ${trip.good} home`] : (mind?.currentPlan.map((s) => s.actionId) ?? []),
+    currentGoal: trip ? (forCoat ? 'fetch a new coat' : `fetch ${trip.good} for the home`) : (mind?.currentGoalId ?? null),
+    plan: trip ? ['walk to storage', forCoat ? 'put on a new coat' : `carry ${trip.good} home`] : (mind?.currentPlan.map((s) => s.actionId) ?? []),
     planStep: trip ? (trip.carrying ? 1 : 0) : (mind?.planStepIndex ?? 0),
     memories: me ? memoriesOf(world, entity, me, records, genealogyOf) : [],
     relationships: relationshipsOf(world, entity, me ?? null, records, entityOf, genealogyOf),
@@ -250,6 +256,7 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
     haulingTo: haulDestination(world, entity),
     home: homeLabel(v.home),
     homeStock: homeStockOf(v.home),
+    coat: coat ? { condition: coat.condition, wornOut: coat.condition < COAT.replaceBelow } : null,
     workplace: workplaceLabel(world, v.workplace),
     workProgress: ww.settlement!.workProgress(entity),
     siteWork: siteWork(world, v.workplace),

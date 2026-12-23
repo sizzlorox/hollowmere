@@ -519,7 +519,7 @@ export class EconomySystem {
     // Livestock: wool, milk and eggs, every day (spoilage below eats what is left).
     this.collectAnimalProducts(population);
 
-    // Wear: tools and clothing degrade with use.
+    // Wear: tools, pottery and remedies are used up.
     this.wear(population, events);
 
     // Spoilage: food stocks decay, keyed to season; cellars (cold storage) slow it.
@@ -530,10 +530,13 @@ export class EconomySystem {
 
 
   /** Wear: each person uses up `wearPerPersonPerMonth` of each good (tools,
-   *  clothing, pottery, remedies). Runs once a day, so a thirtieth per call. */
+   *  pottery, remedies). Runs once a day, so a thirtieth per call. Clothing
+   *  wears on its wearer instead, who takes a whole new coat out of the store
+   *  (coats.ts); its rate here is what the tailor plans for. */
   private wear(population: number, events: string[]): void {
     if (population <= 0) return;
     for (const [id, monthly] of Object.entries(economyData.wearPerPersonPerMonth)) {
+      if (id === 'clothing') continue;
       const qty = (population * monthly) / 30;
       if (qty <= 0) continue;
       const taken = this.take(id, qty);

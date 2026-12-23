@@ -272,7 +272,7 @@ export class Households {
     let storages: Storage[] | null = null;
     for (const { household, good } of low) {
       if (underway.has(`${household.entity} ${good}`)) continue;
-      storages ??= this.storages(yard());
+      storages ??= storagesOf(world, yard());
       const source = nearest(storages, world.getComponent(household.entity, Position)!);
       const helpers = household.walkers.length > 0 ? household.walkers : this.walkers();
       const carrier = this.pickCarrier(helpers, source.pos);
@@ -300,16 +300,6 @@ export class Households {
   private walkers(): Entity[] {
     const out: Entity[] = [];
     for (const [entity, v] of this.world!.query(Villager, Position, Hauling)) if (!v.dead) out.push(entity);
-    return out;
-  }
-
-  /** The town stockpile and every standing storehouse or cellar. */
-  private storages(yard: Entity): Storage[] {
-    const world = this.world!;
-    const out: Storage[] = [{ entity: yard, pos: world.getComponent(yard, Position)! }];
-    for (const [entity, b, pos] of world.query(Building, Position)) {
-      if (b.state === 'active' && buildingType(b.typeId).category === 'storage') out.push({ entity, pos });
-    }
     return out;
   }
 
@@ -357,6 +347,20 @@ const distance = (a: Position, b: Position): number => Math.abs(a.x - b.x) + Mat
 function isBefore(a: readonly number[], b: readonly number[]): boolean {
   const i = a.findIndex((n, k) => n !== b[k]);
   return i >= 0 && a[i] < b[i];
+}
+
+/** The town stockpile and every standing storehouse or cellar. */
+function storagesOf(world: World, yard: Entity): Storage[] {
+  const out: Storage[] = [{ entity: yard, pos: world.getComponent(yard, Position)! }];
+  for (const [entity, b, pos] of world.query(Building, Position)) {
+    if (b.state === 'active' && buildingType(b.typeId).category === 'storage') out.push({ entity, pos });
+  }
+  return out;
+}
+
+/** The storage nearest to `to`: the town stockpile `yard`, or a storehouse or cellar. */
+export function nearestStorage(world: World, yard: Entity, to: Position): Entity {
+  return nearest(storagesOf(world, yard), to).entity;
 }
 
 /** The storage nearest to `to` (the first on a tie). */

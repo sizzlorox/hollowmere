@@ -7,7 +7,8 @@ import {
 import { handleMessage } from '../../src/worker/router.js';
 import { ww } from '../../src/worker/state.js';
 import { ObserverUI } from '../../src/ui/observer.js';
-import { Villager } from '../../src/sim/villager.js';
+import { Clothing, Villager } from '../../src/sim/villager.js';
+import { Hauling } from '../../src/sim/haul.js';
 import { HomeStock } from '../../src/sim/home-stock.js';
 import simData from '../../data/sim.json';
 import { buildingType } from '../../src/sim/building.js';
@@ -191,6 +192,32 @@ describe('inspector: other kinds', () => {
     expect(v.currentGoal).toBe('fetch food for the home');
     expect(v.currentPlan[v.agent!.planStep]).toBe('carry food home');
     expect(ui.inspectorHtml()).toMatch(/Carrying:<\/b> \d+ food → home/);
+  });
+
+  it('a villager shows its coat, and a trip for a new one as its goal', () => {
+    const { world, entityOf } = ww.settlement!.agentView();
+    const ui = new ObserverUI(bindings());
+    const wearer = ww.settlement!.getState().construction!.positions.map(([id]) => id)
+      .find((id) => world.getComponent(entityOf(id)!, Hauling)!.jobEntity === null)!;
+    const coat = world.getComponent(entityOf(wearer)!, Clothing)!;
+    const html = (condition: number): string => {
+      coat.condition = condition;
+      ui.selectVillager(wearer);
+      return ui.inspectorHtml();
+    };
+    expect(html(0.82)).toMatch(/Coat:<\/b> 82%</);
+    expect(html(0)).toMatch(/Coat:<\/b> none, needs a new one</);
+    expect(html(0.2)).toMatch(/Coat:<\/b> 20%, worn out, needs a new one</);
+    // The founders' cart brought coats: the wearer goes for one by day.
+    let goal: string | null = null;
+    for (let t = 0; t < 1440 && goal !== 'fetch a new coat'; t++) {
+      tick();
+      goal = villagerAgent(wearer)!.currentGoal;
+    }
+    expect(goal).toBe('fetch a new coat');
+    for (let t = 0; t < 200 && coat.condition < 1; t++) tick();
+    ui.selectVillager(wearer);
+    expect(ui.inspectorHtml()).toMatch(/Coat:<\/b> 100%</);
   });
 
   it('tiles show fertility, moisture, forest and deposits', () => {

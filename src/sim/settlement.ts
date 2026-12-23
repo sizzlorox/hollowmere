@@ -84,7 +84,7 @@ import { KnowledgeComponent } from './knowledge.js';
 import { Position } from './position.js';
 import { MovementSystem, buildCostGrid } from './movement.js';
 import { CostGrid } from './pathfind.js';
-import { HaulSystem, ItemPile, HaulJob, Hauling, WorkLoadSystem, carriedItem, isLoadDue, loadProgress, workLoadOf, type HouseholdGood, type WorkerAtWork } from './haul.js';
+import { HaulSystem, ItemPile, HaulJob, Hauling, WorkLoadSystem, carriedItem, isLoadDue, loadProgress, workLoadOf, type HouseholdGood, type TripGood, type WorkerAtWork } from './haul.js';
 import { StorageSystem, Stockpile } from './storage.js';
 import { itemType } from './items.js';
 import { ConstructionSystem, buildingFrozen, type Weather } from './construction.js';
@@ -93,6 +93,7 @@ import { SkillSocialSystem, type SkillId } from './skills-social.js';
 import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from './skills-save.js';
 import { loadKey, readHomesSave, saveKey, type SavedHomes } from './homes-save.js';
 import { Households, readHomeStocks, type HomeStockView, type SavedHomeStock } from './home-stock.js';
+import { COAT_WEAR_MINUTE, putOnCoat, readCoats, sendForCoats, startingCoat, wearCoats } from './coats.js';
 import { assignHomeTiles, assignJobs, breaksMayTurn, LONELY_BELOW, minutesIntoBreak, onWorkBreak, type CampChores, type Job } from './jobs.js';
 import { lifeEventMood, villagerMood } from './mood.js';
 import { situationMoods } from './mood-situation.js';
@@ -179,6 +180,10 @@ export interface WorldState {
   /** Food and firewood in each home (home-stock.ts). Optional: older states
    *  load with bare homes, which their residents then stock. */
   homeStocks?: SavedHomeStock[];
+  /** Condition (0..1) of each villager's coat (coats.ts), parallel to
+   *  genealogy.getVillagers(). Optional: older states load with everyone in
+   *  the coat they came in. */
+  clothing?: number[];
   /** Wolf population, driven by season and prey (used by the wolf disaster). */
   wolfPop: number;
   /** Building entities, site piles, the town stockpile and open haul jobs
@@ -266,6 +271,8 @@ const WORKING_STATES: ReadonlySet<string> = new Set(['active', 'damaged']);
 const UNFINISHED_STATES: ReadonlySet<string> = new Set(['planned', 'cleared', 'materials delivered', 'under construction']);
 /** A need above this value is considered satisfied and is not a motive. */
 const NEED_SATISFIED = 0.6;
+/** Warmth above which a chilled villager at its own fire goes out again. */
+const WARMED_THROUGH = 0.9;
 /** Score of the night 'sleep' motive (src/sim/scorer.ts): work scores at most
  *  0.4 + 0.5 diligence at night; a need motive (base 0.5) under the
  *  threshold scores 0.5 + (1 - value) > 0.9. */
@@ -280,7 +287,8 @@ const mindActions: readonly Action[] = Object.freeze([
   { id: 'forage for food', cost: 3, isApplicable: (s: PlanWorldState) => !s.fed, apply: (s: PlanWorldState) => ({ ...s, fed: true }) },
   { id: 'drink water', cost: 1, isApplicable: (s: PlanWorldState) => !s.drunk, apply: (s: PlanWorldState) => ({ ...s, drunk: true }) },
   { id: 'warm by hearth', cost: 1, isApplicable: (s: PlanWorldState) => s.at === 'home' && ((s.firewoodStock ?? 0) as number) > 0 && !s.warm, apply: (s: PlanWorldState) => ({ ...s, warm: true, firewoodStock: ((s.firewoodStock ?? 0) as number) - 1 }) },
-  { id: 'find shelter', cost: 3, isApplicable: (s: PlanWorldState) => !s.warm, apply: (s: PlanWorldState) => ({ ...s, warm: true }) },
+  // With no wood for the hearth, home is still out of the wind.
+  { id: 'find shelter', cost: 3, isApplicable: (s: PlanWorldState) => s.at === 'home' && !s.warm, apply: (s: PlanWorldState) => ({ ...s, warm: true }) },
   { id: 'sleep at home', cost: 1, isApplicable: (s: PlanWorldState) => s.at === 'home' && !s.rested, apply: (s: PlanWorldState) => ({ ...s, rested: true }) },
   { id: 'rest where you stand', cost: 1, isApplicable: (s: PlanWorldState) => !s.rested, apply: (s: PlanWorldState) => ({ ...s, rested: true }) },
   { id: 'work at job', cost: 1, isApplicable: (s: PlanWorldState) => !s.worked, apply: (s: PlanWorldState) => ({ ...s, worked: true }) },
@@ -302,7 +310,7 @@ export const MIND_ACTION_IDS: readonly string[] = Object.freeze(mindActions.map(
 const mindGoals: Record<string, Goal> = {
   eat: { id: 'eat', facts: { fed: true }, isSatisfied: (s: PlanWorldState) => s.fed === true || ((s.hunger ?? 1) as number) > NEED_SATISFIED },
   drink: { id: 'drink', facts: { drunk: true }, isSatisfied: (s: PlanWorldState) => s.drunk === true || ((s.thirst ?? 1) as number) > NEED_SATISFIED },
-  warmth: { id: 'warmth', facts: { warm: true }, isSatisfied: (s: PlanWorldState) => s.warm === true || ((s.warmth ?? 1) as number) > NEED_SATISFIED },
+  warmth: { id: 'warmth', facts: { warm: true }, isSatisfied: (s: PlanWorldState) => s.warm === true || ((s.warmth ?? 1) as number) > WARMED_THROUGH },
   rest: { id: 'rest', facts: { rested: true }, isSatisfied: (s: PlanWorldState) => s.rested === true || ((s.rest ?? 1) as number) > NEED_SATISFIED },
   // Night sleep is a routine, not a need gone low: rest never falls far by
   // day, and a villager who slept on its job tile never walked anywhere. Met
@@ -323,7 +331,7 @@ export const MIND_GOALS: Readonly<Record<string, Goal>> = mindGoals;
 function flagKey(v: unknown): string {
   return v === true ? 't' : v ? 'y' : 'n';
 }
-const needKey = (v: unknown): string => (((v ?? 1) as number) > NEED_SATISFIED ? '1' : '0');
+const needKey = (v: unknown, enough = NEED_SATISFIED): string => (((v ?? 1) as number) > enough ? '1' : '0');
 const stockKey = (v: unknown): string => (((v ?? 0) as number) > 0 ? '1' : '0');
 
 /** Memo key for a mindGoals plan from `s`: every fact mindActions and
@@ -336,7 +344,7 @@ function mindPlanKey(s: PlanWorldState, goal: Goal): string {
     flagKey(s.fed), flagKey(s.drunk), flagKey(s.warm), flagKey(s.rested), flagKey(s.worked), flagKey(s.socialized),
     flagKey(s.purposeful), flagKey(s.safe), flagKey(s.healthy), flagKey(s.idled),
     stockKey(s.foodStock), stockKey(s.firewoodStock),
-    needKey(s.hunger), needKey(s.thirst), needKey(s.warmth), needKey(s.rest), needKey(s.social),
+    needKey(s.hunger), needKey(s.thirst), needKey(s.warmth, WARMED_THROUGH),needKey(s.rest), needKey(s.social),
     needKey(s.purpose), needKey(s.safety), needKey(s.health),
   ].join('');
 }
@@ -1025,7 +1033,7 @@ export class Settlement {
    *  jobs and item piles exist in the world; construction creates those later). */
   private readonly haulSystem = new HaulSystem({
     withdraw: (good, kg) => this.withdrawFromStore(good, kg),
-    deposit: (home, good, kg) => this.depositAtHome(home, good, kg),
+    deposit: (home, good, kg, carrier) => this.depositAtHome(home, good, kg, carrier),
   });
   /** Workers carry their workplace's output to the town stockpile (haul.ts). */
   private workLoads = new WorkLoadSystem();
@@ -1219,6 +1227,7 @@ export class Settlement {
         // them first; otherwise a loaded town would feel idle for one tick and
         // diverge from the continuous run.
         if (this.jobsHour === -1) this.refreshJobs(ctx.clock.ticks, true);
+        if (ctx.clock.timeOfDay === COAT_WEAR_MINUTE) wearCoats(this.world);
         this.needsDeathsThisTick.length = 0;
         for (const { cause, entity } of this.needsSystem.tick(
           this.world,
@@ -1310,16 +1319,19 @@ export class Settlement {
             const needsC = self.world.getComponent(entity, NeedsComponent);
             if (!needsC) return [];
             const m: Motive[] = [];
-            const consider = (id: string, type: MotiveType, need: string | undefined, basePriority: number): void => {
+            const consider = (id: string, type: MotiveType, need: string | undefined, basePriority: number, enough = NEED_SATISFIED): void => {
               if (need !== undefined) {
                 const value = (needsC as unknown as Record<string, number>)[need];
-                if (value !== undefined && value > NEED_SATISFIED) return;
+                if (value !== undefined && value > enough) return;
               }
               m.push({ id, type, basePriority, need: need ?? undefined, facts: {}, isSatisfied: () => false });
             };
             consider('eat', 'survival', 'hunger', 0.5);
             consider('drink', 'survival', 'thirst', 0.5);
-            consider('warmth', 'survival', 'warmth', 0.5);
+            // Cold sends a villager home; once by its fire it warms right
+            // through before it goes out again, not back out at the first
+            // degree. Read off where it stands (saved), not its goal (not).
+            consider('warmth', 'survival', 'warmth', 0.5, !night && self.warmingAtHome(entity) ? WARMED_THROUGH : NEED_SATISFIED);
             // At night everyone goes home to sleep; a tired villager by day
             // rests where it stands. Sleep scores a flat SLEEP_PRIORITY: above
             // work at night (base plus diligence, no day boost), level with or
@@ -1469,7 +1481,8 @@ export class Settlement {
       },
     });
     // Homes: by day, on the hour, each home running low sends someone to
-    // storage for more (home-stock.ts). After movement and hauling, so whoever
+    // storage for more (home-stock.ts), and whoever wears a worn-out coat
+    // goes there for a new one (coats.ts). After movement and hauling, so whoever
     // sets off takes its first step next tick, not a second one this tick.
     this.registerSystem({
       name: 'home-stocks',
@@ -1480,7 +1493,10 @@ export class Settlement {
       },
       onTick: (ctx: SimContext): void => {
         if (ctx.clock.ticks % 60 !== 0 || isNightTime(ctx.clock.timeOfDay)) return;
-        const sent = this.households.sendForGoods((good) => this.inStore(good), () => this.ensureTownStockpile());
+        const yard = (): Entity => this.ensureTownStockpile();
+        const sent = this.households.sendForGoods((good) => this.inStore(good), yard);
+        const takeCoat = (): boolean => this.withdrawFromStore('clothing', 1) > 0;
+        sent.push(...sendForCoats(this.world, ctx.economy.getStock('clothing'), takeCoat, yard));
         for (const entity of sent) {
           // Its old route starts where it no longer is once the trip is done,
           // and a worker's 'work at job' step ended on arrival: drop the route
@@ -1793,6 +1809,24 @@ export class Settlement {
     return villager !== undefined && pos !== undefined && pos.x === villager.homeTile[0] && pos.y === villager.homeTile[1];
   }
 
+  /** True while `entity` is out in the winter cold, away from its home and the
+   *  fire there. The rest of the year is mild (outdoorTemperature). */
+  private isOutInTheCold(entity: Entity): boolean {
+    return EconomySystem.heatingSeason(this.clock.season) && this.world.hasComponent(entity, Position) && !this.isAtHome(entity);
+  }
+
+  /** Whether the hearth `villager` sits at has a fire: its own home's, or for
+   *  a camper (no home, or one still being built) the camp fire. */
+  private hasHearth(villager: Villager): boolean {
+    const home = this.households.stockOf(villager.home);
+    return home ? home.lit || home.firewoodKg > 0 : this.storeHasFirewood;
+  }
+
+  /** True while `entity` is at home by a burning winter fire. */
+  private warmingAtHome(entity: Entity): boolean {
+    return EconomySystem.heatingSeason(this.clock.season) && this.isAtHome(entity) && this.hasHearth(this.world.getComponent(entity, Villager)!);
+  }
+
   /** True while `entity` works its job: goal 'work', with a job, standing on
    *  the job's tile. With no map bound there is no travel: a worker is at
    *  their job. */
@@ -1850,7 +1884,9 @@ export class Settlement {
 
   /** Take up to `kg` of `good` out of the town store (food: the pool, then
    *  the granary) for a villager to carry home. */
-  private withdrawFromStore(good: HouseholdGood, kg: number): number {
+  private withdrawFromStore(good: TripGood, kg: number): number {
+    // Coats go out whole: half a coat in the books (a trade) dresses nobody.
+    if (good === 'clothing') return this.economy.getStock('clothing') >= 1 ? this.economy.withdraw('clothing', 1) : 0;
     if (good === 'firewood') return this.economy.withdraw('firewood', kg);
     const fromPool = Math.min(this.state.food, kg);
     this.state.food -= fromPool;
@@ -1858,8 +1894,10 @@ export class Settlement {
   }
 
   /** Put a carried load in the home at `entity`; back in the store when no
-   *  one can live there any more (a house ruined on the way). */
-  private depositAtHome(entity: Entity, good: HouseholdGood, kg: number): void {
+   *  one can live there any more (a house ruined on the way). A coat goes on
+   *  its `carrier`'s back instead. */
+  private depositAtHome(entity: Entity, good: TripGood, kg: number, carrier: Entity): void {
+    if (good === 'clothing') return putOnCoat(this.world, carrier);
     const stock = this.households.stockIn(entity);
     if (good === 'food') {
       if (stock) stock.foodKg += kg;
@@ -1969,6 +2007,11 @@ export class Settlement {
         standing: this.homesStanding,
       },
       homeStocks: this.households.snapshot(),
+      clothing: this.genealogy.getVillagers().map((_, id) => {
+        const entity = this.genealogyToEntity.get(id);
+        const coat = entity === undefined ? undefined : this.world.getComponent(entity, Clothing);
+        return coat?.condition ?? startingCoat(id);
+      }),
       construction: snapshotConstruction(this.world, this.townStockpile, (e) => this.entityToGenealogy.get(e), this.households.tents()),
       economy: this.economy.getState(),
       disasters: this.disasters.getState(),
@@ -2278,6 +2321,7 @@ export class Settlement {
         ? NO_CONSTRUCTION
         : readConstructionSave(constructionValue, genealogy.getVillagers().length, this.households.tents().length);
     const homeStocks = readHomeStocks(readStateField(state, 'homeStocks'));
+    const coats = readCoats(readStateField(state, 'clothing'), genealogy.getVillagers().length);
     // Restore in-progress pregnancies so a conception made before the save
     // still produces its birth on the same tick a continuous run would.
     // Validated before any mutation so a corrupt pregnancies payload leaves
@@ -2415,7 +2459,7 @@ export class Settlement {
     // hand a different payload to the restore than the one validated, silently
     // desyncing population from the genealogy. Read once, restore once.
     this.genealogy.setState(genealogyValue as unknown[]);
-    this.rebuildWorldFromGenealogy(needs, skills);
+    this.rebuildWorldFromGenealogy(needs, skills, coats);
     if (homes !== undefined) {
       homes.of.forEach((home, gid) => {
         const villager = this.world.getComponent(this.genealogyToEntity.get(gid) ?? -1, Villager);
@@ -2925,7 +2969,7 @@ export class Settlement {
   };
 
   private makeNeedsInput(
-    _entity: Entity,
+    entity: Entity,
     villager: Villager,
     _needs: Needs,
     clothing: Clothing | null | undefined,
@@ -2943,8 +2987,10 @@ export class Settlement {
     // built) shares the camp fire and eats at the store.
     const home = this.households.stockOf(villager.home);
     input.temperature = this.outdoorTemperature();
-    input.sheltered = this.state.houses > 0;
-    input.homeFirewood = home ? home.lit || home.firewoodKg > 0 : this.storeHasFirewood;
+    // Out in the winter cold there is no roof and no hearth, only the coat.
+    const out = this.isOutInTheCold(entity);
+    input.sheltered = !out && this.state.houses > 0;
+    input.homeFirewood = !out && this.hasHearth(villager);
     input.clothingCondition = clothing?.condition ?? 1;
     // Meals and drinks come at their hours (needs.mealHours / drinkHours),
     // and company is the family at home in the evening and night: inputs true
@@ -3032,6 +3078,7 @@ export class Settlement {
       );
       this.genealogyToEntity.set(genealogyId, entity);
       this.entityToGenealogy.set(entity, genealogyId);
+      world.addComponent(entity, Clothing, { condition: startingCoat(genealogyId) }); // a hand-me-down
       ctx.state.population += 1;
       ctx.state.birthsThisYear += 1;
     }
@@ -3060,9 +3107,10 @@ export class Settlement {
     ctx.state.deathsByCause[cause] += 1;
   }
 
-  /** The components every villager entity carries beyond Villager, Position and Needs. */
-  private addSettlerComponents(entity: Entity): void {
-    this.world.addComponent(entity, Clothing);
+  /** The components every villager entity carries beyond Villager, Position
+   *  and Needs, with a coat of condition `coat`. */
+  private addSettlerComponents(entity: Entity, coat: number): void {
+    this.world.addComponent(entity, Clothing, { condition: coat });
     this.world.addComponent(entity, KnowledgeComponent);
     this.world.addComponent(entity, Hauling);
     this.world.addComponent(entity, MindComponent, MIND_THINK_INTERVAL);
@@ -3109,7 +3157,7 @@ export class Settlement {
       });
       this.world.addComponent(entity, Position, { x: spot.x, y: spot.y });
       this.world.addComponent(entity, NeedsComponent);
-      this.addSettlerComponents(entity);
+      this.addSettlerComponents(entity, startingCoat(genealogyId));
       this.genealogyToEntity.set(genealogyId, entity);
       this.entityToGenealogy.set(entity, genealogyId);
       this.state.population += 1;
@@ -3121,7 +3169,7 @@ export class Settlement {
    * settlers that own needs and can die are kept in sync with the restored
    * aggregate population. Used at init and after setState().
    */
-  private rebuildWorldFromGenealogy(savedNeeds?: Needs[], savedSkills?: SavedSkills[]): void {
+  private rebuildWorldFromGenealogy(savedNeeds?: Needs[], savedSkills?: SavedSkills[], savedCoats?: readonly number[]): void {
     this.world = new World();
     this.townStockpile = null; // its entity belonged to the old world
     this.homesPopulation = NaN; // the first lifecycle tick re-spreads homes, as a continuous run has
@@ -3214,7 +3262,7 @@ export class Settlement {
       if (record.mother === null) {
         this.world.addComponent(entity, NeedsComponent, recordNeeds);
       }
-      this.addSettlerComponents(entity);
+      this.addSettlerComponents(entity, savedCoats?.[record.id] ?? startingCoat(record.id));
       if (record.dead) {
         const villager = this.world.getComponent(entity, Villager);
         if (villager) {

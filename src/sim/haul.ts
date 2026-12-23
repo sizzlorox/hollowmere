@@ -79,12 +79,18 @@ export class ItemPile {
 /** What a household keeps at home (home-stock.ts), counted in kg. */
 export type HouseholdGood = 'food' | 'firewood';
 
-/** The two ends of a household trip: the town's books and the homes' stocks. */
+/** What a household trip fetches: goods for the home, or one coat for the
+ *  villager itself, who puts it on at the storage (coats.ts). */
+export type TripGood = HouseholdGood | 'clothing';
+
+/** The two ends of a household trip: the town's books, and the homes' stocks
+ *  or the carrier's back. */
 export interface TownStore {
-  /** Take up to `kg` of `good` out of the town store; returns the kg taken. */
-  withdraw(good: HouseholdGood, kg: number): number;
-  /** Put `kg` of `good` into the home at entity `home`. */
-  deposit(home: Entity, good: HouseholdGood, kg: number): void;
+  /** Take up to `quantity` of `good` (kg; a coat is 1) out of the town store;
+   *  returns how much was taken. */
+  withdraw(good: TripGood, quantity: number): number;
+  /** Put `quantity` of `good` into the home at entity `home`, or a coat on `carrier`. */
+  deposit(home: Entity, good: TripGood, quantity: number, carrier: Entity): void;
 }
 
 /** One haul job: move `quantity` of `typeId` from source to destination. */
@@ -101,7 +107,8 @@ export class HaulJob {
   pickedUp: number = 0;
   /** A household's trip (home-stock.ts): `quantity` kg of a `HouseholdGood`
    *  from the town store (kept in the town's books, `TownStore`) at the source
-   *  building into the stock of the home at the destination. */
+   *  building into the stock of the home at the destination. Or one coat
+   *  (coats.ts), put on at the storage: source and destination are the same. */
   household: boolean;
 
   constructor(...args: unknown[]) {
@@ -185,7 +192,7 @@ export class HaulSystem {
    *  town store, walk home, put them in the home's stock. */
   private stepHousehold(world: World, job: HaulJob, pos: Position, villager: Villager, hauling: Hauling): void {
     const store = this.store;
-    const good = job.typeId as HouseholdGood;
+    const good = job.typeId as TripGood;
     const finish = (): void => {
       job.state = 'delivered';
       this.completedThisTick += 1;
@@ -204,7 +211,7 @@ export class HaulSystem {
       return;
     }
     villager.inventory = villager.inventory.filter((item) => item.type !== good);
-    store.deposit(job.destEntity, good, job.pickedUp);
+    store.deposit(job.destEntity, good, job.pickedUp, job.assignedVillager!);
     finish();
   }
 
@@ -438,11 +445,11 @@ export function carriedItem(world: World, villager: Entity): string | null {
 
 /** The household trip `villager` is on (what it fetches, and whether it has it
  *  on its back yet), or null while it is on none. */
-export function householdTrip(world: World, villager: Entity): { good: HouseholdGood; carrying: boolean } | null {
+export function householdTrip(world: World, villager: Entity): { good: TripGood; carrying: boolean } | null {
   const jobEntity = world.getComponent(villager, Hauling)?.jobEntity;
   const job = jobEntity == null ? undefined : world.getComponent(jobEntity, HaulJob);
   if (!job?.household || job.state === 'delivered') return null;
-  return { good: job.typeId as HouseholdGood, carrying: job.state === 'carrying' };
+  return { good: job.typeId as TripGood, carrying: job.state === 'carrying' };
 }
 
 /** Where a villager carrying a load takes it: 'stockpile', 'home' on a
@@ -451,7 +458,7 @@ export function householdTrip(world: World, villager: Entity): { good: Household
 export function haulDestination(world: World, villager: Entity): string | null {
   if (carriedItem(world, villager) === null) return null;
   const job = world.getComponent(world.getComponent(villager, Hauling)!.jobEntity!, HaulJob)!;
-  if (job.household) return 'home';
+  if (job.household) return job.typeId === 'clothing' ? null : 'home'; // a coat goes on its back
   if (world.hasComponent(job.destEntity, Stockpile)) return 'stockpile';
   return world.getComponent(job.destEntity, Building)?.typeId ?? null;
 }
