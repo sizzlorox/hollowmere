@@ -17,6 +17,10 @@ import { readLiveSave } from './live-save.js';
 import { NO_CONSTRUCTION, readConstructionSave } from './construction-save.js';
 import { emptyDeathsByCause, tuning, type SettlementRecord, type WorldState } from './town-types.js';
 
+/** Far beyond any town that can be grown; the town keeps a slot per house, so
+ *  an absurd count from a hand-edited save ran the game out of memory. */
+const MAX_SAVED_HOUSES = 10_000;
+
 /** Stringify a value for an error message. If the value's own `toString()`
  * throws, the validation failure is still reported as a RangeError instead of
  * escaping as a raw Error. */
@@ -252,9 +256,9 @@ export function readTownSave(state: WorldState, tents: number) {
   }
 
   const houses = readNumberField(state, 'houses');
-  if (!Number.isFinite(houses) || houses < 0 || Math.floor(houses) !== houses) {
+  if (!Number.isFinite(houses) || houses < 0 || Math.floor(houses) !== houses || houses > MAX_SAVED_HOUSES) {
     throw new RangeError(
-      `settlement.setState: houses must be a non-negative integer, got ${safeString(houses)}`,
+      `settlement.setState: houses must be an integer in 0..${MAX_SAVED_HOUSES}, got ${safeString(houses)}`,
     );
   }
 
