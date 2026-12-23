@@ -76,6 +76,15 @@ export function restartStatsHistory(): void {
   samples = [];
 }
 
+/** Remember the history as it is; the returned function puts it back (a load
+ *  that was rejected after another town's init() had started a new one). */
+export function keepStatsHistory(): () => void {
+  const kept = { owner, samples: [...samples] };
+  return () => {
+    ({ owner, samples } = kept);
+  };
+}
+
 /** Read the town now. Throws before init(). */
 export function sampleNow(): StatsSample {
   const settlement = ww.settlement;

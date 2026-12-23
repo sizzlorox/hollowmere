@@ -134,6 +134,13 @@ function zone(grid: TreeGrid, i: number): Zone {
   return zoneOf(c, i % grid.width, Math.floor(i / grid.width));
 }
 
+/** Every tile index marked taken, ascending. */
+export function takenTiles(grid: Pick<TreeGrid, 'taken'>): number[] {
+  const out: number[] = [];
+  grid.taken?.forEach((t, i) => t && out.push(i));
+  return out;
+}
+
 /** Fell every tree on `tiles` and mark them taken in `grid.taken`, so no
  *  seedling roots there again. Tiles off the grid are skipped. Returns how
  *  many trees were felled. */

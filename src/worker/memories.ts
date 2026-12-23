@@ -8,8 +8,7 @@
  * and deaths, the disaster logs, the marriage log), so a loaded game remembers
  * them too. Finished buildings have no dated record in the sim, so a
  * WorkerSystem notes, once a game day, which sites became active and who was
- * building them; like the marriage log, that list lives in the worker, not the
- * save, and starts afresh after a load.
+ * building them; like the marriage log, that list goes into the save file.
  */
 import type { Entity, World } from '../sim/ecs.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
@@ -120,7 +119,41 @@ registerSystem({
     lastTick = ctx.tick;
     noteFinished(ctx.tick);
   },
+  onSave(): SavedMemories {
+    return {
+      finished: [...finished].map(([id, list]) => [id, list.map((m) => ({ ...m }))]),
+      builders: [...builders].map(([site, crew]) => [site, [...crew]]),
+    };
+  },
+  onLoad(saved): void {
+    const kept = saved === undefined ? null : readMemories(saved);
+    resync();
+    lastSettlement = ww.settlement;
+    lastTick = ww.settlement?.getTickCount() ?? -1;
+    if (!kept) return;
+    for (const [id, list] of kept.finished) finished.set(id, list);
+    builders = new Map(kept.builders);
+  },
 });
+
+interface SavedMemories {
+  /** Genealogy id -> buildings that villager helped finish. */
+  finished: Array<[number, Memory[]]>;
+  /** Unfinished site entity -> its builders' genealogy ids, last midnight. */
+  builders: Array<[Entity, number[]]>;
+}
+
+function readMemories(saved: unknown): SavedMemories {
+  const { finished: done, builders: crews } = (saved ?? {}) as Partial<SavedMemories>;
+  const lists = (v: unknown, item: (x: unknown) => boolean): boolean =>
+    Array.isArray(v) && v.every((e) => Array.isArray(e) && Number.isInteger(e[0]) && Array.isArray(e[1]) && e[1].every(item));
+  const isMemory = (m: unknown): boolean =>
+    typeof m === 'object' && m !== null && Number.isFinite((m as Memory).tick) && typeof (m as Memory).text === 'string';
+  if (!lists(done, isMemory) || !lists(crews, Number.isInteger)) {
+    throw new RangeError('load: the finished-building memories are malformed');
+  }
+  return { finished: done!, builders: crews! };
+}
 
 // ---- reading one villager's memories ----------------------------------------
 

@@ -33,6 +33,7 @@ import {
   updateTrees,
   countTrees,
   parseTreeStage,
+  takenTiles,
   type TreeGrid,
 } from './ecology-trees.js';
 import { SPECIES_COUNT, initPopulations, stepPopulations } from './animal-population.js';
@@ -43,6 +44,9 @@ import {
   parseAnimalPop,
   parseFish,
   parseRecords,
+  parseTakenGround,
+  parseYearCounts,
+  type EcologyYearCounts,
 } from './ecology-state.js';
 
 export type { AnimalView, AnimalsState } from './animals.js';
@@ -76,6 +80,10 @@ export interface EcologyState {
   waterTileIndices: number[];
   rng: [number, number, number, number];
   records: EcologyYearlyRecord[];
+  /** Tiles the town has taken (clearGround), where nothing sprouts. */
+  takenGround?: number[];
+  /** Births and deaths since the last yearly record. */
+  thisYear?: EcologyYearCounts;
 }
 
 /**
@@ -300,6 +308,13 @@ export class Ecology {
       waterTileIndices: [...this.waterTileIndices],
       rng: this.rng.getState(),
       records: this.records.map((r) => ({ ...r, treesByStage: [...r.treesByStage] })),
+      takenGround: takenTiles(this.treeGrid),
+      thisYear: {
+        treeBirths: this.treeBirths,
+        treeDeaths: this.treeDeaths,
+        animalBirths: this.animalBirths,
+        animalDeaths: this.animalDeaths,
+      },
     };
   }
 
@@ -331,6 +346,8 @@ export class Ecology {
     }
     const { fishStock, waterTileIndices } = parseFish(state.fishStock, state.waterTileIndices, this.tiles.length);
     const records = parseRecords(state.records);
+    const takenGround = parseTakenGround(state.takenGround, this.tiles.length);
+    const thisYear = parseYearCounts(state.thisYear);
     // The input rng is validated exactly once and the validated words are reused,
     // so a (potentially hostile) state vector is never re-read after mutation begins.
     const rngWords = Xoshiro128StarStar.validateState(state.rng as [number, number, number, number]);
@@ -339,7 +356,13 @@ export class Ecology {
     this.dayOfYear = dayOfYear;
     this.year = year;
     this.treeStage = treeStage;
-    this.treeGrid.taken?.fill(0); // the loaded town re-takes its ground (clearGround)
+    // The town's ground stays bare from the first midnight on: re-taken only
+    // after it, a seedling could sprout there and shift every later draw.
+    const taken = this.treeGrid.taken;
+    if (taken) {
+      taken.fill(0);
+      for (const i of takenGround) taken[i] = 1;
+    }
     this.animalPop = animalPop;
     this.herd.applyParsed(animals);
     this.fishStock = fishStock;
@@ -347,10 +370,10 @@ export class Ecology {
     this.rng.setState(rngWords);
     this.records.length = 0;
     this.records.push(...records);
-    this.treeBirths = 0;
-    this.treeDeaths = 0;
-    this.animalBirths = 0;
-    this.animalDeaths = 0;
+    this.treeBirths = thisYear.treeBirths;
+    this.treeDeaths = thisYear.treeDeaths;
+    this.animalBirths = thisYear.animalBirths;
+    this.animalDeaths = thisYear.animalDeaths;
   }
 
   /** Completed yearly records (copies). */

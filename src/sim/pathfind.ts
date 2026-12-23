@@ -75,6 +75,8 @@ export class CostGrid {
   readonly height: number;
   private readonly walkable: Uint8Array;
   private readonly costs: Float32Array;
+  /** minCost() as last worked out; null after a tile changed. */
+  private lowestCost: number | null = null;
 
   constructor(
     width: number,
@@ -126,15 +128,19 @@ export class CostGrid {
     const i = this.idx(x, y);
     this.walkable[i] = c.walkable ? 1 : 0;
     this.costs[i] = Number.isFinite(c.cost) && c.cost > 0 ? c.cost : 0;
+    this.lowestCost = null;
   }
 
-  /** Minimum positive movement cost over all walkable tiles (for admissible heuristics). */
+  /** Minimum positive movement cost over all walkable tiles (for admissible
+   *  heuristics). Kept until a tile changes: every path search asks for it. */
   minCost(): number {
+    if (this.lowestCost !== null) return this.lowestCost;
     let m = Infinity;
     for (let i = 0; i < this.walkable.length; i++) {
       if (this.walkable[i] === 1 && this.costs[i] < m) m = this.costs[i];
     }
-    return m === Infinity ? 1 : m;
+    this.lowestCost = m === Infinity ? 1 : m;
+    return this.lowestCost;
   }
 }
 
@@ -257,11 +263,10 @@ export class AstarSession {
     }
     const n = grid.width * grid.height;
     this.minCost = grid.minCost();
-    this.g = new Float64Array(n);
-    for (let i = 0; i < n; i++) this.g[i] = Infinity;
+    // Native fills: these cover the whole map, on every search.
+    this.g = new Float64Array(n).fill(Infinity);
     this.closed = new Uint8Array(n);
-    this.cameFrom = new Int32Array(n);
-    for (let i = 0; i < n; i++) this.cameFrom[i] = -1;
+    this.cameFrom = new Int32Array(n).fill(-1);
     this.open = new Heap();
     this.g[this.fromIdx] = 0;
     const h0 = (Math.abs(from[0] - this.toX) + Math.abs(from[1] - this.toY)) * this.minCost;
