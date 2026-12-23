@@ -34,7 +34,7 @@
     "starvationGraceDays": 80,
     "rationSafeShare": 0.5,
     "spentReserveSafeShare": 1.0,
-    "bodyReserveRefillDays": 480,
+    "bodyReserveRefillDays": 160,
     "harvestLabour": {
       "workersPerField": 2,
       "childWorkShare": 0.25,
@@ -429,7 +429,7 @@
     "startingHerd": {"chicken": 6, "sheep": 2, "cattle": 2},
     "diseaseChancePerYear": 0.06,
     "maxAnimalsPerPasture": 20,
-    "hayPerPasturePerSummer": 25
+    "hayPerPasturePerSummer": 80
   },
   "trader": {
     "arrivalChancePerMonth": {"Spring":0.1,"Summer":0.15,"Autumn":0.2,"Winter":0.05},
@@ -443,7 +443,7 @@
     "skillBonus": 0.2,
     "groupSize": 2,
     "groupsPerYear": 1,
-    "foodReserveDays": 360,
+    "foodReserveDays": 180,
     "smallTownPopulation": 20,
     "smallTownGroupsPerYear": 3
   },

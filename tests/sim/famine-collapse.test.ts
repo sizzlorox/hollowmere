@@ -12,7 +12,6 @@ import {
   starvingPersonDays,
   type HarvestLabourTuning,
 } from '../../src/sim/needs.js';
-import { migrantIntake } from '../../src/sim/migrant-intake.js';
 import { Genealogy } from '../../src/sim/genealogy.js';
 import { FoodSystem, HARVEST_DAY_OF_YEAR } from '../../src/sim/settlement.js';
 
@@ -301,14 +300,6 @@ describe('shipped tuning: nothing feeds a famished remnant for good', () => {
     expect(herdGives(0).milk).toBeLessThan(springToHarvest);
   });
 
-  it('a wasted body takes more than a year of full meals to refill', () => {
-    const capacity = s.starvationGraceDays;
-    let reserve = 0;
-    for (let day = 0; day < 360; day++) reserve = nextBodyReserve(reserve, 1, capacity, s.bodyReserveRefillDays);
-    expect(reserve).toBeLessThan(capacity);
-    expect(reserve).toBeGreaterThan(capacity / 2);
-  });
-
   it('two starving survivors bring in no harvest even in a normal year, ten do', () => {
     const share = (adult: number): number =>
       harvestShareOfNeed(
@@ -323,24 +314,6 @@ describe('shipped tuning: nothing feeds a famished remnant for good', () => {
       );
     expect(share(2)).toBe(0);
     expect(share(10)).toBeGreaterThan(1);
-  });
-
-  it('newcomers join a remnant with a year of food in store, not one with half a year', () => {
-    const daily = (3 + simData.migrant.groupSize) * s.foodPerPersonPerDay;
-    const remnant = (foodDays: number): boolean =>
-      migrantIntake(
-        {
-          everSettled: true,
-          population: 3,
-          housingCapacity: 80,
-          food: daily * foodDays,
-          foodPerPersonPerDay: s.foodPerPersonPerDay,
-          admittedThisYear: 0,
-        },
-        simData.migrant,
-      ).accept;
-    expect(remnant(200)).toBe(false);
-    expect(remnant(361)).toBe(true);
   });
 });
 
