@@ -1,0 +1,183 @@
+/** The villagers' minds: what each wants now, and the plan that gets it there. */
+import { TICKS_PER_DAY } from '../config.js';
+import { breaksMayTurn, minutesIntoBreak, onWorkBreak } from '../jobs.js';
+import { KnowledgeComponent } from '../knowledge.js';
+import { interrupt, MindComponent, shouldThink, think, type MindContextBuilder } from '../mind.js';
+import { MIND_ACTIONS, MIND_GOALS, NEED_SATISFIED, WARMED_THROUGH, planMind, startFacts } from '../mind-tables.js';
+import type { Action, Goal, WorldState as PlanWorldState } from '../planner.js';
+import { isNightTime, type Motive, type MotiveType, type ScoreContext } from '../scorer.js';
+import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
+import type { SimContext } from '../town-types.js';
+import type { Town } from '../town.js';
+import { NeedsComponent, Villager } from '../villager.js';
+
+/** Score of the night 'sleep' motive (src/sim/scorer.ts): work scores at most
+ *  0.4 + 0.5 diligence at night; a need motive (base 0.5) under the
+ *  threshold scores 0.5 + (1 - value) > 0.9. */
+const SLEEP_PRIORITY = 1.0;
+
+/** True when some living villager thinks on `tick` (its staggered slot, or
+ *  an interrupted plan): the same test `think()` makes before doing work. */
+export function anyMindDue(town: Town, tick: number): boolean {
+  for (const [entity, villager, , mind] of town.world.query(Villager, NeedsComponent, MindComponent)) {
+    if (villager.dead) continue;
+    if (mind.interrupted || shouldThink(tick, entity, mind.thinkInterval)) return true;
+  }
+  return false;
+}
+
+registerTownSystem({
+  name: 'mind',
+  order: TICK_ORDER.mind,
+  create: (town) => ({
+    name: 'mind',
+    onTick: (ctx: SimContext): void => {
+      const tick = ctx.clock.ticks;
+      // Thinking is staggered: on most ticks nobody is due, so skip building
+      // the per-tick context (a stocks copy and a closure set) entirely.
+      // Dawn wakes the sleepers. Waiting for each one's think slot kept the
+      // whole town in bed until nearly 07:00 (villager ids are small, so the
+      // slots bunch at the end of the hour).
+      const dawn = !isNightTime(ctx.clock.timeOfDay) && isNightTime((ctx.clock.timeOfDay + TICKS_PER_DAY - 1) % TICKS_PER_DAY);
+      if (dawn) {
+        for (const [, villager, mind] of town.world.query(Villager, MindComponent)) {
+          if (!villager.dead && mind.currentGoalId === 'sleep') interrupt(mind);
+        }
+      }
+      // A worker thinks as its break starts and ends (jobs.ts onWorkBreak).
+      // Only around noon: scanning the town on every tick cost real time.
+      if (breaksMayTurn(ctx.clock.timeOfDay)) {
+        for (const [entity, villager, mind] of town.world.query(Villager, MindComponent)) {
+          if (villager.dead || !town.jobs.has(entity)) continue;
+          const minutes = minutesIntoBreak(ctx.clock.timeOfDay, town.entityToGenealogy.get(entity) ?? 0);
+          if (minutes === 0 || minutes === 60) interrupt(mind);
+        }
+      }
+      for (const system of town.systems.with('rouse')) system.rouse(ctx);
+      if (!anyMindDue(town, tick)) return;
+      const campFood = ctx.state.food + ctx.economy.famineFoodKg();
+      const campFirewood = ctx.economy.getStock('firewood');
+      const timeOfDay = ctx.clock.timeOfDay;
+      const night = isNightTime(timeOfDay);
+      const season = ctx.clock.season;
+      const temperature = town.outdoorTemperature();
+      const weather = 'clear';
+      const builder: MindContextBuilder = {
+        motives: (entity: number): readonly Motive[] => {
+          const needsC = town.world.getComponent(entity, NeedsComponent);
+          if (!needsC) return [];
+          const m: Motive[] = [];
+          const consider = (id: string, type: MotiveType, need: string | undefined, basePriority: number, enough = NEED_SATISFIED): void => {
+            if (need !== undefined) {
+              const value = (needsC as unknown as Record<string, number>)[need];
+              if (value !== undefined && value > enough) return;
+            }
+            m.push({ id, type, basePriority, need: need ?? undefined, facts: {}, isSatisfied: () => false });
+          };
+          consider('eat', 'survival', 'hunger', 0.5);
+          consider('drink', 'survival', 'thirst', 0.5);
+          // Cold sends a villager home; once by its fire it warms right
+          // through before it goes out again, not back out at the first
+          // degree.
+          consider('warmth', 'survival', 'warmth', 0.5, !night && town.warmingAtHome(entity) ? WARMED_THROUGH : NEED_SATISFIED);
+          // At night everyone goes home to sleep; a tired villager by day
+          // rests where it stands. Sleep scores a flat SLEEP_PRIORITY: above
+          // work at night (base plus diligence, no day boost), level with or
+          // below any need gone under the threshold, so a hungry or sick
+          // villager sees to that first.
+          if (night) consider('sleep', 'personal', undefined, SLEEP_PRIORITY);
+          else consider('rest', 'personal', 'rest', 0.5);
+          // Company, purpose and safety wait for the morning: their urgency
+          // grows past SLEEP_PRIORITY as the need falls, and a jobless
+          // villager low on purpose stood 'looking for work' in the street
+          // all night instead of going to bed. At home asleep it is sheltered.
+          // One with a job works by day and leaves it for company or a home
+          // only on its break (jobs.ts onWorkBreak); its purpose is its job.
+          const employed = town.jobs.has(entity);
+          const free = !night && (!employed || onWorkBreak(timeOfDay, town.entityToGenealogy.get(entity) ?? 0));
+          if (free) consider('socialize', 'social', 'social', 0.3);
+          // Work is a duty only for a villager with a job: one with none
+          // used to keep the 'work' goal for days with nowhere to go.
+          if (employed) consider('work', 'duty', undefined, 0.4);
+          if (!night && !employed) consider('purpose', 'personal', 'purpose', 0.3);
+          if (free) consider('safety', 'personal', 'safety', 0.3);
+          consider('health', 'survival', 'health', 0.8);
+          // What the rest of town life asks of it (an evening at the tavern).
+          const pressed = m.some((motive) => motive.type === 'survival');
+          for (const system of town.systems.with('motives')) system.motives({ entity, tick, night, pressed, consider });
+          // Lowest of all and need-free, so it wins only when nothing else
+          // is on the list: a villager with no job and no pressing need
+          // takes leisure instead of thinking up no goal at all.
+          consider('leisure', 'personal', undefined, 0.1);
+          return m;
+        },
+        build: (entity: number, _tick: number, knowledge: KnowledgeComponent): ScoreContext => {
+          const needsC = town.world.getComponent(entity, NeedsComponent)!;
+          const villager = town.world.getComponent(entity, Villager)!;
+          // The fact copy is built on first read: a villager knows ever more
+          // facts as gossip spreads, and the scorer does not read them, so
+          // copying them on every think was a steady share of the tick.
+          let knownFacts: Record<string, unknown> | null = null;
+          return {
+            get knownFacts(): Record<string, unknown> {
+              if (knownFacts === null) {
+                knownFacts = {};
+                for (const [key, entry] of Object.entries(knowledge.knownFacts)) {
+                  knownFacts[key] = entry.value;
+                }
+              }
+              return knownFacts;
+            },
+            needs: {
+              hunger: needsC.hunger, thirst: needsC.thirst, warmth: needsC.warmth, rest: needsC.rest,
+              health: needsC.health, social: needsC.social, safety: needsC.safety, purpose: needsC.purpose, mood: needsC.mood,
+            },
+            traits: villager.traits,
+            timeOfDay,
+            season,
+            temperature,
+            weather,
+            jobDuty: null,
+            familyObligations: [],
+          };
+        },
+        worldState: (entity: number): PlanWorldState => {
+          const needsC = town.world.getComponent(entity, NeedsComponent)!;
+          // It eats and warms itself from its own home's stock; a camper,
+          // from the store beside the camp fire.
+          const home = town.households.stockOf(town.world.getComponent(entity, Villager)!.home);
+          const foodStock = home ? home.foodKg : campFood;
+          const firewoodStock = home ? home.firewoodKg : campFirewood;
+          const facts: PlanWorldState = {
+            ...startFacts(),
+            // Where the villager really stands: a plan that needs home
+            // (sleep, the hearth, the larder) walks there first.
+            at: town.isAtHome(entity) ? 'home' : 'away',
+            fed: false, drunk: false, warm: false, rested: false, worked: false, socialized: false,
+            purposeful: false, safe: false, healthy: false, idled: false,
+            hunger: needsC.hunger, thirst: needsC.thirst, warmth: needsC.warmth, rest: needsC.rest,
+            // Every need a goal reads: without purpose and safety here those
+            // goals read as met (?? 1) and a villager in want of them idled.
+            health: needsC.health, social: needsC.social, purpose: needsC.purpose, safety: needsC.safety,
+            foodStock, firewoodStock, timeOfDay, season, temperature, weather,
+          };
+          for (const system of town.systems.with('mindFacts')) Object.assign(facts, system.mindFacts(entity));
+          return facts;
+        },
+        goalFor: (motiveId: string): Goal | null => MIND_GOALS[motiveId] ?? null,
+        actions: (): readonly Action[] => MIND_ACTIONS,
+        plan: planMind,
+      };
+      for (const [entity, villager, _needs, mind] of town.world.query(
+        Villager,
+        NeedsComponent,
+        MindComponent,
+      )) {
+        if (villager.dead) continue;
+        const knowledge = town.world.getComponent(entity, KnowledgeComponent);
+        if (!knowledge) continue;
+        think(entity, tick, mind, knowledge, builder);
+      }
+    },
+  }),
+});

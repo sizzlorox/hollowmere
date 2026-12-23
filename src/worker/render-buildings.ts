@@ -1,5 +1,6 @@
 /** The town's buildings as the renderer is sent them (render-state.ts). */
 import type { Settlement } from '../sim/settlement.js';
+import { tavernOf } from '../sim/systems/tavern.js';
 
 /** One building entity: construction site or finished building. `stage` is
  *  the building state machine state; `footprint` is relative to (x, y). */
@@ -32,7 +33,7 @@ export function renderBuildings(settlement: Settlement, fireTiles: ReadonlySet<s
     stage: b.state,
     footprint: b.footprint.map((f) => ({ dx: f.dx, dy: f.dy })),
     hearth: settlement.hearthBurning(b.entity),
-    serving: settlement['tavern'].servingAt(world, b.entity, tick),
+    serving: tavernOf(settlement).servingAt(world, b.entity, tick),
     burning: b.footprint.some((f) => fireTiles.has(`${b.x + f.dx},${b.y + f.dy}`)),
   }));
 }

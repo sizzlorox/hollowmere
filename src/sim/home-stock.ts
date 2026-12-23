@@ -383,7 +383,8 @@ export function readHomeStocks(value: unknown): SavedHomeStock[] {
     throw new RangeError(`settlement.setState: homeStocks ${what}`);
   };
   if (!Array.isArray(value)) return fail('must be an array');
-  return value.map((raw: unknown, i): SavedHomeStock => {
+  // Array.from, not map: a gap in the list must be read, and refused.
+  return Array.from(value, (raw: unknown, i): SavedHomeStock => {
     if (typeof raw !== 'object' || raw === null) return fail(`entry ${i} must be an object`);
     const { home, foodKg, firewoodKg, fed, lit } = raw as Record<string, unknown>;
     if (typeof home !== 'number' || !Number.isInteger(home) || home < 0) return fail(`entry ${i} home must be a non-negative integer`);

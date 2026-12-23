@@ -1,0 +1,118 @@
+/** Every villager's needs, minute by minute, and the deaths they cause. */
+import simData from '../../../data/sim.json';
+import type { Entity } from '../ecs.js';
+import { COAT_WEAR_MINUTE, wearCoats } from '../coats.js';
+import { isDrinkTime, isMealtime, type NeedsInputs } from '../needs.js';
+import type { Clothing, Needs, Villager } from '../villager.js';
+import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
+import type { SimContext } from '../town-types.js';
+import type { Town } from '../town.js';
+import { hasCompany, refreshJobs } from './jobs.js';
+
+/** One inputs record, refilled for each villager: the needs engine reads it
+ *  and keeps nothing, and this runs for every villager every game minute. */
+const needsInput: NeedsInputs = {
+  temperature: 0,
+  sheltered: false,
+  homeFirewood: false,
+  clothingCondition: 1,
+  ate: false,
+  drank: true,
+  slept: false,
+  socialized: false,
+  feltSafe: false,
+  feltPurposeful: false,
+  ageYears: 0,
+};
+
+const shared = { temperature: 0, drank: true, slept: false };
+
+/** The inputs every villager shares this minute, worked out once per tick
+ *  before makeNeedsInput fills in each villager's own. */
+function setSharedNeedsInput(town: Town): void {
+  const minute = town.clock.timeOfDay;
+  town.hearthsBurn = town.isColdOut();
+  town.mealtime = isMealtime(minute);
+  shared.temperature = town.outdoorTemperature();
+  shared.drank = isDrinkTime(minute);
+  shared.slept =minute >= 1080 || minute < 360;
+}
+
+export function makeNeedsInput(
+  town: Town,
+  entity: Entity,
+  villager: Villager,
+  _needs: Needs,
+  clothing: Clothing | null | undefined,
+): NeedsInputs {
+  // BRIEF "Social and family", "Safety and comfort", "Purpose and mood":
+  // company comes from housemates; safety from a home of one's own; purpose
+  // from work (children have play and chores). These were hard-coded true,
+  // which pinned mood at 100% in a town with no deaths (devlog 29, item 5).
+  // Read off homes and workplaces, not the current goal: a save from before
+  // the live town was in it (live-save.ts) loads with no goals.
+  const child = villager.ageYears < simData.lifecycle.childMaxYears;
+  const input = needsInput;
+  // Its own home's hearth and larder; a camper (no home, or one still being
+  // built) shares the camp fire and eats at the store.
+  const home = town.households.stockOf(villager.home);
+  // Out in the winter cold there is no roof and no hearth, only the coat.
+  const out = town.hearthsBurn && town.isAwayFromHome(entity);
+  input.sheltered = !out && town.state.houses > 0;
+  input.homeFirewood = !out && town.hasHearth(villager);
+  input.clothingCondition = clothing?.condition ?? 1;
+  // Meals and drinks come at their hours (needs.mealHours / drinkHours),
+  // and company is the family at home in the evening and night: inputs true
+  // every minute pinned hunger, thirst and social at 100% for everyone.
+  const hasFood = home ? home.fed || home.foodKg > 0 : town.storeHasFood;
+  input.ate = town.mealtime && (hasFood || town.famine);
+  input.socialized = hasCompany(town, villager);
+  input.feltSafe = villager.home !== null;
+  input.feltPurposeful = child || villager.workplace !== null;
+  input.ageYears = villager.ageYears;
+  // Set again for each villager: a system may have changed them for the last.
+  input.temperature = shared.temperature;
+  input.drank = shared.drank;
+  input.slept = shared.slept;
+  for (const system of town.systems.with('needsInput')) system.needsInput(entity, villager, input);
+  return input;
+}
+
+registerTownSystem({
+  name: 'needs',
+  order: TICK_ORDER.needs,
+  create: (town) => ({
+    name: 'needs',
+    onTick: (ctx: SimContext): void => {
+      // In a famine the town rations and forages, and FoodSystem decides who
+      // starves (starvationDeathsToday: an unfed villager survives about
+      // starvationGraceDays). The survivors eat scraps, so the needs engine
+      // must not also starve every villager two days after the store empties.
+      // An empty pool beside a stocked granary is not hunger: FoodSystem
+      // feeds the town from the granary.
+      town.famine = ctx.disasters.isFamine();
+      town.storeHasFood = town.inStore('food');
+      town.storeHasFirewood = town.inStore('firewood');
+      town.countHomeOccupancy(town.homeOccupancy);
+      // Purpose reads each villager's workplace. A fresh world (init or a
+      // load) has none until the jobs system runs later this tick, so assign
+      // them first; otherwise a loaded town would feel idle for one tick and
+      // diverge from the continuous run.
+      if (town.jobsHour === -1) refreshJobs(town, ctx.clock.ticks, true);
+      if (ctx.clock.timeOfDay === COAT_WEAR_MINUTE) wearCoats(town.world);
+      town.needsDeathsThisTick.length = 0;
+      setSharedNeedsInput(town);
+      for (const { cause, entity } of town.needsSystem.tick(
+        town.world,
+        1,
+        (entity, villager, needs, clothing) =>
+          makeNeedsInput(town, entity, villager, needs, clothing),
+      )) {
+        if (ctx.state.population <= 0) break;
+        town.needsDeathsThisTick.push({ entity, cause });
+      }
+      // Needs-driven deaths are reconciled by the lifecycle system (registered
+      // just below) so population and genealogy stay in sync in one place.
+    },
+  }),
+});

@@ -1,0 +1,320 @@
+/**
+ * The shapes the town is made of: its saved state and yearly records, the
+ * mutable state its systems share, and the hooks a system can implement
+ * (SimSystem). Adding a system: town-registry.ts.
+ */
+import simData from '../../data/sim.json';
+import type { GameClock } from './clock.js';
+import type { Xoshiro128StarStar } from './rng.js';
+import type { Genealogy } from './genealogy.js';
+import type { EconomyState, EconomySystem } from './economy.js';
+import type { CouncilDecision, TownBoardKnowledge } from './council.js';
+import type { Disasters, DisasterEvent, DisasterOutcome } from './disasters.js';
+import type { DeathCause, HarvestLabourTuning, NeedsInputs } from './needs.js';
+import type { Entity } from './ecs.js';
+import type { Needs, Villager } from './villager.js';
+import type { MotiveType } from './scorer.js';
+import type { SavedSkills } from './skills-save.js';
+import type { SavedHomes } from './homes-save.js';
+import type { Households, SavedHomeStock } from './home-stock.js';
+import type { LiveSave } from './live-save.js';
+import type { ConstructionSave } from './construction-save.js';
+
+export interface SettlementRecord {
+  year: number;
+  population: number;
+  births: number;
+  deaths: number;
+  food: number;
+  deathsByCause: Record<DeathCause, number>; // this year's deaths, by cause
+}
+
+export interface SettlementSnapshot {
+  clock: {
+    ticks: number;
+    year: number;
+    month: number;
+    dayOfMonth: number;
+    timeOfDay: number;
+    season: number;
+  };
+  records: SettlementRecord[];
+}
+
+export interface WorldState {
+  tickCount: number;
+  year: number;
+  month: number;
+  dayOfMonth: number;
+  timeOfDay: number;
+  season: number;
+  population: number;
+  food: number;
+  farms: number;
+  houses: number;
+  birthsThisYear: number;
+  deathsThisYear: number;
+  completedYears: number;
+  lastHarvestYear: number;
+  /** The town went hungry (below the ration safe share) since the last harvest.
+   *  Optional: older saves lack it and restore as false. */
+  starvedSinceHarvest?: boolean;
+  /** The townsfolk's body reserve in days of full meals (needs.ts nextBodyReserve).
+   *  Optional: older saves lack it and restore as full (starvationGraceDays). */
+  bodyReserveDays?: number;
+  records: SettlementRecord[];
+  rng: [number, number, number, number];
+  /** Dedicated weather stream for disaster inputs (temperature, precipitation,
+   *  wind, cold snaps). Must be restored on load or a saved town's weather
+   *  diverges from a continuous run. */
+  weatherRng: [number, number, number, number];
+  /** Lifecycle stream (marriage, newborn sex, infant death). Optional so saves
+   *  made before it existed still load; those keep the freshly seeded stream. */
+  lifecycleRng?: [number, number, number, number];
+  /** Last game day an infant-death roll was made (once per day, not per tick). */
+  lastInfantDeathDay: number;
+  /** Construction weather cached for the current day (drawn from weatherRng once
+   *  per day). Without it a mid-day load redraws the day's weather and the
+   *  weather stream diverges from a continuous run. Optional: older saves omit it. */
+  constructionWeather?: { day: number; temperature: number; precipitation: number };
+  /** In-progress pregnancies, parallel to genealogy.getVillagers() (index == entity id).
+   * `dueTick` is null when the villager is not pregnant. The father is the
+   * mother's spouse (conception requires a spouse, and spouses never change),
+   * so it is restored from the villager's spouse link. */
+  pregnancies: Array<{ dueTick: number | null }>;
+  genealogy: unknown[];
+  /** Per-villager needs state, parallel to genealogy.getVillagers() (index == entity id). */
+  needs: Needs[];
+  /** Per-villager skill levels and practice (xp, last-practice tick; null
+   *  before the villager first practised), parallel to
+   *  genealogy.getVillagers(). Optional: states built before it existed load
+   *  with unskilled villagers. */
+  skills?: SavedSkills[];
+  /** Per-villager ticks spent waiting behind an occupied tile (movement.ts),
+   *  parallel to genealogy.getVillagers(). Optional: older states load with
+   *  nobody waiting. */
+  blockedWaits?: number[];
+  /** Each villager's home and the home rebalance keys (homes-save.ts).
+   *  Optional: older states re-spread homes on the first tick. */
+  homes?: SavedHomes;
+  /** Food and firewood in each home (home-stock.ts). Optional: older states
+   *  load with bare homes, which their residents then stock. */
+  homeStocks?: SavedHomeStock[];
+  /** Condition (0..1) of each villager's coat (coats.ts), parallel to
+   *  genealogy.getVillagers(). Optional: older states load with everyone in
+   *  the coat they came in. */
+  clothing?: number[];
+  /** Wolf population, driven by season and prey (used by the wolf disaster). */
+  wolfPop: number;
+  /** Building entities, site piles, the town stockpile and open haul jobs
+   *  (construction-save.ts). Optional: states built before it existed have
+   *  no construction. */
+  construction?: ConstructionSave;
+  /** The town economy: stocks, buildings, fields, pastures and RNG. */
+  economy: EconomyState;
+  /** Disaster system state (fire, disease, famine, cold, storms, wildlife). */
+  disasters: {
+    rng: [number, number, number, number];
+    burning: [number, number][];
+    burnt: number[];
+    susceptible: number;
+    infected: number;
+    recovered: number;
+    diseaseActive: boolean;
+    famineActive: boolean;
+    coldActive: boolean;
+    /** Share of the standing crop unharmed; absent in older saves (whole). */
+    standingCrop?: number;
+  };
+  /** Trade-and-migration system state (month cooldown and annual intake cap).
+   *  Preserved across save/load so a restored town keeps the same intake budget
+   *  a continuous run would have, rather than bypassing the annual cap or
+   *  re-processing a month change right after load. */
+  tradeMigration: {
+    /** Last calendar month processed by the trade-and-migration system. */
+    lastMonth: number;
+    /** Earliest month a new migrant group may be considered. */
+    nextMigrantMonth: number;
+    /** Migrant groups admitted this calendar year (annual cap counter). */
+    migrantsThisYear: number;
+  };
+  /** This year's deaths by cause; they add up to `deathsThisYear`. Optional:
+   *  saves from before it existed load the year's deaths as 'other'. */
+  deathsByCause?: Record<DeathCause, number>;
+  /** The running town, entity by entity (live-save.ts): only in what
+   *  Settlement.saveState() returns. Without it a restore rebuilds the town
+   *  from the fields above, with new entity ids and jobs assigned afresh. */
+  live?: LiveSave;
+}
+
+export interface SettlementTuning {
+  startingPopulation: number;
+  startingFood: number;
+  startingFarms: number;
+  startingHouses: number;
+  foodPerPersonPerDay: number;
+  farmYieldPerYear: number;
+  /** Farmers fill the food store to this many days of eating (economy.ts fieldsWanted). */
+  foodStoreTargetDays: number;
+  houseCapacity: number;
+  /** How many days without food a villager can survive before starving to death. */
+  starvationGraceDays: number;
+  /** Share of full meals at or above which a rationing town starves nobody. */
+  rationSafeShare: number;
+  /** The safe share once the body reserve is spent (needs.ts famineSafeShare). */
+  spentReserveSafeShare: number;
+  /** Days of full meals that refill a spent body reserve (needs.ts nextBodyReserve). */
+  bodyReserveRefillDays: number;
+  /** A field needs hands to bring in (needs.ts harvestHands, fieldsBroughtIn). */
+  harvestLabour: HarvestLabourTuning;
+}
+
+export const tuning = simData.settlement as unknown as SettlementTuning;
+
+/** Disaster grid tile that sits on the camp tile (the well at the town
+ *  centre). Maps the abstract fire grid onto world tiles. */
+export const DISASTER_GRID_CENTRE = 6;
+
+/** Return a zeroed deaths-by-cause record covering every death cause, so no
+ *  disaster death is silently folded into 'other'. */
+export function emptyDeathsByCause(): Record<DeathCause, number> {
+  return {
+    starvation: 0,
+    cold: 0,
+    thirst: 0,
+    health: 0,
+    oldAge: 0,
+    infant: 0,
+    fire: 0,
+    disease: 0,
+    famine: 0,
+    storm: 0,
+    flood: 0,
+    wolf: 0,
+    blight: 0,
+    livestock: 0,
+    accident: 0,
+    other: 0,
+  };
+}
+
+/** Mutable simulation state exposed to registered systems through the
+ * context. Scalar fields live here so systems can read and write them by
+ * reference; arrays and objects are shared by reference too. */
+export interface SimState {
+  population: number;
+  food: number;
+  farms: number; // active fields; each produces farmYieldPerYear food per year
+  houses: number; // each provides houseCapacity housing slots
+  birthsThisYear: number;
+  deathsThisYear: number;
+  completedYears: number; // count of fully completed years (1-indexed records)
+  lastHarvestYear: number; // 0-indexed elapsed year last harvested
+  /** True once anyone ate below the ration safe share since the last harvest. */
+  starvedSinceHarvest: boolean;
+  /** Days of full meals the townsfolk's bodies have left to burn (needs.ts nextBodyReserve). */
+  bodyReserveDays: number;
+  deathsByCause: Record<DeathCause, number>; // deaths this year, by cause
+  records: SettlementRecord[];
+  /** Road tiles ("x,y") laid by the council to connect construction sites. */
+  roadTiles: Set<string>;
+  /** Construction sites the council has placed (tile + building type). */
+  buildings: Array<{ readonly x: number; readonly y: number; readonly typeId: string; readonly state: string }>;
+  /** Wolf population, driven by season and prey (used by the wolf disaster). */
+  wolfPop: number;
+}
+
+/** Context handed to every system hook. Sub-systems and helpers are read-only;
+ * `state` is mutable and shared with the settlement. */
+export interface SimContext {
+  readonly clock: GameClock;
+  readonly tick: number;
+  readonly dayChanged: boolean;
+  readonly yearChanged: boolean;
+  readonly rng: Xoshiro128StarStar;
+  readonly tuning: SettlementTuning;
+  readonly state: SimState;
+  readonly genealogy: Genealogy;
+  readonly economy: EconomySystem;
+  /** Each home's food and firewood. Optional: a context without homes (tests
+   *  of one system) eats and burns everything from the store. */
+  readonly households?: Households;
+  readonly disasters: Disasters;
+  readonly hasRiver: boolean;
+  readonly weatherRng: Xoshiro128StarStar;
+  applyKill(count: number, cause?: DeathCause): void;
+  /** Mark the ECS villager behind a genealogy record dead, keeping genealogy
+   *  and the ECS `dead` flag in sync. Used by FoodSystem for starvation deaths. */
+  markGenealogyDeath(genealogyId: number, cause: DeathCause): void;
+  recordDisasterEvent(event: DisasterEvent): void;
+  /** `malnutrition` (0..1, needs.ts malnutritionShare) raises the day's disease deaths. */
+  applyDisasterEffects(outcome: DisasterOutcome, malnutrition: number): void;
+}
+
+/** The callbacks a SimContext carries into the settlement. */
+export type ContextHooks = Pick<SimContext, 'applyKill' | 'markGenealogyDeath' | 'recordDisasterEvent' | 'applyDisasterEffects'>;
+
+/** What a system adds to a villager's list of motives for one think. */
+export interface MotiveCall {
+  readonly entity: Entity;
+  readonly tick: number;
+  /** Everyone's bedtime. */
+  readonly night: boolean;
+  /** Hunger, cold, illness or another survival need already presses. */
+  readonly pressed: boolean;
+  /** Put motive `id` on the list (its goal: registerMindPieces). With a
+   *  `need`, only while that need is at or below `enough`. */
+  consider(id: string, type: MotiveType, need: string | undefined, basePriority: number, enough?: number): void;
+}
+
+/** A system's own part of a save. */
+export interface SavedPart {
+  /** Its field in the saved state; unique, and never one of WorldState's own. */
+  readonly key: string;
+  /** What to save: plain data, sharing nothing with the running system.
+   *  Name villagers by genealogy id: an old save renumbers entities. */
+  take(): unknown;
+  /** Check `saved` (undefined in a save from before this system) and return
+   *  the step that takes it over, run once the rest of the town is restored.
+   *  Throws RangeError on bad data, having changed nothing. */
+  read(saved: unknown): () => void;
+}
+
+/** A simulation system plugs into the settlement. Implement the hooks you
+ * need and register it for every town with `registerTownSystem`
+ * (town-registry.ts), or on one town with {@link Settlement.registerSystem}.
+ * Hooks run in tick order: `onDay` systems (when the day changes), then
+ * `onYear` systems (when the year changes), then `onTick` systems (every
+ * tick). */
+export interface SimSystem {
+  readonly name: string;
+  onInit?(ctx: SimContext): void;
+  onTick?(ctx: SimContext): void;
+  onDay?(ctx: SimContext): void;
+  onYear?(ctx: SimContext): void;
+
+  /** Just before the town thinks: `interrupt` whoever should think again now
+   *  instead of at its hourly slot (a place opens, a fire breaks out). */
+  rouse?(ctx: SimContext): void;
+  /** Motives this system gives a villager who is thinking. */
+  motives?(call: MotiveCall): void;
+  /** Facts the planner starts from for `entity`, over the ones every villager
+   *  has. Name each in registerMindPieces `facts`. */
+  mindFacts?(entity: Entity): Record<string, unknown>;
+  /** Where `entity` walks for plan action `actionId`: a tile, null for
+   *  nowhere to go just now, undefined when the action is not this system's.
+   *  Asked while it walks too, so a place that moves is followed. */
+  placeFor?(entity: Entity, actionId: string): [number, number] | null | undefined;
+  /** Change what `entity` lives through this minute (food, drink, shelter).
+   *  `input` is reused for the next villager: do not keep it. */
+  needsInput?(entity: Entity, villager: Villager, input: NeedsInputs): void;
+
+  /** Council projects this system carries out, by project id. True when done. */
+  readonly projects?: Readonly<Record<string, (decision: CouncilDecision) => boolean>>;
+  /** What this system posts on the town board for the council to read. */
+  board?(): Partial<TownBoardKnowledge>;
+  /** Hand over the lines logged since the last call, oldest first. */
+  drainEvents?(): string[];
+
+  readonly saved?: SavedPart;
+}

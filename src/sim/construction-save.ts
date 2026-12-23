@@ -168,7 +168,8 @@ const int = (v: unknown, what: string, min: number, max: number): number =>
   Number.isInteger(num(v, what, min, max)) ? (v as number) : fail(`${what} must be an integer, got ${String(v)}`);
 const bool = (v: unknown, what: string): boolean => (typeof v === 'boolean' ? v : fail(`${what} must be a boolean`));
 const str = (v: unknown, what: string): string => (typeof v === 'string' ? v : fail(`${what} must be a string`));
-const arr = (v: unknown, what: string): unknown[] => (Array.isArray(v) ? v : fail(`${what} must be an array`));
+/** A copy with any gap filled by undefined, so that the reader of each entry sees it. */
+const arr = (v: unknown, what: string): unknown[] => (Array.isArray(v) ? Array.from(v) : fail(`${what} must be an array`));
 
 function stacks(v: unknown, what: string): Stacks {
   return arr(v, what).map((e, i) => {

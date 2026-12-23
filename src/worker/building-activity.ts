@@ -14,6 +14,7 @@ import { EconomySystem } from '../sim/economy.js';
 import { ItemPile } from '../sim/haul.js';
 import { builderCanWork, jobSkillOf } from '../sim/jobs.js';
 import type { Settlement } from '../sim/settlement.js';
+import { tavernOf } from '../sim/systems/tavern.js';
 
 const RECIPES = simData.economy.recipes as unknown as readonly SimRecipe[];
 
@@ -93,7 +94,7 @@ export function buildingActivity(settlement: Settlement, entity: Entity, staff: 
   if (b.wantsBuilder()) return siteActivity(settlement, b, world.getComponent(entity, ItemPile), staff);
   if (buildingType(b.typeId).category === 'housing') return houseActivity(settlement, entity, residents);
   if (b.typeId === 'field') return fieldActivity(settlement, entity, staff);
-  if (b.typeId === 'tavern') return settlement['tavern'].activity(world, settlement['clock'].ticks);
+  if (b.typeId === 'tavern') return tavernOf(settlement).activity(world, settlement['clock'].ticks);
   // Damaged workplaces keep working until they are repaired or fall down.
   if (jobSkillOf(b.typeId, b.state) === null) return SERVICE[b.typeId] ?? 'in use';
   if (staff.workers === 0) return 'no worker';

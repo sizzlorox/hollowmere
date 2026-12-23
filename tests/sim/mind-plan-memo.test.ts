@@ -23,6 +23,7 @@ const FIELDS: Record<string, readonly unknown[]> = {
   safe: [false, true, 1],
   healthy: [false, true, 1],
   idled: [false, true, 1],
+  merry: [false, true, 1], // the tavern's own fact (registerMindPieces)
   hunger: [0.2, 0.6, 0.9, undefined],
   thirst: [0.2, 0.9, undefined],
   warmth: [0.2, 0.9, undefined],
