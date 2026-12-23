@@ -5,8 +5,7 @@ import type { EcologyYearlyRecord, EcologyState } from '../sim/ecology.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import type { DeathCause } from '../sim/needs.js';
 import type { ChronicleEntry } from '../sim/council.js';
-import type { DisasterType } from '../sim/disasters.js';
-import { ww, type DisasterEvent } from './state.js';
+import { ww } from './state.js';
 import { tick } from './lifecycle.js';
 import { PacedLoop } from './pacing.js';
 import { isLivestockId, type HerdAnimal } from './render-livestock.js';
@@ -15,6 +14,7 @@ import type { Speed } from '../ui/types.js';
 
 export { villagerAgent, buildingAgent } from './agent-detail.js';
 export { townEvents } from './town-events.js';
+export { triggerDisaster, disasterEvents } from './debug-disasters.js';
 // Statistics history and debug overlay grids register worker systems (monthly
 // samples, path usage) on import, so they load with the handlers.
 export { statsHistory } from './observer-stats.js';
@@ -189,42 +189,6 @@ export function climateSnapshot(): ClimateSnapshot {
     throw new Error('climateSnapshot: climate not initialized; call init() first');
   }
   return ww.climate.snapshot();
-}
-
-/** Trigger a debug disaster (god power, observer debug menu only). Mutates sim
- *  state and records the event so it appears in the observer chronicle. */
-export function triggerDisaster(type: DisasterType): DisasterEvent {
-  const settlement = ww.settlement;
-  if (!settlement) {
-    throw new Error('triggerDisaster: settlement not initialized; call init() first');
-  }
-  const state = getState();
-  const tick = state.tickCount;
-  let foodLost = 0;
-  const populationLost = 0;
-  let description: string;
-  if (type === 'fire') {
-    // A fire destroys a quarter of the town's food stock.
-    foodLost = Math.floor(state.food * 0.25);
-    settlement.setState({ ...state, food: Math.max(0, state.food - foodLost) });
-    description = `Fire: ${foodLost} kg of stock destroyed`;
-  } else {
-    description = `Disaster: ${type} triggered`;
-  }
-  const event: DisasterEvent = {
-    type,
-    tick,
-    description,
-    foodLost,
-    populationLost,
-  };
-  ww.disasterEventLog.push(event);
-  return event;
-}
-
-/** Disaster events triggered from the observer debug menu, newest last. */
-export function disasterEvents(): ReadonlyArray<DisasterEvent> {
-  return ww.disasterEventLog;
 }
 
 /** Simulate headlessly up to tick `toTick`: every tick runs through the full

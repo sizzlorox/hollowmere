@@ -481,7 +481,7 @@
       "failedHarvestSpellChance": 0.4,
       "failedHarvestYield": [0.1, 0.5]
     },
-    "cold": { "temperatureThresholdC": -15 },
+    "cold": { "temperatureThresholdC": -15, "snapTemperatureC": -20, "snapDays": 3 },
     "storm": {
       "stormChancePerDay": 0.02,
       "buildingDamageChance": 0.12,

@@ -119,7 +119,7 @@ export function buildChronicleEntries(sim: SimBindings, filter: ChronicleFilter)
   const debugDisasters = sim
     .disasterEvents()
     .filter((e) => !listed.has(`${e.tick}|${e.description}`))
-    .map((e) => entry(e.tick, 'disasters', e.description));
+    .map((e) => entry(e.tick, 'disasters', e.description, { x: e.x, y: e.y }));
   const all = [
     ...villagerEntries(sim),
     ...towns,

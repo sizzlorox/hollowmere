@@ -304,6 +304,8 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
           description: `Triggered ${type} (awaiting worker confirmation)`,
           foodLost: 0,
           populationLost: 0,
+          x: null,
+          y: null,
         }
       );
     },

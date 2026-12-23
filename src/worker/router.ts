@@ -169,6 +169,8 @@ export function attachWorkerBridge(self: WorkerGlobalLike = globalThis as unknow
       return;
     }
     post.call(self, await handleMessage(data));
+    // A strike changes the town between ticks: show it on a paused map too.
+    if (data?.kind === 'triggerDisaster' && ww.settlement) flow.advanced();
   });
   return true;
 }

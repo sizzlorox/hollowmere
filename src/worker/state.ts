@@ -14,6 +14,9 @@ export interface DisasterEvent {
   readonly foodLost: number;
   /** Villagers lost, when applicable. */
   readonly populationLost: number;
+  /** The world tile it struck, for click-to-jump; null while unconfirmed. */
+  readonly x: number | null;
+  readonly y: number | null;
 }
 
 /** The worker's live world. One shared mutable holder so the lifecycle,
