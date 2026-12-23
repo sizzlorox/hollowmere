@@ -21,6 +21,35 @@ export interface EcologyYearlyRecord {
   fishMax: number; // 0..1
 }
 
+/** Births and deaths since the last yearly record. */
+export type EcologyYearCounts = Pick<EcologyYearlyRecord, 'treeBirths' | 'treeDeaths' | 'animalBirths' | 'animalDeaths'>;
+
+/** The running year's counts; absent in older saves, which count from 0. */
+export function parseYearCounts(value: unknown): EcologyYearCounts {
+  const counts: EcologyYearCounts = { treeBirths: 0, treeDeaths: 0, animalBirths: 0, animalDeaths: 0 };
+  if (value === undefined) return counts;
+  if (typeof value !== 'object' || value === null) throw new TypeError('ecology.setState: thisYear must be an object');
+  for (const key of Object.keys(counts) as Array<keyof EcologyYearCounts>) {
+    const n = (value as Record<string, unknown>)[key];
+    if (!intInRange(n, 0, Number.MAX_SAFE_INTEGER)) {
+      throw new RangeError(`ecology.setState: thisYear.${key} must be a non-negative integer`);
+    }
+    counts[key] = n;
+  }
+  return counts;
+}
+
+/** Tile indices the town has built on; absent in older saves, whose town
+ *  takes its ground again at the next midnight. */
+export function parseTakenGround(value: unknown, tileCount: number): number[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new TypeError('ecology.setState: takenGround must be an array');
+  for (const i of value as unknown[]) {
+    if (!intInRange(i, 0, tileCount - 1)) throw new RangeError(`ecology.setState: takenGround has ${String(i)}, not a tile index below ${tileCount}`);
+  }
+  return [...value];
+}
+
 export function intInRange(v: unknown, min: number, max: number): v is number {
   return typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
 }

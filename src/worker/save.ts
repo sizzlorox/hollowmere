@@ -3,13 +3,15 @@ import type { WorldState } from '../sim/settlement.js';
 import { generateWorld } from '../sim/worldgen.js';
 import type { EcologyState } from '../sim/ecology.js';
 import { ww, type WorkerWorld } from './state.js';
-import { init } from './lifecycle.js';
-import { restartStatsHistory } from './observer-stats.js';
+import { Council, type CouncilState } from '../sim/council.js';
+import { init, loadSystems, saveSystems } from './lifecycle.js';
+import { keepStatsHistory, restartStatsHistory } from './observer-stats.js';
 
 /**
  * Increment whenever the serialised save format changes. Older saves are rejected
  * by load() so a future migration path can be added without silently corrupting
- * a world.
+ * a world. A field added since version 3 is optional instead: load() says what
+ * a save without it gets, so players keep their towns.
  */
 export const SAVE_SCHEMA_VERSION = 3;
 
@@ -32,18 +34,20 @@ export function jsonSerialize(value: unknown): string {
 
 /** Serialise the complete world state to versioned, gzipped JSON. */
 export async function save(): Promise<Uint8Array> {
-  const { settlement, climate, ecology } = ww;
+  const { settlement, climate, ecology, council } = ww;
   if (!settlement) {
     throw new Error('save: settlement not initialized; call init() first');
   }
-  if (!climate || !ecology) {
-    throw new Error('save: climate or ecology not initialized');
+  if (!climate || !ecology || !council) {
+    throw new Error('save: climate, ecology or council not initialized');
   }
-  const payload = {
+  const payload: SaveFile = {
     version: SAVE_SCHEMA_VERSION,
-    state: settlement.getState(),
+    state: settlement.saveState(),
     climate: climate.getState(),
     ecology: ecology.getState(),
+    council: council.getState(),
+    systems: saveSystems(),
     worldSeed: ww.worldSeed,
   };
   const body = new Response(jsonSerialize(payload)).body as ReadableStream<Uint8Array>;
@@ -51,7 +55,19 @@ export async function save(): Promise<Uint8Array> {
   return streamToBytes(compressed);
 }
 
-type SaveFile = { version: number; state: unknown; climate?: unknown; ecology?: unknown; worldSeed?: number };
+type SaveFile = {
+  version: number;
+  state: unknown;
+  climate?: unknown;
+  ecology?: unknown;
+  /** The council's chronicle and projects. Absent in older saves: the town
+   *  gets a new council with an empty chronicle. */
+  council?: unknown;
+  /** What the worker's own logs hold (marriages, finished buildings), by
+   *  system name (lifecycle.ts onSave). Absent in older saves. */
+  systems?: Record<string, unknown>;
+  worldSeed?: number;
+};
 
 /** Gunzip and parse a save payload, validating its schema version. */
 async function decodeSave(bytes: Uint8Array | ArrayBuffer): Promise<SaveFile> {
@@ -110,19 +126,22 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
   // Snapshot everything that load() mutates before applying anything so a
   // rejected restoration (settlement, climate, ecology, or the seed/world)
   // leaves the world exactly as it was.
-  const settlementSnapshot = settlement.getState();
+  const settlementSnapshot = settlement.saveState();
   const climateSnapshot = climate.getState();
   const ecologySnapshot = ecology.getState();
-  const seedSnapshot = ww.worldSeed;
-  const worldSnapshot = ww.currentWorld;
+  const systemsSnapshot = saveSystems();
+  const putStatsBack = keepStatsHistory();
   const savedSeed =
     typeof file.worldSeed === 'number' && Number.isFinite(file.worldSeed) ? file.worldSeed : ww.worldSeed;
   // A save from another seed has other terrain: the settlement and ecology
   // validate (and move on) the terrain they were built with, so restoring
-  // into the running instances would fail ("animal stands on water"). Build
-  // fresh instances on the save's terrain first; on failure the previous
-  // instances, untouched, are put back.
-  const reinit = savedSeed !== ww.worldSeed;
+  // into the running instances would fail ("animal stands on water"). A save
+  // without the live town (live-save.ts) replaces only part of the settlement,
+  // so the running town's roads, buildings and disasters would stay. Build
+  // fresh instances on the save's terrain first in either case; on failure the
+  // previous instances, untouched, are put back.
+  const hasLiveTown = (file.state as { live?: unknown } | null | undefined)?.live !== undefined;
+  const reinit = savedSeed !== ww.worldSeed || !hasLiveTown;
   const previous: WorkerWorld = { ...ww };
   try {
     if (reinit) {
@@ -134,6 +153,11 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
     settlement.setState(file.state as WorldState);
     climate.setState(file.climate as { dayOfYear: number; year: number; temperature: number; dayLengthFraction: number; daylightTicks: number; precipitation: number; snowCover: number; growingDegreeDays: number; lastFrost: number | null; firstFrost: number | null; rng: [number, number, number, number] });
     ecology.setState(file.ecology as EcologyState);
+    // A council of its own, never the running one's: its chronicle belongs to
+    // the town that is being left.
+    const council = new Council(savedSeed);
+    if (file.council !== undefined) council.setState(file.council as CouncilState);
+    ww.council = council;
 
     // Restore the world seed (default to the current one for saves written
     // before the world was added) and regenerate the deterministic world from
@@ -168,20 +192,21 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
     // A restored world starts with a clean disaster log: old debug-triggered
     // events must not leak into the restored world's chronicle.
     ww.disasterEventLog = [];
+    loadSystems(file.systems ?? {});
     restartStatsHistory();
   } catch (err) {
-    if (reinit) {
-      // The running instances were never touched: put them back.
-      Object.assign(ww, previous);
-      throw err;
+    // The previous instances, seed, terrain and council, whichever were swapped.
+    Object.assign(ww, previous);
+    if (!reinit) {
+      // Loaded into the running instances: roll each back to its pre-load
+      // snapshot. Snapshots come from getState(), so they are valid and will
+      // not throw when reapplied.
+      settlement.setState(settlementSnapshot);
+      climate.setState(climateSnapshot);
+      ecology.setState(ecologySnapshot);
     }
-    // Roll back every subsystem to the pre-load snapshot. Snapshots come from
-    // getState(), so they are valid and will not throw when reapplied.
-    settlement.setState(settlementSnapshot);
-    climate.setState(climateSnapshot);
-    ecology.setState(ecologySnapshot);
-    ww.worldSeed = seedSnapshot;
-    ww.currentWorld = worldSnapshot;
+    loadSystems(systemsSnapshot);
+    putStatsBack();
     throw err;
   }
 }

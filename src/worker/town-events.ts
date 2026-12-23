@@ -4,8 +4,8 @@
  * natural disasters (with the tile they struck). A WorkerSystem watches the
  * genealogy once per game day and logs each new couple on the day it forms.
  *
- * The marriage log lives in the worker, not the save: after a load it starts
- * again from the loaded couples (they are not re-announced).
+ * The marriage log goes into the save file. A save from before it did starts
+ * the log again from the loaded couples (they are not re-announced).
  */
 import { registerSystem } from './lifecycle.js';
 import { ww } from './state.js';
@@ -77,7 +77,39 @@ registerSystem({
     lastTick = ctx.tick;
     logNewMarriages(ctx.tick);
   },
+  onSave(): SavedMarriages {
+    return { log: marriages.map((e) => ({ ...e })), married: [...married] };
+  },
+  onLoad(saved): void {
+    const kept = saved === undefined ? null : readMarriages(saved);
+    resync();
+    lastSettlement = ww.settlement;
+    lastTick = ww.settlement?.getTickCount() ?? -1;
+    if (!kept) return;
+    marriages.push(...kept.log);
+    // Not the couples resync() found: one that formed since the last midnight
+    // is still to be announced.
+    married.clear();
+    for (const id of kept.married) married.add(id);
+  },
 });
+
+interface SavedMarriages {
+  log: TownEvent[];
+  /** Genealogy ids already announced as married. */
+  married: number[];
+}
+
+function readMarriages(saved: unknown): SavedMarriages {
+  const { log, married: ids } = (saved ?? {}) as Partial<SavedMarriages>;
+  const wellFormed =
+    Array.isArray(log) &&
+    log.every((e) => Number.isFinite(e?.tick) && e.kind === 'marriage' && typeof e.text === 'string') &&
+    Array.isArray(ids) &&
+    ids.every(Number.isInteger);
+  if (!wellFormed) throw new RangeError('load: the marriage log is malformed');
+  return { log: log.map((e) => ({ ...e })), married: ids };
+}
 
 /** Marriages and natural disasters, oldest first. */
 export function townEvents(): ReadonlyArray<TownEvent> {

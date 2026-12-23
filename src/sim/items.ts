@@ -60,7 +60,10 @@ export function itemType(id: string): ItemType {
 
 /** Base spoilage rate per game minute for one unit of `id` in `season`. */
 export function spoilageRatePerTick(id: string, season: number): number {
-  const type = itemType(id);
-  const perDay = type.spoilagePerDay[season] ?? 0;
-  return perDay / TICKS_PER_DAY;
+  return typeSpoilagePerTick(itemType(id), season);
+}
+
+/** spoilageRatePerTick for an item type already looked up. */
+export function typeSpoilagePerTick(type: ItemType, season: number): number {
+  return (type.spoilagePerDay[season] ?? 0) / TICKS_PER_DAY;
 }

@@ -1,0 +1,153 @@
+/**
+ * Save and restore the ECS world as it is: every entity under its own id with
+ * every component it holds. Systems stagger work by entity id (mind.ts
+ * shouldThink, haul.ts isLoadDue) and keep goals, routes and friendships in
+ * components, so a town rebuilt from summaries with new ids plays on
+ * differently from the run it was saved from.
+ *
+ * A new component type must be listed in COMPONENTS: snapshotWorld throws on
+ * one it does not know rather than drop it from the save.
+ */
+import { World, type ComponentClass, type Entity } from './ecs.js';
+import { Position } from './position.js';
+import { Clothing, Movement, NeedsComponent, Villager } from './villager.js';
+import { Building } from './building.js';
+import { HaulJob, Hauling, ItemPile } from './haul.js';
+import { Stockpile } from './storage.js';
+import { HomeStock } from './home-stock.js';
+import { MindComponent } from './mind.js';
+import { KnowledgeComponent } from './knowledge.js';
+import { GraveComponent, GriefMemoryComponent, LifeStageComponent, PregnancyComponent } from './lifecycle.js';
+import { EducationComponent, MoodComponent, RelationshipsComponent, SkillPracticeComponent } from './skills-social.js';
+
+interface ComponentSpec {
+  readonly klass: ComponentClass;
+  /** Constructor arguments for a blank one, whose fields the save then fills. */
+  readonly blank?: readonly unknown[];
+}
+
+const BLANK_VILLAGER = {
+  name: '', sex: 'male', ageYears: 0, mother: null, father: null, spouse: null, children: [],
+  traits: { diligence: 0, sociability: 0, bravery: 0, frugality: 0 },
+  skills: { farming: 0, woodcutting: 0, building: 0, hunting: 0, crafting: 0, healing: 0, teaching: 0 },
+  weightLimitKg: 0, home: null, workplace: null, homeTile: [0, 0],
+};
+
+/** Every component a town's entities can hold, by its name in the save (class
+ *  names do not survive the production build's minifier). */
+const COMPONENTS: Readonly<Record<string, ComponentSpec>> = {
+  position: { klass: Position },
+  villager: { klass: Villager, blank: [BLANK_VILLAGER] },
+  needs: { klass: NeedsComponent },
+  clothing: { klass: Clothing },
+  movement: { klass: Movement },
+  mind: { klass: MindComponent },
+  knowledge: { klass: KnowledgeComponent },
+  lifeStage: { klass: LifeStageComponent },
+  pregnancy: { klass: PregnancyComponent },
+  grave: { klass: GraveComponent },
+  grief: { klass: GriefMemoryComponent },
+  practice: { klass: SkillPracticeComponent },
+  education: { klass: EducationComponent },
+  relationships: { klass: RelationshipsComponent },
+  mood: { klass: MoodComponent },
+  hauling: { klass: Hauling },
+  haulJob: { klass: HaulJob },
+  itemPile: { klass: ItemPile },
+  stockpile: { klass: Stockpile },
+  homeStock: { klass: HomeStock },
+  building: { klass: Building, blank: [{ typeId: 'woodenHouse' }] },
+};
+
+type Plain = Record<string, unknown>;
+
+export interface SavedWorld {
+  nextId: Entity;
+  entities: Entity[];
+  /** Component name -> [entity, its fields], in entity-id order. */
+  components: Record<string, Array<[Entity, Plain]>>;
+}
+
+/** A deep plain-data copy; a Map becomes `{ $map: [[key, value], ...] }`. */
+function encode(value: unknown): unknown {
+  if (value instanceof Map) return { $map: [...value].map(([k, v]) => [k, encode(v)]) };
+  if (Array.isArray(value)) return value.map(encode);
+  if (typeof value === 'object' && value !== null) return encodeFields(value);
+  return value;
+}
+
+function encodeFields(from: object): Plain {
+  const out: Plain = {};
+  for (const [key, value] of Object.entries(from)) if (value !== undefined) out[key] = encode(value);
+  return out;
+}
+
+/** The value encode() was given, as a copy that shares nothing with the save. */
+function decode(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(decode);
+  if (typeof value !== 'object' || value === null) return value;
+  const map = (value as Plain).$map;
+  if (Array.isArray(map)) return new Map(map.map(([k, v]: [unknown, unknown]) => [k, decode(v)]));
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, decode(v)]));
+}
+
+/** Everything in `world`, sharing no object with it. */
+export function snapshotWorld(world: World): SavedWorld {
+  const names = new Map(Object.entries(COMPONENTS).map(([name, { klass }]) => [klass, name]));
+  for (const klass of world.componentClasses()) {
+    if (!names.has(klass)) throw new Error(`world save: component ${klass.name} is not listed in world-save.ts COMPONENTS`);
+  }
+  const components: SavedWorld['components'] = {};
+  for (const [name, { klass }] of Object.entries(COMPONENTS)) {
+    const held: Array<[Entity, Plain]> = [];
+    for (const [entity, component] of world.query(klass)) held.push([entity, encodeFields(component)]);
+    if (held.length > 0) components[name] = held;
+  }
+  return { nextId: world.nextEntityId, entities: world.entities(), components };
+}
+
+// ---- reading a save ---------------------------------------------------------
+
+const fail = (message: string): never => {
+  throw new RangeError(`settlement.setState: world ${message}`);
+};
+const isPlain = (v: unknown): v is Plain => typeof v === 'object' && v !== null && !Array.isArray(v);
+const kindOf = (v: unknown): string =>
+  v instanceof Map ? 'map' : Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v;
+
+/** Check that `value` has every field a blank component has, each of the same
+ *  kind. A field blank as null may hold anything. */
+function checkFields(value: Plain, blank: object, what: string): void {
+  for (const [key, expected] of Object.entries(blank)) {
+    if (expected === undefined || expected === null) continue;
+    const got = value[key];
+    if (kindOf(got) !== kindOf(expected)) fail(`${what}.${key} must be a ${kindOf(expected)}, got ${kindOf(got)}`);
+    if (isPlain(expected) && isPlain(got)) checkFields(got, expected, `${what}.${key}`);
+  }
+}
+
+/** Build the world a save describes. Throws a RangeError on a malformed one;
+ *  nothing outside the new world is touched. */
+export function readWorld(value: unknown): World {
+  if (!isPlain(value)) return fail('must be an object');
+  const { nextId, entities, components } = value;
+  if (!Number.isInteger(nextId) || (nextId as number) < 1) return fail('nextId must be a positive integer');
+  if (!Array.isArray(entities) || !isPlain(components)) return fail('needs an entity list and components');
+  for (const e of entities) {
+    if (!Number.isInteger(e) || e < 1 || e >= (nextId as number)) fail(`entity ${String(e)} is outside 1..${String(nextId)}`);
+  }
+  const world = World.withEntities(nextId as number, entities as Entity[]);
+  for (const [name, held] of Object.entries(components)) {
+    const spec = Object.hasOwn(COMPONENTS, name) ? COMPONENTS[name]! : fail(`has an unknown component "${name}"`);
+    if (!Array.isArray(held)) return fail(`component "${name}" must be a list`);
+    for (const entry of held as unknown[]) {
+      const [entity, saved] = Array.isArray(entry) ? (entry as unknown[]) : fail(`component "${name}" has a malformed entry`);
+      if (!world.isAlive(entity as Entity) || !isPlain(saved)) return fail(`component "${name}" has a malformed entry`);
+      const fields = decode(saved) as Plain;
+      const component = world.addComponent(entity as Entity, spec.klass, ...(spec.blank ?? []));
+      checkFields(fields, component, `${name} of entity ${String(entity)}`);
+      Object.assign(component, fields);
+    }
+  }
+  return world;
+}

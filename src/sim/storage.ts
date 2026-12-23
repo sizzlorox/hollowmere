@@ -13,7 +13,7 @@
  * Deterministic: pure lookups over loaded item data; no Math.random.
  */
 import { World } from './ecs.js';
-import { itemType, spoilageRatePerTick, ITEM_TYPES } from './items.js';
+import { itemType, typeSpoilagePerTick, ITEM_TYPES } from './items.js';
 
 export type StorageType = 'stockpileYard' | 'storehouse' | 'cellar';
 
@@ -71,9 +71,10 @@ export class StorageSystem {
     for (const [_entity, stockpile] of world.query(Stockpile)) {
       const cold = stockpile.coldStorage;
       for (const [typeId, stack] of stockpile.stacks) {
-        if (!ITEM_TYPES.has(typeId)) continue; // unknown type: no spoilage data for it
-        const type = itemType(typeId);
-        let rate = spoilageRatePerTick(typeId, season);
+        // Looked up once: this runs for every stack every game minute.
+        const type = ITEM_TYPES.get(typeId);
+        if (!type) continue; // unknown type: no spoilage data for it
+        let rate = typeSpoilagePerTick(type, season);
         if (cold) {
           rate *= type.coldStorageMultiplier;
         }

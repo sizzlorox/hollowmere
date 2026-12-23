@@ -114,14 +114,15 @@ describe('worker registry: save/load keeps the council on its once-per-month sch
     // (the first tick of month 1). lastCouncilMonth is now month 1.
     for (let i = 0; i < TICKS_PER_DAY * DAYS_PER_MONTH; i++) tick();
     const month0Save = await save();
+    const chronicleAtSave = chronicle();
     // A second month: the council ran for month 2 as well.
     for (let i = 0; i < TICKS_PER_DAY * DAYS_PER_MONTH; i++) tick();
-    const chronicleBefore = chronicle().length;
-    // Loading the month-1 save restores that month's clock; the council for
-    // month 1 already ran in that saved session, so the next tick must not
-    // run it again.
+    expect(chronicle().length).toBeGreaterThan(chronicleAtSave.length);
+    // Loading the month-1 save restores that month's clock and chronicle,
+    // month 2's entries gone; the council for month 1 already ran in that
+    // saved session, so the next tick must not run it again.
     await load(month0Save);
     tick();
-    expect(chronicle().length).toBe(chronicleBefore);
+    expect(chronicle()).toEqual(chronicleAtSave);
   });
 });

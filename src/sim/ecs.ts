@@ -253,6 +253,33 @@ export class World {
     return entry;
   }
 
+  /** A world whose living entities are exactly `alive` and which hands out
+   *  `nextId` next, so a restored town keeps every entity id (world-save.ts). */
+  static withEntities(nextId: Entity, alive: Iterable<Entity>): World {
+    const world = new World();
+    world.nextId = nextId;
+    world.ensureCapacity(nextId - 1);
+    for (const e of alive) world.alive[e] = 1;
+    return world;
+  }
+
+  /** The id the next created entity gets. */
+  get nextEntityId(): Entity {
+    return this.nextId;
+  }
+
+  /** Every living entity, in id order. */
+  entities(): Entity[] {
+    const out: Entity[] = [];
+    for (let e = 1; e < this.alive.length; e++) if (this.alive[e]) out.push(e);
+    return out;
+  }
+
+  /** Every component type some entity holds. */
+  componentClasses(): ComponentClass[] {
+    return [...this.members].filter(([, set]) => set.size > 0).map(([klass]) => klass);
+  }
+
   /** Number of alive entities (O(n), deterministic index order). */
   get entityCount(): number {
     let n = 0;

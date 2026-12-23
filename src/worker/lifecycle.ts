@@ -50,6 +50,13 @@ export interface WorkerSystem {
   /** Called once per council decision, in the month the decision was made.
    *  Each applier decides which `decision.type` it handles. */
   onCouncilDecision?(decision: CouncilDecision, ctx: WorkerContext): void;
+  /** What this system remembers that belongs in a save file: plain data,
+   *  sharing nothing with the system. Keyed by `name` in the save. */
+  onSave?(): unknown;
+  /** The world was replaced by a load (or put back after a rejected one):
+   *  take up what onSave returned, or start afresh from the live world when
+   *  the save has none (undefined). Throws on malformed data. */
+  onLoad?(saved: unknown): void;
 }
 
 /** Registered worker systems, in registration order. Append-only. */
@@ -59,6 +66,18 @@ const systems: WorkerSystem[] = [];
  *  themselves here; adding a new piece never requires editing this file. */
 export function registerSystem(system: WorkerSystem): void {
   systems.push(system);
+}
+
+/** What every system with a memory of its own puts in a save, by system name. */
+export function saveSystems(): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const system of systems) if (system.onSave) out[system.name] = system.onSave();
+  return out;
+}
+
+/** Hand each system its part of saveSystems(); `saved` may lack any of them. */
+export function loadSystems(saved: Readonly<Record<string, unknown>>): void {
+  for (const system of systems) system.onLoad?.(saved[system.name]);
 }
 
 function requireInitialized(): void {

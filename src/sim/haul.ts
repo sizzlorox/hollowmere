@@ -537,6 +537,12 @@ function incomingKg(world: World, stockpile: Entity): number {
  * these loads are what that production looks like on the ground, so they add
  * nothing to the economy's stocks and the balance is unchanged.
  */
+/** The load jobs kept for reuse, in a save: [worker, job] and every kept job. */
+export interface SavedLoadJobs {
+  jobs: Array<[Entity, Entity]>;
+  owned: Entity[];
+}
+
 export class WorkLoadSystem {
   constructor(private readonly config: WorkLoadConfig = WORK_LOADS) {
     for (const [building, good] of Object.entries(config.products)) {
@@ -586,6 +592,17 @@ export class WorkLoadSystem {
    *  good), and workers finish loads all day long. */
   private readonly jobs = new Map<Entity, Entity>();
   private readonly owned = new Set<Entity>();
+
+  getState(): SavedLoadJobs {
+    return { jobs: [...this.jobs], owned: [...this.owned] };
+  }
+
+  setState(saved: SavedLoadJobs): void {
+    this.jobs.clear();
+    this.owned.clear();
+    for (const [worker, job] of saved.jobs) this.jobs.set(worker, job);
+    for (const job of saved.owned) this.owned.add(job);
+  }
 
   /** `worker`'s delivered load job, or a new one when it has none. */
   private jobFor(world: World, worker: Entity): Entity {

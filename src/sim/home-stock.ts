@@ -127,6 +127,13 @@ export class Households {
     });
   }
 
+  /** Take over a restored ECS world that already holds the homes and their stocks. */
+  adopt(world: World, tents: readonly Entity[]): void {
+    this.world = world;
+    this.homes = null;
+    this.tentEntities = [...tents];
+  }
+
   /** The tents' entities, by home index (construction-save.ts haul ends). */
   tents(): readonly Entity[] {
     return this.tentEntities;
