@@ -1,0 +1,105 @@
+/** The town board: all the council knows (council.ts TownBoardKnowledge). */
+import simData from '../../data/sim.json';
+import type { DamagedBuildingKnowledge, TownBoardKnowledge } from './council.js';
+import { Building } from './building.js';
+import { Position } from './position.js';
+import { Villager } from './villager.js';
+import { tuning } from './town-types.js';
+import type { Town } from './town.js';
+
+/** Building states between the council's order and completion. */
+const UNFINISHED_STATES: ReadonlySet<string> = new Set(['planned', 'cleared', 'materials delivered', 'under construction']);
+
+/**
+ * Everything the town board knows: the council's only information source.
+ * Production is the farm output, consumption is population demand, and housing
+ * is the current capacity versus occupied population. Systems post the rest
+ * (SimSystem.board).
+ */
+export function getBoardKnowledge(town: Town): TownBoardKnowledge {
+  const population = town.state.population;
+  const food = town.state.food;
+  // What the town eats. Not what rots in store (FoodSpoilageSystem): rot
+  // scales with the store, so counting it made a full granary forecast a
+  // shortfall, the council built farms without end and famine could never
+  // happen. The council plans fields for mouths.
+  const consumptionPerMonth = population * tuning.foodPerPersonPerDay * 30;
+  const productionPerMonth = (town.state.farms * tuning.farmYieldPerYear) / 12;
+  const stocks = new Map<string, number>([['food', food]]);
+  for (const [id, qty] of town.economy.getStocks()) {
+    stocks.set(id, qty);
+  }
+  // The council forecasts every tracked resource, not just food: production
+  // from workshops and consumption from heating, wear and population.
+  const economyProduction = town.economy.getProductionPerMonth();
+  const economyConsumption = town.economy.getConsumptionPerMonth(
+    population,
+    town.clock.season === 3,
+  );
+  const fullConsumption = new Map<string, number>([['food', consumptionPerMonth]]);
+  for (const [id, qty] of economyConsumption) {
+    fullConsumption.set(id, (fullConsumption.get(id) ?? 0) + qty);
+  }
+  const fullProduction = new Map<string, number>([['food', productionPerMonth]]);
+  for (const [id, qty] of economyProduction) {
+    fullProduction.set(id, (fullProduction.get(id) ?? 0) + qty);
+  }
+  // An empty stock the town still uses is on the board as 0, so the council
+  // can forecast it (the economy drops empty stacks from its stock map).
+  for (const id of fullConsumption.keys()) {
+    if (!stocks.has(id)) stocks.set(id, 0);
+  }
+  const board: TownBoardKnowledge = {
+    tick: town.clock.ticks,
+    year: town.clock.year,
+    month: town.clock.month,
+    season: town.clock.season,
+    population,
+    stocks,
+    consumptionPerMonth: fullConsumption,
+    productionPerMonth: fullProduction,
+    // Houses only: the founders' tents are a camp to move out of, not
+    // housing to plan with, so the council builds a house for everyone.
+    housingCapacity: Math.max(0, town.state.houses - tuning.startingHouses) * tuning.houseCapacity,
+    housingOccupied: population,
+    underway: unfinishedBuildingCounts(town),
+    damagedBuildings: damagedBuildings(town),
+    standing: town.workingBuildingCounts(),
+  };
+  return Object.assign(board, ...town.systems.with('board').map((system) => system.board()));
+}
+
+/** Living villagers younger than adulthood. */
+export function childCount(town: Town): number {
+  let n = 0;
+  for (const [, v] of town.world.query(Villager)) {
+    if (!v.dead && v.ageYears < simData.lifecycle.childMaxYears) n++;
+  }
+  return n;
+}
+
+/** Villagers who have died in this town (genealogy: survives save/load). */
+export function deadCount(town: Town): number {
+  let n = 0;
+  for (const r of town.genealogy.getVillagers()) if (r.dead) n++;
+  return n;
+}
+
+/** Every damaged building, in entity order, for the council's repair orders. */
+export function damagedBuildings(town: Town): DamagedBuildingKnowledge[] {
+  const out: DamagedBuildingKnowledge[] = [];
+  for (const [, b, pos] of town.world.query(Building, Position)) {
+    if (b.state !== 'damaged') continue;
+    out.push({ x: pos.x, y: pos.y, typeId: b.typeId, condition: b.condition, repairOrdered: b.repair !== null });
+  }
+  return out;
+}
+
+/** Buildings by type that are ordered but not finished yet (planned up to under construction). */
+export function unfinishedBuildingCounts(town: Town): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const [, b] of town.world.query(Building)) {
+    if (UNFINISHED_STATES.has(b.state)) counts.set(b.typeId, (counts.get(b.typeId) ?? 0) + 1);
+  }
+  return counts;
+}

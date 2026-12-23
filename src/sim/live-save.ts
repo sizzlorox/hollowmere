@@ -59,7 +59,8 @@ const fail = (message: string): never => {
 type Plain = Record<string, unknown>;
 const isPlain = (v: unknown): v is Plain => typeof v === 'object' && v !== null && !Array.isArray(v);
 const plain = (v: unknown, what: string): Plain => (isPlain(v) ? v : fail(`${what} must be an object`));
-const list = (v: unknown, what: string): unknown[] => (Array.isArray(v) ? v : fail(`${what} must be a list`));
+/** A copy with any gap filled by undefined, so that the reader of each entry sees it. */
+const list = (v: unknown, what: string): unknown[] => (Array.isArray(v) ? Array.from(v) : fail(`${what} must be a list`));
 const num = (v: unknown, what: string): number => (typeof v === 'number' && Number.isFinite(v) ? v : fail(`${what} must be a number`));
 const int = (v: unknown, what: string): number => (Number.isInteger(num(v, what)) ? (v as number) : fail(`${what} must be a whole number`));
 const bool = (v: unknown, what: string): boolean => (typeof v === 'boolean' ? v : fail(`${what} must be a boolean`));

@@ -24,7 +24,6 @@ import { MindComponent, advance } from './mind.js';
 import { CostGrid, PathCache, hpaFindPath, syncAst, type PathResult } from './pathfind.js';
 import { Building } from './building.js';
 import { Hauling } from './haul.js';
-import { TAVERN_ACTION } from './tavern.js';
 
 type Pt = [number, number];
 
@@ -167,8 +166,9 @@ export class MovementSystem {
   constructor(
     grid: CostGrid,
     workTile: (entity: Entity) => Pt | null = () => null,
-    /** The place `entity` has at the tavern this evening (src/sim/tavern.ts), or null. */
-    private readonly tavernSeat: (entity: Entity) => Pt | null = () => null,
+    /** Where a town system sends `entity` for a plan action (town-types.ts
+     *  SimSystem.placeFor); undefined when none claims the action. */
+    private readonly placeFor: (entity: Entity, actionId: string) => Pt | null | undefined = () => undefined,
   ) {
     this.grid = grid;
     this.occupied = new TileOccupancy(grid.width, grid.height);
@@ -230,10 +230,11 @@ export class MovementSystem {
       const step = mind.currentPlan[mind.planStepIndex];
       // Jobs are reassigned hourly: a worker walking to a tile that is no
       // longer their job turns toward the new one.
-      // So does one called to the tavern on its way somewhere else.
-      if (move.destination !== null && (step?.actionId === 'work at job' || step?.actionId === TAVERN_ACTION)) {
-        const place = step.actionId === TAVERN_ACTION ? this.tavernSeat(entity) : this.workTile(entity);
-        if (place !== null && (place[0] !== move.destination[0] || place[1] !== move.destination[1])) {
+      // So does one a system calls (to the tavern) on its way somewhere else.
+      if (move.destination !== null && step) {
+        const claimed = this.placeFor(entity, step.actionId);
+        const place = claimed === undefined && step.actionId === 'work at job' ? this.workTile(entity) : claimed;
+        if (place && (place[0] !== move.destination[0] || place[1] !== move.destination[1])) {
           move.destination = null;
         }
       }
@@ -298,10 +299,11 @@ export class MovementSystem {
   }
 
   private destinationFor(world: World, actionId: string, entity: Entity, villager: Villager, from: Position): Pt | null {
+    const claimed = this.placeFor(entity, actionId);
+    if (claimed !== undefined) return claimed;
     // Leisure and waiting for work happen at home (a founder's spot by the
     // camp fire), not on the building site where the last job ended.
     if (actionId === 'go home' || actionId === 'idle' || actionId === 'look for work') return villager.homeTile;
-    if (actionId === TAVERN_ACTION) return this.tavernSeat(entity);
     // A worker goes to their job. Construction only advances while a
     // villager stands on the site, so one with no job goes and builds.
     if (actionId === 'work at job') return this.workTile(entity) ?? nearest((this.sites ??= unfinishedSites(world)), from);

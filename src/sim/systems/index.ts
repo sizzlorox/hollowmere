@@ -1,0 +1,21 @@
+/**
+ * Every system a town runs. Each module registers itself (town-registry.ts);
+ * the order of these lines does not matter. One bare import per line and
+ * nothing else below: .gitattributes keeps both sides' lines on a merge.
+ */
+import './civic.js';
+import './construction.js';
+import './disasters.js';
+import './economy.js';
+import './food.js';
+import './haul.js';
+import './home-stocks.js';
+import './jobs.js';
+import './lifecycle.js';
+import './mind.js';
+import './movement.js';
+import './needs.js';
+import './skills.js';
+import './tavern.js';
+import './trade-migration.js';
+import './year.js';
