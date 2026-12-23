@@ -14,7 +14,7 @@
       "src/sim/settlement.ts"
     ]
   },
-  "status": "trial",
+  "status": "retired",
   "evidence": {
     "calls": [
       "edit: src/sim/jobs.ts",
@@ -33,5 +33,7 @@
     ],
     "baselineTurns": 27.5
   },
-  "created": "2026-12-22T19:46:09.732Z"
+  "created": "2026-12-22T19:46:09.732Z",
+  "reason": "no gain: matched runs took 29 turns (median) vs 27.5 before",
+  "decided": "2026-12-23T00:21:05.055Z"
 }
