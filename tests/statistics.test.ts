@@ -13,6 +13,9 @@ import { renderState } from '../src/worker/render-state.js';
 import { isLivestockId } from '../src/worker/render-livestock.js';
 import { hudStatus } from '../src/renderer/hud.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY, TICKS_PER_YEAR } from '../src/sim/config.js';
+import { jobSkillOf } from '../src/sim/jobs.js';
+import { JOB_TITLES } from '../src/worker/town-jobs.js';
+import simData from '../data/sim.json';
 
 const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
 
@@ -41,6 +44,7 @@ function sample(monthIndex: number, over: Partial<StatsSample> = {}): StatsSampl
     population: 8 + monthIndex,
     // milk is never in stock: it must not get a line.
     foodByType: { store: 1000 - monthIndex * 50, grain: 60 + monthIndex, milk: 0 },
+    stocks: { food: 1000 - monthIndex * 50, log: 3000 },
     avgHealth: 0.9,
     avgMood: 0.5 + monthIndex * 0.1,
     temperature: 5 + monthIndex * 3,
@@ -60,6 +64,8 @@ function history(over: Partial<StatsHistory> = {}): StatsHistory {
       { year: 0, deaths: { ...noDeaths(), oldAge: 2, cold: 1 } },
       { year: 1, deaths: { ...noDeaths(), disease: 3 } },
     ],
+    jobs: [{ job: 'farmer', holders: 3 }],
+    labourers: 1,
     ...over,
   };
 }
@@ -314,6 +320,131 @@ describe('statistics on seed 42 at day 495 match the sim', () => {
     // Health, like mood, averages the villagers that carry needs.
     const withNeeds = ww.settlement!.getVillagers().filter((v) => !v.dead);
     expect(last('health')).toBeCloseTo((withNeeds.reduce((s, v) => s + v.health, 0) / withNeeds.length) * 100, 6);
+  });
+});
+
+// ---- the town view: who holds each job, and every resource over time ---------
+
+const ADULT_DAYS = 13 * 360;
+/** The working population, counted apart from the jobs list: living adults in
+ *  the genealogy (what the HUD calls adults). */
+const workingPopulation = (): number => worker.villagers().filter((v) => !v.dead && v.ageDays >= ADULT_DAYS).length;
+
+describe('the town view on a live town', () => {
+  const liveSim = (): SimBindings => ({ ...fakeSim(worker.statsHistory()), statsHistory: () => worker.statsHistory() }) as SimBindings;
+  const jobsNow = (): { total: number; labourers: number; bars: ReadonlyMap<string, number> } => {
+    const bars = new Map(byId(gatherAll(liveSim()), 'jobs').bars!.map((b) => [b.label, b.value]));
+    return { total: [...bars.values()].reduce((a, b) => a + b, 0), labourers: bars.get('labourers')!, bars };
+  };
+
+  it('lists all eight founders as labourers before the first jobs are given out', () => {
+    worker.init(42);
+    expect(workingPopulation()).toBe(8);
+    expect(jobsNow()).toMatchObject({ total: 8, labourers: 8 });
+  });
+
+  it('job holders and labourers sum to the working population as the town grows', () => {
+    worker.init(42);
+    for (const day of [1, 60, 200]) {
+      worker.fastForward(day * TICKS_PER_DAY + 10 * 60);
+      const { total, labourers, bars } = jobsNow();
+      expect(total, `day ${day}`).toBe(workingPopulation());
+      // Holders are the villagers whose workplace the inspector names so.
+      const agents = worker.villagers().filter((v) => !v.dead && v.ageDays >= ADULT_DAYS).map((v) => worker.villagerAgent(v.id)!);
+      const at = (place: string): number => agents.filter((a) => a.workplace === place && a.siteWork === null).length;
+      expect(labourers, `day ${day}`).toBe(agents.filter((a) => a.workplace === null).length);
+      expect(bars.get('camp chores') ?? 0, `day ${day}`).toBe(at('camp chores'));
+      expect(bars.get('farmer') ?? 0, `day ${day}`).toBe(at('field'));
+      expect(bars.get('builder') ?? 0, `day ${day}`).toBe(agents.filter((a) => a.siteWork !== null).length);
+      if (day === 1) expect(at('camp chores')).toBeGreaterThan(0);
+      if (day === 200) expect(at('field')).toBeGreaterThan(0);
+    }
+  }, 60_000);
+
+  it('gives each stored resource a count and a history line that ends on it', () => {
+    worker.init(42);
+    worker.fastForward(65 * TICKS_PER_DAY);
+    const p = byId(gatherAll(liveSim()), 'resources');
+    const stocks = ww.settlement!.getBoardKnowledge().stocks;
+    const stored = [...stocks].filter(([id, qty]) => id !== 'food' && qty > 0);
+    expect(stored.length).toBeGreaterThan(5);
+    const months = worker.statsHistory().samples.length;
+    for (const [id, qty] of stored) {
+      const row = p.resources!.find((r) => r.id === id);
+      expect(row?.count, id).toBeCloseTo(qty, 6);
+      expect(row!.points, id).toHaveLength(months);
+      expect(row!.points.at(-1)!.y, id).toBeCloseTo(qty, 6);
+    }
+    expect(p.resources!.find((r) => r.id === 'food')!.count).toBeCloseTo(worker.getState().food, 6);
+    // A history, not today's figure repeated: the town arrived with 40 logs.
+    const logs = p.resources!.find((r) => r.id === 'log')!.points;
+    expect(logs[0].y).toBe(40);
+    expect(logs.at(-1)!.y).toBeGreaterThan(40);
+  });
+
+  it('starts the history again after loading a save, of this seed or another', async () => {
+    worker.init(42);
+    worker.fastForward(20 * TICKS_PER_DAY);
+    const early = await worker.save();
+    const savedTick = worker.statsHistory().samples.at(-1)!.tick;
+    const ticksAfterLoad = async (): Promise<number[]> => {
+      await worker.load(early);
+      return worker.statsHistory().samples.map((s) => s.tick);
+    };
+    // Back to an earlier save: no sample from the abandoned future.
+    worker.fastForward(200 * TICKS_PER_DAY);
+    expect(await ticksAfterLoad()).toEqual([savedTick]);
+    // Another seed's save: no founding sample of the fresh town built for it.
+    worker.init(7);
+    expect(await ticksAfterLoad()).toEqual([savedTick]);
+  }, 60_000);
+
+  it('names the trade of every building that posts a job', () => {
+    const working = simData.buildings.filter((b) => jobSkillOf(b.id, 'active') !== null).map((b) => b.id);
+    expect(working.length).toBeGreaterThan(10);
+    for (const id of working) expect(JOB_TITLES, id).toHaveProperty(id);
+  });
+});
+
+describe('the town view panel', () => {
+  const samples = [
+    sample(0, { stocks: { food: 1000, firewood: 60, tool: 2, wildFood: 5 } }),
+    sample(1, { stocks: { food: 950, firewood: 30, tool: 1 } }),
+    sample(2, { stocks: { food: 900, firewood: 0, tool: 1 } }),
+  ];
+  const sim = fakeSim(history({ samples, jobs: [{ job: 'builder', holders: 1 }, { job: 'farmer', holders: 3 }, { job: 'baker', holders: 0 }], labourers: 2 }));
+  const charts = gatherAll(sim);
+
+  it('lists jobs by holders, an unfilled job included, then the labourers', () => {
+    const p = byId(charts, 'jobs');
+    expect(p.bars!.map((b) => [b.label, b.value])).toEqual([['farmer', 3], ['builder', 1], ['baker', 0], ['labourers', 2]]);
+    expect(p.value).toBe('6 working age');
+  });
+
+  it('keeps the line of a resource that has run out', () => {
+    const rows = byId(charts, 'resources').resources!;
+    expect(rows.find((r) => r.id === 'firewood')).toMatchObject({ count: 0, points: [{ y: 60 }, { y: 30 }, { y: 0 }] });
+    // Dropped from the town's stock map altogether: still 0, not missing.
+    expect(rows.find((r) => r.id === 'wildFood')).toMatchObject({ label: 'wild food', count: 0, points: [{ y: 5 }, { y: 0 }, { y: 0 }] });
+  });
+
+  it('reads 0, not in store, for the crumbs a used-up stock leaves behind', () => {
+    // Seed 99 after some years holds leather=3.8e-7 kg: too little to print.
+    const crumbs = fakeSim(history({ samples: [sample(0, { stocks: { leather: 3.8e-7, flour: 0.047, hay: 0.06 } })] }));
+    const p = byId(gatherAll(crumbs), 'resources');
+    expect(p.resources!.map((r) => [r.id, r.count]).sort()).toEqual([['flour', 0], ['hay', 0.06], ['leather', 0]]);
+    expect(p.value).toBe('1 in store');
+  });
+
+  it('draws one labelled line and count per resource, before the other charts', () => {
+    const html = renderStatisticsShell(sim);
+    const start = html.indexOf('id="observer-chart-resources"');
+    const town = html.slice(start, html.indexOf('observer-chart-panel', start + 40));
+    expect(start).toBeGreaterThan(-1);
+    expect(start).toBeLessThan(html.indexOf('id="observer-chart-population"'));
+    expect(town.match(/<path /g)).toHaveLength(4);
+    expect(town).toMatch(/>food store<.*>900 kg</s);
+    expect(town).toMatch(/>tool<.*>1</s);
   });
 });
 

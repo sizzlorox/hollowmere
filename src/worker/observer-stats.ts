@@ -14,6 +14,7 @@ import { ITEM_TYPES } from '../sim/items.js';
 import { TICKS_PER_DAY, DAYS_PER_MONTH, TICKS_PER_YEAR } from '../sim/config.js';
 import { registerSystem } from './lifecycle.js';
 import { ww } from './state.js';
+import { townJobs, type TownJob } from './town-jobs.js';
 
 /** One point-in-time reading of the town. */
 export interface StatsSample {
@@ -24,6 +25,9 @@ export interface StatsSample {
   /** Food kg by type: 'store' (the town food store) plus every food item in
    *  the economy's stocks. */
   readonly foodByType: Readonly<Record<string, number>>;
+  /** Stock (kg / units) of every resource the town board tracks; one missing
+   *  here had none. */
+  readonly stocks: Readonly<Record<string, number>>;
   /** Average health and mood of living villagers, 0..1 (null with no one alive). */
   readonly avgHealth: number | null;
   readonly avgMood: number | null;
@@ -42,6 +46,10 @@ export interface StatsHistory {
   /** Deaths by cause per completed year, then the year in progress; years
    *  count from 0 like the sim clock. */
   readonly deathsByYear: ReadonlyArray<{ readonly year: number; readonly deaths: Readonly<Record<DeathCause, number>> }>;
+  /** Every job with its holders now, and the working-age villagers with no
+   *  job; together the working population. */
+  readonly jobs: ReadonlyArray<TownJob>;
+  readonly labourers: number;
 }
 
 /** Food item ids, in data order, so every sample lists the same types. */
@@ -60,6 +68,12 @@ function ownSamples(): StatsSample[] {
     samples = [];
   }
   return samples;
+}
+
+/** Drop the history: a save was loaded. A load of this seed keeps the same
+ *  settlement, and one of another seed samples the fresh town it is built on. */
+export function restartStatsHistory(): void {
+  samples = [];
 }
 
 /** Read the town now. Throws before init(). */
@@ -89,6 +103,7 @@ export function sampleNow(): StatsSample {
     monthIndex: Math.floor(tick / TICKS_PER_MONTH),
     population: settlement.getPopulation(),
     foodByType,
+    stocks: Object.fromEntries(knowledge.stocks),
     avgHealth: alive > 0 ? health / alive : null,
     avgMood: alive > 0 ? mood / alive : null,
     temperature: climate.snapshot().temperature,
@@ -122,6 +137,7 @@ export function statsHistory(): StatsHistory {
       ...records.map((r) => ({ year: r.year - 1, deaths: { ...r.deathsByCause } })),
       { year, deaths: settlement.getDeathsByCause() },
     ],
+    ...townJobs(settlement.agentView().world),
   };
 }
 
