@@ -113,6 +113,30 @@ describe('debug fire', () => {
     expect(lodge.b.state).toBe('damaged');
   });
 
+  it('burns a house the storms have damaged, not the camp beside it', () => {
+    const house = build('woodenHouse', -5, 2);
+    for (let i = 0; i < 4; i++) triggerDisaster('storm');
+    expect(house.b.state).toBe('damaged');
+    const stores = settlement().getState().food;
+
+    const event = triggerDisaster('fire');
+
+    expect(event.description).toBe('Fire breaks out in the wooden house');
+    expect(house.b.condition).toBeLessThanOrEqual(0.2);
+    expect(settlement().getState().food).toBe(stores);
+  });
+
+  it('takes a storehouse share once, however many of its tiles catch', () => {
+    build('storehouse', -5, 2);
+    const stores = settlement().getState().food;
+    triggerDisaster('fire');
+    expect(settlement().getState().food).toBeCloseTo(stores * 0.75, 6);
+    // Nothing else built: the camp burns, not the store's next tile.
+    expect(triggerDisaster('fire').description).toMatch(/in the camp/);
+    expect(settlement().getState().food).toBeCloseTo(stores * 0.75 * 0.75, 6);
+    expect(renderState().fires).toHaveLength(2);
+  });
+
   it('burns the camp and a quarter of its stores while nothing is built', () => {
     const before = settlement().getState().food;
     const event = triggerDisaster('fire');

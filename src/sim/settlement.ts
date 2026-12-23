@@ -89,7 +89,7 @@ import { HaulSystem, ItemPile, HaulJob, Hauling, WorkLoadSystem, carriedItem, is
 import { StorageSystem, Stockpile } from './storage.js';
 import { itemType } from './items.js';
 import { ConstructionSystem, buildingFrozen, type Weather } from './construction.js';
-import { Building, buildingType } from './building.js';
+import { BURNT_CONDITION, Building, buildingType } from './building.js';
 import { SkillSocialSystem, type SkillId } from './skills-social.js';
 import { readSkillsSave, restoreSkills, snapshotSkills, type SavedSkills } from './skills-save.js';
 import { loadKey, readHomesSave, saveKey, type SavedHomes } from './homes-save.js';
@@ -273,6 +273,8 @@ const DEBUG_SEVERITY = 0.6;
 /** Building states in which a building stands finished and in use. Not
  *  'damaged': fire can mark a site that was never built 'damaged'. */
 const STANDING_STATES: ReadonlySet<string> = new Set(['active']);
+/** A building that was finished and still stands, to burn: damaged counts. */
+const isStandingSite = (state: string): boolean => state === 'active' || state === 'damaged';
 /** Building states a workshop still produces in: a damaged building works until it is repaired or ruined. */
 const WORKING_STATES: ReadonlySet<string> = new Set(['active', 'damaged']);
 /** Building states between the council's order and completion. */
@@ -1799,25 +1801,28 @@ export class Settlement {
     }
   }
 
-  /** Fire reaches the finished building on world tile `at`, if there is one:
+  /** Fire reaches the standing building on world tile `at`, if there is one:
    *  it is wrecked until repaired, and what it held burns: a household's food
    *  and firewood, or a storehouse's share of the town's food. */
   private burnBuildingAt(at: { x: number; y: number }): void {
-    const site = this.finishedBuildingAt(at);
+    const site = this.standingBuildingAt(at);
     if (!site) return;
-    this.world.getComponent(site.entity, Building)!.applyDisasterEffect('burnBuilding', 1);
+    const building = this.world.getComponent(site.entity, Building)!;
+    // A fire crossing a building's tiles takes the storehouse share only once.
+    const unburnt = building.state === 'active' || building.condition > BURNT_CONDITION;
+    building.applyDisasterEffect('burnBuilding', 1);
     const home = this.world.getComponent(site.entity, HomeStock);
     if (home) {
       home.foodKg = 0;
       home.firewoodKg = 0;
     }
-    if (buildingType(site.typeId).category === 'storage') this.state.food *= 1 - STORE_FIRE_LOSS;
+    if (unburnt && buildingType(site.typeId).category === 'storage') this.state.food *= 1 - STORE_FIRE_LOSS;
   }
 
-  /** The finished, undamaged building covering world tile `at`. */
-  private finishedBuildingAt(at: { x: number; y: number }) {
+  /** The finished building, damaged or not, covering world tile `at`. */
+  private standingBuildingAt(at: { x: number; y: number }) {
     return this.getBuildingSites().find(
-      (b) => b.state === 'active' && b.footprint.some((f) => b.x + f.dx === at.x && b.y + f.dy === at.y),
+      (b) => isStandingSite(b.state) && b.footprint.some((f) => b.x + f.dx === at.x && b.y + f.dy === at.y),
     );
   }
 
@@ -2860,14 +2865,14 @@ export class Settlement {
       },
     });
     const event = this.disasters.takeLastEvent()!;
-    const campBurns = effects.some((e) => e.kind === 'burnBuilding') && this.finishedBuildingAt(target) === undefined;
+    const campBurns = effects.some((e) => e.kind === 'burnBuilding') && this.standingBuildingAt(target) === undefined;
     if (campBurns) effects.push({ kind: 'foodLoss', target: 'camp stores', x: gx, y: gy, amount: this.state.food * STORE_FIRE_LOSS });
     this.applyDisasterEffects({ events: [], effects, burning: new Map(), burnt: new Set() });
     return { ...event, ...target, tick: this.clock.ticks, dayOfYear: this.clock.dayOfYear, season: this.clock.season };
   }
 
-  /** Where a forced fire breaks out: a finished building that can burn and is
-   *  inside the fire grid, else a camp tile not burnt yet, nearest the
+  /** Where a forced fire breaks out: a standing building that can burn, is
+   *  inside the fire grid and has not caught yet, else a camp tile not burnt yet, nearest the
    *  north-west of the well, else the camp itself. */
   private fireTarget(): { x: number; y: number } {
     const canBurn = (x: number, y: number): boolean => {
@@ -2875,9 +2880,17 @@ export class Settlement {
       if (gx < 0 || gy < 0 || gx >= this.disasters.gridWidth || gy >= this.disasters.gridHeight) return false;
       return this.disasters.canIgnite(gy * this.disasters.gridWidth + gx);
     };
+    const caught = (x: number, y: number): boolean => {
+      const { gx, gy } = this.worldToDisaster(x, y);
+      if (gx < 0 || gy < 0 || gx >= this.disasters.gridWidth || gy >= this.disasters.gridHeight) return false;
+      const index = gy * this.disasters.gridWidth + gx;
+      return this.disasters.isBurning(index) || this.disasters.isBurnt(index);
+    };
     for (const b of this.getBuildingSites()) {
-      if (b.state !== 'active' || fireMaterial(b.typeId) === null) continue;
-      const tile = b.footprint.map((f) => ({ x: b.x + f.dx, y: b.y + f.dy })).find((t) => canBurn(t.x, t.y));
+      if (!isStandingSite(b.state) || fireMaterial(b.typeId) === null) continue;
+      const tiles = b.footprint.map((f) => ({ x: b.x + f.dx, y: b.y + f.dy }));
+      if (tiles.some((t) => caught(t.x, t.y))) continue;
+      const tile = tiles.find((t) => canBurn(t.x, t.y));
       if (tile) return tile;
     }
     const camp: Array<{ x: number; y: number }> = [{ x: this.camp.x - 1, y: this.camp.y - 1 }];
