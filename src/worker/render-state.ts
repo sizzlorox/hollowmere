@@ -97,9 +97,10 @@ export interface RenderTree {
 }
 
 /** Trees are sent in full (`full: true`, every tree) when the client has no
- *  baseline, then as diffs of changed tiles, at most once per game day. Each
- *  diff entry carries the tile's absolute current stage, so applying it in
- *  order keeps the client copy equal to the ecology. */
+ *  baseline, then as diffs of changed tiles: at the day's turn, when the
+ *  forest grows, and whenever a tree is felled. Each diff entry carries the
+ *  tile's absolute current stage, so applying it in order keeps the client
+ *  copy equal to the ecology. */
 export interface RenderTrees {
   full: boolean;
   tiles: RenderTree[];
@@ -226,7 +227,7 @@ const TREE_NONE = -1;
 interface StreamBaseline {
   world: World | null;
   ecology: Ecology | null;
-  day: number;
+  treesRevision: number;
   treeStage: Int8Array | null;
   villagers: Map<number, { x: number; y: number; direction: number }>;
   animals: Map<number, { x: number; y: number; direction: number }>;
@@ -235,7 +236,7 @@ interface StreamBaseline {
 const sent: StreamBaseline = {
   world: null,
   ecology: null,
-  day: -1,
+  treesRevision: -1,
   treeStage: null,
   villagers: new Map(),
   animals: new Map(),
@@ -288,12 +289,6 @@ export function drawnAction(plan: readonly string[], atWork: boolean): string {
   return action === 'work at job' && !atWork ? 'idle' : action;
 }
 
-/** Ecology day key: changes once per game day. */
-function ecologyDay(ecology: Ecology): number {
-  const snap = ecology.snapshot();
-  return snap.year * 1000 + snap.dayOfYear;
-}
-
 /** The live settlement's herd at `tick`, from its pastures' head counts
  *  (WorldState.economy.pastures: callers already hold the state), penned by
  *  the first standing pasture, else by the camp fire (render-livestock.ts).
@@ -343,6 +338,8 @@ function build(trees: RenderTrees): SimRenderState {
     const last = sent.villagers.get(id);
     const prevX = last?.x ?? x;
     const prevY = last?.y ?? y;
+    const facing = directionOf(x - prevX, y - prevY, last?.direction ?? 0);
+    const tree = settlement.treeBeingFelled(v.entity); // a logger faces the tree
     return {
       id,
       name: v.name,
@@ -360,7 +357,7 @@ function build(trees: RenderTrees): SimRenderState {
       carrying: v.carrying,
       carry: v.carryingItem ?? undefined,
       asleep: v.asleep,
-      direction: directionOf(x - prevX, y - prevY, last?.direction ?? 0),
+      direction: tree ? directionOf(tree[0] - x, tree[1] - y, facing) : facing,
     };
   });
   const fires = settlement.getBurningTiles();
@@ -429,7 +426,7 @@ export function renderState({ trees = true }: { trees?: boolean } = {}): SimRend
 /** The next message of the render stream to the client. Sends the full tree
  *  list when the client has no baseline for the current world (first call,
  *  new world after init/load), otherwise only the tiles whose tree changed,
- *  computed at most once per game day. Remembers what it sent so the next
+ *  computed only when the forest has (Ecology.treesRevision). Remembers what it sent so the next
  *  message carries previous positions and facings. Each returned message must
  *  reach the client, in order. */
 export function streamRenderState(): SimRenderState {
@@ -437,21 +434,21 @@ export function streamRenderState(): SimRenderState {
   let trees: RenderTrees = { full: false, tiles: [] };
   if (ecology && currentWorld) {
     const fresh = sent.ecology !== ecology || sent.world !== currentWorld || !sent.treeStage;
-    const day = ecologyDay(ecology);
+    const revision = ecology.treesRevision();
     if (fresh) {
       const stages = Int8Array.from(ecology.treeStages());
       trees = { full: true, tiles: allTrees(stages, currentWorld.width) };
       sent.treeStage = stages;
       sent.villagers.clear();
       sent.animals.clear();
-    } else if (day !== sent.day) {
+    } else if (revision !== sent.treesRevision) {
       const stages = Int8Array.from(ecology.treeStages());
       trees = { full: false, tiles: changedTrees(sent.treeStage!, stages, currentWorld.width) };
       sent.treeStage = stages;
     }
     sent.world = currentWorld;
     sent.ecology = ecology;
-    sent.day = day;
+    sent.treesRevision = revision;
   }
   const out = build(trees);
   sent.villagers = new Map(out.villagers.map((v) => [v.id, { x: v.x, y: v.y, direction: v.direction }]));

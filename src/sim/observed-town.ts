@@ -16,6 +16,7 @@ import type { DeathCause } from './needs.js';
 import { Position } from './position.js';
 import type { SkillId } from './skills-social.js';
 import { Stockpile } from './storage.js';
+import { loadWork, loggingOf } from './systems/logging.js';
 import { tuning, type SettlementSnapshot } from './town-types.js';
 import { Town } from './town.js';
 import { NeedsComponent, Villager, type Sex } from './villager.js';
@@ -38,13 +39,19 @@ export class ObservedTown extends Town {
   }
 
   /** How far `entity`'s work is (0..1): a builder's site (building.ts
-   *  siteProgress), anyone else's next load (haul.ts loadProgress). Null while
-   *  it is not at work. */
+   *  siteProgress), a logger's tree (systems/logging.ts), anyone else's next
+   *  load (haul.ts loadProgress). Null while it is not at work, and for a
+   *  logger with no tree to fell. */
   workProgress(entity: Entity): number | null {
     const mind = this.world.getComponent(entity, MindComponent);
     if (!mind || !this.isAtWork(entity, mind)) return null;
-    const workplace = this.jobs.get(entity)!.workplace;
-    return this.world.getComponent(workplace, Building)?.siteProgress() ?? loadProgress(this.clock.ticks, entity);
+    const site = this.world.getComponent(this.jobs.get(entity)!.workplace, Building)?.siteProgress();
+    return site ?? loggingOf(this)?.progress(entity) ?? (loadWork(this, entity) && loadProgress(this.clock.ticks, entity));
+  }
+
+  /** The tree `entity` stands chopping, or null. */
+  treeBeingFelled(entity: Entity): readonly [number, number] | null {
+    return this.workProgress(entity) === null ? null : (loggingOf(this)?.treeOf(entity) ?? null);
   }
 
   /** The load `entity` is making at its job: `made` whole units so far of the
@@ -53,8 +60,7 @@ export class ObservedTown extends Town {
   loadInHand(entity: Entity): { type: string; made: number; of: number } | null {
     const progress = this.workProgress(entity);
     if (progress === null) return null;
-    const { workplace, good } = this.jobs.get(entity)!;
-    const load = workLoadOf(this.world, { entity, workplace, good });
+    const load = workLoadOf(this.world, loadWork(this, entity) ?? { entity, ...this.jobs.get(entity)! });
     return load && { type: load.type, made: Math.floor(load.quantity * progress), of: load.quantity };
   }
 

@@ -19,6 +19,7 @@ import { ObservedTown } from './observed-town.js';
 import { getBoardKnowledge } from './town-board.js';
 import { applyDisasterEffects, strikeDisaster } from './town-disasters.js';
 import { applyProject } from './town-projects.js';
+import type { TownOptions } from './town.js';
 import { townSystems } from './town-registry.js';
 import { getState, saveState, setState } from './town-save.js';
 import type { SimSystem, WorldState } from './town-types.js';
@@ -37,8 +38,10 @@ export class Settlement extends ObservedTown {
    * @param options.settlers founding settlers; defaults to the tuned
    *   `startingPopulation`. 0 starts an empty world (BRIEF M1: "20 simulated
    *   years with no settlers"). Must be a finite non-negative integer.
+   * @param options.forest the live forest on `world`; every log the town
+   *   makes is then a tree felled in it.
    */
-  constructor(seed: number, world?: GameWorld, options?: { settlers?: number }) {
+  constructor(seed: number, world?: GameWorld, options?: TownOptions) {
     super(seed, world, options);
     for (const entry of townSystems()) {
       const system = entry.create(this);

@@ -261,6 +261,18 @@ export interface SimEconomy {
   foodPoolCellarMultiplier: number;
 }
 
+/** Loggers fell real trees (systems/logging.ts). */
+export interface SimLogging {
+  /** Steps on foot from the hut (or the camp's yard) a logger goes for a tree. */
+  treeReach: number;
+  /** Game minutes of chopping that bring a tree down. */
+  ticksPerTree: number;
+  /** Logs one tree gives: a full load, carried off at once. */
+  logsPerTree: number;
+  /** No more trees are felled while the town store holds this many logs. */
+  stockCap: number;
+}
+
 export interface SimAgriculture {
   plantingWindow: Record<string, number[]>;
   growingDegreeDaysToMature: Record<string, number>;
@@ -536,6 +548,7 @@ declare const simData: {
   };
   needs: SimNeeds;
   homeStock: { lowDays: number; targetDays: number };
+  logging: SimLogging;
   items: SimItemType[];
   storage: Record<string, SimStorageType>;
   buildings: SimBuildingType[];

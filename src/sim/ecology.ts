@@ -26,14 +26,15 @@ import simData from '../../data/sim.json';
 import type { SimEcology } from '../../data/sim.d.js';
 import type { DisasterEffect } from './disasters.js';
 import {
-  TREE_NONE,
   campClearing,
   clearTreeGround,
   initTrees,
   updateTrees,
   countTrees,
+  fellTree,
   parseTreeStage,
   takenTiles,
+  type Forest,
   type TreeGrid,
 } from './ecology-trees.js';
 import { SPECIES_COUNT, initPopulations, stepPopulations } from './animal-population.js';
@@ -90,7 +91,7 @@ export interface EcologyState {
  * Ecology simulation. One instance per world; advances in lockstep with
  * the game clock (one day per 1440 ticks).
  */
-export class Ecology {
+export class Ecology implements Forest {
   private readonly rng: Xoshiro128StarStar;
   private readonly tiles: ReadonlyArray<Tile>;
   private readonly width: number;
@@ -98,6 +99,7 @@ export class Ecology {
 
   // Tree stage per tile: TREE_NONE = no tree, 0..5 = age stage.
   private treeStage: Int8Array;
+  private treeRevision = 0;
   // Where the tree layer lives: the world grid and the founders' clearing.
   private readonly treeGrid: TreeGrid;
   // Animal populations: [rabbit, deer, boar, wolf].
@@ -179,6 +181,7 @@ export class Ecology {
     const trees = updateTrees(this.treeGrid, this.treeStage, this.rng, inGrowingSeason, winter);
     this.treeBirths += trees.births;
     this.treeDeaths += trees.deaths;
+    this.treeRevision += 1;
 
     this.herd.moveDay(season);
     const day = stepPopulations(this.animalPop, this.rng, winter);
@@ -277,6 +280,21 @@ export class Ecology {
     return this.treeStage;
   }
 
+  /** Goes up whenever a tree may have grown, sprouted or gone, so a reader
+   *  with a copy of treeStages() knows when to look again. */
+  treesRevision(): number {
+    return this.treeRevision;
+  }
+
+  /** Fell the tree on tile (x, y), counted as a tree death. False when none
+   *  stands there. */
+  fellTree(x: number, y: number): boolean {
+    if (x < 0 || y < 0 || x >= this.width || !fellTree(this.treeStage, y * this.width + x)) return false;
+    this.treeDeaths += 1;
+    this.treeRevision += 1;
+    return true;
+  }
+
   /** Every individual animal (copies). */
   animals(): AnimalView[] {
     return this.herd.list();
@@ -356,6 +374,7 @@ export class Ecology {
     this.dayOfYear = dayOfYear;
     this.year = year;
     this.treeStage = treeStage;
+    this.treeRevision += 1;
     // The town's ground stays bare from the first midnight on: re-taken only
     // after it, a seedling could sprout there and shift every later draw.
     const taken = this.treeGrid.taken;
@@ -387,21 +406,13 @@ export class Ecology {
   clearGround(tiles: Iterable<{ x: number; y: number }>): number {
     const felled = clearTreeGround(this.treeGrid, this.treeStage, tiles);
     this.treeDeaths += felled;
+    if (felled > 0) this.treeRevision += 1;
     return felled;
   }
 
   /** Apply a disaster effect to trees, animals, or fish. Returns true when state changed. */
   applyDisasterEffect(kind: DisasterEffect['kind'], x: number, y: number, amount: number): boolean {
-    if (kind === 'treeLoss') {
-      const index = y * this.width + x;
-      if (index < 0 || index >= this.treeStage.length) return false;
-      if (this.treeStage[index] !== TREE_NONE) {
-        this.treeStage[index] = TREE_NONE;
-        this.treeDeaths += 1;
-        return true;
-      }
-      return false;
-    }
+    if (kind === 'treeLoss') return this.fellTree(x, y);
 
     if (kind === 'animalLoss') {
       const total = this.animalPop.reduce((a, b) => a + b, 0);

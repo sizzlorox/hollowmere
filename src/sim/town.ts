@@ -17,7 +17,7 @@ import type { DeathCause } from './needs.js';
 import type { World, Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
 import { campChoreSites, campLayout, campOrigin, isCampable, pitchedTents, spreadHomes, type CampChoreSite, type CampLayout, type CampOrigin } from './camp.js';
-import { campClearing, inTreelineGrove } from './ecology-trees.js';
+import { campClearing, inTreelineGrove, type Forest } from './ecology-trees.js';
 import { CivicSystem, civicTuning, findBridgeSite } from './civic.js';
 import { NeedsSystem, Villager } from './villager.js';
 import { MindComponent } from './mind.js';
@@ -42,6 +42,14 @@ const WORKING_STATES: ReadonlySet<string> = new Set(['active', 'damaged']);
 
 /** Which houses stand, as a key (Settlement.homesStanding). */
 export const standingKey = (standing: readonly boolean[]): string => standing.map((s) => (s ? '1' : '0')).join('');
+
+/** How a town is founded. */
+export interface TownOptions {
+  /** Founding settlers; defaults to the tuned `startingPopulation`. */
+  readonly settlers?: number;
+  /** The live forest on the map (Ecology). Its loggers fell these trees. */
+  readonly forest?: Forest;
+}
 
 export class Town {
   readonly clock: GameClock;
@@ -123,6 +131,9 @@ export class Town {
   readonly haulSystem = new HaulSystem({
     withdraw: (good, kg) => this.withdrawFromStore(good, kg),
     deposit: (home, good, kg, carrier) => this.depositAtHome(home, good, kg, carrier),
+    received: (typeId, quantity) => {
+      if (typeId === 'log' && this.forest !== null) this.economy.putBack('log', quantity);
+    },
   });
   /** Workers carry their workplace's output to the town stockpile (haul.ts). */
   workLoads = new WorkLoadSystem();
@@ -140,6 +151,10 @@ export class Town {
   );
   /** The generated map the town stands on (null when no world is bound). */
   readonly map: GameWorld | null;
+  /** The trees standing on the map, which its loggers fell for every log
+   *  (systems/logging.ts). Null for a town founded without an ecology: its
+   *  economy gathers logs from an abstract forest. */
+  readonly forest: Forest | null;
   /** The nearest one-tile water crossing to the camp (null without a map). */
   readonly bridgeSite: { x: number; y: number } | null;
   /** The town stockpile ECS entity that supplies construction materials (created lazily). */
@@ -159,8 +174,9 @@ export class Town {
   constructionPrecipitation = 0;
   constructionWeatherDay = -1;
 
-  constructor(seed: number, world?: GameWorld, options?: { settlers?: number }) {
+  constructor(seed: number, world?: GameWorld, options?: TownOptions) {
     this.map = world ?? null;
+    this.forest = (world && options?.forest) ?? null;
     this.camp = world ? campOrigin(world) : { x: 0, y: 0 };
     this.bridgeSite = world ? findBridgeSite(world, this.camp, civicTuning.bridgeMaxDistance) : null;
     let rawSettlers: unknown;
@@ -239,7 +255,7 @@ export class Town {
       ['tool', 2],
       ['clothing', 8],
     ]);
-    this.economy = new EconomySystem(seed, cart);
+    this.economy = new EconomySystem(seed, cart, { logsHauledIn: this.forest !== null });
     // Seed a small pasture so the livestock and wolf disasters have a natural
     // herd to act upon. The economy manages breeding, winter fodder and products
     // from here on; nothing about this is scripted.

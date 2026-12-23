@@ -2,16 +2,19 @@
 import type { Entity } from '../ecs.js';
 import { HaulJob, isLoadDue, type WorkerAtWork } from '../haul.js';
 import { interrupt, MindComponent } from '../mind.js';
+import { loadWork } from './logging.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SimContext } from '../town-types.js';
 import type { Town } from '../town.js';
 
 /** Villagers standing at their job whose next work load is due this tick. */
 function* workersDueLoad(town: Town, tick: number): Generator<WorkerAtWork> {
-  for (const [entity, job] of town.jobs) {
+  for (const entity of town.jobs.keys()) {
     if (!isLoadDue(tick, entity)) continue;
     const mind = town.world.getComponent(entity, MindComponent);
-    if (mind && town.isAtWork(entity, mind)) yield { entity, workplace: job.workplace, good: job.good };
+    if (!mind || !town.isAtWork(entity, mind)) continue;
+    const work = loadWork(town, entity);
+    if (work) yield work;
   }
 }
 

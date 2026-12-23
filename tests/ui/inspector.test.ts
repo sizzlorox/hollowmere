@@ -301,6 +301,19 @@ describe('inspector: a worker at work shows its next load filling', () => {
     const after = workRow(ui.inspectorHtml());
     expect(percent(after), `${before} -> ${after}`).toBeGreaterThan(percent(before));
   });
+
+  it('the Work row of a logger at its tree reads "felling a tree N%"', () => {
+    const s = ww.settlement!;
+    let logger: number | undefined;
+    for (let t = 0; t < 5 * 1440 && logger === undefined; t++) {
+      tick();
+      logger = s.getVillagers().find((v) => s.treeBeingFelled(v.entity) !== null)?.entity;
+    }
+    expect(logger, 'nobody felled a tree within five game days').toBeDefined();
+    const ui = new ObserverUI(bindings());
+    ui.selectVillager(s.agentView().genealogyOf(logger!)!);
+    expect(workRow(ui.inspectorHtml())).toMatch(/felling a tree \d+\.\d%/);
+  });
 });
 
 // Last: it ticks the shared world on until a couple has a living child.

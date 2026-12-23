@@ -233,9 +233,11 @@
   },
   "homeStock": {"lowDays": 3, "targetDays": 10},
   "coats": {"replaceBelow": 0.3, "idleWearShare": 0.5},
+  "logging": {"treeReach": 32, "ticksPerTree": 120, "logsPerTree": 7, "stockCap": 600},
   "workLoads": {
     "ticksPerLoad": 120,
     "yardDailyUse": 0.5,
+    "meanwhile": {"woodcutter": "firewood"},
     "products": {
       "woodcutter": "log", "forester": "log", "charcoalKiln": "charcoal",
       "quarry": "stone", "mine": "ironOre",

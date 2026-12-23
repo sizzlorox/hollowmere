@@ -289,7 +289,11 @@ export class EconomySystem {
   private workingRecipes: Array<{ outputId: string; recipe: Recipe; count: number }> = [];
   private workingRecipesVersion = -1;
 
-  constructor(seed: number, startingStocks: ReadonlyMap<string, number> = new Map()) {
+  /** Logs enter the stock only as loggers haul them in (systems/logging.ts). */
+  private readonly logsHauledIn: boolean;
+
+  constructor(seed: number, startingStocks: ReadonlyMap<string, number> = new Map(), { logsHauledIn = false } = {}) {
+    this.logsHauledIn = logsHauledIn;
     // Derive the economy stream from the master seed so the whole run is
     // deterministic and independent of other systems.
     this.rng = new Xoshiro128StarStar(seed * 31 + 7);
@@ -936,17 +940,10 @@ export class EconomySystem {
 
   /** Regenerate natural source stocks (bounded, so logs/ore/clay/herbs stay bounded). */
   private regenerateSources(): void {
-    this.forestLogsKg = Math.min(500, this.forestLogsKg + 2); // 2 kg/day gatherable
+    if (!this.logsHauledIn) this.gatherLogs();
     this.ironOreKg = Math.min(100, this.ironOreKg + 0.5);
     this.clayKg = Math.min(200, this.clayKg + 1);
     this.herbsKg = Math.min(50, this.herbsKg + 0.3);
-    // Move regenerated logs into the logs stock (gathering from the forest),
-    // capped so logs do not grow without bound when nothing consumes them.
-    const gather = Math.min(this.forestLogsKg, 1);
-    if (gather > 0 && this.getStock('log') < 3000) {
-      this.forestLogsKg -= gather;
-      this.add('log', gather);
-    }
     // Ore, clay and herbs are dug or picked only while the workshop that uses
     // them stands (its workers fetch them), up to the stock cap in data/sim.json.
     for (const [id, source] of naturalSourceEntries) {
@@ -956,6 +953,17 @@ export class EconomySystem {
       this.setNaturalSourceKg(id, this.naturalSourceKg(id) - take);
       this.add(id, take);
     }
+  }
+
+  /** A town with no forest of its own (no ecology, tests of the economy alone)
+   *  gathers logs from an abstract one, capped so they do not grow without
+   *  bound when nothing consumes them. */
+  private gatherLogs(): void {
+    this.forestLogsKg = Math.min(500, this.forestLogsKg + 2);
+    const gather = Math.min(this.forestLogsKg, 1);
+    if (this.getStock('log') >= 3000) return;
+    this.forestLogsKg -= gather;
+    this.add('log', gather);
   }
 
   private naturalSourceKg(id: string): number {
