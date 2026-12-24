@@ -204,6 +204,13 @@
         "browser": true
       },
       {
+        "name": "app-dusk",
+        "paths": ["src/**", "data/**", "public/**", "index.html", "scripts/**", "package.json", "vite.config.*"],
+        "run": "npm run -s check-dusk",
+        "timeoutSec": 600,
+        "browser": true
+      },
+      {
         "name": "check-well",
         "run": "npm run -s check-well",
         "timeoutSec": 600,
@@ -220,6 +227,14 @@
         "run": "npm run -s check-fisher",
         "timeoutSec": 600,
         "browser": true
+      },
+      {
+        "name": "council-pace",
+        "run": "npx tsx scripts/verify-council-pace.mts"
+      },
+      {
+        "name": "stonework",
+        "run": "npx tsx scripts/verify-stonework.mts"
       }
     ]
   },

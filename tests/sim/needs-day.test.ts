@@ -13,6 +13,7 @@ import { describe, it, expect } from 'vitest';
 import { init, tick, fastForward } from '../../src/worker/index.js';
 import { villagerAgent } from '../../src/worker/agent-detail.js';
 import { ww } from '../../src/worker/state.js';
+import { dayHours } from '../../src/sim/climate.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
 
 type Bars = Record<string, number>;
@@ -51,7 +52,7 @@ describe('villager needs over a day (seed 42)', () => {
   it('rest drops through the work shift and recovers asleep; meals move hunger and thirst', () => {
     townAt(TICKS_PER_DAY * 20);
 
-    tickTo(6 * 60); // dawn, before breakfast, after a night's sleep
+    tickTo(dayHours(20).dawn); // before the first drink, after a night's sleep
     const dawn = new Map(livingIds().map((id) => [id, needsOf(id)!]));
     tickTo(18 * 60); // end of the work shift, before supper
     const dusk = new Map(livingIds().map((id) => [id, needsOf(id)!]));

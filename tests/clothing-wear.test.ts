@@ -10,7 +10,7 @@ import { Settlement, type WorldState } from '../src/sim/settlement.js';
 import { generateWorld } from '../src/sim/worldgen.js';
 import { TICKS_PER_DAY } from '../src/sim/config.js';
 import { Position } from '../src/sim/position.js';
-import { Villager } from '../src/sim/villager.js';
+import { NeedsComponent, Villager } from '../src/sim/villager.js';
 import { COAT, startingCoat } from '../src/sim/coats.js';
 
 const SEED = 42;
@@ -149,10 +149,13 @@ describe('a winter day outdoors', () => {
     expect(good).toBeGreaterThan(0.6);
   });
 
-  /** Of a day, 07:00 to 21:00, with everyone in `coat`: who stood warming up
-   *  at home, and who of those went back to work after. */
-  const workday = (coat: number): { warmedAtHome: number; backAtWork: number } => {
-    const s = at(winterAt(7), 0, () => coat);
+  /** Of a day, 07:00 to 21:00, with everyone in `coat` and starting out at
+   *  `warmth`: who stood warming up at home, and who of those went back to
+   *  work after. At winter's end: as cold as its depth, but light until nearly
+   *  18:00 (climate.ts dayHours). */
+  const workday = (coat: number, warmth = 1): { warmedAtHome: number; backAtWork: number } => {
+    const s = at(355 * TICKS_PER_DAY + 7 * HOUR, 0, () => coat);
+    for (const [, needs] of s.agentView().world.query(NeedsComponent)) needs.warmth = warmth;
     const warmed = new Set<number>();
     const back = new Set<number>();
     for (let i = 0; i < 14 * HOUR; i++) {
@@ -169,7 +172,11 @@ describe('a winter day outdoors', () => {
   };
 
   it('sends a coatless worker home to its fire, warms it there, and lets it go back to work', () => {
-    const bare = workday(0);
+    // Warm at dawn, the coatless are chilled by mid-afternoon, and the light
+    // goes before they are warm again. Chilled already in the morning, they
+    // are back at work the same day.
+    expect(workday(0).warmedAtHome).toBeGreaterThan(0);
+    const bare = workday(0, 0.7);
     expect(bare.warmedAtHome).toBeGreaterThan(0);
     expect(bare.backAtWork).toBeGreaterThan(0);
     // A good coat, or one half worn, lasts the whole day out.

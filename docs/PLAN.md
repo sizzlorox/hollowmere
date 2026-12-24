@@ -266,8 +266,8 @@ Starting settlement (M2): 8 settlers, cart of supplies, pre-placed camp/tent.
 Needs (decay per day, starting): hunger 1.0, thirst 0.8, warmth 0.6, rest 0.5, health 0.2,
 social 0.4, mood 0.3.
 
-Council: forecast horizon N = 6 months; planning budget per month (tunable); re-assess every
-month.
+Council: forecast horizon N = 6 months; planning budget per month, earned day by day
+(tunable); re-assess every week, and as soon as a postponed order can be paid for and manned.
 
 Disasters (annual base probabilities, tunable): fire 0.15, disease 0.10, storm 0.20, cold snap
 0.25, blight 0.10.

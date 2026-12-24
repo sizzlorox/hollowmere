@@ -49,11 +49,11 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { decodePng } from './png-pixels.js';
 import { diffFrame, frameDiffProblems, frameDiffSummary, watchDataPath } from './screenshot-frame-diff.mjs';
+import { isMain } from './is-main.mjs';
 
 /** Same calendar as the sim (src/sim/config.ts reads it from here too). */
 const TICKS_PER_DAY = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar.ticksPerDay;
@@ -647,4 +647,4 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await main();
+if (isMain(import.meta.url)) await main();

@@ -132,7 +132,6 @@ const NEED_IDS: readonly NeedBar['id'][] = [
 
 const CALORIES_PER_DAY: number = simData.economy.consumptionPerPersonPerDay.foodCalories;
 const FOOD_KG_PER_PERSON_DAY: number = simData.settlement.foodPerPersonPerDay;
-const FIREWOOD_KG_PER_PERSON_DAY: number = simData.economy.consumptionPerPersonPerDay.firewoodKg;
 
 function view(): ReturnType<NonNullable<typeof ww.settlement>['agentView']> {
   if (!ww.settlement) {
@@ -201,12 +200,12 @@ function homeLabel(home: number | null): string | null {
 function homeStockOf(home: number | null): HomeStockDetail | null {
   const h = home === null ? undefined : ww.settlement!.getHomeStocks().find((s) => s.home === home);
   if (!h) return null;
-  const days = (kg: number, perDay: number): number | null => (h.residents === 0 ? null : Math.floor(kg / (h.residents * perDay) + 1e-9));
+  const days = (kg: number, perDay: number): number | null => (h.residents === 0 ? null : Math.floor(kg / perDay + 1e-9));
   return {
     foodKg: h.foodKg,
     firewoodKg: h.firewoodKg,
-    foodDays: days(h.foodKg, FOOD_KG_PER_PERSON_DAY),
-    firewoodDays: days(h.firewoodKg, FIREWOOD_KG_PER_PERSON_DAY),
+    foodDays: days(h.foodKg, h.residents * FOOD_KG_PER_PERSON_DAY),
+    firewoodDays: days(h.firewoodKg, h.firewoodPerDay),
   };
 }
 

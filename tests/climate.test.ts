@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { ClimateSnapshot } from '../src/sim/climate.js';
-import { Climate } from '../src/sim/climate.js';
+import { Climate, dayHours, sunTimes } from '../src/sim/climate.js';
+import simData from '../data/sim.json';
 import { generateWorld, type Tile, type World } from '../src/sim/worldgen.js';
 import { campOrigin } from '../src/sim/camp.js';
 import { renderClimate } from '../src/worker/render-state.js';
@@ -10,6 +11,9 @@ import { drawnSnowCover } from '../src/renderer/systems/terrain-state.js';
 import { SEASONS } from '../src/renderer/frame-types.js';
 
 const DAYS_PER_YEAR = 360;
+/** The longest day and the shortest. */
+const MIDSUMMER = 90;
+const MIDWINTER = 270;
 
 /** Contract from data/sim.json climate tuning. If retuning, update both files. */
 const SEASON_TEMPERATURE_BOUNDS: [number, number][] = [
@@ -148,6 +152,39 @@ describe('climate (deterministic calendar + weather)', () => {
       expect(d.dayLengthFraction).toBeLessThan(1);
       expect(d.daylightTicks).toBe(1440 * d.dayLengthFraction);
     }
+  });
+
+  it('sunrise and sunset by day of the year are the ones the renderer darkens by', () => {
+    for (const d of runYears(7, 1)) {
+      const sky = renderClimate(d);
+      expect(sunTimes(d.dayOfYear), `day ${d.dayOfYear}`).toEqual({ sunrise: sky.sunrise, sunset: sky.sunset });
+    }
+    expect(sunTimes(MIDSUMMER)).toEqual({ sunrise: 3 * 60, sunset: 21 * 60 });
+    expect(sunTimes(MIDWINTER)).toEqual({ sunrise: 9 * 60, sunset: 15 * 60 });
+  });
+
+  it('the working day follows the light: it ends at sunset and is hours shorter in winter', () => {
+    const { startBeforeSunriseMinutes, earliestStartHour } = simData.dayRhythm;
+    const summer = dayHours(MIDSUMMER);
+    const winter = dayHours(MIDWINTER);
+    expect(summer.dusk - summer.dawn).toBeGreaterThan(winter.dusk - winter.dawn + 6 * 60);
+    for (let day = 0; day < DAYS_PER_YEAR; day++) {
+      const { sunrise, sunset } = sunTimes(day);
+      const { dawn, dusk } = dayHours(day);
+      expect(dusk, `day ${day}`).toBe(sunset);
+      // Up at first light, but nobody rises at 03:00 for the midsummer sun.
+      expect(dawn, `day ${day}`).toBe(Math.max(earliestStartHour * 60, sunrise - startBeforeSunriseMinutes));
+    }
+  });
+
+  it('bedtime leaves an evening after dusk, before midnight and never before the tavern closes', () => {
+    for (let day = 0; day < DAYS_PER_YEAR; day++) {
+      const { dusk, bedtime } = dayHours(day);
+      expect(bedtime - dusk, `day ${day}`).toBeGreaterThanOrEqual(60);
+      expect(bedtime, `day ${day}`).toBeLessThan(24 * 60);
+      expect(bedtime, `day ${day}`).toBeGreaterThanOrEqual(simData.tavern.closeHour * 60);
+    }
+    expect(dayHours(MIDWINTER).bedtime).toBeLessThan(dayHours(MIDSUMMER).bedtime);
   });
 
   it('produces precipitation and snow cover', () => {

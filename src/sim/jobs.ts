@@ -14,9 +14,11 @@
 
 import type { Entity, World } from './ecs.js';
 import { Building, buildingType, type BuildingState } from './building.js';
+import { dayHours } from './climate.js';
 import { ItemPile } from './haul.js';
-import { Position } from './position.js';
+import { Position, tileKey } from './position.js';
 import { Villager } from './villager.js';
+import { rememberLast } from './remember.js';
 import { sidesFirst, workTiles } from './work-tiles.js';
 import type { SkillId } from './skills-social.js';
 import type { CampChore, CampChoreSite } from './camp.js';
@@ -105,6 +107,17 @@ export function onWorkBreak(timeOfDay: number, id: number): boolean {
   const minutes = minutesIntoBreak(timeOfDay, id);
   return minutes >= 0 && minutes < BREAK_MINUTES;
 }
+
+/** Minutes after dusk by which every villager has knocked off. */
+export const KNOCK_OFF_SPREAD: number = simData.dayRhythm.knockOffSpreadMinutes;
+
+/** True on the one minute of day `dayOfYear` when villager `id` leaves off for
+ *  the evening: spread over KNOCK_OFF_SPREAD from dusk, like the breaks, so
+ *  the town trickles home instead of turning on its heel at once. */
+export function knocksOff(dayOfYear: number, timeOfDay: number, id: number): boolean {
+  return timeOfDay - dayHours(dayOfYear).dusk === (id * BREAK_STAGGER) % KNOCK_OFF_SPREAD;
+}
+
 /** Tiles of walking from home worth one full skill level when choosing a job. */
 const TILES_PER_SKILL_LEVEL = 40;
 /** Villagers younger than this are children and do not work. */
@@ -177,6 +190,13 @@ export function builderCanWork(b: Building, pile: ItemPile | undefined, frozen =
 /** States a house is lived in (a damaged house still shelters until ruined). */
 const LIVED_IN: ReadonlySet<BuildingState> = WORKING;
 
+/** The tiles under `buildings` (tileKey). A building never moves or grows. */
+const groundUnder = rememberLast((buildings: ReadonlyArray<[Entity, Building, Position]>): ReadonlySet<number> => {
+  const under = new Set<number>();
+  for (const [, b, pos] of buildings) for (const f of b.footprint) under.add(tileKey(pos.x + f.dx, pos.y + f.dy));
+  return under;
+});
+
 /** Where homes are: the camp's tents and spots (src/sim/camp.ts). */
 export interface HomeCamp {
   /** Home indices below this are the founders' tents (data/sim.json
@@ -196,10 +216,10 @@ export interface HomeCamp {
  * Pure in the world, so a loaded town assigns exactly as a continuous run.
  */
 export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: number, y: number) => boolean): void {
-  const blocked = new Set<string>();
+  const buildings = world.query(Building, Position);
+  const blocked = groundUnder(buildings);
   const houses: { building: Building; origin: Pt }[] = [];
-  for (const [, b, pos] of world.query(Building, Position)) {
-    for (const f of b.footprint) blocked.add(`${pos.x + f.dx},${pos.y + f.dy}`);
+  for (const [, b, pos] of buildings) {
     if (buildingType(b.typeId).category === 'housing') houses.push({ building: b, origin: [pos.x, pos.y] });
   }
   const rings = new Map<number, Pt[]>();
@@ -262,12 +282,8 @@ export function assignJobs(
   lonely?: ReadonlySet<Entity>,
   grounds?: ReadonlyMap<Entity, readonly Pt[]>,
 ): Map<Entity, Job> {
-  const blocked = new Set<string>();
-  const buildings: [Entity, Building, Position][] = [];
-  for (const [entity, b, pos] of world.query(Building, Position)) {
-    buildings.push([entity, b, pos]);
-    for (const f of b.footprint) blocked.add(`${pos.x + f.dx},${pos.y + f.dy}`);
-  }
+  const buildings = world.query(Building, Position);
+  const blocked = new Set(groundUnder(buildings));
   const openings: Opening[] = [];
   for (const [entity, b, pos] of buildings) {
     // A damaged building under a repair order is a builder's job, like an
@@ -281,12 +297,12 @@ export function assignJobs(
     const tiles = unfinished
       ? [origin].slice(0, BUILDERS_PER_SITE)
       : (
-          grounds?.get(entity)?.filter(([x, y]) => !blocked.has(`${x},${y}`)) ??
+          grounds?.get(entity)?.filter(([x, y]) => !blocked.has(tileKey(x, y))) ??
           sidesFirst(workTiles(origin, b.footprint, blocked, walkable), origin, b.footprint)
         ).slice(0, WORKERS_PER_WORKPLACE);
     if (tiles.length === 0) continue;
     // Neighbouring workshops share ring tiles; the first claims it.
-    for (const [x, y] of tiles) blocked.add(`${x},${y}`);
+    for (const [x, y] of tiles) blocked.add(tileKey(x, y));
     openings.push({ entity, skill, origin, unfinished, tiles, filled: 0 });
   }
 
@@ -363,7 +379,7 @@ export function assignJobs(
   // choosing like any job (skill against the walk). Without this the
   // founders had two sites between eight and six sat by the fire all day 1.
   if (chores !== undefined) {
-    const sites = chores.sites.filter((s) => !blocked.has(`${s.x},${s.y}`) && walkable(s.x, s.y));
+    const sites = chores.sites.filter((s) => !blocked.has(tileKey(s.x, s.y)) && walkable(s.x, s.y));
     const free = new Set(sites.keys());
     for (const [entity, v] of workers) {
       if (jobs.has(entity)) continue;

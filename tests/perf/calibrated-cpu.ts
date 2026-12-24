@@ -6,9 +6,10 @@
  * with byte-identical code (shared cores, hyperthreads, caches).
  *
  * So the year is measured against a fixed calibration workload run in the same
- * process, finely *interleaved* with the simulation: after every `chunkTicks`
- * ticks one calibration unit runs. Both sides see the same load at the same
- * moments, so load stretches both alike, and the ratio
+ * process, finely *interleaved* with the simulation: every chunk of ticks is cut
+ * into `SLICES_PER_CHUNK` slices with a calibration unit after each. Both sides
+ * see the same load at the same moments, so load stretches both alike, and the
+ * ratio
  *
  *     cost = time in the simulation / time of one calibration unit
  *
@@ -34,6 +35,14 @@ export function cpuMs(): number {
   const { user, system } = process.cpuUsage();
   return (user + system) / 1000;
 }
+
+/**
+ * Calibration units per full chunk. The scheduler takes the core away for
+ * ~15 ms at a time, so the calibration has to run long enough in total to meet
+ * its share of those interruptions: ten units per 2000-tick chunk are ~3.5 s a
+ * year (tests/perf/interrupted.test.ts, docs/devlog/60).
+ */
+const SLICES_PER_CHUNK = 10;
 
 const STEPS_PER_UNIT = 7_500;
 
@@ -62,11 +71,11 @@ export function calibrationUnit(): void {
   calibrationSink = acc + counts.size;
 }
 
-/** One chunk of ticks and the calibration unit that ran right after it. */
+/** One chunk of ticks and the calibration units that ran between its slices. */
 export interface Chunk {
   /** Time (ms) of the chunk's ticks, including anything injected there. */
   simMs: number;
-  /** Time (ms) of the unit after it, including anything injected there. */
+  /** Mean time (ms) of one of its units, including anything injected there. */
   unitMs: number;
 }
 
@@ -79,8 +88,9 @@ export interface CalibratedRun {
   chunks: Chunk[];
   /** Time (ms) spent in setup and ticks. */
   simMs: number;
-  /** Time (ms) spent in calibration units. */
+  /** Sum (ms) of the unit times: `firstUnitMs` and each chunk's mean `unitMs`. */
   calibrationMs: number;
+  /** Unit times in that sum: one before setup and one per chunk. */
   calibrationUnits: number;
   /** Process CPU time (ms) of the whole run, both sides: for the log. */
   totalCpuMs: number;
@@ -95,7 +105,7 @@ export interface CalibratedRunOptions {
   setup: () => void;
   /** One simulation tick; gets the index of the chunk it belongs to. */
   step: (chunk: number) => void;
-  /** Run one calibration unit after this many ticks (and one before setup). */
+  /** Ticks per chunk; every chunk yields one mean unit time. */
   chunkTicks: number;
   /**
    * Test seam: the clock spans are timed with (ms). Defaults to
@@ -125,13 +135,20 @@ export function runCalibrated(o: CalibratedRunOptions): CalibratedRun {
   o.setup();
   const setupMs = now() - t0;
   const chunks: Chunk[] = [];
+  const sliceTicks = Math.ceil(o.chunkTicks / SLICES_PER_CHUNK);
   for (let done = 0, k = 0; done < o.ticks; k++) {
-    const n = Math.min(o.chunkTicks, o.ticks - done);
-    t0 = now();
-    for (let i = 0; i < n; i++) o.step(k);
-    const simMs = now() - t0;
-    done += n;
-    chunks.push({ simMs, unitMs: calibrate() });
+    const chunkEnd = Math.min(done + o.chunkTicks, o.ticks);
+    let simMs = 0;
+    let unitsMs = 0;
+    let units = 0;
+    for (; done < chunkEnd; units++) {
+      const sliceEnd = Math.min(done + sliceTicks, chunkEnd);
+      t0 = now();
+      for (; done < sliceEnd; done++) o.step(k);
+      simMs += now() - t0;
+      unitsMs += calibrate();
+    }
+    chunks.push({ simMs, unitMs: unitsMs / units });
   }
 
   const simMs = chunks.reduce((s, c) => s + c.simMs, setupMs);

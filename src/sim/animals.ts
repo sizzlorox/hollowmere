@@ -46,7 +46,10 @@ const REST = 4;
 
 const tuning = (simData.ecology.animal as unknown as { individual: SimAnimalIndividual }).individual;
 
-/** Read-only view of one animal, for inspection and rendering. */
+// Read once: every animal steps every few game minutes.
+const WOLF = SPECIES_WOLF;
+
+/** Read-only view of one animal,for inspection and rendering. */
 export interface AnimalView {
   readonly id: number;
   readonly species: AnimalSpecies;
@@ -285,10 +288,11 @@ export class Animals {
     const fleeRadius = tuning.fleeRadius;
     const { hungerPerStep, speedTilesPerStep, matureAgeDays, feedThreshold, migrateHunger } = tuning;
     const s = c.species[i];
+    const isWolf = s === WOLF;
     const x0 = c.x[i];
     const y0 = c.y[i];
     c.hunger[i] = Math.min(1, c.hunger[i] + hungerPerStep[s]);
-    const wolf = s === SPECIES_WOLF ? -1 : nearestWolf(this.wolves(), c, x0, y0, fleeRadius);
+    const wolf = isWolf ? -1 : nearestWolf(this.wolves(), c, x0, y0, fleeRadius);
     let intent: number;
     if (wolf >= 0) {
       intent = FLEE;
@@ -307,7 +311,7 @@ export class Animals {
     c.state[i] = observedBehaviour(intent, c.x[i] !== x0 || c.y[i] !== y0);
     if (c.hunger[i] >= migrateHunger) this.migrate(i);
     // Keep the wolf buckets true to where the wolves stand.
-    if (s === SPECIES_WOLF && this.wolfGrid && !this.gridStale) moveWolf(this.wolfGrid, i, x0, y0, c.x[i], c.y[i]);
+    if (isWolf && this.wolfGrid && !this.gridStale) moveWolf(this.wolfGrid, i, x0, y0, c.x[i], c.y[i]);
   }
 
   /** The wolf buckets for where the wolves stand now (rebuilt when stale). */
@@ -323,7 +327,7 @@ export class Animals {
   private feed(i: number): void {
     const c = this.c;
     const s = c.species[i];
-    if (s === SPECIES_WOLF) {
+    if (s === WOLF) {
       const prey = this.samplePrey(c.x[i], c.y[i]);
       const sp = tuning.speedTilesPerStep[s];
       if (prey >= 0) this.tryMove(i, c.x[i] + sign(c.x[prey] - c.x[i]) * sp, c.y[i] + sign(c.y[prey] - c.y[i]) * sp, 0);

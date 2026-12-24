@@ -13,9 +13,9 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { decodePng } from './png-pixels.js';
 import { openHarness } from './screenshot.mjs';
+import { isMain } from './is-main.mjs';
 
 const VIEWPORT = { width: 1280, height: 800 };
 const QUERY = { seed: '42', day: '640', hour: '12' };
@@ -124,7 +124,7 @@ async function main(argv) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   main(process.argv.slice(2)).catch((err) => {
     console.error(`check-smoke: ${err.message}`);
     process.exitCode = 1;

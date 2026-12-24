@@ -175,6 +175,7 @@ export const ACTION_ANIMATION: Readonly<Record<string, VillagerAnimation | typeo
   'warm by hearth': 'idle',
   'find shelter': 'idle',
   'sleep at home': 'idle',
+  'spend the evening at home': 'idle',
   'rest where you stand': 'idle',
   'work at job': BY_WORK_SKILL,
   'visit friends': 'idle',
@@ -262,12 +263,12 @@ function outfitHash(id: number): number {
   return (Math.imul(Math.floor(id), 0x9e3779b1) >>> 0) >>> 16;
 }
 
-/** Whether a placed entity is drawn. A villager asleep at home is indoors
- *  (its house or tent): its home tile is beside the house, so drawing it
- *  there showed sleepers standing in the street. It stays in the entity list,
- *  so follow and click-to-inspect still find it. */
-export function isDrawn(e: Pick<PlaceEntity, 'kind' | 'asleep'>): boolean {
-  return !(e.kind === 'villager' && e.asleep === true);
+/** Whether a placed entity is drawn. A villager asleep at home, or spending
+ *  the evening in its house, is indoors: its home tile is beside the house, so
+ *  drawing it there showed sleepers standing in the street. It stays in the
+ *  entity list, so follow and click-to-inspect still find it. */
+export function isDrawn(e: Pick<PlaceEntity, 'kind' | 'asleep' | 'indoors'>): boolean {
+  return !(e.kind === 'villager' && (e.asleep === true || e.indoors === true));
 }
 
 /** The art subject of a placed entity. `animation` is the villager animation

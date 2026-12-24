@@ -55,7 +55,7 @@ class TavernEvenings implements SimSystem {
   /** Its guests share the tavern's fire: as warm as at home. */
   needsInput(entity: Entity, villager: Villager, input: NeedsInputs): void {
     const { town } = this;
-    if (!town.hearthsBurn || !town.isAwayFromHome(entity) || !this.tavern.isGuest(town.world, entity, town.clock.ticks)) return;
+    if (!town.hearthsBurn || !town.isAwayFromHome(entity, villager) || !this.tavern.isGuest(town.world, entity, town.clock.ticks)) return;
     input.sheltered = town.state.houses > 0;
     input.homeFirewood = town.hasHearth(villager);
   }

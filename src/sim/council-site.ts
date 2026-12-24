@@ -26,29 +26,42 @@ export function nearest(point: Point, sites: ReadonlyArray<Point>): number {
 
 /** The highest-scoring candidate tile for a building of `type` (null: a
  *  project with no building, one tile). Ties break by position (lower x, then
- *  lower y). `claimed` ("x,y"): tiles already ordered this month. */
+ *  lower y). `claimed` ("x,y"): tiles already ordered at this meeting. */
 export function bestSite(type: BuildingType | null, context: SiteContext, claimed: ReadonlySet<string>): { x: number; y: number } | null {
   const footprint = type?.footprint ?? [{ dx: 0, dy: 0 }];
   const covers = (tile: Point, tiles: ReadonlySet<string>): boolean => footprint.some((f) => tiles.has(`${tile.x + f.dx},${tile.y + f.dy}`));
   let best: { x: number; y: number; score: number } | null = null;
   const roads = roadPoints(context.roads);
-  for (const tile of context.candidates) {
-    // The size first: with nothing claimed yet, building a key for every
-    // footprint tile of every tile on the map was a fifth of the search.
-    if (claimed.size > 0 && covers(tile, claimed)) continue;
-    const score = siteScore(tile, context, roads, null);
-    if (score <= 0) continue;
-    const better =
-      !best ||
-      score > best.score ||
-      (score === best.score &&
-        (tile.x < best.x || (tile.x === best.x && tile.y < best.y)));
-    // The roads last: the search covers the whole map.
-    if (better && !(type?.keepsOffRoads && covers(tile, context.roads))) {
-      best = { x: tile.x, y: tile.y, score };
+  // Nearest the homes first: most of the map is too far out to beat the best
+  // found by then, and is never scored.
+  for (const [homeDist, tiles] of ringsRoundHomes(context).entries()) {
+    if (best && homeFactor(homeDist) * ON_ROAD < best.score) break;
+    for (const tile of tiles) {
+      // The size first: with nothing claimed yet, building a key for every
+      // footprint tile of every tile on the map was a fifth of the search.
+      if (claimed.size > 0 && covers(tile, claimed)) continue;
+      const score = siteScore(tile, context, roads, null);
+      if (score <= 0) continue;
+      const better =
+        !best ||
+        score > best.score ||
+        (score === best.score &&
+          (tile.x < best.x || (tile.x === best.x && tile.y < best.y)));
+      // The roads last: they hold for every tile of the footprint.
+      if (better && !(type?.keepsOffRoads && covers(tile, context.roads))) {
+        best = { x: tile.x, y: tile.y, score };
+      }
     }
   }
   return best ? { x: best.x, y: best.y } : null;
+}
+
+/** The candidate tiles by distance to the nearest home; the last ring holds
+ *  every tile from HOME_REACH out. */
+function ringsRoundHomes(context: SiteContext): Tile[][] {
+  const rings: Tile[][] = Array.from({ length: HOME_REACH + 1 }, () => []);
+  for (const tile of context.candidates) rings[Math.min(HOME_REACH, homeDistance(tile, context))].push(tile);
+  return rings;
 }
 
 /** The "x,y" road keys as points, parsed once per site search. */
@@ -58,6 +71,15 @@ export function roadPoints(roads: ReadonlySet<string>): ReadonlyArray<Point> {
     return { x, y };
   });
 }
+
+/** Tiles to the nearest home; 5 while there is none. */
+const homeDistance = (tile: Point, context: SiteContext): number => (context.homes.length ? nearest(tile, context.homes) : 5);
+/** Tiles from a home at which closeness stops counting. */
+const HOME_REACH = 20;
+/** What a home `distance` tiles away leaves of a tile's score (0.5..1). */
+const homeFactor = (distance: number): number => 0.5 + 0.5 * Math.max(0, 1 - distance / HOME_REACH);
+/** The one factor of a site score above 1: a tile on a road. */
+const ON_ROAD = 1.1;
 
 /**
  * The site score behind `Council.scoreSite`. `reasons` is null when only the
@@ -80,12 +102,9 @@ export function siteScore(
   }
 
   // Distance to homes: closer is better (up to a cap).
-  const homeDist = context.homes.length
-    ? nearest(tile, context.homes)
-    : 5;
-  const homeScore = Math.max(0, 1 - homeDist / 20);
-  score *= 0.5 + 0.5 * homeScore;
-  reasons?.push(`${homeDist} tile(s) to the nearest home (scored ${homeScore.toFixed(2)})`);
+  const homeDist = homeDistance(tile, context);
+  score *= homeFactor(homeDist);
+  reasons?.push(`${homeDist} tile(s) to the nearest home (scored ${Math.max(0, 1 - homeDist / HOME_REACH).toFixed(2)})`);
 
   // Distance to storage.
   const storageDist = context.storage.length
@@ -118,7 +137,7 @@ export function siteScore(
   // Road access: roads nearby speed hauling.
   const roadDist = nearest(tile, roads);
   if (roadDist === 0) {
-    score *= 1.1;
+    score *= ON_ROAD;
     reasons?.push('tile is on a road — good hauling access');
   } else if (roadDist <= 2) {
     reasons?.push('within 2 tiles of a road');

@@ -21,15 +21,17 @@
  */
 export type { BuildingState } from './building.js';
 import { Entity, World } from './ecs.js';
-import { Position } from './position.js';
+import { Position, tileKey } from './position.js';
 import { Villager } from './villager.js';
 import { ItemPile, HaulJob } from './haul.js';
 import {
   Building,
+  BUILDING_TYPES,
   buildingType,
   DAMAGE_THRESHOLD,
 } from './building.js';
 import { skillSpeedFactor, EducationComponent } from './skills-social.js';
+import { StandingQuery } from './standing-query.js';
 import { TICKS_PER_DAY } from './config.js';
 import simData from '../../data/sim.json';
 
@@ -82,12 +84,6 @@ function builderEffort(buildingSkill: number, educated: boolean): number {
 /** Tile -> best builder on it; `skill` is that builder's effort (builderEffort). */
 type BuilderIndex = Map<number, { entity: Entity; skill: number }>;
 
-/** One number per tile (grids are far narrower than 65536 tiles); built
- *  every construction tick, so no string per villager. */
-function tileKey(x: number, y: number): number {
-  return x * 65536 + y;
-}
-
 /** Best available builder per tile, built in one pass over villagers and haul
  *  jobs. Nothing in a construction tick moves villagers, changes skills or
  *  reassigns jobs, so one index per tick answers every site's lookup with the
@@ -123,15 +119,38 @@ function findBuilderAt(
   return index.get(tileKey(pos.x, pos.y)) ?? null;
 }
 
+const placed = new StandingQuery(Building, Position);
+
 export class ConstructionSystem {
+  /** The town's buildings as last listed, and each one's DECAY_PER_TICK. The
+   *  world hands out the same list until an entity or component comes or goes,
+   *  and every standing building is worn every tick. */
+  private listed: ReadonlyArray<[Entity, Building, Position]> = [];
+  private wearRates: readonly number[] = [];
+
   tick(world: World, weather: Weather): void {
     const multiplier = weatherMultiplier(weather);
     const canBuild = multiplier > 0;
+    const wear = weatherWear(weather);
     // Built on first need, at most once per tick.
     let index: BuilderIndex | null = null;
     const builders = (): BuilderIndex => (index ??= indexBuilders(world));
 
-    for (const [entity, building, pos] of world.query(Building, Position)) {
+    const listed = placed.rows(world);
+    if (listed !== this.listed) {
+      this.listed = listed;
+      this.wearRates = listed.map(([, b]) => DECAY_PER_TICK.get(b.typeId)!);
+    }
+    const damagedAt = DAMAGE_THRESHOLD;
+    for (let i = 0; i < listed.length; i++) {
+      const building = listed[i][1];
+      // Most of the town, most of the time.
+      if (building.state === 'active') {
+        decayCondition(building, this.wearRates[i], wear);
+        if (building.condition <= damagedAt) building.state = 'damaged';
+        continue;
+      }
+      const [entity, , pos] = listed[i];
       // The materials pile is looked up only by the states that use it, not
       // for every standing building every game minute.
 
@@ -174,20 +193,13 @@ export class ConstructionSystem {
           }
           break;
 
-        case 'active':
-          decayCondition(building, weather);
-          if (building.condition <= DAMAGE_THRESHOLD) {
-            building.state = 'damaged';
-          }
-          break;
-
         case 'damaged':
           repairTick(building, world.getComponent(entity, ItemPile), () => findBuilderAt(builders(), pos), multiplier);
           break;
 
         case 'abandoned':
         case 'ruin':
-          decayCondition(building, weather);
+          decayCondition(building, this.wearRates[i], wear);
           if (building.condition <= 0) building.state = 'ruin';
           break;
       }
@@ -267,10 +279,21 @@ function repairTick(
   }
 }
 
-function decayCondition(building: Building, weather: Weather): void {
-  const type = buildingType(building.typeId);
-  let rate = type.conditionDecayPerDay / TICKS_PER_DAY;
-  if (weather.precipitation > 0) rate *= 1.5; // rain accelerates decay
-  if (weather.season === 3 && weather.temperature <= 0) rate *= 2; // deep winter is harsh
-  building.condition = Math.max(0, building.condition - rate);
+/** How much faster than in fair weather buildings wear today. */
+function weatherWear(weather: Weather): number {
+  let wear = 1;
+  if (weather.precipitation > 0) wear *= 1.5; // rain accelerates decay
+  if (weather.season === 3 && weather.temperature <= 0) wear *= 2; // deep winter is harsh
+  return wear;
+}
+
+/** Condition a building of each type loses a tick in fair weather, by type id:
+ *  every standing building is worn every tick. */
+const DECAY_PER_TICK: ReadonlyMap<string, number> = new Map(
+  [...BUILDING_TYPES].map(([id, type]) => [id, type.conditionDecayPerDay / TICKS_PER_DAY]),
+);
+
+/** Wear `building` one tick at `rate` (its DECAY_PER_TICK) times the weather's `wear`. */
+function decayCondition(building: Building, rate: number, wear: number): void {
+  building.condition = Math.max(0, building.condition - rate * wear);
 }

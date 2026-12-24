@@ -16,6 +16,7 @@ import type { DeathCause } from './needs.js';
 import { Position } from './position.js';
 import type { SkillId } from './skills-social.js';
 import { Stockpile } from './storage.js';
+import { indoorsForEvening } from './systems/evening.js';
 import { loadWork, loggingOf } from './systems/logging.js';
 import { tuning, type SettlementSnapshot } from './town-types.js';
 import { Town } from './town.js';
@@ -202,6 +203,9 @@ export class ObservedTown extends Town {
      *  its home tile. It is indoors (its house or tent), so the renderer does
      *  not draw it standing outside. */
     asleep: boolean;
+    /** True while it sits awake in its house of an evening
+     *  (systems/evening.ts): not drawn outside either. */
+    indoors: boolean;
   }> {
     const out: Array<{
       entity: Entity;
@@ -225,6 +229,7 @@ export class ObservedTown extends Town {
       carrying: boolean;
       carryingItem: string | null;
       asleep: boolean;
+      indoors: boolean;
     }> = [];
     for (const [entity, villager, needs, mind] of this.world.query(
       Villager,
@@ -253,6 +258,7 @@ export class ObservedTown extends Town {
         carrying: this.isCarrying(entity),
         carryingItem: carriedItem(this.world, entity),
         asleep: !villager.dead && mind.currentGoalId === 'sleep' && this.isAtHome(entity),
+        indoors: !villager.dead && indoorsForEvening(this, entity, villager, mind.currentGoalId),
       });
     }
     return out;

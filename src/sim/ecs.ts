@@ -221,10 +221,11 @@ export class World {
     }
   }
 
-  /** Iterate entities that have all the given components, in entity-id order. */
+  /** The entities that have all the given components, in entity-id order. The
+   *  same frozen list is handed out until `structureVersion` changes. */
   query<T extends object[]>(
     ...klasses: { [K in keyof T]: ComponentClass<T[K]> }
-  ): Iterable<[Entity, ...T]> {
+  ): ReadonlyArray<[Entity, ...T]> {
     const ks = klasses as unknown as readonly ComponentClass[];
     const entry = this.cacheEntry(ks);
     if (entry.version !== this.version) {
@@ -233,7 +234,7 @@ export class World {
       entry.result = Object.freeze(queryComponents<T>(stores, memberSets, this.unordered));
       entry.version = this.version;
     }
-    return entry.result as Iterable<[Entity, ...T]>;
+    return entry.result as ReadonlyArray<[Entity, ...T]>;
   }
 
   /** The cache slot for this exact class list, created stale when new. */
