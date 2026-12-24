@@ -23,18 +23,34 @@ export interface LastMeeting {
   readonly budget: number;
   /** Budget the first order put off is waiting for; null when none was. */
   readonly waitingFor: number | null;
+  /** Tick until which repairs leave the budget to a put-off order; null when
+   *  none holds them back. */
+  readonly repairsHeldUntil?: number | null;
 }
 
 /** Check a saved meeting, copying it. Throws a RangeError when malformed. */
 export function readLastMeeting(value: unknown): LastMeeting | null {
   // Saves from before the council kept a budget have none: it starts afresh.
   if (value === undefined || value === null) return null;
-  const { tick, budget, waitingFor } = value as Record<string, unknown>;
+  const { tick, budget, waitingFor, repairsHeldUntil = null } = value as Record<string, unknown>;
   const amount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
-  if (!amount(tick) || !amount(budget) || (waitingFor !== null && !amount(waitingFor))) {
+  if (!amount(tick) || !amount(budget) || (waitingFor !== null && !amount(waitingFor)) || (repairsHeldUntil !== null && !amount(repairsHeldUntil))) {
     throw new RangeError('council.setState: lastMeeting is malformed');
   }
-  return { tick, budget, waitingFor };
+  return { tick, budget, waitingFor, repairsHeldUntil };
+}
+
+/** Repairs take their share of the budget at every meeting until an order is
+ *  put off; then once a week, or meetings held for that order would spend what
+ *  it is saving on one more repair each time. */
+export function repairsHeld(last: LastMeeting | null, tick: number): boolean {
+  return tick < (last?.repairsHeldUntil ?? 0);
+}
+
+/** `LastMeeting.repairsHeldUntil` after a meeting at `tick`. */
+export function repairHold(last: LastMeeting | null, tick: number, putOff: boolean): number | null {
+  if (repairsHeld(last, tick)) return last!.repairsHeldUntil!;
+  return putOff ? tick + meetingIntervalDays * TICKS_PER_DAY : null;
 }
 
 /** A save from when the council met once a month counts each project under way

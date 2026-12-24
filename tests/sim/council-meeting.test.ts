@@ -104,6 +104,35 @@ describe('council meetings', () => {
     expect(ordered(camp.ask(7))).toContain('repair');
   });
 
+  it('saves up for a put-off order through a long queue of repairs, which still get their weekly share', () => {
+    const camp = new Camp();
+    camp.population = 40;
+    camp.damaged = Array.from({ length: 30 }, (_, x) => ({ x, y: 3, typeId: 'woodenHouse', condition: 0.2, repairOrdered: false }));
+    const built: number[] = [];
+    const repaired: number[] = [];
+    for (let day = 0; day <= 21; day++) {
+      for (const decision of camp.ask(day)) {
+        if (decision.projectId === 'repair') {
+          repaired.push(day);
+          camp.damaged = camp.damaged.filter((b) => b.x !== decision.site!.x);
+        } else if (decision.type === 'project') built.push(day);
+      }
+      camp.finishSites();
+    }
+    expect(built[0]).toBeLessThanOrEqual(10);
+    expect(repaired.filter((day) => day >= 7 && day <= 16).length).toBeGreaterThan(0);
+  });
+
+  it('never says a project costs what remains: the budget in hand is rounded down', () => {
+    const council = new Council(1, { planningBudgetPerMonth: 30, projectCost: new Map([['woodcutter', 5]]) });
+    const camp = new Camp(council);
+    council.setState({ ...council.getState(), lastMeeting: { tick: 0, budget: 4.96, waitingFor: null } });
+    const board = camp.getBoardKnowledge();
+    council.act(0, board, council.prioritise(council.assess(board), board));
+    const reasons = council.chronicle().flatMap((e) => e.reasons).join('\n');
+    expect(reasons).toContain('woodcutter costs 5 budget, only 4.9 remains');
+  });
+
   it('counts children out and repairs in when it counts free builders', () => {
     const camp = new Camp();
     expect(freeBuilders(camp.getBoardKnowledge())).toBe(4);

@@ -31,7 +31,7 @@ import { traderTuning } from './barter.js';
 import { gatheringProblems, gatheringProject, gatheringSite, isGathering } from './council-gathering.js';
 import { bestSite, distance, nearest, roadPoints, siteScore } from './council-site.js';
 import { WELL_PROBLEM,wellProblems, wellSite } from './council-well.js';
-import { budgetInHand, freeBuilders, readLastMeeting, waitsFromMonthlyCouncil, type LastMeeting } from './council-meeting.js';
+import { budgetInHand, freeBuilders, readLastMeeting, repairHold, repairsHeld, waitsFromMonthlyCouncil, type LastMeeting } from './council-meeting.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from './config.js';
 
 /** A resource the town board tracks: id, current stock, monthly flow. */
@@ -616,8 +616,11 @@ export class Council {
 
     // Repairs come first: a standing town is worth more than a new one, but
     // they take at most the repair share of the budget in hand.
-    const { orders: repairs, waitingFor: repairWaits } = this.orderRepairs(tick, board, budget, builders);
-    let waitingFor = repairWaits;
+    const { orders: repairs, waitingFor: repairWaits } = repairsHeld(this.meeting, tick)
+      ? { orders: [], waitingFor: null }
+      : this.orderRepairs(tick, board, budget, builders);
+    /** What the first project put off costs. */
+    let putOffCost: number | null = null;
     builders -= repairs.length;
     for (const repair of repairs) {
       budget -= repair.budgetSpent;
@@ -653,14 +656,14 @@ export class Council {
       const ahead = deferred[0]?.projectId;
       if (shortOf === null && (cost > budget || builders <= 0)) {
         shortOf = cost > budget ? 'budget' : 'builders';
-        waitingFor ??= cost;
+        putOffCost = cost;
       }
       if (shortOf !== null) {
         const why =
           ahead !== undefined && ahead !== project.projectId
             ? `waits behind ${ahead}`
             : shortOf === 'budget'
-              ? `only ${Number(budget.toFixed(1))} remains`
+              ? `only ${Math.floor(budget * 10 + 1e-6) / 10} remains`
               : 'every builder the town can spare is on a site';
         deferred.push({ projectId: project.projectId, reason: `${project.projectId} costs ${cost} budget, ${why}: ${problem.reasons.join('; ')}` });
         continue;
@@ -760,7 +763,12 @@ export class Council {
       decisions.push(deferral);
       this.logEntry(tick, board, deferral);
     }
-    this.meeting = { tick, budget, waitingFor };
+    this.meeting = {
+      tick,
+      budget,
+      waitingFor: putOffCost ?? repairWaits,
+      repairsHeldUntil: repairHold(this.meeting, tick, putOffCost !== null),
+    };
     return decisions;
   }
 
