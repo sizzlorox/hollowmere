@@ -41,6 +41,13 @@ const PER_DAY: Readonly<Record<HouseholdGood, number>> = {
 };
 const GOODS: readonly HouseholdGood[] = ['food', 'firewood'];
 
+/** What one villager living in the tent or house `home` uses a day, in kg:
+ *  stone walls hold the warmth, so the hearth in them burns less. */
+function perDay(world: World, home: Entity, good: HouseholdGood): number {
+  const house = good === 'firewood' ? world.getComponent(home, Building) : undefined;
+  return PER_DAY[good] * (house ? buildingType(house.typeId).firewoodShare : 1);
+}
+
 /** A home that got at least this share of its day counts as fed, or as lit. */
 const ENOUGH_SHARE = 0.5;
 
@@ -60,6 +67,13 @@ function addKg(stock: HomeStock, good: HouseholdGood, kg: number): void {
   const next = left < 1e-9 ? 0 : left;
   if (good === 'food') stock.foodKg = next;
   else stock.firewoodKg = next;
+}
+
+/** Leave `stock` bare, its hearth out; returns what it held. */
+function emptyOut(stock: HomeStock): Record<HouseholdGood, number> {
+  const held = { food: stock.foodKg, firewood: stock.firewoodKg };
+  Object.assign(stock, new HomeStock());
+  return held;
 }
 
 /** One home in a save, by home index (camp.ts spreadHomes). */
@@ -222,12 +236,11 @@ export class Households {
   }
 
   private useDay(good: HouseholdGood, population: number, ration: number): number {
-    const each = PER_DAY[good] * ration;
     let campers = population;
     let fromStore = 0;
-    for (const { stock, residents, walkers } of this.households()) {
+    for (const { entity, stock, residents, walkers } of this.households()) {
       campers -= residents.length;
-      const want = residents.length * each;
+      const want = residents.length * (perDay(this.world!, entity, good) * ration);
       const used = Math.min(kgOf(stock, good), want);
       addKg(stock, good, -used);
       const atStore = walkers.length === 0 ? want - used : 0;
@@ -236,7 +249,7 @@ export class Households {
       if (good === 'food') stock.fed = had;
       else stock.lit = had;
     }
-    return fromStore + Math.max(0, campers) * each;
+    return fromStore + Math.max(0, campers) * (PER_DAY[good] * ration);
   }
 
   /** Take what an emptied home left behind, for the town store. */
@@ -244,14 +257,15 @@ export class Households {
     const left: Record<HouseholdGood, number> = { food: 0, firewood: 0 };
     for (const { stock, residents } of this.households()) {
       if (residents.length > 0) continue;
-      for (const good of GOODS) {
-        left[good] += kgOf(stock, good);
-        addKg(stock, good, -kgOf(stock, good));
-      }
-      stock.fed = false;
-      stock.lit = false;
+      const taken = emptyOut(stock);
+      for (const good of GOODS) left[good] += taken[good];
     }
     return left;
+  }
+
+  /** Take all that the home in `entity` holds, for the town store. */
+  clearHome(entity: Entity): Record<HouseholdGood, number> {
+    return emptyOut(this.stockIn(entity) ?? new HomeStock());
   }
 
   /**
@@ -264,7 +278,7 @@ export class Households {
     const low: Array<{ household: Household; good: HouseholdGood }> = [];
     for (const household of this.households()) {
       for (const good of GOODS) {
-        const need = household.residents.length * PER_DAY[good] * HOME_STOCK.lowDays;
+        const need = household.residents.length * perDay(this.world!, household.entity, good) * HOME_STOCK.lowDays;
         if (need > 0 && kgOf(household.stock, good) < need && has(good)) low.push({ household, good });
       }
     }
@@ -284,7 +298,7 @@ export class Households {
       const helpers = household.walkers.length > 0 ? household.walkers : this.walkers();
       const carrier = this.pickCarrier(helpers, source.pos);
       if (carrier === null) continue; // all busy: asked again next hour
-      const wantKg = household.residents.length * PER_DAY[good] * HOME_STOCK.targetDays - kgOf(household.stock, good);
+      const wantKg = household.residents.length * perDay(world, household.entity, good) * HOME_STOCK.targetDays - kgOf(household.stock, good);
       const v = world.getComponent(carrier, Villager)!;
       const quantity = Math.min(Math.ceil(wantKg), Math.floor(v.weightLimitKg - v.carriedWeightKg()));
       if (quantity < 1) continue;

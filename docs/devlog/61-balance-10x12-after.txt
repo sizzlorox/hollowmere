@@ -1,0 +1,104 @@
+seed 0 done: peak 64, end 64, year40 5, winter ok
+seed 1 done: peak 49, end 49, year40 6, winter ok
+seed 2 done: peak 74, end 74, year40 4, winter ok
+seed 3 done: peak 63, end 63, year40 5, winter ok
+seed 4 done: peak 64, end 64, year40 6, winter ok
+seed 6 done: peak 58, end 58, year40 7, winter ok
+seed 5 done: peak 60, end 60, year40 6, winter ok
+seed 7 done: peak 66, end 65, year40 5, winter ok
+seed 8 done: peak 61, end 61, year40 5, winter ok
+seed 9 done: peak 74, end 74, year40 5, winter ok
+Hollowmere balance — 10 seed(s) x 12 year(s), 2 job(s), 2255 s
+M2 first winter: PASS 100.0% of 10 seeds survived (need >= 70.0%)
+M3 growth: PASS 100.0% of 10 seeds reached 40+ within 15 years (need >= 60.0%)
+M3 reasons: PASS 3452/3452 decisions logged with a reason (3452 chronicle entries)
+M2 strict: 7/10 seeds lost nobody in year one; mean year-one deaths 0.40
+M4 lifecycle: FAIL 0/10 surviving seeds plausible at year 12 (need >= 90.0%); left out 0 seed(s) whose town collapsed before year 12 (counted for M6 only): []; 0 seed(s) alive but did not reach year 12; mean living generations 2.0, mean life expectancy 45.0 y
+M5 economy: PASS 10/10 surviving seeds exercised every chain within 12 years with no resource stuck at zero or unbounded (need all); left out 0 seed(s) whose town collapsed before year 12 (counted for M6 only): []
+  chain: log→firewood: exercised in 10/10 seeds, first in year 1-1
+  chain: log→plank: exercised in 10/10 seeds, first in year 1-1
+  chain: log→charcoal: exercised in 10/10 seeds, first in year 1-1
+  chain: ironOre+charcoal→iron: exercised in 10/10 seeds, first in year 1-1
+  chain: iron→tool: exercised in 10/10 seeds, first in year 1-1
+  chain: wool→cloth: exercised in 10/10 seeds, first in year 1-1
+  chain: leather→hide: exercised in 10/10 seeds, first in year 1-4
+  chain: hide+cloth→clothing: exercised in 10/10 seeds, first in year 1-4
+  chain: grain→flour: exercised in 10/10 seeds, first in year 1-1
+  chain: flour+firewood→bread: exercised in 10/10 seeds, first in year 1-1
+  chain: milk→cheese: exercised in 10/10 seeds, first in year 1-1
+  chain: herbs→remedies: exercised in 10/10 seeds, first in year 1-1
+  chain: clay→pottery: exercised in 10/10 seeds, first in year 1-1
+  chain: grain→malt: exercised in 10/10 seeds, first in year 2-2
+  chain: malt→ale: exercised in 10/10 seeds, first in year 2-2
+  food: min 513 max 7327, at zero 0.0% of months, stuck at zero in 0/10, unbounded in 0/10
+  log: min 40 max 652, at zero 0.0% of months, stuck at zero in 0/10, unbounded in 0/10
+  firewood: min 60 max 1407, at zero 0.0% of months, stuck at zero in 0/10, unbounded in 0/10
+  plank: min 0 max 20, at zero 0.7% of months, stuck at zero in 0/10, unbounded in 0/10
+  charcoal: min 0 max 20, at zero 2.8% of months, stuck at zero in 0/10, unbounded in 0/10
+  ironOre: min 0 max 200, at zero 2.1% of months, stuck at zero in 0/10, unbounded in 0/10
+  iron: min 0 max 20, at zero 2.8% of months, stuck at zero in 0/10, unbounded in 0/10
+  tool: min 1.43 max 31.84, at zero 0.0% of months, stuck at zero in 0/10, unbounded in 0/10
+  wool: min 0.1 max 40.28, at zero 0.0% of months, stuck at zero in 0/10, unbounded in 0/10
+  cloth: min 0 max 20, at zero 1.4% of months, stuck at zero in 0/10, unbounded in 0/10
+  leather: min 0 max 130, at zero 27.3% of months, stuck at zero in 0/10, unbounded in 0/10
+  hide: min 0 max 21, at zero 15.7% of months, stuck at zero in 0/10, unbounded in 0/10
+  clothing: min 0 max 20, at zero 0.9% of months, stuck at zero in 0/10, unbounded in 0/10
+  grain: min 0 max 706, at zero 2.1% of months, stuck at zero in 0/10, unbounded in 0/10
+  flour: min 0 max 216, at zero 1.2% of months, stuck at zero in 0/10, unbounded in 0/10
+  bread: min 0 max 4.52, at zero 34.1% of months, stuck at zero in 0/10, unbounded in 0/10
+  milk: min 1.22 max 112, at zero 0.0% of months, stuck at zero in 0/10, unbounded in 0/10
+  cheese: min 0 max 21.83, at zero 4.4% of months, stuck at zero in 0/10, unbounded in 0/10
+  herbs: min 0 max 99, at zero 1.4% of months, stuck at zero in 0/10, unbounded in 0/10
+  remedies: min 0 max 10.81, at zero 1.4% of months, stuck at zero in 0/10, unbounded in 0/10
+  clay: min 0 max 200, at zero 1.4% of months, stuck at zero in 0/10, unbounded in 0/10
+  pottery: min 0 max 20.99, at zero 1.4% of months, stuck at zero in 0/10, unbounded in 0/10
+  malt: min 0 max 91.54, at zero 13.7% of months, stuck at zero in 0/10, unbounded in 0/10
+  ale: min 0 max 434, at zero 14.0% of months, stuck at zero in 0/10, unbounded in 0/10
+M6 disasters: FAIL 9/10 types occurred across 10 seeds x 12 years, below the brief's 50 x 50; missing: famine
+M6 collapse and recovery: FAIL 0 collapsed, 0 recovered (need >= 1 of each) — collapsed [], recovered []
+alive at end of run: 100.0% (10/10); median year reaching 40: 5; 0 seed(s) stopped early once M2 and M3 were decided
+logging seed 0: 636 trees felled; mature trees within 25 tiles of the camp 123 -> 32
+gathering seed 0: fish 3228 kg, wildFood 1488 kg
+houses seed 0: stoneHouse 18, woodenHouse 1
+logging seed 1: 755 trees felled; mature trees within 25 tiles of the camp 196 -> 19
+gathering seed 1: fish 901 kg, wildFood 1830 kg
+houses seed 1: stoneHouse 14
+logging seed 2: 723 trees felled; mature trees within 25 tiles of the camp 120 -> 3
+gathering seed 2: fish 458 kg, wildFood 4650 kg
+houses seed 2: stoneHouse 17, woodenHouse 4
+logging seed 3: 649 trees felled; mature trees within 25 tiles of the camp 175 -> 11
+gathering seed 3: fish 923 kg, wildFood 4072 kg
+houses seed 3: stoneHouse 17, woodenHouse 1
+logging seed 4: 623 trees felled; mature trees within 25 tiles of the camp 238 -> 40
+gathering seed 4: fish 3034 kg, wildFood 1265 kg
+houses seed 4: stoneHouse 18, woodenHouse 1
+logging seed 5: 552 trees felled; mature trees within 25 tiles of the camp 251 -> 47
+gathering seed 5: fish 3002 kg, wildFood 6647 kg
+houses seed 5: stoneHouse 17, woodenHouse 1
+logging seed 6: 652 trees felled; mature trees within 25 tiles of the camp 171 -> 21
+gathering seed 6: fish 864 kg, wildFood 7380 kg
+houses seed 6: stoneHouse 15, woodenHouse 2
+logging seed 7: 426 trees felled; mature trees within 25 tiles of the camp 266 -> 41
+gathering seed 7: fish 2974 kg, wildFood 2096 kg
+houses seed 7: stoneHouse 18, woodenHouse 2
+logging seed 8: 718 trees felled; mature trees within 25 tiles of the camp 209 -> 16
+gathering seed 8: fish 2906 kg, wildFood 402 kg
+houses seed 8: stoneHouse 17, woodenHouse 1
+logging seed 9: 726 trees felled; mature trees within 25 tiles of the camp 130 -> 13
+gathering seed 9: fish 1434 kg, wildFood 3455 kg
+houses seed 9: stoneHouse 20, woodenHouse 2
+causes of death (all seeds): starvation=0, cold=0, thirst=0, health=0, oldAge=0, infant=36, fire=14, disease=67, famine=0, storm=0, flood=0, wolf=0, blight=0, livestock=0, accident=3, other=0
+disaster census (all seeds): fire=97, disease=3623, famine=0, cold=30, storm=882, flood=23, wolf=23, blight=55, livestock=72, accident=23 | collapsed=0 recovered=0
+average population by year (seeds still running): 1:14.5 2:25.3 3:29.5 4:33.9 5:39.2 6:42.3 7:44.4 8:48.7 9:51.7 10:54.7 11:56.6 12:61.2
+seed,population,peak,yearReached40,survivedFirstWinter,yearsRun,starvation,cold,thirst,health,oldAge,infant,fire,disease,famine,storm,flood,wolf,blight,livestock,accident,other,food,farms,houses,councilDecisions,m4Generations,m4LifeExpectancy,m4Under15,m4Over60,m5Chains,m5Pass,collapsed,recovered
+0,64,64,5,1,12,0,0,0,0,0,6,0,14,0,0,0,0,0,0,0,0,4000,9,22,336,2,37.5,30,0,15,1,0,0
+1,49,49,6,1,12,0,0,0,0,0,4,0,12,0,0,0,0,0,0,0,0,3229,7,17,340,2,33.5,19,0,15,1,0,0
+2,74,74,4,1,12,0,0,0,0,0,7,1,8,0,0,0,0,0,0,0,0,6235,10,25,343,2,40.8,38,0,15,1,0,0
+3,63,63,5,1,12,0,0,0,0,0,2,1,7,0,0,0,0,0,0,1,0,5098,11,21,410,2,36.9,24,0,15,1,0,0
+4,64,64,6,1,12,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,5956,12,22,301,2,73.2,23,0,15,1,0,0
+5,60,60,6,1,12,0,0,0,0,0,5,4,4,0,0,0,0,0,0,1,0,4284,8,21,356,2,33.6,24,0,15,1,0,0
+6,58,58,7,1,12,0,0,0,0,0,1,7,1,0,0,0,0,0,0,0,0,5311,16,20,321,2,37.6,22,0,15,1,0,0
+7,65,66,5,1,12,0,0,0,0,0,2,0,13,0,0,0,0,0,0,1,0,3497,10,23,264,2,42.6,30,0,15,1,0,0
+8,61,61,5,1,12,0,0,0,0,0,4,0,5,0,0,0,0,0,0,0,0,5759,13,21,385,2,51.7,23,0,15,1,0,0
+9,74,74,5,1,12,0,0,0,0,0,4,1,2,0,0,0,0,0,0,0,0,6531,10,25,396,2,62.6,33,0,15,1,0,0
+wrote out\balance_seed10_years12.json

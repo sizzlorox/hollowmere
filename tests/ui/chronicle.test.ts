@@ -74,6 +74,38 @@ describe('chronicle: disaster duplicates', () => {
   });
 });
 
+describe('chronicle: where a council order leads', () => {
+  const houses = [
+    { id: 0, typeId: 'stoneHouse', x: 70, y: 71 },
+    { id: 1, typeId: 'woodenHouse', x: 80, y: 81 },
+    { id: 2, typeId: 'stoneHouse', x: 90, y: 91 },
+  ];
+  const placeOf = (order: { projectId: string; site?: { x: number; y: number } }) => {
+    const sim = {
+      ...town(),
+      buildings: () => houses,
+      chronicle: () => [{ tick: DAY, year: 0, month: 0, decision: 'Council orders it', type: 'project', reasons: [], ...order }],
+    } as unknown as SimBindings;
+    const ui = new ObserverUI(sim);
+    ui.setChronicleFilter('council');
+    const [{ subject, x, y }] = ui.chronicleEntries();
+    return { id: subject?.id ?? null, x, y };
+  };
+
+  it('to the building on its own site, not the newest of its kind', () => {
+    expect(placeOf({ projectId: 'rebuild-stoneHouse', site: { x: 70, y: 71 } })).toEqual({ id: 0, x: 70, y: 71 });
+    expect(placeOf({ projectId: 'build-house', site: { x: 80, y: 81 } })).toEqual({ id: 1, x: 80, y: 81 });
+  });
+
+  it('to the bare tile when nothing stands there any more', () => {
+    expect(placeOf({ projectId: 'demolish', site: { x: 5, y: 6 } })).toEqual({ id: null, x: 5, y: 6 });
+  });
+
+  it('to the newest of its kind when the save kept no site', () => {
+    expect(placeOf({ projectId: 'rebuild-stoneHouse' })).toEqual({ id: 2, x: 90, y: 91 });
+  });
+});
+
 describe('chronicle: death dates', () => {
   // A founder, as the genealogy makes them: bornTick 0 (arrived with the cart)
   // and ageDays their adult age. Deriving the death tick from bornTick + ageDays

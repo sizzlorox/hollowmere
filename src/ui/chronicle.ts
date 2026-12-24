@@ -81,11 +81,14 @@ function councilEntries(sim: SimBindings): ChronicleViewEntry[] {
   // Only project decisions point at a building; skip the lookup otherwise.
   const buildings = decisions.some((e) => e.projectId) ? sim.buildings() : [];
   return decisions.map((e) => {
-    // A project decision points at the newest building of that type, if built.
-    // Some project ids are the type's own ('woodcutter'), some 'build-<type>'.
-    const typeId = e.projectId?.replace(/^build-/, '');
-    const b = typeId ? [...buildings].reverse().find((x) => x.typeId === typeId) : undefined;
-    const at = b ? { subject: { kind: SELECTION_BUILDING, id: b.id }, x: b.x, y: b.y } : {};
+    // A project decision points at what stands on its site now. One from a save
+    // that kept no site points at the newest building of its type: some project
+    // ids are the type's own ('woodcutter'), some 'build-<type>' or 'rebuild-<type>'.
+    const { site } = e;
+    const typeId = e.projectId?.replace(/^(build|rebuild)-/, '');
+    const isIts = (b: { x: number; y: number; typeId: string }): boolean => (site ? b.x === site.x && b.y === site.y : b.typeId === typeId);
+    const b = typeId ? [...buildings].reverse().find(isIts) : undefined;
+    const at = b ? { subject: { kind: SELECTION_BUILDING, id: b.id }, x: b.x, y: b.y } : { ...site };
     const fold = e.type === 'deferral' ? { foldReasons: true } : {};
     return { ...entry(e.tick, 'council', e.decision, { reasons: [...e.reasons], ...at }), year: e.year, month: e.month, ...fold };
   });
