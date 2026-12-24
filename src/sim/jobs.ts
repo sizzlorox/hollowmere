@@ -14,6 +14,7 @@
 
 import type { Entity, World } from './ecs.js';
 import { Building, buildingType, type BuildingState } from './building.js';
+import { dayHours } from './climate.js';
 import { ItemPile } from './haul.js';
 import { Position, tileKey } from './position.js';
 import { Villager } from './villager.js';
@@ -106,6 +107,17 @@ export function onWorkBreak(timeOfDay: number, id: number): boolean {
   const minutes = minutesIntoBreak(timeOfDay, id);
   return minutes >= 0 && minutes < BREAK_MINUTES;
 }
+
+/** Minutes after dusk by which every villager has knocked off. */
+export const KNOCK_OFF_SPREAD: number = simData.dayRhythm.knockOffSpreadMinutes;
+
+/** True on the one minute of day `dayOfYear` when villager `id` leaves off for
+ *  the evening: spread over KNOCK_OFF_SPREAD from dusk, like the breaks, so
+ *  the town trickles home instead of turning on its heel at once. */
+export function knocksOff(dayOfYear: number, timeOfDay: number, id: number): boolean {
+  return timeOfDay - dayHours(dayOfYear).dusk === (id * BREAK_STAGGER) % KNOCK_OFF_SPREAD;
+}
+
 /** Tiles of walking from home worth one full skill level when choosing a job. */
 const TILES_PER_SKILL_LEVEL = 40;
 /** Villagers younger than this are children and do not work. */

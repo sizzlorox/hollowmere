@@ -16,6 +16,7 @@
 import { cpSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from './is-main.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -27,7 +28,7 @@ export function copyArtAssets(outDir, root = ROOT) {
   return to;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const to = copyArtAssets(process.argv[2] ?? 'dist');
   console.log(`copied assets/ -> ${to}`);
 }

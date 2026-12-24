@@ -15,9 +15,8 @@
  * Exits 0 when all of that holds, 1 otherwise.
  */
 import { mkdirSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { openHarness } from './screenshot.mjs';
+import { isMain } from './is-main.mjs';
 
 const VIEWPORT = { width: 1280, height: 800 };
 
@@ -195,7 +194,7 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   await main().catch((err) => {
     console.error(`check-framing: ${err instanceof Error ? err.message : String(err)}`);
     process.exitCode = 1;

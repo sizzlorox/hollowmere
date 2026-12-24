@@ -225,14 +225,15 @@ describe('a house with no firewood', () => {
     // A burning hearth holds off the coldest night of the year.
     expect(warmth(heated)).toBe(1);
 
-    // Morning: someone goes for wood, and the hearths are lit.
-    run(s, 3 * 60);
+    // Morning, light only towards 08:00 at this time of year (climate.ts
+    // dayHours): someone goes for wood, and the hearths are lit.
+    run(s, 5 * 60);
     const homes = lived(s);
     expect(homes.every((h) => h.firewoodKg > 0 && h.warm)).toBe(true);
     // Those out at work by day are in the cold; a night by the lit hearth
     // warms them all up again.
     const chilled = warmth(s);
-    run(s, 21 * 60);
+    run(s, 19 * 60);
     expect(warmth(s)).toBeGreaterThan(chilled + 0.05);
   });
 });

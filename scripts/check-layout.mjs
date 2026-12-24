@@ -10,9 +10,8 @@
  *
  * Exits 0 when every frame is clear, 1 on any overlap or harness failure.
  */
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { openHarness } from './screenshot.mjs';
+import { isMain } from './is-main.mjs';
 
 export const VIEWPORTS = [
   { width: 1280, height: 720 },
@@ -151,7 +150,7 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   await main().catch((err) => {
     console.error(`check-layout: ${err instanceof Error ? err.message : String(err)}`);
     process.exitCode = 1;

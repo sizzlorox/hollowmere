@@ -25,11 +25,63 @@
 
 import { Xoshiro128StarStar } from './rng.js';
 import simData from '../../data/sim.json';
-import type { SimClimate } from '../../data/sim.d.js';
+import type { SimClimate, SimDayRhythm } from '../../data/sim.d.js';
 
 const DAYS_PER_YEAR = 360;
 const DAYS_PER_SEASON = 90;
 const TICKS_PER_DAY = 1440;
+
+/** Share of day `dayOfYear` that is daylight: a sinusoidal annual curve,
+ *  longest at mid-summer, shortest at mid-winter. Day 0 and day 180 (starts of
+ *  spring and autumn) are equal. */
+export function dayLengthOn(dayOfYear: number): number {
+  const { dayLengthBase, dayLengthAmplitude } = simData.climate;
+  const fraction = dayLengthBase + dayLengthAmplitude * Math.sin((2 * Math.PI * dayOfYear) / DAYS_PER_YEAR);
+  // Round to kill floating-point noise (e.g. sin(pi) !== 0 exactly).
+  return Math.round(fraction * 1e6) / 1e6;
+}
+
+/** Sunrise and sunset, minutes since midnight. */
+export interface SunTimes {
+  readonly sunrise: number;
+  readonly sunset: number;
+}
+
+/** `daylightTicks` of light centred on noon. */
+export function sunAround(daylightTicks: number): SunTimes {
+  const sunrise = Math.round((TICKS_PER_DAY - daylightTicks) / 2);
+  return { sunrise, sunset: TICKS_PER_DAY - sunrise };
+}
+
+/** When the sun rises and sets on `dayOfYear` (0..359). */
+export function sunTimes(dayOfYear: number): SunTimes {
+  return sunAround(TICKS_PER_DAY * dayLengthOn(dayOfYear));
+}
+
+/** The hours a town keeps on one day, minutes since midnight: work from dawn
+ *  to dusk, the evening at home until bedtime, then sleep until dawn. */
+export interface DayHours {
+  readonly dawn: number;
+  readonly dusk: number;
+  readonly bedtime: number;
+}
+
+const rhythm: SimDayRhythm = simData.dayRhythm;
+
+/** Every day's hours, by day of the year: the scorer asks each minute. */
+const HOURS: readonly DayHours[] = Array.from({ length: DAYS_PER_YEAR }, (_, dayOfYear) => {
+  const { sunrise, sunset } = sunTimes(dayOfYear);
+  return {
+    dawn: Math.max(rhythm.earliestStartHour * 60, sunrise - rhythm.startBeforeSunriseMinutes),
+    dusk: sunset,
+    bedtime: Math.min(rhythm.latestBedHour * 60, Math.max(rhythm.earliestBedHour * 60, sunset + rhythm.eveningMinutes)),
+  };
+});
+
+/** The town's hours on `dayOfYear` (0..359; data/sim.json dayRhythm). */
+export function dayHours(dayOfYear: number): DayHours {
+  return HOURS[dayOfYear];
+}
 
 /**
  * The settlers arrive with the thaw. March 1 of this climate averages
@@ -142,13 +194,7 @@ export class Climate {
     const today = this.dayOfYear;
     const season = Math.floor(today / DAYS_PER_SEASON);
 
-    // Day length: sinusoidal annual curve, longest at mid-summer, shortest at
-    // mid-winter. Day 0 and day 180 (starts of spring and autumn) are equal.
-    this.dayLengthFraction =
-      this.tuning.dayLengthBase +
-      this.tuning.dayLengthAmplitude * Math.sin((2 * Math.PI * today) / DAYS_PER_YEAR);
-    // Round to kill floating-point noise (e.g. sin(pi) !== 0 exactly).
-    this.dayLengthFraction = Math.round(this.dayLengthFraction * 1e6) / 1e6;
+    this.dayLengthFraction = dayLengthOn(today);
     this.daylightTicks = TICKS_PER_DAY * this.dayLengthFraction;
 
     // Temperature: annual sinusoid base (coldest in winter, warmest in summer,

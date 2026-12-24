@@ -49,6 +49,7 @@ export interface PlaceEntity {
   work?: string; // skill practised at 'work at job'
   carrying?: boolean; // hauling a load
   asleep?: boolean; // villagers: sleeping indoors, kept for follow/inspect but not drawn (game-id.ts isDrawn)
+  indoors?: boolean; // villagers: awake in its house of an evening, not drawn either
 }
 
 export interface DrawCommand {

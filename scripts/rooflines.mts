@@ -10,6 +10,7 @@ import { measureRoofline, type Roofline } from '../src/renderer/roofline.js';
 import type { AssetEntry } from '../src/renderer/art.js';
 import { readManifest } from './manifest-read.js';
 import { decodePng } from './png-pixels.js';
+import { isMain } from './is-main.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -24,7 +25,7 @@ export function measureRooflines(root: string = ROOT): Record<string, Roofline> 
   return out;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const lines = Object.entries(measureRooflines()).map(([key, line]) => `  ${JSON.stringify(key)}: ${JSON.stringify(line)}`);
   writeFileSync(resolve(ROOT, 'assets', 'rooflines.json'), `{\n${lines.join(',\n')}\n}\n`);
   console.log(`rooflines: measured ${lines.length} building sprites`);

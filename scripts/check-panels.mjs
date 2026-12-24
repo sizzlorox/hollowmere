@@ -27,9 +27,9 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { filledShare, openHarness } from './screenshot.mjs';
 import { debugMenuProblems, isConsoleProblem, panelCheckProblems } from './panel-check.js';
+import { isMain } from './is-main.mjs';
 
 const calendar = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar;
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
@@ -244,7 +244,7 @@ async function main() {
   else console.log('check-panels: every panel opened with content, console clean');
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   await main().catch((err) => {
     console.error(`check-panels: ${err instanceof Error ? err.stack : String(err)}`);
     process.exitCode = 1;
