@@ -1084,6 +1084,148 @@
           }
         }
       }
+    },
+    "animation/villager_trader/walk": {
+      "file": "assets/characters/villager/villager_trader_walk.png",
+      "anchor": [
+        40,
+        59
+      ],
+      "frameData": {
+        "frameWidth": 80,
+        "frameHeight": 80,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "walk": {
+            "framesPerDirection": 6,
+            "fps": 10,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "3a18f342-0136-4a7c-ace9-5200e2675d70",
+        "characterId": "d9d461c9-ef77-4f44-8842-4bea3c65614c",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+          "params": {
+            "edit_description": "a travelling trader: a big bulging leather pack with a rolled ochre blanket strapped high on the back, a wide-brimmed dark felt hat, a long barn red travelling cloak over a tunic, a short brown beard, sturdy leather boots, empty hands, neutral standing pose",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 15,
+        "createdAt": "2026-12-24",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "skeleton-v3",
+          "template_animation_id": "walking",
+          "animation_name": "walk",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
+      }
+    },
+    "animation/villager_trader/idle": {
+      "file": "assets/characters/villager/villager_trader_idle.png",
+      "anchor": [
+        40,
+        59
+      ],
+      "frameData": {
+        "frameWidth": 80,
+        "frameHeight": 80,
+        "frameCount": 32,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "idle": {
+            "framesPerDirection": 4,
+            "fps": 5,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "ab4e46fc-3874-4213-8e18-14bf0f82f530",
+        "characterId": "d9d461c9-ef77-4f44-8842-4bea3c65614c",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+          "params": {
+            "edit_description": "a travelling trader: a big bulging leather pack with a rolled ochre blanket strapped high on the back, a wide-brimmed dark felt hat, a long barn red travelling cloak over a tunic, a short brown beard, sturdy leather boots, empty hands, neutral standing pose",
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 15,
+        "createdAt": "2026-12-24",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "skeleton-v3",
+          "template_animation_id": "breathing-idle",
+          "animation_name": "idle",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        }
+      }
     }
   }
 }

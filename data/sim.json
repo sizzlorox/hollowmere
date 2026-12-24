@@ -458,7 +458,30 @@
     "riverBonus": 0.1,
     "roadBonus": 0.1,
     "reputationWeight": 0.5,
-    "goods": ["seeds","livestock","rareTools"]
+    "goods": ["seeds","livestock","rareTools"],
+    "minPopulation": 12,
+    "arriveHour": 9,
+    "stayHours": 8,
+    "diseaseChance": 0.05,
+    "tradeReputation": 0.05,
+    "wastedTripReputation": -0.15,
+    "wares": {
+      "seeds": {"item":"grain","units":60,"wantPerPerson":10},
+      "livestock": {"units":4,"wantHead":4},
+      "rareTools": {"item":"tool","units":6,"wantPerPerson":0.5}
+    },
+    "keepUnits": 20,
+    "keepMonths": 3,
+    "offerShare": 0.5,
+    "edibleReserveDays": 90,
+    "values": {
+      "log":0.5,"plank":1.5,"charcoal":1,"grain":1,"flour":1.5,"cheese":4,"driedFood":3,
+      "remedies":10,"wool":3,"leather":3,"cloth":8,"hide":5,"clothing":15,
+      "clay":0.3,"pottery":4,"ironOre":1,"iron":6,"stone":0.3,"malt":2,"ale":2,"tool":20,
+      "sheep":20,"cattle":50,"chicken":4,"pig":20
+    },
+    "names": ["Osric","Wulfric","Godwin","Leofric","Aldous","Hamo","Piers","Warin"],
+    "homes": ["Thornby","Wexmoor","Ashford","Saltmarsh","Kingsbridge","Elmstead"]
   },
   "migrant": {
     "diseaseChance": 0.15,
@@ -484,7 +507,6 @@
       "bucketRangeTiles": 3
     },
     "disease": {
-      "arrivalTraderPerYear": 0.3,
       "arrivalMigrantPerYear": 0.2,
       "arrivalBackgroundPerDay": 0.0002,
       "beta": 0.18,

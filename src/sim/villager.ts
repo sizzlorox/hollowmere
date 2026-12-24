@@ -188,10 +188,10 @@ export class NeedsSystem {
     },
   ): { entity: Entity; cause: DeathCause }[] {
     const deaths: { entity: Entity; cause: DeathCause }[] = [];
+    const clothing = world.column(Clothing);
     for (const [entity, villager, needs] of world.query(Villager, NeedsComponent)) {
       if (villager.dead) continue;
-      const clothing = world.getComponent(entity, Clothing);
-      const inputs = inputFactory(entity, villager, needs, clothing ?? undefined);
+      const inputs = inputFactory(entity, villager, needs, clothing[entity]);
       const result = this.engine.update(needs, inputs, dtTicks);
       if (result.dead && result.cause) {
         villager.dead = true;

@@ -106,7 +106,8 @@ export class Town {
   hearthsBurn = false;
   /** Cached once per tick: an hour when villagers eat. */
   mealtime = false;
-  /** Cached once per tick: living villagers per home (index == home id). */
+  /** Living villagers per home (index == home id), counted each tick of the
+   *  evening and night; stale by day, when nothing reads it (jobs.ts hasCompany). */
   homeOccupancy: number[] = [];
   /** Movement cost grid built from the world terrain (null when no world is bound). */
   readonly moveGrid: CostGrid | null = null;

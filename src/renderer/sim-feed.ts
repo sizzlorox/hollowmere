@@ -21,6 +21,10 @@ export const ANIMAL_ENTITY_ID_OFFSET = 200000;
  *  as buildings but are not council buildings: ClickToInspectSystem inspects
  *  their tile instead. */
 export const CAMP_ENTITY_ID_OFFSET = 300000;
+/** The travelling trader's id is this offset plus the index of the trading
+ *  post they come for: ClickToInspectSystem opens it (its line says what the
+ *  trader is about). One below the offset once the post has fallen. */
+export const TRADER_ENTITY_ID_OFFSET = 400000;
 
 /** Ecology tree stage names, indexed by tree stage (0..5). */
 export const TREE_STAGE_NAMES: readonly string[] = ['seedling', 'sapling', 'young', 'mature', 'old', 'ancient'];
@@ -194,6 +198,10 @@ export function buildEntities(
       action: a.state,
       species: a.species,
     });
+  }
+  if (state.trader) {
+    const { x, y, direction, action, post } = state.trader;
+    entities.push({ id: TRADER_ENTITY_ID_OFFSET + post, kind: 'trader', tx: x, ty: y, season, direction, action });
   }
   // One ground-cover entity per field tile, keyed crop/<crop>/<stage>
   // ('crop/fallow' when nothing grows); art in assets/manifest.d/crops-fire-smoke.json.

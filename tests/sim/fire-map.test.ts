@@ -17,7 +17,7 @@ function lay(sites: FireSite[], seed = 1): Disasters {
 const calmDay = (tick: number): Parameters<Disasters['advanceDay']>[0] => ({
   tick, dayOfYear: 10, season: 0, temperature: 10, precipitation: 1, wind: { dx: 0, dy: 0 },
   foodStockKg: 1e6, population: 10, herdSize: 0, cropAcres: 0, wolfPop: 0,
-  hasHealer: false, hasQuarantine: false, hasTrader: false, hasMigrant: false, hasRiver: false,
+  hasHealer: false, hasQuarantine: false, hasMigrant: false, hasRiver: false,
   malnutrition: 0, crowding: 0,
 });
 

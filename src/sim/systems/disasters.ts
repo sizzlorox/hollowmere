@@ -64,7 +64,6 @@ class DisastersDaySystem implements SimSystem {
       wolfPop: ctx.state.wolfPop,
       hasHealer: ctx.economy.hasBuilding('herbalist'),
       hasQuarantine: ctx.economy.hasBuilding('herbalist'),
-      hasTrader: ctx.economy.hasBuilding('tradingPost'),
       hasMigrant: false,
       hasRiver: ctx.hasRiver,
       malnutrition,

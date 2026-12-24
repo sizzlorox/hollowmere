@@ -254,6 +254,8 @@ export function tick(): number {
   if (dayChanged) {
     ww.lastDay = day;
   }
+  // Most ticks turn neither: no context is built for hooks that will not run.
+  if (!dayChanged && !monthChanged) return tickCount;
   const ctx = makeContext(tickCount, dayChanged, monthChanged);
   // 3. onDay systems (climate, ecology), then onMonth (council).
   if (dayChanged) {

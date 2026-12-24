@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import { glideCommand, type DrawCommand, type PlaceEntity } from '../frame.js';
+import { glideCommand, isMover, type DrawCommand, type PlaceEntity } from '../frame.js';
 import { MotionProbe, walkGlide } from '../interpolate.js';
 import { spritePlacement, type Camera, type ScreenRect } from '../camera.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
@@ -59,7 +59,7 @@ export class FrameRenderSystem implements RendererSystem {
     this.standIns.begin();
     this.motion.begin(now);
     for (let command of commands) {
-      if (command.entityKind === 'villager' || command.entityKind === 'animal') {
+      if (isMover(command.entityKind)) {
         gliding.add(command.key);
         const p = this.glide.at(command.key, command.tx, command.ty, now);
         if (command.entityKind === 'villager') this.motion.see(command.key, p.x, p.y);

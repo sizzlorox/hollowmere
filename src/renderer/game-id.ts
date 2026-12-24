@@ -212,6 +212,8 @@ export function actionAnimation(action: string, work?: string): VillagerAnimatio
 
 /** The base villager every variant derives from (assets/manifest.d/villager-slice.json). */
 export const BASE_VILLAGER = 'villager_base';
+/** The travelling trader's own look: hat, red cloak and pack. */
+export const TRADER = 'villager_trader';
 /** Villagers younger than this are children (data/sim.json lifecycle). */
 export const CHILD_MAX_YEARS: number = simData.lifecycle.childMaxYears;
 /** Villagers this old or older are elders (data/sim.json lifecycle). */
@@ -269,6 +271,8 @@ export function entitySubject(e: PlaceEntity, animation: string): ArtSubject {
   switch (e.kind) {
     case 'villager':
       return { kind: 'animation', variant: villagerVariant(e), action: animation };
+    case 'trader':
+      return { kind: 'animation', variant: TRADER, action: animation };
     case 'animal':
       return { kind: 'animal', species: e.species ?? 'unknown', action: animation || 'idle' };
     case 'tree':

@@ -32,7 +32,7 @@ import { LAYER_ENTITY, type DrawCommand, type EntityKind, type PlaceEntity } fro
 const ENTITY_DEPTH_BASE = depthKey(0, 0, LAYER_ENTITY);
 /** Draw order among entities whose foot rows tie: a villager on a tree's or a
  *  building's front row stands in front of it. */
-const ENTITY_SUBLAYER: Record<EntityKind, number> = { field: -0.5, building: 0, tree: 1, animal: 2, villager: 3 };
+const ENTITY_SUBLAYER: Record<EntityKind, number> = { field: -0.5, building: 0, tree: 1, animal: 2, villager: 3, trader: 3 };
 const SUBLAYERS = 4;
 
 /** Placeholder pivot by frame name: the spec's foot pixel lands on the tile

@@ -25,6 +25,7 @@ import type { Tile } from './worldgen.js';
 import { BUILDING_TYPES, buildingType, repairMaterials } from './building.js';
 import { civicTuning } from './civic.js';
 import { tavernTuning } from './tavern.js';
+import { traderTuning } from './barter.js';
 
 /** A resource the town board tracks: id, current stock, monthly flow. */
 export interface ResourceKnowledge {
@@ -248,7 +249,8 @@ function foundationProblems(board: TownBoardKnowledge): Problem[] {
  * Civic demand (BRIEF care and community): a town board once the town is big
  * enough to need one, a burial ground once someone has died, a school once
  * there are children, a chapel (gathering hall) for a grown town, a bridge
- * over the nearest water crossing. One of each, never while one stands or is
+ * over the nearest water crossing, a trading post for passing traders, a
+ * tavern. One of each, never while one stands or is
  * being built, none while food runs out within the month, and none before the
  * survival foundations are at least under way.
  */
@@ -275,6 +277,7 @@ function civicProblems(board: TownBoardKnowledge, problems: ReadonlyArray<Proble
         ? `the river at ${board.bridgeSite.x},${board.bridgeSite.y} cuts the land; ${pop} people need a crossing (from ${civicTuning.bridgeMinPopulation})`
         : 'no water crossing known',
     ],
+    ['tradingPost', pop >= traderTuning.minPopulation, `${pop} people and nowhere for travelling traders to barter (from ${traderTuning.minPopulation}): seeds, livestock and rare tools pass the town by`],
     ['tavern', pop >= tavernTuning.minPopulation, `${pop} people and nowhere to spend an evening (from ${tavernTuning.minPopulation})`],
   ];
   const out: Problem[] = [];
@@ -898,7 +901,9 @@ export class Council {
     const siteContext = { ...context, purpose };
     const roads = roadPoints(context.roads);
     for (const tile of context.candidates) {
-      if (footprint.some((f) => claimed.has(`${tile.x + f.dx},${tile.y + f.dy}`))) continue;
+      // The size first: with nothing claimed yet, building a key for every
+      // footprint tile of every tile on the map was a fifth of the search.
+      if (claimed.size > 0 && footprint.some((f) => claimed.has(`${tile.x + f.dx},${tile.y + f.dy}`))) continue;
       const score = siteScore(tile, siteContext, roads, null);
       if (score <= 0) continue;
       if (
@@ -1115,7 +1120,7 @@ function siteScore(
 
   // Distance to homes: closer is better (up to a cap).
   const homeDist = context.homes.length
-    ? nearest({ x: tile.x, y: tile.y }, context.homes)
+    ? nearest(tile, context.homes)
     : 5;
   const homeScore = Math.max(0, 1 - homeDist / 20);
   score *= 0.5 + 0.5 * homeScore;
@@ -1123,7 +1128,7 @@ function siteScore(
 
   // Distance to storage.
   const storageDist = context.storage.length
-    ? nearest({ x: tile.x, y: tile.y }, context.storage)
+    ? nearest(tile, context.storage)
     : 5;
   const storageScore = Math.max(0, 1 - storageDist / 15);
   score *= 0.7 + 0.3 * storageScore;
@@ -1140,7 +1145,7 @@ function siteScore(
 
   // Fire spacing: penalise sites right next to existing buildings.
   const buildingDist = context.buildings.length
-    ? nearest({ x: tile.x, y: tile.y }, context.buildings)
+    ? nearest(tile, context.buildings)
     : 10;
   if (buildingDist < 3) {
     score *= 0.6;
@@ -1150,11 +1155,11 @@ function siteScore(
   }
 
   // Road access: roads nearby speed hauling.
-  const onRoad = context.roads.has(`${tile.x},${tile.y}`);
-  if (onRoad) {
+  const roadDist = nearest(tile, roads);
+  if (roadDist === 0) {
     score *= 1.1;
     reasons?.push('tile is on a road — good hauling access');
-  } else if (roads.some((r) => Math.abs(r.x - tile.x) + Math.abs(r.y - tile.y) <= 2)) {
+  } else if (roadDist <= 2) {
     reasons?.push('within 2 tiles of a road');
   } else {
     score *= 0.9;
