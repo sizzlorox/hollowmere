@@ -3,6 +3,7 @@
  * the order of these lines does not matter. One bare import per line and
  * nothing else below: .gitattributes keeps both sides' lines on a merge.
  */
+import './campfire.js';
 import './civic.js';
 import './construction.js';
 import './disasters.js';

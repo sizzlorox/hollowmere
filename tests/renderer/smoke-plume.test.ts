@@ -38,6 +38,39 @@ function cover(field: SmokeField): Map<string, number> {
   return seen;
 }
 
+describe('smoke belongs to the moment shown', () => {
+  /** A field with a full plume at tick 1000, whose fire has since gone out. */
+  const smoking = (): SmokeField => {
+    const field = new SmokeField(2);
+    field.at(1000);
+    field.update([EMITTER], WINDS[0], 16);
+    expect(field.active).toBeGreaterThan(0);
+    return field;
+  };
+
+  it.each([[999, 'an earlier save'], [1000 + 1440, 'a later date']])('leaves none over a fire that is out at tick %d (%s)', (tick) => {
+    const field = smoking();
+    field.at(tick);
+    field.update([], WINDS[0], 16);
+    expect(field.active).toBe(0);
+  });
+
+  it('lets it drift off when the fire goes out while watching, even at 100x', () => {
+    const field = smoking();
+    field.at(1400);
+    field.update([], WINDS[0], 16);
+    expect(field.active).toBeGreaterThan(0);
+  });
+
+  it('gives a chimney still smoking after the skip its whole plume at once', () => {
+    const field = smoking();
+    const before = field.active;
+    field.at(100_000);
+    field.update([EMITTER], WINDS[0], 16);
+    expect(field.active).toBeGreaterThanOrEqual(before - 1);
+  });
+});
+
 describe('smoke plume: soft translucent puffs, not a grey statue', () => {
   it.each(WINDS)('stays lower than a villager at every moment, wind $dx,$dy', (wind) => {
     const field = new SmokeField(2);

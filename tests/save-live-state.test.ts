@@ -30,6 +30,7 @@ const DERIVED: Readonly<Record<string, string>> = {
   'Water.drinking': 'refilled every tick',
   'Water.line': 'cache of the bucket line, a function of the fires, wells and grown-ups compared here',
   'Water.lineKey': 'cache key',
+  'Campfire.seen': 'cache key: the homes the fire was last settled for',
   'Disasters.today': 'set by each day of disasters before it dates an event; a strike brings its own date',
   'World.stores':'stale slots of destroyed entities; live components are compared by snapshotWorld',
   'World.members': 'insertion order; queries sort by id',
