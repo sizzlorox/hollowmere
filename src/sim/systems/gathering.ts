@@ -25,6 +25,7 @@ import { itemType } from '../items.js';
 import { WORKERS_PER_WORKPLACE, type Job } from '../jobs.js';
 import type { CostGrid, Pt } from '../pathfind.js';
 import { Position } from '../position.js';
+import { rememberLast } from '../remember.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SavedPart, SimContext, SimSystem } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -267,14 +268,18 @@ export class Gathering implements SimSystem {
   }
 
   /** Tiles under buildings, ordered ones too, and the camp, by index. */
-  private builtOn(): Set<number> {
+  private builtOn(): ReadonlySet<number> {
+    return this.groundTaken(this.town.world.query(Building, Position));
+  }
+
+  private readonly groundTaken = rememberLast((buildings: ReadonlyArray<[Entity, Building, Position]>): ReadonlySet<number> => {
     const { campPlan } = this.town;
     const taken = new Set((campPlan ? campGround(campPlan) : []).map((t) => this.grid.idx(t.x, t.y)));
-    for (const [, b, pos] of this.town.world.query(Building, Position)) {
+    for (const [, b, pos] of buildings) {
       for (const f of b.footprint) taken.add(this.grid.idx(pos.x + f.dx, pos.y + f.dy));
     }
     return taken;
-  }
+  });
 
   private groundOf(typeId: string): Ground | undefined {
     return Object.hasOwn(this.grounds, typeId) ? this.grounds[typeId] : undefined;

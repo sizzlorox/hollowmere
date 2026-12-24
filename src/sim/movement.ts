@@ -24,8 +24,11 @@ import { MindComponent, advance } from './mind.js';
 import { CostGrid, PathCache, hpaFindPath, syncAst, type PathResult } from './pathfind.js';
 import { Building } from './building.js';
 import { Hauling } from './haul.js';
+import { StandingQuery } from './standing-query.js';
 
 type Pt = [number, number];
+
+const walkers = new StandingQuery(Position, Movement, Villager, MindComponent);
 
 /** Ticks a villager waits behind another before squeezing past. */
 const BLOCKED_PATIENCE = 3;
@@ -203,7 +206,7 @@ export class MovementSystem {
     // below, so until then they are the positions at the start of the tick,
     // and on most ticks nobody steps at all.
     const occupied = this.occupied;
-    const entries = world.query(Position, Movement, Villager, MindComponent);
+    const entries = walkers.rows(world);
     let counted = false;
     const countOccupied = (): void => {
       if (counted) return;

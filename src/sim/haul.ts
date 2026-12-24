@@ -29,6 +29,7 @@ import { Stockpile } from './storage.js';
 import { itemType, ITEM_TYPES } from './items.js';
 import { Building } from './building.js';
 import { haulsUnderWay } from './haul-under-way.js';
+import { StandingQuery } from './standing-query.js';
 
 /** Loose item stacks sitting on the ground at a tile (a haul source). */
 export class ItemPile {
@@ -138,6 +139,8 @@ export class HaulJob {
   }
 }
 
+const haulJobs = new StandingQuery(HaulJob);
+
 /** Per-villager haul state: which job it is executing and its carry load. */
 export class Hauling {
   jobEntity: Entity | null = null; // the HaulJob entity this villager serves
@@ -220,7 +223,7 @@ export class HaulSystem {
 
   tick(world: World): void {
     this.completedThisTick = 0;
-    const underWay = haulsUnderWay(world.query(HaulJob));
+    const underWay = haulsUnderWay(haulJobs.rows(world));
 
     // 1. Assign unassigned jobs to idle villagers with capacity.
     for (const [jobEntity, job] of underWay) {

@@ -17,6 +17,7 @@ import { Building, buildingType, type BuildingState } from './building.js';
 import { ItemPile } from './haul.js';
 import { Position, tileKey } from './position.js';
 import { Villager } from './villager.js';
+import { rememberLast } from './remember.js';
 import { sidesFirst, workTiles } from './work-tiles.js';
 import type { SkillId } from './skills-social.js';
 import type { CampChore, CampChoreSite } from './camp.js';
@@ -177,6 +178,13 @@ export function builderCanWork(b: Building, pile: ItemPile | undefined, frozen =
 /** States a house is lived in (a damaged house still shelters until ruined). */
 const LIVED_IN: ReadonlySet<BuildingState> = WORKING;
 
+/** The tiles under `buildings` (tileKey). A building never moves or grows. */
+const groundUnder = rememberLast((buildings: ReadonlyArray<[Entity, Building, Position]>): ReadonlySet<number> => {
+  const under = new Set<number>();
+  for (const [, b, pos] of buildings) for (const f of b.footprint) under.add(tileKey(pos.x + f.dx, pos.y + f.dy));
+  return under;
+});
+
 /** Where homes are: the camp's tents and spots (src/sim/camp.ts). */
 export interface HomeCamp {
   /** Home indices below this are the founders' tents (data/sim.json
@@ -196,10 +204,10 @@ export interface HomeCamp {
  * Pure in the world, so a loaded town assigns exactly as a continuous run.
  */
 export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: number, y: number) => boolean): void {
-  const blocked = new Set<number>();
+  const buildings = world.query(Building, Position);
+  const blocked = groundUnder(buildings);
   const houses: { building: Building; origin: Pt }[] = [];
-  for (const [, b, pos] of world.query(Building, Position)) {
-    for (const f of b.footprint) blocked.add(tileKey(pos.x + f.dx, pos.y + f.dy));
+  for (const [, b, pos] of buildings) {
     if (buildingType(b.typeId).category === 'housing') houses.push({ building: b, origin: [pos.x, pos.y] });
   }
   const rings = new Map<number, Pt[]>();
@@ -262,12 +270,8 @@ export function assignJobs(
   lonely?: ReadonlySet<Entity>,
   grounds?: ReadonlyMap<Entity, readonly Pt[]>,
 ): Map<Entity, Job> {
-  const blocked = new Set<number>();
-  const buildings: [Entity, Building, Position][] = [];
-  for (const [entity, b, pos] of world.query(Building, Position)) {
-    buildings.push([entity, b, pos]);
-    for (const f of b.footprint) blocked.add(tileKey(pos.x + f.dx, pos.y + f.dy));
-  }
+  const buildings = world.query(Building, Position);
+  const blocked = new Set(groundUnder(buildings));
   const openings: Opening[] = [];
   for (const [entity, b, pos] of buildings) {
     // A damaged building under a repair order is a builder's job, like an

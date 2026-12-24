@@ -26,6 +26,7 @@ import {
   MONTHS_PER_YEAR,
 } from './config.js';
 import { Xoshiro128StarStar } from './rng.js';
+import { StandingQuery } from './standing-query.js';
 import simData from '../../data/sim.json';
 import type { SimLifecycle } from '../../data/sim.d.js';
 
@@ -130,6 +131,9 @@ function stageForAge(age: number): 'infant' | 'child' | 'adult' | 'elder' {
   return 'adult';
 }
 
+const everyone = new StandingQuery(Villager);
+const expecting = new StandingQuery(Villager, PregnancyComponent);
+
 export class LifecycleSystem {
   private readonly rng: Xoshiro128StarStar;
   /** Last game day an infant-death roll was made (once per day, not per tick). */
@@ -223,7 +227,7 @@ export class LifecycleSystem {
 
   private marriages(world: World): void {
     const unmarried: Entity[] = [];
-    for (const [e, v] of world.query(Villager)) {
+    for (const [e, v] of everyone.rows(world)) {
       // Age first: a field read, where isFree looks the spouse up.
       if (v.dead || v.ageYears < tuning.marriageMinAgeYears) continue;
       if (!this.isFree(world, v)) continue;
@@ -323,7 +327,7 @@ export class LifecycleSystem {
 
   private births(world: World, tick: number, housing?: LifecycleTown): Entity[] {
     const due: Entity[] = [];
-    for (const [e, , p] of world.query(Villager, PregnancyComponent)) {
+    for (const [e, , p] of expecting.rows(world)) {
       if (tick >= p.dueTick) due.push(e);
     }
     if (due.length === 0) return [];

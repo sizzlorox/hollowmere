@@ -1,5 +1,6 @@
 /** How unpracticed skills fade (data/sim.json `skills`). */
 import simData from '../../data/sim.json';
+import type { Entity } from './ecs.js';
 import type { SkillId } from './skills-social.js';
 
 // Read once: this runs for every skill of every villager every game minute.
@@ -32,6 +33,20 @@ const DECAYED_SKILLS = {
 } as const satisfies Record<SkillId, true>;
 void DECAYED_SKILLS;
 
+type Levels = Record<SkillId, number>;
+
+/** One tick of decay for everyone alive: each row a villager and when it last
+ *  practiced each skill. */
+export function fadeSkills(
+  rows: ReadonlyArray<readonly [Entity, { readonly dead: boolean; readonly skills: Levels }, { readonly practicedAt: Readonly<Levels> }]>,
+  tick: number,
+): void {
+  for (let i = 0; i < rows.length; i++) {
+    const villager = rows[i][1];
+    if (!villager.dead) decaySkills(villager.skills, rows[i][2].practicedAt, tick);
+  }
+}
+
 /**
  * One tick of decay on one villager's `levels`, last practiced `at`.
  *
@@ -39,7 +54,7 @@ void DECAYED_SKILLS;
  * under a changing key is several times slower. DECAYED_SKILLS is checked
  * against SkillId.
  */
-export function decaySkills(levels: Record<SkillId, number>, at: Readonly<Record<SkillId, number>>, tick: number): void {
+function decaySkills(levels: Levels, at: Readonly<Levels>,tick: number): void {
   let l: number;
   let n: number;
   l = levels.farming; n = decayedLevel(l, at.farming, tick); if (n !== l) levels.farming = n;

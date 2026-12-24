@@ -14,6 +14,7 @@
  */
 import { World } from './ecs.js';
 import { itemType, typeSpoilagePerTick, ITEM_TYPES } from './items.js';
+import { StandingQuery } from './standing-query.js';
 
 export type StorageType = 'stockpileYard' | 'storehouse' | 'cellar';
 
@@ -56,6 +57,29 @@ export class Stockpile {
   }
 }
 
+const stockpiles = new StandingQuery(Stockpile);
+
+/** Share of a stack lost per game minute, by item id, in a plain and in a cold store. */
+type SpoilageRates = ReadonlyMap<string, { readonly plain: number; readonly cold: number }>;
+
+/** The rates of `season`, made on first use. */
+const spoilageRates = (() => {
+  const bySeason = new Map<number, SpoilageRates>();
+  return (season: number): SpoilageRates => {
+    let rates = bySeason.get(season);
+    if (!rates) {
+      rates = new Map(
+        [...ITEM_TYPES].map(([id, type]) => {
+          const plain = typeSpoilagePerTick(type, season);
+          return [id, { plain, cold: plain * type.coldStorageMultiplier }];
+        }),
+      );
+      bySeason.set(season, rates);
+    }
+    return rates;
+  };
+})();
+
 /**
  * Applies spoilage to every stored stack each tick, and removes stacks whose
  * quantity has decayed away. Cold storage multiplies the per-tick rate by the
@@ -68,16 +92,15 @@ export class StorageSystem {
 
   tick(world: World, season: number): void {
     this.lostThisTick = 0;
-    for (const [_entity, stockpile] of world.query(Stockpile)) {
-      const cold = stockpile.coldStorage;
+    // Every stack rots every game minute, so the rates are looked up, not
+    // worked out from the item types again.
+    const rates = spoilageRates(season);
+    for (const [_entity, stockpile] of stockpiles.rows(world)) {
+      const { coldStorage } = stockpile;
       for (const [typeId, stack] of stockpile.stacks) {
-        // Looked up once: this runs for every stack every game minute.
-        const type = ITEM_TYPES.get(typeId);
-        if (!type) continue; // unknown type: no spoilage data for it
-        let rate = typeSpoilagePerTick(type, season);
-        if (cold) {
-          rate *= type.coldStorageMultiplier;
-        }
+        const kept = rates.get(typeId);
+        if (!kept) continue; // unknown type: no spoilage data for it
+        const rate = coldStorage ? kept.cold : kept.plain;
         const before = stack.quantity;
         stack.quantity *= 1 - rate;
         stack.spoilageTicks += 1;

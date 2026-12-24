@@ -282,6 +282,7 @@ const critical = (need: NeedStat): number => tuning.critical[need];
 const decay = (need: NeedStat): number => tuning.decayPerDay[need];
 
 // Read once: applyNeeds runs for every villager every game minute.
+const DAY = TICKS_PER_DAY;
 const DECAY_HUNGER = decay('hunger');
 const DECAY_THIRST = decay('thirst');
 const DECAY_REST = decay('rest');
@@ -313,7 +314,7 @@ export class NeedsEngine {
         `needs: dtTicks must be a finite non-negative number, got ${dtTicks}`,
       );
     }
-    const fraction = dtTicks / TICKS_PER_DAY; // days elapsed in this call
+    const fraction = dtTicks / DAY; // days elapsed in this call
     this.applyNeeds(needs, inputs, fraction);
     const cause = this.applyDeath(needs, inputs);
     return cause === null ? ALIVE : { dead: true, cause };
