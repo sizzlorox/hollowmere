@@ -3,7 +3,7 @@
  * town through Settlement.strikeDisaster, so it does what the natural one
  * does, and is logged with what it cost and the tile it struck.
  */
-import type { DisasterType } from '../sim/disasters.js';
+import { isDisasterType, type DisasterType } from '../sim/disasters.js';
 import { registerSystem } from './lifecycle.js';
 import { liveHerd } from './render-state.js';
 import { ww, type DisasterEvent, type WorkerWorld } from './state.js';
@@ -132,7 +132,7 @@ function readLog(saved: unknown): DisasterEvent[] {
     Array.isArray(saved) &&
     saved.every(
       (e) =>
-        typeof e?.type === 'string' && typeof e.description === 'string' &&
+        isDisasterType(e?.type) && typeof e.description === 'string' &&
         [e.tick, e.foodLost, e.populationLost].every(Number.isFinite) && tile(e.x) && tile(e.y),
     );
   if (!wellFormed) throw new RangeError('load: the debug disaster log is malformed');

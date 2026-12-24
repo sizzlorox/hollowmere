@@ -152,7 +152,7 @@ describe('worker disaster menu: triggerDisaster and save/load', () => {
     const fire = structuredClone(triggerDisaster('fire'));
     const bytes = await save();
     const spoilers: Array<(row: Record<string, unknown>) => void> = [
-      (row) => (row.type = 7),
+      (row) => (row.type = 'dragon'),
       (row) => (row.tick = 'yesterday'),
       (row) => delete row.description,
       (row) => (row.foodLost = null),
