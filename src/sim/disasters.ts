@@ -316,8 +316,6 @@ export class Disasters {
       flammable?: boolean;
       material?: string;
       hasWell?: boolean;
-      /** How much of a full bucket line passes water from this well, 0..1 (default a full one). */
-      bucketLine?: number;
       hasBuilding?: boolean;
     } = {},
   ): void {
@@ -337,7 +335,8 @@ export class Disasters {
     } else {
       this.flammableTiles.delete(index);
     }
-    this.buckets.setTile(index, props.hasWell ? { x, y, share: props.bucketLine ?? 1 } : null);
+    if (props.hasWell) this.buckets.set(x, y, 1);
+    else this.buckets.delete(x, y);
   }
 
   /** Whether `index` is currently burning. */

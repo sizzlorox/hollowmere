@@ -6,7 +6,6 @@
  * needs no save state.
  */
 import { buildingType } from './building.js';
-import type { ReachingWell } from './bucket-reach.js';
 import type { Disasters } from './disasters.js';
 
 /** Half-open grid range of the camp cluster around its fire. */
@@ -44,14 +43,9 @@ export function layFireMap(disasters: Disasters, sites: ReadonlyArray<FireSite>)
   const width = disasters.gridWidth;
   const height = disasters.gridHeight;
   const byTile = new Map<number, FireSite>();
-  const farWells: ReachingWell[] = [];
   for (const s of sites) {
     if (s.gx >= 0 && s.gy >= 0 && s.gx < width && s.gy < height) byTile.set(s.gy * width + s.gx, s);
-    else if (s.typeId === 'well' && (s.state === 'active' || s.state === 'damaged')) {
-      farWells.push({ x: s.gx, y: s.gy, share: s.bucketLine ?? 0 });
-    }
   }
-  disasters.buckets.setFar(farWells);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const index = y * width + x;
@@ -62,12 +56,15 @@ export function layFireMap(disasters: Disasters, sites: ReadonlyArray<FireSite>)
       disasters.configureTile(index, x, y, {
         flammable: material !== null || camp,
         material: material ?? (camp ? 'wood' : 'stone'),
-        hasWell: standing && site.typeId === 'well',
-        bucketLine: site?.bucketLine ?? 0,
         hasBuilding: material !== null || camp,
       });
       // Built or repaired since it burnt: there is something to burn again.
       if (standing && site.state === 'active') disasters.clearBurnt(index);
     }
+  }
+  // Wells reach into the grid from wherever they stand, on it or off.
+  disasters.buckets.clear();
+  for (const s of sites) {
+    if (s.typeId === 'well' && (s.state === 'active' || s.state === 'damaged')) disasters.buckets.set(s.gx, s.gy, s.bucketLine ?? 0);
   }
 }
