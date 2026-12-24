@@ -473,7 +473,7 @@ export class EffectsSystem implements RendererSystem {
 
   onOverlay(): string[] {
     if (!this.source.latest) return [];
-    return [`effects: ${this.chimneys} chimneys smoking (${this.smoke.active} puffs), ${this.flames} tiles burning${this.campfire},${this.loads} loads carried`];
+    return [`effects: ${this.chimneys} chimneys smoking (${this.smoke.active} puffs), ${this.flames} tiles burning${this.campfire}, ${this.loads} loads carried`];
   }
 
   onDestroy(): void {

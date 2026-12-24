@@ -289,6 +289,31 @@ describe('chimney smoke stays on the world when the camera moves (no stray puffs
   });
 });
 
+describe('the effects debug line', () => {
+  const lineFor = (camp: SimRenderState['camp']): string => {
+    const s = state({ camp });
+    const ctx = {
+      worldContainer: new PIXI.Container(), camera: { state: { x: 100, y: 100, zoom: ZOOM } }, screenW: 1280, screenH: 720,
+      app: { ticker: { deltaMS: 0 } }, artReady: false, art: null,
+    } as unknown as RendererContext;
+    const system = new EffectsSystem({ latest: s });
+    system.onInit(ctx);
+    system.onFrame(ctx, commandsFor(s));
+    const [line] = system.onOverlay();
+    system.onDestroy();
+    return line.replace(/\(\d+ puffs\)/, '(n puffs)');
+  };
+
+  it.each(['lit', 'embers', 'cold'] as const)('says the campfire is %s, apart from the loads', (fireState) => {
+    const camp = { fire: { x: 100, y: 100 }, fireState, tents: [], stockpile: { x: 103, y: 100 } };
+    expect(lineFor(camp)).toBe(`effects: 0 chimneys smoking (n puffs), 0 tiles burning, campfire ${fireState}, 0 loads carried`);
+  });
+
+  it('leaves the campfire out without a camp', () => {
+    expect(lineFor(null)).toBe('effects: 0 chimneys smoking (n puffs), 0 tiles burning, 0 loads carried');
+  });
+});
+
 describe('fire: only on burning tiles', () => {
   it('has no flames when nothing burns', () => {
     const s = state({ buildings: [house(1, 98, 98, true)] });
