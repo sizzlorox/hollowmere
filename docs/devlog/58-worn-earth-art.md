@@ -38,7 +38,7 @@ between the two grounds:
    out in the grass, loose tufts out on the earth. On tile borders the noise is the same for every
    tile, so any two tiles join. The [mask](worn-earth-art/guide-mask.png), 45% of the picture, is
    everything within two pixels of a change of ground; PixelLab paints all of it anew.
-   `python scripts/worn-earth-guides.py` draws both guides and the mask (`--check` compares them).
+   `node scripts/worn-earth-guides.js` draws both guides and the mask (`--check` compares them).
 2. The guide's break-up sets how soft the edge is. A plain band blanked to grey gave a clean
    two-colour cut that ran straight along the tile grid in places (the first tiles shipped here: 2
    loose bare specks in the whole summer set, now 28). Grey around the specks was kept as stones.

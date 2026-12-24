@@ -105,6 +105,13 @@ describe('worn earth tiles', () => {
     expect(run.status).toBe(0);
   });
 
+  it('the guides and mask PixelLab painted from are what their script draws', () => {
+    const run = spawnSync(process.execPath, ['scripts/worn-earth-guides.js', '--check'], { cwd: REPO, encoding: 'utf8' });
+    expect(run.stderr).toBe('');
+    expect(run.stdout).toContain('3 files');
+    expect(run.status).toBe(0);
+  });
+
   it('every tile is paid PixelLab art, not a stand-in, and names its picture and guides', () => {
     for (const season of SEASONS) {
       const set = MASKS.map((m) => edge(season, m));
