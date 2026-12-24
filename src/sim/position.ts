@@ -31,3 +31,10 @@ export class Position {
     return new Position({ x: this.x, y: this.y });
   }
 }
+
+/** One number per tile, for sets and maps of tiles (maps are far narrower than
+ *  65536 tiles): much cheaper than an "x,y" string where a whole town or map
+ *  is gone over. */
+export function tileKey(x: number, y: number): number {
+  return x * 65536 + y;
+}

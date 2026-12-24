@@ -267,7 +267,10 @@
   },
   "council": {
     "forecastHorizonMonths": 6,
-    "planningBudgetPerMonth": 10,
+    "planningBudgetPerMonth": 26,
+    "planningReserve": 10,
+    "meetingIntervalDays": 7,
+    "builderShare": 0.5,
     "maxUnfinishedPerType": 3,
     "repairBudgetShare": 0.5,
     "projectCost": {

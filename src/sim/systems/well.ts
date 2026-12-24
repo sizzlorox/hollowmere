@@ -93,12 +93,16 @@ class Water implements SimSystem {
   }
 
   needsInput(entity: Entity, villager: Villager, input: NeedsInputs): void {
-    const pos = this.water && this.town.world.getComponent(entity, Position);
+    const { water } = this;
+    const pos = water && this.town.world.getComponent(entity, Position);
     if (!pos) return;
-    if (this.water!.isDrinkable(pos.x, pos.y)) {
+    // 0 steps from water is at it: one lookup answers both, for every villager
+    // every game minute.
+    const steps = water.distance(pos.x, pos.y);
+    if (steps === 0) {
       input.drank = true;
       this.drinking.push(entity);
-    } else if (villager.ageYears >= tuning.minAgeYears && this.water!.distance(pos.x, pos.y) !== null) {
+    } else if (steps !== null && villager.ageYears >= tuning.minAgeYears) {
       input.drank = false;
     }
   }

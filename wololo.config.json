@@ -220,6 +220,10 @@
         "run": "npm run -s check-fisher",
         "timeoutSec": 600,
         "browser": true
+      },
+      {
+        "name": "council-pace",
+        "run": "npx tsx scripts/verify-council-pace.mts"
       }
     ]
   },

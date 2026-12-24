@@ -174,10 +174,17 @@ export interface SimBuildingType {
 };
 export interface SimCouncil {
   forecastHorizonMonths: number;
+  /** Planning budget the council earns over a month, a little every day. */
   planningBudgetPerMonth: number;
+  /** Most planning budget the council can hold unspent; what it starts with. */
+  planningReserve: number;
+  /** The council meets at least this often. */
+  meetingIntervalDays: number;
+  /** Share of the adults (0..1) the town can spare as builders, one per open site. */
+  builderShare: number;
   /** The council orders no more of a workshop type while this many are unfinished. */
   maxUnfinishedPerType: number;
-  /** Most of the monthly planning budget (0..1) the council spends on repairs, before new projects. */
+  /** Most of the planning budget in hand (0..1) a meeting spends on repairs, before new projects. */
   repairBudgetShare: number;
   projectCost: Record<string, number>;
   foodShortfallRiskThreshold: number;

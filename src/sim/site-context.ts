@@ -5,6 +5,7 @@
  */
 import { buildingType } from './building.js';
 import type { SiteContext } from './council.js';
+import { tileKey } from './position.js';
 import type { World, Tile } from './worldgen.js';
 
 /** The slice of a settlement the site context reads. */
@@ -19,13 +20,13 @@ export interface SiteSource {
 
 /** Candidates are buildable tiles (no water, river or lake) not already occupied by a building or the camp. */
 export function buildSiteContext(settlement: SiteSource, world: World): SiteContext {
-  const occupied = new Set<string>();
+  const occupied = new Set<number>();
   const homes: Array<{ x: number; y: number }> = [];
   const storage: Array<{ x: number; y: number }> = [];
   const buildings: Array<{ x: number; y: number }> = [];
-  for (const t of settlement.getCampTiles?.() ?? []) occupied.add(`${t.x},${t.y}`);
+  for (const t of settlement.getCampTiles?.() ?? []) occupied.add(tileKey(t.x, t.y));
   for (const b of settlement.getBuildings()) {
-    occupied.add(`${b.x},${b.y}`);
+    occupied.add(tileKey(b.x, b.y));
     buildings.push({ x: b.x, y: b.y });
     const category = buildingType(b.typeId).category;
     if (category === 'housing') homes.push({ x: b.x, y: b.y });
@@ -37,13 +38,11 @@ export function buildSiteContext(settlement: SiteSource, world: World): SiteCont
     const camp = settlement.getCamp();
     homes.push({ x: camp.x, y: camp.y });
   }
-  const candidates: Tile[] = [];
-  for (const tile of world.tiles) {
-    if (tile.terrain === 'water' || tile.river || tile.lake || occupied.has(`${tile.x},${tile.y}`)) {
-      continue;
-    }
-    candidates.push(tile);
-  }
+  // Listed on first use: it covers the whole map, and most council meetings
+  // order nothing that needs a site.
+  let candidates: Tile[] | null = null;
+  const listCandidates = (): Tile[] =>
+    world.tiles.filter((t) => t.terrain !== 'water' && !t.river && !t.lake && !occupied.has(tileKey(t.x, t.y)));
   return {
     homes,
     storage,
@@ -51,6 +50,8 @@ export function buildSiteContext(settlement: SiteSource, world: World): SiteCont
     roads: settlement.getRoadTiles(),
     buildings,
     purpose: 'workshop',
-    candidates,
+    get candidates() {
+      return (candidates ??= listCandidates());
+    },
   };
 }

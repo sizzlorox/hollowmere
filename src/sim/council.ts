@@ -1,14 +1,16 @@
 /**
  * Town council: the self-playing "player" AI.
  *
- * The council runs once per game month on the town board's knowledge (stocks,
- * consumption, production, housing). It has three readable phases:
+ * The council meets through the month (council-meeting.ts) on the town board's
+ * knowledge (stocks, consumption, production, housing). It has three readable
+ * phases:
  *
  * 1. **Assess** — forecast each tracked resource N months ahead from stock,
  *    production, consumption and season.
  * 2. **Prioritise** — rank the problems (food shortfall, housing shortage, …).
- * 3. **Act** — choose projects within a monthly planning budget, log every
- *    decision with its reasons to the chronicle, and accept/refuse migrants.
+ * 3. **Act** — choose projects within the planning budget and the builders at
+ *    hand, log every decision with its reasons to the chronicle, and
+ *    accept/refuse migrants.
  *
  * The council is deliberately imperfect: a fixed planning budget per month,
  * only town-board knowledge (no hidden sim state), and it can err and recover.
@@ -29,6 +31,8 @@ import { traderTuning } from './barter.js';
 import { gatheringProblems, gatheringProject, gatheringSite, isGathering } from './council-gathering.js';
 import { bestSite, distance, nearest, roadPoints, siteScore } from './council-site.js';
 import { WELL_PROBLEM,wellProblems, wellSite } from './council-well.js';
+import { budgetInHand, freeBuilders, readLastMeeting, repairHold, repairsHeld, waitsFromMonthlyCouncil, type LastMeeting } from './council-meeting.js';
+import { DAYS_PER_MONTH, TICKS_PER_DAY } from './config.js';
 
 /** A resource the town board tracks: id, current stock, monthly flow. */
 export interface ResourceKnowledge {
@@ -57,6 +61,8 @@ export interface TownBoardKnowledge {
   readonly underway?: ReadonlyMap<string, number>;
   /** Every damaged building the board can see, with whether a repair is ordered. */
   readonly damagedBuildings?: ReadonlyArray<DamagedBuildingKnowledge>;
+  /** True while a fire burns in the town. */
+  readonly burning?: boolean;
   /** building type id -> finished buildings of that type standing (active or damaged). */
   readonly standing?: ReadonlyMap<string, number>;
   /** Living villagers younger than adulthood (school demand). */
@@ -106,7 +112,7 @@ export interface Problem {
 export interface CouncilTuning {
   /** How many months ahead the council forecasts. */
   readonly forecastHorizonMonths: number;
-  /** Project budget available per planning month. */
+  /** Project budget earned over a month, day by day. */
   readonly planningBudgetPerMonth: number;
   /** Project id -> budget cost. */
   readonly projectCost: Map<string, number>;
@@ -145,7 +151,7 @@ export interface CouncilDecision {
   /** Road tiles ("x,y") laid to connect the site to the existing road
    *  network, when the project includes road building. */
   readonly roadTiles?: string[];
-  /** Budget kg consumed this month. */
+  /** Budget this decision takes. */
   readonly budgetSpent: number;
   /** Human-readable reasons, one or more. */
   readonly reasons: string[];
@@ -358,10 +364,12 @@ function resolvePrerequisites(
 /** What a council remembers (Council.getState). */
 export interface CouncilState {
   entries: ChronicleEntry[];
-  /** projectId -> council meetings left until it is done. */
+  /** projectId -> tick until which the council does not order it again. */
   activeProjects: Array<[string, number]>;
   deferredMonth: string;
   deferredThisMonth: string[];
+  /** Absent in saves from when the council met once a month. */
+  lastMeeting?: LastMeeting | null;
 }
 
 /** Check a saved council, copying it. Throws a RangeError when malformed. */
@@ -370,7 +378,7 @@ function readCouncilState(value: unknown): CouncilState {
     throw new RangeError(`council.setState: ${what}`);
   };
   if (typeof value !== 'object' || value === null) return fail('state must be an object');
-  const { entries, activeProjects, deferredMonth, deferredThisMonth } = value as Record<string, unknown>;
+  const { entries, activeProjects, deferredMonth, deferredThisMonth, lastMeeting } = value as Record<string, unknown>;
   const strings = (v: unknown, what: string): string[] =>
     Array.isArray(v) && v.every((s) => typeof s === 'string') ? [...v] : fail(`${what} must be a list of strings`);
   if (!Array.isArray(entries)) return fail('entries must be a list');
@@ -389,6 +397,7 @@ function readCouncilState(value: unknown): CouncilState {
     }),
     deferredMonth,
     deferredThisMonth: strings(deferredThisMonth, 'deferredThisMonth'),
+    lastMeeting: readLastMeeting(lastMeeting),
   };
 }
 
@@ -397,11 +406,13 @@ export class Council {
   private readonly personality: CouncilPersonality;
   /** Entries appended each plan() call; exposed via chronicle(). */
   private readonly entries: ChronicleEntry[] = [];
-  /** projectId -> tick until it completes / is no longer active. */
+  /** projectId -> tick until which the council waits to see what it brings
+   *  before ordering another. */
   private activeProjects: Map<string, number> = new Map();
   /** "year-month" of the deferrals logged last, and the projects they named. */
   private deferredMonth = '';
   private readonly deferredThisMonth = new Set<string>();
+  private meeting: LastMeeting | null = null;
 
   constructor(
     seed: number,
@@ -567,7 +578,27 @@ export class Council {
     problems.push(...civicProblems(board, problems));
     return rankComforts(problems).sort((a, b) => b.severity - a.severity || a.id.localeCompare(b.id));
   }
-  /** Phase 3 — act: choose projects within budget, log every decision. */
+
+  /** How long the council gives a project to show what it brings before
+   *  ordering another: a month or two, by personality. */
+  private projectWaitTicks(): number {
+    return Math.max(1, Math.round(2 - this.personality.expansionism)) * DAYS_PER_MONTH * TICKS_PER_DAY;
+  }
+
+  /** The last meeting, or null before the first. */
+  lastMeeting(): LastMeeting | null {
+    return this.meeting;
+  }
+
+  /** True when the order the last meeting put off can be paid for at `tick`. */
+  canPayWaiting(tick: number): boolean {
+    const waitingFor = this.meeting?.waitingFor ?? null;
+    return waitingFor !== null && budgetInHand(this.meeting, tick, this.tuning.planningBudgetPerMonth) >= waitingFor;
+  }
+
+  /** Phase 3 — act: choose projects within the budget and builders at hand, log
+   *  every decision. The most urgent goes first: once one has to wait,
+   *  everything less urgent waits behind it. */
   act(
     tick: number,
     board: TownBoardKnowledge,
@@ -575,23 +606,22 @@ export class Council {
     siteContext: SiteContext | null = null,
   ): CouncilDecision[] {
     const decisions: CouncilDecision[] = [];
-    let budget = this.tuning.planningBudgetPerMonth;
+    let budget = budgetInHand(this.meeting, tick, this.tuning.planningBudgetPerMonth);
+    let builders = freeBuilders(board);
 
-    // Tick down active projects; a finished project frees its problem.
-    const stillActive: Map<string, number> = new Map();
-    for (const [projectId, ticksLeft] of this.activeProjects) {
-      const remaining = ticksLeft - 1;
-      if (remaining > 0) {
-        stillActive.set(projectId, remaining);
-      }
-    }
-    this.activeProjects = stillActive;
+    // Forget projects whose time is up; a finished project frees its problem.
+    this.activeProjects = new Map([...this.activeProjects].filter(([, until]) => tick < until));
 
     const activeProjectIds = new Set(this.activeProjects.keys());
 
     // Repairs come first: a standing town is worth more than a new one, but
-    // they take at most the repair share of the month's budget.
-    const repairs = this.orderRepairs(tick, board, budget);
+    // they take at most the repair share of the budget in hand.
+    const { orders: repairs, waitingFor: repairWaits } = repairsHeld(this.meeting, tick)
+      ? { orders: [], waitingFor: null }
+      : this.orderRepairs(tick, board, budget, builders);
+    /** What the first project put off costs. */
+    let putOffCost: number | null = null;
+    builders -= repairs.length;
     for (const repair of repairs) {
       budget -= repair.budgetSpent;
       decisions.push(repair);
@@ -600,6 +630,8 @@ export class Council {
     const claimedSites: Array<{ x: number; y: number }> = [];
     const claimedTiles = new Set<string>();
     const deferred: Array<{ projectId: string; reason: string }> = [];
+    /** What the first order put off is short of; the rest wait behind it. */
+    let shortOf: 'budget' | 'builders' | null = null;
     for (const problem of problems) {
       const project = this.projectForProblem(problem, board);
       if (!project) {
@@ -618,18 +650,29 @@ export class Council {
         continue; // enough of these are already being built; wait for them
       }
       const groundSite = gatheringSite(problem, board, claimedTiles);
-      if (isGathering(problem) && !groundSite) continue; // its place went to another order this month
+      if (isGathering(problem) && !groundSite) continue; // its place went to another order
 
       const cost = this.tuning.projectCost.get(project.projectId) ?? 0;
-      if (cost > budget) {
-        deferred.push({ projectId: project.projectId, reason: `${project.projectId} costs ${cost} budget, only ${budget} remains: ${problem.reasons.join('; ')}` });
+      const ahead = deferred[0]?.projectId;
+      if (shortOf === null && (cost > budget || builders <= 0)) {
+        shortOf = cost > budget ? 'budget' : 'builders';
+        putOffCost = cost;
+      }
+      if (shortOf !== null) {
+        const why =
+          ahead !== undefined && ahead !== project.projectId
+            ? `waits behind ${ahead}`
+            : shortOf === 'budget'
+              ? `only ${Math.floor(budget * 10 + 1e-6) / 10} remains`
+              : 'every builder the town can spare is on a site';
+        deferred.push({ projectId: project.projectId, reason: `${project.projectId} costs ${cost} budget, ${why}: ${problem.reasons.join('; ')}` });
         continue;
       }
 
       budget -= cost;
-      // Projects take a month to complete; personality affects duration.
-      const duration = Math.max(1, Math.round(2 - this.personality.expansionism));
-      this.activeProjects.set(project.projectId, duration);
+      builders -= 1;
+      const duration = this.projectWaitTicks() / (DAYS_PER_MONTH * TICKS_PER_DAY);
+      this.activeProjects.set(project.projectId, tick + this.projectWaitTicks());
 
       // Build projects target a scored site: pick the best candidate tile and
       // lay a road to connect it to the existing road network. Aggregate
@@ -645,8 +688,8 @@ export class Council {
         site = { x: board.bridgeSite.x, y: board.bridgeSite.y };
         sentence = `${project.sentence} at ${site.x},${site.y}`;
       } else if (buildingTypeId && siteContext) {
-        // The site context is a snapshot from before this month's orders, so
-        // the tiles ordered this month are claimed here, not in the context.
+        // The site context is a snapshot from before this meeting's orders, so
+        // the tiles ordered at it are claimed here, not in the context.
         const scored = groundSite ?? this.selectSite(project.projectId, { ...siteContext, buildings: [...siteContext.buildings, ...claimedSites] }, claimedTiles);
         if (scored) {
           site = scored;
@@ -675,7 +718,8 @@ export class Council {
       siteContext.buildings.length > 0 &&
       budget > 0 &&
       problems.length === 0 &&
-      repairs.length === 0
+      repairs.length === 0 &&
+      !activeProjectIds.has('demolish')
     ) {
       const cost = this.tuning.projectCost.get('demolish') ?? 1;
       if (cost <= budget) {
@@ -692,6 +736,8 @@ export class Council {
         }
         if (target) {
           budget -= cost;
+          // At most one a month, however often the council meets.
+          this.activeProjects.set('demolish', tick + DAYS_PER_MONTH * TICKS_PER_DAY);
           const decision: CouncilDecision = {
             decision: `Council orders demolish at ${target.x},${target.y}`,
             type: 'project',
@@ -708,20 +754,31 @@ export class Council {
       }
     }
 
-    const deferral = this.deferralFor(board, deferred);
+    const deferral = this.deferralFor(
+      board,
+      deferred,
+      shortOf === 'builders' ? 'every spare builder is on a site' : 'planning budget spent for now',
+    );
     if (deferral) {
       decisions.push(deferral);
       this.logEntry(tick, board, deferral);
     }
+    this.meeting = {
+      tick,
+      budget,
+      waitingFor: putOffCost ?? repairWaits,
+      repairsHeldUntil: repairHold(this.meeting, tick, putOffCost !== null),
+    };
     return decisions;
   }
 
-  /** All of a month's deferrals as one decision (one chronicle line), naming
+  /** All of a meeting's deferrals as one decision (one chronicle line), naming
    *  each project once a month: five 'Defer …' lines a month buried the
    *  orders. Null when nothing new was deferred this month. */
   private deferralFor(
     board: TownBoardKnowledge,
     deferred: ReadonlyArray<{ projectId: string; reason: string }>,
+    cause: string,
   ): CouncilDecision | null {
     const monthKey = `${board.year}-${board.month}`;
     if (this.deferredMonth !== monthKey) {
@@ -735,19 +792,27 @@ export class Council {
     });
     if (fresh.length === 0) return null;
     return {
-      decision: `Defer ${fresh.map((d) => d.projectId).join(', ')}: planning budget spent this month`,
+      decision: `Defer ${fresh.map((d) => d.projectId).join(', ')}: ${cause}`,
       type: 'deferral',
       budgetSpent: 0,
       reasons: fresh.map((d) => d.reason),
     };
   }
 
-  /** Repair orders for this month: damaged buildings with no repair under way,
+  /** A meeting's repair orders: damaged buildings with no repair under way,
    *  housing first, then the worst condition (ties by tile), while the repair
-   *  share of `budget` lasts. Each is logged to the chronicle with its reasons. */
-  private orderRepairs(tick: number, board: TownBoardKnowledge, budget: number): CouncilDecision[] {
+   *  share of `budget` and the free `builders` last. Each is logged to the
+   *  chronicle with its reasons. `waitingFor`: the budget that pays for the
+   *  next repair, null when none is left to order. */
+  private orderRepairs(
+    tick: number,
+    board: TownBoardKnowledge,
+    budget: number,
+    builders: number,
+  ): { orders: CouncilDecision[]; waitingFor: number | null } {
     const cost = this.tuning.projectCost.get('repair');
-    if (cost === undefined) return [];
+    // A house mended beside a fire catches again and keeps the fire going.
+    if (cost === undefined || board.burning) return { orders: [], waitingFor: null };
     const isHousing = (typeId: string): number => (buildingType(typeId).category === 'housing' ? 0 : 1);
     const queue = (board.damagedBuildings ?? [])
       .filter((b) => !b.repairOrdered)
@@ -758,10 +823,10 @@ export class Council {
           a.x - b.x ||
           a.y - b.y,
       );
-    let repairBudget = Math.min(budget, this.tuning.planningBudgetPerMonth * councilData.repairBudgetShare);
+    let repairBudget = budget * councilData.repairBudgetShare;
     const out: CouncilDecision[] = [];
     for (const target of queue) {
-      if (cost > repairBudget) break;
+      if (cost > repairBudget || out.length >= builders) break;
       repairBudget -= cost;
       const materials = [...repairMaterials(target.typeId, target.condition)]
         .map(([id, qty]) => `${qty} ${id}`)
@@ -782,7 +847,7 @@ export class Council {
       out.push(decision);
       this.logEntry(tick, board, decision);
     }
-    return out;
+    return { orders: out, waitingFor: out.length < queue.length ? cost / councilData.repairBudgetShare : null };
   }
 
   private projectForProblem(
@@ -961,8 +1026,8 @@ export class Council {
     return [...this.entries];
   }
 
-  /** The council's memory for a save: its chronicle, the projects under way
-   *  and the deferrals already logged this month. Tuning and personality come
+  /** The council's memory for a save: its chronicle, the projects under way,
+   *  the deferrals already logged this month and the last meeting. Tuning and personality come
    *  from the constructor. */
   getState(): CouncilState {
     return {
@@ -970,19 +1035,24 @@ export class Council {
       activeProjects: [...this.activeProjects],
       deferredMonth: this.deferredMonth,
       deferredThisMonth: [...this.deferredThisMonth],
+      lastMeeting: this.meeting === null ? null : { ...this.meeting },
     };
   }
 
   /** Restore state produced by getState(). Rejects malformed state before
    *  changing anything. */
   setState(state: CouncilState): void {
-    const { entries, activeProjects, deferredMonth, deferredThisMonth } = readCouncilState(state);
+    const { entries, activeProjects, deferredMonth, deferredThisMonth, lastMeeting } = readCouncilState(state);
     this.entries.length = 0;
     for (const entry of entries) this.entries.push(entry);
-    this.activeProjects = new Map(activeProjects);
+    this.activeProjects =
+      state.lastMeeting === undefined
+        ? waitsFromMonthlyCouncil(activeProjects, entries, this.projectWaitTicks())
+        : new Map(activeProjects);
     this.deferredMonth = deferredMonth;
     this.deferredThisMonth.clear();
     for (const id of deferredThisMonth) this.deferredThisMonth.add(id);
+    this.meeting = lastMeeting ?? null;
   }
 
   /** Accept or refuse a migrant group, based on food and housing forecasts. */

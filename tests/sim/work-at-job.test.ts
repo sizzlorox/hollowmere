@@ -26,6 +26,8 @@ import { SkillPracticeComponent, skillSpeedFactor } from '../../src/sim/skills-s
 import { actionAnimation } from '../../src/renderer/game-id.js';
 import { assignJobs, jobSkillOf, LONELY_BELOW } from '../../src/sim/jobs.js';
 import { buildingFrozen, ConstructionSystem } from '../../src/sim/construction.js';
+import { bestSite } from '../../src/sim/council-site.js';
+import { buildSiteContext } from '../../src/sim/site-context.js';
 import { World } from '../../src/sim/ecs.js';
 import { BASE_TICKS_PER_SECOND } from '../../src/worker/pacing.js';
 
@@ -115,9 +117,9 @@ describe('villagers work at a job in year 1 (seed 42)', () => {
  */
 const WINDOW_TICKS = 25 * 3 * 4;
 const PRODUCTS: Readonly<Record<string, string>> = simData.workLoads.products;
-/** Day 120 raises a house; day 300 is winter with two sites ordered; day 495
+/** Day 129 raises a house; day 300 is winter with two sites ordered; day 495
  *  is the watched day of check-watch and app-day495-work. */
-const DAYS = [120, 300, 495];
+const DAYS = [129, 300, 495];
 const watched = new Map<number, Watched>();
 /** Winter midnights on which frost set in or lifted: the town saved minutes
  *  later, and the jobs it went on to work. */
@@ -125,13 +127,25 @@ const frostTurns: { day: number; bytes: Uint8Array; until: number; jobs: string 
 
 let run: Promise<void> | null = null;
 
-/** Seed 42 up to day 495, 10:00, watching days 120 and 300 on the way (one
+/** Order a `typeId` where the council would put it. */
+function order(typeId: string): void {
+  const site = bestSite(buildingType(typeId), buildSiteContext(ww.settlement!, ww.currentWorld!), new Set())!;
+  ww.settlement!.applyProject({
+    decision: `build ${typeId}`, type: 'project', projectId: `build-${typeId}`, buildingTypeId: typeId, site, budgetSpent: 0, reasons: ['test'],
+  });
+}
+
+/** Seed 42 up to day 495, 10:00, watching days 129 and 300 on the way (one
  *  run for the whole file: getting there is what costs). */
 function runToDay495(): Promise<void> {
   return (run ??= (async () => {
     init(42);
-    watched.set(120, watch(120));
+    watched.set(129, watch(129));
     await saveNextFrostTurn(265); // autumn's end: frost sets in
+    // The council has nothing left to order this winter: the two sites of the
+    // sighting above are ordered here, once the frost has the ground.
+    order('tanner');
+    order('smithy');
     watched.set(300, watch(300));
     await saveNextFrostTurn(301); // it lifts, by spring at the latest
     fastForward(DAY * TICKS_PER_DAY + HOUR * 60);
@@ -234,8 +248,8 @@ describe('a 25 s window at 3x shows every worker getting somewhere (seed 42)', (
     watched.set(495, watch(495));
   }, 240_000);
 
-  it('the windows are worth watching: a builder at work on day 120, sites waiting on day 300, 8+ workers on day 495', () => {
-    expect(watched.get(120)!.buildTicks).toBeGreaterThan(60);
+  it('the windows are worth watching: a builder at work on day 129, sites waiting on day 300, 8+ workers on day 495', () => {
+    expect(watched.get(129)!.buildTicks).toBeGreaterThan(60);
     expect(watched.get(300)!.unfinishedAtStart.length).toBeGreaterThan(0);
     expect(watched.get(495)!.workTicks.size).toBeGreaterThanOrEqual(8);
   });
@@ -258,8 +272,8 @@ describe('a 25 s window at 3x shows every worker getting somewhere (seed 42)', (
     expect(DAYS.flatMap((d) => watched.get(d)!.phantomLoads)).toEqual([]);
   });
 
-  it('the building queue advances: the house under way on day 120 is finished in the window', () => {
-    expect(watched.get(120)!.finished).toContain('woodenHouse');
+  it('the building queue advances: the house under way on day 129 is finished in the window', () => {
+    expect(watched.get(129)!.finished).toContain('woodenHouse');
   });
 });
 

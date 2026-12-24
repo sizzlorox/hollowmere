@@ -139,12 +139,11 @@ const SEED = 42;
 /** The workshop watch's town: one whose fields and dairy both have hands, so
  *  the watch sees a farmer and a dairy hand with other trades beside them.
  *  Every change to what the council orders moves that date (fields take their
- *  farmers first, jobs.ts tendedFields). With a well dug in the second month
- *  and woodcutters felling real trees, seed 9 has both only from day 480;
- *  seed 1 has them at day 380, and an earlier date saves simulating the days
+ *  farmers first, jobs.ts tendedFields). With a council that meets weekly,
+ *  seed 9 has both from day 204 to 228; an earlier date saves simulating the days
  *  between in test-fast's 600 s. */
-const WORKSHOP_SEED = 1;
-const WORKSHOP_DAY = 380;
+const WORKSHOP_SEED = 9;
+const WORKSHOP_DAY = 215;
 /** The watched step's date: day 495, 10:00 (wololo.config.json app-day495-work-running). */
 const START_TICK = 495 * TICKS_PER_DAY + 10 * 60;
 /** 30 real seconds at 3x: 3 x 60 game minutes per second (src/worker/pacing.ts). */

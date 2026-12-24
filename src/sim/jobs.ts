@@ -15,7 +15,7 @@
 import type { Entity, World } from './ecs.js';
 import { Building, buildingType, type BuildingState } from './building.js';
 import { ItemPile } from './haul.js';
-import { Position } from './position.js';
+import { Position, tileKey } from './position.js';
 import { Villager } from './villager.js';
 import { sidesFirst, workTiles } from './work-tiles.js';
 import type { SkillId } from './skills-social.js';
@@ -196,10 +196,10 @@ export interface HomeCamp {
  * Pure in the world, so a loaded town assigns exactly as a continuous run.
  */
 export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: number, y: number) => boolean): void {
-  const blocked = new Set<string>();
+  const blocked = new Set<number>();
   const houses: { building: Building; origin: Pt }[] = [];
   for (const [, b, pos] of world.query(Building, Position)) {
-    for (const f of b.footprint) blocked.add(`${pos.x + f.dx},${pos.y + f.dy}`);
+    for (const f of b.footprint) blocked.add(tileKey(pos.x + f.dx, pos.y + f.dy));
     if (buildingType(b.typeId).category === 'housing') houses.push({ building: b, origin: [pos.x, pos.y] });
   }
   const rings = new Map<number, Pt[]>();
@@ -262,11 +262,11 @@ export function assignJobs(
   lonely?: ReadonlySet<Entity>,
   grounds?: ReadonlyMap<Entity, readonly Pt[]>,
 ): Map<Entity, Job> {
-  const blocked = new Set<string>();
+  const blocked = new Set<number>();
   const buildings: [Entity, Building, Position][] = [];
   for (const [entity, b, pos] of world.query(Building, Position)) {
     buildings.push([entity, b, pos]);
-    for (const f of b.footprint) blocked.add(`${pos.x + f.dx},${pos.y + f.dy}`);
+    for (const f of b.footprint) blocked.add(tileKey(pos.x + f.dx, pos.y + f.dy));
   }
   const openings: Opening[] = [];
   for (const [entity, b, pos] of buildings) {
@@ -281,12 +281,12 @@ export function assignJobs(
     const tiles = unfinished
       ? [origin].slice(0, BUILDERS_PER_SITE)
       : (
-          grounds?.get(entity)?.filter(([x, y]) => !blocked.has(`${x},${y}`)) ??
+          grounds?.get(entity)?.filter(([x, y]) => !blocked.has(tileKey(x, y))) ??
           sidesFirst(workTiles(origin, b.footprint, blocked, walkable), origin, b.footprint)
         ).slice(0, WORKERS_PER_WORKPLACE);
     if (tiles.length === 0) continue;
     // Neighbouring workshops share ring tiles; the first claims it.
-    for (const [x, y] of tiles) blocked.add(`${x},${y}`);
+    for (const [x, y] of tiles) blocked.add(tileKey(x, y));
     openings.push({ entity, skill, origin, unfinished, tiles, filled: 0 });
   }
 
@@ -363,7 +363,7 @@ export function assignJobs(
   // choosing like any job (skill against the walk). Without this the
   // founders had two sites between eight and six sat by the fire all day 1.
   if (chores !== undefined) {
-    const sites = chores.sites.filter((s) => !blocked.has(`${s.x},${s.y}`) && walkable(s.x, s.y));
+    const sites = chores.sites.filter((s) => !blocked.has(tileKey(s.x, s.y)) && walkable(s.x, s.y));
     const free = new Set(sites.keys());
     for (const [entity, v] of workers) {
       if (jobs.has(entity)) continue;
