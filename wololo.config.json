@@ -201,6 +201,12 @@
         "run": "npm run -s check-well",
         "timeoutSec": 600,
         "browser": true
+      },
+      {
+        "name": "check-save",
+        "run": "npm run -s check-save",
+        "timeoutSec": 600,
+        "browser": true
       }
     ]
   },

@@ -17,7 +17,7 @@
  */
 import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
 import type { DeathCause } from './needs.js';
-import type { DisasterType } from './disasters.js';
+import { DISASTER_TYPES, type DisasterType } from './disasters.js';
 import { Council } from './council.js';
 import { foundTownOnLand, type ForestThinning } from './balance-land.js';
 import { generateWorld } from './worldgen.js';
@@ -53,9 +53,6 @@ export type DeathCauseTally = Record<DeathCause, number>;
 const CAUSES: readonly DeathCause[] = [
   'starvation', 'cold', 'thirst', 'health', 'oldAge', 'infant', 'fire', 'disease',
   'famine', 'storm', 'flood', 'wolf', 'blight', 'livestock', 'accident', 'other',
-];
-const DISASTERS: readonly DisasterType[] = [
-  'fire', 'disease', 'famine', 'cold', 'storm', 'flood', 'wolf', 'blight', 'livestock', 'accident',
 ];
 
 export interface PerSeedResult {
@@ -219,8 +216,8 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
   const population = settlement.getPopulation();
   const survived = population > 0;
   const events = settlement.getDisasterEvents();
-  const disasters = tally(DISASTERS);
-  for (const type of DISASTERS) disasters[type] = events.filter((e) => e.type === type).length;
+  const disasters = tally(DISASTER_TYPES);
+  for (const type of DISASTER_TYPES) disasters[type] = events.filter((e) => e.type === type).length;
   const chronicle = council.chronicle();
   const audit = auditReasons(chronicle);
   return {
@@ -265,13 +262,13 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
 /** Aggregate per-seed results (in seed-list order) into a report. */
 export function aggregate(perSeed: PerSeedResult[], years: number): BalanceReport {
   const causesOfDeath = tally(CAUSES);
-  const disasterCensus = tally(DISASTERS);
+  const disasterCensus = tally(DISASTER_TYPES);
   let totalCouncilDecisions = 0;
   let totalChronicleEntries = 0;
   let totalDecisionsWithReason = 0;
   for (const e of perSeed) {
     for (const c of CAUSES) causesOfDeath[c] += e.deathsByCause[c];
-    for (const d of DISASTERS) disasterCensus[d] += e.disasters[d];
+    for (const d of DISASTER_TYPES) disasterCensus[d] += e.disasters[d];
     totalCouncilDecisions += e.councilDecisions;
     totalChronicleEntries += e.chronicleEntries;
     totalDecisionsWithReason += e.decisionsWithReason;
