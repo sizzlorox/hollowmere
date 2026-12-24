@@ -749,7 +749,7 @@ describe('council: survival first: shelter, food, firewood before crafts and civ
 
   it('writes one chronicle line for all of a month\'s deferrals, naming each project once', () => {
     const council = new Council(42);
-    // Foundations stand, so the workshops all compete for one month's budget;
+    // Foundations stand, so the workshops all compete for the budget in hand;
     // clothing and cloth both want a tailor, which must be named only once.
     const stocks = new Map([...campBoard().stocks, ['cloth', 0]]);
     const consumption = new Map([...campBoard().consumptionPerMonth, ['cloth', 1]]);
@@ -757,7 +757,7 @@ describe('council: survival first: shelter, food, firewood before crafts and civ
     const decisions = plan(council, board);
     const deferred = decisions.filter((d) => d.type === 'deferral');
     expect(deferred).toHaveLength(1);
-    const names = deferred[0].decision.match(/^Defer (.+): planning budget spent this month$/)![1].split(', ');
+    const names = deferred[0].decision.match(/^Defer (.+): planning budget spent for now$/)![1].split(', ');
     expect(names.length).toBeGreaterThan(2);
     expect(names).toContain('tailor');
     expect(new Set(names).size).toBe(names.length);

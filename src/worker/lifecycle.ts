@@ -5,7 +5,7 @@ import type { Climate } from '../sim/climate.js';
 import type { Ecology } from '../sim/ecology.js';
 import { foundLand } from '../sim/land.js';
 import { Council, type CouncilDecision } from '../sim/council.js';
-import { buildSiteContext } from '../sim/site-context.js';
+import { holdCouncil } from '../sim/council-meeting.js';
 import { ww } from './state.js';
 
 // ============================================================================
@@ -48,7 +48,7 @@ export interface WorkerSystem {
   onTick?(ctx: WorkerContext): void;
   onDay?(ctx: WorkerContext): void;
   onMonth?(ctx: WorkerContext): void;
-  /** Called once per council decision, in the month the decision was made.
+  /** Called once per council decision, on the tick the decision was made.
    *  Each applier decides which `decision.type` it handles. */
   onCouncilDecision?(decision: CouncilDecision, ctx: WorkerContext): void;
   /** What this system remembers that belongs in a save file: plain data,
@@ -62,11 +62,14 @@ export interface WorkerSystem {
 
 /** Registered worker systems, in registration order. Append-only. */
 const systems: WorkerSystem[] = [];
+/** Those of them that run every game minute: most only watch days or decisions. */
+const tickers: WorkerSystem[] = [];
 
 /** Register a worker system that plugs into the simulation tick. Modules add
  *  themselves here; adding a new piece never requires editing this file. */
 export function registerSystem(system: WorkerSystem): void {
   systems.push(system);
+  if (system.onTick) tickers.push(system);
 }
 
 /** What every system with a memory of its own puts in a save, by system name. */
@@ -144,14 +147,10 @@ registerSystem({
   },
 });
 
-/** Run the council once per game month and dispatch each of its decisions to
- *  the registered decision appliers. */
-registerSystem({
-  name: 'council',
-  onMonth: (ctx: WorkerContext): void => {
-    runCouncil(ctx.tick, ctx);
-  },
-});
+/** Ask the council every day whether it meets (council-meeting.ts) and dispatch
+ *  each of its decisions to the registered decision appliers. The month hook is
+ *  for a new world's first tick, which turns no day: the opening meeting. */
+registerSystem({ name: 'council', onDay: runCouncil, onMonth: runCouncil });
 
 /** Built-in council decision applier: applies 'project' decisions to the
  *  settlement. Integration steps add appliers for 'build'/'demolish'/'road'
@@ -233,9 +232,7 @@ export function tick(): number {
   //    One context for all of them: it was built once per registered system,
   //    hooks or not, every game minute.
   const tickCtx = makeContext(settlement.getTickCount(), false, false);
-  for (const system of systems) {
-    system.onTick?.(tickCtx);
-  }
+  for (const system of tickers) system.onTick!(tickCtx);
   const tickCount = settlement.getTickCount();
   // 2. Day / month boundaries.
   const day = Math.floor(tickCount / TICKS_PER_DAY);
@@ -254,7 +251,7 @@ export function tick(): number {
   // Most ticks turn neither: no context is built for hooks that will not run.
   if (!dayChanged && !monthChanged) return tickCount;
   const ctx = makeContext(tickCount, dayChanged, monthChanged);
-  // 3. onDay systems (climate, ecology), then onMonth (council).
+  // 3. onDay systems (climate, ecology, council), then onMonth.
   if (dayChanged) {
     for (const system of systems) {
       system.onDay?.(ctx);
@@ -268,18 +265,8 @@ export function tick(): number {
   return tickCount;
 }
 
-function runCouncil(tickCount: number, ctx: WorkerContext): void {
-  const { settlement, council, currentWorld } = ww;
-  if (!settlement || !council || !currentWorld) {
-    return;
-  }
-  // The council's only information source is the town board's knowledge of
-  // the settlement's current state.
-  const knowledge = settlement.getBoardKnowledge();
-  const forecasts = council.assess(knowledge);
-  const problems = council.prioritise(forecasts, knowledge);
-  const siteContext = buildSiteContext(settlement, currentWorld);
-  const decisions = council.act(tickCount, knowledge, problems, siteContext);
+function runCouncil(ctx: WorkerContext): void {
+  const decisions = holdCouncil(ctx.council, ctx.settlement, ctx.world);
   // Dispatch each decision to every registered decision applier. Each applier
   // decides which decision types it handles; the built-in 'council-projects'
   // applier handles 'project', integration steps add 'build'/'demolish'/'road'.

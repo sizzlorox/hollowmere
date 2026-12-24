@@ -228,8 +228,10 @@ export class SkillSocialSystem {
     if (!Number.isFinite(tick) || tick < 0) {
       throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
     }
-    for (const [, villager, practice] of world.query(Villager, SkillPracticeComponent)) {
-      if (!villager.dead) decaySkills(villager.skills, practice.practicedAt, tick);
+    const rows = world.query(Villager, SkillPracticeComponent);
+    for (let i = 0; i < rows.length; i++) {
+      const villager = rows[i][1];
+      if (!villager.dead) decaySkills(villager.skills, rows[i][2].practicedAt, tick);
     }
   }
 

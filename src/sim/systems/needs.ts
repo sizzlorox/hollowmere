@@ -60,9 +60,9 @@ export function makeNeedsInput(
   // built) shares the camp fire and eats at the store.
   const home = town.households.stockOf(villager.home);
   // Out in the winter cold there is no roof and no hearth, only the coat.
-  const out = town.hearthsBurn && town.isAwayFromHome(entity);
+  const out = town.hearthsBurn && town.isAwayFromHome(entity, villager);
   input.sheltered = !out && town.state.houses > 0;
-  input.homeFirewood = !out && town.hasHearth(villager);
+  input.homeFirewood = !out && town.hearthLit(home);
   input.clothingCondition = clothing?.condition ?? 1;
   // Meals come at their hours (needs.mealHours); so does water, unless there
   // is a well or a river to walk to (drinkHours; systems/well.ts);

@@ -157,8 +157,16 @@ export class Gathering implements SimSystem {
       for (const tile of tiles) if (isFree(tile)) yield tile;
       return;
     }
-    const byCrowd = tiles.filter(isFree).map((tile) => ({ tile, crowd: ground.crowd!(...tile) }));
-    for (const { tile } of byCrowd.sort((a, b) => a.crowd - b.crowd)) yield tile;
+    // A stand with nothing in the way cannot be bettered, so it goes at once:
+    // counting trees round every stand in reach, every hour, is slow.
+    const crowded: { tile: Pt; crowd: number }[] = [];
+    for (const tile of tiles) {
+      if (!isFree(tile)) continue;
+      const crowd = ground.crowd(...tile);
+      if (crowd === 0) yield tile;
+      else crowded.push({ tile, crowd });
+    }
+    for (const { tile } of crowded.sort((a, b) => a.crowd - b.crowd)) yield tile;
   }
 
   /** The tiles within a worker's walk of the hut on `at`, nearest first, less

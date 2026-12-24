@@ -77,6 +77,12 @@ export class CostGrid {
   private readonly costs: Float32Array;
   /** minCost() as last worked out; null after a tile changed. */
   private lowestCost: number | null = null;
+  private changes = 0;
+
+  /** Goes up with every setTile: equal values mean the same grid. */
+  get revision(): number {
+    return this.changes;
+  }
 
   constructor(
     width: number,
@@ -129,6 +135,7 @@ export class CostGrid {
     this.walkable[i] = c.walkable ? 1 : 0;
     this.costs[i] = Number.isFinite(c.cost) && c.cost > 0 ? c.cost : 0;
     this.lowestCost = null;
+    this.changes++;
   }
 
   /** Minimum positive movement cost over all walkable tiles (for admissible
@@ -214,6 +221,31 @@ function entryIdx(a: number[], i: number): number { return a[i * 4 + 3]; }
 /** Interruptible A* session (spread across ticks).                    */
 /** ------------------------------------------------------------------ */
 
+/** One search's marks on every tile of the map. */
+class SearchMarks {
+  readonly g: Float64Array;
+  readonly closed: Uint8Array;
+  readonly cameFrom: Int32Array;
+  /** Tiles marked since the last clear. */
+  readonly touched: number[] = [];
+
+  constructor(size: number) {
+    this.g = new Float64Array(size).fill(Infinity);
+    this.closed = new Uint8Array(size);
+    this.cameFrom = new Int32Array(size).fill(-1);
+  }
+
+  /** Ready for another search, at the cost of the last one's tiles. */
+  clear(): void {
+    for (const i of this.touched) {
+      this.g[i] = Infinity;
+      this.closed[i] = 0;
+      this.cameFrom[i] = -1;
+    }
+    this.touched.length = 0;
+  }
+}
+
 /**
  * One interruptible A* search. step(budget) runs at most `budget` node
  * expansions and reports whether the search is done. Fields marked with `!`
@@ -230,11 +262,13 @@ export class AstarSession {
   private readonly g!: Float64Array;
   private readonly closed!: Uint8Array;
   private readonly cameFrom!: Int32Array;
+  private readonly touched!: number[];
   private readonly open!: Heap;
   private done = false;
   private result: PathResult | null = null;
 
-  constructor(grid: CostGrid, from: Pt, to: Pt) {
+  /** `marks`: cleared marks of the grid's size to search on, instead of new ones. */
+  constructor(grid: CostGrid, from: Pt, to: Pt, marks?: SearchMarks) {
     this.grid = grid;
     if (!grid.inBounds(from[0], from[1]) || !grid.inBounds(to[0], to[1])) {
       this.fromIdx = -1;
@@ -261,14 +295,15 @@ export class AstarSession {
       this.result = { found: false, path: [], cost: 0 };
       return;
     }
-    const n = grid.width * grid.height;
     this.minCost = grid.minCost();
-    // Native fills: these cover the whole map, on every search.
-    this.g = new Float64Array(n).fill(Infinity);
-    this.closed = new Uint8Array(n);
-    this.cameFrom = new Int32Array(n).fill(-1);
+    const { g, closed, cameFrom, touched } = marks ?? new SearchMarks(grid.width * grid.height);
+    this.g = g;
+    this.closed = closed;
+    this.cameFrom = cameFrom;
+    this.touched = touched;
     this.open = new Heap();
     this.g[this.fromIdx] = 0;
+    this.touched.push(this.fromIdx);
     const h0 = (Math.abs(from[0] - this.toX) + Math.abs(from[1] - this.toY)) * this.minCost;
     this.open.push(h0, 0, this.fromIdx);
   }
@@ -305,6 +340,7 @@ export class AstarSession {
         if (this.closed[v]) continue;
         const ng = gu + vc.cost;
         if (ng < this.g[v]) {
+          if (this.g[v] === Infinity) this.touched.push(v);
           this.g[v] = ng;
           this.cameFrom[v] = u;
           const h = (Math.abs(vx - this.toX) + Math.abs(vy - this.toY)) * this.minCost;
@@ -342,9 +378,16 @@ export class AstarSession {
   getResult(): PathResult | null { return this.result; }
 }
 
+/** The marks syncAst searches on. A search that runs to its end shares them with
+ *  no other, and marking a whole map afresh cost more than a short walk. */
+let sharedMarks = new SearchMarks(0);
+
 /** Synchronously run A* to completion (convenience wrapper). */
 export function syncAst(grid: CostGrid, from: Pt, to: Pt): PathResult {
-  const session = new AstarSession(grid, from, to);
+  const size = grid.width * grid.height;
+  if (sharedMarks.g.length === size) sharedMarks.clear();
+  else sharedMarks = new SearchMarks(size);
+  const session = new AstarSession(grid, from, to, sharedMarks);
   while (!session.isDone()) {
     session.step(1000);
   }
@@ -361,7 +404,15 @@ interface Portal {
   qIdx: number; // adjacent tile in cluster B
 }
 
+/** Which clusters touch, and the tile pairs that join them. */
+interface PortalGraph {
+  readonly adj: Map<number, { to: number; weight: number }[]>;
+  readonly portals: Map<string, Portal[]>;
+}
+
 export class HpaIndex {
+  /** The portal graph last built, and the grid it was built from. */
+  private built: { grid: CostGrid; revision: number; graph: PortalGraph } | null = null;
   readonly width: number;
   readonly height: number;
   readonly clusterSize: number;
@@ -394,9 +445,16 @@ export class HpaIndex {
     return (Math.floor(y / this.clusterSize) * this.numClustersX) + Math.floor(x / this.clusterSize);
   }
 
+  /** The portal graph of `grid` as it is now, kept until a tile changes. */
+  private portalGraph(grid: CostGrid): PortalGraph {
+    if (this.built?.grid !== grid || this.built.revision !== grid.revision) {
+      this.built = { grid, revision: grid.revision, graph: this.buildPortals(grid) };
+    }
+    return this.built.graph;
+  }
+
   /** Build cluster adjacency + portal pairs from the current grid walkability. */
-  private buildPortals(grid: CostGrid):
-    { adj: Map<number, { to: number; weight: number }[]>; portals: Map<string, Portal[]> } {
+  private buildPortals(grid: CostGrid): PortalGraph {
     const adj = new Map<number, { to: number; weight: number }[]>();
     const portals = new Map<string, Portal[]>();
     for (let cy = 0; cy < this.numClustersY; cy++) {
@@ -517,7 +575,7 @@ export class HpaIndex {
       return flat.found ? { found: true, path: flat.path, cost: flat.cost } : null;
     }
 
-    const { adj, portals } = this.buildPortals(grid);
+    const { adj, portals } = this.portalGraph(grid);
     const sequence = this.clusterGraphAStar(adj, start, goal);
     if (!sequence) return null;
 
@@ -594,6 +652,9 @@ export class HpaIndex {
   }
 }
 
+/** Each grid's index, so its portal graph outlives one search. */
+const indexes = new WeakMap<CostGrid, HpaIndex>();
+
 /** Synchronous HPA* convenience wrapper. */
 export function hpaFindPath(
   grid: CostGrid,
@@ -602,7 +663,12 @@ export function hpaFindPath(
   opts?: { clusterSize?: number },
 ): PathResult | null {
   const clusterSize = opts?.clusterSize ?? 8;
-  return new HpaIndex(grid.width, grid.height, clusterSize).findPath(grid, from, to);
+  let index = indexes.get(grid);
+  if (index?.clusterSize !== clusterSize) {
+    index = new HpaIndex(grid.width, grid.height, clusterSize);
+    indexes.set(grid, index);
+  }
+  return index.findPath(grid, from, to);
 }
 
 /** ------------------------------------------------------------------ */

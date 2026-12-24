@@ -45,7 +45,7 @@ export interface WorkerAtWork {
  *  staggered by entity so a crew does not leave its job in lockstep. Pure in
  *  the tick, so a loaded town loads exactly when a continuous run does. */
 export function isLoadDue(tick: number, worker: Entity, config: WorkLoadConfig = WORK_LOADS): boolean {
-  return loadProgress(tick, worker, config) === 0;
+  return (tick + worker * 37) % config.ticksPerLoad === 0;
 }
 
 /** How far `worker`'s current load is, 0..1: 0 on the tick a load is due,

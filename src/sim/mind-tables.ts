@@ -111,16 +111,15 @@ const stockKey = (v: unknown): string => (((v ?? 0) as number) > 0 ? '1' : '0');
  *  the same search graph and the same plan. Keep in step with the tables;
  *  systems' own facts bring their keys (registerMindPieces). */
 function mindPlanKey(s: PlanWorldState, goal: Goal): string {
-  let own = '';
-  for (const [id, fact] of mindFacts) own += `|${fact.key(s[id])}`;
-  return own + [
-    goal.id, s.at === 'home' ? 'h' : 'a',
-    flagKey(s.fed), flagKey(s.drunk), flagKey(s.warm), flagKey(s.rested), flagKey(s.worked), flagKey(s.socialized),
-    flagKey(s.purposeful), flagKey(s.safe), flagKey(s.healthy), flagKey(s.idled),
-    stockKey(s.foodStock), stockKey(s.firewoodStock),
-    needKey(s.hunger), needKey(s.thirst), needKey(s.warmth, WARMED_THROUGH),needKey(s.rest), needKey(s.social),
-    needKey(s.purpose), needKey(s.safety), needKey(s.health),
-  ].join('');
+  // Added up, not joined from a list: villagers plan all day long.
+  let key = '';
+  for (const [id, fact] of mindFacts) key += `|${fact.key(s[id])}`;
+  key += goal.id + (s.at === 'home' ? 'h' : 'a');
+  key += flagKey(s.fed) + flagKey(s.drunk) + flagKey(s.warm) + flagKey(s.rested) + flagKey(s.worked) + flagKey(s.socialized);
+  key += flagKey(s.purposeful) + flagKey(s.safe) + flagKey(s.healthy) + flagKey(s.idled);
+  key += stockKey(s.foodStock) + stockKey(s.firewoodStock);
+  key += needKey(s.hunger) + needKey(s.thirst) + needKey(s.warmth, WARMED_THROUGH) + needKey(s.rest) + needKey(s.social);
+  return key + needKey(s.purpose) + needKey(s.safety) + needKey(s.health);
 }
 const mindPlanCache = new Map<string, PlanResult | null>();
 

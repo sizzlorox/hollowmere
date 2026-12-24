@@ -18,7 +18,9 @@ import { fastForward, init, load, save, tick, triggerDisaster } from '../../src/
 import { ww } from '../../src/worker/state.js';
 
 const T = simData.water;
-const DAY = 12;
+/** Before the council orders seed 42's own well (day 10): the wells here are
+ *  the ones a test puts up. */
+const DAY = 8;
 const at = (hour: number, day = DAY): number => day * TICKS_PER_DAY + hour * 60;
 
 const town = (): Settlement => ww.settlement!;

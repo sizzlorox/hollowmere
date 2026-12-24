@@ -295,9 +295,11 @@ const CRITICAL_REST = critical('rest');
 
 /** Result of one needs update. */
 export interface NeedsUpdate {
-  dead: boolean;
-  cause: DeathCause | null;
+  readonly dead: boolean;
+  readonly cause: DeathCause | null;
 }
+/** One record for every villager who lives through the minute. */
+const ALIVE: NeedsUpdate = Object.freeze({ dead: false, cause: null });
 
 export class NeedsEngine {
   /** Advance one villager's needs by `dtTicks` game minutes. */
@@ -313,9 +315,8 @@ export class NeedsEngine {
     }
     const fraction = dtTicks / TICKS_PER_DAY; // days elapsed in this call
     this.applyNeeds(needs, inputs, fraction);
-    const deathCause = this.applyDeath(needs, inputs);
-    const dead = deathCause !== null;
-    return { dead, cause: dead ? deathCause : null };
+    const cause = this.applyDeath(needs, inputs);
+    return cause === null ? ALIVE : { dead: true, cause };
   }
 
   private applyNeeds(needs: Needs, inputs: NeedsInputs, fraction: number): void {
