@@ -1,0 +1,33 @@
+{
+  "id": "throwaway-probe-test-write-it-run-vitest-7cea2d63",
+  "title": "Throwaway probe test: write it, run vitest, tail output",
+  "kind": "skill",
+  "body": "Probing behaviour with a throwaway test. Write tests/zz-probe.test.ts with the editing tool, not a shell heredoc. Give it an assertion that would fail if the behaviour were wrong; no expect(true). Then run `npx vitest run tests/zz-probe.test.ts 2>&1 | tail -40`. The trigger's `N>&N` is a placeholder for `2>&1`, and tail takes a line count. Read the last lines: 'Tests N passed' is the answer. A failure shows expected vs received, which is the finding. If nothing ran, check the path and that vitest 2.1.9 is in devDependencies. When done, delete tests/zz-probe.test.ts and keep it out of commits. Do not add it to the gate or to .wololo rules.",
+  "trigger": {
+    "roles": [
+      "verifier"
+    ],
+    "files": [
+      "tests/zz-probe.test.ts"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "write: tests/zz-probe.test.ts",
+      "bash: npx vitest run tests/zz-probe.test.ts N>&N | tail -N"
+    ],
+    "runs": [
+      "2026-12-24T04-49-08-436Z-18228-verifier-edge-cases-and-invalid-input-follow-daylight-for-work-and-sleep-instead-of-a-fix",
+      "2026-12-23T16-21-47-406Z-10488-verifier-edge-cases-and-invalid-input-add-a-grain-to-ale-chain-and-a-tavern-that-draws-vi",
+      "2026-12-23T00-05-50-271Z-35608-verifier-edge-cases-and-invalid-input-add-a-town-view-with-a-jobs-list-and-per-resource-h"
+    ],
+    "tasks": [
+      "plan-finish-hollowmere-close--eca58397-156",
+      "plan-finish-hollowmere-close--eca58397-149",
+      "plan-finish-hollowmere-close--eca58397-143"
+    ],
+    "baselineTurns": 19
+  },
+  "created": "2026-12-24T05:44:27.187Z"
+}
