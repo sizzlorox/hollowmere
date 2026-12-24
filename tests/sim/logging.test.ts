@@ -11,7 +11,7 @@ import { describe, it, expect } from 'vitest';
 import { Ecology } from '../../src/sim/ecology.js';
 import { TREE_NONE, nearestTree } from '../../src/sim/ecology-trees.js';
 import { Settlement } from '../../src/sim/settlement.js';
-import { loggingOf } from '../../src/sim/systems/logging.js';
+import { loadWork, loggingOf } from '../../src/sim/systems/logging.js';
 import { HaulJob } from '../../src/sim/haul.js';
 import { Villager } from '../../src/sim/villager.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
@@ -101,6 +101,19 @@ describe('a load of logs is a tree felled', () => {
     expect(s.getBuildingSites()[0].state).toBe('active');
     expect(delivered()).toBe(0);
     expect(stagesOf(forest)).toEqual(before);
+  }, 60_000);
+
+  // A builder keeps its job until the next hourly round. On map seed 7 the hut
+  // was done with half an hour to go, and its builder brought in 7 logs.
+  it('the builder of a hut just finished brings no logs from it', () => {
+    const { s } = found(Infinity);
+    const { world: ecs } = s.agentView();
+    const [hut, building] = [...ecs.query(Building)].find(([, b]) => b.typeId === 'woodcutter')!;
+    const builderOf = (): number | undefined => [...s.jobs].find(([, job]) => job.workplace === hut && job.skill === 'building')?.[0];
+    for (let t = 0; t < 10 * TICKS_PER_DAY && builderOf() === undefined; t++) s.tick();
+    const builder = builderOf()!;
+    building.state = 'active';
+    expect(loadWork(s, builder)).toBeNull();
   }, 60_000);
 
   // A town clears the wood around it in about nine years. With loggers kept to

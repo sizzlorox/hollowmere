@@ -277,11 +277,14 @@ export function loggingOf(town: Town): Logging | undefined {
 
 /** The work `entity` does at its job by the load (work-loads.ts WorkLoadSystem), or
  *  null when its loads come some other way: a logger's logs are the tree it
- *  fells. While a woodcutter has no tree it splits the logs in store, if any. */
+ *  fells. While a woodcutter has no tree it splits the logs in store, if any.
+ *  Whoever built or mended a log hut has no loads there either: the hut may be
+ *  done before the next job round gives it other work. */
 export function loadWork(town: Town, entity: Entity): WorkerAtWork | null {
   const job = town.jobs.get(entity)!;
   const { workplace, good } = job;
-  if (town.forest === null || !makesLogs(town, job)) return { entity, workplace, good };
+  if (town.forest === null || !worksForLogs(town, job)) return { entity, workplace, good };
+  if (!makesLogs(town, job)) return null;
   const splits = loggingOf(town)!.treeOf(entity) === null && town.economy.getStock(LOG) > 0;
   return splits && good === undefined ? { entity, workplace, meanwhile: true } : null;
 }
@@ -298,7 +301,13 @@ export function hutsShortOfLogs(town: Town): Entity[] {
  *  still wants a builder, or a camp chore for logs. Told by the job as dealt,
  *  not by the hut as it now stands, so it holds until the next job round. */
 function makesLogs(town: Town, job: Job): boolean {
+  return worksForLogs(town, job) && (job.good !== undefined || job.skill !== 'building');
+}
+
+/** Whether a job is at a hut whose product is logs, its builders included, or
+ *  a camp chore for logs. */
+function worksForLogs(town: Town, job: Job): boolean {
   if (job.good !== undefined) return job.good === LOG;
   const building = town.world.getComponent(job.workplace, Building);
-  return job.skill !== 'building' && building !== undefined && PRODUCTS[building.typeId] === LOG;
+  return building !== undefined && PRODUCTS[building.typeId] === LOG;
 }
