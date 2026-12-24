@@ -1,81 +1,156 @@
 /**
- * The grass-to-worn-earth tiles of natural dirt (scripts/derive-worn-earth.js):
- * frayed, with no rim between the grounds, and no seam between tiles.
+ * The grass-to-worn-earth tiles of natural dirt: PixelLab art cut from one
+ * picture per season (scripts/worn-earth-tiles.js), frayed, with no rim
+ * between the grounds and no seam between tiles.
  */
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-// @ts-expect-error plain .js script, no types
-import { showsEarth } from '../../scripts/derive-worn-earth.js';
 import { decodePng, type DecodedPng } from '../../scripts/png-pixels.js';
 import { readManifest } from '../../scripts/manifest-read.js';
 import { REPO } from './manifest-fixture';
+import { cornerMap, seamRatio } from './tile-seams';
 
-const assets = readManifest(REPO).manifest!.assets as Record<string, { file: string }>;
-const image = (key: string): DecodedPng => decodePng(readFileSync(join(REPO, assets[key].file)));
+interface Entry {
+  file: string;
+  standIn?: boolean;
+  derivation?: unknown;
+  pixellab: { tool: string; id: string; mask: number; chargedGenerations: number; params: Record<string, unknown> };
+}
+
+const assets = readManifest(REPO).manifest!.assets as unknown as Record<string, Entry>;
+const palette = new Set<string>(
+  (JSON.parse(readFileSync(join(REPO, 'assets', 'style', 'palette.json'), 'utf8')).colors as string[]).map((c) => c.toLowerCase()),
+);
+const png = (file: string): DecodedPng => decodePng(readFileSync(join(REPO, file)));
 const SEASONS = ['Spring', 'Summer', 'Winter'];
-const MASKS = Array.from({ length: 16 }, (_, m) => m);
-const STEPS = Array.from({ length: 65 }, (_, i) => i / 64);
-const edgeKey = (season: string, mask: number) => `terrain-edge/grass-dirt/${season}/${mask}`;
+const MASKS = Array.from({ length: 14 }, (_, i) => i + 1);
+const edge = (season: string, mask: number) => assets[`terrain-edge/grass-dirt/${season}/${mask}`];
+const grass = (season: string) => png(assets[`terrain/grass/${season}`].file);
+const earth = png(assets['terrain/dirt/Summer'].file);
 
-/** Per pixel of a tile: true earth, false grass, null transparent or alike. */
-function grounds(season: string, mask: number): (boolean | null)[] {
-  const [tile, grass, earth] = [edgeKey(season, mask), `terrain/grass/${season}`, 'terrain/dirt/Summer'].map(image);
-  const same = (a: DecodedPng, b: DecodedPng, i: number) => [0, 1, 2, 3].every((c) => a.rgba[i + c] === b.rgba[i + c]);
-  return Array.from({ length: tile.width * tile.height }, (_, p) => {
-    const [g, e] = [same(tile, grass, p * 4), same(tile, earth, p * 4)];
-    expect(g || e, `${season} ${mask} pixel ${p} is neither ground`).toBe(true);
-    return g === e ? null : e;
+/** The tile drawn for a corner mask, solids included. */
+function tile(season: string, mask: number): DecodedPng {
+  if (mask === 15) return grass(season);
+  return mask === 0 ? earth : png(edge(season, mask).file);
+}
+
+type Pixel = { lum: number; earth: boolean } | null;
+
+/** Pixels of a tile, null where transparent. Earth is the brown between the
+ *  greens and the pale snow: red over green over blue, not bright. */
+function pixels(img: DecodedPng): Pixel[] {
+  return Array.from({ length: img.width * img.height }, (_, p) => {
+    const [r, g, b, a] = img.rgba.subarray(p * 4, p * 4 + 4);
+    if (a === 0) return null;
+    return { lum: 0.299 * r + 0.587 * g + 0.114 * b, earth: r > g && g > b && r < 0xc0 };
   });
 }
 
+const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+const groundLum = (img: DecodedPng) => mean(pixels(img).flatMap((p) => (p ? [p.lum] : [])));
+
+/** How much lighter or darker each ground gets right where it meets the
+ *  other, over a whole set: a rim is a strip of its own shade. */
+function rim(tiles: DecodedPng[], first: DecodedPng, second: DecodedPng): number {
+  const met: Record<'first' | 'second', number[]> = { first: [], second: [] };
+  for (const img of tiles) {
+    const px = pixels(img);
+    px.forEach((p, i) => {
+      if (!p) return;
+      const x = i % img.width;
+      const around = [x > 0 ? px[i - 1] : null, x < img.width - 1 ? px[i + 1] : null, px[i - img.width], px[i + img.width]];
+      if (around.some((q) => q && q.earth !== p.earth)) met[p.earth ? 'second' : 'first'].push(p.lum);
+    });
+  }
+  return Math.max(Math.abs(mean(met.first) - groundLum(first)), Math.abs(mean(met.second) - groundLum(second)));
+}
+
+/** Largest rim, in grey levels, that still reads as none. */
+const MAX_RIM = 5;
+
 describe('worn earth tiles', () => {
-  it('the files and the fragment are what the script writes', () => {
-    const run = spawnSync(process.execPath, ['scripts/derive-worn-earth.js', '--check'], { cwd: REPO, encoding: 'utf8' });
+  it('the files and the fragment are what the script cuts from the PixelLab pictures', () => {
+    const run = spawnSync(process.execPath, ['scripts/worn-earth-tiles.js', '--check'], { cwd: REPO, encoding: 'utf8' });
     expect(run.stderr).toBe('');
+    expect(run.stdout).toContain('43 files');
     expect(run.status).toBe(0);
   });
 
-  it('neighbouring tiles agree along the edge they share, whatever their corners', () => {
-    for (const a of MASKS) for (const b of MASKS) {
-      // b is the +tx neighbour: a's NE, SE corners are b's NW, SW.
-      if (((a >> 2) & 1) === ((b >> 3) & 1) && (a & 1) === ((b >> 1) & 1)) {
-        for (const v of STEPS) expect(showsEarth(a, 1, v)).toBe(showsEarth(b, 0, v));
+  it('every tile is paid PixelLab art, not a stand-in, and names its picture and guides', () => {
+    for (const season of SEASONS) {
+      const set = MASKS.map((m) => edge(season, m));
+      for (const [i, e] of set.entries()) {
+        expect(e.standIn, `${season} ${i + 1}`).toBeUndefined();
+        expect(e.derivation, `${season} ${i + 1}`).toBeUndefined();
+        expect(['inpaint_image', 'edit_image']).toContain(e.pixellab.tool);
+        expect(e.pixellab.mask).toBe(i + 1);
       }
-      // b is the +ty neighbour: a's SW, SE corners are b's NW, NE.
-      if (((a >> 1) & 1) === ((b >> 3) & 1) && (a & 1) === ((b >> 2) & 1)) {
-        for (const u of STEPS) expect(showsEarth(a, u, 1)).toBe(showsEarth(b, u, 0));
+      expect(new Set(set.map((e) => e.pixellab.id)).size).toBe(1);
+      expect(set.reduce((n, e) => n + e.pixellab.chargedGenerations, 0)).toBeGreaterThan(0);
+      for (const guide of [set[0].pixellab.params.image, set[0].pixellab.params.mask]) {
+        if (String(guide).endsWith('.png')) expect(existsSync(join(REPO, String(guide))), String(guide)).toBe(true);
+      }
+    }
+    expect(new Set(SEASONS.map((s) => edge(s, 1).pixellab.id)).size).toBe(3);
+  });
+
+  it.each(SEASONS)('%s: on the locked palette', (season) => {
+    for (const mask of MASKS) {
+      const { rgba } = tile(season, mask);
+      for (let i = 0; i < rgba.length; i += 4) {
+        if (rgba[i + 3] === 0) continue;
+        const hex = `#${Buffer.from(rgba.subarray(i, i + 3)).toString('hex')}`;
+        if (!palette.has(hex)) expect.fail(`${season} ${mask}: ${hex}`);
       }
     }
   });
 
-  it('ground with no bare corner is all grass, and with only bare corners all earth', () => {
-    for (const u of STEPS) for (const v of STEPS) {
-      expect(showsEarth(15, u, v)).toBe(false);
-      expect(showsEarth(0, u, v)).toBe(true);
+  it.each(SEASONS)('%s: each corner shows the ground its mask bit says', (season) => {
+    const corners: [number, number, number][] = [[8, 32, 4], [4, 54, 16], [2, 9, 16], [1, 32, 27]];
+    for (const mask of MASKS) {
+      const img = tile(season, mask);
+      const px = pixels(img);
+      for (const [bit, cx, cy] of corners) {
+        const near: number[] = [];
+        for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 4; x <= cx + 4; x++) {
+          const p = px[y * img.width + x];
+          if (p) near.push(p.earth ? 1 : 0);
+        }
+        expect(mean(near) > 0.5, `${season} ${mask} corner ${bit}`).toBe((mask & bit) === 0);
+      }
     }
   });
 
-  it.each(SEASONS)('%s: every tile is the two grounds only (no rim), earth and grass both showing', (season) => {
-    for (const mask of MASKS.slice(1, 15)) {
-      const shown = grounds(season, mask);
-      // One corner of the other ground may show as little as a tuft.
-      expect(shown.filter((g) => g === true).length, `${season} ${mask} earth`).toBeGreaterThan(5);
-      expect(shown.filter((g) => g === false).length, `${season} ${mask} grass`).toBeGreaterThan(5);
-    }
+  it.each(SEASONS)('%s: no rim, neither ground changes shade where they meet', (season) => {
+    expect(rim(MASKS.map((m) => tile(season, m)), grass(season), earth)).toBeLessThanOrEqual(MAX_RIM);
   });
 
-  it.each(SEASONS)('%s: the edge frays: a row across a half-bare tile changes ground many times', (season) => {
-    // Mask 10: grass on NW and SW, earth on NE and SE. A clean edge crosses once a row.
-    const shown = grounds(season, 10);
+  it('that measure sees a rim: the field soil set, drawn with a firm edge, fails it', () => {
+    const field = MASKS.map((m) => png(assets[`terrain-edge/grass-tilled/Summer/${m}`].file));
+    expect(rim(field, grass('Summer'), png(assets['terrain/tilled/Summer'].file))).toBeGreaterThan(MAX_RIM * 3);
+  });
+
+  it.each(SEASONS)('%s: the edge frays: a row across a tile changes ground many times', (season) => {
+    // A clean edge crosses a row about once.
     let changes = 0;
     let rows = 0;
-    for (let y = 8; y < 24; y++) {
-      const row = shown.slice(y * 64, (y + 1) * 64).filter((g) => g !== null);
-      changes += row.filter((g, i) => i > 0 && g !== row[i - 1]).length;
-      rows++;
+    for (const mask of MASKS) {
+      const img = tile(season, mask);
+      const px = pixels(img);
+      for (let y = 8; y < 24; y++, rows++) {
+        const row = px.slice(y * img.width, (y + 1) * img.width).flatMap((p) => (p ? [p.earth] : []));
+        changes += row.filter((e, i) => i > 0 && e !== row[i - 1]).length;
+      }
     }
     expect(changes / rows).toBeGreaterThan(3);
+  });
+
+  it.each(SEASONS)('%s: no grid when laid out by the corner rule, solid ground included', (season) => {
+    for (const seed of [7, 11, 23]) {
+      const map = cornerMap(8, seed);
+      expect(seamRatio((tx, ty) => tile(season, map(tx, ty)), 8)).toBeLessThanOrEqual(2);
+    }
   });
 });

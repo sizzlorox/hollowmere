@@ -1,5 +1,5 @@
 {
- "#": "PixelLab connectable tilesets behind assets/manifest.d/terrain-transitions.json (node scripts/terrain-manifest.js). pair = [first, second] terrain of the set: a set mask bit means the first terrain holds that corner. Winter sets are registered as grass-* because winter grass is snow (terrain/grass/Winter). chargedGenerations 0 = already charged in world-slice.json. Natural dirt's edges to grass are not here: scripts/derive-worn-earth.js lays them.",
+ "#": "PixelLab connectable tilesets behind assets/manifest.d/terrain-transitions.json (node scripts/terrain-manifest.js). pair = [first, second] terrain of the set: a set mask bit means the first terrain holds that corner. Winter sets are registered as grass-* because winter grass is snow (terrain/grass/Winter). chargedGenerations 0 = already charged in world-slice.json. Natural dirt's edges to grass are not here: scripts/worn-earth-tiles.js cuts them from pictures of their own.",
  "sets": [
   {
    "dir": "grass-water-summer", "kind": "edge", "pair": ["grass", "water"], "season": "Summer",

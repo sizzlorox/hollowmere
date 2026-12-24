@@ -32,7 +32,7 @@ Read with `get_balance` on 2026-12-06, before any Hollowmere art was generated:
 4. Append a ledger row after every batch with the balance actually read back, not the
    estimate. If the charge differs from the quote, say so in the notes.
 
-## Remaining art (worn earth only, 2026-12-24)
+## Remaining art (none, 2026-12-24)
 
 Stand-ins still in the manifest that wait for real generations. A stand-in is an entry with a
 `derivation` (made by a script from other art) or a `building/...` entry drawn with the free
@@ -46,8 +46,11 @@ When real art replaces one, drop both fields (buildings: regenerate with
 
 | Fragment | What is a stand-in | Stand-ins | Price to make real |
 |---|---|---|---|
-| `worn-earth.json` | Grass-to-worn-earth edges of natural dirt, 14 each for spring, summer and winter, laid by `scripts/derive-worn-earth.js` from two PixelLab solid tiles. No need to replace them: six paid tilesets were tried and each drew a rim or a grid (devlog 54) | 42 | 30 |
-| **total** | | **42** | **30** |
+| **total** | | **0** | **0** |
+
+The 42 grass-to-worn-earth edges of natural dirt (`worn-earth.json`), laid by a script on 2026-12-24,
+were replaced the same day by tiles cut from three PixelLab pictures (`scripts/worn-earth-tiles.js`,
+[58-worn-earth-art.md](58-worn-earth-art.md)): 182.1 generations, rejected tries included.
 
 The 106 stand-ins of 2026-12-08 (villager variants 15, villager work 21, part B building states
 70, priced about 940) were all replaced on 2026-12-21 after the allowance reset (task 50, ledger
@@ -144,3 +147,7 @@ sack-carrying state of each worker.
 | 2026-12-24 | Trading post (task 153), the travelling trader | `get_balance` + `create_character_state` (palette) + `animate_character` (skeleton-v3 template, 5 directions) + `mirror_animation` (free) | read **889**; priced 10 + 15 + 15 = 40. Character `d9d461c9`, walk `3a18f342`, idle `ab4e46fc`; all kept, west side mirrored. Read back **849** (as quoted) | 40 | 849 |
 | 2026-12-24 | Fishing (task 151), first tries | `get_balance` + `animate_character` (v3 custom, palette, 1 per direction) on the base villager `d12a4b01` | read **849**; 2 + 4 = 6. `0007ad55` and `e7a179fd`, both **discarded**: the villager starts empty-handed, so the rod pops into the loop at frame 3. Read back **843** (as quoted) | 6 | 843 |
 | 2026-12-24 | Fishing (task 151), rod-holding states and motions | `create_character_state` (64x64, palette, seed 1207) + `animate_character` (v3 custom, palette, 1 per direction) + `mirror_animation` (free) | read **843**; priced 10 + 5 for the base first, then 40 of states and 22 of animation in single directions, no batch over 50. States: base `5f4cb4ac`, moss `db00a0e2`, woad `8779464e`, madder `c3bf59d6`, elder `f643631b`, all kept. Motions: base `dca6e6af` (6), moss `531dc9f9` (6), woad `cfaff84d` (5), madder `e4cff27f` (5), elder `38dbda62` (6); the first south of base, moss and elder **discarded** (the line flew about) and redone. Read back **765** (as quoted) | 78 | 765 |
+| 2026-12-24 | Worn earth edges (devlog 58), first tries | `get_balance` + `inpaint_image` (10 each) + `edit_image_pixen` (1) on a 256x128 meadow of every corner tile | read **765**. Summer `6126d87e` (smooth edge), `b90a1cfb` (pixen: smooth edge, off palette), `6882a086` (no loose tufts); winter `724cedf8` (blue rim); all **discarded** | 31 | 734 |
+| 2026-12-24 | Worn earth edges, tufts and specks | `get_balance` + `inpaint_image` + `edit_image` (10) + `edit_image_pixen` (1) | read **734**. Summer `19d2f95c`, spring `ff4e817a` (edges straight along the tile grid); winter `68f24644` (grey band), `4bdb81da` (smooth edge), `59847739` and `b5004256` (snow edits of `ff4e817a`; the second has blue rims); all **discarded** | 51 | 683 |
+| 2026-12-24 | Worn earth edges, wandering line | `get_balance` + `inpaint_image` | read **683**. Summer `2dec06d4`, `cc8f2e14`, `75047f40` (clean edge, few tufts); spring `1749fcde` (dark earth rim), `96e21dc8` (clean edge), `1c57f022` (green rim); all **discarded** | 60 | 623 |
+| 2026-12-24 | Worn earth edges, kept set | `get_balance` + `inpaint_image` + `edit_image` + `reduce_colors` (0.1) | read **623**. Guides whose blank band wanders: summer `153f2472` and spring `892f410a` kept; winter `dbe1a7fb` **discarded** (stringy, blue specks); winter `1f8e4a9c` (snow edit of the spring picture, colours locked by `8f64c3d0`) kept. The step used 182.1, started at most 30 at a time; `get_balance` was read between these rows, not before every start; read back **582.9** (as quoted) | 40.1 | 582.9 |

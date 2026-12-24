@@ -56,8 +56,8 @@ function ledgerTable(): { rows: Record<string, number>; total: number | undefine
 
 describe('remaining art table in the art budget ledger', () => {
   it('recognises both kinds of stand-in (so an empty table means none are left, not a blind check)', () => {
-    // Task 50 (2026-12-21) replaced the villager and building stand-ins, so the
-    // detector is pinned on the shapes they had.
+    // The manifest has no stand-ins (task 50 replaced the villagers and buildings,
+    // devlog 58 the worn earth), so the detector is pinned on the shapes they had.
     expect(isStandIn('animation/villager_moss/walk', { derivation: { script: 'scripts/derive-villager-variant.js' } })).toBe(true);
     expect(isStandIn('building/smithy/damaged', { pixellab: { tool: 'pixelart_workbench' } })).toBe(true);
     expect(isStandIn('building/smithy/damaged', { pixellab: { tool: 'create_object_state' } })).toBe(false);
@@ -65,8 +65,8 @@ describe('remaining art table in the art budget ledger', () => {
     expect(isStandIn('animation/villager_moss/walk', { pixellab: { tool: 'pixelart_workbench' } })).toBe(false);
   });
 
-  it('finds only the script-laid worn earth edges: 14 corner masks in each of 3 seasons (devlog 54)', () => {
-    expect(manifestStandIns()).toEqual({ 'worn-earth.json': 42 });
+  it('finds none left in the manifest: the worn earth edges were the last (devlog 58)', () => {
+    expect(manifestStandIns()).toEqual({});
   });
 
   it('reads the fragments it counts (the manifest is not empty)', () => {

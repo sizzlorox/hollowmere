@@ -1,0 +1,37 @@
+{
+ "#": "The PixelLab pictures behind assets/manifest.d/worn-earth.json (node scripts/worn-earth-tiles.js): one 256x128 piece of meadow per season, holding every grass-to-worn-earth corner tile. grid = grass (1) or bare (0) at the vertices, [ty][tx], repeating every 4 tiles; tile (0, 0) has its top corner at the picture's top left. Autumn draws the summer tiles (src/renderer/season-ground.ts). How they were made: docs/devlog/58-worn-earth-art.md.",
+ "grid": [[1, 1, 1, 0], [1, 1, 0, 1], [0, 1, 0, 0], [1, 0, 0, 0]],
+ "pictures": [
+  {
+   "season": "Spring", "file": "assets/terrain/worn-earth/spring.png", "dir": "assets/terrain/worn-earth-spring",
+   "pixellab": {
+    "tool": "inpaint_image", "id": "892f410a-2a66-4478-84e0-ead0afb690f3", "chargedGenerations": 10, "createdAt": "2026-12-24",
+    "params": {
+     "description": "patchy worn meadow where grass thins out into bare earth: lots of small separate grass tufts and single grass blades scattered over the same pale brown earth, many tiny bare brown specks and holes showing through the same light green grass, uneven and mottled, wide gradual dissolve from full grass to bare earth, no clean line between them, no outline, no rim, no dark border, no shadow",
+     "seed": 2207, "image": "docs/devlog/worn-earth-art/guide-spring.png", "mask": "docs/devlog/worn-earth-art/guide-mask.png"
+    }
+   }
+  },
+  {
+   "season": "Summer", "file": "assets/terrain/worn-earth/summer.png", "dir": "assets/terrain/worn-earth-summer",
+   "pixellab": {
+    "tool": "inpaint_image", "id": "153f2472-01ed-4406-9110-67ec109d8600", "chargedGenerations": 10, "createdAt": "2026-12-24",
+    "params": {
+     "description": "patchy worn meadow where grass thins out into bare earth: lots of small separate grass tufts and single grass blades scattered over the same pale brown earth, many tiny bare brown specks and holes showing through the same green grass, uneven and mottled, wide gradual dissolve from full grass to bare earth, no clean line between them, no outline, no rim, no dark border, no shadow",
+     "seed": 2207, "image": "docs/devlog/worn-earth-art/guide-summer.png", "mask": "docs/devlog/worn-earth-art/guide-mask.png"
+    }
+   }
+  },
+  {
+   "season": "Winter", "file": "assets/terrain/worn-earth/winter.png", "dir": "assets/terrain/worn-earth-winter",
+   "pixellab": {
+    "tool": "edit_image", "id": "1f8e4a9c-5ddb-42a7-8ce5-c05a5795ef90", "chargedGenerations": 10, "createdAt": "2026-12-24",
+    "paletteLock": { "tool": "reduce_colors", "jobId": "8f64c3d0-2ca3-4dc4-bf7e-972404059da8", "chargedGenerations": 0.1, "palette_image": "the four colours of the winter snow and the worn earth tiles", "dithering": "none" },
+    "params": {
+     "description": "turn all the green grass into flat pure white snow, including every small green tuft and single green pixel on the earth, which become white flecks of snow. Keep the brown earth exactly as it is and keep every shape and frayed edge in place. Only white and brown, no blue, no outline, no rim, no shadow",
+     "seed": 2207, "image": "the spring picture (892f410a-2a66-4478-84e0-ead0afb690f3)"
+    }
+   }
+  }
+ ]
+}

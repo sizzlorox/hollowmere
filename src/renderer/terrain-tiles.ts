@@ -312,7 +312,10 @@ function solid(has: (key: string) => boolean, ground: Ground, season: string): s
 }
 
 function groundPick(has: (key: string) => boolean, own: Ground, start: Corners, season: string): TerrainPick | null {
-  const corners = [...start] as Corners;
+  // Without a snow tile this season, snow is drawn as grass: folded before any
+  // pair is sought, or the dirt would fold first and end on a straight line.
+  const snowTile = seasonal(has, season, (s) => `terrain/snow/${s}`) !== null;
+  const corners = start.map((c) => (c === 'snow' && !snowTile ? 'grass' : c)) as Corners;
   for (;;) {
     const kinds = [...new Set(corners)];
     if (kinds.length === 1) {
