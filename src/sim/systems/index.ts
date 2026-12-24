@@ -12,6 +12,7 @@ import './haul.js';
 import './home-stocks.js';
 import './jobs.js';
 import './lifecycle.js';
+import './logging.js';
 import './mind.js';
 import './movement.js';
 import './needs.js';

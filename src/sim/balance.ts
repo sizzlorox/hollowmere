@@ -16,10 +16,10 @@
  * `npm run balance -- --m1 --seeds 50 --years 20 --svg docs/devlog/m1-cycles.svg`
  */
 import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
-import { Settlement } from './settlement.js';
 import type { DeathCause } from './needs.js';
 import type { DisasterType } from './disasters.js';
 import { Council } from './council.js';
+import { foundTownOnLand, type ForestThinning } from './balance-land.js';
 import { generateWorld } from './worldgen.js';
 import { buildSiteContext } from './site-context.js';
 import {
@@ -74,6 +74,7 @@ export interface PerSeedResult {
   food: number; // final food stock
   farms: number; // final field count
   houses: number; // final house count
+  forest?: ForestThinning; // absent in checkpoints from before logging
   councilDecisions: number; // total council decisions (projects + deferrals) across the run
   disasters: Record<DisasterType, number>; // natural disaster events by type
   collapsed: boolean; // population reached zero at any point
@@ -134,7 +135,8 @@ const tally = <K extends string>(keys: readonly K[]): Record<K, number> =>
 export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: boolean } = {}): PerSeedResult {
   // The same generated world the worker builds, so the council can place buildings.
   const world = generateWorld(seed);
-  const settlement = new Settlement(seed, world);
+  const town = foundTownOnLand(seed, world);
+  const { settlement } = town;
   const council = new Council(seed);
   const initialPopulation = settlement.getPopulation();
   const initialFood = settlement.getFood();
@@ -159,7 +161,7 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
   };
 
   for (let t = 0; t < years * TICKS_PER_YEAR; t++) {
-    settlement.tick();
+    town.tick();
     const tickCount = settlement.getTickCount();
     const day = Math.floor(tickCount / TICKS_PER_DAY);
     const year = Math.floor(tickCount / TICKS_PER_YEAR);
@@ -245,6 +247,7 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
     food: settlement.getFood(),
     farms: settlement.getFarms(),
     houses: settlement.getHouses(),
+    forest: town.thinning(),
     councilDecisions,
     chronicleEntries: audit.entries,
     decisionsWithReason: audit.withReason,

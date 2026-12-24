@@ -11,6 +11,7 @@ import type { EconomyState, EconomySystem } from './economy.js';
 import type { CouncilDecision, TownBoardKnowledge } from './council.js';
 import type { Disasters, DisasterEvent, DisasterOutcome } from './disasters.js';
 import type { DeathCause, HarvestLabourTuning, NeedsInputs } from './needs.js';
+import type { Forest } from './ecology-trees.js';
 import type { Entity } from './ecs.js';
 import type { Needs, Villager } from './villager.js';
 import type { MotiveType } from './scorer.js';
@@ -19,6 +20,14 @@ import type { SavedHomes } from './homes-save.js';
 import type { Households, SavedHomeStock } from './home-stock.js';
 import type { LiveSave } from './live-save.js';
 import type { ConstructionSave } from './construction-save.js';
+
+/** How a town is founded. */
+export interface TownOptions {
+  /** Founding settlers; defaults to the tuned `startingPopulation`. */
+  readonly settlers?: number;
+  /** The live forest on the map (Ecology.trees). Its loggers fell these trees. */
+  readonly forest?: Forest;
+}
 
 export interface SettlementRecord {
   year: number;

@@ -16,8 +16,8 @@
  * The judgement thresholds below are acceptance criteria (what "plausible"
  * means), not simulation tuning: the sim reads its tuning from data/sim.json.
  */
-import { Climate } from './climate.js';
-import { Ecology, type EcologyYearlyRecord } from './ecology.js';
+import type { EcologyYearlyRecord } from './ecology.js';
+import { FOREST_RADIUS, foundLand, liveDay } from './land.js';
 import { generateWorld } from './worldgen.js';
 import { speciesCaps, SPECIES_COUNT } from './animal-population.js';
 import { ANIMAL_SPECIES } from './animals.js';
@@ -217,19 +217,12 @@ export function runEcologyBaseline(
   years: number,
 ): { samples: EcologySample[]; records: EcologyYearlyRecord[] } {
   const world = generateWorld(seed);
-  const climate = new Climate(seed);
-  const ecology = new Ecology(seed, world);
-  // Worker init order: two climate days, then ecology's day 0.
-  climate.advanceDay();
-  climate.advanceDay();
-  ecology.advanceDay(climate.snapshot());
+  const land = foundLand(seed, world);
+  const { ecology } = land;
   const samples: EcologySample[] = [];
   const months = years * MONTHS_PER_YEAR;
   for (let month = 0; month < months; month++) {
-    for (let d = 0; d < DAYS_PER_MONTH; d++) {
-      climate.advanceDay();
-      ecology.advanceDay(climate.snapshot());
-    }
+    for (let d = 0; d < DAYS_PER_MONTH; d++) liveDay(land);
     const snap = ecology.snapshot();
     samples.push({ month, trees: snap.treesTotal, animals: [...snap.animalsBySpecies] });
   }
@@ -771,6 +764,9 @@ export function summaryLines(report: BalanceReport): string[] {
   lines.push(
     `alive at end of run: ${pct(report.survivalRate)} (${report.survivedSeeds.length}/${report.seeds}); ` +
       `median year reaching 40: ${median}; ${stoppedEarly} seed(s) stopped early once M2 and M3 were decided`,
+    ...report.perSeed.flatMap(({ seed, forest: f }) =>
+      f ? [`logging seed ${seed}: ${f.felled} trees felled; mature trees within ${FOREST_RADIUS} tiles of the camp ${f.nearStart} -> ${f.nearEnd}`] : [],
+    ),
     `causes of death (all seeds): ${causes.map((c) => `${c}=${report.causesOfDeath[c]}`).join(', ')}`,
     `disaster census (all seeds): ${disasters.map((d) => `${d}=${report.disasterCensus[d]}`).join(', ')} | ` +
       `collapsed=${report.collapsedSeeds.length} recovered=${report.recoveredSeeds.length}`,

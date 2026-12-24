@@ -150,12 +150,72 @@ export function clearTreeGround(grid: TreeGrid, stages: Int8Array, tiles: Iterab
     if (x < 0 || y < 0 || x >= grid.width || y >= grid.height) continue;
     const i = y * grid.width + x;
     if (grid.taken) grid.taken[i] = 1;
-    if (stages[i] !== TREE_NONE) {
-      stages[i] = TREE_NONE;
-      felled += 1;
-    }
+    if (fellTree(stages, i)) felled += 1;
   }
   return felled;
+}
+
+/** Trees from this age stage on are mature: they seed, and loggers fell them. */
+export const MATURE_STAGE = 3;
+
+/** The standing forest as the town's loggers see it (Ecology is one). */
+export interface Forest {
+  /** Per-tile tree stage (TREE_NONE = no tree); live, read-only. */
+  treeStages(): ArrayLike<number>;
+  /** Fell the tree on tile (x, y); false when none stands there. */
+  fellTree(x: number, y: number): boolean;
+}
+
+/** Take the tree at tile `i` out of the forest; false when there is none. */
+export function fellTree(stages: Int8Array, i: number): boolean {
+  if (!(stages[i] > TREE_NONE)) return false;
+  stages[i] = TREE_NONE;
+  return true;
+}
+
+type Pt = [number, number];
+
+/** Where a logger stands to a tree: the two sides in front of it on screen
+ *  (2:1 iso, screen down is +x+y) first, so its crown does not hide them. */
+const BESIDE: readonly Readonly<Pt>[] = [[0, 1], [1, 0], [-1, 0], [0, -1]];
+
+/**
+ * The mature tree nearest to `from` on foot, at most `reach` steps away, and
+ * the tile beside it to chop from. `ground.walkable` is where feet can go
+ * (trees do not bar the way, water does); `ground.free` rejects tiles taken by
+ * others, for the tree and the stand alike. The stand is clear of trees, so a
+ * dense wood is eaten into from its edge. Null when there is no such tree.
+ */
+export function nearestTree(
+  forest: { readonly stages: ArrayLike<number>; readonly width: number; readonly height: number },
+  from: Readonly<Pt>,
+  reach: number,
+  ground: { walkable(x: number, y: number): boolean; free(x: number, y: number): boolean },
+): { tree: Pt; stand: Pt } | null {
+  const { stages, width, height } = forest;
+  const onFoot = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < width && y < height && ground.walkable(x, y);
+  const seen = new Set<number>([from[1] * width + from[0]]);
+  let ring: Pt[] = [[from[0], from[1]]];
+  for (let steps = 0; steps <= reach && ring.length > 0; steps++) {
+    const next: Pt[] = [];
+    for (const [x, y] of ring) {
+      if (stages[y * width + x] >= MATURE_STAGE && ground.free(x, y)) {
+        for (const [dx, dy] of BESIDE) {
+          const sx = x + dx;
+          const sy = y + dy;
+          if (onFoot(sx, sy) && stages[sy * width + sx] === TREE_NONE && ground.free(sx, sy)) return { tree: [x, y], stand: [sx, sy] };
+        }
+      }
+      for (const [dx, dy] of BESIDE) {
+        const i = (y + dy) * width + x + dx;
+        if (!onFoot(x + dx, y + dy) || seen.has(i)) continue;
+        seen.add(i);
+        next.push([x + dx, y + dy]);
+      }
+    }
+    ring = next;
+  }
+  return null;
 }
 
 /** Births and deaths produced by one day of tree dynamics. */
@@ -254,7 +314,7 @@ export function updateTrees(
   // Pass 2: seeding - mature trees drop seedlings on empty nearby tiles.
   for (let i = 0; i < size; i++) {
     const stage = stages[i];
-    if (stage < 3 || stage > 5) {
+    if (stage < MATURE_STAGE) {
       continue; // only mature, old, ancient seed
     }
     if (rng.nextFloat() > seedChance) {

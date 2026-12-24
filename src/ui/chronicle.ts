@@ -178,7 +178,7 @@ export function chronicleHtml(filter: ChronicleFilter, entries: readonly Chronic
 }
 
 const STYLE = `
-.shell.chronicle{position:fixed;left:8px;bottom:8px;width:420px;max-height:38%;overflow:auto;background:rgba(20,18,14,.88);color:#e8e0cc;font:12px/1.35 monospace;padding:6px 10px;border:1px solid #5a4e3a;border-radius:4px;z-index:5}
+.shell.chronicle{position:fixed;left:8px;bottom:8px;width:420px;max-width:calc(100vw - 38px);max-height:38%;overflow:auto;background:rgba(20,18,14,.88);color:#e8e0cc;font:12px/1.35 monospace;padding:6px 10px;border:1px solid #5a4e3a;border-radius:4px;z-index:5}
 .shell.chronicle h2{font-size:13px;margin:2px 0 4px}
 .shell.chronicle button{font:11px monospace;margin:0 2px 4px 0;background:#3a3328;color:#e8e0cc;border:1px solid #5a4e3a;border-radius:3px;cursor:pointer}
 .shell.chronicle button[aria-pressed=true]{background:#7a6a3e}

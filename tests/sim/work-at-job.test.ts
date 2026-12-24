@@ -579,7 +579,7 @@ describe("the followed worker's readout moves with its work (seed 42, day 1)", (
   function readout(id: number): Readout {
     const html = inspectorHtml({ sim, selection: { kind: 'villager', id, x: null, y: null } });
     const row = (label: string): string => new RegExp(`<b>${label}:</b> ([^<]*)`).exec(html)![1];
-    return { percent: Number(/next load ([\d.]+)%/.exec(row('Work'))?.[1] ?? NaN), carrying: row('Carrying') };
+    return { percent: Number(/(?:next load|felling a tree) ([\d.]+)%/.exec(row('Work'))?.[1] ?? NaN), carrying: row('Carrying') };
   }
 
   /** Tick the town on until a villager (not a builder, whose work is its

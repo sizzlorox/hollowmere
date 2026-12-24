@@ -7,6 +7,7 @@ import { sendForCoats } from '../coats.js';
 import { MindComponent } from '../mind.js';
 import { isNightTime } from '../scorer.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
+import { townStore } from '../town-store.js';
 import type { SimContext } from '../town-types.js';
 import { Movement } from '../villager.js';
 
@@ -24,7 +25,7 @@ registerTownSystem({
       if (ctx.clock.ticks % 60 !== 0 || isNightTime(ctx.clock.timeOfDay)) return;
       const yard = (): Entity => town.ensureTownStockpile();
       const sent = town.households.sendForGoods((good) => town.inStore(good), yard);
-      const takeCoat = (): boolean => town.withdrawFromStore('clothing', 1) > 0;
+      const takeCoat = (): boolean => townStore(town).withdraw('clothing', 1) > 0;
       sent.push(...sendForCoats(town.world, ctx.economy.getStock('clothing'), takeCoat, yard));
       for (const entity of sent) {
         // Its old route starts where it no longer is once the trip is done,

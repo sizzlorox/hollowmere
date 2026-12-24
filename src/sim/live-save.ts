@@ -12,7 +12,7 @@
 import type { World, Entity } from './ecs.js';
 import type { Job } from './jobs.js';
 import type { DisasterEvent } from './disasters.js';
-import type { SavedLoadJobs } from './haul.js';
+import type { SavedLoadJobs } from './work-loads.js';
 import type { SavedCivic } from './civic.js';
 import { Villager } from './villager.js';
 import { Stockpile } from './storage.js';

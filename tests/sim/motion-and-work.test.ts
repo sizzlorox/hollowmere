@@ -149,8 +149,11 @@ describe(`seed ${SEED}: animals and villagers move and finish work (${DAYS} game
         if (WORK_POSES.has(anim) && rv.action === 'work at job') {
           villagerWorkSamples++;
           // A camp chore (sim/jobs.ts CampChores) works for the stockpile, no
-          // building: its place of work is the chore tile it was given.
-          const choreTile = v.workplace !== null && !w.hasComponent(v.workplace, Building) ? ww.settlement!.jobTileOf(entity) : null;
+          // building: its place of work is the chore tile it was given. A
+          // logger's is the tree it is felling (sim/systems/logging.ts).
+          const choreTile =
+            ww.settlement!.treeBeingFelled(entity) ??
+            (v.workplace !== null && !w.hasComponent(v.workplace, Building) ? ww.settlement!.jobTileOf(entity) : null);
           const away =
             v.workplace === null
               ? Infinity

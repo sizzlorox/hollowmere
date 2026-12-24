@@ -29,7 +29,6 @@ import { Stockpile } from './storage.js';
 import { itemType, ITEM_TYPES } from './items.js';
 import { Building } from './building.js';
 import { haulsUnderWay } from './haul-under-way.js';
-import simData from '../../data/sim.json';
 
 /** Loose item stacks sitting on the ground at a tile (a haul source). */
 export class ItemPile {
@@ -92,6 +91,8 @@ export interface TownStore {
   withdraw(good: TripGood, quantity: number): number;
   /** Put `quantity` of `good` into the home at entity `home`, or a coat on `carrier`. */
   deposit(home: Entity, good: TripGood, quantity: number, carrier: Entity): void;
+  /** A worker's load of `quantity` `typeId` has reached the town stockpile. */
+  received?(typeId: string, quantity: number): void;
 }
 
 /** One haul job: move `quantity` of `typeId` from source to destination. */
@@ -308,6 +309,7 @@ export class HaulSystem {
             job.state = 'delivered';
             this.completedThisTick += 1;
             hauling.jobEntity = null;
+            if (world.hasComponent(job.destEntity, Stockpile)) this.store?.received?.(job.typeId, job.pickedUp);
           }
           // A blocked unload keeps the job `carrying`: the villager stays at
           // the destination and retries once the stockpile frees capacity.
@@ -463,199 +465,4 @@ export function haulDestination(world: World, villager: Entity): string | null {
   if (job.household) return job.typeId === 'clothing' ? null : 'home'; // a coat goes on its back
   if (world.hasComponent(job.destEntity, Stockpile)) return 'stockpile';
   return world.getComponent(job.destEntity, Building)?.typeId ?? null;
-}
-
-/** Tuning for work loads (data/sim.json `workLoads`). */
-export interface WorkLoadConfig {
-  /** Game minutes of work per load a worker carries to the stockpile. */
-  readonly ticksPerLoad: number;
-  /** Workplace building type -> the good its workers carry out. */
-  readonly products: Readonly<Record<string, string>>;
-  /** Share of the yard's unreserved work goods the town takes into houses and
-   *  workshops each day. */
-  readonly yardDailyUse: number;
-}
-
-const WORK_LOADS: WorkLoadConfig = simData.workLoads;
-
-/** A worker standing at its job this tick, and the workplace it works. */
-export interface WorkerAtWork {
-  readonly entity: Entity;
-  readonly workplace: Entity;
-  /** The good a worker with no workplace building carries (a camp chore,
-   *  jobs.ts CampChores); a building's own product comes first. */
-  readonly good?: string;
-}
-
-/** True on the ticks `worker` finishes a load: every `ticksPerLoad` minutes,
- *  staggered by entity so a crew does not leave its job in lockstep. Pure in
- *  the tick, so a loaded town loads exactly when a continuous run does. */
-export function isLoadDue(tick: number, worker: Entity, config: WorkLoadConfig = WORK_LOADS): boolean {
-  return loadProgress(tick, worker, config) === 0;
-}
-
-/** How far `worker`'s current load is, 0..1: 0 on the tick a load is due,
- *  rising by 1/`ticksPerLoad` each tick until the next one. */
-export function loadProgress(tick: number, worker: Entity, config: WorkLoadConfig = WORK_LOADS): number {
-  return ((tick + worker * 37) % config.ticksPerLoad) / config.ticksPerLoad;
-}
-
-/** The whole load `worker` makes at its job: its workplace's good, as much as
- *  the worker can carry. Null when it makes none: a builder (its site makes no
- *  goods before it stands), a building with no product, or full hands. */
-export function workLoadOf(
-  world: World,
-  { entity, workplace, good: choreGood }: WorkerAtWork,
-  config: WorkLoadConfig = WORK_LOADS,
-): { readonly type: string; readonly quantity: number } | null {
-  const building = world.getComponent(workplace, Building);
-  if (building?.wantsBuilder()) return null;
-  const type = building ? config.products[building.typeId] : choreGood;
-  if (type === undefined || !ITEM_TYPES.has(type)) return null;
-  const villager = world.getComponent(entity, Villager);
-  if (!villager || villager.dead) return null;
-  const quantity = Math.floor((villager.weightLimitKg - villager.carriedWeightKg()) / itemType(type).weightKg);
-  return quantity < 1 ? null : { type, quantity };
-}
-
-/** Kilograms already on their way into `stockpile` (undelivered haul jobs). */
-function incomingKg(world: World, stockpile: Entity): number {
-  let kg = 0;
-  for (const [, job] of world.query(HaulJob)) {
-    if (job.state === 'delivered' || job.destEntity !== stockpile) continue;
-    kg += itemType(job.typeId).weightKg * job.quantity;
-  }
-  return kg;
-}
-
-/**
- * Work output made physical (BRIEF: chop/dig/build/carry, goods hauled to
- * stockpiles). Every `ticksPerLoad` minutes at work a worker picks up a load
- * of its workplace's good (as much as it can carry) and carries it to the town
- * stockpile itself through a `HaulJob` that `HaulSystem` walks. It goes back
- * to work when the load is in.
- *
- * The economy keeps its own books (economy.ts produces by workshop count);
- * these loads are what that production looks like on the ground, so they add
- * nothing to the economy's stocks and the balance is unchanged.
- */
-/** The load jobs kept for reuse, in a save: [worker, job] and every kept job. */
-export interface SavedLoadJobs {
-  jobs: Array<[Entity, Entity]>;
-  owned: Entity[];
-}
-
-export class WorkLoadSystem {
-  constructor(private readonly config: WorkLoadConfig = WORK_LOADS) {
-    for (const [building, good] of Object.entries(config.products)) {
-      if (!ITEM_TYPES.has(good)) throw new Error(`workLoads: ${building} makes unknown good "${good}"`);
-    }
-  }
-
-  /** Start a load for each due worker in `workers`. Returns the workers that
-   *  set off with one. */
-  tick(world: World, tick: number, workers: Iterable<WorkerAtWork>, stockpile: Entity): Entity[] {
-    const started: Entity[] = [];
-    const yard = world.getComponent(stockpile, Stockpile);
-    if (!yard) return started;
-    let incoming: number | null = null;
-    for (const worker of workers) {
-      const { entity, workplace } = worker;
-      if (!isLoadDue(tick, entity, this.config)) continue;
-      const load = workLoadOf(world, worker, this.config);
-      const hauling = world.getComponent(entity, Hauling);
-      if (!load || !hauling || hauling.jobEntity !== null) continue;
-      const { type: good, quantity } = load;
-      const villager = world.getComponent(entity, Villager)!;
-      const weightKg = itemType(good).weightKg * quantity;
-      incoming ??= incomingKg(world, stockpile);
-      if (yard.freeCapacityKg() - incoming < weightKg) continue; // no room: keep working
-      incoming += weightKg;
-
-      const jobEntity = this.jobFor(world, entity);
-      const job = world.getComponent(jobEntity, HaulJob)!;
-      job.sourceEntity = workplace;
-      job.destEntity = stockpile;
-      job.typeId = good;
-      job.quantity = quantity;
-      job.state = 'carrying';
-      job.pickedUp = quantity;
-      job.assignedVillager = entity;
-      hauling.jobEntity = jobEntity;
-      villager.inventory.push({ type: good, quantity, weightKg });
-      started.push(entity);
-    }
-    return started;
-  }
-
-  /** Each worker's one reusable load job: delivered jobs are reset for the
-   *  next load instead of destroyed and created anew. Creating or destroying
-   *  an entity invalidates every cached ECS query (and grows the id space for
-   *  good), and workers finish loads all day long. */
-  private readonly jobs = new Map<Entity, Entity>();
-  private readonly owned = new Set<Entity>();
-
-  getState(): SavedLoadJobs {
-    return { jobs: [...this.jobs], owned: [...this.owned] };
-  }
-
-  setState(saved: SavedLoadJobs): void {
-    this.jobs.clear();
-    this.owned.clear();
-    for (const [worker, job] of saved.jobs) this.jobs.set(worker, job);
-    for (const job of saved.owned) this.owned.add(job);
-  }
-
-  /** `worker`'s delivered load job, or a new one when it has none. */
-  private jobFor(world: World, worker: Entity): Entity {
-    const cached = this.jobs.get(worker);
-    if (cached !== undefined && world.getComponent(cached, HaulJob)?.state === 'delivered') return cached;
-    const jobEntity = world.createEntity();
-    world.addComponent(jobEntity, HaulJob);
-    this.jobs.set(worker, jobEntity);
-    this.owned.add(jobEntity);
-    return jobEntity;
-  }
-
-  /** True for a load job this system keeps for reuse: a sweep of delivered
-   *  jobs must leave it be. */
-  ownsJob(jobEntity: Entity): boolean {
-    return this.owned.has(jobEntity);
-  }
-
-  /** Drop the kept jobs of workers who died or are gone. Daily. */
-  pruneJobs(world: World): void {
-    for (const [worker, job] of this.jobs) {
-      const v = world.getComponent(worker, Villager);
-      if (v && !v.dead && world.isAlive(worker)) continue;
-      if (world.getComponent(job, HaulJob)?.state !== 'delivered') continue; // still on its way
-      world.destroyEntity(job);
-      this.jobs.delete(worker);
-      this.owned.delete(job);
-    }
-  }
-
-  /**
-   * Once a day the town takes `yardDailyUse` of the work goods lying in the
-   * yard into its houses and workshops, so the yard shows a working stock that
-   * rises with each delivery instead of filling for good. Goods reserved by
-   * open haul jobs out of the yard (construction materials) are untouched.
-   */
-  useYardGoods(world: World, stockpile: Entity): void {
-    const yard = world.getComponent(stockpile, Stockpile);
-    if (!yard) return;
-    const goods = new Set(Object.values(this.config.products));
-    const reserved = new Map<string, number>();
-    for (const [, job] of world.query(HaulJob)) {
-      if (job.state === 'delivered' || job.sourceEntity !== stockpile) continue;
-      reserved.set(job.typeId, (reserved.get(job.typeId) ?? 0) + job.remaining());
-    }
-    for (const [typeId, stack] of yard.stacks) {
-      if (!goods.has(typeId)) continue;
-      const free = stack.quantity - (reserved.get(typeId) ?? 0);
-      if (free <= 0) continue;
-      stack.quantity -= Math.ceil(free * this.config.yardDailyUse);
-      if (stack.quantity <= 0) yard.stacks.delete(typeId);
-    }
-  }
 }

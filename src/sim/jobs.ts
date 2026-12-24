@@ -17,6 +17,7 @@ import { Building, buildingType, type BuildingState } from './building.js';
 import { ItemPile } from './haul.js';
 import { Position } from './position.js';
 import { Villager } from './villager.js';
+import { sidesFirst, workTiles } from './work-tiles.js';
 import type { SkillId } from './skills-social.js';
 import type { CampChore, CampChoreSite } from './camp.js';
 import simData from '../../data/sim.json';
@@ -173,40 +174,6 @@ export function builderCanWork(b: Building, pile: ItemPile | undefined, frozen =
   }
 }
 
-/**
- * Tiles around a finished building's footprint where its workers stand, in a
- * fixed order: the row in front (south) first, then the sides and the back.
- * Skips tiles under any building and tiles `walkable` rejects.
- */
-function workTiles(origin: Pt, footprint: readonly { dx: number; dy: number }[], blocked: ReadonlySet<string>, walkable: (x: number, y: number) => boolean): Pt[] {
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const f of footprint) {
-    minX = Math.min(minX, origin[0] + f.dx);
-    maxX = Math.max(maxX, origin[0] + f.dx);
-    minY = Math.min(minY, origin[1] + f.dy);
-    maxY = Math.max(maxY, origin[1] + f.dy);
-  }
-  const ring: Pt[] = [];
-  for (let x = minX - 1; x <= maxX + 1; x++) ring.push([x, maxY + 1]);
-  for (let y = maxY; y >= minY; y--) ring.push([maxX + 1, y], [minX - 1, y]);
-  for (let x = minX - 1; x <= maxX + 1; x++) ring.push([x, minY - 1]);
-  return ring.filter(([x, y]) => !blocked.has(`${x},${y}`) && walkable(x, y));
-}
-
-/**
- * `tiles` with those that share a side with the footprint first, corners
- * last, each group in its given order. A worker on a corner tile only touches
- * its workshop diagonally and reads as standing beside it on the road (the
- * dairy in app-day495-work), so corners are the last resort.
- */
-function sidesFirst(tiles: readonly Pt[], origin: Pt, footprint: readonly { dx: number; dy: number }[]): Pt[] {
-  const side = (t: Pt): boolean => footprint.some((f) => Math.abs(origin[0] + f.dx - t[0]) + Math.abs(origin[1] + f.dy - t[1]) === 1);
-  return [...tiles.filter(side), ...tiles.filter((t) => !side(t))];
-}
-
 /** States a house is lived in (a damaged house still shelters until ruined). */
 const LIVED_IN: ReadonlySet<BuildingState> = WORKING;
 
@@ -270,11 +237,12 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
  * unemployed (workplace null), unless `chores` offers a camp chore site it
  * can reach. Writes `Villager.workplace`; returns each worker's job.
  *
- * `tendedFields`: the field plots in their farming year (a crop to ready,
- * sow, tend or bring in; Settlement.tendedFieldPlots). Right after the
- * builders each takes its first farmer, the best farmer free (farming skill,
- * then nearest home): without it both farming jobs of the nearest field
- * took the town's farmers and the other fields grew with nobody on them.
+ * `staffFirst`: the workplaces that cannot wait, most urgent first (the huts
+ * of a town short of logs, the field plots in their farming year;
+ * systems/jobs.ts). Right after the builders each takes its first worker, the
+ * best one free (its skill, then nearest home): without it both farming jobs
+ * of the nearest field took the town's farmers and the other fields grew with
+ * nobody on them.
  *
  * `frozen`: frost has stopped all building, so no site posts a builder job.
  *
@@ -285,7 +253,7 @@ export function assignJobs(
   world: World,
   walkable: (x: number, y: number) => boolean,
   chores?: CampChores,
-  tendedFields?: ReadonlySet<Entity>,
+  staffFirst: Iterable<Entity> = [],
   frozen = false,
   lonely?: ReadonlySet<Entity>,
 ): Map<Entity, Job> {
@@ -353,15 +321,17 @@ export function assignJobs(
   for (const o of openings) {
     if (o.unfinished) fillBest(o, o.tiles.length, (v, entity) => v.skills.building - (lonely?.has(entity) ? 2 : 0));
   }
-  // Then a farmer on every field in its farming year, ranked by whole skill
+  // Then one worker on every workplace that cannot wait, ranked by whole skill
   // levels (tenths): skills move by the hour (most near the top), and ranking
   // the raw value swapped farmers between fields, each swap leaving both idle
   // until their next think. Last hour's jobs cannot settle it: they are not
   // saved, and a loaded town must assign as the run it was saved from.
-  if (tendedFields !== undefined) {
-    for (const o of openings) {
-      if (!o.unfinished && tendedFields.has(o.entity)) fillBest(o, 1, (v) => Math.round(v.skills.farming * 10));
-    }
+  // Whoever was born in the town has no Position yet (LifecycleSystem.births)
+  // and never gets to a workplace, so anyone who can walk there goes first:
+  // 100 is past every skill level.
+  for (const entity of staffFirst) {
+    const o = openings.find((p) => p.entity === entity && !p.unfinished);
+    if (o) fillBest(o, 1, (v, worker) => Math.round(v.skills[o.skill] * 10) + (world.hasComponent(worker, Position) ? 100 : 0));
   }
 
   // Everyone else picks the open job that suits them best.

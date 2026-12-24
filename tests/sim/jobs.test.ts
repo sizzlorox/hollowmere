@@ -138,7 +138,7 @@ describe('assignHomeTiles: villagers sleep where their home is', () => {
 const SEED = 42;
 /** The workshop watch's town: since farming orders lay field plots, seed 42's
  *  13 villagers farm them and leave its dairy unstaffed. Since every field
- *  in its farming year takes a farmer first (jobs.ts tendedFields), seed 1's
+ *  in its farming year takes a farmer first (jobs.ts staffFirst), seed 1's
  *  twelve adults fill its three fields and leave the dairy too; seed 9 works
  *  both, so the watch sees a farmer and a dairy hand, with seven other trades
  *  beside them. Since the council orders a trading post the town grows in
@@ -407,6 +407,8 @@ describe('assignJobs: workers stand at their workshop, not off its corner', () =
  */
 describe(`seed ${WORKSHOP_SEED} from day ${WORKSHOP_DAY} 10:00, 30 s at 3x: workshop workers work at their workshop`, () => {
   const PRODUCTS: Readonly<Record<string, string>> = simData.workLoads.products;
+  /** What a workshop makes while it cannot make its product (no tree to fell). */
+  const MEANWHILE: Readonly<Record<string, string>> = simData.workLoads.meanwhile;
   /** Ticks a worker may stand still, away from work and empty-handed (a
    *  wait behind someone on the path), before it counts as idling at the door. */
   const MAX_STALL_TICKS = 10;
@@ -462,11 +464,13 @@ describe(`seed ${WORKSHOP_SEED} from day ${WORKSHOP_DAY} 10:00, 30 s at 3x: work
           seen.set(entity, s);
         }
         const tile = [drawn.x, drawn.y];
-        const touching = distanceToFootprint(b.typeId, at.x, at.y, tile) === 1;
+        // A woodcutter with a tree to fell works beside that tree, any other at its workshop.
+        const tree = ww.settlement!.treeBeingFelled(entity);
+        const touching = tree ? Math.abs(tree[0] - drawn.x) + Math.abs(tree[1] - drawn.y) === 1 : distanceToFootprint(b.typeId, at.x, at.y, tile) === 1;
         if (drawn.action === 'work at job') {
           s.workFrames++;
           if (!touching) s.workFramesAway++;
-          else if (!sharesSide(b.typeId, at.x, at.y, tile)) s.workFramesOffCorner++;
+          else if (!tree && !sharesSide(b.typeId, at.x, at.y, tile)) s.workFramesOffCorner++;
         }
         const working = drawn.action === 'work at job';
         if (working !== (drawn.workProgress !== undefined)) s.progressMissing++;
@@ -474,7 +478,7 @@ describe(`seed ${WORKSHOP_SEED} from day ${WORKSHOP_DAY} 10:00, 30 s at 3x: work
           s.progressSteps++;
           if (drawn.workProgress <= s.lastProgress) s.progressStalled++;
         }
-        if (drawn.carrying && !wasCarrying.get(entity) && drawn.carry === PRODUCTS[b.typeId]) {
+        if (drawn.carrying && !wasCarrying.get(entity) && (drawn.carry === PRODUCTS[b.typeId] || drawn.carry === MEANWHILE[b.typeId])) {
           s.loads++;
           // A load straight from work (not another haul, such as a
           // woodcutter's daily log run while idle) must come at full progress.

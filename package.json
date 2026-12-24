@@ -18,6 +18,7 @@
     "check-layout": "node scripts/check-layout.mjs",
     "check-panels": "node scripts/check-panels.mjs",
     "check-framing": "node scripts/check-framing.mjs",
+    "check-logging": "node scripts/check-logging.mjs",
     "check-smoke": "node scripts/check-smoke.mjs",
     "check-memory":"node scripts/check-memory.mjs",
     "check-watch": "node scripts/screenshot.mjs --seed 42 --day 495 --hour 9 --speed 3 --watch 30 --timeout 420 --out out/check-watch/watch.png",

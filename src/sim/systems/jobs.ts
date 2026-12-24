@@ -10,6 +10,7 @@ import { NeedsComponent, Villager } from '../villager.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import { tuning, type SimContext } from '../town-types.js';
 import { standingKey, type Town } from '../town.js';
+import { hutsShortOfLogs } from './logging.js';
 
 /**
  * The field plots in their farming year, which each take a farmer first
@@ -77,7 +78,7 @@ export function refreshJobs(town: Town, ticks: number, beforeNeeds = false): voi
     assignHomeTiles(town.world, { tents: tuning.startingHouses, spots: town.campPlan.spots.map((s) => [s.x, s.y] as [number, number]) }, walkable);
   }
   town.jobsFrozen = buildingFrozen(town.lastConstructionWeather());
-  town.jobs = assignJobs(town.world, walkable, campChores(town), tendedFieldPlots(town), town.jobsFrozen, lonely);
+  town.jobs = assignJobs(town.world, walkable, campChores(town), [...hutsShortOfLogs(town), ...tendedFieldPlots(town)], town.jobsFrozen, lonely);
   // Work is a motive only with a job: a villager who just gained or lost
   // one re-thinks now, instead of idling (or heading for a job it no longer
   // has) until its staggered think slot comes round.
