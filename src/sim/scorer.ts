@@ -22,7 +22,7 @@ import { dayHours } from './climate.js';
 const critical = (simData.needs as unknown as SimNeeds).critical;
 
 /** Large boost applied when a need is at or below its critical threshold. */
-const SURVIVAL_BOOST = 2.0;
+export const SURVIVAL_BOOST = 2.0;
 /** Urgency weight for a need above its critical threshold (0..1 range). */
 const URGENCY_FACTOR = 1.0;
 /** Night boost for the rest motive. */

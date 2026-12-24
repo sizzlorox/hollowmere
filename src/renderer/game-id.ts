@@ -169,7 +169,9 @@ export const ACTION_ANIMATION: Readonly<Record<string, VillagerAnimation | typeo
   'go home': 'idle',
   'eat stored food': 'idle',
   'forage for food': 'gather',
-  'drink water': 'idle',
+  // Stooping to the bucket, at the well or the bank and in a bucket line.
+  'drink water': 'gather',
+  'pass buckets': 'gather',
   'warm by hearth': 'idle',
   'find shelter': 'idle',
   'sleep at home': 'idle',

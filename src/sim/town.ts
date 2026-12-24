@@ -255,16 +255,15 @@ export class Town {
     }
     // Disaster geography: a small fixed grid representing the town layout.
     // Wooden structures are flammable so fire can ignite and spread naturally;
-    // the well lets bucket lines extinguish flames. The river flag enables
-    // flood risk on seeded worlds.
+    // a well, once built, lets bucket lines put flames out (fire-map.ts lays
+    // the grid over the buildings each day). The river flag enables flood risk
+    // on seeded worlds.
     this.hasRiver = this.rng.nextBoolean(0.4);
     this.weatherRng = new Xoshiro128StarStar((seed * 2654435761) | 0);
     const dWidth = 12;
     const dHeight = 12;
     this.disasters = new Disasters(seed, dWidth, dHeight);
-    // The well at the grid centre stands on the camp tile: disaster grid
-    // (gx, gy) is world tile camp + (gx, gy) - DISASTER_GRID_CENTRE.
-    const wellIndex = DISASTER_GRID_CENTRE * dWidth + DISASTER_GRID_CENTRE; // (6, 6)
+    // Grid tile (gx, gy) is world tile camp + (gx, gy) - DISASTER_GRID_CENTRE.
     for (let y = 0; y < dHeight; y++) {
       for (let x = 0; x < dWidth; x++) {
         const index = y * dWidth + x;
@@ -272,7 +271,6 @@ export class Town {
         this.disasters.configureTile(index, x, y, {
           flammable: wooden,
           material: wooden ? 'wood' : 'stone',
-          hasWell: index === wellIndex,
           hasBuilding: wooden,
         });
       }

@@ -117,7 +117,7 @@
     },
     "healthDamagePerDay": 0.5,
     "restRestorePerDay": 0.8,
-    "thirstRestorePerDay": 4.0,
+    "thirstRestorePerDay": 30.0,
     "hungerRestorePerDay": 6.0,
     "mealHours": [7, 12, 18],
     "drinkHours": [7, 10, 12, 15, 18],
@@ -327,6 +327,16 @@
     "gatheringMoodIntensity": 0.3,
     "missingBurialMoodPenalty": 0.05
   },
+  "water": {
+    "drinkBelow": 0.8,
+    "nearTiles": 30,
+    "waitPerTile": 0.007,
+    "drinkBelowFar": 0.5,
+    "urgentBelow": 0.3,
+    "fullAt": 0.98,
+    "minAgeYears": 2,
+    "bucketLineSize": 6
+  },
   "tavern": {
     "minPopulation": 18,
     "openHour": 19,
@@ -514,7 +524,7 @@
       "windSpreadMultiplier": 1.5,
       "burnDurationDays": 3,
       "bucketExtinguishChancePerDay": 0.5,
-      "bucketRangeTiles": 3
+      "bucketRangeTiles": 6
     },
     "disease": {
       "arrivalMigrantPerYear": 0.2,

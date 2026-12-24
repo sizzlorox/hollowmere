@@ -26,6 +26,7 @@ import { BUILDING_TYPES, buildingType, repairMaterials } from './building.js';
 import { civicTuning } from './civic.js';
 import { tavernTuning } from './tavern.js';
 import { traderTuning } from './barter.js';
+import { WELL_PROBLEM, wellProblems, wellSite } from './council-well.js';
 
 /** A resource the town board tracks: id, current stock, monthly flow. */
 export interface ResourceKnowledge {
@@ -573,6 +574,7 @@ export class Council {
       });
     }
     problems.push(...foundationProblems(board));
+    problems.push(...wellProblems(board));
     problems.push(...civicProblems(board, problems));
     return rankComforts(problems).sort((a, b) => b.severity - a.severity || a.id.localeCompare(b.id));
   }
@@ -847,6 +849,10 @@ export class Council {
         sentence: `Council orders ${foundation.projectId}: the camp needs ${foundation.need} first`,
       };
     }
+    if (problem.id === WELL_PROBLEM) {
+      if (!this.tuning.projectCost.has('well')) return null;
+      return { projectId: 'well', sentence: 'Council orders well: water at hand, and buckets for a fire' };
+    }
     if (problem.id.startsWith(CIVIC_PREFIX)) {
       const projectId = problem.id.slice(CIVIC_PREFIX.length);
       if (!this.tuning.projectCost.has(projectId)) return null;
@@ -896,6 +902,10 @@ export class Council {
   ): { x: number; y: number } | null {
     const purpose = this.projectPurpose(projectId);
     const typeId = this.projectToBuildingType(projectId);
+    if (typeId === 'well') {
+      const dug = wellSite(context, claimed);
+      if (dug) return dug;
+    }
     const footprint = typeId ? buildingType(typeId).footprint : [{ dx: 0, dy: 0 }];
     let best: { x: number; y: number; score: number } | null = null;
     const siteContext = { ...context, purpose };

@@ -21,4 +21,5 @@ import './skills.js';
 import './tavern.js';
 import './trade-migration.js';
 import './trader.js';
+import './well.js';
 import './year.js';

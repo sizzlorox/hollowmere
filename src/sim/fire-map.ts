@@ -1,13 +1,14 @@
 /**
  * What on the disaster system's fire grid can burn: the camp's tents and
- * stores around the well, and every finished building of wood that stands
- * inside the grid. Rebuilt from the live buildings before each use (a pure
- * function of them), so it needs no save state.
+ * stores around the camp fire, and every finished building of wood that stands
+ * inside the grid; and the finished wells that bucket lines draw from. Rebuilt
+ * from the live buildings before each use (a pure function of them), so it
+ * needs no save state.
  */
 import { buildingType } from './building.js';
 import type { Disasters } from './disasters.js';
 
-/** Half-open grid range of the camp cluster around the well. */
+/** Half-open grid range of the camp cluster around its fire. */
 const CAMP_FROM = 4;
 const CAMP_TO = 8;
 
@@ -19,6 +20,8 @@ export interface FireSite {
   readonly gy: number;
   readonly typeId: string;
   readonly state: string;
+  /** A well's bucket line, as a share of a full one (0..1); none when absent. */
+  readonly bucketLine?: number;
 }
 
 /** What a building burns like: 'wood' or 'stone' by which it is mostly built
@@ -36,7 +39,7 @@ export function fireMaterial(typeId: string): 'wood' | 'stone' | null {
 }
 
 /** Lay the fire grid out over the camp and the standing buildings. */
-export function layFireMap(disasters: Disasters, wellIndex: number, sites: ReadonlyArray<FireSite>): void {
+export function layFireMap(disasters: Disasters, sites: ReadonlyArray<FireSite>): void {
   const width = disasters.gridWidth;
   const height = disasters.gridHeight;
   const byTile = new Map<number, FireSite>();
@@ -53,11 +56,15 @@ export function layFireMap(disasters: Disasters, wellIndex: number, sites: Reado
       disasters.configureTile(index, x, y, {
         flammable: material !== null || camp,
         material: material ?? (camp ? 'wood' : 'stone'),
-        hasWell: index === wellIndex || (standing && site.typeId === 'well'),
         hasBuilding: material !== null || camp,
       });
       // Built or repaired since it burnt: there is something to burn again.
       if (standing && site.state === 'active') disasters.clearBurnt(index);
     }
+  }
+  // Wells reach into the grid from wherever they stand, on it or off.
+  disasters.buckets.clear();
+  for (const s of sites) {
+    if (s.typeId === 'well' && (s.state === 'active' || s.state === 'damaged')) disasters.buckets.set(s.gx, s.gy, s.bucketLine ?? 0);
   }
 }

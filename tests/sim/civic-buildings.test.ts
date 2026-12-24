@@ -38,9 +38,9 @@ const CLEAR: Weather = { season: 1, temperature: 18, precipitation: 0 };
 
 // ---------------------------------------------------------------- helpers
 
-/** A house, a food building and a woodcutter stand: the council orders no
- *  civic building before the camp can shelter, feed and warm itself. */
-const SETTLED: ReadonlyArray<[string, number]> = [['woodenHouse', 1], ['hunterLodge', 1], ['woodcutter', 1]];
+/** A house, a food building, a woodcutter and a well stand: the council orders
+ *  no civic building before the camp can shelter, feed and warm itself. */
+const SETTLED: ReadonlyArray<[string, number]> = [['woodenHouse', 1], ['hunterLodge', 1], ['woodcutter', 1], ['well', 1]];
 
 /** A healthy small town: food in surplus, housing with room, below every
  *  civic threshold, so each test raises exactly the demand it is about. */

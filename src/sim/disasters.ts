@@ -26,6 +26,7 @@
 
 import type { SimDisasters } from '../../data/sim.d.js';
 import type { DeathCause } from './needs.js';
+import { BucketReach } from './bucket-reach.js';
 import { TICKS_PER_DAY } from './config.js';
 import { Xoshiro128StarStar } from './rng.js';
 import simData from '../../data/sim.json';
@@ -264,7 +265,7 @@ export class Disasters {
   private readonly height: number;
   private readonly tiles = new Map<number, TileConfig>();
   private readonly flammableTiles = new Set<number>();
-  private readonly wells = new Set<number>();
+  readonly buckets = new BucketReach();
   // burning tile -> burnDaysLeft remaining.
   private readonly burning = new Map<number, number>();
   private readonly burnt = new Set<number>();
@@ -334,11 +335,8 @@ export class Disasters {
     } else {
       this.flammableTiles.delete(index);
     }
-    if (props.hasWell) {
-      this.wells.add(index);
-    } else {
-      this.wells.delete(index);
-    }
+    if (props.hasWell) this.buckets.set(x, y, 1);
+    else this.buckets.delete(x, y);
   }
 
   /** Whether `index` is currently burning. */
@@ -795,7 +793,8 @@ export class Disasters {
     effects: DisasterEffect[],
   ): void {
     const f = tuning.fire;
-    const toExtinguish: number[] = [];
+    /** Tiles going out today, and how. */
+    const goingOut = new Map<number, string>();
 
     for (const [index, burnDaysLeft] of [...this.burning]) {
       const cfg = this.tiles.get(index)!;
@@ -824,33 +823,26 @@ export class Disasters {
         }
       }
 
-      // Bucket lines from wells extinguish nearby flames.
-      let nearWell = false;
-      for (const wellIndex of this.wells) {
-        const wcfg = this.tiles.get(wellIndex)!;
-        if (Math.abs(cx - wcfg.x) + Math.abs(cy - wcfg.y) <= f.bucketRangeTiles) {
-          nearWell = true;
-          break;
-        }
-      }
-      if (nearWell && this.rng.nextFloat() < f.bucketExtinguishChancePerDay) {
-        toExtinguish.push(index);
+      // Bucket lines from wells extinguish nearby flames, the fuller the line the better.
+      const line = this.buckets.at(cx, cy, f.bucketRangeTiles);
+      if (line > 0 && this.rng.nextFloat() < f.bucketExtinguishChancePerDay * line) {
+        goingOut.set(index, 'fire put out by a bucket line');
       }
 
       // Burnout: each day a burning tile loses one day of fuel.
       if (burnDaysLeft - 1 <= 0) {
-        toExtinguish.push(index);
+        goingOut.set(index, 'fire burnt out');
       } else {
         this.burning.set(index, burnDaysLeft - 1);
       }
     }
 
-    for (const index of toExtinguish) {
+    for (const [index, how] of goingOut) {
       this.burning.delete(index);
       this.burnt.add(index);
       const cfg = this.tiles.get(index)!;
       effects.push({ kind: 'extinguish', target: 'tile', x: cfg.x, y: cfg.y, amount: 1 });
-      stamp('fire', index, 0, 'fire burnt out');
+      stamp('fire', index, 0, how);
     }
   }
 

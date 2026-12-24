@@ -10,7 +10,7 @@
  * Two checks:
  * - every building type that posts a job (jobs.ts jobSkillOf), and every
  *   unfinished site, draws its worker in a work pose;
- * - towns 2 and 4 watched for one game day each (every tick a frame, as the
+ * - town 8 watched for one game day (every tick a frame, as the
  *   renderer sees it): every worker drawn at 'work at job' on its job tile is
  *   in a work pose, and its work bar (workProgress) takes many values over the
  *   day, so the pose and the bar both change between frames.
@@ -50,21 +50,17 @@ describe('every job has a work pose', () => {
   });
 });
 
-describe('watched days: every worker at its site animates its work (seed 2 day 375, seed 4 day 495)', () => {
-  /** Two towns: fields and the mine draw workers from one pool, and a workshop
-   *  with a full store posts no job, so no one town staffs every workplace the
-   *  same day. Seed 4 staffs the mine, the smithy and the dairy on day 495, and
-   *  seed 2 the tailor on day 375. Both days are in the middle of a month that
-   *  staffs them every day (seed 4 days 480-509, seed 2 days 359-389), and are
-   *  among the earliest such days: the test's cost is the days simulated to get
-   *  there (a town's days are one run), and it runs in test-fast, which has a
-   *  600 s wall-clock cap (two towns at day 1500 took 240-380 s of it). If a
+describe('watched days: every worker at its site animates its work (seed 8 day 735)', () => {
+  /** One town that staffs every workplace the same day. That is rare: fields
+   *  and the mine draw workers from one pool, and a workshop with a full store
+   *  posts no job. Seed 8 does it every day of days 721-749, and day 735 is in
+   *  the middle. No mine had a miner by day 600 in seeds 1-8, and seed 3's
+   *  never got one by day 1095. The test's cost is the days simulated to
+   *  get there (a town's days are one run), and it runs in test-fast, which has
+   *  a 600 s wall-clock cap (two towns at day 1500 took 240-380 s of it). If a
    *  sim change moves the staffing, look for other early days before going
    *  later. */
-  const WATCHED = [
-    { seed: 2, days: [375] },
-    { seed: 4, days: [495] },
-  ];
+  const WATCHED = [{ seed: 8, days: [735] }];
   /** Per workplace type: ticks drawn working at the site, by pose, and the work-bar values seen. */
   const seen = new Map<string, { poses: Map<string, number>; bars: Set<number> }>();
 

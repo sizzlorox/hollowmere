@@ -126,7 +126,7 @@ function board(over: Partial<TownBoardKnowledge> = {}): TownBoardKnowledge {
     ...over,
   };
 }
-const SETTLED = new Map([['woodenHouse', 8], ['hunterLodge', 1], ['woodcutter', 1], ['townBoard', 1], ['chapel', 1], ['tradingPost', 1]]);
+const SETTLED = new Map([['woodenHouse', 8], ['hunterLodge', 1], ['woodcutter', 1], ['well', 1], ['townBoard', 1], ['chapel', 1], ['tradingPost', 1]]);
 const POURING = new Map([...SETTLED, ['tavern', 1]]);
 const thirsty = (over: Partial<TownBoardKnowledge>): TownBoardKnowledge =>
   board({
