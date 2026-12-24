@@ -430,11 +430,13 @@ describe('renderState: hearths burn while firewood is consumed today', () => {
   }, 120_000);
 
   it('stays dark on a winter day with no firewood in stock', () => {
-    // A house standing by day 20, its woodpile bare on the first winter day.
+    // A house standing by day 4, before the town has a woodcutter to restock it,
+    // its woodpile bare on the first winter day.
     const winterDay = (storeKg: number): SimRenderState['buildings'][number] => {
       init(42);
       const site = place('woodenHouse', 3, -3);
-      for (let i = 0; i < 20 * TICKS_PER_DAY; i++) tick();
+      for (let i = 0; i < 4 * TICKS_PER_DAY; i++) tick();
+      expect(renderState().buildings.map((b) => b.typeId)).not.toContain('woodcutter');
       jumpToWinterEve(storeKg);
       patch((s) => ({ ...s, homeStocks: s.homeStocks!.map((h) => ({ ...h, firewoodKg: 0, lit: false })) }));
       tick();

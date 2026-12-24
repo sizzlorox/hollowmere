@@ -63,5 +63,5 @@ session. The limit is 6,250, so **both versions are close to it**, and on a busy
 
 ## Tests that moved
 
-Eight test files watched a date on which the old council happened to have built something. They now use dates
-(or, for two winter sites, an order placed by the test) that show the same thing.
+Nine test files watched a date on which the old council happened to have built something, or not yet built it.
+They now use dates (or, for two winter sites, an order placed by the test) that show the same thing.
