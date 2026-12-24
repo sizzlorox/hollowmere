@@ -46,10 +46,9 @@ PixelLab art) counted **0** stand-in frames from **0** stand-in keys (the table 
 [season-shots.md](season-shots.md)), so the M7 "no placeholders" criterion passed for final art
 too ([art-budget.md](art-budget.md)).
 
-Update 2026-12-24: the manifest now holds **42** stand-in manifest entries
-(`node scripts/validate-manifest.js`), all worn-earth edges of natural dirt laid by a script from
-two PixelLab tiles ([54-smoke-and-dirt.md](54-smoke-and-dirt.md)). The seasons run above is older
-than these tiles, so it did not count them.
+Update 2026-12-24: the manifest now holds **0** stand-in manifest entries
+(`node scripts/validate-manifest.js`). For part of that day the worn-earth edges of natural dirt
+were laid by a script; they are PixelLab art now ([58-worn-earth-art.md](58-worn-earth-art.md)).
 
 At the time these frames were shot, 106 manifest entries were still stand-ins, and the run
 counted 92 frames of them from 16 keys, between 1 and 15 per shot: the madder, moss and woad

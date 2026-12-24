@@ -354,11 +354,11 @@ describe('validate-manifest stand-ins in the checked-in manifest', () => {
     expect(r.status).toBe(0);
     const listed = listedStandIns(r.out);
     const expected = ledgerDefinition();
-    // Only the worn earth edges (devlog 54); tests/art/remaining-art.test.ts pins the fragment.
-    expect(ledgerTotal()).toBe(42);
-    expect(expected.size).toBe(42);
+    // None left: the worn earth edges were the last (devlog 58).
+    expect(ledgerTotal()).toBe(0);
+    expect(expected.size).toBe(0);
     expect([...listed.keys()].sort()).toEqual([...expected.keys()].sort());
-    expect(r.out).toMatch(/^stand-ins: 42\b/m);
+    expect(r.out).toMatch(/^stand-ins: 0\b/m);
     for (const reason of listed.values()) expect(reason.length).toBeGreaterThan(20);
   });
 

@@ -248,8 +248,18 @@ export function vertexGround(g: GroundGrid, vx: number, vy: number, soil = true)
     if (ground === 'dirt') dirt++;
     if (best === null || GROUND_RANK[ground] > GROUND_RANK[best]) best = ground;
   }
-  if (best === 'dirt' && g.bare && !g.bare(vx, vy, dirt)) return 'grass';
+  if (best === 'dirt' && (nearWater(g, vx, vy) || (g.bare && !g.bare(vx, vy, dirt)))) return 'grass';
   return best ?? 'grass';
+}
+
+/** Whether a tile sharing vertex (vx, vy) has water on a corner. There is no
+ *  dirt-water art, so that tile draws its dirt as grass; the vertex must then
+ *  be grass to its neighbours too, or their earth ends on a straight line. */
+function nearWater(g: GroundGrid, vx: number, vy: number): boolean {
+  for (let ty = vy - 2; ty <= vy + 1; ty++) {
+    for (let tx = vx - 2; tx <= vx + 1; tx++) if (g.ground(tx, ty) === 'water') return true;
+  }
+  return false;
 }
 
 /** Corner mask with a set bit wherever `first` is: NW<<3 | NE<<2 | SW<<1 | SE. */
@@ -312,7 +322,10 @@ function solid(has: (key: string) => boolean, ground: Ground, season: string): s
 }
 
 function groundPick(has: (key: string) => boolean, own: Ground, start: Corners, season: string): TerrainPick | null {
-  const corners = [...start] as Corners;
+  // Without a snow tile this season, snow is drawn as grass: folded before any
+  // pair is sought, or the dirt would fold first and end on a straight line.
+  const snowTile = seasonal(has, season, (s) => `terrain/snow/${s}`) !== null;
+  const corners = start.map((c) => (c === 'snow' && !snowTile ? 'grass' : c)) as Corners;
   for (;;) {
     const kinds = [...new Set(corners)];
     if (kinds.length === 1) {
