@@ -4,10 +4,10 @@ import { ww } from '../../src/worker/state.js';
 import {
   renderState,
   streamRenderState,
-  directionOf,
   cropStage,
   type SimRenderState,
 } from '../../src/worker/render-state.js';
+import { directionOf } from '../../src/worker/facing.js';
 import { isLivestockId, PEN_H, PEN_W } from '../../src/worker/render-livestock.js';
 import { animal, triggerDisaster } from '../../src/worker/handlers.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from '../../src/sim/config.js';

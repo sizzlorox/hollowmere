@@ -169,6 +169,8 @@ export function placeholderFrameName(e: PlaceEntity): string {
   switch (e.kind) {
     case 'villager':
       return e.child ? 'villager/child' : 'villager/adult';
+    case 'trader':
+      return 'villager/adult';
     case 'animal':
       return e.species && e.species in ANIMAL_LOOK ? `animal/${e.species}` : 'entity/animal';
     case 'tree': {

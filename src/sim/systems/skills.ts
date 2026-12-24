@@ -6,6 +6,7 @@ import { KnowledgeComponent } from '../knowledge.js';
 import { MindComponent } from '../mind.js';
 import { lifeEventMood, villagerMood } from '../mood.js';
 import { situationMoods } from '../mood-situation.js';
+import { MoodComponent } from '../skills-social.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import { tuning, type SimContext } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -59,6 +60,7 @@ registerTownSystem({
       const situation = situationMoodNow(town, tick);
       const mourning = town.civic.burialMoodPenalty();
 
+      const moods = town.world.column(MoodComponent);
       const socializers: Entity[] = [];
       // Once a game hour, villagers at work at the same workplace bond as a crew.
       const crews = tick % 60 === 0 ? new Map<Entity, Entity[]>() : null;
@@ -91,7 +93,7 @@ registerTownSystem({
         needs.mood = villagerMood(
           needs,
           (gid === undefined ? 0 : (lifeMood[gid] ?? 0)) + (situation.get(entity) ?? 0) - mourning,
-          town.skills.moodScore(town.world, entity, tick),
+          moods[entity] && town.skills.moodScore(town.world, entity, tick),
         );
       }
 

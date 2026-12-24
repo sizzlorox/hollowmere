@@ -1,7 +1,8 @@
 /**
  * Narrative town events the genealogy and council logs do not carry with a
- * date: marriages (genealogy keeps the spouse link but not when it formed) and
- * natural disasters (with the tile they struck). A WorkerSystem watches the
+ * date: marriages (genealogy keeps the spouse link but not when it formed),
+ * natural disasters (with the tile they struck) and traders' visits (with the
+ * goods both sides gave; kept by sim/systems/trader.ts). A WorkerSystem watches the
  * genealogy once per game day and logs each new couple on the day it forms.
  *
  * The marriage log goes into the save file. A save from before it did starts
@@ -11,12 +12,13 @@ import { registerSystem } from './lifecycle.js';
 import { ww } from './state.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
+import { traderOf } from '../sim/systems/trader.js';
 
 /** One dated town event for the chronicle. `subject` is the villager to
  *  select on click-to-jump; `x`/`y` is where to move the camera. */
 export interface TownEvent {
   readonly tick: number;
-  readonly kind: 'marriage' | 'disaster';
+  readonly kind: 'marriage' | 'disaster' | 'trade';
   readonly text: string;
   readonly subject: number | null;
   readonly x: number | null;
@@ -111,7 +113,7 @@ function readMarriages(saved: unknown): SavedMarriages {
   return { log: log.map((e) => ({ ...e })), married: ids };
 }
 
-/** Marriages and natural disasters, oldest first. */
+/** Marriages, natural disasters and trader visits, oldest first. */
 export function townEvents(): ReadonlyArray<TownEvent> {
   const disasters: TownEvent[] = (ww.settlement?.getDisasterEvents() ?? []).map((d) => ({
     tick: d.tick,
@@ -121,5 +123,10 @@ export function townEvents(): ReadonlyArray<TownEvent> {
     x: d.x,
     y: d.y,
   }));
-  return [...marriages, ...disasters].sort((a, b) => a.tick - b.tick);
+  const trades: TownEvent[] = (ww.settlement ? traderOf(ww.settlement).notes() : []).map((n) => ({
+    ...n,
+    kind: 'trade',
+    subject: null,
+  }));
+  return [...marriages, ...disasters, ...trades].sort((a, b) => a.tick - b.tick);
 }

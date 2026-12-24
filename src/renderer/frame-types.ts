@@ -15,7 +15,14 @@ export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
 /** `field`: one crop tile of an economy field, ground cover drawn under
  *  everything else on its tile. */
-export type EntityKind = 'tree' | 'animal' | 'villager' | 'building' | 'field';
+export type EntityKind = 'tree' | 'animal' | 'villager' | 'trader' | 'building' | 'field';
+
+/** The kinds that walk: drawn gliding from tile to tile (interpolate.ts).
+ *  Every system that keeps a glide feeds it all of these. */
+const MOVERS: ReadonlySet<EntityKind | undefined> = new Set<EntityKind>(['villager', 'animal', 'trader']);
+export function isMover(kind: EntityKind | undefined): boolean {
+  return MOVERS.has(kind);
+}
 
 export interface PlaceEntity {
   id: number;

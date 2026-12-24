@@ -201,6 +201,14 @@ export class World {
     return this.storeFor(klass as unknown as ComponentClass)[entity] as T | undefined;
   }
 
+  /** Every `klass` component, indexed by entity id: `column(K)[e]` is
+   *  `getComponent(e, K)`. The array is live and never replaced, so a system
+   *  that reads one component of every villager every tick looks the class up
+   *  once, not once per villager. */
+  column<T extends object>(klass: ComponentClass<T>): ReadonlyArray<T | undefined> {
+    return this.storeFor(klass as unknown as ComponentClass) as (T | undefined)[];
+  }
+
   removeComponent<T extends object>(
     entity: Entity,
     klass: ComponentClass<T>,

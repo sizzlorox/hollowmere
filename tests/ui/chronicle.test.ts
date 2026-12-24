@@ -36,6 +36,7 @@ function town(): SimBindings {
     townEvents: () => [
       { tick: 50 * DAY, kind: 'marriage', text: 'Alda and Bram are married', subject: 0, x: null, y: null },
       { tick: 200 * DAY, kind: 'disaster', text: 'Fire at the storehouse', subject: null, x: 90, y: 91 },
+      { tick: 220 * DAY, kind: 'trade', text: 'Trader Osric of Thornby barters', subject: null, x: 60, y: 61 },
     ],
     disasterEvents: () => [],
     yearlyRecords: () => [
@@ -138,6 +139,7 @@ describe('chronicle: filters', () => {
     deaths: 'Dunn dies (cold) aged 61',
     marriages: 'Alda and Bram are married',
     council: 'Council orders a woodenHouse',
+    trade: 'Trader Osric of Thornby barters',
     disasters: 'Fire at the storehouse',
     records: 'Year 2: record population of 14',
   };

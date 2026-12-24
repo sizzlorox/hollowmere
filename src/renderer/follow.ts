@@ -1,5 +1,5 @@
 import type { RendererContext, RendererSystem } from './Renderer.js';
-import type { DrawCommand, PlaceEntity, SelectedTile } from './frame.js';
+import { isMover, type DrawCommand, type PlaceEntity, type SelectedTile } from './frame.js';
 import { walkGlide, type GlidePoint } from './interpolate.js';
 import { ANIMAL_ENTITY_ID_OFFSET } from './sim-feed.js';
 
@@ -119,12 +119,12 @@ export class FollowSystem implements RendererSystem {
     ctx.selected = this.marked = { tx: entity.tx, ty: entity.ty };
   }
 
-  /** Glide every villager and animal; where `key`'s one is drawn, if here. */
+  /** Glide every mover; where `key`'s one is drawn, if here. */
   private glideMovers(entities: ReadonlyArray<PlaceEntity>, key: string | null, now: number): GlidePoint | null {
     let mine: GlidePoint | null = null;
     this.gliding.clear();
     for (const e of entities) {
-      if (e.kind !== 'villager' && e.kind !== 'animal') continue;
+      if (!isMover(e.kind)) continue;
       const own = `${e.kind}:${e.kind === 'animal' ? e.id - ANIMAL_ENTITY_ID_OFFSET : e.id}`;
       this.gliding.add(own);
       const p = this.glide.at(own, e.tx, e.ty, now);

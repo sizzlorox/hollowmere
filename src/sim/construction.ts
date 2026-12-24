@@ -131,9 +131,7 @@ export class ConstructionSystem {
     let index: BuilderIndex | null = null;
     const builders = (): BuilderIndex => (index ??= indexBuilders(world));
 
-    for (const [entity, building] of world.query(Building)) {
-      const pos = world.getComponent(entity, Position);
-      if (!pos) continue;
+    for (const [entity, building, pos] of world.query(Building, Position)) {
       // The materials pile is looked up only by the states that use it, not
       // for every standing building every game minute.
 

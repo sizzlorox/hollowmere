@@ -58,6 +58,21 @@ export function itemType(id: string): ItemType {
   return type;
 }
 
+/** Items whose id does not read as the name of the goods. */
+const GOODS_NAMES: Readonly<Record<string, string>> = {
+  log: 'logs',
+  plank: 'planks',
+  tool: 'tools',
+  hide: 'hides',
+  ironOre: 'iron ore',
+  driedFood: 'dried food',
+};
+
+/** What an observer reads for item `id` ("logs", "iron ore"). */
+export function goodsName(id: string): string {
+  return GOODS_NAMES[id] ?? id;
+}
+
 /** Base spoilage rate per game minute for one unit of `id` in `season`. */
 export function spoilageRatePerTick(id: string, season: number): number {
   return typeSpoilagePerTick(itemType(id), season);

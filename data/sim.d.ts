@@ -317,12 +317,47 @@ export interface SimLivestock {
   hayPerPasturePerSummer: number;
 }
 
+/** Travelling traders (src/sim/trader.ts, src/sim/barter.ts). */
 export interface SimTrader {
+  /** Chance of a visit each month by season, for a town of full reputation. */
   arrivalChancePerMonth: Record<string, number>;
+  /** Added to the chance (as a share of it) when a river leads to the town. */
   riverBonus: number;
+  /** The same, once the town has laid roads. */
   roadBonus: number;
+  /** Share of the chance that depends on the town's reputation (0..1). */
   reputationWeight: number;
   goods: string[];
+  /** The council orders a trading post once the town has this many people. */
+  minPopulation: number;
+  /** Game hour a trader reaches the post, and how long they stay. */
+  arriveHour: number;
+  stayHours: number;
+  /** Chance that a visit brings a sickness. */
+  diseaseChance: number;
+  /** Reputation change after a barter, and after a trip with nothing sold. */
+  tradeReputation: number;
+  wastedTripReputation: number;
+  /** What a trader carries: `units` of it, which the town buys up to
+   *  `wantPerPerson` a head in store (or `wantHead` animals of the species). */
+  wares: {
+    seeds: { item: string; units: number; wantPerPerson: number };
+    livestock: { units: number; wantHead: number };
+    rareTools: { item: string; units: number; wantPerPerson: number };
+  };
+  /** The town never offers the last `keepUnits` of a good, nor `keepMonths`
+   *  of its use, nor more than `offerShare` of its stock in one barter. */
+  keepUnits: number;
+  keepMonths: number;
+  offerShare: number;
+  /** Food is offered only while the town has this many days of eating. */
+  edibleReserveDays: number;
+  /** Worth of one unit of each good or animal; goods not listed (milk, bread:
+   *  they spoil on the road) are never bartered away. */
+  values: Record<string, number>;
+  /** Traders' names and home towns. */
+  names: string[];
+  homes: string[];
 }
 
 export interface SimMigrant {
@@ -354,7 +389,6 @@ export interface SimDisasters {
     bucketRangeTiles: number;
   };
   disease: {
-    arrivalTraderPerYear: number;
     arrivalBackgroundPerDay: number;
     arrivalMigrantPerYear: number;
     beta: number;

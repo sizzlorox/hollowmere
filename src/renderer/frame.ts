@@ -35,6 +35,7 @@ export { buildingStageTint, entityDepth } from './frame-entities.js';
 
 export {
   drawOrder,
+  isMover,
   LAYER_ENTITY,
   LAYER_FLOOR,
   SEASONS,

@@ -22,7 +22,8 @@ import { buildSiteContext } from '../../src/sim/site-context.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { init, tick } from '../../src/worker/index.js';
 import { ww } from '../../src/worker/state.js';
-import { directionOf, renderState, streamRenderState } from '../../src/worker/render-state.js';
+import { directionOf } from '../../src/worker/facing.js';
+import { renderState, streamRenderState } from '../../src/worker/render-state.js';
 import simData from '../../data/sim.json';
 
 const SEED = 42;

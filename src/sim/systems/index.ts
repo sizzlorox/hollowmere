@@ -19,4 +19,5 @@ import './needs.js';
 import './skills.js';
 import './tavern.js';
 import './trade-migration.js';
+import './trader.js';
 import './year.js';

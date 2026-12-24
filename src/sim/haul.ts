@@ -28,6 +28,7 @@ import { Villager, type Item } from './villager.js';
 import { Stockpile } from './storage.js';
 import { itemType, ITEM_TYPES } from './items.js';
 import { Building } from './building.js';
+import { haulsUnderWay } from './haul-under-way.js';
 
 /** Loose item stacks sitting on the ground at a tile (a haul source). */
 export class ItemPile {
@@ -218,9 +219,10 @@ export class HaulSystem {
 
   tick(world: World): void {
     this.completedThisTick = 0;
+    const underWay = haulsUnderWay(world.query(HaulJob));
 
     // 1. Assign unassigned jobs to idle villagers with capacity.
-    for (const [jobEntity, job] of world.query(HaulJob)) {
+    for (const [jobEntity, job] of underWay) {
       if (job.state !== 'assigned') continue;
       if (job.assignedVillager !== null) continue;
       if (!ITEM_TYPES.has(job.typeId)) continue; // unknown item type: cannot haul
@@ -239,7 +241,7 @@ export class HaulSystem {
     }
 
     // 2. Execute each active job.
-    for (const [, job] of world.query(HaulJob)) {
+    for (const [, job] of underWay) {
       if (job.state === 'delivered') continue;
       const villager = job.assignedVillager;
       if (villager === null) continue;
