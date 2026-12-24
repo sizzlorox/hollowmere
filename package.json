@@ -19,6 +19,7 @@
     "check-panels": "node scripts/check-panels.mjs",
     "check-framing": "node scripts/check-framing.mjs",
     "check-logging": "node scripts/check-logging.mjs",
+    "check-dusk": "node scripts/check-dusk.mjs",
     "check-smoke": "node scripts/check-smoke.mjs",
     "check-well": "node scripts/check-well.mjs",
     "check-save": "node scripts/check-save.mjs",

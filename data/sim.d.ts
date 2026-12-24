@@ -19,6 +19,22 @@ export interface SimClimate {
   dayLengthBase: number;
   dayLengthAmplitude: number;
 }
+
+/** How the working day follows the sun (src/sim/climate.ts dayHours). Work
+ *  ends at sunset; it can start no earlier than `earliestStartHour`. */
+export interface SimDayRhythm {
+  /** Work starts this long before sunrise, at first light. */
+  startBeforeSunriseMinutes: number;
+  /** Nobody gets up before this hour, however early the summer sun. */
+  earliestStartHour: number;
+  /** Villagers stop work one by one over this long after sunset. */
+  knockOffSpreadMinutes: number;
+  /** The evening at home, from sunset to bedtime, within the two hours below. */
+  eveningMinutes: number;
+  earliestBedHour: number;
+  latestBedHour: number;
+}
+
 export interface SimAnimalIndividual {
   /** Movement steps per game day. */
   stepsPerDay: number;

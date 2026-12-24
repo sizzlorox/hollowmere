@@ -1,5 +1,4 @@
-import type { ClimateSnapshot } from '../sim/climate.js';
-import { TICKS_PER_DAY } from '../sim/config.js';
+import { sunAround, type ClimateSnapshot } from '../sim/climate.js';
 import type { Ecology } from '../sim/ecology.js';
 import { gatheringOf } from '../sim/systems/gathering.js';
 import type { World } from '../sim/worldgen.js';
@@ -46,6 +45,8 @@ export interface RenderVillager {
    *  indoors, so the renderer does not draw it. Optional so older saved
    *  states and test fakes still type-check. */
   asleep?: boolean;
+  /** True while it spends the evening awake in its house (getVillagers().indoors): not drawn either. */
+  indoors?: boolean;
   /** 0..7, 0 = screen south, clockwise. */
   direction: number;
 }
@@ -130,10 +131,8 @@ const DEFAULT_CLIMATE: RenderClimate = { sunrise: 360, sunset: 1080, temperature
 /** The render view of a climate snapshot (or the default when there is none). */
 export function renderClimate(snap: ClimateSnapshot | null): RenderClimate {
   if (!snap) return { ...DEFAULT_CLIMATE };
-  const sunrise = Math.round((TICKS_PER_DAY - snap.daylightTicks) / 2);
   return {
-    sunrise,
-    sunset: TICKS_PER_DAY - sunrise,
+    ...sunAround(snap.daylightTicks),
     temperature: snap.temperature,
     precipitation: snap.precipitation,
     snowCover: snap.snowCover,
@@ -355,6 +354,7 @@ function build(trees: RenderTrees): SimRenderState {
       carrying: v.carrying,
       carry: v.carryingItem ?? undefined,
       asleep: v.asleep,
+      indoors: v.indoors,
       direction: faces ? directionOf(faces[0] - x, faces[1] - y, facing) : facing,
     };
   });

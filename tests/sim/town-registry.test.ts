@@ -105,7 +105,7 @@ describe('town registry: a new piece plugs in without editing settlement.ts', ()
     const names = townSystems().map((e) => e.name);
     const builtIn = [
       'genealogy-ageing', 'food-spoilage', 'food', 'fire-map', 'disasters-day', 'year-flush', 'harvest', 'economy-tick',
-      'trade-and-migration', 'needs', 'lifecycle', 'jobs', 'mind', 'movement', 'storage', 'haul', 'home-stocks',
+      'trade-and-migration', 'needs', 'lifecycle', 'jobs', 'mind', 'evening', 'movement', 'storage', 'haul', 'home-stocks',
       'construction', 'civic', 'tavern', 'skills',
     ];
     expect(names.filter((n) => builtIn.includes(n))).toEqual(builtIn);

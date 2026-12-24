@@ -18,6 +18,14 @@
     "dayLengthBase": 0.5,
     "dayLengthAmplitude": 0.25
   },
+  "dayRhythm": {
+    "startBeforeSunriseMinutes": 30,
+    "earliestStartHour": 5,
+    "knockOffSpreadMinutes": 30,
+    "eveningMinutes": 180,
+    "earliestBedHour": 21,
+    "latestBedHour": 22
+  },
   "settlement": {
     "startingPopulation": 8,
     "startingFood": 2000,

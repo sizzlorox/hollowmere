@@ -39,7 +39,7 @@ describe('every villager goal has a plan', () => {
 
 describe('leisure: the goal of a villager with nothing to do', () => {
   it('a map-less town with no jobs: every villager takes leisure with an idle plan by day', () => {
-    // 08:00 to 10:00: at night (21:00-06:00) everyone sleeps instead
+    // 08:00 to 10:00: at night (climate.ts dayHours) everyone sleeps instead
     // (tests/planner.test.ts, the night sleep block).
     const s = new Settlement(42);
     for (let t = 0; t < 10 * 60; t++) s.tick();

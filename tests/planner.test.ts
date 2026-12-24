@@ -200,6 +200,7 @@ function baseContext(overrides: Partial<ScoreContext> = {}): ScoreContext {
     needs,
     traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
     timeOfDay: 600, // midday
+    dayOfYear: 135,
     season: 1, // summer
     temperature: 18,
     weather: 'clear',
