@@ -148,6 +148,12 @@ export class CivicSystem {
     }
   }
 
+  /** Names the bridge tiles open now. Nothing else changes where people can
+   *  walk, so what was worked out from it holds while this stays the same. */
+  crossings(): string {
+    return [...this.open].join(' ');
+  }
+
   getState(): SavedCivic {
     return {
       gathering: this.gathering,

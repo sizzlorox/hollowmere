@@ -15,7 +15,8 @@
       "animation/villager_moss/build", "animation/villager_moss/farm", "animation/villager_moss/gather", "animation/villager_moss/carry",
       "animation/villager_woad/build", "animation/villager_woad/farm", "animation/villager_woad/gather", "animation/villager_woad/carry",
       "animation/villager_madder/build", "animation/villager_madder/farm", "animation/villager_madder/gather", "animation/villager_madder/carry",
-      "animation/villager_elder/chop", "animation/villager_elder/build", "animation/villager_elder/farm", "animation/villager_elder/gather", "animation/villager_elder/carry"
+      "animation/villager_elder/chop", "animation/villager_elder/build", "animation/villager_elder/farm", "animation/villager_elder/gather", "animation/villager_elder/carry",
+      "animation/villager_base/fish", "animation/villager_moss/fish", "animation/villager_woad/fish", "animation/villager_madder/fish", "animation/villager_elder/fish"
     ]
   },
   "characters": {
@@ -70,6 +71,26 @@
     "elder_carrying": {
       "id": "62d5618b-8cda-4e7c-af8c-fe682496add3", "tool": "create_character_state", "sourceId": "21e9e7ed-00c8-4a1f-b132-ab755f0deabe",
       "params": { "edit_description": "the same old man carrying a big lumpy pale brown burlap sack on top of the right shoulder beside the head, both hands raised holding the sack in place, stooped standing pose, everything else the same", "seed": 1207, "palette_name": "Hollowmere Frontier", "palette": "assets/style/palette.json" }
+    },
+    "fishing": {
+      "id": "5f4cb4ac-bb8c-488f-9e59-0dfd6b033d4b", "tool": "create_character_state", "sourceId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+      "params": { "edit_description": "the same villager fishing: both hands hold a long thin wooden fishing rod in front of the chest, the rod points forward and up away from the body in the direction the villager faces, a thin pale line hangs from the rod tip, standing pose, everything else the same", "override_width": 64, "override_height": 64, "seed": 1207, "palette_name": "Hollowmere Frontier", "palette": "assets/style/palette.json" }
+    },
+    "moss_fishing": {
+      "id": "db00a0e2-53b7-473e-a5a7-2452d01e34b0", "tool": "create_character_state", "sourceId": "b5f25272-e16f-4487-8772-52d76a7b2bcb",
+      "params": { "edit_description": "the same villager in the moss green tunic fishing: both hands hold a long thin wooden fishing rod in front of the chest, the rod points forward and up away from the body in the direction the villager faces, a thin pale line hangs from the rod tip, standing pose, everything else the same", "override_width": 64, "override_height": 64, "seed": 1207, "palette_name": "Hollowmere Frontier", "palette": "assets/style/palette.json" }
+    },
+    "woad_fishing": {
+      "id": "8779464e-86b6-453d-b417-68670d826b67", "tool": "create_character_state", "sourceId": "b36f443b-b390-4bbc-988b-045463edeeca",
+      "params": { "edit_description": "the same woman in the woad blue dress fishing: both hands hold a long thin wooden fishing rod in front of the chest, the rod points forward and up away from the body in the direction the woman faces, a thin pale line hangs from the rod tip, standing pose, everything else the same", "override_width": 64, "override_height": 64, "seed": 1207, "palette_name": "Hollowmere Frontier", "palette": "assets/style/palette.json" }
+    },
+    "madder_fishing": {
+      "id": "c3bf59d6-fb13-4ec5-b329-41b8b5adda6d", "tool": "create_character_state", "sourceId": "8ca9639c-370b-44d0-83c7-1dace767ebc9",
+      "params": { "edit_description": "the same woman in the madder red dress fishing: both hands hold a long thin wooden fishing rod in front of the chest, the rod points forward and up away from the body in the direction the woman faces, a thin pale line hangs from the rod tip, standing pose, everything else the same", "override_width": 64, "override_height": 64, "seed": 1207, "palette_name": "Hollowmere Frontier", "palette": "assets/style/palette.json" }
+    },
+    "elder_fishing": {
+      "id": "f643631b-fd15-4046-a818-62639fdf3ef0", "tool": "create_character_state", "sourceId": "21e9e7ed-00c8-4a1f-b132-ab755f0deabe",
+      "params": { "edit_description": "the same old man fishing: both hands hold a long thin wooden fishing rod in front of the chest, the rod points forward and up away from the body in the direction the man faces, a thin pale line hangs from the rod tip, stooped standing pose, everything else the same", "override_width": 64, "override_height": 64, "seed": 1207, "palette_name": "Hollowmere Frontier", "palette": "assets/style/palette.json" }
     }
   },
   "createdAt": "2026-12-21",
@@ -82,7 +103,8 @@
     "build": { "mode": "v3", "action_description": "carpentry: squats low with both knees deeply bent, holding a big wooden mallet with a large dark head in both hands, swings the mallet high above the head and slams it down to the ground in front of the feet, the mallet head clearly visible, then raises it again", "frame_count": 6, "keep_first_frame": false },
     "farm": { "mode": "v3", "action_description": "hoeing a field: holds a long-handled farming hoe with both hands, raises it to shoulder height and chops the iron blade down into the soil in front of the feet, then pulls it back towards the body, bending a little at the waist", "frame_count": 8, "keep_first_frame": false },
     "gather": { "mode": "v3", "action_description": "gathering: bends forward at the waist and reaches down with both hands to the ground, picks up a bundle of plants, straightens up and holds it at the chest, then bends down again", "frame_count": 6, "keep_first_frame": false },
-    "carry": { "mode": "v3", "action_description": "walking forward with slow heavy laden steps, legs stepping in a walk cycle, both hands keep holding the big sack on the shoulder, the sack stays on the shoulder in every frame", "frame_count": 8, "keep_first_frame": false }
+    "carry": { "mode": "v3", "action_description": "walking forward with slow heavy laden steps, legs stepping in a walk cycle, both hands keep holding the big sack on the shoulder, the sack stays on the shoulder in every frame", "frame_count": 8, "keep_first_frame": false },
+    "fish": { "mode": "v3", "action_description": "fishing: stands on the spot, feet still, both hands keep holding the long fishing rod, the rod tip slowly dips down and lifts back up, arms and shoulders follow, the rod stays in the hands in every frame", "frame_count": 6, "keep_first_frame": false }
   },
   "sheets": [
     { "key": "animation/villager_child/walk", "character": "child", "motion": "walk", "fps": 10, "groupId": "0db646c4-17fb-4985-9ebc-7337222ea58d", "chargedGenerations": 15 },
@@ -122,6 +144,11 @@
     { "key": "animation/villager_elder/build", "character": "elder", "motion": "build", "fps": 5, "groupId": "29c06cef-c9ac-436d-a8d5-9475f32ca44c", "chargedGenerations": 6 },
     { "key": "animation/villager_elder/farm", "character": "elder", "motion": "farm", "fps": 6, "groupId": "7a0cb5b3-e54b-449b-a4dc-939e12801732", "chargedGenerations": 5 },
     { "key": "animation/villager_elder/gather", "character": "elder", "motion": "gather", "fps": 3, "groupId": "ecc23f84-a0a2-4e9e-aee8-9faf1da9089b", "chargedGenerations": 7, "notes": "the generated north is the third try, its motion described as seen from behind (the first two turned to face the viewer in the last frame)" },
-    { "key": "animation/villager_elder/carry", "character": "elder_carrying", "motion": "carry", "fps": 6, "groupId": "c26cf5b3-1356-42cb-b60f-c65930366159", "chargedGenerations": 5 }
+    { "key": "animation/villager_elder/carry", "character": "elder_carrying", "motion": "carry", "fps": 6, "groupId": "c26cf5b3-1356-42cb-b60f-c65930366159", "chargedGenerations": 5 },
+    { "key": "animation/villager_base/fish", "character": "fishing", "motion": "fish", "fps": 3, "feetSeenFrom": "north", "groupId": "dca6e6af-4b16-4947-89c0-babc9efa45dc", "chargedGenerations": 6, "createdAt": "2026-12-24", "notes": "south is the second try, described as seen from the front with no casting (the first threw the line about); assembled with --largest, which drops stray bits of line" },
+    { "key": "animation/villager_moss/fish", "character": "moss_fishing", "motion": "fish", "fps": 3, "feetSeenFrom": "north", "groupId": "531dc9f9-66ad-40cf-8976-bd809f0ccd54", "chargedGenerations": 6, "createdAt": "2026-12-24", "notes": "south is the second try, described as waiting for a bite with the line hanging straight down (in the first the line came and went); assembled with --largest" },
+    { "key": "animation/villager_woad/fish", "character": "woad_fishing", "motion": "fish", "fps": 3, "feetSeenFrom": "north", "groupId": "cfaff84d-54f7-4dd6-aaca-9573f75442b0", "chargedGenerations": 5, "createdAt": "2026-12-24", "notes": "south described as seen from the front with no casting; assembled with --largest" },
+    { "key": "animation/villager_madder/fish", "character": "madder_fishing", "motion": "fish", "fps": 3, "feetSeenFrom": "north", "groupId": "e4cff27f-8879-48cc-bc69-459e5d483fa3", "chargedGenerations": 5, "createdAt": "2026-12-24", "notes": "south described as seen from the front with no casting; assembled with --largest" },
+    { "key": "animation/villager_elder/fish", "character": "elder_fishing", "motion": "fish", "fps": 3, "feetSeenFrom": "north", "groupId": "38dbda62-7008-4e26-a982-2c85b219fd00", "chargedGenerations": 6, "createdAt": "2026-12-24", "notes": "south is the second try, described as waiting for a bite with the line hanging straight down (the first swung the line over the head); assembled with --largest" }
   ]
 }

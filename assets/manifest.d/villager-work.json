@@ -1527,6 +1527,386 @@
           }
         }
       }
+    },
+    "animation/villager_base/fish": {
+      "file": "assets/characters/villager/villager_fish.png",
+      "anchor": [
+        46,
+        66
+      ],
+      "frameData": {
+        "frameWidth": 92,
+        "frameHeight": 92,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "fish": {
+            "framesPerDirection": 6,
+            "fps": 3,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "dca6e6af-4b16-4947-89c0-babc9efa45dc",
+        "characterId": "5f4cb4ac-bb8c-488f-9e59-0dfd6b033d4b",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "d12a4b01-2818-4ace-89a9-174be7de20b7",
+          "params": {
+            "edit_description": "the same villager fishing: both hands hold a long thin wooden fishing rod in front of the chest, the rod points forward and up away from the body in the direction the villager faces, a thin pale line hangs from the rod tip, standing pose, everything else the same",
+            "override_width": 64,
+            "override_height": 64,
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-24",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "fishing: stands on the spot, feet still, both hands keep holding the long fishing rod, the rod tip slowly dips down and lifts back up, arms and shoulders follow, the rod stays in the hands in every frame",
+          "frame_count": 6,
+          "keep_first_frame": false,
+          "animation_name": "fish",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        },
+        "notes": "south is the second try, described as seen from the front with no casting (the first threw the line about); assembled with --largest, which drops stray bits of line"
+      }
+    },
+    "animation/villager_moss/fish": {
+      "file": "assets/characters/villager/villager_moss_fish.png",
+      "anchor": [
+        46,
+        66
+      ],
+      "frameData": {
+        "frameWidth": 92,
+        "frameHeight": 92,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "fish": {
+            "framesPerDirection": 6,
+            "fps": 3,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "531dc9f9-66ad-40cf-8976-bd809f0ccd54",
+        "characterId": "db00a0e2-53b7-473e-a5a7-2452d01e34b0",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "b5f25272-e16f-4487-8772-52d76a7b2bcb",
+          "params": {
+            "edit_description": "the same villager in the moss green tunic fishing: both hands hold a long thin wooden fishing rod in front of the chest, the rod points forward and up away from the body in the direction the villager faces, a thin pale line hangs from the rod tip, standing pose, everything else the same",
+            "override_width": 64,
+            "override_height": 64,
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-24",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "fishing: stands on the spot, feet still, both hands keep holding the long fishing rod, the rod tip slowly dips down and lifts back up, arms and shoulders follow, the rod stays in the hands in every frame",
+          "frame_count": 6,
+          "keep_first_frame": false,
+          "animation_name": "fish",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        },
+        "notes": "south is the second try, described as waiting for a bite with the line hanging straight down (in the first the line came and went); assembled with --largest"
+      }
+    },
+    "animation/villager_woad/fish": {
+      "file": "assets/characters/villager/villager_woad_fish.png",
+      "anchor": [
+        46,
+        66
+      ],
+      "frameData": {
+        "frameWidth": 92,
+        "frameHeight": 92,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "fish": {
+            "framesPerDirection": 6,
+            "fps": 3,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "cfaff84d-54f7-4dd6-aaca-9573f75442b0",
+        "characterId": "8779464e-86b6-453d-b417-68670d826b67",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "b36f443b-b390-4bbc-988b-045463edeeca",
+          "params": {
+            "edit_description": "the same woman in the woad blue dress fishing: both hands hold a long thin wooden fishing rod in front of the chest, the rod points forward and up away from the body in the direction the woman faces, a thin pale line hangs from the rod tip, standing pose, everything else the same",
+            "override_width": 64,
+            "override_height": 64,
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-24",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "fishing: stands on the spot, feet still, both hands keep holding the long fishing rod, the rod tip slowly dips down and lifts back up, arms and shoulders follow, the rod stays in the hands in every frame",
+          "frame_count": 6,
+          "keep_first_frame": false,
+          "animation_name": "fish",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        },
+        "notes": "south described as seen from the front with no casting; assembled with --largest"
+      }
+    },
+    "animation/villager_madder/fish": {
+      "file": "assets/characters/villager/villager_madder_fish.png",
+      "anchor": [
+        46,
+        66
+      ],
+      "frameData": {
+        "frameWidth": 92,
+        "frameHeight": 92,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "fish": {
+            "framesPerDirection": 6,
+            "fps": 3,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "e4cff27f-8879-48cc-bc69-459e5d483fa3",
+        "characterId": "c3bf59d6-fb13-4ec5-b329-41b8b5adda6d",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "8ca9639c-370b-44d0-83c7-1dace767ebc9",
+          "params": {
+            "edit_description": "the same woman in the madder red dress fishing: both hands hold a long thin wooden fishing rod in front of the chest, the rod points forward and up away from the body in the direction the woman faces, a thin pale line hangs from the rod tip, standing pose, everything else the same",
+            "override_width": 64,
+            "override_height": 64,
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-24",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "fishing: stands on the spot, feet still, both hands keep holding the long fishing rod, the rod tip slowly dips down and lifts back up, arms and shoulders follow, the rod stays in the hands in every frame",
+          "frame_count": 6,
+          "keep_first_frame": false,
+          "animation_name": "fish",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        },
+        "notes": "south described as seen from the front with no casting; assembled with --largest"
+      }
+    },
+    "animation/villager_elder/fish": {
+      "file": "assets/characters/villager/villager_elder_fish.png",
+      "anchor": [
+        46,
+        66
+      ],
+      "frameData": {
+        "frameWidth": 92,
+        "frameHeight": 92,
+        "frameCount": 48,
+        "directions": 8,
+        "seasons": 1,
+        "directionOrder": [
+          "south",
+          "south-west",
+          "west",
+          "north-west",
+          "north",
+          "north-east",
+          "east",
+          "south-east"
+        ],
+        "animations": {
+          "fish": {
+            "framesPerDirection": 6,
+            "fps": 3,
+            "loop": true,
+            "directionRows": true
+          }
+        }
+      },
+      "pixellab": {
+        "tool": "animate_character",
+        "id": "38dbda62-7008-4e26-a982-2c85b219fd00",
+        "characterId": "f643631b-fd15-4046-a818-62639fdf3ef0",
+        "character": {
+          "tool": "create_character_state",
+          "sourceId": "21e9e7ed-00c8-4a1f-b132-ab755f0deabe",
+          "params": {
+            "edit_description": "the same old man fishing: both hands hold a long thin wooden fishing rod in front of the chest, the rod points forward and up away from the body in the direction the man faces, a thin pale line hangs from the rod tip, stooped standing pose, everything else the same",
+            "override_width": 64,
+            "override_height": 64,
+            "seed": 1207,
+            "palette_name": "Hollowmere Frontier",
+            "palette": "assets/style/palette.json"
+          }
+        },
+        "chargedGenerations": 6,
+        "createdAt": "2026-12-24",
+        "assembly": "assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame",
+        "params": {
+          "mode": "v3",
+          "action_description": "fishing: stands on the spot, feet still, both hands keep holding the long fishing rod, the rod tip slowly dips down and lifts back up, arms and shoulders follow, the rod stays in the hands in every frame",
+          "frame_count": 6,
+          "keep_first_frame": false,
+          "animation_name": "fish",
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        },
+        "directions": {
+          "generated": [
+            "south",
+            "south-east",
+            "east",
+            "north-east",
+            "north"
+          ],
+          "mirrored": {
+            "south-west": "south-east",
+            "west": "east",
+            "north-west": "north-east"
+          }
+        },
+        "notes": "south is the second try, described as waiting for a bite with the line hanging straight down (the first swung the line over the head); assembled with --largest"
+      }
     }
   }
 }

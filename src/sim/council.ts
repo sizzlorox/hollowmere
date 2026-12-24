@@ -26,6 +26,7 @@ import { BUILDING_TYPES, buildingType, repairMaterials } from './building.js';
 import { civicTuning } from './civic.js';
 import { tavernTuning } from './tavern.js';
 import { traderTuning } from './barter.js';
+import { gatheringProblems, gatheringProject, gatheringSite, isGathering } from './council-gathering.js';
 import { WELL_PROBLEM, wellProblems, wellSite } from './council-well.js';
 
 /** A resource the town board tracks: id, current stock, monthly flow. */
@@ -63,6 +64,10 @@ export interface TownBoardKnowledge {
   readonly dead?: number;
   /** The nearest one-tile water crossing the board knows of, or null (bridge demand). */
   readonly bridgeSite?: { readonly x: number; readonly y: number } | null;
+  /** Where a hut of this building type would stand by its fish or wild food;
+   *  null when there is none in reach, or the town has the hut
+   *  (systems/gathering.ts). Asked for, as finding it searches the land. */
+  readonly gatheringSite?: (hut: string) => { readonly x: number; readonly y: number } | null;
 }
 
 /** A damaged building on the town board. */
@@ -575,6 +580,7 @@ export class Council {
     }
     problems.push(...foundationProblems(board));
     problems.push(...wellProblems(board));
+    problems.push(...gatheringProblems(board, problems));
     problems.push(...civicProblems(board, problems));
     return rankComforts(problems).sort((a, b) => b.severity - a.severity || a.id.localeCompare(b.id));
   }
@@ -628,6 +634,8 @@ export class Council {
       ) {
         continue; // enough of these are already being built; wait for them
       }
+      const groundSite = gatheringSite(problem, board, claimedTiles);
+      if (isGathering(problem) && !groundSite) continue; // its place went to another order this month
 
       const cost = this.tuning.projectCost.get(project.projectId) ?? 0;
       if (cost > budget) {
@@ -656,7 +664,7 @@ export class Council {
       } else if (buildingTypeId && siteContext) {
         // The site context is a snapshot from before this month's orders, so
         // the tiles ordered this month are claimed here, not in the context.
-        const scored = this.selectSite(project.projectId, { ...siteContext, buildings: [...siteContext.buildings, ...claimedSites] }, claimedTiles);
+        const scored = groundSite ?? this.selectSite(project.projectId, { ...siteContext, buildings: [...siteContext.buildings, ...claimedSites] }, claimedTiles);
         if (scored) {
           site = scored;
           claimedSites.push(scored);
@@ -853,6 +861,7 @@ export class Council {
       if (!this.tuning.projectCost.has('well')) return null;
       return { projectId: 'well', sentence: 'Council orders well: water at hand, and buckets for a fire' };
     }
+    if (isGathering(problem)) return gatheringProject(problem, this.tuning.projectCost);
     if (problem.id.startsWith(CIVIC_PREFIX)) {
       const projectId = problem.id.slice(CIVIC_PREFIX.length);
       if (!this.tuning.projectCost.has(projectId)) return null;
@@ -916,12 +925,14 @@ export class Council {
       if (claimed.size > 0 && footprint.some((f) => claimed.has(`${tile.x + f.dx},${tile.y + f.dy}`))) continue;
       const score = siteScore(tile, siteContext, roads, null);
       if (score <= 0) continue;
-      if (
+      const better =
         !best ||
         score > best.score ||
         (score === best.score &&
-          (tile.x < best.x || (tile.x === best.x && tile.y < best.y)))
-      ) {
+          (tile.x < best.x || (tile.x === best.x && tile.y < best.y)));
+      // Crops are not sown on a road (one to a hut on the river crosses open
+      // ground). Asked last: the search covers the whole map.
+      if (better && !(typeId === 'field' && footprint.some((f) => context.roads.has(`${tile.x + f.dx},${tile.y + f.dy}`)))) {
         best = { x: tile.x, y: tile.y, score };
       }
     }

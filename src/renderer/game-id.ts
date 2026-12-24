@@ -149,7 +149,7 @@ export function animalAnimation(behaviour: string): 'walk' | 'idle' {
 /** Animations a villager plays while working; each has art for the base
  *  villager and every working variant (assets/manifest.d/villager-work.json,
  *  chop in villager-slice/villager-variants). */
-export const WORK_ANIMATIONS = ['chop', 'build', 'farm', 'gather', 'carry'] as const;
+export const WORK_ANIMATIONS = ['chop', 'build', 'farm', 'gather', 'fish', 'carry'] as const;
 export type WorkAnimation = (typeof WORK_ANIMATIONS)[number];
 export type VillagerAnimation = WorkAnimation | 'walk' | 'idle';
 
@@ -187,11 +187,12 @@ export const ACTION_ANIMATION: Readonly<Record<string, VillagerAnimation | typeo
 /**
  * The pose of 'work at job' by the skill practised (src/sim/skills-social.ts
  * ALL_SKILLS). Crafting is bench hammering; healing is gathering herbs.
- * Hunting is worked at the hunter's lodge or fisher's hut (jobs.ts), where
- * the worker dresses the catch: crouched, as in the gather pose. It was idle,
- * so every hunter stood all day at the lodge under a filling work bar
+ * Hunting is worked at the hunter's lodge (jobs.ts), where the worker dresses
+ * the catch: crouched, as in the gather pose. It was idle, so every hunter
+ * stood all day at the lodge under a filling work bar
  * (tests/renderer/job-work-poses.test.ts). Teaching posts no job (no school
- * worker), so it stays an explicit idle.
+ * worker), so it stays an explicit idle. Fishing and foraging are not skills
+ * but look like themselves (data/sim.json gathering.huts `work`).
  */
 export const WORK_ANIMATION: Readonly<Record<string, VillagerAnimation>> = {
   farming: 'farm',
@@ -201,6 +202,8 @@ export const WORK_ANIMATION: Readonly<Record<string, VillagerAnimation>> = {
   crafting: 'build',
   healing: 'gather',
   teaching: 'idle',
+  fishing: 'fish',
+  foraging: 'gather',
 };
 
 /** The animation for a villager standing at a plan action, practising `work`

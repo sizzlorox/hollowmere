@@ -238,8 +238,8 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
  * can reach. Writes `Villager.workplace`; returns each worker's job.
  *
  * `staffFirst`: the workplaces that cannot wait, most urgent first (the huts
- * of a town short of logs, the field plots in their farming year;
- * systems/jobs.ts). Right after the builders each takes its first worker, the
+ * of a town short of logs, the fisher's and forager's huts, the field plots in
+ * their farming year; systems/jobs.ts). Right after the builders each takes its first worker, the
  * best one free (its skill, then nearest home): without it both farming jobs
  * of the nearest field took the town's farmers and the other fields grew with
  * nobody on them.
@@ -248,6 +248,10 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
  *
  * `lonely`: villagers whose social need is below LONELY_BELOW. A site has one
  * builder's place, so it goes to one of them only when nobody else is free.
+ *
+ * `grounds`: the workplaces whose work lies away from the building (a fisher's
+ * hut: the bank; systems/gathering.ts), and the tiles to stand on, nearest
+ * first. One with no tiles has no work now and posts no job.
  */
 export function assignJobs(
   world: World,
@@ -256,6 +260,7 @@ export function assignJobs(
   staffFirst: Iterable<Entity> = [],
   frozen = false,
   lonely?: ReadonlySet<Entity>,
+  grounds?: ReadonlyMap<Entity, readonly Pt[]>,
 ): Map<Entity, Job> {
   const blocked = new Set<string>();
   const buildings: [Entity, Building, Position][] = [];
@@ -275,7 +280,10 @@ export function assignJobs(
     const origin: Pt = [pos.x, pos.y];
     const tiles = unfinished
       ? [origin].slice(0, BUILDERS_PER_SITE)
-      : sidesFirst(workTiles(origin, b.footprint, blocked, walkable), origin, b.footprint).slice(0, WORKERS_PER_WORKPLACE);
+      : (
+          grounds?.get(entity)?.filter(([x, y]) => !blocked.has(`${x},${y}`)) ??
+          sidesFirst(workTiles(origin, b.footprint, blocked, walkable), origin, b.footprint)
+        ).slice(0, WORKERS_PER_WORKPLACE);
     if (tiles.length === 0) continue;
     // Neighbouring workshops share ring tiles; the first claims it.
     for (const [x, y] of tiles) blocked.add(`${x},${y}`);

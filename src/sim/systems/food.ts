@@ -2,6 +2,7 @@
 import simData from '../../../data/sim.json';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from '../config.js';
 import { fieldsWanted } from '../economy.js';
+import { drawFreshFood } from '../food-draw.js';
 import { eatFromStores, famineSafeShare, fieldsBroughtIn, harvestHands, nextBodyReserve, starvationDeathsToday, starvingPersonDays } from '../needs.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SimContext, SimSystem } from '../town-types.js';
@@ -43,8 +44,10 @@ export class FoodSystem implements SimSystem {
     const larderKg = ctx.households?.foodKg() ?? 0;
     const { ration } = eatFromStores(ctx.state.food + larderKg, granaryKg, need, daysToHarvest(ctx.clock.dayOfYear));
     const atStoreKg = ctx.households?.eatDay(ctx.state.population, ration) ?? need * ration;
-    const fromPoolKg = Math.min(Math.max(0, ctx.state.food), atStoreKg);
-    const fromGranaryKg = Math.min(granaryKg, atStoreKg - fromPoolKg);
+    // Fish and wild food first: they would only rot.
+    const freshKg = ctx.economy ? drawFreshFood(ctx.economy, atStoreKg, ctx.clock.season) : 0;
+    const fromPoolKg = Math.min(Math.max(0, ctx.state.food), atStoreKg - freshKg);
+    const fromGranaryKg = Math.min(granaryKg - freshKg, atStoreKg - freshKg - fromPoolKg);
     ctx.state.food = Math.max(0, ctx.state.food - fromPoolKg);
     if (fromGranaryKg > 0) ctx.economy.drawFamineFood(fromGranaryKg, ctx.clock.season);
     // Half rations are safe only while the body has a reserve to burn

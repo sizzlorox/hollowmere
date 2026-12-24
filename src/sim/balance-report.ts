@@ -17,7 +17,8 @@
  * means), not simulation tuning: the sim reads its tuning from data/sim.json.
  */
 import type { EcologyYearlyRecord } from './ecology.js';
-import { FOREST_RADIUS, foundLand, liveDay } from './land.js';
+import { landLines } from './balance-land.js';
+import { foundLand, liveDay } from './land.js';
 import { generateWorld } from './worldgen.js';
 import { speciesCaps, SPECIES_COUNT } from './animal-population.js';
 import { ANIMAL_SPECIES } from './animals.js';
@@ -764,9 +765,7 @@ export function summaryLines(report: BalanceReport): string[] {
   lines.push(
     `alive at end of run: ${pct(report.survivalRate)} (${report.survivedSeeds.length}/${report.seeds}); ` +
       `median year reaching 40: ${median}; ${stoppedEarly} seed(s) stopped early once M2 and M3 were decided`,
-    ...report.perSeed.flatMap(({ seed, forest: f }) =>
-      f ? [`logging seed ${seed}: ${f.felled} trees felled; mature trees within ${FOREST_RADIUS} tiles of the camp ${f.nearStart} -> ${f.nearEnd}`] : [],
-    ),
+    ...landLines(report.perSeed),
     `causes of death (all seeds): ${causes.map((c) => `${c}=${report.causesOfDeath[c]}`).join(', ')}`,
     `disaster census (all seeds): ${disasters.map((d) => `${d}=${report.disasterCensus[d]}`).join(', ')} | ` +
       `collapsed=${report.collapsedSeeds.length} recovered=${report.recoveredSeeds.length}`,

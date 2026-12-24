@@ -167,7 +167,14 @@
       },
       {
         "name": "app-logging",
-        "paths": ["src/**", "public/**", "index.html", "scripts/**", "package.json", "vite.config.*"],
+        "paths": [
+          "src/**",
+          "public/**",
+          "index.html",
+          "scripts/**",
+          "package.json",
+          "vite.config.*"
+        ],
         "run": "npm run check-logging",
         "timeoutSec": 600,
         "browser": true
@@ -199,6 +206,12 @@
       {
         "name": "check-well",
         "run": "npm run -s check-well",
+        "timeoutSec": 600,
+        "browser": true
+      },
+      {
+        "name": "check-fisher",
+        "run": "npm run -s check-fisher",
         "timeoutSec": 600,
         "browser": true
       }

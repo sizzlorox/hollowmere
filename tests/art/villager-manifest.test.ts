@@ -49,6 +49,13 @@ describe('villager-manifest.js', () => {
     try {
       writeFileSync(join(dir, 'sheet.png'), encodePng(cell, cell * 8, rgba));
       expect(readSheet('sheet.png', dir)).toEqual({ cell: 8, perDirection: 1, anchor: [4, 6] });
+      // A line hanging below the feet, seen from the front only.
+      put(3, 7);
+      for (let y = 1; y <= 5; y++) put(3, 4 * cell + y);
+      writeFileSync(join(dir, 'line.png'), encodePng(cell, cell * 8, rgba));
+      expect(readSheet('line.png', dir).anchor).toEqual([4, 7]);
+      expect(readSheet('line.png', dir, 'north').anchor).toEqual([4, 5]);
+      expect(() => readSheet('line.png', dir, 'up')).toThrow(/no direction up/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

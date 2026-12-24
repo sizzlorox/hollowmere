@@ -8,7 +8,7 @@ export interface SheetInfo {
   anchor: number[];
 }
 
-export function readSheet(file: string, root?: string): SheetInfo;
+export function readSheet(file: string, root?: string, feetSeenFrom?: string): SheetInfo;
 export function sheetFile(key: string): string;
 export function entryFor(spec: Json, sheet: Json, info: SheetInfo): Json;
 export function buildFragments(spec: Json, root?: string): Record<string, string>;

@@ -40,11 +40,13 @@ export class Settlement extends ObservedTown {
    *   years with no settlers"). Must be a finite non-negative integer.
    * @param options.forest the live forest on `world`; every log the town
    *   makes is then a tree felled in it.
+   * @param options.waters the live fish in it; with the forest, what the
+   *   town's fishers and foragers gather from.
    */
   constructor(seed: number, world?: GameWorld, options?: TownOptions) {
     super(seed, world, options);
     for (const entry of townSystems()) {
-      const system = entry.create(this);
+      const system = entry.create(this, options);
       if (system !== null) this.registerSystem(system);
     }
   }

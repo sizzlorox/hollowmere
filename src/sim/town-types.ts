@@ -12,6 +12,7 @@ import type { CouncilDecision, TownBoardKnowledge } from './council.js';
 import type { Disasters, DisasterEvent, DisasterOutcome } from './disasters.js';
 import type { DeathCause, HarvestLabourTuning, NeedsInputs } from './needs.js';
 import type { Forest } from './ecology-trees.js';
+import type { WildStock } from './wild-stock.js';
 import type { Entity } from './ecs.js';
 import type { Needs, Villager } from './villager.js';
 import type { MotiveType } from './scorer.js';
@@ -27,6 +28,8 @@ export interface TownOptions {
   readonly settlers?: number;
   /** The live forest on the map (Ecology.trees). Its loggers fell these trees. */
   readonly forest?: Forest;
+  /** The live fish of the map's water (Ecology.fish). Its fishers catch these. */
+  readonly waters?: WildStock;
 }
 
 export interface SettlementRecord {

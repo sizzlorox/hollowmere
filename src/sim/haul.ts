@@ -91,8 +91,9 @@ export interface TownStore {
   withdraw(good: TripGood, quantity: number): number;
   /** Put `quantity` of `good` into the home at entity `home`, or a coat on `carrier`. */
   deposit(home: Entity, good: TripGood, quantity: number, carrier: Entity): void;
-  /** A worker's load of `quantity` `typeId` has reached the town stockpile. */
-  received?(typeId: string, quantity: number): void;
+  /** A load of `quantity` `typeId` from `source` (a worker's workplace) has
+   *  reached the town stockpile. */
+  received?(typeId: string, quantity: number, source: Entity): void;
 }
 
 /** One haul job: move `quantity` of `typeId` from source to destination. */
@@ -309,7 +310,7 @@ export class HaulSystem {
             job.state = 'delivered';
             this.completedThisTick += 1;
             hauling.jobEntity = null;
-            if (world.hasComponent(job.destEntity, Stockpile)) this.store?.received?.(job.typeId, job.pickedUp);
+            if (world.hasComponent(job.destEntity, Stockpile)) this.store?.received?.(job.typeId, job.pickedUp, job.sourceEntity);
           }
           // A blocked unload keeps the job `carrying`: the villager stays at
           // the destination and retries once the stockpile frees capacity.
