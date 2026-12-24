@@ -5,7 +5,7 @@
 import type { Entity } from '../ecs.js';
 import { sendForCoats } from '../coats.js';
 import { MindComponent } from '../mind.js';
-import { isNightTime } from '../scorer.js';
+import { dayPart } from '../scorer.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import { townStore } from '../town-store.js';
 import type { SimContext } from '../town-types.js';
@@ -22,7 +22,7 @@ registerTownSystem({
       ctx.economy.putBack('firewood', left.firewood);
     },
     onTick: (ctx: SimContext): void => {
-      if (ctx.clock.ticks % 60 !== 0 || isNightTime(ctx.clock.timeOfDay)) return;
+      if (ctx.clock.ticks % 60 !== 0 || dayPart(ctx.clock.dayOfYear, ctx.clock.timeOfDay) !== 'work') return;
       const yard = (): Entity => town.ensureTownStockpile();
       const sent = town.households.sendForGoods((good) => town.inStore(good), yard);
       const takeCoat = (): boolean => townStore(town).withdraw('clothing', 1) > 0;

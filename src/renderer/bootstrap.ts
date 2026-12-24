@@ -135,7 +135,7 @@ async function start(loading: LoadingScreen): Promise<void> {
   /** Where every villager is and what it is doing in the latest render state,
    *  so `npm run screenshot -- --watch` can prove a watched sequence moves.
    *  `screen` is its foot's canvas pixel at the camera's `zoom` (null before
-   *  the renderer is up); `drawn` is false while it is asleep indoors or dead,
+   *  the renderer is up); `drawn` is false while it is indoors or dead,
    *  so the frame diff (scripts/screenshot-frame-diff.mjs) masks only drawn villagers. */
   const villagers = () =>
     (feed.latest?.villagers ?? []).map((v) => ({
@@ -146,7 +146,7 @@ async function start(loading: LoadingScreen): Promise<void> {
       work: v.work ?? null,
       carrying: !!v.carrying,
       carry: v.carry ?? null,
-      drawn: !v.dead && !v.asleep,
+      drawn: !v.dead && !v.asleep && !v.indoors,
       screen: rendered ? footOnScreen(rendered.camera, v.x, v.y) : null,
       zoom: rendered?.camera.state.zoom ?? 1,
     }));

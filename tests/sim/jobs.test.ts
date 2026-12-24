@@ -213,7 +213,7 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: villagers go to work, wor
           }
         }
       }
-      // 06:30: night ended at 06:00 (scorer NIGHT_END); who still sleeps?
+      // 06:30: the summer night is over by 05:00 (climate.ts dayHours); who still sleeps?
       if ((START_TICK + t) % TICKS_PER_DAY === 6 * 60 + 30) {
         for (const [, v, mind] of view.world.query(Villager, MindComponent)) {
           if (v.dead) continue;

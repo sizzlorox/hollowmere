@@ -17,6 +17,7 @@
 
 import simData from '../../data/sim.json';
 import type { SimNeeds } from '../../data/sim.d.js';
+import { dayHours } from './climate.js';
 
 const critical = (simData.needs as unknown as SimNeeds).critical;
 
@@ -34,17 +35,17 @@ const COLD_WARMTH_BOOST = 1.0;
 const COMFORT_TEMPERATURE = 10;
 /** Diligence strengthens duty motives. */
 const DILIGENCE_DUTY_FACTOR = 0.5;
-/** Night window: 21:00–06:00 (minutes since midnight). */
-const NIGHT_START = 1260;
-const NIGHT_END = 360;
-/** Daylight duty window: 06:00–21:00 (minutes since midnight). */
-const DAY_START = 360;
-const DAY_END = 1260;
 
-/** True in the night window (21:00–06:00), when rest gets its night boost
- *  and villagers go home to sleep (settlement mind motives). */
-export function isNightTime(timeOfDay: number): boolean {
-  return timeOfDay >= NIGHT_START || timeOfDay < NIGHT_END;
+/** What the hour is for: work by daylight, the evening at home, sleep. */
+export type DayPart = 'work' | 'evening' | 'night';
+
+/** The part of day `dayOfYear` that minute `timeOfDay` falls in, by that day's
+ *  own daylight (climate.ts dayHours). By night rest gets its boost and
+ *  villagers sleep; duty gets its boost only in working hours. */
+export function dayPart(dayOfYear: number, timeOfDay: number): DayPart {
+  const { dawn, dusk, bedtime } = dayHours(dayOfYear);
+  if (timeOfDay < dawn || timeOfDay >= bedtime) return 'night';
+  return timeOfDay < dusk ? 'work' : 'evening';
 }
 
 export type TraitSet = {
@@ -71,6 +72,7 @@ export interface ScoreContext {
   readonly needs: Record<string, number>; // 0..1 per need
   readonly traits: TraitSet;
   readonly timeOfDay: number; // minutes since midnight, 0..1439
+  readonly dayOfYear: number; // 0..359, sets the hours of daylight
   readonly season: number; // 0=Spring..3=Winter
   readonly temperature: number; // degrees C
   readonly weather: string; // 'clear' | 'rain' | 'snow' | 'storm'
@@ -111,14 +113,12 @@ function scoreOne(ctx: ScoreContext, motive: Motive): ScoredMotive {
   }
 
   // --- Time of day ---
-  const timeOfDay = ctx.timeOfDay;
-  const isNight = isNightTime(timeOfDay);
-  if (motive.need === 'rest' && isNight) {
+  const part = dayPart(ctx.dayOfYear, ctx.timeOfDay);
+  if (motive.need === 'rest' && part === 'night') {
     score += NIGHT_BOOST;
     reasons.push('night');
   }
-  const isDay = timeOfDay >= DAY_START && timeOfDay < DAY_END;
-  if (motive.type === 'duty' && isDay) {
+  if (motive.type === 'duty' && part === 'work') {
     score += DAY_DUTY_BOOST;
     reasons.push('day duty');
   }

@@ -10,6 +10,7 @@ import { Building, buildingType } from '../../src/sim/building.js';
 import { Position } from '../../src/sim/position.js';
 import { NeedsComponent, Villager } from '../../src/sim/villager.js';
 import { MoodComponent } from '../../src/sim/skills-social.js';
+import { dayHours } from '../../src/sim/climate.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { makeNeedsInput } from '../../src/sim/systems/needs.js';
 import { TAVERN_ACTION, tavernSeats } from '../../src/sim/tavern.js';
@@ -80,7 +81,7 @@ describe('an evening at the tavern (seed 42, day 40)', () => {
     stock = ale();
     fastForward(at(OPEN + 45));
     guests = gathered().filter((v) => v.currentPlan.includes(TAVERN_ACTION));
-    fastForward(at(CLOSE + 90));
+    fastForward(at(Math.max(CLOSE, dayHours(DAY).bedtime) + 90));
     afterClose = people();
   }, 60_000);
 

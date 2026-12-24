@@ -1,11 +1,11 @@
 /** The villagers' minds: what each wants now, and the plan that gets it there. */
-import { TICKS_PER_DAY } from '../config.js';
+import { dayHours } from '../climate.js';
 import { breaksMayTurn, minutesIntoBreak, onWorkBreak } from '../jobs.js';
 import { KnowledgeComponent } from '../knowledge.js';
 import { interrupt, MindComponent, shouldThink, think, type MindContextBuilder } from '../mind.js';
 import { MIND_ACTIONS, MIND_GOALS, NEED_SATISFIED, WARMED_THROUGH, planMind, startFacts } from '../mind-tables.js';
 import type { Action, Goal, WorldState as PlanWorldState } from '../planner.js';
-import { isNightTime, type Motive, type MotiveType, type ScoreContext } from '../scorer.js';
+import { dayPart, type Motive, type MotiveType, type ScoreContext } from '../scorer.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SimContext } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -36,10 +36,9 @@ registerTownSystem({
       // Thinking is staggered: on most ticks nobody is due, so skip building
       // the per-tick context (a stocks copy and a closure set) entirely.
       // Dawn wakes the sleepers. Waiting for each one's think slot kept the
-      // whole town in bed until nearly 07:00 (villager ids are small, so the
-      // slots bunch at the end of the hour).
-      const dawn = !isNightTime(ctx.clock.timeOfDay) && isNightTime((ctx.clock.timeOfDay + TICKS_PER_DAY - 1) % TICKS_PER_DAY);
-      if (dawn) {
+      // whole town in bed for most of an hour more (villager ids are small, so
+      // the slots bunch at the end of the hour).
+      if (ctx.clock.timeOfDay === dayHours(ctx.clock.dayOfYear).dawn) {
         for (const [, villager, mind] of town.world.query(Villager, MindComponent)) {
           if (!villager.dead && mind.currentGoalId === 'sleep') interrupt(mind);
         }
@@ -58,7 +57,10 @@ registerTownSystem({
       const campFood = ctx.state.food + ctx.economy.famineFoodKg();
       const campFirewood = ctx.economy.getStock('firewood');
       const timeOfDay = ctx.clock.timeOfDay;
-      const night = isNightTime(timeOfDay);
+      const { dayOfYear } = ctx.clock;
+      const part = dayPart(dayOfYear, timeOfDay);
+      const night = part === 'night';
+      const byDay = part === 'work';
       const season = ctx.clock.season;
       const temperature = town.outdoorTemperature();
       const weather = 'clear';
@@ -78,15 +80,16 @@ registerTownSystem({
           consider('drink', 'survival', 'thirst', 0.5);
           // Cold sends a villager home; once by its fire it warms right
           // through before it goes out again, not back out at the first
-          // degree.
-          consider('warmth', 'survival', 'warmth', 0.5, !night && town.warmingAtHome(entity) ? WARMED_THROUGH : NEED_SATISFIED);
+          // degree. After dusk it stays in by that fire anyway.
+          consider('warmth', 'survival', 'warmth', 0.5, byDay && town.warmingAtHome(entity) ? WARMED_THROUGH : NEED_SATISFIED);
           // At night everyone goes home to sleep; a tired villager by day
           // rests where it stands. Sleep scores a flat SLEEP_PRIORITY: above
           // work at night (base plus diligence, no day boost), level with or
           // below any need gone under the threshold, so a hungry or sick
-          // villager sees to that first.
+          // villager sees to that first. The evening before it is spent at
+          // home (systems/evening.ts), where there is no need to lie down.
           if (night) consider('sleep', 'personal', undefined, SLEEP_PRIORITY);
-          else consider('rest', 'personal', 'rest', 0.5);
+          else if (byDay) consider('rest', 'personal', 'rest', 0.5);
           // Company, purpose and safety wait for the morning: their urgency
           // grows past SLEEP_PRIORITY as the need falls, and a jobless
           // villager low on purpose stood 'looking for work' in the street
@@ -94,12 +97,12 @@ registerTownSystem({
           // One with a job works by day and leaves it for company or a home
           // only on its break (jobs.ts onWorkBreak); its purpose is its job.
           const employed = town.jobs.has(entity);
-          const free = !night && (!employed || onWorkBreak(timeOfDay, town.entityToGenealogy.get(entity) ?? 0));
+          const free = byDay && (!employed || onWorkBreak(timeOfDay, town.entityToGenealogy.get(entity) ?? 0));
           if (free) consider('socialize', 'social', 'social', 0.3);
           // Work is a duty only for a villager with a job: one with none
           // used to keep the 'work' goal for days with nowhere to go.
           if (employed) consider('work', 'duty', undefined, 0.4);
-          if (!night && !employed) consider('purpose', 'personal', 'purpose', 0.3);
+          if (byDay && !employed) consider('purpose', 'personal', 'purpose', 0.3);
           if (free) consider('safety', 'personal', 'safety', 0.3);
           consider('health', 'survival', 'health', 0.8);
           // What the rest of town life asks of it (an evening at the tavern).
@@ -134,6 +137,7 @@ registerTownSystem({
             },
             traits: villager.traits,
             timeOfDay,
+            dayOfYear,
             season,
             temperature,
             weather,

@@ -167,7 +167,14 @@
       },
       {
         "name": "app-logging",
-        "paths": ["src/**", "public/**", "index.html", "scripts/**", "package.json", "vite.config.*"],
+        "paths": [
+          "src/**",
+          "public/**",
+          "index.html",
+          "scripts/**",
+          "package.json",
+          "vite.config.*"
+        ],
         "run": "npm run check-logging",
         "timeoutSec": 600,
         "browser": true
@@ -193,6 +200,13 @@
       {
         "name": "check-smoke",
         "run": "npm run -s check-smoke",
+        "timeoutSec": 600,
+        "browser": true
+      },
+      {
+        "name": "app-dusk",
+        "paths": ["src/**", "data/**", "public/**", "index.html", "scripts/**", "package.json", "vite.config.*"],
+        "run": "npm run -s check-dusk",
         "timeoutSec": 600,
         "browser": true
       }
