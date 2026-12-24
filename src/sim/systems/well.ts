@@ -82,8 +82,6 @@ class Water implements SimSystem {
   private mappedPlaces: string | null = null;
   private mappedStates = '';
   private shore: number[] | null = null;
-  /** Where everyone is, by entity (World.column). */
-  private positions: ReadonlyArray<Position | undefined> = [];
   /** Whoever stands at water this minute. */
   private readonly drinking: Entity[] = [];
   private line: { well: WellSite; places: Map<Entity, Pt> } | null = null;
@@ -94,14 +92,13 @@ class Water implements SimSystem {
   /** Just before needs are met: is the water where it was? */
   onTick(): void {
     this.drinking.length = 0;
-    this.positions = this.town.world.column(Position);
     this.refresh();
   }
 
   needsInput(entity: Entity, villager: Villager, input: NeedsInputs): void {
     const { water } = this;
-    const pos = this.positions[entity];
-    if (!water || !pos) return;
+    const pos = water && this.town.world.getComponent(entity, Position);
+    if (!pos) return;
     // 0 steps from water is at it: one lookup answers both, for every villager
     // every game minute.
     const steps = water.distance(pos.x, pos.y);
