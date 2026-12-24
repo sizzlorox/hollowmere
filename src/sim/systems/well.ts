@@ -19,6 +19,7 @@ import { flagKey, registerMindPieces } from '../mind-tables.js';
 import type { NeedsInputs } from '../needs.js';
 import type { Pt } from '../pathfind.js';
 import { Position } from '../position.js';
+import { SURVIVAL_BOOST } from '../scorer.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { MotiveCall, SimContext, SimSystem } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -39,6 +40,12 @@ const BUCKET_GOAL = 'fight fire';
 
 /** Above the most diligent work (1.4), below an evening at the tavern (1.5). */
 const DRINK_PRIORITY = 1.45;
+/** For whoever is out of purpose or safety altogether: above those two gone
+ *  critical (0.3 + the boost), below hunger, cold and exhaustion gone critical
+ *  (0.5 + the boost). A villager with no job looks for work all day and would
+ *  never set out for a drink. */
+const DRINK_BEFORE_COMFORT = 0.4 + SURVIVAL_BOOST;
+const { purpose: NO_PURPOSE, safety: NO_SAFETY } = simData.needs.critical;
 /** Above every other need gone critical: thirst kills soonest. */
 const URGENT_PRIORITY = 5;
 /** Above work, the tavern and sleep. */
@@ -130,9 +137,12 @@ class Water implements SimSystem {
     if (!pos || world.getComponent(entity, Villager)!.ageYears < tuning.minAgeYears) return;
     const walk = this.water!.distance(pos.x, pos.y);
     if (walk === null) return;
-    const { thirst } = world.getComponent(entity, NeedsComponent)!;
+    const { thirst, purpose, safety } = world.getComponent(entity, NeedsComponent)!;
     if (thirst <= tuning.urgentBelow) consider(DRINK_GOAL, 'survival', undefined, URGENT_PRIORITY);
-    else if (!night && thirst <= setsOutBelow(walk)) consider(DRINK_GOAL, 'personal', undefined, DRINK_PRIORITY);
+    else if (!night && thirst <= setsOutBelow(walk)) {
+      const adrift = purpose <= NO_PURPOSE || safety <= NO_SAFETY;
+      consider(DRINK_GOAL, 'personal', undefined, adrift ? DRINK_BEFORE_COMFORT : DRINK_PRIORITY);
+    }
   }
 
   placeFor(entity: Entity, actionId: string): Pt | null | undefined {
@@ -186,7 +196,7 @@ class Water implements SimSystem {
     if (buildings !== this.buildings) {
       this.buildings = buildings;
       const list = [...buildings];
-      this.placed = list.map(([entity, , pos]) => `${entity}@${pos.x},${pos.y}`).join(' ');
+      this.placed = list.map(([entity, b, pos]) => `${b.typeId} ${entity}@${pos.x},${pos.y}`).join(' ');
       this.changing = list.filter(([, b]) => b.typeId === 'well' || b.typeId === 'bridge');
     }
     let states = '';

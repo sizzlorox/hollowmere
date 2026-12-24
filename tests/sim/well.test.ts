@@ -123,6 +123,24 @@ describe('drinking happens at a water source', () => {
     expect(drank).toBe(true);
   }, 60_000);
 
+  it('a villager with no job stops looking for work to drink before it is parched', () => {
+    init(42);
+    fastForward(at(9, 19)); // the camp has wood enough: its choppers have no work
+    const well = build('well', 4, 3);
+    const jobless = (entity: number): boolean => world().getComponent(entity, Villager)!.workplace === null;
+    const idler = people().find((p) => p.age >= simData.lifecycle.childMaxYears && jobless(p.entity) && !beside(p, well) && !onShore(p))!;
+    const needs = world().getComponent(idler.entity, NeedsComponent)!;
+    expect(needs.purpose).toBeLessThanOrEqual(simData.needs.critical.purpose);
+    needs.thirst = T.drinkBelow - 0.05;
+    let drank = false;
+    for (let i = 0; i < 180 && !drank; i++) {
+      tick();
+      expect(jobless(idler.entity)).toBe(true);
+      drank = needs.thirst > T.drinkBelow;
+    }
+    expect(drank).toBe(true);
+  }, 60_000);
+
   it('a ruined well gives no water', () => {
     init(42);
     fastForward(at(6));
