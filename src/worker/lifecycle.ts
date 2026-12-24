@@ -201,9 +201,9 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   ww.currentWorld = world;
   // Same source runs headless in Node and in a Web Worker. No DOM here.
   // The land comes with day 0's weather and ecology, before the first tick;
-  // the town fells the trees standing on it.
+  // the town fells the trees standing on it and fishes its water.
   const { climate, ecology } = foundLand(resolvedSeed, world);
-  ww.settlement = new Settlement(resolvedSeed, world, { settlers, forest: ecology.trees });
+  ww.settlement = new Settlement(resolvedSeed, world, { settlers, forest: ecology.trees, waters: ecology.fish });
   ww.climate = climate;
   ww.ecology = ecology;
   ww.worldSeed = resolvedSeed;

@@ -26,7 +26,9 @@ import { BUILDING_TYPES, buildingType, repairMaterials } from './building.js';
 import { civicTuning } from './civic.js';
 import { tavernTuning } from './tavern.js';
 import { traderTuning } from './barter.js';
-import { WELL_PROBLEM, wellProblems, wellSite } from './council-well.js';
+import { gatheringProblems, gatheringProject, gatheringSite, isGathering } from './council-gathering.js';
+import { bestSite, distance, nearest, roadPoints, siteScore } from './council-site.js';
+import { WELL_PROBLEM,wellProblems, wellSite } from './council-well.js';
 
 /** A resource the town board tracks: id, current stock, monthly flow. */
 export interface ResourceKnowledge {
@@ -63,6 +65,10 @@ export interface TownBoardKnowledge {
   readonly dead?: number;
   /** The nearest one-tile water crossing the board knows of, or null (bridge demand). */
   readonly bridgeSite?: { readonly x: number; readonly y: number } | null;
+  /** Where a hut of this building type would stand by its fish or wild food;
+   *  null when there is none in reach, or the town has the hut
+   *  (systems/gathering.ts). Asked for, as finding it searches the land. */
+  readonly gatheringSite?: (hut: string) => { readonly x: number; readonly y: number } | null;
 }
 
 /** A damaged building on the town board. */
@@ -349,24 +355,6 @@ function resolvePrerequisites(
   return { projectId: current, missing };
 }
 
-/** Manhattan distance in tiles between two points. */
-function distance(a: { x: number; y: number }, b: { x: number; y: number }): number {
-  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-}
-
-function nearest(
-  point: { x: number; y: number },
-  sites: ReadonlyArray<{ x: number; y: number }>,
-): number {
-  let best = Infinity;
-  for (const site of sites) {
-    const d = distance(point, site);
-    if (d < best) {
-      best = d;
-    }
-  }
-  return best;
-}
 /** What a council remembers (Council.getState). */
 export interface CouncilState {
   entries: ChronicleEntry[];
@@ -575,6 +563,7 @@ export class Council {
     }
     problems.push(...foundationProblems(board));
     problems.push(...wellProblems(board));
+    problems.push(...gatheringProblems(board, problems));
     problems.push(...civicProblems(board, problems));
     return rankComforts(problems).sort((a, b) => b.severity - a.severity || a.id.localeCompare(b.id));
   }
@@ -628,6 +617,8 @@ export class Council {
       ) {
         continue; // enough of these are already being built; wait for them
       }
+      const groundSite = gatheringSite(problem, board, claimedTiles);
+      if (isGathering(problem) && !groundSite) continue; // its place went to another order this month
 
       const cost = this.tuning.projectCost.get(project.projectId) ?? 0;
       if (cost > budget) {
@@ -656,7 +647,7 @@ export class Council {
       } else if (buildingTypeId && siteContext) {
         // The site context is a snapshot from before this month's orders, so
         // the tiles ordered this month are claimed here, not in the context.
-        const scored = this.selectSite(project.projectId, { ...siteContext, buildings: [...siteContext.buildings, ...claimedSites] }, claimedTiles);
+        const scored = groundSite ?? this.selectSite(project.projectId, { ...siteContext, buildings: [...siteContext.buildings, ...claimedSites] }, claimedTiles);
         if (scored) {
           site = scored;
           claimedSites.push(scored);
@@ -853,6 +844,7 @@ export class Council {
       if (!this.tuning.projectCost.has('well')) return null;
       return { projectId: 'well', sentence: 'Council orders well: water at hand, and buckets for a fire' };
     }
+    if (isGathering(problem)) return gatheringProject(problem, this.tuning.projectCost);
     if (problem.id.startsWith(CIVIC_PREFIX)) {
       const projectId = problem.id.slice(CIVIC_PREFIX.length);
       if (!this.tuning.projectCost.has(projectId)) return null;
@@ -906,26 +898,7 @@ export class Council {
       const dug = wellSite(context, claimed);
       if (dug) return dug;
     }
-    const footprint = typeId ? buildingType(typeId).footprint : [{ dx: 0, dy: 0 }];
-    let best: { x: number; y: number; score: number } | null = null;
-    const siteContext = { ...context, purpose };
-    const roads = roadPoints(context.roads);
-    for (const tile of context.candidates) {
-      // The size first: with nothing claimed yet, building a key for every
-      // footprint tile of every tile on the map was a fifth of the search.
-      if (claimed.size > 0 && footprint.some((f) => claimed.has(`${tile.x + f.dx},${tile.y + f.dy}`))) continue;
-      const score = siteScore(tile, siteContext, roads, null);
-      if (score <= 0) continue;
-      if (
-        !best ||
-        score > best.score ||
-        (score === best.score &&
-          (tile.x < best.x || (tile.x === best.x && tile.y < best.y)))
-      ) {
-        best = { x: tile.x, y: tile.y, score };
-      }
-    }
-    return best ? { x: best.x, y: best.y } : null;
+    return bestSite(typeId ? buildingType(typeId) : null, { ...context, purpose }, claimed);
   }
 
   /** Deterministic L-shaped road path from the nearest existing road or home
@@ -1099,90 +1072,4 @@ export class Council {
     const score = siteScore(tile, context, roadPoints(context.roads), reasons);
     return { score, reasons };
   }
-}
-
-/** The "x,y" road keys as points, parsed once per site search. */
-function roadPoints(roads: ReadonlySet<string>): ReadonlyArray<{ x: number; y: number }> {
-  return [...roads].map((key) => {
-    const [x, y] = key.split(',').map(Number);
-    return { x, y };
-  });
-}
-
-/**
- * The site score behind `scoreSite`. `reasons` is null when only the number
- * is wanted (site search scores every candidate tile): `reasons?.push(...)`
- * then skips building the reason strings, the bulk of the cost.
- */
-function siteScore(
-  tile: Tile,
-  context: SiteContext,
-  roads: ReadonlyArray<{ x: number; y: number }>,
-  reasons: string[] | null,
-): number {
-  let score = 1.0;
-
-  // Water is never buildable.
-  if (tile.terrain === 'water' || tile.river || tile.lake) {
-    reasons?.push('tile is water — not buildable');
-    return 0;
-  }
-
-  // Distance to homes: closer is better (up to a cap).
-  const homeDist = context.homes.length
-    ? nearest(tile, context.homes)
-    : 5;
-  const homeScore = Math.max(0, 1 - homeDist / 20);
-  score *= 0.5 + 0.5 * homeScore;
-  reasons?.push(`${homeDist} tile(s) to the nearest home (scored ${homeScore.toFixed(2)})`);
-
-  // Distance to storage.
-  const storageDist = context.storage.length
-    ? nearest(tile, context.storage)
-    : 5;
-  const storageScore = Math.max(0, 1 - storageDist / 15);
-  score *= 0.7 + 0.3 * storageScore;
-  reasons?.push(`${storageDist} tile(s) to the nearest storage (scored ${storageScore.toFixed(2)})`);
-
-  // Fertility matters most for fields.
-  if (context.purpose === 'field') {
-    const fert = tile.fertility;
-    score *= 0.4 + 0.6 * fert;
-    reasons?.push(`fertile soil: fertility ${fert.toFixed(2)}`);
-  } else {
-    reasons?.push(`fertility ${tile.fertility.toFixed(2)} (minor for ${context.purpose})`);
-  }
-
-  // Fire spacing: penalise sites right next to existing buildings.
-  const buildingDist = context.buildings.length
-    ? nearest(tile, context.buildings)
-    : 10;
-  if (buildingDist < 3) {
-    score *= 0.6;
-    reasons?.push(`only ${buildingDist} tile(s) from the nearest building — tight fire spacing`);
-  } else {
-    reasons?.push(`${buildingDist} tile(s) from the nearest building — acceptable fire spacing`);
-  }
-
-  // Road access: roads nearby speed hauling.
-  const roadDist = nearest(tile, roads);
-  if (roadDist === 0) {
-    score *= 1.1;
-    reasons?.push('tile is on a road — good hauling access');
-  } else if (roadDist <= 2) {
-    reasons?.push('within 2 tiles of a road');
-  } else {
-    score *= 0.9;
-    reasons?.push('no road access — hauling will be slow');
-  }
-
-  // Elevation: avoid extreme slopes.
-  if (tile.elevation > 0.8) {
-    score *= 0.7;
-    reasons?.push(`steep elevation ${tile.elevation.toFixed(2)} — costly to build`);
-  } else {
-    reasons?.push(`elevation ${tile.elevation.toFixed(2)}`);
-  }
-
-  return Math.min(1, Math.max(0, score));
 }

@@ -88,7 +88,9 @@ describe('villagers work at a job in year 1 (seed 42)', () => {
       const skill = jobSkillOf(b.typeId, b.state);
       expect(skill).not.toBeNull();
       const rv = frame.villagers.find((r) => entityOf(r) === id)!;
-      expect(rv.work).toBe(skill);
+      // A fisher or forager is drawn at its own work, not its skill's.
+      const huts: Record<string, { work: string }> = simData.gathering.huts;
+      expect(rv.work).toBe(b.state === 'active' ? huts[b.typeId]?.work ?? skill : skill);
       const practice = world.getComponent(id, SkillPracticeComponent)!;
       expect(now - practice.practicedAt[skill!]).toBeLessThanOrEqual(60);
       expect(v.skills[skill!]).toBeGreaterThan(0);

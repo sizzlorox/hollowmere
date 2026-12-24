@@ -25,6 +25,7 @@ import type { SavedPart, SimContext, SimSystem } from '../town-types.js';
 import type { Town } from '../town.js';
 import { Villager } from '../villager.js';
 import type { World as GameWorld } from '../worldgen.js';
+import { gatheringOf } from './gathering.js';
 
 type Pt = [number, number];
 
@@ -283,6 +284,8 @@ export function loggingOf(town: Town): Logging | undefined {
 export function loadWork(town: Town, entity: Entity): WorkerAtWork | null {
   const job = town.jobs.get(entity)!;
   const { workplace, good } = job;
+  const gathering = gatheringOf(town)?.workOf(entity);
+  if (gathering !== undefined) return gathering;
   if (town.forest === null || !worksForLogs(town, job)) return { entity, workplace, good };
   if (!makesLogs(town, job)) return null;
   const splits = loggingOf(town)!.treeOf(entity) === null && town.economy.getStock(LOG) > 0;

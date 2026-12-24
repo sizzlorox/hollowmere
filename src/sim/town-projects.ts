@@ -87,11 +87,16 @@ export function placeBuilding(
   // A road runs up to a field, never onto it: the council's road path ends
   // on the site tile, which under a house is its door but on a field is
   // the ground the crop grows on (the floor there would draw a cart track,
-  // not soil).
+  // not soil). Nor is one laid on water, on its way to a hut on the bank.
   const plots = fieldGround(town);
   for (const road of roadTiles) {
-    if (!plots.has(road)) town.state.roadTiles.add(road);
+    if (!plots.has(road) && !isWater(town, road)) town.state.roadTiles.add(road);
   }
+}
+
+function isWater(town: Town, tile: string): boolean {
+  const [x, y] = tile.split(',').map(Number);
+  return town.map?.getTile(x, y)?.terrain === 'water';
 }
 
 /** Every field plot's tiles as "x,y" (planned plots included). */

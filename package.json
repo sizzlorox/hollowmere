@@ -22,6 +22,7 @@
     "check-smoke": "node scripts/check-smoke.mjs",
     "check-well": "node scripts/check-well.mjs",
     "check-save": "node scripts/check-save.mjs",
+    "check-fisher": "node scripts/check-fisher.mjs",
     "check-memory":"node scripts/check-memory.mjs",
     "check-watch": "node scripts/screenshot.mjs --seed 42 --day 495 --hour 9 --speed 3 --watch 30 --timeout 420 --out out/check-watch/watch.png",
     "check-watch-days": "node scripts/screenshot.mjs --seed 42 --day 495 --hour 12 --speed 100 --watch 35 --frames 6 --timeout 420 --out out/check-watch-days/watch.png",

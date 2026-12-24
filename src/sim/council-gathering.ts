@@ -1,0 +1,65 @@
+/** The council and the wild food near the town: when it orders a fisher's or a
+ *  forager's hut, and why. Where one can stand is on the board
+ *  (systems/gathering.ts `gatheringSite`). */
+import simData from '../../data/sim.json';
+import type { SimGathering } from '../../data/sim.d.js';
+import type { Problem, TownBoardKnowledge } from './council.js';
+
+/** Problems are 'gather-<hut type id>'. */
+const GATHER_PREFIX = 'gather-';
+const hutOf = (problem: Problem): string => problem.id.slice(GATHER_PREFIX.length);
+export const isGathering = (problem: Problem): boolean => problem.id.startsWith(GATHER_PREFIX);
+
+/** The order that answers a gathering problem; null when it has no price. */
+export function gatheringProject(problem: Problem, costs: ReadonlyMap<string, number>): { projectId: string; sentence: string } | null {
+  const projectId = `build-${hutOf(problem)}`;
+  return costs.has(projectId) ? { projectId, sentence: `Council orders ${projectId}: ${problem.reasons[0]}` } : null;
+}
+
+/** Where the board says the hut stands, by its water or meadow; undefined for
+ *  any other problem, or when an order this month took the tile (`claimed`, "x,y"). */
+export function gatheringSite(problem: Problem, board: TownBoardKnowledge, claimed: ReadonlySet<string>): { readonly x: number; readonly y: number } | undefined {
+  const site = isGathering(problem) ? board.gatheringSite?.(hutOf(problem)) : undefined;
+  return site && !claimed.has(`${site.x},${site.y}`) ? site : undefined;
+}
+
+const tuning: SimGathering = simData.gathering;
+const { groups, groupOf, minVarietyForHealth }: { groups: string[]; groupOf: Record<string, string>; minVarietyForHealth: number } = simData.needs.food;
+
+/** For a town short of food: below the camp's foundations (2.7 and up) and a
+ *  town already starving (3), above every workshop's shortfall (2). */
+const HUNGER_SEVERITY = 2.5;
+/** For a dull diet: below every shortfall (1), above the civic buildings. */
+const VARIETY_SEVERITY = 0.7;
+
+/** Food groups (data/sim.json needs.food.groups) the town has in store. */
+export function foodGroupsInStore(stocks: ReadonlyMap<string, number>): Set<string> {
+  const found = new Set<string>();
+  for (const [id, kg] of stocks) if (kg > 0 && groupOf[id] !== undefined) found.add(groupOf[id]);
+  return found;
+}
+
+/** A hut for each kind of wild food in reach that the town has no hut for,
+ *  while food runs short or the table is dull. `problems`: those already found. */
+export function gatheringProblems(board: TownBoardKnowledge, problems: ReadonlyArray<Problem>): Problem[] {
+  if (board.standing === undefined || board.population <= 0) return [];
+  // Severity 1 is a store that shrinks but outlasts the forecast.
+  const hungry = problems.some((p) => p.id === 'food-shortfall' && p.severity >= 2);
+  const variety = foodGroupsInStore(board.stocks).size;
+  const dull = board.population >= tuning.minPopulation && variety < groups.length * minVarietyForHealth;
+  if (!hungry && !dull) return [];
+  const out: Problem[] = [];
+  Object.entries(tuning.huts).forEach(([hut, { ground }], rank) => {
+    if ((board.standing!.get(hut) ?? 0) + (board.underway?.get(hut) ?? 0) > 0) return;
+    if (!board.gatheringSite?.(hut)) return;
+    const why = hungry
+      ? 'the store will not last, and wild food needs no harvest'
+      : `only ${variety} of ${groups.length} food groups in store: a dull diet wears health and mood`;
+    out.push({
+      id: `${GATHER_PREFIX}${hut}`,
+      severity: (hungry ? HUNGER_SEVERITY : VARIETY_SEVERITY) - rank * 0.01,
+      reasons: [`${ground} in reach and nobody works it`, why],
+    });
+  });
+  return out;
+}

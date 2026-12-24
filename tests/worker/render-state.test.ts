@@ -402,7 +402,7 @@ describe('renderState: hearths burn while firewood is consumed today', () => {
 
     // Cross into the first winter day: each home burns its own firewood.
     for (let i = 0; i < 2 * TICKS_PER_DAY; i++) tick();
-    const unbuilt = place('stoneHouse', -6, -6);
+    const unbuilt = place('stoneHouse', -6, -2); // open ground: by now the town has built to the north
     tick();
     const winter = renderState();
     expect(winter.season).toBe(3);
