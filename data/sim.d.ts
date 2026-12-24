@@ -168,6 +168,8 @@ export interface SimBuildingType {
   labourTicks: number;
   /** Condition (0..1) an active building loses per game day in clear weather. */
   conditionDecayPerDay: number;
+  /** The council never sites it on a road (crops are not sown on one). */
+  keepsOffRoads?: boolean;
   footprint: { dx: number; dy: number }[];
 };
 export interface SimCouncil {

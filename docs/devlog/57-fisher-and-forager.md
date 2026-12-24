@@ -18,7 +18,7 @@ The huts had tuning and art, but no town ever built one: a 12-year run of seeds 
 - **The catch is carried to the yard and enters the books there.** The town eats fish and wild food before
   its dry stores, for up to half of a meal.
 - **Fields are no longer laid over roads.** The longer roads to the huts exposed this: a field could be
-  sited on one.
+  sited on one. Any building type can ask for this with `keepsOffRoads` in `data/sim.json`.
 
 Tuning is in `data/sim.json` (`gathering`). The code is `src/sim/systems/gathering.ts` (who stands where,
 and what a load takes), `src/sim/wild-stock.ts` (the fish and the greens), `src/sim/council-gathering.ts`
@@ -57,8 +57,8 @@ M4 and the collapse half of M6 fail in both runs; 12 years is too short to judge
 The 54 deaths before were all in seeds 5 and 45. Both now come through, but four seeds are few, and an
 earlier version of this step still lost 40 people to starvation, so the zero is not a promise.
 
-A simulated year costs about 4% more than before (5,417-5,625 calibration units against 5,195-5,308; the
-limit is 6,250).
+A simulated year costs about 7% more than before (5,393-5,652 calibration units against 5,121-5,216, three
+runs each). `tests/perf.test.ts` itself reads higher, 5,890-6,018 of its 6,250 limit, so little room is left.
 
 ## Known limits
 
@@ -73,4 +73,5 @@ limit is 6,250).
 - `tests/sim/gathering.test.ts`: production, depletion and recovery, eating, saves, and the fisher facing
   the water
 - `tests/sim/gathering-towns.test.ts`: seeds 42 and 3 build both huts and bring food home, unprompted
+- `tests/sim/council-site.test.ts`: a field moves when a road takes its best tile
 - `npm run check-fisher`: the two views above, in a real browser; now a gate step

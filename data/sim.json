@@ -388,7 +388,7 @@
     {"id":"cellar","category":"storage","materials":{"stone":20,"plank":5},"labourTicks":250,"conditionDecayPerDay":0.0001,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
     {"id":"woodcutter","category":"wood","materials":{"log":15},"labourTicks":150,"conditionDecayPerDay":0.0003,"footprint":[{"dx":0,"dy":0}]},
     {"id":"charcoalKiln","category":"wood","materials":{"log":20,"stone":10},"labourTicks":200,"conditionDecayPerDay":0.0003,"footprint":[{"dx":0,"dy":0}]},
-    {"id":"field","category":"food","materials":{},"labourTicks":40,"conditionDecayPerDay":0.0005,"footprint":[{"dx":0,"dy":0}]},
+    {"id":"field","category":"food","materials":{},"labourTicks":40,"conditionDecayPerDay":0.0005,"keepsOffRoads":true,"footprint":[{"dx":0,"dy":0}]},
     {"id":"orchard","category":"food","materials":{"plank":10},"labourTicks":120,"conditionDecayPerDay":0.0004,"footprint":[{"dx":0,"dy":0}]},
     {"id":"pasture","category":"food","materials":{"log":10},"labourTicks":100,"conditionDecayPerDay":0.0004,"footprint":[{"dx":0,"dy":0}]},
     {"id":"mill","category":"craft","materials":{"plank":20,"log":10},"labourTicks":250,"conditionDecayPerDay":0.0003,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},

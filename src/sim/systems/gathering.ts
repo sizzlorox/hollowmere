@@ -51,9 +51,10 @@ interface Ground {
   /** Whether a worker can stand on (x, y) to work. */
   isStand(x: number, y: number): boolean;
   /** What is in the way at a stand; the least crowded are taken first, the
-   *  nearest of those equally so. */
-  crowd(x: number, y: number): number;
-  /** Stands that will still be there when the forest is logged. */
+   *  nearest of those equally so. Without it, simply the nearest. */
+  crowd?(x: number, y: number): number;
+  /** Stands that will still be there when the forest is logged. The same test
+   *  as `isStand` where the land alone decides. */
   isLasting(x: number, y: number): boolean;
   /** Whether tile (x, y) holds the good. */
   holds(x: number, y: number): boolean;
@@ -73,8 +74,8 @@ export class Gathering implements SimSystem {
   readonly brought: Record<string, number> = {};
   /** Huts left alone until their ground recovers, by tile index. */
   private resting: ReadonlySet<number> = new Set();
-  /** `inReach` by the hut's tile, and the bridges open when it was walked. */
-  private readonly reached = new Map<number, { readonly crossings: string; readonly tiles: readonly Pt[] }>();
+  /** `inReach` by good and hut tile, and the bridges open when it was walked. */
+  private readonly reached = new Map<string,{ readonly crossings: string; readonly tiles: readonly Pt[] }>();
 
   constructor(
     private readonly town: Town,
@@ -101,7 +102,7 @@ export class Gathering implements SimSystem {
     const forage = (x: number, y: number): boolean => inMeadow(x, y) || byOldTree(x, y);
     this.grounds = {
       fisherHut: { ...hut('fisherHut'), stock: waters, isStand: onBank, crowd: treesInTheWay, isLasting: onBank, holds: isWater },
-      foragerHut: { ...hut('foragerHut'), stock: this.greens, isStand: forage, crowd: () => 0, isLasting: inMeadow, holds: forage },
+      foragerHut: { ...hut('foragerHut'), stock: this.greens, isStand: forage, isLasting: inMeadow, holds: forage },
     };
   }
 
@@ -137,11 +138,7 @@ export class Gathering implements SimSystem {
       if (ground.tuning.seasonShare[this.town.clock.season] === 0) continue;
       taken ??= this.builtOn();
       const enough = this.resting.has(this.tileOf(entity)) ? tuning.resumeUnits : 1;
-      const free = this.inReach([pos.x, pos.y])
-        .filter(([x, y]) => !taken!.has(this.grid.idx(x, y)) && ground.isStand(x, y))
-        .map((at) => ({ at, crowd: ground.crowd(...at) }))
-        .sort((a, b) => a.crowd - b.crowd);
-      for (const { at: [x, y] } of free) {
+      for (const [x, y] of this.freeStands(ground, [pos.x, pos.y], taken)) {
         if (stands.length === WORKERS_PER_WORKPLACE) break;
         // Workers keep apart, each with its own ground.
         if (stands.some(([sx, sy]) => Math.max(Math.abs(sx - x), Math.abs(sy - y)) <= ground.tuning.castReach)) continue;
@@ -151,14 +148,29 @@ export class Gathering implements SimSystem {
     return out;
   }
 
-  /** The tiles within a worker's walk of the hut on `at`, nearest first. Kept
-   *  until the way over the land changes (a bridge): the round asks hourly. */
-  private inReach(at: Pt): readonly Pt[] {
-    const key = this.grid.idx(...at);
+  /** The stands a worker of the hut on `at` can take, best first, found one by
+   *  one: usually the first few will do. */
+  private *freeStands(ground: Ground, at: Pt, taken: ReadonlySet<number>): Generator<Pt> {
+    const isFree = ([x, y]: Pt): boolean => !taken.has(this.grid.idx(x, y)) && ground.isStand(x, y);
+    const tiles = this.inReach(ground, at);
+    if (!ground.crowd) {
+      for (const tile of tiles) if (isFree(tile)) yield tile;
+      return;
+    }
+    const byCrowd = tiles.filter(isFree).map((tile) => ({ tile, crowd: ground.crowd!(...tile) }));
+    for (const { tile } of byCrowd.sort((a, b) => a.crowd - b.crowd)) yield tile;
+  }
+
+  /** The tiles within a worker's walk of the hut on `at`, nearest first, less
+   *  those the land itself rules out. Kept until the way over the land changes
+   *  (a bridge): the round asks hourly. */
+  private inReach(ground: Ground, at: Pt): readonly Pt[] {
+    const key = `${ground.good} ${at}`;
     const crossings = this.town.civic.crossings();
     const known = this.reached.get(key);
     if (known?.crossings === crossings) return known.tiles;
-    const tiles = [...walkOut(this.grid, at, tuning.groundReach)];
+    const walked = [...walkOut(this.grid, at, tuning.groundReach)];
+    const tiles = ground.isStand === ground.isLasting ? walked.filter((tile) => ground.isStand(...tile)) : walked;
     this.reached.set(key, { crossings, tiles });
     return tiles;
   }
