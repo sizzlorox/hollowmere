@@ -25,8 +25,8 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { decodePng } from './png-pixels.js';
+import { isMain } from './is-main.mjs';
 
 /** The figure in the villager sprites (48 x 48 frames, foot anchor (24, 43),
  *  assets/characters/villager/*.png), in sprite pixels from the foot: the
@@ -250,4 +250,4 @@ function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main();
+if (isMain(import.meta.url)) main();

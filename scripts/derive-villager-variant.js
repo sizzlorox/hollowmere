@@ -43,10 +43,10 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { decodePng } from './png-pixels.js';
 import { encodePng } from './assemble-character-sheet.js';
 import { readManifest } from './manifest-read.js';
+import { isMain } from './is-main.mjs';
 
 const OUTLINE = [0x1e, 0x1a, 0x17, 255];
 /** Facing sign by direction name: +1 east side, -1 west side, 0 south/north. */
@@ -207,4 +207,4 @@ function main(argv) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
+if (isMain(import.meta.url)) main(process.argv.slice(2));

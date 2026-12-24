@@ -18,9 +18,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { decodePng } from './png-pixels.js';
 import { DIRECTION_ORDER } from './assemble-character-sheet.js';
+import { isMain } from './is-main.mjs';
 
 const PALETTE = 'assets/style/palette.json';
 const ASSEMBLY = 'assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame';
@@ -124,6 +124,6 @@ function main(argv) {
   return stale ? 1 : 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   process.exitCode = main(process.argv.slice(2));
 }

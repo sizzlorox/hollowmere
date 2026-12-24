@@ -20,10 +20,10 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { decodePng } from './png-pixels.js';
 import { encodePng } from './assemble-character-sheet.js';
 import { readManifest } from './manifest-read.js';
+import { isMain } from './is-main.mjs';
 
 const FRAGMENT = 'assets/manifest.d/worn-earth.json';
 const EARTH = 'terrain/dirt/Summer';
@@ -138,4 +138,4 @@ function main(argv) {
   console.log(`wrote ${files.length} worn earth files`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
+if (isMain(import.meta.url)) main(process.argv.slice(2));

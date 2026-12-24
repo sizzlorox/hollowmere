@@ -11,9 +11,9 @@
  * those who were out of doors have gone in; 1 otherwise.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
 import { openHarness } from './screenshot.mjs';
+import { isMain } from './is-main.mjs';
 
 /** Seed 42, Year 1 M7 day 6: the sun sets at about 17:45. */
 const START = { seed: '42', day: '185', hour: '16', select: 'villager:2', speed: '0' };
@@ -89,7 +89,7 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   await main().catch((err) => {
     console.error(`check-dusk: ${err instanceof Error ? err.message : String(err)}`);
     process.exitCode = 1;
