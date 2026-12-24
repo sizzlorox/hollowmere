@@ -1,4 +1,4 @@
-# 56: Work and sleep follow the daylight
+# 61: Work and sleep follow the daylight
 
 The night used to be 21:00 to 06:00 on every day of the year, while the sky darkened with the season's
 own sunset. In autumn the town was fully dark from about 19:00 with everyone still at work.
@@ -28,21 +28,22 @@ The hours of each day come from the climate's day length (`src/sim/climate.ts` `
 `npm run check-dusk` opens seed 42 on Year 1 M7 day 6 (sunset about 17:45), lets it run past dusk and
 counts the villagers out of doors and at work. It is a gate step (`app-dusk`).
 
-| Time | Before: out of doors / at work | After: out of doors / at work |
+| Time | Out of doors | At work |
 | --- | --- | --- |
-| 16:32 | 14 / 8 | 14 / 9 |
-| 18:02 | 14 / 11 | 6 / 1 |
-| 19:17 | 14 / 9 | 0 / 0 |
+| 16:31 | 14 | 12 |
+| 18:00 | 10 | 0 |
+| 19:15 | 3 | 0 |
 
-Before, at 19:17:
+The three still out at 19:15 are two tent dwellers by the camp fire and one villager at the well. Before
+the change, in an earlier version of the same town, all 14 were out at 19:17 and 9 of them at work:
 
-![Before: work in the dark](56-dusk-before-1917.png)
+![Before: work in the dark](61-dusk-before-1917.png)
 
 After:
 
-![Working at 16:32](56-dusk-working-1632.png)
-![Knocking off at 18:02](56-dusk-knocking-off-1802.png)
-![Indoors at 19:17](56-dusk-dark-1917.png)
+![Working at 16:31](61-dusk-working-1631.png)
+![Walking home at 18:00](61-dusk-knocking-off-1800.png)
+![Dark at 19:15](61-dusk-dark-1915.png)
 
 `tests/sim/scorer-daylight.test.ts` covers summer against winter days in the scorer.
 `tests/sim/day-rhythm.test.ts` runs the town on an autumn, a midwinter and a midsummer day, and loads a
@@ -50,21 +51,24 @@ save made while people knock off.
 
 ## Balance
 
-4 seeds x 12 years: seeds 42, 3, 5 and 45, same machine, before and after this change. Full output:
-[before](56-balance-4x12-before.txt), [after](56-balance-4x12.txt).
+4 seeds x 12 years: seeds 42, 3, 5 and 45, same machine. Before is master at 6f4962a, after is that
+master with this change. Full output: [before](61-balance-4x12-before.txt), [after](61-balance-4x12.txt).
 
 | | Before | After |
 | --- | --- | --- |
 | M2: first winter survived | 4 of 4 | 4 of 4 |
 | M3: 40+ people within 15 years | 4 of 4 | 4 of 4 |
 | M5: chains exercised, nothing stuck or unbounded | 4 of 4 | 4 of 4 |
-| People at the end, seeds 42 / 3 / 5 / 45 | 64 / 60 / 62 / 23 | 64 / 60 / 58 / 29 |
-| Deaths by starvation (all in seed 45) | 35 | 26 |
+| People at the end, seeds 42 / 3 / 5 / 45 | 57 / 57 / 67 / 36 | 59 / 66 / 56 / 56 |
+| Deaths by starvation (all in seed 45) | 21 | 3 |
 | Deaths by cold | 0 | 0 |
+| Deaths by fire | 9 | 13 |
 
 M4 and the collapse half of M6 fail in both runs; 12 years is too short to judge them, and no longer run
-was made for this change. Shorter winter days cost the towns little because most of the economy is
-counted by the day, not by the hour worked.
+was made for this change. Four seeds are too few to call the differences between the towns an effect of
+the change.
+
+The headless year of seed 42 costs 5159 of its 6250 units (`tests/perf.test.ts`).
 
 ## Known limits
 
