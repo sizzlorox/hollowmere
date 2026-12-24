@@ -40,7 +40,7 @@ function treeKey(x: number, y: number): number {
 }
 
 /** The renderer's copy of the sim's trees: replaced by a full list, patched
- *  by per-day diffs (a stage below 0 removes the tree). */
+ *  by diffs (a stage below 0 removes the tree). */
 export class TreeLayer {
   private readonly trees = new Map<number, RenderTree>();
 

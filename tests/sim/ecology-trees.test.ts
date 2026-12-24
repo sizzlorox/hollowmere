@@ -13,7 +13,7 @@ import {
 import { init, tick } from '../../src/worker/index.js';
 import { renderState } from '../../src/worker/render-state.js';
 import { ww } from '../../src/worker/state.js';
-import { townGround } from '../../src/worker/town-ground.js';
+import { townGround } from '../../src/sim/land.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { Camera } from '../../src/renderer/camera.js';
 import { TOWN_PAD, TOWN_MAX_ZOOM } from '../../src/renderer/town-frame.js';

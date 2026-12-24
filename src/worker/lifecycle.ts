@@ -1,8 +1,9 @@
 import { TICKS_PER_DAY, TICKS_PER_YEAR, DAYS_PER_MONTH } from '../sim/config.js';
 import { Settlement } from '../sim/settlement.js';
 import { generateWorld, type World } from '../sim/worldgen.js';
-import { Climate } from '../sim/climate.js';
-import { Ecology } from '../sim/ecology.js';
+import type { Climate } from '../sim/climate.js';
+import type { Ecology } from '../sim/ecology.js';
+import { foundLand } from '../sim/land.js';
 import { Council, type CouncilDecision } from '../sim/council.js';
 import { buildSiteContext } from '../sim/site-context.js';
 import { ww } from './state.js';
@@ -199,9 +200,10 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   const world = generateWorld(resolvedSeed);
   ww.currentWorld = world;
   // Same source runs headless in Node and in a Web Worker. No DOM here.
-  ww.settlement = new Settlement(resolvedSeed, world, { settlers });
-  const climate = new Climate(resolvedSeed);
-  const ecology = new Ecology(resolvedSeed, world);
+  // The land comes with day 0's weather and ecology, before the first tick;
+  // the town fells the trees standing on it.
+  const { climate, ecology } = foundLand(resolvedSeed, world);
+  ww.settlement = new Settlement(resolvedSeed, world, { settlers, forest: ecology.trees });
   ww.climate = climate;
   ww.ecology = ecology;
   ww.worldSeed = resolvedSeed;
@@ -210,11 +212,6 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   // A new world starts with a clean disaster log: old events must not leak
   // into the new world's chronicle.
   ww.disasterEventLog = [];
-  climate.advanceDay();
-  // Initialise day 0 before the first tick so climate/ecology report the
-  // starting day's weather and ecology state.
-  climate.advanceDay();
-  ecology.advanceDay(climate.snapshot());
   // Last game day for which climate/ecology have been advanced.
   ww.lastDay = 0;
   // Let every registered system observe the fresh world, day 0's weather

@@ -17,25 +17,26 @@ import type { DeathCause } from './needs.js';
 import type { World, Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
 import { campChoreSites, campLayout, campOrigin, isCampable, pitchedTents, spreadHomes, type CampChoreSite, type CampLayout, type CampOrigin } from './camp.js';
-import { campClearing, inTreelineGrove } from './ecology-trees.js';
+import { campClearing, inTreelineGrove, type Forest } from './ecology-trees.js';
 import { CivicSystem, civicTuning, findBridgeSite } from './civic.js';
 import { NeedsSystem, Villager } from './villager.js';
 import { MindComponent } from './mind.js';
 import { Position } from './position.js';
 import { MovementSystem, buildCostGrid } from './movement.js';
 import type { CostGrid } from './pathfind.js';
-import { HaulSystem, WorkLoadSystem, type HouseholdGood, type TripGood } from './haul.js';
+import { HaulSystem, type HouseholdGood } from './haul.js';
+import { WorkLoadSystem } from './work-loads.js';
+import { townStore } from './town-store.js';
 import { StorageSystem, Stockpile } from './storage.js';
 import { ConstructionSystem, type Weather } from './construction.js';
 import { Building, buildingType } from './building.js';
 import { SkillSocialSystem } from './skills-social.js';
 import { Households } from './home-stock.js';
-import { putOnCoat } from './coats.js';
 import type { Job } from './jobs.js';
 import { SystemList } from './system-list.js';
 import { applyKill, rebuildWorldFromGenealogy } from './town-people.js';
 import { applyDisasterEffects } from './town-disasters.js';
-import { DISASTER_GRID_CENTRE, emptyDeathsByCause, tuning, type ContextHooks, type SimContext, type SimState } from './town-types.js';
+import { DISASTER_GRID_CENTRE, emptyDeathsByCause, tuning, type ContextHooks, type SimContext, type SimState, type TownOptions } from './town-types.js';
 
 /** Building states a workshop still produces in: a damaged building works until it is repaired or ruined. */
 const WORKING_STATES: ReadonlySet<string> = new Set(['active', 'damaged']);
@@ -121,11 +122,8 @@ export class Town {
   jobsFrozen = false;
   /** Hauls items between stockpiles and item piles each tick (no-op until haul
    *  jobs and item piles exist in the world; construction creates those later). */
-  readonly haulSystem = new HaulSystem({
-    withdraw: (good, kg) => this.withdrawFromStore(good, kg),
-    deposit: (home, good, kg, carrier) => this.depositAtHome(home, good, kg, carrier),
-  });
-  /** Workers carry their workplace's output to the town stockpile (haul.ts). */
+  readonly haulSystem = new HaulSystem(townStore(this));
+  /** Workers carry their workplace's output to the town stockpile (work-loads.ts). */
   workLoads = new WorkLoadSystem();
   /** Applies spoilage to stored stocks each tick, keyed to the current season
    *  (no-op until stockpile entities exist in the world). */
@@ -141,6 +139,10 @@ export class Town {
   );
   /** The generated map the town stands on (null when no world is bound). */
   readonly map: GameWorld | null;
+  /** The trees standing on the map, which its loggers fell for every log
+   *  (systems/logging.ts). Null for a town founded without an ecology: its
+   *  economy gathers logs from an abstract forest. */
+  readonly forest: Forest | null;
   /** The nearest one-tile water crossing to the camp (null without a map). */
   readonly bridgeSite: { x: number; y: number } | null;
   /** The town stockpile ECS entity that supplies construction materials (created lazily). */
@@ -160,8 +162,9 @@ export class Town {
   constructionPrecipitation = 0;
   constructionWeatherDay = -1;
 
-  constructor(seed: number, world?: GameWorld, options?: { settlers?: number }) {
+  constructor(seed: number, world?: GameWorld, options?: TownOptions) {
     this.map = world ?? null;
+    this.forest = (world && options?.forest) ?? null;
     this.camp = world ? campOrigin(world) : { x: 0, y: 0 };
     this.bridgeSite = world ? findBridgeSite(world, this.camp, civicTuning.bridgeMaxDistance) : null;
     let rawSettlers: unknown;
@@ -240,7 +243,7 @@ export class Town {
       ['tool', 2],
       ['clothing', 8],
     ]);
-    this.economy = new EconomySystem(seed, cart);
+    this.economy = new EconomySystem(seed, cart, { logsHauledIn: this.forest !== null });
     // Seed a small pasture so the livestock and wolf disasters have a natural
     // herd to act upon. The economy manages breeding, winter fodder and products
     // from here on; nothing about this is scripted.
@@ -393,30 +396,6 @@ export class Town {
   inStore(good: HouseholdGood): boolean {
     if (good === 'food') return this.state.food > 0 || this.economy.famineFoodKg() > 0;
     return this.economy.getStock('firewood') > 0;
-  }
-
-  /** Take up to `kg` of `good` out of the town store (food: the pool, then
-   *  the granary) for a villager to carry home. */
-  withdrawFromStore(good: TripGood, kg: number): number {
-    // Coats go out whole: half a coat in the books (a trade) dresses nobody.
-    if (good === 'clothing') return this.economy.getStock('clothing') >= 1 ? this.economy.withdraw('clothing', 1) : 0;
-    if (good === 'firewood') return this.economy.withdraw('firewood', kg);
-    const fromPool = Math.min(this.state.food, kg);
-    this.state.food -= fromPool;
-    return fromPool + this.economy.drawFamineFood(kg - fromPool, this.clock.season);
-  }
-
-  /** Put a carried load in the home at `entity`; back in the store when no
-   *  one can live there any more (a house ruined on the way). A coat goes on
-   *  its `carrier`'s back instead. */
-  depositAtHome(entity: Entity, good: TripGood, kg: number, carrier: Entity): void {
-    if (good === 'clothing') return putOnCoat(this.world, carrier);
-    const stock = this.households.stockIn(entity);
-    if (good === 'food') {
-      if (stock) stock.foodKg += kg;
-      else this.state.food += kg;
-    } else if (stock) stock.firewoodKg += kg;
-    else this.economy.putBack('firewood', kg);
   }
 
   /** The day's outdoor temperature as villagers feel it. Only the heating

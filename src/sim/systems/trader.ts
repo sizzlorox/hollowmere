@@ -147,6 +147,10 @@ export class TravellingTraders implements SimSystem {
       this.note(ctx.tick, visit, `${who(visit)} finds no trading post standing and turns back`);
       return;
     }
+    if (ctx.state.population === 0) {
+      this.note(ctx.tick, visit, `${who(visit)} finds no one left to trade with`);
+      return;
+    }
     const wanted = this.wanted(visit.pack);
     const spare = surplusOf(
       {

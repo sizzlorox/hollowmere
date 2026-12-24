@@ -139,9 +139,10 @@ const SEED = 42;
 /** The workshop watch's town: one whose fields and dairy both have hands, so
  *  the watch sees a farmer and a dairy hand with other trades beside them.
  *  Every change to what the council orders moves that date (fields take their
- *  farmers first, jobs.ts tendedFields). Since it digs a well in the second
- *  month, seed 9 has both only from day 480; seed 1 from day 370, and an
- *  earlier date saves simulating the days between in test-fast's 600 s. */
+ *  farmers first, jobs.ts tendedFields). With a well dug in the second month
+ *  and woodcutters felling real trees, seed 9 has both only from day 480;
+ *  seed 1 has them at day 380, and an earlier date saves simulating the days
+ *  between in test-fast's 600 s. */
 const WORKSHOP_SEED = 1;
 const WORKSHOP_DAY = 380;
 /** The watched step's date: day 495, 10:00 (wololo.config.json app-day495-work-running). */
@@ -404,6 +405,8 @@ describe('assignJobs: workers stand at their workshop, not off its corner', () =
  */
 describe(`seed ${WORKSHOP_SEED} from day ${WORKSHOP_DAY} 10:00, 30 s at 3x: workshop workers work at their workshop`, () => {
   const PRODUCTS: Readonly<Record<string, string>> = simData.workLoads.products;
+  /** What a workshop makes while it cannot make its product (no tree to fell). */
+  const MEANWHILE: Readonly<Record<string, string>> = simData.workLoads.meanwhile;
   /** Ticks a worker may stand still, away from work and empty-handed (a
    *  wait behind someone on the path), before it counts as idling at the door. */
   const MAX_STALL_TICKS = 10;
@@ -459,11 +462,13 @@ describe(`seed ${WORKSHOP_SEED} from day ${WORKSHOP_DAY} 10:00, 30 s at 3x: work
           seen.set(entity, s);
         }
         const tile = [drawn.x, drawn.y];
-        const touching = distanceToFootprint(b.typeId, at.x, at.y, tile) === 1;
+        // A woodcutter with a tree to fell works beside that tree, any other at its workshop.
+        const tree = ww.settlement!.treeBeingFelled(entity);
+        const touching = tree ? Math.abs(tree[0] - drawn.x) + Math.abs(tree[1] - drawn.y) === 1 : distanceToFootprint(b.typeId, at.x, at.y, tile) === 1;
         if (drawn.action === 'work at job') {
           s.workFrames++;
           if (!touching) s.workFramesAway++;
-          else if (!sharesSide(b.typeId, at.x, at.y, tile)) s.workFramesOffCorner++;
+          else if (!tree && !sharesSide(b.typeId, at.x, at.y, tile)) s.workFramesOffCorner++;
         }
         const working = drawn.action === 'work at job';
         if (working !== (drawn.workProgress !== undefined)) s.progressMissing++;
@@ -471,7 +476,7 @@ describe(`seed ${WORKSHOP_SEED} from day ${WORKSHOP_DAY} 10:00, 30 s at 3x: work
           s.progressSteps++;
           if (drawn.workProgress <= s.lastProgress) s.progressStalled++;
         }
-        if (drawn.carrying && !wasCarrying.get(entity) && drawn.carry === PRODUCTS[b.typeId]) {
+        if (drawn.carrying && !wasCarrying.get(entity) && (drawn.carry === PRODUCTS[b.typeId] || drawn.carry === MEANWHILE[b.typeId])) {
           s.loads++;
           // A load straight from work (not another haul, such as a
           // woodcutter's daily log run while idle) must come at full progress.

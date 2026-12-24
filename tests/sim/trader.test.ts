@@ -190,6 +190,16 @@ describe('the exchange', () => {
     expect(everything(town)).toEqual(before);
   });
 
+  it('a town that dies out while the trader is on the road trades nothing with them', () => {
+    const town = townWithPost();
+    awaitTrader(town);
+    const before = everything(town);
+    (town.buildContext().state as { population: number }).population = 0;
+    expect(passTime(town, 2 * TICKS_PER_DAY, dealt(town))).toBe(true);
+    expect(texts(town).at(-1)).toMatch(/finds no one left/);
+    expect(everything(town)).toEqual(before);
+  });
+
   it('pays the worth of what it buys, and buys no more than its goods cover', () => {
     const value = traderTuning.values;
     const deal = strikeBarter([{ id: 'tool', units: 6 }], [{ id: 'log', units: 100 }]);

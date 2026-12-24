@@ -89,6 +89,13 @@ export interface ClimateSnapshot {
   frostDates: { lastFrost: number | null; firstFrost: number | null };
 }
 
+/** Whether plants grow on day `day` of the year: after the last frost so far
+ *  and before autumn's first. Neither is known ahead, so a date still null
+ *  bars nothing. */
+export function inGrowingSeason({ lastFrost, firstFrost }: ClimateSnapshot['frostDates'], day: number): boolean {
+  return (lastFrost === null || day > lastFrost) && (firstFrost === null || day < firstFrost);
+}
+
 interface ClimateTuning extends SimClimate {}
 
 export class Climate {
@@ -174,10 +181,7 @@ export class Climate {
     // Growing-degree-days: only above base, only within the frost-bounded
     // growing season.
     const base = this.tuning.growingDegreeBase;
-    const inGrowingSeason =
-      (this.lastFrost === null || today > this.lastFrost) &&
-      (this.firstFrost === null || today < this.firstFrost);
-    if (inGrowingSeason && this.temperature > base) {
+    if (inGrowingSeason({ lastFrost: this.lastFrost, firstFrost: this.firstFrost }, today) && this.temperature > base) {
       this.growingDegreeDays += this.temperature - base;
     }
 

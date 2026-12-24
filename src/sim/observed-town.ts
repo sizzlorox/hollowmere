@@ -9,16 +9,18 @@ import type { DisasterEvent } from './disasters.js';
 import { EconomySystem, fieldSown } from './economy.js';
 import type { Entity, World } from './ecs.js';
 import type { VillagerRecord } from './genealogy.js';
-import { HaulJob, Hauling, carriedItem, loadProgress, workLoadOf } from './haul.js';
+import { HaulJob, Hauling, carriedItem } from './haul.js';
 import type { HomeStockView } from './home-stock.js';
 import { MindComponent } from './mind.js';
 import type { DeathCause } from './needs.js';
 import { Position } from './position.js';
 import type { SkillId } from './skills-social.js';
 import { Stockpile } from './storage.js';
+import { loadWork, loggingOf } from './systems/logging.js';
 import { tuning, type SettlementSnapshot } from './town-types.js';
 import { Town } from './town.js';
 import { NeedsComponent, Villager, type Sex } from './villager.js';
+import { loadProgress, workLoadOf } from './work-loads.js';
 
 /** Building states in which a building stands finished and in use. Not
  *  'damaged': fire can mark a site that was never built 'damaged'. */
@@ -38,23 +40,28 @@ export class ObservedTown extends Town {
   }
 
   /** How far `entity`'s work is (0..1): a builder's site (building.ts
-   *  siteProgress), anyone else's next load (haul.ts loadProgress). Null while
-   *  it is not at work. */
+   *  siteProgress), a logger's tree (systems/logging.ts), anyone else's next
+   *  load (haul.ts loadProgress). Null while it is not at work, and for a
+   *  logger with no tree to fell. */
   workProgress(entity: Entity): number | null {
     const mind = this.world.getComponent(entity, MindComponent);
     if (!mind || !this.isAtWork(entity, mind)) return null;
-    const workplace = this.jobs.get(entity)!.workplace;
-    return this.world.getComponent(workplace, Building)?.siteProgress() ?? loadProgress(this.clock.ticks, entity);
+    const site = this.world.getComponent(this.jobs.get(entity)!.workplace, Building)?.siteProgress();
+    return site ?? loggingOf(this)?.progress(entity) ?? (loadWork(this, entity) && loadProgress(this.clock.ticks, entity));
+  }
+
+  /** The tree `entity` stands chopping, or null. */
+  treeBeingFelled(entity: Entity): readonly [number, number] | null {
+    return this.workProgress(entity) === null ? null : (loggingOf(this)?.treeOf(entity) ?? null);
   }
 
   /** The load `entity` is making at its job: `made` whole units so far of the
-   *  `of` it will carry off (haul.ts workLoadOf). Null while it is not at work
+   *  `of` it will carry off (work-loads.ts workLoadOf). Null while it is not at work
    *  or its work makes no goods. */
   loadInHand(entity: Entity): { type: string; made: number; of: number } | null {
     const progress = this.workProgress(entity);
     if (progress === null) return null;
-    const { workplace, good } = this.jobs.get(entity)!;
-    const load = workLoadOf(this.world, { entity, workplace, good });
+    const load = workLoadOf(this.world, loadWork(this, entity) ?? { entity, ...this.jobs.get(entity)! });
     return load && { type: load.type, made: Math.floor(load.quantity * progress), of: load.quantity };
   }
 
