@@ -90,6 +90,26 @@ async function checkOne(harness, viewport, state, args) {
   }
 }
 
+/** A phone held upright. */
+const NARROW = { width: 390, height: 740 };
+
+/** The chronicle filters that do not lie wholly on a narrow screen. */
+async function cutOffFilters(harness, args) {
+  const page = await harness.browser.newPage({ viewport: NARROW });
+  try {
+    await page.goto(`${harness.base}?seed=42&day=${args.day}&panel=chronicle`, { timeout: args.timeout * 1000 });
+    await page.waitForSelector('[data-chronicle-filter]', { timeout: args.timeout * 1000 });
+    return await page.$$eval('[data-chronicle-filter]', (buttons) =>
+      buttons.filter((b) => {
+        const r = b.getBoundingClientRect();
+        return r.width === 0 || r.left < 0 || r.right > window.innerWidth;
+      }).map((b) => b.textContent),
+    );
+  } finally {
+    await page.close();
+  }
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const harness = await openHarness();
@@ -117,6 +137,10 @@ async function main() {
         if (process.env.LAYOUT_VERBOSE) for (const b of boxes) console.log(`  #${b.id} ${JSON.stringify(b.rect)}`);
         failures += overlaps.length;
       }
+    }
+    for (const label of await cutOffFilters(harness, args)) {
+      console.log(`check-layout: FAIL ${NARROW.width}x${NARROW.height} chronicle: the "${label}" filter is cut off the screen`);
+      failures += 1;
     }
   } finally {
     await harness.close();
