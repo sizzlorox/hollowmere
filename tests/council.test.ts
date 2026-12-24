@@ -663,7 +663,7 @@ describe('council: survival first: shelter, food, firewood before crafts and civ
     council.act(board.tick, board, council.prioritise(council.assess(board), board));
   const ordered = (decisions: CouncilDecision[]): string[] =>
     decisions.filter((d) => d.type === 'project').map((d) => d.projectId!);
-  const foundations = new Map([['woodenHouse', 1], ['hunterLodge', 1], ['woodcutter', 1]]);
+  const foundations = new Map([['woodenHouse', 1], ['hunterLodge', 1], ['woodcutter', 1], ['well', 1]]);
 
   it('orders a house and a food building in the first month, not a bakery or a town board', () => {
     const orders = ordered(plan(new Council(42), campBoard()));

@@ -1,0 +1,264 @@
+/**
+ * Water in town life: a thirsty villager walks to the nearest well or river
+ * bank and drinks there (water.ts), and a fire in reach of a well has a line
+ * of grown-ups passing buckets to it (bucket-line.ts).
+ *
+ * Thirst falls all day and is met only standing at water. Those too young to
+ * fetch their own, and anyone no water can be walked to from, are brought it
+ * at the drinking hours (needs.drinkHours); so is a town with no map, where
+ * nobody travels. Who goes where is a pure function of the town and the
+ * clock, so there is nothing to save. Tuning: data/sim.json `water`.
+ */
+import simData from '../../../data/sim.json';
+import type { SimWater } from '../../../data/sim.d.js';
+import { formLine, linePlaces, nearestFire, type Hand } from '../bucket-line.js';
+import { Building } from '../building.js';
+import type { Entity } from '../ecs.js';
+import { interrupt, MindComponent, nextAction } from '../mind.js';
+import { flagKey, registerMindPieces } from '../mind-tables.js';
+import type { NeedsInputs } from '../needs.js';
+import type { Pt } from '../pathfind.js';
+import { Position } from '../position.js';
+import { SURVIVAL_BOOST } from '../scorer.js';
+import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
+import type { MotiveCall, SimContext, SimSystem } from '../town-types.js';
+import type { Town } from '../town.js';
+import { Movement, NeedsComponent, Villager } from '../villager.js';
+import { shoreTiles, WaterMap, type WellSite } from '../water.js';
+
+const NAME = 'well';
+const tuning: SimWater = (simData as unknown as { water: SimWater }).water;
+const REACH: number = simData.disasters.fire.bucketRangeTiles;
+const GROWN_UP: number = simData.lifecycle.childMaxYears;
+
+/** The plan action of any drink (mind-tables.ts). */
+const DRINK_ACTION = 'drink water';
+const DRINK_GOALS: ReadonlySet<string> = new Set(['drink', 'fetch water']);
+const DRINK_GOAL = 'fetch water';
+export const BUCKET_ACTION = 'pass buckets';
+const BUCKET_GOAL = 'fight fire';
+
+/** Above the most diligent work (1.4), below an evening at the tavern (1.5). */
+const DRINK_PRIORITY = 1.45;
+/** For whoever is out of purpose or safety altogether: above those two gone
+ *  critical (0.3 + the boost), below hunger, cold and exhaustion gone critical
+ *  (0.5 + the boost). A villager with no job looks for work all day and would
+ *  never set out for a drink. */
+const DRINK_BEFORE_COMFORT = 0.4 + SURVIVAL_BOOST;
+const { purpose: NO_PURPOSE, safety: NO_SAFETY } = simData.needs.critical;
+/** Above every other need gone critical: thirst kills soonest. */
+const URGENT_PRIORITY = 5;
+/** Above work, the tavern and sleep. */
+const FIRE_PRIORITY = 2;
+/** Minutes between shouts for more hands (and the all-clear). */
+const CALL_EVERY = 10;
+/** States a well gives water in. */
+const STANDING: ReadonlySet<string> = new Set(['active', 'damaged']);
+
+registerMindPieces({
+  actions: [{ id: BUCKET_ACTION, cost: 1, isApplicable: (s) => !s.doused, apply: (s) => ({ ...s, doused: true }) }],
+  goals: [
+    { id: DRINK_GOAL, facts: { drunk: true }, isSatisfied: (s) => s.drunk === true },
+    { id: BUCKET_GOAL, facts: { doused: true }, isSatisfied: (s) => s.doused === true },
+  ],
+  facts: { doused: { start: false, key: flagKey } },
+});
+
+class Water implements SimSystem {
+  readonly name = NAME;
+  /** Derived from the buildings, never saved; see refresh(). */
+  private water: WaterMap | null = null;
+  private wells: WellSite[] = [];
+  private blocked: ReadonlySet<string> = new Set();
+  /** The town's buildings as last listed, and those of them that open and
+   *  close: wells (standing or not) and bridges (their tile). */
+  private buildings: Iterable<[Entity, Building, Position]> | null = null;
+  private changing: ReadonlyArray<[Entity, Building, Position]> = [];
+  private placed = '';
+  /** What the water was last mapped from. */
+  private mappedPlaces: string | null = null;
+  private mappedStates = '';
+  private shore: number[] | null = null;
+  /** Whoever stands at water this minute. */
+  private readonly drinking: Entity[] = [];
+  private line: { well: WellSite; places: Map<Entity, Pt> } | null = null;
+  private lineKey = '';
+
+  constructor(private readonly town: Town) {}
+
+  /** Just before needs are met: is the water where it was? */
+  onTick(): void {
+    this.drinking.length = 0;
+    this.refresh();
+  }
+
+  needsInput(entity: Entity, villager: Villager, input: NeedsInputs): void {
+    const pos = this.water && this.town.world.getComponent(entity, Position);
+    if (!pos) return;
+    if (this.water!.isDrinkable(pos.x, pos.y)) {
+      input.drank = true;
+      this.drinking.push(entity);
+    } else if (villager.ageYears >= tuning.minAgeYears && this.water!.distance(pos.x, pos.y) !== null) {
+      input.drank = false;
+    }
+  }
+
+  rouse(ctx: SimContext): void {
+    const { world } = this.town;
+    // Whoever has drunk their fill goes back to what they were doing.
+    for (const entity of this.drinking) {
+      const mind = world.getComponent(entity, MindComponent);
+      if (!mind || !DRINK_GOALS.has(mind.currentGoalId ?? '')) continue;
+      if (world.getComponent(entity, NeedsComponent)!.thirst >= tuning.fullAt) interrupt(mind);
+    }
+    this.callLine();
+    if (ctx.tick % CALL_EVERY !== 0) return;
+    for (const [entity, villager, mind] of world.query(Villager, MindComponent)) {
+      if (villager.dead) continue;
+      const wanted = this.line?.places.has(entity) ?? false;
+      const fighting = mind.currentGoalId === BUCKET_GOAL;
+      // Someone whose place has moved (the fire spread) walks to the new one.
+      if (wanted !== fighting || (wanted && !this.inPlace(entity) && nextAction(mind) === null)) interrupt(mind);
+    }
+  }
+
+  /** True while `entity` stands on its place in the line. */
+  private inPlace(entity: Entity): boolean {
+    const place = this.line?.places.get(entity);
+    if (!place) return false;
+    const pos = this.town.world.getComponent(entity, Position);
+    return pos === undefined || this.town.movement === null || (pos.x === place[0] && pos.y === place[1]);
+  }
+
+  motives({ entity, night, pressed, consider }: MotiveCall): void {
+    if (this.line?.places.has(entity) && !pressed) consider(BUCKET_GOAL, 'personal', undefined, FIRE_PRIORITY);
+    const { world } = this.town;
+    const pos = this.water && world.getComponent(entity, Position);
+    if (!pos || world.getComponent(entity, Villager)!.ageYears < tuning.minAgeYears) return;
+    const walk = this.water!.distance(pos.x, pos.y);
+    if (walk === null) return;
+    const { thirst, purpose, safety } = world.getComponent(entity, NeedsComponent)!;
+    if (thirst <= tuning.urgentBelow) consider(DRINK_GOAL, 'survival', undefined, URGENT_PRIORITY);
+    else if (!night && thirst <= setsOutBelow(walk)) {
+      const adrift = purpose <= NO_PURPOSE || safety <= NO_SAFETY;
+      consider(DRINK_GOAL, 'personal', undefined, adrift ? DRINK_BEFORE_COMFORT : DRINK_PRIORITY);
+    }
+  }
+
+  placeFor(entity: Entity, actionId: string): Pt | null | undefined {
+    if (actionId === BUCKET_ACTION) return this.line?.places.get(entity) ?? null;
+    if (actionId !== DRINK_ACTION || !this.water) return undefined;
+    // Keep to the water it set out for: the nearest one, and its place there,
+    // may change on the way.
+    const going = this.town.world.getComponent(entity, Movement)?.destination;
+    if (going && this.water.isDrinkable(going[0], going[1])) return going;
+    const pos = this.town.world.getComponent(entity, Position)!;
+    return this.water.placeFor(pos.x, pos.y, this.town.entityToGenealogy.get(entity) ?? entity);
+  }
+
+  /** The bucket line at well `entity` now, as a share of a full one (0..1). */
+  lineShare(entity: Entity): number {
+    return this.passingBuckets(entity) / tuning.bucketLineSize;
+  }
+
+  /** How many stand in their place in the line at well `entity`. Works the
+   *  line out afresh, so a town just loaded answers as the one it was saved from. */
+  private passingBuckets(entity: Entity): number {
+    this.refresh();
+    this.callLine();
+    if (this.line?.well.entity !== entity) return 0;
+    const { world } = this.town;
+    return [...this.line.places.keys()].filter((e) => world.getComponent(e, MindComponent)?.currentGoalId === BUCKET_GOAL && this.inPlace(e)).length;
+  }
+
+  /** What well `entity` is doing now, in one line for the inspector. */
+  activity(entity: Entity): string {
+    const passing = this.passingBuckets(entity);
+    if (passing > 0) return `bucket line to the fire: ${passing} ${passing === 1 ? 'person' : 'people'}`;
+    const well = this.wells.find((w) => w.entity === entity);
+    if (!well) return 'dry';
+    const { world } = this.town;
+    let n = 0;
+    for (const [, villager, mind, pos] of world.query(Villager, MindComponent, Position)) {
+      if (villager.dead || !DRINK_GOALS.has(mind.currentGoalId ?? '')) continue;
+      if (Math.max(Math.abs(pos.x - well.origin[0]), Math.abs(pos.y - well.origin[1])) === 1) n++;
+    }
+    return n > 0 ? `giving water to ${n} ${n === 1 ? 'villager' : 'villagers'}` : 'giving water';
+  }
+
+  /** Map the water again when a building has come, gone, been finished or
+   *  ruined, or a bridge has opened or closed a tile. */
+  private refresh(): void {
+    const { world, moveGrid: grid, map } = this.town;
+    // The world hands out the same list until an entity comes or goes, so on
+    // most ticks only the few buildings whose state matters are looked at.
+    const buildings = world.query(Building, Position);
+    if (buildings !== this.buildings) {
+      this.buildings = buildings;
+      const list = [...buildings];
+      this.placed = list.map(([entity, b, pos]) => `${b.typeId} ${entity}@${pos.x},${pos.y}`).join(' ');
+      this.changing = list.filter(([, b]) => b.typeId === 'well' || b.typeId === 'bridge');
+    }
+    let states = '';
+    for (const [, b, pos] of this.changing) {
+      states += (b.typeId === 'well' ? STANDING.has(b.state) : grid !== null && grid.cost(pos.x, pos.y).walkable) ? '1' : '0';
+    }
+    if (states === this.mappedStates && this.placed === this.mappedPlaces) return;
+    this.mappedStates = states;
+    this.mappedPlaces = this.placed;
+    const blocked = new Set<string>();
+    this.wells = [];
+    for (const [entity, b, pos] of buildings) {
+      for (const f of b.footprint) blocked.add(`${pos.x + f.dx},${pos.y + f.dy}`);
+      if (b.typeId === 'well' && STANDING.has(b.state)) this.wells.push({ entity, origin: [pos.x, pos.y], footprint: b.footprint });
+    }
+    this.blocked = blocked;
+    if (grid === null || map === null) return;
+    this.shore ??= shoreTiles(grid, (x, y) => map.getTile(x, y)?.terrain === 'water');
+    this.water = new WaterMap(grid, this.shore, this.wells, blocked);
+  }
+
+  /** Form the line for the fire burning now, if a well is in reach of it. */
+  private callLine(): void {
+    const { town } = this;
+    const burning = town.disasters.burningTiles();
+    if (burning.length === 0 && this.line === null) return;
+    const fires = burning.map((t): Pt => {
+      const { x, y } = town.disasterToWorld(t.x, t.y);
+      return [x, y];
+    });
+    const hands: Hand[] = [];
+    for (const [entity, v] of town.world.query(Villager)) {
+      if (v.dead || v.ageYears < GROWN_UP) continue;
+      hands.push({ entity, id: town.entityToGenealogy.get(entity) ?? entity });
+    }
+    const key = `${this.mappedStates}|${this.mappedPlaces}|${fires.join(' ')}|${hands.map((h) => h.entity).join(' ')}`;
+    if (key === this.lineKey) return;
+    this.lineKey = key;
+    const alarm = nearestFire(this.wells, fires, REACH);
+    if (!alarm) {
+      this.line = null;
+      return;
+    }
+    const flames = new Set(fires.map(String));
+    const free = (x: number, y: number): boolean => {
+      const tile = `${x},${y}`;
+      return !flames.has(tile) && !this.blocked.has(tile) && (town.moveGrid === null || (town.moveGrid.inBounds(x, y) && town.moveGrid.cost(x, y).walkable));
+    };
+    this.line = { well: alarm.well, places: formLine(hands, linePlaces(alarm.well, alarm.fire, tuning.bucketLineSize, free)) };
+  }
+}
+
+/** Thirst at which a villager `walk` steps from water sets out for it: the
+ *  further the water, the longer it waits, so a camp far from the river
+ *  makes one long trip a day and not three. */
+export function setsOutBelow(walk: number): number {
+  return Math.max(tuning.drinkBelowFar, tuning.drinkBelow - Math.max(0, walk - tuning.nearTiles) * tuning.waitPerTile);
+}
+
+registerTownSystem({ name: NAME, order: TICK_ORDER.needs - 10, create: (town) => new Water(town) });
+
+/** The water system of a running town, for the inspector. */
+export function wellOf(town: Town): Water {
+  return town.systems.named(NAME) as Water;
+}

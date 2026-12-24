@@ -105,8 +105,8 @@ export interface SimNeeds {
   /** Hours of the day (0..23) a villager eats: each meal lasts the hour, and
    *  hungerRestorePerDay is the rate while eating. */
   mealHours: number[];
-  /** Hours of the day (0..23) a villager drinks (meals and work breaks), at
-   *  thirstRestorePerDay while drinking. */
+  /** Hours of the day (0..23) water is brought to whoever cannot walk to it
+   *  (src/sim/systems/well.ts). Everyone drinks at thirstRestorePerDay. */
   drinkHours: number[];
   warmth: {
     comfortTemperature: number;
@@ -221,6 +221,25 @@ export interface SimRecipe {
   comfort?: boolean;
   /** Units of each input per villager the workshop leaves in the store for other uses. */
   keepInputPerPerson?: number;
+}
+
+/** Drinking and bucket lines (src/sim/systems/well.ts). */
+export interface SimWater {
+  /** By day a villager sets out to drink at or below this thirst (0..1)... */
+  drinkBelow: number;
+  /** ...and when the water is more than this many steps away waits longer:
+   *  `waitPerTile` lower for each step more, never below `drinkBelowFar`. */
+  nearTiles: number;
+  waitPerTile: number;
+  drinkBelowFar: number;
+  /** At or below this thirst it goes at any hour, before everything else. */
+  urgentBelow: number;
+  /** Thirst at which it has drunk its fill. */
+  fullAt: number;
+  /** Younger ones are brought their water. */
+  minAgeYears: number;
+  /** Most people in one bucket line. */
+  bucketLineSize: number;
 }
 
 /** The tavern's evenings (src/sim/tavern.ts). */
@@ -600,6 +619,7 @@ declare const simData: {
   migrant: SimMigrant;
   disasters: SimDisasters;
   mood: SimMood;
+  water: SimWater;
   tavern: SimTavern;
 };
 export default simData;

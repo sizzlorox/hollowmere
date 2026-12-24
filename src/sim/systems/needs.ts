@@ -64,7 +64,8 @@ export function makeNeedsInput(
   input.sheltered = !out && town.state.houses > 0;
   input.homeFirewood = !out && town.hasHearth(villager);
   input.clothingCondition = clothing?.condition ?? 1;
-  // Meals and drinks come at their hours (needs.mealHours / drinkHours),
+  // Meals come at their hours (needs.mealHours); so does water, unless there
+  // is a well or a river to walk to (drinkHours; systems/well.ts);
   // and company is the family at home in the evening and night: inputs true
   // every minute pinned hunger, thirst and social at 100% for everyone.
   const hasFood = home ? home.fed || home.foodKg > 0 : town.storeHasFood;

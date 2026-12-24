@@ -85,7 +85,8 @@ export function inHour(timeOfDay: number, hours: readonly number[]): boolean {
  *  hunger falls between meals and most of all overnight. */
 export const isMealtime = (timeOfDay: number): boolean => inHour(timeOfDay, tuning.mealHours);
 
-/** A villager drinks at meals and at work breaks (needs.drinkHours). */
+/** Water is brought at meals and work breaks (needs.drinkHours) to whoever
+ *  cannot walk to it; the rest drink at a well or a bank (systems/well.ts). */
 export const isDrinkTime = (timeOfDay: number): boolean => inHour(timeOfDay, tuning.drinkHours);
 
 /**
