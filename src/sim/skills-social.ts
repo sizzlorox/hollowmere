@@ -205,10 +205,27 @@ export class SkillSocialSystem {
     if (!villager || villager.dead) {
       return 0;
     }
-    let practice = world.getComponent(entity, SkillPracticeComponent);
-    if (!practice) {
-      practice = world.addComponent(entity, SkillPracticeComponent, {});
-    }
+    const practice =
+      world.getComponent(entity, SkillPracticeComponent) ?? world.addComponent(entity, SkillPracticeComponent, {});
+    return this.gain(villager, practice, skill, tick, dtTicks);
+  }
+
+  /** `practice` for a minute at work, every worker every minute: the living
+   *  villager is known, and `practices` is World.column(SkillPracticeComponent). */
+  practiceMinute(
+    world: World,
+    practices: ReadonlyArray<SkillPracticeComponent | undefined>,
+    entity: Entity,
+    villager: Villager,
+    skill: SkillId,
+    tick: number,
+  ): void {
+    const practice = practices[entity];
+    if (practice) this.gain(villager, practice, skill, tick, 1);
+    else this.practice(world, entity, skill, tick);
+  }
+
+  private gain(villager: Villager, practice: SkillPracticeComponent, skill: SkillId, tick: number, dtTicks: number): number {
     // Locals, one read and one write per field: every worker practices every
     // game minute, and a property access under a changing key is slow.
     let xp = practice.xp[skill] + skills.xpPerPracticeTick * dtTicks;

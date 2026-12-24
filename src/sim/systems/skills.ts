@@ -6,7 +6,7 @@ import { KnowledgeComponent } from '../knowledge.js';
 import { MindComponent } from '../mind.js';
 import { lifeEventMood, villagerMood } from '../mood.js';
 import { situationMoods } from '../mood-situation.js';
-import { MoodComponent } from '../skills-social.js';
+import { MoodComponent, SkillPracticeComponent } from '../skills-social.js';
 import { StandingQuery } from '../standing-query.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import { tuning, type SimContext } from '../town-types.js';
@@ -88,6 +88,8 @@ registerTownSystem({
       const mourning = town.civic.burialMoodPenalty();
 
       const moods = town.world.column(MoodComponent);
+      const practices = town.world.column(SkillPracticeComponent);
+      const moodFrom = villagerMood;
       const socializers: Entity[] = [];
       // Once a game hour, villagers at work at the same workplace bond as a crew.
       const crews = tick % 60 === 0 ? new Map<Entity, Entity[]>() : null;
@@ -102,7 +104,7 @@ registerTownSystem({
         // A villager standing at their job practices that job's skill.
         if (town.isAtWork(entity, mind)) {
           const job = town.jobs.get(entity)!;
-          town.skills.practice(town.world, entity, job.skill, tick);
+          town.skills.practiceMinute(town.world, practices, entity, row[1], job.skill, tick);
           if (crews !== null) {
             const crew = crews.get(job.workplace);
             if (crew) crew.push(entity);
@@ -117,7 +119,7 @@ registerTownSystem({
         // Mood: felt needs, moved by their own lot (home, family, work,
         // food), grief/joy and recorded mood events.
         const needs = row[2];
-        needs.mood = villagerMood(needs, lots[i], moods[entity] && town.skills.moodScore(town.world, entity, tick));
+        needs.mood = moodFrom(needs, lots[i], moods[entity] && town.skills.moodScore(town.world, entity, tick));
       }
 
       // Pair socializers in entity-id order; each pair meets and gossips.

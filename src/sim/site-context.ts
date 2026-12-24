@@ -6,6 +6,7 @@
 import { buildingType } from './building.js';
 import type { SiteContext } from './council.js';
 import { tileKey } from './position.js';
+import { rememberLast } from './remember.js';
 import type { World, Tile } from './worldgen.js';
 
 /** The slice of a settlement the site context reads. */
@@ -17,6 +18,12 @@ export interface SiteSource {
    *  building site goes on them. Optional for sources with no camp. */
   getCampTiles?(): ReadonlyArray<{ readonly x: number; readonly y: number }>;
 }
+
+/** Every tile of the map that is no water, with its tileKey: the land never
+ *  changes, and the council looks it over whenever it meets. */
+const dryLand = rememberLast((world: World) =>
+  world.tiles.filter((t) => t.terrain !== 'water' && !t.river && !t.lake).map((tile) => ({ tile, key: tileKey(tile.x, tile.y) })),
+);
 
 /** Candidates are buildable tiles (no water, river or lake) not already occupied by a building or the camp. */
 export function buildSiteContext(settlement: SiteSource, world: World): SiteContext {
@@ -41,8 +48,7 @@ export function buildSiteContext(settlement: SiteSource, world: World): SiteCont
   // Listed on first use: it covers the whole map, and most council meetings
   // order nothing that needs a site.
   let candidates: Tile[] | null = null;
-  const listCandidates = (): Tile[] =>
-    world.tiles.filter((t) => t.terrain !== 'water' && !t.river && !t.lake && !occupied.has(tileKey(t.x, t.y)));
+  const listCandidates = (): Tile[] => dryLand(world).filter((t) => !occupied.has(t.key)).map((t) => t.tile);
   return {
     homes,
     storage,

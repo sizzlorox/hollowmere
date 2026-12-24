@@ -131,6 +131,14 @@ function stageForAge(age: number): 'infant' | 'child' | 'adult' | 'elder' {
   return 'adult';
 }
 
+/** Whether `a` and `b` are parent and child or share a parent. */
+function isRelative(a: Entity, va: Villager, b: Entity, vb: Villager): boolean {
+  if (va.mother === b || va.father === b) return true;
+  if (vb.mother === a || vb.father === a) return true;
+  if (va.mother !== null && va.mother === vb.mother) return true;
+  return va.father !== null && va.father === vb.father;
+}
+
 const everyone = new StandingQuery(Villager);
 const expecting = new StandingQuery(Villager, PregnancyComponent);
 
@@ -226,32 +234,30 @@ export class LifecycleSystem {
   }
 
   private marriages(world: World): void {
-    const unmarried: Entity[] = [];
-    for (const [e, v] of everyone.rows(world)) {
+    const unmarried: [Entity, Villager][] = [];
+    for (const row of everyone.rows(world)) {
+      const v = row[1];
       // Age first: a field read, where isFree looks the spouse up.
       if (v.dead || v.ageYears < tuning.marriageMinAgeYears) continue;
       if (!this.isFree(world, v)) continue;
-      unmarried.push(e);
+      unmarried.push(row);
     }
     // No pair to roll for (no draw is made below either); this runs every tick.
     if (unmarried.length < 2) return;
 
     const marriedThisTick = new Set<Entity>();
-    for (const e of unmarried) {
+    for (const [e, v] of unmarried) {
       if (marriedThisTick.has(e)) continue;
-      const v = world.getComponent(e, Villager)!;
-      for (const c of unmarried) {
-        if (c === e || marriedThisTick.has(c)) continue;
-        const vc = world.getComponent(c, Villager)!;
-        if (vc.sex === v.sex) continue;
+      for (const [c, vc] of unmarried) {
+        if (vc.sex === v.sex || marriedThisTick.has(c)) continue;
         if (vc.ageYears < tuning.marriageMinAgeYears) continue;
-        if (this.isRelative(world, e, c)) continue;
         if (
           Math.abs(v.ageYears - vc.ageYears) >
           tuning.marriageMaxAgeDifferenceYears
         ) {
           continue;
         }
+        if (isRelative(e, v, c, vc)) continue;
         if (this.rng.nextFloat() < tuning.marriageChancePerTick) {
           v.spouse = c;
           vc.spouse = e;
@@ -495,16 +501,6 @@ export class LifecycleSystem {
       intensity: tuning.griefInitialIntensity,
       acquiredAt: tick,
     });
-  }
-
-  private isRelative(world: World, a: Entity, b: Entity): boolean {
-    const va = world.getComponent(a, Villager)!;
-    const vb = world.getComponent(b, Villager)!;
-    if (va.mother === b || va.father === b) return true;
-    if (vb.mother === a || vb.father === a) return true;
-    if (va.mother !== null && va.mother === vb.mother) return true;
-    if (va.father !== null && va.father === vb.father) return true;
-    return false;
   }
 
   private hasFreeHouse(world: World): boolean {
