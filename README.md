@@ -2,7 +2,7 @@
 
 A medieval town-building sim in the browser: villagers farm, fell trees, fish, brew ale, trade and survive the winters on their own while you watch and guide the town.
 
-**Play it: https://sizzlorox.github.io/v-sim-v2/**
+**Play it: https://sizzlorox.github.io/hollowmere/**
 
 ## Built by wololo
 

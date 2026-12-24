@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   root: '.',
-  // relative, so the build also runs from a subpath (GitHub Pages serves it at /v-sim-v2/)
+  // relative, so the build also runs from a subpath (GitHub Pages serves it at /hollowmere/)
   base: './',
   build: {
     outDir: 'dist',
