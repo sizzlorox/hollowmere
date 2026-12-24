@@ -17,7 +17,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "892f410a-2a66-4478-84e0-ead0afb690f3",
+    "id": "7f19c956-cc9f-4871-89b8-b9b4addd73af",
     "mask": 1,
     "chargedGenerations": 10,
     "createdAt": "2026-12-24",
@@ -47,7 +47,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "892f410a-2a66-4478-84e0-ead0afb690f3",
+    "id": "7f19c956-cc9f-4871-89b8-b9b4addd73af",
     "mask": 2,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -77,7 +77,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "892f410a-2a66-4478-84e0-ead0afb690f3",
+    "id": "7f19c956-cc9f-4871-89b8-b9b4addd73af",
     "mask": 3,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -107,7 +107,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "892f410a-2a66-4478-84e0-ead0afb690f3",
+    "id": "7f19c956-cc9f-4871-89b8-b9b4addd73af",
     "mask": 4,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -137,7 +137,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "892f410a-2a66-4478-84e0-ead0afb690f3",
+    "id": "7f19c956-cc9f-4871-89b8-b9b4addd73af",
     "mask": 5,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -167,7 +167,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "892f410a-2a66-4478-84e0-ead0afb690f3",
+    "id": "7f19c956-cc9f-4871-89b8-b9b4addd73af",
     "mask": 6,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -197,7 +197,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "892f410a-2a66-4478-84e0-ead0afb690f3",
+    "id": "7f19c956-cc9f-4871-89b8-b9b4addd73af",
     "mask": 7,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -227,7 +227,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "892f410a-2a66-4478-84e0-ead0afb690f3",
+    "id": "7f19c956-cc9f-4871-89b8-b9b4addd73af",
     "mask": 8,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -257,7 +257,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "892f410a-2a66-4478-84e0-ead0afb690f3",
+    "id": "7f19c956-cc9f-4871-89b8-b9b4addd73af",
     "mask": 9,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -287,7 +287,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "892f410a-2a66-4478-84e0-ead0afb690f3",
+    "id": "7f19c956-cc9f-4871-89b8-b9b4addd73af",
     "mask": 10,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -317,7 +317,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "892f410a-2a66-4478-84e0-ead0afb690f3",
+    "id": "7f19c956-cc9f-4871-89b8-b9b4addd73af",
     "mask": 11,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -347,7 +347,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "892f410a-2a66-4478-84e0-ead0afb690f3",
+    "id": "7f19c956-cc9f-4871-89b8-b9b4addd73af",
     "mask": 12,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -377,7 +377,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "892f410a-2a66-4478-84e0-ead0afb690f3",
+    "id": "7f19c956-cc9f-4871-89b8-b9b4addd73af",
     "mask": 13,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -407,7 +407,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "892f410a-2a66-4478-84e0-ead0afb690f3",
+    "id": "7f19c956-cc9f-4871-89b8-b9b4addd73af",
     "mask": 14,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -437,7 +437,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "153f2472-01ed-4406-9110-67ec109d8600",
+    "id": "c6efe957-6abd-43ca-bfe8-ad2cd186d7f0",
     "mask": 1,
     "chargedGenerations": 10,
     "createdAt": "2026-12-24",
@@ -467,7 +467,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "153f2472-01ed-4406-9110-67ec109d8600",
+    "id": "c6efe957-6abd-43ca-bfe8-ad2cd186d7f0",
     "mask": 2,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -497,7 +497,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "153f2472-01ed-4406-9110-67ec109d8600",
+    "id": "c6efe957-6abd-43ca-bfe8-ad2cd186d7f0",
     "mask": 3,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -527,7 +527,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "153f2472-01ed-4406-9110-67ec109d8600",
+    "id": "c6efe957-6abd-43ca-bfe8-ad2cd186d7f0",
     "mask": 4,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -557,7 +557,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "153f2472-01ed-4406-9110-67ec109d8600",
+    "id": "c6efe957-6abd-43ca-bfe8-ad2cd186d7f0",
     "mask": 5,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -587,7 +587,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "153f2472-01ed-4406-9110-67ec109d8600",
+    "id": "c6efe957-6abd-43ca-bfe8-ad2cd186d7f0",
     "mask": 6,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -617,7 +617,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "153f2472-01ed-4406-9110-67ec109d8600",
+    "id": "c6efe957-6abd-43ca-bfe8-ad2cd186d7f0",
     "mask": 7,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -647,7 +647,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "153f2472-01ed-4406-9110-67ec109d8600",
+    "id": "c6efe957-6abd-43ca-bfe8-ad2cd186d7f0",
     "mask": 8,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -677,7 +677,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "153f2472-01ed-4406-9110-67ec109d8600",
+    "id": "c6efe957-6abd-43ca-bfe8-ad2cd186d7f0",
     "mask": 9,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -707,7 +707,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "153f2472-01ed-4406-9110-67ec109d8600",
+    "id": "c6efe957-6abd-43ca-bfe8-ad2cd186d7f0",
     "mask": 10,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -737,7 +737,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "153f2472-01ed-4406-9110-67ec109d8600",
+    "id": "c6efe957-6abd-43ca-bfe8-ad2cd186d7f0",
     "mask": 11,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -767,7 +767,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "153f2472-01ed-4406-9110-67ec109d8600",
+    "id": "c6efe957-6abd-43ca-bfe8-ad2cd186d7f0",
     "mask": 12,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -797,7 +797,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "153f2472-01ed-4406-9110-67ec109d8600",
+    "id": "c6efe957-6abd-43ca-bfe8-ad2cd186d7f0",
     "mask": 13,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -827,7 +827,7 @@
    },
    "pixellab": {
     "tool": "inpaint_image",
-    "id": "153f2472-01ed-4406-9110-67ec109d8600",
+    "id": "c6efe957-6abd-43ca-bfe8-ad2cd186d7f0",
     "mask": 14,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
@@ -857,13 +857,13 @@
    },
    "pixellab": {
     "tool": "edit_image",
-    "id": "1f8e4a9c-5ddb-42a7-8ce5-c05a5795ef90",
+    "id": "6e93bac2-02b3-47cd-a2f5-94e28fbbcbd0",
     "mask": 1,
     "chargedGenerations": 10,
     "createdAt": "2026-12-24",
     "paletteLock": {
      "tool": "reduce_colors",
-     "jobId": "8f64c3d0-2ca3-4dc4-bf7e-972404059da8",
+     "jobId": "1066beb1-83e0-4609-9fe8-4f0457870a6a",
      "chargedGenerations": 0.1,
      "palette_image": "the four colours of the winter snow and the worn earth tiles",
      "dithering": "none"
@@ -871,7 +871,7 @@
     "params": {
      "description": "turn all the green grass into flat pure white snow, including every small green tuft and single green pixel on the earth, which become white flecks of snow. Keep the brown earth exactly as it is and keep every shape and frayed edge in place. Only white and brown, no blue, no outline, no rim, no shadow",
      "seed": 2207,
-     "image": "the spring picture (892f410a-2a66-4478-84e0-ead0afb690f3)"
+     "image": "the spring picture (7f19c956-cc9f-4871-89b8-b9b4addd73af)"
     },
     "assembly": "the 64x32 floor diamond at 128,16 of the PixelLab picture assets/terrain/worn-earth/winter.png, pixel for pixel"
    }
@@ -893,13 +893,13 @@
    },
    "pixellab": {
     "tool": "edit_image",
-    "id": "1f8e4a9c-5ddb-42a7-8ce5-c05a5795ef90",
+    "id": "6e93bac2-02b3-47cd-a2f5-94e28fbbcbd0",
     "mask": 2,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
     "paletteLock": {
      "tool": "reduce_colors",
-     "jobId": "8f64c3d0-2ca3-4dc4-bf7e-972404059da8",
+     "jobId": "1066beb1-83e0-4609-9fe8-4f0457870a6a",
      "chargedGenerations": 0.1,
      "palette_image": "the four colours of the winter snow and the worn earth tiles",
      "dithering": "none"
@@ -907,7 +907,7 @@
     "params": {
      "description": "turn all the green grass into flat pure white snow, including every small green tuft and single green pixel on the earth, which become white flecks of snow. Keep the brown earth exactly as it is and keep every shape and frayed edge in place. Only white and brown, no blue, no outline, no rim, no shadow",
      "seed": 2207,
-     "image": "the spring picture (892f410a-2a66-4478-84e0-ead0afb690f3)"
+     "image": "the spring picture (7f19c956-cc9f-4871-89b8-b9b4addd73af)"
     },
     "assembly": "the 64x32 floor diamond at 64,16 of the PixelLab picture assets/terrain/worn-earth/winter.png, pixel for pixel"
    }
@@ -929,13 +929,13 @@
    },
    "pixellab": {
     "tool": "edit_image",
-    "id": "1f8e4a9c-5ddb-42a7-8ce5-c05a5795ef90",
+    "id": "6e93bac2-02b3-47cd-a2f5-94e28fbbcbd0",
     "mask": 3,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
     "paletteLock": {
      "tool": "reduce_colors",
-     "jobId": "8f64c3d0-2ca3-4dc4-bf7e-972404059da8",
+     "jobId": "1066beb1-83e0-4609-9fe8-4f0457870a6a",
      "chargedGenerations": 0.1,
      "palette_image": "the four colours of the winter snow and the worn earth tiles",
      "dithering": "none"
@@ -943,7 +943,7 @@
     "params": {
      "description": "turn all the green grass into flat pure white snow, including every small green tuft and single green pixel on the earth, which become white flecks of snow. Keep the brown earth exactly as it is and keep every shape and frayed edge in place. Only white and brown, no blue, no outline, no rim, no shadow",
      "seed": 2207,
-     "image": "the spring picture (892f410a-2a66-4478-84e0-ead0afb690f3)"
+     "image": "the spring picture (7f19c956-cc9f-4871-89b8-b9b4addd73af)"
     },
     "assembly": "the 64x32 floor diamond at 32,0 of the PixelLab picture assets/terrain/worn-earth/winter.png, pixel for pixel"
    }
@@ -965,13 +965,13 @@
    },
    "pixellab": {
     "tool": "edit_image",
-    "id": "1f8e4a9c-5ddb-42a7-8ce5-c05a5795ef90",
+    "id": "6e93bac2-02b3-47cd-a2f5-94e28fbbcbd0",
     "mask": 4,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
     "paletteLock": {
      "tool": "reduce_colors",
-     "jobId": "8f64c3d0-2ca3-4dc4-bf7e-972404059da8",
+     "jobId": "1066beb1-83e0-4609-9fe8-4f0457870a6a",
      "chargedGenerations": 0.1,
      "palette_image": "the four colours of the winter snow and the worn earth tiles",
      "dithering": "none"
@@ -979,7 +979,7 @@
     "params": {
      "description": "turn all the green grass into flat pure white snow, including every small green tuft and single green pixel on the earth, which become white flecks of snow. Keep the brown earth exactly as it is and keep every shape and frayed edge in place. Only white and brown, no blue, no outline, no rim, no shadow",
      "seed": 2207,
-     "image": "the spring picture (892f410a-2a66-4478-84e0-ead0afb690f3)"
+     "image": "the spring picture (7f19c956-cc9f-4871-89b8-b9b4addd73af)"
     },
     "assembly": "the 64x32 floor diamond at 0,48 of the PixelLab picture assets/terrain/worn-earth/winter.png, pixel for pixel"
    }
@@ -1001,13 +1001,13 @@
    },
    "pixellab": {
     "tool": "edit_image",
-    "id": "1f8e4a9c-5ddb-42a7-8ce5-c05a5795ef90",
+    "id": "6e93bac2-02b3-47cd-a2f5-94e28fbbcbd0",
     "mask": 5,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
     "paletteLock": {
      "tool": "reduce_colors",
-     "jobId": "8f64c3d0-2ca3-4dc4-bf7e-972404059da8",
+     "jobId": "1066beb1-83e0-4609-9fe8-4f0457870a6a",
      "chargedGenerations": 0.1,
      "palette_image": "the four colours of the winter snow and the worn earth tiles",
      "dithering": "none"
@@ -1015,7 +1015,7 @@
     "params": {
      "description": "turn all the green grass into flat pure white snow, including every small green tuft and single green pixel on the earth, which become white flecks of snow. Keep the brown earth exactly as it is and keep every shape and frayed edge in place. Only white and brown, no blue, no outline, no rim, no shadow",
      "seed": 2207,
-     "image": "the spring picture (892f410a-2a66-4478-84e0-ead0afb690f3)"
+     "image": "the spring picture (7f19c956-cc9f-4871-89b8-b9b4addd73af)"
     },
     "assembly": "the 64x32 floor diamond at 96,32 of the PixelLab picture assets/terrain/worn-earth/winter.png, pixel for pixel"
    }
@@ -1037,13 +1037,13 @@
    },
    "pixellab": {
     "tool": "edit_image",
-    "id": "1f8e4a9c-5ddb-42a7-8ce5-c05a5795ef90",
+    "id": "6e93bac2-02b3-47cd-a2f5-94e28fbbcbd0",
     "mask": 6,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
     "paletteLock": {
      "tool": "reduce_colors",
-     "jobId": "8f64c3d0-2ca3-4dc4-bf7e-972404059da8",
+     "jobId": "1066beb1-83e0-4609-9fe8-4f0457870a6a",
      "chargedGenerations": 0.1,
      "palette_image": "the four colours of the winter snow and the worn earth tiles",
      "dithering": "none"
@@ -1051,7 +1051,7 @@
     "params": {
      "description": "turn all the green grass into flat pure white snow, including every small green tuft and single green pixel on the earth, which become white flecks of snow. Keep the brown earth exactly as it is and keep every shape and frayed edge in place. Only white and brown, no blue, no outline, no rim, no shadow",
      "seed": 2207,
-     "image": "the spring picture (892f410a-2a66-4478-84e0-ead0afb690f3)"
+     "image": "the spring picture (7f19c956-cc9f-4871-89b8-b9b4addd73af)"
     },
     "assembly": "the 64x32 floor diamond at 160,32 of the PixelLab picture assets/terrain/worn-earth/winter.png, pixel for pixel"
    }
@@ -1073,13 +1073,13 @@
    },
    "pixellab": {
     "tool": "edit_image",
-    "id": "1f8e4a9c-5ddb-42a7-8ce5-c05a5795ef90",
+    "id": "6e93bac2-02b3-47cd-a2f5-94e28fbbcbd0",
     "mask": 7,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
     "paletteLock": {
      "tool": "reduce_colors",
-     "jobId": "8f64c3d0-2ca3-4dc4-bf7e-972404059da8",
+     "jobId": "1066beb1-83e0-4609-9fe8-4f0457870a6a",
      "chargedGenerations": 0.1,
      "palette_image": "the four colours of the winter snow and the worn earth tiles",
      "dithering": "none"
@@ -1087,7 +1087,7 @@
     "params": {
      "description": "turn all the green grass into flat pure white snow, including every small green tuft and single green pixel on the earth, which become white flecks of snow. Keep the brown earth exactly as it is and keep every shape and frayed edge in place. Only white and brown, no blue, no outline, no rim, no shadow",
      "seed": 2207,
-     "image": "the spring picture (892f410a-2a66-4478-84e0-ead0afb690f3)"
+     "image": "the spring picture (7f19c956-cc9f-4871-89b8-b9b4addd73af)"
     },
     "assembly": "the 64x32 floor diamond at 64,48 of the PixelLab picture assets/terrain/worn-earth/winter.png, pixel for pixel"
    }
@@ -1109,13 +1109,13 @@
    },
    "pixellab": {
     "tool": "edit_image",
-    "id": "1f8e4a9c-5ddb-42a7-8ce5-c05a5795ef90",
+    "id": "6e93bac2-02b3-47cd-a2f5-94e28fbbcbd0",
     "mask": 8,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
     "paletteLock": {
      "tool": "reduce_colors",
-     "jobId": "8f64c3d0-2ca3-4dc4-bf7e-972404059da8",
+     "jobId": "1066beb1-83e0-4609-9fe8-4f0457870a6a",
      "chargedGenerations": 0.1,
      "palette_image": "the four colours of the winter snow and the worn earth tiles",
      "dithering": "none"
@@ -1123,7 +1123,7 @@
     "params": {
      "description": "turn all the green grass into flat pure white snow, including every small green tuft and single green pixel on the earth, which become white flecks of snow. Keep the brown earth exactly as it is and keep every shape and frayed edge in place. Only white and brown, no blue, no outline, no rim, no shadow",
      "seed": 2207,
-     "image": "the spring picture (892f410a-2a66-4478-84e0-ead0afb690f3)"
+     "image": "the spring picture (7f19c956-cc9f-4871-89b8-b9b4addd73af)"
     },
     "assembly": "the 64x32 floor diamond at 192,48 of the PixelLab picture assets/terrain/worn-earth/winter.png, pixel for pixel"
    }
@@ -1145,13 +1145,13 @@
    },
    "pixellab": {
     "tool": "edit_image",
-    "id": "1f8e4a9c-5ddb-42a7-8ce5-c05a5795ef90",
+    "id": "6e93bac2-02b3-47cd-a2f5-94e28fbbcbd0",
     "mask": 9,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
     "paletteLock": {
      "tool": "reduce_colors",
-     "jobId": "8f64c3d0-2ca3-4dc4-bf7e-972404059da8",
+     "jobId": "1066beb1-83e0-4609-9fe8-4f0457870a6a",
      "chargedGenerations": 0.1,
      "palette_image": "the four colours of the winter snow and the worn earth tiles",
      "dithering": "none"
@@ -1159,7 +1159,7 @@
     "params": {
      "description": "turn all the green grass into flat pure white snow, including every small green tuft and single green pixel on the earth, which become white flecks of snow. Keep the brown earth exactly as it is and keep every shape and frayed edge in place. Only white and brown, no blue, no outline, no rim, no shadow",
      "seed": 2207,
-     "image": "the spring picture (892f410a-2a66-4478-84e0-ead0afb690f3)"
+     "image": "the spring picture (7f19c956-cc9f-4871-89b8-b9b4addd73af)"
     },
     "assembly": "the 64x32 floor diamond at 32,32 of the PixelLab picture assets/terrain/worn-earth/winter.png, pixel for pixel"
    }
@@ -1181,13 +1181,13 @@
    },
    "pixellab": {
     "tool": "edit_image",
-    "id": "1f8e4a9c-5ddb-42a7-8ce5-c05a5795ef90",
+    "id": "6e93bac2-02b3-47cd-a2f5-94e28fbbcbd0",
     "mask": 10,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
     "paletteLock": {
      "tool": "reduce_colors",
-     "jobId": "8f64c3d0-2ca3-4dc4-bf7e-972404059da8",
+     "jobId": "1066beb1-83e0-4609-9fe8-4f0457870a6a",
      "chargedGenerations": 0.1,
      "palette_image": "the four colours of the winter snow and the worn earth tiles",
      "dithering": "none"
@@ -1195,7 +1195,7 @@
     "params": {
      "description": "turn all the green grass into flat pure white snow, including every small green tuft and single green pixel on the earth, which become white flecks of snow. Keep the brown earth exactly as it is and keep every shape and frayed edge in place. Only white and brown, no blue, no outline, no rim, no shadow",
      "seed": 2207,
-     "image": "the spring picture (892f410a-2a66-4478-84e0-ead0afb690f3)"
+     "image": "the spring picture (7f19c956-cc9f-4871-89b8-b9b4addd73af)"
     },
     "assembly": "the 64x32 floor diamond at 96,96 of the PixelLab picture assets/terrain/worn-earth/winter.png, pixel for pixel"
    }
@@ -1217,13 +1217,13 @@
    },
    "pixellab": {
     "tool": "edit_image",
-    "id": "1f8e4a9c-5ddb-42a7-8ce5-c05a5795ef90",
+    "id": "6e93bac2-02b3-47cd-a2f5-94e28fbbcbd0",
     "mask": 11,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
     "paletteLock": {
      "tool": "reduce_colors",
-     "jobId": "8f64c3d0-2ca3-4dc4-bf7e-972404059da8",
+     "jobId": "1066beb1-83e0-4609-9fe8-4f0457870a6a",
      "chargedGenerations": 0.1,
      "palette_image": "the four colours of the winter snow and the worn earth tiles",
      "dithering": "none"
@@ -1231,7 +1231,7 @@
     "params": {
      "description": "turn all the green grass into flat pure white snow, including every small green tuft and single green pixel on the earth, which become white flecks of snow. Keep the brown earth exactly as it is and keep every shape and frayed edge in place. Only white and brown, no blue, no outline, no rim, no shadow",
      "seed": 2207,
-     "image": "the spring picture (892f410a-2a66-4478-84e0-ead0afb690f3)"
+     "image": "the spring picture (7f19c956-cc9f-4871-89b8-b9b4addd73af)"
     },
     "assembly": "the 64x32 floor diamond at 128,48 of the PixelLab picture assets/terrain/worn-earth/winter.png, pixel for pixel"
    }
@@ -1253,13 +1253,13 @@
    },
    "pixellab": {
     "tool": "edit_image",
-    "id": "1f8e4a9c-5ddb-42a7-8ce5-c05a5795ef90",
+    "id": "6e93bac2-02b3-47cd-a2f5-94e28fbbcbd0",
     "mask": 12,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
     "paletteLock": {
      "tool": "reduce_colors",
-     "jobId": "8f64c3d0-2ca3-4dc4-bf7e-972404059da8",
+     "jobId": "1066beb1-83e0-4609-9fe8-4f0457870a6a",
      "chargedGenerations": 0.1,
      "palette_image": "the four colours of the winter snow and the worn earth tiles",
      "dithering": "none"
@@ -1267,7 +1267,7 @@
     "params": {
      "description": "turn all the green grass into flat pure white snow, including every small green tuft and single green pixel on the earth, which become white flecks of snow. Keep the brown earth exactly as it is and keep every shape and frayed edge in place. Only white and brown, no blue, no outline, no rim, no shadow",
      "seed": 2207,
-     "image": "the spring picture (892f410a-2a66-4478-84e0-ead0afb690f3)"
+     "image": "the spring picture (7f19c956-cc9f-4871-89b8-b9b4addd73af)"
     },
     "assembly": "the 64x32 floor diamond at 160,0 of the PixelLab picture assets/terrain/worn-earth/winter.png, pixel for pixel"
    }
@@ -1289,13 +1289,13 @@
    },
    "pixellab": {
     "tool": "edit_image",
-    "id": "1f8e4a9c-5ddb-42a7-8ce5-c05a5795ef90",
+    "id": "6e93bac2-02b3-47cd-a2f5-94e28fbbcbd0",
     "mask": 13,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
     "paletteLock": {
      "tool": "reduce_colors",
-     "jobId": "8f64c3d0-2ca3-4dc4-bf7e-972404059da8",
+     "jobId": "1066beb1-83e0-4609-9fe8-4f0457870a6a",
      "chargedGenerations": 0.1,
      "palette_image": "the four colours of the winter snow and the worn earth tiles",
      "dithering": "none"
@@ -1303,7 +1303,7 @@
     "params": {
      "description": "turn all the green grass into flat pure white snow, including every small green tuft and single green pixel on the earth, which become white flecks of snow. Keep the brown earth exactly as it is and keep every shape and frayed edge in place. Only white and brown, no blue, no outline, no rim, no shadow",
      "seed": 2207,
-     "image": "the spring picture (892f410a-2a66-4478-84e0-ead0afb690f3)"
+     "image": "the spring picture (7f19c956-cc9f-4871-89b8-b9b4addd73af)"
     },
     "assembly": "the 64x32 floor diamond at 192,16 of the PixelLab picture assets/terrain/worn-earth/winter.png, pixel for pixel"
    }
@@ -1325,13 +1325,13 @@
    },
    "pixellab": {
     "tool": "edit_image",
-    "id": "1f8e4a9c-5ddb-42a7-8ce5-c05a5795ef90",
+    "id": "6e93bac2-02b3-47cd-a2f5-94e28fbbcbd0",
     "mask": 14,
     "chargedGenerations": 0,
     "createdAt": "2026-12-24",
     "paletteLock": {
      "tool": "reduce_colors",
-     "jobId": "8f64c3d0-2ca3-4dc4-bf7e-972404059da8",
+     "jobId": "1066beb1-83e0-4609-9fe8-4f0457870a6a",
      "chargedGenerations": 0.1,
      "palette_image": "the four colours of the winter snow and the worn earth tiles",
      "dithering": "none"
@@ -1339,7 +1339,7 @@
     "params": {
      "description": "turn all the green grass into flat pure white snow, including every small green tuft and single green pixel on the earth, which become white flecks of snow. Keep the brown earth exactly as it is and keep every shape and frayed edge in place. Only white and brown, no blue, no outline, no rim, no shadow",
      "seed": 2207,
-     "image": "the spring picture (892f410a-2a66-4478-84e0-ead0afb690f3)"
+     "image": "the spring picture (7f19c956-cc9f-4871-89b8-b9b4addd73af)"
     },
     "assembly": "the 64x32 floor diamond at 0,16 of the PixelLab picture assets/terrain/worn-earth/winter.png, pixel for pixel"
    }

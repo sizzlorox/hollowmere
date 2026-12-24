@@ -34,17 +34,21 @@ meadow on the tile grid, holding all 14 mixed corner tiles, and `inpaint_image` 
 between the two grounds:
 
 1. The guide ([spring](worn-earth-art/guide-spring.png), [summer](worn-earth-art/guide-summer.png))
-   shows the season's own PixelLab grass and earth with the band blanked to flat grey, and a
-   [mask](worn-earth-art/guide-mask.png) for that band. With a border left in the guide, the tool
-   kept it.
-2. The band's two sides wander. With smooth sides the edge came out straight along the tile grid.
+   shows the season's own PixelLab grass and earth, broken up by noise where they meet: bare specks
+   out in the grass, loose tufts out on the earth. On tile borders the noise is the same for every
+   tile, so any two tiles join. The [mask](worn-earth-art/guide-mask.png), 45% of the picture, is
+   everything within two pixels of a change of ground; PixelLab paints all of it anew.
+2. The guide's break-up sets how soft the edge is. A plain band blanked to grey gave a clean
+   two-colour cut that ran straight along the tile grid in places (the first tiles shipped here: 2
+   loose bare specks in the whole summer set, now 28). Grey around the specks was kept as stones.
 3. Winter is the spring picture with its grass turned to snow by `edit_image`, colours locked by
    `reduce_colors`. Inpainting snow directly drew a blue rim, a grey band, or stringy threads.
 
 `scripts/worn-earth-tiles.js` cuts the 42 tiles from the three pictures, pixel for pixel, and writes
 their manifest entries. `scripts/derive-worn-earth.js` is gone.
 
-Seventeen results were rejected on the way. The step cost 182.1 generations and left 582.9
+Nineteen results were rejected on the way, and a first kept set of three was replaced for its crisp
+edge. The step cost 232.2 generations and left 532.8
 ([art-budget.md](art-budget.md)).
 
 ## Checks
@@ -52,5 +56,6 @@ Seventeen results were rejected on the way. The step cost 182.1 generations and 
 `tests/art/worn-earth.test.ts`: the tiles are what the script cuts; none is a stand-in; locked
 palette; each corner shows its ground; neither ground changes shade by more than 5 grey levels where
 they meet (no rim; the firm-edged field soil set fails the same measure); a pixel row changes ground
-more than 3 times on average (frayed); no grid when laid out. `tests/renderer/terrain-tiles.test.ts`:
+more than 3 times on average (frayed); each season's set has at least 20 loose bare specks in the
+grass and 20 loose tufts on the earth; no grid when laid out. `tests/renderer/terrain-tiles.test.ts`:
 winter snow frays into bare earth.

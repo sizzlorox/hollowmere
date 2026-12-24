@@ -67,6 +67,33 @@ function rim(tiles: DecodedPng[], first: DecodedPng, second: DecodedPng): number
   return Math.max(Math.abs(mean(met.first) - groundLum(first)), Math.abs(mean(met.second) - groundLum(second)));
 }
 
+/** Small patches (2 to 24 px) of one ground wholly surrounded by the other;
+ *  a patch cut by the tile's outline does not count. */
+function loosePatches(img: DecodedPng, earthPatches: boolean): number {
+  const px = pixels(img);
+  const seen = new Set<number>();
+  let count = 0;
+  px.forEach((p, start) => {
+    if (!p || p.earth !== earthPatches || seen.has(start)) return;
+    seen.add(start);
+    const patch = [start];
+    let cut = false;
+    for (const i of patch) {
+      const x = i % img.width;
+      for (const j of [x > 0 ? i - 1 : -1, x < img.width - 1 ? i + 1 : -1, i - img.width, i + img.width]) {
+        const q = px[j];
+        if (!q) cut = true;
+        else if (q.earth === earthPatches && !seen.has(j)) {
+          seen.add(j);
+          patch.push(j);
+        }
+      }
+    }
+    if (!cut && patch.length >= 2 && patch.length <= 24) count++;
+  });
+  return count;
+}
+
 /** Largest rim, in grey levels, that still reads as none. */
 const MAX_RIM = 5;
 
@@ -145,6 +172,14 @@ describe('worn earth tiles', () => {
       }
     }
     expect(changes / rows).toBeGreaterThan(3);
+  });
+
+  it.each(SEASONS)('%s: bare specks lie loose in the grass and tufts loose on the earth', (season) => {
+    // The first PixelLab set frayed along its line but had 2 loose specks in
+    // all of summer, and read as a crisp two-colour cut.
+    const sets = MASKS.map((m) => tile(season, m));
+    expect(sets.reduce((n, img) => n + loosePatches(img, true), 0)).toBeGreaterThanOrEqual(20);
+    expect(sets.reduce((n, img) => n + loosePatches(img, false), 0)).toBeGreaterThanOrEqual(20);
   });
 
   it.each(SEASONS)('%s: no grid when laid out by the corner rule, solid ground included', (season) => {
