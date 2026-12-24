@@ -1,8 +1,8 @@
-seed 5 done: peak 50, end 50, year40 6, winter ok
-seed 45 done: peak 57, end 23, year40 6, winter ok
 seed 3 done: peak 65, end 65, year40 6, winter ok
+seed 5 done: peak 50, end 50, year40 6, winter ok
 seed 42 done: peak 64, end 64, year40 5, winter ok
-Hollowmere balance — 4 seed(s) x 12 year(s), 4 job(s), 376 s
+seed 45 done: peak 57, end 23, year40 6, winter ok
+Hollowmere balance — 4 seed(s) x 12 year(s), 4 job(s), 373 s
 M2 first winter: PASS 100.0% of 4 seeds survived (need >= 70.0%)
 M3 growth: PASS 100.0% of 4 seeds reached 40+ within 15 years (need >= 60.0%)
 M3 reasons: PASS 1563/1563 decisions logged with a reason (1563 chronicle entries)
@@ -61,17 +61,16 @@ seed,population,peak,yearReached40,survivedFirstWinter,yearsRun,starvation,cold,
 45,23,57,6,1,12,36,0,0,0,0,5,1,4,0,0,0,0,0,0,0,0,81,23,20,307,2,5.1,8,0,15,1,0,0
 wrote out\balance_seeds42-3-5-45_years12.json
 
-
-seed 21 done: peak 58, end 58, year40 7, winter ok
 seed 11 done: peak 62, end 62, year40 6, winter ok
-seed 7 done: peak 66, end 66, year40 6, winter ok
+seed 21 done: peak 55, end 55, year40 7, winter ok
+seed 7 done: peak 60, end 60, year40 6, winter ok
 seed 15 done: peak 70, end 70, year40 5, winter ok
-Hollowmere balance — 4 seed(s) x 12 year(s), 4 job(s), 368 s
+Hollowmere balance — 4 seed(s) x 12 year(s), 4 job(s), 533 s
 M2 first winter: PASS 100.0% of 4 seeds survived (need >= 70.0%)
 M3 growth: PASS 100.0% of 4 seeds reached 40+ within 15 years (need >= 60.0%)
-M3 reasons: PASS 1486/1486 decisions logged with a reason (1486 chronicle entries)
+M3 reasons: PASS 1518/1518 decisions logged with a reason (1518 chronicle entries)
 M2 strict: 3/4 seeds lost nobody in year one; mean year-one deaths 0.25
-M4 lifecycle: FAIL 0/4 surviving seeds plausible at year 12 (need >= 90.0%); left out 0 seed(s) whose town collapsed before year 12 (counted for M6 only): []; 0 seed(s) alive but did not reach year 12; mean living generations 2.0, mean life expectancy 51.4 y
+M4 lifecycle: FAIL 0/4 surviving seeds plausible at year 12 (need >= 90.0%); left out 0 seed(s) whose town collapsed before year 12 (counted for M6 only): []; 0 seed(s) alive but did not reach year 12; mean living generations 2.0, mean life expectancy 46.3 y
 M5 economy: PASS 4/4 surviving seeds exercised every chain within 12 years with no resource stuck at zero or unbounded (need all); left out 0 seed(s) whose town collapsed before year 12 (counted for M6 only): []
   chain: log→firewood: exercised in 4/4 seeds, first in year 1-1
   chain: log→plank: exercised in 4/4 seeds, first in year 1-1
@@ -88,39 +87,40 @@ M5 economy: PASS 4/4 surviving seeds exercised every chain within 12 years with 
   chain: clay→pottery: exercised in 4/4 seeds, first in year 1-1
   chain: grain→malt: exercised in 4/4 seeds, first in year 3-3
   chain: malt→ale: exercised in 4/4 seeds, first in year 3-3
-  food: min 0 max 6372, at zero 0.3% of months, stuck at zero in 0/4, unbounded in 0/4
+  food: min 0 max 6156, at zero 0.3% of months, stuck at zero in 0/4, unbounded in 0/4
   log: min 41 max 3001, at zero 0.0% of months, stuck at zero in 0/4, unbounded in 0/4
   firewood: min 52 max 1329, at zero 0.0% of months, stuck at zero in 0/4, unbounded in 0/4
   plank: min 0 max 20, at zero 1.4% of months, stuck at zero in 0/4, unbounded in 0/4
   charcoal: min 0 max 20, at zero 10.8% of months, stuck at zero in 0/4, unbounded in 0/4
   ironOre: min 0 max 200, at zero 10.1% of months, stuck at zero in 0/4, unbounded in 0/4
   iron: min 0 max 20, at zero 10.8% of months, stuck at zero in 0/4, unbounded in 0/4
-  tool: min 0 max 31.46, at zero 0.7% of months, stuck at zero in 0/4, unbounded in 0/4
-  wool: min 0.1 max 39.98, at zero 0.0% of months, stuck at zero in 0/4, unbounded in 0/4
+  tool: min 0 max 30.59, at zero 0.7% of months, stuck at zero in 0/4, unbounded in 0/4
+  wool: min 0.1 max 40.06, at zero 0.0% of months, stuck at zero in 0/4, unbounded in 0/4
   cloth: min 0 max 20, at zero 10.1% of months, stuck at zero in 0/4, unbounded in 0/4
-  leather: min 0 max 94, at zero 38.0% of months, stuck at zero in 0/4, unbounded in 0/4
+  leather: min 0 max 91, at zero 39.4% of months, stuck at zero in 0/4, unbounded in 0/4
   hide: min 0 max 20.98, at zero 13.2% of months, stuck at zero in 0/4, unbounded in 0/4
   clothing: min 4 max 20, at zero 0.0% of months, stuck at zero in 0/4, unbounded in 0/4
-  grain: min 0 max 896, at zero 2.6% of months, stuck at zero in 0/4, unbounded in 0/4
-  flour: min 0 max 204, at zero 3.0% of months, stuck at zero in 0/4, unbounded in 0/4
+  grain: min 0 max 896, at zero 2.4% of months, stuck at zero in 0/4, unbounded in 0/4
+  flour: min 0 max 204, at zero 2.8% of months, stuck at zero in 0/4, unbounded in 0/4
   bread: min 0 max 4.22, at zero 39.4% of months, stuck at zero in 0/4, unbounded in 0/4
-  milk: min 0.2 max 96.14, at zero 0.0% of months, stuck at zero in 0/4, unbounded in 0/4
-  cheese: min 0 max 19.68, at zero 9.7% of months, stuck at zero in 0/4, unbounded in 0/4
+  milk: min 0.2 max 88.07, at zero 0.0% of months, stuck at zero in 0/4, unbounded in 0/4
+  cheese: min 0 max 19.68, at zero 10.9% of months, stuck at zero in 0/4, unbounded in 0/4
   herbs: min 0 max 99, at zero 8.7% of months, stuck at zero in 0/4, unbounded in 0/4
   remedies: min 0 max 10.81, at zero 8.7% of months, stuck at zero in 0/4, unbounded in 0/4
   clay: min 0 max 200, at zero 6.9% of months, stuck at zero in 0/4, unbounded in 0/4
   pottery: min 0 max 20.99, at zero 6.9% of months, stuck at zero in 0/4, unbounded in 0/4
   malt: min 0 max 101, at zero 21.5% of months, stuck at zero in 0/4, unbounded in 0/4
-  ale: min 0 max 410, at zero 22.7% of months, stuck at zero in 0/4, unbounded in 0/4
+  ale: min 0 max 410, at zero 22.9% of months, stuck at zero in 0/4, unbounded in 0/4
 M6 disasters: PASS 10/10 types occurred across 4 seeds x 12 years, below the brief's 50 x 50
 M6 collapse and recovery: FAIL 0 collapsed, 0 recovered (need >= 1 of each) — collapsed [], recovered []
 alive at end of run: 100.0% (4/4); median year reaching 40: 6; 0 seed(s) stopped early once M2 and M3 were decided
-causes of death (all seeds): starvation=0, cold=0, thirst=0, health=0, oldAge=0, infant=15, fire=3, disease=19, famine=0, storm=0, flood=0, wolf=2, blight=0, livestock=0, accident=1, other=0
-disaster census (all seeds): fire=40, disease=1056, famine=4, cold=11, storm=344, flood=5, wolf=11, blight=20, livestock=23, accident=8 | collapsed=0 recovered=0
-average population by year (seeds still running): 1:14.0 2:26.8 3:29.8 4:33.0 5:37.5 6:40.8 7:45.3 8:49.0 9:53.0 10:54.5 11:58.3 12:62.0
+causes of death (all seeds): starvation=0, cold=0, thirst=0, health=0, oldAge=0, infant=15, fire=7, disease=25, famine=0, storm=0, flood=0, wolf=2, blight=0, livestock=0, accident=1, other=0
+disaster census (all seeds): fire=63, disease=1208, famine=4, cold=11, storm=347, flood=5, wolf=13, blight=22, livestock=24, accident=7 | collapsed=0 recovered=0
+average population by year (seeds still running): 1:14.0 2:26.8 3:29.8 4:33.0 5:37.5 6:40.8 7:44.5 8:49.5 9:52.3 10:54.3 11:57.5 12:59.8
 seed,population,peak,yearReached40,survivedFirstWinter,yearsRun,starvation,cold,thirst,health,oldAge,infant,fire,disease,famine,storm,flood,wolf,blight,livestock,accident,other,food,farms,houses,councilDecisions,m4Generations,m4LifeExpectancy,m4Under15,m4Over60,m5Chains,m5Pass,collapsed,recovered
-7,66,66,6,1,12,0,0,0,0,0,3,1,0,0,0,0,0,0,0,0,0,4892,12,23,305,2,66.2,25,0,15,1,0,0
+7,60,60,6,1,12,0,0,0,0,0,3,3,6,0,0,0,0,0,0,0,0,5050,9,21,354,2,48.3,24,0,15,1,0,0
 11,62,62,6,1,12,0,0,0,0,0,6,0,8,0,0,0,0,0,0,1,0,5496,22,22,344,2,46.6,29,0,15,1,0,0
 15,70,70,5,1,12,0,0,0,0,0,4,0,0,0,0,0,2,0,0,0,0,3687,15,24,367,2,64.9,29,0,15,1,0,0
-21,58,58,7,1,12,0,0,0,0,0,2,2,11,0,0,0,0,0,0,0,0,5302,27,20,470,2,27.8,27,0,15,1,0,0
+21,55,55,7,1,12,0,0,0,0,0,2,4,11,0,0,0,0,0,0,0,0,5019,27,19,453,2,25.3,25,0,15,1,0,0
 wrote out\balance_seeds7-11-15-21_years12.json
+

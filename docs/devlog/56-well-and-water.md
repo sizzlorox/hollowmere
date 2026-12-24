@@ -15,6 +15,9 @@ centre helped put out fires.
 - **A fire within 6 tiles of a well calls a bucket line**: up to 6 people, each on their own tile
   between the well and the fire. Someone starving or parched sees to that first. They go back to their
   day when the fire is out.
+- **The people put the fire out, not the well.** Each midnight every burning tile in reach of the line's
+  well may go out: a 50% chance for a full line of 6, less for a shorter one, none with nobody there. In
+  seeds 42, 3, 15 and 7 the line held 5 or 6 people day and night.
 - **The invisible well is gone.** Only a finished well helps against fire.
 - **The chronicle says how a fire ended**: "fire put out by a bucket line" or "fire burnt out".
 - **Clicking the well** shows who it serves: "giving water to 2 villagers", or "bucket line to the fire:
@@ -43,10 +46,10 @@ after: [56-balance-8x12.txt](56-balance-8x12.txt).
 | M3: 40+ people within 15 years | 8 of 8 | 8 of 8 |
 | M5: chains exercised, nothing stuck or unbounded | 7 of 8 | 8 of 8 |
 | People at the end, seeds 42 / 3 / 5 / 45 | 64 / 60 / 62 / 22 | 64 / 65 / 50 / 23 |
-| People at the end, seeds 7 / 11 / 15 / 21 | 64 / 62 / 63 / 29 | 66 / 62 / 70 / 58 |
+| People at the end, seeds 7 / 11 / 15 / 21 | 64 / 62 / 63 / 29 | 60 / 62 / 70 / 55 |
 | Deaths by thirst | 0 | 0 |
 | Deaths by starvation | 58 | 54 |
-| Deaths by fire | 9 | 4 |
+| Deaths by fire | 9 | 8 |
 
 M4 and the collapse half of M6 fail in both runs; 12 years is too short to judge them.
 
@@ -58,14 +61,14 @@ well with the difference in either starvation or fire deaths.
 
 - The council digs one well per town, and another only when that one is lost. Homes more than 6 tiles
   from it get no bucket line.
-- The chance that a fire goes out is rolled once a day for each burning tile near a well. It does not
-  count how many people are in the line.
+- Only whoever is in the line at midnight counts, however long they have been there.
+- One line forms at a time, for the fire nearest a well.
 - Children under 2, and anyone with no water they can walk to, still drink where they are.
 
 ## Checks
 
 - `tests/sim/well.test.ts`: every drink is at a water source, the well stands early, the bucket line, and
-  a fire near a well is out after a day more often than one without
+  a fire near a well is out after a day more often than one without, but not when nobody comes
 - `tests/sim/council-well.test.ts`: when the well is ordered, why, and where
-- `tests/sim/fire-map.test.ts`: no bucket help until a well is finished
+- `tests/sim/fire-map.test.ts`: no bucket help until a well is finished and manned, and more from a fuller line
 - `npm run check-well`: the two views above, in a real browser; now a gate step

@@ -6,6 +6,7 @@ import { buildingType, BURNT_CONDITION, Building } from './building.js';
 import { diseaseCaseFatalityPerDay, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome, type DisasterType } from './disasters.js';
 import { fireMaterial, layFireMap as layFireGrid } from './fire-map.js';
 import { HomeStock } from './home-stock.js';
+import { wellOf } from './systems/well.js';
 import { applyKill } from './town-people.js';
 import type { Town } from './town.js';
 
@@ -95,11 +96,13 @@ export function standingBuildingAt(town: Town, at: { x: number; y: number }) {
   );
 }
 
-/** Lay the disaster system's fire grid over the buildings standing now. */
+/** Lay the disaster system's fire grid over the buildings standing now, and
+ *  the bucket lines at the wells. */
 export function layFireMap(town: Town): void {
-  const sites = town.getBuildingSites().flatMap((b) =>
-    b.footprint.map((f) => ({ ...town.worldToDisaster(b.x + f.dx, b.y + f.dy), typeId: b.typeId, state: b.state })),
-  );
+  const sites = town.getBuildingSites().flatMap((b) => {
+    const bucketLine = b.typeId === 'well' ? wellOf(town).lineShare(b.entity) : 0;
+    return b.footprint.map((f) => ({ ...town.worldToDisaster(b.x + f.dx, b.y + f.dy), typeId: b.typeId, state: b.state, bucketLine }));
+  });
   layFireGrid(town.disasters, sites);
 }
 

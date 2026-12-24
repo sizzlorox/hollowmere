@@ -264,7 +264,8 @@ export class Disasters {
   private readonly height: number;
   private readonly tiles = new Map<number, TileConfig>();
   private readonly flammableTiles = new Set<number>();
-  private readonly wells = new Set<number>();
+  /** Well tiles, each with the share of a full bucket line at it (0..1). */
+  private readonly wells = new Map<number, number>();
   // burning tile -> burnDaysLeft remaining.
   private readonly burning = new Map<number, number>();
   private readonly burnt = new Set<number>();
@@ -315,6 +316,8 @@ export class Disasters {
       flammable?: boolean;
       material?: string;
       hasWell?: boolean;
+      /** How much of a full bucket line passes water from this well, 0..1 (default a full one). */
+      bucketLine?: number;
       hasBuilding?: boolean;
     } = {},
   ): void {
@@ -335,7 +338,7 @@ export class Disasters {
       this.flammableTiles.delete(index);
     }
     if (props.hasWell) {
-      this.wells.add(index);
+      this.wells.set(index, props.bucketLine ?? 1);
     } else {
       this.wells.delete(index);
     }
@@ -825,16 +828,13 @@ export class Disasters {
         }
       }
 
-      // Bucket lines from wells extinguish nearby flames.
-      let nearWell = false;
-      for (const wellIndex of this.wells) {
+      // Bucket lines from wells extinguish nearby flames, the fuller the line the better.
+      let line = 0;
+      for (const [wellIndex, share] of this.wells) {
         const wcfg = this.tiles.get(wellIndex)!;
-        if (Math.abs(cx - wcfg.x) + Math.abs(cy - wcfg.y) <= f.bucketRangeTiles) {
-          nearWell = true;
-          break;
-        }
+        if (Math.abs(cx - wcfg.x) + Math.abs(cy - wcfg.y) <= f.bucketRangeTiles) line = Math.max(line, share);
       }
-      if (nearWell && this.rng.nextFloat() < f.bucketExtinguishChancePerDay) {
+      if (line > 0 && this.rng.nextFloat() < f.bucketExtinguishChancePerDay * line) {
         goingOut.set(index, 'fire put out by a bucket line');
       }
 

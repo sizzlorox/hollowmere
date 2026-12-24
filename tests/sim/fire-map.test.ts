@@ -7,6 +7,8 @@ const HOUSE = 1 * W + 1;
 const CAMP = 5 * W + 5;
 
 const site = (typeId: string, gx: number, gy: number, state = 'active'): FireSite => ({ typeId, gx, gy, state });
+/** A finished well with `bucketLine` of a full line passing buckets from it. */
+const manned = (gx: number, gy: number, bucketLine = 1, state = 'active'): FireSite => ({ ...site('well', gx, gy, state), bucketLine });
 
 function lay(sites: FireSite[], seed = 1): Disasters {
   const d = new Disasters(seed, W, W);
@@ -39,7 +41,7 @@ describe('fire map', () => {
     expect(() => lay([site('woodenHouse', -1, 3), site('woodenHouse', 12, 40)])).not.toThrow();
   });
 
-  it('a well built next door puts fires out sooner', () => {
+  it('a bucket line from a well next door puts fires out sooner, the more people the better', () => {
     const burningAfterADay = (sites: FireSite[]): number => {
       let burning = 0;
       for (let seed = 0; seed < 100; seed++) {
@@ -51,7 +53,13 @@ describe('fire map', () => {
       return burning;
     };
     expect(burningAfterADay([site('woodenHouse', 1, 1)])).toBe(100);
-    expect(burningAfterADay([site('woodenHouse', 1, 1), site('well', 3, 1)])).toBeLessThan(70);
+    const house = site('woodenHouse', 1, 1);
+    expect(burningAfterADay([house, site('well', 3, 1)])).toBe(100); // nobody there
+    const full = burningAfterADay([house, manned(3, 1)]);
+    expect(full).toBeLessThan(70);
+    const short = burningAfterADay([house, manned(3, 1, 1 / 3)]);
+    expect(short).toBeGreaterThan(full);
+    expect(short).toBeLessThan(100);
   });
 
   it('the camp has no buckets until a well is dug, and says how its fire went out', () => {
@@ -68,8 +76,9 @@ describe('fire map', () => {
       return how;
     };
     expect([...endings([])]).toEqual(['fire burnt out']);
-    expect(endings([site('well', 7, 7, 'under construction')])).toEqual(new Set(['fire burnt out']));
-    expect(endings([site('well', 7, 7)])).toContain('fire put out by a bucket line');
+    expect(endings([manned(7, 7, 1, 'under construction')])).toEqual(new Set(['fire burnt out']));
+    expect(endings([site('well', 7, 7)])).toEqual(new Set(['fire burnt out'])); // nobody there
+    expect(endings([manned(7, 7)])).toContain('fire put out by a bucket line');
   });
 
   it('draws the same natural fires whatever order the map was laid in', () => {

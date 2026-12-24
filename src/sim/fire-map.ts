@@ -20,6 +20,8 @@ export interface FireSite {
   readonly gy: number;
   readonly typeId: string;
   readonly state: string;
+  /** A well's bucket line, as a share of a full one (0..1); none when absent. */
+  readonly bucketLine?: number;
 }
 
 /** What a building burns like: 'wood' or 'stone' by which it is mostly built
@@ -55,6 +57,7 @@ export function layFireMap(disasters: Disasters, sites: ReadonlyArray<FireSite>)
         flammable: material !== null || camp,
         material: material ?? (camp ? 'wood' : 'stone'),
         hasWell: standing && site.typeId === 'well',
+        bucketLine: site?.bucketLine ?? 0,
         hasBuilding: material !== null || camp,
       });
       // Built or repaired since it burnt: there is something to burn again.

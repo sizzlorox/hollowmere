@@ -146,17 +146,28 @@ class Water implements SimSystem {
     return this.water.placeFor(pos.x, pos.y, this.town.entityToGenealogy.get(entity) ?? entity);
   }
 
-  /** What well `entity` is doing now, in one line for the inspector. */
-  activity(entity: Entity): string {
+  /** The bucket line at well `entity` now, as a share of a full one (0..1). */
+  lineShare(entity: Entity): number {
+    return this.passingBuckets(entity) / tuning.bucketLineSize;
+  }
+
+  /** How many stand in their place in the line at well `entity`. Works the
+   *  line out afresh, so a town just loaded answers as the one it was saved from. */
+  private passingBuckets(entity: Entity): number {
     this.refresh();
     this.callLine();
+    if (this.line?.well.entity !== entity) return 0;
+    const { world } = this.town;
+    return [...this.line.places.keys()].filter((e) => world.getComponent(e, MindComponent)?.currentGoalId === BUCKET_GOAL && this.inPlace(e)).length;
+  }
+
+  /** What well `entity` is doing now, in one line for the inspector. */
+  activity(entity: Entity): string {
+    const passing = this.passingBuckets(entity);
+    if (passing > 0) return `bucket line to the fire: ${passing} ${passing === 1 ? 'person' : 'people'}`;
     const well = this.wells.find((w) => w.entity === entity);
     if (!well) return 'dry';
     const { world } = this.town;
-    if (this.line?.well.entity === entity) {
-      const n = [...this.line.places.keys()].filter((e) => world.getComponent(e, MindComponent)?.currentGoalId === BUCKET_GOAL && this.inPlace(e)).length;
-      if (n > 0) return `bucket line to the fire: ${n} ${n === 1 ? 'person' : 'people'}`;
-    }
     let n = 0;
     for (const [, villager, mind, pos] of world.query(Villager, MindComponent, Position)) {
       if (villager.dead || !DRINK_GOALS.has(mind.currentGoalId ?? '')) continue;

@@ -232,7 +232,7 @@ describe('bucket lines', () => {
   });
 
   it('a fire near a well is out after a day more often than one without', () => {
-    const outAfterADay = (well: boolean): number => {
+    const outAfterADay = (well: boolean, starving = false): number => {
       let out = 0;
       for (let seed = 1; seed <= 60; seed++) {
         const s = new Settlement(seed);
@@ -245,7 +245,10 @@ describe('bucket lines', () => {
         put('woodenHouse', -5, -5);
         if (well) put('well', -3, -4);
         s.strikeDisaster('fire', { x: -5, y: -5 });
-        for (let i = 0; i < TICKS_PER_DAY; i++) s.tick();
+        for (let i = 0; i < TICKS_PER_DAY; i++) {
+          if (starving) for (const [, needs] of s.agentView().world.query(NeedsComponent)) needs.hunger = 0.1;
+          s.tick();
+        }
         if (!s.getBurningTiles().some((t) => t.x === -5 && t.y === -5)) out++;
       }
       return out;
@@ -253,5 +256,7 @@ describe('bucket lines', () => {
     const [dry, wet] = [outAfterADay(false), outAfterADay(true)];
     expect(dry).toBe(0);
     expect(wet).toBeGreaterThan(18); // half of 60, less chance
+    // The well alone does nothing: with everyone too hungry to come, it burns on.
+    expect(outAfterADay(true, true)).toBe(0);
   }, 120_000);
 });
