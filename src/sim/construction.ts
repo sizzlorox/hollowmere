@@ -31,6 +31,7 @@ import {
   DAMAGE_THRESHOLD,
 } from './building.js';
 import { skillSpeedFactor, EducationComponent } from './skills-social.js';
+import { StandingQuery } from './standing-query.js';
 import { TICKS_PER_DAY } from './config.js';
 import simData from '../../data/sim.json';
 
@@ -118,6 +119,8 @@ function findBuilderAt(
   return index.get(tileKey(pos.x, pos.y)) ?? null;
 }
 
+const placed = new StandingQuery(Building, Position);
+
 export class ConstructionSystem {
   /** The town's buildings as last listed, and each one's DECAY_PER_TICK. The
    *  world hands out the same list until an entity or component comes or goes,
@@ -133,17 +136,18 @@ export class ConstructionSystem {
     let index: BuilderIndex | null = null;
     const builders = (): BuilderIndex => (index ??= indexBuilders(world));
 
-    const listed = world.query(Building, Position);
+    const listed = placed.rows(world);
     if (listed !== this.listed) {
       this.listed = listed;
       this.wearRates = listed.map(([, b]) => DECAY_PER_TICK.get(b.typeId)!);
     }
+    const damagedAt = DAMAGE_THRESHOLD;
     for (let i = 0; i < listed.length; i++) {
       const building = listed[i][1];
       // Most of the town, most of the time.
       if (building.state === 'active') {
         decayCondition(building, this.wearRates[i], wear);
-        if (building.condition <= DAMAGE_THRESHOLD) building.state = 'damaged';
+        if (building.condition <= damagedAt) building.state = 'damaged';
         continue;
       }
       const [entity, , pos] = listed[i];

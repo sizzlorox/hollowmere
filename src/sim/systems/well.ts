@@ -20,6 +20,7 @@ import type { NeedsInputs } from '../needs.js';
 import type { Pt } from '../pathfind.js';
 import { Position } from '../position.js';
 import { SURVIVAL_BOOST } from '../scorer.js';
+import { StandingQuery } from '../standing-query.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { MotiveCall, SimContext, SimSystem } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -63,6 +64,8 @@ registerMindPieces({
   ],
   facts: { doused: { start: false, key: flagKey } },
 });
+
+const placed = new StandingQuery(Building, Position);
 
 class Water implements SimSystem {
   readonly name = NAME;
@@ -196,19 +199,17 @@ class Water implements SimSystem {
     const { world, moveGrid: grid, map } = this.town;
     // The world hands out the same list until an entity comes or goes, so on
     // most ticks only the few buildings whose state matters are looked at.
-    const buildings = world.query(Building, Position);
+    const buildings = placed.rows(world);
     if (buildings !== this.buildings) {
       this.buildings = buildings;
       const list = [...buildings];
       this.placed = list.map(([entity, b, pos]) => `${b.typeId} ${entity}@${pos.x},${pos.y}`).join(' ');
       this.changing = list.filter(([, b]) => b.typeId === 'well' || b.typeId === 'bridge');
     }
-    let states = '';
-    for (const [, b, pos] of this.changing) {
-      states += (b.typeId === 'well' ? STANDING.has(b.state) : grid !== null && grid.cost(pos.x, pos.y).walkable) ? '1' : '0';
-    }
-    if (states === this.mappedStates && this.placed === this.mappedPlaces) return;
-    this.mappedStates = states;
+    const isOpen = ([, b, pos]: [Entity, Building, Position]): boolean =>
+      b.typeId === 'well' ? STANDING.has(b.state) : grid !== null && grid.cost(pos.x, pos.y).walkable;
+    if (this.placed === this.mappedPlaces && this.changing.every((row, i) => isOpen(row) === (this.mappedStates[i] === '1'))) return;
+    this.mappedStates = this.changing.map((row) => (isOpen(row) ? '1' : '0')).join('');
     this.mappedPlaces = this.placed;
     const blocked = new Set<string>();
     this.wells = [];
