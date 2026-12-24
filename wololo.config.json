@@ -231,6 +231,10 @@
       {
         "name": "council-pace",
         "run": "npx tsx scripts/verify-council-pace.mts"
+      },
+      {
+        "name": "stonework",
+        "run": "npx tsx scripts/verify-stonework.mts"
       }
     ]
   },

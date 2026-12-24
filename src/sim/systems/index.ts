@@ -19,6 +19,7 @@ import './mind.js';
 import './movement.js';
 import './needs.js';
 import './skills.js';
+import './stonework.js';
 import './tavern.js';
 import './trade-migration.js';
 import './trader.js';

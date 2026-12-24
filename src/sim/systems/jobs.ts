@@ -12,6 +12,7 @@ import { tuning, type SimContext } from '../town-types.js';
 import { standingKey, type Town } from '../town.js';
 import { gatheringOf } from './gathering.js';
 import { hutsShortOfLogs } from './logging.js';
+import { stoneworkOf } from './stonework.js';
 
 /**
  * The field plots in their farming year, which each take a farmer first
@@ -79,8 +80,10 @@ export function refreshJobs(town: Town, ticks: number, beforeNeeds = false): voi
     assignHomeTiles(town.world, { tents: tuning.startingHouses, spots: town.campPlan.spots.map((s) => [s.x, s.y] as [number, number]) }, walkable);
   }
   town.jobsFrozen = buildingFrozen(town.lastConstructionWeather());
-  const grounds = gatheringOf(town)?.settleGrounds();
-  const staffFirst = [...hutsShortOfLogs(town), ...(grounds?.keys() ?? []), ...tendedFieldPlots(town)];
+  const wild = gatheringOf(town)?.settleGrounds() ?? new Map<Entity, [number, number][]>();
+  const stonework = stoneworkOf(town);
+  const grounds = new Map([...wild, ...(stonework?.settleGrounds() ?? [])]);
+  const staffFirst = [...hutsShortOfLogs(town), ...wild.keys(), ...tendedFieldPlots(town), ...(stonework?.shortOfStone() ?? [])];
   town.jobs = assignJobs(town.world, walkable, campChores(town), staffFirst, town.jobsFrozen, lonely, grounds);
   // Work is a motive only with a job: a villager who just gained or lost
   // one re-thinks now, instead of idling (or heading for a job it no longer
@@ -88,7 +91,7 @@ export function refreshJobs(town: Town, ticks: number, beforeNeeds = false): voi
   // forager whose ground has moved on, or it stands where its work was.
   for (const [entity, , , mind] of town.world.query(Villager, NeedsComponent, MindComponent)) {
     const [was, is] = [before.get(entity), town.jobs.get(entity)];
-    if (!was !== !is || (is && grounds?.has(is.workplace) && String(was!.tile) !== String(is.tile))) interrupt(mind);
+    if (!was !== !is || (is && grounds.has(is.workplace) && String(was!.tile) !== String(is.tile))) interrupt(mind);
   }
 }
 

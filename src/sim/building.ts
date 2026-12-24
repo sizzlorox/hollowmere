@@ -45,6 +45,8 @@ export interface BuildingType {
   readonly conditionDecayPerDay: number;
   /** Never sited on a road. */
   readonly keepsOffRoads: boolean;
+  /** Firewood its hearth burns, as a share of a wooden house's. */
+  readonly firewoodShare: number;
   readonly footprint: ReadonlyArray<BuildingFootprintTile>;
 }
 
@@ -70,6 +72,7 @@ export const BUILDING_TYPES: ReadonlyMap<string, BuildingType> = ((): Map<string
       labourTicks: raw.labourTicks,
       conditionDecayPerDay: raw.conditionDecayPerDay,
       keepsOffRoads: raw.keepsOffRoads ?? false,
+      firewoodShare: raw.firewoodShare ?? 1,
       footprint: (raw.footprint ?? [{ dx: 0, dy: 0 }]).map((f) => ({ dx: f.dx, dy: f.dy })),
     });
   }

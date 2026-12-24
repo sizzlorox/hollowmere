@@ -35,6 +35,7 @@
     "verify-fast": "tsx scripts/verify-fast.mts",
     "verify-lifecycle": "tsx scripts/verify-lifecycle.mts",
     "verify-council-pace": "tsx scripts/verify-council-pace.mts",
+    "verify-stonework": "tsx scripts/verify-stonework.mts",
     "verify": "npm run verify-min && npm run verify-fast && npm run verify-lifecycle"
   },
   "dependencies": {

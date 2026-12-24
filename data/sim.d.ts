@@ -186,6 +186,8 @@ export interface SimBuildingType {
   conditionDecayPerDay: number;
   /** The council never sites it on a road (crops are not sown on one). */
   keepsOffRoads?: boolean;
+  /** Firewood its hearth burns, as a share of a wooden house's (1 when absent). */
+  firewoodShare?: number;
   footprint: { dx: number; dy: number }[];
 };
 export interface SimCouncil {
@@ -340,6 +342,20 @@ export interface SimGathering {
   regrowPerDay: number;
   /** Building type id -> how it is worked. */
   huts: Record<string, SimGatheringHut>;
+}
+
+/** The quarry and the stone houses (systems/stonework.ts, council-stone.ts). */
+export interface SimStonework {
+  /** Steps on foot from the camp within which a stone deposit is quarried. */
+  siteReach: number;
+  /** People before the council thinks of stone at all. */
+  minPopulation: number;
+  /** Stone in store at which the quarry rests. */
+  stockCap: number;
+  /** A wooden house is old enough to replace below this condition (0..1). */
+  wornBelow: number;
+  /** Seasons (0 spring .. 3 winter) in which a house may be taken down. */
+  upgradeSeasons: number[];
 }
 
 export interface SimGatheringHut {
@@ -668,6 +684,7 @@ declare const simData: {
   homeStock: { lowDays: number; targetDays: number };
   logging: SimLogging;
   gathering: SimGathering;
+  stonework: SimStonework;
   items: SimItemType[];
   storage: Record<string, SimStorageType>;
   buildings: SimBuildingType[];

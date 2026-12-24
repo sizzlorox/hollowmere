@@ -393,7 +393,7 @@ function build(trees: RenderTrees): SimRenderState {
     population: state.population,
     food: state.food,
     people: townPeople(settlement.getGenealogyRecords()),
-    stocks: townStocks(state.food, new Map(state.economy.stocks), state.population),
+    stocks: townStocks(state.food, new Map(state.economy.stocks), state.population, settlement.households.hearthKgPerDay(state.population)),
     climate: renderClimate(ww.climate?.snapshot() ?? null),
     villagers,
     buildings,

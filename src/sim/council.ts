@@ -30,6 +30,7 @@ import { tavernTuning } from './tavern.js';
 import { traderTuning } from './barter.js';
 import { gatheringProblems, gatheringProject, gatheringSite, isGathering } from './council-gathering.js';
 import { bestSite, distance, nearest, roadPoints, siteScore } from './council-site.js';
+import { isStonework, stoneworkProblems, stoneworkProject, stoneworkSite } from './council-stone.js';
 import { WELL_PROBLEM,wellProblems, wellSite } from './council-well.js';
 import { budgetInHand, freeBuilders, readLastMeeting, repairHold, repairsHeld, waitsFromMonthlyCouncil, type LastMeeting } from './council-meeting.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from './config.js';
@@ -75,6 +76,11 @@ export interface TownBoardKnowledge {
    *  null when there is none in reach, or the town has the hut
    *  (systems/gathering.ts). Asked for, as finding it searches the land. */
   readonly gatheringSite?: (hut: string) => { readonly x: number; readonly y: number } | null;
+  /** The stone deposit a quarry would stand on, or null when none is in reach
+   *  (systems/stonework.ts). Asked for, as finding it searches the land. */
+  readonly quarrySite?: () => { readonly x: number; readonly y: number } | null;
+  /** The most worn wooden house, or null when there is none to replace. */
+  readonly oldHouse?: () => { readonly x: number; readonly y: number } | null;
 }
 
 /** A damaged building on the town board. */
@@ -166,6 +172,8 @@ export interface ChronicleEntry {
   readonly year: number;
   readonly month: number;
   readonly projectId?: string;
+  /** The tile a project was sited on; absent in saves from before it was kept. */
+  readonly site?: { readonly x: number; readonly y: number };
 }
 
 /** Migrant evaluation verdict. */
@@ -389,7 +397,8 @@ function readCouncilState(value: unknown): CouncilState {
       const e = (typeof raw === 'object' && raw !== null ? raw : fail(`entry ${i} must be an object`)) as ChronicleEntry;
       if (typeof e.decision !== 'string' || (e.type !== 'project' && e.type !== 'deferral')) return fail(`entry ${i} is malformed`);
       if (![e.tick, e.year, e.month].every(Number.isFinite)) return fail(`entry ${i} has no date`);
-      return { ...e, reasons: strings(e.reasons, `entry ${i} reasons`) };
+      if (e.site !== undefined && ![e.site?.x, e.site?.y].every(Number.isInteger)) return fail(`entry ${i} site is no tile`);
+      return { ...e, ...(e.site ? { site: { x: e.site.x, y: e.site.y } } : {}), reasons: strings(e.reasons, `entry ${i} reasons`) };
     }),
     activeProjects: activeProjects.map((raw: unknown, i): [string, number] => {
       const [id, left] = Array.isArray(raw) ? (raw as unknown[]) : [];
@@ -576,6 +585,7 @@ export class Council {
     problems.push(...wellProblems(board));
     problems.push(...gatheringProblems(board, problems));
     problems.push(...civicProblems(board, problems));
+    problems.push(...stoneworkProblems(board, problems));
     return rankComforts(problems).sort((a, b) => b.severity - a.severity || a.id.localeCompare(b.id));
   }
 
@@ -649,8 +659,8 @@ export class Council {
       ) {
         continue; // enough of these are already being built; wait for them
       }
-      const groundSite = gatheringSite(problem, board, claimedTiles);
-      if (isGathering(problem) && !groundSite) continue; // its place went to another order
+      const groundSite = gatheringSite(problem, board, claimedTiles) ?? stoneworkSite(problem, board, decisions);
+      if ((isGathering(problem) || isStonework(problem)) && !groundSite) continue; // its place went to another order
 
       const cost = this.tuning.projectCost.get(project.projectId) ?? 0;
       const ahead = deferred[0]?.projectId;
@@ -910,6 +920,7 @@ export class Council {
       return { projectId: 'well', sentence: 'Council orders well: water at hand, and buckets for a fire' };
     }
     if (isGathering(problem)) return gatheringProject(problem, this.tuning.projectCost);
+    if (isStonework(problem)) return stoneworkProject(problem, this.tuning.projectCost);
     if (problem.id.startsWith(CIVIC_PREFIX)) {
       const projectId = problem.id.slice(CIVIC_PREFIX.length);
       if (!this.tuning.projectCost.has(projectId)) return null;
@@ -930,11 +941,8 @@ export class Council {
   private projectToBuildingType(projectId: string): string | null {
     if (projectId === 'build-house') return 'woodenHouse';
     if (FARMING_PROJECTS.has(projectId)) return 'field';
-    if (projectId.startsWith('build-')) {
-      const id = projectId.slice('build-'.length);
-      return BUILDING_TYPES.has(id) ? id : null;
-    }
-    return BUILDING_TYPES.has(projectId) ? projectId : null;
+    const id = projectId.replace(/^(build|rebuild)-/, '');
+    return BUILDING_TYPES.has(id) ? id : null;
   }
 
   /** Scoring purpose for a project, derived from its building type category. */
@@ -1018,6 +1026,7 @@ export class Council {
       year: board.year,
       month: board.month,
       projectId: decision.projectId,
+      ...(decision.site ? { site: { x: decision.site.x, y: decision.site.y } } : {}),
     });
   }
 
