@@ -268,7 +268,7 @@ export function aggregate(perSeed: PerSeedResult[], years: number): BalanceRepor
   let totalDecisionsWithReason = 0;
   for (const e of perSeed) {
     for (const c of CAUSES) causesOfDeath[c] += e.deathsByCause[c];
-    for (const d of DISASTER_TYPES)disasterCensus[d] += e.disasters[d];
+    for (const d of DISASTER_TYPES) disasterCensus[d] += e.disasters[d];
     totalCouncilDecisions += e.councilDecisions;
     totalChronicleEntries += e.chronicleEntries;
     totalDecisionsWithReason += e.decisionsWithReason;
