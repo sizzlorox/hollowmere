@@ -54,8 +54,8 @@ describe('watched days: every worker at its site animates its work (seed 8 day 7
   /** One town that staffs every workplace the same day. That is rare: fields
    *  and the mine draw workers from one pool, and a workshop with a full store
    *  posts no job. Seed 8 does it every day of days 721-749, and day 735 is in
-   *  the middle. No mine had a miner by day 600 in seeds 1-8: the well is dug
-   *  first and the loggers take hands. The test's cost is the days simulated to
+   *  the middle. No mine had a miner by day 600 in seeds 1-8, and seed 3's
+   *  never got one by day 1095. The test's cost is the days simulated to
    *  get there (a town's days are one run), and it runs in test-fast, which has
    *  a 600 s wall-clock cap (two towns at day 1500 took 240-380 s of it). If a
    *  sim change moves the staffing, look for other early days before going
