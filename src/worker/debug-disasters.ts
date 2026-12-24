@@ -124,7 +124,28 @@ function chillClimate(): void {
   if (state.temperature > snapC) ww.climate.setState({ ...state, temperature: snapC });
 }
 
-registerSystem({ name: 'debug-cold-snap', onDay: chillClimate });
+/** The disaster log of a save, checked and copied; empty when it has none. */
+function readLog(saved: unknown): DisasterEvent[] {
+  if (saved === undefined) return [];
+  const tile = (v: unknown): boolean => v === null || Number.isFinite(v);
+  const wellFormed =
+    Array.isArray(saved) &&
+    saved.every(
+      (e) =>
+        typeof e?.type === 'string' && typeof e.description === 'string' &&
+        [e.tick, e.foodLost, e.populationLost].every(Number.isFinite) && tile(e.x) && tile(e.y),
+    );
+  if (!wellFormed) throw new RangeError('load: the debug disaster log is malformed');
+  return saved.map((e: DisasterEvent) => ({ ...e }));
+}
+
+registerSystem({
+  name: 'debug-disasters',
+  onDay: chillClimate,
+  onSave: (): DisasterEvent[] => ww.disasterEventLog.map((e) => ({ ...e })),
+  // The log of the save, never the running town's.
+  onLoad: (saved) => void (ww.disasterEventLog = readLog(saved)),
+});
 
 /** Trigger a debug disaster (god power, observer debug menu only): strikes the
  *  live town and records the event so it appears in the observer chronicle. */

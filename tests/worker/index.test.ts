@@ -118,29 +118,51 @@ describe('worker disaster menu: triggerDisaster and save/load', () => {
     ]);
   });
 
-  it('load() resets the disaster event log (stale events do not survive a restore)', async () => {
-    init(42);
-    triggerDisaster('fire');
-    expect(disasterEvents()).toHaveLength(1);
-
-    const bytes = await save();
-    await load(bytes);
-
-    // After a restore, the disaster log must be clean: no events from the
-    // pre-load world may leak into the restored world's chronicle.
-    expect(disasterEvents()).toHaveLength(0);
-  });
-
-  it('save/load round-trips settlement state and a post-load disaster is fresh', async () => {
+  it('load() brings back the disasters of the save and none that came after it', async () => {
     init(42);
     tick();
-    triggerDisaster('fire');
+    const fire = structuredClone(triggerDisaster('fire'));
     const bytes = await save();
+    triggerDisaster('storm');
+
     await load(bytes);
-    expect(disasterEvents()).toHaveLength(0);
-    // A disaster triggered after load is the only event in the restored world.
+    expect(disasterEvents()).toEqual([fire]);
+    init(7);
+    await load(bytes);
+    expect(disasterEvents()).toEqual([fire]);
+
+    // The next one joins the log behind it.
+    const flood = triggerDisaster('flood');
+    expect(disasterEvents()).toEqual([fire, flood]);
+  });
+
+  it('load() of a save from before the log was in it starts a clean one', async () => {
+    init(42);
     triggerDisaster('fire');
-    expect(disasterEvents()).toHaveLength(1);
+    const old = await editedSave(await save(), (file) => {
+      expect(file.systems).toHaveProperty('debug-disasters');
+      delete file.systems['debug-disasters'];
+    });
+    await load(old);
+    expect(disasterEvents()).toEqual([]);
+  });
+
+  it('load() rejects a malformed disaster log and keeps the running one', async () => {
+    init(42);
+    const fire = structuredClone(triggerDisaster('fire'));
+    const bytes = await save();
+    const spoilers: Array<(row: Record<string, unknown>) => void> = [
+      (row) => (row.type = 7),
+      (row) => (row.tick = 'yesterday'),
+      (row) => delete row.description,
+      (row) => (row.foodLost = null),
+      (row) => (row.x = 'here'),
+    ];
+    for (const spoil of spoilers) {
+      const broken = await editedSave(bytes, (file) => spoil(file.systems['debug-disasters'][0]));
+      await expect(load(broken)).rejects.toThrow(/disaster log/);
+      expect(disasterEvents()).toEqual([fire]);
+    }
   });
 
   it('re-init after load starts a clean disaster log', async () => {
@@ -225,10 +247,15 @@ async function gzip(bytes: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-async function tamperedWorldSeed(bytes: Uint8Array, worldSeed: number): Promise<Uint8Array> {
+/** The save with `edit` applied to its JSON. */
+async function editedSave(bytes: Uint8Array, edit: (file: any) => void): Promise<Uint8Array> {
   const json = JSON.parse(new TextDecoder().decode(await gunzip(bytes)));
-  json.worldSeed = worldSeed;
+  edit(json);
   return gzip(new TextEncoder().encode(JSON.stringify(json)));
+}
+
+function tamperedWorldSeed(bytes: Uint8Array, worldSeed: number): Promise<Uint8Array> {
+  return editedSave(bytes, (file) => (file.worldSeed = worldSeed));
 }
 
 async function worldSeedFromSave(bytes: Uint8Array): Promise<number> {
