@@ -11,6 +11,25 @@ class B { constructor(..._args: unknown[]) {} }
 
 const ids = (w: World): number[] => [...w.query(A, B)].map(([e]) => e);
 
+describe('ECS column', () => {
+  it('stays the live view of a component after adds, replacements, removals and deaths', () => {
+    const w = new World();
+    const column = w.column(A); // taken before anyone holds the component
+    const e1 = w.createEntity();
+    const e2 = w.createEntity();
+    expect(column[e1]).toBeUndefined();
+    w.addComponent(e1, A, 1);
+    w.addComponent(e2, A, 2);
+    expect([column[e1]?.v, column[e2]?.v]).toEqual([1, 2]);
+    w.addComponent(e1, A, 9);
+    expect(column[e1]).toBe(w.getComponent(e1, A));
+    expect(column[e1]?.v).toBe(9);
+    w.removeComponent(e1, A);
+    w.destroyEntity(e2);
+    expect([column[e1], column[e2]]).toEqual([undefined, undefined]);
+  });
+});
+
 describe('ECS query cache', () => {
   it('sees every add, replace, remove and destroy after a cached query', () => {
     const w = new World();

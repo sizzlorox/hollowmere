@@ -901,7 +901,9 @@ export class Council {
     const siteContext = { ...context, purpose };
     const roads = roadPoints(context.roads);
     for (const tile of context.candidates) {
-      if (footprint.some((f) => claimed.has(`${tile.x + f.dx},${tile.y + f.dy}`))) continue;
+      // The size first: with nothing claimed yet, building a key for every
+      // footprint tile of every tile on the map was a fifth of the search.
+      if (claimed.size > 0 && footprint.some((f) => claimed.has(`${tile.x + f.dx},${tile.y + f.dy}`))) continue;
       const score = siteScore(tile, siteContext, roads, null);
       if (score <= 0) continue;
       if (
@@ -1118,7 +1120,7 @@ function siteScore(
 
   // Distance to homes: closer is better (up to a cap).
   const homeDist = context.homes.length
-    ? nearest({ x: tile.x, y: tile.y }, context.homes)
+    ? nearest(tile, context.homes)
     : 5;
   const homeScore = Math.max(0, 1 - homeDist / 20);
   score *= 0.5 + 0.5 * homeScore;
@@ -1126,7 +1128,7 @@ function siteScore(
 
   // Distance to storage.
   const storageDist = context.storage.length
-    ? nearest({ x: tile.x, y: tile.y }, context.storage)
+    ? nearest(tile, context.storage)
     : 5;
   const storageScore = Math.max(0, 1 - storageDist / 15);
   score *= 0.7 + 0.3 * storageScore;
@@ -1143,7 +1145,7 @@ function siteScore(
 
   // Fire spacing: penalise sites right next to existing buildings.
   const buildingDist = context.buildings.length
-    ? nearest({ x: tile.x, y: tile.y }, context.buildings)
+    ? nearest(tile, context.buildings)
     : 10;
   if (buildingDist < 3) {
     score *= 0.6;
@@ -1153,11 +1155,11 @@ function siteScore(
   }
 
   // Road access: roads nearby speed hauling.
-  const onRoad = context.roads.has(`${tile.x},${tile.y}`);
-  if (onRoad) {
+  const roadDist = nearest(tile, roads);
+  if (roadDist === 0) {
     score *= 1.1;
     reasons?.push('tile is on a road — good hauling access');
-  } else if (roads.some((r) => Math.abs(r.x - tile.x) + Math.abs(r.y - tile.y) <= 2)) {
+  } else if (roadDist <= 2) {
     reasons?.push('within 2 tiles of a road');
   } else {
     score *= 0.9;

@@ -49,11 +49,15 @@ export function lonelyVillagers(town: Town, ticks: number, beforeNeeds: boolean)
   return lonely;
 }
 
+/** Evening and night, when families are home together. */
+export function isFamilyTime(town: Town): boolean {
+  return town.clock.timeOfDay >= 1080 || town.clock.timeOfDay < 360;
+}
+
 /** Whether `villager` has company now: housemates, home for the evening and
  *  night. Constant within an hour, bar a move, a birth or a death. */
 export function hasCompany(town: Town, villager: Villager): boolean {
-  const night = town.clock.timeOfDay >= 1080 || town.clock.timeOfDay < 360;
-  return night && villager.home !== null && (town.homeOccupancy[villager.home] ?? 0) > 1;
+  return isFamilyTime(town) && villager.home !== null && (town.homeOccupancy[villager.home] ?? 0) > 1;
 }
 
 /** Reassign every working-age villager's job once per game hour. */

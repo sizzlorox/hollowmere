@@ -203,6 +203,27 @@ PixelLab export cannot merge sheets across assets. A cross-asset atlas would hav
 locally from the downloaded sheets, which is the offline step named above. Today's draw-call
 count does not justify it.
 
+## 2026-12-24: the year crept back up
+
+The merge gate failed at 6394 of 6250 units. No single commit did it: seed 42's year cost
+10.1 s of CPU on 2026-12-21 and 13.0 s now, as features landed and the town grew from 12 to
+16 people by the end of the year. The profile was flat, so the fix is many small ones, all with the simulation
+unchanged (a hash over the monthly villager records and the final town state is the same for
+seed 42 and 7 over one year and seed 3 over three):
+
+- the haul system sorts out the jobs still under way once a tick (`haul-under-way.ts`)
+- skill decay reads its tuning once (`skill-decay.ts`)
+- systems that read one component of every villager take `World.column`
+- residents per home are counted only in the hours families are home
+- the council's site search builds no string keys per tile
+- the worker builds a day/month context only when the day or month turns
+
+In vitest the year went from about 5500-5800 units to about 5200.
+
+Still open: on a busy machine the same code read anywhere from 4856 to 6601. Calibrating every
+500 ticks instead of 2000 leaves the quiet mean where it is (5195 against 5178) and takes four
+times the samples. That edits a gate step, so it waits in the queue for a person to approve.
+
 ## Commands
 
 ```

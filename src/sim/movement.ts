@@ -220,11 +220,12 @@ export class MovementSystem {
     // Unfinished building sites, gathered at most once per tick.
     this.sites = null;
 
+    const hauling = world.column(Hauling);
     for (const [entity, pos, move, villager, mind] of entries) {
       if (villager.dead) continue;
       // A hauler is walked by the haul system; two systems stepping one
       // villager would move it two tiles a tick.
-      const haulJob = world.getComponent(entity, Hauling)?.jobEntity;
+      const haulJob = hauling[entity]?.jobEntity;
       if (haulJob !== null && haulJob !== undefined) continue;
 
       const step = mind.currentPlan[mind.planStepIndex];

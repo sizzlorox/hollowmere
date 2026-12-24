@@ -24,6 +24,7 @@
 
 import simData from '../../data/sim.json';
 import { Entity, World } from './ecs.js';
+import { decaySkills } from './skill-decay.js';
 import { Villager } from './villager.js';
 import {
   type KnowledgeComponent,
@@ -106,29 +107,6 @@ export function relationshipStrength(affinity: number, family: FamilyTie | null)
   const a = clamp(Number.isFinite(affinity) ? affinity : 0, -1, 1);
   return family === null ? a : Math.max(a, skills.familyBond[family]);
 }
-
-/** A skill's level after one tick of decay, given the tick it was last
- *  practiced: unchanged while within the grace period or already at the
- *  floor (clamping would put it straight back), else one step down. */
-function decayedLevel(level: number, practicedAt: number, tick: number): number {
-  const { minLevel, maxLevel } = skills;
-  if (level === minLevel && minLevel <= maxLevel) return level;
-  if (tick - practicedAt <= skills.decayGracePeriodTicks) return level;
-  return clamp(level - skills.decayPerTickUnpracticed, minLevel, maxLevel);
-}
-
-/** The skills SkillSocialSystem.decay names one by one. Adding a SkillId
- *  without decaying it there fails to compile here. */
-const DECAYED_SKILLS = {
-  farming: true,
-  woodcutting: true,
-  building: true,
-  hunting: true,
-  crafting: true,
-  healing: true,
-  teaching: true,
-} as const satisfies Record<SkillId, true>;
-void DECAYED_SKILLS;
 
 /** Work speed multiplier (>= 1) for skill `level` in 0..1: an unskilled villager
  *  works at 1, a master at 1 + `skills.speedFactorPerLevel`. */
@@ -250,22 +228,8 @@ export class SkillSocialSystem {
     if (!Number.isFinite(tick) || tick < 0) {
       throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
     }
-    // Every skill by name, not `levels[skill]` over ALL_SKILLS: this runs for
-    // every villager every game minute, and a property read under a changing
-    // key is several times slower. DECAYED_SKILLS is checked against SkillId.
     for (const [, villager, practice] of world.query(Villager, SkillPracticeComponent)) {
-      if (villager.dead) continue;
-      const levels = villager.skills;
-      const at = practice.practicedAt;
-      let l: number;
-      let n: number;
-      l = levels.farming; n = decayedLevel(l, at.farming, tick); if (n !== l) levels.farming = n;
-      l = levels.woodcutting; n = decayedLevel(l, at.woodcutting, tick); if (n !== l) levels.woodcutting = n;
-      l = levels.building; n = decayedLevel(l, at.building, tick); if (n !== l) levels.building = n;
-      l = levels.hunting; n = decayedLevel(l, at.hunting, tick); if (n !== l) levels.hunting = n;
-      l = levels.crafting; n = decayedLevel(l, at.crafting, tick); if (n !== l) levels.crafting = n;
-      l = levels.healing; n = decayedLevel(l, at.healing, tick); if (n !== l) levels.healing = n;
-      l = levels.teaching; n = decayedLevel(l, at.teaching, tick); if (n !== l) levels.teaching = n;
+      if (!villager.dead) decaySkills(villager.skills, practice.practicedAt, tick);
     }
   }
 

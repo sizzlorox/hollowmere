@@ -140,11 +140,13 @@ const SEED = 42;
  *  13 villagers farm them and leave its dairy unstaffed. Since every field
  *  in its farming year takes a farmer first (jobs.ts tendedFields), seed 1's
  *  twelve adults fill its three fields and leave the dairy too; seed 9 works
- *  both, so the watch sees a farmer and a dairy hand. It has since early Y2
- *  spring, with six other trades beside them: watching then, not on day 495,
- *  saves simulating the days between in test-fast's 600 s. */
+ *  both, so the watch sees a farmer and a dairy hand, with seven other trades
+ *  beside them. Since the council orders a trading post the town grows in
+ *  another order: a fourth field takes the dairy's hand on days 360-410, and
+ *  it is staffed again from day 420. Watching then, not on day 495, saves
+ *  simulating the days between in test-fast's 600 s. */
 const WORKSHOP_SEED = 9;
-const WORKSHOP_DAY = 370;
+const WORKSHOP_DAY = 430;
 /** The watched step's date: day 495, 10:00 (wololo.config.json app-day495-work-running). */
 const START_TICK = 495 * TICKS_PER_DAY + 10 * 60;
 /** 30 real seconds at 3x: 3 x 60 game minutes per second (src/worker/pacing.ts). */
