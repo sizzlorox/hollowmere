@@ -31,17 +31,15 @@ import { TICKS_PER_DAY } from './config.js';
 import { Xoshiro128StarStar } from './rng.js';
 import simData from '../../data/sim.json';
 
-export type DisasterType =
-  | 'fire'
-  | 'disease'
-  | 'famine'
-  | 'cold'
-  | 'storm'
-  | 'flood'
-  | 'wolf'
-  | 'blight'
-  | 'livestock'
-  | 'accident';
+/** Every kind of disaster there is. */
+export const DISASTER_TYPES = [
+  'fire', 'disease', 'famine', 'cold', 'storm', 'flood', 'wolf', 'blight', 'livestock', 'accident',
+] as const;
+
+export type DisasterType = (typeof DISASTER_TYPES)[number];
+
+export const isDisasterType = (value: unknown): value is DisasterType =>
+  (DISASTER_TYPES as readonly unknown[]).includes(value);
 
 export interface DisasterEvent {
   type: DisasterType;

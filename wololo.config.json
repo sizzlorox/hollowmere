@@ -210,6 +210,12 @@
         "browser": true
       },
       {
+        "name": "check-save",
+        "run": "npm run -s check-save",
+        "timeoutSec": 600,
+        "browser": true
+      },
+      {
         "name": "check-fisher",
         "run": "npm run -s check-fisher",
         "timeoutSec": 600,

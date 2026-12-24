@@ -63,8 +63,8 @@ type SaveFile = {
   /** The council's chronicle and projects. Absent in older saves: the town
    *  gets a new council with an empty chronicle. */
   council?: unknown;
-  /** What the worker's own logs hold (marriages, finished buildings), by
-   *  system name (lifecycle.ts onSave). Absent in older saves. */
+  /** What the worker's own logs hold (marriages, finished buildings, debug
+   *  disasters), by system name (lifecycle.ts onSave). Absent in older saves. */
   systems?: Record<string, unknown>;
   worldSeed?: number;
 };
@@ -189,9 +189,6 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
     } else {
       ww.lastCouncilMonth = null;
     }
-    // A restored world starts with a clean disaster log: old debug-triggered
-    // events must not leak into the restored world's chronicle.
-    ww.disasterEventLog = [];
     loadSystems(file.systems ?? {});
     restartStatsHistory();
   } catch (err) {
