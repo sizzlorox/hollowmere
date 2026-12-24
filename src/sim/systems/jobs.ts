@@ -10,6 +10,7 @@ import { NeedsComponent, Villager } from '../villager.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import { tuning, type SimContext } from '../town-types.js';
 import { standingKey, type Town } from '../town.js';
+import { gatheringOf } from './gathering.js';
 import { hutsShortOfLogs } from './logging.js';
 
 /**
@@ -78,12 +79,16 @@ export function refreshJobs(town: Town, ticks: number, beforeNeeds = false): voi
     assignHomeTiles(town.world, { tents: tuning.startingHouses, spots: town.campPlan.spots.map((s) => [s.x, s.y] as [number, number]) }, walkable);
   }
   town.jobsFrozen = buildingFrozen(town.lastConstructionWeather());
-  town.jobs = assignJobs(town.world, walkable, campChores(town), [...hutsShortOfLogs(town), ...tendedFieldPlots(town)], town.jobsFrozen, lonely);
+  const grounds = gatheringOf(town)?.settleGrounds();
+  const staffFirst = [...hutsShortOfLogs(town), ...(grounds?.keys() ?? []), ...tendedFieldPlots(town)];
+  town.jobs = assignJobs(town.world, walkable, campChores(town), staffFirst, town.jobsFrozen, lonely, grounds);
   // Work is a motive only with a job: a villager who just gained or lost
   // one re-thinks now, instead of idling (or heading for a job it no longer
-  // has) until its staggered think slot comes round.
+  // has) until its staggered think slot comes round. So does a fisher or
+  // forager whose ground has moved on, or it stands where its work was.
   for (const [entity, , , mind] of town.world.query(Villager, NeedsComponent, MindComponent)) {
-    if (before.has(entity) !== town.jobs.has(entity)) interrupt(mind);
+    const [was, is] = [before.get(entity), town.jobs.get(entity)];
+    if (!was !== !is || (is && grounds?.has(is.workplace) && String(was!.tile) !== String(is.tile))) interrupt(mind);
   }
 }
 

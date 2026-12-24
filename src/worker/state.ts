@@ -32,7 +32,7 @@ export interface WorkerWorld {
    *  initialised; set to 0 during init() so day 0 exists before the first tick. */
   lastDay: number;
   council: Council | null;
-  /** Last (year, month) for which the council ran, so it runs once per month. */
+  /** Last (year, month) the onMonth hooks ran for, so they run once per month. */
   lastCouncilMonth: { year: number; month: number } | null;
   /** Disaster events triggered from the observer debug menu, newest last. */
   disasterEventLog: DisasterEvent[];

@@ -182,6 +182,8 @@ describe('inspector folds its long sections', () => {
     const html = inspectorHtml({ ...ctx, sim: { ...base, villagerAgent: () => builder } });
     expect(html).toContain('Work:</b> woodenHouse · under construction 45.9%');
     expect(html).not.toContain('next load');
+    const fisher = { ...base.villagerAgent!(0)!, workplace: 'fisherHut', siteWork: null, gathering: 'fishing', workProgress: 0.4 };
+    expect(inspectorHtml({ ...ctx, sim: { ...base, villagerAgent: () => fisher } })).toContain('Work:</b> fisherHut · fishing 40.0%');
   });
 
   it('keeps a section the user unfolded open across re-renders', () => {

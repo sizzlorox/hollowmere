@@ -12,7 +12,7 @@
  * the mind. Import order never matters, so steps built side by side cannot
  * reorder each other; systems with the same `order` run by name.
  */
-import type { SimSystem } from './town-types.js';
+import type { SimSystem, TownOptions } from './town-types.js';
 import type { Town } from './town.js';
 
 /** When each built-in system runs within a tick, first to last. */
@@ -47,8 +47,9 @@ export interface TownSystemEntry {
   /** Place in the tick, relative to TICK_ORDER. */
   readonly order: number;
   /** Make the system for one town, or null when this town has no use for it
-   *  (say, no map). Called once per town, after the town is founded. */
-  create(town: Town): SimSystem | null;
+   *  (say, no map). Called once per town, after the town is founded with
+   *  `options`. */
+  create(town: Town, options?: TownOptions): SimSystem | null;
 }
 
 const entries: TownSystemEntry[] = [];

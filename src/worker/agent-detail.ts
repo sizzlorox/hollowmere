@@ -24,6 +24,7 @@ import { ItemPile, haulDestination, householdTrip } from '../sim/haul.js';
 import { Stockpile } from '../sim/storage.js';
 import { ITEM_TYPES } from '../sim/items.js';
 import simData from '../../data/sim.json';
+import { gatheringOf } from '../sim/systems/gathering.js';
 import { buildingActivity } from './building-activity.js';
 import { ww } from './state.js';
 
@@ -86,6 +87,8 @@ export interface VillagerAgentDetail {
   readonly siteWork?: string | null;
   /** True while it chops at a tree: `workProgress` is how far through. Optional too. */
   readonly fellingTree?: boolean;
+  /** 'fishing' or 'foraging' for who works at those huts, else null. Optional too. */
+  readonly gathering?: string | null;
   /** The load it is making at work: `made` units so far of the `of` it will
    *  carry off; null away from work and for a builder. Optional too. */
   readonly loadInHand?: { readonly type: string; readonly made: number; readonly of: number } | null;
@@ -267,6 +270,7 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
     workProgress: ww.settlement!.workProgress(entity),
     siteWork: siteWork(world, v.workplace),
     fellingTree: ww.settlement!.treeBeingFelled(entity) !== null,
+    gathering: gatheringOf(ww.settlement!)?.poseOf(entity)?.work ?? null,
     loadInHand: ww.settlement!.loadInHand(entity),
     educated: world.getComponent(entity, EducationComponent)?.educated ?? false,
     knownFacts: knowledge ? Object.keys(knowledge.knownFacts).length : 0,

@@ -151,7 +151,9 @@ describe('seed 42, Y2: no field lies untended in the farming year', () => {
         const gap = { day, field: i, crop: f.crop, sown: f.sown, workers };
         samples++;
         if (workers === 0) unworked.push(gap);
-        if (season === 1 && !f.sown) unsownInSummer.push(gap);
+        // A plot laid out once summer has begun waits for the spring sowing.
+        const laidBySummer = firstSeen.get(p.entity)! < DAYS_PER_YEAR + SEASON_DAYS;
+        if (season === 1 && laidBySummer && !f.sown) unsownInSummer.push(gap);
       });
     }
   }, 600_000);

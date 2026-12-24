@@ -252,7 +252,7 @@ function renderVillager(v: VillagerDetail, open: ReadonlySet<string>): string {
   parts.push(row('Goal', escapeHtml(v.currentGoal ?? 'idle')));
   parts.push(row('Plan', v.currentPlan.map((s, i) => (a && i === a.planStep ? `<u>${escapeHtml(s)}</u>` : escapeHtml(s))).join(' → ')));
   if (a) {
-    const doing = a.workProgress == null ? '' : ` · ${escapeHtml(a.siteWork ?? (a.fellingTree ? 'felling a tree' : 'next load'))} ${workPercent(a.workProgress)}`;
+    const doing = a.workProgress == null ? '' : ` · ${escapeHtml(a.siteWork ?? (a.fellingTree ? 'felling a tree' : (a.gathering ?? 'next load')))} ${workPercent(a.workProgress)}`;
     parts.push(row('Home', escapeHtml(a.home ?? 'homeless')) + (a.homeStock ? homeStockRow(a.homeStock) : ''));
     if (a.coat) parts.push(row('Coat', coatText(a.coat)));
     parts.push(row('Work', escapeHtml(a.workplace ?? 'none') + doing));

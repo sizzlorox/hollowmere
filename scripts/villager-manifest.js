@@ -31,20 +31,24 @@ const ASSEMBLY = 'assemble-character-sheet.js on the character download with the
  * around the character and the assembler centres every frame, so the body
  * sits there in every sheet, while the opaque box of a frame leans towards
  * whatever the villager holds (a sack on one shoulder, a raised mallet).
- * Its y is the lowest opaque pixel of south frame 0: the feet.
+ * Its y is the lowest opaque pixel of south frame 0: the feet. A sheet where
+ * something hangs below them there (a fishing line) names in the spec another
+ * direction to read them from (`feetSeenFrom`).
  */
-export function readSheet(file, root = process.cwd()) {
+export function readSheet(file, root = process.cwd(), feetSeenFrom = 'south') {
   const img = decodePng(fs.readFileSync(path.resolve(root, file)));
   if (img.height % DIRECTION_ORDER.length) throw new Error(`${file}: ${img.height} rows do not split into 8 directions`);
   const cell = img.height / DIRECTION_ORDER.length;
   if (img.width % cell) throw new Error(`${file}: width ${img.width} is not a whole number of ${cell} px cells`);
+  const row = DIRECTION_ORDER.indexOf(feetSeenFrom);
+  if (row < 0) throw new Error(`${file}: no direction ${feetSeenFrom}`);
   let maxY = -1;
   for (let y = 0; y < cell; y++) {
     for (let x = 0; x < cell; x++) {
-      if (img.rgba[(y * img.width + x) * 4 + 3] !== 0) maxY = y;
+      if (img.rgba[((row * cell + y) * img.width + x) * 4 + 3] !== 0) maxY = y;
     }
   }
-  if (maxY < 0) throw new Error(`${file}: south frame 0 is blank`);
+  if (maxY < 0) throw new Error(`${file}: ${feetSeenFrom} frame 0 is blank`);
   return { cell, perDirection: img.width / cell, anchor: [cell / 2, maxY] };
 }
 
@@ -97,7 +101,7 @@ export function buildFragments(spec, root = process.cwd()) {
     for (const key of keys) {
       const s = spec.sheets.find((x) => x.key === key);
       if (!s) throw new Error(`${fragment}: no sheet in the spec for ${key}`);
-      assets[key] = entryFor(spec, s, readSheet(sheetFile(key), root));
+      assets[key] = entryFor(spec, s, readSheet(sheetFile(key), root, s.feetSeenFrom));
     }
     out[fragment] = JSON.stringify({ assets }, null, 2) + '\n';
   }

@@ -17,11 +17,11 @@
  */
 import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
 import type { DeathCause } from './needs.js';
-import type { DisasterType } from './disasters.js';
+import { DISASTER_TYPES, type DisasterType } from './disasters.js';
 import { Council } from './council.js';
 import { foundTownOnLand, type ForestThinning } from './balance-land.js';
 import { generateWorld } from './worldgen.js';
-import { buildSiteContext } from './site-context.js';
+import { holdCouncil } from './council-meeting.js';
 import {
   auditReasons,
   collapseAndRecovery,
@@ -53,9 +53,6 @@ export type DeathCauseTally = Record<DeathCause, number>;
 const CAUSES: readonly DeathCause[] = [
   'starvation', 'cold', 'thirst', 'health', 'oldAge', 'infant', 'fire', 'disease',
   'famine', 'storm', 'flood', 'wolf', 'blight', 'livestock', 'accident', 'other',
-];
-const DISASTERS: readonly DisasterType[] = [
-  'fire', 'disease', 'famine', 'cold', 'storm', 'flood', 'wolf', 'blight', 'livestock', 'accident',
 ];
 
 export interface PerSeedResult {
@@ -145,7 +142,7 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
   let minPopulation = initialPopulation;
   let survivedFirstWinter = initialPopulation > 0;
   let yearReached40: number | null = initialPopulation >= 40 ? 1 : null;
-  let lastCouncilMonth: { year: number; month: number } | null = null;
+  let lastMonth: { year: number; month: number } | null = null;
   const monthlyPopulation: number[] = [];
   const monthlyStocks: Array<Record<string, number>> = [];
   const chainsFirstYear: Record<string, number> = {};
@@ -166,9 +163,9 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
     const day = Math.floor(tickCount / TICKS_PER_DAY);
     const year = Math.floor(tickCount / TICKS_PER_YEAR);
     const month = Math.floor(day / DAYS_PER_MONTH) % MONTHS_PER_YEAR;
-    if (!lastCouncilMonth || year !== lastCouncilMonth.year || month !== lastCouncilMonth.month) {
-      if (lastCouncilMonth && year !== lastCouncilMonth.year) endOfYear(year);
-      lastCouncilMonth = { year, month };
+    if (!lastMonth || year !== lastMonth.year || month !== lastMonth.month) {
+      if (lastMonth && year !== lastMonth.year) endOfYear(year);
+      lastMonth = { year, month };
       const knowledge = settlement.getBoardKnowledge();
       // The last tick lands on the first month after the horizon; it is not a month of the run.
       if (year < years) {
@@ -177,9 +174,10 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
           Object.fromEntries(tracked.map((r) => [r, Math.round((knowledge.stocks.get(r) ?? 0) * 100) / 100])),
         );
       }
-      const forecasts = council.assess(knowledge);
-      const problems = council.prioritise(forecasts, knowledge);
-      const decisions = council.act(tickCount, knowledge, problems, buildSiteContext(settlement, world));
+    }
+    // The council opens on the first tick, then may meet as each day turns, as in the worker.
+    if (tickCount === 1 || tickCount % TICKS_PER_DAY === 0) {
+      const decisions = holdCouncil(council, settlement, world);
       councilDecisions += decisions.length;
       for (const decision of decisions) {
         if (decision.type === 'project' && decision.projectId) {
@@ -219,8 +217,8 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
   const population = settlement.getPopulation();
   const survived = population > 0;
   const events = settlement.getDisasterEvents();
-  const disasters = tally(DISASTERS);
-  for (const type of DISASTERS) disasters[type] = events.filter((e) => e.type === type).length;
+  const disasters = tally(DISASTER_TYPES);
+  for (const type of DISASTER_TYPES) disasters[type] = events.filter((e) => e.type === type).length;
   const chronicle = council.chronicle();
   const audit = auditReasons(chronicle);
   return {
@@ -265,13 +263,13 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
 /** Aggregate per-seed results (in seed-list order) into a report. */
 export function aggregate(perSeed: PerSeedResult[], years: number): BalanceReport {
   const causesOfDeath = tally(CAUSES);
-  const disasterCensus = tally(DISASTERS);
+  const disasterCensus = tally(DISASTER_TYPES);
   let totalCouncilDecisions = 0;
   let totalChronicleEntries = 0;
   let totalDecisionsWithReason = 0;
   for (const e of perSeed) {
     for (const c of CAUSES) causesOfDeath[c] += e.deathsByCause[c];
-    for (const d of DISASTERS) disasterCensus[d] += e.disasters[d];
+    for (const d of DISASTER_TYPES) disasterCensus[d] += e.disasters[d];
     totalCouncilDecisions += e.councilDecisions;
     totalChronicleEntries += e.chronicleEntries;
     totalDecisionsWithReason += e.decisionsWithReason;

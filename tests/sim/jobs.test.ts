@@ -23,6 +23,7 @@ import { Villager } from '../../src/sim/villager.js';
 import { MindComponent } from '../../src/sim/mind.js';
 import { assignHomeTiles, assignJobs } from '../../src/sim/jobs.js';
 import { CAMP_CHORE_MIN_DISTANCE, campChoreSites } from '../../src/sim/camp.js';
+import { gatheringOf } from '../../src/sim/systems/gathering.js';
 import { init, tick, fastForward } from '../../src/worker/index.js';
 import { ww } from '../../src/worker/state.js';
 import { renderState } from '../../src/worker/render-state.js';
@@ -139,12 +140,11 @@ const SEED = 42;
 /** The workshop watch's town: one whose fields and dairy both have hands, so
  *  the watch sees a farmer and a dairy hand with other trades beside them.
  *  Every change to what the council orders moves that date (fields take their
- *  farmers first, jobs.ts tendedFields). With a well dug in the second month
- *  and woodcutters felling real trees, seed 9 has both only from day 480;
- *  seed 1 has them at day 380, and an earlier date saves simulating the days
- *  between in test-fast's 600 s. */
-const WORKSHOP_SEED = 1;
-const WORKSHOP_DAY = 380;
+ *  farmers first, jobs.ts tendedFields). With work by daylight, seed 9 has both,
+ *  and nobody changing trades in the watch, from day 158 to 191; an earlier
+ *  date saves simulating the days between in test-fast's 600 s. */
+const WORKSHOP_SEED = 9;
+const WORKSHOP_DAY = 160;
 /** The watched step's date: day 495, 10:00 (wololo.config.json app-day495-work-running). */
 const START_TICK = 495 * TICKS_PER_DAY + 10 * 60;
 /** 30 real seconds at 3x: 3 x 60 game minutes per second (src/worker/pacing.ts). */
@@ -462,13 +462,17 @@ describe(`seed ${WORKSHOP_SEED} from day ${WORKSHOP_DAY} 10:00, 30 s at 3x: work
           seen.set(entity, s);
         }
         const tile = [drawn.x, drawn.y];
-        // A woodcutter with a tree to fell works beside that tree, any other at its workshop.
+        // A woodcutter with a tree to fell works beside that tree, a fisher or
+        // forager on its own stretch of bank or meadow, any other at its workshop.
         const tree = ww.settlement!.treeBeingFelled(entity);
-        const touching = tree ? Math.abs(tree[0] - drawn.x) + Math.abs(tree[1] - drawn.y) === 1 : distanceToFootprint(b.typeId, at.x, at.y, tile) === 1;
+        const stand = gatheringOf(ww.settlement!)!.poseOf(entity) && ww.settlement!.jobs.get(entity)!.tile;
+        const touching = stand ? tile.join() === stand.join()
+          : tree ? Math.abs(tree[0] - drawn.x) + Math.abs(tree[1] - drawn.y) === 1
+          : distanceToFootprint(b.typeId, at.x, at.y, tile) === 1;
         if (drawn.action === 'work at job') {
           s.workFrames++;
           if (!touching) s.workFramesAway++;
-          else if (!tree && !sharesSide(b.typeId, at.x, at.y, tile)) s.workFramesOffCorner++;
+          else if (!stand && !tree && !sharesSide(b.typeId, at.x, at.y, tile)) s.workFramesOffCorner++;
         }
         const working = drawn.action === 'work at job';
         if (working !== (drawn.workProgress !== undefined)) s.progressMissing++;

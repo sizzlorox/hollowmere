@@ -63,8 +63,8 @@ type SaveFile = {
   /** The council's chronicle and projects. Absent in older saves: the town
    *  gets a new council with an empty chronicle. */
   council?: unknown;
-  /** What the worker's own logs hold (marriages, finished buildings), by
-   *  system name (lifecycle.ts onSave). Absent in older saves. */
+  /** What the worker's own logs hold (marriages, finished buildings, debug
+   *  disasters), by system name (lifecycle.ts onSave). Absent in older saves. */
   systems?: Record<string, unknown>;
   worldSeed?: number;
 };
@@ -172,11 +172,10 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
     // Re-sync lastDay to the restored clock day so climate/ecology continue
     // from the right day on the next tick.
     ww.lastDay = Math.floor(settlement.getTickCount() / TICKS_PER_DAY);
-    // Re-sync the council's month clock to the restored month so it keeps its
-    // once-per-month schedule: a save taken in month M already had its council
-    // run for month M, so the next council run must wait for month M + 1. A
-    // save taken at tick 0 (before the first tick) leaves it null so the
-    // council runs for month 0 on the next tick, matching init().
+    // Re-sync the month clock to the restored month: the onMonth hooks already
+    // ran for the month the save was taken in. A save taken at tick 0 (before
+    // the first tick) leaves it null so they run for month 0 on the next tick,
+    // matching init(). When the council last met is in its own state.
     if (settlement.getTickCount() > 0) {
       const restoredMonth = Math.floor(
         settlement.getTickCount() / (TICKS_PER_DAY * DAYS_PER_MONTH),
@@ -189,9 +188,6 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
     } else {
       ww.lastCouncilMonth = null;
     }
-    // A restored world starts with a clean disaster log: old debug-triggered
-    // events must not leak into the restored world's chronicle.
-    ww.disasterEventLog = [];
     loadSystems(file.systems ?? {});
     restartStatsHistory();
   } catch (err) {

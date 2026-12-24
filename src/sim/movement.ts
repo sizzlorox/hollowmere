@@ -18,21 +18,20 @@
  */
 
 import { Entity, World } from './ecs.js';
-import { Position } from './position.js';
+import { Position, tileKey } from './position.js';
 import { Villager, Movement } from './villager.js';
 import { MindComponent, advance } from './mind.js';
 import { CostGrid, PathCache, hpaFindPath, syncAst, type PathResult } from './pathfind.js';
 import { Building } from './building.js';
 import { Hauling } from './haul.js';
+import { StandingQuery } from './standing-query.js';
 
 type Pt = [number, number];
 
+const walkers = new StandingQuery(Position, Movement, Villager, MindComponent);
+
 /** Ticks a villager waits behind another before squeezing past. */
 const BLOCKED_PATIENCE = 3;
-/** One number per tile (grids are far narrower than 65536 tiles). */
-function tileKey(x: number, y: number): number {
-  return x * 65536 + y;
-}
 
 /**
  * Villagers per tile for one tick. Counts live in a flat array over the grid,
@@ -189,9 +188,8 @@ export class MovementSystem {
     this.paths.invalidateAll();
   }
 
-  /** A path from `from` to `to`. HPA* rebuilds its portal graph over the
-   *  whole map on every search, which dwarfs a walk across town; short trips
-   *  take flat A* (exact) instead. */
+  /** A path from `from` to `to`: short trips take flat A* (exact), long ones
+   *  HPA*, which searches a graph of the map's clusters first. */
   private search(from: Pt, to: Pt): PathResult | null {
     const trip = Math.abs(from[0] - to[0]) + Math.abs(from[1] - to[1]);
     return trip <= SHORT_TRIP_TILES ? syncAst(this.grid, from, to) : hpaFindPath(this.grid, from, to);
@@ -208,7 +206,7 @@ export class MovementSystem {
     // below, so until then they are the positions at the start of the tick,
     // and on most ticks nobody steps at all.
     const occupied = this.occupied;
-    const entries = world.query(Position, Movement, Villager, MindComponent);
+    const entries = walkers.rows(world);
     let counted = false;
     const countOccupied = (): void => {
       if (counted) return;

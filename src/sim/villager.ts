@@ -17,6 +17,7 @@
 
 import { type DeathCause, NeedsEngine } from './needs.js';
 import type { Entity, World } from './ecs.js';
+import { StandingQuery } from './standing-query.js';
 
 export type Sex = 'male' | 'female';
 
@@ -147,6 +148,8 @@ export class NeedsComponent {
 
 export type Needs = NeedsComponent;
 
+const needy = new StandingQuery(Villager, NeedsComponent);
+
 /**
  * NeedsSystem runs the NeedsEngine over every villager with a Needs component,
  * applying per-villager inputs from a caller-supplied factory and marking deaths
@@ -189,7 +192,11 @@ export class NeedsSystem {
   ): { entity: Entity; cause: DeathCause }[] {
     const deaths: { entity: Entity; cause: DeathCause }[] = [];
     const clothing = world.column(Clothing);
-    for (const [entity, villager, needs] of world.query(Villager, NeedsComponent)) {
+    const rows = needy.rows(world);
+    for (let i = 0; i < rows.length; i++) {
+      const entity = rows[i][0];
+      const villager = rows[i][1];
+      const needs = rows[i][2];
       if (villager.dead) continue;
       const inputs = inputFactory(entity, villager, needs, clothing[entity]);
       const result = this.engine.update(needs, inputs, dtTicks);

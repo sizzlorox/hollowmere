@@ -70,11 +70,12 @@ export function gossipFrom(
   other: KnowledgeComponent,
   tick: number,
 ): void {
-  for (const [fact, entry] of Object.entries(other.knownFacts)) {
+  // for...in, not Object.entries: company gossips every game minute.
+  for (const fact in other.knownFacts) {
     // Gossip degrades reliability: even a directly observed fact becomes
     // 'told' when passed through gossip.
     knowledge.knownFacts[fact] = {
-      value: entry.value,
+      value: other.knownFacts[fact].value,
       source: 'told',
       learnedAt: tick,
     };

@@ -10,7 +10,7 @@
  * Two checks:
  * - every building type that posts a job (jobs.ts jobSkillOf), and every
  *   unfinished site, draws its worker in a work pose;
- * - town 8 watched for one game day (every tick a frame, as the
+ * - town 42 watched for four game days (every tick a frame, as the
  *   renderer sees it): every worker drawn at 'work at job' on its job tile is
  *   in a work pose, and its work bar (workProgress) takes many values over the
  *   day, so the pose and the bar both change between frames.
@@ -29,7 +29,7 @@ import { renderState, type RenderVillager } from '../../src/worker/render-state.
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 
 /** The poses that show a villager doing its work (not idle, walk or carry). */
-const WORK_POSES = new Set(['chop', 'build', 'farm', 'gather']);
+const WORK_POSES = new Set(['chop', 'build', 'farm', 'gather', 'fish']);
 
 describe('every job has a work pose', () => {
   const jobTypes = simData.buildings.map((b) => b.id).filter((id) => jobSkillOf(id, 'active') !== null);
@@ -50,17 +50,16 @@ describe('every job has a work pose', () => {
   });
 });
 
-describe('watched days: every worker at its site animates its work (seed 8 day 735)', () => {
-  /** One town that staffs every workplace the same day. That is rare: fields
-   *  and the mine draw workers from one pool, and a workshop with a full store
-   *  posts no job. Seed 8 does it every day of days 721-749, and day 735 is in
-   *  the middle. No mine had a miner by day 600 in seeds 1-8, and seed 3's
-   *  never got one by day 1095. The test's cost is the days simulated to
-   *  get there (a town's days are one run), and it runs in test-fast, which has
-   *  a 600 s wall-clock cap (two towns at day 1500 took 240-380 s of it). If a
-   *  sim change moves the staffing, look for other early days before going
-   *  later. */
-  const WATCHED = [{ seed: 8, days: [735] }];
+describe('watched days: every worker at its site animates its work (seed 42)', () => {
+  /** Days of one town that between them staff every workplace. No single day
+   *  does: fields and the mine draw workers from one pool, and a workshop with
+   *  a full store posts no job. Seed 42 bakes on day 60, tailors on day 70,
+   *  smiths on day 82 and mines on day 435. The test's cost is the days
+   *  simulated to get there (a town's days are one run), and it runs in
+   *  test-fast, which has a 600 s wall-clock cap (two towns at day 1500 took
+   *  240-380 s of it). If a sim change moves the staffing, look for other early
+   *  days before going later. */
+  const WATCHED = [{ seed: 42, days: [60, 70, 82, 435] }];
   /** Per workplace type: ticks drawn working at the site, by pose, and the work-bar values seen. */
   const seen = new Map<string, { poses: Map<string, number>; bars: Set<number> }>();
 

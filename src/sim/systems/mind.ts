@@ -6,6 +6,7 @@ import { interrupt, MindComponent, shouldThink, think, type MindContextBuilder }
 import { MIND_ACTIONS, MIND_GOALS, NEED_SATISFIED, WARMED_THROUGH, planMind, startFacts } from '../mind-tables.js';
 import type { Action, Goal, WorldState as PlanWorldState } from '../planner.js';
 import { dayPart, type Motive, type MotiveType, type ScoreContext } from '../scorer.js';
+import { StandingQuery } from '../standing-query.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SimContext } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -16,14 +17,20 @@ import { NeedsComponent, Villager } from '../villager.js';
  *  threshold scores 0.5 + (1 - value) > 0.9. */
 const SLEEP_PRIORITY = 1.0;
 
-/** True when some living villager thinks on `tick` (its staggered slot, or
- *  an interrupted plan): the same test `think()` makes before doing work. */
-export function anyMindDue(town: Town, tick: number): boolean {
-  for (const [entity, villager, , mind] of town.world.query(Villager, NeedsComponent, MindComponent)) {
-    if (villager.dead) continue;
-    if (mind.interrupted || shouldThink(tick, entity, mind.thinkInterval)) return true;
+const thinkers = new StandingQuery(Villager, NeedsComponent, MindComponent);
+type Thinker = ReturnType<typeof thinkers.rows>[number];
+
+/** The living villagers who think on `tick` (their staggered slot, or an
+ *  interrupted plan): the same test `think()` makes before doing work. */
+function mindsDue(town: Town, tick: number): readonly Thinker[] {
+  const due = [];
+  const isTurn = shouldThink;
+  for (const row of thinkers.rows(town.world)) {
+    if (row[1].dead) continue;
+    const mind = row[3];
+    if (mind.interrupted || isTurn(tick, row[0], mind.thinkInterval)) due.push(row);
   }
-  return false;
+  return due;
 }
 
 registerTownSystem({
@@ -53,7 +60,8 @@ registerTownSystem({
         }
       }
       for (const system of town.systems.with('rouse')) system.rouse(ctx);
-      if (!anyMindDue(town, tick)) return;
+      const due = mindsDue(town, tick);
+      if (due.length === 0) return;
       const campFood = ctx.state.food + ctx.economy.famineFoodKg();
       const campFirewood = ctx.economy.getStock('firewood');
       const timeOfDay = ctx.clock.timeOfDay;
@@ -172,12 +180,7 @@ registerTownSystem({
         actions: (): readonly Action[] => MIND_ACTIONS,
         plan: planMind,
       };
-      for (const [entity, villager, _needs, mind] of town.world.query(
-        Villager,
-        NeedsComponent,
-        MindComponent,
-      )) {
-        if (villager.dead) continue;
+      for (const [entity, , , mind] of due) {
         const knowledge = town.world.getComponent(entity, KnowledgeComponent);
         if (!knowledge) continue;
         think(entity, tick, mind, knowledge, builder);

@@ -179,7 +179,7 @@ describe('chronicle: deferrals stay one line', () => {
     ...town(),
     chronicle: () => [
       { tick: 30 * DAY, year: 0, month: 1, decision: 'Council orders a woodenHouse', type: 'project', projectId: 'woodenHouse', reasons: ['housing 12/10'] },
-      { tick: 30 * DAY, year: 0, month: 1, decision: 'Defer woodcutter, mill, dairy: planning budget spent this month', type: 'deferral', reasons: deferReasons },
+      { tick: 30 * DAY, year: 0, month: 1, decision: 'Defer woodcutter, mill, dairy: planning budget spent for now', type: 'deferral', reasons: deferReasons },
     ],
   }) as unknown as SimBindings;
 

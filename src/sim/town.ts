@@ -31,7 +31,7 @@ import { StorageSystem, Stockpile } from './storage.js';
 import { ConstructionSystem, type Weather } from './construction.js';
 import { Building, buildingType } from './building.js';
 import { SkillSocialSystem } from './skills-social.js';
-import { Households } from './home-stock.js';
+import { Households, type HomeStock } from './home-stock.js';
 import type { Job } from './jobs.js';
 import { SystemList } from './system-list.js';
 import { applyKill, rebuildWorldFromGenealogy } from './town-people.js';
@@ -353,14 +353,20 @@ export class Town {
   }
 
   /** True while `entity` walks the map away from its home and the fire there. */
-  isAwayFromHome(entity: Entity): boolean {
-    return this.world.hasComponent(entity, Position) && !this.isAtHome(entity);
+  isAwayFromHome(entity: Entity, villager: Villager): boolean {
+    if (this.movement === null) return false;
+    const pos = this.world.getComponent(entity, Position);
+    return pos !== undefined && (pos.x !== villager.homeTile[0] || pos.y !== villager.homeTile[1]);
   }
 
   /** Whether the hearth `villager` sits at has a fire: its own home's, or for
    *  a camper (no home, or one still being built) the camp fire. */
   hasHearth(villager: Villager): boolean {
-    const home = this.households.stockOf(villager.home);
+    return this.hearthLit(this.households.stockOf(villager.home));
+  }
+
+  /** hasHearth for a home already looked up (null: a camper). */
+  hearthLit(home: HomeStock | null): boolean {
     return home ? home.lit || home.firewoodKg > 0 : this.storeHasFirewood;
   }
 

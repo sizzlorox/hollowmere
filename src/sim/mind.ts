@@ -145,7 +145,8 @@ export function think(
   }
 
   // Skip re-planning when the goal is already satisfied.
-  if (goal.isSatisfied(builder.worldState(entity))) {
+  const state = builder.worldState(entity);
+  if (goal.isSatisfied(state)) {
     mind.currentGoalId = null;
     mind.currentPlan = [];
     mind.planStepIndex = 0;
@@ -155,7 +156,7 @@ export function think(
   }
 
   const planner = builder.plan ?? plan;
-  const planResult = planner(builder.worldState(entity), goal, builder.actions(entity));
+  const planResult = planner(state, goal, builder.actions(entity));
   mind.currentGoalId = chosen.id;
   mind.currentPlan = planResult ? planResult.steps : [];
   mind.planStepIndex = 0;

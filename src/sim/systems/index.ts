@@ -9,6 +9,7 @@ import './disasters.js';
 import './economy.js';
 import './evening.js';
 import './food.js';
+import './gathering.js';
 import './haul.js';
 import './home-stocks.js';
 import './jobs.js';

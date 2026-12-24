@@ -40,6 +40,7 @@ import type { PlaceEntity } from '../../src/renderer/frame.js';
 import { buildEntities } from '../../src/renderer/sim-feed.js';
 import { init, tick } from '../../src/worker/lifecycle.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
+import simData from '../../data/sim.json';
 import { streamRenderState } from '../../src/worker/render-state.js';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -81,8 +82,12 @@ describe('action -> animation map covers the sim', () => {
     expect(WORK_ANIMATION.building).toBe('build');
     expect(WORK_ANIMATION.farming).toBe('farm');
     expect(ACTION_ANIMATION['forage for food']).toBe('gather');
+    // What the fisher's and forager's huts are worked at (data/sim.json gathering).
+    expect(simData.gathering.huts.fisherHut.work).toBe('fishing');
+    expect(WORK_ANIMATION[simData.gathering.huts.fisherHut.work]).toBe('fish');
+    expect(WORK_ANIMATION[simData.gathering.huts.foragerHut.work]).toBe('gather');
     expect(new Set(WORK_ANIMATIONS).size).toBe(WORK_ANIMATIONS.length);
-    for (const a of ['chop', 'build', 'farm', 'gather', 'carry']) expect(WORK_ANIMATIONS).toContain(a);
+    for (const a of ['chop', 'build', 'farm', 'gather', 'fish', 'carry']) expect(WORK_ANIMATIONS).toContain(a);
   });
 
   it.each(WORKERS.flatMap((v) => WORK_ANIMATIONS.map((a) => [v, a])))(
@@ -133,8 +138,8 @@ describe('the worker streams what villagers do to the renderer', () => {
     expect(s.villagers.length).toBeGreaterThan(0);
     for (const v of s.villagers) {
       expect([...MIND_ACTION_IDS, 'idle']).toContain(v.action);
-      // the job's skill, or none while unemployed (drawn idle)
-      if (v.work !== undefined) expect(ALL_SKILLS).toContain(v.work);
+      // the job's skill or its hut's own work, or none while unemployed (drawn idle)
+      if (v.work !== undefined) expect([...ALL_SKILLS, 'fishing', 'foraging']).toContain(v.work);
       expect(typeof v.carrying).toBe('boolean');
     }
     // the town has several kinds of job, so it shows several work poses
@@ -225,6 +230,11 @@ describe('villager work art', () => {
       expect(e.pixellab.character.tool).toBe('create_character_state');
       expect(e.pixellab.character.sourceId).toBe(ownCharacter(variant));
       expect(e.pixellab.character.params.edit_description).toMatch(/sack/);
+    } else if (action === 'fish') {
+      // A state of the worker holding a rod, so the rod never pops into the loop.
+      expect(e.pixellab.character.tool).toBe('create_character_state');
+      expect(e.pixellab.character.sourceId).toBe(ownCharacter(variant));
+      expect(e.pixellab.character.params.edit_description).toMatch(/fishing rod/);
     } else {
       expect(e.pixellab.characterId).toBe(ownCharacter(variant));
     }

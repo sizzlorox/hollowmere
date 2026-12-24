@@ -21,6 +21,7 @@
  */
 import { Xoshiro128StarStar } from './rng.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
+import { drawSoonestToRot, EDIBLE_IDS } from './food-draw.js';
 import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 import simData from '../../data/sim.json';
 import type {
@@ -132,9 +133,6 @@ const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
 
 /** Grain from one harvest of a field at full fertility (kg). */
 const FIELD_YIELD_KG = agricultureData.fieldYieldKg;
-
-/** Item ids a starving town eats from its stores (data/sim.json items, edible). */
-const EDIBLE_IDS: readonly string[] = [...ITEM_TYPES.values()].filter((t) => t.edible).map((t) => t.id);
 
 /** Cap on batches a single recipe may complete in one tick, so a corrupted
  *  recipeProgress cannot run an unbounded production loop. */
@@ -427,16 +425,7 @@ export class EconomySystem {
    *  taken. A town with an empty food pool eats its grain before it starves
    *  (manual:a7c2853c: seed 45 starved 46 -> 6 beside 1200-2700 kg of grain). */
   drawFamineFood(kg: number, season: number): number {
-    if (!Number.isFinite(kg) || kg <= 0) return 0;
-    const byRot = EDIBLE_IDS.filter((id) => (this.stocks.get(id) ?? 0) > 0).sort(
-      (a, b) => spoilageRatePerTick(b, season) - spoilageRatePerTick(a, season) || (a < b ? -1 : 1),
-    );
-    let taken = 0;
-    for (const id of byRot) {
-      if (taken >= kg) break;
-      taken += this.take(id, kg - taken);
-    }
-    return taken;
+    return drawSoonestToRot(this, EDIBLE_IDS, kg, season);
   }
 
 

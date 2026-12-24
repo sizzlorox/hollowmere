@@ -27,9 +27,10 @@ own tile is drawn beside it (`src/renderer/stand-beside.ts`, a list of such tile
 over some corners of every patch (`src/renderer/bare-ground.ts`), and pale worn earth frays into the
 grass in tufts and specks, in summer, [autumn](smoke-and-dirt/after-autumn-day570.png),
 [spring](smoke-and-dirt/after-spring-day400.png) and winter. PixelLab's tilesets always drew a rim
-or a grid between the two grounds (six tries), so `scripts/derive-worn-earth.js` lays the edge tiles
-from two of its solid tiles. They are flagged as stand-ins. Only field soil has furrows. The tiles
-are still dirt to the sim: nothing about movement or balance changed.
+or a grid between the two grounds (six tries), so at the time a script laid the edge tiles from two
+of its solid tiles, flagged as stand-ins; [58](58-worn-earth-art.md) replaced them with PixelLab art.
+Only field soil has furrows. The tiles are still dirt to the sim: nothing about movement or balance
+changed.
 
 ## Not fixed
 

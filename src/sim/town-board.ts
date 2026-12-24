@@ -64,6 +64,7 @@ export function getBoardKnowledge(town: Town): TownBoardKnowledge {
     housingOccupied: population,
     underway: unfinishedBuildingCounts(town),
     damagedBuildings: damagedBuildings(town),
+    burning: town.disasters.burningTiles().length > 0,
     standing: town.workingBuildingCounts(),
   };
   return Object.assign(board, ...town.systems.with('board').map((system) => system.board()));

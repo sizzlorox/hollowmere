@@ -1,5 +1,6 @@
 import { sunAround, type ClimateSnapshot } from '../sim/climate.js';
 import type { Ecology } from '../sim/ecology.js';
+import { gatheringOf } from '../sim/systems/gathering.js';
 import type { World } from '../sim/worldgen.js';
 import { directionOf } from './facing.js';
 import { ww } from './state.js';
@@ -26,9 +27,10 @@ export interface RenderVillager {
   prevX: number;
   prevY: number;
   action: string;
-  /** The skill practised at 'work at job' (game-id WORK_ANIMATION picks the
-   *  pose); absent while unemployed, which draws idle. Optional so older
-   *  saved states and test fakes still type-check. */
+  /** The work done at 'work at job' (game-id WORK_ANIMATION picks the pose):
+   *  the skill practised, or 'fishing' and 'foraging' at those huts; absent
+   *  while unemployed, which draws idle. Optional so older saved states and
+   *  test fakes still type-check. */
   work?: string;
   /** While at work, how far the work is, 0..1: a builder's site, anyone else's
    *  next load (it leaves with the load when that comes due). Absent away from
@@ -332,7 +334,9 @@ function build(trees: RenderTrees): SimRenderState {
     const prevX = last?.x ?? x;
     const prevY = last?.y ?? y;
     const facing = directionOf(x - prevX, y - prevY, last?.direction ?? 0);
-    const tree = settlement.treeBeingFelled(v.entity); // a logger faces the tree
+    const pose = gatheringOf(settlement)?.poseOf(v.entity);
+    // A logger faces the tree, a fisher the water.
+    const faces = settlement.treeBeingFelled(v.entity) ?? (v.atWork ? pose?.faces : null);
     return {
       id,
       name: v.name,
@@ -345,13 +349,13 @@ function build(trees: RenderTrees): SimRenderState {
       prevX,
       prevY,
       action: drawnAction(v.currentPlan, v.atWork),
-      work: v.workSkill ?? undefined,
+      work: pose?.work ?? v.workSkill ?? undefined,
       workProgress: settlement.workProgress(v.entity) ?? undefined,
       carrying: v.carrying,
       carry: v.carryingItem ?? undefined,
       asleep: v.asleep,
       indoors: v.indoors,
-      direction: tree ? directionOf(tree[0] - x, tree[1] - y, facing) : facing,
+      direction: faces ? directionOf(faces[0] - x, faces[1] - y, facing) : facing,
     };
   });
   const fires = settlement.getBurningTiles();

@@ -29,6 +29,7 @@ import { Stockpile } from './storage.js';
 import { itemType, ITEM_TYPES } from './items.js';
 import { Building } from './building.js';
 import { haulsUnderWay } from './haul-under-way.js';
+import { StandingQuery } from './standing-query.js';
 
 /** Loose item stacks sitting on the ground at a tile (a haul source). */
 export class ItemPile {
@@ -91,8 +92,9 @@ export interface TownStore {
   withdraw(good: TripGood, quantity: number): number;
   /** Put `quantity` of `good` into the home at entity `home`, or a coat on `carrier`. */
   deposit(home: Entity, good: TripGood, quantity: number, carrier: Entity): void;
-  /** A worker's load of `quantity` `typeId` has reached the town stockpile. */
-  received?(typeId: string, quantity: number): void;
+  /** A load of `quantity` `typeId` from `source` (a worker's workplace) has
+   *  reached the town stockpile. */
+  received?(typeId: string, quantity: number, source: Entity): void;
 }
 
 /** One haul job: move `quantity` of `typeId` from source to destination. */
@@ -136,6 +138,8 @@ export class HaulJob {
     return this.quantity - this.pickedUp;
   }
 }
+
+const haulJobs = new StandingQuery(HaulJob);
 
 /** Per-villager haul state: which job it is executing and its carry load. */
 export class Hauling {
@@ -219,7 +223,7 @@ export class HaulSystem {
 
   tick(world: World): void {
     this.completedThisTick = 0;
-    const underWay = haulsUnderWay(world.query(HaulJob));
+    const underWay = haulsUnderWay(haulJobs.rows(world));
 
     // 1. Assign unassigned jobs to idle villagers with capacity.
     for (const [jobEntity, job] of underWay) {
@@ -309,7 +313,7 @@ export class HaulSystem {
             job.state = 'delivered';
             this.completedThisTick += 1;
             hauling.jobEntity = null;
-            if (world.hasComponent(job.destEntity, Stockpile)) this.store?.received?.(job.typeId, job.pickedUp);
+            if (world.hasComponent(job.destEntity, Stockpile)) this.store?.received?.(job.typeId, job.pickedUp, job.sourceEntity);
           }
           // A blocked unload keeps the job `carrying`: the villager stays at
           // the destination and retries once the stockpile frees capacity.

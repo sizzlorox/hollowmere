@@ -88,8 +88,14 @@ describe('debug fire', () => {
     const next = build('woodenHouse', -4, 2);
     triggerDisaster('fire');
     expect(next.b.state).toBe('active');
-    runDays(12); // 3 days a tile, tile to tile through two houses
-    expect(next.b.condition).toBeLessThanOrEqual(0.2);
+    // 3 days a tile, tile to tile through two houses. Watched day by day: the
+    // council may have a burnt house repaired within the week.
+    let worst = next.b.condition;
+    for (let day = 0; day < 12; day++) {
+      runDays(1);
+      worst = Math.min(worst, next.b.condition);
+    }
+    expect(worst).toBeLessThanOrEqual(0.2);
     expect(disasters().burning).toEqual([]);
     // The rows of the days after also point at the town, not at the map corner.
     const camp = settlement().getCamp();

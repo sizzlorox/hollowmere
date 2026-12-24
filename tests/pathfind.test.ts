@@ -175,6 +175,36 @@ describe('interruptible A* session (per-tick budget)', () => {
   });
 });
 
+describe('searches share their working memory', () => {
+  /** The same routes on a grid nothing has been searched on yet. */
+  const wall = (gapY: number): Set<string> =>
+    new Set(Array.from({ length: 40 }, (_, y) => `20,${y}`).filter((key) => key !== `20,${gapY}`));
+
+  it('finds the way a changed tile opens and closes, as a fresh grid does', () => {
+    const grid = testGrid(40, 40, wall(3));
+    const [from, to]: Pt[] = [[5, 35], [35, 35]];
+    expect(hpaFindPath(grid, from, to)).toEqual(hpaFindPath(testGrid(40, 40, wall(3)), from, to));
+
+    grid.setTile(20, 35, { walkable: true, cost: 1 });
+    grid.setTile(20, 3, { walkable: false, cost: 0 });
+    const reopened = hpaFindPath(grid, from, to);
+    expect(reopened).toEqual(hpaFindPath(testGrid(40, 40, wall(35)), from, to));
+    expect(reopened!.path).toContainEqual([20, 35]);
+
+    grid.setTile(20, 35, { walkable: false, cost: 0 });
+    expect(hpaFindPath(grid, from, to)).toBeNull();
+  });
+
+  it('gives the same route after searches on grids of other sizes', () => {
+    const route = () => hpaFindPath(testGrid(30, 30, new Set(['10,10', '11,10', '12,10'])), [2, 2], [27, 25]);
+    const first = route();
+    hpaFindPath(testGrid(64, 64), [1, 1], [60, 60]);
+    hpaFindPath(testGrid(8, 8), [1, 1], [6, 6]);
+    expect(first!.found).toBe(true);
+    expect(route()).toEqual(first);
+  });
+});
+
 describe('path cache invalidation on terrain/building change', () => {
   it('serves cached paths until the touched tile is invalidated', () => {
     const grid = testGrid(20, 20);

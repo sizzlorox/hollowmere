@@ -82,7 +82,9 @@ function councilEntries(sim: SimBindings): ChronicleViewEntry[] {
   const buildings = decisions.some((e) => e.projectId) ? sim.buildings() : [];
   return decisions.map((e) => {
     // A project decision points at the newest building of that type, if built.
-    const b = e.projectId ? [...buildings].reverse().find((x) => x.typeId === e.projectId) : undefined;
+    // Some project ids are the type's own ('woodcutter'), some 'build-<type>'.
+    const typeId = e.projectId?.replace(/^build-/, '');
+    const b = typeId ? [...buildings].reverse().find((x) => x.typeId === typeId) : undefined;
     const at = b ? { subject: { kind: SELECTION_BUILDING, id: b.id }, x: b.x, y: b.y } : {};
     const fold = e.type === 'deferral' ? { foldReasons: true } : {};
     return { ...entry(e.tick, 'council', e.decision, { reasons: [...e.reasons], ...at }), year: e.year, month: e.month, ...fold };

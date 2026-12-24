@@ -35,13 +35,27 @@ export interface WorkerAtWork {
   /** True while it cannot make its building's product and makes the
    *  `meanwhile` good of the config: a woodcutter with no tree to fell. */
   readonly meanwhile?: boolean;
+  /** The ground its goods come out of (systems/gathering.ts): the most units
+   *  it gives for a load now, and `take`, which a load leaving calls. Without
+   *  one a load is all the worker can carry. */
+  readonly source?: { readonly units: number; take(units: number): void };
 }
 
 /** True on the ticks `worker` finishes a load: every `ticksPerLoad` minutes,
  *  staggered by entity so a crew does not leave its job in lockstep. Pure in
  *  the tick, so a loaded town loads exactly when a continuous run does. */
 export function isLoadDue(tick: number, worker: Entity, config: WorkLoadConfig = WORK_LOADS): boolean {
-  return loadProgress(tick, worker, config) === 0;
+  return loadClock(tick, config) === loadMinute(worker, config);
+}
+
+/** The minute `tick` falls on in the round of loads, 0..`ticksPerLoad`-1. */
+export function loadClock(tick: number, config: WorkLoadConfig = WORK_LOADS): number {
+  return tick % config.ticksPerLoad;
+}
+
+/** The `loadClock` minute at which `worker` finishes its loads. */
+export function loadMinute(worker: Entity, config: WorkLoadConfig = WORK_LOADS): number {
+  return (config.ticksPerLoad - ((worker * 37) % config.ticksPerLoad)) % config.ticksPerLoad;
 }
 
 /** How far `worker`'s current load is, 0..1: 0 on the tick a load is due,
@@ -51,11 +65,12 @@ export function loadProgress(tick: number, worker: Entity, config: WorkLoadConfi
 }
 
 /** The whole load `worker` makes at its job: its workplace's good, as much as
- *  the worker can carry. Null when it makes none: a builder (its site makes no
- *  goods before it stands), a building with no product, or full hands. */
+ *  the worker can carry and its `source` gives. Null when it makes none: a
+ *  builder (its site makes no goods before it stands), a building with no
+ *  product, an exhausted source, or full hands. */
 export function workLoadOf(
   world: World,
-  { entity, workplace, good: choreGood, meanwhile = false }: WorkerAtWork,
+  { entity, workplace, good: choreGood, meanwhile = false, source }: WorkerAtWork,
   config: WorkLoadConfig = WORK_LOADS,
 ): { readonly type: string; readonly quantity: number } | null {
   const building = world.getComponent(workplace, Building);
@@ -65,7 +80,8 @@ export function workLoadOf(
   if (type === undefined || !ITEM_TYPES.has(type)) return null;
   const villager = world.getComponent(entity, Villager);
   if (!villager || villager.dead) return null;
-  const quantity = Math.floor((villager.weightLimitKg - villager.carriedWeightKg()) / itemType(type).weightKg);
+  const canCarry = Math.floor((villager.weightLimitKg - villager.carriedWeightKg()) / itemType(type).weightKg);
+  const quantity = Math.min(canCarry, source?.units ?? Infinity);
   return quantity < 1 ? null : { type, quantity };
 }
 
@@ -88,8 +104,9 @@ function incomingKg(world: World, stockpile: Entity): number {
  *
  * The economy keeps its own books (economy.ts produces by workshop count);
  * these loads are what that production looks like on the ground, so they add
- * nothing to the economy's stocks. Logs are the exception: a load is a tree
- * felled (systems/logging.ts) and enters the books when it reaches the yard.
+ * nothing to the economy's stocks. The exceptions come out of the land and
+ * enter the books when they reach the yard: logs, each load a tree felled
+ * (systems/logging.ts), and a hut's fish and wild food (systems/gathering.ts).
  */
 /** The load jobs kept for reuse, in a save: [worker, job] and every kept job. */
 export interface SavedLoadJobs {
@@ -111,7 +128,9 @@ export class WorkLoadSystem {
     for (const worker of workers) {
       if (!isLoadDue(tick, worker.entity, this.config)) continue;
       const load = workLoadOf(world, worker, this.config);
-      if (load && this.setOff(world, worker, stockpile, load)) started.push(worker.entity);
+      if (!load || !this.setOff(world, worker, stockpile, load)) continue;
+      worker.source?.take(load.quantity);
+      started.push(worker.entity);
     }
     return started;
   }

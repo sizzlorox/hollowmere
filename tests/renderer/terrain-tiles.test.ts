@@ -119,6 +119,30 @@ describe('pickTerrain: ground transitions', () => {
     expect(pickTerrain(grid(['sw', 'sw']), 0, 0, 'Winter', winter)?.key).toBe('terrain-edge/grass-water/Winter/10');
   });
 
+  it('lying snow frays into bare earth in winter, where snow is drawn as grass, instead of cutting it straight', () => {
+    const winter = keys('Winter', ['grass'], ['grass-dirt']);
+    const has = (k: string) => winter(k) || k === 'terrain/dirt/Summer';
+    // Snow holds the corners it shares with dirt: the dirt tile draws the edge on its own west side.
+    const g = grid(['sdd', 'sdd', 'sdd']);
+    expect(pickTerrain(g, 1, 1, 'Winter', has)).toEqual({ key: 'terrain-edge/grass-dirt/Winter/10', kind: 'edge' });
+    expect(pickTerrain(g, 0, 1, 'Winter', has)?.key).toBe('terrain/grass/Winter');
+    expect(pickTerrain(g, 2, 1, 'Winter', has)?.key).toBe('terrain/dirt/Summer');
+    // A season with a snow tile of its own keeps drawing snow.
+    const spring = keys('Spring', ['grass', 'snow'], ['grass-dirt', 'grass-snow']);
+    expect(pickTerrain(g, 1, 1, 'Spring', spring)?.key).toBe('terrain-edge/grass-snow/Spring/5');
+  });
+
+  it('dirt near water frays out before the bank, instead of stopping on a straight line beside it', () => {
+    // Column 2 touches water, so its dirt folds to grass; column 1 must draw
+    // the corners they share as grass too.
+    const g = grid(['ddgw', 'ddgw', 'ddgw']);
+    expect(vertexGround(g, 2, 1)).toBe('grass');
+    expect(pickTerrain(g, 1, 1, 'Summer', SUMMER)).toEqual({ key: 'terrain-edge/grass-dirt/Summer/5', kind: 'edge' });
+    expect(pickTerrain(g, 2, 1, 'Summer', SUMMER)?.key).toBe('terrain-edge/grass-water/Summer/10');
+    // Dirt further from the water stays bare.
+    expect(vertexGround(g, 1, 1)).toBe('dirt');
+  });
+
   it('returns null when nothing at all is registered (the renderer draws its placeholder)', () => {
     expect(pickTerrain(grid(['g']), 0, 0, 'Summer', () => false)).toBeNull();
   });

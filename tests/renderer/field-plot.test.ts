@@ -28,6 +28,8 @@ import { SEASONS } from '../../src/renderer/frame-types.js';
 
 /** Render-state season index of summer. */
 const SUMMER_INDEX = SEASONS.indexOf('Summer');
+/** First day of the second summer: a year and a spring in. */
+const SUMMER_START = 360 + 90;
 import type { AssetEntry } from '../../src/renderer/art.js';
 import { composeManifest } from '../../scripts/manifest-compose.js';
 import { decodePng } from '../../scripts/png-pixels.js';
@@ -194,6 +196,10 @@ describe('the live town farms every field plot it lays, tree-free', () => {
   for (const [seed, day, storm] of [[42, 495, false], [3, 510, true]] as const) {
     it(`seed ${seed}, day ${day}${storm ? ', a plot storm-damaged' : ''}: no orphaned plot, no bare summer field, no tree on a field tile`, () => {
       init(seed);
+      // A plot laid out once summer has begun waits for the spring sowing.
+      fastForward(SUMMER_START * TICKS_PER_DAY);
+      const laidBySummer = new Set(ww.settlement!.getBuildingSites().filter((b) => b.typeId === 'field').map((b) => `${b.x},${b.y}`));
+      expect(laidBySummer.size).toBeGreaterThan(0);
       if (storm) {
         fastForward((day - 1) * TICKS_PER_DAY + 10 * 60);
         const plot = [...ww.settlement!.agentView().world.query(Building)].map(([, b]) => b).find((b) => b.typeId === 'field')!;
@@ -212,8 +218,9 @@ describe('the live town farms every field plot it lays, tree-free', () => {
       expect(new Set(fieldTiles)).toEqual(plotTiles);
       for (const f of s.fields) {
         expect(f.tiles.length, `field ${f.index} has ground`).toBeGreaterThan(0);
-        expect(f.fallow, `field ${f.index} is sown`).toBe(false);
-        expect(['sprouting', 'growing', 'ripe']).toContain(f.stage);
+        const sownInTime = f.tiles.some((t) => laidBySummer.has(`${t.x},${t.y}`));
+        expect(f.fallow, `field ${f.index} is sown`).toBe(!sownInTime);
+        expect(sownInTime ? ['sprouting', 'growing', 'ripe'] : ['fallow']).toContain(f.stage);
       }
       const stages = ww.ecology!.getState().treeStage;
       const width = ww.currentWorld!.width;

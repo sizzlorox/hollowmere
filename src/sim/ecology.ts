@@ -22,8 +22,6 @@ import { Xoshiro128StarStar } from './rng.js';
 import { TICKS_PER_DAY } from './config.js';
 import type { Tile, World } from './worldgen.js';
 import { inGrowingSeason, type ClimateSnapshot } from './climate.js';
-import simData from '../../data/sim.json';
-import type { SimEcology } from '../../data/sim.d.js';
 import type { DisasterEffect } from './disasters.js';
 import {
   campClearing,
@@ -33,6 +31,7 @@ import {
   type TreeGrid,
 } from './ecology-trees.js';
 import { TreeLayer } from './tree-layer.js';
+import { FishWaters } from './wild-stock.js';
 import { SPECIES_COUNT, initPopulations, stepPopulations } from './animal-population.js';
 import { Animals, type AnimalView, type AnimalsState } from './animals.js';
 import {
@@ -51,8 +50,6 @@ export type { EcologyYearlyRecord } from './ecology-state.js';
 
 const DAYS_PER_YEAR = 360;
 const DAYS_PER_SEASON = 90;
-
-const fishTuning = (simData.ecology as unknown as SimEcology).fish;
 
 export interface EcologySnapshot {
   dayOfYear: number;
@@ -90,7 +87,6 @@ export interface EcologyState {
 export class Ecology {
   private readonly rng: Xoshiro128StarStar;
   private readonly tiles: ReadonlyArray<Tile>;
-  private waterTileIndices: number[];
 
   readonly trees: TreeLayer;
   // Where the tree layer lives: the world grid and the founders' clearing.
@@ -99,8 +95,8 @@ export class Ecology {
   private animalPop: number[];
   // The individuals behind animalPop.
   private readonly herd: Animals;
-  // Fish stock per water tile: 0..1.
-  private fishStock: Float64Array;
+  /** The fish of every water tile, which the town's fishers draw on. */
+  readonly fish: FishWaters;
 
   private dayOfYear = -1;
   private year = 0;
@@ -129,7 +125,6 @@ export class Ecology {
     for (let i = 0; i < this.tiles.length; i++) {
       if (this.tiles[i].river || this.tiles[i].lake) water.push(i);
     }
-    this.waterTileIndices = water;
 
     this.treeGrid = {
       tiles: world.tiles,
@@ -140,10 +135,7 @@ export class Ecology {
     };
     this.trees = new TreeLayer(this.treeGrid, this.rng);
     this.animalPop = initPopulations(this.rng);
-    this.fishStock = new Float64Array(water.length);
-    for (let i = 0; i < water.length; i++) {
-      this.fishStock[i] = 0.5 + 0.3 * this.rng.nextFloat();
-    }
+    this.fish = new FishWaters(water, this.rng);
 
     this.herd = new Animals(seed, world, this.animalPop);
     if (this.herd.landTiles === 0) {
@@ -171,41 +163,7 @@ export class Ecology {
     this.animalDeaths += day.died.reduce((a, b) => a + b, 0);
     this.herd.applyDay(day.died, day.eaten, day.pop);
 
-    this.updateFish(season, winter);
-  }
-
-  /** Fish dynamics: logistic growth, seasonal variation, winter depletion. */
-  private updateFish(season: number, winter: boolean): void {
-    const growthRate = fishTuning.growthRate ?? 0.01;
-    const capacity = fishTuning.carryingCapacity ?? 1.0;
-    const winterDepletion = fishTuning.winterDepletion ?? 0.001;
-    // Seasonal growth multiplier: summer best, winter worst.
-    const seasonalFactor = season === 1 ? 1.0 : season === 3 ? 0.4 : 0.7;
-    for (let i = 0; i < this.fishStock.length; i++) {
-      let stock = this.fishStock[i];
-      stock += growthRate * seasonalFactor * stock * (1 - stock / capacity);
-      if (winter) {
-        stock -= winterDepletion;
-      }
-      // Keep a small positive floor so stocks can never hit absolute zero
-      // and fail to recover; still allows genuine depletion.
-      this.fishStock[i] = Math.min(capacity, Math.max(0.001, stock));
-    }
-  }
-
-  private fishStats(): { fishMin: number; fishMean: number; fishMax: number } {
-    if (this.fishStock.length === 0) {
-      return { fishMin: 0, fishMean: NaN, fishMax: 0 };
-    }
-    let fishMin = 1.0;
-    let fishMax = 0.0;
-    let fishSum = 0;
-    for (const s of this.fishStock) {
-      fishMin = Math.min(fishMin, s);
-      fishMax = Math.max(fishMax, s);
-      fishSum += s;
-    }
-    return { fishMin, fishMean: fishSum / this.fishStock.length, fishMax };
+    this.fish.advanceDay(season);
   }
 
   /** Flush the just-completed year into the records. */
@@ -218,7 +176,7 @@ export class Ecology {
       animalsBySpecies: [...this.animalPop],
       animalBirths: this.animalBirths,
       animalDeaths: this.animalDeaths,
-      ...this.fishStats(),
+      ...this.fish.stats(),
     });
     this.trees.births = 0;
     this.trees.deaths = 0;
@@ -236,7 +194,7 @@ export class Ecology {
       treesTotal,
       treesByStage,
       animalsBySpecies: [...this.animalPop],
-      ...this.fishStats(),
+      ...this.fish.stats(),
     };
   }
 
@@ -288,8 +246,7 @@ export class Ecology {
       treeStage: Array.from(this.trees.treeStages()),
       animalPop: [...this.animalPop],
       animals: this.herd.getState(),
-      fishStock: Array.from(this.fishStock),
-      waterTileIndices: [...this.waterTileIndices],
+      ...this.fish.getState(),
       rng: this.rng.getState(),
       records: this.records.map((r) => ({ ...r, treesByStage: [...r.treesByStage] })),
       takenGround: takenTiles(this.treeGrid),
@@ -349,8 +306,7 @@ export class Ecology {
     }
     this.animalPop = animalPop;
     this.herd.applyParsed(animals);
-    this.fishStock = fishStock;
-    this.waterTileIndices = waterTileIndices;
+    this.fish.restore(fishStock, waterTileIndices);
     this.rng.setState(rngWords);
     this.records.length = 0;
     this.records.push(...records);

@@ -87,6 +87,8 @@ export class TravellingTraders implements SimSystem {
   private month = 0;
   private visit: TraderVisit | null = null;
   private log: TradeNote[] = [];
+  /** The ways in last found, and the gate and walking grid they lead over. */
+  private known: { readonly key: string; readonly routes: TraderRoute[] } | null = null;
 
   constructor(private readonly town: Town) {}
 
@@ -242,7 +244,11 @@ export class TravellingTraders implements SimSystem {
     for (const [, b, pos] of world.query(Building, Position)) for (const f of b.footprint) built.add(`${pos.x + f.dx},${pos.y + f.dy}`);
     const free = (x: number, y: number): boolean => !built.has(`${x},${y}`) && moveGrid.cost(x, y).walkable;
     const gate = tavernSeats(post.at, buildingType('tradingPost').footprint, free)[0];
-    return gate === undefined ? [] : traderRoutes(map, moveGrid, gate);
+    if (gate === undefined) return [];
+    // The search covers the whole map, and month after month finds the same.
+    const key = `${gate} ${moveGrid.revision}`;
+    if (this.known?.key !== key) this.known = { key, routes: traderRoutes(map, moveGrid, gate) };
+    return this.known.routes;
   }
 
   private pick<T>(from: readonly T[]): T {

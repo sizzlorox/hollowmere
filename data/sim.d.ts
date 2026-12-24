@@ -136,6 +136,8 @@ export interface SimNeeds {
   };
   food: {
     groups: string[];
+    /** Edible item id -> its food group. */
+    groupOf: Record<string, string>;
     varietyDecayPerDay: number;
     varietyRestorePerDay: number;
     minVarietyForHealth: number;
@@ -182,14 +184,23 @@ export interface SimBuildingType {
   labourTicks: number;
   /** Condition (0..1) an active building loses per game day in clear weather. */
   conditionDecayPerDay: number;
+  /** The council never sites it on a road (crops are not sown on one). */
+  keepsOffRoads?: boolean;
   footprint: { dx: number; dy: number }[];
 };
 export interface SimCouncil {
   forecastHorizonMonths: number;
+  /** Planning budget the council earns over a month, a little every day. */
   planningBudgetPerMonth: number;
+  /** Most planning budget the council can hold unspent; what it starts with. */
+  planningReserve: number;
+  /** The council meets at least this often. */
+  meetingIntervalDays: number;
+  /** Share of the adults (0..1) the town can spare as builders, one per open site. */
+  builderShare: number;
   /** The council orders no more of a workshop type while this many are unfinished. */
   maxUnfinishedPerType: number;
-  /** Most of the monthly planning budget (0..1) the council spends on repairs, before new projects. */
+  /** Most of the planning budget in hand (0..1) a meeting spends on repairs, before new projects. */
   repairBudgetShare: number;
   projectCost: Record<string, number>;
   foodShortfallRiskThreshold: number;
@@ -309,6 +320,41 @@ export interface SimLogging {
   /** With fewer logs than this in store, each hut gets a logger before the
    *  fields get their farmers. */
   staffBelow: number;
+}
+
+/** Fishers and foragers (systems/gathering.ts, council-gathering.ts). */
+export interface SimGathering {
+  /** Steps on foot from the camp within which a hut is ordered. */
+  siteReach: number;
+  /** Steps from the hut its workers go for ground to work. */
+  groundReach: number;
+  /** Tiles to work from that must lie within groundReach of a new hut. */
+  minStands: number;
+  /** People before a hut is ordered for a more varied table alone. */
+  minPopulation: number;
+  /** Largest part of a meal that is fresh fish and wild food (0..1). */
+  freshShare: number;
+  /** Units a load must give before a hut whose ground ran out is worked again. */
+  resumeUnits: number;
+  /** Share of a full tile of wild food that grows back a day, winter apart. */
+  regrowPerDay: number;
+  /** Building type id -> how it is worked. */
+  huts: Record<string, SimGatheringHut>;
+}
+
+export interface SimGatheringHut {
+  /** What its workers are seen doing (renderer game-id WORK_ANIMATION). */
+  work: string;
+  /** Its ground, in words for the chronicle and the inspector. */
+  ground: string;
+  /** Fish, or baskets, of one load from full ground; less from thinner. */
+  unitsPerLoad: number;
+  /** Kilograms a full tile holds. */
+  kgPerTile: number;
+  /** Tiles round the worker (each way) a load comes out of. */
+  castReach: number;
+  /** Load size by season, 0..1. */
+  seasonShare: number[];
 }
 
 export interface SimAgriculture {
@@ -621,6 +667,7 @@ declare const simData: {
   needs: SimNeeds;
   homeStock: { lowDays: number; targetDays: number };
   logging: SimLogging;
+  gathering: SimGathering;
   items: SimItemType[];
   storage: Record<string, SimStorageType>;
   buildings: SimBuildingType[];

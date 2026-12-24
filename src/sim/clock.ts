@@ -55,24 +55,43 @@ export class GameClock {
     this.ticks += 1;
   }
 
+  /** The calendar of the day `ticks` is in. Asked for some twenty times a game
+   *  minute and the same all day, so it is worked out once a day; `ticks` may
+   *  also be set outright, to any day (a load). */
+  private today(): CalendarDay {
+    const { day, ticks, ticksPerDay } = this;
+    if (ticks >= day.start && ticks < day.start + ticksPerDay) return day;
+    const index = Math.floor(ticks / ticksPerDay);
+    const dayOfYear = index % (this.daysPerMonth * this.monthsPerYear);
+    const month = Math.floor(dayOfYear / this.daysPerMonth);
+    return (this.day = {
+      start: index * ticksPerDay,
+      dayOfYear,
+      dayOfMonth: index % this.daysPerMonth,
+      month,
+      season: Math.floor(month / 3),
+    });
+  }
+  private day: CalendarDay = { start: NaN, dayOfYear: 0, dayOfMonth: 0, month: 0, season: 0 };
+
   /** Minute of the current day, 0..ticksPerDay-1. */
   get timeOfDay(): number {
-    return this.ticks % this.ticksPerDay;
+    return this.ticks - this.today().start;
   }
 
   /** Day index within the current year, 0..daysPerYear-1. */
   get dayOfYear(): number {
-    return Math.floor(this.ticks / this.ticksPerDay) % (this.daysPerMonth * this.monthsPerYear);
+    return this.today().dayOfYear;
   }
 
   /** Day of the current month, 0..daysPerMonth-1. */
   get dayOfMonth(): number {
-    return Math.floor(this.ticks / this.ticksPerDay) % this.daysPerMonth;
+    return this.today().dayOfMonth;
   }
 
   /** Month of the current year, 0..monthsPerYear-1. */
   get month(): number {
-    return Math.floor(this.dayOfYear / this.daysPerMonth);
+    return this.today().month;
   }
 
   /** Completed years since the world started (0 in the first year). */
@@ -82,6 +101,16 @@ export class GameClock {
 
   /** Season index, 0..3 for a 4-season year. */
   get season(): number {
-    return Math.floor(this.month / 3);
+    return this.today().season;
   }
+}
+
+/** One day of the calendar. */
+interface CalendarDay {
+  /** Its first tick. */
+  readonly start: number;
+  readonly dayOfYear: number;
+  readonly dayOfMonth: number;
+  readonly month: number;
+  readonly season: number;
 }

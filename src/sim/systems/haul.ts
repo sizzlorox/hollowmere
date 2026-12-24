@@ -1,17 +1,31 @@
 /** Loads on their way: workers' output, building materials, and what rots in store. */
 import type { Entity } from '../ecs.js';
 import { HaulJob } from '../haul.js';
-import { isLoadDue, type WorkerAtWork } from '../work-loads.js';
+import type { Job } from '../jobs.js';
+import { loadClock, loadMinute, type WorkerAtWork } from '../work-loads.js';
 import { interrupt, MindComponent } from '../mind.js';
+import { rememberLast } from '../remember.js';
 import { loadWork } from './logging.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SimContext } from '../town-types.js';
 import type { Town } from '../town.js';
 
+/** Who finishes a load at each minute of `loadMinute`, in job order. A job
+ *  round deals a new map; between rounds a villager can only lose its job. */
+const byLoadMinute = rememberLast((jobs: ReadonlyMap<Entity, Job>): ReadonlyMap<number, readonly Entity[]> => {
+  const due = new Map<number, Entity[]>();
+  for (const entity of jobs.keys()) {
+    const minute = loadMinute(entity);
+    const others = due.get(minute);
+    if (others) others.push(entity);
+    else due.set(minute, [entity]);
+  }
+  return due;
+});
+
 /** Villagers standing at their job whose next work load is due this tick. */
 function* workersDueLoad(town: Town, tick: number): Generator<WorkerAtWork> {
-  for (const entity of town.jobs.keys()) {
-    if (!isLoadDue(tick, entity)) continue;
+  for (const entity of byLoadMinute(town.jobs).get(loadClock(tick)) ?? []) {
     const mind = town.world.getComponent(entity, MindComponent);
     if (!mind || !town.isAtWork(entity, mind)) continue;
     const work = loadWork(town, entity);

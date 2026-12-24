@@ -24,7 +24,8 @@
 
 import simData from '../../data/sim.json';
 import { Entity, World } from './ecs.js';
-import { decaySkills } from './skill-decay.js';
+import { fadeSkills } from './skill-decay.js';
+import { StandingQuery } from './standing-query.js';
 import { Villager } from './villager.js';
 import {
   type KnowledgeComponent,
@@ -138,6 +139,8 @@ export class SkillPracticeComponent {
   }
 }
 
+const practiced = new StandingQuery(Villager, SkillPracticeComponent);
+
 /** Formal education (e.g. attended school). Schooled adults work faster. */
 export class EducationComponent {
   educated = false;
@@ -202,10 +205,27 @@ export class SkillSocialSystem {
     if (!villager || villager.dead) {
       return 0;
     }
-    let practice = world.getComponent(entity, SkillPracticeComponent);
-    if (!practice) {
-      practice = world.addComponent(entity, SkillPracticeComponent, {});
-    }
+    const practice =
+      world.getComponent(entity, SkillPracticeComponent) ?? world.addComponent(entity, SkillPracticeComponent, {});
+    return this.gain(villager, practice, skill, tick, dtTicks);
+  }
+
+  /** `practice` for a minute at work, every worker every minute: the living
+   *  villager is known, and `practices` is World.column(SkillPracticeComponent). */
+  practiceMinute(
+    world: World,
+    practices: ReadonlyArray<SkillPracticeComponent | undefined>,
+    entity: Entity,
+    villager: Villager,
+    skill: SkillId,
+    tick: number,
+  ): void {
+    const practice = practices[entity];
+    if (practice) this.gain(villager, practice, skill, tick, 1);
+    else this.practice(world, entity, skill, tick);
+  }
+
+  private gain(villager: Villager, practice: SkillPracticeComponent, skill: SkillId, tick: number, dtTicks: number): number {
     // Locals, one read and one write per field: every worker practices every
     // game minute, and a property access under a changing key is slow.
     let xp = practice.xp[skill] + skills.xpPerPracticeTick * dtTicks;
@@ -228,9 +248,7 @@ export class SkillSocialSystem {
     if (!Number.isFinite(tick) || tick < 0) {
       throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
     }
-    for (const [, villager, practice] of world.query(Villager, SkillPracticeComponent)) {
-      if (!villager.dead) decaySkills(villager.skills, practice.practicedAt, tick);
-    }
+    fadeSkills(practiced.rows(world), tick);
   }
 
   /** Mark `entity` as formally educated (e.g. attended school). */
