@@ -583,11 +583,11 @@ describe("the followed worker's readout moves with its work (seed 42, day 1)", (
   }
 
   /** Tick the town on until a villager (not a builder, whose work is its
-   *  site) is in the first minutes of a load. */
+   *  site) is in the first minutes of a load, before its first unit. */
   function workerStartingALoad(): number {
     for (let t = 0; t < TICKS_PER_DAY; t++) {
       tick();
-      const starting = renderState({ trees: false }).villagers.find((v) => (v.workProgress ?? 1) < 0.02 && villagerAgent(v.id)!.siteWork === null);
+      const starting = renderState({ trees: false }).villagers.find((v) => (v.workProgress ?? 1) < 0.06 && villagerAgent(v.id)!.siteWork === null);
       if (starting) return starting.id;
     }
     throw new Error('nobody started a load within a game day');

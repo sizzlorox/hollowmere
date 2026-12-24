@@ -17,6 +17,7 @@ import { builderCanWork, jobSkillOf } from '../sim/jobs.js';
 import type { Settlement } from '../sim/settlement.js';
 import { tavernOf } from '../sim/systems/tavern.js';
 import { traderOf } from '../sim/systems/trader.js';
+import { wellOf } from '../sim/systems/well.js';
 
 const RECIPES = simData.economy.recipes as unknown as readonly SimRecipe[];
 
@@ -57,7 +58,6 @@ const SERVICE: Readonly<Record<string, string>> = {
   stockpileYard: 'storing goods',
   storehouse: 'storing goods',
   cellar: 'keeping food cool',
-  well: 'giving water',
   townBoard: 'showing the stock levels',
   burialGround: 'resting place of the dead',
   school: 'open for lessons',
@@ -87,6 +87,7 @@ export function buildingActivity(settlement: Settlement, entity: Entity, staff: 
   if (b.typeId === 'field') return fieldActivity(settlement, entity, staff);
   if (b.typeId === 'tavern') return tavernOf(settlement).activity(world, settlement['clock'].ticks);
   if (b.typeId === 'tradingPost') return traderOf(settlement).activity();
+  if (b.typeId === 'well') return wellOf(settlement).activity(entity);
   // Damaged workplaces keep working until they are repaired or fall down.
   if (jobSkillOf(b.typeId, b.state) === null) return SERVICE[b.typeId] ?? 'in use';
   if (staff.workers === 0) return 'no worker';

@@ -7,7 +7,6 @@ import { diseaseCaseFatalityPerDay, diseaseDeathsToday, type DisasterEvent, type
 import { fireMaterial, layFireMap as layFireGrid } from './fire-map.js';
 import { HomeStock } from './home-stock.js';
 import { applyKill } from './town-people.js';
-import { DISASTER_GRID_CENTRE } from './town-types.js';
 import type { Town } from './town.js';
 
 /** Share of the town's food lost when a building that stores it burns. */
@@ -101,7 +100,7 @@ export function layFireMap(town: Town): void {
   const sites = town.getBuildingSites().flatMap((b) =>
     b.footprint.map((f) => ({ ...town.worldToDisaster(b.x + f.dx, b.y + f.dy), typeId: b.typeId, state: b.state })),
   );
-  layFireGrid(town.disasters, DISASTER_GRID_CENTRE * town.disasters.gridWidth + DISASTER_GRID_CENTRE, sites);
+  layFireGrid(town.disasters, sites);
 }
 
 /**
@@ -136,7 +135,7 @@ export function strikeDisaster(town: Town, type: DisasterType, at: { x: number; 
 
 /** Where a forced fire breaks out: a standing building that can burn, is
  *  inside the fire grid and has not caught yet, else a camp tile not burnt yet, nearest the
- *  north-west of the well, else the camp itself. */
+ *  north-west of the camp fire, else the camp itself. */
 export function fireTarget(town: Town): { x: number; y: number } {
   const canBurn = (x: number, y: number): boolean => {
     const { gx, gy } = town.worldToDisaster(x, y);

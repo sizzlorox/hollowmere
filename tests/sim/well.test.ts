@@ -1,0 +1,257 @@
+/**
+ * BRIEF "Thirst: water from a well or river" and "Villagers form bucket lines
+ * from wells": thirst falls all day and is met only standing at a well or on
+ * a river or lake shore, and a fire in reach of a well has a line of people
+ * passing buckets to it, which puts it out sooner.
+ */
+import { beforeEach, describe, expect, it } from 'vitest';
+import simData from '../../data/sim.json';
+import { Building } from '../../src/sim/building.js';
+import { TICKS_PER_DAY } from '../../src/sim/config.js';
+import { MindComponent } from '../../src/sim/mind.js';
+import { Position } from '../../src/sim/position.js';
+import { Settlement } from '../../src/sim/settlement.js';
+import { BUCKET_ACTION } from '../../src/sim/systems/well.js';
+import { NeedsComponent, Villager } from '../../src/sim/villager.js';
+import { buildingActivity } from '../../src/worker/building-activity.js';
+import { fastForward, init, load, save, tick, triggerDisaster } from '../../src/worker/index.js';
+import { ww } from '../../src/worker/state.js';
+
+const T = simData.water;
+const DAY = 12;
+const at = (hour: number, day = DAY): number => day * TICKS_PER_DAY + hour * 60;
+
+const town = (): Settlement => ww.settlement!;
+const world = () => town().agentView().world;
+
+/** Put up a finished `typeId`, its corner (dx, dy) from the camp fire. */
+function build(typeId: string, dx: number, dy: number): { entity: number; x: number; y: number } {
+  const camp = town().getCamp();
+  const spot = { x: camp.x + dx, y: camp.y + dy };
+  const entity = world().createEntity();
+  world().addComponent(entity, Position, spot);
+  world().addComponent(entity, Building, { typeId, state: 'active' });
+  return { entity, ...spot };
+}
+
+interface Person { id: number; entity: number; name: string; age: number; thirst: number; goal: string | null; plan: string[]; x: number; y: number }
+function people(): Person[] {
+  const { genealogyOf } = town().agentView();
+  return town().getVillagers().filter((v) => !v.dead).map((v) => {
+    const pos = world().getComponent(v.entity, Position)!;
+    const thirst = world().getComponent(v.entity, NeedsComponent)!.thirst;
+    return { id: genealogyOf(v.entity)!, entity: v.entity, name: v.name, age: v.ageYears, thirst, goal: v.currentGoalId, plan: [...v.currentPlan], x: pos.x, y: pos.y };
+  });
+}
+
+const beside = (p: { x: number; y: number }, q: { x: number; y: number }): boolean =>
+  Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)) === 1;
+const onShore = (p: { x: number; y: number }): boolean =>
+  [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ww.currentWorld!.getTile(p.x + dx, p.y + dy)?.terrain === 'water');
+
+/** Run a whole day, noting where everyone stood each minute their thirst
+ *  eased. Needs are met before anyone steps, so that is where the minute
+ *  before left them. */
+function watchDrinking(): Person[] {
+  const drinks: Person[] = [];
+  let before = new Map(people().map((p) => [p.id, p]));
+  for (let minute = 0; minute < TICKS_PER_DAY; minute++) {
+    tick();
+    const now = people();
+    for (const p of now) {
+      const was = before.get(p.id);
+      if (was && p.age >= T.minAgeYears && p.thirst > was.thirst) drinks.push(was);
+    }
+    before = new Map(now.map((p) => [p.id, p]));
+  }
+  return drinks;
+}
+
+describe('drinking happens at a water source', () => {
+  it('a town with a well drinks at the well, everyone, every day', () => {
+    init(42); // the river is 25 tiles from the camp
+    fastForward(at(6));
+    const well = build('well', 4, 3);
+    const drinks = watchDrinking();
+    for (const d of drinks) expect(beside(d, well) || onShore(d), `${d.name} drank at ${d.x},${d.y}`).toBe(true);
+    const atWell = new Set(drinks.filter((d) => beside(d, well)).map((d) => d.id));
+    for (const p of people()) if (p.age >= T.minAgeYears) expect(atWell.has(p.id), `${p.name} never came to the well`).toBe(true);
+  }, 60_000);
+
+  it('a town without one walks to the river, and nobody goes dry', () => {
+    init(42);
+    fastForward(at(6));
+    const drinks = watchDrinking();
+    expect(new Set(drinks.map((d) => d.id)).size).toBeGreaterThanOrEqual(6);
+    for (const d of drinks) expect(onShore(d), `${d.name} drank at ${d.x},${d.y}`).toBe(true);
+    for (const p of people()) expect(p.thirst, p.name).toBeGreaterThan(simData.needs.critical.thirst);
+  }, 60_000);
+
+  it('they go to the nearer of two wells', () => {
+    init(42);
+    fastForward(at(6));
+    const near = build('well', 4, 3);
+    const far = build('well', 14, 3);
+    const drinks = watchDrinking().filter((d) => !onShore(d));
+    const count = (w: { x: number; y: number }): number => drinks.filter((d) => beside(d, w)).length;
+    expect(count(near)).toBeGreaterThan(0);
+    expect(count(near)).toBeGreaterThan(count(far));
+  }, 60_000);
+
+  it('a drink takes minutes, and then they go back to what they were doing', () => {
+    init(42);
+    fastForward(at(6));
+    build('well', 4, 3);
+    const drinks = watchDrinking();
+    const minutes = new Map<number, number>();
+    for (const d of drinks) minutes.set(d.id, (minutes.get(d.id) ?? 0) + 1);
+    for (const [id, n] of minutes) expect(n, `villager ${id}`).toBeLessThan(60);
+  }, 60_000);
+
+  it('a parched villager gets up in the night to drink', () => {
+    init(42);
+    fastForward(at(23));
+    const well = build('well', 4, 3);
+    const [sleeper] = people().filter((p) => p.age >= T.minAgeYears && !beside(p, well));
+    world().getComponent(sleeper.entity, NeedsComponent)!.thirst = T.urgentBelow - 0.05;
+    let drank = false;
+    for (let i = 0; i < 180 && !drank; i++) {
+      tick();
+      const p = people().find((q) => q.id === sleeper.id)!;
+      drank = beside(p, well) && p.thirst > 0.5;
+    }
+    expect(drank).toBe(true);
+  }, 60_000);
+
+  it('a ruined well gives no water', () => {
+    init(42);
+    fastForward(at(6));
+    const well = build('well', 4, 3);
+    world().getComponent(well.entity, Building)!.state = 'ruin';
+    const drinks = watchDrinking();
+    expect(drinks.length).toBeGreaterThan(0);
+    for (const d of drinks) expect(onShore(d)).toBe(true);
+  }, 60_000);
+
+  it('a town saved while someone is on the way to the well goes on as the run it was saved from', async () => {
+    init(42);
+    fastForward(at(6));
+    build('well', 4, 3);
+    let guard = TICKS_PER_DAY;
+    while (!people().some((p) => p.goal === 'fetch water' && p.plan.length > 0) && guard-- > 0) tick();
+    expect(guard).toBeGreaterThan(0);
+    const bytes = await save();
+    const until = town().getTickCount() + 600;
+    const look = (): string => JSON.stringify(people().map((p) => [p.id, p.x, p.y, p.plan, p.thirst]));
+    fastForward(until);
+    const continued = look();
+    await load(bytes);
+    fastForward(until);
+    expect(look()).toBe(continued);
+  }, 60_000);
+
+  it('with no map there is nowhere to walk: they drink at their hours, as before', () => {
+    const s = new Settlement(1);
+    for (let i = 0; i < 3 * TICKS_PER_DAY; i++) s.tick();
+    expect(s.getDeathsByCause().thirst).toBe(0);
+    for (const [, v, needs] of s.agentView().world.query(Villager, NeedsComponent)) if (!v.dead) expect(needs.thirst).toBeGreaterThan(0.6);
+  });
+});
+
+describe('the council digs a well early', () => {
+  // Seed 15's camp is the furthest from water of the seeds probed: 74 tiles.
+  it.each([42, 15])('seed %i: a well stands within the first two months, inside the fire grid, and people drink there', (seed) => {
+    init(seed);
+    fastForward(60 * TICKS_PER_DAY);
+    expect(town().getDeathsByCause().thirst).toBe(0);
+    const well = town().getBuildingSites().find((b) => b.typeId === 'well' && b.state === 'active');
+    expect(well).toBeDefined();
+    const { gx, gy } = town().worldToDisaster(well!.x, well!.y);
+    expect(gx >= 0 && gx < 12 && gy >= 0 && gy < 12, `well at ${gx},${gy} on the fire grid`).toBe(true);
+    const drinks = watchDrinking();
+    expect(drinks.some((d) => beside(d, well!))).toBe(true);
+  }, 120_000);
+});
+
+describe('bucket lines', () => {
+  const carriers = (): Person[] => people().filter((p) => p.plan.includes(BUCKET_ACTION));
+
+  beforeEach(() => {
+    init(42);
+    fastForward(at(9));
+  });
+
+  it('a fire in reach of a well calls grown-ups into a line between the two, each on a tile of their own', () => {
+    const well = build('well', -2, 4);
+    const house = build('woodenHouse', -5, 2);
+    expect(carriers()).toEqual([]);
+    triggerDisaster('fire');
+    fastForward(town().getTickCount() + 120); // some come from as far as the river
+    const line = carriers();
+    expect(line.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(line.map((p) => `${p.x},${p.y}`)).size).toBe(line.length);
+    for (const p of line) {
+      expect(p.age).toBeGreaterThanOrEqual(simData.lifecycle.childMaxYears);
+      const [x0, x1] = [Math.min(well.x, house.x) - 2, Math.max(well.x, house.x) + 2];
+      const [y0, y1] = [Math.min(well.y, house.y) - 2, Math.max(well.y, house.y) + 2];
+      expect(p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1, `${p.name} at ${p.x},${p.y}`).toBe(true);
+    }
+    expect(buildingActivity(town(), well.entity, { workers: 0, atWork: false }, 0)).toBe(`bucket line to the fire: ${line.length} people`);
+  });
+
+  it('and lets them go once the fire is out', () => {
+    build('well', -2, 4);
+    build('woodenHouse', -5, 2);
+    triggerDisaster('fire');
+    fastForward(town().getTickCount() + 60);
+    expect(carriers().length).toBeGreaterThan(0);
+    let guard = 20 * TICKS_PER_DAY;
+    while (town().getBurningTiles().length > 0 && guard-- > 0) tick();
+    fastForward(town().getTickCount() + 15);
+    expect(carriers()).toEqual([]);
+  }, 60_000);
+
+  it('no line without a well, or for a fire out of its reach', () => {
+    build('woodenHouse', -5, 2);
+    triggerDisaster('fire');
+    fastForward(town().getTickCount() + 60);
+    expect(carriers()).toEqual([]);
+    build('well', 5, -5);
+    fastForward(town().getTickCount() + 60);
+    expect(carriers()).toEqual([]);
+  });
+
+  it('a starving villager sees to itself first', () => {
+    build('well', -2, 4);
+    build('woodenHouse', -5, 2);
+    for (const [, v, needs] of world().query(Villager, NeedsComponent)) if (!v.dead) needs.hunger = 0.1;
+    triggerDisaster('fire');
+    for (const [, mind] of world().query(MindComponent)) mind.interrupted = true;
+    tick();
+    expect(carriers()).toEqual([]);
+  });
+
+  it('a fire near a well is out after a day more often than one without', () => {
+    const outAfterADay = (well: boolean): number => {
+      let out = 0;
+      for (let seed = 1; seed <= 60; seed++) {
+        const s = new Settlement(seed);
+        const put = (typeId: string, x: number, y: number): void => {
+          const e = s.agentView().world.createEntity();
+          s.agentView().world.addComponent(e, Position, { x, y });
+          s.agentView().world.addComponent(e, Building, { typeId, state: 'active' });
+        };
+        // No map: the camp is (0,0), so the fire grid runs from -6 to 5.
+        put('woodenHouse', -5, -5);
+        if (well) put('well', -3, -4);
+        s.strikeDisaster('fire', { x: -5, y: -5 });
+        for (let i = 0; i < TICKS_PER_DAY; i++) s.tick();
+        if (!s.getBurningTiles().some((t) => t.x === -5 && t.y === -5)) out++;
+      }
+      return out;
+    };
+    const [dry, wet] = [outAfterADay(false), outAfterADay(true)];
+    expect(dry).toBe(0);
+    expect(wet).toBeGreaterThan(18); // half of 60, less chance
+  }, 120_000);
+});

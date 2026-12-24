@@ -171,8 +171,8 @@ export interface SettlementTuning {
 
 export const tuning = simData.settlement as unknown as SettlementTuning;
 
-/** Disaster grid tile that sits on the camp tile (the well at the town
- *  centre). Maps the abstract fire grid onto world tiles. */
+/** Disaster grid tile that sits on the camp tile. Maps the abstract fire grid
+ *  onto world tiles. */
 export const DISASTER_GRID_CENTRE = 6;
 
 /** Return a zeroed deaths-by-cause record covering every death cause, so no

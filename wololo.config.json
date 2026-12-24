@@ -188,6 +188,12 @@
         "run": "npm run -s check-smoke",
         "timeoutSec": 600,
         "browser": true
+      },
+      {
+        "name": "check-well",
+        "run": "npm run -s check-well",
+        "timeoutSec": 600,
+        "browser": true
       }
     ]
   },

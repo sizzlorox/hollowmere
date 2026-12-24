@@ -795,7 +795,8 @@ export class Disasters {
     effects: DisasterEffect[],
   ): void {
     const f = tuning.fire;
-    const toExtinguish: number[] = [];
+    /** Tiles going out today, and how. */
+    const goingOut = new Map<number, string>();
 
     for (const [index, burnDaysLeft] of [...this.burning]) {
       const cfg = this.tiles.get(index)!;
@@ -834,23 +835,23 @@ export class Disasters {
         }
       }
       if (nearWell && this.rng.nextFloat() < f.bucketExtinguishChancePerDay) {
-        toExtinguish.push(index);
+        goingOut.set(index, 'fire put out by a bucket line');
       }
 
       // Burnout: each day a burning tile loses one day of fuel.
       if (burnDaysLeft - 1 <= 0) {
-        toExtinguish.push(index);
+        goingOut.set(index, 'fire burnt out');
       } else {
         this.burning.set(index, burnDaysLeft - 1);
       }
     }
 
-    for (const index of toExtinguish) {
+    for (const [index, how] of goingOut) {
       this.burning.delete(index);
       this.burnt.add(index);
       const cfg = this.tiles.get(index)!;
       effects.push({ kind: 'extinguish', target: 'tile', x: cfg.x, y: cfg.y, amount: 1 });
-      stamp('fire', index, 0, 'fire burnt out');
+      stamp('fire', index, 0, how);
     }
   }
 

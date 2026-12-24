@@ -49,7 +49,7 @@ describe('the council orders a trading post', () => {
       tick: 0, year: 3, month: 5, season: 1, population: traderTuning.minPopulation,
       stocks: new Map([['food', 9000]]), consumptionPerMonth: new Map([['food', 100]]), productionPerMonth: new Map([['food', 400]]),
       housingCapacity: 60, housingOccupied: 12, children: 0, dead: 0,
-      standing: new Map([['woodenHouse', 1], ['hunterLodge', 1], ['woodcutter', 1], ['townBoard', 1]]),
+      standing: new Map([['woodenHouse', 1], ['hunterLodge', 1], ['woodcutter', 1], ['well', 1], ['townBoard', 1]]),
       underway: new Map(), bridgeSite: null, ...over,
     };
   }
