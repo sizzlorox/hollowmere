@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Council, type CouncilDecision, type CouncilState, type TownBoardKnowledge } from '../../src/sim/council.js';
 import { freeBuilders, holdCouncil, type CouncilTown } from '../../src/sim/council-meeting.js';
+import simData from '../../data/sim.json';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import type { World } from '../../src/sim/worldgen.js';
 
@@ -131,6 +132,11 @@ describe('council meetings', () => {
     camp.ask(0);
     camp.ask(300);
     expect(camp.council.lastMeeting()!.budget).toBe(10);
+  });
+
+  it('can save up for every project there is: a dearer one would block all orders behind it', () => {
+    const { projectCost, planningReserve } = simData.council;
+    expect(Object.entries(projectCost).filter(([, cost]) => cost > planningReserve)).toEqual([]);
   });
 
   it('demolishes at most once a month, however often it meets', () => {
