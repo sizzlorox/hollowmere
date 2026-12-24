@@ -54,13 +54,18 @@ export interface TownStocks {
   clothing: number;
 }
 
-export function townStocks(foodPool: number, stocks: ReadonlyMap<string, number>, population: number): TownStocks {
+export function townStocks(
+  foodPool: number,
+  stocks: ReadonlyMap<string, number>,
+  population: number,
+  hearthKgPerDay: number = population * FIREWOOD_PER_PERSON_DAY,
+): TownStocks {
   const stock = (id: string): number => stocks.get(id) ?? 0;
   const firewood = stock('firewood');
   return {
     food: Math.max(0, foodPool) + EDIBLE_IDS.reduce((sum, id) => sum + stock(id), 0),
     firewood,
-    firewoodDays: population > 0 ? firewood / (population * FIREWOOD_PER_PERSON_DAY) : null,
+    firewoodDays: population > 0 ? firewood / hearthKgPerDay : null,
     materials: BUILDING_MATERIAL_IDS.map((id) => ({ id, amount: stock(id) })),
     tools: stock('tool'),
     clothing: stock('clothing'),

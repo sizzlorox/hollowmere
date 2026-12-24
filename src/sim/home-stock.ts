@@ -91,6 +91,8 @@ export interface HomeStockView {
   readonly residents: number;
   readonly foodKg: number;
   readonly firewoodKg: number;
+  /** Kg of firewood its residents burn on a heating day. */
+  readonly firewoodPerDay: number;
   /** Fire in the hearth, or wood to light one. */
   readonly warm: boolean;
 }
@@ -197,11 +199,12 @@ export class Households {
   }
 
   view(): HomeStockView[] {
-    return this.households().map(({ home, stock, residents }) => ({
+    return this.households().map(({ home, entity, stock, residents }) => ({
       home,
       residents: residents.length,
       foodKg: stock.foodKg,
       firewoodKg: stock.firewoodKg,
+      firewoodPerDay: residents.length * perDay(this.world!, entity, 'firewood'),
       warm: stock.lit || stock.firewoodKg > 0,
     }));
   }
@@ -222,6 +225,13 @@ export class Households {
    *  Returns the kg that the rest of the `population` eats at the store. */
   eatDay(population: number, ration: number): number {
     return this.useDay('food', population, ration);
+  }
+
+  /** Kg of firewood the whole `population` burns on a heating day. */
+  hearthKgPerDay(population: number): number {
+    const homes = this.view();
+    const campers = population - homes.reduce((n, h) => n + h.residents, 0);
+    return homes.reduce((kg, h) => kg + h.firewoodPerDay, Math.max(0, campers) * PER_DAY.firewood);
   }
 
   /** The day's heating: each home burns its share of its own wood. Returns

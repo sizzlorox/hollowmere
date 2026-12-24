@@ -17,7 +17,10 @@ import { townStore } from '../../src/sim/town-store.js';
 import { tuning } from '../../src/sim/town-types.js';
 import { Villager } from '../../src/sim/villager.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
+import { buildingAgent } from '../../src/worker/agent-detail.js';
 import { buildingActivity } from '../../src/worker/building-activity.js';
+import { renderState } from '../../src/worker/render-state.js';
+import { ww } from '../../src/worker/state.js';
 
 const SEED = 42;
 const world = generateWorld(SEED);
@@ -214,6 +217,27 @@ describe('a wooden house replaced by a stone one', () => {
     expect(wooden).toBeCloseTo(simData.economy.consumptionPerPersonPerDay.firewoodKg, 9);
     expect(stone / wooden).toBeCloseTo(simData.buildings.find((b) => b.id === 'stoneHouse')!.firewoodShare!, 9);
     expect(stone).toBeLessThan(wooden);
+  });
+
+  it("counts the stone house's smaller hearth in the days of firewood shown", () => {
+    const s = withHouses();
+    rebuild(s, HOUSES[0]);
+    setState(s, 'stoneHouse', 'active');
+    s.rebalanceHomes();
+    const perPerson = simData.economy.consumptionPerPersonPerDay.firewoodKg;
+    const share = buildingType('stoneHouse').firewoodShare;
+    const living = residents(s, 0).length;
+    s.households.stockOf(tuning.startingHouses)!.firewoodKg = living * perPerson * share * 10;
+    s.economy.putBack('firewood', 500);
+    ww.settlement = s;
+    try {
+      const house = s.getBuildingSites().findIndex((b) => b.typeId === 'stoneHouse');
+      expect(buildingAgent(house)!.homeStock!.firewoodDays).toBe(10);
+      const hearths = (s.state.population - living * (1 - share)) * perPerson;
+      expect(renderState({ trees: false }).stocks!.firewoodDays).toBeCloseTo(s.economy.getStock('firewood') / hearths, 9);
+    } finally {
+      ww.settlement = null;
+    }
   });
 
   it('the board offers the most worn of the old wooden houses, never a new one or one under repair', () => {
