@@ -132,6 +132,17 @@ describe('pickTerrain: ground transitions', () => {
     expect(pickTerrain(g, 1, 1, 'Spring', spring)?.key).toBe('terrain-edge/grass-snow/Spring/5');
   });
 
+  it('dirt near water frays out before the bank, instead of stopping on a straight line beside it', () => {
+    // Column 2 touches water, so its dirt folds to grass; column 1 must draw
+    // the corners they share as grass too.
+    const g = grid(['ddgw', 'ddgw', 'ddgw']);
+    expect(vertexGround(g, 2, 1)).toBe('grass');
+    expect(pickTerrain(g, 1, 1, 'Summer', SUMMER)).toEqual({ key: 'terrain-edge/grass-dirt/Summer/5', kind: 'edge' });
+    expect(pickTerrain(g, 2, 1, 'Summer', SUMMER)?.key).toBe('terrain-edge/grass-water/Summer/10');
+    // Dirt further from the water stays bare.
+    expect(vertexGround(g, 1, 1)).toBe('dirt');
+  });
+
   it('returns null when nothing at all is registered (the renderer draws its placeholder)', () => {
     expect(pickTerrain(grid(['g']), 0, 0, 'Summer', () => false)).toBeNull();
   });

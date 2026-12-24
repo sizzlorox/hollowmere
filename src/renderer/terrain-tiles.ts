@@ -248,8 +248,18 @@ export function vertexGround(g: GroundGrid, vx: number, vy: number, soil = true)
     if (ground === 'dirt') dirt++;
     if (best === null || GROUND_RANK[ground] > GROUND_RANK[best]) best = ground;
   }
-  if (best === 'dirt' && g.bare && !g.bare(vx, vy, dirt)) return 'grass';
+  if (best === 'dirt' && (nearWater(g, vx, vy) || (g.bare && !g.bare(vx, vy, dirt)))) return 'grass';
   return best ?? 'grass';
+}
+
+/** Whether a tile sharing vertex (vx, vy) has water on a corner. There is no
+ *  dirt-water art, so that tile draws its dirt as grass; the vertex must then
+ *  be grass to its neighbours too, or their earth ends on a straight line. */
+function nearWater(g: GroundGrid, vx: number, vy: number): boolean {
+  for (let ty = vy - 2; ty <= vy + 1; ty++) {
+    for (let tx = vx - 2; tx <= vx + 1; tx++) if (g.ground(tx, ty) === 'water') return true;
+  }
+  return false;
 }
 
 /** Corner mask with a set bit wherever `first` is: NW<<3 | NE<<2 | SW<<1 | SE. */

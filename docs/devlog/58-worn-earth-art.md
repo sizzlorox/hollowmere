@@ -23,6 +23,10 @@ folded the dirt away before the snow. It now folds the snow first (`groundPick` 
 `src/renderer/terrain-tiles.ts`), so snow frays into the earth like any grass. In spring and autumn,
 earth touching a snow-covered tile still stops on a tile line: there is no snow-to-earth art.
 
+Beside water the earth stopped on a straight tile line too: a tile touching water draws its dirt as
+grass (there is no dirt-water art), but its neighbour still drew the corners they share as earth.
+Those corners are now grass to both (`nearWater` in the same file).
+
 ## How the rim was avoided
 
 A connectable tileset asks for an edge, so it gets one. Instead each season is one 256x128 piece of
