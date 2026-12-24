@@ -13,9 +13,9 @@
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { openHarness } from './screenshot.mjs';
+import { isMain } from './is-main.mjs';
 
 const VIEWPORT = { width: 1280, height: 800 };
 const SAVED = { seed: '42', day: '40', hour: '11', debug: '1' };
@@ -113,7 +113,7 @@ async function main(argv) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   await main(process.argv.slice(2)).catch((err) => {
     console.error(`check-save: ${err instanceof Error ? err.stack : String(err)}`);
     process.exitCode = 1;
