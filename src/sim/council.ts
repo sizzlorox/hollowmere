@@ -31,7 +31,7 @@ import { traderTuning } from './barter.js';
 import { gatheringProblems, gatheringProject, gatheringSite, isGathering } from './council-gathering.js';
 import { bestSite, distance, nearest, roadPoints, siteScore } from './council-site.js';
 import { WELL_PROBLEM,wellProblems, wellSite } from './council-well.js';
-import { budgetInHand, freeBuilders, readLastMeeting, type LastMeeting } from './council-meeting.js';
+import { budgetInHand, freeBuilders, readLastMeeting, waitsFromMonthlyCouncil, type LastMeeting } from './council-meeting.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from './config.js';
 
 /** A resource the town board tracks: id, current stock, monthly flow. */
@@ -579,6 +579,12 @@ export class Council {
     return rankComforts(problems).sort((a, b) => b.severity - a.severity || a.id.localeCompare(b.id));
   }
 
+  /** How long the council gives a project to show what it brings before
+   *  ordering another: a month or two, by personality. */
+  private projectWaitTicks(): number {
+    return Math.max(1, Math.round(2 - this.personality.expansionism)) * DAYS_PER_MONTH * TICKS_PER_DAY;
+  }
+
   /** The last meeting, or null before the first. */
   lastMeeting(): LastMeeting | null {
     return this.meeting;
@@ -662,10 +668,8 @@ export class Council {
 
       budget -= cost;
       builders -= 1;
-      // The council gives a project a month or two to show what it brings;
-      // personality affects how long.
-      const duration = Math.max(1, Math.round(2 - this.personality.expansionism));
-      this.activeProjects.set(project.projectId, tick + duration * DAYS_PER_MONTH * TICKS_PER_DAY);
+      const duration = this.projectWaitTicks() / (DAYS_PER_MONTH * TICKS_PER_DAY);
+      this.activeProjects.set(project.projectId, tick + this.projectWaitTicks());
 
       // Build projects target a scored site: pick the best candidate tile and
       // lay a road to connect it to the existing road network. Aggregate
@@ -1033,7 +1037,10 @@ export class Council {
     const { entries, activeProjects, deferredMonth, deferredThisMonth, lastMeeting } = readCouncilState(state);
     this.entries.length = 0;
     for (const entry of entries) this.entries.push(entry);
-    this.activeProjects = new Map(activeProjects);
+    this.activeProjects =
+      state.lastMeeting === undefined
+        ? waitsFromMonthlyCouncil(activeProjects, entries, this.projectWaitTicks())
+        : new Map(activeProjects);
     this.deferredMonth = deferredMonth;
     this.deferredThisMonth.clear();
     for (const id of deferredThisMonth) this.deferredThisMonth.add(id);

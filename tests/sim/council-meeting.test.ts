@@ -180,6 +180,15 @@ describe('council meetings across a save', () => {
     expect(ordered(loaded.ask(31))).toEqual(['woodcutter', 'well']);
   });
 
+  it('keeps waiting on the projects an older save counted in meetings, not ticks', () => {
+    const { lastMeeting: _, ...old } = running().council.getState();
+    const order = { decision: 'Council orders build-house', type: 'project' as const, reasons: [], tick: 1, year: 0, month: 0, projectId: 'build-house' };
+    const loaded = loadedFrom({ ...old, entries: [order], activeProjects: [['build-house', 1]] });
+    loaded.standing.delete('woodenHouse');
+    expect(ordered(loaded.ask(32))).not.toContain('build-house');
+    expect(ordered(loaded.ask(67))).toContain('build-house');
+  });
+
   it('rejects a malformed last meeting and changes nothing', () => {
     const { council } = running();
     const before = council.getState();

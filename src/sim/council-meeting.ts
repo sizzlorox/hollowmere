@@ -37,6 +37,22 @@ export function readLastMeeting(value: unknown): LastMeeting | null {
   return { tick, budget, waitingFor };
 }
 
+/** A save from when the council met once a month counts each project under way
+ *  in meetings, not ticks: wait `waitTicks` from the month it was ordered in. */
+export function waitsFromMonthlyCouncil(
+  saved: ReadonlyArray<readonly [string, number]>,
+  chronicle: ReadonlyArray<{ readonly projectId?: string; readonly tick: number }>,
+  waitTicks: number,
+): Map<string, number> {
+  const waiting = new Set(saved.map(([projectId]) => projectId));
+  const waits = new Map<string, number>();
+  // Oldest first, so each project keeps its latest order.
+  for (const { projectId, tick } of chronicle) {
+    if (projectId !== undefined && waiting.has(projectId)) waits.set(projectId, Math.floor(tick / TICKS_PER_MONTH) * TICKS_PER_MONTH + waitTicks);
+  }
+  return waits;
+}
+
 /** The planning budget in hand at `tick`. A new council starts with a full reserve. */
 export function budgetInHand(last: LastMeeting | null, tick: number, perMonth: number): number {
   const reserve = Math.min(planningReserve, perMonth);
