@@ -8,7 +8,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import simData from '../../data/sim.json';
-import { fastForward, init, tick } from '../../src/worker/index.js';
+import { fastForward, init, tick, triggerDisaster } from '../../src/worker/index.js';
 import { ww } from '../../src/worker/state.js';
 import { dayHours } from '../../src/sim/climate.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
@@ -103,6 +103,26 @@ describe.each([['midsummer', 90], ['midwinter', 270]])('a %s day (seed 42)', (_n
     expect(up.length).toBeGreaterThan(8);
     expect(up.filter((m) => m.rest < 0.8)).toEqual([]);
   });
+});
+
+describe('a midsummer cold snap (seed 42)', () => {
+  it('those who live through it sleep by the fire, and are not worn out', () => {
+    init(42);
+    fastForward(90 * TICKS_PER_DAY);
+    const { world } = ww.settlement!.agentView();
+    triggerDisaster('cold');
+    let [rest, health] = [1, 1];
+    for (let i = 0; i < 6 * TICKS_PER_DAY; i++) {
+      tick();
+      for (const [, v, needs] of world.query(Villager, NeedsComponent)) {
+        if (v.dead) continue;
+        rest = Math.min(rest, needs.rest);
+        health = Math.min(health, needs.health);
+      }
+    }
+    expect(rest).toBeGreaterThan(simData.needs.critical.rest);
+    expect(health).toBeGreaterThan(0.5);
+  }, 240_000);
 });
 
 describe('a villager who is gravely ill (seed 42, midsummer)', () => {

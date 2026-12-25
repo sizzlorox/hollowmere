@@ -21,7 +21,8 @@ Two rules went with them:
 
 - **The sick sleep.** Illness outranked sleep all night, which cost nothing while everyone rested by the clock. Now it
   would wear the sick out until they died. Once rest is low (0.6), sleep counts as a need and by night outweighs
-  the other needs, bar a bitter cold and water that cannot wait (`src/sim/systems/mind.ts`). A fire still gets a
+  the other needs, bar water that cannot wait. A tired villager out in a bitter cold goes to bed too, since its bed
+  is by the fire it would warm at (`src/sim/systems/mind.ts`). A fire still gets a
   tired sleeper up for the bucket line, but the worn out leave it for bed at night, so a fire of several days is fought
   in turns (`src/sim/systems/well.ts`).
 - **Jobs assigned in the middle of an hour** (a load) look back to the hour's start to see who is lonely. Dusk and dawn
