@@ -11,6 +11,7 @@ import { attachWorkerBridge } from '../../src/worker/router.js';
 import { ww } from '../../src/worker/state.js';
 import { Building } from '../../src/sim/building.js';
 import { HomeStock } from '../../src/sim/home-stock.js';
+import { Stockpile } from '../../src/sim/storage.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { DEBUG_DISASTERS } from '../../src/ui/debug-menu.js';
 import { buildChronicleEntries, jumpTarget } from '../../src/ui/chronicle.js';
@@ -132,10 +133,13 @@ describe('debug fire', () => {
     expect(settlement().getState().food).toBe(stores);
   });
 
-  it('takes a storehouse share once, however many of its tiles catch', () => {
-    build('storehouse', -5, 2);
+  it('takes what a storehouse holds once, however many of its tiles catch', () => {
+    const { entity } = build('storehouse', -5, 2);
+    for (let i = 0; i < 60; i++) tick(); // in use from the hour on
+    const shelves = settlement().agentView().world.getComponent(entity, Stockpile)!;
     const stores = settlement().getState().food;
-    triggerDisaster('fire');
+    shelves.stacks.set('food', { quantity: stores * 0.25, spoilageTicks: 0 });
+    expect(triggerDisaster('fire').foodLost).toBe(Math.round(stores * 0.25));
     expect(settlement().getState().food).toBeCloseTo(stores * 0.75, 6);
     // Nothing else built: the camp burns, not the store's next tile.
     expect(triggerDisaster('fire').description).toMatch(/in the camp/);

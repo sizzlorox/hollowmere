@@ -181,6 +181,25 @@ export interface SimStorageType {
   capacityKg: number;
   coldStorage: boolean;
 };
+/** What goes into the storehouses and cellars, and when the council orders one. */
+export interface SimStoreKeeping {
+  /** Goods the weather does not hurt: they stay out in the yard until it is full. */
+  yardGoods: string[];
+  /** Share of the yard's capacity above which its goods go to a storehouse too. */
+  yardFullShare: number;
+  /** Nobody is sent with a load lighter than this. */
+  minLoadKg: number;
+  /** Largest share of the town hauling goods to the stores at once. */
+  haulerShare: number;
+  /** The council orders a storehouse when the stock it expects fills this share of the room. */
+  nearlyFullShare: number;
+  /** From this share on, now, the order comes before every workshop. */
+  fullShare: number;
+  /** People from which the council thinks of a cellar. */
+  cellarMinPopulation: number;
+  /** It orders one that would save this share of what the town eats. */
+  cellarSavesShare: number;
+}
 export interface SimBuildingType {
   id: string;
   category: string;
@@ -312,7 +331,7 @@ export interface SimEconomy {
   /** Fraction of the settlement's food pool that rots per day, by season (4 entries):
    *  the pool's sink besides eating, so a glut cannot pile up forever. */
   foodPoolSpoilagePerDay: number[];
-  /** Multiplier on that loss while a cellar (cold storage) stands. */
+  /** Multiplier on that loss for the food that lies in a cellar (cold storage). */
   foodPoolCellarMultiplier: number;
 }
 
@@ -696,6 +715,7 @@ declare const simData: {
   stonework: SimStonework;
   items: SimItemType[];
   storage: Record<string, SimStorageType>;
+  storeKeeping: SimStoreKeeping;
   buildings: SimBuildingType[];
   council: SimCouncil;
   villager: SimVillager;

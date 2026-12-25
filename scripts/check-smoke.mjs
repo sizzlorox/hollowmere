@@ -2,9 +2,10 @@
 /**
  * npm run check-smoke [-- --out docs/devlog/smoke-and-dirt/smoke]
  *
- * Opens a winter town (seed 42) paused in headless Chromium, takes FRAMES
- * consecutive shots STEP_MS apart, and checks the chimney smoke a person
- * sees: at every step some chimney's plume must have changed on screen
+ * Opens a winter town (seed 42) paused in headless Chromium, drags the map
+ * until the chimneys are in the middle (the opening view takes in whoever is
+ * far off, and can leave the houses outside it), takes FRAMES consecutive
+ * shots STEP_MS apart, and checks the chimney smoke a person sees: at every step some chimney's plume must have changed on screen
  * (window.Hollowmere.smoke() says where the chimneys are), and no puff may
  * rise a villager's height above its chimney. Saves the town and a crop of
  * the liveliest chimney from each frame as <out>-town.png, <out>-1.png ...
@@ -73,6 +74,21 @@ export function puffRise(puff, { emitters, zoom }) {
   return from ? (from.y - puff.y) / zoom : Infinity;
 }
 
+/** Drag the map until the middle of the chimneys is the middle of the view. */
+async function showChimneys(page) {
+  const { emitters } = await page.evaluate(() => window.Hollowmere.smoke());
+  const chimneys = emitters.filter((e) => e.key.startsWith('chimney:'));
+  if (chimneys.length === 0) return;
+  const middle = (values) => (Math.min(...values) + Math.max(...values)) / 2;
+  const centre = { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 };
+  const by = { x: centre.x - middle(chimneys.map((e) => e.x)), y: centre.y - middle(chimneys.map((e) => e.y)) };
+  await page.mouse.move(centre.x - by.x / 2, centre.y - by.y / 2);
+  await page.mouse.down();
+  await page.mouse.move(centre.x + by.x / 2, centre.y + by.y / 2, { steps: 10 });
+  await page.mouse.up();
+  await page.waitForTimeout(1000); // the map has stopped
+}
+
 async function main(argv) {
   const at = argv.indexOf('--out');
   const out = resolve(at >= 0 ? argv[at + 1] : 'out/check-smoke/smoke');
@@ -85,6 +101,7 @@ async function main(argv) {
       return s && s.ready && s.day === day && window.Hollowmere.smoke;
     }, Number(QUERY.day), { timeout: READY_TIMEOUT_MS, polling: 250 });
     await page.waitForTimeout(3000); // art loaded, the camera settled on the town
+    await showChimneys(page);
     const shots = [];
     const states = [];
     for (let i = 0; i < FRAMES; i++) {

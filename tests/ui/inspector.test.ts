@@ -387,3 +387,25 @@ describe('inspector: relationships and memories of a family', () => {
     }
   });
 });
+
+// Last: by now the council of seed 42 has built both kinds of store.
+describe('inspector: a storehouse or cellar shows its stock and its room', () => {
+  it.each([['storehouse', 3000], ['cellar', 2000]])('a %s: what lies in it, and how much of its %i kg that fills', (typeId, capacityKg) => {
+    const site = ww.settlement!.getBuildingSites().findIndex((b) => b.typeId === typeId && b.state === 'active');
+    expect(site, `no ${typeId} stands`).toBeGreaterThanOrEqual(0);
+    const ui = new ObserverUI(bindings());
+    ui.selectBuilding(site);
+    const { stock, storage } = (ui.inspector().detail as BuildingDetail).live!;
+    expect(stock.length).toBeGreaterThan(0);
+    const kg = stock.reduce((sum, s) => sum + s.quantity * (simData.items.find((i) => i.id === s.type)?.weightKg ?? 1), 0);
+    expect(storage!.storedKg).toBeCloseTo(kg, 6);
+    expect(ui.inspectorHtml()).toContain(`${Math.round(kg)} of ${capacityKg} kg`);
+    const shown = /Stock:<\/b>\s*([^<]*)/.exec(ui.inspectorHtml())![1].split(', ');
+    expect(shown.map((entry) => entry.split(' ')[1])).toEqual([...new Set(stock.filter((s) => s.quantity >= 0.05).map((s) => s.type))]);
+    expect(shown.filter((entry) => entry.startsWith('0.0 '))).toEqual([]);
+    const house = housing()[0];
+    ui.selectBuilding(house);
+    expect((ui.inspector().detail as BuildingDetail).live!.storage).toBeNull();
+    expect(ui.inspectorHtml()).not.toMatch(/of \d+ kg/);
+  });
+});

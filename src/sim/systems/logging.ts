@@ -21,6 +21,7 @@ import type { WorkerAtWork } from '../work-loads.js';
 import type { Job } from '../jobs.js';
 import { interrupt, MindComponent } from '../mind.js';
 import { Position, tileKey } from '../position.js';
+import { unitKg } from '../storage.js';
 import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
 import type { SavedPart, SimContext, SimSystem, Staffing } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -197,7 +198,7 @@ export class Logging implements SimSystem {
     const { tile } = town.jobs.get(entity)!;
     const site = this.siteOf(entity);
     const found =
-      town.economy.getStock(LOG) >= stockCap
+      town.economy.getStock(LOG) >= stockCap || !town.economy.hasRoomFor(logsPerTree * unitKg(LOG))
         ? null
         : nearestTree({ stages: this.forest.treeStages(), width: map.width, height: map.height }, site, treeReach, {
             walkable: (x, y) => town.moveGrid!.cost(x, y).walkable,

@@ -62,6 +62,13 @@ describe('the council orders huts for wild food', () => {
     expect(first.reasons.join(' ')).toMatch(/store will not last/);
   });
 
+  it('a last crumb of a food that a cellar keeps is no varied table: it takes a meal for everyone', () => {
+    const kept = (fishKg: number) => ids({ stocks: new Map([...DULL, ['fish', fishKg], ['game', 5]]) });
+    expect(kept(0.02)).toContain('build-fisherHut');
+    expect(kept(1.9)).toContain('build-fisherHut');
+    expect(kept(2)).toEqual([]); // twenty people eat 0.1 kg a day each
+  });
+
   it('only the hut whose ground is in reach', () => {
     expect(ids({ gatheringSite: sites({ foragerHut: MEADOW }) })).toEqual(['build-foragerHut']);
     expect(ids({ gatheringSite: sites({}) })).toEqual([]);

@@ -24,6 +24,7 @@ import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_YEAR } from '
 import { drawSoonestToRot, EDIBLE_IDS } from './food-draw.js';
 import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 import { remember } from './remember.js';
+import { unitKg, type GoodsKeeper } from './storage.js';
 import simData from '../../data/sim.json';
 import type {
   SimEconomy,
@@ -310,6 +311,7 @@ export class EconomySystem {
 
   /** Logs enter the stock only as loggers haul them in (systems/logging.ts). */
   private readonly logsHauledIn: boolean;
+  private keeper: GoodsKeeper | null = null;
 
   constructor(seed: number, startingStocks: ReadonlyMap<string, number> = new Map(), { logsHauledIn = false } = {}) {
     this.logsHauledIn = logsHauledIn;
@@ -424,13 +426,58 @@ export class EconomySystem {
     } else {
       this.stocks.set(id, remaining);
     }
+    this.keeper?.settle(id);
     return taken;
   }
 
-  /** Add `quantity` of `id` to stock. */
+  /** Add `quantity` of `id` to stock, as much of it as the stores have room for. */
   private add(id: string, quantity: number): void {
-    if (!ITEM_TYPES.has(id) || !Number.isFinite(quantity) || quantity <= 0) return;
-    this.stocks.set(id, (this.stocks.get(id) ?? 0) + quantity);
+    if (!ITEM_TYPES.has(id)) return;
+    this.enter(id, this.takeIn(id, quantity));
+  }
+
+  /** Keep the town's goods in the yard and buildings of `keeper` from now on.
+   *  Without one (tests of the economy alone) there is room for everything. */
+  keepIn(keeper: GoodsKeeper): void {
+    this.keeper = keeper;
+  }
+
+  /** Put `quantity` of `id` (or of the food pool) away, and return how much of
+   *  it the stores had room for. The caller enters that much in the books. */
+  takeIn(id: string, quantity: number): number {
+    if (!Number.isFinite(quantity) || quantity <= 0) return 0;
+    return this.keeper === null ? quantity : this.keeper.admit(id, quantity);
+  }
+
+  /** Enter `quantity` of `id` in the books: goods already put away, or, below
+   *  zero, lost from where they lay. */
+  enter(id: string, quantity: number): void {
+    if (quantity === 0) return;
+    const now = (this.stocks.get(id) ?? 0) + quantity;
+    if (now <= 1e-9) this.stocks.delete(id);
+    else this.stocks.set(id, now);
+  }
+
+  /** How much of `id` lies in storehouses and cellars, not out in the yard. */
+  inStores(id: string): number {
+    return this.keeper?.held(id) ?? 0;
+  }
+
+  /** Whether the stores have room for `kg` more. */
+  hasRoomFor(kg: number): boolean {
+    return this.keeper === null || this.keeper.freeKg() >= kg;
+  }
+
+  /** Kilograms every stock weighs together. */
+  stockWeightKg(): number {
+    let kg = 0;
+    for (const [id, quantity] of this.stocks) kg += unitKg(id) * quantity;
+    return kg;
+  }
+
+  /** The item ids in stock. */
+  stockIds(): Iterable<string> {
+    return this.stocks.keys();
   }
 
   /** Kilograms of food in the granary and stores the town can eat when its
@@ -573,9 +620,16 @@ export class EconomySystem {
     }
   }
 
-  /** Spoilage: each stored food stack decays at its per-season rate. */
+  /** Whether a cellar chills all the town has: only in a town whose goods lie
+   *  nowhere in particular. A keeper knows which goods lie in the cellar. */
+  private everythingInCellar(): boolean {
+    return this.keeper === null && this.hasBuilding('cellar');
+  }
+
+  /** Spoilage: each stored food stack decays at its per-season rate. What lies
+   *  in a storehouse or cellar rots there (StorageSystem), not here. */
   private spoil(season: number, events: string[]): void {
-    const hasCellar = this.hasBuilding('cellar');
+    const chilled = this.everythingInCellar();
     let lostKg = 0;
     for (const [id, qty] of this.stocks) {
       if (!ITEM_TYPES.has(id)) continue;
@@ -583,13 +637,14 @@ export class EconomySystem {
       const rate = spoilageRatePerTick(id, season);
       if (rate <= 0) continue;
       let effective = rate;
-      if (hasCellar && type.coldStorageMultiplier < 1) {
+      if (chilled && type.coldStorageMultiplier < 1) {
         effective *= type.coldStorageMultiplier;
       }
       // daily() calls this once per day, so scale the per-tick rate to a day.
       const perDay = effective * TICKS_PER_DAY;
       const before = qty;
-      const after = Math.max(0, qty * (1 - perDay));
+      const stored = Math.min(qty, this.inStores(id));
+      const after = Math.max(0, stored + (qty - stored) * (1 - perDay));
       lostKg += before - after;
       if (after <= 1e-9) {
         this.stocks.delete(id);
@@ -602,14 +657,14 @@ export class EconomySystem {
     }
   }
 
-  /** Kilograms the settlement's food pool (`foodKg`, the aggregate store the
-   *  town eats from) loses to rot today: `foodPoolSpoilagePerDay[season]` of it,
-   *  times `foodPoolCellarMultiplier` while a cellar stands. The pool's only sink
-   *  besides eating, so a glut of harvests decays instead of piling up. */
+  /** Kilograms that `foodKg` of meals set by, in the yard or in a larder,
+   *  loses to rot today: `foodPoolSpoilagePerDay[season]` of it. The food
+   *  pool's only sink besides eating, so a glut of harvests decays instead of
+   *  piling up. */
   foodPoolSpoilageKg(foodKg: number, season: number): number {
     if (!Number.isFinite(foodKg) || foodKg <= 0) return 0;
     const base = economyData.foodPoolSpoilagePerDay[season] ?? 0;
-    const rate = this.hasBuilding('cellar') ? base * economyData.foodPoolCellarMultiplier : base;
+    const rate = this.everythingInCellar() ? base * economyData.foodPoolCellarMultiplier : base;
     return Math.min(foodKg, foodKg * Math.max(0, rate));
   }
 
@@ -696,6 +751,10 @@ export class EconomySystem {
           }
         }
         if (!feasible) continue;
+        // Full stores: nothing heavier is made than what it is made of.
+        let addedKg = unitKg(outputId) * recipe.outputQuantity * efficiency;
+        for (const [inputId, inputQty] of recipe.inputs) addedKg -= unitKg(inputId) * inputQty * efficiency;
+        if (addedKg > 0 && !this.hasRoomFor(addedKg)) continue;
 
         // Consume inputs.
         for (const [inputId, inputQty] of recipe.inputs) {
@@ -774,8 +833,8 @@ export class EconomySystem {
         // and what a town short of food will eat of it; the rest is ploughed
         // back, so the soil loses only the share taken.
         grainWanted ??= this.grainWantedKg(population) + table.grainWantedKg();
-        const takenKg = Math.min(yieldKg, Math.max(0, grainWanted - this.getStock('grain')));
-        if (takenKg > 0) this.add('grain', takenKg);
+        const takenKg = this.takeIn('grain', Math.min(yieldKg, Math.max(0, grainWanted - this.getStock('grain'))));
+        this.enter('grain', takenKg);
         const share = yieldKg > 0 ? takenKg / yieldKg : 0;
         field.fertility = Math.max(0, field.fertility - agricultureData.soilDepletionPerHarvest * share);
         field.growth = 0;
@@ -963,12 +1022,11 @@ export class EconomySystem {
   }
 
   /** A town with no forest of its own (no ecology, tests of the economy alone)
-   *  gathers logs from an abstract one, capped so they do not grow without
-   *  bound when nothing consumes them. */
+   *  gathers logs from an abstract one, up to the stock loggers stop at. */
   private gatherLogs(): void {
     this.forestLogsKg = Math.min(500, this.forestLogsKg + 2);
     const gather = Math.min(this.forestLogsKg, 1);
-    if (this.getStock('log') >= 3000) return;
+    if (this.getStock('log') >= simData.logging.stockCap) return;
     this.forestLogsKg -= gather;
     this.add('log', gather);
   }

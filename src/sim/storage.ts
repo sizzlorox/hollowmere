@@ -13,13 +13,48 @@
  * Deterministic: pure lookups over loaded item data; no Math.random.
  */
 import { World } from './ecs.js';
-import { itemType, typeSpoilagePerTick, ITEM_TYPES } from './items.js';
+import type { Entity } from './ecs.js';
+import { typeSpoilagePerTick, ITEM_TYPES, type ItemType } from './items.js';
+import simData from '../../data/sim.json';
 
 export type StorageType = 'stockpileYard' | 'storehouse' | 'cellar';
 
 export interface ItemStack {
   quantity: number;
   spoilageTicks: number;
+}
+
+/** The town's food pool (SimState.food): meals set by, no item of their own. */
+export const FOOD_POOL = 'food';
+
+/** What storing a good depends on. */
+type StoredGood = Pick<ItemType, 'weightKg' | 'spoilagePerDay' | 'coldStorageMultiplier'>;
+
+/** Everything a store can hold: every item type, and the food pool by the kg. */
+const STORED_GOODS: ReadonlyMap<string, StoredGood> = new Map<string, StoredGood>([
+  ...ITEM_TYPES,
+  [FOOD_POOL, { weightKg: 1, spoilagePerDay: simData.economy.foodPoolSpoilagePerDay, coldStorageMultiplier: simData.economy.foodPoolCellarMultiplier }],
+]);
+
+/** The stored good `id`; undefined for one no store knows. */
+export const storedGood = (id: string): StoredGood | undefined => STORED_GOODS.get(id);
+
+/** Kilograms one unit of `id` weighs in store; 0 for an unknown good. */
+export const unitKg = (id: string): number => STORED_GOODS.get(id)?.weightKg ?? 0;
+
+/** Who keeps the town's goods in its yard and buildings (store-rooms.ts). The
+ *  economy keeps the books and asks this for the room there is. Quantities are
+ *  in units of the good. */
+export interface GoodsKeeper {
+  /** Free kilograms in the yard and every store. */
+  freeKg(): number;
+  /** Put as much of `quantity` of `id` away as there is room for and return
+   *  that much, for the caller to enter in the books. */
+  admit(id: string, quantity: number): number;
+  /** How much of `id` lies in the storage buildings, not out in the yard. */
+  held(id: string): number;
+  /** The books lost some of `id`: take it off the shelves if the yard had less. */
+  settle(id: string): void;
 }
 
 /** A storage building with a capacity limit and stored item stacks. */
@@ -43,10 +78,7 @@ export class Stockpile {
   /** Total kilograms currently stored (all stacks). */
   storedWeightKg(): number {
     let total = 0;
-    for (const [typeId, stack] of this.stacks) {
-      if (!ITEM_TYPES.has(typeId)) continue; // unknown type: no weight data
-      total += itemType(typeId).weightKg * stack.quantity;
-    }
+    for (const [typeId, stack] of this.stacks) total += unitKg(typeId) * stack.quantity;
     return total;
   }
 
@@ -68,7 +100,7 @@ const spoilageRates = (() => {
     let rates = bySeason.get(season);
     if (!rates) {
       rates = new Map(
-        [...ITEM_TYPES].map(([id, type]) => {
+        [...STORED_GOODS].map(([id, type]) => {
           const plain = typeSpoilagePerTick(type, season);
           return [id, { plain, cold: plain * type.coldStorageMultiplier }];
         }),
@@ -80,30 +112,29 @@ const spoilageRates = (() => {
 })();
 
 /**
- * Applies spoilage to every stored stack each tick, and removes stacks whose
- * quantity has decayed away. Cold storage multiplies the per-tick rate by the
- * item's coldStorageMultiplier (e.g. 0.4 for bread in a cellar).
- *
- * Returns the total quantity lost this tick, for the chronicle / council.
+ * Applies spoilage to every stored stack, and removes stacks whose quantity has
+ * decayed away. Cold storage multiplies the rate by the item's
+ * coldStorageMultiplier (e.g. 0.4 for bread in a cellar).
  */
 export class StorageSystem {
   private lostThisTick = 0;
 
-  tick(world: World, season: number): void {
+  /** `minutes` of rot at once. `onRot` hears of each stack's loss: the books
+   *  must lose it too. */
+  tick(world: World, season: number, minutes = 1, onRot?: (store: Entity, typeId: string, lost: number) => void): void {
     this.lostThisTick = 0;
-    // Every stack rots every game minute, so the rates are looked up, not
-    // worked out from the item types again.
     const rates = spoilageRates(season);
-    for (const [_entity, stockpile] of stockpiles(world)) {
+    for (const [entity, stockpile] of stockpiles(world)) {
       const { coldStorage } = stockpile;
       for (const [typeId, stack] of stockpile.stacks) {
         const kept = rates.get(typeId);
         if (!kept) continue; // unknown type: no spoilage data for it
         const rate = coldStorage ? kept.cold : kept.plain;
         const before = stack.quantity;
-        stack.quantity *= 1 - rate;
-        stack.spoilageTicks += 1;
+        stack.quantity *= Math.max(0, 1 - rate * minutes);
+        stack.spoilageTicks += minutes;
         this.lostThisTick += before - stack.quantity;
+        if (rate > 0) onRot?.(entity, typeId, before - stack.quantity);
         if (stack.quantity <= 1e-6) {
           stockpile.stacks.delete(typeId);
         }
