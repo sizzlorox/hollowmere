@@ -58,6 +58,16 @@ interface Recipe {
   readonly comfort: boolean;
   /** Units of each input per villager left in the store (grain for bread and hunger). */
   readonly keepInputPerPerson: number;
+  /** Uses up food that feeds more people as it is: the product is no food, or
+   *  rots sooner (grain into flour or malt; not milk into cheese). */
+  readonly spendsFood: boolean;
+}
+
+/** Whether making `outputId` leaves less to eat than its input `inputId`. */
+function losesFood(inputId: string, outputId: string): boolean {
+  const [input, output] = [itemType(inputId), itemType(outputId)];
+  const rot = (rates: readonly number[]): number => rates.reduce((sum, rate) => sum + rate, 0);
+  return input.edible && (!output.edible || rot(output.spoilagePerDay) > rot(input.spoilagePerDay));
 }
 
 /** A cultivated field. */
@@ -95,6 +105,18 @@ interface PastureState {
   lastBreedSeason: number | null;
   lastFodderYear: number | null;
 }
+
+/** How the town's meals stand (systems/food.ts townTable). */
+export interface TownTable {
+  /** The food in store will not last to the harvest at full meals. */
+  onRations(): boolean;
+  /** All the food in store, the granary's too, would feed the town for a year. */
+  hasYearInStore(): boolean;
+  /** Grain to bring in for meals on the day the fields are cut, on top of what
+   *  the mill and the herd draw. */
+  grainWantedKg(): number;
+}
+const FULL_TABLE: TownTable = { onRations: () => false, hasYearInStore: () => true, grainWantedKg: () => 0 };
 
 /** Summary of one tick's economic activity, consumed by the settlement layer. */
 export interface TickSummary {
@@ -167,6 +189,7 @@ function buildRecipes(): Map<string, Recipe> {
       requiresTool: r.requiresTool,
       comfort: r.comfort ?? false,
       keepInputPerPerson: r.keepInputPerPerson ?? 0,
+      spendsFood: Object.keys(r.inputs).some((id) => losesFood(id, r.outputId)),
     });
   }
   return map;
@@ -445,13 +468,15 @@ export class EconomySystem {
   /** Advance the economy one game minute. `dayChanged` is true at the first
    *  tick of a new game day (daily consumption, spoilage, growth run then).
    *  `hearthKg` is the firewood burned straight from the store that day; homes
-   *  burn their own (home-stock.ts). Without it everyone burns the store's. */
+   *  burn their own (home-stock.ts). Without it everyone burns the store's.
+   *  `table` is how the town's meals stand; without it, well. */
   tick(
     tick: number,
     season: number,
     population: number,
     dayChanged: boolean,
     hearthKg: number = population * economyData.consumptionPerPersonPerDay.firewoodKg,
+    table: TownTable = FULL_TABLE,
   ): TickSummary {
     const events: string[] = [];
 
@@ -460,7 +485,7 @@ export class EconomySystem {
     let firewoodConsumedKg = 0;
 
     if (dayChanged) {
-      const dayResult = this.daily(tick, season, population, hearthKg);
+      const dayResult = this.daily(tick, season, population, hearthKg, table);
       foodConsumedCalories = dayResult.foodConsumedCalories;
       unfedPeople = dayResult.unfedPeople;
       firewoodConsumedKg = dayResult.firewoodConsumedKg;
@@ -468,7 +493,7 @@ export class EconomySystem {
     }
 
     // Continuous per-tick activity.
-    this.produce(season, population, events);
+    this.produce(season, population, table, events);
     this.tendPastures(season, Math.floor(tick / TICKS_PER_YEAR), events);
     this.regenerateSources();
 
@@ -482,7 +507,7 @@ export class EconomySystem {
   }
 
   /** Once-per-day: food consumption, firewood (winter), wear, spoilage, field growth. */
-  private daily(tick: number, season: number, population: number, hearthKg: number): {
+  private daily(tick: number, season: number, population: number, hearthKg: number, table: TownTable): {
     foodConsumedCalories: number;
     unfedPeople: number;
     firewoodConsumedKg: number;
@@ -492,15 +517,17 @@ export class EconomySystem {
     const day = Math.floor(tick / TICKS_PER_DAY);
 
     // Field growth happens daily.
-    this.growFields(day, season, population, events);
+    this.growFields(day, season, population, table, events);
 
     // Food: the town's calories come from the settlement's food pool (it
     // decides who starves). On top of that, households eat the prepared foods
     // they want (bread, cheese) at the rate in data/sim.json; grain, milk and
     // flour stay in store for the mill, the dairy, the bakery and winter fodder.
+    // A town on rations has nothing on top: its loaves and cheese are part of
+    // the ration (drawFamineFood).
     let foodConsumedCalories = 0;
     const unfedPeople = 0;
-    for (const [id, monthly] of Object.entries(economyData.foodDemandPerPersonPerMonth)) {
+    for (const [id, monthly] of table.onRations() ? [] : Object.entries(economyData.foodDemandPerPersonPerMonth)) {
       const taken = this.take(id, (population * monthly) / 30);
       const type = ITEM_TYPES.get(id);
       if (taken > 0 && type) foodConsumedCalories += (taken / type.weightKg) * type.calories;
@@ -633,7 +660,7 @@ export class EconomySystem {
     return target;
   }
 
-  private produce(season: number, population: number, events: string[]): void {
+  private produce(season: number, population: number, table: TownTable, events: string[]): void {
     const targets = this.stockTargets(this.buildingCounts, population, this.buildingsVersion);
     for (const { outputId, recipe, count } of this.workingRecipes(this.buildingCounts, this.buildingsVersion)) {
       if (recipe.season !== null && recipe.season !== season) continue;
@@ -647,6 +674,8 @@ export class EconomySystem {
         continue;
       }
       this.recipeProgress.set(outputId, progress - batches);
+      // A town on rations eats its grain as it is, and malts none it may need.
+      if (recipe.spendsFood && (recipe.comfort ? !table.hasYearInStore() : table.onRations())) continue;
 
       let produced = 0;
       for (let b = 0; b < batches; b++) {
@@ -693,7 +722,7 @@ export class EconomySystem {
    * mature and then lies bare, resting its soil, until the next sowing.
    * Fertility sets the size of the harvest, not how fast the crop ripens.
    */
-  private growFields(day: number, season: number, population: number, events: string[]): void {
+  private growFields(day: number, season: number, population: number, table: TownTable, events: string[]): void {
     const factor = SEASON_GROWTH[season] ?? 0;
     // Worked out at the first ripe field of the day, not for every field every day.
     let grainWanted: number | null = null;
@@ -740,9 +769,10 @@ export class EconomySystem {
       // Harvest when mature.
       if (field.growth >= 1) {
         const yieldKg = FIELD_YIELD_KG * field.fertility; // kg of grain per field
-        // Only what the store will draw before the next harvest is brought in;
-        // the rest is ploughed back, so the soil loses only the share taken.
-        grainWanted ??= this.grainWantedKg(population);
+        // Only what the store will draw before the next harvest is brought in,
+        // and what a town short of food will eat of it; the rest is ploughed
+        // back, so the soil loses only the share taken.
+        grainWanted ??= this.grainWantedKg(population) + table.grainWantedKg();
         const takenKg = Math.min(yieldKg, Math.max(0, grainWanted - this.getStock('grain')));
         if (takenKg > 0) this.add('grain', takenKg);
         const share = yieldKg > 0 ? takenKg / yieldKg : 0;

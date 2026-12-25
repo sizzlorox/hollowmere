@@ -2,6 +2,7 @@
 import simData from '../../data/sim.json';
 import type { DamagedBuildingKnowledge, TownBoardKnowledge } from './council.js';
 import { Building } from './building.js';
+import { fieldsBroughtIn, harvestHands } from './needs.js';
 import { Position } from './position.js';
 import { Villager } from './villager.js';
 import { tuning } from './town-types.js';
@@ -24,7 +25,9 @@ export function getBoardKnowledge(town: Town): TownBoardKnowledge {
   // shortfall, the council built farms without end and famine could never
   // happen. The council plans fields for mouths.
   const consumptionPerMonth = population * tuning.foodPerPersonPerDay * 30;
-  const productionPerMonth = (town.state.farms * tuning.farmYieldPerYear) / 12;
+  // What the farms bring in by the last harvest: after a failed one the council
+  // plans for another, as bad years come in spells (disasters.ts harvestWeather).
+  const productionPerMonth = (town.state.farms * tuning.farmYieldPerYear * town.disasters.harvestSeen(town.state.lastHarvestYear)) / 12;
   const stocks = new Map<string, number>([['food', food]]);
   for (const [id, qty] of town.economy.getStocks()) {
     stocks.set(id, qty);
@@ -66,8 +69,15 @@ export function getBoardKnowledge(town: Town): TownBoardKnowledge {
     damagedBuildings: damagedBuildings(town),
     burning: town.disasters.burningTiles().length > 0,
     standing: town.workingBuildingCounts(),
+    farms: { count: town.state.farms, workable: workableFarms(town) },
   };
   return Object.assign(board, ...town.systems.with('board').map((system) => system.board()));
+}
+
+/** Farms the town's hands could bring in at harvest, well fed. */
+function workableFarms(town: Town): number {
+  const hands = harvestHands(town.genealogy.byStage(), false, tuning.harvestLabour);
+  return fieldsBroughtIn(Infinity, hands, tuning.harvestLabour.workersPerField);
 }
 
 /** Living villagers younger than adulthood. */
