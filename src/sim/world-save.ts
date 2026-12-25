@@ -1,7 +1,7 @@
 /**
  * Save and restore the ECS world as it is: every entity under its own id with
- * every component it holds. Systems stagger work by entity id (mind.ts
- * shouldThink, haul.ts isLoadDue) and keep goals, routes and friendships in
+ * every component it holds. Systems stagger work by entity id (haul.ts
+ * isLoadDue) and keep goals, routes and friendships in
  * components, so a town rebuilt from summaries with new ids plays on
  * differently from the run it was saved from.
  *

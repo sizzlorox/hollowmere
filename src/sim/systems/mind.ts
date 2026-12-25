@@ -21,14 +21,14 @@ const thinkers = World.standing(Villager, NeedsComponent, MindComponent);
 type Thinker = ReturnType<typeof thinkers>[number];
 
 /** The living villagers who think on `tick` (their staggered slot, or an
- *  interrupted plan): the same test `think()` makes before doing work. */
+ *  interrupted plan). */
 function mindsDue(town: Town, tick: number): readonly Thinker[] {
   const due = [];
   const isTurn = shouldThink;
   for (const row of thinkers(town.world)) {
     if (row[1].dead) continue;
     const mind = row[3];
-    if (mind.interrupted || isTurn(tick, row[0], mind.thinkInterval)) due.push(row);
+    if (mind.interrupted || isTurn(tick, town.entityToGenealogy.get(row[0]) ?? 0, mind.thinkInterval)) due.push(row);
   }
   return due;
 }
