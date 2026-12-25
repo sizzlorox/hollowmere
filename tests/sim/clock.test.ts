@@ -4,7 +4,7 @@ import simData from '../../data/sim.json';
 import { GameClock, OPENING_HOUR, openingTick } from '../../src/sim/clock.js';
 import { init, fastForward, renderState } from '../../src/worker/index.js';
 import { daylight } from '../../src/renderer/systems/lighting.js';
-import { gameClockLabel } from '../../src/renderer/hud.js';
+import { gameClockLabel } from '../../src/ui/calendar.js';
 
 const cal = simData.calendar;
 const DAYS_PER_YEAR = cal.daysPerMonth * cal.monthsPerYear;

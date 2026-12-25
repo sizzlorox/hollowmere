@@ -15,6 +15,7 @@ import {
   townEvents,
   statsHistory,
   overlayGrid,
+  pauseAt,
   setSpeed,
   setClockListener,
   workerClock,
@@ -64,6 +65,7 @@ export interface WorkerRequest {
  *    'save'            {}                   'saveResult' { bytes }
  *    'load'            { bytes }            'loadResult' { seed, tickCount, state }
  *    'setSpeed'        { speed }            'speedResult' { speed }
+ *    'pauseAt'         { toTick }           'pausedResult' { tickCount }, once the clock has paused there
  * While the speed is above 0 the worker also posts unsolicited 'tickResult'
  * messages (no id) as its clock advances the sim (see pacing.ts). The main
  * thread answers each with `{ kind: 'streamAck' }` (no reply); at most
@@ -77,6 +79,7 @@ export async function handleMessage(data: WorkerRequest | null | undefined): Pro
       case 'init': {
         const config = settlers === undefined ? undefined : { settlers };
         const { ticksPerYear } = init(seed as number | undefined, config);
+        workerClock.dropStop('a new world began');
         return reply({ type: 'initResult', ticksPerYear, seed, state: streamPacket(true) });
       }
       // init/tick replies are the render stream: full trees first, then
@@ -125,6 +128,7 @@ export async function handleMessage(data: WorkerRequest | null | undefined): Pro
         return reply({ type: 'saveResult', bytes: await save() });
       case 'load':
         await load(bytes as Uint8Array | ArrayBuffer);
+        workerClock.dropStop('a saved world was loaded');
         // The loaded world may have another seed: the client regenerates the
         // terrain from it and takes the full render state (load resets the
         // stream baseline, so this message carries every tree).
@@ -136,6 +140,8 @@ export async function handleMessage(data: WorkerRequest | null | undefined): Pro
         });
       case 'setSpeed':
         return reply({ type: 'speedResult', speed: setSpeed(speed as Speed) });
+      case 'pauseAt':
+        return reply({ type: 'pausedResult', tickCount: await pauseAt(toTick as number) });
       default:
         return reply({ type: 'error', message: `worker: unknown message kind ${String(kind)}` });
     }
@@ -194,6 +200,7 @@ function startClock(post: (message: unknown) => void): StreamFlow {
       if (ww.settlement) workerClock.pump();
     } catch (err) {
       workerClock.setSpeed(0);
+      workerClock.dropStop('a tick failed');
       post({ type: 'error', message: `worker clock: ${err instanceof Error ? err.message : String(err)}` });
     }
     schedule();

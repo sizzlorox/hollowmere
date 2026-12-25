@@ -6,7 +6,7 @@ import type { ArtLookup, ArtManifest } from '../art.js';
 import { buildingFootprint, placeholderSpecs } from '../atlas.js';
 import { HALF_TH, HALF_TW } from '../iso.js';
 import { BUILDING_ENTITY_ID_OFFSET } from '../sim-feed.js';
-import { gameClockLabel } from '../hud.js';
+import { gameClockLabel } from '../../ui/calendar.js';
 import { snowLine } from '../terrain-tiles.js';
 import { groundSnowCover } from './weather.js';
 import { isStanding } from '../../sim/building.js';

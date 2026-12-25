@@ -45,6 +45,11 @@ export class FrameRenderSystem implements RendererSystem {
     this.atlasTextures = atlasTextures;
   }
 
+  /** Whether the last frame drew every mover arrived on its tile. */
+  get atRest(): boolean {
+    return this.glide.atRest;
+  }
+
   onFrame(ctx: RendererContext, commands: DrawCommand[]): void {
     // The renderer starts on the map centre; frame the town in the map the
     // panels leave clear until the player takes the camera (town-frame.ts).

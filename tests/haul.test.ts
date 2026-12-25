@@ -19,7 +19,7 @@ import { World } from '../src/sim/ecs.js';
 import { Position } from '../src/sim/position.js';
 import { Villager } from '../src/sim/villager.js';
 import { ItemPile, HaulJob, Hauling, HaulSystem, carriedItem } from '../src/sim/haul.js';
-import { WorkLoadSystem } from '../src/sim/work-loads.js';
+import { loadClock, loadMinute, WorkLoadSystem } from '../src/sim/work-loads.js';
 import { Stockpile, StorageSystem } from '../src/sim/storage.js';
 import { Building } from '../src/sim/building.js';
 import { TICKS_PER_DAY } from '../src/sim/config.js';
@@ -465,11 +465,20 @@ describe('work loads: a worker carries its output to the stockpile', () => {
       const pos = world.getComponent(worker, Position)!;
       const hauling = world.getComponent(worker, Hauling)!.jobEntity !== null;
       const atWork = !hauling && pos.x === jobTile[0] && pos.y === jobTile[1];
-      work.tick(world, t, atWork ? [{ entity: worker, workplace }] : [], stockpile, () => 1);
+      const due = loadClock(t) === loadMinute(1);
+      work.tick(world, atWork && due ? [{ entity: worker, workplace }] : [], stockpile);
       haul.tick(world);
       onTick(t);
     }
   }
+
+  it('every worker handed over sets off: whose turn it is, the caller has settled', () => {
+    const world = makeWorld();
+    const workplace = addWorkplace(world, 12, 4, 'woodcutter');
+    const workers = [addVillager(world, 12, 5), addVillager(world, 13, 5)];
+    const yard = addStockpile(world, 6, 5, 'stockpileYard', 5000);
+    expect(new WorkLoadSystem().tick(world, workers.map((entity) => ({ entity, workplace })), yard)).toEqual(workers);
+  });
 
   it('a woodcutter makes a haul trip within one game day: carry set, walk to stockpile, stockpile rises', () => {
     const world = makeWorld();
@@ -625,7 +634,8 @@ describe('work loads in the running settlement', () => {
       // Walk back to the job tile once unloaded (Settlement's movement does this).
       if (hauling.jobEntity === null && (pos.x !== 12 || pos.y !== 5)) pos.x += Math.sign(12 - pos.x);
       const atWork = hauling.jobEntity === null && pos.x === 12 && pos.y === 5;
-      loads += work.tick(world, t, atWork ? [{ entity: worker, workplace }] : [], yard, () => 1).length;
+      const due = loadClock(t) === loadMinute(1);
+      loads += work.tick(world, atWork && due ? [{ entity: worker, workplace }] : [], yard).length;
       if (loads === 1 && versionAfterFirst < 0) versionAfterFirst = world.structureVersion;
       haul.tick(world);
     }

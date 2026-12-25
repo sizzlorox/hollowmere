@@ -1,5 +1,5 @@
 /**
- * scripts/live-play.mjs plays a served game (the deployed Pages one by default)
+ * scripts/live-play.mts plays a served game (the deployed Pages one by default)
  * to a date. The exit codes are checked on the real script driving a real
  * browser over a small stand-in page: the game's hooks, HUD, speed buttons and
  * chronicle, with a clock fast enough for a test.
@@ -11,34 +11,10 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-// @ts-expect-error plain .mjs script, no types
-import { PAGES_URL, dateOf, gameUrl, mergeCouncil, parseArgs, parseDate, speedToward } from '../scripts/live-play.mjs';
+import { PAGES_URL, gameUrl, mergeCouncil, parseArgs, watchErrors, type Cdp } from '../scripts/live-play.mjs';
 import { SPEEDS } from '../src/ui/types';
 
 const DAY = 1440;
-
-describe('live-play dates', () => {
-  it('reads a game date as the HUD counts it, from Y1 M1 D1 00:00', () => {
-    expect(parseDate('Y1 M1 D1')).toBe(0);
-    expect(parseDate('Y1 M2 D6')).toBe(35 * DAY);
-    expect(parseDate('Y2 M1 D1 06:30')).toBe(360 * DAY + 390);
-  });
-
-  it('takes the first year, month and day for what is left out, in any case', () => {
-    expect(parseDate('m1 d5')).toBe(4 * DAY);
-    expect(parseDate('16:30')).toBe(990);
-    expect(parseDate('Y3')).toBe(720 * DAY);
-  });
-
-  it.each(['', 'soon', 'Y0 M1 D1', 'M13', 'D31', 'D0', '24:00', '12:60', 'D1 M1', '5'])('refuses "%s"', (text) => {
-    expect(() => parseDate(text)).toThrow('not a game date');
-  });
-
-  it('writes a tick as the date it reads back', () => {
-    expect(dateOf(35 * DAY + 990)).toBe('Y1 M2 D6 16:30');
-    expect(parseDate(dateOf(1_234_567))).toBe(1_234_567);
-  });
-});
 
 describe('live-play arguments', () => {
   it('plays the deployed game at 100x unless told otherwise', () => {
@@ -72,14 +48,13 @@ describe('live-play arguments', () => {
   });
 });
 
-describe('live-play pace', () => {
-  it('plays at the asked speed far from the next stop and slows down close to it', () => {
-    expect(speedToward(10_000, 100)).toBe(100);
-    expect(speedToward(10_000, 10)).toBe(10);
-    const near = speedToward(60, 100);
-    expect(near).toBeLessThan(100);
-    expect(SPEEDS).toContain(near);
-    expect(speedToward(1, 100)).toBe(1);
+describe('live-play page errors', () => {
+  it('reports a page whose renderer the browser killed', async () => {
+    let tell: Parameters<Cdp['on']>[0] = () => {};
+    const errors: string[] = [];
+    await watchErrors({ send: async () => ({}), on: (listener) => void (tell = listener), close: () => {} }, (e) => errors.push(e));
+    tell('Inspector.targetCrashed', {});
+    expect(errors).toEqual([expect.stringContaining('crashed')]);
   });
 });
 
@@ -101,16 +76,22 @@ ${SPEEDS.map((s) => `<button data-speed="${s}">${s}</button>`).join('')}
 <div id="chronicle"><button data-chronicle-filter="council">council</button><div id="list">
 <div class="chronicle-entry" data-category="births"><span class="chronicle-date">Y1 M1</span><span class="chronicle-decision">Ada is born</span></div></div></div>
 <script>
-  let tick = 360, speed = 0;
+  let tick = 360, speed = 0, stop = Infinity, stopped = () => {};
+  const pauseAt = (at) => new Promise((ok) => { stop = at; stopped = ok; });
   const seed = Number(new URLSearchParams(location.search).get('seed') ?? 42);
   const draw = () => { document.getElementById('hud').textContent = 'Year 1 M1 day 1 · 8 people · ' + (tick < 1440 ? '6 buildings (2 sites)' : '4 buildings') + ' · map: 3 animals'; };
-  window.Hollowmere = { urlParams: { seed }, status: () => ({ ready: true, tickCount: tick, day: Math.floor(tick / 1440), errors: [] }) };
+  window.Hollowmere = { urlParams: { seed }, pauseAt, status: () => ({ ready: true, tickCount: tick, day: Math.floor(tick / 1440), errors: [] }) };
   for (const b of document.querySelectorAll('[data-speed]')) b.onclick = () => { speed = Number(b.dataset.speed); if (speed) { ${fault} } };
   document.querySelector('[data-chronicle-filter]').onclick = () => {
     document.getElementById('list').innerHTML = '<div class="chronicle-entry" data-category="council"><span class="chronicle-date">Y1 M1</span> <span class="chronicle-decision">Build a well</span><div class="chronicle-reason">water is far</div></div>';
   };
   draw();
-  setInterval(() => { tick += speed / 10; draw(); }, 20);
+  setInterval(() => {
+    if (speed === 0) return;
+    tick = Math.min(stop, tick + speed / 10);
+    draw();
+    if (tick === stop) { speed = 0; stop = Infinity; stopped(); }
+  }, 20);
 </script>`;
 
 const PAGES: Record<string, string> = {
@@ -118,6 +99,7 @@ const PAGES: Record<string, string> = {
   '/throws': page("setTimeout(() => { throw new Error('the mill fell over') })"),
   '/missing': page("fetch('/no-such-tile.png')"),
   '/frozen': page('speed = 0'),
+  '/old': page('').replace('pauseAt, status', 'status'),
 };
 
 describe('live-play exit codes', () => {
@@ -141,7 +123,7 @@ describe('live-play exit codes', () => {
   });
 
   async function play(...argv: string[]) {
-    const child = spawn(process.execPath, [resolve('scripts/live-play.mjs'), ...argv]);
+    const child = spawn(process.execPath, [resolve('node_modules/tsx/dist/cli.mjs'), resolve('scripts/live-play.mts'), ...argv]);
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (b) => (stdout += b));
@@ -151,7 +133,7 @@ describe('live-play exit codes', () => {
   }
 
   it('exits 0 at the date, with a building count per day, the council orders and the shots', async () => {
-    const run = await play('--url', `${base}/ok`, '--seed', '7', '--until', 'D3', '--shots', '16:30', '--out', join(dir, 'shots'));
+    const run = await play('--url', `${base}/ok`, '--seed', '7', '--until', 'D3', '--shots', '06:00,16:33,16:34,D3', '--out', join(dir, 'shots'));
     expect(run.stderr).not.toContain('FAIL');
     const report = JSON.parse(run.stdout);
     expect(report).toMatchObject({ seed: 7, reached: true, errors: [] });
@@ -161,12 +143,16 @@ describe('live-play exit codes', () => {
       { day: 'Y1 M1 D3', buildings: 4 },
     ]);
     expect(report.council).toEqual([{ date: 'Y1 M1', decision: 'Build a well', reasons: ['water is far'] }]);
-    expect(report.shots).toHaveLength(1);
-    const [shot] = report.shots;
-    expect(shot.asked).toBe('Y1 M1 D1 16:30');
-    expect(shot.shown).toMatch(/^Y1 M1 D1 16:[345]/);
-    expect(readFileSync(shot.file).subarray(1, 4).toString()).toBe('PNG');
+    const dates = ['Y1 M1 D1 06:00', 'Y1 M1 D1 16:33', 'Y1 M1 D1 16:34', 'Y1 M1 D3 00:00'];
+    expect(report.shots).toEqual(dates.map((date) => ({ asked: date, shown: date, file: expect.any(String) })));
+    for (const shot of report.shots) expect(readFileSync(shot.file).subarray(1, 4).toString()).toBe('PNG');
     expect(run.code).toBe(0);
+  }, 90_000);
+
+  it('exits 1 on a game built before it could pause at a date, and says so', async () => {
+    const run = await play('--url', `${base}/old`, '--until', 'D2', '--out', join(dir, 'old'));
+    expect(JSON.parse(run.stdout).errors).toEqual([expect.stringContaining('no Hollowmere.pauseAt')]);
+    expect(run.code).toBe(1);
   }, 90_000);
 
   it.each([

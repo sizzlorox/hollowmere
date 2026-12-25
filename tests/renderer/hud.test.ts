@@ -5,7 +5,7 @@
  * controls; the debug detail is behind a key.
  */
 import { describe, expect, it } from 'vitest';
-import { HUD_CONTROLS, HUD_SEP, HUD_STATUS_MAX_CHARS, gameClockLabel, hudStatus, hudStocks, hudText } from '../../src/renderer/hud.js';
+import { HUD_CONTROLS, HUD_SEP, HUD_STATUS_MAX_CHARS, hudStatus, hudStocks, hudText } from '../../src/renderer/hud.js';
 import { townPeople, townStocks } from '../../src/worker/render-town.js';
 import { renderClimate, type SimRenderState } from '../../src/worker/render-state.js';
 import { LIVESTOCK_ID_BASE } from '../../src/worker/render-livestock.js';
@@ -150,14 +150,6 @@ describe('hudStocks', () => {
 
   it('is absent, not zero, for a state without stocks', () => {
     expect(hudStocks({})).toBeNull();
-  });
-});
-
-describe('gameClockLabel', () => {
-  it('prints game minutes as HH:MM', () => {
-    expect(gameClockLabel(0)).toBe('00:00');
-    expect(gameClockLabel(8 * 60 + 5)).toBe('08:05');
-    expect(gameClockLabel(23 * 60 + 59.9)).toBe('23:59');
   });
 });
 

@@ -24,9 +24,13 @@ const critical = (simData.needs as unknown as SimNeeds).critical;
 /** Large boost applied when a need is at or below its critical threshold. */
 export const SURVIVAL_BOOST = 2.0;
 /** Urgency weight for a need above its critical threshold (0..1 range). */
-const URGENCY_FACTOR = 1.0;
+export const URGENCY_FACTOR = 1.0;
 /** Night boost for the rest motive. */
-const NIGHT_BOOST = 1.5;
+export const NIGHT_BOOST = 1.5;
+/** Base score of the night 'sleep' motive (systems/mind.ts): work scores at
+ *  most 0.4 + 0.5 diligence at night; a need motive (base 0.5) under the
+ *  threshold scores 0.5 + (1 - value) > 0.9. */
+export const SLEEP_PRIORITY = 1.0;
 /** Day boost for duty motives. */
 const DAY_DUTY_BOOST = 0.5;
 /** Cold-weather boost for the warmth motive, scaled by degrees below comfort. */

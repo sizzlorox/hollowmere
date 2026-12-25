@@ -390,9 +390,14 @@ export class Town {
     return this.isColdOut() &&this.isAtHome(entity) && this.hasHearth(this.world.getComponent(entity, Villager)!);
   }
 
-  /** True while `entity` sleeps: goal 'sleep', and at home. */
+  /** True for whoever has turned in for the night: in bed, or on the way there. */
+  hasTurnedIn(mind: MindComponent | undefined): boolean {
+    return mind?.currentGoalId === 'sleep';
+  }
+
+  /** True while `entity` sleeps: turned in, and at home. */
   isAsleep(entity: Entity, mind: MindComponent | undefined): boolean {
-    return mind?.currentGoalId === 'sleep' && this.isAtHome(entity);
+    return this.hasTurnedIn(mind) && this.isAtHome(entity);
   }
 
   /** True while `entity` works its job: goal 'work', with a job, standing on

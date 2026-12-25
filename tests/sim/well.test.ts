@@ -11,7 +11,8 @@ import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { MindComponent } from '../../src/sim/mind.js';
 import { Position } from '../../src/sim/position.js';
 import { Settlement } from '../../src/sim/settlement.js';
-import { BUCKET_ACTION } from '../../src/sim/systems/well.js';
+import { pickMotive, SLEEP_PRIORITY, type Motive } from '../../src/sim/scorer.js';
+import { BUCKET_ACTION, FIRE_PRIORITY } from '../../src/sim/systems/well.js';
 import { NeedsComponent, Villager } from '../../src/sim/villager.js';
 import { buildingActivity } from '../../src/worker/building-activity.js';
 import { fastForward, init, load, save, tick, triggerDisaster } from '../../src/worker/index.js';
@@ -319,6 +320,18 @@ describe('bucket lines', () => {
     expect(rest).toBeGreaterThan(0);
     expect(health).toBeGreaterThan(0.8);
   }, 120_000);
+
+  it('the fire outweighs sleep long overdue, and never sleep gone critical', () => {
+    const critical = simData.needs.critical.rest;
+    const fire: Motive = { id: 'fight fire', type: 'personal', basePriority: FIRE_PRIORITY, facts: {}, isSatisfied: () => false };
+    const sleep: Motive = { id: 'sleep', type: 'personal', need: 'rest', basePriority: SLEEP_PRIORITY, facts: {}, isSatisfied: () => false };
+    const wants = (rest: number): string | undefined => pickMotive({
+      needs: { rest }, traits: { diligence: 1, sociability: 1, bravery: 1, frugality: 1 }, timeOfDay: 0, dayOfYear: 0, season: 0,
+      temperature: 10, weather: 'clear', jobDuty: null, familyObligations: [], knownFacts: {},
+    }, [fire, sleep])?.id;
+    expect(wants(critical + 0.001)).toBe('fight fire');
+    expect(wants(critical)).toBe('sleep');
+  });
 
   it('a starving villager sees to itself first', () => {
     build('well', -2, 4);

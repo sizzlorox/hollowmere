@@ -109,8 +109,23 @@ export const SLICE_BUDGET_MS = 40;
 export class PacedLoop {
   readonly pacer = new TickPacer();
   private last: number | null = null;
+  private stop: { readonly tick: number; readonly reached: () => void; readonly dropped: (why: Error) => void } | null = null;
 
   constructor(private readonly host: PacedLoopHost, private readonly budgetMs = SLICE_BUDGET_MS) {}
+
+  /** Pause once the sim is at `tick`, however fast it runs there. Resolves
+   *  when it is, after `onAdvanced`; rejects when another stop takes its
+   *  place or {@link dropStop} ends the wait. */
+  pauseAt(tick: number): Promise<void> {
+    this.dropStop('another stop was set');
+    return new Promise((reached, dropped) => (this.stop = { tick, reached, dropped }));
+  }
+
+  /** Forget the stop set, if any. */
+  dropStop(why: string): void {
+    this.stop?.dropped(new Error(`pacing: will not pause at tick ${this.stop.tick}: ${why}`));
+    this.stop = null;
+  }
 
   setSpeed(speed: Speed): void {
     this.pacer.setSpeed(speed);
@@ -127,14 +142,22 @@ export class PacedLoop {
     const elapsed = this.last === null ? 0 : Math.max(0, now - this.last);
     this.last = now;
     const owed = this.pacer.advance(elapsed);
+    const { stop } = this;
     let ran = 0;
-    while (ran < owed) {
-      this.host.tick();
+    let there = false;
+    while (ran < owed && !there) {
+      const tick = this.host.tick();
       ran++;
+      there = stop !== null && tick >= stop.tick;
       if (ran < owed && this.host.now() - now >= this.budgetMs) break;
     }
-    this.pacer.refund(owed - ran);
+    if (there) this.setSpeed(0);
+    else this.pacer.refund(owed - ran);
     if (ran > 0) this.host.onAdvanced(ran);
+    if (there) {
+      this.stop = null;
+      stop?.reached();
+    }
     return ran;
   }
 }

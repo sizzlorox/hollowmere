@@ -123,6 +123,19 @@ export interface RendererFeed {
 // The built-in systems (art loading, frame rendering, overlay, input) live in
 // ./systems/ and are registered in the constructor.
 
+/** A frame waited for, and how many have been drawn since it was asked for. */
+interface AwaitedFrame {
+  frames: number;
+  readonly done: Promise<void>;
+  readonly drawn: () => void;
+}
+
+function awaitedFrame(): AwaitedFrame {
+  let drawn!: () => void;
+  const done = new Promise<void>((ok) => (drawn = ok));
+  return { frames: 0, done, drawn };
+}
+
 // ------ Renderer ------
 
 export class Renderer implements RendererFeed {
@@ -132,6 +145,8 @@ export class Renderer implements RendererFeed {
   private renderTime = 0; // ms, drives animation frame cycling
   /** performance.now() of the last HUD write; null before the first. */
   private hudWrittenAt: number | null = null;
+  /** The frame drawnAtRest() waits for. */
+  private awaited: AwaitedFrame | null = null;
   private tickerCb: ((ticker: PIXI.Ticker) => void) | null = null;
   private readonly canvas: HTMLCanvasElement;
   private readonly frameRender: FrameRenderSystem;
@@ -325,9 +340,28 @@ export class Renderer implements RendererFeed {
 
     ctx.worldContainer.sortChildren();
 
-    // The HUD: first frame, then at most every HUD_REFRESH_MS.
+    // The HUD: first frame, then at most every HUD_REFRESH_MS, and with a frame
+    // someone waits for.
     const now = performance.now();
-    if (this.hudWrittenAt !== null && now - this.hudWrittenAt < HUD_REFRESH_MS) return;
+    const awaited = this.awaited !== null && this.awaited.frames++ > 0 && this.frameRender.atRest ? this.awaited : null;
+    if (awaited || this.hudWrittenAt === null || now - this.hudWrittenAt >= HUD_REFRESH_MS) this.writeHud(now, commands);
+    if (awaited) {
+      this.awaited = null;
+      awaited.drawn();
+    }
+  }
+
+  /** Resolves when the state fed so far is on screen as it will stay: entities
+   *  where they stand, walkers arrived, the HUD in step. The first frame from
+   *  now takes the state in, a later one draws it. */
+  drawnAtRest(): Promise<void> {
+    this.awaited ??= awaitedFrame();
+    this.awaited.frames = 0;
+    return this.awaited.done;
+  }
+
+  private writeHud(now: number, commands: DrawCommand[]): void {
+    const ctx = this.context;
     this.hudWrittenAt = now;
     const status: string[] = [];
     const debug: string[] = [];

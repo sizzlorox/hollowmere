@@ -21,7 +21,7 @@ import type { NeedsInputs } from '../needs.js';
 import type { CostGrid, Pt } from '../pathfind.js';
 import { Position, tileKey } from '../position.js';
 import { remember } from '../remember.js';
-import { dayPart, SURVIVAL_BOOST } from '../scorer.js';
+import { dayPart, NIGHT_BOOST, SLEEP_PRIORITY, SURVIVAL_BOOST, URGENCY_FACTOR } from '../scorer.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { MotiveCall, SimContext, SimSystem } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -52,9 +52,12 @@ const { purpose: NO_PURPOSE, safety: NO_SAFETY } = simData.needs.critical;
 /** Above every other need gone critical, cold in a snap too (at most 6, sleep
  *  by the fire): thirst kills soonest. */
 const URGENT_PRIORITY = 7;
-/** Above work, the tavern and sleep, overdue sleep too (at most 3.35); below
- *  sleep gone critical (1 + 1.5 by night + the boost). */
-const FIRE_PRIORITY = 4;
+/** The most sleep scores by night while rest is not critical yet, and what it
+ *  scores from there on (scorer.ts). */
+const SLEEP_OVERDUE = SLEEP_PRIORITY + NIGHT_BOOST + (1 - simData.needs.critical.rest) * URGENCY_FACTOR;
+const SLEEP_CRITICAL = SLEEP_PRIORITY + NIGHT_BOOST + SURVIVAL_BOOST;
+/** Above work, the tavern and sleep, overdue sleep too; below sleep gone critical. */
+export const FIRE_PRIORITY = (SLEEP_OVERDUE + SLEEP_CRITICAL) / 2;
 /** Rest below which a villager leaves the line for its bed at night, and the
  *  rest at which one asleep gets up for a fire. */
 const WORN_OUT = 0.3;
@@ -273,10 +276,10 @@ class Water implements SimSystem {
   private bedBound(entity: Entity): boolean {
     const { clock, world } = this.town;
     if (dayPart(clock.dayOfYear, clock.timeOfDay) !== 'night') return false;
-    const asleep = world.getComponent(entity, MindComponent)?.currentGoalId === 'sleep';
+    const turnedIn = this.town.hasTurnedIn(world.getComponent(entity, MindComponent));
     const { rest, warmth } = world.getComponent(entity, NeedsComponent)!;
-    if (rest < (asleep ? RESTED_FOR_LINE : WORN_OUT)) return true;
-    if (!asleep) return warmth <= NEED_SATISFIED;
+    if (rest < (turnedIn ? RESTED_FOR_LINE : WORN_OUT)) return true;
+    if (!turnedIn) return warmth <= NEED_SATISFIED;
     return warmth <= (rest <= STILL_TIRED ? WARMED_THROUGH : STILL_CHILLED);
   }
 

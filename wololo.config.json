@@ -205,7 +205,15 @@
       },
       {
         "name": "app-dusk",
-        "paths": ["src/**", "data/**", "public/**", "index.html", "scripts/**", "package.json", "vite.config.*"],
+        "paths": [
+          "src/**",
+          "data/**",
+          "public/**",
+          "index.html",
+          "scripts/**",
+          "package.json",
+          "vite.config.*"
+        ],
         "run": "npm run -s check-dusk",
         "timeoutSec": 600,
         "browser": true
@@ -235,6 +243,12 @@
       {
         "name": "stonework",
         "run": "npx tsx scripts/verify-stonework.mts"
+      },
+      {
+        "name": "check-pause",
+        "run": "npm run -s check-pause",
+        "timeoutSec": 600,
+        "browser": true
       }
     ]
   },

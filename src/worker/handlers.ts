@@ -239,6 +239,22 @@ export function setSpeed(speed: Speed): Speed {
   return workerClock.getSpeed();
 }
 
+/** Let the town run on, at whatever speed it is set to, and pause it on tick
+ *  `toTick`. Resolves with the tick once it stands there; rejects for a tick
+ *  gone by, and when a later stop or another world takes the place of this one. */
+export async function pauseAt(toTick: number): Promise<number> {
+  const { tickCount } = state();
+  if (!Number.isInteger(toTick) || toTick < tickCount) {
+    throw new RangeError(`pauseAt: toTick must be a whole tick from now (${tickCount}) on, got ${String(toTick)}`);
+  }
+  if (toTick > tickCount) await workerClock.pauseAt(toTick);
+  else {
+    workerClock.dropStop('another stop was set');
+    setSpeed(0);
+  }
+  return toTick;
+}
+
 export function state(): { tickCount: number } {
   if (!ww.settlement) {
     throw new Error('state: settlement not initialized; call init() first');

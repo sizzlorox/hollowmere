@@ -133,6 +133,12 @@ export class Glide {
     return this.tracks.size;
   }
 
+  /** Whether every tracked entity was last drawn arrived on its tile. */
+  get atRest(): boolean {
+    for (const t of this.tracks.values()) if (t.drawnX !== t.toX || t.drawnY !== t.toY) return false;
+    return true;
+  }
+
   /** Where to draw `key` at time `now`, given it is on tile (tx, ty). */
   at(key: string, tx: number, ty: number, now: number): GlidePoint {
     return this.draw(this.glided(key, tx, ty, now));
