@@ -16,7 +16,7 @@ import { Building } from '../building.js';
 import { builtTiles } from '../built-tiles.js';
 import { World, type Entity, type Rows } from '../ecs.js';
 import { interrupt, MindComponent, nextAction } from '../mind.js';
-import { flagKey, NEED_SATISFIED, registerMindPieces } from '../mind-tables.js';
+import { flagKey, NEED_SATISFIED, registerMindPieces, WARMED_THROUGH } from '../mind-tables.js';
 import type { NeedsInputs } from '../needs.js';
 import type { CostGrid, Pt } from '../pathfind.js';
 import { Position, tileKey } from '../position.js';
@@ -58,6 +58,9 @@ const FIRE_PRIORITY = 4;
  *  rest at which one asleep gets up for a fire. */
 const WORN_OUT = 0.3;
 const RESTED_FOR_LINE = 0.5;
+/** A tired, chilled sleeper stays in bed until warmed through or rested past
+ *  this: above the levels that send a villager to bed, for hysteresis. */
+const STILL_TIRED = NEED_SATISFIED + 0.1;
 /** Minutes between shouts for more hands (and the all-clear). */
 const CALL_EVERY = 10;
 /** States a well gives water in. */
@@ -271,7 +274,10 @@ class Water implements SimSystem {
     if (dayPart(clock.dayOfYear, clock.timeOfDay) !== 'night') return false;
     const asleep = world.getComponent(entity, MindComponent)?.currentGoalId === 'sleep';
     const { rest, warmth } = world.getComponent(entity, NeedsComponent)!;
-    return rest < (asleep ? RESTED_FOR_LINE : WORN_OUT) || (rest <= NEED_SATISFIED && warmth <= NEED_SATISFIED);
+    if (rest < (asleep ? RESTED_FOR_LINE : WORN_OUT)) return true;
+    return asleep
+      ? rest <= STILL_TIRED && warmth <= WARMED_THROUGH
+      : rest <= NEED_SATISFIED && warmth <= NEED_SATISFIED;
   }
 
   /** The grown-ups fit to join the line: all but those bound for bed. */
