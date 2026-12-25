@@ -60,11 +60,12 @@ export class Stonework implements SimSystem {
       const house = town.households.houseAt(x, y, 'stoneHouse');
       if (house === null || LOST.has(house.building.state)) return false;
       if (!isStanding(house.building.state)) return true;
+      const returning = new Map<Entity, number>();
       for (const id of family) {
-        const v = town.world.getComponent(town.genealogyToEntity.get(id) ?? -1, Villager);
-        if (v && !v.dead) v.home = house.home;
+        const entity = town.genealogyToEntity.get(id);
+        if (entity !== undefined) returning.set(entity, house.home);
       }
-      town.rebalanceHomes();
+      town.rebalanceHomes(returning);
       return false;
     });
   }

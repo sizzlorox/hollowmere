@@ -19,6 +19,7 @@ import { Position, tileKey } from '../position.js';
 import { remember } from '../remember.js';
 import { Xoshiro128StarStar } from '../rng.js';
 import { tavernSeats } from '../tavern.js';
+import { isTownLog, type TownNote } from '../town-note.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import { traderRoutes, type TraderRoute, type TraderWay } from '../trader-route.js';
 import type { SavedPart, SimContext, SimSystem } from '../town-types.js';
@@ -58,19 +59,11 @@ export interface SeenTrader {
   readonly next: Pt | null;
 }
 
-/** One line of the trade log, for the chronicle. */
-export interface TradeNote {
-  readonly tick: number;
-  readonly text: string;
-  readonly x: number;
-  readonly y: number;
-}
-
 interface SavedTrader {
   rng: [number, number, number, number];
   month: number;
   visit: TraderVisit | null;
-  log: TradeNote[];
+  log: TownNote[];
 }
 
 /** Chance that a month brings a trader. */
@@ -91,7 +84,7 @@ export class TravellingTraders implements SimSystem {
   private rng = new Xoshiro128StarStar(0);
   private month = 0;
   private visit: TraderVisit | null = null;
-  private log: TradeNote[] = [];
+  private log: TownNote[] = [];
 
   constructor(private readonly town: Town) {}
 
@@ -283,7 +276,7 @@ export class TravellingTraders implements SimSystem {
   }
 
   /** Every arrival and barter so far, oldest first. */
-  notes(): readonly TradeNote[] {
+  notes(): readonly TownNote[] {
     return this.log;
   }
 
@@ -321,9 +314,7 @@ function readTrader(value: unknown): SavedTrader {
   const { month, visit, log } = saved;
   const rng = Xoshiro128StarStar.validateState(saved.rng);
   if (!Number.isInteger(month)) return bad('month');
-  const noteOk = (n: TradeNote): boolean =>
-    typeof n?.text === 'string' && Number.isInteger(n.tick) && Number.isInteger(n.x) && Number.isInteger(n.y);
-  if (!Array.isArray(log) || !log.every(noteOk)) return bad('log');
+  if (!isTownLog(log)) return bad('log');
   if (visit !== null) {
     const lotOk = (l: Lot): boolean =>
       typeof l?.id === 'string' && Object.hasOwn(traderTuning.values, l.id) && Number.isInteger(l.units) && l.units > 0;

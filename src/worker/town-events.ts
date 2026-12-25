@@ -1,9 +1,10 @@
 /**
  * Narrative town events the genealogy and council logs do not carry with a
  * date: marriages (genealogy keeps the spouse link but not when it formed),
- * natural disasters (with the tile they struck) and traders' visits (with the
- * goods both sides gave; kept by sim/systems/trader.ts). A WorkerSystem watches the
- * genealogy once per game day and logs each new couple on the day it forms.
+ * natural disasters (with the tile they struck), traders' visits (with the
+ * goods both sides gave; kept by sim/systems/trader.ts) and tents struck or
+ * pitched (Town.campLog). A WorkerSystem watches the genealogy once per game
+ * day and logs each new couple on the day it forms.
  *
  * The marriage log goes into the save file. A save from before it did starts
  * the log again from the loaded couples (they are not re-announced).
@@ -13,12 +14,13 @@ import { ww } from './state.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
 import { traderOf } from '../sim/systems/trader.js';
+import type { TownNote } from '../sim/town-note.js';
 
 /** One dated town event for the chronicle. `subject` is the villager to
  *  select on click-to-jump; `x`/`y` is where to move the camera. */
 export interface TownEvent {
   readonly tick: number;
-  readonly kind: 'marriage' | 'disaster' | 'trade';
+  readonly kind: 'marriage' | 'disaster' | 'trade' | 'camp';
   readonly text: string;
   readonly subject: number | null;
   readonly x: number | null;
@@ -113,7 +115,11 @@ function readMarriages(saved: unknown): SavedMarriages {
   return { log: log.map((e) => ({ ...e })), married: ids };
 }
 
-/** Marriages, natural disasters and trader visits, oldest first. */
+/** Lines a town system logged, as events of `kind`. */
+const eventsOf = (notes: readonly TownNote[], kind: TownEvent['kind']): TownEvent[] =>
+  notes.map((n) => ({ ...n, kind, subject: null }));
+
+/** Marriages, natural disasters, trader visits and the camp's tents, oldest first. */
 export function townEvents(): ReadonlyArray<TownEvent> {
   const disasters: TownEvent[] = (ww.settlement?.getDisasterEvents() ?? []).map((d) => ({
     tick: d.tick,
@@ -123,10 +129,7 @@ export function townEvents(): ReadonlyArray<TownEvent> {
     x: d.x,
     y: d.y,
   }));
-  const trades: TownEvent[] = (ww.settlement ? traderOf(ww.settlement).notes() : []).map((n) => ({
-    ...n,
-    kind: 'trade',
-    subject: null,
-  }));
-  return [...marriages, ...disasters, ...trades].sort((a, b) => a.tick - b.tick);
+  const trades = eventsOf(ww.settlement ? traderOf(ww.settlement).notes() : [], 'trade');
+  const camp = eventsOf(ww.settlement?.campLog ?? [], 'camp');
+  return [...marriages, ...disasters, ...trades, ...camp].sort((a, b) => a.tick - b.tick);
 }
