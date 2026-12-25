@@ -123,9 +123,8 @@ export class WorkLoadSystem {
   }
 
   /** Start a load for each due worker in `workers`. Returns the workers that
-   *  set off with one. `turnOf` is the town's (Town.turnOf); a world without
-   *  a town takes turns by entity id. */
-  tick(world: World, tick: number, workers: Iterable<WorkerAtWork>, stockpile: Entity, turnOf = (worker: Entity): number => worker): Entity[] {
+   *  set off with one. */
+  tick(world: World, tick: number, workers: Iterable<WorkerAtWork>, stockpile: Entity, turnOf: (worker: Entity) => number): Entity[] {
     const started: Entity[] = [];
     for (const worker of workers) {
       if (!isLoadDue(tick, turnOf(worker.entity), this.config)) continue;
