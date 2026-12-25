@@ -2,7 +2,7 @@
  * Villager mind: staggered think ticks, goal selection, planning and re-plan.
  *
  * Each agent "thinks" on a staggered schedule (every `thinkInterval` game
- * minutes, offset by genealogy id so all agents don't think on the same tick).
+ * minutes, offset by its turn so all agents don't think on the same tick).
  * On a think tick:
  *   1. Score motives with the utility AI scorer (needs, duties, time, weather,
  *      family, personality; personal survival overrides work).
@@ -53,11 +53,9 @@ export function createMind(thinkInterval: number): MindComponent {
   return new MindComponent(thinkInterval);
 }
 
-/** True when the villager with this genealogy id is due to think on this tick:
- *  the first settler in the last minute of the interval, the next one a minute
- *  before it. Entity ids change when a save's town is rebuilt; these do not. */
-export function shouldThink(tick: number, genealogyId: number, interval: number): boolean {
-  return (tick + genealogyId + 1) % interval === 0;
+/** True when the villager whose turn is `turn` (Town.turnOf) thinks on this tick. */
+export function shouldThink(tick: number, turn: number, interval: number): boolean {
+  return (tick + turn) % interval === 0;
 }
 
 /** Mark the agent's plan as invalid; the next think tick re-plans. */

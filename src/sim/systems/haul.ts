@@ -12,10 +12,10 @@ import type { Town } from '../town.js';
 
 /** Who finishes a load at each minute of `loadMinute`, in job order. A job
  *  round deals a new map; between rounds a villager can only lose its job. */
-const byLoadMinute = remember((jobs: ReadonlyMap<Entity, Job>): ReadonlyMap<number, readonly Entity[]> => {
+const byLoadMinute = remember((jobs: ReadonlyMap<Entity, Job>, turnOf: Town['turnOf']): ReadonlyMap<number, readonly Entity[]> => {
   const due = new Map<number, Entity[]>();
   for (const entity of jobs.keys()) {
-    const minute = loadMinute(entity);
+    const minute = loadMinute(turnOf(entity));
     const others = due.get(minute);
     if (others) others.push(entity);
     else due.set(minute, [entity]);
@@ -25,7 +25,7 @@ const byLoadMinute = remember((jobs: ReadonlyMap<Entity, Job>): ReadonlyMap<numb
 
 /** Villagers standing at their job whose next work load is due this tick. */
 function* workersDueLoad(town: Town, tick: number): Generator<WorkerAtWork> {
-  for (const entity of byLoadMinute(town.jobs).get(loadClock(tick)) ?? []) {
+  for (const entity of byLoadMinute(town.jobs, town.turnOf).get(loadClock(tick)) ?? []) {
     const mind = town.world.getComponent(entity, MindComponent);
     if (!mind || !town.isAtWork(entity, mind)) continue;
     const work = loadWork(town, entity);
@@ -53,7 +53,7 @@ registerTownSystem({
       // Workers due a load pick it up at their job and carry it to the
       // town stockpile (once construction has made one).
       if (town.townStockpile) {
-        const loaded = town.workLoads.tick(town.world, ctx.clock.ticks, workersDueLoad(town, ctx.clock.ticks), town.townStockpile);
+        const loaded = town.workLoads.tick(town.world, ctx.clock.ticks, workersDueLoad(town, ctx.clock.ticks), town.townStockpile, town.turnOf);
         // Its 'work at job' step ended on arrival; re-plan so it walks
         // straight back to work once the load is in.
         for (const entity of loaded) {

@@ -27,9 +27,10 @@ Two rules went with them:
   in turns (`src/sim/systems/well.ts`).
 - **Jobs assigned in the middle of an hour** (a load) look back to the hour's start to see who is lonely. Dusk and dawn
   now fall inside an hour, so that look counts the family minutes and the others apart (`src/sim/systems/jobs.ts`).
-- **Each villager's minute to think goes by its genealogy id**, not its entity id (`shouldThink`, `src/sim/mind.ts`).
-  When it falls asleep now sets its rest, and a town rebuilt from `getState()` gives its migrants new entity ids: they
-  went to bed at another minute than in the run they were saved from (`tests/sim/settlement-fuzz.test.ts`, seed 2).
+- **A villager's turn goes by its genealogy id**, not its entity id (`Town.turnOf`): the minute it thinks and the minute
+  its loads of work are done. When it falls asleep now sets its rest, and a town rebuilt from `getState()` gives its
+  migrants new entity ids: they went to bed at another minute than in the run they were saved from
+  (`tests/sim/settlement-fuzz.test.ts`, seed 2; `tests/sim/villager-turns.test.ts`).
 
 ## The recorded towns
 
@@ -50,7 +51,7 @@ verdict is the same: M2, M3 and M5 pass; M4 and M6 fail, since twelve years is t
 
 Nobody died of failing health (the `health` cause, where lost sleep would show) in either run. Seed 2 took another
 course, with more disease. Four seeds cannot tell whether that is chance; the M4 and M6 balance step runs more. These
-runs came before the minute to think went by genealogy id, which moves migrants and children to another minute.
+runs came before turns went by genealogy id, which moves migrants and children to other minutes.
 
 ## Checks
 

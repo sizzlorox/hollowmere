@@ -28,7 +28,7 @@ function mindsDue(town: Town, tick: number): readonly Thinker[] {
   for (const row of thinkers(town.world)) {
     if (row[1].dead) continue;
     const mind = row[3];
-    if (mind.interrupted || isTurn(tick, town.entityToGenealogy.get(row[0]) ?? 0, mind.thinkInterval)) due.push(row);
+    if (mind.interrupted || isTurn(tick, town.turnOf(row[0]), mind.thinkInterval)) due.push(row);
   }
   return due;
 }

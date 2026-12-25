@@ -89,6 +89,10 @@ export class Town {
   readonly genealogyToEntity = new Map<number, Entity>();
   /** world entity id -> genealogy record id, inverse of genealogyToEntity. */
   readonly entityToGenealogy = new Map<Entity, number>();
+  /** A villager's turn, from 1, in everything staggered so that the town does
+   *  not act in lockstep. The same in a town rebuilt from a save, whose entity
+   *  ids are new. */
+  readonly turnOf = (entity: Entity): number => (this.entityToGenealogy.get(entity) ?? 0) + 1;
   /** Needs-driven deaths this tick, filled by the needs system and drained by reconcileLifecycle. */
   readonly needsDeathsThisTick: Array<{ entity: Entity; cause: DeathCause }> = [];
   /** Each home's own food and firewood, filled by residents' hauls (home-stock.ts). */
