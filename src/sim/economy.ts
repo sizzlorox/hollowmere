@@ -24,7 +24,7 @@ import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_YEAR } from '
 import { drawSoonestToRot, EDIBLE_IDS } from './food-draw.js';
 import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 import { remember } from './remember.js';
-import { unitKg, type GoodsKeeper } from './storage.js';
+import { isColdStore, unitKg, type GoodsKeeper, type WhenFull } from './storage.js';
 import simData from '../../data/sim.json';
 import type {
   SimEconomy,
@@ -430,28 +430,18 @@ export class EconomySystem {
     return taken;
   }
 
-  /** Add `quantity` of `id` to stock, as much of it as the stores have room for. */
-  private add(id: string, quantity: number): void {
-    if (!ITEM_TYPES.has(id)) return;
-    this.enter(id, this.takeIn(id, quantity));
-  }
-
   /** Keep the town's goods in the yard and buildings of `keeper` from now on.
-   *  Without one (tests of the economy alone) there is room for everything. */
-  keepIn(keeper: GoodsKeeper): void {
+   *  Without one (tests of the economy alone) there is room for everything.
+   *  Returns the pen for the books of stocks: only the keeper, who knows where
+   *  goods lie, writes in them; everyone else brings goods in by `putBack`. */
+  keepIn(keeper: GoodsKeeper): (id: string, quantity: number) => void {
     this.keeper = keeper;
-  }
-
-  /** Put `quantity` of `id` (or of the food pool) away, and return how much of
-   *  it the stores had room for. The caller enters that much in the books. */
-  takeIn(id: string, quantity: number): number {
-    if (!Number.isFinite(quantity) || quantity <= 0) return 0;
-    return this.keeper === null ? quantity : this.keeper.admit(id, quantity);
+    return (id, quantity) => this.enter(id, quantity);
   }
 
   /** Enter `quantity` of `id` in the books: goods already put away, or, below
    *  zero, lost from where they lay. */
-  enter(id: string, quantity: number): void {
+  private enter(id: string, quantity: number): void {
     if (quantity === 0) return;
     const now = (this.stocks.get(id) ?? 0) + quantity;
     if (now <= 1e-9) this.stocks.delete(id);
@@ -503,9 +493,15 @@ export class EconomySystem {
     return this.take(id, kg);
   }
 
-  /** Put `kg` of `id` back in the store (what an emptied home left behind). */
-  putBack(id: string, kg: number): void {
-    this.add(id, kg);
+  /** The one way into the books: put `quantity` of `id`, an item or the food
+   *  pool, in the stores. `whenFull` says what becomes of goods that find no
+   *  room. Returns how much is in. */
+  putBack(id: string, quantity: number, whenFull: WhenFull = 'leave'): number {
+    if (!Number.isFinite(quantity) || quantity <= 0) return 0;
+    if (this.keeper !== null) return this.keeper.putAway(id, quantity, whenFull);
+    if (!ITEM_TYPES.has(id)) return 0;
+    this.enter(id, quantity);
+    return quantity;
   }
 
   /** Whether the hearths burn in `season`: winter only. */
@@ -620,10 +616,15 @@ export class EconomySystem {
     }
   }
 
+  /** Whether a store that keeps goods cold stands. */
+  private hasColdStore(): boolean {
+    return [...this.buildingCounts.keys()].some(isColdStore);
+  }
+
   /** Whether a cellar chills all the town has: only in a town whose goods lie
    *  nowhere in particular. A keeper knows which goods lie in the cellar. */
   private everythingInCellar(): boolean {
-    return this.keeper === null && this.hasBuilding('cellar');
+    return this.keeper === null && this.hasColdStore();
   }
 
   /** Spoilage: each stored food stack decays at its per-season rate. What lies
@@ -697,7 +698,7 @@ export class EconomySystem {
     const type = ITEM_TYPES.get(id);
     if (!type || type.spoilagePerDay.length === 0) return Infinity;
     let perDay = type.spoilagePerDay.reduce((sum, rate) => sum + rate, 0) / type.spoilagePerDay.length;
-    if (this.hasBuilding('cellar') && type.coldStorageMultiplier < 1) perDay *= type.coldStorageMultiplier;
+    if (this.hasColdStore() && type.coldStorageMultiplier < 1) perDay *= type.coldStorageMultiplier;
     return perDay > 0 ? 1 / perDay / DAYS_PER_MONTH : Infinity;
   }
 
@@ -762,7 +763,7 @@ export class EconomySystem {
         }
 
         const outputQty = recipe.outputQuantity * efficiency;
-        this.add(outputId, outputQty);
+        this.putBack(outputId, outputQty);
         produced += outputQty;
 
         this.exercise(
@@ -833,8 +834,7 @@ export class EconomySystem {
         // and what a town short of food will eat of it; the rest is ploughed
         // back, so the soil loses only the share taken.
         grainWanted ??= this.grainWantedKg(population) + table.grainWantedKg();
-        const takenKg = this.takeIn('grain', Math.min(yieldKg, Math.max(0, grainWanted - this.getStock('grain'))));
-        this.enter('grain', takenKg);
+        const takenKg = this.putBack('grain', Math.min(yieldKg, Math.max(0, grainWanted - this.getStock('grain'))));
         const share = yieldKg > 0 ? takenKg / yieldKg : 0;
         field.fertility = Math.max(0, field.fertility - agricultureData.soilDepletionPerHarvest * share);
         field.growth = 0;
@@ -981,7 +981,7 @@ export class EconomySystem {
     const target = perPasture * this.pastures.length;
     const mown = Math.min(perPasture, target - this.getStock('hay'));
     if (mown <= 0) return;
-    this.add('hay', mown);
+    this.putBack('hay', mown);
     events.push(`economy: ${mown.toFixed(0)} kg of hay mown`);
   }
 
@@ -998,7 +998,7 @@ export class EconomySystem {
           // down: wool from a growing flock had no other sink (docs/devlog/29).
           const cap = this.inputTarget(id, population);
           if (cap !== null && this.getStock(id) >= cap) continue;
-          this.add(id, count * perDay);
+          this.putBack(id, count * perDay);
         }
       }
     }
@@ -1017,7 +1017,7 @@ export class EconomySystem {
       const take = Math.min(this.naturalSourceKg(id), 1, source.stockCap - this.getStock(id));
       if (take <= 0) continue;
       this.setNaturalSourceKg(id, this.naturalSourceKg(id) - take);
-      this.add(id, take);
+      this.putBack(id, take);
     }
   }
 
@@ -1028,7 +1028,7 @@ export class EconomySystem {
     const gather = Math.min(this.forestLogsKg, 1);
     if (this.getStock('log') >= simData.logging.stockCap) return;
     this.forestLogsKg -= gather;
-    this.add('log', gather);
+    this.putBack('log', gather);
   }
 
   private naturalSourceKg(id: string): number {
@@ -1053,8 +1053,8 @@ export class EconomySystem {
       const species = livestockData.species.find((s) => s.id === speciesId);
       const culled = count - keep;
       pasture.animals.set(speciesId, keep);
-      this.add('driedFood', culled * (species?.meatPerSlaughter ?? 0));
-      this.add('leather', culled * (species?.leatherPerSlaughter ?? 0));
+      this.putBack('driedFood', culled * (species?.meatPerSlaughter ?? 0));
+      this.putBack('leather', culled * (species?.leatherPerSlaughter ?? 0));
       events.push(`economy: autumn cull of ${culled} ${speciesId}`);
     }
   }
@@ -1072,7 +1072,7 @@ export class EconomySystem {
       killed += take;
       const species = livestockData.species.find((s) => s.id === speciesId);
       const meat = species ? take * species.meatPerSlaughter : take * 2;
-      this.add('driedFood', meat);
+      this.putBack('driedFood', meat);
       this.log(`economy: slaughtered ${take} ${speciesId} → ${meat} kg meat`);
       if (killed >= count) break;
     }
@@ -1193,9 +1193,9 @@ export class EconomySystem {
     for (const good of traderData.goods) {
       const roll = this.rng.nextBoolean(0.4);
       if (roll || (good === 'livestock' && lacksPair)) {
-        if (good === 'seeds') this.add('grain', 40);
+        if (good === 'seeds') this.putBack('grain', 40);
         else if (good === 'livestock') this.addAnimals(this.scarcestSpecies(), 4);
-        else if (good === 'rareTools') this.add('tool', 2);
+        else if (good === 'rareTools') this.putBack('tool', 2);
         brought.push(good);
       }
     }
@@ -1237,8 +1237,8 @@ export class EconomySystem {
   admitMigrants(count: number): boolean {
     if (!Number.isFinite(count) || count <= 0) return false;
     const broughtDisease = this.rng.nextBoolean(migrantData.diseaseChance);
-    this.add('grain', count * 10);
-    if (this.rng.nextBoolean(0.5)) this.add('tool', 1);
+    this.putBack('grain', count * 10);
+    if (this.rng.nextBoolean(0.5)) this.putBack('tool', 1);
     this.exercise('migrant', `${count} newcomer(s)`);
     this.log(`economy: ${count} migrant(s) admitted; disease=${broughtDisease}`);
     return broughtDisease;

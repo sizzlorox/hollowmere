@@ -148,8 +148,8 @@ export class Stonework implements SimSystem {
       if (!v.dead && v.home === house.home && id !== undefined) family.push(id);
     }
     const left = town.households.clearHome(house.entity);
-    state.food += economy.takeIn(FOOD_POOL, left.food);
-    economy.putBack('firewood', left.firewood);
+    economy.putBack(FOOD_POOL, left.food, 'pile');
+    economy.putBack('firewood', left.firewood, 'pile');
 
     world.addComponent(house.entity, Building, { typeId: 'stoneHouse' });
     if (!world.hasComponent(house.entity, ItemPile)) world.addComponent(house.entity, ItemPile);

@@ -141,7 +141,7 @@ class HarvestSystem implements SimSystem {
     const cropKg = harvestKg(ctx, ctx.state.food, harvest.factor);
     ctx.state.starvedSinceHarvest = false;
     // What finds no room in the yard and the stores is left in the field.
-    ctx.state.food += ctx.economy?.takeIn(FOOD_POOL, cropKg) ?? cropKg;
+    ctx.economy.putBack(FOOD_POOL, cropKg);
   }
 }
 

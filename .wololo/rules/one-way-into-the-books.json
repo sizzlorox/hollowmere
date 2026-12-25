@@ -1,0 +1,25 @@
+{
+  "$schema": "../../node_modules/wololo/schema/rule.schema.json",
+  "id": "one-way-into-the-books",
+  "kind": "forbid",
+  "severity": "error",
+  "files": ["src/**/*.ts"],
+  "exclude": ["src/sim/store-rooms.ts"],
+  "pattern": "state\\.food\\s*\\+=",
+  "why": "Food was put in the stores by one call and entered in the books by another, in four places: a caller that forgot either made food from nothing or lost it.",
+  "fix": "Use economy.putBack(FOOD_POOL, kg), with 'pile' for food the town already owns. It finds the room and writes the books.",
+  "examples": {
+    "bad": [
+      {
+        "path": "src/sim/systems/food.ts",
+        "content": "ctx.state.food += cropKg;\n"
+      }
+    ],
+    "good": [
+      {
+        "path": "src/sim/systems/food.ts",
+        "content": "ctx.economy.putBack(FOOD_POOL, cropKg);\n"
+      }
+    ]
+  }
+}
