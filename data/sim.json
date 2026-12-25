@@ -126,7 +126,7 @@
       "comfortTemperature": 10,
       "coldDecayPerDegreePerDay": 0.1,
       "shelterBonusTemperature": 6,
-      "firewoodBonusTemperature": 14,
+      "firewoodBonusTemperature": 22,
       "clothingProtection": 0.8,
       "recoveryPerDay": 0.2,
       "hearthRecoveryPerDay": 2.0

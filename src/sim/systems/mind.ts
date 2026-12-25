@@ -94,10 +94,11 @@ registerTownSystem({
           consider('drink', 'survival', 'thirst', 0.5);
           // Cold sends a villager home; once by its fire it warms right
           // through before it goes out again, not back out at the first
-          // degree. After dusk it stays in by that fire anyway, and a tired
-          // one at night sleeps beside it.
+          // degree. After dusk it stays in by that fire anyway, and at night
+          // its bed is beside it: the cold sends it to sleep there.
           const tired = needsC.rest <= NEED_SATISFIED;
-          if (!(night && tired)) consider('warmth', 'survival', 'warmth', 0.5, byDay && town.warmingAtHome(entity) ? WARMED_THROUGH : NEED_SATISFIED);
+          const chilled = needsC.warmth <= NEED_SATISFIED;
+          if (!night) consider('warmth', 'survival', 'warmth', 0.5, byDay && town.warmingAtHome(entity) ? WARMED_THROUGH : NEED_SATISFIED);
           // At night everyone goes home to sleep; a tired villager by day
           // rests where it stands. Sleep scores a flat SLEEP_PRIORITY: above
           // work at night (base plus diligence, no day boost), level with or
@@ -107,7 +108,7 @@ registerTownSystem({
           // the others, bar a fire (well.ts) and water that cannot wait. The
           // evening before it is spent at home (systems/evening.ts), where
           // there is no need to lie down.
-          if (night) consider('sleep', 'personal', tired ? 'rest' : undefined, SLEEP_PRIORITY);
+          if (night) consider('sleep', 'personal', tired ? 'rest' : chilled ? 'warmth' : undefined, SLEEP_PRIORITY);
           else if (byDay) consider('rest', 'personal', 'rest', 0.5);
           // Company, purpose and safety wait for the morning: their urgency
           // grows past SLEEP_PRIORITY as the need falls, and a jobless

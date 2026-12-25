@@ -7,7 +7,9 @@ import {
   type DisasterType,
   type DisasterOutcome,
 } from '../src/sim/disasters.js';
-import { harvestShareOfNeed, malnutritionShare, type LifeStageCounts } from '../src/sim/needs.js';
+import { TICKS_PER_DAY } from '../src/sim/config.js';
+import { NEED_SATISFIED } from '../src/sim/mind-tables.js';
+import { createNeeds, harvestShareOfNeed, malnutritionShare, NeedsEngine, type LifeStageCounts } from '../src/sim/needs.js';
 import simData from '../data/sim.json';
 
 const W = 9;
@@ -205,6 +207,31 @@ describe('disasters: each type is triggerable', () => {
     expect(d.isBurning(0)).toBe(false);
     const outcome = d.advanceDay(baseInputs());
     expect(outcome.events.some((e) => e.type === 'fire')).toBe(true);
+  });
+});
+
+describe('disasters: a cold snap is survived at home by the fire', () => {
+  /** Warmth after sitting out a whole forced snap at home, in a half-worn coat. */
+  const afterTheSnap = (homeFirewood: boolean): number => {
+    const { snapTemperatureC, snapDays } = simData.disasters.cold;
+    const needs = createNeeds();
+    const inputs = {
+      temperature: snapTemperatureC, sheltered: true, homeFirewood, clothingCondition: 0.5,
+      ate: true, drank: true, slept: true, socialized: true, feltSafe: true, feltPurposeful: true, ageYears: 30,
+    };
+    new NeedsEngine().update(needs, inputs, snapDays * TICKS_PER_DAY);
+    return needs.warmth;
+  };
+
+  it('a lit hearth keeps a villager from harm, but not as warm as on a winter day', () => {
+    // Someone who came in already chilled lasts it out too.
+    const lost = 1 - afterTheSnap(true);
+    expect(lost).toBeGreaterThan(0);
+    expect(NEED_SATISFIED - lost).toBeGreaterThan(simData.needs.critical.warmth);
+  });
+
+  it('a home with no fire freezes', () => {
+    expect(afterTheSnap(false)).toBe(0);
   });
 });
 
