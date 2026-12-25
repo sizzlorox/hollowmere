@@ -16,6 +16,7 @@ import { Disasters, type DisasterEvent, type DisasterOutcome } from './disasters
 import type { DeathCause } from './needs.js';
 import type { World, Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
+import { campNews } from './camp-news.js';
 import { campChoreSites, campLayout, campOrigin, isCampable, pitchedTents, spreadHomes, type CampChoreSite, type CampLayout, type CampOrigin } from './camp.js';
 import { campClearing, inTreelineGrove, type Forest } from './ecology-trees.js';
 import { CivicSystem, civicTuning, findBridgeSite } from './civic.js';
@@ -34,6 +35,7 @@ import { SkillSocialSystem } from './skills-social.js';
 import { Households, housesIn, type HomeStock } from './home-stock.js';
 import type { Job } from './jobs.js';
 import { SystemList } from './system-list.js';
+import type { TownNote } from './town-note.js';
 import { applyKill, rebuildWorldFromGenealogy } from './town-people.js';
 import { applyDisasterEffects } from './town-disasters.js';
 import { DISASTER_GRID_CENTRE, emptyDeathsByCause, tuning, type ContextHooks, type SimContext, type SimState, type TownOptions } from './town-types.js';
@@ -154,6 +156,8 @@ export class Town {
   /** The founders' camp around a fire on `camp`: tents, stockpile and a spot
    *  by the fire per founder. Null for a world founded with no settlers. */
   readonly campPlan: CampLayout | null;
+  /** Every time tents were struck or pitched and why, oldest first. */
+  campLog: TownNote[] = [];
   /** Where a founder with no job chops or gathers while the camp stands
    *  (camp.ts campChoreSites); empty without a map. */
   readonly choreSites: ReadonlyArray<CampChoreSite> = [];
@@ -505,8 +509,11 @@ export class Town {
     return { gx: x - this.camp.x + DISASTER_GRID_CENTRE, gy: y - this.camp.y + DISASTER_GRID_CENTRE };
   }
 
-  /** Spread the living round-robin over the houses; dead villagers lose their home. */
-  rebalanceHomes(): void {
+  /** Spread the living round-robin over the houses; dead villagers lose their
+   *  home. Those in `returning` are spread as living in the home named there. */
+  rebalanceHomes(returning?: ReadonlyMap<Entity, number>): void {
+    /** Homes no spread has settled yet are the founding or an old save's. */
+    const settled = !Number.isNaN(this.homesPopulation);
     this.homesPopulation = this.state.population;
     this.homesHouses = this.state.houses;
     const standing = this.houseStanding();
@@ -514,16 +521,24 @@ export class Town {
     // Standing houses first, then the founders' tents, then houses still
     // being built (camp.ts spreadHomes): the town moves out of the camp as
     // its houses go up, and an emptied tent is struck (getCampLayout).
-    const living = Array.from(this.world.query(Villager)).filter(([, v]) => !v.dead);
+    const villagers = Array.from(this.world.query(Villager), ([entity, v]) => ({ entity, v, from: v.home }));
+    const living = villagers.filter(({ v }) => !v.dead);
+    const tents = Math.min(tuning.startingHouses, this.state.houses);
     const homes = spreadHomes({
-      tents: Math.min(tuning.startingHouses, this.state.houses),
+      tents,
       houses: standing,
       capacity: tuning.houseCapacity,
       residents: living.length,
-      current: living.map(([, v]) => v.home),
+      current: living.map(({ entity, from }) => returning?.get(entity) ?? from),
     });
-    for (const [, v] of this.world.query(Villager)) if (v.dead) v.home = null;
-    living.forEach(([, v], i) => (v.home = homes[i]));
+    for (const { v } of villagers) if (v.dead) v.home = null;
+    living.forEach(({ v }, i) => (v.home = homes[i]));
+    if (!settled || this.campPlan === null) return;
+    const moves = villagers.map(({ v, from }) => ({ from, to: v.home, dead: v.dead }));
+    for (const { tent, text } of campNews(moves, tents)) {
+      const { x, y } = this.campPlan.tents[tent];
+      this.campLog.push({ tick: this.clock.ticks, text, x, y });
+    }
   }
 
   /** The town stockpile that supplies construction materials, created on

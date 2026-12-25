@@ -2,70 +2,70 @@
 
 exports[`the same towns as before > seed 1 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1939.5 kg food, state 59d1c051a309f652",
-  "year1": "17 people, 9 houses, 1818.3 kg food, state f5325e3a1edc6d59",
+  "day30": "10 people, 4 houses, 1939.5 kg food, state 327d02dfa3e795ea",
+  "year1": "17 people, 9 houses, 1818.3 kg food, state 90841592d822d5c8",
 }
 `;
 
 exports[`the same towns as before > seed 2 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1939.5 kg food, state 6324df28f8144865",
-  "year1": "16 people, 8 houses, 1985.7 kg food, state 4b14c94826f92d89",
+  "day30": "10 people, 4 houses, 1939.5 kg food, state 4d06815cf29c48b7",
+  "year1": "16 people, 8 houses, 1985.7 kg food, state 2801e43ae6071066",
 }
 `;
 
 exports[`the same towns as before > seed 3 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1939.5 kg food, state 945638eb5c32eaed",
-  "year1": "17 people, 9 houses, 1538.6 kg food, state a908a69e52db7650",
+  "day30": "10 people, 4 houses, 1939.5 kg food, state 52fb12f49f4eae54",
+  "year1": "17 people, 9 houses, 1538.6 kg food, state ec045aa743682a8d",
 }
 `;
 
 exports[`the same towns as before > seed 4 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1938.0 kg food, state bb1294fdffa50943",
-  "year1": "15 people, 8 houses, 1973.3 kg food, state b83d328d45db6449",
+  "day30": "10 people, 4 houses, 1938.0 kg food, state 516e0551bd21e8d0",
+  "year1": "15 people, 8 houses, 1973.3 kg food, state d784b920d46e426a",
 }
 `;
 
 exports[`the same towns as before > seed 5 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1939.5 kg food, state b61e3d96f42b9b84",
-  "year1": "15 people, 8 houses, 1804.0 kg food, state 6a0b463024aba995",
+  "day30": "10 people, 4 houses, 1939.5 kg food, state db11a624be585da3",
+  "year1": "15 people, 8 houses, 1804.0 kg food, state 4f50761f02fd1993",
 }
 `;
 
 exports[`the same towns as before > seed 6 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1938.0 kg food, state 6cb2b1d416de0237",
-  "year1": "17 people, 9 houses, 1701.5 kg food, state df8ae8f43f4d3fcc",
+  "day30": "10 people, 4 houses, 1938.0 kg food, state cb58577f52e71189",
+  "year1": "17 people, 9 houses, 1701.5 kg food, state 5c5137c05fcf190a",
 }
 `;
 
 exports[`the same towns as before > seed 7 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1938.0 kg food, state 8570623029ef4d22",
-  "year1": "16 people, 8 houses, 1952.3 kg food, state 0819ab8f8a7818e2",
+  "day30": "10 people, 4 houses, 1938.0 kg food, state be662453c7fe369f",
+  "year1": "16 people, 8 houses, 1952.3 kg food, state a32a3767870fac86",
 }
 `;
 
 exports[`the same towns as before > seed 8 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1939.5 kg food, state e04ac8c2935d0872",
-  "year1": "18 people, 9 houses, 1800.3 kg food, state 14d5df6138c16ae3",
+  "day30": "10 people, 4 houses, 1939.5 kg food, state 87f609e81787b981",
+  "year1": "18 people, 9 houses, 1800.3 kg food, state 8856c22bb5620055",
 }
 `;
 
 exports[`the same towns as before > seed 9 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1939.5 kg food, state 5a29ad8ed89e1186",
-  "year1": "17 people, 9 houses, 1677.2 kg food, state cf83bdefe590a62d",
+  "day30": "10 people, 4 houses, 1939.5 kg food, state 9eb8ac36012773e0",
+  "year1": "17 people, 9 houses, 1677.2 kg food, state b2589262dc58e076",
 }
 `;
 
 exports[`the same towns as before > seed 10 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1939.5 kg food, state 04e528bd71a3cbcc",
-  "year1": "16 people, 8 houses, 2013.7 kg food, state 9acd2147171eafb2",
+  "day30": "10 people, 4 houses, 1939.5 kg food, state 4a2a38d174fa28f7",
+  "year1": "16 people, 8 houses, 2013.7 kg food, state 2c1aa855ca90a350",
 }
 `;
