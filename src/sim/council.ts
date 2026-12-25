@@ -32,6 +32,7 @@ import { gatheringProblems, gatheringProject, gatheringSite, isGathering } from 
 import { bestSite, changedContext, distance, nearest, roadPoints, siteScore } from './council-site.js';
 import { isStonework, stoneworkProblems, stoneworkProject, stoneworkSite } from './council-stone.js';
 import { WELL_PROBLEM,wellProblems, wellSite } from './council-well.js';
+import { PROJECTS, type ProjectPlan } from './town-projects.js';
 import { budgetInHand, freeBuilders, readLastMeeting, repairHold, repairsHeld, waitsFromMonthlyCouncil, type LastMeeting } from './council-meeting.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from './config.js';
 
@@ -82,8 +83,19 @@ export interface TownBoardKnowledge {
   /** The most worn wooden house, or null when there is none to replace. */
   readonly oldHouse?: () => { readonly x: number; readonly y: number } | null;
   /** The town's farms, and how many its people could bring in when fed. */
-  readonly farms?: { readonly count: number; readonly workable: number };
+  readonly farms?: BoardCapacity;
 }
+
+/** How many of a thing the town has, and how many its people could work. */
+interface BoardCapacity {
+  readonly count: number;
+  readonly workable: number;
+}
+
+/** The capacities the board posts. */
+export type BoardCapacityId = {
+  [K in keyof TownBoardKnowledge]-?: NonNullable<TownBoardKnowledge[K]> extends BoardCapacity ? K : never;
+}[keyof TownBoardKnowledge];
 
 /** A damaged building on the town board. */
 export interface DamagedBuildingKnowledge {
@@ -124,6 +136,8 @@ export interface CouncilTuning {
   readonly planningBudgetPerMonth: number;
   /** Project id -> budget cost. */
   readonly projectCost: Map<string, number>;
+  /** Project id -> how it is planned; the town's own projects by default. */
+  readonly projects?: Readonly<Record<string, ProjectPlan>>;
   /** Food shortfall ratio (shortfall / projected need) above which risk is high. */
   readonly foodShortfallRiskThreshold: number;
   /** Housing occupancy ratio above which a housing shortage is flagged. */
@@ -223,11 +237,6 @@ const DEFAULT_PERSONALITY: CouncilPersonality = {
 const CIVIC_PREFIX = 'civic-';
 /** Below every resource and housing problem: the town eats and sleeps first. */
 const CIVIC_SEVERITY = 0.5;
-
-/** Farming projects: the economy counts their fields, and each also lays one
- *  field plot on the map. Unfinished plots never hold back the order: the farm
- *  counts in the books from the day it is ordered. */
-const FARMING_PROJECTS: ReadonlySet<string> = new Set(['expand-farming', 'sow-grain']);
 
 /** Survival foundations are 'foundation-<need>'. */
 const FOUNDATION_PREFIX = 'foundation-';
@@ -452,10 +461,7 @@ export class Council {
 
     for (const [resourceId, stock] of board.stocks) {
       const eaten = board.consumptionPerMonth.get(resourceId) ?? 0;
-      // Fields are planned for the town's mouths plus a margin for rot and bad
-      // years: fields that only just feed the town leave nothing in store for
-      // a failed harvest. The margin follows mouths, not the store.
-      const margin = resourceId === 'food' ? (this.tuning.foodFieldMargin ?? 1) : 1;
+      const margin = this.marginFor(resourceId);
       const consumption = eaten * margin;
       const production =
         board.productionPerMonth.get(resourceId) ?? 0;
@@ -597,13 +603,33 @@ export class Council {
     return Math.max(1, Math.round(2 - this.personality.expansionism)) * DAYS_PER_MONTH * TICKS_PER_DAY;
   }
 
-  /** True while the farms, those just ordered included, would not bring in what
-   *  the town eats plus the field margin: no use waiting to see it. A board
-   *  that does not post the farms cannot say. */
-  private farmsFallShort(board: TownBoardKnowledge): boolean {
-    if (board.farms === undefined) return false;
-    const eaten = board.consumptionPerMonth.get('food') ?? 0;
-    return (board.productionPerMonth.get('food') ?? 0) < eaten * (this.tuning.foodFieldMargin ?? 1);
+  /** What the town plans to make of a resource, as a multiple of what it uses.
+   *  Fields are planned for the town's mouths plus a margin for rot and bad
+   *  years: fields that only just feed the town leave nothing in store for a
+   *  failed harvest. The margin follows mouths, not the store. */
+  private marginFor(resourceId: string): number {
+    return resourceId === 'food' ? (this.tuning.foodFieldMargin ?? 1) : 1;
+  }
+
+  /** How `projectId` is planned; empty for one that declares nothing. */
+  private planOf(projectId: string): ProjectPlan {
+    const projects = this.tuning.projects ?? PROJECTS;
+    return Object.hasOwn(projects, projectId) ? projects[projectId] : {};
+  }
+
+  /** True when the town has as many of what the project adds as it can work. */
+  private atCapacity({ capAt }: ProjectPlan, board: TownBoardKnowledge): boolean {
+    const capacity = capAt && board[capAt];
+    return capacity !== undefined && capacity.count >= capacity.workable;
+  }
+
+  /** True while the town, with what is already ordered, would still make less
+   *  of the project's resource than it plans for: no use waiting to see it. A
+   *  board that does not post the project's capacity cannot say. */
+  private reorderNow({ reorderWhileShort, capAt }: ProjectPlan, board: TownBoardKnowledge): boolean {
+    if (reorderWhileShort === undefined || (capAt && board[capAt] === undefined)) return false;
+    const used = board.consumptionPerMonth.get(reorderWhileShort) ?? 0;
+    return (board.productionPerMonth.get(reorderWhileShort) ?? 0) < used * this.marginFor(reorderWhileShort);
   }
 
   /** The last meeting, or null before the first. */
@@ -658,14 +684,16 @@ export class Council {
       if (!project) {
         continue; // no known project for this problem; nothing to do
       }
-      if (activeProjectIds.has(project.projectId) && !(project.projectId === 'expand-farming' && this.farmsFallShort(board))) {
+      const plan = this.planOf(project.projectId);
+      if (this.atCapacity(plan, board)) continue; // nobody has hands for another
+      if (activeProjectIds.has(project.projectId) && !this.reorderNow(plan, board)) {
         continue; // already working on this problem; don't duplicate
       }
       const orderedType = this.projectToBuildingType(project.projectId);
       if (
         orderedType &&
         orderedType !== 'woodenHouse' &&
-        !FARMING_PROJECTS.has(project.projectId) &&
+        !plan.countsFromOrder &&
         (board.underway?.get(orderedType) ?? 0) >= councilData.maxUnfinishedPerType
       ) {
         continue; // enough of these are already being built; wait for them
@@ -907,8 +935,6 @@ export class Council {
       if (site !== undefined && hasBuilding(board, site)) return null;
       const { projectId, missing } = resolvePrerequisites(wanted, board);
       if (!this.tuning.projectCost.has(projectId)) return null;
-      // A farm nobody has hands for would stand unharvested.
-      if (projectId === 'expand-farming' && board.farms && board.farms.count >= board.farms.workable) return null;
       // One malthouse and one brewhouse supply a whole town, and a comfort
       // waits for the one ordered instead of getting a second.
       if (COMFORT_GOODS.has(resourceId) && hasBuilding(board, projectId)) return null;
@@ -948,12 +974,12 @@ export class Council {
     }
     return null;
   }
-  /** Map a council project id to a building type id, or null when the
-   *  project is unknown. A farming project's books are aggregate, but it lays
-   *  a field plot so its farmers have somewhere to work. */
+
+  /** The building type a project puts on the map: the one it declares, else the
+   *  one its id names, or null when it builds nothing. */
   private projectToBuildingType(projectId: string): string | null {
-    if (projectId === 'build-house') return 'woodenHouse';
-    if (FARMING_PROJECTS.has(projectId)) return 'field';
+    const { builds } = this.planOf(projectId);
+    if (builds !== undefined) return builds;
     const id = projectId.replace(/^(build|rebuild)-/, '');
     return BUILDING_TYPES.has(id) ? id : null;
   }

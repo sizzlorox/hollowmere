@@ -1,9 +1,10 @@
 /**
- * What the council's projects do to the town: ordering a building and its road,
- * a repair, a field. A system adds projects of its own (SimSystem.projects).
+ * The council's projects: how the council plans each, and what it does to the
+ * town (ordering a building and its road, a repair, a field). A system adds
+ * projects of its own (SimSystem.projects).
  */
 import simData from '../../data/sim.json';
-import type { CouncilDecision } from './council.js';
+import type { BoardCapacityId, CouncilDecision } from './council.js';
 import type { Entity } from './ecs.js';
 import { Building, buildingType } from './building.js';
 import { Position } from './position.js';
@@ -12,31 +13,66 @@ import { Stockpile } from './storage.js';
 import { itemType } from './items.js';
 import type { Town } from './town.js';
 
+/** How the council plans a project. One that declares nothing is ordered, then
+ *  given time to show what it brings before the next. */
+export interface ProjectPlan {
+  /** The building type it puts on the map, when its id does not name one. */
+  readonly builds?: string;
+  /** It counts in the town's books from the day it is ordered, so unfinished
+   *  ones never hold back the next. */
+  readonly countsFromOrder?: boolean;
+  /** Resource id: ordered again without waiting while the town makes less of
+   *  it than it needs. */
+  readonly reorderWhileShort?: string;
+  /** Never ordered once the town has as many of these as its people can work. */
+  readonly capAt?: BoardCapacityId;
+}
+
+interface Project extends ProjectPlan {
+  /** What it does to the town; without it, it orders its building. */
+  readonly apply?: (town: Town, decision: CouncilDecision) => boolean;
+}
+
 /** The projects every town knows, by id. */
-const PROJECTS: Readonly<Record<string, (town: Town, decision: CouncilDecision) => boolean>> = {
-  'expand-farming': (town, decision) => {
-    town.state.farms += 1;
-    // The new farm is also a grain field in the economy: its harvest feeds
-    // the mill (grain → flour → bread) and winter fodder.
-    town.economy.addField('grain');
-    if (decision.site) placeBuilding(town, 'field', decision.site, decision.roadTiles);
-    return true;
+export const PROJECTS: Readonly<Record<string, Project>> = {
+  'expand-farming': {
+    builds: 'field',
+    countsFromOrder: true,
+    reorderWhileShort: 'food',
+    capAt: 'farms',
+    apply: (town, decision) => {
+      town.state.farms += 1;
+      // The new farm is also a grain field in the economy: its harvest feeds
+      // the mill (grain → flour → bread) and winter fodder.
+      town.economy.addField('grain');
+      if (decision.site) placeBuilding(town, 'field', decision.site, decision.roadTiles);
+      return true;
+    },
   },
-  'sow-grain': (town, decision) => {
-    // Grain for the economy (mill, winter fodder) only: the town's food
-    // pool grows with farms, which the council orders for food.
-    town.economy.addField('grain');
-    // Its plot on the map, where its farmers work (getFields: field i lies
-    // on the i-th field plot).
-    if (decision.site) placeBuilding(town, 'field', decision.site, decision.roadTiles);
-    return true;
+  'sow-grain': {
+    builds: 'field',
+    countsFromOrder: true,
+    apply: (town, decision) => {
+      // Grain for the economy (mill, winter fodder) only: the town's food
+      // pool grows with farms, which the council orders for food.
+      town.economy.addField('grain');
+      // Its plot on the map, where its farmers work (getFields: field i lies
+      // on the i-th field plot).
+      if (decision.site) placeBuilding(town, 'field', decision.site, decision.roadTiles);
+      return true;
+    },
   },
-  repair: (town, { site, buildingTypeId }) => site !== undefined && startRepair(town, site, buildingTypeId),
-  demolish: (town, { site }) => {
-    if (!site) return false;
-    const idx = town.state.buildings.findIndex((b) => b.x === site.x && b.y === site.y);
-    if (idx >= 0) town.state.buildings.splice(idx, 1);
-    return true;
+  'build-house': { builds: 'woodenHouse' },
+  repair: {
+    apply: (town, { site, buildingTypeId }) => site !== undefined && startRepair(town, site, buildingTypeId),
+  },
+  demolish: {
+    apply: (town, { site }) => {
+      if (!site) return false;
+      const idx = town.state.buildings.findIndex((b) => b.x === site.x && b.y === site.y);
+      if (idx >= 0) town.state.buildings.splice(idx, 1);
+      return true;
+    },
   },
 };
 
@@ -53,7 +89,8 @@ export function applyProject(town: Town, decision: CouncilDecision): boolean {
   for (const { projects } of town.systems.with('projects')) {
     if (Object.hasOwn(projects, id)) return projects[id](decision);
   }
-  return Object.hasOwn(PROJECTS, id) ? PROJECTS[id](town, decision) : orderBuilding(town, decision, id);
+  const apply = Object.hasOwn(PROJECTS, id) ? PROJECTS[id].apply : undefined;
+  return apply ? apply(town, decision) : orderBuilding(town, decision, id);
 }
 
 /** Create the scored construction site (a planned building) and lay the road
