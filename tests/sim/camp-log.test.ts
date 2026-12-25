@@ -6,7 +6,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { hudStatus } from '../../src/renderer/hud.js';
 import { buildEntities } from '../../src/renderer/sim-feed.js';
-import { campNews } from '../../src/sim/camp.js';
+import { campNews } from '../../src/sim/camp-news.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { Settlement, type WorldState } from '../../src/sim/settlement.js';
 import { init, load, save, tick, townEvents } from '../../src/worker/index.js';

@@ -16,7 +16,8 @@ import { Disasters, type DisasterEvent, type DisasterOutcome } from './disasters
 import type { DeathCause } from './needs.js';
 import type { World, Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
-import { campChoreSites, campLayout, campNews, campOrigin, isCampable,pitchedTents, spreadHomes, type CampChoreSite, type CampLayout, type CampOrigin } from './camp.js';
+import { campNews } from './camp-news.js';
+import { campChoreSites, campLayout, campOrigin, isCampable, pitchedTents, spreadHomes, type CampChoreSite, type CampLayout, type CampOrigin } from './camp.js';
 import { campClearing, inTreelineGrove, type Forest } from './ecology-trees.js';
 import { CivicSystem, civicTuning, findBridgeSite } from './civic.js';
 import { NeedsSystem, Villager } from './villager.js';
