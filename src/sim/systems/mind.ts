@@ -96,7 +96,8 @@ registerTownSystem({
           // below any need gone under the threshold, so a hungry or sick
           // villager sees to that first, until it has gone without sleep so
           // long that rest is a need of its own, which by night outweighs
-          // all but a critical one. The evening before it is spent at home
+          // the others, bar a bitter cold, a fire (well.ts) and water that
+          // cannot wait. The evening before it is spent at home
           // (systems/evening.ts), where there is no need to lie down.
           if (night) consider('sleep', 'personal', needsC.rest > NEED_SATISFIED ? undefined : 'rest', SLEEP_PRIORITY);
           else if (byDay) consider('rest', 'personal', 'rest', 0.5);

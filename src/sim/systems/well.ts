@@ -51,8 +51,9 @@ const DRINK_BEFORE_COMFORT = 0.4 + SURVIVAL_BOOST;
 const { purpose: NO_PURPOSE, safety: NO_SAFETY } = simData.needs.critical;
 /** Above every other need gone critical: thirst kills soonest. */
 const URGENT_PRIORITY = 5;
-/** Above work, the tavern and sleep. */
-const FIRE_PRIORITY = 2;
+/** Above work, the tavern and sleep, overdue sleep too (at most 3.35); below
+ *  sleep gone critical (1 + 1.5 by night + the boost). */
+const FIRE_PRIORITY = 4;
 /** Minutes between shouts for more hands (and the all-clear). */
 const CALL_EVERY = 10;
 /** States a well gives water in. */

@@ -241,6 +241,18 @@ describe('bucket lines', () => {
     expect(carriers()).toEqual([]);
   });
 
+  it('tired villagers asleep at night still get up for a fire', () => {
+    fastForward(at(2, DAY + 1));
+    build('well', -2, 4);
+    build('woodenHouse', -5, 2);
+    // Fed and well, but short of the sleep a villager counts as enough.
+    for (const [, v, needs] of world().query(Villager, NeedsComponent)) if (!v.dead) needs.rest = 0.5;
+    triggerDisaster('fire');
+    for (const [, mind] of world().query(MindComponent)) mind.interrupted = true;
+    tick();
+    expect(carriers().length).toBeGreaterThanOrEqual(3);
+  });
+
   it('a starving villager sees to itself first', () => {
     build('well', -2, 4);
     build('woodenHouse', -5, 2);
