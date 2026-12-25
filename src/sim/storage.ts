@@ -16,8 +16,20 @@ import { World } from './ecs.js';
 import type { Entity } from './ecs.js';
 import { typeSpoilagePerTick, ITEM_TYPES, type ItemType } from './items.js';
 import simData from '../../data/sim.json';
+import type { SimStorageType } from '../../data/sim.d.js';
 
-export type StorageType = 'stockpileYard' | 'storehouse' | 'cellar';
+export type StorageType = keyof typeof simData.storage;
+
+/** The yard and the buildings that store goods (data/sim.json `storage`). */
+export const STORAGE: Readonly<Record<string, SimStorageType>> = simData.storage;
+const YARD: StorageType = 'stockpileYard';
+
+/** Whether a building of `typeId` keeps what lies in it cold. */
+export const isColdStore = (typeId: string): boolean => STORAGE[typeId]?.coldStorage ?? false;
+
+/** The building to order for more room: one that keeps goods `cold`, or one
+ *  that does not. Undefined when the data has none. */
+export const storeToBuild = (cold: boolean): string | undefined => Object.keys(STORAGE).find((typeId) => typeId !== YARD && isColdStore(typeId) === cold);
 
 export interface ItemStack {
   quantity: number;
@@ -42,15 +54,18 @@ export const storedGood = (id: string): StoredGood | undefined => STORED_GOODS.g
 /** Kilograms one unit of `id` weighs in store; 0 for an unknown good. */
 export const unitKg = (id: string): number => STORED_GOODS.get(id)?.weightKg ?? 0;
 
-/** Who keeps the town's goods in its yard and buildings (store-rooms.ts). The
- *  economy keeps the books and asks this for the room there is. Quantities are
- *  in units of the good. */
+/** What becomes of goods the stores have no room for. New goods are left where
+ *  they are (in the field, unmade); goods the town has already, or paid for,
+ *  are piled up in the yard over its capacity. */
+export type WhenFull = 'leave' | 'pile';
+
+/** Who keeps the town's goods in its yard and buildings (store-rooms.ts).
+ *  Quantities are in units of the good. */
 export interface GoodsKeeper {
-  /** Free kilograms in the yard and every store. */
+  /** Free kilograms in the yard and every store, less what is on its way there. */
   freeKg(): number;
-  /** Put as much of `quantity` of `id` away as there is room for and return
-   *  that much, for the caller to enter in the books. */
-  admit(id: string, quantity: number): number;
+  /** Put `quantity` of `id` away, enter it in the books, and return how much. */
+  putAway(id: string, quantity: number, whenFull: WhenFull): number;
   /** How much of `id` lies in the storage buildings, not out in the yard. */
   held(id: string): number;
   /** The books lost some of `id`: take it off the shelves if the yard had less. */

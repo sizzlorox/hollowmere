@@ -42,9 +42,9 @@ interface Town {
 function countDeliveries(s: Settlement): () => number {
   let logs = 0;
   const putBack = s.economy.putBack.bind(s.economy);
-  s.economy.putBack = (id, qty) => {
+  s.economy.putBack = (id, qty, whenFull) => {
     if (id === 'log') logs += qty;
-    putBack(id, qty);
+    return putBack(id, qty, whenFull);
   };
   return () => logs;
 }

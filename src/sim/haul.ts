@@ -97,8 +97,10 @@ export interface TownStore {
   load(typeId: string, quantity: number, source: Entity): number;
   /** Put `quantity` units of `typeId` in the storehouse or cellar `store`. */
   unload(store: Entity, typeId: string, quantity: number): void;
+  /** Take back `quantity` of `typeId` that will not reach its destination. */
+  giveBack(typeId: string, quantity: number): void;
   /** A load of `quantity` `typeId` from `source` (a worker's workplace) has
-   *  reached the town stockpile. */
+   *  reached the town stockpile, or was brought in for a carrier who died. */
   received?(typeId: string, quantity: number, source: Entity): void;
 }
 
@@ -223,7 +225,13 @@ export class HaulSystem {
       hauling.jobEntity = null;
     };
     const target = world.getComponent(job.state === 'assigned' ? job.sourceEntity : job.destEntity, Position);
-    if (store === null || !target || villager.dead) return finish(); // a dead carrier's load stays with the body
+    if (store === null || !target || villager.dead) {
+      if (job.state === 'carrying') {
+        putDown(villager, good);
+        store?.giveBack(good, job.pickedUp);
+      }
+      return finish();
+    }
     if (!pos.equals(target)) return stepTowards(pos, target);
     if (job.state === 'assigned') {
       const taken = toStore ? store.load(good, job.quantity, job.sourceEntity) : store.withdraw(good, job.quantity, job.sourceEntity);
@@ -234,7 +242,7 @@ export class HaulSystem {
       villager.inventory.push({ type: good, quantity: taken, weightKg: toStore ? unitKg(good) : 1 });
       return;
     }
-    villager.inventory = villager.inventory.filter((item) => item.type !== good);
+    putDown(villager, good);
     if (toStore) store.unload(job.destEntity, good, job.pickedUp);
     else store.deposit(job.destEntity, good, job.pickedUp, job.assignedVillager!);
     finish();
@@ -280,15 +288,19 @@ export class HaulSystem {
       }
 
       if (villagerComp.dead) {
-        // The dead do not walk: a carrier who died leaves its job. Before
-        // pickup the job goes back to the queue; a load already on its back
-        // stays with the body (the job is closed so it stops reserving yard
-        // room).
+        // The dead do not walk: a carrier who died leaves its job to the next
+        // one, its load back where it was fetched. A worker's own load was
+        // fetched nowhere: it is brought in to the yard's books.
         hauling.jobEntity = null;
-        if (job.state === 'assigned') job.assignedVillager = null;
-        else {
+        if (job.state === 'carrying') putDown(villagerComp, job.typeId);
+        if (job.state === 'assigned' || returnToSource(world, job)) {
+          job.state = 'assigned';
+          job.assignedVillager = null;
+          job.pickedUp = 0;
+        } else {
           job.state = 'delivered';
           this.completedThisTick += 1;
+          if (isYard(world, job.destEntity)) this.store?.received?.(job.typeId, job.pickedUp, job.sourceEntity);
         }
         continue;
       }
@@ -371,6 +383,23 @@ function findIdleCarrier(world: World, job: HaulJob): Entity | null {
     }
   }
   return best;
+}
+
+/** Take the load of `typeId` off `villager`'s back. */
+function putDown(villager: Villager, typeId: string): void {
+  villager.inventory = villager.inventory.filter((item) => item.type !== typeId);
+}
+
+/** Put the load of `job` back on the pile it was fetched from. False for a
+ *  worker's load, made on the spot and bound for the yard. */
+function returnToSource(world: World, job: HaulJob): boolean {
+  if (isYard(world, job.destEntity)) return false;
+  const holder = world.getComponent(job.sourceEntity, Stockpile) ?? world.getComponent(job.sourceEntity, ItemPile);
+  if (!holder) return false;
+  const stack = holder.stacks.get(job.typeId);
+  if (stack) stack.quantity += job.pickedUp;
+  else holder.stacks.set(job.typeId, { quantity: job.pickedUp, spoilageTicks: 0 });
+  return true;
 }
 
 /** Load items from the source (a Stockpile or an ItemPile) into the villager's

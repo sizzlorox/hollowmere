@@ -26,7 +26,7 @@ import { Position } from './position.js';
 import { MovementSystem, buildCostGrid } from './movement.js';
 import type { CostGrid } from './pathfind.js';
 import { HaulSystem, type HouseholdGood } from './haul.js';
-import { WorkLoadSystem } from './work-loads.js';
+import { townWorkLoads } from './booked-loads.js';
 import { townStore } from './town-store.js';
 import { StorageSystem, Stockpile } from './storage.js';
 import { ConstructionSystem, type Weather } from './construction.js';
@@ -127,7 +127,7 @@ export class Town {
    *  jobs and item piles exist in the world; construction creates those later). */
   readonly haulSystem = new HaulSystem(townStore(this));
   /** Workers carry their workplace's output to the town stockpile (work-loads.ts). */
-  workLoads = new WorkLoadSystem();
+  workLoads = townWorkLoads(this);
   /** Applies spoilage to stored stocks each tick, keyed to the current season
    *  (no-op until stockpile entities exist in the world). */
   readonly storageSystem = new StorageSystem();

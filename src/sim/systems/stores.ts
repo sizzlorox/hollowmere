@@ -6,6 +6,7 @@
  */
 import simData from '../../../data/sim.json';
 import type { SimStoreKeeping } from '../../../data/sim.d.js';
+import { bookedKgOnTheWay } from '../booked-loads.js';
 import { DAYS_PER_MONTH } from '../config.js';
 import type { StorageKnowledge, TownBoardKnowledge } from '../council.js';
 import type { Entity } from '../ecs.js';
@@ -14,7 +15,7 @@ import { MindComponent } from '../mind.js';
 import { Position } from '../position.js';
 import { dayPart } from '../scorer.js';
 import { keepsLongerCold, StoreRooms, storageKg, type StoreRoom } from '../store-rooms.js';
-import { FOOD_POOL, storedGood, unitKg } from '../storage.js';
+import { FOOD_POOL, isColdStore, storedGood, storeToBuild, unitKg } from '../storage.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import { unfinishedBuildingCounts } from '../town-board.js';
 import type { SimContext, SimSystem } from '../town-types.js';
@@ -84,8 +85,7 @@ class Stores implements SimSystem {
   readonly rooms: StoreRooms;
 
   constructor(private readonly town: Town) {
-    this.rooms = new StoreRooms(town);
-    town.economy.keepIn(this.rooms);
+    this.rooms = new StoreRooms(town, () => bookedKgOnTheWay(town));
   }
 
   onTick({ clock }: SimContext): void {
@@ -171,7 +171,7 @@ class Stores implements SimSystem {
     let cellarOrdered = false;
     for (const [typeId, count] of unfinishedBuildingCounts(town)) {
       orderedKg += storageKg(typeId) * count;
-      cellarOrdered ||= typeId === 'cellar';
+      cellarOrdered ||= isColdStore(typeId);
     }
     const storedKg = rooms.storedKg();
     const { leftKg, cropKg } = expectedHarvest(town.buildContext());
@@ -193,7 +193,8 @@ class Stores implements SimSystem {
       .map((id) => ({ kg: (rooms.inBooks(id) - rooms.heldCold(id)) * unitKg(id), saved: savedPerMonth(id) }))
       .sort((a, b) => b.saved - a.saved);
     let present = rooms.rooms().reduce((kg, { stock }) => kg + (stock.coldStorage ? stock.freeCapacityKg() : 0), 0);
-    let further = storageKg('cellar');
+    const cellar = storeToBuild(true);
+    let further = cellar === undefined ? 0 : storageKg(cellar);
     let savedKg = 0;
     for (const { kg, saved } of waiting) {
       const taken = Math.min(kg, present);

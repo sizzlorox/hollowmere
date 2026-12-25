@@ -51,9 +51,9 @@ function found(huts: readonly Hut[]): Town {
   for (const [, b] of s.world.query(Building)) if (huts.includes(b.typeId as Hut)) b.state = 'active';
   const booked: Record<string, number> = {};
   const putBack = s.economy.putBack.bind(s.economy);
-  s.economy.putBack = (id, kg) => {
+  s.economy.putBack = (id, kg, whenFull) => {
     booked[id] = (booked[id] ?? 0) + kg;
-    putBack(id, kg);
+    return putBack(id, kg, whenFull);
   };
   return { s, land, delivered: (good) => booked[good] ?? 0 };
 }
