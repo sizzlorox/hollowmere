@@ -6,17 +6,19 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import simData from '../../data/sim.json';
+import { Building, buildingType } from '../../src/sim/building.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { Settlement, type WorldState } from '../../src/sim/settlement.js';
 import { campfireState } from '../../src/sim/systems/campfire.js';
 import { Villager } from '../../src/sim/villager.js';
+import { generateWorld } from '../../src/sim/worldgen.js';
 import { init, tick } from '../../src/worker/index.js';
 import { jsonSerialize } from '../../src/worker/save.js';
 import { renderState } from '../../src/worker/render-state.js';
 import { ww } from '../../src/worker/state.js';
 
 const EMBER_TICKS = simData.campfire.emberHours * 60;
-/** Seed 42 strikes its last tent on day 120 and pitches again on day 150. */
+/** Seed 42 strikes its last tent on day 129 and pitches again on day 150. */
 const GIVE_UP = 170 * TICKS_PER_DAY;
 
 interface Phase {
@@ -116,6 +118,35 @@ describe('a founding camp', () => {
     const loaded = new Settlement(7);
     loaded.setState(old as WorldState);
     expect(campfireState(loaded)).toBe('lit');
+  });
+
+  it('is lit again while a family camps out the rebuilding of its house in stone', () => {
+    const town = new Settlement(42, generateWorld(42));
+    const order = (typeId: string, x: number, verb = 'build'): boolean =>
+      town.applyProject({
+        decision: typeId, type: 'project', projectId: `${verb}-${typeId}`, buildingTypeId: typeId,
+        site: { x: town.camp.x + x, y: town.camp.y }, budgetSpent: 0, reasons: ['test'],
+      });
+    const tents = (): number => town.getCampLayout()!.tents.length;
+    const tickOn = (ticks: number): void => {
+      for (let t = 0; t < ticks; t++) town.tick();
+    };
+    // Two houses hold the eight founders; one alone does not.
+    for (const x of [6, -6]) order('woodenHouse', x);
+    for (const [, b] of town.world.query(Building)) if (b.typeId === 'woodenHouse') b.state = 'active';
+    town.rebalanceHomes();
+    tickOn(EMBER_TICKS + 1);
+    expect([tents(), campfireState(town)]).toEqual([0, 'cold']);
+
+    for (const [id, qty] of buildingType('stoneHouse').materials) town.economy.putBack(id, qty);
+    expect(order('stoneHouse', 6, 'rebuild')).toBe(true);
+    town.tick();
+    expect(tents()).toBeGreaterThan(0);
+    expect(campfireState(town)).toBe('lit');
+
+    for (const [, b] of town.world.query(Building)) if (b.typeId === 'stoneHouse') b.state = 'active';
+    tickOn(61); // The family goes home on the hour.
+    expect([tents(), campfireState(town)]).toEqual([0, 'embers']);
   });
 
   it('is out in a town where nobody is left alive', () => {
