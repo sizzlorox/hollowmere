@@ -9,6 +9,7 @@ import { BUILDING_ENTITY_ID_OFFSET } from '../sim-feed.js';
 import { gameClockLabel } from '../hud.js';
 import { snowLine } from '../terrain-tiles.js';
 import { groundSnowCover } from './weather.js';
+import { isStanding } from '../../sim/building.js';
 import type { RenderClimate, SimRenderState } from '../../worker/render-state.js';
 
 /**
@@ -103,9 +104,6 @@ export function windowGlow(t: number, sky: Pick<RenderClimate, 'sunrise' | 'suns
 
 const HOUSE_CAPACITY: number = simData.settlement.houseCapacity;
 const HOUSING: ReadonlySet<string> = new Set(simData.buildings.filter((b) => b.category === 'housing').map((b) => b.id));
-/** Built houses people live in: storm damage does not empty a house (the sim
- *  keeps damaged buildings working, sim/jobs.ts WORKING). */
-const LIVED_IN_STAGES: ReadonlySet<string> = new Set(['active', 'damaged']);
 
 /** Ids of the houses people live in: the town's `population` fills the built
  *  houses in build (render) order, `houseCapacity` each; sites under
@@ -116,7 +114,7 @@ export function occupiedHouses(state: Pick<SimRenderState, 'population' | 'build
   let left = Number.isFinite(state.population) ? state.population : 0;
   for (const b of state.buildings) {
     if (left <= 0) break;
-    if (!HOUSING.has(b.typeId) || !LIVED_IN_STAGES.has(b.stage)) continue;
+    if (!HOUSING.has(b.typeId) || !isStanding(b.stage)) continue;
     out.add(b.id);
     left -= HOUSE_CAPACITY;
   }

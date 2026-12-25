@@ -1,6 +1,6 @@
 /** The villagers' minds: what each wants now, and the plan that gets it there. */
 import { dayHours } from '../climate.js';
-import { breaksMayTurn, minutesIntoBreak, onWorkBreak } from '../jobs.js';
+import { breaksMayTurn, breakTurns, onWorkBreak } from '../jobs.js';
 import { KnowledgeComponent } from '../knowledge.js';
 import { interrupt, MindComponent, shouldThink, think, type MindContextBuilder } from '../mind.js';
 import { MIND_ACTIONS, MIND_GOALS, NEED_SATISFIED, WARMED_THROUGH, planMind, startFacts } from '../mind-tables.js';
@@ -33,33 +33,39 @@ function mindsDue(town: Town, tick: number): readonly Thinker[] {
   return due;
 }
 
+/** Send out the calls due this minute (SimSystem.wakeCalls): whom one reaches
+ *  thinks again now. */
+function sendWakeCalls({ clock, systems, world }: Town): void {
+  for (const { wakeCalls } of systems.with('wakeCalls')) {
+    for (const call of wakeCalls) {
+      if (!call.isDue(clock)) continue;
+      for (const [entity, villager, mind] of world.query(Villager, MindComponent)) {
+        if (!villager.dead && call.reaches(entity, mind, clock)) interrupt(mind);
+      }
+    }
+  }
+}
+
 registerTownSystem({
   name: 'mind',
   order: TICK_ORDER.mind,
   create: (town) => ({
     name: 'mind',
+    wakeCalls: [
+      // Dawn wakes the sleepers.
+      { isDue: ({ dayOfYear, timeOfDay }) => timeOfDay === dayHours(dayOfYear).dawn, reaches: (_entity, mind) => mind.currentGoalId === 'sleep' },
+      // A worker's break starts and ends (jobs.ts onWorkBreak).
+      {
+        isDue: ({ timeOfDay }) => breaksMayTurn(timeOfDay),
+        reaches: (entity, _mind, { timeOfDay }) => town.jobs.has(entity) && breakTurns(timeOfDay, town.entityToGenealogy.get(entity) ?? 0),
+      },
+    ],
     onTick: (ctx: SimContext): void => {
       const tick = ctx.clock.ticks;
+      sendWakeCalls(town);
+      for (const system of town.systems.with('rouse')) system.rouse(ctx);
       // Thinking is staggered: on most ticks nobody is due, so skip building
       // the per-tick context (a stocks copy and a closure set) entirely.
-      // Dawn wakes the sleepers. Waiting for each one's think slot kept the
-      // whole town in bed for most of an hour more (villager ids are small, so
-      // the slots bunch at the end of the hour).
-      if (ctx.clock.timeOfDay === dayHours(ctx.clock.dayOfYear).dawn) {
-        for (const [, villager, mind] of town.world.query(Villager, MindComponent)) {
-          if (!villager.dead && mind.currentGoalId === 'sleep') interrupt(mind);
-        }
-      }
-      // A worker thinks as its break starts and ends (jobs.ts onWorkBreak).
-      // Only around noon: scanning the town on every tick cost real time.
-      if (breaksMayTurn(ctx.clock.timeOfDay)) {
-        for (const [entity, villager, mind] of town.world.query(Villager, MindComponent)) {
-          if (villager.dead || !town.jobs.has(entity)) continue;
-          const minutes = minutesIntoBreak(ctx.clock.timeOfDay, town.entityToGenealogy.get(entity) ?? 0);
-          if (minutes === 0 || minutes === 60) interrupt(mind);
-        }
-      }
-      for (const system of town.systems.with('rouse')) system.rouse(ctx);
       const due = mindsDue(town, tick);
       if (due.length === 0) return;
       const campFood = ctx.state.food + ctx.economy.famineFoodKg();

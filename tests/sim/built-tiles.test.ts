@@ -31,6 +31,14 @@ describe('tiles under buildings', () => {
     expect(sorted(builtTiles(world))).toEqual(keys([[5, 5], [6, 5], [5, 6], [6, 6], [8, 8], [9, 8], [8, 9], [9, 9]]));
   });
 
+  it('follows a building replaced by another on the same entity', () => {
+    const world = new World();
+    const e = build(world, 1, 1);
+    expect(builtTiles(world).size).toBe(4);
+    world.addComponent(e, Building, { typeId: 'stoneHouse', footprint: [{ dx: 0, dy: 0 }] });
+    expect(sorted(builtTiles(world))).toEqual(keys([[1, 1]]));
+  });
+
   it('is worked out once while nothing comes or goes', () => {
     const world = new World();
     build(world, 1, 1);

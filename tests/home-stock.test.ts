@@ -10,7 +10,9 @@ import { Settlement, type WorldState } from '../src/sim/settlement.js';
 import { generateWorld } from '../src/sim/worldgen.js';
 import { TICKS_PER_DAY } from '../src/sim/config.js';
 import { NeedsEngine, createNeeds } from '../src/sim/needs.js';
-import { HOME_STOCK, HomeStock } from '../src/sim/home-stock.js';
+import { Building } from '../src/sim/building.js';
+import { World } from '../src/sim/ecs.js';
+import { HOME_STOCK, HomeStock, Households } from '../src/sim/home-stock.js';
 import { Position } from '../src/sim/position.js';
 import { Movement, Villager } from '../src/sim/villager.js';
 import { Hauling, householdTrip } from '../src/sim/haul.js';
@@ -310,6 +312,47 @@ describe('save and load', () => {
     expect(lived(loaded).length).toBeGreaterThan(0);
     expect(lived(loaded).every((h) => h.foodKg === 0 && h.firewoodKg === 0)).toBe(true);
     run(loaded, 60);
+  });
+});
+
+describe('the houses of a town', () => {
+  /** Tent, house that stands, house still being built: homes `tents`, `tents + 1`. */
+  function twoHouses(): { households: Households; ecs: World; built: number } {
+    const ecs = new World();
+    const households = new Households({ tents: 1, standing: () => '10', genealogyOf: (e) => e });
+    households.reset(ecs, [{ x: 0, y: 0 }]);
+    const place = (typeId: string, x: number, state: string): number => {
+      const e = ecs.createEntity();
+      ecs.addComponent(e, Position, { x, y: 5 });
+      ecs.addComponent(e, Building, { typeId, state });
+      return e;
+    };
+    place('well', 2, 'active'); // no house: it takes no home number
+    const built = place('woodenHouse', 5, 'active');
+    place('stoneHouse', 9, 'planned');
+    return { households, ecs, built };
+  }
+
+  it('are numbered after the tents, finished or not, and found by where they stand', () => {
+    const { households, built } = twoHouses();
+    expect(households.houseAt(5, 5, 'woodenHouse')).toMatchObject({ entity: built, home: 1 });
+    expect(households.houseAt(9, 5, 'stoneHouse')).toMatchObject({ home: 2, building: { state: 'planned' } });
+    expect(households.houseAt(5, 5, 'stoneHouse')).toBeNull();
+    expect(households.houseAt(2, 5, 'well')).toBeNull();
+  });
+
+  it('are a home to live in once finished; a tent, a site and no home are not', () => {
+    const { households } = twoHouses();
+    expect([null, 0, 1, 2, 3].map((home) => households.isHouse(home))).toEqual([false, false, true, false, false]);
+  });
+
+  it('are counted again when one goes, with nobody saying so', () => {
+    const { households, ecs, built } = twoHouses();
+    households.stockOf(1)!.foodKg = 3;
+    ecs.destroyEntity(built);
+    // The planned house is house 0 now, and '1' marks it standing.
+    expect(households.homes()).toHaveLength(2);
+    expect(households.stockOf(1)).toMatchObject({ foodKg: 0 });
   });
 });
 

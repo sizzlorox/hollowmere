@@ -14,17 +14,16 @@
  */
 import simData from '../../../data/sim.json';
 import type { SimStonework } from '../../../data/sim.d.js';
-import { Building, buildingType } from '../building.js';
+import { Building, buildingType, isStanding } from '../building.js';
 import { takenTiles } from '../built-tiles.js';
 import type { CouncilDecision, TownBoardKnowledge } from '../council.js';
 import type { Entity } from '../ecs.js';
 import { walkOut } from '../flood.js';
 import { ItemPile } from '../haul.js';
-import type { Pt } from '../pathfind.js';
 import { Position, tileKey } from '../position.js';
-import { supplySite } from '../town-projects.js';
-import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
-import { tuning as settlementTuning, type SavedPart, type SimContext, type SimSystem } from '../town-types.js';
+import { payForSite, supplySite } from '../town-projects.js';
+import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
+import type { SavedPart, SimContext, SimSystem, Staffing } from '../town-types.js';
 import type { Town } from '../town.js';
 import { Villager } from '../villager.js';
 
@@ -32,7 +31,6 @@ const NAME = 'stonework';
 const tuning: SimStonework = simData.stonework;
 const STONE = 'stone';
 const TICKS_PER_HOUR = 60;
-const STANDING: ReadonlySet<string> = new Set(['active', 'damaged']);
 const LOST: ReadonlySet<string> = new Set(['abandoned', 'ruin']);
 
 interface Point {
@@ -45,7 +43,7 @@ interface MovedOut extends Point {
 }
 
 /** A wooden house that stands, with no repair materials on their way to it. */
-const canGiveWay = (b: Building): boolean => b.typeId === 'woodenHouse' && STANDING.has(b.state) && b.repair === null;
+const canGiveWay = (b: Building): boolean => b.typeId === 'woodenHouse' && isStanding(b.state) && b.repair === null;
 
 export class Stonework implements SimSystem {
   readonly name = NAME;
@@ -58,9 +56,9 @@ export class Stonework implements SimSystem {
     if (this.movedOut.length === 0 || ctx.tick % TICKS_PER_HOUR !== 0) return;
     const { town } = this;
     this.movedOut = this.movedOut.filter(({ x, y, family }) => {
-      const house = this.houseAt(x, y, 'stoneHouse');
+      const house = town.households.houseAt(x, y, 'stoneHouse');
       if (house === null || LOST.has(house.building.state)) return false;
-      if (!STANDING.has(house.building.state)) return true;
+      if (!isStanding(house.building.state)) return true;
       for (const id of family) {
         const v = town.world.getComponent(town.genealogyToEntity.get(id) ?? -1, Villager);
         if (v && !v.dead) v.home = house.home;
@@ -70,24 +68,25 @@ export class Stonework implements SimSystem {
     });
   }
 
-  /** The quarries that have nothing to do, as grounds with no tile to stand on
-   *  (jobs.ts assignJobs); the others are worked from beside the pit. */
-  settleGrounds(): Map<Entity, Pt[]> {
-    return new Map(this.isStocked() ? this.quarries().map((entity) => [entity, []]) : []);
+  /** Quarries short of stone want a worker, beside the pit; with enough in
+   *  store they have no tile to stand on. */
+  staffing(): Staffing {
+    const quarries = this.quarries();
+    const urgency = STAFF_FIRST.stone;
+    return this.isStocked() ? { urgency, first: [], grounds: new Map(quarries.map((entity) => [entity, []])) } : { urgency, first: quarries };
   }
 
-  /** The finished quarries that want a worker now. */
-  shortOfStone(): Entity[] {
-    return this.isStocked() ? [] : this.quarries();
+  restingBecause(entity: Entity): string | null | undefined {
+    if (!this.isQuarry(entity)) return undefined;
+    return this.isStocked() ? 'enough stone in store: resting' : null;
   }
 
-  /** Why quarry `entity` has no work for anyone, or null while it has. */
-  restingBecause(entity: Entity): string | null {
-    return this.isStocked() && this.isQuarry(entity) ? 'enough stone in store: resting' : null;
+  /** Only a quarry's loads are stone dug. */
+  booked(typeId: string, quantity: number, source: Entity): number | undefined {
+    return typeId === STONE && this.isQuarry(source) ? quantity : undefined;
   }
 
-  /** Whether `entity` is a quarry: only its loads are stone dug. */
-  isQuarry(entity: Entity): boolean {
+  private isQuarry(entity: Entity): boolean {
     return this.town.world.getComponent(entity, Building)?.typeId === 'quarry';
   }
 
@@ -96,7 +95,7 @@ export class Stonework implements SimSystem {
   }
 
   private quarries(): Entity[] {
-    return [...this.town.world.query(Building)].filter(([, b]) => b.typeId === 'quarry' && STANDING.has(b.state)).map(([entity]) => entity);
+    return [...this.town.world.query(Building)].filter(([, b]) => b.typeId === 'quarry' && isStanding(b.state)).map(([entity]) => entity);
   }
 
   board(): Partial<TownBoardKnowledge> {
@@ -135,11 +134,8 @@ export class Stonework implements SimSystem {
   private rebuildInStone({ x, y }: Point): boolean {
     const { town } = this;
     const { economy, world, state } = town;
-    const house = this.houseAt(x, y, 'woodenHouse');
-    const { materials } = buildingType('stoneHouse');
-    if (house === null || !canGiveWay(house.building)) return false;
-    if ([...materials].some(([id, qty]) => economy.getStock(id) < qty)) return false;
-    for (const [id, qty] of materials) economy.withdraw(id, qty);
+    const house = town.households.houseAt(x, y, 'woodenHouse');
+    if (house === null || !canGiveWay(house.building) || !payForSite(town, 'stoneHouse')) return false;
 
     const family: number[] = [];
     for (const [entity, v] of world.query(Villager)) {
@@ -150,24 +146,13 @@ export class Stonework implements SimSystem {
     state.food += left.food;
     economy.putBack('firewood', left.firewood);
 
-    Object.assign(house.building, new Building({ typeId: 'stoneHouse' }));
+    world.addComponent(house.entity, Building, { typeId: 'stoneHouse' });
     if (!world.hasComponent(house.entity, ItemPile)) world.addComponent(house.entity, ItemPile);
-    supplySite(town, house.entity, materials);
+    supplySite(town, house.entity, buildingType('stoneHouse').materials);
     state.buildings = state.buildings.map((b) => (b.x === x && b.y === y && b.typeId === 'woodenHouse' ? { ...b, typeId: 'stoneHouse', state: 'planned' } : b));
     this.movedOut = [...this.movedOut, { x, y, family }];
     town.rebalanceHomes();
     return true;
-  }
-
-  /** The `typeId` house at (x, y) and its home index (camp.ts spreadHomes). */
-  private houseAt(x: number, y: number, typeId: string): { entity: Entity; building: Building; home: number } | null {
-    let home = settlementTuning.startingHouses;
-    for (const [entity, building, pos] of this.town.world.query(Building, Position)) {
-      if (buildingType(building.typeId).category !== 'housing') continue;
-      if (building.typeId === typeId && pos.x === x && pos.y === y) return { entity, building, home };
-      home++;
-    }
-    return null;
   }
 
   readonly saved: SavedPart = {

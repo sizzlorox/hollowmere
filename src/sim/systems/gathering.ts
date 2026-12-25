@@ -15,7 +15,7 @@
  */
 import simData from '../../../data/sim.json';
 import type { SimGathering, SimGatheringHut } from '../../../data/sim.d.js';
-import { Building } from '../building.js';
+import { Building, isStanding } from '../building.js';
 import { takenTiles } from '../built-tiles.js';
 import type { TownBoardKnowledge } from '../council.js';
 import type { Forest } from '../ecology-trees.js';
@@ -26,8 +26,8 @@ import { WORKERS_PER_WORKPLACE, type Job } from '../jobs.js';
 import type { CostGrid, Pt } from '../pathfind.js';
 import { Position, tileKey } from '../position.js';
 import { remember } from '../remember.js';
-import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
-import type { SavedPart, SimContext, SimSystem } from '../town-types.js';
+import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
+import type { SavedPart, SimContext, SimSystem, Staffing } from '../town-types.js';
 import type { Town } from '../town.js';
 import { WildGreens, type WildStock } from '../wild-stock.js';
 import type { WorkerAtWork } from '../work-loads.js';
@@ -42,7 +42,6 @@ const OLD_STAGE = 4;
 const SAPLING_STAGE = 1;
 /** Tiles each way a fisher likes clear of trees. */
 const CAST_ROOM = 2;
-const WORKING: ReadonlySet<string> = new Set(['active', 'damaged']);
 
 /** One hut's kind of ground: where its workers stand, and what they draw on. */
 interface Ground {
@@ -112,10 +111,10 @@ export class Gathering implements SimSystem {
   /** `workGrounds` for the hourly job round. A hut whose ground has run out
    *  rests until a load of `resumeUnits` can be had: what grows back overnight
    *  is one load, and its workers would change jobs twice a day for it. */
-  settleGrounds(): Map<Entity, Pt[]> {
+  staffing(): Staffing {
     const grounds = this.workGrounds();
     this.resting = new Set([...grounds].flatMap(([hut, stands]) => (stands.length === 0 ? [this.tileOf(hut)] : [])));
-    return grounds;
+    return { urgency: STAFF_FIRST.wildFood, first: [...grounds.keys()], grounds };
   }
 
   /** The tile index of a hut: the same in a save, unlike its entity. */
@@ -131,7 +130,7 @@ export class Gathering implements SimSystem {
     let taken: ReadonlySet<number> | null = null;
     for (const [entity, b, pos] of this.town.world.query(Building, Position)) {
       const ground = this.groundOf(b.typeId);
-      if (!ground || !WORKING.has(b.state)) continue;
+      if (!ground || !isStanding(b.state)) continue;
       const stands: Pt[] = [];
       out.set(entity, stands);
       if (ground.tuning.seasonShare[this.town.clock.season] === 0) continue;
@@ -202,18 +201,19 @@ export class Gathering implements SimSystem {
     return { work: ground.tuning.work, faces: side ? [x + side[0], y + side[1]] : null };
   }
 
-  /** Why hut `entity` has no work for anyone, or null while it has. */
-  restingBecause(entity: Entity): string | null {
+  restingBecause(entity: Entity): string | null | undefined {
     const b = this.town.world.getComponent(entity, Building);
     const ground = b && this.groundOf(b.typeId);
-    if (!ground || this.workGrounds().get(entity)?.length !== 0) return null;
+    if (!ground) return undefined;
+    if (this.workGrounds().get(entity)?.length !== 0) return null;
     return ground.tuning.seasonShare[this.town.clock.season] === 0 ? 'nothing to gather until spring' : `${ground.tuning.ground} worked out: waiting for it to recover`;
   }
 
-  /** Whether a load of `typeId` that set out from `source` is a hut's catch
-   *  and not a camp chore's show of one. */
-  isCatch(typeId: string, source: Entity): boolean {
-    return source !== this.town.townStockpile && Object.values(this.grounds).some((g) => g.good === typeId);
+  /** The huts' fish and wild food are booked in kg, like all food; a camp
+   *  chore's show of one is no catch. */
+  booked(typeId: string, quantity: number, source: Entity): number | undefined {
+    const isCatch = source !== this.town.townStockpile && Object.values(this.grounds).some((g) => g.good === typeId);
+    return isCatch ? quantity * itemType(typeId).weightKg : undefined;
   }
 
   /** Posts where a hut the town lacks could stand. The search can take

@@ -1,0 +1,37 @@
+{
+  "$schema": "../../node_modules/wololo/schema/rule.schema.json",
+  "id": "one-standing-states",
+  "kind": "forbid",
+  "severity": "error",
+  "files": ["src/**/*.ts"],
+  "exclude": ["src/sim/building.ts"],
+  "pattern": "new Set(?:<\\w+>)?\\(\\[\\s*'(?:active',\\s*'damaged|damaged',\\s*'active)',?\\s*\\]\\)|=== '(?:active' \\|\\| [\\w.]+ === 'damaged|damaged' \\|\\| [\\w.]+ === 'active)'",
+  "why": "Which states a finished building still works and shelters in was written out in twelve files, under five names.",
+  "fix": "Use isStanding(state) from src/sim/building.ts.",
+  "examples": {
+    "bad": [
+      {
+        "path": "src/sim/systems/well.ts",
+        "content": "const STANDING: ReadonlySet<string> = new Set(['active', 'damaged']);\n"
+      },
+      {
+        "path": "src/sim/jobs.ts",
+        "content": "const WORKING: ReadonlySet<BuildingState> = new Set<BuildingState>(['active', 'damaged']);\n"
+      },
+      {
+        "path": "src/worker/debug-disasters.ts",
+        "content": "const isStanding = (b: Site): boolean => b.state === 'active' || b.state === 'damaged';\n"
+      }
+    ],
+    "good": [
+      {
+        "path": "src/sim/systems/well.ts",
+        "content": "const wells = placed(world).filter(([, b]) => b.typeId === 'well' && isStanding(b.state));\n"
+      },
+      {
+        "path": "src/worker/overlay-grids.ts",
+        "content": "      else if (site.state === 'active' && category !== 'housing') {\n"
+      }
+    ]
+  }
+}

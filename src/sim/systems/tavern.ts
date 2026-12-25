@@ -3,12 +3,13 @@
  * go, where they stand and whose fire they share. Serves whoever has arrived
  * before skills reads the mood it lifts.
  */
+import { Building } from '../building.js';
 import type { Entity } from '../ecs.js';
 import { flagKey, registerMindPieces } from '../mind-tables.js';
 import type { NeedsInputs } from '../needs.js';
-import { TAVERN_ACTION, TAVERN_GOAL, TavernSystem } from '../tavern.js';
+import { CLOSES, OPENS, TAVERN_ACTION, TAVERN_GOAL, TavernSystem } from '../tavern.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
-import type { MotiveCall, SimContext, SimSystem } from '../town-types.js';
+import type { MotiveCall, SimContext, SimSystem, WakeCall } from '../town-types.js';
 import type { Town } from '../town.js';
 import type { Villager } from '../villager.js';
 
@@ -37,8 +38,15 @@ class TavernEvenings implements SimSystem {
     });
   }
 
-  rouse(ctx: SimContext): void {
-    this.tavern.callTime(this.town.world, ctx.tick);
+  /** Opening time calls the evening's guests, closing time sends them home. */
+  readonly wakeCalls: readonly WakeCall[] = [
+    { isDue: ({ timeOfDay }) => timeOfDay === OPENS, reaches: (entity, _mind, { ticks }) => this.tavern.seatOf(this.town.world, entity, ticks) !== null },
+    { isDue: ({ timeOfDay }) => timeOfDay === CLOSES, reaches: (_entity, mind) => mind.currentGoalId === TAVERN_GOAL },
+  ];
+
+  activity(entity: Entity): string | undefined {
+    const { world, clock } = this.town;
+    return world.getComponent(entity, Building)?.typeId === 'tavern' ? this.tavern.activity(world, clock.ticks) : undefined;
   }
 
   /** An evening out beats work, never hunger, cold or illness. */

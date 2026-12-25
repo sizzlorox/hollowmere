@@ -15,11 +15,6 @@ import { ItemPile } from '../sim/haul.js';
 import { goodsName as goods } from '../sim/items.js';
 import { builderCanWork, jobSkillOf } from '../sim/jobs.js';
 import type { Settlement } from '../sim/settlement.js';
-import { gatheringOf } from '../sim/systems/gathering.js';
-import { stoneworkOf } from '../sim/systems/stonework.js';
-import { tavernOf } from '../sim/systems/tavern.js';
-import { traderOf } from '../sim/systems/trader.js';
-import { wellOf } from '../sim/systems/well.js';
 
 const RECIPES = simData.economy.recipes as unknown as readonly SimRecipe[];
 
@@ -87,12 +82,11 @@ export function buildingActivity(settlement: Settlement, entity: Entity, staff: 
   if (b.wantsBuilder()) return siteActivity(settlement, b, world.getComponent(entity, ItemPile), staff);
   if (buildingType(b.typeId).category === 'housing') return houseActivity(settlement, entity, residents);
   if (b.typeId === 'field') return fieldActivity(settlement, entity, staff);
-  if (b.typeId === 'tavern') return tavernOf(settlement).activity(world, settlement['clock'].ticks);
-  if (b.typeId === 'tradingPost') return traderOf(settlement).activity();
-  if (b.typeId === 'well') return wellOf(settlement).activity(entity);
+  const activity = settlement.systems.ask('activity', entity);
+  if (activity !== undefined) return activity;
   // Damaged workplaces keep working until they are repaired or fall down.
   if (jobSkillOf(b.typeId, b.state) === null) return SERVICE[b.typeId] ?? 'in use';
-  if (staff.workers === 0) return gatheringOf(settlement)?.restingBecause(entity) ?? stoneworkOf(settlement)?.restingBecause(entity) ?? 'no worker';
+  if (staff.workers === 0) return settlement.systems.ask('restingBecause', entity) ?? 'no worker';
   const recipes = RECIPES.filter((r) => r.building === b.typeId);
   if (recipes.length > 0) return workshopActivity(settlement, recipes, staff);
   return staff.atWork ? (GATHERING[b.typeId] ?? 'at work') : 'workers away';

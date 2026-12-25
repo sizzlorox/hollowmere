@@ -4,6 +4,7 @@ import type { Climate } from '../sim/climate.js';
 import type { Ecology } from '../sim/ecology.js';
 import type { Council } from '../sim/council.js';
 import type { DisasterType } from '../sim/disasters.js';
+import type { HerdGrounds } from './render-livestock.js';
 
 /** One debug-triggered disaster event, displayed in the observer chronicle. */
 export interface DisasterEvent {
@@ -36,6 +37,9 @@ export interface WorkerWorld {
   lastCouncilMonth: { year: number; month: number } | null;
   /** Disaster events triggered from the observer debug menu, newest last. */
   disasterEventLog: DisasterEvent[];
+  /** Where the herd was last drawn: `grounds` of `settlement`, chosen by the
+   *  anchor tile (x, y). Null before the first herd. */
+  herd: { readonly settlement: Settlement; readonly x: number; readonly y: number; readonly grounds: HerdGrounds | null } | null;
 }
 
 export const ww: WorkerWorld = {
@@ -48,4 +52,5 @@ export const ww: WorkerWorld = {
   council: null,
   lastCouncilMonth: null,
   disasterEventLog: [],
+  herd: null,
 };

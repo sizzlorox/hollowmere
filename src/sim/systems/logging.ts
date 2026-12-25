@@ -21,8 +21,8 @@ import type { WorkerAtWork } from '../work-loads.js';
 import type { Job } from '../jobs.js';
 import { interrupt, MindComponent } from '../mind.js';
 import { Position, tileKey } from '../position.js';
-import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
-import type { SavedPart, SimContext, SimSystem } from '../town-types.js';
+import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
+import type { SavedPart, SimContext, SimSystem, Staffing } from '../town-types.js';
 import type { Town } from '../town.js';
 import { Villager } from '../villager.js';
 import type { World as GameWorld } from '../worldgen.js';
@@ -93,6 +93,20 @@ export class Logging implements SimSystem {
       if (fallen) this.leaveTree(entity, felling);
       if (fallen || (onTheHour && felling === undefined)) this.seekTree(entity);
     }
+  }
+
+  /** The huts that must have a logger now: all of them while the store runs low
+   *  on logs. The fields would otherwise take every worker and leave the town
+   *  without wood. */
+  staffing(): Staffing {
+    const { economy, world } = this.town;
+    const huts = economy.getStock(LOG) >= staffBelow ? [] : world.query(Building).filter(([, b]) => PRODUCTS[b.typeId] === LOG);
+    return { urgency: STAFF_FIRST.logs, first: huts.map(([entity]) => entity) };
+  }
+
+  /** Each load of logs is a tree felled. */
+  booked(typeId: string, quantity: number): number | undefined {
+    return typeId === LOG ? quantity : undefined;
   }
 
   /** A new job round: everyone still at the same workplace goes on with its
@@ -288,14 +302,6 @@ export function loadWork(town: Town, entity: Entity): WorkerAtWork | null {
   if (!makesLogs(town, job)) return null;
   const splits = loggingOf(town)!.treeOf(entity) === null && town.economy.getStock(LOG) > 0;
   return splits && good === undefined ? { entity, workplace, meanwhile: true } : null;
-}
-
-/** The huts that must have a logger now: all of them while the store runs low
- *  on logs. The fields would otherwise take every worker and leave the town
- *  without wood. Empty in a town without a forest. */
-export function hutsShortOfLogs(town: Town): Entity[] {
-  if (town.forest === null || town.economy.getStock(LOG) >= staffBelow) return [];
-  return [...town.world.query(Building)].filter(([, b]) => PRODUCTS[b.typeId] === LOG).map(([entity]) => entity);
 }
 
 /** Whether a job is felling trees: a hut whose product is logs, unless it

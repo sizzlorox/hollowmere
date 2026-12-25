@@ -6,7 +6,8 @@
  *  2. add `import './<piece>.js';` to `src/sim/systems/index.ts`.
  * Every town founded from then on runs it. What it can hook into is
  * `SimSystem` (town-types.ts): the tick, the villagers' minds and needs, where
- * they walk, the council's projects and board, the town's log and the save.
+ * they walk, the job round, the town's books, what a building is seen doing,
+ * the council's projects and board, the town's log and the save.
  *
  * `order` places the piece in the tick: `TICK_ORDER.mind + 10` runs just after
  * the mind. Import order never matters, so steps built side by side cannot
@@ -38,6 +39,14 @@ export const TICK_ORDER = {
   civic: 1900,
   tavern: 2000,
   skills: 2100,
+} as const;
+
+/** Whose workplaces get their first worker before whose (Staffing.urgency). */
+export const STAFF_FIRST = {
+  logs: 100,
+  wildFood: 200,
+  fields: 300,
+  stone: 400,
 } as const;
 
 /** One piece of town life, as a module registers it. */

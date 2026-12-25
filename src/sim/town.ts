@@ -29,17 +29,14 @@ import { WorkLoadSystem } from './work-loads.js';
 import { townStore } from './town-store.js';
 import { StorageSystem, Stockpile } from './storage.js';
 import { ConstructionSystem, type Weather } from './construction.js';
-import { Building, buildingType } from './building.js';
+import { Building, isStanding } from './building.js';
 import { SkillSocialSystem } from './skills-social.js';
-import { Households, type HomeStock } from './home-stock.js';
+import { Households, housesIn, type HomeStock } from './home-stock.js';
 import type { Job } from './jobs.js';
 import { SystemList } from './system-list.js';
 import { applyKill, rebuildWorldFromGenealogy } from './town-people.js';
 import { applyDisasterEffects } from './town-disasters.js';
 import { DISASTER_GRID_CENTRE, emptyDeathsByCause, tuning, type ContextHooks, type SimContext, type SimState, type TownOptions } from './town-types.js';
-
-/** Building states a workshop still produces in: a damaged building works until it is repaired or ruined. */
-const WORKING_STATES: ReadonlySet<string> = new Set(['active', 'damaged']);
 
 /** Which houses stand, as a key (Settlement.homesStanding). */
 export const standingKey = (standing: readonly boolean[]): string => standing.map((s) => (s ? '1' : '0')).join('');
@@ -286,7 +283,7 @@ export class Town {
       this.movement = new MovementSystem(
         this.moveGrid,
         (entity) => this.jobs.get(entity)?.tile ?? null,
-        (entity, actionId) => this.systems.placeFor(entity, actionId),
+        (entity, actionId) => this.systems.ask('placeFor', entity, actionId),
       );
     }
   }
@@ -453,14 +450,10 @@ export class Town {
     return out;
   }
 
-  /** Whether each house (home tents + k: the k-th housing building in entity
-   *  order, as jobs.ts assignHomeTiles indexes them) stands and is lived in;
-   *  one flag per house the council ordered. */
+  /** Whether each house (home tents + k: house k of housesIn) stands and is
+   *  lived in; one flag per house the council ordered. */
   houseStanding(): boolean[] {
-    const flags: boolean[] = [];
-    for (const [, b] of this.world.query(Building)) {
-      if (buildingType(b.typeId).category === 'housing') flags.push(b.state === 'active' || b.state === 'damaged');
-    }
+    const flags = housesIn(this.world).map(([, b]) => isStanding(b.state));
     const ordered = Math.max(0, this.state.houses - tuning.startingHouses);
     while (flags.length < ordered) flags.push(false);
     flags.length = ordered;
@@ -567,7 +560,7 @@ export class Town {
   workingBuildingCounts(): Map<string, number> {
     const counts = new Map<string, number>();
     for (const [, b] of this.world.query(Building)) {
-      if (WORKING_STATES.has(b.state)) counts.set(b.typeId, (counts.get(b.typeId) ?? 0) + 1);
+      if (isStanding(b.state)) counts.set(b.typeId, (counts.get(b.typeId) ?? 0) + 1);
     }
     return counts;
   }

@@ -34,7 +34,8 @@ const underBuildings = remember((rows: Rows<[Building, Position]>): ReadonlySet<
 );
 
 /** The tiles under every building of `world`, ordered and ruined ones too. A
- *  building never moves or grows, so the set is the same until one comes or goes. */
+ *  building never moves or grows, so the set is the same until one comes, goes
+ *  or is replaced by another. */
 export function builtTiles(world: World): ReadonlySet<number> {
   return underBuildings(buildings(world));
 }

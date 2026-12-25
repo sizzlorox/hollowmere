@@ -181,7 +181,7 @@ describe('what the evening does', () => {
     s['hearthsBurn'] = true; // a winter's cold, on this evening
     const { world } = s.agentView();
     const input = (entity: number) =>
-      ({ ...makeNeedsInput(s, entity, world.getComponent(entity, Villager)!, world.getComponent(entity, NeedsComponent)!, null) });
+      ({ ...makeNeedsInput(s, entity, world.getComponent(entity, Villager)!, world.getComponent(entity, NeedsComponent)!, null, s.households.homes()) });
     const [guest] = gathered().filter((v) => v.currentPlan.includes(TAVERN_ACTION) && (v.pos.x !== v.home[0] || v.pos.y !== v.home[1]));
     expect(input(guest.entity)).toMatchObject({ sheltered: true });
     world.getComponent(guest.entity, Position)!.x += 9; // out in the open

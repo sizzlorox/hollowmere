@@ -10,7 +10,8 @@
  * order, ordered houses not yet built counting as unfinished.
  */
 import type { Entity, World } from './ecs.js';
-import { Building, buildingType } from './building.js';
+import { isStanding } from './building.js';
+import { housesIn } from './home-stock.js';
 import { ITEM_TYPES } from './items.js';
 import { Villager } from './villager.js';
 import type { Job } from './jobs.js';
@@ -48,13 +49,8 @@ export function homeKind(home: number | null, tents: number, houses: ReadonlyArr
 
 /** Situation mood offset (mood.ts situationMood) per living villager entity. */
 export function situationMoods(src: SituationSources): Map<Entity, number> {
-  // Housing buildings in entity order: the type when it stands (lived in),
-  // null while still being built.
-  const houses: Array<string | null> = [];
-  for (const [, b] of src.world.query(Building)) {
-    if (buildingType(b.typeId).category !== 'housing') continue;
-    houses.push(b.state === 'active' || b.state === 'damaged' ? b.typeId : null);
-  }
+  // By house: the type when it stands (lived in), null while still being built.
+  const houses = housesIn(src.world).map(([, b]) => (isStanding(b.state) ? b.typeId : null));
   const family = familyOf(src.records);
   const variety = foodVariety(src.stocks);
   // Who sleeps under each roof (genealogy ids, -1 when unknown).
