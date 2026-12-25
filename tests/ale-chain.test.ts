@@ -9,7 +9,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import simData from '../data/sim.json';
-import { EconomySystem } from '../src/sim/economy.js';
+import { EconomySystem, FULL_TABLE } from '../src/sim/economy.js';
 import { TICKS_PER_DAY } from '../src/sim/config.js';
 import { ITEM_TYPES } from '../src/sim/items.js';
 import { World } from '../src/sim/ecs.js';
@@ -29,7 +29,7 @@ function town(stocks: Record<string, number>, buildings: Record<string, number>)
 }
 /** `days` of minutes with no day boundary: only the workshops run. */
 function work(economy: EconomySystem, days = 5): void {
-  for (let t = 1; t <= days * TICKS_PER_DAY; t++) economy.tick(t, 1, PEOPLE, false);
+  for (let t = 1; t <= days * TICKS_PER_DAY; t++) economy.tick(t, 1, PEOPLE, false, undefined, FULL_TABLE);
 }
 
 describe('grain → malt → ale: each step has its own inputs and stock', () => {

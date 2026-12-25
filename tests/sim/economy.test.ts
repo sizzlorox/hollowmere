@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { EconomySystem } from '../../src/sim/economy.js';
+import { EconomySystem, FULL_TABLE } from '../../src/sim/economy.js';
 import type { EconomyState } from '../../src/sim/economy.js';
 import { Settlement, FoodSpoilageSystem } from '../../src/sim/settlement.js';
 import { TICKS_PER_YEAR, TICKS_PER_DAY } from '../../src/sim/config.js';
@@ -8,7 +8,7 @@ describe('economy: production chains', () => {
   /** Advance the economy for several days so at least one batch of each recipe completes. */
   function runDays(econ: EconomySystem, days: number, season = 0, population = 0): void {
     for (let t = 0; t < days * TICKS_PER_DAY; t++) {
-      econ.tick(t, season, population, t % TICKS_PER_DAY === 0);
+      econ.tick(t, season, population, t % TICKS_PER_DAY === 0, undefined, FULL_TABLE);
     }
   }
 
@@ -93,7 +93,7 @@ describe('economy: determinism', () => {
       econ.addBuilding('woodcutter');
       econ.addBuilding('mill');
       for (let t = 0; t < 10 * TICKS_PER_DAY; t++) {
-        econ.tick(t, t % 4, 5, t % TICKS_PER_DAY === 0);
+        econ.tick(t, t % 4, 5, t % TICKS_PER_DAY === 0, undefined, FULL_TABLE);
       }
       return [...econ.getStocks()].sort();
     };
@@ -125,7 +125,7 @@ describe('economy: boundedness (no resource sits at zero or unbounded)', () => {
     econ.addBuilding('bakery');
     let maxFood = 0;
     for (let t = 0; t < 3 * TICKS_PER_YEAR; t++) {
-      econ.tick(t, t % 4, 8, t % TICKS_PER_DAY === 0);
+      econ.tick(t, t % 4, 8, t % TICKS_PER_DAY === 0, undefined, FULL_TABLE);
       maxFood = Math.max(maxFood, econ.getStock('grain') + econ.getStock('bread'));
     }
     // Food should not grow without bound (consumption balances production) and
@@ -137,7 +137,7 @@ describe('economy: boundedness (no resource sits at zero or unbounded)', () => {
   it('natural source stocks (logs, ore, clay, herbs) stay bounded', () => {
     const econ = new EconomySystem(12);
     for (let t = 0; t < 10 * TICKS_PER_YEAR; t++) {
-      econ.tick(t, t % 4, 0, t % TICKS_PER_DAY === 0);
+      econ.tick(t, t % 4, 0, t % TICKS_PER_DAY === 0, undefined, FULL_TABLE);
     }
     // Logs are capped at 3000 by the gatherer; ore/clay/herbs regenerate within
     // their own caps. Nothing is permitted to grow without bound.
@@ -177,7 +177,7 @@ describe('economy: settlement integration', () => {
     econ.addBuilding('potter');
     econ.addBuilding('bloomery');
     for (let t = 0; t < 5 * TICKS_PER_YEAR; t++) {
-      econ.tick(t, t % 4, 8, t % TICKS_PER_DAY === 0);
+      econ.tick(t, t % 4, 8, t % TICKS_PER_DAY === 0, undefined, FULL_TABLE);
     }
     const exercised = [...econ.exercised()].sort();
     expect(exercised).toContain('chain: log→firewood');
@@ -284,7 +284,7 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
     const clone = new EconomySystem(0);
     clone.setState(state);
     clone.addBuilding('woodcutter');
-    clone.tick(0, 0, 0, false);
+    clone.tick(0, 0, 0, false, undefined, FULL_TABLE);
     const remaining = Object.fromEntries(clone.getState().recipeProgress)['firewood'];
     // Most progress must carry over: one tick may not burn an unbounded batch loop.
     expect(remaining).toBeGreaterThan(5e4);
@@ -325,7 +325,7 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
     const econ = new EconomySystem(1, new Map([['log', 100]]));
     econ.addBuilding('woodcutter', NaN);
     expect(econ.hasBuilding('woodcutter')).toBe(false);
-    econ.tick(0, 0, 0, false);
+    econ.tick(0, 0, 0, false, undefined, FULL_TABLE);
     expect(econ.getStock('firewood')).toBe(0);
   });
 
@@ -510,7 +510,7 @@ describe('economy: stored food has a sink (M5: food must not grow unbounded)', (
 describe('economy: dry and tanned goods keep (BRIEF: dry goods last)', () => {
   function storeFor(id: string, qty: number, days: number, season: number): number {
     const econ = new EconomySystem(2, new Map([[id, qty]]));
-    for (let t = 0; t < days * TICKS_PER_DAY; t++) econ.tick(t, season, 0, t % TICKS_PER_DAY === 0);
+    for (let t = 0; t < days * TICKS_PER_DAY; t++) econ.tick(t, season, 0, t % TICKS_PER_DAY === 0, undefined, FULL_TABLE);
     return econ.getStock(id);
   }
 
@@ -542,7 +542,7 @@ describe('economy: a grain field yields the data/sim.json harvest', () => {
     econ.setState({ ...state, fields: [{ crop: 'grain', growth: 0.999, fertility: 1, plantedDay: null }] });
     // One summer day finishes the crop; the mill does not run on day 0's
     // daily step, and the same day's spoilage takes under 1%.
-    econ.tick(0, 1, 50, true);
+    econ.tick(0, 1, 50, true, undefined, FULL_TABLE);
     const yieldKg = simData.agriculture.fieldYieldKg;
     expect(econ.getStock('grain')).toBeGreaterThan(yieldKg * 0.99);
     expect(econ.getStock('grain')).toBeLessThanOrEqual(yieldKg);

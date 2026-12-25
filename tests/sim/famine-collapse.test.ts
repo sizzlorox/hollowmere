@@ -1,6 +1,6 @@
 import { beforeAll, describe, it, expect } from 'vitest';
 import { Settlement } from '../../src/sim/settlement.js';
-import { EconomySystem } from '../../src/sim/economy.js';
+import { EconomySystem, FULL_TABLE } from '../../src/sim/economy.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
 import simData from '../../data/sim.json';
 import {
@@ -276,7 +276,7 @@ describe('shipped tuning: nothing feeds a famished remnant for good', () => {
       for (let day = 0; day < 5 * 360; day++) {
         const season = Math.floor(day / 90) % 4;
         if (day % 360 === 0) econ.putBack('grain', Math.max(0, grainKg - econ.getStock('grain')));
-        econ.tick(day * TICKS_PER_DAY, season, 0, true);
+        econ.tick(day * TICKS_PER_DAY, season, 0, true, undefined, FULL_TABLE);
         const now = econ.getStock('driedFood');
         if (day >= 2 * 360) meat += Math.max(0, now - before); // it only rots, and rises on the day of the cull
         before = now;

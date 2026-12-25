@@ -3,7 +3,7 @@ import { World } from '../../src/sim/ecs.js';
 import { Villager } from '../../src/sim/villager.js';
 import { LifeStageComponent, LifecycleSystem, PregnancyComponent } from '../../src/sim/lifecycle.js';
 import { SkillSocialSystem, SkillPracticeComponent, ALL_SKILLS, type SkillId } from '../../src/sim/skills-social.js';
-import { EconomySystem } from '../../src/sim/economy.js';
+import { EconomySystem, FULL_TABLE } from '../../src/sim/economy.js';
 import { TileOccupancy } from '../../src/sim/movement.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import simData from '../../data/sim.json';
@@ -114,12 +114,12 @@ describe('economy: the list of working recipes follows the buildings', () => {
   it('a workshop lost after it has produced stops producing', () => {
     const econ = new EconomySystem(1, new Map([['log', 1000]]));
     econ.setBuildingCounts(new Map([['woodcutter', 2]]));
-    for (let t = 0; t < 2 * TICKS_PER_DAY; t++) econ.tick(t, 1, 10, t % TICKS_PER_DAY === 0);
+    for (let t = 0; t < 2 * TICKS_PER_DAY; t++) econ.tick(t, 1, 10, t % TICKS_PER_DAY === 0, undefined, FULL_TABLE);
     const made = econ.getStock('firewood');
     expect(made).toBeGreaterThan(0);
     econ.setBuildingCounts(new Map());
     const start = 2 * TICKS_PER_DAY;
-    for (let t = start; t < start + TICKS_PER_DAY - 1; t++) econ.tick(t, 1, 10, false);
+    for (let t = start; t < start + TICKS_PER_DAY - 1; t++) econ.tick(t, 1, 10, false, undefined, FULL_TABLE);
     expect(econ.getStock('firewood')).toBe(made);
   });
 });
