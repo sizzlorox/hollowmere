@@ -16,7 +16,7 @@ import { Building } from '../building.js';
 import { builtTiles } from '../built-tiles.js';
 import { World, type Entity, type Rows } from '../ecs.js';
 import { interrupt, MindComponent, nextAction } from '../mind.js';
-import { flagKey, registerMindPieces } from '../mind-tables.js';
+import { flagKey, NEED_SATISFIED, registerMindPieces } from '../mind-tables.js';
 import type { NeedsInputs } from '../needs.js';
 import type { CostGrid, Pt } from '../pathfind.js';
 import { Position, tileKey } from '../position.js';
@@ -264,19 +264,21 @@ class Water implements SimSystem {
     });
   }
 
-  /** Whether `entity` is too short of sleep to be a hand tonight. */
-  private wornOut(entity: Entity): boolean {
+  /** Whether `entity` belongs in bed tonight and not in the line: worn out, or
+   *  tired and chilled, which sleeping by its own fire sees to (systems/mind.ts). */
+  private bedBound(entity: Entity): boolean {
     const { clock, world } = this.town;
     if (dayPart(clock.dayOfYear, clock.timeOfDay) !== 'night') return false;
     const asleep = world.getComponent(entity, MindComponent)?.currentGoalId === 'sleep';
-    return world.getComponent(entity, NeedsComponent)!.rest < (asleep ? RESTED_FOR_LINE : WORN_OUT);
+    const { rest, warmth } = world.getComponent(entity, NeedsComponent)!;
+    return rest < (asleep ? RESTED_FOR_LINE : WORN_OUT) || (rest <= NEED_SATISFIED && warmth <= NEED_SATISFIED);
   }
 
-  /** The grown-ups fit to join the line: all but the worn out. */
+  /** The grown-ups fit to join the line: all but those bound for bed. */
   private hands(): Hand[] {
     const { town } = this;
     return town.world.query(Villager).flatMap(([entity, v]) =>
-      v.dead || v.ageYears < GROWN_UP || this.wornOut(entity) ? [] : [{ entity, id: town.entityToGenealogy.get(entity) ?? entity }],
+      v.dead || v.ageYears < GROWN_UP || this.bedBound(entity) ? [] : [{ entity, id: town.entityToGenealogy.get(entity) ?? entity }],
     );
   }
 }
