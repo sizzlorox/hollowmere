@@ -25,7 +25,6 @@
 import simData from '../../data/sim.json';
 import { Entity, World } from './ecs.js';
 import { fadeSkills } from './skill-decay.js';
-import { StandingQuery } from './standing-query.js';
 import { Villager } from './villager.js';
 import {
   type KnowledgeComponent,
@@ -139,7 +138,7 @@ export class SkillPracticeComponent {
   }
 }
 
-const practiced = new StandingQuery(Villager, SkillPracticeComponent);
+const practiced = World.standing(Villager, SkillPracticeComponent);
 
 /** Formal education (e.g. attended school). Schooled adults work faster. */
 export class EducationComponent {
@@ -248,7 +247,7 @@ export class SkillSocialSystem {
     if (!Number.isFinite(tick) || tick < 0) {
       throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
     }
-    fadeSkills(practiced.rows(world), tick);
+    fadeSkills(practiced(world), tick);
   }
 
   /** Mark `entity` as formally educated (e.g. attended school). */

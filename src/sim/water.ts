@@ -10,6 +10,7 @@
 import type { Entity } from './ecs.js';
 import { ringRound } from './footprint-ring.js';
 import type { CostGrid, Pt } from './pathfind.js';
+import { tileKey } from './position.js';
 
 /** Steps along the bank, or round the well, that drinkers spread over. */
 const SPREAD_STEPS = 4;
@@ -41,12 +42,12 @@ export class WaterMap {
   /** The drinkable tiles near each source, so a crowd spreads out. */
   private readonly spread = new Map<number, Pt[]>();
 
-  /** `blocked` ("x,y"): tiles under buildings, where nobody stands to drink. */
+  /** `blocked` (tileKey): tiles under buildings, where nobody stands to drink. */
   constructor(
     private readonly grid: CostGrid,
     shore: readonly number[],
     wells: readonly WellSite[],
-    blocked: ReadonlySet<string>,
+    blocked: ReadonlySet<number>,
   ) {
     const { width, height } = grid;
     const size = width * height;
@@ -56,7 +57,7 @@ export class WaterMap {
     const queue = new Int32Array(size);
     let tail = 0;
     const add = (x: number, y: number): void => {
-      if (!grid.inBounds(x, y) || !grid.cost(x, y).walkable || blocked.has(`${x},${y}`)) return;
+      if (!grid.inBounds(x, y) || !grid.cost(x, y).walkable || blocked.has(tileKey(x, y))) return;
       const i = grid.idx(x, y);
       if (source[i] !== -1) return;
       drinkable[i] = 1;

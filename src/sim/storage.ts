@@ -14,7 +14,6 @@
  */
 import { World } from './ecs.js';
 import { itemType, typeSpoilagePerTick, ITEM_TYPES } from './items.js';
-import { StandingQuery } from './standing-query.js';
 
 export type StorageType = 'stockpileYard' | 'storehouse' | 'cellar';
 
@@ -57,7 +56,7 @@ export class Stockpile {
   }
 }
 
-const stockpiles = new StandingQuery(Stockpile);
+const stockpiles = World.standing(Stockpile);
 
 /** Share of a stack lost per game minute, by item id, in a plain and in a cold store. */
 type SpoilageRates = ReadonlyMap<string, { readonly plain: number; readonly cold: number }>;
@@ -95,7 +94,7 @@ export class StorageSystem {
     // Every stack rots every game minute, so the rates are looked up, not
     // worked out from the item types again.
     const rates = spoilageRates(season);
-    for (const [_entity, stockpile] of stockpiles.rows(world)) {
+    for (const [_entity, stockpile] of stockpiles(world)) {
       const { coldStorage } = stockpile;
       for (const [typeId, stack] of stockpile.stacks) {
         const kept = rates.get(typeId);

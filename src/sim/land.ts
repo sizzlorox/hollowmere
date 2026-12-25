@@ -3,6 +3,7 @@
  * lived through. The worker and the headless balance runs found theirs here,
  * so both towns fell the same forest.
  */
+import { coveredTiles } from './built-tiles.js';
 import { Climate } from './climate.js';
 import { Ecology } from './ecology.js';
 import { MATURE_STAGE } from './ecology-trees.js';
@@ -46,7 +47,7 @@ export function matureNear(stages: ArrayLike<number>, width: number, at: { x: nu
 /** Every tile the town has taken (building sites, fields, roads), where no
  *  tree stands; repeats allowed. */
 export function* townGround(town: ObservedTown): Generator<{ x: number; y: number }> {
-  for (const b of town.getBuildingSites()) for (const f of b.footprint) yield { x: b.x + f.dx, y: b.y + f.dy };
+  for (const b of town.getBuildingSites()) yield* coveredTiles(b);
   for (const f of town.getFields()) yield* f.tiles;
   for (const key of town.getRoadTiles()) {
     const [x, y] = key.split(',').map(Number);

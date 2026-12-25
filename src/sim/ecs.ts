@@ -15,6 +15,7 @@
  * construction time. Test components therefore use `...args: unknown[]` constructors so
  * they are directly assignable and their concrete instance types flow through `query`.
  */
+import { remember } from './remember.js';
 
 export type Entity = number;
 
@@ -74,11 +75,13 @@ function queryComponents<Components extends object[]>(
   return result;
 }
 
-interface QueryCacheEntry {
-  readonly klasses: readonly ComponentClass[];
-  version: number;
-  result: readonly unknown[];
-}
+type ClassList<T extends object[]> = { [K in keyof T]: ComponentClass<T[K]> };
+
+/** What a query finds: each entity with its components, in entity-id order. */
+export type Rows<T extends object[]> = ReadonlyArray<[Entity, ...T]>;
+
+/** A query to ask of any world (World.standing). */
+export type StandingQuery<T extends object[]> = (world: World) => Rows<T>;
 
 export class World {
   private nextId = 1;
@@ -98,8 +101,8 @@ export class World {
   // the next change: most ticks add or remove nothing, and a dozen systems
   // each re-ran the same villager queries every tick.
   private version = 0;
-  // First queried class -> cached results for queries starting with it.
-  private readonly queryCache = new Map<ComponentClass, QueryCacheEntry[]>();
+  // First queried class -> the queries starting with it, for every world.
+  private static readonly standingQueries = new Map<ComponentClass, { klasses: readonly ComponentClass[]; query: StandingQuery<never> }[]>();
 
   /** Goes up with every change to which entity holds which component (an
    *  entity created or destroyed, a component added or removed). Equal values
@@ -223,43 +226,31 @@ export class World {
 
   /** The entities that have all the given components, in entity-id order. The
    *  same frozen list is handed out until `structureVersion` changes. */
-  query<T extends object[]>(
-    ...klasses: { [K in keyof T]: ComponentClass<T[K]> }
-  ): ReadonlyArray<[Entity, ...T]> {
-    const ks = klasses as unknown as readonly ComponentClass[];
-    const entry = this.cacheEntry(ks);
-    if (entry.version !== this.version) {
-      const stores = ks.map((k) => this.storeFor(k));
-      const memberSets = ks.map((k) => this.memberSet(k));
-      entry.result = Object.freeze(queryComponents<T>(stores, memberSets, this.unordered));
-      entry.version = this.version;
-    }
-    return entry.result as ReadonlyArray<[Entity, ...T]>;
+  query<T extends object[]>(...klasses: ClassList<T>): Rows<T> {
+    return World.standing<T>(...klasses)(this);
   }
 
-  /** The cache slot for this exact class list, created stale when new. */
-  private cacheEntry(klasses: readonly ComponentClass[]): QueryCacheEntry {
-    const first = klasses[0];
-    let entries = this.queryCache.get(first);
-    if (!entries) {
-      entries = [];
-      this.queryCache.set(first, entries);
+  /** `query` with its class list already looked up, for one asked every game
+   *  minute: make it once per module and call it with the world. Both hand out
+   *  the same list. */
+  static standing<T extends object[]>(...klasses: ClassList<T>): StandingQuery<T> {
+    const ks = klasses as unknown as readonly ComponentClass[];
+    let sameFirst = World.standingQueries.get(ks[0]);
+    if (!sameFirst) {
+      sameFirst = [];
+      World.standingQueries.set(ks[0], sameFirst);
     }
-    for (const entry of entries) {
-      const ks = entry.klasses;
-      if (ks.length !== klasses.length) continue;
-      let same = true;
-      for (let i = 1; i < ks.length; i++) {
-        if (ks[i] !== klasses[i]) {
-          same = false;
-          break;
-        }
-      }
-      if (same) return entry;
+    for (const known of sameFirst) {
+      if (known.klasses.length === ks.length && known.klasses.every((k, i) => k === ks[i])) return known.query as StandingQuery<T>;
     }
-    const entry: QueryCacheEntry = { klasses: [...klasses], version: -1, result: [] };
-    entries.push(entry);
-    return entry;
+    const rows = remember((world: World, _version: number): Rows<T> => {
+      const stores = ks.map((k) => world.storeFor(k));
+      const memberSets = ks.map((k) => world.memberSet(k));
+      return Object.freeze(queryComponents<T>(stores, memberSets, world.unordered));
+    });
+    const query: StandingQuery<T> = (world) => rows(world, world.version);
+    sameFirst.push({ klasses: ks, query: query as StandingQuery<never> });
+    return query;
   }
 
   /** A world whose living entities are exactly `alive` and which hands out

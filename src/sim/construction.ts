@@ -20,8 +20,9 @@
  * Deterministic: no Math.random, no Date.now, no iteration-order dependence.
  */
 export type { BuildingState } from './building.js';
-import { Entity, World } from './ecs.js';
+import { World, type Entity, type Rows } from './ecs.js';
 import { Position, tileKey } from './position.js';
+import { remember } from './remember.js';
 import { Villager } from './villager.js';
 import { ItemPile, HaulJob } from './haul.js';
 import {
@@ -31,7 +32,6 @@ import {
   DAMAGE_THRESHOLD,
 } from './building.js';
 import { skillSpeedFactor, EducationComponent } from './skills-social.js';
-import { StandingQuery } from './standing-query.js';
 import { TICKS_PER_DAY } from './config.js';
 import simData from '../../data/sim.json';
 
@@ -119,15 +119,12 @@ function findBuilderAt(
   return index.get(tileKey(pos.x, pos.y)) ?? null;
 }
 
-const placed = new StandingQuery(Building, Position);
+const placed = World.standing(Building, Position);
+
+/** Each building's DECAY_PER_TICK: every one standing is worn every tick. */
+const wearRatesOf = remember((listed: Rows<[Building, Position]>): readonly number[] => listed.map(([, b]) => DECAY_PER_TICK.get(b.typeId)!));
 
 export class ConstructionSystem {
-  /** The town's buildings as last listed, and each one's DECAY_PER_TICK. The
-   *  world hands out the same list until an entity or component comes or goes,
-   *  and every standing building is worn every tick. */
-  private listed: ReadonlyArray<[Entity, Building, Position]> = [];
-  private wearRates: readonly number[] = [];
-
   tick(world: World, weather: Weather): void {
     const multiplier = weatherMultiplier(weather);
     const canBuild = multiplier > 0;
@@ -136,17 +133,14 @@ export class ConstructionSystem {
     let index: BuilderIndex | null = null;
     const builders = (): BuilderIndex => (index ??= indexBuilders(world));
 
-    const listed = placed.rows(world);
-    if (listed !== this.listed) {
-      this.listed = listed;
-      this.wearRates = listed.map(([, b]) => DECAY_PER_TICK.get(b.typeId)!);
-    }
+    const listed = placed(world);
+    const wearRates = wearRatesOf(listed);
     const damagedAt = DAMAGE_THRESHOLD;
     for (let i = 0; i < listed.length; i++) {
       const building = listed[i][1];
       // Most of the town, most of the time.
       if (building.state === 'active') {
-        decayCondition(building, this.wearRates[i], wear);
+        decayCondition(building, wearRates[i], wear);
         if (building.condition <= damagedAt) building.state = 'damaged';
         continue;
       }
@@ -199,7 +193,7 @@ export class ConstructionSystem {
 
         case 'abandoned':
         case 'ruin':
-          decayCondition(building, this.wearRates[i], wear);
+          decayCondition(building, wearRates[i], wear);
           if (building.condition <= 0) building.state = 'ruin';
           break;
       }

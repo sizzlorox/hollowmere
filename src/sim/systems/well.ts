@@ -13,19 +13,21 @@ import simData from '../../../data/sim.json';
 import type { SimWater } from '../../../data/sim.d.js';
 import { formLine, linePlaces, nearestFire, type Hand } from '../bucket-line.js';
 import { Building } from '../building.js';
-import type { Entity } from '../ecs.js';
+import { builtTiles } from '../built-tiles.js';
+import { World, type Entity, type Rows } from '../ecs.js';
 import { interrupt, MindComponent, nextAction } from '../mind.js';
 import { flagKey, registerMindPieces } from '../mind-tables.js';
 import type { NeedsInputs } from '../needs.js';
-import type { Pt } from '../pathfind.js';
-import { Position } from '../position.js';
+import type { CostGrid, Pt } from '../pathfind.js';
+import { Position, tileKey } from '../position.js';
+import { remember } from '../remember.js';
 import { SURVIVAL_BOOST } from '../scorer.js';
-import { StandingQuery } from '../standing-query.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { MotiveCall, SimContext, SimSystem } from '../town-types.js';
 import type { Town } from '../town.js';
 import { Movement, NeedsComponent, Villager } from '../villager.js';
 import { shoreTiles, WaterMap, type WellSite } from '../water.js';
+import type { World as GameWorld } from '../worldgen.js';
 
 const NAME = 'well';
 const tuning: SimWater = (simData as unknown as { water: SimWater }).water;
@@ -65,29 +67,51 @@ registerMindPieces({
   facts: { doused: { start: false, key: flagKey } },
 });
 
-const placed = new StandingQuery(Building, Position);
+const placed = World.standing(Building, Position);
+
+/** Where the buildings are, in one line, and those of them that open and
+ *  close: wells (standing or not) and bridges (their tile). */
+const layoutOf = remember((buildings: Rows<[Building, Position]>) => ({
+  places: buildings.map(([entity, b, pos]) => `${b.typeId} ${entity}@${pos.x},${pos.y}`).join(' '),
+  changing: buildings.filter(([, b]) => b.typeId === 'well' || b.typeId === 'bridge'),
+}));
+
+const shoreOf = remember((grid: CostGrid, map: GameWorld) => shoreTiles(grid, (x, y) => map.getTile(x, y)?.terrain === 'water'));
+
+/** The wells that give water, and the way to them and the banks: no map, no way. */
+interface Supply {
+  readonly wells: readonly WellSite[];
+  readonly water: WaterMap | null;
+}
+
+/** The town's supply with its buildings at `_places`, and the wells and bridges
+ *  among them open or not as `_open` says. */
+const supplyOf = remember((town: Town, grid: CostGrid | null, _places: string, _open: string): Supply => {
+  const wells = placed(town.world)
+    .filter(([, b]) => b.typeId === 'well' && STANDING.has(b.state))
+    .map(([entity, b, pos]): WellSite => ({ entity, origin: [pos.x, pos.y], footprint: b.footprint }));
+  if (grid === null || town.map === null) return { wells, water: null };
+  return { wells, water: new WaterMap(grid, shoreOf(grid, town.map), wells, builtTiles(town.world)) };
+});
+
+interface Line {
+  readonly well: WellSite;
+  readonly places: ReadonlyMap<Entity, Pt>;
+}
 
 class Water implements SimSystem {
   readonly name = NAME;
   /** Derived from the buildings, never saved; see refresh(). */
-  private water: WaterMap | null = null;
-  private wells: WellSite[] = [];
-  private blocked: ReadonlySet<string> = new Set();
-  /** The town's buildings as last listed, and those of them that open and
-   *  close: wells (standing or not) and bridges (their tile). */
-  private buildings: Iterable<[Entity, Building, Position]> | null = null;
-  private changing: ReadonlyArray<[Entity, Building, Position]> = [];
-  private placed = '';
-  /** What the water was last mapped from. */
-  private mappedPlaces: string | null = null;
-  private mappedStates = '';
-  private shore: number[] | null = null;
+  private supply: Supply = { wells: [], water: null };
   /** Whoever stands at water this minute. */
   private readonly drinking: Entity[] = [];
-  private line: { well: WellSite; places: Map<Entity, Pt> } | null = null;
-  private lineKey = '';
+  private line: Line | null = null;
 
   constructor(private readonly town: Town) {}
+
+  private get water(): WaterMap | null {
+    return this.supply.water;
+  }
 
   /** Just before needs are met: is the water where it was? */
   onTick(): void {
@@ -182,7 +206,7 @@ class Water implements SimSystem {
   activity(entity: Entity): string {
     const passing = this.passingBuckets(entity);
     if (passing > 0) return `bucket line to the fire: ${passing} ${passing === 1 ? 'person' : 'people'}`;
-    const well = this.wells.find((w) => w.entity === entity);
+    const well = this.supply.wells.find((w) => w.entity === entity);
     if (!well) return 'dry';
     const { world } = this.town;
     let n = 0;
@@ -196,61 +220,51 @@ class Water implements SimSystem {
   /** Map the water again when a building has come, gone, been finished or
    *  ruined, or a bridge has opened or closed a tile. */
   private refresh(): void {
-    const { world, moveGrid: grid, map } = this.town;
-    // The world hands out the same list until an entity comes or goes, so on
-    // most ticks only the few buildings whose state matters are looked at.
-    const buildings = placed.rows(world);
-    if (buildings !== this.buildings) {
-      this.buildings = buildings;
-      const list = [...buildings];
-      this.placed = list.map(([entity, b, pos]) => `${b.typeId} ${entity}@${pos.x},${pos.y}`).join(' ');
-      this.changing = list.filter(([, b]) => b.typeId === 'well' || b.typeId === 'bridge');
+    const { world, moveGrid: grid } = this.town;
+    const { places, changing } = layoutOf(placed(world));
+    let open = '';
+    for (const [, b, pos] of changing) {
+      const isOpen = b.typeId === 'well' ? STANDING.has(b.state) : grid !== null && grid.cost(pos.x, pos.y).walkable;
+      open += isOpen ? '1' : '0';
     }
-    const isOpen = ([, b, pos]: [Entity, Building, Position]): boolean =>
-      b.typeId === 'well' ? STANDING.has(b.state) : grid !== null && grid.cost(pos.x, pos.y).walkable;
-    if (this.placed === this.mappedPlaces && this.changing.every((row, i) => isOpen(row) === (this.mappedStates[i] === '1'))) return;
-    this.mappedStates = this.changing.map((row) => (isOpen(row) ? '1' : '0')).join('');
-    this.mappedPlaces = this.placed;
-    const blocked = new Set<string>();
-    this.wells = [];
-    for (const [entity, b, pos] of buildings) {
-      for (const f of b.footprint) blocked.add(`${pos.x + f.dx},${pos.y + f.dy}`);
-      if (b.typeId === 'well' && STANDING.has(b.state)) this.wells.push({ entity, origin: [pos.x, pos.y], footprint: b.footprint });
-    }
-    this.blocked = blocked;
-    if (grid === null || map === null) return;
-    this.shore ??= shoreTiles(grid, (x, y) => map.getTile(x, y)?.terrain === 'water');
-    this.water = new WaterMap(grid, this.shore, this.wells, blocked);
+    this.supply = supplyOf(this.town, grid, places, open);
   }
 
   /** Form the line for the fire burning now, if a well is in reach of it. */
   private callLine(): void {
+    const fires = this.fires();
+    this.line = fires.length === 0 ? null : this.lineAt(this.supply, fires.join(' '), this.hands().map((h) => h.entity).join(' '));
+  }
+
+  /** The line from the wells of `supply` to the fires at `_fires`, of `_hands`. */
+  private readonly lineAt = remember((supply: Supply, _fires: string, _hands: string): Line | null => {
+    const { moveGrid, world } = this.town;
+    const fires = this.fires();
+    const alarm = nearestFire(supply.wells, fires, REACH);
+    if (!alarm) return null;
+    const flames = new Set(fires.map((at) => tileKey(...at)));
+    const built = builtTiles(world);
+    const free = (x: number, y: number): boolean => {
+      const tile = tileKey(x, y);
+      return !flames.has(tile) && !built.has(tile) && (moveGrid === null || (moveGrid.inBounds(x, y) && moveGrid.cost(x, y).walkable));
+    };
+    return { well: alarm.well, places: formLine(this.hands(), linePlaces(alarm.well, alarm.fire, tuning.bucketLineSize, free)) };
+  });
+
+  private fires(): Pt[] {
     const { town } = this;
-    const burning = town.disasters.burningTiles();
-    if (burning.length === 0 && this.line === null) return;
-    const fires = burning.map((t): Pt => {
+    return town.disasters.burningTiles().map((t): Pt => {
       const { x, y } = town.disasterToWorld(t.x, t.y);
       return [x, y];
     });
-    const hands: Hand[] = [];
-    for (const [entity, v] of town.world.query(Villager)) {
-      if (v.dead || v.ageYears < GROWN_UP) continue;
-      hands.push({ entity, id: town.entityToGenealogy.get(entity) ?? entity });
-    }
-    const key = `${this.mappedStates}|${this.mappedPlaces}|${fires.join(' ')}|${hands.map((h) => h.entity).join(' ')}`;
-    if (key === this.lineKey) return;
-    this.lineKey = key;
-    const alarm = nearestFire(this.wells, fires, REACH);
-    if (!alarm) {
-      this.line = null;
-      return;
-    }
-    const flames = new Set(fires.map(String));
-    const free = (x: number, y: number): boolean => {
-      const tile = `${x},${y}`;
-      return !flames.has(tile) && !this.blocked.has(tile) && (town.moveGrid === null || (town.moveGrid.inBounds(x, y) && town.moveGrid.cost(x, y).walkable));
-    };
-    this.line = { well: alarm.well, places: formLine(hands, linePlaces(alarm.well, alarm.fire, tuning.bucketLineSize, free)) };
+  }
+
+  /** The grown-ups, who can join the line. */
+  private hands(): Hand[] {
+    const { town } = this;
+    return town.world.query(Villager).flatMap(([entity, v]) =>
+      v.dead || v.ageYears < GROWN_UP ? [] : [{ entity, id: town.entityToGenealogy.get(entity) ?? entity }],
+    );
   }
 }
 

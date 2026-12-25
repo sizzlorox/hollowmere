@@ -1,13 +1,13 @@
 /** Skills, relationships, gossip and each villager's mood. Runs last, so it
  *  sees the goals chosen and the needs felt this minute. */
 import { TICKS_PER_DAY } from '../config.js';
-import type { Entity } from '../ecs.js';
+import { World, type Entity } from '../ecs.js';
 import { KnowledgeComponent } from '../knowledge.js';
 import { MindComponent } from '../mind.js';
 import { lifeEventMood, villagerMood } from '../mood.js';
 import { situationMoods } from '../mood-situation.js';
+import { remember } from '../remember.js';
 import { MoodComponent, SkillPracticeComponent } from '../skills-social.js';
-import { StandingQuery } from '../standing-query.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import { tuning, type SimContext } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -48,36 +48,23 @@ export function situationMoodNow(town: Town, tick: number): Map<Entity, number> 
   return town.situationMood;
 }
 
-const townsfolk = new StandingQuery(Villager, NeedsComponent, MindComponent, KnowledgeComponent);
+const townsfolk = World.standing(Villager, NeedsComponent, MindComponent, KnowledgeComponent);
 
 /** What sets each villager's mood apart, by its place in `rows`: grief and joy,
  *  its situation and the town's mourning. Worked out again only when one of
  *  those changes (once a game hour, a birth, a death), not every minute. */
-class LotMoods {
-  private rows: readonly unknown[] | null = null;
-  private lifeMood: Float64Array | null = null;
-  private situation: ReadonlyMap<Entity, number> | null = null;
-  private mourning = 0;
-  private lots = new Float64Array(0);
-
-  constructor(private readonly town: Town) {}
-
-  of(rows: ReadonlyArray<readonly [Entity, ...object[]]>, lifeMood: Float64Array, situation: ReadonlyMap<Entity, number>, mourning: number): Float64Array {
-    if (rows !== this.rows || lifeMood !== this.lifeMood || situation !== this.situation || mourning !== this.mourning) {
-      Object.assign(this, { rows, lifeMood, situation, mourning });
-      this.lots = Float64Array.from(rows, ([entity]) => {
-        const gid = this.town.entityToGenealogy.get(entity);
-        return (gid === undefined ? 0 : (lifeMood[gid] ?? 0)) + (situation.get(entity) ?? 0) - mourning;
-      });
-    }
-    return this.lots;
-  }
-}
+const lotMoods = remember(
+  (rows: ReturnType<typeof townsfolk>, town: Town, lifeMood: Float64Array, situation: ReadonlyMap<Entity, number>, mourning: number): Float64Array =>
+    Float64Array.from(rows, ([entity]) => {
+      const gid = town.entityToGenealogy.get(entity);
+      return (gid === undefined ? 0 : (lifeMood[gid] ?? 0)) + (situation.get(entity) ?? 0) - mourning;
+    }),
+);
 
 registerTownSystem({
   name: 'skills',
   order: TICK_ORDER.skills,
-  create: (town, _options, lotMoods = new LotMoods(town)) => ({
+  create: (town) => ({
     name: 'skills',
     onTick: (ctx: SimContext): void => {
       const tick = ctx.clock.ticks;
@@ -93,8 +80,8 @@ registerTownSystem({
       const socializers: Entity[] = [];
       // Once a game hour, villagers at work at the same workplace bond as a crew.
       const crews = tick % 60 === 0 ? new Map<Entity, Entity[]>() : null;
-      const rows = townsfolk.rows(town.world);
-      const lots = lotMoods.of(rows, lifeMood, situation, mourning);
+      const rows = townsfolk(town.world);
+      const lots = lotMoods(rows, town, lifeMood, situation, mourning);
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
         if (row[1].dead) continue;

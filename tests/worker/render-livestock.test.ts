@@ -12,6 +12,7 @@ import {
   type Pen,
   type PenGround,
 } from '../../src/worker/render-livestock.js';
+import { tileKey } from '../../src/sim/position.js';
 import type { Tile, World } from '../../src/sim/worldgen.js';
 
 /** A 40x40 grass world with water where `wet` says so. */
@@ -31,8 +32,8 @@ function world(wet: (x: number, y: number) => boolean): World {
 
 describe('choosePen', () => {
   it('picks dry, unoccupied land near the anchor, in the open when it can', () => {
-    const occupied = new Set<string>();
-    for (let y = 18; y <= 22; y++) for (let x = 18; x <= 22; x++) occupied.add(`${x},${y}`);
+    const occupied = new Set<number>();
+    for (let y = 18; y <= 22; y++) for (let x = 18; x <= 22; x++) occupied.add(tileKey(x, y));
     // Water west of x = 15; a wood covers the south-east quarter.
     const ground: PenGround = {
       world: world((x) => x < 15),
@@ -45,7 +46,7 @@ describe('choosePen', () => {
     for (let y = pen.y; y < pen.y + pen.h; y++) {
       for (let x = pen.x; x < pen.x + pen.w; x++) {
         expect(x, `${x},${y}`).toBeGreaterThanOrEqual(15);
-        expect(occupied.has(`${x},${y}`), `${x},${y}`).toBe(false);
+        expect(occupied.has(tileKey(x, y)), `${x},${y}`).toBe(false);
         expect(ground.tree(x, y), `${x},${y}`).toBe(false);
       }
     }
@@ -147,8 +148,8 @@ describe('the herd goes out to pasture by day and home to its pen at night', () 
 
 describe('choosePasture', () => {
   it('lies on clear open land beside the pen, apart from it, never on buildings, water or trees', () => {
-    const occupied = new Set<string>();
-    for (let y = 18; y <= 22; y++) for (let x = 18; x <= 22; x++) occupied.add(`${x},${y}`);
+    const occupied = new Set<number>();
+    for (let y = 18; y <= 22; y++) for (let x = 18; x <= 22; x++) occupied.add(tileKey(x, y));
     const ground: PenGround = { world: world((x) => x < 15), occupied, tree: (x, y) => x > 26 && y > 26 };
     const pen = choosePen({ x: 20, y: 20 }, ground)!;
     const pasture = choosePasture({ x: 20, y: 20 }, pen, ground)!;
@@ -162,15 +163,15 @@ describe('choosePasture', () => {
     for (let y = pasture.y; y < pasture.y + pasture.h; y++) {
       for (let x = pasture.x; x < pasture.x + pasture.w; x++) {
         expect(x, `${x},${y}`).toBeGreaterThanOrEqual(15);
-        expect(occupied.has(`${x},${y}`), `${x},${y}`).toBe(false);
+        expect(occupied.has(tileKey(x, y)), `${x},${y}`).toBe(false);
         expect(ground.tree(x, y), `${x},${y}`).toBe(false);
       }
     }
   });
 
   it('is null when the land around the pen is all built over', () => {
-    const occupied = new Set<string>();
-    for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) if (x < 10 || x > 14 || y < 10 || y > 13) occupied.add(`${x},${y}`);
+    const occupied = new Set<number>();
+    for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) if (x < 10 || x > 14 || y < 10 || y > 13) occupied.add(tileKey(x, y));
     const pen = { x: 10, y: 10, w: PEN_W, h: PEN_H };
     expect(choosePasture({ x: 12, y: 12 }, pen, { world: world(() => false), occupied, tree: () => false })).toBeNull();
   });

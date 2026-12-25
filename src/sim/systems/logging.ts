@@ -14,12 +14,13 @@
 import simData from '../../../data/sim.json';
 import type { SimLogging } from '../../../data/sim.d.js';
 import { Building } from '../building.js';
+import { builtTiles } from '../built-tiles.js';
 import { MATURE_STAGE, nearestTree, type Forest } from '../ecology-trees.js';
 import type { Entity } from '../ecs.js';
 import type { WorkerAtWork } from '../work-loads.js';
 import type { Job } from '../jobs.js';
 import { interrupt, MindComponent } from '../mind.js';
-import { Position } from '../position.js';
+import { Position, tileKey } from '../position.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SavedPart, SimContext, SimSystem } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -203,12 +204,9 @@ export class Logging implements SimSystem {
 
   /** Tiles with no building on them and no other logger's tree or stand. */
   private freeGround(): (x: number, y: number) => boolean {
-    const taken = new Set<string>();
-    for (const [, b, pos] of this.town.world.query(Building, Position)) {
-      for (const f of b.footprint) taken.add(`${pos.x + f.dx},${pos.y + f.dy}`);
-    }
-    for (const { tree, stand } of this.fellings.values()) taken.add(tree.join()).add(stand.join());
-    return (x, y) => !taken.has(`${x},${y}`);
+    const taken = new Set(builtTiles(this.town.world));
+    for (const { tree, stand } of this.fellings.values()) taken.add(tileKey(...tree)).add(tileKey(...stand));
+    return (x, y) => !taken.has(tileKey(x, y));
   }
 
   readonly saved: SavedPart = {

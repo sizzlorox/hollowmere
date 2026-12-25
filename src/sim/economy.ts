@@ -23,6 +23,7 @@ import { Xoshiro128StarStar } from './rng.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
 import { drawSoonestToRot, EDIBLE_IDS } from './food-draw.js';
 import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
+import { remember } from './remember.js';
 import simData from '../../data/sim.json';
 import type {
   SimEconomy,
@@ -273,19 +274,15 @@ export class EconomySystem {
   private readonly exercisedChains = new Set<string>();
   /** Detailed events this run, for the chronicle / audit. */
   private readonly events: string[] = [];
-  /** Cached workshop stock targets by output (see stockTarget), each filled on
-   *  first use, and the monthly demand behind them; derived, never saved. */
-  private readonly stockTargets = new Map<string, number>();
-  private monthlyDemand: ReadonlyMap<string, number> = new Map();
-  /** Population and buildingsVersion the cached targets were derived for. */
-  private stockTargetsPopulation = -1;
-  private stockTargetsVersion = -1;
-  /** Bumped whenever buildingCounts changes, so derived caches know to rebuild. */
+  /** Goes up with every change of buildingCounts. */
   private buildingsVersion = 0;
-  /** Recipes with at least one building, in recipe order, with that count;
-   *  derived from buildingCounts for buildingsVersion (see produce). */
-  private workingRecipes: Array<{ outputId: string; recipe: Recipe; count: number }> = [];
-  private workingRecipesVersion = -1;
+  /** Recipes with at least one building, in recipe order, with that count. */
+  private readonly workingRecipes = remember((counts: ReadonlyMap<string, number>, _buildingsVersion: number) =>
+    [...this.recipes].flatMap(([outputId, recipe]) => {
+      const count = counts.get(recipe.building) ?? 0;
+      return count > 0 ? [{ outputId, recipe, count }] : [];
+    }),
+  );
 
   /** Logs enter the stock only as loggers haul them in (systems/logging.ts). */
   private readonly logsHauledIn: boolean;
@@ -596,21 +593,20 @@ export class EconomySystem {
    *  and spiked after a crash). Derived from population and building counts
    *  only, so it needs no saved state. */
   private stockTarget(outputId: string, population: number): number {
-    if (population !== this.stockTargetsPopulation || this.buildingsVersion !== this.stockTargetsVersion) {
-      this.stockTargetsPopulation = population;
-      this.stockTargetsVersion = this.buildingsVersion;
-      this.monthlyDemand = this.getConsumptionPerMonth(population, true);
-      this.stockTargets.clear();
-    }
-    let target = this.stockTargets.get(outputId);
-    if (target === undefined) {
-      const { targetMonths, minUnits } = economyData.workshopStock;
-      const months = Math.min(targetMonths, this.keepsMonths(outputId));
-      target = Math.max((minUnits * months) / targetMonths, (this.monthlyDemand.get(outputId) ?? 0) * months);
-      this.stockTargets.set(outputId, target);
-    }
-    return target;
+    return this.stockTargets(this.buildingCounts, population, this.buildingsVersion).get(outputId)!;
   }
+
+  /** `stockTarget` of every recipe's output. */
+  private readonly stockTargets = remember((_buildingCounts: ReadonlyMap<string, number>,population: number, _buildingsVersion: number): ReadonlyMap<string, number> => {
+    const monthlyDemand = this.getConsumptionPerMonth(population, true);
+    const { targetMonths, minUnits } = economyData.workshopStock;
+    return new Map(
+      [...this.recipes.keys()].map((outputId) => {
+        const months = Math.min(targetMonths, this.keepsMonths(outputId));
+        return [outputId, Math.max((minUnits * months) / targetMonths, (monthlyDemand.get(outputId) ?? 0) * months)];
+      }),
+    );
+  });
 
   /** Months a store of `id` keeps: one over its mean daily spoilage (a cellar
    *  slows it, as in spoil()). Infinity for a good that does not rot. */
@@ -638,20 +634,11 @@ export class EconomySystem {
   }
 
   private produce(season: number, population: number, events: string[]): void {
-    // Most recipes have no building; this runs every game minute, so the ones
-    // that do are listed once per change of building counts.
-    if (this.workingRecipesVersion !== this.buildingsVersion) {
-      this.workingRecipesVersion = this.buildingsVersion;
-      this.workingRecipes = [];
-      for (const [outputId, recipe] of this.recipes) {
-        const count = this.buildingCounts.get(recipe.building) ?? 0;
-        if (count > 0) this.workingRecipes.push({ outputId, recipe, count });
-      }
-    }
-    for (const { outputId, recipe, count } of this.workingRecipes) {
+    const targets = this.stockTargets(this.buildingCounts, population, this.buildingsVersion);
+    for (const { outputId, recipe, count } of this.workingRecipes(this.buildingCounts, this.buildingsVersion)) {
       if (recipe.season !== null && recipe.season !== season) continue;
       // A full store: the workshop idles instead of piling up goods nobody uses.
-      if (this.getStock(outputId) >= this.stockTarget(outputId, population)) continue;
+      if (this.getStock(outputId) >= targets.get(outputId)!) continue;
 
       const progress = (this.recipeProgress.get(outputId) ?? 0) + count / recipe.ticksPerBatch;
       const batches = Math.min(Math.floor(progress), MAX_BATCHES_PER_TICK);

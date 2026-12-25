@@ -21,6 +21,7 @@ import type { Entity, World } from './ecs.js';
 import { Building, buildingType } from './building.js';
 import { HaulJob, Hauling, type HouseholdGood } from './haul.js';
 import { Position } from './position.js';
+import { remember } from './remember.js';
 import { Villager } from './villager.js';
 import simData from '../../data/sim.json';
 
@@ -121,20 +122,31 @@ interface Storage {
   readonly pos: Position;
 }
 
+interface Home {
+  readonly entity: Entity;
+  readonly stock: HomeStock;
+}
+
+/** The homes of `tents` and of the houses `standing` marks '1', by home index. */
+const homesOf = remember((world: World, tents: readonly Entity[], standing: string): ReadonlyArray<Home | null> => {
+  const houses = world.query(Building).filter(([, b]) => buildingType(b.typeId).category === 'housing');
+  return [
+    ...tents.map((entity) => ({ entity, stock: world.getComponent(entity, HomeStock)! })),
+    ...houses.map(([entity], k) =>
+      standing[k] === '1' ? { entity, stock: world.getComponent(entity, HomeStock) ?? world.addComponent(entity, HomeStock) } : null,
+    ),
+  ];
+});
+
 export class Households {
   private world: World | null = null;
   private tentEntities: Entity[] = [];
-  /** Home index -> its entity and stock, null where nobody can live yet. */
-  private homes: Array<{ entity: Entity; stock: HomeStock } | null> | null = null;
-  /** `host.standing()` when `homes` was built. */
-  private homesFor = '';
 
   constructor(private readonly host: HouseholdHost) {}
 
   /** Start over in a new ECS world, with one bare tent per tile. */
   reset(world: World, tentTiles: ReadonlyArray<{ readonly x: number; readonly y: number }>): void {
     this.world = world;
-    this.homes = null;
     this.tentEntities = tentTiles.map((t) => {
       const tent = world.createEntity();
       world.addComponent(tent, Position, { x: t.x, y: t.y });
@@ -146,7 +158,6 @@ export class Households {
   /** Take over a restored ECS world that already holds the homes and their stocks. */
   adopt(world: World, tents: readonly Entity[]): void {
     this.world = world;
-    this.homes = null;
     this.tentEntities = [...tents];
   }
 
@@ -155,40 +166,25 @@ export class Households {
     return this.tentEntities;
   }
 
-  private table(): Array<{ entity: Entity; stock: HomeStock } | null> {
-    const standing = this.host.standing();
-    if (this.homes !== null && this.homesFor === standing) return this.homes;
-    const world = this.world!;
-    const homes: Array<{ entity: Entity; stock: HomeStock } | null> = this.tentEntities.map((entity) => ({
-      entity,
-      stock: world.getComponent(entity, HomeStock)!,
-    }));
-    const houses: Entity[] = [];
-    for (const [entity, b] of world.query(Building)) if (buildingType(b.typeId).category === 'housing') houses.push(entity);
-    houses.forEach((entity, k) => {
-      if (standing[k] !== '1') return void homes.push(null);
-      const stock = world.getComponent(entity, HomeStock) ?? world.addComponent(entity, HomeStock);
-      homes.push({ entity, stock });
-    });
-    this.homes = homes;
-    this.homesFor = standing;
-    return homes;
+  /** Home index -> its entity and stock, null where nobody can live yet. */
+  homes(): ReadonlyArray<Home | null> {
+    return homesOf(this.world!, this.tentEntities, this.host.standing());
   }
 
   /** The stock of home `home`, or null for a camper (no home, or an unfinished one). */
   stockOf(home: number | null): HomeStock | null {
-    return home === null ? null : (this.table()[home]?.stock ?? null);
+    return home === null ? null : (this.homes()[home]?.stock ?? null);
   }
 
   /** The stock kept in building or tent `entity`, or null when it is no household's home. */
   stockIn(entity: Entity): HomeStock | null {
-    return this.table().find((h) => h?.entity === entity)?.stock ?? null;
+    return this.homes().find((h) => h?.entity === entity)?.stock ?? null;
   }
 
   /** Every home someone can live in, with its living residents (maybe none). */
   private households(): Household[] {
     const world = this.world!;
-    const byHome = this.table().map((h, home): Household | null => h && { home, ...h, residents: [], walkers: [] });
+    const byHome = this.homes().map((h, home): Household | null => h && { home, ...h, residents: [], walkers: [] });
     for (const [entity, v] of world.query(Villager)) {
       const household = v.dead || v.home === null ? null : byHome[v.home];
       if (!household) continue;
@@ -212,13 +208,13 @@ export class Households {
   /** Food in every home, kg. */
   foodKg(): number {
     let kg = 0;
-    for (const h of this.table()) kg += h?.stock.foodKg ?? 0;
+    for (const h of this.homes()) kg += h?.stock.foodKg ?? 0;
     return kg;
   }
 
   /** Larders rot as the town's food pool does: `lossKg(kg)` of what each holds. */
   spoilFood(lossKg: (kg: number) => number): void {
-    for (const h of this.table()) if (h) addKg(h.stock, 'food', -lossKg(h.stock.foodKg));
+    for (const h of this.homes()) if (h) addKg(h.stock, 'food', -lossKg(h.stock.foodKg));
   }
 
   /** The day's meals: each home eats `ration` of its share from its larder.
@@ -242,7 +238,7 @@ export class Households {
 
   /** No heating today: the hearths are out. */
   hearthsOut(): void {
-    for (const h of this.table()) if (h) h.stock.lit = false;
+    for (const h of this.homes()) if (h) h.stock.lit = false;
   }
 
   private useDay(good: HouseholdGood, population: number, ration: number): number {
@@ -352,7 +348,7 @@ export class Households {
 
   snapshot(): SavedHomeStock[] {
     const out: SavedHomeStock[] = [];
-    this.table().forEach((h, home) => {
+    this.homes().forEach((h, home) => {
       if (h) out.push({ home, foodKg: h.stock.foodKg, firewoodKg: h.stock.firewoodKg, fed: h.stock.fed, lit: h.stock.lit });
     });
     return out;
@@ -360,7 +356,7 @@ export class Households {
 
   /** Put saved stocks back (after the tents and buildings are). */
   restore(saved: readonly SavedHomeStock[]): void {
-    this.homes = null;
+    this.adopt(this.world!, this.tentEntities);
     for (const s of saved) {
       const stock = this.stockOf(s.home);
       if (stock === null) continue;

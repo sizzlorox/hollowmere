@@ -11,16 +11,19 @@
 import simData from '../../../data/sim.json';
 import { lotsText, strikeBarter, surplusOf, traderTuning, type Deal, type Lot } from '../barter.js';
 import { Building, buildingType } from '../building.js';
+import { builtTiles } from '../built-tiles.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from '../config.js';
 import type { Entity } from '../ecs.js';
-import type { Pt } from '../pathfind.js';
-import { Position } from '../position.js';
+import type { CostGrid, Pt } from '../pathfind.js';
+import { Position, tileKey } from '../position.js';
+import { remember } from '../remember.js';
 import { Xoshiro128StarStar } from '../rng.js';
 import { tavernSeats } from '../tavern.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import { traderRoutes, type TraderRoute, type TraderWay } from '../trader-route.js';
 import type { SavedPart, SimContext, SimSystem } from '../town-types.js';
 import type { Town } from '../town.js';
+import type { World as GameWorld } from '../worldgen.js';
 
 const NAME = 'trader';
 const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'] as const;
@@ -80,6 +83,10 @@ export function visitChance(season: number, reputation: number, leads: { river: 
   return Math.min(1, t.arrivalChancePerMonth[SEASONS[season] ?? 'Spring'] * name * ways);
 }
 
+/** The ways in to the gate at (x, y). The search covers the whole map, and
+ *  month after month finds the same. */
+const waysTo = remember((grid: CostGrid, _revision: number, map: GameWorld, x: number, y: number) => traderRoutes(map, grid, [x, y]));
+
 export class TravellingTraders implements SimSystem {
   readonly name = NAME;
   /** Its own stream, so a visit moves no other roll of the seed. */
@@ -87,8 +94,6 @@ export class TravellingTraders implements SimSystem {
   private month = 0;
   private visit: TraderVisit | null = null;
   private log: TradeNote[] = [];
-  /** The ways in last found, and the gate and walking grid they lead over. */
-  private known: { readonly key: string; readonly routes: TraderRoute[] } | null = null;
 
   constructor(private readonly town: Town) {}
 
@@ -240,15 +245,10 @@ export class TravellingTraders implements SimSystem {
   private routesTo(post: { at: Pt }): TraderRoute[] {
     const { map, moveGrid, world } = this.town;
     if (map === null || moveGrid === null) return [{ way: 'road', path: [post.at] }];
-    const built = new Set<string>();
-    for (const [, b, pos] of world.query(Building, Position)) for (const f of b.footprint) built.add(`${pos.x + f.dx},${pos.y + f.dy}`);
-    const free = (x: number, y: number): boolean => !built.has(`${x},${y}`) && moveGrid.cost(x, y).walkable;
+    const built = builtTiles(world);
+    const free = (x: number, y: number): boolean => !built.has(tileKey(x, y)) && moveGrid.cost(x, y).walkable;
     const gate = tavernSeats(post.at, buildingType('tradingPost').footprint, free)[0];
-    if (gate === undefined) return [];
-    // The search covers the whole map, and month after month finds the same.
-    const key = `${gate} ${moveGrid.revision}`;
-    if (this.known?.key !== key) this.known = { key, routes: traderRoutes(map, moveGrid, gate) };
-    return this.known.routes;
+    return gate === undefined ? [] : waysTo(moveGrid, moveGrid.revision, map, ...gate);
   }
 
   private pick<T>(from: readonly T[]): T {

@@ -24,6 +24,24 @@ export function nearest(point: Point, sites: ReadonlyArray<Point>): number {
   return best;
 }
 
+/** `context` with `changes`. Its candidates cover the whole map and are listed
+ *  on first use; a spread would list them there and then. */
+export function changedContext(context: SiteContext, changes: Partial<Pick<SiteContext, 'buildings' | 'purpose'>>): SiteContext {
+  const { homes, storage, resources, roads, buildings, purpose } = context;
+  return {
+    homes,
+    storage,
+    resources,
+    roads,
+    buildings,
+    purpose,
+    ...changes,
+    get candidates() {
+      return context.candidates;
+    },
+  };
+}
+
 /** The highest-scoring candidate tile for a building of `type` (null: a
  *  project with no building, one tile). Ties break by position (lower x, then
  *  lower y). `claimed` ("x,y"): tiles already ordered at this meeting. */

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../../src/sim/ecs.js';
-import { StandingQuery } from '../../src/sim/standing-query.js';
 
 class Hat {
   constructor(..._args: unknown[]) {}
@@ -9,8 +8,8 @@ class Coat {
   constructor(..._args: unknown[]) {}
 }
 
-const dressed = new StandingQuery(Hat, Coat);
-const ids = (world: World): number[] => dressed.rows(world).map(([entity]) => entity);
+const dressed = World.standing(Hat, Coat);
+const ids = (world: World): number[] => dressed(world).map(([entity]) => entity);
 
 function dress(world: World): number {
   const e = world.createEntity();
@@ -19,11 +18,11 @@ function dress(world: World): number {
   return e;
 }
 
-describe('StandingQuery', () => {
+describe('World.standing', () => {
   it('hands out the same list as World.query until something comes or goes', () => {
     const world = new World();
     const a = dress(world);
-    expect(dressed.rows(world)).toBe(world.query(Hat, Coat));
+    expect(dressed(world)).toBe(world.query(Hat, Coat));
     const b = dress(world);
     expect(ids(world)).toEqual([a, b]);
     world.removeComponent(a, Coat);
