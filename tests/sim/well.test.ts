@@ -253,6 +253,23 @@ describe('bucket lines', () => {
     expect(carriers().length).toBeGreaterThanOrEqual(3);
   });
 
+  it('a fire that burns for days does not wear the line into the ground: the worn out sleep', () => {
+    init(42);
+    fastForward(at(0, 90));
+    triggerDisaster('fire');
+    let [rest, health] = [1, 1];
+    for (let minute = 0; minute < 5 * TICKS_PER_DAY; minute++) {
+      tick();
+      for (const [, v, needs] of world().query(Villager, NeedsComponent)) {
+        if (v.dead) continue;
+        rest = Math.min(rest, needs.rest);
+        health = Math.min(health, needs.health);
+      }
+    }
+    expect(rest).toBeGreaterThan(0);
+    expect(health).toBeGreaterThan(0.8);
+  }, 120_000);
+
   it('a starving villager sees to itself first', () => {
     build('well', -2, 4);
     build('woodenHouse', -5, 2);

@@ -21,7 +21,7 @@ import type { NeedsInputs } from '../needs.js';
 import type { CostGrid, Pt } from '../pathfind.js';
 import { Position, tileKey } from '../position.js';
 import { remember } from '../remember.js';
-import { SURVIVAL_BOOST } from '../scorer.js';
+import { dayPart, SURVIVAL_BOOST } from '../scorer.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { MotiveCall, SimContext, SimSystem } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -54,6 +54,10 @@ const URGENT_PRIORITY = 5;
 /** Above work, the tavern and sleep, overdue sleep too (at most 3.35); below
  *  sleep gone critical (1 + 1.5 by night + the boost). */
 const FIRE_PRIORITY = 4;
+/** Rest below which a villager leaves the line for its bed at night, and the
+ *  rest at which one asleep gets up for a fire. */
+const WORN_OUT = 0.3;
+const RESTED_FOR_LINE = 0.5;
 /** Minutes between shouts for more hands (and the all-clear). */
 const CALL_EVERY = 10;
 /** States a well gives water in. */
@@ -260,11 +264,19 @@ class Water implements SimSystem {
     });
   }
 
-  /** The grown-ups, who can join the line. */
+  /** Whether `entity` is too short of sleep to be a hand tonight. */
+  private wornOut(entity: Entity): boolean {
+    const { clock, world } = this.town;
+    if (dayPart(clock.dayOfYear, clock.timeOfDay) !== 'night') return false;
+    const asleep = world.getComponent(entity, MindComponent)?.currentGoalId === 'sleep';
+    return world.getComponent(entity, NeedsComponent)!.rest < (asleep ? RESTED_FOR_LINE : WORN_OUT);
+  }
+
+  /** The grown-ups fit to join the line: all but the worn out. */
   private hands(): Hand[] {
     const { town } = this;
     return town.world.query(Villager).flatMap(([entity, v]) =>
-      v.dead || v.ageYears < GROWN_UP ? [] : [{ entity, id: town.entityToGenealogy.get(entity) ?? entity }],
+      v.dead || v.ageYears < GROWN_UP || this.wornOut(entity) ? [] : [{ entity, id: town.entityToGenealogy.get(entity) ?? entity }],
     );
   }
 }
