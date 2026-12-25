@@ -47,11 +47,14 @@ export interface Hand {
   readonly entity: Entity;
   /** Genealogy id: entity ids are renumbered by a load. */
   readonly id: number;
+  /** Already passing buckets. */
+  readonly passing: boolean;
 }
 
-/** One hand to a place, by genealogy id: the same people hold the same places
- *  for as long as the fire burns, whoever moves house meanwhile. */
+/** One hand to a place. Those already passing buckets stay, and newcomers only
+ *  fill the places left. Both go by genealogy id, whoever moves house meanwhile. */
 export function formLine(hands: readonly Hand[], places: readonly Pt[]): Map<Entity, Pt> {
-  const inOrder = [...hands].sort((a, b) => a.id - b.id);
-  return new Map(inOrder.slice(0, places.length).map((h, i) => [h.entity, places[i]]));
+  const stayersFirst = [...hands].sort((a, b) => Number(b.passing) - Number(a.passing) || a.id - b.id);
+  const line = stayersFirst.slice(0, places.length).sort((a, b) => a.id - b.id);
+  return new Map(line.map((h, i) => [h.entity, places[i]]));
 }

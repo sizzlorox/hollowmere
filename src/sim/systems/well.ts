@@ -242,7 +242,7 @@ class Water implements SimSystem {
   /** Form the line for the fire burning now, if a well is in reach of it. */
   private callLine(): void {
     const fires = this.fires();
-    this.line = fires.length === 0 ? null : this.lineAt(this.supply, fires.join(' '), this.hands().map((h) => h.entity).join(' '));
+    this.line = fires.length === 0 ? null : this.lineAt(this.supply, fires.join(' '), this.hands().map((h) => `${h.entity}${h.passing ? ' passing' : ''}`).join(' '));
   }
 
   /** The line from the wells of `supply` to the fires at `_fires`, of `_hands`. */
@@ -283,9 +283,11 @@ class Water implements SimSystem {
   /** The grown-ups fit to join the line: all but those bound for bed. */
   private hands(): Hand[] {
     const { town } = this;
-    return town.world.query(Villager).flatMap(([entity, v]) =>
-      v.dead || v.ageYears < GROWN_UP || this.bedBound(entity) ? [] : [{ entity, id: town.entityToGenealogy.get(entity) ?? entity }],
-    );
+    return town.world.query(Villager).flatMap(([entity, v]) => {
+      if (v.dead || v.ageYears < GROWN_UP || this.bedBound(entity)) return [];
+      const passing = town.world.getComponent(entity, MindComponent)?.currentGoalId === BUCKET_GOAL;
+      return [{ entity, id: town.entityToGenealogy.get(entity) ?? entity, passing }];
+    });
   }
 }
 
