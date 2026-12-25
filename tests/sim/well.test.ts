@@ -269,6 +269,20 @@ describe('bucket lines', () => {
     expect(goals).toEqual(goals.map(() => 'sleep'));
   });
 
+  it.each([['by day', 12], ['at night', 2]])('a villager freezing and parched in a cold snap goes for water first, %s', (_name, hour) => {
+    fastForward(at(hour, DAY + 1));
+    triggerDisaster('cold');
+    for (const [, v, needs] of world().query(Villager, NeedsComponent)) {
+      if (v.dead) continue;
+      needs.warmth = 0.05;
+      needs.thirst = 0.1;
+    }
+    for (const [, mind] of world().query(MindComponent)) mind.interrupted = true;
+    tick();
+    const goals = people().filter((p) => p.age >= T.minAgeYears).map((p) => p.goal);
+    expect(goals).toEqual(goals.map(() => 'fetch water'));
+  });
+
   it('nobody hops between bed and the line all night (seed 0, midwinter)', () => {
     init(0);
     fastForward(at(0, 270) + 30);
