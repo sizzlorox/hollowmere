@@ -116,7 +116,8 @@ export interface TownTable {
    *  the mill and the herd draw. */
   grainWantedKg(): number;
 }
-const FULL_TABLE: TownTable = { onRations: () => false, hasYearInStore: () => true, grainWantedKg: () => 0 };
+/** A town that eats well. */
+export const FULL_TABLE: TownTable = { onRations: () => false, hasYearInStore: () => true, grainWantedKg: () => 0 };
 
 /** Summary of one tick's economic activity, consumed by the settlement layer. */
 export interface TickSummary {
@@ -469,14 +470,14 @@ export class EconomySystem {
    *  tick of a new game day (daily consumption, spoilage, growth run then).
    *  `hearthKg` is the firewood burned straight from the store that day; homes
    *  burn their own (home-stock.ts). Without it everyone burns the store's.
-   *  `table` is how the town's meals stand; without it, well. */
+   *  `table` is how the town's meals stand. */
   tick(
     tick: number,
     season: number,
     population: number,
     dayChanged: boolean,
     hearthKg: number = population * economyData.consumptionPerPersonPerDay.firewoodKg,
-    table: TownTable = FULL_TABLE,
+    table: TownTable,
   ): TickSummary {
     const events: string[] = [];
 

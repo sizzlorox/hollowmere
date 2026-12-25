@@ -9,6 +9,7 @@ import {
   type TownBoardKnowledge,
   type SiteContext,
 } from '../src/sim/council.js';
+import type { ProjectPlan } from '../src/sim/town-projects.js';
 import { generateWorld } from '../src/sim/worldgen.js';
 import { Settlement } from '../src/sim/settlement.js';
 import { buildSiteContext } from '../src/sim/site-context.js';
@@ -824,5 +825,71 @@ describe('council: survival first: shelter, food, firewood before crafts and civ
     expect(firstThree.map((id) => buildingType(id).category).sort()).toEqual(['food', 'housing', 'wood']);
     expect(firstThree).not.toContain('bakery');
     expect(firstThree).not.toContain('townBoard');
+  });
+});
+
+describe('council: a project declares its own planning rules', () => {
+  /** A made-up project, raised as a civic demand ('civic-<project id>'). */
+  const TERRACE = 'terrace';
+  const DEMAND = [{ id: `civic-${TERRACE}`, severity: 1, reasons: ['the hillside lies bare'] }];
+  const HUNGER = [{ id: 'food-shortfall', severity: 3, reasons: ['food runs out'] }];
+  const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+  /** A town with food enough, short of firewood, with hands for more farms. */
+  function board(over: Partial<TownBoardKnowledge> = {}): TownBoardKnowledge {
+    return {
+      ...baseBoard(),
+      consumptionPerMonth: new Map([['food', 100], ['firewood', 100]]),
+      productionPerMonth: new Map([['food', 1000], ['firewood', 50]]),
+      farms: { count: 1, workable: 5 },
+      ...over,
+    };
+  }
+
+  /** On which of ten days the council orders a project to meet `problems`. */
+  function orderDays(b: TownBoardKnowledge, problems: typeof DEMAND, tuning: Partial<CouncilTuning>): number[] {
+    const council = new Council(1, { ...TUNING, planningBudgetPerMonth: 300, ...tuning });
+    return EVERY_DAY.filter((day) => council.act(day * 1440, b, problems).some((d) => d.type === 'project'));
+  }
+  const terraceDays = (plan: ProjectPlan, b: TownBoardKnowledge): number[] =>
+    orderDays({ ...b, projects: { [TERRACE]: plan } }, DEMAND, { projectCost: new Map([[TERRACE, 1]]) });
+
+  it('waits to see what a project brings when it declares nothing', () => {
+    expect(terraceDays({}, board())).toEqual([0]);
+  });
+
+  it('orders it again at once while the resource it declares falls short', () => {
+    expect(terraceDays({ reorderWhileShort: 'firewood', capAt: 'farms' }, board())).toEqual(EVERY_DAY);
+  });
+
+  it('waits once that resource covers the town, whatever else is short', () => {
+    const warm = board({ productionPerMonth: new Map([['food', 0], ['firewood', 100]]) });
+    expect(terraceDays({ reorderWhileShort: 'firewood', capAt: 'farms' }, warm)).toEqual([0]);
+  });
+
+  it('orders none past the capacity it declares, and holds back none that declares no capacity', () => {
+    const full = board({ farms: { count: 5, workable: 5 } });
+    expect(terraceDays({ reorderWhileShort: 'firewood', capAt: 'farms' }, full)).toEqual([]);
+    expect(terraceDays({ reorderWhileShort: 'firewood' }, full)).toEqual(EVERY_DAY);
+  });
+
+  it('waits when the board does not post that capacity: it cannot say there is room', () => {
+    expect(terraceDays({ reorderWhileShort: 'firewood', capAt: 'farms' }, board({ farms: undefined }))).toEqual([0]);
+  });
+
+  it('expand-farming is ordered again while food falls short, up to the farms the town can work', () => {
+    const hungry = board({ productionPerMonth: new Map([['food', 50]]) });
+    expect(orderDays(hungry, HUNGER, {})).toEqual(EVERY_DAY);
+    expect(orderDays(board(), HUNGER, {})).toEqual([0]);
+    expect(orderDays({ ...hungry, farms: { count: 5, workable: 5 } }, HUNGER, {})).toEqual([]);
+  });
+
+  it('builds what a project declares, and waits for unfinished ones unless it counts from the order', () => {
+    const three = board({ underway: new Map([['field', 3]]) });
+    const orders = (plan: ProjectPlan, b: TownBoardKnowledge): CouncilDecision[] =>
+      new Council(1, { ...TUNING, projectCost: new Map([[TERRACE, 1]]) }).act(0, { ...b, projects: { [TERRACE]: plan } }, DEMAND);
+    expect(orders({ builds: 'field' }, board())[0]).toMatchObject({ projectId: TERRACE, buildingTypeId: 'field' });
+    expect(orders({ builds: 'field' }, three)).toEqual([]);
+    expect(orders({ builds: 'field', countsFromOrder: true }, three)).toHaveLength(1);
   });
 });

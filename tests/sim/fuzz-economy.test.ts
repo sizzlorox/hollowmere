@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { EconomySystem } from '../../src/sim/economy.js';
+import { EconomySystem, FULL_TABLE } from '../../src/sim/economy.js';
 import type { EconomyState } from '../../src/sim/economy.js';
 import { Settlement } from '../../src/sim/settlement.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
@@ -220,7 +220,7 @@ describe('economy: fuzz tick with edge season / population / dayChanged', () => 
       econ.addBuilding('mill');
       let summary: unknown = null;
       try {
-        summary = econ.tick(0, season, population, dayChanged as boolean);
+        summary = econ.tick(0, season, population, dayChanged as boolean, undefined, FULL_TABLE);
       } catch (e) {
         expect.fail(`tick threw ${(e as Error).constructor.name}: ${(e as Error).message}`);
       }

@@ -11,7 +11,7 @@
  * takes the whole crop.
  */
 import { describe, it, expect } from 'vitest';
-import { EconomySystem, fieldSown } from '../../src/sim/economy.js';
+import { EconomySystem, fieldSown, FULL_TABLE } from '../../src/sim/economy.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
 import simData from '../../data/sim.json';
 
@@ -33,7 +33,7 @@ function town(grainKg: number): EconomySystem {
 /** The first day of autumn: every ripe field is cut. Returns grain brought in. */
 function harvest(econ: EconomySystem, population: number): number {
   const before = econ.getStock('grain');
-  econ.tick(2 * SEASON_DAYS * TICKS_PER_DAY, 2, population, true);
+  econ.tick(2 * SEASON_DAYS * TICKS_PER_DAY, 2, population, true, undefined, FULL_TABLE);
   return econ.getStock('grain') - before;
 }
 

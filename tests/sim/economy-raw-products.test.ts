@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { EconomySystem } from '../../src/sim/economy.js';
+import { EconomySystem, FULL_TABLE } from '../../src/sim/economy.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 
 // M5 (docs/devlog/29): seed 7's wool climbed through the last third of a
@@ -10,7 +10,7 @@ import { TICKS_PER_DAY } from '../../src/sim/config.js';
 
 function runDays(econ: EconomySystem, days: number, population: number): void {
   for (let t = 0; t < days * TICKS_PER_DAY; t++) {
-    econ.tick(t, 1, population, t % TICKS_PER_DAY === 0);
+    econ.tick(t, 1, population, t % TICKS_PER_DAY === 0, undefined, FULL_TABLE);
   }
 }
 

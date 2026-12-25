@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { EconomySystem } from '../../src/sim/economy.js';
+import { EconomySystem, FULL_TABLE } from '../../src/sim/economy.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
 import simData from '../../data/sim.json';
 
@@ -15,7 +15,7 @@ const SEASON_TICKS = TICKS_PER_YEAR / 4;
 function run(econ: EconomySystem, days: number, population: number, season: number): void {
   const from = season * SEASON_TICKS;
   for (let t = from; t < from + days * TICKS_PER_DAY; t++) {
-    econ.tick(t, season, population, t % TICKS_PER_DAY === 0);
+    econ.tick(t, season, population, t % TICKS_PER_DAY === 0, undefined, FULL_TABLE);
   }
 }
 

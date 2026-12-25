@@ -5,6 +5,7 @@ import { Building } from './building.js';
 import { fieldsBroughtIn, harvestHands } from './needs.js';
 import { Position } from './position.js';
 import { Villager } from './villager.js';
+import { townProjects } from './town-projects.js';
 import { tuning } from './town-types.js';
 import type { Town } from './town.js';
 
@@ -70,6 +71,7 @@ export function getBoardKnowledge(town: Town): TownBoardKnowledge {
     burning: town.disasters.burningTiles().length > 0,
     standing: town.workingBuildingCounts(),
     farms: { count: town.state.farms, workable: workableFarms(town) },
+    projects: townProjects(town),
   };
   return Object.assign(board, ...town.systems.with('board').map((system) => system.board()));
 }

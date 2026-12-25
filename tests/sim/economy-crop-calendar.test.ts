@@ -11,7 +11,7 @@
  * not a later one.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
-import { EconomySystem, fieldSown } from '../../src/sim/economy.js';
+import { EconomySystem, fieldSown, FULL_TABLE } from '../../src/sim/economy.js';
 import { init, fastForward } from '../../src/worker/index.js';
 import { buildingAgent } from '../../src/worker/agent-detail.js';
 import { ww } from '../../src/worker/state.js';
@@ -26,7 +26,7 @@ const SEASON_DAYS = DAYS_PER_YEAR / 4;
 function runDays(econ: EconomySystem, fromDay: number, days: number, each?: (day: number) => void): void {
   for (let d = fromDay; d < fromDay + days; d++) {
     const season = Math.floor((d % DAYS_PER_YEAR) / SEASON_DAYS);
-    econ.tick(d * TICKS_PER_DAY, season, 0, true);
+    econ.tick(d * TICKS_PER_DAY, season, 0, true, undefined, FULL_TABLE);
     each?.(d);
   }
 }

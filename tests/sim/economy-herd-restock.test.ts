@@ -11,7 +11,7 @@
  * appears for free.
  */
 import { describe, it, expect } from 'vitest';
-import { EconomySystem } from '../../src/sim/economy.js';
+import { EconomySystem, FULL_TABLE } from '../../src/sim/economy.js';
 import simData from '../../data/sim.json';
 
 const cattle = simData.livestock.species.find((s) => s.id === 'cattle')!;
@@ -37,7 +37,7 @@ function town(cows: number, logKg: number, dairy = true): EconomySystem {
 
 /** One tick in a new spring (the season's herd round runs on its first tick). */
 function spring(econ: EconomySystem): void {
-  econ.tick(1, 0, 10, false);
+  econ.tick(1, 0, 10, false, undefined, FULL_TABLE);
 }
 
 describe('economy: a town restocks a lost herd its workshop needs', () => {
@@ -90,7 +90,7 @@ describe('economy: a town restocks a lost herd its workshop needs', () => {
       pastures: econ.getState().pastures.map((p) => ({ ...p, animals: new Map([...p.animals].filter(([s]) => s !== 'cattle')) })),
     });
     const logs = econ.getStock('log');
-    for (let t = 2; t < 50; t++) econ.tick(t, 0, 10, false);
+    for (let t = 2; t < 50; t++) econ.tick(t, 0, 10, false, undefined, FULL_TABLE);
     expect(head(econ, 'cattle')).toBe(0);
     expect(econ.getStock('log')).toBeGreaterThanOrEqual(logs);
   });
