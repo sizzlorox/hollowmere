@@ -11,7 +11,7 @@
       "tests/zz-probe.test.ts"
     ]
   },
-  "status": "trial",
+  "status": "retired",
   "evidence": {
     "calls": [
       "write: tests/zz-probe.test.ts",
@@ -29,5 +29,7 @@
     ],
     "baselineTurns": 19
   },
-  "created": "2026-12-24T05:44:27.187Z"
+  "created": "2026-12-24T05:44:27.187Z",
+  "reason": "never matched in 18 agent runs",
+  "decided": "2026-12-25T10:37:09.105Z"
 }
