@@ -14,6 +14,8 @@ import { dayHours } from '../../src/sim/climate.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { LONELY_BELOW } from '../../src/sim/jobs.js';
 import { lonelyVillagers } from '../../src/sim/systems/jobs.js';
+import { NEED_SATISFIED } from '../../src/sim/mind-tables.js';
+import { dayPart } from '../../src/sim/scorer.js';
 import type { Town } from '../../src/sim/town.js';
 import { NeedsComponent, Villager } from '../../src/sim/villager.js';
 
@@ -106,23 +108,49 @@ describe.each([['midsummer', 90], ['midwinter', 270]])('a %s day (seed 42)', (_n
 });
 
 describe('a midsummer cold snap (seed 42)', () => {
-  it('those who live through it sleep by the fire, and are not worn out', () => {
+  let [living, rest, health, warmth] = [0, 1, 1, 1];
+  /** Minutes of the snap's nights each villager slept, and the minutes there were. */
+  const slept = new Map<number, number>();
+  let nightMinutes = 0;
+
+  beforeAll(() => {
     init(42);
     fastForward(90 * TICKS_PER_DAY);
-    const { world } = ww.settlement!.agentView();
+    const town = ww.settlement!;
+    const { world } = town.agentView();
     triggerDisaster('cold');
-    let [rest, health] = [1, 1];
+    living = town.getVillagers().filter((v) => !v.dead).length;
     for (let i = 0; i < 6 * TICKS_PER_DAY; i++) {
       tick();
       for (const [, v, needs] of world.query(Villager, NeedsComponent)) {
         if (v.dead) continue;
         rest = Math.min(rest, needs.rest);
         health = Math.min(health, needs.health);
+        warmth = Math.min(warmth, needs.warmth);
       }
+      const { tickCount, timeOfDay } = town.getState();
+      if (town.coldSnapC() === null || dayPart(Math.floor(tickCount / TICKS_PER_DAY) % 360, timeOfDay as number) !== 'night') continue;
+      nightMinutes++;
+      for (const v of town.getVillagers()) if (!v.dead && v.asleep) slept.set(v.entity, (slept.get(v.entity) ?? 0) + 1);
     }
-    expect(rest).toBeGreaterThan(simData.needs.critical.rest);
-    expect(health).toBeGreaterThan(0.5);
   }, 240_000);
+
+  it('nobody comes near being worn out, though they are chilled', () => {
+    expect(warmth).toBeLessThan(NEED_SATISFIED);
+    expect(rest).toBeGreaterThanOrEqual(0.5);
+    expect(health).toBeGreaterThan(0.9);
+  });
+
+  it('they sleep the cold nights through beside the fire they would sit up at', () => {
+    expect(nightMinutes).toBeGreaterThan(12 * 60);
+    expect(slept.size).toBe(living);
+    expect(Math.min(...slept.values())).toBeGreaterThan(nightMinutes * 0.8);
+  });
+
+  it('a town with wood on the fire and coats on its back lives through it', () => {
+    expect(living).toBeGreaterThan(8);
+    expect(ww.settlement!.getState().population).toBeGreaterThanOrEqual(living);
+  });
 });
 
 describe('a villager who is gravely ill (seed 42, midsummer)', () => {
