@@ -135,17 +135,19 @@ class Stores implements SimSystem {
     const { rooms } = this;
     const free = ({ entity, stock }: StoreRoom): number => stock.freeCapacityKg() - underway.kgTo(entity);
     const open = rooms.rooms().filter((room) => free(room) >= tuning.minLoadKg);
-    const cellar = open.find(({ stock }) => stock.coldStorage);
-    const storehouse = open.find(({ stock }) => !stock.coldStorage);
+    /** The first cellar, or storehouse, with room for one more `id`. */
+    const roomFor = (id: string, cold: boolean): StoreRoom | undefined =>
+      open.find((room) => room.stock.coldStorage === cold && free(room) >= unitKg(id));
     const yardIsFull = rooms.yardFullness() >= tuning.yardFullShare;
     let best: Load | null = null;
     let bestGain = -1;
     for (const source of [yard, ...rooms.rooms().filter(({ stock }) => !stock.coldStorage).map(({ entity }) => entity)]) {
       const shelf = rooms.shelf(source);
       for (const id of [FOOD_POOL, ...this.town.economy.stockIds()]) {
-        const cold = keepsLongerCold(id) && cellar !== undefined;
+        const cellar = keepsLongerCold(id) ? roomFor(id, true) : undefined;
+        const cold = cellar !== undefined;
         if (!cold && (source !== yard || (YARD_GOODS.has(id) && !yardIsFull))) continue;
-        const room = cold ? cellar : storehouse;
+        const room = cellar ?? roomFor(id, false);
         const waiting = shelf.getStock(id) - underway.takenFrom(source, id);
         const kg = waiting * unitKg(id);
         if (!room || kg < tuning.minLoadKg || waiting < 1) continue;

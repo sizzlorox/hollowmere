@@ -9,7 +9,7 @@ import simData from '../../data/sim.json';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { Building } from '../../src/sim/building.js';
 import type { Entity } from '../../src/sim/ecs.js';
-import { storeTrip } from '../../src/sim/haul.js';
+import { HaulJob, storeTrip } from '../../src/sim/haul.js';
 import { Settlement } from '../../src/sim/settlement.js';
 import { Stockpile, unitKg } from '../../src/sim/storage.js';
 import { storeRoomsOf } from '../../src/sim/systems/stores.js';
@@ -167,6 +167,25 @@ describe('haulers', () => {
     expect(plain.stacks.get('food')?.quantity ?? 0).toBeLessThan(20);
     expect(cold.stacks.get('food')!.quantity).toBeGreaterThan(250);
     expect(cold.stacks.has('hay')).toBe(false);
+  });
+
+  it('pass by a storehouse with no room for one more stone, and fill the next', () => {
+    const full = stand('storehouse').stock;
+    const empty = stand('storehouse', -6, 4).stock;
+    // The sites' material loads would take every pair of hands.
+    for (const [job] of [...town.world.query(HaulJob)]) town.world.destroyEntity(job);
+    for (const id of [...town.economy.stockIds()]) town.economy.withdraw(id, 1e9);
+    town.state.food = 0;
+    const shelved = (YARD_KG * 0.6 - unitKg('stone') + 1) / unitKg('stone'); // 4 kg left over
+    full.stacks.set('stone', { quantity: shelved, spoilageTicks: 0 });
+    town.economy.enter('stone', shelved + (YARD_KG * 0.9) / unitKg('stone'));
+    town.clock.ticks = 9 * 60 - 1;
+    town.previousDay = 0;
+    town.tick();
+    const trips = [...town.world.query(Villager)].flatMap(([e]) => storeTrip(town.world, e) ?? []);
+    expect(full.freeCapacityKg()).toBeLessThan(unitKg('stone'));
+    expect(empty.freeCapacityKg()).toBe(empty.capacityKg);
+    expect(trips.map((t) => t.good)).toContain('stone');
   });
 
   it('fill homes from the cellar once the yard has no food', () => {
