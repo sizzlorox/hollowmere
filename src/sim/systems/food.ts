@@ -4,6 +4,7 @@ import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from '../config.js';
 import { fieldsWanted, type TownTable } from '../economy.js';
 import { drawFreshFood } from '../food-draw.js';
 import { eatFromStores, famineSafeShare, fieldsBroughtIn, harvestHands, nextBodyReserve, starvationDeathsToday, starvingPersonDays } from '../needs.js';
+import { FOOD_POOL } from '../storage.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SimContext, SimSystem } from '../town-types.js';
 
@@ -19,12 +20,13 @@ class GenealogyAgeingSystem implements SimSystem {
   }
 }
 
-/** Stored food rots a little every day, by season, slower with a cellar
- *  (EconomySystem.foodPoolSpoilageKg). Runs just before FoodSystem. */
+/** Food in the yard and the larders rots a little every day, by season
+ *  (EconomySystem.foodPoolSpoilageKg). What lies in a storehouse or cellar
+ *  rots there (StorageSystem). Runs just before FoodSystem. */
 export class FoodSpoilageSystem implements SimSystem {
   readonly name = 'food-spoilage';
   onDay(ctx: SimContext): void {
-    ctx.state.food -= ctx.economy.foodPoolSpoilageKg(ctx.state.food, ctx.clock.season);
+    ctx.state.food -= ctx.economy.foodPoolSpoilageKg(ctx.state.food - ctx.economy.inStores(FOOD_POOL), ctx.clock.season);
     ctx.households?.spoilFood((kg) => ctx.economy.foodPoolSpoilageKg(kg, ctx.clock.season));
   }
 }
@@ -136,25 +138,40 @@ class HarvestSystem implements SimSystem {
     // spells) times the crop blight, storms and floods left standing
     // (Disasters.harvest). A failed harvest can starve the town.
     const harvest = ctx.disasters.harvest(year);
-    // Only the fields the town has hands for are brought in, and starving hands
-    // do less: a famine that thins and weakens the town shrinks the next harvest.
-    const labour = ctx.tuning.harvestLabour;
-    const hands = harvestHands(ctx.genealogy.byStage(), ctx.state.starvedSinceHarvest, labour);
+    const cropKg = harvestKg(ctx, ctx.state.food, harvest.factor);
     ctx.state.starvedSinceHarvest = false;
-    const kgPerField = ctx.tuning.farmYieldPerYear * harvest.factor;
-    // And only what the store wants: a full store leaves the surplus in the field.
-    const wanted = fieldsWanted({
-      fields: ctx.state.farms,
-      storeKg: ctx.state.food,
-      population: ctx.state.population,
-      foodPerPersonPerDay: ctx.tuning.foodPerPersonPerDay,
-      kgPerField,
-      targetDays: ctx.tuning.foodStoreTargetDays,
-      yearMargin: simData.council.foodFieldMargin,
-    });
-    const fields = Math.min(wanted, fieldsBroughtIn(ctx.state.farms, hands, labour.workersPerField));
-    ctx.state.food += fields * kgPerField;
+    // What finds no room in the yard and the stores is left in the field.
+    ctx.state.food += ctx.economy?.takeIn(FOOD_POOL, cropKg) ?? cropKg;
   }
+}
+
+/** Kilograms the town wants to bring in from its fields in a year of weather
+ *  `factor`, with `storeKg` in the food pool. */
+function harvestKg({ state, tuning, genealogy }: SimContext, storeKg: number, factor: number): number {
+  // Only the fields the town has hands for are brought in, and starving hands
+  // do less: a famine that thins and weakens the town shrinks the next harvest.
+  const labour = tuning.harvestLabour;
+  const hands = harvestHands(genealogy.byStage(), state.starvedSinceHarvest, labour);
+  const kgPerField = tuning.farmYieldPerYear * factor;
+  // And only what the store wants: a full store leaves the surplus in the field.
+  const wanted = fieldsWanted({
+    fields: state.farms,
+    storeKg,
+    population: state.population,
+    foodPerPersonPerDay: tuning.foodPerPersonPerDay,
+    kgPerField,
+    targetDays: tuning.foodStoreTargetDays,
+    yearMargin: simData.council.foodFieldMargin,
+  });
+  return Math.min(wanted, fieldsBroughtIn(state.farms, hands, labour.workersPerField)) * kgPerField;
+}
+
+/** The food pool as the next harvest will find it, and the crop of an ordinary
+ *  year on top: what the stores must have room for that day. */
+export function expectedHarvest(ctx: SimContext): { leftKg: number; cropKg: number } {
+  const eatenKg = dayNeedKg(ctx) * (daysToHarvest(ctx.clock.dayOfYear) - 1);
+  const leftKg = Math.max(0, ctx.state.food - eatenKg);
+  return { leftKg, cropKg: harvestKg(ctx, leftKg, 1) };
 }
 
 registerTownSystem({ name: 'genealogy-ageing', order: TICK_ORDER.genealogyAgeing, create: () => new GenealogyAgeingSystem() });

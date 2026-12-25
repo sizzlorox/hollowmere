@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import { Building } from '../../src/sim/building.js';
 import { fieldsWanted } from '../../src/sim/economy.js';
-import { Settlement } from '../../src/sim/settlement.js';
+import { HARVEST_DAY_OF_YEAR, Settlement } from '../../src/sim/settlement.js';
+import { placeBuilding } from '../../src/sim/town-projects.js';
 import { TICKS_PER_YEAR } from '../../src/sim/config.js';
 import simData from '../../data/sim.json';
 
@@ -60,9 +62,13 @@ describe('settlement harvest stops at what the store wants', () => {
     const s = new Settlement(7, undefined, { settlers: 20 });
     // 20,000 kg is 10,000 days for 20 people: far past any sane store target.
     s.setState({ ...s.getState(), farms: 20, food: 20_000 });
+    // Room for all that food and the harvest besides: seven storehouses.
+    for (let i = 0; i < 7; i++) placeBuilding(s, 'storehouse', { x: s.camp.x + 4 + 3 * i, y: s.camp.y + 6 });
+    for (const [, building] of s.world.query(Building)) building.state = 'active';
     for (let t = 0; t < TICKS_PER_YEAR; t++) {
       const before = s.getFood();
       s.tick();
+      if (s.clock.dayOfYear !== HARVEST_DAY_OF_YEAR) continue; // haulers setting loads down in the stores
       const gain = s.getFood() - before;
       if (gain <= 0) continue;
       const t = simData.settlement;

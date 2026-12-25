@@ -10,6 +10,8 @@ import { ObserverUI } from '../../src/ui/observer.js';
 import { Clothing, Villager } from '../../src/sim/villager.js';
 import { Hauling } from '../../src/sim/haul.js';
 import { HomeStock } from '../../src/sim/home-stock.js';
+import { goodsName } from '../../src/sim/items.js';
+import { Stockpile } from '../../src/sim/storage.js';
 import simData from '../../data/sim.json';
 import { buildingType } from '../../src/sim/building.js';
 import type {
@@ -385,5 +387,37 @@ describe('inspector: relationships and memories of a family', () => {
     for (const r of villagers().filter((x) => !x.dead)) {
       expect(villagerAgent(r.id)!.memories[0]).toEqual({ tick: storm.tick, text: 'Weathered the storm' });
     }
+  });
+});
+
+// Last: by now the council of seed 42 has built both kinds of store.
+describe('inspector: a storehouse or cellar shows its stock and its room', () => {
+  it.each([['storehouse', 3000], ['cellar', 2000]])('a %s: what lies in it, and how much of its %i kg that fills', (typeId, capacityKg) => {
+    const site = ww.settlement!.getBuildingSites().findIndex((b) => b.typeId === typeId && b.state === 'active');
+    expect(site, `no ${typeId} stands`).toBeGreaterThanOrEqual(0);
+    const ui = new ObserverUI(bindings());
+    ui.selectBuilding(site);
+    const { stock, storage } = (ui.inspector().detail as BuildingDetail).live!;
+    expect(stock.length).toBeGreaterThan(0);
+    const kg = stock.reduce((sum, s) => sum + s.quantity * (simData.items.find((i) => i.id === s.type)?.weightKg ?? 1), 0);
+    expect(storage!.storedKg).toBeCloseTo(kg, 6);
+    expect(ui.inspectorHtml()).toContain(`${Math.round(kg)} of ${capacityKg} kg`);
+    const shown = /Stock:<\/b>\s*([^<]*)/.exec(ui.inspectorHtml())![1].split(', ');
+    expect(shown.map((entry) => entry.slice(entry.indexOf(' ') + 1))).toEqual(stock.filter((s) => s.quantity >= 0.05).map((s) => goodsName(s.type)));
+    expect(shown.filter((entry) => entry.startsWith('0.0 '))).toEqual([]);
+    const house = housing()[0];
+    ui.selectBuilding(house);
+    expect((ui.inspector().detail as BuildingDetail).live!.storage).toBeNull();
+    expect(ui.inspectorHtml()).not.toMatch(/of \d+ kg/);
+  });
+
+  it('names the goods in words, never by their ids', () => {
+    const site = ww.settlement!.getBuildingSites().findIndex((b) => b.typeId === 'cellar' && b.state === 'active');
+    const { entity } = ww.settlement!.getBuildingSites()[site];
+    const { stacks } = ww.settlement!.agentView().world.getComponent(entity, Stockpile)!;
+    for (const id of ['wildFood', 'driedFood', 'ironOre']) stacks.set(id, { quantity: 2, spoilageTicks: 0 });
+    const ui = new ObserverUI(bindings());
+    ui.selectBuilding(site);
+    for (const name of ['2 wild food', '2 dried food', '2 iron ore']) expect(ui.inspectorHtml()).toContain(name);
   });
 });

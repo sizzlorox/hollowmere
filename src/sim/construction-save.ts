@@ -18,7 +18,8 @@ import type { Entity, World } from './ecs.js';
 import { Position } from './position.js';
 import { Building, BUILDING_TYPES, type BuildingState } from './building.js';
 import { HaulJob, Hauling, ItemPile } from './haul.js';
-import { Stockpile, type StorageType } from './storage.js';
+import { Stockpile, storedGood, type StorageType } from './storage.js';
+import { isStorage, openStore } from './store-rooms.js';
 import { Villager, type Item } from './villager.js';
 
 type Stacks = Array<[string, { quantity: number; spoilageTicks: number }]>;
@@ -48,6 +49,9 @@ export interface SavedBuilding {
   footprint: Array<{ dx: number; dy: number }>;
   /** The site pile, or null when the building has none. */
   pile: Stacks | null;
+  /** The goods in a storehouse or cellar in use (store-rooms.ts); absent for
+   *  any other building, and in saves from before stores held any. */
+  store?: Stacks;
 }
 
 export interface SavedHaul {
@@ -103,6 +107,7 @@ export function snapshotConstruction(
   for (const [entity, b, pos] of world.query(Building, Position)) {
     buildingIndex.set(entity, buildings.length);
     const pile = world.getComponent(entity, ItemPile);
+    const store = world.getComponent(entity, Stockpile);
     buildings.push({
       typeId: b.typeId,
       x: pos.x,
@@ -116,6 +121,7 @@ export function snapshotConstruction(
       repair: b.repair === null ? null : { materials: [...b.repair.materials], stocked: b.repair.stocked },
       footprint: b.footprint.map((f) => ({ dx: f.dx, dy: f.dy })),
       pile: pile ? stacksOf(pile.stacks) : null,
+      ...(store ? { store: stacksOf(store.stacks) } : {}),
     });
   }
   const endOf = (entity: Entity): HaulEnd | null => {
@@ -222,6 +228,7 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
         return { dx: int(t.dx, `building ${i} footprint dx`, -64, 64), dy: int(t.dy, `building ${i} footprint dy`, -64, 64) };
       }),
       pile: b.pile === null ? null : stacks(b.pile, `building ${i} pile`),
+      ...(b.store === undefined ? {} : { store: isStorage(typeId) ? stacks(b.store, `building ${i} store`) : fail(`building ${i} is a ${typeId}, which stores no goods`) }),
     };
   });
   const end = (v: unknown, what: string): HaulEnd => {
@@ -235,10 +242,13 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
     const quantity = num(h.quantity, `haul ${i} quantity`, 0);
     const household = h.household !== undefined && bool(h.household, `haul ${i} household`);
     const typeId = str(h.typeId, `haul ${i} typeId`);
-    if (household && typeId !== 'food' && typeId !== 'firewood' && typeId !== 'clothing') fail(`haul ${i} takes "${typeId}" home, not food, firewood or a coat`);
+    const dest = end(h.dest, `haul ${i} dest`);
+    const toStore = typeof dest === 'number' && isStorage(buildings[dest].typeId);
+    if (household && toStore && storedGood(typeId) === undefined) fail(`haul ${i} takes "${typeId}" to a store, which is no good`);
+    if (household && !toStore && typeId !== 'food' && typeId !== 'firewood' && typeId !== 'clothing') fail(`haul ${i} takes "${typeId}" home, not food, firewood or a coat`);
     if (household && h.hauler === null) fail(`haul ${i} is a household trip with nobody on it`);
     return {
-      source: end(h.source, `haul ${i} source`), dest: end(h.dest, `haul ${i} dest`),
+      source: end(h.source, `haul ${i} source`), dest,
       typeId, quantity, state,
       pickedUp: num(h.pickedUp, `haul ${i} pickedUp`, 0, quantity),
       hauler: h.hauler === null ? null : int(h.hauler, `haul ${i} hauler`, 0, villagers - 1),
@@ -291,6 +301,7 @@ export function restoreConstruction(
     }
     world.addComponent(e, Building, { typeId: b.typeId, footprint: b.footprint, condition: b.condition, state: b.state });
     const c = world.getComponent(e, Building)!;
+    if (b.store !== undefined) openStore(world, e, b.typeId).stacks = toMap(b.store);
     c.progress = b.progress;
     c.cleared = b.cleared;
     c.materialsDelivered = b.materialsDelivered;

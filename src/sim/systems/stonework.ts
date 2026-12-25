@@ -21,6 +21,7 @@ import type { Entity } from '../ecs.js';
 import { walkOut } from '../flood.js';
 import { ItemPile } from '../haul.js';
 import { Position, tileKey } from '../position.js';
+import { FOOD_POOL, unitKg } from '../storage.js';
 import { payForSite, supplySite } from '../town-projects.js';
 import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
 import type { SavedPart, SimContext, SimSystem, Staffing } from '../town-types.js';
@@ -92,7 +93,8 @@ export class Stonework implements SimSystem {
   }
 
   private isStocked(): boolean {
-    return this.town.economy.getStock(STONE) >= tuning.stockCap;
+    const { economy } = this.town;
+    return economy.getStock(STONE) >= tuning.stockCap || !economy.hasRoomFor(unitKg(STONE));
   }
 
   private quarries(): Entity[] {
@@ -146,7 +148,7 @@ export class Stonework implements SimSystem {
       if (!v.dead && v.home === house.home && id !== undefined) family.push(id);
     }
     const left = town.households.clearHome(house.entity);
-    state.food += left.food;
+    state.food += economy.takeIn(FOOD_POOL, left.food);
     economy.putBack('firewood', left.firewood);
 
     world.addComponent(house.entity, Building, { typeId: 'stoneHouse' });

@@ -18,10 +18,11 @@
  * (ids differ after a load).
  */
 import type { Entity, Rows, World } from './ecs.js';
-import { Building, buildingType } from './building.js';
+import { Building, buildingType, isStanding } from './building.js';
 import { HaulJob, Hauling, type HouseholdGood } from './haul.js';
 import { Position } from './position.js';
 import { remember } from './remember.js';
+import { isStorage } from './store-rooms.js';
 import { Villager } from './villager.js';
 import simData from '../../data/sim.json';
 
@@ -311,11 +312,11 @@ export class Households {
 
   /**
    * Send for what each home is running low on, when the store `has` it: a
-   * resident walks to the storage nearest the home and carries it back. A
-   * household with nobody to send gets a neighbour's help. One trip per home
-   * and good at a time. Returns the villagers who set off.
+   * resident walks to the storage nearest the home that `holds` it and carries
+   * it back. A household with nobody to send gets a neighbour's help. One trip
+   * per home and good at a time. Returns the villagers who set off.
    */
-  sendForGoods(has: (good: HouseholdGood) => boolean, yard: () => Entity): Entity[] {
+  sendForGoods(has: (good: HouseholdGood) => boolean, yard: () => Entity, holds: (storage: Entity, good: HouseholdGood) => boolean): Entity[] {
     const low: Array<{ household: Household; good: HouseholdGood }> = [];
     for (const household of this.households()) {
       for (const good of GOODS) {
@@ -331,13 +332,11 @@ export class Households {
       if (job.household && job.state !== 'delivered') underway.add(`${job.destEntity} ${job.typeId}`);
     }
     const sent: Entity[] = [];
-    let storages: Storage[] | null = null;
     for (const { household, good } of low) {
       if (underway.has(`${household.entity} ${good}`)) continue;
-      storages ??= storagesOf(world, yard());
-      const source = nearest(storages, world.getComponent(household.entity, Position)!);
+      const source = nearestStorage(world, yard(), world.getComponent(household.entity, Position)!, (storage) => holds(storage, good));
       const helpers = household.walkers.length > 0 ? household.walkers : this.walkers();
-      const carrier = this.pickCarrier(helpers, source.pos);
+      const carrier = this.pickCarrier(helpers, world.getComponent(source, Position)!);
       if (carrier === null) continue; // all busy: asked again next hour
       const wantKg = household.residents.length * perDay(world, household.entity, good) * HOME_STOCK.targetDays - kgOf(household.stock, good);
       const v = world.getComponent(carrier, Villager)!;
@@ -345,7 +344,7 @@ export class Households {
       if (quantity < 1) continue;
       const jobEntity = world.createEntity();
       world.addComponent(jobEntity, HaulJob, {
-        sourceEntity: source.entity,
+        sourceEntity: source,
         destEntity: household.entity,
         typeId: good,
         quantity,
@@ -359,7 +358,7 @@ export class Households {
   }
 
   /** Every living villager who walks the map. */
-  private walkers(): Entity[] {
+  walkers(): Entity[] {
     const out: Entity[] = [];
     for (const [entity, v] of this.world!.query(Villager, Position, Hauling)) if (!v.dead) out.push(entity);
     return out;
@@ -368,7 +367,7 @@ export class Households {
   /** Of the free `candidates`, one with no job before one with work to leave
    *  and a builder last (its site stands still without it), then the nearest
    *  to the storage, then the eldest record. */
-  private pickCarrier(candidates: readonly Entity[], to: Position): Entity | null {
+  pickCarrier(candidates: readonly Entity[], to: Position): Entity | null {
     const world = this.world!;
     let best: { entity: Entity; rank: readonly [number, number, number] } | null = null;
     for (const entity of candidates) {
@@ -414,14 +413,16 @@ function isBefore(a: readonly number[], b: readonly number[]): boolean {
 function storagesOf(world: World, yard: Entity): Storage[] {
   const out: Storage[] = [{ entity: yard, pos: world.getComponent(yard, Position)! }];
   for (const [entity, b, pos] of world.query(Building, Position)) {
-    if (b.state === 'active' && buildingType(b.typeId).category === 'storage') out.push({ entity, pos });
+    if (isStanding(b.state) && isStorage(b.typeId)) out.push({ entity, pos });
   }
   return out;
 }
 
-/** The storage nearest to `to`: the town stockpile `yard`, or a storehouse or cellar. */
-export function nearestStorage(world: World, yard: Entity, to: Position): Entity {
-  return nearest(storagesOf(world, yard), to).entity;
+/** The storage nearest to `to`, the town stockpile `yard` or a storehouse or
+ *  cellar, among those that `holds` what is wanted; the yard when none does. */
+export function nearestStorage(world: World, yard: Entity, to: Position, holds: (storage: Entity) => boolean): Entity {
+  const stocked = storagesOf(world, yard).filter((s) => holds(s.entity));
+  return stocked.length > 0 ? nearest(stocked, to).entity : yard;
 }
 
 /** The storage nearest to `to` (the first on a tie). */

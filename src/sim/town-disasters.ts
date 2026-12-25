@@ -2,15 +2,16 @@
  * How disasters reach the town: the fire grid laid over its buildings, what a
  * day's outcome does to people, stores and roofs, and the observer's strikes.
  */
-import { buildingType, BURNT_CONDITION, Building, isStanding } from './building.js';
+import { Building, isStanding } from './building.js';
 import { diseaseCaseFatalityPerDay, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome, type DisasterType } from './disasters.js';
 import { fireMaterial, layFireMap as layFireGrid } from './fire-map.js';
 import { HomeStock } from './home-stock.js';
+import { storeRoomsOf } from './systems/stores.js';
 import { wellOf } from './systems/well.js';
 import { applyKill } from './town-people.js';
 import type { Town } from './town.js';
 
-/** Share of the town's food lost when a building that stores it burns. */
+/** Share of the town's food lost when the camp burns. */
 const STORE_FIRE_LOSS = 0.25;
 /** How hard a forced disaster (debug menu) strikes, 0..1. */
 const DEBUG_SEVERITY = 0.6;
@@ -71,20 +72,17 @@ export function applyDisasterEffects(town: Town, outcome: DisasterOutcome, malnu
 
 /** Fire reaches the standing building on world tile `at`, if there is one:
  *  it is wrecked until repaired, and what it held burns: a household's food
- *  and firewood, or a storehouse's share of the town's food. */
+ *  and firewood, or the goods in a storehouse or cellar. */
 export function burnBuildingAt(town: Town, at: { x: number; y: number }): void {
   const site = standingBuildingAt(town, at);
   if (!site) return;
-  const building = town.world.getComponent(site.entity, Building)!;
-  // A fire crossing a building's tiles takes the storehouse share only once.
-  const unburnt = building.state === 'active' || building.condition > BURNT_CONDITION;
-  building.applyDisasterEffect('burnBuilding', 1);
+  town.world.getComponent(site.entity, Building)!.applyDisasterEffect('burnBuilding', 1);
+  storeRoomsOf(town).destroyContents(site.entity);
   const home = town.world.getComponent(site.entity, HomeStock);
   if (home) {
     home.foodKg = 0;
     home.firewoodKg = 0;
   }
-  if (unburnt && buildingType(site.typeId).category === 'storage') town.state.food *= 1 - STORE_FIRE_LOSS;
 }
 
 /** The finished building, damaged or not, covering world tile `at`. */

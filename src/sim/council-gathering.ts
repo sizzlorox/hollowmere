@@ -32,11 +32,12 @@ const HUNGER_SEVERITY = 2.5;
 /** For a dull diet: below every shortfall (1), above the civic buildings. */
 const VARIETY_SEVERITY = 0.7;
 
-/** Food groups (data/sim.json needs.food.groups) the town has in store. */
-export function foodGroupsInStore(stocks: ReadonlyMap<string, number>): Set<string> {
-  const found = new Set<string>();
-  for (const [id, kg] of stocks) if (kg > 0 && groupOf[id] !== undefined) found.add(groupOf[id]);
-  return found;
+/** Food groups (data/sim.json needs.food.groups) of which the store holds a
+ *  day's food for `population`. */
+function foodGroupsInStore(stocks: ReadonlyMap<string, number>, population: number): string[] {
+  const kgOf = new Map<string, number>();
+  for (const [id, kg] of stocks) if (groupOf[id] !== undefined) kgOf.set(groupOf[id], (kgOf.get(groupOf[id]) ?? 0) + kg);
+  return [...kgOf].filter(([, kg]) => kg >= population * simData.settlement.foodPerPersonPerDay).map(([group]) => group);
 }
 
 /** A hut for each kind of wild food in reach that the town has no hut for,
@@ -45,7 +46,7 @@ export function gatheringProblems(board: TownBoardKnowledge, problems: ReadonlyA
   if (board.standing === undefined || board.population <= 0) return [];
   // Severity 1 is a store that shrinks but outlasts the forecast.
   const hungry = problems.some((p) => p.id === 'food-shortfall' && p.severity >= 2);
-  const variety = foodGroupsInStore(board.stocks).size;
+  const variety = foodGroupsInStore(board.stocks, board.population).length;
   const dull = board.population >= tuning.minPopulation && variety < groups.length * minVarietyForHealth;
   if (!hungry && !dull) return [];
   const out: Problem[] = [];

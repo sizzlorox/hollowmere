@@ -244,6 +244,16 @@
     "storehouse": {"capacityKg":3000,"coldStorage":false},
     "cellar": {"capacityKg":2000,"coldStorage":true}
   },
+  "storeKeeping": {
+    "yardGoods": ["log", "stone", "ironOre", "clay"],
+    "yardFullShare": 0.8,
+    "minLoadKg": 3,
+    "haulerShare": 0.15,
+    "nearlyFullShare": 0.85,
+    "fullShare": 0.95,
+    "cellarMinPopulation": 12,
+    "cellarSavesShare": 0.2
+  },
   "campfire": {"emberHours": 10},
   "homeStock": {"lowDays": 3, "targetDays": 10},
   "coats": {"replaceBelow": 0.3, "idleWearShare": 0.5},

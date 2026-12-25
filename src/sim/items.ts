@@ -66,6 +66,7 @@ const GOODS_NAMES: Readonly<Record<string, string>> = {
   hide: 'hides',
   ironOre: 'iron ore',
   driedFood: 'dried food',
+  wildFood: 'wild food',
 };
 
 /** What an observer reads for item `id` ("logs", "iron ore"). */
@@ -79,6 +80,6 @@ export function spoilageRatePerTick(id: string, season: number): number {
 }
 
 /** spoilageRatePerTick for an item type already looked up. */
-export function typeSpoilagePerTick(type: ItemType, season: number): number {
+export function typeSpoilagePerTick(type: Pick<ItemType, 'spoilagePerDay'>, season: number): number {
   return (type.spoilagePerDay[season] ?? 0) / TICKS_PER_DAY;
 }

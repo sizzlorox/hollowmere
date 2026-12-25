@@ -20,10 +20,10 @@ import { kinOf, memoriesOf, type Memory } from './memories.js';
 import { KnowledgeComponent } from '../sim/knowledge.js';
 import { Position } from '../sim/position.js';
 import { Building, buildingType } from '../sim/building.js';
-import { ItemPile, haulDestination, householdTrip } from '../sim/haul.js';
+import { ItemPile, haulDestination, householdTrip, storeTrip } from '../sim/haul.js';
 import { housesIn } from '../sim/home-stock.js';
 import { Stockpile } from '../sim/storage.js';
-import { ITEM_TYPES } from '../sim/items.js';
+import { goodsName, ITEM_TYPES } from '../sim/items.js';
 import simData from '../../data/sim.json';
 import { gatheringOf } from '../sim/systems/gathering.js';
 import { buildingActivity } from './building-activity.js';
@@ -112,6 +112,9 @@ export interface BuildingAgentDetail {
   /** The household's own food and firewood; null for a workshop or a house
    *  still being built. Optional: test fakes predate it. */
   readonly homeStock?: HomeStockDetail | null;
+  /** How full a storehouse or cellar in use is, in kg; null for any other
+   *  building. Optional: test fakes predate it. */
+  readonly storage?: { readonly storedKg: number; readonly capacityKg: number } | null;
   /** What it is doing now, in words (building-activity.ts). Optional: test
    *  fakes predate it. */
   readonly activity?: string;
@@ -166,16 +169,13 @@ function nameOf(world: World, entity: Entity, genealogyOf: (e: Entity) => number
   return { id: genealogyOf(entity), name: world.getComponent(entity, Villager)?.name ?? `#${entity}` };
 }
 
+/** What lies at `entity`, its site pile and its store together, most first. */
 function stacksOf(world: World, entity: Entity): Array<{ type: string; quantity: number }> {
-  const out: Array<{ type: string; quantity: number }> = [];
-  const piles = [world.getComponent(entity, ItemPile)?.stacks, world.getComponent(entity, Stockpile)?.stacks];
-  for (const stacks of piles) {
-    if (!stacks) continue;
-    for (const [type, s] of stacks) {
-      if (s.quantity > 0) out.push({ type, quantity: s.quantity });
-    }
+  const total = new Map<string, number>();
+  for (const holder of [world.getComponent(entity, ItemPile), world.getComponent(entity, Stockpile)]) {
+    for (const [type, { quantity }] of holder?.stacks ?? []) total.set(type, (total.get(type) ?? 0) + quantity);
   }
-  return out;
+  return [...total].filter(([, quantity]) => quantity > 0).map(([type, quantity]) => ({ type, quantity })).sort((a, b) => b.quantity - a.quantity);
 }
 
 /** The camp's tents: homes 0..TENTS-1 (Settlement.rebalanceHomes spreads the
@@ -223,6 +223,22 @@ function siteWork(world: World, workplace: Entity | null): string | null {
   return building.state === 'damaged' ? 'repair' : 'under construction';
 }
 
+/** The trip for goods `entity` is on, as the inspector words it, or null:
+ *  food or firewood for the home, a new coat, or the yard's goods into a store. */
+function errandOf(world: World, entity: Entity): { goal: string; plan: string[]; carrying: boolean } | null {
+  const store = storeTrip(world, entity);
+  if (store) {
+    const good = goodsName(store.good);
+    return { goal: `store ${good}`, plan: [`walk to the ${store.from}`, `carry ${good} to the ${store.store}`], carrying: store.carrying };
+  }
+  const trip = householdTrip(world, entity);
+  if (!trip) return null;
+  const { good, carrying } = trip;
+  return good === 'clothing'
+    ? { goal: 'fetch a new coat', plan: ['walk to storage', 'put on a new coat'], carrying }
+    : { goal: `fetch ${good} for the home`, plan: ['walk to storage', `carry ${good} home`], carrying };
+}
+
 /** One villager's full agent state, by genealogy id. Null when the villager
  *  has no live entity (unknown id). */
 export function villagerAgent(id: number): VillagerAgentDetail | null {
@@ -237,9 +253,8 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
   const pos = world.getComponent(entity, Position);
   const records = ww.settlement!.getGenealogyRecords();
   const me = records[id];
-  // Fetching for the home comes before the mind's own plan (haul.ts walks it).
-  const trip = householdTrip(world, entity);
-  const forCoat = trip?.good === 'clothing';
+  // A trip for goods comes before the mind's own plan (haul.ts walks it).
+  const errand = errandOf(world, entity);
   const coat = world.getComponent(entity, Clothing);
 
   return {
@@ -249,9 +264,9 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
     y: pos ? pos.y : null,
     needs: needs ? NEED_IDS.map((n) => ({ id: n, value: needs[n] })) : null,
     diet: diet(),
-    currentGoal: trip ? (forCoat ? 'fetch a new coat' : `fetch ${trip.good} for the home`) : (mind?.currentGoalId ?? null),
-    plan: trip ? ['walk to storage', forCoat ? 'put on a new coat' : `carry ${trip.good} home`] : (mind?.currentPlan.map((s) => s.actionId) ?? []),
-    planStep: trip ? (trip.carrying ? 1 : 0) : (mind?.planStepIndex ?? 0),
+    currentGoal: errand ? errand.goal : (mind?.currentGoalId ?? null),
+    plan: errand ? errand.plan : (mind?.currentPlan.map((s) => s.actionId) ?? []),
+    planStep: errand ? (errand.carrying ? 1 : 0) : (mind?.planStepIndex ?? 0),
     memories: me ? memoriesOf(world, entity, me, records, genealogyOf) : [],
     relationships: relationshipsOf(world, entity, me ?? null, records, entityOf, genealogyOf),
     skills: { ...v.skills },
@@ -341,6 +356,7 @@ export function buildingAgent(id: number): BuildingAgentDetail | null {
     if (v.workplace === site.entity) workers.push(nameOf(world, e, genealogyOf));
     if (home !== null && v.home === home) residents.push(nameOf(world, e, genealogyOf));
   }
+  const store = world.getComponent(site.entity, Stockpile);
   const atWork = ww.settlement!.getVillagers().some((v) => !v.dead && v.atWork && world.getComponent(v.entity, Villager)?.workplace === site.entity);
   return {
     id,
@@ -355,6 +371,7 @@ export function buildingAgent(id: number): BuildingAgentDetail | null {
     workers,
     residents,
     homeStock: homeStockOf(home),
+    storage: store ? { storedKg: store.storedWeightKg(), capacityKg: store.capacityKg } : null,
     activity: buildingActivity(ww.settlement!, site.entity, { workers: workers.length, atWork }, residents.length),
   };
 }

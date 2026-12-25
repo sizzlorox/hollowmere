@@ -10,6 +10,7 @@ import type { VillagerRecord } from '../sim/genealogy.js';
 import type { Tile } from '../sim/worldgen.js';
 import type { HomeStockDetail } from '../worker/agent-detail.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
+import { goodsName } from '../sim/items.js';
 import type { ObserverContext, ObserverSystem } from './observer-context.js';
 import { escapeHtml, injectStyle } from './html.js';
 import {
@@ -213,6 +214,9 @@ function quantity(q: number): string {
   return Number.isInteger(q) ? String(q) : q >= 10 ? String(Math.round(q)) : q.toFixed(1);
 }
 
+/** Less than this reads "0.0". */
+const LEAST_SHOWN = 0.05;
+
 /** Work done so far, rounded down. To a tenth of a percent: a load grows
  *  0.83% a tick, so whole percents stood still on every sixth one. */
 function workPercent(progress: number): string {
@@ -310,7 +314,8 @@ function renderBuilding(b: BuildingDetail): string {
       bar('condition', l.condition),
       l.state === 'under construction' ? bar('progress', l.progress) : '',
       l.homeStock ? homeStockRow(l.homeStock) : '',
-      row('Stock', l.stock.map((s) => `${quantity(s.quantity)} ${escapeHtml(s.type)}`).join(', ')),
+      l.storage ? bar('full', l.storage.storedKg / l.storage.capacityKg, `${Math.round(l.storage.storedKg)} of ${l.storage.capacityKg} kg`) : '',
+      row('Stock', l.stock.filter((s) => s.quantity >= LEAST_SHOWN).map((s) => `${quantity(s.quantity)} ${escapeHtml(goodsName(s.type))}`).join(', ')),
       row('Workers', list(l.workers.map((w) => w.name))),
       row('Residents', list(l.residents.map((r) => r.name))),
     );

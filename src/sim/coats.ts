@@ -61,10 +61,10 @@ export function putOnCoat(world: World, entity: Entity): void {
 /**
  * Send everyone in a worn-out coat to storage for a new one, the barest first,
  * never more people than the `inStore` coats not yet spoken for. `takeOne`
- * takes one coat out of the store (for those not on the map). Returns the
- * villagers who set off.
+ * takes one coat out of the store (for those not on the map); `holdsOne`: a
+ * coat lies in that storage. Returns the villagers who set off.
  */
-export function sendForCoats(world: World, inStore: number, takeOne: () => boolean, yard: () => Entity): Entity[] {
+export function sendForCoats(world: World, inStore: number, takeOne: () => boolean, yard: () => Entity, holdsOne: (storage: Entity) => boolean): Entity[] {
   if (inStore < 1) return [];
   const takers: Array<{ entity: Entity; condition: number }> = [];
   for (const [entity, villager, coat] of world.query(Villager, Clothing)) {
@@ -75,7 +75,7 @@ export function sendForCoats(world: World, inStore: number, takeOne: () => boole
 
   let free = Math.floor(inStore);
   for (const [, job] of world.query(HaulJob)) {
-    if (job.household && job.typeId === 'clothing' && job.state === 'assigned') free -= 1;
+    if (job.household && job.typeId === 'clothing' && job.state === 'assigned') free -= job.quantity;
   }
   const sent: Entity[] = [];
   for (const { entity } of takers) {
@@ -89,7 +89,7 @@ export function sendForCoats(world: World, inStore: number, takeOne: () => boole
     }
     if (hauling.jobEntity !== null) continue; // busy (or on its way): asked again next hour
     // It puts the coat on where it picks it up: both ends are the storage.
-    const storage = nearestStorage(world, yard(), pos);
+    const storage = nearestStorage(world, yard(), pos, holdsOne);
     const jobEntity = world.createEntity();
     world.addComponent(jobEntity, HaulJob, {
       sourceEntity: storage,

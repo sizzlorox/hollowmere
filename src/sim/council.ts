@@ -31,6 +31,7 @@ import { traderTuning } from './barter.js';
 import { gatheringProblems, gatheringProject, gatheringSite, isGathering } from './council-gathering.js';
 import { bestSite, changedContext, distance, nearest, roadPoints, siteScore } from './council-site.js';
 import { isStonework, stoneworkProblems, stoneworkProject, stoneworkSite } from './council-stone.js';
+import { isStorageProblem, storageProblems, storageProject } from './council-storage.js';
 import { WELL_PROBLEM,wellProblems, wellSite } from './council-well.js';
 import { PROJECTS, type ProjectPlan } from './town-projects.js';
 import { budgetInHand, freeBuilders, readLastMeeting, repairHold, repairsHeld, waitsFromMonthlyCouncil, type LastMeeting } from './council-meeting.js';
@@ -82,11 +83,25 @@ export interface TownBoardKnowledge {
   readonly quarrySite?: () => { readonly x: number; readonly y: number } | null;
   /** The most worn wooden house, or null when there is none to replace. */
   readonly oldHouse?: () => { readonly x: number; readonly y: number } | null;
+  /** What the yard, storehouses and cellars hold and could hold (systems/stores.ts). */
+  readonly storage?: StorageKnowledge;
   /** The town's farms, and how many its people could bring in when fed. */
   readonly farms?: BoardCapacity;
   /** Project id -> how it is planned (town-projects.ts townProjects); without
    *  it, the projects every town knows. */
   readonly projects?: Readonly<Record<string, ProjectPlan>>;
+}
+
+/** The town's stores on the board, in kilograms. */
+export interface StorageKnowledge {
+  readonly storedKg: number;
+  readonly capacityKg: number;
+  /** Room in the stores ordered but not finished. */
+  readonly orderedKg: number;
+  /** The most the town expects to hold until the next harvest is in. */
+  readonly expectedKg: number;
+  /** What one more cellar would keep from rotting; 0 while one is being built. */
+  readonly cellarSavesKgPerMonth: number;
 }
 
 /** How many of a thing the town has, and how many its people could work. */
@@ -595,6 +610,7 @@ export class Council {
     problems.push(...gatheringProblems(board, problems));
     problems.push(...civicProblems(board, problems));
     problems.push(...stoneworkProblems(board, problems));
+    problems.push(...storageProblems(board));
     return rankComforts(problems).sort((a, b) => b.severity - a.severity || a.id.localeCompare(b.id));
   }
 
@@ -959,6 +975,7 @@ export class Council {
     }
     if (isGathering(problem)) return gatheringProject(problem, this.tuning.projectCost);
     if (isStonework(problem)) return stoneworkProject(problem, this.tuning.projectCost);
+    if (isStorageProblem(problem)) return storageProject(problem, this.tuning.projectCost);
     if (problem.id.startsWith(CIVIC_PREFIX)) {
       const projectId = problem.id.slice(CIVIC_PREFIX.length);
       if (!this.tuning.projectCost.has(projectId)) return null;

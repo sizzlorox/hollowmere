@@ -117,9 +117,9 @@ describe('villagers work at a job in year 1 (seed 42)', () => {
  */
 const WINDOW_TICKS = 25 * 3 * 4;
 const PRODUCTS: Readonly<Record<string, string>> = simData.workLoads.products;
-/** Day 129 raises a house; day 300 is winter with two sites ordered; day 495
+/** Day 124 raises a house; day 300 is winter with two sites ordered; day 495
  *  is the watched day of check-watch and app-day495-work. */
-const DAYS = [129, 300, 495];
+const DAYS = [124, 300, 495];
 const watched = new Map<number, Watched>();
 /** Winter midnights on which frost set in or lifted: the town saved minutes
  *  later, and the jobs it went on to work. */
@@ -135,12 +135,12 @@ function order(typeId: string): void {
   });
 }
 
-/** Seed 42 up to day 495, 10:00, watching days 129 and 300 on the way (one
+/** Seed 42 up to day 495, 10:00, watching days 124 and 300 on the way (one
  *  run for the whole file: getting there is what costs). */
 function runToDay495(): Promise<void> {
   return (run ??= (async () => {
     init(42);
-    watched.set(129, watch(129));
+    watched.set(124, watch(124));
     await saveNextFrostTurn(265); // autumn's end: frost sets in
     // The council has nothing left to order this winter: the two sites of the
     // sighting above are ordered here, once the frost has the ground.
@@ -248,8 +248,8 @@ describe('a 25 s window at 3x shows every worker getting somewhere (seed 42)', (
     watched.set(495, watch(495));
   }, 240_000);
 
-  it('the windows are worth watching: a builder at work on day 129, sites waiting on day 300, 8+ workers on day 495', () => {
-    expect(watched.get(129)!.buildTicks).toBeGreaterThan(60);
+  it('the windows are worth watching: a builder at work on day 124, sites waiting on day 300, 8+ workers on day 495', () => {
+    expect(watched.get(124)!.buildTicks).toBeGreaterThan(60);
     expect(watched.get(300)!.unfinishedAtStart.length).toBeGreaterThan(0);
     expect(watched.get(495)!.workTicks.size).toBeGreaterThanOrEqual(8);
   });
@@ -272,8 +272,8 @@ describe('a 25 s window at 3x shows every worker getting somewhere (seed 42)', (
     expect(DAYS.flatMap((d) => watched.get(d)!.phantomLoads)).toEqual([]);
   });
 
-  it('the building queue advances: the house under way on day 129 is finished in the window', () => {
-    expect(watched.get(129)!.finished).toContain('woodenHouse');
+  it('the building queue advances: the house under way on day 124 is finished in the window', () => {
+    expect(watched.get(124)!.finished).toContain('woodenHouse');
   });
 });
 
