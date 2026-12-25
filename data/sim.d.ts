@@ -192,6 +192,9 @@ export interface SimBuildingType {
   keepsOffRoads?: boolean;
   /** Firewood its hearth burns, as a share of a wooden house's (1 when absent). */
   firewoodShare?: number;
+  /** The town builds it out of its own store: no order without the materials
+   *  there. The rest are supplied from outside the economy (when absent). */
+  paidFromStore?: boolean;
   footprint: { dx: number; dy: number }[];
 };
 export interface SimCouncil {

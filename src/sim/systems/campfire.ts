@@ -7,7 +7,6 @@
 import simData from '../../../data/sim.json';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SavedPart, SimSystem } from '../town-types.js';
-import { tuning } from '../town-types.js';
 import type { Town } from '../town.js';
 
 const NAME = 'campfire';
@@ -41,7 +40,7 @@ class Campfire implements SimSystem {
 
   private anyoneCamps(): boolean {
     const { households } = this.town;
-    return this.town.livingHomes().some((home) => home === null || home < tuning.startingHouses || households.stockOf(home) === null);
+    return this.town.livingHomes().some((home) => !households.isHouse(home));
   }
 
   readonly saved: SavedPart = {

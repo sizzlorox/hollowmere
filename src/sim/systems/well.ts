@@ -12,7 +12,7 @@
 import simData from '../../../data/sim.json';
 import type { SimWater } from '../../../data/sim.d.js';
 import { formLine, linePlaces, nearestFire, type Hand } from '../bucket-line.js';
-import { Building } from '../building.js';
+import { Building, isStanding } from '../building.js';
 import { builtTiles } from '../built-tiles.js';
 import { World, type Entity, type Rows } from '../ecs.js';
 import { interrupt, MindComponent, nextAction } from '../mind.js';
@@ -63,8 +63,6 @@ const RESTED_FOR_LINE = 0.5;
 const STILL_TIRED = NEED_SATISFIED + 0.1;
 /** Minutes between shouts for more hands (and the all-clear). */
 const CALL_EVERY = 10;
-/** States a well gives water in. */
-const STANDING: ReadonlySet<string> = new Set(['active', 'damaged']);
 
 registerMindPieces({
   actions: [{ id: BUCKET_ACTION, cost: 1, isApplicable: (s) => !s.doused, apply: (s) => ({ ...s, doused: true }) }],
@@ -96,7 +94,7 @@ interface Supply {
  *  among them open or not as `_open` says. */
 const supplyOf = remember((town: Town, grid: CostGrid | null, _places: string, _open: string): Supply => {
   const wells = placed(town.world)
-    .filter(([, b]) => b.typeId === 'well' && STANDING.has(b.state))
+    .filter(([, b]) => b.typeId === 'well' && isStanding(b.state))
     .map(([entity, b, pos]): WellSite => ({ entity, origin: [pos.x, pos.y], footprint: b.footprint }));
   if (grid === null || town.map === null) return { wells, water: null };
   return { wells, water: new WaterMap(grid, shoreOf(grid, town.map), wells, builtTiles(town.world)) };
@@ -210,8 +208,8 @@ class Water implements SimSystem {
     return [...this.line.places.keys()].filter((e) => world.getComponent(e, MindComponent)?.currentGoalId === BUCKET_GOAL && this.inPlace(e)).length;
   }
 
-  /** What well `entity` is doing now, in one line for the inspector. */
-  activity(entity: Entity): string {
+  activity(entity: Entity): string | undefined {
+    if (this.town.world.getComponent(entity, Building)?.typeId !== 'well') return undefined;
     const passing = this.passingBuckets(entity);
     if (passing > 0) return `bucket line to the fire: ${passing} ${passing === 1 ? 'person' : 'people'}`;
     const well = this.supply.wells.find((w) => w.entity === entity);
@@ -232,7 +230,7 @@ class Water implements SimSystem {
     const { places, changing } = layoutOf(placed(world));
     let open = '';
     for (const [, b, pos] of changing) {
-      const isOpen = b.typeId === 'well' ? STANDING.has(b.state) : grid !== null && grid.cost(pos.x, pos.y).walkable;
+      const isOpen = b.typeId === 'well' ? isStanding(b.state) : grid !== null && grid.cost(pos.x, pos.y).walkable;
       open += isOpen ? '1' : '0';
     }
     this.supply = supplyOf(this.town, grid, places, open);

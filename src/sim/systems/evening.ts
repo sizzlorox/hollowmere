@@ -8,11 +8,9 @@ import { dayHours } from '../climate.js';
 import type { Entity } from '../ecs.js';
 import { KNOCK_OFF_SPREAD, knocksOff } from '../jobs.js';
 import { flagKey, registerMindPieces } from '../mind-tables.js';
-import { interrupt, MindComponent } from '../mind.js';
 import { dayPart } from '../scorer.js';
 import { TAVERN_GOAL } from '../tavern.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
-import { tuning, type SimContext } from '../town-types.js';
 import type { Town } from '../town.js';
 import { Villager } from '../villager.js';
 
@@ -35,17 +33,17 @@ registerTownSystem({
   order: TICK_ORDER.mind + 10,
   create: (town) => ({
     name: 'evening',
-    /** Dusk calls each villager off in its turn; waiting for its hourly think
-     *  left workers out in the dark for up to an hour more. */
-    rouse: ({ clock }: SimContext): void => {
-      const { dayOfYear, timeOfDay } = clock;
-      const { dusk } = dayHours(dayOfYear);
-      if (timeOfDay < dusk || timeOfDay >= dusk + KNOCK_OFF_SPREAD) return;
-      for (const [entity, villager, mind] of town.world.query(Villager, MindComponent)) {
-        if (villager.dead || mind.currentGoalId === EVENING_GOAL) continue;
-        if (knocksOff(dayOfYear, timeOfDay, town.entityToGenealogy.get(entity) ?? 0)) interrupt(mind);
-      }
-    },
+    /** Dusk calls each villager off in its turn. */
+    wakeCalls: [
+      {
+        isDue: ({ dayOfYear, timeOfDay }) => {
+          const { dusk } = dayHours(dayOfYear);
+          return timeOfDay >= dusk && timeOfDay < dusk + KNOCK_OFF_SPREAD;
+        },
+        reaches: (entity, mind, { dayOfYear, timeOfDay }) =>
+          mind.currentGoalId !== EVENING_GOAL && knocksOff(dayOfYear, timeOfDay, town.entityToGenealogy.get(entity) ?? 0),
+      },
+    ],
     motives: ({ consider }): void => {
       if (isEvening(town)) consider(EVENING_GOAL, 'personal', undefined, EVENING_PRIORITY);
     },
@@ -62,7 +60,5 @@ function isEvening({ clock }: Town): boolean {
 export function indoorsForEvening(town: Town, entity: Entity, villager: Villager, goal: string | null): boolean {
   // Past bedtime it is still in, until its own think sends it to sleep.
   if (goal !== EVENING_GOAL && (OUT_OF_DOORS.has(goal) || !isEvening(town))) return false;
-  const { home } = villager;
-  const inHouse = home !== null && home >= tuning.startingHouses && town.households.stockOf(home) !== null;
-  return inHouse && town.isAtHome(entity);
+  return town.households.isHouse(villager.home) && town.isAtHome(entity);
 }

@@ -397,7 +397,7 @@
   "buildings": [
     {"id":"tent","category":"housing","materials":{"log":5},"labourTicks":60,"conditionDecayPerDay":0.001,"footprint":[{"dx":0,"dy":0}]},
     {"id":"woodenHouse","category":"housing","materials":{"log":20,"plank":10},"labourTicks":300,"conditionDecayPerDay":0.0003,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
-    {"id":"stoneHouse","category":"housing","materials":{"stone":30,"plank":10},"labourTicks":600,"conditionDecayPerDay":0.0001,"firewoodShare":0.6,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
+    {"id":"stoneHouse","category":"housing","materials":{"stone":30,"plank":10},"labourTicks":600,"conditionDecayPerDay":0.0001,"firewoodShare":0.6,"paidFromStore":true,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
     {"id":"stockpileYard","category":"storage","materials":{"log":10},"labourTicks":100,"conditionDecayPerDay":0.0005,"footprint":[{"dx":0,"dy":0}]},
     {"id":"storehouse","category":"storage","materials":{"log":20,"plank":10},"labourTicks":200,"conditionDecayPerDay":0.0002,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},
     {"id":"cellar","category":"storage","materials":{"stone":20,"plank":5},"labourTicks":250,"conditionDecayPerDay":0.0001,"footprint":[{"dx":0,"dy":0},{"dx":1,"dy":0},{"dx":0,"dy":1},{"dx":1,"dy":1}]},

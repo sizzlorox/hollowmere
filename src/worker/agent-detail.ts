@@ -21,6 +21,7 @@ import { KnowledgeComponent } from '../sim/knowledge.js';
 import { Position } from '../sim/position.js';
 import { Building, buildingType } from '../sim/building.js';
 import { ItemPile, haulDestination, householdTrip } from '../sim/haul.js';
+import { housesIn } from '../sim/home-stock.js';
 import { Stockpile } from '../sim/storage.js';
 import { ITEM_TYPES } from '../sim/items.js';
 import simData from '../../data/sim.json';
@@ -177,23 +178,18 @@ function stacksOf(world: World, entity: Entity): Array<{ type: string; quantity:
   return out;
 }
 
-/** Building entities in render order (the order SimBindings.building ids index). */
-function buildingEntities(): Array<{ entity: Entity; typeId: string }> {
-  return ww.settlement!.getBuildingSites().map((b) => ({ entity: b.entity, typeId: b.typeId }));
-}
-
 /** The camp's tents: homes 0..TENTS-1 (Settlement.rebalanceHomes spreads the
  *  living over the starting tents, then the housing buildings). */
 const TENTS: number = simData.settlement.startingHouses;
 
 /** A villager's `home` index as a name: `tent #n` for the camp, else the
- *  (home - TENTS)-th housing building in render order. Numbered from 1. */
+ *  (home - TENTS)-th house (home-stock.ts housesIn). Numbered from 1. */
 function homeLabel(home: number | null): string | null {
   if (home === null) return null;
   if (home < TENTS) return `tent #${home + 1}`;
   const k = home - TENTS;
-  const house = buildingEntities().filter((b) => buildingType(b.typeId).category === 'housing')[k];
-  return `${house?.typeId ?? 'house'} #${k + 1}`;
+  const house = housesIn(ww.settlement!.world)[k];
+  return `${house?.[1].typeId ?? 'house'} #${k + 1}`;
 }
 
 /** The food and firewood in home `home`, or null when it has no stock of its own. */

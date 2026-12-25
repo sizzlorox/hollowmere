@@ -10,7 +10,7 @@
  */
 import simData from '../../../data/sim.json';
 import { lotsText, strikeBarter, surplusOf, traderTuning, type Deal, type Lot } from '../barter.js';
-import { Building, buildingType } from '../building.js';
+import { Building, buildingType, isStanding } from '../building.js';
 import { builtTiles } from '../built-tiles.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from '../config.js';
 import type { Entity } from '../ecs.js';
@@ -30,8 +30,6 @@ const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'] as const;
 const STAY = traderTuning.stayHours * 60;
 /** The trader unpacks for this long before the barter. */
 const UNPACK = 60;
-/** States a trading post is open in. */
-const STANDING: ReadonlySet<string> = new Set(['active', 'damaged']);
 const SPECIES: readonly string[] = simData.livestock.species.map((s) => s.id);
 const { seeds, livestock, rareTools } = traderTuning.wares;
 
@@ -235,7 +233,7 @@ export class TravellingTraders implements SimSystem {
   /** The first standing trading post, or null. */
   private post(): { entity: Entity; building: Building; at: Pt } | null {
     for (const [entity, building, pos] of this.town.world.query(Building, Position)) {
-      if (building.typeId === 'tradingPost' && STANDING.has(building.state)) return { entity, building, at: [pos.x, pos.y] };
+      if (building.typeId === 'tradingPost' && isStanding(building.state)) return { entity, building, at: [pos.x, pos.y] };
     }
     return null;
   }
@@ -275,8 +273,8 @@ export class TravellingTraders implements SimSystem {
     return { name, home, x: path[at][0], y: path[at][1], doing, next };
   }
 
-  /** What the trading post is doing now, in one line for the inspector. */
-  activity(): string {
+  activity(entity: Entity): string | undefined {
+    if (this.town.world.getComponent(entity, Building)?.typeId !== 'tradingPost') return undefined;
     const trader = this.seen();
     if (trader === null) return 'open, no trader in town';
     if (trader.doing === 'coming') return `${who(trader)} is on the way`;

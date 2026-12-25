@@ -5,9 +5,6 @@
 import { putOnCoat } from './coats.js';
 import { drawFreshFood } from './food-draw.js';
 import type { TownStore } from './haul.js';
-import { itemType } from './items.js';
-import { gatheringOf } from './systems/gathering.js';
-import { stoneworkOf } from './systems/stonework.js';
 import type { Town } from './town.js';
 
 export function townStore(town: Town): Required<TownStore> {
@@ -36,14 +33,11 @@ export function townStore(town: Town): Required<TownStore> {
       } else if (stock) stock.firewoodKg += kg;
       else town.economy.putBack('firewood', kg);
     },
-    /** The books count the work loads that come out of the land: logs, each
-     *  load a tree felled (systems/logging.ts), the quarry's stone
-     *  (systems/stonework.ts), and the huts' fish and wild food, in kg like
-     *  all food (systems/gathering.ts). */
+    /** The books count the work loads that come out of the land, by the
+     *  system that wins them (SimSystem.booked). */
     received(typeId, quantity, source) {
-      if (typeId === 'log' && town.forest !== null) town.economy.putBack('log', quantity);
-      else if (typeId === 'stone' && stoneworkOf(town)?.isQuarry(source)) town.economy.putBack('stone', quantity);
-      else if (gatheringOf(town)?.isCatch(typeId, source)) town.economy.putBack(typeId, quantity * itemType(typeId).weightKg);
+      const booked = town.systems.ask('booked', typeId, quantity, source);
+      if (booked !== undefined) town.economy.putBack(typeId, booked);
     },
   };
 }

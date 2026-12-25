@@ -12,7 +12,7 @@ import { isLivestockId, PEN_H, PEN_W } from '../../src/worker/render-livestock.j
 import { animal, triggerDisaster } from '../../src/worker/handlers.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from '../../src/sim/config.js';
 import type { WorldState } from '../../src/sim/settlement.js';
-import { Building } from '../../src/sim/building.js';
+import { Building, buildingType } from '../../src/sim/building.js';
 import { Camera } from '../../src/renderer/camera.js';
 import { ANIMAL_ENTITY_ID_OFFSET, buildEntities } from '../../src/renderer/sim-feed.js';
 import { computeVisibleFrame, SEASONS } from '../../src/renderer/frame.js';
@@ -402,6 +402,7 @@ describe('renderState: hearths burn while firewood is consumed today', () => {
 
     // Cross into the first winter day: each home burns its own firewood.
     for (let i = 0; i < 2 * TICKS_PER_DAY; i++) tick();
+    for (const [id, qty] of buildingType('stoneHouse').materials) settlement.economy.putBack(id, qty); // the store pays for it
     const unbuilt = place('stoneHouse', -6, -2); // open ground: by now the town has built to the north
     tick();
     const winter = renderState();

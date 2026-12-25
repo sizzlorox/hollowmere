@@ -23,10 +23,6 @@ import { Town } from './town.js';
 import { NeedsComponent, Villager, type Sex } from './villager.js';
 import { loadProgress, workLoadOf } from './work-loads.js';
 
-/** Building states in which a building stands finished and in use. Not
- *  'damaged': fire can mark a site that was never built 'damaged'. */
-const STANDING_STATES: ReadonlySet<string> = new Set(['active']);
-
 export class ObservedTown extends Town {
   /** The skill `entity` works at: their job's (src/sim/jobs.ts), or null
    *  while unemployed (drawn idle, not in some trade's pose). */
@@ -276,13 +272,13 @@ export class ObservedTown extends Town {
     return out;
   }
 
-  /** Whether the hearth of building `entity` burns today: a standing (active)
+  /** Whether the hearth of building `entity` burns today: a sound (active)
    *  house in the heating season whose household has wood of its own
-   *  (home-stock.ts). Each house lights and goes out by itself. Pure read. */
+   *  (home-stock.ts). Not a damaged one: fire can mark a site never built so. Each house lights and goes out by itself. Pure read. */
   hearthBurning(entity: Entity): boolean {
     if (!EconomySystem.heatingSeason(this.clock.season)) return false;
     const building = this.world.getComponent(entity, Building);
-    if (!building || !STANDING_STATES.has(building.state)) return false;
+    if (!building || building.state !== 'active') return false;
     const home = this.households.stockIn(entity);
     return home !== null && (home.lit || home.firewoodKg > 0);
   }

@@ -2,7 +2,7 @@
  * How disasters reach the town: the fire grid laid over its buildings, what a
  * day's outcome does to people, stores and roofs, and the observer's strikes.
  */
-import { buildingType, BURNT_CONDITION, Building } from './building.js';
+import { buildingType, BURNT_CONDITION, Building, isStanding } from './building.js';
 import { diseaseCaseFatalityPerDay, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome, type DisasterType } from './disasters.js';
 import { fireMaterial, layFireMap as layFireGrid } from './fire-map.js';
 import { HomeStock } from './home-stock.js';
@@ -14,8 +14,6 @@ import type { Town } from './town.js';
 const STORE_FIRE_LOSS = 0.25;
 /** How hard a forced disaster (debug menu) strikes, 0..1. */
 const DEBUG_SEVERITY = 0.6;
-/** A building that was finished and still stands, to burn: damaged counts. */
-const isStandingSite = (state: string): boolean => state === 'active' || state === 'damaged';
 
 /** Apply one day's disaster effects to population, food, livestock and buildings. */
 export function applyDisasterEffects(town: Town, outcome: DisasterOutcome, malnutrition = 0): void {
@@ -92,7 +90,7 @@ export function burnBuildingAt(town: Town, at: { x: number; y: number }): void {
 /** The finished building, damaged or not, covering world tile `at`. */
 export function standingBuildingAt(town: Town, at: { x: number; y: number }) {
   return town.getBuildingSites().find(
-    (b) => isStandingSite(b.state) && b.footprint.some((f) => b.x + f.dx === at.x && b.y + f.dy === at.y),
+    (b) => isStanding(b.state) && b.footprint.some((f) => b.x + f.dx === at.x && b.y + f.dy === at.y),
   );
 }
 
@@ -152,7 +150,7 @@ export function fireTarget(town: Town): { x: number; y: number } {
     return town.disasters.isBurning(index) || town.disasters.isBurnt(index);
   };
   for (const b of town.getBuildingSites()) {
-    if (!isStandingSite(b.state) || fireMaterial(b.typeId) === null) continue;
+    if (!isStanding(b.state) || fireMaterial(b.typeId) === null) continue;
     const tiles = b.footprint.map((f) => ({ x: b.x + f.dx, y: b.y + f.dy }));
     if (tiles.some((t) => caught(t.x, t.y))) continue;
     const tile = tiles.find((t) => canBurn(t.x, t.y));

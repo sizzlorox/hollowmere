@@ -4,6 +4,7 @@
  * every hook a system can implement, registered as a real module would be.
  */
 import { describe, expect, it } from 'vitest';
+import { Building } from '../../src/sim/building.js';
 import type { CouncilDecision } from '../../src/sim/council.js';
 import type { Entity } from '../../src/sim/ecs.js';
 import { flagKey, registerMindPieces, MIND_ACTIONS, MIND_GOALS, planMind } from '../../src/sim/mind-tables.js';
@@ -12,10 +13,12 @@ import { Position } from '../../src/sim/position.js';
 import { Settlement, type SimSystem, type WorldState } from '../../src/sim/settlement.js';
 import { makeNeedsInput } from '../../src/sim/systems/needs.js';
 import { registerTownSystem, TICK_ORDER, townSystems } from '../../src/sim/town-registry.js';
-import type { MotiveCall } from '../../src/sim/town-types.js';
+import { townStore } from '../../src/sim/town-store.js';
+import type { MotiveCall, Staffing } from '../../src/sim/town-types.js';
 import type { Town } from '../../src/sim/town.js';
 import { NeedsComponent, Villager } from '../../src/sim/villager.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
+import { buildingActivity } from '../../src/worker/building-activity.js';
 import { jsonSerialize } from '../../src/worker/save.js';
 
 const WISH = 'make a wish';
@@ -163,7 +166,7 @@ describe('town registry: what a piece can hook into', () => {
     const s = found();
     for (let i = 0; i < 9 * 60 + 30; i++) s.tick();
     const [first, second] = [...s.world.query(Villager, NeedsComponent)];
-    const input = ([entity, villager, needs]: typeof first) => ({ ...makeNeedsInput(s, entity, villager, needs, null) });
+    const input = ([entity, villager, needs]: typeof first) => ({ ...makeNeedsInput(s, entity, villager, needs, null, s.households.homes()) });
     const plain = input(second);
     expect(plain).toMatchObject({ slept: false });
     well(s).coins.add(first[0]);
@@ -190,6 +193,86 @@ describe('town registry: what a piece can hook into', () => {
     s.applyProject(dig(s.getCamp()));
     expect(s.drainTradeEvents()).toContain('wishes: the council dug a well');
     expect(s.drainTradeEvents()).toEqual([]);
+  });
+});
+
+describe('town registry: a piece with a workplace of its own', () => {
+  /** Order a building of `typeId` and finish it on the spot. */
+  function build(s: Settlement, typeId: string, site: { x: number; y: number }): Entity {
+    s.applyProject({ projectId: `build-${typeId}`, buildingTypeId: typeId, site, type: 'project' } as unknown as CouncilDecision);
+    const [entity, building] = [...s.world.query(Building)].find(([, b]) => b.typeId === typeId)!;
+    building.state = 'active';
+    return entity;
+  }
+  function withPotter(): { s: Settlement; entity: Entity } {
+    const s = found();
+    const { x, y } = s.getCamp();
+    return { s, entity: build(s, 'potter', { x: x + 5, y }) };
+  }
+  const idle = { workers: 0, atWork: false };
+
+  it('says where its workers stand, and the most urgent workplace gets the best hand', () => {
+    for (const [potterUrgency, tannerUrgency] of [[1, 2], [2, 1]]) {
+      const s = found();
+      const { x, y } = s.getCamp();
+      const [potter, tanner] = ['potter', 'tanner'].map((typeId, i) => build(s, typeId, { x: x + 5 + 3 * i, y }));
+      const stands = new Map<Entity, [number, number]>([[potter, [x + 5, y + 2]], [tanner, [x + 8, y + 2]]]);
+      const people = [...s.world.query(Villager)];
+      people.forEach(([, v], i) => (v.skills.crafting = i === 3 ? 1 : 0));
+      const staff = (urgency: number, workplace: Entity) => (): Staffing => ({ urgency, first: [workplace], grounds: new Map([[workplace, [stands.get(workplace)!]]]) });
+      s.registerSystem({ name: 'potters', staffing: staff(potterUrgency, potter) });
+      s.registerSystem({ name: 'tanners', staffing: staff(tannerUrgency, tanner) });
+      s.tick();
+      const urgent = potterUrgency < tannerUrgency ? potter : tanner;
+      expect(s.jobs.get(people[3][0])).toMatchObject({ workplace: urgent, tile: stands.get(urgent) });
+      for (const workplace of [potter, tanner]) {
+        expect([...s.jobs.values()].filter((j) => j.workplace === workplace).map((j) => j.tile)).toEqual([stands.get(workplace)]);
+      }
+    }
+  });
+
+  it('puts what its loads are worth in the books; a load nobody claims stays out', () => {
+    const { s, entity } = withPotter();
+    s.registerSystem({ name: 'pots', booked: (typeId, quantity, source) => (typeId === 'pottery' && source === entity ? quantity * 2 : undefined) });
+    townStore(s).received('pottery', 3, entity);
+    expect(s.economy.getStock('pottery')).toBe(6);
+    townStore(s).received('pottery', 3, entity + 1);
+    expect(s.economy.getStock('pottery')).toBe(6);
+  });
+
+  it('says what its building is doing, and why nobody works there', () => {
+    const { s, entity } = withPotter();
+    expect(buildingActivity(s, entity, idle, 0)).toBe('no worker');
+    // Not this piece's building: the next one is asked.
+    s.registerSystem({ name: 'other', restingBecause: () => undefined, activity: () => undefined });
+    let why: string | null = 'the clay is wet';
+    s.registerSystem({ name: 'potters', restingBecause: (e) => (e === entity ? why : undefined) });
+    expect(buildingActivity(s, entity, idle, 0)).toBe('the clay is wet');
+    why = null;
+    expect(buildingActivity(s, entity, idle, 0)).toBe('no worker');
+    s.registerSystem({ name: 'fair', activity: (e) => (e === entity ? 'holding a pottery fair' : undefined) });
+    expect(buildingActivity(s, entity, idle, 0)).toBe('holding a pottery fair');
+  });
+
+  it('calls villagers at its own minute: those it reaches think again at once', () => {
+    const s = found();
+    const minute = 10 * 60 + 17;
+    const people = [...s.world.query(Villager)].map(([e]) => e);
+    const asked: number[] = [];
+    s.registerSystem({
+      name: 'crier',
+      wakeCalls: [{ isDue: ({ timeOfDay }) => timeOfDay === minute, reaches: (entity) => (asked.push(entity), entity === people[2]) }],
+    });
+    const lastThought = (): number[] => people.map((e) => s.world.getComponent(e, MindComponent)!.lastThinkTick);
+    while (s.getTickCount() < minute - 1) s.tick();
+    expect(asked).toEqual([]);
+    const before = lastThought();
+    s.tick();
+    expect(asked).toEqual(people);
+    expect(before[2]).toBeLessThan(minute);
+    expect(lastThought()[2]).toBe(minute);
+    s.tick();
+    expect(asked).toHaveLength(people.length);
   });
 });
 

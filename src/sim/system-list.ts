@@ -1,5 +1,4 @@
 /** One town's running systems, in tick order, and who among them has a hook. */
-import type { Entity } from './ecs.js';
 import type { SimSystem } from './town-types.js';
 
 /** A system known to implement hook `K`. */
@@ -8,10 +7,13 @@ export type With<K extends keyof SimSystem> = SimSystem & Required<Pick<SimSyste
 /** Every hook of SimSystem; the type makes a missing one a compile error. */
 const HOOKS: Readonly<Record<Exclude<keyof SimSystem, 'name'>, true>> = {
   onInit: true, onTick: true, onDay: true, onYear: true,
-  rouse: true, motives: true, mindFacts: true, placeFor: true, needsInput: true,
+  wakeCalls: true, rouse: true, motives: true, mindFacts: true, placeFor: true, needsInput: true,
+  staffing: true, booked: true, activity: true, restingBecause: true,
   projects: true, board: true, drainEvents: true, saved: true,
 };
 type Hook = keyof typeof HOOKS;
+/** The hooks that answer undefined for what is another system's business. */
+type Question = 'placeFor' | 'booked' | 'activity' | 'restingBecause';
 
 export class SystemList {
   private readonly all: SimSystem[] = [];
@@ -34,11 +36,12 @@ export class SystemList {
     return this.all.find((s) => s.name === name);
   }
 
-  /** Where a system sends `entity` for plan action `actionId` (SimSystem.placeFor). */
-  placeFor(entity: Entity, actionId: string): [number, number] | null | undefined {
-    for (const system of this.byHook.placeFor as With<'placeFor'>[]) {
-      const place = system.placeFor(entity, actionId);
-      if (place !== undefined) return place;
+  /** The answer of the first system whose `hook` has one for `about`;
+   *  undefined when it is no system's. */
+  ask<K extends Question>(hook: K, ...about: Parameters<Required<SimSystem>[K]>): ReturnType<Required<SimSystem>[K]> | undefined {
+    for (const system of this.byHook[hook]) {
+      const answer = (system[hook] as (...about: unknown[]) => ReturnType<Required<SimSystem>[K]> | undefined).apply(system, about);
+      if (answer !== undefined) return answer;
     }
     return undefined;
   }

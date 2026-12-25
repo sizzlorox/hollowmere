@@ -100,6 +100,7 @@ function orderBuilding(town: Town, decision: CouncilDecision, projectId: string)
     decision.buildingTypeId ??
     (projectId.startsWith('build-') ? projectId.slice('build-'.length) : null);
   if (buildingTypeId && decision.site) {
+    if (!payForSite(town, buildingTypeId)) return false;
     town.state.houses +=
       buildingType(buildingTypeId).category === 'housing' ? 1 : 0;
     if (buildingTypeId === 'woodenHouse') {
@@ -109,6 +110,18 @@ function orderBuilding(town: Town, decision: CouncilDecision, projectId: string)
     return true;
   }
   return false;
+}
+
+/** Take what a `typeId` building costs the town out of its store: all its
+ *  materials for a type marked `paidFromStore` (data/sim.json), nothing for
+ *  any other. False, with nothing taken, when the store lacks them. Whoever
+ *  orders a building asks this first, then has `supplySite` bring the load. */
+export function payForSite({ economy }: Town, typeId: string): boolean {
+  const { paidFromStore, materials } = buildingType(typeId);
+  if (!paidFromStore) return true;
+  if ([...materials].some(([id, qty]) => economy.getStock(id) < qty)) return false;
+  for (const [id, qty] of materials) economy.withdraw(id, qty);
+  return true;
 }
 
 /** Put an ordered building on the map: its construction site, its entry in
