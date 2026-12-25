@@ -8,6 +8,8 @@ import { hudStatus } from '../../src/renderer/hud.js';
 import { buildEntities } from '../../src/renderer/sim-feed.js';
 import { campNews } from '../../src/sim/camp-news.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
+import type { CouncilDecision } from '../../src/sim/council.js';
+import { applyProject } from '../../src/sim/town-projects.js';
 import { Settlement, type WorldState } from '../../src/sim/settlement.js';
 import { init, load, save, tick, townEvents } from '../../src/worker/index.js';
 import { renderState } from '../../src/worker/render-state.js';
@@ -86,6 +88,31 @@ describe('the camp log of a town', () => {
     expect({ silent, phantom }).toEqual({ silent: [], phantom: [] });
     expect(changes).toBeGreaterThan(2);
     expect(town.campLog.some((n) => / pitched: /.test(n.text))).toBe(true);
+  }, 120_000);
+
+  it('says why a tent goes when a family returns to its house rebuilt in stone', () => {
+    init(42);
+    const town = ww.settlement!;
+    for (let t = 0; t < 30 * TICKS_PER_DAY; t++) tick();
+    town.economy.putBack('stone', 500);
+    town.economy.putBack('planks', 500);
+    const tents = () => town.getCampLayout()!.tents.length;
+    const before = tents();
+    const house = town.state.buildings.find((b) => b.typeId === 'woodenHouse')!;
+    let { length } = town.campLog;
+    let now = before;
+    expect(applyProject(town, { projectId: 'rebuild-stoneHouse', site: { x: house.x, y: house.y } } as CouncilDecision)).toBe(true);
+    const silent: string[] = [];
+    let struck = false;
+    for (let t = 0; t < 5 * TICKS_PER_DAY; t++) {
+      if (tents() !== now && town.campLog.length === length) silent.push(`tick ${t}: ${now} to ${tents()} tents`);
+      struck ||= tents() < now;
+      now = tents();
+      ({ length } = town.campLog);
+      tick();
+    }
+    expect(silent).toEqual([]);
+    expect(struck).toBe(true);
   }, 120_000);
 
   it('starts empty from a save made before there was one, and refuses a malformed one', () => {

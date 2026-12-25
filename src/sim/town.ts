@@ -509,8 +509,9 @@ export class Town {
     return { gx: x - this.camp.x + DISASTER_GRID_CENTRE, gy: y - this.camp.y + DISASTER_GRID_CENTRE };
   }
 
-  /** Spread the living round-robin over the houses; dead villagers lose their home. */
-  rebalanceHomes(): void {
+  /** Spread the living round-robin over the houses; dead villagers lose their
+   *  home. Those in `returning` are spread as living in the home named there. */
+  rebalanceHomes(returning?: ReadonlyMap<Entity, number>): void {
     /** Homes no spread has settled yet are the founding or an old save's. */
     const settled = !Number.isNaN(this.homesPopulation);
     this.homesPopulation = this.state.population;
@@ -520,7 +521,7 @@ export class Town {
     // Standing houses first, then the founders' tents, then houses still
     // being built (camp.ts spreadHomes): the town moves out of the camp as
     // its houses go up, and an emptied tent is struck (getCampLayout).
-    const villagers = Array.from(this.world.query(Villager), ([, v]) => ({ v, from: v.home }));
+    const villagers = Array.from(this.world.query(Villager), ([entity, v]) => ({ entity, v, from: v.home }));
     const living = villagers.filter(({ v }) => !v.dead);
     const tents = Math.min(tuning.startingHouses, this.state.houses);
     const homes = spreadHomes({
@@ -528,7 +529,7 @@ export class Town {
       houses: standing,
       capacity: tuning.houseCapacity,
       residents: living.length,
-      current: living.map(({ from }) => from),
+      current: living.map(({ entity, from }) => returning?.get(entity) ?? from),
     });
     for (const { v } of villagers) if (v.dead) v.home = null;
     living.forEach(({ v }, i) => (v.home = homes[i]));
