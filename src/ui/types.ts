@@ -370,12 +370,14 @@ export const statisticsRegistry: StatisticsRegistry = {
 // ============================================================================
 
 /** Chronicle categories (BRIEF: births, deaths, marriages, council
- *  decisions, disasters, records), and the visits of traders. */
+ *  decisions, disasters, records), the visits of traders, and the tents
+ *  struck and pitched at the camp. */
 export const CHRONICLE_CATEGORIES = [
   'births',
   'deaths',
   'marriages',
   'council',
+  'camp',
   'trade',
   'disasters',
   'records',
