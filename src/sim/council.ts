@@ -84,6 +84,9 @@ export interface TownBoardKnowledge {
   readonly oldHouse?: () => { readonly x: number; readonly y: number } | null;
   /** The town's farms, and how many its people could bring in when fed. */
   readonly farms?: BoardCapacity;
+  /** Project id -> how it is planned (town-projects.ts townProjects); without
+   *  it, the projects every town knows. */
+  readonly projects?: Readonly<Record<string, ProjectPlan>>;
 }
 
 /** How many of a thing the town has, and how many its people could work. */
@@ -136,8 +139,6 @@ export interface CouncilTuning {
   readonly planningBudgetPerMonth: number;
   /** Project id -> budget cost. */
   readonly projectCost: Map<string, number>;
-  /** Project id -> how it is planned; the town's own projects by default. */
-  readonly projects?: Readonly<Record<string, ProjectPlan>>;
   /** Food shortfall ratio (shortfall / projected need) above which risk is high. */
   readonly foodShortfallRiskThreshold: number;
   /** Housing occupancy ratio above which a housing shortage is flagged. */
@@ -612,8 +613,7 @@ export class Council {
   }
 
   /** How `projectId` is planned; empty for one that declares nothing. */
-  private planOf(projectId: string): ProjectPlan {
-    const projects = this.tuning.projects ?? PROJECTS;
+  private planOf(projectId: string, { projects = PROJECTS }: TownBoardKnowledge): ProjectPlan {
     return Object.hasOwn(projects, projectId) ? projects[projectId] : {};
   }
 
@@ -684,17 +684,17 @@ export class Council {
       if (!project) {
         continue; // no known project for this problem; nothing to do
       }
-      const plan = this.planOf(project.projectId);
+      const plan = this.planOf(project.projectId, board);
       if (this.atCapacity(plan, board)) continue; // nobody has hands for another
       if (activeProjectIds.has(project.projectId) && !this.reorderNow(plan, board)) {
         continue; // already working on this problem; don't duplicate
       }
-      const orderedType = this.projectToBuildingType(project.projectId);
+      const buildingTypeId = this.projectToBuildingType(project.projectId, plan);
       if (
-        orderedType &&
-        orderedType !== 'woodenHouse' &&
+        buildingTypeId &&
+        buildingTypeId !== 'woodenHouse' &&
         !plan.countsFromOrder &&
-        (board.underway?.get(orderedType) ?? 0) >= councilData.maxUnfinishedPerType
+        (board.underway?.get(buildingTypeId) ?? 0) >= councilData.maxUnfinishedPerType
       ) {
         continue; // enough of these are already being built; wait for them
       }
@@ -726,7 +726,6 @@ export class Council {
       // Build projects target a scored site: pick the best candidate tile and
       // lay a road to connect it to the existing road network. Aggregate
       // projects (e.g. expand-farming) have no site.
-      const buildingTypeId = this.projectToBuildingType(project.projectId);
       let site: { x: number; y: number } | null = null;
       let roadTiles: string[] = [];
       let sentence = project.sentence;
@@ -739,7 +738,7 @@ export class Council {
       } else if (buildingTypeId && siteContext) {
         // The site context is a snapshot from before this meeting's orders, so
         // the tiles ordered at it are claimed here, not in the context.
-        const scored = groundSite ?? this.selectSite(project.projectId, changedContext(siteContext, { buildings: [...siteContext.buildings, ...claimedSites] }), claimedTiles);
+        const scored = groundSite ?? this.selectSite(buildingTypeId,changedContext(siteContext, { buildings: [...siteContext.buildings, ...claimedSites] }), claimedTiles);
         if (scored) {
           site = scored;
           claimedSites.push(scored);
@@ -977,40 +976,33 @@ export class Council {
 
   /** The building type a project puts on the map: the one it declares, else the
    *  one its id names, or null when it builds nothing. */
-  private projectToBuildingType(projectId: string): string | null {
-    const { builds } = this.planOf(projectId);
+  private projectToBuildingType(projectId: string, { builds }: ProjectPlan): string | null {
     if (builds !== undefined) return builds;
     const id = projectId.replace(/^(build|rebuild)-/, '');
     return BUILDING_TYPES.has(id) ? id : null;
   }
 
-  /** Scoring purpose for a project, derived from its building type category. */
-  private projectPurpose(
-    projectId: string,
-  ): 'field' | 'house' | 'storage' | 'workshop' {
-    const id = this.projectToBuildingType(projectId);
-    if (!id) return 'workshop';
-    const category = buildingType(id).category;
+  /** Scoring purpose for a building's site, from its category. */
+  private sitePurpose(typeId: string): 'field' | 'house' | 'storage' | 'workshop' {
+    const { category } = buildingType(typeId);
     if (category === 'housing') return 'house';
     if (category === 'storage') return 'storage';
     if (category === 'food') return 'field';
     return 'workshop';
   }
 
-  /** Pick the highest-scoring buildable candidate tile for a project. Ties
-   *  break deterministically by position (lower x, then lower y). */
+  /** Pick the highest-scoring buildable candidate tile for a building.
+   *  Ties break deterministically by position (lower x, then lower y). */
   private selectSite(
-    projectId: string,
+    typeId: string,
     context: SiteContext,
     claimed: ReadonlySet<string> = new Set(),
   ): { x: number; y: number } | null {
-    const purpose = this.projectPurpose(projectId);
-    const typeId = this.projectToBuildingType(projectId);
     if (typeId === 'well') {
       const dug = wellSite(context, claimed);
       if (dug) return dug;
     }
-    return bestSite(typeId ? buildingType(typeId) : null, changedContext(context, { purpose }), claimed);
+    return bestSite(buildingType(typeId), changedContext(context, { purpose: this.sitePurpose(typeId) }), claimed);
   }
 
   /** Deterministic L-shaped road path from the nearest existing road or home

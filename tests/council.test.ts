@@ -852,7 +852,7 @@ describe('council: a project declares its own planning rules', () => {
     return EVERY_DAY.filter((day) => council.act(day * 1440, b, problems).some((d) => d.type === 'project'));
   }
   const terraceDays = (plan: ProjectPlan, b: TownBoardKnowledge): number[] =>
-    orderDays(b, DEMAND, { projectCost: new Map([[TERRACE, 1]]), projects: { [TERRACE]: plan } });
+    orderDays({ ...b, projects: { [TERRACE]: plan } }, DEMAND, { projectCost: new Map([[TERRACE, 1]]) });
 
   it('waits to see what a project brings when it declares nothing', () => {
     expect(terraceDays({}, board())).toEqual([0]);
@@ -886,10 +886,10 @@ describe('council: a project declares its own planning rules', () => {
 
   it('builds what a project declares, and waits for unfinished ones unless it counts from the order', () => {
     const three = board({ underway: new Map([['field', 3]]) });
-    const council = (plan: ProjectPlan): Council =>
-      new Council(1, { ...TUNING, projectCost: new Map([[TERRACE, 1]]), projects: { [TERRACE]: plan } });
-    expect(council({ builds: 'field' }).act(0, board(), DEMAND)[0]).toMatchObject({ projectId: TERRACE, buildingTypeId: 'field' });
-    expect(council({ builds: 'field' }).act(0, three, DEMAND)).toEqual([]);
-    expect(council({ builds: 'field', countsFromOrder: true }).act(0, three, DEMAND)).toHaveLength(1);
+    const orders = (plan: ProjectPlan, b: TownBoardKnowledge): CouncilDecision[] =>
+      new Council(1, { ...TUNING, projectCost: new Map([[TERRACE, 1]]) }).act(0, { ...b, projects: { [TERRACE]: plan } }, DEMAND);
+    expect(orders({ builds: 'field' }, board())[0]).toMatchObject({ projectId: TERRACE, buildingTypeId: 'field' });
+    expect(orders({ builds: 'field' }, three)).toEqual([]);
+    expect(orders({ builds: 'field', countsFromOrder: true }, three)).toHaveLength(1);
   });
 });

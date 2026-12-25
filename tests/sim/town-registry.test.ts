@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { Building } from '../../src/sim/building.js';
-import type { CouncilDecision } from '../../src/sim/council.js';
+import { Council, type CouncilDecision, type TownBoardKnowledge } from '../../src/sim/council.js';
 import type { Entity } from '../../src/sim/ecs.js';
 import { flagKey, registerMindPieces, MIND_ACTIONS, MIND_GOALS, planMind } from '../../src/sim/mind-tables.js';
 import { interrupt, MindComponent } from '../../src/sim/mind.js';
@@ -54,11 +54,15 @@ class WishingWell implements SimSystem {
     if (this.coins.has(entity)) Object.assign(input, { temperature: 99, drank: true, slept: true });
   }
   readonly projects = {
-    'dig-wishing-well': ({ site }: CouncilDecision): boolean => {
-      if (!site) return false;
-      this.tile = [site.x, site.y];
-      this.log.push('wishes: the council dug a well');
-      return true;
+    'dig-wishing-well': {
+      reorderWhileShort: 'food',
+      capAt: 'farms' as const,
+      apply: (_town: Town, { site }: CouncilDecision): boolean => {
+        if (!site) return false;
+        this.tile = [site.x, site.y];
+        this.log.push('wishes: the council dug a well');
+        return true;
+      },
     },
   };
   board() {
@@ -185,6 +189,20 @@ describe('town registry: what a piece can hook into', () => {
     const farms = s.getFarms();
     expect(s.applyProject({ projectId: 'expand-farming', type: 'project' } as unknown as CouncilDecision)).toBe(true);
     expect(s.getFarms()).toBe(farms + 1);
+  });
+
+  it('has its own council project planned by the rules it declares', () => {
+    const demand = [{ id: 'civic-dig-wishing-well', severity: 1, reasons: ['nowhere to wish'] }];
+    const posted = found().getBoardKnowledge();
+    /** On which of three days the council orders a well. */
+    const days = (over: Partial<TownBoardKnowledge>): number[] => {
+      const council = new Council(1, { planningBudgetPerMonth: 300, projectCost: new Map([['dig-wishing-well', 1]]) });
+      return [0, 1, 2].filter((day) => council.act(day * 1440, { ...posted, ...over }, demand).some((d) => d.projectId === 'dig-wishing-well'));
+    };
+    const room = { count: 1, workable: 5 };
+    expect(days({ farms: room, productionPerMonth: new Map() })).toEqual([0, 1, 2]);
+    expect(days({ farms: room, productionPerMonth: new Map([['food', 1e6]]) })).toEqual([0]);
+    expect(days({ farms: { count: 5, workable: 5 }, productionPerMonth: new Map() })).toEqual([]);
   });
 
   it('posts on the town board and logs to the town', () => {

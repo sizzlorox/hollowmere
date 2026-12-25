@@ -6,7 +6,7 @@
   "files": ["src/sim/council.ts"],
   "pattern": "\\bprojectId\\s*[!=]==?\\s*['\"`]|['\"`]\\s*[!=]==?\\s*(?:\\w+\\??\\.)*projectId\\b|\\bswitch\\s*\\((?:\\w+\\??\\.)*projectId\\)",
   "why": "The council checked for 'expand-farming' by id in two places, so no other project could be ordered again while short, or stop at what the town can work, without another id check.",
-  "fix": "Declare the behaviour on the project in PROJECTS (src/sim/town-projects.ts, ProjectPlan) and have the council read it through planOf(projectId).",
+  "fix": "Declare the behaviour on the project in PROJECTS (src/sim/town-projects.ts, ProjectPlan) and have the council read it through planOf(projectId, board).",
   "examples": {
     "bad": [
       {
@@ -29,7 +29,7 @@
     "good": [
       {
         "path": "src/sim/council.ts",
-        "content": "      if (this.atCapacity(this.planOf(project.projectId), board)) continue;\n"
+        "content": "      if (this.atCapacity(this.planOf(project.projectId, board), board)) continue;\n"
       },
       {
         "path": "src/sim/council.ts",

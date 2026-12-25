@@ -126,7 +126,9 @@ export class Stonework implements SimSystem {
   }
 
   readonly projects = {
-    'rebuild-stoneHouse': ({ site }: CouncilDecision): boolean => site !== undefined && this.rebuildInStone(site),
+    'rebuild-stoneHouse': {
+      apply: (_town: Town, { site }: CouncilDecision): boolean => site !== undefined && this.rebuildInStone(site),
+    },
   };
 
   /** Take down the wooden house at `site` and open a stone house's site there.

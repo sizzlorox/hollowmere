@@ -28,7 +28,7 @@ export interface ProjectPlan {
   readonly capAt?: BoardCapacityId;
 }
 
-interface Project extends ProjectPlan {
+export interface Project extends ProjectPlan {
   /** What it does to the town; without it, it orders its building. */
   readonly apply?: (town: Town, decision: CouncilDecision) => boolean;
 }
@@ -76,20 +76,23 @@ export const PROJECTS: Readonly<Record<string, Project>> = {
   },
 };
 
+/** Every project of `town`, by id: those its systems bring (the first system to
+ *  name one has it), then the ones every town knows. */
+export function townProjects(town: Town): Readonly<Record<string, Project>> {
+  const brought = town.systems.with('projects').map(({ projects }) => projects);
+  return Object.assign({}, PROJECTS, ...brought.reverse());
+}
+
 /**
  * Apply one council decision to the settlement. Returns true when the
- * decision was recognised and applied, false for an unknown project id.
- *
- * A project belongs to the system that names it (SimSystem.projects), else to
- * the table above; any other id orders a building.
+ * decision was recognised and applied, false for an unknown project id. An id
+ * that is no project of the town's orders a building.
  */
 export function applyProject(town: Town, decision: CouncilDecision): boolean {
   const id = decision.projectId;
   if (!id) return false;
-  for (const { projects } of town.systems.with('projects')) {
-    if (Object.hasOwn(projects, id)) return projects[id](decision);
-  }
-  const apply = Object.hasOwn(PROJECTS, id) ? PROJECTS[id].apply : undefined;
+  const projects = townProjects(town);
+  const apply = Object.hasOwn(projects, id) ? projects[id].apply : undefined;
   return apply ? apply(town, decision) : orderBuilding(town, decision, id);
 }
 

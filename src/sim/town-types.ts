@@ -8,7 +8,8 @@ import type { GameClock } from './clock.js';
 import type { Xoshiro128StarStar } from './rng.js';
 import type { Genealogy } from './genealogy.js';
 import type { EconomyState, EconomySystem } from './economy.js';
-import type { CouncilDecision, TownBoardKnowledge } from './council.js';
+import type { TownBoardKnowledge } from './council.js';
+import type { Project } from './town-projects.js';
 import type { Disasters, DisasterEvent, DisasterOutcome } from './disasters.js';
 import type { DeathCause, HarvestLabourTuning, NeedsInputs } from './needs.js';
 import type { Forest } from './ecology-trees.js';
@@ -358,8 +359,9 @@ export interface SimSystem {
    *  undefined when this system does not run it. */
   restingBecause?(entity: Entity): string | null | undefined;
 
-  /** Council projects this system carries out, by project id. True when done. */
-  readonly projects?: Readonly<Record<string, (decision: CouncilDecision) => boolean>>;
+  /** Council projects this system brings, by project id: how the council plans
+   *  each, and what it does to the town. */
+  readonly projects?: Readonly<Record<string, Project>>;
   /** What this system posts on the town board for the council to read. */
   board?(): Partial<TownBoardKnowledge>;
   /** Hand over the lines logged since the last call, oldest first. */
