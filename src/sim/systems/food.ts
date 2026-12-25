@@ -1,7 +1,7 @@
 /** The town's food: ageing, rot, the day's meals and the harvest. */
 import simData from '../../../data/sim.json';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from '../config.js';
-import { fieldsWanted } from '../economy.js';
+import { fieldsWanted, type TownTable } from '../economy.js';
 import { drawFreshFood } from '../food-draw.js';
 import { eatFromStores, famineSafeShare, fieldsBroughtIn, harvestHands, nextBodyReserve, starvationDeathsToday, starvingPersonDays } from '../needs.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
@@ -89,6 +89,35 @@ export const HARVEST_DAY_OF_YEAR = 3 * (MONTHS_PER_YEAR / 4) * DAYS_PER_MONTH;
  */
 export function daysToHarvest(dayOfYear: number): number {
   return ((HARVEST_DAY_OF_YEAR - dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR) + 1;
+}
+
+/**
+ * Kilograms of grain the farmers cut for the table, on top of what the mill and
+ * the herd draw: a year of the town's meals less the food in the pool and the
+ * larders, and no more than the hands at harvest can bring in. 0 for a town
+ * with a year in store. Without it the farmers ploughed ripe grain back in
+ * while the town starved (seed 45, docs/devlog/63-seed-45-famine.md).
+ */
+function tableGrainKg(ctx: SimContext): number {
+  const lackKg = dayNeedKg(ctx) * DAYS_PER_YEAR - pantryKg(ctx);
+  if (lackKg <= 0) return 0;
+  const labour = ctx.tuning.harvestLabour;
+  const hands = harvestHands(ctx.genealogy.byStage(), ctx.state.starvedSinceHarvest, labour);
+  return Math.min(lackKg, fieldsBroughtIn(ctx.economy.getFields().length, hands, labour.workersPerField) * simData.agriculture.fieldYieldKg);
+}
+
+/** The town's meals for a day, in kg. */
+const dayNeedKg = (ctx: SimContext): number => ctx.state.population * ctx.tuning.foodPerPersonPerDay;
+/** Food set by for meals: the pool and the larders. */
+const pantryKg = (ctx: SimContext): number => ctx.state.food + (ctx.households?.foodKg() ?? 0);
+
+/** How the town's meals stand, for its fields and kitchens (EconomySystem). */
+export function townTable(ctx: SimContext): TownTable {
+  return {
+    onRations: () => eatFromStores(pantryKg(ctx), ctx.economy.famineFoodKg(), dayNeedKg(ctx), daysToHarvest(ctx.clock.dayOfYear)).ration < 1,
+    hasYearInStore: () => pantryKg(ctx) + ctx.economy.famineFoodKg() >= dayNeedKg(ctx) * DAYS_PER_YEAR,
+    grainWantedKg: () => tableGrainKg(ctx),
+  };
 }
 
 /** Harvest at the start of winter (season 3, day 0), once per year. */

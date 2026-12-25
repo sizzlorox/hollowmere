@@ -604,6 +604,13 @@ export class Disasters {
     return { factor: weather.factor * cropLeft, failed: weather.failed, cropLeft };
   }
 
+  /** The share of a normal crop the town saw `year`'s weather leave it: 1 but
+   *  after a failed year, the ups and downs of an ordinary one being no news. */
+  harvestSeen(year: number): number {
+    const { factor, failed } = harvestWeather(this.seed, year);
+    return failed ? factor : 1;
+  }
+
   /** Destroy `share` (0..1) of the standing crop and report it as a crop-loss effect. */
   private damageCrop(share: number, effects: DisasterEffect[]): void {
     const s = Math.min(1, Math.max(0, share));

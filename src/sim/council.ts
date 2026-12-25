@@ -81,6 +81,8 @@ export interface TownBoardKnowledge {
   readonly quarrySite?: () => { readonly x: number; readonly y: number } | null;
   /** The most worn wooden house, or null when there is none to replace. */
   readonly oldHouse?: () => { readonly x: number; readonly y: number } | null;
+  /** The town's farms, and how many its people could bring in when fed. */
+  readonly farms?: { readonly count: number; readonly workable: number };
 }
 
 /** A damaged building on the town board. */
@@ -595,6 +597,15 @@ export class Council {
     return Math.max(1, Math.round(2 - this.personality.expansionism)) * DAYS_PER_MONTH * TICKS_PER_DAY;
   }
 
+  /** True while the farms, those just ordered included, would not bring in what
+   *  the town eats plus the field margin: no use waiting to see it. A board
+   *  that does not post the farms cannot say. */
+  private farmsFallShort(board: TownBoardKnowledge): boolean {
+    if (board.farms === undefined) return false;
+    const eaten = board.consumptionPerMonth.get('food') ?? 0;
+    return (board.productionPerMonth.get('food') ?? 0) < eaten * (this.tuning.foodFieldMargin ?? 1);
+  }
+
   /** The last meeting, or null before the first. */
   lastMeeting(): LastMeeting | null {
     return this.meeting;
@@ -647,7 +658,7 @@ export class Council {
       if (!project) {
         continue; // no known project for this problem; nothing to do
       }
-      if (activeProjectIds.has(project.projectId)) {
+      if (activeProjectIds.has(project.projectId) && !(project.projectId === 'expand-farming' && this.farmsFallShort(board))) {
         continue; // already working on this problem; don't duplicate
       }
       const orderedType = this.projectToBuildingType(project.projectId);
@@ -896,6 +907,8 @@ export class Council {
       if (site !== undefined && hasBuilding(board, site)) return null;
       const { projectId, missing } = resolvePrerequisites(wanted, board);
       if (!this.tuning.projectCost.has(projectId)) return null;
+      // A farm nobody has hands for would stand unharvested.
+      if (projectId === 'expand-farming' && board.farms && board.farms.count >= board.farms.workable) return null;
       // One malthouse and one brewhouse supply a whole town, and a comfort
       // waits for the one ordered instead of getting a second.
       if (COMFORT_GOODS.has(resourceId) && hasBuilding(board, projectId)) return null;

@@ -2,6 +2,7 @@
 import { EconomySystem } from '../economy.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SimContext, SimSystem } from '../town-types.js';
+import { townTable } from './food.js';
 
 /** Drive the town economy every tick; its daily activity runs on day boundaries. */
 class EconomyTickSystem implements SimSystem {
@@ -14,7 +15,7 @@ class EconomyTickSystem implements SimSystem {
       if (EconomySystem.heatingSeason(clock.season)) hearthKg = households.burnDay(state.population);
       else households.hearthsOut();
     }
-    ctx.economy.tick(clock.ticks, clock.season, state.population, ctx.dayChanged, hearthKg);
+    ctx.economy.tick(clock.ticks, clock.season, state.population, ctx.dayChanged, hearthKg, townTable(ctx));
   }
 }
 

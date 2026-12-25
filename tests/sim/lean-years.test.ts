@@ -1,0 +1,169 @@
+/**
+ * docs/devlog/63-seed-45-famine.md: five harvests in a row fail at seed 45, and
+ * the town starved while its farmers ploughed grain back in, its mill turned
+ * four kilograms of grain into one loaf eaten on top of the ration, its
+ * malthouse malted the rest and its council planned for normal harvests.
+ * tests/sim/seed-45-famine.test.ts plays the whole town.
+ */
+import { describe, it, expect } from 'vitest';
+import { Council, type TownBoardKnowledge } from '../../src/sim/council.js';
+import { harvestWeather } from '../../src/sim/disasters.js';
+import { EconomySystem, type TownTable } from '../../src/sim/economy.js';
+import { DAYS_PER_MONTH, TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
+import { Settlement } from '../../src/sim/settlement.js';
+import { townTable } from '../../src/sim/systems/food.js';
+import simData from '../../data/sim.json';
+
+const AUTUMN = 2;
+const AUTUMN_TICK = 6 * DAYS_PER_MONTH * TICKS_PER_DAY;
+const table = (over: Partial<TownTable> = {}): TownTable => ({
+  onRations: () => false,
+  hasYearInStore: () => true,
+  grainWantedKg: () => 0,
+  ...over,
+});
+
+describe('a town short of food: its grain', () => {
+  /** Grain cut from 20 ripe fields by a town of 20 with no mill. */
+  function cut(grainWantedKg: number): number {
+    const econ = new EconomySystem(3);
+    for (let i = 0; i < 20; i++) econ.addField('grain');
+    const fields = econ.getFields().map((f) => ({ ...f, growth: 0.999, fertility: 1, plantedDay: 0 }));
+    econ.setState({ ...econ.getState(), fields });
+    econ.tick(AUTUMN_TICK, AUTUMN, 20, true, undefined, table({ grainWantedKg: () => grainWantedKg }));
+    return econ.getStock('grain');
+  }
+
+  it('is cut for the table as well as the mill', () => {
+    expect(cut(700) - cut(0)).toBeCloseTo(700, -1);
+  });
+
+  /** What Settlement(7) of `settlers` with `food` kg and 40 grain fields wants cut for its table. */
+  function wanted(settlers: number, food: number, starvedSinceHarvest = false): number {
+    const s = new Settlement(7, undefined, { settlers });
+    for (let i = 0; i < 40; i++) s.economy.addField('grain');
+    s.setState({ ...s.getState(), food, starvedSinceHarvest });
+    return townTable(s.buildContext()).grainWantedKg();
+  }
+
+  it('is wanted for what a year of meals is short of', () => {
+    const yearKg = 20 * simData.settlement.foodPerPersonPerDay * 360;
+    expect(wanted(20, yearKg - 300)).toBeCloseTo(300, 6);
+    expect(wanted(20, yearKg)).toBe(0);
+    expect(wanted(20, 10 * yearKg)).toBe(0);
+  });
+
+  it('takes hands: two starving survivors cut none, however many fields stand', () => {
+    expect(wanted(2, 0)).toBeGreaterThan(0);
+    expect(wanted(2, 0, true)).toBe(0);
+  });
+});
+
+describe('a town short of food: its kitchens', () => {
+  /** The stores after `days` summer days of a town of 40 with every grain workshop. */
+  function kitchens(days: number, t: TownTable): EconomySystem {
+    const econ = new EconomySystem(3, new Map([['grain', 2000], ['firewood', 2000]]));
+    for (const id of ['mill', 'bakery', 'malthouse', 'brewhouse', 'tavern']) econ.addBuilding(id);
+    for (let tick = 0; tick < days * TICKS_PER_DAY; tick++) econ.tick(tick, 1, 40, tick % TICKS_PER_DAY === 0, 0, t);
+    return econ;
+  }
+
+  it('on rations the mill stands still and the grain is kept for meals', () => {
+    const fed = kitchens(20, table({ hasYearInStore: () => false }));
+    const rationed = kitchens(20, table({ onRations: () => true, hasYearInStore: () => false }));
+    expect(fed.getStock('flour')).toBeGreaterThan(0);
+    expect(rationed.getStock('flour')).toBe(0);
+    expect(rationed.getStock('grain')).toBeGreaterThan(fed.getStock('grain') + 200);
+  });
+
+  it('on rations nobody eats cheese on top, but the dairy still saves the milk', () => {
+    const cheeseAfterADay = (onRations: boolean): number => {
+      const econ = new EconomySystem(3, new Map([['cheese', 10]]));
+      econ.tick(0, 1, 40, true, 0, table({ onRations: () => onRations }));
+      return econ.getStock('cheese');
+    };
+    expect(cheeseAfterADay(true) - cheeseAfterADay(false)).toBeCloseTo((40 * simData.economy.foodDemandPerPersonPerMonth.cheese) / 30, 1);
+    const dairy = new EconomySystem(3, new Map([['milk', 500]]));
+    dairy.addBuilding('dairy');
+    for (let tick = 1; tick < TICKS_PER_DAY; tick++) dairy.tick(tick, 1, 40, false, 0, table({ onRations: () => true }));
+    expect(dairy.getStock('cheese')).toBeGreaterThan(0);
+  });
+
+  it('malts no grain without a year of food in store', () => {
+    expect(kitchens(10, table()).getStock('malt')).toBeGreaterThan(0);
+    expect(kitchens(10, table({ hasYearInStore: () => false })).getStock('malt')).toBe(0);
+  });
+
+  it('counts the granary and the pool toward the year, and rations to the harvest', () => {
+    const s = new Settlement(7, undefined, { settlers: 20 });
+    const yearKg = 20 * simData.settlement.foodPerPersonPerDay * 360;
+    const granary = s.economy.famineFoodKg();
+    const at = (food: number): TownTable => {
+      s.setState({ ...s.getState(), food });
+      return townTable(s.buildContext());
+    };
+    expect(at(yearKg - granary + 1).hasYearInStore()).toBe(true);
+    expect(at(yearKg - granary - 1).hasYearInStore()).toBe(false);
+    expect(at(yearKg).onRations()).toBe(false);
+    expect(at(yearKg / 4).onRations()).toBe(true);
+  });
+});
+
+describe('the council after a failed harvest', () => {
+  function boardAfter(harvestYear: number): TownBoardKnowledge {
+    const s = new Settlement(45, undefined, { settlers: 40 });
+    s.setState({ ...s.getState(), farms: 9, lastHarvestYear: harvestYear });
+    return s.getBoardKnowledge();
+  }
+  const normal = (9 * simData.settlement.farmYieldPerYear) / 12;
+
+  it('the board posts what the farms brought in, not a normal year', () => {
+    const bad = harvestWeather(45, 9);
+    expect(bad.failed).toBe(true);
+    expect(boardAfter(9).productionPerMonth.get('food')).toBeCloseTo(normal * bad.factor, 6);
+  });
+
+  it('an ordinary year, or none yet, is a normal one', () => {
+    expect(harvestWeather(45, 8).failed).toBe(false);
+    expect(boardAfter(8).productionPerMonth.get('food')).toBeCloseTo(normal, 6);
+    expect(boardAfter(-1).productionPerMonth.get('food')).toBeCloseTo(normal, 6);
+  });
+
+  /** Farms ordered over two months of weekly meetings; each farm brings `perFarm` kg a month. */
+  function ordered(farms: number, workable: number, perFarm: number): number {
+    const council = new Council(1);
+    let count = farms;
+    for (let day = 0; day < 60; day += 7) {
+      const board: TownBoardKnowledge = {
+        tick: day * TICKS_PER_DAY + TICKS_PER_YEAR,
+        year: 1,
+        month: Math.floor(day / 30),
+        season: 0,
+        population: 50,
+        stocks: new Map([['food', 3000]]),
+        consumptionPerMonth: new Map([['food', 150]]),
+        productionPerMonth: new Map([['food', count * perFarm]]),
+        housingCapacity: 100,
+        housingOccupied: 50,
+        farms: { count, workable },
+      };
+      const decisions = council.act(board.tick, board, council.prioritise(council.assess(board), board));
+      count += decisions.filter((d) => d.projectId === 'expand-farming').length;
+    }
+    return count - farms;
+  }
+
+  it('orders a farm at every meeting while the farms fall short', () => {
+    expect(ordered(9, 30, 5)).toBeGreaterThanOrEqual(6);
+  });
+
+  it('stops at what the town has hands for', () => {
+    expect(ordered(9, 12, 5)).toBe(3);
+    expect(ordered(12, 12, 5)).toBe(0);
+  });
+
+  it('waits to see once the farms it ordered would do', () => {
+    // 7 x 33 kg feeds 150 kg of mouths and the margin (225 kg).
+    expect(ordered(6, 30, 33)).toBe(1);
+  });
+});
