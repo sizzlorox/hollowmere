@@ -10,6 +10,8 @@ import { ObserverUI } from '../../src/ui/observer.js';
 import { Clothing, Villager } from '../../src/sim/villager.js';
 import { Hauling } from '../../src/sim/haul.js';
 import { HomeStock } from '../../src/sim/home-stock.js';
+import { goodsName } from '../../src/sim/items.js';
+import { Stockpile } from '../../src/sim/storage.js';
 import simData from '../../data/sim.json';
 import { buildingType } from '../../src/sim/building.js';
 import type {
@@ -401,11 +403,21 @@ describe('inspector: a storehouse or cellar shows its stock and its room', () =>
     expect(storage!.storedKg).toBeCloseTo(kg, 6);
     expect(ui.inspectorHtml()).toContain(`${Math.round(kg)} of ${capacityKg} kg`);
     const shown = /Stock:<\/b>\s*([^<]*)/.exec(ui.inspectorHtml())![1].split(', ');
-    expect(shown.map((entry) => entry.split(' ')[1])).toEqual([...new Set(stock.filter((s) => s.quantity >= 0.05).map((s) => s.type))]);
+    expect(shown.map((entry) => entry.slice(entry.indexOf(' ') + 1))).toEqual(stock.filter((s) => s.quantity >= 0.05).map((s) => goodsName(s.type)));
     expect(shown.filter((entry) => entry.startsWith('0.0 '))).toEqual([]);
     const house = housing()[0];
     ui.selectBuilding(house);
     expect((ui.inspector().detail as BuildingDetail).live!.storage).toBeNull();
     expect(ui.inspectorHtml()).not.toMatch(/of \d+ kg/);
+  });
+
+  it('names the goods in words, never by their ids', () => {
+    const site = ww.settlement!.getBuildingSites().findIndex((b) => b.typeId === 'cellar' && b.state === 'active');
+    const { entity } = ww.settlement!.getBuildingSites()[site];
+    const { stacks } = ww.settlement!.agentView().world.getComponent(entity, Stockpile)!;
+    for (const id of ['wildFood', 'driedFood', 'ironOre']) stacks.set(id, { quantity: 2, spoilageTicks: 0 });
+    const ui = new ObserverUI(bindings());
+    ui.selectBuilding(site);
+    for (const name of ['2 wild food', '2 dried food', '2 iron ore']) expect(ui.inspectorHtml()).toContain(name);
   });
 });

@@ -66,6 +66,7 @@ const GOODS_NAMES: Readonly<Record<string, string>> = {
   hide: 'hides',
   ironOre: 'iron ore',
   driedFood: 'dried food',
+  wildFood: 'wild food',
 };
 
 /** What an observer reads for item `id` ("logs", "iron ore"). */

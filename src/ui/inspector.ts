@@ -10,6 +10,7 @@ import type { VillagerRecord } from '../sim/genealogy.js';
 import type { Tile } from '../sim/worldgen.js';
 import type { HomeStockDetail } from '../worker/agent-detail.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
+import { goodsName } from '../sim/items.js';
 import type { ObserverContext, ObserverSystem } from './observer-context.js';
 import { escapeHtml, injectStyle } from './html.js';
 import {
@@ -314,7 +315,7 @@ function renderBuilding(b: BuildingDetail): string {
       l.state === 'under construction' ? bar('progress', l.progress) : '',
       l.homeStock ? homeStockRow(l.homeStock) : '',
       l.storage ? bar('full', l.storage.storedKg / l.storage.capacityKg, `${Math.round(l.storage.storedKg)} of ${l.storage.capacityKg} kg`) : '',
-      row('Stock', l.stock.filter((s) => s.quantity >= LEAST_SHOWN).map((s) => `${quantity(s.quantity)} ${escapeHtml(s.type)}`).join(', ')),
+      row('Stock', l.stock.filter((s) => s.quantity >= LEAST_SHOWN).map((s) => `${quantity(s.quantity)} ${escapeHtml(goodsName(s.type))}`).join(', ')),
       row('Workers', list(l.workers.map((w) => w.name))),
       row('Residents', list(l.residents.map((r) => r.name))),
     );
