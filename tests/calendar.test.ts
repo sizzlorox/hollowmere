@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dateLabel, gameClockLabel, monthIndexLabel, hudDateLabel, tickDateLabel, tickDayLabel, tickOfDate, yearLabel } from '../src/ui/calendar.js';
+import { dateLabel, monthIndexLabel, hudDateLabel, tickDateLabel, tickDayLabel, yearLabel } from '../src/ui/calendar.js';
 import { chronicleHtml, buildChronicleEntries } from '../src/ui/chronicle.js';
 import { gatherAll } from '../src/ui/statistics.js';
 import { SimFeed, type SimRenderState } from '../src/renderer/sim-feed.js';
@@ -50,38 +50,10 @@ describe('calendar labels', () => {
   });
 });
 
-describe('gameClockLabel', () => {
-  it('prints game minutes as HH:MM', () => {
-    expect(gameClockLabel(0)).toBe('00:00');
-    expect(gameClockLabel(8 * 60 + 5)).toBe('08:05');
-    expect(gameClockLabel(23 * 60 + 59.9)).toBe('23:59');
-  });
-});
-
-describe('the date of a tick, and back', () => {
-  const DAY = TICKS_PER_DAY;
-
+describe('the date of a tick', () => {
   it('prints the day and the minute a tick falls on', () => {
-    expect(tickDateLabel(35 * DAY + 990)).toBe('Y1 M2 D6 16:30');
     expect(tickDateLabel(TICKS_PER_YEAR - 1)).toBe('Y1 M12 D30 23:59');
     expect(tickDayLabel(TICKS_PER_YEAR)).toBe('Y2 M1 D1');
-  });
-
-  it('reads a date as the HUD counts it, from Y1 M1 D1 00:00', () => {
-    expect(tickOfDate('Y1 M1 D1')).toBe(0);
-    expect(tickOfDate('Y1 M2 D6')).toBe(35 * DAY);
-    expect(tickOfDate('Y2 M1 D1 06:30')).toBe(360 * DAY + 390);
-    expect(tickOfDate(tickDateLabel(1_234_567))).toBe(1_234_567);
-  });
-
-  it('takes the first year, month and day for what is left out, in any case', () => {
-    expect(tickOfDate('m1 d5')).toBe(4 * DAY);
-    expect(tickOfDate('16:30')).toBe(990);
-    expect(tickOfDate('Y3')).toBe(720 * DAY);
-  });
-
-  it.each(['', 'soon', 'Y0 M1 D1', 'M13', 'D31', 'D0', '24:00', '12:60', 'D1 M1', '5'])('refuses "%s"', (text) => {
-    expect(() => tickOfDate(text)).toThrow('not a game date');
   });
 });
 

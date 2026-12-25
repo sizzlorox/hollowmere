@@ -12,9 +12,33 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PAGES_URL, gameUrl, mergeCouncil, parseArgs, watchErrors, type Cdp } from '../scripts/live-play.mjs';
+import { tickDateLabel, tickOfDate } from '../src/ui/calendar';
 import { SPEEDS } from '../src/ui/types';
 
 const DAY = 1440;
+
+describe('live-play dates', () => {
+  it('reads a game date as the HUD counts it, from Y1 M1 D1 00:00', () => {
+    expect(tickOfDate('Y1 M1 D1')).toBe(0);
+    expect(tickOfDate('Y1 M2 D6')).toBe(35 * DAY);
+    expect(tickOfDate('Y2 M1 D1 06:30')).toBe(360 * DAY + 390);
+  });
+
+  it('takes the first year, month and day for what is left out, in any case', () => {
+    expect(tickOfDate('m1 d5')).toBe(4 * DAY);
+    expect(tickOfDate('16:30')).toBe(990);
+    expect(tickOfDate('Y3')).toBe(720 * DAY);
+  });
+
+  it.each(['', 'soon', 'Y0 M1 D1', 'M13', 'D31', 'D0', '24:00', '12:60', 'D1 M1', '5'])('refuses "%s"', (text) => {
+    expect(() => tickOfDate(text)).toThrow('not a game date');
+  });
+
+  it('writes a tick as the date it reads back', () => {
+    expect(tickDateLabel(35 * DAY + 990)).toBe('Y1 M2 D6 16:30');
+    expect(tickOfDate(tickDateLabel(1_234_567))).toBe(1_234_567);
+  });
+});
 
 describe('live-play arguments', () => {
   it('plays the deployed game at 100x unless told otherwise', () => {
@@ -49,12 +73,36 @@ describe('live-play arguments', () => {
 });
 
 describe('live-play page errors', () => {
-  it('reports a page whose renderer the browser killed', async () => {
+  /** What is reported when the browser says `events`. */
+  async function reported(...events: [string, object][]): Promise<string[]> {
     let tell: Parameters<Cdp['on']>[0] = () => {};
     const errors: string[] = [];
     await watchErrors({ send: async () => ({}), on: (listener) => void (tell = listener), close: () => {} }, (e) => errors.push(e));
-    tell('Inspector.targetCrashed', {});
-    expect(errors).toEqual([expect.stringContaining('crashed')]);
+    for (const [method, params] of events) tell(method, params);
+    return errors;
+  }
+
+  it('reports a page whose renderer the browser killed', async () => {
+    expect(await reported(['Inspector.targetCrashed', {}])).toEqual([expect.stringContaining('crashed')]);
+  });
+
+  it('reports console.error and no other logging', async () => {
+    const say = (type: string): [string, object] => ['Runtime.consoleAPICalled', { type, args: [{ value: 'the well' }, { description: 'Error: dry' }] }];
+    expect(await reported(say('error'))).toEqual(['console.error: the well Error: dry']);
+    expect(await reported(say('log'), say('warning'))).toEqual([]);
+  });
+
+  it('names the address of a request that failed, and lets a cancelled one go', async () => {
+    const sent: [string, object] = ['Network.requestWillBeSent', { requestId: '1', request: { url: 'http://x/tile.png' } }];
+    const failed = (canceled: boolean): [string, object] => ['Network.loadingFailed', { requestId: '1', errorText: 'net::ERR_FAILED', canceled }];
+    expect(await reported(sent, failed(false))).toEqual(['failed to load (net::ERR_FAILED): http://x/tile.png']);
+    expect(await reported(sent, failed(true))).toEqual([]);
+  });
+
+  it('reports a missing file, but not the icon the browser asks for by itself', async () => {
+    const answer = (url: string, status: number): [string, object] => ['Network.responseReceived', { response: { url, status } }];
+    expect(await reported(answer('http://x/tile.png', 404), answer('http://x/ok.png', 200))).toEqual(['404 http://x/tile.png']);
+    expect(await reported(answer('http://x/favicon.ico', 404))).toEqual([]);
   });
 });
 
