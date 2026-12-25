@@ -71,7 +71,7 @@ describe('hudStatus', () => {
       climate: { ...renderClimate(null), temperature: -25.3, precipitation: 4 },
       // 999 drawn buildings: standing, sites, 3 tents and the stockpile yard.
       buildings: [...new Array(900).fill({ stage: 'active' }), ...new Array(95).fill({ stage: 'under construction' })],
-      camp: { fire: { x: 0, y: 0 }, tents: new Array(3).fill({ x: 0, y: 0 }), stockpile: { x: 0, y: 0 } },
+      camp: { fire: { x: 0, y: 0 }, fireState: 'lit', tents: new Array(3).fill({ x: 0, y: 0 }), stockpile: { x: 0, y: 0 } },
       animals: [...new Array(9999).fill({ id: 1 }), ...new Array(99).fill({ id: LIVESTOCK_ID_BASE })],
       people: { adults: 380, children: 120 },
     });
@@ -84,7 +84,7 @@ describe('hudStatus', () => {
   });
 
   it('counts the camp\'s tents and yard as buildings and names sites apart while there is room', () => {
-    const camp = { fire: { x: 0, y: 0 }, tents: new Array(3).fill({ x: 0, y: 0 }), stockpile: { x: 0, y: 0 } };
+    const camp = { fire: { x: 0, y: 0 }, fireState: 'lit' as const, tents: new Array(3).fill({ x: 0, y: 0 }), stockpile: { x: 0, y: 0 } };
     const sites = [{ stage: 'planned' }, { stage: 'materials delivered' }] as SimRenderState['buildings'];
     const standing = [{ stage: 'active' }, { stage: 'damaged' }, { stage: 'ruin' }] as SimRenderState['buildings'];
     expect(hudStatus(state({ camp }), 0)).toContain(`${HUD_SEP}4 buildings${HUD_SEP}`);

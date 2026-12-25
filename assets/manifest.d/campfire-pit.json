@@ -1,0 +1,46 @@
+{
+  "assets": {
+    "effect/campfire-cold": {
+      "file": "assets/effects/campfire_cold.png",
+      "category": "effect",
+      "anchor": [20, 17],
+      "anchorNote": "the middle of the stone ring, placed on the fire tile's centre",
+      "frameData": { "frameWidth": 40, "frameHeight": 32, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "create_image_pro_flash",
+        "id": "6b5dab23-654b-44f3-a637-486d6b905482",
+        "imageId": "01a1e9b8-bc71-5441-b547-216531c319dc",
+        "chargedGenerations": 5,
+        "createdAt": "2026-12-24",
+        "assembly": "saved unchanged",
+        "params": {
+          "description": "A cold, burnt-out campfire pit lying flat on the ground, seen from high top-down three-quarter view: a low wide ellipse ring of small rough grey field stones around a bed of pale grey ash with a few short charred black log ends. No flames, no glow, no embers, no smoke, no grass, no ground, no shadow. Muted medieval frontier game prop, the ring about twice as wide as tall and fills the width of the canvas.",
+          "width": 40,
+          "height": 32,
+          "seed": 1224,
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    },
+    "effect/campfire-embers": {
+      "file": "assets/effects/campfire_embers.png",
+      "category": "effect",
+      "anchor": [20, 17],
+      "anchorNote": "the same ring as effect/campfire-cold",
+      "frameData": { "frameWidth": 40, "frameHeight": 32, "frameCount": 1, "directions": 1, "seasons": 1 },
+      "pixellab": {
+        "tool": "pixelart_workbench",
+        "id": "027d4f39-75c2-42ef-8cb3-b18bc3f24072",
+        "chargedGenerations": 0,
+        "createdAt": "2026-12-24",
+        "assembly": "edit of job 6b5dab23-654b-44f3-a637-486d6b905482 (effect/campfire-cold): map_colors on the logs and ash inside the ring, region [10,14,30,20]; saved unchanged",
+        "params": {
+          "colors": { "#2e2722": "#a3562a", "#453a31": "#7d2f26", "#1e1a17": "#7d2f26", "#b5a28a": "#b8862f" },
+          "palette_name": "Hollowmere Frontier",
+          "palette": "assets/style/palette.json"
+        }
+      }
+    }
+  }
+}

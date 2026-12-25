@@ -9,7 +9,7 @@ import { BUILDING_ENTITY_ID_OFFSET } from '../sim-feed.js';
 import simData from '../../../data/sim.json';
 import type { RenderBuilding, RenderClimate, SimRenderState } from '../../worker/render-state.js';
 import { occupiedHouses, type RenderStateSource } from './lighting.js';
-import { CampfireSprite, campfireEmitters } from './campfire.js';
+import { CampfireSprite, campfireEmitters, pitSprite } from './campfire.js';
 import { EffectPainter, stripFrame, type EffectSprite } from './effect-sprites.js';
 import { SmokeField, publishSmoke, puffAlpha, smokeTint, smokeView, type Emitter } from './smoke-field.js';
 
@@ -353,7 +353,8 @@ export class EffectsSystem implements RendererSystem {
   private timeMs = 0;
   private chimneys = 0;
   private flames = 0;
-  private campfire = false;
+  /** The campfire's part of the debug line; empty when it is off screen. */
+  private campfire = '';
   private loads = 0;
   /** Pooled Graphics, one per carried load on screen. */
   private readonly loadGraphics: PIXI.Graphics[] = [];
@@ -441,9 +442,10 @@ export class EffectsSystem implements RendererSystem {
     const blazes = fireEmitters(s, commands, zoom);
     this.chimneys = chimneys.length;
     this.flames = blazes.length;
-    this.campfire = campfire.fire.length > 0;
+    this.campfire = campfire.pit.length > 0 ? `, campfire ${s.camp!.fireState}` : '';
     const view = smokeView(ctx.camera.state, ctx.screenW, ctx.screenH);
     const smoking = [...chimneys, ...campfire.smoke];
+    this.smoke.at(s.tickCount);
     this.smoke.update(smoking, s.wind, dt, zoom, view);
     publishSmoke(this.smoke, smoking, zoom);
     g.clear();
@@ -463,15 +465,15 @@ export class EffectsSystem implements RendererSystem {
         g.fill({ color: SMOKE_COLOUR, alpha: puffAlpha(life) });
       });
     }
-    this.campfireSprite.draw(ctx, this.painter, s, fireSprites(fireArt, campfire.fire, this.timeMs)[0], zoom);
+    const pit = pitSprite(s, campfire.pit, (gameId) => this.loaded(ctx, gameId));
+    this.campfireSprite.draw(ctx, this.painter, s, { pit, flame: fireSprites(fireArt, campfire.fire, this.timeMs)[0] }, zoom);
     // Fire first, smoke over it.
     this.drawSprites(ctx, [...fireSprites(fireArt, blazes, this.timeMs), ...smokeSprites(smokeArt, this.smoke, smokeTint(ctx.ground?.snowCover ?? 0))], zoom);
   }
 
   onOverlay(): string[] {
     if (!this.source.latest) return [];
-    const camp = this.campfire ? ', campfire lit' : '';
-    return [`effects: ${this.chimneys} chimneys smoking (${this.smoke.active} puffs), ${this.flames} tiles burning${camp}, ${this.loads} loads carried`];
+    return [`effects: ${this.chimneys} chimneys smoking (${this.smoke.active} puffs), ${this.flames} tiles burning${this.campfire}, ${this.loads} loads carried`];
   }
 
   onDestroy(): void {

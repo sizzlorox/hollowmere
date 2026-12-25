@@ -78,7 +78,7 @@ describe('Y1 M1 seed 42: the camp and all settlers are in the render state, on s
       // The camp is streamed: fire, a tent per founding home still lived in
       // (all three at tick 0; the first house empties one), the stockpile.
       const now = settlement.getCampLayout()!;
-      expect(state.camp, label).toEqual({ fire: now.fire, tents: now.tents, stockpile: now.stockpile });
+      expect(state.camp, label).toEqual({ fire: now.fire, fireState: 'lit', tents: now.tents, stockpile: now.stockpile });
       expect(now.tents.length, label).toBeGreaterThan(0);
       // Every living settler is streamed and is drawn as an entity, next to
       // tent and stockpile building entities the renderer draws with art.
@@ -133,7 +133,7 @@ describe('Y1 M1 seed 42: the camp and all settlers are in the render state, on s
 describe('the camp is drawn: tents, stockpile and a lit campfire', () => {
   const world = generateWorld(42);
   const ZOOM = 2;
-  const camp = { fire: { x: 100, y: 100 }, tents: [{ x: 98, y: 100 }, { x: 100, y: 98 }], stockpile: { x: 102, y: 100 } };
+  const camp = { fire: { x: 100, y: 100 }, fireState: 'lit' as const, tents: [{ x: 98, y: 100 }, { x: 100, y: 98 }], stockpile: { x: 102, y: 100 } };
   const state = (partial: Partial<SimRenderState>): SimRenderState => ({
     tickCount: 0, season: 0, year: 0, month: 0, dayOfMonth: 0, timeOfDay: 600, population: 8, food: 0,
     climate: { sunrise: 360, sunset: 1080, temperature: 5, precipitation: 0, snowCover: 0 },
@@ -159,22 +159,42 @@ describe('the camp is drawn: tents, stockpile and a lit campfire', () => {
   it('draws nothing for a world with no camp', () => {
     const commands = commandsFor(state({ camp: null }));
     expect(commands.some((c) => (c.id ?? 0) >= CAMP_ENTITY_ID_OFFSET && c.entityKind === 'building')).toBe(false);
-    expect(campfireEmitters(state({ camp: null }), commands, ZOOM)).toEqual({ fire: [], smoke: [] });
+    expect(campfireEmitters(state({ camp: null }), commands, ZOOM)).toEqual({ pit: [], fire: [], smoke: [] });
   });
 
   it('lights the campfire on the fire tile centre, smoke rising above the flames', () => {
     const commands = commandsFor(state({ camp }));
-    const { fire, smoke } = campfireEmitters(state({ camp }), commands, ZOOM);
+    const { pit, fire, smoke } = campfireEmitters(state({ camp }), commands, ZOOM);
     const floor = commands.find((c) => c.kind === 'floor' && c.tx === 100 && c.ty === 100)!;
     expect(fire).toEqual([{ key: 'campfire', x: floor.x + 32 * ZOOM, y: floor.y + 16 * ZOOM }]);
+    expect(pit).toEqual(fire);
     expect(smoke).toHaveLength(1);
     expect(smoke[0].x).toBe(fire[0].x);
     expect(smoke[0].y).toBeLessThan(fire[0].y);
   });
 
+  it('embers have no flame and smoke from the coals, below where the flames smoked', () => {
+    const lit = state({ camp });
+    const commands = commandsFor(lit);
+    const embers = campfireEmitters(state({ camp: { ...camp, fireState: 'embers' } }), commands, ZOOM);
+    const { pit, smoke } = campfireEmitters(lit, commands, ZOOM);
+    expect(embers.fire).toEqual([]);
+    expect(embers.pit).toEqual(pit);
+    expect(embers.smoke).toHaveLength(1);
+    expect(embers.smoke[0].y).toBeGreaterThan(smoke[0].y);
+    expect(embers.smoke[0].y).toBeLessThanOrEqual(pit[0].y);
+  });
+
+  it('a cold pit has no flame and no smoke, and is still there', () => {
+    const commands = commandsFor(state({ camp }));
+    const cold = campfireEmitters(state({ camp: { ...camp, fireState: 'cold' } }), commands, ZOOM);
+    expect(cold).toEqual({ pit: campfireEmitters(state({ camp }), commands, ZOOM).pit, fire: [], smoke: [] });
+    expect(cold.pit).toHaveLength(1);
+  });
+
   it('has no campfire emitter when the fire tile is off screen', () => {
     const far = state({ camp });
-    expect(campfireEmitters(far, commandsFor(far, 10, 10), ZOOM)).toEqual({ fire: [], smoke: [] });
+    expect(campfireEmitters(far, commandsFor(far, 10, 10), ZOOM)).toEqual({ pit: [], fire: [], smoke: [] });
   });
 });
 

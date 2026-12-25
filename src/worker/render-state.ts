@@ -1,5 +1,6 @@
 import { sunAround, type ClimateSnapshot } from '../sim/climate.js';
 import type { Ecology } from '../sim/ecology.js';
+import { campfireState, type CampfireState } from '../sim/systems/campfire.js';
 import { gatheringOf } from '../sim/systems/gathering.js';
 import type { World } from '../sim/worldgen.js';
 import { directionOf } from './facing.js';
@@ -186,15 +187,21 @@ export interface SimRenderState {
 /** The founders' camp: the fire pit, a tent per founding home, the stockpile. */
 export interface RenderCamp {
   fire: { x: number; y: number };
+  /** Lit while anyone camps, then embers, then a cold pit. */
+  fireState: CampfireState;
   tents: Array<{ x: number; y: number }>;
   stockpile: { x: number; y: number };
 }
 
-/** The render view of a camp layout (null without one). */
-export function renderCamp(camp: { fire: RenderCamp['fire']; tents: ReadonlyArray<RenderCamp['fire']>; stockpile: RenderCamp['fire'] } | null): RenderCamp | null {
+/** The render view of a camp layout and its fire (null without a camp). */
+export function renderCamp(
+  camp: { fire: RenderCamp['fire']; tents: ReadonlyArray<RenderCamp['fire']>; stockpile: RenderCamp['fire'] } | null,
+  fireState: CampfireState,
+): RenderCamp | null {
   if (!camp) return null;
   return {
     fire: { x: camp.fire.x, y: camp.fire.y },
+    fireState,
     tents: camp.tents.map((t) => ({ x: t.x, y: t.y })),
     stockpile: { x: camp.stockpile.x, y: camp.stockpile.y },
   };
@@ -404,7 +411,7 @@ function build(trees: RenderTrees): SimRenderState {
     stockpileGoods: Math.round([...settlement.getStockpileGoods().values()].reduce((a, b) => a + b, 0)),
     fields,
     roads: [...settlement.getRoadTiles()].sort(),
-    camp: renderCamp(settlement.getCampLayout()),
+    camp: renderCamp(settlement.getCampLayout(), campfireState(settlement)),
     trader: renderTrader(settlement),
   };
 }

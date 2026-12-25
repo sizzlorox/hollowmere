@@ -3,6 +3,7 @@
  * faint it has become. Small see-through puffs that rise, drift with the wind
  * and fade. Pure: no PixiJS; effects.ts finds the emitters and draws the puffs.
  */
+import { TICKS_PER_DAY } from '../../sim/config.js';
 import type { CameraState } from '../camera.js';
 import { HALF_TH, HALF_TW } from '../iso.js';
 
@@ -110,6 +111,8 @@ export class SmokeField {
   private readonly owed = new Map<string, number>();
   /** The camera the live puffs were placed under (null: never told). */
   private view: SmokeViewport | null = null;
+  /** The sim tick last shown (null: never told). */
+  private tick: number | null = null;
 
   constructor(seed: number, private readonly zoom = 1) {
     this.random = mulberry32(seed);
@@ -126,6 +129,17 @@ export class SmokeField {
 
   forEachLive(fn: (p: SmokePuff, life01: number) => void): void {
     for (let i = 0; i < this.live; i++) fn(this.pool[i], this.pool[i].age / PUFF_LIFE_S);
+  }
+
+  /** The world now shown is at sim tick `tick`. When its clock went back or
+   *  skipped a day (a save loaded, a date opened) the puffs in the air belong
+   *  to another moment: they go, and what smokes now starts with a whole plume. */
+  at(tick: number): void {
+    const since = tick - (this.tick ?? tick);
+    this.tick = tick;
+    if (since >= 0 && since < TICKS_PER_DAY) return;
+    this.live = 0;
+    this.owed.clear();
   }
 
   /** Advance by `dtMs`: age and move live puffs, retire dead ones, and emit

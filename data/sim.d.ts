@@ -681,6 +681,8 @@ declare const simData: {
     };
   };
   needs: SimNeeds;
+  /** How long the founders' campfire glows once nobody camps. */
+  campfire: { emberHours: number };
   homeStock: { lowDays: number; targetDays: number };
   logging: SimLogging;
   gathering: SimGathering;

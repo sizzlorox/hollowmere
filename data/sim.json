@@ -243,6 +243,7 @@
     "storehouse": {"capacityKg":3000,"coldStorage":false},
     "cellar": {"capacityKg":2000,"coldStorage":true}
   },
+  "campfire": {"emberHours": 10},
   "homeStock": {"lowDays": 3, "targetDays": 10},
   "coats": {"replaceBelow": 0.3, "idleWearShare": 0.5},
   "logging": {"treeReach": 96, "ticksPerTree": 120, "logsPerTree": 7, "stockCap": 600, "staffBelow": 200},
