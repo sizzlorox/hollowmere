@@ -42,13 +42,13 @@ export class ObservedTown extends Town {
 
   /** How far `entity`'s work is (0..1): a builder's site (building.ts
    *  siteProgress), a logger's tree (systems/logging.ts), anyone else's next
-   *  load (haul.ts loadProgress). Null while it is not at work, and for a
+   *  load (work-loads.ts loadProgress). Null while it is not at work, and for a
    *  logger with no tree to fell. */
   workProgress(entity: Entity): number | null {
     const mind = this.world.getComponent(entity, MindComponent);
     if (!mind || !this.isAtWork(entity, mind)) return null;
     const site = this.world.getComponent(this.jobs.get(entity)!.workplace, Building)?.siteProgress();
-    return site ?? loggingOf(this)?.progress(entity) ?? (loadWork(this, entity) && loadProgress(this.clock.ticks, entity));
+    return site ?? loggingOf(this)?.progress(entity) ?? (loadWork(this, entity) && loadProgress(this.clock.ticks, this.turnOf(entity)));
   }
 
   /** The tree `entity` stands chopping, or null. */
@@ -257,7 +257,7 @@ export class ObservedTown extends Town {
         atWork: this.isAtWork(entity, mind),
         carrying: this.isCarrying(entity),
         carryingItem: carriedItem(this.world, entity),
-        asleep: !villager.dead && mind.currentGoalId === 'sleep' && this.isAtHome(entity),
+        asleep: !villager.dead && this.isAsleep(entity, mind),
         indoors: !villager.dead && indoorsForEvening(this, entity, villager, mind.currentGoalId),
       });
     }

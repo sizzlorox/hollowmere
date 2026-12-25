@@ -6,6 +6,7 @@ import type { Entity } from '../ecs.js';
 import { buildingFrozen } from '../construction.js';
 import { assignHomeTiles, assignJobs, LONELY_BELOW, type CampChores } from '../jobs.js';
 import { interrupt, MindComponent } from '../mind.js';
+import { dayPart } from '../scorer.js';
 import { NeedsComponent, Villager } from '../villager.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import { tuning, type SimContext } from '../town-types.js';
@@ -42,25 +43,39 @@ export function lonelyVillagers(town: Town, ticks: number, beforeNeeds: boolean)
   // this minute's update (a loaded or thawed town, needs system), the need
   // has moved a minute less than the clock: on the hour, a minute short.
   const minutes = (ticks % 60) - (beforeNeeds ? 1 : 0);
-  const drift = (simData.needs.decayPerDay.social / TICKS_PER_DAY) * minutes;
+  const { decayPerDay, socialRestorePerDay } = simData.needs;
+  const family = familyMinutes(town, ticks % 60, minutes);
   const lonely = new Set<Entity>();
   for (const [entity, villager, needs] of town.world.query(Villager, NeedsComponent)) {
     if (villager.dead) continue;
-    const atHourStart = needs.social + (hasCompany(town, villager) ? -drift : drift);
+    const together = hasHousemates(town, villager) ? family : 0;
+    const drift = (decayPerDay.social * (minutes - together) - socialRestorePerDay * together) / TICKS_PER_DAY;
+    const atHourStart = needs.social + drift;
     if (atHourStart < LONELY_BELOW) lonely.add(entity);
   }
   return lonely;
 }
 
-/** Evening and night, when families are home together. */
-export function isFamilyTime(town: Town): boolean {
-  return town.clock.timeOfDay >= 1080 || town.clock.timeOfDay < 360;
+/** How many of the `minutes` up to now, `minuteOfHour`, were family time: dusk
+ *  and dawn fall in the middle of an hour. -1 `minutes` is the hour's first
+ *  one still to come, so that one counts back (lonelyVillagers). */
+function familyMinutes({ clock }: Town, minuteOfHour: number, minutes: number): number {
+  const hourStart = clock.timeOfDay - minuteOfHour;
+  const isFamily = (minute: number): boolean => dayPart(clock.dayOfYear, minute) !== 'work';
+  if (minutes < 0) return isFamily(hourStart) ? -1 : 0;
+  let family = 0;
+  for (let i = 1; i <= minutes; i++) if (isFamily(hourStart + i)) family++;
+  return family;
 }
 
-/** Whether `villager` has company now: housemates, home for the evening and
- *  night. Constant within an hour, bar a move, a birth or a death. */
-export function hasCompany(town: Town, villager: Villager): boolean {
-  return isFamilyTime(town) && villager.home !== null && (town.homeOccupancy[villager.home] ?? 0) > 1;
+/** Evening and night by the day's own daylight, when families are home together. */
+export function isFamilyTime({ clock }: Town): boolean {
+  return dayPart(clock.dayOfYear, clock.timeOfDay) !== 'work';
+}
+
+/** Whether `villager` shares its home with anyone: its company in family time. */
+export function hasHousemates(town: Town, villager: Villager): boolean {
+  return villager.home !== null && (town.homeOccupancy[villager.home] ?? 0) > 1;
 }
 
 /** Reassign every working-age villager's job once per game hour. */

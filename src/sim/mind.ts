@@ -2,7 +2,7 @@
  * Villager mind: staggered think ticks, goal selection, planning and re-plan.
  *
  * Each agent "thinks" on a staggered schedule (every `thinkInterval` game
- * minutes, offset by entity id so all agents don't think on the same tick).
+ * minutes, offset by its turn so all agents don't think on the same tick).
  * On a think tick:
  *   1. Score motives with the utility AI scorer (needs, duties, time, weather,
  *      family, personality; personal survival overrides work).
@@ -53,9 +53,9 @@ export function createMind(thinkInterval: number): MindComponent {
   return new MindComponent(thinkInterval);
 }
 
-/** True when `entity` is due to think on this tick (staggered by entity id). */
-export function shouldThink(tick: number, entity: number, interval: number): boolean {
-  return (tick + entity) % interval === 0;
+/** True when the villager whose turn is `turn` (Town.turnOf) thinks on this tick. */
+export function shouldThink(tick: number, turn: number, interval: number): boolean {
+  return (tick + turn) % interval === 0;
 }
 
 /** Mark the agent's plan as invalid; the next think tick re-plans. */
@@ -104,8 +104,8 @@ export interface MindContextBuilder {
 }
 
 /**
- * Run one think tick for `entity`. Returns the newly chosen goal id, or null
- * when the agent is not due to think and not interrupted (keeps its plan).
+ * Run one think tick for `entity`, which is due (shouldThink) or interrupted.
+ * Returns the newly chosen goal id, or null for none.
  *
  * When the goal is already satisfied, the agent idles (goal cleared, no plan).
  */
@@ -116,11 +116,6 @@ export function think(
   knowledge: KnowledgeComponent,
   builder: MindContextBuilder,
 ): string | null {
-  const due = shouldThink(tick, entity, mind.thinkInterval);
-  if (!due && !mind.interrupted) {
-    return null;
-  }
-
   const ctx = builder.build(entity, tick, knowledge);
   const motives = builder.motives(entity);
   const chosen = pickMotive(ctx, motives);
@@ -163,17 +158,4 @@ export function think(
   mind.interrupted = false;
   mind.lastThinkTick = tick;
   return chosen.id;
-}
-
-/** Re-plan immediately from the current state (used after an interruption).
- * Returns the newly chosen goal id or null. */
-export function replan(
-  entity: number,
-  tick: number,
-  mind: MindComponent,
-  knowledge: KnowledgeComponent,
-  builder: MindContextBuilder,
-): string | null {
-  mind.interrupted = true;
-  return think(entity, tick, mind, knowledge, builder);
 }

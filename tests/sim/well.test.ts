@@ -241,6 +241,70 @@ describe('bucket lines', () => {
     expect(carriers()).toEqual([]);
   });
 
+  it('tired villagers asleep at night still get up for a fire', () => {
+    fastForward(at(2, DAY + 1));
+    build('well', -2, 4);
+    build('woodenHouse', -5, 2);
+    // Fed and well, but short of the sleep a villager counts as enough.
+    for (const [, v, needs] of world().query(Villager, NeedsComponent)) if (!v.dead) needs.rest = 0.5;
+    triggerDisaster('fire');
+    for (const [, mind] of world().query(MindComponent)) mind.interrupted = true;
+    tick();
+    expect(carriers().length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('a tired villager chilled through at night goes to bed by its fire, not into the line', () => {
+    fastForward(at(2, DAY + 1));
+    build('well', -2, 4);
+    build('woodenHouse', -5, 2);
+    for (const [, v, needs] of world().query(Villager, NeedsComponent)) {
+      if (v.dead) continue;
+      needs.rest = 0.5;
+      needs.warmth = 0.1;
+    }
+    triggerDisaster('fire');
+    for (const [, mind] of world().query(MindComponent)) mind.interrupted = true;
+    tick();
+    expect(carriers()).toEqual([]);
+  });
+
+  it('nobody hops between bed and the line all night (seed 0, midwinter)', () => {
+    init(0);
+    fastForward(at(0, 270) + 30);
+    triggerDisaster('fire');
+    const goals = new Map<number, string | null>();
+    const trips = new Map<string, number>();
+    for (let minute = 0; minute < 6 * TICKS_PER_DAY; minute++) {
+      tick();
+      for (const [entity, , mind] of world().query(Villager, MindComponent)) {
+        const [was, is] = [goals.get(entity), mind.currentGoalId];
+        goals.set(entity, is);
+        if (was !== 'sleep' || is !== 'fight fire') continue;
+        const day = `villager ${entity} day ${Math.floor((town().clock.ticks - TICKS_PER_DAY / 2) / TICKS_PER_DAY)}`;
+        trips.set(day, (trips.get(day) ?? 0) + 1);
+      }
+    }
+    expect(trips.size).toBeGreaterThan(0);
+    expect([...trips].filter(([, n]) => n > 3)).toEqual([]);
+  }, 120_000);
+
+  it('a fire that burns for days does not wear the line into the ground: the worn out sleep', () => {
+    init(42);
+    fastForward(at(0, 90));
+    triggerDisaster('fire');
+    let [rest, health] = [1, 1];
+    for (let minute = 0; minute < 5 * TICKS_PER_DAY; minute++) {
+      tick();
+      for (const [, v, needs] of world().query(Villager, NeedsComponent)) {
+        if (v.dead) continue;
+        rest = Math.min(rest, needs.rest);
+        health = Math.min(health, needs.health);
+      }
+    }
+    expect(rest).toBeGreaterThan(0);
+    expect(health).toBeGreaterThan(0.8);
+  }, 120_000);
+
   it('a starving villager sees to itself first', () => {
     build('well', -2, 4);
     build('woodenHouse', -5, 2);

@@ -29,7 +29,7 @@ it('probe: a dead worker stops hauling', () => {
   let t = 0;
   while (!world.getComponent(w, Hauling)!.jobEntity && t < 500) {
     t++;
-    work.tick(world, t, [{ entity: w, workplace: wp }], y);
+    work.tick(world, t, [{ entity: w, workplace: wp }], y, () => 1);
     haul.tick(world);
   }
   expect(world.getComponent(w, Hauling)!.jobEntity).not.toBeNull();

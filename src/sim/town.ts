@@ -89,6 +89,10 @@ export class Town {
   readonly genealogyToEntity = new Map<number, Entity>();
   /** world entity id -> genealogy record id, inverse of genealogyToEntity. */
   readonly entityToGenealogy = new Map<Entity, number>();
+  /** A villager's turn, from 1, in everything staggered so that the town does
+   *  not act in lockstep. The same in a town rebuilt from a save, whose entity
+   *  ids are new. */
+  readonly turnOf = (entity: Entity): number => (this.entityToGenealogy.get(entity) ?? 0) + 1;
   /** Needs-driven deaths this tick, filled by the needs system and drained by reconcileLifecycle. */
   readonly needsDeathsThisTick: Array<{ entity: Entity; cause: DeathCause }> = [];
   /** Each home's own food and firewood, filled by residents' hauls (home-stock.ts). */
@@ -108,7 +112,7 @@ export class Town {
   /** Cached once per tick: an hour when villagers eat. */
   mealtime = false;
   /** Living villagers per home (index == home id), counted each tick of the
-   *  evening and night; stale by day, when nothing reads it (jobs.ts hasCompany). */
+   *  evening and night; stale by day, when nothing reads it (jobs.ts hasHousemates). */
   homeOccupancy: number[] = [];
   /** Movement cost grid built from the world terrain (null when no world is bound). */
   readonly moveGrid: CostGrid | null = null;
@@ -383,6 +387,11 @@ export class Town {
   /** True while `entity` is at home by a burning fire in the cold. */
   warmingAtHome(entity: Entity): boolean {
     return this.isColdOut() &&this.isAtHome(entity) && this.hasHearth(this.world.getComponent(entity, Villager)!);
+  }
+
+  /** True while `entity` sleeps: goal 'sleep', and at home. */
+  isAsleep(entity: Entity, mind: MindComponent | undefined): boolean {
+    return mind?.currentGoalId === 'sleep' && this.isAtHome(entity);
   }
 
   /** True while `entity` works its job: goal 'work', with a job, standing on

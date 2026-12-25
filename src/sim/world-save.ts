@@ -1,9 +1,8 @@
 /**
  * Save and restore the ECS world as it is: every entity under its own id with
- * every component it holds. Systems stagger work by entity id (mind.ts
- * shouldThink, haul.ts isLoadDue) and keep goals, routes and friendships in
- * components, so a town rebuilt from summaries with new ids plays on
- * differently from the run it was saved from.
+ * every component it holds. Systems keep goals, routes and friendships in
+ * components, so a town rebuilt from summaries plays on differently from the
+ * run it was saved from.
  *
  * A new component type must be listed in COMPONENTS: snapshotWorld throws on
  * one it does not know rather than drop it from the save.

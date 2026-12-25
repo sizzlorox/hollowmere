@@ -465,7 +465,7 @@ describe('work loads: a worker carries its output to the stockpile', () => {
       const pos = world.getComponent(worker, Position)!;
       const hauling = world.getComponent(worker, Hauling)!.jobEntity !== null;
       const atWork = !hauling && pos.x === jobTile[0] && pos.y === jobTile[1];
-      work.tick(world, t, atWork ? [{ entity: worker, workplace }] : [], stockpile);
+      work.tick(world, t, atWork ? [{ entity: worker, workplace }] : [], stockpile, () => 1);
       haul.tick(world);
       onTick(t);
     }
@@ -625,7 +625,7 @@ describe('work loads in the running settlement', () => {
       // Walk back to the job tile once unloaded (Settlement's movement does this).
       if (hauling.jobEntity === null && (pos.x !== 12 || pos.y !== 5)) pos.x += Math.sign(12 - pos.x);
       const atWork = hauling.jobEntity === null && pos.x === 12 && pos.y === 5;
-      loads += work.tick(world, t, atWork ? [{ entity: worker, workplace }] : [], yard).length;
+      loads += work.tick(world, t, atWork ? [{ entity: worker, workplace }] : [], yard, () => 1).length;
       if (loads === 1 && versionAfterFirst < 0) versionAfterFirst = world.structureVersion;
       haul.tick(world);
     }

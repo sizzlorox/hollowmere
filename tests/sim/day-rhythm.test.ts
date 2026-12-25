@@ -20,6 +20,10 @@ import { lightPhase } from '../../src/renderer/systems/lighting.js';
 
 /** Fully dark (twilight is an hour), the last worker gone and home again. */
 const AFTER_DUSK = 80;
+/** Looks at the first hour of dark, in minutes from AFTER_DUSK: neighbours who
+ *  set out for the well together are back within minutes, so one look can catch
+ *  a third of a small town out on an evening it spends indoors. */
+const DARK_LOOKS = [0, 10, 20, 30, 40, 50];
 
 /** What the living are doing at `minute` of `day`. */
 function look(day: number, minute: number) {
@@ -52,13 +56,14 @@ type Look = ReturnType<typeof look>;
 describe('the town keeps the hours of daylight (seed 42)', () => {
   /** The month of the gate frames, midwinter, and the next midsummer. */
   const days = [185, 270, 360 + 90].map((day) => ({ day, ...dayHours(day % 360) }));
-  const seen = new Map<number, Record<'noon' | 'dark' | 'bed' | 'morning', Look>>();
+  const seen = new Map<number, Record<'noon' | 'bed' | 'morning', Look> & { dark: Look[] }>();
+  const total = (looks: Look[], of: (look: Look) => number): number => looks.reduce((sum, look) => sum + of(look), 0);
 
   beforeAll(() => {
     init(42);
     for (const { day, dawn, dusk, bedtime } of days) {
       const noon = look(day, 11 * 60);
-      const dark = look(day, dusk + AFTER_DUSK);
+      const dark = DARK_LOOKS.map((later) => look(day, dusk + AFTER_DUSK + later));
       const bed = look(day, bedtime + 90);
       const morning = look(day + 1, dawn + 45);
       seen.set(day, { noon, dark, bed, morning });
@@ -74,12 +79,12 @@ describe('the town keeps the hours of daylight (seed 42)', () => {
 
   it.each(days)('day $day: once it is dark nobody is at work and the housed are indoors', ({ day }) => {
     const { dark, noon } = seen.get(day)!;
-    expect(dark.light).toBe('night');
-    expect(dark.working).toBe(0);
-    expect(dark.evening + dark.asleep).toBeGreaterThanOrEqual(dark.living * 0.75);
+    expect(new Set(dark.map((d) => d.light))).toEqual(new Set(['night']));
+    expect(dark.map((d) => d.working)).toEqual(DARK_LOOKS.map(() => 0));
+    expect(total(dark, (d) => d.evening + d.asleep)).toBeGreaterThanOrEqual(total(dark, (d) => d.living) * 0.75);
     expect(noon.housedDrawn).toBeGreaterThan(0);
-    expect(dark.housed).toBeGreaterThan(0);
-    expect(dark.housedDrawn).toBeLessThanOrEqual(dark.housed * 0.25);
+    expect(Math.min(...dark.map((d) => d.housed))).toBeGreaterThan(0);
+    expect(total(dark, (d) => d.housedDrawn)).toBeLessThanOrEqual(total(dark, (d) => d.housed) * 0.25);
   });
 
   it.each(days)('day $day: the town sleeps after bedtime and is up again at first light', ({ day }) => {

@@ -115,7 +115,11 @@ export interface SimNeeds {
     mood: number;
   };
   healthDamagePerDay: number;
+  /** While asleep: a midsummer night of six hours must outweigh the day awake. */
   restRestorePerDay: number;
+  /** In company: the eight hours a family has together at midsummer must
+   *  outweigh the day apart. */
+  socialRestorePerDay: number;
   thirstRestorePerDay: number;
   hungerRestorePerDay: number;
   /** Hours of the day (0..23) a villager eats: each meal lasts the hour, and
