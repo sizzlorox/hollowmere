@@ -253,19 +253,20 @@ describe('bucket lines', () => {
     expect(carriers().length).toBeGreaterThanOrEqual(3);
   });
 
-  it('a tired villager chilled through at night goes to bed by its fire, not into the line', () => {
+  it.each([['tired', 0.5], ['rested', 0.9]])('a %s villager chilled through at night goes to bed by its fire, not into the line', (_name, rest) => {
     fastForward(at(2, DAY + 1));
     build('well', -2, 4);
     build('woodenHouse', -5, 2);
     for (const [, v, needs] of world().query(Villager, NeedsComponent)) {
       if (v.dead) continue;
-      needs.rest = 0.5;
+      needs.rest = rest;
       needs.warmth = 0.1;
     }
     triggerDisaster('fire');
     for (const [, mind] of world().query(MindComponent)) mind.interrupted = true;
     tick();
-    expect(carriers()).toEqual([]);
+    const goals = [...world().query(Villager, MindComponent)].filter(([, v]) => !v.dead).map(([, , mind]) => mind.currentGoalId);
+    expect(goals).toEqual(goals.map(() => 'sleep'));
   });
 
   it('nobody hops between bed and the line all night (seed 0, midwinter)', () => {

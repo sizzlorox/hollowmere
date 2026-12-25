@@ -58,8 +58,10 @@ const FIRE_PRIORITY = 4;
  *  rest at which one asleep gets up for a fire. */
 const WORN_OUT = 0.3;
 const RESTED_FOR_LINE = 0.5;
-/** A tired, chilled sleeper stays in bed until warmed through or rested past
- *  this: above the levels that send a villager to bed, for hysteresis. */
+/** A chilled sleeper stays in bed until warmer than this, and one still tired
+ *  until warmed through: above the levels that send a villager to bed, for
+ *  hysteresis. */
+const STILL_CHILLED = NEED_SATISFIED + 0.1;
 const STILL_TIRED = NEED_SATISFIED + 0.1;
 /** Minutes between shouts for more hands (and the all-clear). */
 const CALL_EVERY = 10;
@@ -265,17 +267,16 @@ class Water implements SimSystem {
     });
   }
 
-  /** Whether `entity` belongs in bed tonight and not in the line: worn out, or
-   *  tired and chilled, which sleeping by its own fire sees to (systems/mind.ts). */
+  /** Whether `entity` belongs in bed tonight and not in the line: worn out or
+   *  chilled, which sleeping by its own fire sees to (systems/mind.ts). */
   private bedBound(entity: Entity): boolean {
     const { clock, world } = this.town;
     if (dayPart(clock.dayOfYear, clock.timeOfDay) !== 'night') return false;
     const asleep = world.getComponent(entity, MindComponent)?.currentGoalId === 'sleep';
     const { rest, warmth } = world.getComponent(entity, NeedsComponent)!;
     if (rest < (asleep ? RESTED_FOR_LINE : WORN_OUT)) return true;
-    return asleep
-      ? rest <= STILL_TIRED && warmth <= WARMED_THROUGH
-      : rest <= NEED_SATISFIED && warmth <= NEED_SATISFIED;
+    if (!asleep) return warmth <= NEED_SATISFIED;
+    return warmth <= (rest <= STILL_TIRED ? WARMED_THROUGH : STILL_CHILLED);
   }
 
   /** The grown-ups fit to join the line: all but those bound for bed. */
