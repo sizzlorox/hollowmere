@@ -14,7 +14,8 @@
  *
  * A date is "Y1 M2 D6 16:30" as the HUD counts it. Parts left out are the
  * first: "D5" is Y1 M1 D5 00:00, "16:30" is the first afternoon. Play slows
- * down close to a shot and pauses while it is taken.
+ * down close to a shot and pauses while it is taken. A --until or --shots date
+ * before the opening is an error.
  *
  * Exits 0 when --until was reached with no page error; 1 otherwise, on wrong
  * arguments too. --max-minutes is real time from opening the page.
@@ -184,6 +185,8 @@ async function play(cdp, args, report) {
     await sleep(POLL_MS);
     now = await look();
   }
+  const early = [...args.shots, args.until].find((tick) => tick < now.tick);
+  if (early !== undefined) throw new Error(`${dateOf(early)} is before the game opens, at ${dateOf(now.tick)}`);
   await click('[data-chronicle-filter="council"]');
 
   const shots = [...args.shots];

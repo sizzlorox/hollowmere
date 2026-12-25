@@ -5,7 +5,7 @@
  * chronicle, with a clock fast enough for a test.
  */
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -184,6 +184,18 @@ describe('live-play exit codes', () => {
     const run = await play('--url', `${base}/frozen`, '--until', 'D2', '--max-minutes', '0.05', '--out', join(dir, 'cap'));
     expect(JSON.parse(run.stdout)).toMatchObject({ reached: false, errors: [], ended: 'Y1 M1 D1 06:00' });
     expect(run.stderr).toContain('not reached');
+    expect(run.code).toBe(1);
+  }, 90_000);
+
+  it.each([
+    ['--shots', ['--until', 'D2', '--shots', '05:00']],
+    ['--until', ['--until', '05:00']],
+  ])('exits 1 on a %s date before the game opens, saving no frame', async (flag, argv) => {
+    const out = join(dir, `early${flag}`);
+    const run = await play('--url', `${base}/ok`, ...argv, '--out', out);
+    const report = JSON.parse(run.stdout);
+    expect(report).toMatchObject({ reached: false, shots: [], errors: ['Y1 M1 D1 05:00 is before the game opens, at Y1 M1 D1 06:00'] });
+    expect(readdirSync(out)).toEqual([]);
     expect(run.code).toBe(1);
   }, 90_000);
 
