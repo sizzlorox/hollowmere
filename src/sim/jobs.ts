@@ -13,7 +13,8 @@
  */
 
 import type { Entity, World } from './ecs.js';
-import { Building, buildingType, type BuildingState } from './building.js';
+import { Building, buildingType, isStanding, type BuildingState } from './building.js';
+import { housesIn } from './home-stock.js';
 import { dayHours } from './climate.js';
 import { ItemPile } from './haul.js';
 import { Position, tileKey } from './position.js';
@@ -61,8 +62,6 @@ const UNFINISHED: ReadonlySet<BuildingState> = new Set<BuildingState>([
   'materials delivered',
   'under construction',
 ]);
-/** States a finished workplace still works in (damaged works until repaired or ruined). */
-const WORKING: ReadonlySet<BuildingState> = new Set<BuildingState>(['active', 'damaged']);
 
 /** Workers a finished workplace takes. */
 export const WORKERS_PER_WORKPLACE = 2;
@@ -86,8 +85,14 @@ const BREAK_STAGGER = 7;
  * breaks are staggered over the noon hour by villager (genealogy) id: entity
  * ids are renumbered by a load, which moved a loaded town's breaks.
  */
-export function minutesIntoBreak(timeOfDay: number, id: number): number {
+function minutesIntoBreak(timeOfDay: number, id: number): number {
   return timeOfDay - BREAKS_FROM - ((id * BREAK_STAGGER) % BREAK_MINUTES);
+}
+
+/** True on the minutes when villager `id`'s break starts and ends. */
+export function breakTurns(timeOfDay: number, id: number): boolean {
+  const minutes = minutesIntoBreak(timeOfDay, id);
+  return minutes === 0 || minutes === BREAK_MINUTES;
 }
 
 /** False on the minutes when no villager's break can start or end, whatever its
@@ -127,7 +132,7 @@ const CHILD_MAX_YEARS: number = simData.lifecycle.childMaxYears;
  *  when it posts no job (a house, a ruin, the well). */
 export function jobSkillOf(typeId: string, state: BuildingState | string): SkillId | null {
   if (UNFINISHED.has(state as BuildingState)) return 'building';
-  if (!WORKING.has(state as BuildingState)) return null;
+  if (!isStanding(state)) return null;
   return JOB_SKILL[typeId] ?? null;
 }
 
@@ -187,9 +192,6 @@ export function builderCanWork(b: Building, pile: ItemPile | undefined, frozen =
   }
 }
 
-/** States a house is lived in (a damaged house still shelters until ruined). */
-const LIVED_IN: ReadonlySet<BuildingState> = WORKING;
-
 /** Where homes are: the camp's tents and spots (src/sim/camp.ts). */
 export interface HomeCamp {
   /** Home indices below this are the founders' tents (data/sim.json
@@ -202,19 +204,14 @@ export interface HomeCamp {
 /**
  * Give every living villager the tile of the home it has (`homeTile`: where
  * it sleeps, idles and is 'at home'). `Villager.home` indexes the town's
- * homes: the tents first, then housing buildings in entity order (the order
- * the council ordered them). A villager in a standing house sleeps on a tile
+ * homes: the tents first, then the houses (home-stock.ts housesIn). A villager in a standing house sleeps on a tile
  * round it, housemates spread over the ring; one in a tent, with no home, or
  * given a house still being built, takes the next camp spot (entity order).
  * Pure in the world, so a loaded town assigns exactly as a continuous run.
  */
 export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: number, y: number) => boolean): void {
-  const buildings = world.query(Building, Position);
   const blocked = builtTiles(world);
-  const houses: { building: Building; origin: Pt }[] = [];
-  for (const [, b, pos] of buildings) {
-    if (buildingType(b.typeId).category === 'housing') houses.push({ building: b, origin: [pos.x, pos.y] });
-  }
+  const houses = housesIn(world);
   const rings = new Map<number, Pt[]>();
   const residents = new Map<number, number>();
   let campers = 0;
@@ -223,10 +220,12 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
     const k = v.home === null ? -1 : v.home - camp.tents;
     const house = k >= 0 ? houses[k] : undefined;
     let ring: Pt[] | undefined;
-    if (house !== undefined && LIVED_IN.has(house.building.state)) {
+    if (house !== undefined && isStanding(house[1].state)) {
       ring = rings.get(k);
       if (ring === undefined) {
-        ring = workTiles(house.origin, house.building.footprint, blocked, walkable);
+        const [entity, building] = house;
+        const { x, y } = world.getComponent(entity, Position)!;
+        ring = workTiles([x, y], building.footprint, blocked, walkable);
         rings.set(k, ring);
       }
     }

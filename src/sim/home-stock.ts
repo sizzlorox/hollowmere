@@ -17,7 +17,7 @@
  * Deterministic: carriers are picked by saved state only, never by entity id
  * (ids differ after a load).
  */
-import type { Entity, World } from './ecs.js';
+import type { Entity, Rows, World } from './ecs.js';
 import { Building, buildingType } from './building.js';
 import { HaulJob, Hauling, type HouseholdGood } from './haul.js';
 import { Position } from './position.js';
@@ -127,16 +127,35 @@ interface Home {
   readonly stock: HomeStock;
 }
 
+/** Home index -> its entity and stock, null where nobody can live yet. */
+export type Homes = ReadonlyArray<Home | null>;
+
+const housesAmong = remember((buildings: Rows<[Building]>): Rows<[Building]> => buildings.filter(([, b]) => buildingType(b.typeId).category === 'housing'));
+
+/** The houses of `world`, finished or not, in the order the council ordered
+ *  them, which numbers the homes: house k is home `tents + k`. */
+export const housesIn = (world: World): Rows<[Building]> => housesAmong(world.query(Building));
+
 /** The homes of `tents` and of the houses `standing` marks '1', by home index. */
-const homesOf = remember((world: World, tents: readonly Entity[], standing: string): ReadonlyArray<Home | null> => {
-  const houses = world.query(Building).filter(([, b]) => buildingType(b.typeId).category === 'housing');
+const homesOf = remember((world: World, tents: readonly Entity[], standing: string, _structureVersion: number): Homes => {
   return [
     ...tents.map((entity) => ({ entity, stock: world.getComponent(entity, HomeStock)! })),
-    ...houses.map(([entity], k) =>
+    ...housesIn(world).map(([entity], k) =>
       standing[k] === '1' ? { entity, stock: world.getComponent(entity, HomeStock) ?? world.addComponent(entity, HomeStock) } : null,
     ),
   ];
 });
+
+/** The stock of home `home` among `homes`, or null for a camper (no home, or
+ *  an unfinished one). */
+export const stockAmong = (homes: Homes, home: number | null): HomeStock | null => (home === null ? null : (homes[home]?.stock ?? null));
+
+/** A house on the map: its building and its home index. */
+export interface House {
+  readonly entity: Entity;
+  readonly building: Building;
+  readonly home: number;
+}
 
 export class Households {
   private world: World | null = null;
@@ -166,14 +185,30 @@ export class Households {
     return this.tentEntities;
   }
 
-  /** Home index -> its entity and stock, null where nobody can live yet. */
-  homes(): ReadonlyArray<Home | null> {
-    return homesOf(this.world!, this.tentEntities, this.host.standing());
+  /** Every home of the town. */
+  homes(): Homes {
+    return homesOf(this.world!, this.tentEntities, this.host.standing(), this.world!.structureVersion);
   }
 
-  /** The stock of home `home`, or null for a camper (no home, or an unfinished one). */
+  /** The stock of one home (stockAmong). */
   stockOf(home: number | null): HomeStock | null {
-    return home === null ? null : (this.homes()[home]?.stock ?? null);
+    return stockAmong(this.homes(), home);
+  }
+
+  /** Whether home `home` is a finished house: no tent, no building site. */
+  isHouse(home: number | null): boolean {
+    return home !== null && home >= this.host.tents && this.stockOf(home) !== null;
+  }
+
+  /** The `typeId` house at (x, y), finished or not; null when there is none. */
+  houseAt(x: number, y: number, typeId: string): House | null {
+    const world = this.world!;
+    const houses = housesIn(world);
+    const k = houses.findIndex(([entity, building]) => {
+      const pos = building.typeId === typeId ? world.getComponent(entity, Position) : undefined;
+      return pos?.x === x && pos.y === y;
+    });
+    return k < 0 ? null : { entity: houses[k][0], building: houses[k][1], home: this.host.tents + k };
   }
 
   /** The stock kept in building or tent `entity`, or null when it is no household's home. */
@@ -356,7 +391,6 @@ export class Households {
 
   /** Put saved stocks back (after the tents and buildings are). */
   restore(saved: readonly SavedHomeStock[]): void {
-    this.adopt(this.world!, this.tentEntities);
     for (const s of saved) {
       const stock = this.stockOf(s.home);
       if (stock === null) continue;

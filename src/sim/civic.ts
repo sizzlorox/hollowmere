@@ -22,7 +22,7 @@
 import simData from '../../data/sim.json';
 import type { SimCivic } from '../../data/sim.d.js';
 import type { World } from './ecs.js';
-import { Building } from './building.js';
+import { Building, isStanding } from './building.js';
 import { Position } from './position.js';
 import { Villager } from './villager.js';
 import { KnowledgeComponent, tell } from './knowledge.js';
@@ -35,9 +35,6 @@ const CHILD_MAX_YEARS: number = simData.lifecycle.childMaxYears;
 /** Building type ids of the brief's civic buildings (all in data/sim.json). */
 export const CIVIC_TYPES = ['townBoard', 'burialGround', 'school', 'chapel', 'bridge'] as const;
 export type CivicType = (typeof CIVIC_TYPES)[number];
-
-/** States in which a building does its job (the settlement's working states). */
-const STANDING: ReadonlySet<string> = new Set(['active', 'damaged']);
 
 /** What a civic day needs from the settlement. */
 export interface CivicDay {
@@ -57,7 +54,7 @@ export type OpenTile = (x: number, y: number, walkable: boolean) => void;
 function standingCivic(world: World): Map<string, number> {
   const counts = new Map<string, number>();
   for (const [, b] of world.query(Building)) {
-    if (STANDING.has(b.state) && (CIVIC_TYPES as readonly string[]).includes(b.typeId)) {
+    if (isStanding(b.state) && (CIVIC_TYPES as readonly string[]).includes(b.typeId)) {
       counts.set(b.typeId, (counts.get(b.typeId) ?? 0) + 1);
     }
   }
@@ -126,7 +123,7 @@ export class CivicSystem {
     for (const [entity, b] of world.query(Building)) {
       // An unfinished bridge's tile is open too: builders (and haulers) must
       // stand on the site, and it is water until the bridge is there to walk on.
-      if (b.typeId !== 'bridge' || !(STANDING.has(b.state) || b.wantsBuilder())) continue;
+      if (b.typeId !== 'bridge' || !(isStanding(b.state) || b.wantsBuilder())) continue;
       const pos = world.getComponent(entity, Position);
       if (pos) want.set(`${pos.x},${pos.y}`, [pos.x, pos.y]);
     }

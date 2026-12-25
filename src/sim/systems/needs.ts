@@ -2,7 +2,7 @@
 import simData from '../../../data/sim.json';
 import type { Entity } from '../ecs.js';
 import { COAT_WEAR_MINUTE, wearCoats } from '../coats.js';
-import type { HomeStock } from '../home-stock.js';
+import { stockAmong, type Homes } from '../home-stock.js';
 import { isDrinkTime, isMealtime, type NeedsInputs } from '../needs.js';
 import { MindComponent } from '../mind.js';
 import { dayPart } from '../scorer.js';
@@ -50,10 +50,12 @@ export function makeNeedsInput(
   villager: Villager,
   _needs: Needs,
   clothing: Clothing | null | undefined,
+  /** The town's homes (Households.homes), looked up once for everyone. */
+  homes: Homes,
+): NeedsInputs {
   // Its own home's hearth and larder; a camper (no home, or one still being
   // built) shares the camp fire and eats at the store.
-  home: HomeStock | null = town.households.stockOf(villager.home),
-): NeedsInputs {
+  const home = stockAmong(homes, villager.home);
   // BRIEF "Social and family", "Safety and comfort", "Purpose and mood":
   // company comes from housemates; safety from a home of one's own; purpose
   // from work (children have play and chores). These were hard-coded true,
@@ -115,8 +117,7 @@ registerTownSystem({
       for (const { cause, entity } of town.needsSystem.tick(
         town.world,
         1,
-        (entity, villager, needs, clothing) =>
-          makeNeedsInput(town, entity, villager, needs, clothing, villager.home === null ? null : (homes[villager.home]?.stock ?? null)),
+        (entity, villager, needs, clothing) => makeNeedsInput(town, entity, villager, needs, clothing, homes),
       )) {
         if (ctx.state.population <= 0) break;
         town.needsDeathsThisTick.push({ entity, cause });

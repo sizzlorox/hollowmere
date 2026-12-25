@@ -18,12 +18,12 @@ import simData from '../../data/sim.json';
 import type { SimTavern } from '../../data/sim.d.js';
 import { TICKS_PER_DAY } from './config.js';
 import type { Entity, World } from './ecs.js';
-import { Building } from './building.js';
+import { Building, isStanding } from './building.js';
 import { builtTiles } from './built-tiles.js';
 import { Position, tileKey } from './position.js';
 import { remember } from './remember.js';
 import { Villager } from './villager.js';
-import { MindComponent, interrupt } from './mind.js';
+import { MindComponent } from './mind.js';
 import { KnowledgeComponent } from './knowledge.js';
 import { MoodComponent, type SkillSocialSystem } from './skills-social.js';
 
@@ -34,14 +34,13 @@ export const tavernTuning: SimTavern = (simData as unknown as { tavern: SimTaver
 export const TAVERN_ACTION = 'drink at the tavern';
 export const TAVERN_GOAL = 'tavern';
 
-const OPENS = tavernTuning.openHour * 60;
-const CLOSES = tavernTuning.closeHour * 60;
+/** Minutes of the day at which the tavern opens and closes. */
+export const OPENS = tavernTuning.openHour * 60;
+export const CLOSES = tavernTuning.closeHour * 60;
 /** When the guests fall to talking. */
 const TALK_MINUTE = (OPENS + CLOSES) / 2;
 /** Tiles out from the walls that guests stand on. */
 const REACH = 2;
-/** States a tavern pours in (a damaged one until it is a ruin). */
-const STANDING: ReadonlySet<string> = new Set(['active', 'damaged']);
 
 /** True during the tavern's evening hours. */
 export function tavernHours(timeOfDay: number): boolean {
@@ -130,17 +129,6 @@ export class TavernSystem {
     return this.town.aleInStore() < tavernTuning.alePerVisit ? 'out of ale' : 'open, waiting for guests';
   }
 
-  /** Before the town thinks: opening time calls the evening's guests, closing
-   *  time sends them home, without waiting for each one's hourly think. */
-  callTime(world: World, tick: number): void {
-    const minute = tick % TICKS_PER_DAY;
-    if (minute !== OPENS && minute !== CLOSES) return;
-    for (const [entity, villager, mind] of world.query(Villager, MindComponent)) {
-      if (villager.dead) continue;
-      if (minute === CLOSES ? mind.currentGoalId === TAVERN_GOAL : this.seatOf(world, entity, tick) !== null) interrupt(mind);
-    }
-  }
-
   /** One minute of the evening: whoever has arrived is served; halfway
    *  through, neighbours talk. */
   tick(world: World, tick: number): void {
@@ -173,7 +161,7 @@ export class TavernSystem {
    *  so the town is counted once. */
   private readonly seating = remember((world: World, tick: number): Seating => {
     const buildings = world.query(Building, Position);
-    const tavern = buildings.find(([, b]) => b.typeId === 'tavern' && STANDING.has(b.state));
+    const tavern = buildings.find(([, b]) => b.typeId === 'tavern' && isStanding(b.state));
     let living = 0;
     let everyone = 0;
     for (const [, v] of world.query(Villager)) {

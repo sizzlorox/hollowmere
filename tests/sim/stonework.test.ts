@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import simData from '../../data/sim.json';
 import { Building, buildingType, type BuildingState } from '../../src/sim/building.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
+import { ConstructionSystem } from '../../src/sim/construction.js';
 import { Ecology } from '../../src/sim/ecology.js';
 import type { Entity } from '../../src/sim/ecs.js';
 import { Position } from '../../src/sim/position.js';
@@ -157,6 +158,21 @@ describe('a wooden house replaced by a stone one', () => {
     expect(s.economy.getStock('plank')).toBe(plank - MATERIALS.get('plank')!);
   });
 
+  it('is paid for by the same rule on fresh ground, where a wooden house costs the store nothing', () => {
+    const s = withHouses();
+    const { x, y } = s.camp;
+    const stock = (): number[] => ['stone', 'plank', 'log'].map((id) => s.economy.getStock(id));
+    const [stone, plank, log] = stock();
+    order(s, 'woodenHouse', { x: x + 6, y: y + 4 });
+    expect(stock()).toEqual([stone, plank, log]);
+    expect(order(s, 'stoneHouse', { x: x - 6, y: y + 4 })).toBe(true);
+    expect(stock()).toEqual([stone - MATERIALS.get('stone')!, plank - MATERIALS.get('plank')!, log]);
+    const houses = s.state.houses;
+    expect(order(s, 'stoneHouse', { x: x - 6, y: y - 4 })).toBe(false);
+    expect(s.state.houses).toBe(houses);
+    only(s, 'stoneHouse');
+  });
+
   it('only where a wooden house stands', () => {
     const s = withHouses();
     expect(rebuild(s, { x: HOUSES[0].x + 1, y: HOUSES[0].y + 5 })).toBe(false);
@@ -181,6 +197,25 @@ describe('a wooden house replaced by a stone one', () => {
     run(s, 60);
     expect(residents(s, 0)).toEqual(family);
   }, 60_000);
+
+  it('is a new building on the same entity, worn at the rate of stone from then on', () => {
+    const s = withHouses();
+    const [house, wooden] = [...s.world.query(Building)].find(([, b]) => b.typeId === 'woodenHouse')!;
+    const wornBy = (b: Building): number => {
+      const before = b.condition;
+      new ConstructionSystem().tick(s.world, { season: 1, temperature: 15, precipitation: 0 });
+      return (before - b.condition) * TICKS_PER_DAY;
+    };
+    expect(wornBy(wooden)).toBeCloseTo(buildingType('woodenHouse').conditionDecayPerDay, 9);
+    rebuild(s, HOUSES[0]);
+    // Whatever was worked out from the wooden house keeps a wooden house: the
+    // change of type is one the world reports.
+    expect(wooden.typeId).toBe('woodenHouse');
+    const stone = s.world.getComponent(house, Building)!;
+    expect(stone.typeId).toBe('stoneHouse');
+    stone.state = 'active';
+    expect(wornBy(stone)).toBeCloseTo(buildingType('stoneHouse').conditionDecayPerDay, 9);
+  });
 
   it('not while a repair of it is under way', () => {
     const s = withHouses();

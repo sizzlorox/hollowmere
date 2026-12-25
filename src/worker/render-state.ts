@@ -8,7 +8,7 @@ import type { World } from '../sim/worldgen.js';
 import { directionOf } from './facing.js';
 import { ww } from './state.js';
 import { renderBuildings, type RenderBuilding } from './render-buildings.js';
-import { herdAnimals,herdCounts, herdGroundsFor, type HerdAnimal } from './render-livestock.js';
+import { herdAnimals, herdCounts, herdGrounds, type HerdAnimal } from './render-livestock.js';
 import { renderTrader, type RenderTrader } from './render-trader.js';
 import { townPeople, townStocks,type TownPeople, type TownStocks } from './render-town.js';
 
@@ -307,7 +307,10 @@ export function liveHerd(pastures: ReadonlyArray<{ animals: ReadonlyMap<string, 
   const stages = ecology?.treeStages();
   const tree = (x: number, y: number): boolean => stages !== undefined && stages[y * world.width + x] >= 0;
   const anchor = pasture ?? settlement.getCampLayout()?.fire ?? settlement.getCamp();
-  const grounds = herdGroundsFor(settlement, anchor, { world, occupied, tree });
+  const { herd: last } = ww;
+  const kept = last?.settlement === settlement && last.x === anchor.x && last.y === anchor.y ? last.grounds : null;
+  const grounds = herdGrounds(kept, anchor, { world, occupied, tree });
+  ww.herd = { settlement, x: anchor.x, y: anchor.y, grounds };
   return grounds ? herdAnimals(herd, grounds, tick) : [];
 }
 

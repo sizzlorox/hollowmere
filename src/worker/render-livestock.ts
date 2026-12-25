@@ -12,13 +12,12 @@
  * is back in the pen before night.
  *
  * Positions are a pure function of the game tick and the grounds (no sim
- * state is changed); the grounds are remembered per settlement so they do not
- * move while they stay clear. No worker state is read here (render-state.ts
+ * state is changed); render-state.ts keeps the grounds (state.ts `herd`) so they
+ * do not move while they stay clear. No worker state is read here (render-state.ts
  * liveHerd feeds it), so the renderer can import isLivestockId.
  */
 import simData from '../../data/sim.json';
 import { tileKey } from '../sim/position.js';
-import { remember } from '../sim/remember.js';
 import type { World } from '../sim/worldgen.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
 
@@ -59,8 +58,8 @@ export interface Pen {
 /** Where the herd lives: the pen it sleeps in and the pasture it grazes on
  *  (null when no clear land fits one: the herd then grazes in the pen). */
 export interface HerdGrounds {
-  pen: Pen;
-  pasture: Pen | null;
+  readonly pen: Pen;
+  readonly pasture: Pen | null;
 }
 
 /** The herd's day, in game minutes. Before DAWN it lies in the pen; each head
@@ -314,20 +313,14 @@ export function choosePasture(anchor: Tile, pen: Pen, ground: PenGround): Pen | 
   return best;
 }
 
-/** The grounds last chosen for `_owner` with its anchor at (_x, _y), to fill in. */
-const choiceFor = remember((_owner: object, _x: number, _y: number): { grounds: HerdGrounds | null } => ({ grounds: null }));
-
-/** The herd's grounds for `owner` (the settlement): the remembered ones while
- *  their anchor is the same and they stay clear, else a new choice (a pasture
- *  built over is chosen again beside the same pen). */
-export function herdGroundsFor(owner: object, anchor: Tile, ground: PenGround): HerdGrounds | null {
-  const choice = choiceFor(owner, anchor.x, anchor.y);
-  const kept = choice.grounds;
+/** The herd's grounds by `anchor`: those it was `kept` on while they stay
+ *  clear, else a new choice (a pasture built over is chosen again beside the
+ *  same pen). */
+export function herdGrounds(kept: HerdGrounds | null, anchor: Tile, ground: PenGround): HerdGrounds | null {
   if (kept && penClear(kept.pen, ground)) {
-    if (kept.pasture && !penClear(kept.pasture, ground)) kept.pasture = choosePasture(anchor, kept.pen, ground);
-    return kept;
+    const isClear = kept.pasture === null || penClear(kept.pasture, ground);
+    return isClear ? kept : { pen: kept.pen, pasture: choosePasture(anchor, kept.pen, ground) };
   }
   const pen = choosePen(anchor, ground);
-  choice.grounds = pen ? { pen, pasture: choosePasture(anchor, pen, ground) } : null;
-  return choice.grounds;
+  return pen && { pen, pasture: choosePasture(anchor, pen, ground) };
 }

@@ -3,6 +3,7 @@
  * town through Settlement.strikeDisaster, so it does what the natural one
  * does, and is logged with what it cost and the tile it struck.
  */
+import { isStanding } from '../sim/building.js';
 import { isDisasterType, type DisasterType } from '../sim/disasters.js';
 import { registerSystem } from './lifecycle.js';
 import { liveHerd } from './render-state.js';
@@ -22,7 +23,6 @@ const nearestTo = (from: Tile, places: ReadonlyArray<Tile>): Tile | undefined =>
   return best && { x: best.x, y: best.y };
 };
 
-const isStanding = (b: Site): boolean => b.state === 'active' || b.state === 'damaged';
 
 /** The river or lake tile nearest the camp. */
 function nearestWater(camp: Tile): Tile | undefined {
@@ -33,7 +33,7 @@ function nearestWater(camp: Tile): Tile | undefined {
  *  that disaster is felt first, or the camp when there is no such place. */
 function placeOf(type: DisasterType, settlement: Settlement): Tile {
   const camp: Tile = { x: settlement.getCamp().x, y: settlement.getCamp().y };
-  const standing = settlement.getBuildingSites().filter(isStanding);
+  const standing = settlement.getBuildingSites().filter((b) => isStanding(b.state));
   switch (type) {
     case 'storm':
       return nearestTo(camp, standing) ?? camp;
@@ -78,7 +78,7 @@ const count = (n: number, one: string, many: string): string => `${n} ${n === 1 
 /** The chronicle's line for a strike: what happened, and what it cost. */
 function describe(type: DisasterType, at: Tile, lost: ReturnType<typeof tally>, settlement: Settlement, logged: string): string {
   const covers = (b: Site): boolean => b.footprint.some((f) => b.x + f.dx === at.x && b.y + f.dy === at.y);
-  const sites = settlement.getBuildingSites().filter(isStanding);
+  const sites = settlement.getBuildingSites().filter((b) => isStanding(b.state));
   const costs: string[] = [];
   if (lost.food >= 0.5) costs.push(`${Math.round(lost.food)} kg of food lost`);
   if (lost.herd > 0) costs.push(`${count(lost.herd, 'animal', 'animals')} killed`);

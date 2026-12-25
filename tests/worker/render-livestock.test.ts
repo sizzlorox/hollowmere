@@ -3,6 +3,7 @@ import {
   choosePasture,
   choosePen,
   herdAnimals,
+  herdGrounds,
   isLivestockId,
   LIVESTOCK_ID_BASE,
   PASTURE_H,
@@ -143,6 +144,35 @@ describe('the herd goes out to pasture by day and home to its pen at night', () 
     for (const minute of [3 * 60, 12 * 60, 22 * 60]) {
       for (const a of herdAnimals(herd, { pen, pasture: null }, 2 * DAY + minute)) expect(inside(pen, a)).toBe(true);
     }
+  });
+});
+
+describe('herdGrounds', () => {
+  const anchor = { x: 20, y: 20 };
+  const grass = world(() => false);
+  const groundWith = (built: readonly Pen[]): PenGround => {
+    const occupied = new Set<number>();
+    for (const { x, y, w, h } of built) for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) occupied.add(tileKey(x + dx, y + dy));
+    return { world: grass, occupied, tree: () => false };
+  };
+  /** The one tile at the corner of `pen`, built on. */
+  const cornerOf = ({ x, y }: Pen): Pen => ({ x, y, w: 1, h: 1 });
+
+  it('stay where they are while clear, though better ground opens up', () => {
+    const inTheWay = choosePen(anchor, groundWith([]))!;
+    const kept = herdGrounds(null, anchor, groundWith([cornerOf(inTheWay)]))!;
+    expect(kept.pen).not.toEqual(inTheWay);
+    expect(herdGrounds(kept, anchor, groundWith([]))).toBe(kept);
+    expect(herdGrounds(null, anchor, groundWith([]))!.pen).toEqual(inTheWay);
+  });
+
+  it('keep the pen when only the pasture is built over, and move whole when the pen is', () => {
+    const kept = herdGrounds(null, anchor, groundWith([]))!;
+    const beside = herdGrounds(kept, anchor, groundWith([cornerOf(kept.pasture!)]))!;
+    expect(beside.pen).toEqual(kept.pen);
+    expect(beside.pasture).not.toBeNull();
+    expect(beside.pasture).not.toEqual(kept.pasture);
+    expect(herdGrounds(kept, anchor, groundWith([cornerOf(kept.pen)]))!.pen).not.toEqual(kept.pen);
   });
 });
 

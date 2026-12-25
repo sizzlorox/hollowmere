@@ -47,6 +47,9 @@ export interface BuildingType {
   readonly keepsOffRoads: boolean;
   /** Firewood its hearth burns, as a share of a wooden house's. */
   readonly firewoodShare: number;
+  /** Its materials are the town's own, taken out of the store (town-projects.ts
+   *  payForSite). */
+  readonly paidFromStore: boolean;
   readonly footprint: ReadonlyArray<BuildingFootprintTile>;
 }
 
@@ -73,6 +76,7 @@ export const BUILDING_TYPES: ReadonlyMap<string, BuildingType> = ((): Map<string
       conditionDecayPerDay: raw.conditionDecayPerDay,
       keepsOffRoads: raw.keepsOffRoads ?? false,
       firewoodShare: raw.firewoodShare ?? 1,
+      paidFromStore: raw.paidFromStore ?? false,
       footprint: (raw.footprint ?? [{ dx: 0, dy: 0 }]).map((f) => ({ dx: f.dx, dy: f.dy })),
     });
   }
@@ -99,6 +103,13 @@ export const RUIN_THRESHOLD = 0;
 /** Share of a building's construction materials a repair from condition 0
  *  needs; a repair needs this share scaled by the condition missing. */
 export const REPAIR_MATERIAL_SHARE = 0.5;
+
+/** States of a finished building that still does its job: a damaged one works
+ *  and shelters until it is repaired or falls to ruin. */
+const STANDING: ReadonlySet<string> = new Set<BuildingState>(['active', 'damaged']);
+
+/** Whether a building in `state` stands and works (STANDING). */
+export const isStanding = (state: string): boolean => STANDING.has(state);
 
 /** States between the council's order and completion: a builder works there. */
 const UNFINISHED_STATES: ReadonlySet<BuildingState> = new Set<BuildingState>([
@@ -137,7 +148,10 @@ export interface BuildingProps {
 
 /** A building entity component: footprint, state machine, condition, progress. */
 export class Building {
-  typeId: string;
+  /** What it is and the ground it covers never change: another type is another
+   *  Building, put on the entity with `World.addComponent`, which the world
+   *  counts as a change of structure. */
+  readonly typeId: string;
   state: BuildingState = 'planned';
   /** Build progress, 0..1, while under construction. */
   progress = 0;
@@ -151,7 +165,7 @@ export class Building {
   consumed: Map<string, number> = new Map();
   /** The open repair order while damaged and ordered repaired; null otherwise. */
   repair: RepairOrder | null = null;
-  footprint: BuildingFootprintTile[];
+  readonly footprint: readonly BuildingFootprintTile[];
 
   constructor(...args: unknown[]) {
     const [source] = args as [BuildingProps | undefined];

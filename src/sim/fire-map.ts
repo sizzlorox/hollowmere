@@ -5,7 +5,7 @@
  * from the live buildings before each use (a pure function of them), so it
  * needs no save state.
  */
-import { buildingType } from './building.js';
+import { buildingType, isStanding } from './building.js';
 import type { Disasters } from './disasters.js';
 
 /** Half-open grid range of the camp cluster around its fire. */
@@ -50,7 +50,7 @@ export function layFireMap(disasters: Disasters, sites: ReadonlyArray<FireSite>)
     for (let x = 0; x < width; x++) {
       const index = y * width + x;
       const site = byTile.get(index);
-      const standing = site !== undefined && (site.state === 'active' || site.state === 'damaged');
+      const standing = site !== undefined && isStanding(site.state);
       const material = standing ? fireMaterial(site.typeId) : null;
       const camp = x >= CAMP_FROM && x < CAMP_TO && y >= CAMP_FROM && y < CAMP_TO;
       disasters.configureTile(index, x, y, {
@@ -65,6 +65,6 @@ export function layFireMap(disasters: Disasters, sites: ReadonlyArray<FireSite>)
   // Wells reach into the grid from wherever they stand, on it or off.
   disasters.buckets.clear();
   for (const s of sites) {
-    if (s.typeId === 'well' && (s.state === 'active' || s.state === 'damaged')) disasters.buckets.set(s.gx, s.gy, s.bucketLine ?? 0);
+    if (s.typeId === 'well' && isStanding(s.state))disasters.buckets.set(s.gx, s.gy, s.bucketLine ?? 0);
   }
 }

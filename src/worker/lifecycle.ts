@@ -214,6 +214,7 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   // A new world starts with a clean disaster log: old events must not leak
   // into the new world's chronicle.
   ww.disasterEventLog = [];
+  ww.herd = null;
   // Last game day for which climate/ecology have been advanced.
   ww.lastDay = 0;
   // Let every registered system observe the fresh world, day 0's weather

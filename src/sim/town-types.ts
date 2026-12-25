@@ -15,6 +15,7 @@ import type { Forest } from './ecology-trees.js';
 import type { WildStock } from './wild-stock.js';
 import type { Entity } from './ecs.js';
 import type { Needs, Villager } from './villager.js';
+import type { MindComponent } from './mind.js';
 import type { MotiveType } from './scorer.js';
 import type { SavedSkills } from './skills-save.js';
 import type { SavedHomes } from './homes-save.js';
@@ -279,6 +280,28 @@ export interface MotiveCall {
   consider(id: string, type: MotiveType, need: string | undefined, basePriority: number, enough?: number): void;
 }
 
+/** A set time of day at which villagers think again, instead of at their hourly
+ *  slot: dawn, dusk, a break, opening time. */
+export interface WakeCall {
+  /** Whether it goes out this minute. Asked every game minute; the town is
+   *  searched only when it does. */
+  isDue(clock: GameClock): boolean;
+  /** Whether it reaches the living villager `entity`. */
+  reaches(entity: Entity, mind: MindComponent, clock: GameClock): boolean;
+}
+
+/** What a system asks of the hourly job round (jobs.ts assignJobs). */
+export interface Staffing {
+  /** Place among the systems' claims, lowest first (STAFF_FIRST). */
+  readonly urgency: number;
+  /** Workplaces that cannot wait: each gets its first worker before the
+   *  others get any. */
+  readonly first: readonly Entity[];
+  /** Workplaces whose work lies away from the building, and the tiles to stand
+   *  on, nearest first; one with none posts no job. */
+  readonly grounds?: ReadonlyMap<Entity, readonly [number, number][]>;
+}
+
 /** A system's own part of a save. */
 export interface SavedPart {
   /** Its field in the saved state; unique, and never one of WorldState's own. */
@@ -305,8 +328,10 @@ export interface SimSystem {
   onDay?(ctx: SimContext): void;
   onYear?(ctx: SimContext): void;
 
+  /** The times of day at which this system has villagers think again. */
+  readonly wakeCalls?: readonly WakeCall[];
   /** Just before the town thinks: `interrupt` whoever should think again now
-   *  instead of at its hourly slot (a place opens, a fire breaks out). */
+   *  because of what has happened (a fire breaks out). A set time: `wakeCalls`. */
   rouse?(ctx: SimContext): void;
   /** Motives this system gives a villager who is thinking. */
   motives?(call: MotiveCall): void;
@@ -320,6 +345,18 @@ export interface SimSystem {
   /** Change what `entity` lives through this minute (food, drink, shelter).
    *  `input` is reused for the next villager: do not keep it. */
   needsInput?(entity: Entity, villager: Villager, input: NeedsInputs): void;
+
+  /** Its workplaces' part in the job round. Asked once a round. */
+  staffing?(): Staffing;
+  /** How much of `typeId` enters the town's books for a load of `quantity`
+   *  from workplace `source`; undefined when the load is not this system's. */
+  booked?(typeId: string, quantity: number, source: Entity): number | undefined;
+  /** What building `entity` is doing now, in one line for the inspector;
+   *  undefined when this system does not run it. */
+  activity?(entity: Entity): string | undefined;
+  /** Why workplace `entity` has no work for anyone, or null while it has;
+   *  undefined when this system does not run it. */
+  restingBecause?(entity: Entity): string | null | undefined;
 
   /** Council projects this system carries out, by project id. True when done. */
   readonly projects?: Readonly<Record<string, (decision: CouncilDecision) => boolean>>;
