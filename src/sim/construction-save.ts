@@ -18,7 +18,7 @@ import type { Entity, World } from './ecs.js';
 import { Position } from './position.js';
 import { Building, BUILDING_TYPES, type BuildingState } from './building.js';
 import { HaulJob, Hauling, ItemPile } from './haul.js';
-import { Stockpile, storedGood, type StorageType } from './storage.js';
+import { STORAGE, Stockpile, storedGood, type StorageType } from './storage.js';
 import { isStorage, openStore } from './store-rooms.js';
 import { Villager, type Item } from './villager.js';
 
@@ -81,7 +81,6 @@ export interface ConstructionSave {
 const BUILDING_STATES: ReadonlySet<string> = new Set<BuildingState>([
   'planned', 'cleared', 'materials delivered', 'under construction', 'active', 'damaged', 'abandoned', 'ruin',
 ]);
-const STORAGE_TYPES: ReadonlySet<string> = new Set<StorageType>(['stockpileYard', 'storehouse', 'cellar']);
 
 const stacksOf = (m: Map<string, { quantity: number; spoilageTicks: number }>): Stacks =>
   [...m].map(([k, s]) => [k, { quantity: s.quantity, spoilageTicks: s.spoilageTicks }]);
@@ -199,7 +198,7 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
   if (value.stockpile !== null) {
     const s = isObj(value.stockpile) ? value.stockpile : fail('stockpile must be an object or null');
     const type = str(s.type, 'stockpile type');
-    if (!STORAGE_TYPES.has(type)) fail(`stockpile type "${type}" is unknown`);
+    if (!Object.hasOwn(STORAGE, type)) fail(`stockpile type "${type}" is unknown`);
     stockpile = {
       x: int(s.x, 'stockpile x', -1e9, 1e9), y: int(s.y, 'stockpile y', -1e9, 1e9), type: type as StorageType,
       capacityKg: num(s.capacityKg, 'stockpile capacityKg', 0), coldStorage: bool(s.coldStorage, 'stockpile coldStorage'),

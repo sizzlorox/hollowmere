@@ -12,7 +12,7 @@ import { MindComponent } from './mind.js';
 import { KnowledgeComponent } from './knowledge.js';
 import { Position } from './position.js';
 import { Hauling } from './haul.js';
-import { WorkLoadSystem } from './work-loads.js';
+import { townWorkLoads } from './booked-loads.js';
 import { restoreSkills, type SavedSkills } from './skills-save.js';
 import { startingCoat } from './coats.js';
 import { tuning, type SimContext } from './town-types.js';
@@ -238,7 +238,7 @@ export function rebuildWorldFromGenealogy(town: Town, savedNeeds?: Needs[], save
   town.homesPopulation = NaN; // the first lifecycle tick re-spreads homes, as a continuous run has
   town.jobs = new Map(); // entities are new: the next tick reassigns jobs
   town.jobsHour = -1;
-  town.workLoads = new WorkLoadSystem(); // its kept load jobs were old-world entities
+  town.workLoads = townWorkLoads(town); // its kept load jobs were old-world entities
   town.lifeMood = null; // recomputed from the restored genealogy on the next tick
   town.situationMood = null; // keyed by old-world entities
 

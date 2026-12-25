@@ -184,7 +184,7 @@ export class TravellingTraders implements SimSystem {
     }
     for (const { id, units } of bought) {
       if (SPECIES.includes(id)) economy.addAnimals(id, units);
-      else economy.enter(id, units);
+      else economy.putBack(id, units, 'pile');
       pack.set(id, pack.get(id)! - units);
     }
     visit.pack = [...pack].filter(([, units]) => units > 0).map(([id, units]) => ({ id, units }));

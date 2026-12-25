@@ -4,12 +4,16 @@
  * into them, a cellar slows rot for what lies in it, and the goods burn, fall
  * and are saved with the building.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import simData from '../../data/sim.json';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { Building } from '../../src/sim/building.js';
+import { storageProject } from '../../src/sim/council-storage.js';
+import { EconomySystem } from '../../src/sim/economy.js';
 import type { Entity } from '../../src/sim/ecs.js';
-import { HaulJob, storeTrip } from '../../src/sim/haul.js';
+import { Hauling, HaulJob, ItemPile, storeTrip } from '../../src/sim/haul.js';
+import { HomeStock } from '../../src/sim/home-stock.js';
+import { Position } from '../../src/sim/position.js';
 import { Settlement } from '../../src/sim/settlement.js';
 import { Stockpile, unitKg } from '../../src/sim/storage.js';
 import { storeRoomsOf } from '../../src/sim/systems/stores.js';
@@ -67,7 +71,9 @@ describe('capacity', () => {
     const rooms = storeRoomsOf(town);
     town.economy.putBack('log', 1_000_000);
     expect(rooms.storedKg()).toBeCloseTo(YARD_KG, 6);
-    expect(town.economy.takeIn('food', 50)).toBe(0);
+    const { food } = town.state;
+    expect(town.economy.putBack('food', 50)).toBe(0);
+    expect(town.state.food).toBe(food);
     const logs = town.economy.getStock('log');
 
     const { stock } = stand('storehouse');
@@ -178,7 +184,7 @@ describe('haulers', () => {
     town.state.food = 0;
     const shelved = (YARD_KG * 0.6 - unitKg('stone') + 1) / unitKg('stone'); // 4 kg left over
     full.stacks.set('stone', { quantity: shelved, spoilageTicks: 0 });
-    town.economy.enter('stone', shelved + (YARD_KG * 0.9) / unitKg('stone'));
+    town.economy.putBack('stone', shelved + (YARD_KG * 0.9) / unitKg('stone'));
     town.clock.ticks = 9 * 60 - 1;
     town.previousDay = 0;
     town.tick();
@@ -196,6 +202,135 @@ describe('haulers', () => {
     run(TICKS_PER_DAY);
     expect(town.getHomeStocks().filter((h) => h.residents > 0).every((h) => h.foodKg > 0)).toBe(true);
     expect(stock.stacks.get('food')!.quantity).toBeCloseTo(town.state.food, 6);
+  });
+});
+
+describe('a load on somebody\'s back', () => {
+  const FULL = 1_000_000;
+  let yard: Entity;
+  beforeEach(() => {
+    yard = town.ensureTownStockpile();
+  });
+
+  /** Everyone's hands are free, and the town's goods are 200 kg of food. */
+  function clear(): void {
+    for (const [job, { assignedVillager }] of [...town.world.query(HaulJob)]) {
+      if (assignedVillager !== null) town.world.getComponent(assignedVillager, Hauling)!.jobEntity = null;
+      town.world.destroyEntity(job);
+    }
+    for (const id of [...town.economy.stockIds()]) town.economy.withdraw(id, 1e9);
+    town.state.food = 200;
+  }
+
+  /** A `typeId` on order, with nothing on its way to it. */
+  function order(typeId: string): Entity {
+    placeBuilding(town, typeId, { x: town.camp.x + 6, y: town.camp.y + 6 });
+    clear();
+    return [...town.world.query(Building)].at(-1)![0];
+  }
+
+  /** The first settler, two tiles from `dest` with `quantity` of `typeId`. */
+  function carry(typeId: string, quantity: number, source: Entity, dest: Entity, household: boolean): { job: HaulJob; villager: Villager; entity: Entity } {
+    const [entity, villager] = [...town.world.query(Villager)][0];
+    const jobEntity = town.world.createEntity();
+    const job = town.world.addComponent(jobEntity, HaulJob, { sourceEntity: source, destEntity: dest, typeId, quantity, household });
+    Object.assign(job, { assignedVillager: entity, state: 'carrying', pickedUp: quantity });
+    villager.inventory = [{ type: typeId, quantity, weightKg: unitKg(typeId) }];
+    town.world.getComponent(entity, Hauling)!.jobEntity = jobEntity;
+    const at = town.world.getComponent(dest, Position)!;
+    Object.assign(town.world.getComponent(entity, Position)!, { x: at.x + 2, y: at.y });
+    return { job, villager, entity };
+  }
+
+  function finish(job: HaulJob): void {
+    for (let i = 0; i < 5; i++) town.haulSystem.tick(town.world);
+    expect(job.state).toBe('delivered');
+  }
+
+  it('keeps its room: what comes in meanwhile fills the rest, and all of it is put down', () => {
+    const { entity: cellar, stock } = stand('cellar');
+    clear();
+    const { job } = carry('food', 10, yard, cellar, true);
+    const rooms = storeRoomsOf(town);
+    town.economy.putBack('log', FULL);
+    expect(rooms.storedKg()).toBeCloseTo(rooms.capacityKg() - 10, 6);
+    stock.stacks.clear();
+    stock.stacks.set('log', { quantity: stock.capacityKg / unitKg('log'), spoilageTicks: 0 });
+    finish(job); // the cellar itself is full
+    expect(town.state.food).toBeCloseTo(210, 9);
+    expect(rooms.storedKg()).toBeCloseTo(rooms.capacityKg(), 6);
+  });
+
+  it.each(['cellar', 'home'])('comes back to the town when its carrier dies on the way to the %s', (to) => {
+    const { entity: cellar } = stand('cellar');
+    clear();
+    const dest = to === 'cellar' ? cellar : [...town.world.query(HomeStock, Position)][0][0];
+    const { job, villager } = carry('food', 10, yard, dest, true);
+    villager.dead = true;
+    finish(job);
+    expect(town.state.food).toBeCloseTo(210, 9);
+    expect(villager.inventory).toEqual([]);
+  });
+
+  it.each([['the yard filled up meanwhile', false], ['its carrier died', true]])('of stone from the quarry enters the books although %s', (_why, dies) => {
+    const { job, villager } = carry('stone', 3, order('quarry'), yard, false);
+    town.economy.putBack('log', FULL);
+    villager.dead = dies;
+    finish(job);
+    expect(town.economy.getStock('stone')).toBeCloseTo(3, 9);
+    expect(storeRoomsOf(town).storedKg()).toBeCloseTo(YARD_KG, 6);
+  });
+
+  it('is not picked up while the stores have no room for it', () => {
+    const workplace = order('quarry');
+    const [entity] = [...town.world.query(Villager)][0];
+    town.economy.putBack('log', FULL);
+    const setOff = (): boolean => town.workLoads.setOff(town.world, { entity, workplace }, yard, { type: 'stone', quantity: 3 });
+    expect(setOff()).toBe(false);
+    town.economy.withdraw('log', 50);
+    expect(setOff()).toBe(true);
+  });
+
+  it('for a building site goes back to the yard for the next carrier when its own dies', () => {
+    const site = order('woodcutter');
+    const pile = town.world.getComponent(site, ItemPile)!;
+    pile.stacks.clear();
+    town.world.getComponent(yard, Stockpile)!.stacks.clear();
+    const { job, villager, entity } = carry('log', 5, yard, site, false);
+    villager.dead = true;
+    for (let i = 0; i < 60; i++) town.haulSystem.tick(town.world);
+    expect(job.assignedVillager).not.toBe(entity);
+    expect(pile.quantityOf('log')).toBe(5);
+  });
+});
+
+describe('which store is cold', () => {
+  const { storehouse, cellar } = simData.storage;
+  afterEach(() => {
+    storehouse.coldStorage = false;
+    cellar.coldStorage = true;
+  });
+
+  it('is read from data/sim.json by the economy, the board and the council', () => {
+    const lost = (typeId: string): number => {
+      const economy = new EconomySystem(1);
+      economy.addBuilding(typeId);
+      return economy.foodPoolSpoilageKg(1000, 1);
+    };
+    const costs = new Map([['storehouse', 1], ['cellar', 1]]);
+    const ordered = (id: string): string | undefined => storageProject({ id, severity: 1, reasons: [] }, costs)?.projectId;
+    const [warm, cold] = [lost('storehouse'), lost('cellar')];
+    expect(cold).toBeLessThan(warm);
+    storehouse.coldStorage = true;
+    cellar.coldStorage = false;
+    expect([lost('storehouse'), lost('cellar')]).toEqual([cold, warm]);
+    expect([ordered('storage-rot'), ordered('storage-full')]).toEqual(['storehouse', 'cellar']);
+
+    const saves = (): number => town.getBoardKnowledge().storage!.cellarSavesKgPerMonth;
+    placeBuilding(town, 'cellar', { x: town.camp.x + 4, y: town.camp.y + 4 });
+    expect(saves()).toBeGreaterThan(0);
+    placeBuilding(town, 'storehouse', { x: town.camp.x - 6, y: town.camp.y + 4 }); // the cold one is on its way
+    expect(saves()).toBe(0);
   });
 });
 

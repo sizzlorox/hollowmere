@@ -19,8 +19,8 @@ registerTownSystem({
     name: 'home-stocks',
     onDay: (ctx: SimContext): void => {
       const left = town.households.clearEmptyHomes();
-      ctx.state.food += ctx.economy.takeIn(FOOD_POOL, left.food);
-      ctx.economy.putBack('firewood', left.firewood);
+      ctx.economy.putBack(FOOD_POOL, left.food, 'pile');
+      ctx.economy.putBack('firewood', left.firewood, 'pile');
     },
     onTick: (ctx: SimContext): void => {
       if (ctx.clock.ticks % 60 !== 0 || dayPart(ctx.clock.dayOfYear, ctx.clock.timeOfDay) !== 'work') return;

@@ -1,0 +1,24 @@
+{
+  "$schema": "../../node_modules/wololo/schema/rule.schema.json",
+  "id": "cold-stores-from-data",
+  "kind": "forbid",
+  "severity": "error",
+  "files": ["src/sim/**/*.ts"],
+  "pattern": "'cellar'",
+  "why": "data/sim.json `storage` says which store is cold, but the economy, the board and the council each asked for the cellar by name.",
+  "fix": "Use isColdStore(typeId) or storeToBuild(cold) from src/sim/storage.ts.",
+  "examples": {
+    "bad": [
+      {
+        "path": "src/sim/economy.ts",
+        "content": "if (this.hasBuilding('cellar')) perDay *= 0.5;\n"
+      }
+    ],
+    "good": [
+      {
+        "path": "src/sim/economy.ts",
+        "content": "if ([...this.buildingCounts.keys()].some(isColdStore)) perDay *= 0.5;\n"
+      }
+    ]
+  }
+}

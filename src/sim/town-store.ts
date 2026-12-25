@@ -3,6 +3,7 @@
  * villager takes out of a storage, brings home, brings in, or carries over to
  * a storehouse.
  */
+import { bookedUnits } from './booked-loads.js';
 import { putOnCoat } from './coats.js';
 import { drawFreshFood, drawSoonestToRot, EDIBLE_IDS } from './food-draw.js';
 import type { TownStore } from './haul.js';
@@ -31,19 +32,17 @@ export function townStore(town: Town): Required<TownStore> {
     deposit(home, good, kg, carrier) {
       if (good === 'clothing') return putOnCoat(town.world, carrier);
       const stock = town.households.stockIn(home);
-      if (good === 'food') {
-        if (stock) stock.foodKg += kg;
-        else town.state.food += town.economy.takeIn(FOOD_POOL, kg);
-      } else if (stock) stock.firewoodKg += kg;
-      else town.economy.putBack('firewood', kg);
+      if (!stock) this.giveBack(good, kg);
+      else if (good === 'food') stock.foodKg += kg;
+      else stock.firewoodKg += kg;
     },
+    giveBack: (typeId, quantity) => void town.economy.putBack(typeId, quantity, 'pile'),
     load: (typeId, quantity, source) => storeRoomsOf(town).shelf(source).withdraw(typeId, quantity),
     unload: (store, typeId, quantity) => storeRoomsOf(town).unload(store, typeId, quantity),
     /** The books count the work loads that come out of the land, by the
      *  system that wins them (SimSystem.booked). */
     received(typeId, quantity, source) {
-      const booked = town.systems.ask('booked', typeId, quantity, source);
-      if (booked !== undefined) town.economy.putBack(typeId, booked);
+      town.economy.putBack(typeId, bookedUnits(town, typeId, quantity, source) ?? 0, 'pile');
     },
   };
 }

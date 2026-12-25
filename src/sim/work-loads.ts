@@ -116,7 +116,12 @@ export interface SavedLoadJobs {
 }
 
 export class WorkLoadSystem {
-  constructor(private readonly config: WorkLoadConfig = WORK_LOADS) {
+  /** @param hasRoom whether the town's books have room for `quantity` of
+   *  `typeId` from `workplace` (booked-loads.ts). */
+  constructor(
+    private readonly config: WorkLoadConfig = WORK_LOADS,
+    private readonly hasRoom: (typeId: string, quantity: number, workplace: Entity) => boolean = () => true,
+  ) {
     for (const [building, good] of Object.entries(config.products)) {
       if (!ITEM_TYPES.has(good)) throw new Error(`workLoads: ${building} makes unknown good "${good}"`);
     }
@@ -146,7 +151,8 @@ export class WorkLoadSystem {
     if (!yard || !villager || villager.dead || !hauling || hauling.jobEntity !== null) return false;
     const weightKg = itemType(type).weightKg * quantity;
     if (villager.weightLimitKg - villager.carriedWeightKg() < weightKg) return false;
-    if (yard.freeCapacityKg() - incomingKg(world, stockpile) < weightKg) return false; // no room: keep working
+    // No room: keep working.
+    if (yard.freeCapacityKg() - incomingKg(world, stockpile) < weightKg || !this.hasRoom(type, quantity, workplace)) return false;
 
     const jobEntity = this.jobFor(world, entity);
     const job = world.getComponent(jobEntity, HaulJob)!;

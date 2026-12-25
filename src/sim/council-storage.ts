@@ -4,6 +4,7 @@
 import simData from '../../data/sim.json';
 import type { SimStoreKeeping } from '../../data/sim.d.js';
 import type { Problem, StorageKnowledge, TownBoardKnowledge } from './council.js';
+import { storeToBuild } from './storage.js';
 
 const tuning: SimStoreKeeping = simData.storeKeeping;
 
@@ -12,17 +13,19 @@ interface Order {
   /** How the order reads in the chronicle. */
   readonly sentence: string;
 }
-/** What the council orders for a storage problem, by problem id. */
-const ORDERS: Readonly<Record<string, Order>> = {
-  'storage-full': { projectId: 'storehouse', sentence: 'Council orders a storehouse: the stores are filling up' },
-  'storage-rot': { projectId: 'cellar', sentence: 'Council orders a cellar: food is spoiling' },
+/** What answers a storage problem, by problem id: a store that keeps goods
+ *  cold or one that does not, and why. */
+const ANSWERS: Readonly<Record<string, { readonly cold: boolean; readonly because: string }>> = {
+  'storage-full': { cold: false, because: 'the stores are filling up' },
+  'storage-rot': { cold: true, because: 'food is spoiling' },
 };
-export const isStorageProblem = (problem: Problem): boolean => Object.hasOwn(ORDERS, problem.id);
+export const isStorageProblem = (problem: Problem): boolean => Object.hasOwn(ANSWERS, problem.id);
 
 /** The order that answers a storage problem; null when it has no price. */
 export function storageProject(problem: Problem, costs: ReadonlyMap<string, number>): Order | null {
-  const order = ORDERS[problem.id];
-  return costs.has(order.projectId) ? order : null;
+  const { cold, because } = ANSWERS[problem.id];
+  const projectId = storeToBuild(cold);
+  return projectId !== undefined && costs.has(projectId) ? { projectId, sentence: `Council orders a ${projectId}: ${because}` } : null;
 }
 
 /** Above every workshop's shortfall (2), below the well and the foundations:
@@ -49,7 +52,7 @@ export function storageProblems({ storage, population, consumptionPerMonth }: To
   const saves = storage.cellarSavesKgPerMonth;
   const eaten = consumptionPerMonth.get('food') ?? 0;
   if (population >= tuning.cellarMinPopulation && saves > 0 && saves >= eaten * tuning.cellarSavesShare) {
-    out.push({ id: 'storage-rot', severity: ROT_SEVERITY, reasons: [`food is spoiling: a cellar would keep ${kg(saves)} a month from rotting, and the town eats ${kg(eaten)}`] });
+    out.push({ id: 'storage-rot', severity: ROT_SEVERITY, reasons: [`food is spoiling: a ${storeToBuild(true)} would keep ${kg(saves)} a month from rotting, and the town eats ${kg(eaten)}`] });
   }
   return out;
 }
