@@ -4,7 +4,7 @@ import { HaulJob } from '../haul.js';
 import type { Job } from '../jobs.js';
 import { loadClock, loadMinute, type WorkerAtWork } from '../work-loads.js';
 import { interrupt, MindComponent } from '../mind.js';
-import { rememberLast } from '../remember.js';
+import { remember } from '../remember.js';
 import { loadWork } from './logging.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SimContext } from '../town-types.js';
@@ -12,7 +12,7 @@ import type { Town } from '../town.js';
 
 /** Who finishes a load at each minute of `loadMinute`, in job order. A job
  *  round deals a new map; between rounds a villager can only lose its job. */
-const byLoadMinute = rememberLast((jobs: ReadonlyMap<Entity, Job>): ReadonlyMap<number, readonly Entity[]> => {
+const byLoadMinute = remember((jobs: ReadonlyMap<Entity, Job>): ReadonlyMap<number, readonly Entity[]> => {
   const due = new Map<number, Entity[]>();
   for (const entity of jobs.keys()) {
     const minute = loadMinute(entity);

@@ -2,6 +2,7 @@
 import simData from '../../../data/sim.json';
 import type { Entity } from '../ecs.js';
 import { COAT_WEAR_MINUTE, wearCoats } from '../coats.js';
+import type { HomeStock } from '../home-stock.js';
 import { isDrinkTime, isMealtime, type NeedsInputs } from '../needs.js';
 import type { Clothing, Needs, Villager } from '../villager.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
@@ -47,6 +48,9 @@ export function makeNeedsInput(
   villager: Villager,
   _needs: Needs,
   clothing: Clothing | null | undefined,
+  // Its own home's hearth and larder; a camper (no home, or one still being
+  // built) shares the camp fire and eats at the store.
+  home: HomeStock | null = town.households.stockOf(villager.home),
 ): NeedsInputs {
   // BRIEF "Social and family", "Safety and comfort", "Purpose and mood":
   // company comes from housemates; safety from a home of one's own; purpose
@@ -56,9 +60,6 @@ export function makeNeedsInput(
   // the live town was in it (live-save.ts) loads with no goals.
   const child = villager.ageYears < CHILD_MAX_YEARS;
   const input = needsInput;
-  // Its own home's hearth and larder; a camper (no home, or one still being
-  // built) shares the camp fire and eats at the store.
-  const home = town.households.stockOf(villager.home);
   // Out in the winter cold there is no roof and no hearth, only the coat.
   const out = town.hearthsBurn && town.isAwayFromHome(entity, villager);
   input.sheltered = !out && town.state.houses > 0;
@@ -107,11 +108,12 @@ registerTownSystem({
       if (ctx.clock.timeOfDay === COAT_WEAR_MINUTE) wearCoats(town.world);
       town.needsDeathsThisTick.length = 0;
       setSharedNeedsInput(town);
+      const homes = town.households.homes();
       for (const { cause, entity } of town.needsSystem.tick(
         town.world,
         1,
         (entity, villager, needs, clothing) =>
-          makeNeedsInput(town, entity, villager, needs, clothing),
+          makeNeedsInput(town, entity, villager, needs, clothing, villager.home === null ? null : (homes[villager.home]?.stock ?? null)),
       )) {
         if (ctx.state.population <= 0) break;
         town.needsDeathsThisTick.push({ entity, cause });

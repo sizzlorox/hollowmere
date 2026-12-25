@@ -20,6 +20,7 @@
 
 import simData from '../../data/sim.json';
 import type { SimPathfinding } from '../../data/sim.d';
+import { remember } from './remember.js';
 
 /** A walkable tile coordinate. */
 export type Pt = [number, number];
@@ -411,8 +412,6 @@ interface PortalGraph {
 }
 
 export class HpaIndex {
-  /** The portal graph last built, and the grid it was built from. */
-  private built: { grid: CostGrid; revision: number; graph: PortalGraph } | null = null;
   readonly width: number;
   readonly height: number;
   readonly clusterSize: number;
@@ -445,13 +444,8 @@ export class HpaIndex {
     return (Math.floor(y / this.clusterSize) * this.numClustersX) + Math.floor(x / this.clusterSize);
   }
 
-  /** The portal graph of `grid` as it is now, kept until a tile changes. */
-  private portalGraph(grid: CostGrid): PortalGraph {
-    if (this.built?.grid !== grid || this.built.revision !== grid.revision) {
-      this.built = { grid, revision: grid.revision, graph: this.buildPortals(grid) };
-    }
-    return this.built.graph;
-  }
+  /** The portal graph of `grid` at `grid.revision`. */
+  private readonly portalGraph = remember((grid: CostGrid, _revision: number) => this.buildPortals(grid));
 
   /** Build cluster adjacency + portal pairs from the current grid walkability. */
   private buildPortals(grid: CostGrid): PortalGraph {
@@ -575,7 +569,7 @@ export class HpaIndex {
       return flat.found ? { found: true, path: flat.path, cost: flat.cost } : null;
     }
 
-    const { adj, portals } = this.portalGraph(grid);
+    const { adj, portals } = this.portalGraph(grid, grid.revision);
     const sequence = this.clusterGraphAStar(adj, start, goal);
     if (!sequence) return null;
 
@@ -653,7 +647,7 @@ export class HpaIndex {
 }
 
 /** Each grid's index, so its portal graph outlives one search. */
-const indexes = new WeakMap<CostGrid, HpaIndex>();
+const indexOf = remember((grid: CostGrid, clusterSize: number) => new HpaIndex(grid.width, grid.height, clusterSize));
 
 /** Synchronous HPA* convenience wrapper. */
 export function hpaFindPath(
@@ -662,13 +656,7 @@ export function hpaFindPath(
   to: Pt,
   opts?: { clusterSize?: number },
 ): PathResult | null {
-  const clusterSize = opts?.clusterSize ?? 8;
-  let index = indexes.get(grid);
-  if (index?.clusterSize !== clusterSize) {
-    index = new HpaIndex(grid.width, grid.height, clusterSize);
-    indexes.set(grid, index);
-  }
-  return index.findPath(grid, from, to);
+  return indexOf(grid, opts?.clusterSize ?? 8).findPath(grid, from, to);
 }
 
 /** ------------------------------------------------------------------ */

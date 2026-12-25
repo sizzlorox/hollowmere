@@ -16,7 +16,7 @@
 import simData from '../../../data/sim.json';
 import type { SimGathering, SimGatheringHut } from '../../../data/sim.d.js';
 import { Building } from '../building.js';
-import { campGround } from '../camp.js';
+import { takenTiles } from '../built-tiles.js';
 import type { TownBoardKnowledge } from '../council.js';
 import type { Forest } from '../ecology-trees.js';
 import type { Entity } from '../ecs.js';
@@ -24,8 +24,8 @@ import { SIDES, walkOut } from '../flood.js';
 import { itemType } from '../items.js';
 import { WORKERS_PER_WORKPLACE, type Job } from '../jobs.js';
 import type { CostGrid, Pt } from '../pathfind.js';
-import { Position } from '../position.js';
-import { rememberLast } from '../remember.js';
+import { Position, tileKey } from '../position.js';
+import { remember } from '../remember.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SavedPart, SimContext, SimSystem } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -75,8 +75,6 @@ export class Gathering implements SimSystem {
   readonly brought: Record<string, number> = {};
   /** Huts left alone until their ground recovers, by tile index. */
   private resting: ReadonlySet<number> = new Set();
-  /** `inReach` by good and hut tile, and the bridges open when it was walked. */
-  private readonly reached = new Map<string,{ readonly crossings: string; readonly tiles: readonly Pt[] }>();
 
   constructor(
     private readonly town: Town,
@@ -139,7 +137,7 @@ export class Gathering implements SimSystem {
       if (ground.tuning.seasonShare[this.town.clock.season] === 0) continue;
       taken ??= this.builtOn();
       const enough = this.resting.has(this.tileOf(entity)) ? tuning.resumeUnits : 1;
-      for (const [x, y] of this.freeStands(ground, [pos.x, pos.y], taken)) {
+      for (const [x, y] of this.freeStands(ground, b, [pos.x, pos.y], taken)) {
         if (stands.length === WORKERS_PER_WORKPLACE) break;
         // Workers keep apart, each with its own ground.
         if (stands.some(([sx, sy]) => Math.max(Math.abs(sx - x), Math.abs(sy - y)) <= ground.tuning.castReach)) continue;
@@ -151,9 +149,9 @@ export class Gathering implements SimSystem {
 
   /** The stands a worker of the hut on `at` can take, best first, found one by
    *  one: usually the first few will do. */
-  private *freeStands(ground: Ground, at: Pt, taken: ReadonlySet<number>): Generator<Pt> {
-    const isFree = ([x, y]: Pt): boolean => !taken.has(this.grid.idx(x, y)) && ground.isStand(x, y);
-    const tiles = this.inReach(ground, at);
+  private *freeStands(ground: Ground, hut: Building, at: Pt, taken: ReadonlySet<number>): Generator<Pt> {
+    const isFree = ([x, y]: Pt): boolean => !taken.has(tileKey(x, y)) && ground.isStand(x, y);
+    const tiles = this.inReach(hut, ground, ...at, this.town.civic.crossings());
     if (!ground.crowd) {
       for (const tile of tiles) if (isFree(tile)) yield tile;
       return;
@@ -170,19 +168,13 @@ export class Gathering implements SimSystem {
     for (const { tile } of crowded.sort((a, b) => a.crowd - b.crowd)) yield tile;
   }
 
-  /** The tiles within a worker's walk of the hut on `at`, nearest first, less
-   *  those the land itself rules out. Kept until the way over the land changes
-   *  (a bridge): the round asks hourly. */
-  private inReach(ground: Ground, at: Pt): readonly Pt[] {
-    const key = `${ground.good} ${at}`;
-    const crossings = this.town.civic.crossings();
-    const known = this.reached.get(key);
-    if (known?.crossings === crossings) return known.tiles;
-    const walked = [...walkOut(this.grid, at, tuning.groundReach)];
-    const tiles = ground.isStand === ground.isLasting ? walked.filter((tile) => ground.isStand(...tile)) : walked;
-    this.reached.set(key, { crossings, tiles });
-    return tiles;
-  }
+  /** The tiles within a worker's walk of a hut on (x, y), nearest first, less
+   *  those the land itself rules out. The bridges open (`crossings`) are the
+   *  only change of the way over the land; the round asks hourly. */
+  private readonly inReach = remember((_hut: Building, ground: Ground, x: number, y: number, _crossings: string): readonly Pt[] => {
+    const walked = [...walkOut(this.grid, [x, y], tuning.groundReach)];
+    return ground.isStand === ground.isLasting ? walked.filter((tile) => ground.isStand(...tile)) : walked;
+  });
 
   /** The work `entity` does at a gathering hut, its load bounded by the ground
    *  it stands on; null for the hut's builder, undefined for any other job. */
@@ -251,7 +243,7 @@ export class Gathering implements SimSystem {
     const { grid, map } = this;
     const camp: Pt = [this.town.camp.x, this.town.camp.y];
     const near = (x: number, y: number): boolean => {
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (grid.inBounds(x + dx, y + dy) && taken.has(grid.idx(x + dx, y + dy))) return true;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (taken.has(tileKey(x + dx, y + dy))) return true;
       return false;
     };
     for (const isGround of new Set([ground.isLasting, ground.isStand])) {
@@ -260,26 +252,17 @@ export class Gathering implements SimSystem {
         if (near(x, y) || this.town.state.roadTiles.has(`${x},${y}`)) continue;
         let stands = 0;
         for (const [sx, sy] of walkOut(grid, [x, y], tuning.groundReach)) {
-          if (isGround(sx, sy) && !taken.has(grid.idx(sx, sy)) && ++stands === tuning.minStands) return [x, y];
+          if (isGround(sx, sy) && !taken.has(tileKey(sx, sy)) && ++stands === tuning.minStands) return [x, y];
         }
       }
     }
     return null;
   }
 
-  /** Tiles under buildings, ordered ones too, and the camp, by index. */
+  /** Tiles under buildings, ordered ones too, and the camp (tileKey). */
   private builtOn(): ReadonlySet<number> {
-    return this.groundTaken(this.town.world.query(Building, Position));
+    return takenTiles(this.town.world, this.town.campPlan);
   }
-
-  private readonly groundTaken = rememberLast((buildings: ReadonlyArray<[Entity, Building, Position]>): ReadonlySet<number> => {
-    const { campPlan } = this.town;
-    const taken = new Set((campPlan ? campGround(campPlan) : []).map((t) => this.grid.idx(t.x, t.y)));
-    for (const [, b, pos] of buildings) {
-      for (const f of b.footprint) taken.add(this.grid.idx(pos.x + f.dx, pos.y + f.dy));
-    }
-    return taken;
-  });
 
   private groundOf(typeId: string): Ground | undefined {
     return Object.hasOwn(this.grounds, typeId) ? this.grounds[typeId] : undefined;

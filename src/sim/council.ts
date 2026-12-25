@@ -29,7 +29,7 @@ import { civicTuning } from './civic.js';
 import { tavernTuning } from './tavern.js';
 import { traderTuning } from './barter.js';
 import { gatheringProblems, gatheringProject, gatheringSite, isGathering } from './council-gathering.js';
-import { bestSite, distance, nearest, roadPoints, siteScore } from './council-site.js';
+import { bestSite, changedContext, distance, nearest, roadPoints, siteScore } from './council-site.js';
 import { isStonework, stoneworkProblems, stoneworkProject, stoneworkSite } from './council-stone.js';
 import { WELL_PROBLEM,wellProblems, wellSite } from './council-well.js';
 import { budgetInHand, freeBuilders, readLastMeeting, repairHold, repairsHeld, waitsFromMonthlyCouncil, type LastMeeting } from './council-meeting.js';
@@ -700,7 +700,7 @@ export class Council {
       } else if (buildingTypeId && siteContext) {
         // The site context is a snapshot from before this meeting's orders, so
         // the tiles ordered at it are claimed here, not in the context.
-        const scored = groundSite ?? this.selectSite(project.projectId, { ...siteContext, buildings: [...siteContext.buildings, ...claimedSites] }, claimedTiles);
+        const scored = groundSite ?? this.selectSite(project.projectId, changedContext(siteContext, { buildings: [...siteContext.buildings, ...claimedSites] }), claimedTiles);
         if (scored) {
           site = scored;
           claimedSites.push(scored);
@@ -971,7 +971,7 @@ export class Council {
       const dug = wellSite(context, claimed);
       if (dug) return dug;
     }
-    return bestSite(typeId ? buildingType(typeId) : null, { ...context, purpose }, claimed);
+    return bestSite(typeId ? buildingType(typeId) : null, changedContext(context, { purpose }), claimed);
   }
 
   /** Deterministic L-shaped road path from the nearest existing road or home

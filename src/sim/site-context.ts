@@ -4,9 +4,10 @@
  * the headless balance harness so both place buildings the same way.
  */
 import { buildingType } from './building.js';
+import { tilesUnder } from './built-tiles.js';
 import type { SiteContext } from './council.js';
 import { tileKey } from './position.js';
-import { rememberLast } from './remember.js';
+import { remember } from './remember.js';
 import type { World, Tile } from './worldgen.js';
 
 /** The slice of a settlement the site context reads. */
@@ -21,19 +22,16 @@ export interface SiteSource {
 
 /** Every tile of the map that is no water, with its tileKey: the land never
  *  changes, and the council looks it over whenever it meets. */
-const dryLand = rememberLast((world: World) =>
+const dryLand = remember((world: World) =>
   world.tiles.filter((t) => t.terrain !== 'water' && !t.river && !t.lake).map((tile) => ({ tile, key: tileKey(tile.x, tile.y) })),
 );
 
 /** Candidates are buildable tiles (no water, river or lake) not already occupied by a building or the camp. */
 export function buildSiteContext(settlement: SiteSource, world: World): SiteContext {
-  const occupied = new Set<number>();
   const homes: Array<{ x: number; y: number }> = [];
   const storage: Array<{ x: number; y: number }> = [];
   const buildings: Array<{ x: number; y: number }> = [];
-  for (const t of settlement.getCampTiles?.() ?? []) occupied.add(tileKey(t.x, t.y));
   for (const b of settlement.getBuildings()) {
-    occupied.add(tileKey(b.x, b.y));
     buildings.push({ x: b.x, y: b.y });
     const category = buildingType(b.typeId).category;
     if (category === 'housing') homes.push({ x: b.x, y: b.y });
@@ -48,7 +46,10 @@ export function buildSiteContext(settlement: SiteSource, world: World): SiteCont
   // Listed on first use: it covers the whole map, and most council meetings
   // order nothing that needs a site.
   let candidates: Tile[] | null = null;
-  const listCandidates = (): Tile[] => dryLand(world).filter((t) => !occupied.has(t.key)).map((t) => t.tile);
+  const listCandidates = (): Tile[] => {
+    const occupied = tilesUnder([...(settlement.getCampTiles?.() ?? []), ...buildings]);
+    return dryLand(world).filter((t) => !occupied.has(t.key)).map((t) => t.tile);
+  };
   return {
     homes,
     storage,

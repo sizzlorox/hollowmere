@@ -1,5 +1,7 @@
 import { sunAround, type ClimateSnapshot } from '../sim/climate.js';
+import { tilesUnder } from '../sim/built-tiles.js';
 import type { Ecology } from '../sim/ecology.js';
+import { townGround } from '../sim/land.js';
 import { campfireState, type CampfireState } from '../sim/systems/campfire.js';
 import { gatheringOf } from '../sim/systems/gathering.js';
 import type { World } from '../sim/worldgen.js';
@@ -300,15 +302,8 @@ export function liveHerd(pastures: ReadonlyArray<{ animals: ReadonlyMap<string, 
   if (!settlement || !world) return [];
   const herd = herdCounts(pastures);
   if (herd.size === 0) return [];
-  const occupied = new Set<string>();
-  let pasture: { x: number; y: number } | null = null;
-  for (const b of settlement.getBuildingSites()) {
-    for (const f of b.footprint) occupied.add(`${b.x + f.dx},${b.y + f.dy}`);
-    if (!pasture && b.typeId === 'pasture' && b.state === 'active') pasture = { x: b.x, y: b.y };
-  }
-  for (const t of settlement.getCampTiles()) occupied.add(`${t.x},${t.y}`);
-  for (const f of settlement.getFields()) for (const t of f.tiles) occupied.add(`${t.x},${t.y}`);
-  for (const r of settlement.getRoadTiles()) occupied.add(r);
+  const occupied = tilesUnder([...townGround(settlement), ...settlement.getCampTiles()]);
+  const pasture = settlement.getBuildingSites().find((b) => b.typeId === 'pasture' && b.state === 'active');
   const stages = ecology?.treeStages();
   const tree = (x: number, y: number): boolean => stages !== undefined && stages[y * world.width + x] >= 0;
   const anchor = pasture ?? settlement.getCampLayout()?.fire ?? settlement.getCamp();

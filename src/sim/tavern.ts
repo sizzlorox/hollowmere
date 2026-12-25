@@ -19,7 +19,9 @@ import type { SimTavern } from '../../data/sim.d.js';
 import { TICKS_PER_DAY } from './config.js';
 import type { Entity, World } from './ecs.js';
 import { Building } from './building.js';
-import { Position } from './position.js';
+import { builtTiles } from './built-tiles.js';
+import { Position, tileKey } from './position.js';
+import { remember } from './remember.js';
 import { Villager } from './villager.js';
 import { MindComponent, interrupt } from './mind.js';
 import { KnowledgeComponent } from './knowledge.js';
@@ -79,16 +81,13 @@ export interface TavernTown {
   noTravel(): boolean;
 }
 
-export class TavernSystem {
-  /** This hour's invited guests and their places; derived, never saved. */
-  private seats = new Map<Entity, Pt>();
-  /** The tavern those seats are at. */
-  private host: Entity | null = null;
-  private seatsKey = '';
-  private seatsTick = -1;
-  /** The world they were seated in: a load brings a new one with other entities. */
-  private seatsWorld: World | null = null;
+/** An hour's invited guests and their places, and the tavern those are at. */
+interface Seating {
+  readonly host: Entity | null;
+  readonly seats: ReadonlyMap<Entity, Pt>;
+}
 
+export class TavernSystem {
   constructor(
     private readonly skills: SkillSocialSystem,
     private readonly town: TavernTown,
@@ -98,8 +97,7 @@ export class TavernSystem {
    *  not invited: closed, no tavern, no ale left for it, or not its turn. */
   seatOf(world: World, entity: Entity, tick: number): Pt | null {
     if (!tavernHours(tick % TICKS_PER_DAY)) return null;
-    this.assignSeats(world, tick);
-    const seat = this.seats.get(entity);
+    const seat = this.seating(world, tick).seats.get(entity);
     if (seat === undefined) return null;
     return this.town.aleInStore() >= tavernTuning.alePerVisit || this.hasDrunk(world, entity, tick) ? seat : null;
   }
@@ -118,8 +116,8 @@ export class TavernSystem {
   /** Whether building `entity` is the tavern with guests at it now. */
   servingAt(world: World, entity: Entity, tick: number): boolean {
     if (world.getComponent(entity, Building)?.typeId !== 'tavern' || !tavernHours(tick % TICKS_PER_DAY)) return false;
-    this.assignSeats(world, tick);
-    return entity === this.host && [...this.seats.keys()].some((guest) => this.isGuest(world, guest, tick));
+    const { host, seats } = this.seating(world, tick);
+    return entity === host && [...seats.keys()].some((guest) => this.isGuest(world, guest, tick));
   }
 
   /** What the tavern is doing now, in one line for the inspector. */
@@ -127,8 +125,7 @@ export class TavernSystem {
     if (!tavernHours(tick % TICKS_PER_DAY)) {
       return this.town.aleInStore() < tavernTuning.alePerVisit ? 'out of ale' : `opens at ${tavernTuning.openHour}:00`;
     }
-    this.assignSeats(world, tick);
-    const guests = [...this.seats.keys()].filter((entity) => this.isGuest(world, entity, tick)).length;
+    const guests = [...this.seating(world, tick).seats.keys()].filter((entity) => this.isGuest(world, entity, tick)).length;
     if (guests > 0) return `pouring ale for ${guests} guest${guests === 1 ? '' : 's'}`;
     return this.town.aleInStore() < tavernTuning.alePerVisit ? 'out of ale' : 'open, waiting for guests';
   }
@@ -149,9 +146,8 @@ export class TavernSystem {
   tick(world: World, tick: number): void {
     const minute = tick % TICKS_PER_DAY;
     if (!tavernHours(minute)) return;
-    this.assignSeats(world, tick);
     const present: Entity[] = [];
-    for (const entity of this.seats.keys()) {
+    for (const entity of this.seating(world, tick).seats.keys()) {
       if (!this.isGuest(world, entity, tick)) continue;
       present.push(entity);
       if (this.hasDrunk(world, entity, tick)) continue;
@@ -173,15 +169,10 @@ export class TavernSystem {
     return world.getComponent(entity, MoodComponent)?.events.some((e) => e.kind === 'tavern' && e.tick >= opened) ?? false;
   }
 
-  /** Seat this evening's guests in genealogy order: entity ids are renumbered
-   *  by an old save, which would shuffle a loaded town's places. Worked out
-   *  again each hour and whenever a villager or a building comes or goes, or
-   *  the tavern falls. */
-  private assignSeats(world: World, tick: number): void {
-    // Asked for once per guest and more each minute; the town is counted once.
-    if (tick === this.seatsTick && world === this.seatsWorld) return;
-    this.seatsTick = tick;
-    const buildings = [...world.query(Building, Position)];
+  /** Who sits where at `tick`: asked for once per guest and more each minute,
+   *  so the town is counted once. */
+  private readonly seating = remember((world: World, tick: number): Seating => {
+    const buildings = world.query(Building, Position);
     const tavern = buildings.find(([, b]) => b.typeId === 'tavern' && STANDING.has(b.state));
     let living = 0;
     let everyone = 0;
@@ -189,25 +180,29 @@ export class TavernSystem {
       everyone++;
       if (!v.dead) living++;
     }
-    const key = `${Math.floor(tick / 60)}|${living}/${everyone}|${tavern?.[0] ?? 'none'}/${buildings.length}`;
-    if (key === this.seatsKey && world === this.seatsWorld) return;
-    this.seatsKey = key;
-    this.seatsWorld = world;
-    this.seats = new Map();
-    this.host = tavern?.[0] ?? null;
-    if (!tavern) return;
-    const blocked = new Set<string>();
-    for (const [, b, pos] of buildings) for (const f of b.footprint) blocked.add(`${pos.x + f.dx},${pos.y + f.dy}`);
-    const [, building, at] = tavern;
-    const places = tavernSeats([at.x, at.y], building.footprint, (x, y) => !blocked.has(`${x},${y}`) && this.town.walkable(x, y));
-    const day = Math.floor(tick / TICKS_PER_DAY);
-    const guests: Array<{ entity: Entity; id: number }> = [];
-    for (const [entity, v] of world.query(Villager)) {
-      if (v.dead || v.ageYears < tavernTuning.minAgeYears) continue;
-      const id = this.town.genealogyOf(entity);
-      if (id !== undefined && (id + day) % tavernTuning.everyDays === 0) guests.push({ entity, id });
-    }
-    guests.sort((a, b) => a.id - b.id);
-    guests.slice(0, places.length).forEach((g, i) => this.seats.set(g.entity, places[i]));
-  }
+    return this.seatsAt(world, tavern?.[0] ?? null, Math.floor(tick / 60), living, everyone, buildings.length);
+  });
+
+  /** Seat this evening's guests in genealogy order: entity ids are renumbered
+   *  by an old save, which would shuffle a loaded town's places. Worked out
+   *  again each hour and whenever a villager or a building comes or goes, or
+   *  the tavern falls. */
+  private readonly seatsAt = remember(
+    (world: World, host: Entity | null, hour: number, _living: number, _everyone: number, _buildings: number): Seating => {
+      if (host === null) return { host, seats: new Map() };
+      const built = builtTiles(world);
+      const at = world.getComponent(host, Position)!;
+      const { footprint } = world.getComponent(host, Building)!;
+      const places = tavernSeats([at.x, at.y], footprint, (x, y) => !built.has(tileKey(x, y)) && this.town.walkable(x, y));
+      const day = Math.floor((hour * 60) / TICKS_PER_DAY);
+      const guests: Array<{ entity: Entity; id: number }> = [];
+      for (const [entity, v] of world.query(Villager)) {
+        if (v.dead || v.ageYears < tavernTuning.minAgeYears) continue;
+        const id = this.town.genealogyOf(entity);
+        if (id !== undefined && (id + day) % tavernTuning.everyDays === 0) guests.push({ entity, id });
+      }
+      guests.sort((a, b) => a.id - b.id);
+      return { host, seats: new Map(guests.slice(0, places.length).map((g, i) => [g.entity, places[i]])) };
+    },
+  );
 }

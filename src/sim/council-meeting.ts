@@ -97,9 +97,16 @@ export interface CouncilTown extends SiteSource {
   getBoardKnowledge(): TownBoardKnowledge;
 }
 
+/** The council's schedule: whether to ask it, on `tick`, if it meets. It opens
+ *  on a town's first tick, then is asked once as each day turns. */
+export function isCouncilTick(tick: number): boolean {
+  return tick === 1 || (tick > 0 && tick % TICKS_PER_DAY === 0);
+}
+
 /**
- * Hold a council meeting if one is due (ask once a game day) and return what it
- * decided, for the caller to apply. Empty when the council does not meet.
+ * Hold a council meeting if one is due and return what it decided, for the
+ * caller to apply. Empty when the council does not meet. Ask once on each
+ * `isCouncilTick`.
  */
 export function holdCouncil(council: Council, town: CouncilTown, world: World): CouncilDecision[] {
   const tick = town.getTickCount();

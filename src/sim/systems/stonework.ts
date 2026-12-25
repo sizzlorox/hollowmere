@@ -15,13 +15,13 @@
 import simData from '../../../data/sim.json';
 import type { SimStonework } from '../../../data/sim.d.js';
 import { Building, buildingType } from '../building.js';
-import { campGround } from '../camp.js';
+import { takenTiles } from '../built-tiles.js';
 import type { CouncilDecision, TownBoardKnowledge } from '../council.js';
 import type { Entity } from '../ecs.js';
 import { walkOut } from '../flood.js';
 import { ItemPile } from '../haul.js';
 import type { Pt } from '../pathfind.js';
-import { Position } from '../position.js';
+import { Position, tileKey } from '../position.js';
 import { supplySite } from '../town-projects.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import { tuning as settlementTuning, type SavedPart, type SimContext, type SimSystem } from '../town-types.js';
@@ -107,10 +107,9 @@ export class Stonework implements SimSystem {
   private quarrySite(): Point | null {
     const { map, moveGrid, camp, campPlan, world, state } = this.town;
     if (!map || !moveGrid) return null;
-    const taken = new Set((campPlan ? campGround(campPlan) : []).map((t) => `${t.x},${t.y}`));
-    for (const [, b, pos] of world.query(Building, Position)) for (const f of b.footprint) taken.add(`${pos.x + f.dx},${pos.y + f.dy}`);
+    const taken = takenTiles(world, campPlan);
     for (const [x, y] of walkOut(moveGrid, [camp.x, camp.y], tuning.siteReach)) {
-      if (map.getTile(x, y)?.deposit === STONE && !taken.has(`${x},${y}`) && !state.roadTiles.has(`${x},${y}`)) return { x, y };
+      if (map.getTile(x, y)?.deposit === STONE && !taken.has(tileKey(x, y)) && !state.roadTiles.has(`${x},${y}`)) return { x, y };
     }
     return null;
   }

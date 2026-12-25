@@ -1,0 +1,62 @@
+{
+  "$schema": "../../node_modules/wololo/schema/rule.schema.json",
+  "id": "one-per-change-cache",
+  "kind": "forbid",
+  "severity": "error",
+  "files": ["src/sim/**/*.ts", "src/worker/**/*.ts"],
+  "exclude": ["src/sim/remember.ts"],
+  "pattern": "\\bnew WeakMap\\b|!==\\s*this\\.(\\w+)\\b[^{};]*\\)\\s*\\{\\s*(?:this\\.\\w+ = [^;]*;\\s*)?this\\.\\1 = [^;]*;\\s*this\\.\\w+(?: = |\\.clear\\()|!==\\s*this\\.\\w+\\b[^{};]*\\)\\s*\\{\\s*Object\\.assign\\(this,|===\\s*this\\.(\\w*[kK]ey)\\b[^{};]*\\)\\s*return\\b[^;]*;\\s*this\\.\\2 = |===\\s*\\w+\\)\\s*return this\\.\\w+;|\\bthis\\.(\\w+)\\??\\.\\w+ !== [^{};]*\\)\\s*\\{?\\s*this\\.\\3 = \\{|^let \\w+: \\{[^\\n]*\\} \\| null = null;",
+  "flags": "m",
+  "why": "Four mechanisms kept an answer until its inputs changed: World.query's list, StandingQuery, rememberLast and hand-written `if (list !== this.list)` fields. Each had its own keys to get wrong, and the module-level ones held a replaced world after a load.",
+  "fix": "Wrap the work in remember() from src/sim/remember.ts: the subject first (world, grid, list), then every other input it depends on. For a query asked every game minute, use World.standing(...).",
+  "examples": {
+    "bad": [
+      {
+        "path": "src/sim/construction.ts",
+        "content": "    if (listed !== this.listed) {\n      this.listed = listed;\n      this.wearRates = listed.map(rateOf);\n    }\n"
+      },
+      {
+        "path": "src/sim/systems/skills.ts",
+        "content": "    if (rows !== this.rows || mourning !== this.mourning) {\n      Object.assign(this, { rows, mourning });\n      this.lots = lotsOf(rows, mourning);\n    }\n"
+      },
+      {
+        "path": "src/sim/systems/trader.ts",
+        "content": "    if (this.known?.key !== key) this.known = { key, routes: routesTo(gate) };\n"
+      },
+      {
+        "path": "src/sim/systems/well.ts",
+        "content": "    if (key === this.lineKey) return;\n    this.lineKey = key;\n"
+      },
+      {
+        "path": "src/sim/home-stock.ts",
+        "content": "    if (this.homes !== null && this.homesFor === standing) return this.homes;\n"
+      },
+      {
+        "path": "src/sim/economy.ts",
+        "content": "    if (population !== this.targetsPopulation || this.version !== this.targetsVersion) {\n      this.targetsPopulation = population;\n      this.targetsVersion = this.version;\n      this.targets.clear();\n    }\n"
+      },
+      {
+        "path": "src/worker/render-livestock.ts",
+        "content": "let remembered: { owner: object; anchor: string } | null = null;\n"
+      },
+      {
+        "path": "src/sim/pathfind.ts",
+        "content": "const indexes = new WeakMap<CostGrid, HpaIndex>();\n"
+      }
+    ],
+    "good": [
+      {
+        "path": "src/sim/construction.ts",
+        "content": "const wearRatesOf = remember((listed: Rows<[Building, Position]>) => listed.map(rateOf));\n"
+      },
+      {
+        "path": "src/sim/systems/trader.ts",
+        "content": "    if (ctx.clock.month !== this.month) {\n      this.month = ctx.clock.month;\n      this.considerVisit(ctx);\n    }\n"
+      },
+      {
+        "path": "src/sim/systems/trade-migration.ts",
+        "content": "    if (month === this.lastMonth) return;\n    this.lastMonth = month;\n    this.roll(month);\n"
+      }
+    ]
+  }
+}

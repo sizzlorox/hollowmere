@@ -26,7 +26,6 @@ import {
   MONTHS_PER_YEAR,
 } from './config.js';
 import { Xoshiro128StarStar } from './rng.js';
-import { StandingQuery } from './standing-query.js';
 import simData from '../../data/sim.json';
 import type { SimLifecycle } from '../../data/sim.d.js';
 
@@ -139,8 +138,8 @@ function isRelative(a: Entity, va: Villager, b: Entity, vb: Villager): boolean {
   return va.father !== null && va.father === vb.father;
 }
 
-const everyone = new StandingQuery(Villager);
-const expecting = new StandingQuery(Villager, PregnancyComponent);
+const everyone = World.standing(Villager);
+const expecting = World.standing(Villager, PregnancyComponent);
 
 export class LifecycleSystem {
   private readonly rng: Xoshiro128StarStar;
@@ -235,7 +234,7 @@ export class LifecycleSystem {
 
   private marriages(world: World): void {
     const unmarried: [Entity, Villager][] = [];
-    for (const row of everyone.rows(world)) {
+    for (const row of everyone(world)) {
       const v = row[1];
       // Age first: a field read, where isFree looks the spouse up.
       if (v.dead || v.ageYears < tuning.marriageMinAgeYears) continue;
@@ -333,7 +332,7 @@ export class LifecycleSystem {
 
   private births(world: World, tick: number, housing?: LifecycleTown): Entity[] {
     const due: Entity[] = [];
-    for (const [e, , p] of expecting.rows(world)) {
+    for (const [e, , p] of expecting(world)) {
       if (tick >= p.dueTick) due.push(e);
     }
     if (due.length === 0) return [];

@@ -17,6 +17,8 @@
  * liveHerd feeds it), so the renderer can import isLivestockId.
  */
 import simData from '../../data/sim.json';
+import { tileKey } from '../sim/position.js';
+import { remember } from '../sim/remember.js';
 import type { World } from '../sim/worldgen.js';
 import { TICKS_PER_DAY } from '../sim/config.js';
 
@@ -215,8 +217,8 @@ export function herdAnimals(herd: ReadonlyMap<string, number>, grounds: HerdGrou
 /** What may not lie under the pen: anything built, the camp, fields, roads. */
 export interface PenGround {
   world: World;
-  /** Occupied tiles as "x,y". */
-  occupied: ReadonlySet<string>;
+  /** Occupied tiles (tileKey). */
+  occupied: ReadonlySet<number>;
   /** True when a tree stands on (x, y): a pen in the open is preferred. */
   tree: (x: number, y: number) => boolean;
 }
@@ -227,7 +229,7 @@ export function penClear(pen: Pen, ground: PenGround): boolean {
     for (let x = pen.x; x < pen.x + pen.w; x++) {
       const t = ground.world.getTile(x, y);
       if (!t || t.terrain === 'water' || t.river || t.lake) return false;
-      if (ground.occupied.has(`${x},${y}`)) return false;
+      if (ground.occupied.has(tileKey(x, y))) return false;
     }
   }
   return true;
@@ -312,21 +314,20 @@ export function choosePasture(anchor: Tile, pen: Pen, ground: PenGround): Pen | 
   return best;
 }
 
-/** The grounds last chosen, per settlement and anchor. */
-let remembered: { owner: object; anchor: string; grounds: HerdGrounds | null } | null = null;
+/** The grounds last chosen for `_owner` with its anchor at (_x, _y), to fill in. */
+const choiceFor = remember((_owner: object, _x: number, _y: number): { grounds: HerdGrounds | null } => ({ grounds: null }));
 
 /** The herd's grounds for `owner` (the settlement): the remembered ones while
  *  their anchor is the same and they stay clear, else a new choice (a pasture
  *  built over is chosen again beside the same pen). */
 export function herdGroundsFor(owner: object, anchor: Tile, ground: PenGround): HerdGrounds | null {
-  const key = `${anchor.x},${anchor.y}`;
-  const kept = remembered && remembered.owner === owner && remembered.anchor === key ? remembered.grounds : undefined;
+  const choice = choiceFor(owner, anchor.x, anchor.y);
+  const kept = choice.grounds;
   if (kept && penClear(kept.pen, ground)) {
     if (kept.pasture && !penClear(kept.pasture, ground)) kept.pasture = choosePasture(anchor, kept.pen, ground);
     return kept;
   }
   const pen = choosePen(anchor, ground);
-  const grounds = pen ? { pen, pasture: choosePasture(anchor, pen, ground) } : null;
-  remembered = { owner, anchor: key, grounds };
-  return grounds;
+  choice.grounds = pen ? { pen, pasture: choosePasture(anchor, pen, ground) } : null;
+  return choice.grounds;
 }

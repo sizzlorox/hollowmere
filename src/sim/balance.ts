@@ -21,7 +21,7 @@ import { DISASTER_TYPES, type DisasterType } from './disasters.js';
 import { Council } from './council.js';
 import { foundTownOnLand, type ForestThinning } from './balance-land.js';
 import { generateWorld } from './worldgen.js';
-import { holdCouncil } from './council-meeting.js';
+import { holdCouncil, isCouncilTick } from './council-meeting.js';
 import {
   auditReasons,
   collapseAndRecovery,
@@ -175,8 +175,7 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
         );
       }
     }
-    // The council opens on the first tick, then may meet as each day turns, as in the worker.
-    if (tickCount === 1 || tickCount % TICKS_PER_DAY === 0) {
+    if (isCouncilTick(tickCount)) {
       const decisions = holdCouncil(council, settlement, world);
       councilDecisions += decisions.length;
       for (const decision of decisions) {
