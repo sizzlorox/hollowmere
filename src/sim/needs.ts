@@ -370,7 +370,7 @@ export class NeedsEngine {
 
     // --- Social ---
     if (inputs.socialized) {
-      needs.social = clamp(needs.social + DECAY_SOCIAL * fraction);
+      needs.social = clamp(needs.social + tuning.socialRestorePerDay * fraction);
     } else {
       needs.social = clamp(needs.social - DECAY_SOCIAL * fraction);
     }

@@ -4,11 +4,13 @@ import type { Entity } from '../ecs.js';
 import { COAT_WEAR_MINUTE, wearCoats } from '../coats.js';
 import type { HomeStock } from '../home-stock.js';
 import { isDrinkTime, isMealtime, type NeedsInputs } from '../needs.js';
+import { MindComponent } from '../mind.js';
+import { dayPart } from '../scorer.js';
 import type { Clothing, Needs, Villager } from '../villager.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SimContext } from '../town-types.js';
 import type { Town } from '../town.js';
-import { hasCompany, isFamilyTime, refreshJobs } from './jobs.js';
+import { hasHousemates, isFamilyTime, refreshJobs } from './jobs.js';
 
 /** One inputs record, refilled for each villager: the needs engine reads it
  *  and keeps nothing, and this runs for every villager every game minute. */
@@ -26,7 +28,7 @@ const needsInput: NeedsInputs = {
   ageYears: 0,
 };
 
-const shared = { temperature: 0, drank: true, slept: false, familyTime: false };
+const shared = { temperature: 0, drank: true, night: false, familyTime: false };
 
 const CHILD_MAX_YEARS = simData.lifecycle.childMaxYears;
 
@@ -38,7 +40,7 @@ function setSharedNeedsInput(town: Town): void {
   town.mealtime = isMealtime(minute);
   shared.temperature = town.outdoorTemperature();
   shared.drank = isDrinkTime(minute);
-  shared.slept =minute >= 1080 || minute < 360;
+  shared.night = dayPart(town.clock.dayOfYear, minute) === 'night';
   shared.familyTime = isFamilyTime(town);
 }
 
@@ -71,14 +73,14 @@ export function makeNeedsInput(
   // every minute pinned hunger, thirst and social at 100% for everyone.
   const hasFood = home ? home.fed || home.foodKg > 0 : town.storeHasFood;
   input.ate = town.mealtime && (hasFood || town.famine);
-  input.socialized = shared.familyTime && hasCompany(town, villager);
+  input.socialized = shared.familyTime && hasHousemates(town, villager);
   input.feltSafe = villager.home !== null;
   input.feltPurposeful = child || villager.workplace !== null;
   input.ageYears = villager.ageYears;
   // Set again for each villager: a system may have changed them for the last.
   input.temperature = shared.temperature;
   input.drank = shared.drank;
-  input.slept = shared.slept;
+  input.slept = shared.night && town.isAsleep(entity, town.world.getComponent(entity, MindComponent));
   for (const system of town.systems.with('needsInput')) system.needsInput(entity, villager, input);
   return input;
 }
@@ -98,8 +100,9 @@ registerTownSystem({
       town.famine = ctx.disasters.isFamine();
       town.storeHasFood = town.inStore('food');
       town.storeHasFirewood = town.inStore('firewood');
-      // Only company reads it, and only in the hours the family is home.
-      if (isFamilyTime(town)) town.countHomeOccupancy(town.homeOccupancy);
+      // Only company reads it: in the hours the family is home, and to look
+      // back over the hour when jobs are assigned in the middle of one.
+      if (isFamilyTime(town) || town.jobsHour === -1) town.countHomeOccupancy(town.homeOccupancy);
       // Purpose reads each villager's workplace. A fresh world (init or a
       // load) has none until the jobs system runs later this tick, so assign
       // them first; otherwise a loaded town would feel idle for one tick and

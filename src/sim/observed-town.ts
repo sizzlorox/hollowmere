@@ -257,7 +257,7 @@ export class ObservedTown extends Town {
         atWork: this.isAtWork(entity, mind),
         carrying: this.isCarrying(entity),
         carryingItem: carriedItem(this.world, entity),
-        asleep: !villager.dead && mind.currentGoalId === 'sleep' && this.isAtHome(entity),
+        asleep: !villager.dead && this.isAsleep(entity, mind),
         indoors: !villager.dead && indoorsForEvening(this, entity, villager, mind.currentGoalId),
       });
     }

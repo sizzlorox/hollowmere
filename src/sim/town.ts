@@ -108,7 +108,7 @@ export class Town {
   /** Cached once per tick: an hour when villagers eat. */
   mealtime = false;
   /** Living villagers per home (index == home id), counted each tick of the
-   *  evening and night; stale by day, when nothing reads it (jobs.ts hasCompany). */
+   *  evening and night; stale by day, when nothing reads it (jobs.ts hasHousemates). */
   homeOccupancy: number[] = [];
   /** Movement cost grid built from the world terrain (null when no world is bound). */
   readonly moveGrid: CostGrid | null = null;
@@ -383,6 +383,11 @@ export class Town {
   /** True while `entity` is at home by a burning fire in the cold. */
   warmingAtHome(entity: Entity): boolean {
     return this.isColdOut() &&this.isAtHome(entity) && this.hasHearth(this.world.getComponent(entity, Villager)!);
+  }
+
+  /** True while `entity` sleeps: goal 'sleep', and at home. */
+  isAsleep(entity: Entity, mind: MindComponent | undefined): boolean {
+    return mind?.currentGoalId === 'sleep' && this.isAtHome(entity);
   }
 
   /** True while `entity` works its job: goal 'work', with a job, standing on

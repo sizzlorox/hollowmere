@@ -116,7 +116,8 @@
       "mood": 0.1
     },
     "healthDamagePerDay": 0.5,
-    "restRestorePerDay": 0.8,
+    "restRestorePerDay": 1.6,
+    "socialRestorePerDay": 0.5,
     "thirstRestorePerDay": 30.0,
     "hungerRestorePerDay": 6.0,
     "mealHours": [7, 12, 18],
