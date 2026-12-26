@@ -258,6 +258,13 @@
         "run": "npm run -s check-pause",
         "timeoutSec": 600,
         "browser": true
+      },
+      {
+        "name": "workflows",
+        "paths": [
+          ".github/workflows/**"
+        ],
+        "run": "go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7"
       }
     ]
   },
