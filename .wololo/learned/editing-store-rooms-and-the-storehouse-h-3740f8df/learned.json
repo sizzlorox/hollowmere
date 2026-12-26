@@ -1,0 +1,34 @@
+{
+  "id": "editing-store-rooms-and-the-storehouse-h-3740f8df",
+  "title": "Editing store rooms and the storehouse haul system",
+  "kind": "skill",
+  "body": "Covers src/sim/store-rooms.ts and src/sim/systems/stores.ts together; they are one feature. Read the header of each first. store-rooms.ts owns capacity, placement and open/close of storage buildings (StoreRooms, a GoodsKeeper). systems/stores.ts runs on the hour: it opens finished stores, and by day sends a few fit villagers (FIT = 0.5 on hunger, thirst, cold, tiredness) to haul yard goods to cellars (rot-prone goods first) and then to storehouses. Haul bookkeeping is the Underway class; keep trip and kg counts there, not in ad hoc maps. Tuning lives in data/sim.json (storeKeeping, storage); change numbers there, not in code. Never write the books from either file: only economy.ts does, through economy.keepIn / withdraw / putBack (see the books skill). Edit with the editing tool, then run `wololo check` and `npm test`. Pitfalls: test a full yard, a full store and a store destroyed with goods inside (destroyContents must withdraw from the economy). Keep yard-first ordering intact.",
+  "trigger": {
+    "roles": [
+      "builder"
+    ],
+    "files": [
+      "src/sim/store-rooms.ts",
+      "src/sim/systems/stores.ts"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "edit: src/sim/store-rooms.ts",
+      "edit: src/sim/systems/stores.ts"
+    ],
+    "runs": [
+      "2026-12-26T12-29-31-244Z-38620-builder-books-leftovers-food-pool-save-path-old-save-load-weights-two-loosened-tests",
+      "2026-12-25T23-00-04-760Z-24464-builder-stores-one-way-into-the-books-no-lost-loads-cold-from-data",
+      "2026-12-25T16-15-31-552Z-52108-builder-build-storehouses-and-cellars-so-stock-has-real-capacity-and-spoilage"
+    ],
+    "tasks": [
+      "books-leftovers-food-poo-21b60d1e",
+      "stores-one-way-into-the--5b7c2401",
+      "plan-finish-hollowmere-close--eca58397-155"
+    ],
+    "baselineTurns": 36
+  },
+  "created": "2026-12-26T13:59:40.183Z"
+}
