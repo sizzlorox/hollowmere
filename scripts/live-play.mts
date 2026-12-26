@@ -1,11 +1,13 @@
 /**
  * npm run -s live-play -- --until "Y1 M2 D6" [--url http://localhost:4173/] [--seed 42]
  *                         [--speed 100] [--shots "D1 16:30,D1 19:30"] [--out out/live-play]
- *                         [--max-minutes 10]
+ *                         [--max-minutes 10] [--report out/before.json]
  *
  * Plays the deployed game (or any served build, --url) in a headless browser
- * from its opening morning to --until, and prints one JSON report on stdout:
- *   errors     uncaught errors, console.error and failed requests, once each
+ * from its opening morning to --until, and prints one JSON report on stdout,
+ * also written to --report:
+ *   url        the page played, after any redirect
+ *   errors    uncaught errors, console.error and failed requests, once each
  *   buildings  the HUD's building count at the opening and as each day begins
  *   hud        the HUD's other totals on the same days: people, food and firewood
  *              (kg), wild animals and herd; null for one the HUD does not show
@@ -24,7 +26,7 @@
  * scripts/live-play-compare.mts compares the reports of two runs.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 // @ts-expect-error plain JS, no types
 import { sleep } from 'wololo/src/features/verify/app/run.js';
 // @ts-expect-error plain JS, no types
@@ -36,7 +38,7 @@ import { isMain } from './is-main.mjs';
 
 export const PAGES_URL = 'https://sizzlorox.github.io/hollowmere/';
 
-const FLAGS = ['url', 'seed', 'speed', 'until', 'shots', 'out', 'max-minutes'];
+const FLAGS = ['url', 'seed', 'speed', 'until', 'shots', 'out', 'max-minutes', 'report'];
 const RUNNING_SPEEDS = SPEEDS.filter((s) => s > 0);
 const VIEWPORT = { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false };
 /** How often a page still loading is asked whether the town is up. */
@@ -57,6 +59,8 @@ export interface PlayArgs {
   readonly shots: readonly number[];
   readonly out: string;
   readonly maxMinutes: number;
+  /** Where to write the report besides stdout. */
+  readonly report?: string;
 }
 
 export interface CouncilEntry {
@@ -76,7 +80,7 @@ export interface HudTotals {
 }
 
 export interface PlayReport {
-  readonly url: string;
+  url: string;
   seed: number | null;
   readonly speed: Speed;
   readonly until: string;
@@ -91,6 +95,7 @@ export interface PlayReport {
 
 /** What the game shows at one moment. */
 interface Seen {
+  readonly url: string;
   readonly seed: number;
   readonly tick: number;
   /** The HUD strip's text. */
@@ -114,7 +119,7 @@ export function parseArgs(argv: readonly string[]): PlayArgs {
     if (value === undefined || value.startsWith('--')) throw new Error(`${flag} needs a value`);
     given[flag.slice(2)] = value;
   }
-  const { url = PAGES_URL, seed, speed: speedText = '100', until, shots, out = 'out/live-play', 'max-minutes': maxMinutes = '10' } = given;
+  const { url = PAGES_URL, seed, speed: speedText = '100', until, shots, out = 'out/live-play', 'max-minutes': maxMinutes = '10', report } = given;
   if (until === undefined) throw new Error('--until <game date> is required, like --until "Y1 M2 D6"');
   if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) throw new Error(`--url must be an http(s) address, got ${url}`);
   if (seed !== undefined && !(/^\d+$/.test(seed) && Number.isSafeInteger(Number(seed)))) throw new Error(`--seed must be a non-negative integer, got ${seed}`);
@@ -125,7 +130,7 @@ export function parseArgs(argv: readonly string[]): PlayArgs {
   const stops = [...new Set((shots?.split(',') ?? []).map(tickOfDate))].sort((a, b) => a - b);
   const late = stops.find((tick) => tick > end);
   if (late !== undefined) throw new Error(`the shot at ${tickDateLabel(late)} is after --until ${tickDateLabel(end)}`);
-  return { url, seed: seed === undefined ? null : Number(seed), speed, until: end, shots: stops, out, maxMinutes: Number(maxMinutes) };
+  return { url, seed: seed === undefined ? null : Number(seed), speed, until: end, shots: stops, out, maxMinutes: Number(maxMinutes), report };
 }
 
 /** The page to open: paused, so that play starts from the opening moment. */
@@ -173,6 +178,7 @@ const READ_GAME = `(() => {
   if (!status?.ready) return null;
   const text = (el) => el?.textContent.trim() ?? '';
   return {
+    url: location.href,
     seed: game.urlParams.seed,
     tick: status.tickCount,
     hud: text(document.getElementById('hud')),
@@ -218,6 +224,7 @@ async function play(cdp: Cdp, args: PlayArgs, report: PlayReport): Promise<void>
   const look = async (): Promise<Seen | null> => {
     const seen = (await evaluate(READ_GAME)) as Seen | null;
     if (!seen) return null;
+    report.url = seen.url;
     report.seed = seen.seed;
     report.ended = tickDateLabel(seen.tick);
     report.council = mergeCouncil(report.council, seen.council);
@@ -290,7 +297,12 @@ async function main(): Promise<void> {
     await browser.stop();
   }
   report.errors = [...errors];
-  console.log(JSON.stringify(report, null, 2));
+  const json = `${JSON.stringify(report, null, 2)}\n`;
+  process.stdout.write(json);
+  if (args.report !== undefined) {
+    mkdirSync(dirname(args.report), { recursive: true });
+    writeFileSync(args.report, json);
+  }
   for (const error of report.errors) console.error(`live-play: FAIL ${error}`);
   if (!report.reached) console.error(`live-play: FAIL ${report.until} not reached; play ended at ${report.ended ?? 'the loading screen'}`);
   if (report.errors.length > 0 || !report.reached) process.exitCode = 1;

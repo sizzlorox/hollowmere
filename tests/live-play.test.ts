@@ -187,7 +187,10 @@ describe('live-play exit codes', () => {
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), 'live play '));
     server = createServer((req, res) => {
-      const html = PAGES[new URL(req.url ?? '/', 'http://x').pathname];
+      const { pathname, search } = new URL(req.url ?? '/', 'http://x');
+      // A folder asked for without its slash, as GitHub Pages answers it.
+      if (pathname === '/game-v1.2') return void res.writeHead(301, { location: `/game-v1.2/${search}` }).end();
+      const html = pathname === '/game-v1.2/' ? page('') : PAGES[pathname];
       res.writeHead(html ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' }).end(html ?? 'not found');
     });
     await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
@@ -230,6 +233,14 @@ describe('live-play exit codes', () => {
     expect(report.shots).toEqual(dates.map((date) => ({ asked: date, shown: date, file: expect.any(String) })));
     for (const shot of report.shots) expect(readFileSync(shot.file).subarray(1, 4).toString()).toBe('PNG');
     expect(run.code).toBe(0);
+  }, 90_000);
+
+  it('reports the address the server redirected to, and writes the report into a folder it makes', async () => {
+    const file = join(dir, 'fresh', 'reports', 'before.json');
+    const run = await play('--url', `${base}/game-v1.2`, '--until', 'D2', '--out', join(dir, 'redirected'), '--report', file);
+    expect(run.code).toBe(0);
+    expect(JSON.parse(run.stdout).url).toBe(`${base}/game-v1.2/?speed=0`);
+    expect(readFileSync(file, 'utf8')).toBe(run.stdout);
   }, 90_000);
 
   it('exits 1 on a game built before it could pause at a date, and says so', async () => {

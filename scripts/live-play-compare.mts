@@ -2,7 +2,7 @@
  * npm run -s live-play-compare -- before.json after.json
  *
  * Compares the reports of two live-play runs of one seed (scripts/live-play.mts,
- * its stdout saved to a file) and prints what differs:
+ * each saved with --report) and prints what differs:
  *   page errors                "-" only before, "+" only after; by their first
  *                              line, without the address the game was served from
  *   buildings and HUD totals   each day both runs saw on which a figure differs,
@@ -64,10 +64,7 @@ function summary(diff: readonly string[], before: number, after: number): string
 
 /** The page errors as two builds at two addresses would both word them. */
 function pageErrors({ errors, url }: SavedReport): string[] {
-  const page = new URL(url);
-  // A server redirects a folder typed without its slash to the one with it.
-  if (!/(\/|\.[^/]*)$/.test(page.pathname)) page.pathname += '/';
-  const served = new URL('.', page).href;
+  const served = new URL('.', url).href;
   return [...new Set(errors.map((error) => error.split('\n')[0].replaceAll(served, '')))];
 }
 
@@ -162,7 +159,7 @@ function readReport(file: string): SavedReport {
   }
   const lists = [report?.errors, report?.buildings, report?.council, report?.hud ?? []];
   if (!report || !URL.canParse(String(report.url)) || !lists.every(Array.isArray)) {
-    throw new Error(`${file} is not a live-play report: save one with npm run -s live-play -- ... > file.json`);
+    throw new Error(`${file} is not a live-play report: save one with npm run -s live-play -- ... --report file.json`);
   }
   return report as SavedReport;
 }
