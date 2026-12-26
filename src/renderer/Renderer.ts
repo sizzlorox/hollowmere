@@ -128,12 +128,14 @@ interface AwaitedFrame {
   frames: number;
   readonly done: Promise<void>;
   readonly drawn: () => void;
+  readonly dropped: (why: Error) => void;
 }
 
 function awaitedFrame(): AwaitedFrame {
   let drawn!: () => void;
-  const done = new Promise<void>((ok) => (drawn = ok));
-  return { frames: 0, done, drawn };
+  let dropped!: (why: Error) => void;
+  const done = new Promise<void>((ok, no) => ([drawn, dropped] = [ok, no]));
+  return { frames: 0, done, drawn, dropped };
 }
 
 // ------ Renderer ------
@@ -353,11 +355,18 @@ export class Renderer implements RendererFeed {
 
   /** Resolves when the state fed so far is on screen as it will stay: entities
    *  where they stand, walkers arrived, the HUD in step. The first frame from
-   *  now takes the state in, a later one draws it. */
+   *  now takes the state in, a later one draws it. Rejects when {@link dropWait}
+   *  or the end of the renderer ends the wait. */
   drawnAtRest(): Promise<void> {
     this.awaited ??= awaitedFrame();
     this.awaited.frames = 0;
     return this.awaited.done;
+  }
+
+  /** Give up the frame drawnAtRest() waits for, if any. */
+  dropWait(why: string): void {
+    this.awaited?.dropped(new Error(`renderer: not drawn at rest: ${why}`));
+    this.awaited = null;
   }
 
   private writeHud(now: number, commands: DrawCommand[]): void {
@@ -376,6 +385,7 @@ export class Renderer implements RendererFeed {
   }
 
   destroy(): void {
+    this.dropWait('the renderer was closed');
     if (this.tickerCb) this.context.app.ticker.remove(this.tickerCb);
     for (const system of this.systems) {
       system.onDestroy?.(this.context);

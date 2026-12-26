@@ -284,6 +284,16 @@ describe('renderer registry', () => {
       await frame();
       expect(shown).toBe(true);
       expect(container.textContent).toContain('tick 3');
+
+      // A walk that will never be drawn to its end: the wait is given up.
+      state = { tick: 4, tx: at.x };
+      const waiting = r.drawnAtRest();
+      await frame();
+      r.dropWait('the town ran on');
+      await expect(waiting).rejects.toThrow('the town ran on');
+      const last = r.drawnAtRest();
+      r.destroy();
+      await expect(last).rejects.toThrow('closed');
     } finally {
       clock.mockRestore();
     }

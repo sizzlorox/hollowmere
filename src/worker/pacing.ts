@@ -96,6 +96,8 @@ export interface PacedLoopHost {
   now(): number;
   /** Run one sim tick; returns the new tick count. */
   tick(): number;
+  /** The tick the sim is at. */
+  tickCount(): number;
   /** Called after a pump that ran at least one tick. */
   onAdvanced(ticksRun: number): void;
 }
@@ -103,32 +105,60 @@ export interface PacedLoopHost {
 /** Longest a single pump may spend ticking before yielding to messages. */
 export const SLICE_BUDGET_MS = 40;
 
+/** A tick to pause at, and who waits for it. */
+interface Stop {
+  readonly tick: number;
+  readonly id: unknown;
+  readonly reached: () => void;
+  readonly dropped: (why: Error) => void;
+}
+
 /** Drives tick() from a TickPacer. Call {@link pump} repeatedly (the worker
  *  schedules it with setTimeout); each pump runs every tick owed since the
  *  last one, up to the slice budget, and carries the rest. */
 export class PacedLoop {
   readonly pacer = new TickPacer();
   private last: number | null = null;
-  private stop: { readonly tick: number; readonly reached: () => void; readonly dropped: (why: Error) => void } | null = null;
+  private stop: Stop | null = null;
+  /** The stop the sim was last paused at. */
+  private heldBy: Stop | null = null;
 
   constructor(private readonly host: PacedLoopHost, private readonly budgetMs = SLICE_BUDGET_MS) {}
 
-  /** Pause once the sim is at `tick`, however fast it runs there. Resolves
-   *  when it is, after `onAdvanced`; rejects when another stop takes its
-   *  place or {@link dropStop} ends the wait. */
-  pauseAt(tick: number): Promise<void> {
+  /** Pause once the sim is at `tick`, however fast it runs there; at once when
+   *  it is there already. Resolves when it is, after `onAdvanced`; rejects when
+   *  another stop takes its place or {@link dropStop} ends the wait.
+   *  @param id names the stop to {@link setSpeed} */
+  pauseAt(tick: number, id?: unknown): Promise<void> {
     this.dropStop('another stop was set');
-    return new Promise((reached, dropped) => (this.stop = { tick, reached, dropped }));
+    const paused = new Promise<void>((reached, dropped) => (this.stop = { tick, id, reached, dropped }));
+    this.holdIfThere();
+    return paused;
   }
 
-  /** Forget the stop set, if any. */
+  /** Forget the stop set, if any, and the one held at. */
   dropStop(why: string): void {
     this.stop?.dropped(new Error(`pacing: will not pause at tick ${this.stop.tick}: ${why}`));
     this.stop = null;
+    this.heldBy = null;
   }
 
-  setSpeed(speed: Speed): void {
-    this.pacer.setSpeed(speed);
+  /** Pause and tell who waits, if the sim is at its stop. */
+  private holdIfThere(): boolean {
+    const { stop } = this;
+    if (stop === null || this.host.tickCount() < stop.tick) return false;
+    this.setSpeed(0);
+    this.stop = null;
+    this.heldBy = stop;
+    stop.reached();
+    return true;
+  }
+
+  /** @param toStop the {@link pauseAt} id of the stop this speed is to run to,
+   *  if any: a sim already held there stays paused */
+  setSpeed(speed: Speed, toStop?: unknown): void {
+    const isThere = toStop !== undefined && this.heldBy?.id === toStop;
+    this.pacer.setSpeed(isThere ? 0 : speed);
     this.last = this.host.now();
   }
 
@@ -138,26 +168,22 @@ export class PacedLoop {
 
   /** Run the ticks owed since the previous pump. Returns how many ran. */
   pump(): number {
+    if (this.holdIfThere()) return 0;
     const now = this.host.now();
     const elapsed = this.last === null ? 0 : Math.max(0, now - this.last);
     this.last = now;
     const owed = this.pacer.advance(elapsed);
-    const { stop } = this;
+    const stopTick = this.stop?.tick ?? Infinity;
     let ran = 0;
-    let there = false;
-    while (ran < owed && !there) {
+    while (ran < owed) {
       const tick = this.host.tick();
       ran++;
-      there = stop !== null && tick >= stop.tick;
+      if (tick >= stopTick) break;
       if (ran < owed && this.host.now() - now >= this.budgetMs) break;
     }
-    if (there) this.setSpeed(0);
-    else this.pacer.refund(owed - ran);
+    this.pacer.refund(owed - ran);
     if (ran > 0) this.host.onAdvanced(ran);
-    if (there) {
-      this.stop = null;
-      stop?.reached();
-    }
+    this.holdIfThere();
     return ran;
   }
 }

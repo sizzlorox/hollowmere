@@ -12,12 +12,13 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { tickOfDate } from '../src/ui/calendar.ts';
 import { openHarness } from './screenshot.mjs';
 import { isMain } from './is-main.mjs';
 
-const MINUTES_PER_DAY = 1440;
-/** Seed 42 opens on day 1 at 07:00. The stops, in game order. */
+/** The stops, in game order. Seed 42 opens on the first: it must stay there. */
 const STOPS = [
+  { speed: 100, day: 1, clock: '07:00' },
   { speed: 100, day: 1, clock: '16:31' },
   { speed: 3, day: 1, clock: '16:38' },
   { speed: 30, day: 2, clock: '00:00' },
@@ -27,10 +28,7 @@ const TIMEOUT_MS = 120_000;
 /** Real time a paused town is watched: 200 ticks at 100x. */
 const HOLD_MS = 500;
 
-export function tickOf({ day, clock }) {
-  const [hour, minute] = clock.split(':').map(Number);
-  return (day - 1) * MINUTES_PER_DAY + hour * 60 + minute;
-}
+export const tickOf = ({ day, clock }) => tickOfDate(`D${day} ${clock}`);
 
 /** What is wrong with the page `seen` when it said it shows `stop`, and with
  *  the tick it was at a while `later`. Empty when nothing is. */
@@ -61,15 +59,15 @@ async function main() {
       const seen = await page.evaluate(async ([tick, speed]) => {
         const shown = window.Hollowmere.pauseAt(tick);
         document.querySelector(`button[data-speed="${speed}"]`).click();
-        await shown;
+        const at = await shown;
         window.Hollowmere.motionReset();
         return {
-          tick: window.Hollowmere.status().tickCount,
+          tick: at,
           hud: document.getElementById('hud').textContent,
           pressed: document.querySelector('[data-speed][aria-pressed=true]')?.getAttribute('data-speed'),
         };
       }, [tickOf(stop), stop.speed]);
-      writeFileSync(join(out, `${stop.speed}x.png`), await page.screenshot({ timeout: TIMEOUT_MS }));
+      writeFileSync(join(out, `${tickOf(stop)}-${stop.speed}x.png`), await page.screenshot({ timeout: TIMEOUT_MS }));
       await page.waitForTimeout(HOLD_MS);
       const { later, walked } = await page.evaluate(() => ({ later: window.Hollowmere.status().tickCount, walked: window.Hollowmere.motion().walked }));
       console.log(`check-pause: ${stop.speed}x to tick ${tickOf(stop)}: ${seen.hud.split('\n')[0]}`);

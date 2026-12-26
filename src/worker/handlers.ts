@@ -224,6 +224,7 @@ let onClockAdvanced: ((ticksRun: number) => void) | null = null;
 export const workerClock = new PacedLoop({
   now: () => performance.now(),
   tick,
+  tickCount: () => state().tickCount,
   onAdvanced: (n) => onClockAdvanced?.(n),
 });
 
@@ -233,26 +234,26 @@ export function setClockListener(listener: ((ticksRun: number) => void) | null):
 }
 
 /** Speed control: 0 pauses, otherwise 1, 3, 10, 30 or 100 × the 1× tick rate.
- *  Throws RangeError for any other value. Returns the speed now in effect. */
-export function setSpeed(speed: Speed): Speed {
-  workerClock.setSpeed(speed);
+ *  Throws RangeError for any other value. A speed set to run to the stop
+ *  `toStop` ({@link pauseAt}) leaves a town already held there paused. Returns
+ *  the speed now in effect. */
+export function setSpeed(speed: Speed, toStop?: unknown): Speed {
+  workerClock.setSpeed(speed, toStop);
   return workerClock.getSpeed();
 }
 
 /** Let the town run on, at whatever speed it is set to, and pause it on tick
- *  `toTick`. Resolves with the tick once it stands there; rejects for a tick
- *  gone by, and when a later stop or another world takes the place of this one. */
-export async function pauseAt(toTick: number): Promise<number> {
+ *  `toTick`; a town on that tick stays there. Resolves, once it stands still,
+ *  with the tick it is really at: later than `toTick` when something other than
+ *  the clock ran it past. Rejects for a tick gone by, and when a later stop or
+ *  another world takes the place of this one. */
+export async function pauseAt(toTick: number, id?: unknown): Promise<number> {
   const { tickCount } = state();
   if (!Number.isInteger(toTick) || toTick < tickCount) {
     throw new RangeError(`pauseAt: toTick must be a whole tick from now (${tickCount}) on, got ${String(toTick)}`);
   }
-  if (toTick > tickCount) await workerClock.pauseAt(toTick);
-  else {
-    workerClock.dropStop('another stop was set');
-    setSpeed(0);
-  }
-  return toTick;
+  await workerClock.pauseAt(toTick, id);
+  return state().tickCount;
 }
 
 export function state(): { tickCount: number } {
