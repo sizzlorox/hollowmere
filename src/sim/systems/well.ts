@@ -122,19 +122,15 @@ class Water implements SimSystem {
     return this.supply.water;
   }
 
-  /** Where everyone stands, by entity id. */
-  private standing: ReadonlyArray<Position | undefined> = [];
-
   /** Just before needs are met: is the water where it was? */
   onTick(): void {
     this.drinking.length = 0;
-    this.standing = this.town.world.column(Position);
     this.refresh();
   }
 
   needsInput(entity: Entity, villager: Villager, input: NeedsInputs): void {
     const { water } = this;
-    const pos = water && this.standing[entity];
+    const pos = water && this.town.world.getComponent(entity, Position);
     if (!pos) return;
     // 0 steps from water is at it: one lookup answers both, for every villager
     // every game minute.

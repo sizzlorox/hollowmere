@@ -19,7 +19,7 @@ year, against the code before this change:
 
 - Courtship works out who could marry whom once a day, or when someone dies, comes or marries, not every minute.
 - `remember()` compares its inputs without collecting them into a list. It takes five at most.
-- Each villager's turn to think, the systems with a say in its needs, and where it stands are looked up once for the
+- Each villager's turn to think and the systems with a say in its needs are looked up once for the
   whole town, not once per villager per minute.
 - A workshop's stock target is kept with its recipe.
 

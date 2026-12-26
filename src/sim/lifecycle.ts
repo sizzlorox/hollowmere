@@ -233,14 +233,11 @@ export class LifecycleSystem {
     }
   }
 
-  /** Marriages made so far: each one takes two people out of courtship. */
-  private weddings = 0;
-
   /** Everyone free to marry and whom each could marry, both in entity-id order.
    *  Ages change with the day; nobody comes back from the dead, so the number
-   *  living tells of every death. */
+   *  living tells of every death. Whoever has married since is still listed. */
   private readonly courtships = remember(
-    (villagers: Rows<[Villager]>, world: World, _day: number, _living: number, _weddings: number) => {
+    (villagers: Rows<[Villager]>, world: World, _day: number, _living: number) => {
       const free = villagers.filter(([, v]) => !v.dead && v.ageYears >= tuning.marriageMinAgeYears && this.isFree(world, v));
       return free
         .map(([entity, villager]) => ({
@@ -261,20 +258,13 @@ export class LifecycleSystem {
     const villagers = everyone(world);
     let living = 0;
     for (let i = 0; i < villagers.length; i++) if (!villagers[i][1].dead) living++;
-    const courtships = this.courtships(villagers, world, day, living, this.weddings);
-    if (courtships.length === 0) return;
-
-    const marriedThisTick = new Set<Entity>();
-    for (const { entity: e, villager: v, matches } of courtships) {
-      if (marriedThisTick.has(e)) continue;
+    for (const { entity: e, villager: v, matches } of this.courtships(villagers, world, day, living)) {
+      if (!this.isFree(world, v)) continue;
       for (const [c, vc] of matches) {
-        if (marriedThisTick.has(c)) continue;
+        if (!this.isFree(world, vc)) continue;
         if (this.rng.nextFloat() < tuning.marriageChancePerTick) {
           v.spouse = c;
           vc.spouse = e;
-          marriedThisTick.add(e);
-          marriedThisTick.add(c);
-          this.weddings++;
           break;
         }
       }
