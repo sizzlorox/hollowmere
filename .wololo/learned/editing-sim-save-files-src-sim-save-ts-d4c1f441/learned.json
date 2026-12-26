@@ -1,0 +1,34 @@
+{
+  "id": "editing-sim-save-files-src-sim-save-ts-d4c1f441",
+  "title": "Editing sim save files (src/sim/*-save.ts)",
+  "kind": "skill",
+  "body": "Saves are read from untrusted input. Each read*Save/readWorld validates every field and refuses bad data with fail(...) naming the field.\n\nworld-save.ts: a new component class must be added to COMPONENTS, or snapshotWorld throws. readWorld refuses any component name not in COMPONENTS. checkFields requires each saved field to match the kind of the blank component's field. Use a read(fields, typeAt) hook to check or upgrade fields, and blank for constructor args. Reuse the shared checks (savedHaulKind/savedHaulProblem, savedStackProblem, savedLoadProblem) rather than hand-rolling. Save positions, never entity ids.\n\nconstruction-save.ts: same shared helpers, plus STORAGE and BUILDING_TYPES for registry names.\n\nTests to update: tests/save-live-state.test.ts walks every live field; an unlisted derived field fails by name unless added to DERIVED with a reason. Add a case to its 'rejects ... by name' table for each new check. Keep older saves loading: tests/save-older-versions.test.ts. Fuzz: tests/save-fuzz.test.ts, tests/sim/fuzz-economy.test.ts.\n\nVerify: wololo verify, then those tests. Never weaken a refusal test to make a load pass.",
+  "trigger": {
+    "roles": [
+      "builder",
+      "fixer",
+      "verifier"
+    ],
+    "files": [
+      "src/sim/*-save.ts"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "edit: src/sim/construction-save.ts",
+      "edit: src/sim/world-save.ts"
+    ],
+    "runs": [
+      "2026-12-26T17-12-17-552Z-55164-builder-books-step-leftovers-pool-special-case-in-civic-board-unknown-id-and-no-economy-s",
+      "2026-12-26T02-27-19-712Z-47084-verifier-edge-cases-and-invalid-input-stores-follow-up-finish-the-items-the-last-step-ski",
+      "2026-12-26T00-40-39-889Z-47084-builder-stores-follow-up-finish-the-items-the-last-step-skipped"
+    ],
+    "tasks": [
+      "books-step-leftovers-poo-e68288f2",
+      "stores-follow-up-finish--209818a8"
+    ],
+    "baselineTurns": 54
+  },
+  "created": "2026-12-26T17:53:33.500Z"
+}
