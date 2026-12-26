@@ -175,6 +175,8 @@ export interface SimItemType {
   coldStorageMultiplier: number;
   calories: number;
   edible: boolean;
+  /** The town keeps all of it for itself: it is never bartered away. */
+  neverBartered?: true;
 }
 
 export interface SimStorageType {

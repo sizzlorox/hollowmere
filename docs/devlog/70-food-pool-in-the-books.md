@@ -10,7 +10,7 @@ Follow-up to [69](69-books-one-writer.md), from the review of 8c4c438.
   change cannot open a version 4 save.
 
 Town life is the same: the saves of seeds 1, 2, 3, 5, 42 and 45 equal those of the game before, field for field, every
-ten days for half a year.
+ten days for half a year (`tests/same-towns.test.ts`, recorded with that older game: [74](74-field-for-field.md)).
 
 ## One way each
 

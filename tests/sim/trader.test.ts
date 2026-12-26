@@ -5,13 +5,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import simData from '../../data/sim.json';
-import { lotsText, strikeBarter, surplusOf, traderTuning, type Lot } from '../../src/sim/barter.js';
+import { isBarterable, lotsText, strikeBarter, surplusOf, traderTuning, type Lot } from '../../src/sim/barter.js';
 import { Building } from '../../src/sim/building.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { Council, type TownBoardKnowledge } from '../../src/sim/council.js';
 import { CostGrid } from '../../src/sim/pathfind.js';
 import { Position } from '../../src/sim/position.js';
 import { Settlement } from '../../src/sim/settlement.js';
+import { FOOD_POOL, GOODS } from '../../src/sim/storage.js';
 import { traderOf, visitChance } from '../../src/sim/systems/trader.js';
 import { traderRoutes } from '../../src/sim/trader-route.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
@@ -217,6 +218,19 @@ describe('the exchange', () => {
     expect(ids(false)).toEqual(['log']);
     expect(ids(true)).toEqual(['cheese', 'log']);
     expect(surplusOf({ ...store, foodToSpare: true }, new Set(['log'])).map((l) => l.id)).toEqual(['cheese']);
+  });
+
+  it('never offers what the town burns or eats itself, whatever a trader would give for it', () => {
+    const { values } = traderTuning;
+    const store = { stocks: new Map([['log', 500], ['firewood', 9000], ['food', 9000]]), consumptionPerMonth: new Map<string, number>(), foodToSpare: true };
+    Object.assign(values, { firewood: 5, food: 5 });
+    try {
+      expect(surplusOf(store, new Set()).map((l) => l.id)).toEqual(['log']);
+    } finally {
+      delete values.firewood;
+      delete values.food;
+    }
+    expect(GOODS.filter((id) => !isBarterable(id))).toEqual(['firewood', FOOD_POOL]);
   });
 
   it('names goods and beasts as people do', () => {

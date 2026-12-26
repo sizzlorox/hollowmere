@@ -207,7 +207,7 @@
     }
   },
   "items": [
-    {"id":"firewood","weightKg":1.0,"category":"fuel","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
+    {"id":"firewood","weightKg":1.0,"category":"fuel","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false,"neverBartered":true},
     {"id":"log","weightKg":2.0,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"plank","weightKg":1.5,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},
     {"id":"charcoal","weightKg":0.5,"category":"fuel","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0,0,0,0],"coldStorageMultiplier":1,"calories":0,"edible":false},

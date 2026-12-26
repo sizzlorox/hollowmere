@@ -24,6 +24,7 @@ import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_YEAR } from '
 import { drawSoonestToRot, EDIBLE_IDS } from './food-draw.js';
 import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 import { remember } from './remember.js';
+import { isBarterable } from './barter.js';
 import { Books } from './books.js';
 import type { Entity } from './ecs.js';
 import { GOODS, isColdStore, storedGood, unitKg, type GoodsKeeper, type WhenFull } from './storage.js';
@@ -167,11 +168,6 @@ const MAX_BATCHES_PER_TICK = 50;
 
 /** The town barters (with traders, at market) only stock above this many kg. */
 const BARTER_KEEP_KG = 100;
-
-/** Whether the town barters `id` away: never its meals or its firewood. */
-function isBarterable(id: string): boolean {
-  return !storedGood(id)?.mealsSetBy && id !== 'firewood';
-}
 
 
 /** Build the recipe table from data/sim.json. */
@@ -858,9 +854,9 @@ export class EconomySystem {
     }
   }
 
-  /** Goods the town can barter: every stock above BARTER_KEEP_KG, never the
-   *  food pool or firewood. Takes `kg` of them in stock order and returns
-   *  true, or takes nothing and returns false when the surplus falls short. */
+  /** Pay `kg` at market out of the barterable goods above BARTER_KEEP_KG, in
+   *  stock order, and return true; or take nothing and return false when the
+   *  surplus falls short. */
   private barterSurplus(kg: number): boolean {
     const surplus = [...this.getStocks()].filter(([id, qty]) => isBarterable(id) && qty > BARTER_KEEP_KG);
     if (surplus.reduce((sum, [, qty]) => sum + qty - BARTER_KEEP_KG, 0) < kg) return false;

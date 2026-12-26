@@ -25,6 +25,8 @@ export interface ItemType {
   readonly coldStorageMultiplier: number;
   readonly calories: number; // 0 for non-food
   readonly edible: boolean;
+  /** The town keeps all of it for itself: it is never bartered away. */
+  readonly neverBartered?: true;
 }
 
 type SimData = typeof simData;
@@ -44,6 +46,7 @@ export const ITEM_TYPES: ReadonlyMap<string, ItemType> = ((): Map<string, ItemTy
       coldStorageMultiplier: raw.coldStorageMultiplier,
       calories: raw.calories,
       edible: raw.edible,
+      neverBartered: raw.neverBartered,
     });
   }
   return map;

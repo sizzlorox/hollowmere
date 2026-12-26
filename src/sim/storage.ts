@@ -40,18 +40,18 @@ export interface ItemStack {
 /** The town's food pool (SimState.food): meals set by, no item of their own. */
 export const FOOD_POOL = 'food';
 
-/** What storing a good depends on. */
-interface StoredGood extends Pick<ItemType, 'weightKg' | 'spoilagePerDay' | 'coldStorageMultiplier'> {
+/** What storing a good, or giving it away, depends on. */
+interface StoredGood extends Pick<ItemType, 'weightKg' | 'spoilagePerDay' | 'coldStorageMultiplier' | 'neverBartered'> {
   /** Meals set by for the town: they rot with the larders, before the day's
-   *  meals (systems/food.ts), are never bartered away, and the town hears of
-   *  it when there are none (town-board.ts). */
+   *  meals (systems/food.ts), and the town hears of it when there are none
+   *  (town-board.ts). */
   readonly mealsSetBy?: true;
 }
 
 /** Everything a store can hold: every item type, and the food pool by the kg. */
 const STORED_GOODS: ReadonlyMap<string, StoredGood> = new Map<string, StoredGood>([
   ...ITEM_TYPES,
-  [FOOD_POOL, { weightKg: 1, spoilagePerDay: simData.economy.foodPoolSpoilagePerDay, coldStorageMultiplier: simData.economy.foodPoolCellarMultiplier, mealsSetBy: true }],
+  [FOOD_POOL, { weightKg: 1, spoilagePerDay: simData.economy.foodPoolSpoilagePerDay, coldStorageMultiplier: simData.economy.foodPoolCellarMultiplier, mealsSetBy: true, neverBartered: true }],
 ]);
 
 /** The id of everything a store can hold. */
