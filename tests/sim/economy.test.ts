@@ -4,6 +4,7 @@ import type { EconomyState } from '../../src/sim/economy.js';
 import { Settlement, FoodSpoilageSystem } from '../../src/sim/settlement.js';
 import { TICKS_PER_YEAR, TICKS_PER_DAY } from '../../src/sim/config.js';
 import simData from '../../data/sim.json';
+import { stateWithPool } from '../food-pool.js';
 describe('economy: production chains', () => {
   /** Advance the economy for several days so at least one batch of each recipe completes. */
   function runDays(econ: EconomySystem, days: number, season = 0, population = 0): void {
@@ -480,8 +481,8 @@ describe('economy: stored food has a sink (M5: food must not grow unbounded)', (
   });
 
   it("the settlement's daily spoilage step applies the rot to the pool the town eats from", () => {
-    const state = { population: 0, food: 10_000 };
-    const economy = new EconomySystem(1).keepPool(state);
+    const economy = new EconomySystem(1, new Map([['food', 10_000]]));
+    const state = stateWithPool(economy, { population: 0 });
     const ctx = { state, economy, clock: { season: 1 } };
     new FoodSpoilageSystem().onDay(ctx as unknown as Parameters<FoodSpoilageSystem['onDay']>[0]);
     expect(state.food).toBeCloseTo(10_000 - economy.foodPoolSpoilageKg(10_000, 1), 6);

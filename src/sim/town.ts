@@ -28,7 +28,7 @@ import type { CostGrid } from './pathfind.js';
 import { HaulSystem, type HouseholdGood } from './haul.js';
 import { townWorkLoads } from './booked-loads.js';
 import { townStore } from './town-store.js';
-import { StorageSystem, Stockpile } from './storage.js';
+import { FOOD_POOL, StorageSystem, Stockpile } from './storage.js';
 import { ConstructionSystem, type Weather } from './construction.js';
 import { Building, isStanding } from './building.js';
 import { SkillSocialSystem } from './skills-social.js';
@@ -217,9 +217,22 @@ export class Town {
     }
     this.clock = new GameClock(simData.calendar);
     this.rng = new Xoshiro128StarStar(seed);
+    // Settler cart: a small stock of the essentials to seed the economy.
+    const cart = new Map<string, number>([
+      [FOOD_POOL, tuning.startingFood],
+      ['grain', 120],
+      ['firewood', 60],
+      ['log', 40],
+      ['tool', 2],
+      ['clothing', 8],
+    ]);
+    const economy = new EconomySystem(seed, cart, { logsHauledIn: this.forest !== null });
+    this.economy = economy;
     this.state = {
       population: settlers,
-      food: tuning.startingFood,
+      get food(): number {
+        return economy.getStock(FOOD_POOL);
+      },
       farms: tuning.startingFarms,
       houses: tuning.startingHouses,
       birthsThisYear: 0,
@@ -240,16 +253,6 @@ export class Town {
     this.genealogy.init(settlers);
     this.needsSystem = new NeedsSystem();
     this.lifecycle = new LifecycleSystem(seed);
-    // Settler cart: a small stock of the essentials to seed the economy.
-    const cart = new Map<string, number>([
-      ['grain', 120],
-      ['firewood', 60],
-      ['log', 40],
-      ['tool', 2],
-      ['clothing', 8],
-    ]);
-    this.economy = new EconomySystem(seed, cart, { logsHauledIn: this.forest !== null });
-    this.economy.keepPool(this.state);
     // Seed a small pasture so the livestock and wolf disasters have a natural
     // herd to act upon. The economy manages breeding, winter fodder and products
     // from here on; nothing about this is scripted.

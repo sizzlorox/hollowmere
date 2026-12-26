@@ -39,9 +39,13 @@ export function applyDisasterEffects(town: Town, outcome: DisasterOutcome, malnu
           applyKill(town, Math.max(0, kills), effect.cause ?? 'other');
         }
         break;
-      case 'foodLoss':
-        town.economy.withdraw(FOOD_POOL, effect.amount);
+      case 'foodLoss': {
+        // Out of the store that was struck, or the yard; then wherever the rest lies.
+        const struck = standingBuildingAt(town, town.disasterToWorld(effect.x, effect.y));
+        const lost = storeRoomsOf(town).shelf(struck?.entity).withdraw(FOOD_POOL, effect.amount);
+        town.economy.withdraw(FOOD_POOL, effect.amount - lost);
         break;
+      }
       case 'cropLoss':
         // The share of the standing crop lost; it comes out of the next
         // harvest (Disasters.harvest), not out of the stored food.

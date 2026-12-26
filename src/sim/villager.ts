@@ -40,6 +40,7 @@ export interface SkillSet {
 export interface Item {
   type: string;
   quantity: number;
+  /** Of one unit. */
   weightKg: number;
 }
 

@@ -15,6 +15,7 @@ import {
 import { migrantIntake } from '../../src/sim/migrant-intake.js';
 import { Genealogy } from '../../src/sim/genealogy.js';
 import { FoodSystem, HARVEST_DAY_OF_YEAR } from '../../src/sim/settlement.js';
+import { stateWithPool } from '../food-pool.js';
 
 // M6 (docs/devlog/27-acceptance-m6.md): no town ever collapsed. The harvest was
 // farms × yield × weather whoever was left alive, so a famine that killed half
@@ -182,15 +183,14 @@ function runHungry(town: Omit<Hungry, 'starved'>, days: number): Hungry {
   const genealogy = new Genealogy(5);
   genealogy.init(town.population);
   let rolls = 0;
-  const state = {
+  const economy = new EconomySystem(1, new Map([['food', town.food]]));
+  const state = stateWithPool(economy, {
     population: town.population,
-    food: town.food,
     bodyReserveDays: town.bodyReserveDays,
     starvedSinceHarvest: false,
     deathsThisYear: 0,
     deathsByCause: { starvation: 0 },
-  };
-  const economy = new EconomySystem(1).keepPool(state);
+  });
   for (let d = 0; d < days; d++) {
     const ctx = {
       clock: { dayOfYear: (HARVEST_DAY_OF_YEAR + 1 + d) % 360 },

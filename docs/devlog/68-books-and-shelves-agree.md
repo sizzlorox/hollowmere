@@ -19,9 +19,11 @@ Follow-up to [66](66-storehouses.md) and [67](67-one-way-into-the-books.md).
 
 ## One way each
 
-- `src/sim/books.ts` is the only place that writes how much the town has, the food pool included. Goods come in by
-  `economy.putBack` and go out by `economy.withdraw`, which settles the shelves too.
-- A haul says what it is for (`HaulJob.kind`: goods, home, coat or store). `sendOnTrip` starts every trip.
+- `src/sim/books.ts` holds how much the town has, the food pool included. Goods come in by `economy.putBack` and go out
+  by `economy.withdraw`, which settles the shelves too. (The store rooms still wrote it as well, until
+  [69](69-books-one-writer.md).)
+- A haul says what it is for (`HaulJob.kind`: goods, home, coat or store). `sendOnTrip` starts the trips to homes and
+  stores (every haul since 69).
 - `workLoads.roomFor` is the one check for room. `systems.get(Class)` is the typed way to a running system.
 - The rule `one-way-into-the-books` now catches every way to write `state.food`. `cold-stores-from-data` catches every
   way to quote the cellar.

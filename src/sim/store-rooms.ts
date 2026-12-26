@@ -1,8 +1,8 @@
 /**
  * Where the town's goods lie: out in the yard, or in a storehouse or cellar.
  *
- * The books (the economy's stocks and the food pool) say how much the town
- * has. Each standing storage building holds a `Stockpile` with a part of it;
+ * The books (books.ts) say how much the town has; only the economy writes
+ * them. Each standing storage building holds a `Stockpile` with a part of it;
  * the rest lies in the yard. Together they have a capacity (data/sim.json
  * `storage`). New goods that find no room are not kept; goods the town has
  * already, on somebody's back, keep their room until they are put down.
@@ -15,7 +15,6 @@ import { Building, buildingType, isStanding } from './building.js';
 import type { Entity, Rows, World } from './ecs.js';
 import type { FoodStore } from './food-draw.js';
 import { remember } from './remember.js';
-import type { Books } from './books.js';
 import { STORAGE, Stockpile, storedGood, unitKg, type GoodsKeeper, type StorageType, type WhenFull } from './storage.js';
 import type { Town } from './town.js';
 
@@ -50,15 +49,13 @@ const roomsAmong = remember((stocked: Rows<[Building, Stockpile]>): readonly Sto
 );
 
 export class StoreRooms implements GoodsKeeper {
-  private readonly books: Books;
-
   /** @param onTheWayKg what is on people's backs and will be put down here
    *  (booked-loads.ts). */
   constructor(
     private readonly town: Pick<Town, 'world' | 'economy'>,
     private readonly onTheWayKg: () => number,
   ) {
-    this.books = town.economy.keepIn(this);
+    town.economy.keepIn(this);
   }
 
   /** The stores in use, in the order they were ordered. */
@@ -91,13 +88,14 @@ export class StoreRooms implements GoodsKeeper {
   destroyContents(entity: Entity): void {
     const stock = this.roomAt(entity)?.stock;
     if (!stock) return;
-    for (const [id, { quantity }] of stock.stacks) this.books.enter(id, -quantity);
+    const lost = [...stock.stacks];
     stock.stacks.clear();
+    for (const [id, { quantity }] of lost) this.town.economy.withdraw(id, quantity);
   }
 
   /** Kilograms of goods the town has. */
   storedKg(): number {
-    return this.books.totalKg();
+    return this.town.economy.storedKg();
   }
 
   /** Kilograms the yard and the stores can hold. */
@@ -130,27 +128,28 @@ export class StoreRooms implements GoodsKeeper {
 
   /** How much of `id` lies in the yard. */
   inYard(id: string): number {
-    return Math.max(0, this.books.of(id) - this.held(id));
+    return Math.max(0, this.town.economy.getStock(id) - this.held(id));
   }
 
-  putAway(id: string, quantity: number, whenFull: WhenFull): number {
+  putAway(id: string, quantity: number, whenFull: WhenFull, into?: Entity): number {
     const kgEach = unitKg(id);
     if (kgEach <= 0) return 0;
     const kept = whenFull === 'pile' ? quantity : Math.min(quantity, this.freeKg() / kgEach);
     if (kept <= 0) return 0;
-    let rest = kept - Math.max(0, YARD_KG - this.yardKg()) / kgEach;
+    const yardRoom = Math.max(0, YARD_KG - this.yardKg()) / kgEach;
+    const first = into === undefined ? undefined : this.roomAt(into)?.stock;
+    let rest = kept - (first ? put(first, id, kept) : 0) - yardRoom;
     if (rest > CRUMB) {
       for (const { stock } of this.roomsFor(id)) {
         if (rest <= CRUMB) break;
         rest -= put(stock, id, rest);
       }
     }
-    this.books.enter(id, kept);
     return kept;
   }
 
   settle(id: string): void {
-    let excess = this.held(id) - this.books.of(id);
+    let excess = this.held(id) - this.town.economy.getStock(id);
     // Out of the storehouses first: what the cellar keeps, it keeps longest.
     for (const { stock } of this.roomsFor(id).reverse()) {
       if (excess <= CRUMB) return;
@@ -158,35 +157,21 @@ export class StoreRooms implements GoodsKeeper {
     }
   }
 
-  /** `lost` of `id` rotted away in a store: the books lose it as well. */
-  rotted(id: string, lost: number): void {
-    this.books.enter(id, -lost);
-  }
-
   /** What lies at one place, the store `entity` or the yard (no entity, or
    *  any other), for someone who comes to fetch it. */
   shelf(entity?: Entity): FoodStore {
+    const { economy } = this.town;
     const stock = entity === undefined ? undefined : this.roomAt(entity)?.stock;
-    const getStock = (id: string): number => (stock ? Math.min(quantityIn(stock, id), this.books.of(id)) : this.inYard(id));
+    const getStock = (id: string): number => (stock ? Math.min(quantityIn(stock, id), economy.getStock(id)) : this.inYard(id));
     return {
       getStock,
       withdraw: (id, wanted) => {
         const taken = Math.min(wanted, getStock(id));
         if (!(taken > 0)) return 0;
         if (stock) remove(stock, id, taken);
-        this.books.enter(id, -taken);
-        return taken;
+        return economy.withdraw(id, taken);
       },
     };
-  }
-
-  /** Unload `quantity` of `id` carried out of the yard into the store
-   *  `entity`; what has no room there (or finds no store) goes back. */
-  unload(entity: Entity, id: string, quantity: number): void {
-    const stock = this.roomAt(entity)?.stock;
-    const shelved = stock ? put(stock, id, quantity) : 0;
-    this.books.enter(id, shelved);
-    this.town.economy.putBack(id, quantity - shelved, 'pile');
   }
 
   private roomAt(entity: Entity): StoreRoom | undefined {

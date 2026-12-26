@@ -132,6 +132,35 @@ describe('individual animals', () => {
     expect(sawChange).toBe(true);
   });
 
+  it('counts the same animals every day whatever trees the town fells', () => {
+    const wild = new Ecology(5, world);
+    const logged = new Ecology(5, world);
+    for (let d = 0; d < 180; d++) {
+      const tree = Array.from(logged.treeStages()).findIndex((stage) => stage >= 0);
+      expect(logged.trees.fellTree(tree % world.width, Math.floor(tree / world.width))).toBe(true);
+      wild.advanceDay(climate(d));
+      logged.advanceDay(climate(d));
+      expect(logged.snapshot().animalsBySpecies, `day ${d}`).toEqual(wild.snapshot().animalsBySpecies);
+    }
+    expect(logged.snapshot().treesTotal).not.toBe(wild.snapshot().treesTotal);
+  });
+
+  it('counts on after a load as the town it was saved from, and loads a save from before the count had draws of its own', () => {
+    const ref = new Ecology(5, world);
+    run(ref, 20);
+    const state = structuredClone(ref.getState());
+    const copy = new Ecology(9, world);
+    copy.setState(state);
+    const older = structuredClone(state);
+    delete older.populationRng;
+    const fromOlder = [new Ecology(9, world), new Ecology(5, world)];
+    for (const eco of fromOlder) eco.setState(older);
+    for (const eco of [ref, copy, ...fromOlder]) run(eco, 60);
+    expect(copy.getState()).toEqual(ref.getState());
+    expect(fromOlder[0].getState()).toEqual(fromOlder[1].getState());
+    expect(() => copy.setState({ ...state, populationRng: [1, 2, 3] as never })).toThrow();
+  });
+
   it('never puts an animal on water', () => {
     const eco = new Ecology(5, world);
     run(eco, 400, (e, d) => {

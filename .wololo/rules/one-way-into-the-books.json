@@ -4,10 +4,9 @@
   "kind": "forbid",
   "severity": "error",
   "files": ["src/**/*.ts"],
-  "exclude": ["src/sim/town-save.ts"],
   "pattern": "\\bstate(?:\\.food|\\[[\"'`]food[\"'`]\\])\\s*(?:\\+\\+|--|(?:[-+*/%]|\\*\\*|\\?\\?|\\|\\||&&)?=(?![=>]))",
   "why": "Food was put in or taken from the stores by one call and entered in the books by another: a caller that forgot either made food from nothing, lost it, or left it lying on shelves the books no longer had it on.",
-  "fix": "Food in: economy.putBack(FOOD_POOL, kg), with 'pile' for food the town already owns. Food out: economy.withdraw(FOOD_POOL, kg), which returns what there was. Both write the books and settle the shelves.",
+  "fix": "Food in: economy.putBack(FOOD_POOL, kg), with 'pile' for food the town already owns. Food out: economy.withdraw(FOOD_POOL, kg), which returns what there was. Both write the books and settle the shelves. Loading a save: economy.restoreFoodPool(kg). state.food only reads the books.",
   "examples": {
     "bad": [
       {
@@ -29,6 +28,10 @@
       {
         "path": "src/sim/systems/food.ts",
         "content": "ctx.state['food'] = 0;\n"
+      },
+      {
+        "path": "src/sim/town-save.ts",
+        "content": "town.state.food = food;\n"
       }
     ],
     "good": [

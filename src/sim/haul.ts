@@ -193,12 +193,52 @@ export class Hauling {
   jobEntity: Entity | null = null; // the HaulJob entity this villager serves
 }
 
-/** Send `carrier`, whose hands are free, on `trip`. */
-export function sendOnTrip(world: World, carrier: Entity, trip: Pick<HaulJob, 'kind' | 'sourceEntity' | 'destEntity' | 'typeId' | 'quantity'>): void {
+/** What a haul moves, from where to where and what for. */
+export type Trip = Pick<HaulJob, 'kind' | 'sourceEntity' | 'destEntity' | 'typeId' | 'quantity'>;
+
+/** Put up `trip` for whoever has free hands, the way every haul starts.
+ *  `spent` is a delivered haul to use again instead of a new entity. */
+export function postTrip(world: World, trip: Trip, spent?: Entity): Entity {
+  if (spent !== undefined) {
+    Object.assign(world.getComponent(spent, HaulJob)!, new HaulJob(trip));
+    return spent;
+  }
   const jobEntity = world.createEntity();
-  world.addComponent(jobEntity, HaulJob, trip).assignedVillager = carrier;
-  world.getComponent(carrier, Hauling)!.jobEntity = jobEntity;
+  world.addComponent(jobEntity, HaulJob, trip);
+  return jobEntity;
 }
+
+/** `carrier`, whose hands are free, takes the haul `jobEntity` on. */
+export function takeOn(world: World, carrier: Entity, jobEntity: Entity): void {
+  world.getComponent(jobEntity, HaulJob)!.assignedVillager = carrier;
+  const hauling = world.getComponent(carrier, Hauling);
+  if (hauling) hauling.jobEntity = jobEntity;
+}
+
+/** Send `carrier`, whose hands are free, on `trip`. */
+export function sendOnTrip(world: World, carrier: Entity, trip: Trip, spent?: Entity): Entity {
+  const jobEntity = postTrip(world, trip, spent);
+  takeOn(world, carrier, jobEntity);
+  return jobEntity;
+}
+
+/** Send `carrier` on `trip` with the load, made on the spot, on its back. */
+export function sendOffLoaded(world: World, carrier: Entity, trip: Trip, spent?: Entity): Entity {
+  const jobEntity = sendOnTrip(world, carrier, trip, spent);
+  pickUp(world.getComponent(carrier, Villager)!, world.getComponent(jobEntity, HaulJob)!, trip.quantity);
+  return jobEntity;
+}
+
+/** `villager` has `quantity` of what `job` moves on its back now. */
+function pickUp(villager: Villager, job: HaulJob, quantity: number): void {
+  villager.inventory.push({ type: job.typeId, quantity, weightKg: unitKg(job.typeId) });
+  job.pickedUp += quantity;
+  job.state = 'carrying';
+}
+
+/** How many `typeId` `villager` can still take on its back. */
+export const canCarry = (villager: Villager, typeId: string): number =>
+  Math.floor((villager.weightLimitKg - villager.carriedWeightKg()) / unitKg(typeId));
 
 /** `villager`'s haul is over: it thinks of what to do from where it is now. */
 function setFree(world: World, villager: Entity, hauling: Hauling): void {
@@ -279,10 +319,7 @@ export class HaulSystem {
       const taken = toStore ? store.load(good, job.quantity, job.sourceEntity) : store.withdraw(good, job.quantity, job.sourceEntity);
       if (taken <= 0) return finish(); // somebody else took the last of it
       job.quantity = taken;
-      job.pickedUp = taken;
-      job.state = 'carrying';
-      villager.inventory.push({ type: good, quantity: taken, weightKg: toStore ? unitKg(good) : 1 });
-      return;
+      return pickUp(villager, job, taken);
     }
     putDown(villager, good);
     if (toStore) store.unload(job.destEntity, good, job.pickedUp);
@@ -306,11 +343,7 @@ export class HaulSystem {
       }
 
       const villager = findIdleCarrier(world, job);
-      if (!villager) continue;
-
-      job.assignedVillager = villager;
-      const hauling = world.getComponent(villager, Hauling);
-      if (hauling) hauling.jobEntity = jobEntity;
+      if (villager) takeOn(world, villager, jobEntity);
     }
 
     // 2. Execute each active job.
@@ -351,10 +384,7 @@ export class HaulSystem {
         const sourcePos = world.getComponent(job.sourceEntity, Position);
         if (!sourcePos) continue;
         if (villagerPos.equals(sourcePos)) {
-          const pickedUp = loadIntoVillager(world, villagerComp, job);
-          if (pickedUp) {
-            job.state = 'carrying';
-          } else {
+          if (!loadIntoVillager(world, villagerComp, job)) {
             // Nothing could be picked up. If the source is a known pile that is
             // empty (or lacks this type), the job can never progress: complete
             // it and free the villager instead of stranding them at the source
@@ -467,8 +497,7 @@ function loadIntoVillager(
   const stack = holder.stacks.get(job.typeId)!;
   stack.quantity -= toTake; // removed from source: unavailable in transit
   if (stack.quantity <= 0) holder.stacks.delete(job.typeId);
-  villagerComp.inventory.push({ type: job.typeId, quantity: toTake, weightKg: weight });
-  job.pickedUp += toTake;
+  pickUp(villagerComp, job, toTake);
   return true;
 }
 
@@ -500,19 +529,17 @@ function unloadIntoHolder(
 
   // Consolidate everything the villager is carrying of this job's type.
   let carriedQty = 0;
-  let carriedWeight = 0;
   const remaining: Item[] = [];
   for (const item of villagerComp.inventory) {
     if (item.type === job.typeId) {
       carriedQty += item.quantity;
-      carriedWeight += item.weightKg;
     } else {
       remaining.push(item);
     }
   }
   if (carriedQty <= 0) return false;
 
-  if (holder.freeCapacityKg() < carriedWeight) return false; // no room: keep carrying
+  if (holder.freeCapacityKg() < carriedQty * unitKg(job.typeId)) return false; // no room: keep carrying
 
   const stack = holder.stacks.get(job.typeId);
   if (stack) {

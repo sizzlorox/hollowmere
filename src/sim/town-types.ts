@@ -217,7 +217,8 @@ export function emptyDeathsByCause(): Record<DeathCause, number> {
  * reference; arrays and objects are shared by reference too. */
 export interface SimState {
   population: number;
-  food: number;
+  /** Kilograms in the food pool, read from the economy's books (books.ts). */
+  readonly food: number;
   farms: number; // active fields; each produces farmYieldPerYear food per year
   houses: number; // each provides houseCapacity housing slots
   birthsThisYear: number;

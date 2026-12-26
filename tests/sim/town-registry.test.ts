@@ -92,7 +92,10 @@ probe('a-after-mind', TICK_ORDER.mind + 10);
 probe('before-needs', TICK_ORDER.needs - 10);
 registerTownSystem({ name: 'wishing-well', order: TICK_ORDER.civic + 10, create: (town) => new WishingWell(town) });
 let offered = 0;
-registerTownSystem({ name: 'mapless', order: 0, create: (town) => (offered++, town.map ? { name: 'mapless' } : null) });
+class Surveyor implements SimSystem {
+  readonly name = 'surveyor';
+}
+registerTownSystem({ name: 'surveyor', order: 0, create: (town) => (offered++, town.map ? new Surveyor() : null) });
 
 const map = generateWorld(42);
 const well = (s: Settlement): WishingWell => s.systems.get(WishingWell);
@@ -121,9 +124,9 @@ describe('town registry: a new piece plugs in without editing settlement.ts', ()
   it('gives each town its own instance and skips one the town has no use for', () => {
     const [a, b] = [found(), found()];
     expect(well(a)).not.toBe(well(b));
-    expect(a.systems.named('mapless')).toBeDefined();
+    expect(a.systems.find(Surveyor)).toBeDefined();
     const before = offered;
-    expect(new Settlement(42).systems.named('mapless')).toBeUndefined();
+    expect(new Settlement(42).systems.find(Surveyor)).toBeUndefined();
     expect(offered).toBe(before + 1);
   });
 

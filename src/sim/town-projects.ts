@@ -8,7 +8,7 @@ import type { BoardCapacityId, CouncilDecision } from './council.js';
 import type { Entity } from './ecs.js';
 import { Building, buildingType } from './building.js';
 import { Position } from './position.js';
-import { HaulJob, ItemPile } from './haul.js';
+import { ItemPile, postTrip } from './haul.js';
 import { Stockpile } from './storage.js';
 import { itemType } from './items.js';
 import type { Town } from './town.js';
@@ -228,13 +228,7 @@ export function supplySite(town: Town, siteEntity: Entity, materials: ReadonlyMa
     let remaining = qty;
     while (remaining > 0) {
       const jobQty = Math.min(remaining, chunk);
-      const job = town.world.createEntity();
-      town.world.addComponent(job, HaulJob, {
-        sourceEntity: town.townStockpile,
-        destEntity: siteEntity,
-        typeId: matId,
-        quantity: jobQty,
-      });
+      postTrip(town.world, { kind: 'goods', sourceEntity: source, destEntity: siteEntity, typeId: matId, quantity: jobQty });
       remaining -= jobQty;
     }
   }

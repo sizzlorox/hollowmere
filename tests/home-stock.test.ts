@@ -51,11 +51,13 @@ function at(tick: number, firewoodKg: number, home: { foodKg: number; firewoodKg
 /** Residents of each home, by home index. */
 const lived = (s: Settlement) => s.getHomeStocks().filter((h) => h.residents > 0);
 
-/** Every load on its way to a home: who carries it, of what, how much. */
+/** Everyone sent for goods in the town's books: for a home, a coat or a store. */
+const trips = (s: Settlement) => s.getState().construction!.hauls.filter((h) => h.kind !== 'goods');
+
+/** Every load of the town's goods on somebody's back: who carries it, of what, how much. */
 function homeLoads(s: Settlement): Array<{ entity: number; type: string; quantity: number }> {
-  return s
-    .getState()
-    .construction!.hauls.filter((h) => h.kind === 'home' &&h.state === 'carrying')
+  return trips(s)
+    .filter((h) => h.state === 'carrying')
     .map((h) => ({ entity: s.agentView().entityOf(h.hauler!)!, type: h.typeId, quantity: h.pickedUp }));
 }
 
@@ -68,7 +70,7 @@ describe('a home running low', () => {
     expect(before.every((h) => h.foodKg === 0)).toBe(true);
 
     s.tick(); // the hour turns: every home asks for food
-    const errands = s.getState().construction!.hauls.filter((h) => h.kind === 'home');
+    const errands = trips(s);
     expect(errands.map((h) => h.dest).sort()).toEqual(before.map((h) => `tent:${h.home}`).sort());
     const homes = s.getState().homes!.of;
     for (const e of errands) {
@@ -144,7 +146,7 @@ describe('a home running low', () => {
     const plenty = HOME_STOCK.targetDays;
     const s = at(8 * 60 - 1, 60, { foodKg: plenty, firewoodKg: plenty });
     run(s, 4 * 60);
-    expect(s.getState().construction!.hauls.filter((h) => h.kind === 'home')).toEqual([]);
+    expect(trips(s)).toEqual([]);
     expect(lived(s).every((h) => h.foodKg === plenty && h.firewoodKg === plenty)).toBe(true);
   });
 
@@ -160,7 +162,7 @@ describe('a home running low', () => {
     expect(stock.foodKg).toBe(tent.foodKg);
     stock.foodKg = 0;
     s.tick();
-    const [trip, ...others] = s.getState().construction!.hauls.filter((h) => h.kind === 'home');
+    const [trip, ...others] = trips(s);
     expect(others).toEqual([]);
     expect(trip).toMatchObject({ dest: `tent:${home}`, typeId: 'food' });
     expect(homeOf(s.agentView().entityOf(trip.hauler!)!)).not.toBe(home);
@@ -171,7 +173,7 @@ describe('a home running low', () => {
   it('a carrier who dies on the way frees the home to send another', () => {
     const s = at(8 * 60 - 1, 60, { foodKg: 0, firewoodKg: 50 });
     s.tick();
-    const trip = s.getState().construction!.hauls.find((h) => h.kind === 'home')!;
+    const trip = trips(s)[0];
     s.agentView().world.getComponent(s.agentView().entityOf(trip.hauler!)!, Villager)!.dead = true;
     s.tick();
     expect(s.getState().construction!.hauls.some((h) => h.hauler === trip.hauler)).toBe(false);
@@ -183,7 +185,7 @@ describe('a home running low', () => {
   it('sends nobody for firewood the store does not have', () => {
     const s = at(8 * 60 - 1, 0, { foodKg: 50, firewoodKg: 0 });
     run(s, 4 * 60);
-    expect(s.getState().construction!.hauls.filter((h) => h.kind === 'home')).toEqual([]);
+    expect(trips(s)).toEqual([]);
   });
 });
 
@@ -306,7 +308,7 @@ describe('save and load', () => {
     run(s, 600);
     const old = { ...s.getState() };
     delete old.homeStocks;
-    old.construction = { ...old.construction!, hauls: old.construction!.hauls.filter((h) => h.kind !== 'home') };
+    old.construction = { ...old.construction!, hauls: old.construction!.hauls.filter((h) => h.kind === 'goods') };
     const loaded = town();
     loaded.setState(old);
     expect(lived(loaded).length).toBeGreaterThan(0);
