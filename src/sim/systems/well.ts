@@ -270,21 +270,21 @@ class Water implements SimSystem {
 
   /** Whether `entity` belongs in bed tonight and not in the line: worn out or
    *  chilled, which sleeping by its own fire sees to (systems/mind.ts). */
-  private bedBound(entity: Entity): boolean {
+  private bedBound(entity: Entity, { rest, warmth }: NeedsComponent): boolean {
     const { clock, world } = this.town;
     if (dayPart(clock.dayOfYear, clock.timeOfDay) !== 'night') return false;
     const turnedIn = this.town.hasTurnedIn(world.getComponent(entity, MindComponent));
-    const { rest, warmth } = world.getComponent(entity, NeedsComponent)!;
     if (rest < (turnedIn ? RESTED_FOR_LINE : WORN_OUT)) return true;
     if (!turnedIn) return warmth <= NEED_SATISFIED;
     return warmth <= (rest <= STILL_TIRED ? WARMED_THROUGH : STILL_CHILLED);
   }
 
-  /** The grown-ups fit to join the line: all but those bound for bed. */
+  /** The grown-ups fit to join the line: all but those bound for bed, and those
+   *  born in town, who have no needs and so no goals (mind.ts motives). */
   private hands(): Hand[] {
     const { town } = this;
-    return town.world.query(Villager).flatMap(([entity, v]) => {
-      if (v.dead || v.ageYears < GROWN_UP || this.bedBound(entity)) return [];
+    return town.world.query(Villager, NeedsComponent).flatMap(([entity, v, needs]) => {
+      if (v.dead || v.ageYears < GROWN_UP || this.bedBound(entity, needs)) return [];
       const passing = town.world.getComponent(entity, MindComponent)?.currentGoalId === BUCKET_GOAL;
       return [{ entity, id: town.entityToGenealogy.get(entity) ?? entity, passing, at: passing ? this.headedFor(entity) : null }];
     });

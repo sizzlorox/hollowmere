@@ -254,6 +254,24 @@ describe('bucket lines', () => {
     expect(carriers().length).toBeGreaterThanOrEqual(3);
   });
 
+  it.each([['by night', 2, DAY + 1], ['by day', 10, DAY]])('%s, a grown-up born in town, who has no needs or place on the map, does not take a place in the line', (_when, hour, day) => {
+    fastForward(at(hour, day));
+    build('well', -2, 4);
+    build('woodenHouse', -5, 2);
+    // Born here, they come before the founders in the line's order.
+    for (let i = 0; i < T.bucketLineSize; i++) {
+      const born = world().createEntity();
+      const [, parent] = world().query(Villager)[0];
+      world().addComponent(born, Villager, { ...parent, name: `born-${i}`, ageYears: 20, spouse: null });
+      world().addComponent(born, MindComponent, 60);
+    }
+    triggerDisaster('fire');
+    for (const [, mind] of world().query(MindComponent)) mind.interrupted = true;
+    fastForward(town().getTickCount() + 120);
+    const passing = world().query(MindComponent).filter(([, mind]) => mind.currentPlan.some((step) => step.actionId === BUCKET_ACTION));
+    expect(passing.length).toBeGreaterThanOrEqual(3);
+  });
+
   it.each([['tired', 0.5], ['rested', 0.9]])('a %s villager chilled through at night goes to bed by its fire, not into the line', (_name, rest) => {
     fastForward(at(2, DAY + 1));
     build('well', -2, 4);
