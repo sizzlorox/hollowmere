@@ -1,0 +1,34 @@
+{
+  "id": "editing-the-town-s-books-economy-store-r-c14e8aa6",
+  "title": "Editing the town's books (economy, store rooms)",
+  "kind": "skill",
+  "body": "Before editing src/sim/economy.ts or src/sim/store-rooms.ts, read the header of store-rooms.ts. The books are the Books object in src/sim/books.ts, held by EconomySystem (economy.ts); only economy.ts calls books.set. StoreRooms (store-rooms.ts) is a GoodsKeeper that the economy consults through economy.keepIn(); it does not write the books. Keep capacity and placement logic (yard first, then stores; goods on someone's back keep their room) in store-rooms.ts, and keep book writes in economy.ts. Food has its own rule, one-way-into-the-books (src/**/*.ts): never assign state.food directly; use economy.putBack(FOOD_POOL, kg) or economy.withdraw(FOOD_POOL, kg). Edit with the editing tool, then run `wololo check` and `npm test` (vitest). Pitfall: a change that is right for one storage type can break the yard-first order, so test a full yard and a full store.",
+  "trigger": {
+    "roles": [
+      "builder"
+    ],
+    "files": [
+      "src/sim/economy.ts",
+      "src/sim/store-rooms.ts"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "edit: src/sim/economy.ts",
+      "edit: src/sim/store-rooms.ts"
+    ],
+    "runs": [
+      "2026-12-26T05-55-49-929Z-18056-builder-books-one-writer-one-way-to-a-system-full-loads-and-restore-two-weakened-tests",
+      "2026-12-26T00-40-39-889Z-47084-builder-stores-follow-up-finish-the-items-the-last-step-skipped",
+      "2026-12-25T16-15-31-552Z-52108-builder-build-storehouses-and-cellars-so-stock-has-real-capacity-and-spoilage"
+    ],
+    "tasks": [
+      "books-one-writer-one-way-01e8f929",
+      "stores-follow-up-finish--209818a8",
+      "plan-finish-hollowmere-close--eca58397-155"
+    ],
+    "baselineTurns": 67
+  },
+  "created": "2026-12-26T07:47:46.897Z"
+}
