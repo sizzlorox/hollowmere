@@ -44,8 +44,9 @@ const scoreText = ({ cost, limit }: Score): string => `${cost} of ${limit} units
 export function headroomAlarm(score: Score, queue: readonly Finding[], commit: string) {
   if (score.cost <= WARN_ABOVE * score.limit) return null;
   if (queue.some(({ source, status }) => source === SOURCE && (status === 'open' || status === 'grouped'))) return null;
+  const earlier = queue.filter(({ source }) => source === SOURCE).length;
   return {
-    id: commit,
+    id: earlier === 0 ? commit : `${commit}.${earlier}`,
     source: SOURCE,
     title: `The simulation is close to its speed limit: a year costs ${scoreText(score)} (tests/perf.test.ts)`,
     body: `Measured at ${commit}. Above 100% no step can merge. Find what slowed the simulation and win the room back (docs/devlog/72-room-under-the-speed-limit.md); never raise the limit. One run reads a few percent high or low: repeat with npm run -s perf-headroom.`,

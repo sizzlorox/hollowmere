@@ -33,4 +33,14 @@ describe('perf headroom', () => {
     const settled: Finding[] = [{ ...open, status: 'done' }, { ...open, status: 'dropped' }, { source: 'manual', status: 'open' }];
     expect(headroomAlarm(score, settled, 'def5678')).not.toBeNull();
   });
+
+  it('gives each warning its own id: the queue silently skips one it already holds, settled or not', () => {
+    const score = { cost: 5900, limit: 6250 };
+    const queue: Array<Finding & { id: string }> = [];
+    for (let i = 0; i < 3; i++) {
+      const { id } = headroomAlarm(score, queue, 'def5678')!;
+      expect(queue.map((f) => f.id)).not.toContain(`perf-headroom:${id}`);
+      queue.push({ source: 'perf-headroom', status: 'done', id: `perf-headroom:${id}` }); // as the queue names it
+    }
+  });
 });
