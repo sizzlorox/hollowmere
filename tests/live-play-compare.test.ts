@@ -125,6 +125,12 @@ describe('comparing two live-play reports', () => {
     expect(compareReports(after, report()).failures).toEqual([]);
   });
 
+  it('takes a --url typed without its last slash as the folder the server redirects it to', () => {
+    const before = report({ url: 'https://pages.example/game?speed=0', errors: ['404 https://pages.example/game/a.png'] });
+    const after = report({ url: 'http://localhost:4173/?speed=0', errors: ['404 http://localhost:4173/a.png'] });
+    expect(compareReports(before, after).failures).toEqual([]);
+  });
+
   it('takes the same errors in another order as the same', () => {
     expect(compareReports(report({ errors: ['404 /a', '404 /b'] }), report({ errors: ['404 /b', '404 /a'] })).failures).toEqual([]);
   });

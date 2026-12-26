@@ -22,7 +22,7 @@ Check a change before it is deployed on a production build of it: `npm run build
 
 ## Compare two runs
 
-Save each report (`npm run -s live-play -- --seed 42 --until "Y1 M2 D6" > out/before.json`), then `npm run -s live-play-compare -- out/before.json out/after.json`. It prints the page errors, the days on which buildings or HUD totals differ (`before -> after`) and the council orders made in one run only (date and project, newest first). It exits 1 on a new page error, on a later run that did not reach its date and on two different seeds; a changed total or order alone exits 0, so read them. Give both runs the same `--seed` and `--until`.
+Save each report (`mkdir -p out`, as the shell opens the file before live-play can make the folder, then `npm run -s live-play -- --seed 42 --until "Y1 M2 D6" > out/before.json`), then `npm run -s live-play-compare -- out/before.json out/after.json`. It prints the page errors, the days on which buildings or HUD totals differ (`before -> after`) and the council orders made in one run only (date and project, newest first). It exits 1 on a new page error, on a later run that did not reach its date and on two different seeds; a changed total or order alone exits 0, so read them. Give both runs the same `--seed` and `--until`.
 
 ## Look at one moment
 

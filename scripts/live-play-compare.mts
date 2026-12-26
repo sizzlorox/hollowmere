@@ -64,7 +64,10 @@ function summary(diff: readonly string[], before: number, after: number): string
 
 /** The page errors as two builds at two addresses would both word them. */
 function pageErrors({ errors, url }: SavedReport): string[] {
-  const served = new URL('.', url).href;
+  const page = new URL(url);
+  // A server redirects a folder typed without its slash to the one with it.
+  if (!/(\/|\.[^/]*)$/.test(page.pathname)) page.pathname += '/';
+  const served = new URL('.', page).href;
   return [...new Set(errors.map((error) => error.split('\n')[0].replaceAll(served, '')))];
 }
 
