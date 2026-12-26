@@ -25,7 +25,7 @@
 import { Entity, World } from './ecs.js';
 import { Position } from './position.js';
 import { Villager, type Item } from './villager.js';
-import { Stockpile, unitKg } from './storage.js';
+import { Stockpile, storedGood, unitKg } from './storage.js';
 import { isStorage } from './store-rooms.js';
 import { itemType, ITEM_TYPES } from './items.js';
 import { Building } from './building.js';
@@ -126,6 +126,23 @@ export function savedHaulKind({ kind, household }: { readonly kind?: unknown; re
   if (household !== true) return 'goods';
   if (staysPut) return 'coat';
   return destTypeId !== undefined && isStorage(destTypeId) ? 'store' : 'home';
+}
+
+/** What is wrong with a saved haul that is still under way; undefined for a
+ *  sound one. `destTypeId`: the building type at its destination. */
+export function savedHaulProblem(
+  { kind, typeId, quantity, pickedUp, hauler }: { readonly kind: HaulKind; readonly typeId: unknown; readonly quantity: unknown; readonly pickedUp: unknown; readonly hauler: unknown },
+  destTypeId: string | undefined,
+): string | undefined {
+  const good = String(typeId);
+  if (typeof quantity !== 'number' || !(quantity >= 0 && quantity < Infinity)) return `has quantity ${String(quantity)}`;
+  if (typeof pickedUp !== 'number' || !(pickedUp >= 0 && pickedUp <= quantity)) return `has picked up ${String(pickedUp)} of quantity ${quantity}`;
+  if (kind === 'goods') return storedGood(good) ? undefined : `hauls "${good}", which is no good`;
+  if (kind === 'store' && !(destTypeId !== undefined && isStorage(destTypeId))) return `takes "${good}" to a store, but its end is none`;
+  if (kind === 'store' && !storedGood(good)) return `takes "${good}" to a store, which is no good`;
+  if (kind === 'home' && good !== 'food' && good !== 'firewood') return `takes "${good}" home, not food or firewood`;
+  if (kind === 'coat' && good !== 'clothing') return `fetches "${good}", not a coat`;
+  return hauler === null ? 'is a trip with nobody on it' : undefined;
 }
 
 /** One haul job: move `quantity` of `typeId` from source to destination. */

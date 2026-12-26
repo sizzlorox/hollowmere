@@ -52,6 +52,16 @@ const STORED_GOODS: ReadonlyMap<string, StoredGood> = new Map<string, StoredGood
 /** The stored good `id`; undefined for one no store knows. */
 export const storedGood = (id: string): StoredGood | undefined => STORED_GOODS.get(id);
 
+const isAmount = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
+/** What is wrong with a saved stack of goods; undefined for a sound one. */
+export function savedStackProblem(typeId: unknown, stack: unknown): string | undefined {
+  if (typeof typeId !== 'string' || !storedGood(typeId)) return `typeId "${String(typeId)}" is unknown`;
+  const { quantity, spoilageTicks } = (stack ?? {}) as Partial<ItemStack>;
+  if (!isAmount(quantity)) return `quantity must be a number of at least 0, got ${String(quantity)}`;
+  return isAmount(spoilageTicks) ? undefined : `spoilageTicks must be a number of at least 0, got ${String(spoilageTicks)}`;
+}
+
 /** Kilograms one unit of `id` weighs in store; 0 for an unknown good. */
 export const unitKg = (id: string): number => STORED_GOODS.get(id)?.weightKg ?? 0;
 

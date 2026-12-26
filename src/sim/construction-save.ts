@@ -17,8 +17,8 @@
 import type { Entity, World } from './ecs.js';
 import { Position } from './position.js';
 import { Building, BUILDING_TYPES, type BuildingState } from './building.js';
-import { HaulJob, Hauling, ItemPile, savedHaulKind, type HaulKind } from './haul.js';
-import { STORAGE, Stockpile, storedGood, type StorageType } from './storage.js';
+import { HaulJob, Hauling, ItemPile, savedHaulKind, savedHaulProblem, type HaulKind } from './haul.js';
+import { STORAGE, Stockpile, savedStackProblem, type StorageType } from './storage.js';
 import { isStorage, openStore } from './store-rooms.js';
 import { Villager, type Item } from './villager.js';
 
@@ -176,9 +176,9 @@ function stacks(v: unknown, what: string): Stacks {
   return arr(v, what).map((e, i) => {
     const pair = arr(e, `${what}[${i}]`);
     const s = isObj(pair[1]) ? pair[1] : fail(`${what}[${i}] must be [typeId, stack]`);
-    const typeId = str(pair[0], `${what}[${i}] typeId`);
-    if (storedGood(typeId) === undefined) fail(`${what}[${i}] typeId "${typeId}" is unknown`);
-    return [typeId, { quantity: num(s.quantity, `${what}[${i}] quantity`, 0), spoilageTicks: num(s.spoilageTicks, `${what}[${i}] spoilageTicks`, 0) }];
+    const problem = savedStackProblem(pair[0], s);
+    if (problem !== undefined) fail(`${what}[${i}] ${problem}`);
+    return [pair[0] as string, { quantity: s.quantity as number, spoilageTicks: s.spoilageTicks as number }];
   });
 }
 function counts(v: unknown, what: string): Array<[string, number]> {
@@ -243,14 +243,11 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
     if (h.household !== undefined) bool(h.household, `haul ${i} household`);
     const destTypeId = typeof dest === 'number' ? buildings[dest].typeId : undefined;
     const kind = savedHaulKind(h, source === dest, destTypeId) ?? fail(`haul ${i} kind "${String(h.kind)}" is unknown`);
-    if (kind === 'store' && !(destTypeId !== undefined && isStorage(destTypeId))) fail(`haul ${i} takes "${typeId}" to a store, but its end is none`);
-    if (kind === 'store' && storedGood(typeId) === undefined) fail(`haul ${i} takes "${typeId}" to a store, which is no good`);
-    if (kind === 'home' && typeId !== 'food' && typeId !== 'firewood') fail(`haul ${i} takes "${typeId}" home, not food or firewood`);
-    if (kind === 'coat' && typeId !== 'clothing') fail(`haul ${i} fetches "${typeId}", not a coat`);
-    if (kind !== 'goods' && h.hauler === null) fail(`haul ${i} is a trip with nobody on it`);
+    const problem = savedHaulProblem({ kind, typeId, quantity, pickedUp: h.pickedUp, hauler: h.hauler }, destTypeId);
+    if (problem !== undefined) fail(`haul ${i} ${problem}`);
     return {
       kind, source, dest, typeId, quantity, state,
-      pickedUp: num(h.pickedUp, `haul ${i} pickedUp`, 0, quantity),
+      pickedUp: h.pickedUp as number,
       hauler: h.hauler === null ? null : int(h.hauler, `haul ${i} hauler`, 0, villagers - 1),
     };
   });

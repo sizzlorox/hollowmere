@@ -11,8 +11,8 @@ import { World, type ComponentClass, type Entity } from './ecs.js';
 import { Position } from './position.js';
 import { Clothing, Movement, NeedsComponent, Villager } from './villager.js';
 import { Building } from './building.js';
-import { HaulJob, Hauling, ItemPile, savedHaulKind } from './haul.js';
-import { Stockpile } from './storage.js';
+import { HaulJob, Hauling, ItemPile, savedHaulKind, savedHaulProblem } from './haul.js';
+import { Stockpile, savedStackProblem } from './storage.js';
 import { HomeStock } from './home-stock.js';
 import { MindComponent } from './mind.js';
 import { KnowledgeComponent } from './knowledge.js';
@@ -30,8 +30,22 @@ interface ComponentSpec {
 type TypeAt = (entity: unknown) => string | undefined;
 
 function readHaul({ household, ...fields }: Plain, typeAt: TypeAt): Plain {
-  const kind = savedHaulKind({ kind: fields.kind, household }, fields.sourceEntity === fields.destEntity, typeAt(fields.destEntity));
-  return { ...fields, kind: kind ?? fail(`has a haul of unknown kind "${String(fields.kind)}"`) };
+  const destTypeId = typeAt(fields.destEntity);
+  const kind = savedHaulKind({ kind: fields.kind, household }, fields.sourceEntity === fields.destEntity, destTypeId)
+    ?? fail(`has a haul of unknown kind "${String(fields.kind)}"`);
+  const { typeId, quantity, pickedUp, assignedVillager: hauler } = fields;
+  const problem = fields.state === 'delivered' ? undefined : savedHaulProblem({ kind, typeId, quantity, pickedUp, hauler }, destTypeId);
+  if (problem !== undefined) fail(`has a haul that ${problem}`);
+  return { ...fields, kind };
+}
+
+/** The fields of a stockpile or pile, its stacks checked. */
+function readStacks(fields: Plain): Plain {
+  for (const [typeId, stack] of fields.stacks instanceof Map ? fields.stacks : []) {
+    const problem = savedStackProblem(typeId, stack);
+    if (problem !== undefined) fail(`has a stack whose ${problem}`);
+  }
+  return fields;
 }
 
 const BLANK_VILLAGER = {
@@ -61,8 +75,8 @@ const COMPONENTS: Readonly<Record<string, ComponentSpec>> = {
   mood: { klass: MoodComponent },
   hauling: { klass: Hauling },
   haulJob: { klass: HaulJob, read: readHaul },
-  itemPile: { klass: ItemPile },
-  stockpile: { klass: Stockpile },
+  itemPile: { klass: ItemPile, read: readStacks },
+  stockpile: { klass: Stockpile, read: readStacks },
   homeStock: { klass: HomeStock },
   building: { klass: Building, blank: [{ typeId: 'woodenHouse' }] },
 };

@@ -614,6 +614,45 @@ describe('a save', () => {
     expect(() => new Settlement(42, world).setState(state)).toThrow(/gold/);
   });
 
+  it.each([
+    ['unknown good on a shelf', 'stockpile', ['gold', { quantity: 5, spoilageTicks: 0 }], /gold/],
+    ['unknown good in a pile', 'itemPile', ['gold', { quantity: 5, spoilageTicks: 0 }], /gold/],
+    ['negative stack', 'stockpile', ['grain', { quantity: -5, spoilageTicks: 0 }], /quantity/],
+    ['stack of text', 'stockpile', ['grain', { quantity: 'lots', spoilageTicks: 0 }], /quantity/],
+  ] as const)('a full save is refused for an %s', (_what, component, entry, named) => {
+    town.ensureTownStockpile();
+    placeBuilding(town, 'woodenHouse', { x: town.camp.x + 4, y: town.camp.y + 4 });
+    const site = [...town.world.query(Building)].at(-1)![0];
+    if (!town.world.hasComponent(site, ItemPile)) town.world.addComponent(site, ItemPile);
+    const state = structuredClone(town.saveState());
+    const stacks = state.live!.world.components[component][0][1] as { stacks: { $map: unknown[] } };
+    stacks.stacks.$map.push(entry);
+    expect(() => new Settlement(42, world).setState(state)).toThrow(named);
+  });
+
+  it.each([
+    ['goods', { typeId: 'gold' }, /gold/],
+    ['home', { typeId: 'log' }, /home/],
+    ['coat', { typeId: 'food' }, /coat/],
+    ['store', { typeId: 'gold' }, /gold/],
+    ['store', { destEntity: 999999 }, /store/],
+    ['home', { quantity: -1 }, /quantity/],
+    ['home', { assignedVillager: null }, /nobody/],
+  ] as const)('a full save is refused for a %s haul with %o', (kind, wrong, named) => {
+    const yard = town.ensureTownStockpile();
+    const { entity: cellar } = stand('cellar');
+    const [person] = [...town.world.query(Villager)][0];
+    const jobEntity = town.world.createEntity();
+    const typeId = kind === 'coat' ? 'clothing' : 'food';
+    const destEntity = kind === 'store' ? cellar : yard;
+    town.world.addComponent(jobEntity, HaulJob, { sourceEntity: yard, destEntity, typeId, quantity: 1, kind }).assignedVillager = person;
+    town.world.getComponent(person, Hauling)!.jobEntity = jobEntity;
+    const state = structuredClone(town.saveState());
+    const [, saved] = state.live!.world.components.haulJob.find(([entity]) => entity === jobEntity)!;
+    Object.assign(saved as object, wrong);
+    expect(() => new Settlement(42, world).setState(state)).toThrow(named);
+  });
+
   it('is refused when a house is said to store goods', () => {
     placeBuilding(town, 'woodenHouse', { x: town.camp.x + 4, y: town.camp.y + 4 });
     const state = town.getState();
