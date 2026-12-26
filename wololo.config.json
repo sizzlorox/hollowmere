@@ -246,15 +246,6 @@
       },
       {
         "name": "check-pause",
-        "paths": [
-          "src/**",
-          "data/**",
-          "public/**",
-          "index.html",
-          "scripts/**",
-          "package.json",
-          "vite.config.*"
-        ],
         "run": "npm run -s check-pause",
         "timeoutSec": 600,
         "browser": true
