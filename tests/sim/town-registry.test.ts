@@ -334,7 +334,7 @@ describe('town registry: a piece in the save', () => {
 
   it('refuses to save over a field that is taken', () => {
     const s = found();
-    s.registerSystem({ name: 'greedy', saved: { key: 'food', take: () => 0, read: () => () => {} } });
-    expect(() => s.getState()).toThrow(/greedy.*food/);
+    s.registerSystem({ name: 'greedy', saved: { key: 'farms', take: () => 0, read: () => () => {} } });
+    expect(() => s.getState()).toThrow(/greedy.*farms/);
   });
 });
