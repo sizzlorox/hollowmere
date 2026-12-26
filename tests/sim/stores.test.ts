@@ -9,7 +9,7 @@ import simData from '../../data/sim.json';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { Building } from '../../src/sim/building.js';
 import { storageProject } from '../../src/sim/council-storage.js';
-import { EconomySystem } from '../../src/sim/economy.js';
+import { EconomySystem, FULL_TABLE } from '../../src/sim/economy.js';
 import type { Entity } from '../../src/sim/ecs.js';
 import { Hauling, HaulJob, ItemPile, sendOnTrip, storeTrip, type HaulKind } from '../../src/sim/haul.js';
 import { HomeStock } from '../../src/sim/home-stock.js';
@@ -465,6 +465,17 @@ describe('the books and the shelves', () => {
     state.economy.stocks = state.economy.stocks.filter(([id]) => id !== 'food');
     town.setState(state);
     expect(shelved()).toBe(0);
+  });
+
+  it('agree after a day of rot: the shelves hear of every good the books lost', () => {
+    const economy = new EconomySystem(1, new Map([['milk', 50], ['grain', 80], ['log', 20], ['food', 100]]));
+    const before = economy.getStocks();
+    const heard = new Map(before);
+    economy.keepIn({ freeKg: () => Infinity, putAway: (_id, quantity) => quantity, held: () => 0, settle: (id) => heard.set(id, economy.getStock(id)) });
+    economy.tick(TICKS_PER_DAY, 1, 0, true, 0, FULL_TABLE);
+    for (const id of ['milk', 'grain']) expect(economy.getStock(id), id).toBeLessThan(before.get(id)!);
+    expect(economy.getStock('food')).toBe(100); // rots before the day's meals, not here
+    expect(heard).toEqual(economy.getStocks());
   });
 
   it('agree when the economy alone takes over other books', () => {

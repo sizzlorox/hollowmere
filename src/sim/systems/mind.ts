@@ -7,6 +7,7 @@ import { MIND_ACTIONS, MIND_GOALS, NEED_SATISFIED, WARMED_THROUGH, planMind, sta
 import type { Action, Goal, WorldState as PlanWorldState } from '../planner.js';
 import { dayPart, SLEEP_PRIORITY, type Motive, type MotiveType, type ScoreContext } from '../scorer.js';
 import { World } from '../ecs.js';
+import { remember } from '../remember.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SimContext } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -15,15 +16,21 @@ import { NeedsComponent, Villager } from '../villager.js';
 const thinkers = World.standing(Villager, NeedsComponent, MindComponent);
 type Thinker = ReturnType<typeof thinkers>[number];
 
+/** Each thinker's turn (Town.turnOf), by its place in `rows`. */
+const turnsOf = remember((rows: ReturnType<typeof thinkers>, town: Town): readonly number[] => rows.map(([entity]) => town.turnOf(entity)));
+
 /** The living villagers who think on `tick` (their staggered slot, or an
  *  interrupted plan). */
 function mindsDue(town: Town, tick: number): readonly Thinker[] {
   const due = [];
   const isTurn = shouldThink;
-  for (const row of thinkers(town.world)) {
+  const rows = thinkers(town.world);
+  const turns = turnsOf(rows, town);
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
     if (row[1].dead) continue;
     const mind = row[3];
-    if (mind.interrupted || isTurn(tick, town.turnOf(row[0]), mind.thinkInterval)) due.push(row);
+    if (mind.interrupted || isTurn(tick, turns[i], mind.thinkInterval)) due.push(row);
   }
   return due;
 }

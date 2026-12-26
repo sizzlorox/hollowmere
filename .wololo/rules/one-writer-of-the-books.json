@@ -1,0 +1,40 @@
+{
+  "$schema": "../../node_modules/wololo/schema/rule.schema.json",
+  "id": "one-writer-of-the-books",
+  "kind": "forbid",
+  "severity": "error",
+  "files": ["src/**/*.ts"],
+  "pattern": "\\b[bB]ooks\\s*[?!]?\\s*(?:\\.\\s*(?:set|delete|clear)\\b|(?:\\.\\s*)?\\[\\s*[\"'`](?:set|delete|clear)[\"'`]\\s*\\])",
+  "why": "The day's rot wrote amounts with books.set, past the step that takes off the shelves what the books no longer have.",
+  "fix": "Write amounts with books.enter([[id, amount], ...]) (src/sim/books.ts), which settles the shelves too. Outside the economy ask it: economy.putBack(id, quantity) and economy.withdraw(id, quantity).",
+  "examples": {
+    "bad": [
+      {
+        "path": "src/sim/economy.ts",
+        "content": "      this.books.set(id, after);\n"
+      },
+      {
+        "path": "src/sim/economy.ts",
+        "content": "    this.books\n      .set(id, after);\n"
+      },
+      {
+        "path": "src/sim/economy.ts",
+        "content": "    this.books['set'](id, after);\n"
+      },
+      {
+        "path": "src/sim/systems/food.ts",
+        "content": "    ctx.economy.books?.delete('grain');\n"
+      }
+    ],
+    "good": [
+      {
+        "path": "src/sim/economy.ts",
+        "content": "    this.books.enter([[id, have - taken]]);\n"
+      },
+      {
+        "path": "src/sim/economy.ts",
+        "content": "    const have = this.books.of(id);\n    this.buildingCounts.set(id, count);\n"
+      }
+    ]
+  }
+}

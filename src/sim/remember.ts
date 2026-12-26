@@ -10,20 +10,32 @@
  * An answer lives no longer than its subject, so a world replaced by a load
  * takes everything remembered about it along. Give the subject that lives as
  * long as the answer is wanted: the world, the grid, the list of buildings.
+ *
+ * Asked dozens of times every game minute, so the inputs, five at most, are
+ * named: collecting them into a list to compare them costs more than the rest.
  */
-export function remember<S extends object, I extends readonly unknown[], A>(
+export function remember<S extends object, I extends UpToFive, A>(
   work: (subject: S, ...inputs: I) => A,
 ): (subject: S, ...inputs: I) => A {
-  const kept = new WeakMap<S, { readonly inputs: I; readonly answer: A }>();
-  // Asked a dozen times every game minute: `inputs` is copied only when it is
-  // kept, so an ask that finds its answer allocates nothing.
-  return (subject, ...inputs) => {
+  const kept = new WeakMap<S, Kept<A>>();
+  const workOut = work as unknown as (subject: S, ...inputs: unknown[]) => A;
+  const ask = (subject: S, a?: unknown, b?: unknown, c?: unknown, d?: unknown, e?: unknown): A => {
     const last = kept.get(subject);
-    let same = last !== undefined;
-    for (let i = 0; same && i < inputs.length; i++) same = inputs[i] === last!.inputs[i];
-    if (same) return last!.answer;
-    const answer = work(subject, ...inputs);
-    kept.set(subject, { inputs: [...inputs] as unknown as I, answer });
+    if (last !== undefined && last.a === a && last.b === b && last.c === c && last.d === d && last.e === e) return last.answer;
+    const answer = workOut(subject, a, b, c, d, e);
+    kept.set(subject, { a, b, c, d, e, answer });
     return answer;
   };
+  return ask as unknown as (subject: S, ...inputs: I) => A;
+}
+
+type UpToFive = readonly unknown[] & { readonly length: 0 | 1 | 2 | 3 | 4 | 5 };
+
+interface Kept<A> {
+  readonly a: unknown;
+  readonly b: unknown;
+  readonly c: unknown;
+  readonly d: unknown;
+  readonly e: unknown;
+  readonly answer: A;
 }

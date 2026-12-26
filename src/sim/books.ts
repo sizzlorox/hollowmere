@@ -12,15 +12,21 @@ const CRUMB = 1e-9;
 export class Books {
   private readonly amounts = new Map<string, number>();
 
+  /** @param settle takes off the shelves what the books no longer have of a good. */
+  constructor(private readonly settle: (id: string) => void) {}
+
   /** How much of `id` the town has. */
   of(id: string): number {
     return this.amounts.get(id) ?? 0;
   }
 
-  /** The town now has `amount` of `id`. */
-  set(id: string, amount: number): void {
-    if (amount <= CRUMB) this.amounts.delete(id);
-    else this.amounts.set(id, amount);
+  /** The one way to write the books: the town now has these amounts. */
+  enter(amounts: ReadonlyArray<readonly [id: string, amount: number]>): void {
+    for (const [id, amount] of amounts) {
+      if (amount <= CRUMB) this.amounts.delete(id);
+      else this.amounts.set(id, amount);
+    }
+    for (const [id] of amounts) this.settle(id);
   }
 
   /** Every good the town has and how much. */
