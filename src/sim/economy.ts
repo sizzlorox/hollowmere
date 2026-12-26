@@ -26,7 +26,7 @@ import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 import { remember } from './remember.js';
 import { Books } from './books.js';
 import type { Entity } from './ecs.js';
-import { FOOD_POOL, GOODS, isColdStore, storedGood, unitKg, type GoodsKeeper, type WhenFull } from './storage.js';
+import { GOODS, isColdStore, storedGood, unitKg, type GoodsKeeper, type WhenFull } from './storage.js';
 import simData from '../../data/sim.json';
 import type {
   SimEconomy,
@@ -168,9 +168,9 @@ const MAX_BATCHES_PER_TICK = 50;
 /** The town barters (with traders, at market) only stock above this many kg. */
 const BARTER_KEEP_KG = 100;
 
-/** Whether the town barters `id` away: never its food pool or its firewood. */
+/** Whether the town barters `id` away: never its meals or its firewood. */
 function isBarterable(id: string): boolean {
-  return id !== FOOD_POOL && id !== 'firewood';
+  return !storedGood(id)?.mealsSetBy && id !== 'firewood';
 }
 
 
@@ -283,7 +283,7 @@ export class EconomySystem {
   private readonly rng: Xoshiro128StarStar;
   private readonly recipes: Map<string, Recipe>;
   /** How much the town has of every good. */
-  private readonly books = new Books();
+  private readonly books = new Books((id) => this.keeper?.settle(id));
   /** building id → number of that building completed and active. */
   private readonly buildingCounts = new Map<string, number>();
   /** recipe outputId → production progress 0..>=1. */
@@ -321,7 +321,7 @@ export class EconomySystem {
     // deterministic and independent of other systems.
     this.rng = new Xoshiro128StarStar(seed * 31 + 7);
     this.recipes = RECIPES;
-    this.enter([...startingStocks].filter(([id, qty]) => storedGood(id) !== undefined && Number.isFinite(qty) && qty > 0));
+    this.books.enter([...startingStocks].filter(([id, qty]) => storedGood(id) !== undefined && Number.isFinite(qty) && qty > 0));
     // Initialize recipe progress so each recipe starts partway through its
     // first batch, avoiding a perfectly synchronized first production tick.
     // A comfort's workshops come years later and start empty: a draw for them
@@ -461,15 +461,8 @@ export class EconomySystem {
     const have = this.books.of(id);
     if (!Number.isFinite(quantity) || quantity <= 0 || have <= 0) return 0;
     const taken = Math.min(have, quantity);
-    this.enter([[id, have - taken]]);
+    this.books.enter([[id, have - taken]]);
     return taken;
-  }
-
-  /** The one place the books are written: the town now has these amounts. The
-   *  shelves lose what is no longer in the books. */
-  private enter(amounts: ReadonlyArray<readonly [id: string, amount: number]>): void {
-    for (const [id, amount] of amounts) this.books.set(id, amount);
-    for (const [id] of amounts) this.keeper?.settle(id);
   }
 
   /** The one way in for goods: put `quantity` of `id`, an item or the food
@@ -478,7 +471,7 @@ export class EconomySystem {
   putBack(id: string, quantity: number, whenFull: WhenFull = 'leave', into?: Entity): number {
     if (!Number.isFinite(quantity) || quantity <= 0 || storedGood(id) === undefined) return 0;
     const kept = this.keeper?.putAway(id, quantity, whenFull, into) ?? quantity;
-    this.enter([[id, this.books.of(id) + kept]]);
+    this.books.enter([[id, this.books.of(id) + kept]]);
     return kept;
   }
 
@@ -609,9 +602,10 @@ export class EconomySystem {
    *  in a storehouse or cellar rots there (StorageSystem), not here. */
   private spoil(season: number, events: string[]): void {
     const chilled = this.everythingInCellar();
+    const left: Array<[id: string, amount: number]> = [];
     let lostKg = 0;
-    for (const [id, qty] of this.getStocks()) {
-      if (id === FOOD_POOL) continue; // rots by foodPoolSpoilageKg (systems/food.ts)
+    for (const [id, qty] of this.books.all()) {
+      if (storedGood(id)?.mealsSetBy) continue;
       const type = itemType(id);
       const rate = spoilageRatePerTick(id, season);
       if (rate <= 0) continue;
@@ -625,8 +619,9 @@ export class EconomySystem {
       const stored = Math.min(qty, this.inStores(id));
       const after = Math.max(0, stored + (qty - stored) * (1 - perDay));
       lostKg += before - after;
-      this.books.set(id, after);
+      left.push([id, after]);
     }
+    this.books.enter(left);
     if (lostKg > 1e-6) {
       events.push(`economy: spoilage lost ${lostKg.toFixed(3)} kg this day`);
     }
@@ -1454,7 +1449,7 @@ export class EconomySystem {
 
     // All validation passed; commit. The class fields are `readonly`, so
     // clear-and-repopulate instead of reassignment.
-    this.enter([...GOODS.map((id) => [id, 0] as const), ...stocks]);
+    this.books.enter([...GOODS.map((id) => [id, 0] as const), ...stocks]);
     this.buildingCounts.clear();
     for (const [id, n] of buildingCounts) this.buildingCounts.set(id, n);
     this.buildingsVersion++;

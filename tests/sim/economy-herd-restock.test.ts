@@ -58,12 +58,13 @@ describe('economy: a town restocks a lost herd its workshop needs', () => {
   });
 
   it('food and firewood are never bartered for it', () => {
-    const econ = new EconomySystem(4, new Map([['firewood', 1000], ['driedFood', 0]]));
+    const econ = new EconomySystem(4, new Map([['firewood', 1000], ['food', 1000], ['driedFood', 0]]));
     econ.addBuilding('dairy');
     econ.addPasture();
     spring(econ);
     expect(head(econ, 'cattle')).toBe(0);
     expect(econ.getStock('firewood')).toBeCloseTo(1000, 6);
+    expect(econ.getStock('food')).toBe(1000);
   });
 
   it('no dairy, no cattle bought', () => {
