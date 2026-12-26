@@ -10,11 +10,13 @@
  * Exits 0 when people worked by daylight and by dark nobody does and most of
  * those who were out of doors have gone in; 1 otherwise.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { playTo } from './play.mjs';
-import { openHarness, TICKS_PER_DAY } from './screenshot.mjs';
+import { openHarness } from './screenshot.mjs';
 import { isMain } from './is-main.mjs';
+
+const TICKS_PER_DAY = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar.ticksPerDay;
 
 /** Seed 42, Year 1 M7 day 6: the sun sets at about 17:45. */
 const START = { seed: '42', day: '185', hour: '16', select: 'villager:2', speed: '0' };
