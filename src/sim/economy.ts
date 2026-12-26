@@ -26,7 +26,7 @@ import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 import { remember } from './remember.js';
 import { Books } from './books.js';
 import type { Entity } from './ecs.js';
-import { FOOD_POOL, isColdStore, storedGood, unitKg, type GoodsKeeper, type WhenFull } from './storage.js';
+import { FOOD_POOL, GOODS, isColdStore, storedGood, unitKg, type GoodsKeeper, type WhenFull } from './storage.js';
 import simData from '../../data/sim.json';
 import type {
   SimEconomy,
@@ -321,11 +321,7 @@ export class EconomySystem {
     // deterministic and independent of other systems.
     this.rng = new Xoshiro128StarStar(seed * 31 + 7);
     this.recipes = RECIPES;
-    for (const [id, qty] of startingStocks) {
-      if (storedGood(id) !== undefined && Number.isFinite(qty) && qty > 0) {
-        this.books.set(id, qty);
-      }
-    }
+    this.enter([...startingStocks].filter(([id, qty]) => storedGood(id) !== undefined && Number.isFinite(qty) && qty > 0));
     // Initialize recipe progress so each recipe starts partway through its
     // first batch, avoiding a perfectly synchronized first production tick.
     // A comfort's workshops come years later and start empty: a draw for them
@@ -333,7 +329,7 @@ export class EconomySystem {
     for (const [outputId, recipe] of this.recipes) {
       this.recipeProgress.set(outputId, recipe.comfort ? 0 : this.rng.nextFloat() * 0.5);
     }
-    this.log(`economy: seed ${seed} initialised with ${this.getStocks().size} stocked item types`);
+    this.log(`economy: seed ${seed} initialised with ${this.getStocks().size} goods in stock`);
   }
 
   /** How much of `id`, an item or the food pool, the town has (0 when none). */
@@ -352,11 +348,9 @@ export class EconomySystem {
     return total;
   }
 
-  /** A copy of every item in stock and how much; the food pool is no item. */
+  /** A copy of every good in stock, the food pool included, and how much. */
   getStocks(): Map<string, number> {
-    const items = new Map(this.books.all());
-    items.delete(FOOD_POOL);
-    return items;
+    return new Map(this.books.all());
   }
 
   /** Town reputation (0..1). */
@@ -440,7 +434,7 @@ export class EconomySystem {
     return this.keeper?.freeKg() ?? Infinity;
   }
 
-  /** The item ids in stock. */
+  /** The ids of the goods in stock. */
   stockIds(): Iterable<string> {
     return this.getStocks().keys();
   }
@@ -467,18 +461,24 @@ export class EconomySystem {
     const have = this.books.of(id);
     if (!Number.isFinite(quantity) || quantity <= 0 || have <= 0) return 0;
     const taken = Math.min(have, quantity);
-    this.books.set(id, have - taken);
-    this.keeper?.settle(id);
+    this.enter([[id, have - taken]]);
     return taken;
   }
 
-  /** The one way into the books: put `quantity` of `id`, an item or the food
+  /** The one place the books are written: the town now has these amounts. The
+   *  shelves lose what is no longer in the books. */
+  private enter(amounts: ReadonlyArray<readonly [id: string, amount: number]>): void {
+    for (const [id, amount] of amounts) this.books.set(id, amount);
+    for (const [id] of amounts) this.keeper?.settle(id);
+  }
+
+  /** The one way in for goods: put `quantity` of `id`, an item or the food
    *  pool, in the stores, the store `into` first when one is given. `whenFull`
    *  says what becomes of goods that find no room. Returns how much is in. */
   putBack(id: string, quantity: number, whenFull: WhenFull = 'leave', into?: Entity): number {
     if (!Number.isFinite(quantity) || quantity <= 0 || storedGood(id) === undefined) return 0;
     const kept = this.keeper?.putAway(id, quantity, whenFull, into) ?? quantity;
-    this.books.set(id, this.books.of(id) + kept);
+    this.enter([[id, this.books.of(id) + kept]]);
     return kept;
   }
 
@@ -611,6 +611,7 @@ export class EconomySystem {
     const chilled = this.everythingInCellar();
     let lostKg = 0;
     for (const [id, qty] of this.getStocks()) {
+      if (id === FOOD_POOL) continue; // rots by foodPoolSpoilageKg (systems/food.ts)
       const type = itemType(id);
       const rate = spoilageRatePerTick(id, season);
       if (rate <= 0) continue;
@@ -1296,12 +1297,6 @@ export class EconomySystem {
     };
   }
 
-  /** The food pool is `kg`, as a save has it: saves list it beside the
-   *  economy, not in it. */
-  restoreFoodPool(kg: number): void {
-    this.books.set(FOOD_POOL, kg);
-  }
-
   /** Restore state produced by getState(). Rejects invalid state. */
   setState(state: EconomyState): void {
     if (!state || typeof state !== 'object') {
@@ -1316,7 +1311,7 @@ export class EconomySystem {
       if (typeof qty !== 'number' || !Number.isFinite(qty) || qty < 0) {
         throw new RangeError(`economy.setState: invalid stock ${JSON.stringify([id, qty])}`);
       }
-      if (!ITEM_TYPES.has(id)) {
+      if (storedGood(id) === undefined) {
         throw new RangeError(`economy.setState: unknown stock item ${JSON.stringify(id)}`);
       }
       if (qty > 0) stocks.set(id, qty);
@@ -1459,8 +1454,7 @@ export class EconomySystem {
 
     // All validation passed; commit. The class fields are `readonly`, so
     // clear-and-repopulate instead of reassignment.
-    for (const id of this.stockIds()) this.books.set(id, 0);
-    for (const [id, quantity] of stocks) this.books.set(id, quantity);
+    this.enter([...GOODS.map((id) => [id, 0] as const), ...stocks]);
     this.buildingCounts.clear();
     for (const [id, n] of buildingCounts) this.buildingCounts.set(id, n);
     this.buildingsVersion++;

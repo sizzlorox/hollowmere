@@ -6,14 +6,9 @@ import { ww, type WorkerWorld } from './state.js';
 import { Council, type CouncilState } from '../sim/council.js';
 import { init, loadSystems, saveSystems } from './lifecycle.js';
 import { keepStatsHistory, restartStatsHistory } from './observer-stats.js';
+import { SAVE_SCHEMA_VERSION, upgradeState } from './save-versions.js';
 
-/**
- * Increment whenever the serialised save format changes. Older saves are rejected
- * by load() so a future migration path can be added without silently corrupting
- * a world. A field added since version 3 is optional instead: load() says what
- * a save without it gets, so players keep their towns.
- */
-export const SAVE_SCHEMA_VERSION = 3;
+export { SAVE_SCHEMA_VERSION };
 
 /** Read a ReadableStream<Uint8Array> to a byte array. */
 async function streamToBytes(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
@@ -69,7 +64,7 @@ type SaveFile = {
   worldSeed?: number;
 };
 
-/** Gunzip and parse a save payload, validating its schema version. */
+/** Gunzip and parse a save payload of any version that can still be read. */
 async function decodeSave(bytes: Uint8Array | ArrayBuffer): Promise<SaveFile> {
   let decompressed: Uint8Array;
   const head = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -102,12 +97,7 @@ async function decodeSave(bytes: Uint8Array | ArrayBuffer): Promise<SaveFile> {
   if (!file || typeof file !== 'object' || !('version' in file)) {
     throw new Error('load: save payload is missing a schema version');
   }
-  if (file.version !== SAVE_SCHEMA_VERSION) {
-    throw new Error(
-      `load: unsupported save schema version ${file.version}; expected ${SAVE_SCHEMA_VERSION}`,
-    );
-  }
-  return file;
+  return { ...file, state: upgradeState(file.version, file.state) };
 }
 
 /**

@@ -314,7 +314,6 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
     seed: () => currentSeed,
     getState: () => ({
       tickCount: latest?.tickCount ?? 0,
-      food: latest?.food ?? 0,
       genealogy: villagersCache as unknown[],
     }),
     world: () => worldCache ?? renderer.world,

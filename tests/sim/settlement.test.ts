@@ -6,7 +6,7 @@ import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
 import { genealogyAnalysis, type VillagerRecord } from '../../src/sim/genealogy.js';
 import type { CouncilDecision } from '../../src/sim/council.js';
 import simData from '../../data/sim.json';
-import { setFoodPool } from '../food-pool.js';
+import { setFoodPool, withFoodPool } from '../food-pool.js';
 
 function project(projectId: string, site?: { x: number; y: number }): CouncilDecision {
   return {
@@ -221,7 +221,7 @@ describe('settlement.setState: invalid restored state (edge cases & invalid inpu
     // toString() must not escape as a raw Error instead of RangeError.
     expect(() => settlement.setState({ ...state, tickCount: bad })).toThrow(RangeError);
     expect(() => settlement.setState({ ...state, population: bad })).toThrow(RangeError);
-    expect(() => settlement.setState({ ...state, food: bad })).toThrow(RangeError);
+    expect(() => settlement.setState(withFoodPool(state, bad))).toThrow(RangeError);
     expect(() => settlement.setState({ ...state, birthsThisYear: bad })).toThrow(RangeError);
     expect(() => settlement.setState({ ...state, deathsThisYear: bad })).toThrow(RangeError);
     expect(() => settlement.setState({ ...state, completedYears: bad })).toThrow(RangeError);
@@ -294,7 +294,7 @@ describe('settlement.setState: invalid restored state (edge cases & invalid inpu
     const stateFields = [
       'tickCount',
       'population',
-      'food',
+      'economy',
       'birthsThisYear',
       'deathsThisYear',
       'completedYears',
@@ -511,7 +511,7 @@ describe('settlement: farms, houses and board knowledge (M3)', () => {
     // famine could never happen (M6). The council plans for mouths, not for rot.
     const small = new Settlement(7);
     const big = new Settlement(7);
-    big.setState({ ...big.getState(), food: 50_000 });
+    big.setState(withFoodPool(big.getState(), 50_000));
     expect(big.getFood()).toBe(50_000);
     expect(big.getBoardKnowledge().consumptionPerMonth.get('food')).toBeCloseTo(
       small.getBoardKnowledge().consumptionPerMonth.get('food') ?? NaN,

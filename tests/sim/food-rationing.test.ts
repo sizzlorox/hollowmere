@@ -15,7 +15,7 @@ import { EconomySystem } from '../../src/sim/economy.js';
 import { Genealogy } from '../../src/sim/genealogy.js';
 import { rationShare, starvingPersonDays } from '../../src/sim/needs.js';
 import { FoodSystem, HARVEST_DAY_OF_YEAR } from '../../src/sim/settlement.js';
-import { stateWithPool } from '../food-pool.js';
+import { foundingState } from '../../src/sim/town-types.js';
 
 interface Town {
   population: number;
@@ -29,11 +29,7 @@ function runDays(town: Town, startDay: number, days: number): Town {
   genealogy.init(town.population);
   let rolls = 0;
   const economy = new EconomySystem(1, new Map([['food', town.food]]));
-  const state = stateWithPool(economy, {
-    population: town.population,
-    deathsThisYear: 0,
-    deathsByCause: { starvation: 0 },
-  });
+  const state = Object.assign(foundingState(economy, town.population), { bodyReserveDays: 80 });
   for (let d = 0; d < days; d++) {
     const ctx = {
       clock: { dayOfYear: (startDay + d) % 360 },

@@ -23,7 +23,7 @@ import { Xoshiro128StarStar } from '../src/sim/rng.js';
 import { FoodSystem, HARVEST_DAY_OF_YEAR, Settlement, type WorldState } from '../src/sim/settlement.js';
 import { EconomySystem } from '../src/sim/economy.js';
 import { TICKS_PER_DAY } from '../src/sim/config.js';
-import { stateWithPool } from './food-pool.js';
+import { foundingState } from '../src/sim/town-types.js';
 
 function spawnMother(world: World): number {
   const e = world.createEntity();
@@ -52,11 +52,7 @@ function makeCtx(
   opts: { population?: number; roll?: () => number } = {},
 ): Parameters<FoodSystem['onDay']>[0] {
   const economy = new EconomySystem(1);
-  const state = stateWithPool(economy, {
-    population: opts.population ?? 1,
-    deathsThisYear: 0,
-    deathsByCause: { starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 0 },
-  });
+  const state = Object.assign(foundingState(economy, opts.population ?? 1), { bodyReserveDays: 40 });
   return {
     tick: 0,
     dayChanged: true,
@@ -170,7 +166,7 @@ describe('famine draws on the settlement granary', () => {
     const genealogy = new Genealogy(7);
     genealogy.init(population);
     const rng = new Xoshiro128StarStar(7);
-    const state = stateWithPool(economy, { population, deathsThisYear: 0, deathsByCause: { starvation: 0 } });
+    const state = Object.assign(foundingState(economy, population), { bodyReserveDays: STARVE_TUNING.starvationGraceDays });
     const food = new FoodSystem();
     for (let d = 0; d < days; d++) {
       food.onDay({
@@ -215,7 +211,7 @@ describe('famine draws on the settlement granary', () => {
     const economy = new EconomySystem(1, new Map([['food', 1000], ['grain', 500]]));
     const genealogy = new Genealogy(3);
     genealogy.init(10);
-    const state = stateWithPool(economy, { population: 10, deathsThisYear: 0, deathsByCause: { starvation: 0 } });
+    const state = foundingState(economy, 10);
     new FoodSystem().onDay({
       clock: { dayOfYear: HARVEST_DAY_OF_YEAR - 30, season: 1 },
       rng: { nextFloat: () => 0 },
@@ -260,13 +256,12 @@ describe('EconomySystem famine food', () => {
 });
 
 describe('Settlement: agent villagers eat from the granary when the pool is empty', () => {
-  const EDIBLE = ['grain', 'flour', 'bread', 'driedFood', 'milk', 'cheese', 'fruit', 'wildFood', 'game', 'fish', 'eggs'];
+  const EDIBLE = ['food', 'grain', 'flour', 'bread', 'driedFood', 'milk', 'cheese', 'fruit', 'wildFood', 'game', 'fish', 'eggs'];
 
   /** Seed 42 with an empty food pool and the given granary, run `days` days. */
   const starvedAfter = (granaryGrainKg: number, days: number): number => {
     const s = new Settlement(42);
     const state: WorldState = s.getState();
-    state.food = 0;
     state.economy.stocks = [
       ...state.economy.stocks.filter(([id]) => !EDIBLE.includes(id)),
       ...(granaryGrainKg > 0 ? [['grain', granaryGrainKg] as [string, number]] : []),

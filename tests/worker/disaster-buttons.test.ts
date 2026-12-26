@@ -124,34 +124,34 @@ describe('debug fire', () => {
     const house = build('woodenHouse', -5, 2);
     for (let i = 0; i < 4; i++) triggerDisaster('storm');
     expect(house.b.state).toBe('damaged');
-    const stores = settlement().getState().food;
+    const stores = settlement().state.food;
 
     const event = triggerDisaster('fire');
 
     expect(event.description).toBe('Fire breaks out in the wooden house');
     expect(house.b.condition).toBeLessThanOrEqual(0.2);
-    expect(settlement().getState().food).toBe(stores);
+    expect(settlement().state.food).toBe(stores);
   });
 
   it('takes what a storehouse holds once, however many of its tiles catch', () => {
     const { entity } = build('storehouse', -5, 2);
     for (let i = 0; i < 60; i++) tick(); // in use from the hour on
     const shelves = settlement().agentView().world.getComponent(entity, Stockpile)!;
-    const stores = settlement().getState().food;
+    const stores = settlement().state.food;
     shelves.stacks.set('food', { quantity: stores * 0.25, spoilageTicks: 0 });
     expect(triggerDisaster('fire').foodLost).toBe(Math.round(stores * 0.25));
-    expect(settlement().getState().food).toBeCloseTo(stores * 0.75, 6);
+    expect(settlement().state.food).toBeCloseTo(stores * 0.75, 6);
     // Nothing else built: the camp burns, not the store's next tile.
     expect(triggerDisaster('fire').description).toMatch(/in the camp/);
-    expect(settlement().getState().food).toBeCloseTo(stores * 0.75 * 0.75, 6);
+    expect(settlement().state.food).toBeCloseTo(stores * 0.75 * 0.75, 6);
     expect(renderState().fires).toHaveLength(2);
   });
 
   it('burns the camp and a quarter of its stores while nothing is built', () => {
-    const before = settlement().getState().food;
+    const before = settlement().state.food;
     const event = triggerDisaster('fire');
     expect(renderState().fires).toEqual([{ x: event.x, y: event.y }]);
-    expect(settlement().getState().food).toBeCloseTo(before * 0.75, 6);
+    expect(settlement().state.food).toBeCloseTo(before * 0.75, 6);
     expect(event.foodLost).toBe(Math.round(before * 0.25));
   });
 
@@ -256,9 +256,9 @@ describe('debug blight', () => {
 
 describe('the other disasters the worker accepts', () => {
   it('famine empties the store below the famine line', () => {
-    const before = settlement().getState().food;
+    const before = settlement().state.food;
     const event = triggerDisaster('famine');
-    expect(settlement().getState().food).toBeLessThan(before);
+    expect(settlement().state.food).toBeLessThan(before);
     expect(event.foodLost).toBeGreaterThan(0);
     expect(disasters().famineActive).toBe(true);
     runDays(1);

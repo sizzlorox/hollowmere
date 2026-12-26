@@ -38,7 +38,7 @@ import { SystemList } from './system-list.js';
 import type { TownNote } from './town-note.js';
 import { applyKill, rebuildWorldFromGenealogy } from './town-people.js';
 import { applyDisasterEffects } from './town-disasters.js';
-import { DISASTER_GRID_CENTRE, emptyDeathsByCause, tuning, type ContextHooks, type SimContext, type SimState, type TownOptions } from './town-types.js';
+import { DISASTER_GRID_CENTRE, foundingState, tuning, type ContextHooks, type SimContext, type SimState, type TownOptions } from './town-types.js';
 
 /** Which houses stand, as a key (Settlement.homesStanding). */
 export const standingKey = (standing: readonly boolean[]): string => standing.map((s) => (s ? '1' : '0')).join('');
@@ -226,29 +226,8 @@ export class Town {
       ['tool', 2],
       ['clothing', 8],
     ]);
-    const economy = new EconomySystem(seed, cart, { logsHauledIn: this.forest !== null });
-    this.economy = economy;
-    this.state = {
-      population: settlers,
-      get food(): number {
-        return economy.getStock(FOOD_POOL);
-      },
-      farms: tuning.startingFarms,
-      houses: tuning.startingHouses,
-      birthsThisYear: 0,
-      deathsThisYear: 0,
-      completedYears: 0,
-      lastHarvestYear: -1,
-      starvedSinceHarvest: false,
-      bodyReserveDays: tuning.starvationGraceDays,
-      deathsByCause: emptyDeathsByCause(),
-      records: [],
-      /** Road tiles ("x,y") laid by the council to connect construction sites. */
-      roadTiles: new Set<string>(),
-      /** Construction sites the council has placed (tile + building type). */
-      buildings: [],
-      wolfPop: 4,
-    };
+    this.economy = new EconomySystem(seed, cart, { logsHauledIn: this.forest !== null });
+    this.state = foundingState(this.economy, settlers);
     this.genealogy = new Genealogy(seed, () => this.clock.ticks);
     this.genealogy.init(settlers);
     this.needsSystem = new NeedsSystem();

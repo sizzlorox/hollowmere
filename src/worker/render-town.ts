@@ -6,7 +6,9 @@
 import simData from '../../data/sim.json';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR } from '../sim/config.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
+import { EDIBLE_IDS } from '../sim/food-draw.js';
 import { ITEM_TYPES } from '../sim/items.js';
+import { FOOD_POOL } from '../sim/storage.js';
 
 const ADULT_FROM_DAYS = simData.lifecycle.childMaxYears * DAYS_PER_MONTH * MONTHS_PER_YEAR;
 
@@ -31,7 +33,7 @@ export function townPeople(records: ReadonlyArray<Pick<VillagerRecord, 'dead' | 
 
 /** Everything the town can eat, as FoodSystem draws it: the food pool, then
  *  every edible stock. */
-const EDIBLE_IDS: readonly string[] = [...ITEM_TYPES.values()].filter((t) => t.edible).map((t) => t.id);
+const FOOD_IDS: readonly string[] = [FOOD_POOL, ...EDIBLE_IDS];
 
 /** The goods a building order can ask for (data/sim.json `buildings`), in
  *  item order. */
@@ -55,7 +57,6 @@ export interface TownStocks {
 }
 
 export function townStocks(
-  foodPool: number,
   stocks: ReadonlyMap<string, number>,
   population: number,
   hearthKgPerDay: number = population * FIREWOOD_PER_PERSON_DAY,
@@ -63,7 +64,7 @@ export function townStocks(
   const stock = (id: string): number => stocks.get(id) ?? 0;
   const firewood = stock('firewood');
   return {
-    food: Math.max(0, foodPool) + EDIBLE_IDS.reduce((sum, id) => sum + stock(id), 0),
+    food: FOOD_IDS.reduce((sum, id) => sum + stock(id), 0),
     firewood,
     firewoodDays: population > 0 ? firewood / hearthKgPerDay : null,
     materials: BUILDING_MATERIAL_IDS.map((id) => ({ id, amount: stock(id) })),

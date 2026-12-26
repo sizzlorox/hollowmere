@@ -4,6 +4,7 @@ import type { DamagedBuildingKnowledge, TownBoardKnowledge } from './council.js'
 import { Building } from './building.js';
 import { fieldsBroughtIn, harvestHands } from './needs.js';
 import { Position } from './position.js';
+import { FOOD_POOL } from './storage.js';
 import { Villager } from './villager.js';
 import { townProjects } from './town-projects.js';
 import { tuning } from './town-types.js';
@@ -20,7 +21,6 @@ const UNFINISHED_STATES: ReadonlySet<string> = new Set(['planned', 'cleared', 'm
  */
 export function getBoardKnowledge(town: Town): TownBoardKnowledge {
   const population = town.state.population;
-  const food = town.state.food;
   // What the town eats. Not what rots in store (FoodSpoilageSystem): rot
   // scales with the store, so counting it made a full granary forecast a
   // shortfall, the council built farms without end and famine could never
@@ -29,10 +29,7 @@ export function getBoardKnowledge(town: Town): TownBoardKnowledge {
   // What the farms bring in by the last harvest: after a failed one the council
   // plans for another, as bad years come in spells (disasters.ts harvestWeather).
   const productionPerMonth = (town.state.farms * tuning.farmYieldPerYear * town.disasters.harvestSeen(town.state.lastHarvestYear)) / 12;
-  const stocks = new Map<string, number>([['food', food]]);
-  for (const [id, qty] of town.economy.getStocks()) {
-    stocks.set(id, qty);
-  }
+  const stocks = new Map([[FOOD_POOL, 0], ...town.economy.getStocks()]);
   // The council forecasts every tracked resource, not just food: production
   // from workshops and consumption from heating, wear and population.
   const economyProduction = town.economy.getProductionPerMonth();

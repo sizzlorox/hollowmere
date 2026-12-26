@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Settlement } from '../../src/sim/settlement.js';
 import { Genealogy } from '../../src/sim/genealogy.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
+import { withFoodPool } from '../food-pool.js';
 
 function isLiving(g: unknown): boolean {
   if (!(typeof g === 'object' && g !== null)) return false;
@@ -133,7 +134,7 @@ describe('genealogy fuzz: long-run simulations stay in sync and never crash', ()
     // food is then zeroed for 20 days.
     const s = new Settlement(LONG_SEED);
     const state = structuredClone(longSeedRun().state);
-    s.setState({ ...state, food: 0 });
+    s.setState(withFoodPool(state, 0));
     for (let t = 0; t < 20 * TICKS_PER_DAY; t++) {
       s.tick();
     }

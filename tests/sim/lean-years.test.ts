@@ -13,6 +13,7 @@ import { DAYS_PER_MONTH, TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/con
 import { Settlement } from '../../src/sim/settlement.js';
 import { townTable } from '../../src/sim/systems/food.js';
 import simData from '../../data/sim.json';
+import { withFoodPool } from '../food-pool.js';
 
 const AUTUMN = 2;
 const AUTUMN_TICK = 6 * DAYS_PER_MONTH * TICKS_PER_DAY;
@@ -42,7 +43,7 @@ describe('a town short of food: its grain', () => {
   function wanted(settlers: number, food: number, starvedSinceHarvest = false): number {
     const s = new Settlement(7, undefined, { settlers });
     for (let i = 0; i < 40; i++) s.economy.addField('grain');
-    s.setState({ ...s.getState(), food, starvedSinceHarvest });
+    s.setState(withFoodPool({ ...s.getState(), starvedSinceHarvest }, food));
     return townTable(s.buildContext()).grainWantedKg();
   }
 
@@ -99,7 +100,7 @@ describe('a town short of food: its kitchens', () => {
     const yearKg = 20 * simData.settlement.foodPerPersonPerDay * 360;
     const granary = s.economy.famineFoodKg();
     const at = (food: number): TownTable => {
-      s.setState({ ...s.getState(), food });
+      s.setState(withFoodPool(s.getState(), food));
       return townTable(s.buildContext());
     };
     expect(at(yearKg - granary + 1).hasYearInStore()).toBe(true);

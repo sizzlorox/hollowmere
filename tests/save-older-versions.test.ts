@@ -1,0 +1,68 @@
+/** Saves in an older format. tests/saves/version-3-mid-haul.save was written by
+ *  the game at commit d2aecb0: seed 42, tick 716, two loggers each on their way
+ *  to the yard with 7 logs. It lists the food pool beside the economy, and a
+ *  carried item's `weightKg` is the weight of the whole load. */
+import { readFileSync } from 'node:fs';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { unitKg } from '../src/sim/storage.js';
+import { Villager } from '../src/sim/villager.js';
+import { init, load, save, SAVE_SCHEMA_VERSION, tick } from '../src/worker/index.js';
+import { ww } from '../src/worker/state.js';
+
+const OLD = readFileSync(new URL('./saves/version-3-mid-haul.save', import.meta.url));
+const LOAD_KG = 7 * unitKg('log');
+
+const unpack = (bytes: Uint8Array): any => JSON.parse(gunzipSync(bytes).toString('utf8'));
+/** The old file with `change` made to it. */
+function oldFile(change: (file: any) => void): Uint8Array {
+  const file = unpack(OLD);
+  change(file);
+  return gzipSync(JSON.stringify(file));
+}
+const withoutLiveTown = (): Uint8Array => oldFile((file) => delete file.state.live);
+
+const carriers = (): Villager[] => [...ww.settlement!.world.query(Villager)].map(([, v]) => v).filter((v) => v.inventory.length > 0);
+
+beforeEach(() => init(7));
+
+describe('a version 3 save', () => {
+  it('is what this file says it is', () => {
+    const { version, state } = unpack(OLD);
+    expect(version).toBe(3);
+    expect(state.food).toBe(1989);
+    expect(state.economy.stocks.map(([id]: [string]) => id)).not.toContain('food');
+    expect(state.construction.carried.map(([, items]: [number, unknown]) => items)).toEqual(Array(2).fill([{ type: 'log', quantity: 7, weightKg: LOAD_KG }]));
+  });
+
+  it.each([['with the live town', () => OLD], ['without it', withoutLiveTown]])('%s loads its food, and loads in flight at their true weight', async (_name, bytes) => {
+    await load(bytes());
+    expect(ww.settlement!.state.food).toBe(1989);
+    expect(ww.settlement!.economy.getStock('log')).toBe(54);
+    expect(carriers().map((v) => v.carriedWeightKg())).toEqual([LOAD_KG, LOAD_KG]);
+  });
+
+  it('plays on: the loads are put down, and the town saves in the format of today', async () => {
+    await load(OLD);
+    const loaded = new Set(carriers());
+    for (let t = 0; t < 120; t++) tick();
+    expect([...loaded].filter((v) => v.inventory.some((i) => i.type === 'log' && i.weightKg !== unitKg('log')))).toEqual([]);
+    const again = unpack(await save());
+    expect(again.version).toBe(SAVE_SCHEMA_VERSION);
+    expect(again.state).not.toHaveProperty('food');
+    expect(new Map(again.state.economy.stocks).get('food')).toBe(ww.settlement!.state.food);
+  });
+
+  it.each([
+    ['negative food', (file: any) => (file.state.food = -5)],
+    ['no food', (file: any) => delete file.state.food],
+    ['no economy', (file: any) => delete file.state.economy],
+    ['a carried load of an unreadable kind', (file: any) => (file.state.construction.carried[0][1] = [null])],
+    ['no state', (file: any) => delete file.state],
+    ['a live town that is no object', (file: any) => (file.state.live = 5)],
+  ])('with %s is refused and leaves the running town alone', async (_name, change) => {
+    const before = JSON.stringify(ww.settlement!.getState());
+    await expect(load(oldFile(change))).rejects.toThrow(/setState/);
+    expect(JSON.stringify(ww.settlement!.getState())).toBe(before);
+  });
+});

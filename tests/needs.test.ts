@@ -10,12 +10,12 @@ import { Settlement, type WorldState } from '../src/sim/settlement.js';
 import { ITEM_TYPES } from '../src/sim/items.js';
 import { NeedsSystem, Villager, NeedsComponent } from '../src/sim/villager.js';
 import simData from '../data/sim.json';
+import { withFoodPool } from './food-pool.js';
 
 /** No food anywhere: the pool is bare and so is the granary (the settler
  *  cart's grain), which the town eats once the pool is empty. */
 function emptyAllFood(state: WorldState): void {
-  state.food = 0;
-  state.economy.stocks = state.economy.stocks.filter(([id]) => !ITEM_TYPES.get(id)?.edible);
+  state.economy.stocks = withFoodPool(state, 0).economy.stocks.filter(([id]) => !ITEM_TYPES.get(id)?.edible);
 }
 
 const TICKS_PER_DAY = 1440;

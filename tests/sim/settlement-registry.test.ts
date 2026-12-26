@@ -34,7 +34,7 @@ class FoodAddingProbe implements SimSystem {
   readonly name = 'food-adder';
   ticks = 0;
   onTick(ctx: SimContext): void {
-    ctx.economy.putBack('food', 1);
+    ctx.economy.putBack('food', 1, 'pile');
     this.ticks += 1;
   }
 }

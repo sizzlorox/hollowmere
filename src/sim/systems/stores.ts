@@ -14,7 +14,7 @@ import { HaulJob, sendOnTrip } from '../haul.js';
 import { Position } from '../position.js';
 import { dayPart } from '../scorer.js';
 import { keepsLongerCold, StoreRooms, storageKg, type StoreRoom } from '../store-rooms.js';
-import { FOOD_POOL, isColdStore, storedGood, storeToBuild, unitKg } from '../storage.js';
+import { isColdStore, storedGood, storeToBuild, unitKg } from '../storage.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import { unfinishedBuildingCounts } from '../town-board.js';
 import type { SimContext, SimSystem } from '../town-types.js';
@@ -127,7 +127,7 @@ class Stores implements SimSystem {
     let bestGain = -1;
     for (const source of [yard, ...rooms.rooms().filter(({ stock }) => !stock.coldStorage).map(({ entity }) => entity)]) {
       const shelf = rooms.shelf(source);
-      for (const id of [FOOD_POOL, ...this.town.economy.stockIds()]) {
+      for (const id of this.town.economy.stockIds()) {
         const cellar = keepsLongerCold(id) ? roomFor(id, true) : undefined;
         const cold = cellar !== undefined;
         if (!cold && (source !== yard || (YARD_GOODS.has(id) && !yardIsFull))) continue;
@@ -157,7 +157,7 @@ class Stores implements SimSystem {
       orderedKg += storageKg(typeId) * count;
       cellarOrdered ||= isColdStore(typeId);
     }
-    const storedKg = rooms.storedKg();
+    const storedKg = town.economy.storedKg();
     const { leftKg, cropKg } = expectedHarvest(town.buildContext());
     return {
       storedKg,
@@ -172,7 +172,7 @@ class Stores implements SimSystem {
    *  in a month, once the cellars there are have taken what they can. */
   private cellarSavesKgPerMonth(): number {
     const { rooms } = this;
-    const waiting = [FOOD_POOL, ...this.town.economy.stockIds()]
+    const waiting = [...this.town.economy.stockIds()]
       .filter(keepsLongerCold)
       .map((id) => ({ kg: (this.town.economy.getStock(id) - rooms.heldCold(id)) * unitKg(id), saved: savedPerMonth(id) }))
       .sort((a, b) => b.saved - a.saved);

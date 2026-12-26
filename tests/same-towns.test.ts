@@ -19,7 +19,7 @@ const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 /** The town as a save file holds it, as one line: a few numbers to read, and a
  *  hash of all of it. */
 async function town(): Promise<string> {
-  const { population, houses, food } = ww.settlement!.getState();
+  const { population, houses, food } = ww.settlement!.state;
   const hash = createHash('sha256').update(gunzipSync(await save())).digest('hex').slice(0, 16);
   return `${population} people, ${houses} houses, ${food.toFixed(1)} kg food, state ${hash}`;
 }

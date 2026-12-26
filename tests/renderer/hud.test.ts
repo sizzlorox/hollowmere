@@ -118,7 +118,7 @@ describe('hudStatus', () => {
 
 describe('hudStocks', () => {
   const stocksRow = (food: number, stocks: Record<string, number>, population: number): string =>
-    hudStocks({ stocks: townStocks(food, new Map(Object.entries(stocks)), population) })!;
+    hudStocks({ stocks: townStocks(new Map(Object.entries({ food, ...stocks })), population) })!;
 
   it('groups food, firewood, building materials, tools and clothing', () => {
     // Food is the pool plus what is edible (bread, not herbs or cloth).

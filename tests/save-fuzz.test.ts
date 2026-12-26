@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { gzipSync } from 'node:zlib';
 import type { WorldState } from '../src/sim/settlement.js';
 import { Settlement } from '../src/sim/settlement.js';
-import { getState, init, jsonSerialize, load, save, tick } from '../src/worker/index.js';
+import { getState, init, jsonSerialize, load, save, SAVE_SCHEMA_VERSION, tick } from '../src/worker/index.js';
+import { withFoodPool } from './food-pool.js';
 
 function runWorld(seed: number, ticks: number): void {
   init(seed);
@@ -17,7 +18,7 @@ function validSaveBytes(): Uint8Array {
   const state = getState();
   return new Uint8Array(
     gzipSync(Buffer.from(jsonSerialize({
-      version: 3,
+      version: SAVE_SCHEMA_VERSION,
       state,
       climate: {
         dayOfYear: 0,
@@ -48,7 +49,7 @@ function invalidSave(mutate: (state: WorldState) => void): Uint8Array {
   mutate(base);
   return new Uint8Array(
     gzipSync(Buffer.from(JSON.stringify({
-      version: 3,
+      version: SAVE_SCHEMA_VERSION,
       state: base,
       climate: {
         dayOfYear: 0,
@@ -242,28 +243,27 @@ describe('save/load: rejects invalid restored state (edge cases & invalid input)
     const badFood = badScalars.filter((v) => v !== 1.5);
     for (const value of badFood) {
       expect(() =>
-        s.setState({ ...base, food: value as number }),
+        s.setState(withFoodPool(base, value as number)),
       ).toThrow(RangeError);
     }
-    expect(() => s.setState({ ...base, food: 1.5 })).not.toThrow();
+    expect(() => s.setState(withFoodPool(base, 1.5))).not.toThrow();
   });
 
   it('load rejects a save with negative food', async () => {
     await expect(
-      load(invalidSave((state) => (state.food = -5 as unknown as number))),
+      load(invalidSave((state) => Object.assign(state, withFoodPool(state, -5)))),
     ).rejects.toThrow(RangeError);
   });
 
   it('load keeps the world unchanged when a rejected save has invalid rng state', async () => {
     runWorld(42, 200);
     const before = JSON.stringify(getState());
-    const state = JSON.parse(before) as WorldState;
+    const state = withFoodPool(JSON.parse(before) as WorldState, 999);
     state.population = 999;
-    state.food = 999;
     state.rng = [0, 0, 0, 0];
     const payload = new Uint8Array(
       gzipSync(Buffer.from(JSON.stringify({
-        version: 3,
+        version: SAVE_SCHEMA_VERSION,
         state,
         climate: {
           dayOfYear: 0,
