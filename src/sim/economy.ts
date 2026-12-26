@@ -303,11 +303,12 @@ export class EconomySystem {
   private readonly events: string[] = [];
   /** Goes up with every change of buildingCounts. */
   private buildingsVersion = 0;
-  /** Recipes with at least one building, in recipe order, with that count. */
-  private readonly workingRecipes = remember((counts: ReadonlyMap<string, number>, _buildingsVersion: number) =>
+  /** Recipes with at least one building, in recipe order, with that count and
+   *  the stock its workshops work up to. */
+  private readonly workingRecipes = remember((counts: ReadonlyMap<string, number>, population: number, _buildingsVersion: number) =>
     [...this.recipes].flatMap(([outputId, recipe]) => {
       const count = counts.get(recipe.building) ?? 0;
-      return count > 0 ? [{ outputId, recipe, count }] : [];
+      return count > 0 ? [{ outputId, recipe, count, target: this.stockTarget(outputId, population) }] : [];
     }),
   );
 
@@ -436,7 +437,7 @@ export class EconomySystem {
 
   /** The ids of the goods in stock. */
   stockIds(): Iterable<string> {
-    return this.getStocks().keys();
+    return this.books.all().keys();
   }
 
   /** Kilograms of food in the granary and stores the town can eat when its
@@ -687,11 +688,10 @@ export class EconomySystem {
   }
 
   private produce(season: number, population: number, table: TownTable, events: string[]): void {
-    const targets = this.stockTargets(this.buildingCounts, population, this.buildingsVersion);
-    for (const { outputId, recipe, count } of this.workingRecipes(this.buildingCounts, this.buildingsVersion)) {
+    for (const { outputId, recipe, count, target } of this.workingRecipes(this.buildingCounts, population, this.buildingsVersion)) {
       if (recipe.season !== null && recipe.season !== season) continue;
       // A full store: the workshop idles instead of piling up goods nobody uses.
-      if (this.getStock(outputId) >= targets.get(outputId)!) continue;
+      if (this.getStock(outputId) >= target) continue;
 
       const progress = (this.recipeProgress.get(outputId) ?? 0) + count / recipe.ticksPerBatch;
       const batches = Math.min(Math.floor(progress), MAX_BATCHES_PER_TICK);

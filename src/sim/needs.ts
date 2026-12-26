@@ -293,6 +293,7 @@ const CRITICAL_HUNGER = critical('hunger');
 const CRITICAL_THIRST = critical('thirst');
 const CRITICAL_WARMTH = critical('warmth');
 const CRITICAL_REST = critical('rest');
+const WARMTH = tuning.warmth;
 
 /** Result of one needs update. */
 export interface NeedsUpdate {
@@ -338,23 +339,22 @@ export class NeedsEngine {
     // --- Warmth (temperature, shelter, firewood, clothing) ---
     let effectiveTemperature = inputs.temperature;
     if (inputs.sheltered) {
-      effectiveTemperature += tuning.warmth.shelterBonusTemperature;
+      effectiveTemperature += WARMTH.shelterBonusTemperature;
     }
     if (inputs.homeFirewood) {
-      effectiveTemperature += tuning.warmth.firewoodBonusTemperature;
+      effectiveTemperature += WARMTH.firewoodBonusTemperature;
     }
-    // A coat half worn still does most of its work (square root): one fit to
-    // wear lasts a winter workday, no coat at all does not.
-    const clothingProtection =
-      Math.sqrt(inputs.clothingCondition) * tuning.warmth.clothingProtection; // 0..clothingProtection
-    if (effectiveTemperature >= tuning.warmth.comfortTemperature) {
+    if (effectiveTemperature >= WARMTH.comfortTemperature) {
       // A fire warms a chilled villager through in hours, mild air in days.
-      const recovery = inputs.homeFirewood ? tuning.warmth.hearthRecoveryPerDay : tuning.warmth.recoveryPerDay;
+      const recovery = inputs.homeFirewood ? WARMTH.hearthRecoveryPerDay : WARMTH.recoveryPerDay;
       needs.warmth = clamp(needs.warmth + recovery * fraction);
     } else {
-      const coldDegrees = tuning.warmth.comfortTemperature - effectiveTemperature;
+      // A coat half worn still does most of its work (square root): one fit to
+      // wear lasts a winter workday, no coat at all does not.
+      const clothingProtection = Math.sqrt(inputs.clothingCondition) * WARMTH.clothingProtection;
+      const coldDegrees = WARMTH.comfortTemperature - effectiveTemperature;
       const coldDecay =
-        tuning.warmth.coldDecayPerDegreePerDay *
+        WARMTH.coldDecayPerDegreePerDay *
         coldDegrees *
         (1 - clothingProtection) *
         fraction;

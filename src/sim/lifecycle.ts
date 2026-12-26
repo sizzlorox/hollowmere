@@ -16,7 +16,8 @@
  * drift at age boundaries; ageYears is derived as ageDays / daysPerYear.
  */
 
-import { Entity, World } from './ecs.js';
+import { Entity, World, type Rows } from './ecs.js';
+import { remember } from './remember.js';
 import { Villager, type Sex } from './villager.js';
 import { type DeathCause } from './needs.js';
 import { Building, buildingType } from './building.js';
@@ -201,7 +202,7 @@ export class LifecycleSystem {
     const aging = day !== this.agedDay || world !== this.agedWorld || world.structureVersion !== this.agedVersion;
     if (aging) this.ageAndStage(world, day);
     const agedVersion = world.structureVersion;
-    this.marriages(world);
+    this.marriages(world, day);
     this.conceptions(world, tick, housing);
     for (const child of this.births(world, tick, housing)) {
       births.push(child);
@@ -232,36 +233,48 @@ export class LifecycleSystem {
     }
   }
 
-  private marriages(world: World): void {
-    const unmarried: [Entity, Villager][] = [];
-    for (const row of everyone(world)) {
-      const v = row[1];
-      // Age first: a field read, where isFree looks the spouse up.
-      if (v.dead || v.ageYears < tuning.marriageMinAgeYears) continue;
-      if (!this.isFree(world, v)) continue;
-      unmarried.push(row);
-    }
-    // No pair to roll for (no draw is made below either); this runs every tick.
-    if (unmarried.length < 2) return;
+  /** Marriages made so far: each one takes two people out of courtship. */
+  private weddings = 0;
+
+  /** Everyone free to marry and whom each could marry, both in entity-id order.
+   *  Ages change with the day; nobody comes back from the dead, so the number
+   *  living tells of every death. */
+  private readonly courtships = remember(
+    (villagers: Rows<[Villager]>, world: World, _day: number, _living: number, _weddings: number) => {
+      const free = villagers.filter(([, v]) => !v.dead && v.ageYears >= tuning.marriageMinAgeYears && this.isFree(world, v));
+      return free
+        .map(([entity, villager]) => ({
+          entity,
+          villager,
+          matches: free.filter(
+            ([other, v]) =>
+              v.sex !== villager.sex &&
+              Math.abs(villager.ageYears - v.ageYears) <= tuning.marriageMaxAgeDifferenceYears &&
+              !isRelative(entity, villager, other, v),
+          ),
+        }))
+        .filter(({ matches }) => matches.length > 0);
+    },
+  );
+
+  private marriages(world: World, day: number): void {
+    const villagers = everyone(world);
+    let living = 0;
+    for (let i = 0; i < villagers.length; i++) if (!villagers[i][1].dead) living++;
+    const courtships = this.courtships(villagers, world, day, living, this.weddings);
+    if (courtships.length === 0) return;
 
     const marriedThisTick = new Set<Entity>();
-    for (const [e, v] of unmarried) {
+    for (const { entity: e, villager: v, matches } of courtships) {
       if (marriedThisTick.has(e)) continue;
-      for (const [c, vc] of unmarried) {
-        if (vc.sex === v.sex || marriedThisTick.has(c)) continue;
-        if (vc.ageYears < tuning.marriageMinAgeYears) continue;
-        if (
-          Math.abs(v.ageYears - vc.ageYears) >
-          tuning.marriageMaxAgeDifferenceYears
-        ) {
-          continue;
-        }
-        if (isRelative(e, v, c, vc)) continue;
+      for (const [c, vc] of matches) {
+        if (marriedThisTick.has(c)) continue;
         if (this.rng.nextFloat() < tuning.marriageChancePerTick) {
           v.spouse = c;
           vc.spouse = e;
           marriedThisTick.add(e);
           marriedThisTick.add(c);
+          this.weddings++;
           break;
         }
       }
