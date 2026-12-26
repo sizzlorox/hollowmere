@@ -99,7 +99,8 @@ describe('renderState: the live world snapshot for seed 42', () => {
     for (const v of first.villagers) {
       expect([v.prevX, v.prevY]).toEqual([v.x, v.y]);
     }
-    for (let i = 0; i < 30; i++) tick();
+    const ticksIntoFirstHaul = 8;
+    for (let i = 0; i < ticksIntoFirstHaul; i++) tick();
     const before = new Map(first.villagers.map((v) => [v.id, v]));
     const next = streamRenderState();
     // prev is the position the client last received, so it can interpolate.
