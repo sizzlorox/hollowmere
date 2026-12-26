@@ -551,10 +551,24 @@ describe('work loads: a worker carries its output to the stockpile', () => {
     const world = makeWorld();
     const workplace = addWorkplace(world, 12, 4, 'woodcutter');
     const worker = addVillager(world, 12, 5);
-    const yard = addStockpile(world, 2, 5, 'stockpileYard', 10); // 10 kg: less than one load of logs
+    const yard = addStockpile(world, 2, 5, 'stockpileYard', 1); // 1 kg: less than one log
     runDay(world, worker, workplace, [12, 5], yard, TICKS_PER_DAY);
     expect(inventoryOf(world, worker)).toEqual([]);
     expect(world.getComponent(worker, Position)!).toMatchObject({ x: 12, y: 5 });
+  });
+
+  it('carries as much of a load as the stockpile has room for, and all of it goes in', () => {
+    const world = makeWorld();
+    const workplace = addWorkplace(world, 12, 4, 'woodcutter');
+    const worker = addVillager(world, 12, 5);
+    const yard = addStockpile(world, 2, 5, 'stockpileYard', 10); // 5 logs; a full load is 7
+    const carried = new Set<number>();
+    runDay(world, worker, workplace, [12, 5], yard, TICKS_PER_DAY, () => {
+      for (const item of inventoryOf(world, worker)) carried.add(item.quantity);
+    });
+    expect([...carried]).toEqual([5]);
+    expect(world.getComponent(yard, Stockpile)!.stacks.get('log')?.quantity).toBe(5);
+    expect(inventoryOf(world, worker)).toEqual([]);
   });
 
   it('a building that makes no good (a house) posts no load', () => {

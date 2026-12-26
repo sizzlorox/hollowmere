@@ -1,8 +1,9 @@
 /**
  * Deterministic ecology system: trees, animals, fish.
  *
- * Advances one game day per `advanceDay()` call, driven by a dedicated
- * xoshiro128** PRNG stream and climate data.
+ * Advances one game day per `advanceDay()` call, driven by climate data and
+ * dedicated xoshiro128** PRNG streams: one for trees and fish, one for animal
+ * births and deaths.
  *
  * Model:
  *  - Trees (ecology-trees.ts): at most one per tile, age stages 0..5
@@ -73,6 +74,9 @@ export interface EcologyState {
   fishStock: number[]; // per water tile, 0..1
   waterTileIndices: number[];
   rng: [number, number, number, number];
+  /** The stream of animal births and deaths; missing in a save from before
+   *  they had their own. */
+  populationRng?: [number, number, number, number];
   records: EcologyYearlyRecord[];
   /** Tiles the town has taken (clearGround), where nothing sprouts. */
   takenGround?: number[];
@@ -80,12 +84,20 @@ export interface EcologyState {
   thisYear?: EcologyYearCounts;
 }
 
+/** The stream of animal births and deaths that belongs to the ecology stream
+ *  at `words`. */
+const populationStream = (words: readonly number[]): Xoshiro128StarStar =>
+  new Xoshiro128StarStar(Math.imul(words[0] ^ 0x3c6ef372, 0x9e3779b1) >>> 0);
+
 /**
  * Ecology simulation. One instance per world; advances in lockstep with
  * the game clock (one day per 1440 ticks).
  */
 export class Ecology {
   private readonly rng: Xoshiro128StarStar;
+  /** Births and deaths of the animals. Apart from the trees' draws: a tree the
+   *  town fells changes how many those are, and would reroll the wildlife. */
+  private readonly populationRng: Xoshiro128StarStar;
   private readonly tiles: ReadonlyArray<Tile>;
 
   readonly trees: TreeLayer;
@@ -118,6 +130,7 @@ export class Ecology {
     // Decorrelated stream: master seed offset so ecology draws differ from
     // settlement, climate, worldgen, etc.
     this.rng = new Xoshiro128StarStar((seed * 2654435761) | 0);
+    this.populationRng = populationStream(this.rng.getState());
     this.tiles = world.tiles;
 
     // Water tiles host fish stocks.
@@ -157,7 +170,7 @@ export class Ecology {
     this.trees.advanceDay(this.rng, inGrowingSeason(climate.frostDates, this.dayOfYear), winter);
 
     this.herd.moveDay(season);
-    const day = stepPopulations(this.animalPop, this.rng, winter);
+    const day = stepPopulations(this.animalPop, this.populationRng, winter);
     this.animalPop = day.pop;
     this.animalBirths += day.births;
     this.animalDeaths += day.died.reduce((a, b) => a + b, 0);
@@ -248,6 +261,7 @@ export class Ecology {
       animals: this.herd.getState(),
       ...this.fish.getState(),
       rng: this.rng.getState(),
+      populationRng: this.populationRng.getState(),
       records: this.records.map((r) => ({ ...r, treesByStage: [...r.treesByStage] })),
       takenGround: takenTiles(this.treeGrid),
       thisYear: {
@@ -292,6 +306,10 @@ export class Ecology {
     // The input rng is validated exactly once and the validated words are reused,
     // so a (potentially hostile) state vector is never re-read after mutation begins.
     const rngWords = Xoshiro128StarStar.validateState(state.rng as [number, number, number, number]);
+    const populationWords =
+      state.populationRng === undefined
+        ? populationStream(rngWords).getState()
+        : Xoshiro128StarStar.validateState(state.populationRng as [number, number, number, number]);
 
     // Apply atomically: every field validated above, then mutate.
     this.dayOfYear = dayOfYear;
@@ -308,6 +326,7 @@ export class Ecology {
     this.herd.applyParsed(animals);
     this.fish.restore(fishStock, waterTileIndices);
     this.rng.setState(rngWords);
+    this.populationRng.setState(populationWords);
     this.records.length = 0;
     this.records.push(...records);
     this.animalBirths = thisYear.animalBirths;

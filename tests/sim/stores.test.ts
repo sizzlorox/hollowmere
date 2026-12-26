@@ -11,8 +11,9 @@ import { Building } from '../../src/sim/building.js';
 import { storageProject } from '../../src/sim/council-storage.js';
 import { EconomySystem } from '../../src/sim/economy.js';
 import type { Entity } from '../../src/sim/ecs.js';
-import { Hauling, HaulJob, ItemPile, storeTrip, type HaulKind } from '../../src/sim/haul.js';
+import { Hauling, HaulJob, ItemPile, sendOnTrip, storeTrip, type HaulKind } from '../../src/sim/haul.js';
 import { HomeStock } from '../../src/sim/home-stock.js';
+import { MindComponent } from '../../src/sim/mind.js';
 import { Position } from '../../src/sim/position.js';
 import { Settlement } from '../../src/sim/settlement.js';
 import { Stockpile, unitKg } from '../../src/sim/storage.js';
@@ -23,6 +24,7 @@ import { applyDisasterEffects, burnBuildingAt, strikeDisaster } from '../../src/
 import { placeBuilding, startRepair } from '../../src/sim/town-projects.js';
 import { Movement, Villager } from '../../src/sim/villager.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
+import { setFoodPool } from '../food-pool.js';
 
 const world = generateWorld(42);
 const YARD_KG = simData.storage.stockpileYard.capacityKg;
@@ -91,7 +93,7 @@ describe('capacity', () => {
     const harvest = (room: number): number => {
       const s = new Settlement(42, world);
       s.state.farms = 4;
-      s.state.food = 100;
+      setFoodPool(s.economy, 100);
       s.clock.ticks = 270 * TICKS_PER_DAY - 1;
       s.previousDay = 269;
       s.economy.putBack('stone', (storeRoomsOf(s).freeKg() - room) / unitKg('stone'));
@@ -146,7 +148,7 @@ describe('haulers', () => {
 
   it('leave logs in the yard until it is nearly full, then bring them in too', () => {
     const { stock } = stand('storehouse');
-    town.state.food = 500;
+    setFoodPool(town.economy, 500);
     runWithRoomyYard(3);
     expect(town.economy.getStock('log')).toBeGreaterThan(40);
     expect(stock.storedWeightKg()).toBeGreaterThan(0);
@@ -159,7 +161,7 @@ describe('haulers', () => {
   it('move what keeps longer in the cold from the storehouse to the cellar, and leave the rest', () => {
     const plain = stand('storehouse').stock;
     const cold = stand('cellar', -6, 4).stock;
-    town.state.food = 400;
+    setFoodPool(town.economy, 400);
     plain.stacks.set('food', { quantity: 400, spoilageTicks: 0 });
     town.economy.putBack('hay', 100);
     plain.stacks.set('hay', { quantity: 100, spoilageTicks: 0 });
@@ -183,7 +185,7 @@ describe('haulers', () => {
     // The sites' material loads would take every pair of hands.
     for (const [job] of [...town.world.query(HaulJob)]) town.world.destroyEntity(job);
     for (const id of [...town.economy.stockIds()]) town.economy.withdraw(id, 1e9);
-    town.state.food = 0;
+    setFoodPool(town.economy, 0);
     const shelved = (YARD_KG * 0.6 - unitKg('stone') + 1) / unitKg('stone'); // 4 kg left over
     full.stacks.set('stone', { quantity: shelved, spoilageTicks: 0 });
     town.economy.putBack('stone', shelved + (YARD_KG * 0.9) / unitKg('stone'));
@@ -198,8 +200,8 @@ describe('haulers', () => {
 
   it('fill homes from the cellar once the yard has no food', () => {
     const { stock } = stand('cellar');
+    setFoodPool(town.economy, 1000);
     stock.stacks.set('food', { quantity: 1000, spoilageTicks: 0 });
-    town.state.food = 1000;
     for (const id of [...town.economy.stockIds()]) town.economy.withdraw(id, 1e9);
     run(TICKS_PER_DAY);
     expect(town.getHomeStocks().filter((h) => h.residents > 0).every((h) => h.foodKg > 0)).toBe(true);
@@ -221,7 +223,7 @@ describe('a load on somebody\'s back', () => {
       town.world.destroyEntity(job);
     }
     for (const id of [...town.economy.stockIds()]) town.economy.withdraw(id, 1e9);
-    town.state.food = 200;
+    setFoodPool(town.economy, 200);
   }
 
   /** A `typeId` on order, with nothing on its way to it. */
@@ -315,6 +317,45 @@ describe('a load on somebody\'s back', () => {
     expect(resting()).toMatch(/resting/); // that stone has the last of the room
   });
 
+  it('is as large as its carrier has strength left for', () => {
+    const workplace = order('quarry');
+    const [entity, villager] = [...town.world.query(Villager)][0];
+    villager.inventory = [{ type: 'log', quantity: 1, weightKg: villager.weightLimitKg - 1.5 * unitKg('stone') }];
+    expect(town.workLoads.setOff(town.world, { entity, workplace }, yard, { type: 'stone', quantity: 2 })).toBe(1);
+    expect(villager.inventory.at(-1)).toMatchObject({ type: 'stone', quantity: 1, weightKg: unitKg('stone') });
+  });
+
+  it('is as large as the ground of the yard has room for, which rests the quarry too', () => {
+    const workplace = order('quarry');
+    town.world.getComponent(workplace, Building)!.state = 'active';
+    const [entity, villager] = [...town.world.query(Villager)][0];
+    const ground = town.world.getComponent(yard, Stockpile)!;
+    ground.capacityKg = ground.storedWeightKg() + 1.5 * unitKg('stone');
+    town.workLoads.tick(town.world, [{ entity, workplace }], yard);
+    expect(villager.inventory.map(({ type, quantity }) => [type, quantity])).toEqual([['stone', 1]]);
+    expect(stoneworkOf(town)!.restingBecause(workplace)).toMatch(/resting/);
+  });
+
+  it('for a building site at night leaves its carrier to walk home to bed, not asleep where it put the load down', () => {
+    town.clock.ticks = 60;
+    town.previousDay = 0;
+    const site = order('woodcutter');
+    for (const [, job] of town.world.query(HaulJob)) job.state = 'delivered';
+    const sleeper = (): Entity | undefined => [...town.world.query(MindComponent)].find(([e, mind]) => town.isAsleep(e, mind))?.[0];
+    for (let i = 0; i < 60 && sleeper() === undefined; i++) town.tick();
+    const entity = sleeper()!;
+    const [pos, dest] = [town.world.getComponent(entity, Position)!, town.world.getComponent(site, Position)!];
+    const bed = [pos.x, pos.y];
+    town.world.getComponent(yard, Stockpile)!.stacks.set('log', { quantity: 50, spoilageTicks: 0 });
+    sendOnTrip(town.world, entity, { kind: 'goods', sourceEntity: yard, destEntity: site, typeId: 'log', quantity: 1 });
+    for (let i = 0; i < 100 && town.world.getComponent(entity, Hauling)!.jobEntity !== null; i++) town.tick();
+    expect(pos.distanceTo(dest)).toBeLessThanOrEqual(1);
+    const wayHome = Math.abs(bed[0] - pos.x) + Math.abs(bed[1] - pos.y);
+    expect(wayHome).toBeGreaterThan(1);
+    for (let i = 0; i < wayHome + 10; i++) town.tick();
+    expect([pos.x, pos.y]).toEqual(bed);
+  });
+
   it('for a building site does not throw its carrier back on the way it was walking before', () => {
     const { job, entity } = carry('log', 5, yard, order('woodcutter'), 'goods');
     const pos = town.world.getComponent(entity, Position)!;
@@ -348,7 +389,7 @@ describe('the books and the shelves', () => {
   /** 1000 kg of food, `inCellar` of them there, out of reach of a camp fire. */
   function shelve(inCellar: number): Stockpile {
     const { stock } = stand('cellar', 30, 4);
-    town.state.food = 1000;
+    setFoodPool(town.economy, 1000);
     stock.stacks.set('food', { quantity: inCellar, spoilageTicks: 0 });
     return stock;
   }
@@ -359,6 +400,37 @@ describe('the books and the shelves', () => {
     applyDisasterEffects(town, { events: [], effects: [{ kind: 'foodLoss', target: 'store', x: 0, y: 0, amount: 300 }], burning: new Map(), burnt: new Set() });
     expect(town.state.food).toBeCloseTo(700, 9);
     expect(shelved()).toBeCloseTo(700, 9);
+  });
+
+  /** A disaster at the world tile `at` that costs the town `amount` kg of food. */
+  function strikeFoodAt(at: { x: number; y: number }, amount: number): void {
+    const { gx: x, gy: y } = town.worldToDisaster(at.x, at.y);
+    applyDisasterEffects(town, { events: [], effects: [{ kind: 'foodLoss', target: 'store', x, y, amount }], burning: new Map(), burnt: new Set() });
+  }
+
+  it('lose the food in the store a disaster strikes first, then the rest of the town\'s', () => {
+    const [yardKg, plainKg, coldKg] = [200, 300, 400];
+    const plain = stand('storehouse');
+    const cold = stand('cellar', -6, 4);
+    setFoodPool(town.economy, yardKg + plainKg + coldKg);
+    plain.stock.stacks.set('food', { quantity: plainKg, spoilageTicks: 0 });
+    cold.stock.stacks.set('food', { quantity: coldKg, spoilageTicks: 0 });
+    const lying = (): number[] => [storeRoomsOf(town).inYard('food'), ...[plain, cold].map(({ stock }) => stock.stacks.get('food')?.quantity ?? 0)];
+    strikeFoodAt({ x: cold.at.x + 1, y: cold.at.y }, 150); // any tile of the cellar
+    expect(lying()).toEqual([200, 300, 250]);
+    strikeFoodAt(plain.at, 350);
+    expect(lying()).toEqual([150, 0, 250]);
+    strikeFoodAt({ x: town.camp.x + 40, y: town.camp.y }, 100); // nothing stands there
+    expect(lying()).toEqual([50, 0, 250]);
+    strikeFoodAt(cold.at, 1e6);
+    expect([town.state.food, ...lying()]).toEqual([0, 0, 0, 0]);
+  });
+
+  it('are one count: the food in the state cannot be written', () => {
+    expect(() => Object.assign(town.state, { food: 5 })).toThrow(TypeError);
+    town.economy.putBack('food', 5);
+    expect(town.state.food).toBe(town.economy.getStock('food'));
+    expect([...town.economy.stockIds()]).not.toContain('food');
   });
 
   it("lose the same food at once to the day's meals", () => {
@@ -399,7 +471,7 @@ describe('a workshop in a town piled over its capacity', () => {
   it('loses nothing of what it makes', () => {
     town = new Settlement(42, world, { settlers: 0 });
     for (const id of [...town.economy.stockIds()]) town.economy.withdraw(id, 1e9);
-    town.state.food = 0;
+    setFoodPool(town.economy, 0);
     town.economy.setBuildingCounts(new Map([['charcoalKiln', 1]]));
     town.economy.putBack('log', (YARD_KG * 1.5) / unitKg('log'), 'pile');
     const logs = town.economy.getStock('log');
@@ -450,7 +522,7 @@ describe('spoilage', () => {
     town.previousDay = 90;
     for (const id of [...town.economy.stockIds()]) town.economy.withdraw(id, 1e9);
     town.economy.removeAnimals(1e6);
-    town.state.food = 400;
+    setFoodPool(town.economy, 400);
     if (place !== 'yard') stand(place).stock.stacks.set('food', { quantity: 400, spoilageTicks: 0 });
     run(10 * TICKS_PER_DAY);
     return town.state.food;
@@ -469,7 +541,7 @@ describe('spoilage', () => {
   it('the council hears no more is saved by a cellar than there is to save', () => {
     const saves = (): number => town.getBoardKnowledge().storage!.cellarSavesKgPerMonth;
     for (const id of [...town.economy.stockIds()]) town.economy.withdraw(id, 1e9);
-    town.state.food = 0;
+    setFoodPool(town.economy, 0);
     expect(saves()).toBe(0);
     town.economy.putBack('milk', 10);
     expect(saves()).toBeGreaterThan(0);
@@ -481,8 +553,8 @@ describe('spoilage', () => {
   it('a cellar chills only what lies in it', () => {
     town.clock.ticks = SUMMER;
     const { stock } = stand('cellar');
+    setFoodPool(town.economy, 1500);
     stock.stacks.set('food', { quantity: 500, spoilageTicks: 0 });
-    town.state.food = 1500;
     const rate = simData.economy.foodPoolSpoilagePerDay[1];
     expect(town.economy.foodPoolSpoilageKg(town.state.food - town.economy.inStores('food'), 1)).toBeCloseTo(1000 * rate, 9);
   });
@@ -491,7 +563,7 @@ describe('spoilage', () => {
 describe('a store lost', () => {
   it('to fire takes what lay in it, once, and leaves the yard alone', () => {
     const { stock, at } = stand('storehouse');
-    town.state.food = 1000;
+    setFoodPool(town.economy, 1000);
     stock.stacks.set('food', { quantity: 300, spoilageTicks: 0 });
     stock.stacks.set('grain', { quantity: 50, spoilageTicks: 0 });
     const grain = town.economy.getStock('grain');
@@ -504,7 +576,7 @@ describe('a store lost', () => {
 
   it('keeps repair materials out of the goods it stores', () => {
     const { entity, stock, at } = stand('storehouse');
-    town.state.food = 500;
+    setFoodPool(town.economy, 500);
     runWithRoomyYard(5); // the materials ordered with the site are all in
     const building = town.world.getComponent(entity, Building)!;
     Object.assign(building, { state: 'damaged', condition: 0.3 });
@@ -516,7 +588,7 @@ describe('a store lost', () => {
 
   it('to ruin takes its goods and its room', () => {
     const { entity, stock } = stand('storehouse');
-    town.state.food = 1000;
+    setFoodPool(town.economy, 1000);
     stock.stacks.set('food', { quantity: 300, spoilageTicks: 0 });
     town.world.getComponent(entity, Building)!.state = 'ruin';
     storeRoomsOf(town).openAndClose();

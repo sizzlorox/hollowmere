@@ -7,6 +7,7 @@ import { foundLand } from '../sim/land.js';
 import { Council, type CouncilDecision } from '../sim/council.js';
 import { holdCouncil, isCouncilTick } from '../sim/council-meeting.js';
 import { ww } from './state.js';
+import { TOWN_GROUND } from './town-ground.js';
 
 // ============================================================================
 // Worker registry — simulation systems plug in here.
@@ -167,6 +168,10 @@ registerSystem({
     }
   },
 });
+
+/** Runs after the ecology's day, so a seedling of the day never stands on
+ *  taken ground in the next frame. */
+registerSystem(TOWN_GROUND);
 
 /**
  * Headless simulation worker boundary. The same source runs in a Web Worker

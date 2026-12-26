@@ -98,8 +98,8 @@ export class Stonework implements SimSystem {
   /** Whether the town has all the stone it wants, or no room for a stone more
    *  from `quarry`. */
   private isStocked(quarry: Entity): boolean {
-    const { economy, workLoads } = this.town;
-    return economy.getStock(STONE) >= tuning.stockCap || workLoads.roomFor(STONE, quarry) < 1;
+    const { economy, workLoads, world, townStockpile } = this.town;
+    return economy.getStock(STONE) >= tuning.stockCap || workLoads.roomFor(world, townStockpile, STONE, quarry) < 1;
   }
 
   private quarries(): Entity[] {

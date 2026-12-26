@@ -32,11 +32,6 @@ export class SystemList {
     return this.byHook[hook] as ReadonlyArray<SimSystem> as ReadonlyArray<With<K>>;
   }
 
-  /** The system called `name`; undefined when this town runs none. */
-  named(name: string): SimSystem | undefined {
-    return this.all.find((s) => s.name === name);
-  }
-
   /** The running system of class `kind`; undefined when this town runs none. */
   find<S extends SimSystem>(kind: SystemClass<S>): S | undefined {
     return this.all.find((s): s is S => s instanceof kind);

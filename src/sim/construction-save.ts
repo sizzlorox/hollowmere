@@ -17,7 +17,7 @@
 import type { Entity, World } from './ecs.js';
 import { Position } from './position.js';
 import { Building, BUILDING_TYPES, type BuildingState } from './building.js';
-import { HaulJob, Hauling, ItemPile, savedHaulKind, savedHaulProblem, type HaulKind } from './haul.js';
+import { HaulJob, ItemPile, postTrip, savedHaulKind, savedHaulProblem, takeOn, type HaulKind } from './haul.js';
 import { STORAGE, Stockpile, savedStackProblem, type StorageType } from './storage.js';
 import { isStorage, openStore } from './store-rooms.js';
 import { Villager, type Item } from './villager.js';
@@ -309,19 +309,14 @@ export function restoreConstruction(
     return typeof end === 'string' ? tents[Number(end.slice('tent:'.length))] : buildingEntities[end];
   };
   for (const h of save.hauls) {
-    const job = world.createEntity();
-    world.addComponent(job, HaulJob, {
+    const job = postTrip(world, {
       kind: h.kind, sourceEntity: endEntity(h.source), destEntity: endEntity(h.dest), typeId: h.typeId, quantity: h.quantity,
     });
-    const j = world.getComponent(job, HaulJob)!;
-    j.state = h.state;
-    j.pickedUp = h.pickedUp;
+    Object.assign(world.getComponent(job, HaulJob)!, { state: h.state, pickedUp: h.pickedUp });
     if (h.hauler !== null) {
       const v = entityOf(h.hauler);
       if (v === undefined) throw new RangeError(`settlement.setState: construction haul hauler ${h.hauler} has no villager`);
-      j.assignedVillager = v;
-      const hauling = world.getComponent(v, Hauling);
-      if (hauling) hauling.jobEntity = job;
+      takeOn(world, v, job);
     }
   }
   for (const [gid, items] of save.carried) {

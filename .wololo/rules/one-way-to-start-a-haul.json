@@ -1,0 +1,33 @@
+{
+  "$schema": "../../node_modules/wololo/schema/rule.schema.json",
+  "id": "one-way-to-start-a-haul",
+  "kind": "forbid",
+  "severity": "error",
+  "files": ["src/**/*.ts"],
+  "exclude": ["src/sim/haul.ts"],
+  "pattern": "\\baddComponent\\([^,;]+,\\s*HaulJob\\b",
+  "why": "Hauls were started in four places, each filling in the job, the carrier and the load by hand: they disagreed on what a load's weight means, and one left out what the haul was for.",
+  "fix": "Use src/sim/haul.ts: postTrip(world, trip) for whoever is free, sendOnTrip(world, carrier, trip) for one carrier, sendOffLoaded(world, carrier, trip) when the load is on its back already.",
+  "examples": {
+    "bad": [
+      {
+        "path": "src/sim/town-projects.ts",
+        "content": "town.world.addComponent(job, HaulJob, {\n"
+      },
+      {
+        "path": "src/sim/work-loads.ts",
+        "content": "world.addComponent(jobEntity, HaulJob);\n"
+      }
+    ],
+    "good": [
+      {
+        "path": "src/sim/town-projects.ts",
+        "content": "postTrip(town.world, { kind: 'goods', sourceEntity: source, destEntity: siteEntity, typeId: matId, quantity: jobQty });\n"
+      },
+      {
+        "path": "src/sim/work-loads.ts",
+        "content": "const job = world.getComponent(kept, HaulJob);\n"
+      }
+    ]
+  }
+}

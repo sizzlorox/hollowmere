@@ -43,7 +43,7 @@ export function townStore(town: Town): Required<TownStore> {
     },
     giveBack: (typeId, quantity) => void town.economy.putBack(typeId, quantity, 'pile'),
     load: (typeId, quantity, source) => storeRoomsOf(town).shelf(source).withdraw(typeId, quantity),
-    unload: (store, typeId, quantity) => storeRoomsOf(town).unload(store, typeId, quantity),
+    unload: (store, typeId, quantity) => void town.economy.putBack(typeId, quantity, 'pile', store),
     /** The books count the work loads that come out of the land, by the
      *  system that wins them (SimSystem.booked). */
     received(typeId, quantity, source) {

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Settlement } from '../../src/sim/settlement.js';
 import type { WorldState } from '../../src/sim/settlement.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
+import { setFoodPool } from '../food-pool.js';
 
 function livingGenealogyCount(state: WorldState): number {
   return state.genealogy.filter((g: unknown) => !(g as { dead: boolean }).dead).length;
@@ -93,7 +94,7 @@ describe('settlement fuzz: edge cases and invalid input (registry change)', () =
     s.registerSystem({
       name: 'hunger',
       onTick(ctx) {
-        ctx.state.food = Math.max(0, ctx.state.food - 1);
+        setFoodPool(ctx.economy, Math.max(0, ctx.state.food - 1));
       },
     });
     // Was 3 years. The system drains 1 food a tick (1,440 a day), so the store hits zero

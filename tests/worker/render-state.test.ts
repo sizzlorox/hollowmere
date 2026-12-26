@@ -99,16 +99,25 @@ describe('renderState: the live world snapshot for seed 42', () => {
     for (const v of first.villagers) {
       expect([v.prevX, v.prevY]).toEqual([v.x, v.y]);
     }
-    const ticksIntoFirstHaul = 8;
-    for (let i = 0; i < ticksIntoFirstHaul; i++) tick();
-    const before = new Map(first.villagers.map((v) => [v.id, v]));
-    const next = streamRenderState();
-    // prev is the position the client last received, so it can interpolate.
-    for (const v of next.villagers) {
-      const b = before.get(v.id)!;
-      expect([v.prevX, v.prevY]).toEqual([b.x, b.y]);
+    // The founders carry the first wood to the sites, then walk home to bed.
+    let last = first;
+    const walked = new Map(first.villagers.map((v) => [v.id, 0]));
+    for (let i = 0; i < 30; i++) {
+      tick();
+      const before = new Map(last.villagers.map((v) => [v.id, v]));
+      const next = streamRenderState();
+      // prev is the position the client last received, so it can interpolate.
+      for (const v of next.villagers) {
+        const b = before.get(v.id)!;
+        expect([v.prevX, v.prevY]).toEqual([b.x, b.y]);
+        if (v.x !== v.prevX || v.y !== v.prevY) walked.set(v.id, walked.get(v.id)! + 1);
+      }
+      last = next;
     }
-    expect(next.villagers.some((v) => v.x !== v.prevX || v.y !== v.prevY)).toBe(true);
+    expect([...walked.values()].filter((tiles) => tiles > 0).length).toBeGreaterThan(first.villagers.length / 2);
+    // Nobody stalled where the haul ended: everyone is back at the tent.
+    const start = new Map(first.villagers.map((v) => [v.id, [v.x, v.y]]));
+    for (const v of last.villagers) expect([v.x, v.y], `villager ${v.id}`).toEqual(start.get(v.id));
   });
 
   it('sends buildings with id, type, stage and footprint once the council places one', () => {

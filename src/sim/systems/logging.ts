@@ -197,7 +197,7 @@ export class Logging implements SimSystem {
     const { tile, workplace } = town.jobs.get(entity)!;
     const site = this.siteOf(entity);
     const found =
-      town.economy.getStock(LOG) >= stockCap || town.workLoads.roomFor(LOG, workplace) < logsPerTree
+      town.economy.getStock(LOG) >= stockCap || town.workLoads.roomFor(town.world, town.townStockpile, LOG, workplace) < logsPerTree
         ? null
         : nearestTree({ stages: this.forest.treeStages(), width: map.width, height: map.height }, site, treeReach, {
             walkable: (x, y) => town.moveGrid!.cost(x, y).walkable,

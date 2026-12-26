@@ -195,6 +195,7 @@ function restoreTown(town: Town, state: WorldState, checked: ReturnType<typeof r
   town.disasters.setState(disastersValue as Parameters<Disasters['setState']>[0]);
 
   if (economy !== undefined) town.economy.setState(economy);
+  town.economy.restoreFoodPool(food);
 
   town.rng.setState(rngState);
   town.weatherRng.setState(weatherRngState);
@@ -213,7 +214,6 @@ function restoreTown(town: Town, state: WorldState, checked: ReturnType<typeof r
   town.constructionPrecipitation = constructionWeather.precipitation;
   town.state.population = population;
   town.state.wolfPop = wolfPop;
-  town.state.food = food;
   town.state.farms = farms;
   town.state.houses = houses;
   town.state.birthsThisYear = birthsThisYear;

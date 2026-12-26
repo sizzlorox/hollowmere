@@ -49,6 +49,9 @@ const STORED_GOODS: ReadonlyMap<string, StoredGood> = new Map<string, StoredGood
   [FOOD_POOL, { weightKg: 1, spoilagePerDay: simData.economy.foodPoolSpoilagePerDay, coldStorageMultiplier: simData.economy.foodPoolCellarMultiplier }],
 ]);
 
+/** The id of everything a store can hold. */
+export const GOODS: readonly string[] = [...STORED_GOODS.keys()];
+
 /** The stored good `id`; undefined for one no store knows. */
 export const storedGood = (id: string): StoredGood | undefined => STORED_GOODS.get(id);
 
@@ -75,8 +78,10 @@ export type WhenFull = 'leave' | 'pile';
 export interface GoodsKeeper {
   /** Free kilograms in the yard and every store, less what is on its way there. */
   freeKg(): number;
-  /** Put `quantity` of `id` away, enter it in the books, and return how much. */
-  putAway(id: string, quantity: number, whenFull: WhenFull): number;
+  /** Find `quantity` of `id` a place, in the store `into` as far as it fits when
+   *  one is given, and return how much there is room for. The books, which are
+   *  the economy's to write, do not have it yet. */
+  putAway(id: string, quantity: number, whenFull: WhenFull, into?: Entity): number;
   /** How much of `id` lies in the storage buildings, not out in the yard. */
   held(id: string): number;
   /** The books lost some of `id`: take it off the shelves if the yard had less. */

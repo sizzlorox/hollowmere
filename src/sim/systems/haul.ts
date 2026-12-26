@@ -7,7 +7,6 @@ import { loadClock, loadMinute, type WorkerAtWork } from '../work-loads.js';
 import { MindComponent } from '../mind.js';
 import { remember } from '../remember.js';
 import { loadWork } from './logging.js';
-import { storeRoomsOf } from './stores.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SimContext } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -43,9 +42,8 @@ registerTownSystem({
     onDay: (ctx: SimContext): void => {
       // The yard's pile is what is seen lying there; its goods rot in the books
       // (economy.ts), once a day too. A store's stacks are the goods themselves.
-      const rooms = storeRoomsOf(town);
       town.storageSystem.tick(town.world, ctx.clock.season, TICKS_PER_DAY, (store, id, lost) => {
-        if (store !== town.townStockpile) rooms.rotted(id, lost);
+        if (store !== town.townStockpile) town.economy.withdraw(id, lost);
       });
     },
   }),
