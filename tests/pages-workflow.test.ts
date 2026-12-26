@@ -23,3 +23,8 @@ it('retries a failed deploy without building or uploading again', () => {
   expect(deploy).not.toMatch(/\brun:/);
   expect(deploy).toContain(`    needs: ${uploading[0][0]}\n`);
 });
+
+it('keeps the site artifact for as long as GitHub lets the run be retried', () => {
+  const upload = jobBlocks(workflow).find(([, block]) => actions(block).includes('actions/upload-pages-artifact'));
+  expect(Number(upload?.[1].match(/retention-days: (\d+)/)?.[1])).toBeGreaterThanOrEqual(30);
+});

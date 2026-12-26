@@ -26,6 +26,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+          # the default is 1 day; a run can be re-run for 30
+          retention-days: 30
   # deploy-pages accepts one github-pages artifact per run, so a retry must not upload again:
   # "Re-run failed jobs" repeats only this job
   deploy:
