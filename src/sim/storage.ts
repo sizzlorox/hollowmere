@@ -41,12 +41,16 @@ export interface ItemStack {
 export const FOOD_POOL = 'food';
 
 /** What storing a good depends on. */
-type StoredGood = Pick<ItemType, 'weightKg' | 'spoilagePerDay' | 'coldStorageMultiplier'>;
+interface StoredGood extends Pick<ItemType, 'weightKg' | 'spoilagePerDay' | 'coldStorageMultiplier'> {
+  /** Meals set by for the town: they rot with the larders, before the day's
+   *  meals (systems/food.ts), and are never bartered away. */
+  readonly mealsSetBy?: true;
+}
 
 /** Everything a store can hold: every item type, and the food pool by the kg. */
 const STORED_GOODS: ReadonlyMap<string, StoredGood> = new Map<string, StoredGood>([
   ...ITEM_TYPES,
-  [FOOD_POOL, { weightKg: 1, spoilagePerDay: simData.economy.foodPoolSpoilagePerDay, coldStorageMultiplier: simData.economy.foodPoolCellarMultiplier }],
+  [FOOD_POOL, { weightKg: 1, spoilagePerDay: simData.economy.foodPoolSpoilagePerDay, coldStorageMultiplier: simData.economy.foodPoolCellarMultiplier, mealsSetBy: true }],
 ]);
 
 /** The id of everything a store can hold. */

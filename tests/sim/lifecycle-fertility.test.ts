@@ -143,6 +143,20 @@ describe('widowhood: the bereaved may marry again', () => {
     expect(world.getComponent(widow, Villager)!.spouse).toBe(widower);
     expect(world.getComponent(widower, Villager)!.spouse).toBe(widow);
   });
+
+  it('is free to on the day of the death, though nobody came or went', () => {
+    const world = new World();
+    const system = new LifecycleSystem(9);
+    const widow = couple(world);
+    const husband = world.getComponent(widow, Villager)!.spouse!;
+    const suitor = spawn(world, 'male', 26, null);
+    let t = 1;
+    for (; t < 10; t++) system.tick(world, t, housing(false));
+    // As the needs system leaves the dead: nothing but the flag.
+    world.getComponent(husband, Villager)!.dead = true;
+    for (; t < TICKS_PER_DAY; t++) system.tick(world, t, housing(false));
+    expect(world.getComponent(widow, Villager)!.spouse).toBe(suitor);
+  });
 });
 
 describe('fertility in the settlement: no founding baby boom', () => {

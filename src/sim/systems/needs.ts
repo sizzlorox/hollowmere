@@ -8,6 +8,7 @@ import { MindComponent } from '../mind.js';
 import { dayPart } from '../scorer.js';
 import type { Clothing, Needs, Villager } from '../villager.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
+import type { With } from '../system-list.js';
 import type { SimContext } from '../town-types.js';
 import type { Town } from '../town.js';
 import { hasHousemates, isFamilyTime, refreshJobs } from './jobs.js';
@@ -52,6 +53,8 @@ export function makeNeedsInput(
   clothing: Clothing | null | undefined,
   /** The town's homes (Households.homes), looked up once for everyone. */
   homes: Homes,
+  /** The systems with a say in it, looked up once for everyone too. */
+  systems: ReadonlyArray<With<'needsInput'>> = town.systems.with('needsInput'),
 ): NeedsInputs {
   // Its own home's hearth and larder; a camper (no home, or one still being
   // built) shares the camp fire and eats at the store.
@@ -83,7 +86,7 @@ export function makeNeedsInput(
   input.temperature = shared.temperature;
   input.drank = shared.drank;
   input.slept = shared.night && town.isAsleep(entity, town.world.getComponent(entity, MindComponent));
-  for (const system of town.systems.with('needsInput')) system.needsInput(entity, villager, input);
+  for (let i = 0; i < systems.length; i++) systems[i].needsInput(entity, villager, input);
   return input;
 }
 
@@ -114,10 +117,11 @@ registerTownSystem({
       town.needsDeathsThisTick.length = 0;
       setSharedNeedsInput(town);
       const homes = town.households.homes();
+      const systems = town.systems.with('needsInput');
       for (const { cause, entity } of town.needsSystem.tick(
         town.world,
         1,
-        (entity, villager, needs, clothing) => makeNeedsInput(town, entity, villager, needs, clothing, homes),
+        (entity, villager, needs, clothing) => makeNeedsInput(town, entity, villager, needs, clothing, homes, systems),
       )) {
         if (ctx.state.population <= 0) break;
         town.needsDeathsThisTick.push({ entity, cause });
