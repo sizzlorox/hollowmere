@@ -13,6 +13,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { playUntil, settled } from './play.mjs';
 import { openHarness } from './screenshot.mjs';
 
 const VIEWPORT = { width: 1280, height: 800 };
@@ -20,26 +21,16 @@ const QUERY = { seed: '42', day: '41', hour: '6', debug: '1' };
 const READY_TIMEOUT_MS = 180_000;
 /** Real time each thing may take to happen on screen. */
 const WATCH_TIMEOUT_MS = 180_000;
-const DRINKING = 'giving water to [0-9]+ villagers?';
+const DRINKING = /giving water to \d+ villagers?/;
 /** The fewest people that read as a line. */
-const BUCKET_LINE = 'bucket line to the fire: [3-9] people';
+const BUCKET_LINE = /bucket line to the fire: [3-9] people/;
 
 const inspector = (page) => page.locator('#inspector').innerText();
 
-/** Click `speed` and wait until the inspector's text matches `pattern`, then pause. */
+/** Let the clock run at `speed` until the inspector's text matches `pattern`; the match. */
 async function runUntil(page, speed, pattern) {
-  await page.click(`button[data-speed="${speed}"]`);
-  try {
-    await page.waitForFunction((p) => new RegExp(p).test(document.querySelector('#inspector')?.innerText ?? ''), pattern, {
-      timeout: WATCH_TIMEOUT_MS,
-      polling: 100,
-    });
-  } catch {
-    throw new Error(`the inspector never showed /${pattern}/; it shows:\n${await inspector(page)}`);
-  }
-  await page.click('button[data-speed="0"]');
-  await page.waitForTimeout(500); // the last step is drawn
-  return new RegExp(pattern).exec(await inspector(page))?.[0] ?? pattern;
+  const text = await playUntil(page, speed, () => inspector(page), (now) => pattern.test(now), String(pattern), WATCH_TIMEOUT_MS);
+  return pattern.exec(text)[0];
 }
 
 /** Click the well: its chronicle row centres the camera on it, then each
@@ -47,7 +38,7 @@ async function runUntil(page, speed, pattern) {
 async function selectWell(page) {
   await page.keyboard.press('c'); // unfold the chronicle
   await page.locator('#chronicle .chronicle-entry[data-jump]', { hasText: 'orders well' }).first().locator('.chronicle-decision').click();
-  await page.waitForTimeout(1500);
+  await settled(page);
   await page.keyboard.press('c'); // and fold it away, off the view
   if (/\bwell\b/i.test(await inspector(page))) return;
   const { rects } = await page.evaluate(() => window.Hollowmere.drawnRects(['building']));
@@ -55,7 +46,7 @@ async function selectWell(page) {
   const fromMiddle = (r) => Math.hypot(centre(r).x - VIEWPORT.width / 2, centre(r).y - VIEWPORT.height / 2);
   for (const r of rects.sort((a, b) => fromMiddle(a) - fromMiddle(b))) {
     await page.mouse.click(centre(r).x, centre(r).y);
-    await page.waitForTimeout(300);
+    await settled(page);
     if (/\bwell\b/i.test(await inspector(page))) return;
   }
   throw new Error(`no click selected the well; the inspector shows:\n${await inspector(page)}`);
@@ -75,7 +66,7 @@ async function main(argv) {
       const s = window.Hollowmere?.status?.();
       return s && s.ready && s.day === day && window.Hollowmere.drawnRects;
     }, Number(QUERY.day), { timeout: READY_TIMEOUT_MS, polling: 250 });
-    await page.waitForTimeout(3000); // art loaded, camera settled on the town
+    await settled(page);
 
     await selectWell(page);
     const drinking = await runUntil(page, 1, DRINKING);

@@ -12,6 +12,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { playOn, playUntil, settled } from './play.mjs';
 import { openHarness } from './screenshot.mjs';
 
 const VIEWPORT = { width: 1280, height: 800 };
@@ -26,15 +27,13 @@ const FISHING = /fishing \d+(\.\d+)?%/;
 const CARRYING_FISH = /Carrying:?\s*\d+ fish/i;
 
 const inspector = (page) => page.locator('#inspector').innerText();
-const setSpeed = (page, speed) => page.click(`button[data-speed="${speed}"]`);
 
 /** Bring the hut to the middle of the view through the row that ordered it. */
 async function jumpToHut(page) {
   await page.keyboard.press('c'); // unfold the chronicle
   await page.locator('#chronicle .chronicle-entry[data-jump]', { hasText: 'fisherHut' }).first().locator('.chronicle-decision').click();
-  await page.waitForTimeout(1500);
   await page.keyboard.press('c'); // and fold it away, off the view
-  await page.waitForTimeout(300);
+  await settled(page);
 }
 
 /** Click the people nearest the hut, one after another, until the inspector
@@ -53,7 +52,7 @@ async function selectFisher(page) {
     // sprite's whole rectangle, and a tree's covers half of who stands beside it.
     for (const lean of [-0.12, 0.12, 0]) {
       await page.mouse.click(centre(r).x + (r.right - r.left) * lean, centre(r).y);
-      await page.waitForTimeout(500);
+      await settled(page);
       const shown = await inspector(page);
       if (FISHING.test(shown)) return true;
       if (/Work:/.test(shown)) break; // someone else, and the camera is on them
@@ -67,10 +66,7 @@ async function findFisher(page) {
   while (Date.now() < deadline) {
     if (await selectFisher(page)) return;
     // Both may be on the way with a load: give them a moment.
-    await setSpeed(page, 1);
-    await page.waitForTimeout(3000);
-    await setSpeed(page, 0);
-    await page.waitForTimeout(500);
+    await playOn(page, 1, 12);
   }
   throw new Error(`nobody near the hut is fishing; the inspector shows:\n${await inspector(page)}`);
 }
@@ -89,38 +85,23 @@ async function main(argv) {
       const s = window.Hollowmere?.status?.();
       return s && s.ready && s.day === day && window.Hollowmere.drawnRects;
     }, Number(QUERY.day), { timeout: READY_TIMEOUT_MS, polling: 250 });
-    // A town opened paused draws everyone mid-step from its last frame.
-    await setSpeed(page, 3);
-    await page.waitForTimeout(3000);
-    await setSpeed(page, 0);
-    await page.waitForTimeout(3000); // art loaded, camera settled
+    await settled(page);
 
     await findFisher(page);
     await page.mouse.move(VIEWPORT.width / 2, VIEWPORT.height / 2);
     for (let i = 0; i < ZOOM_NOTCHES; i++) {
       await page.mouse.wheel(0, -100);
-      await page.waitForTimeout(300);
     }
-    await page.waitForTimeout(1000); // the camera follows whoever is selected
+    await settled(page);
     const fishing = FISHING.exec(await inspector(page));
     if (!fishing) throw new Error(`the fisher stopped fishing while the clock stood; the inspector shows:\n${await inspector(page)}`);
     await page.screenshot({ path: `${out}-fishing.png` });
 
-    await setSpeed(page, 1);
-    try {
-      await page.waitForFunction((p) => new RegExp(p, 'i').test(document.querySelector('#inspector')?.innerText ?? ''), CARRYING_FISH.source, {
-        timeout: WATCH_TIMEOUT_MS,
-        polling: 100,
-      });
-    } catch {
-      throw new Error(`the fisher never carried fish; the inspector shows:\n${await inspector(page)}`);
-    }
-    await setSpeed(page, 0);
-    await page.waitForTimeout(500); // the last step is drawn
+    const carrying = await playUntil(page, 1, () => inspector(page), (now) => CARRYING_FISH.test(now), 'the fisher carrying fish', WATCH_TIMEOUT_MS);
     await page.screenshot({ path: `${out}-carrying.png` });
 
     if (errors.length > 0) throw new Error(`page errors: ${errors.join('; ')}`);
-    console.log(`check-fisher: OK, "${fishing[0]}", then "${CARRYING_FISH.exec(await inspector(page))?.[0]}"`);
+    console.log(`check-fisher: OK, "${fishing[0]}", then "${CARRYING_FISH.exec(carrying)[0]}"`);
   } finally {
     await harness.close();
   }

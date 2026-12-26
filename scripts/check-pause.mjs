@@ -7,8 +7,9 @@
  * moment it says it shows them.
  *
  * Exits 0 when each time the sim stands on the very tick, the HUD prints that
- * minute, the speed bar says paused, no villager is still walking on screen,
- * and the town stays put; 1 otherwise.
+ * minute, the inspector shows its villager as of then, the speed bar says
+ * paused, no villager is still walking on screen, and the town stays put; 1
+ * otherwise.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,8 +26,9 @@ const STOPS = [
   { speed: 10, day: 2, clock: '07:03' },
 ];
 const TIMEOUT_MS = 120_000;
-/** Real time a paused town is watched: 200 ticks at 100x. */
-const HOLD_MS = 500;
+/** Real time a paused town is watched: 600 ticks at 100x, and past the page's
+ *  own refresh of its panels (every second). */
+const HOLD_MS = 1500;
 
 export const tickOf = ({ day, clock }) => tickOfDate(`D${day} ${clock}`);
 
@@ -39,6 +41,7 @@ export function pauseProblems(stop, seen, later) {
   if (!seen.hud.includes(`day ${stop.day} `) || !seen.hud.includes(stop.clock)) problems.push(`${at}: the HUD says "${seen.hud.split('\n')[0]}"`);
   if (seen.pressed !== '0') problems.push(`${at}: the speed bar shows ${seen.pressed}x`);
   if (seen.walked > 0) problems.push(`${at}: villagers walk ${seen.walked.toFixed(2)} tiles on after the pause`);
+  if (seen.inspector !== seen.inspectorLater) problems.push(`${at}: the inspector said "${seen.inspector}", then "${seen.inspectorLater}"`);
   if (later !== seen.tick) problems.push(`${at}: the town ran on to tick ${later}`);
   return problems;
 }
@@ -53,7 +56,7 @@ async function main() {
     page.setDefaultTimeout(TIMEOUT_MS);
     const problems = [];
     page.on('pageerror', (err) => problems.push(err.message));
-    await page.goto(`${harness.base}?seed=42&speed=0`);
+    await page.goto(`${harness.base}?seed=42&speed=0&select=villager:4`);
     await page.waitForFunction(() => window.Hollowmere?.status?.().ready);
     for (const stop of STOPS) {
       const seen = await page.evaluate(async ([tick, speed]) => {
@@ -64,14 +67,19 @@ async function main() {
         return {
           tick: at,
           hud: document.getElementById('hud').textContent,
+          inspector: document.getElementById('inspector').textContent,
           pressed: document.querySelector('[data-speed][aria-pressed=true]')?.getAttribute('data-speed'),
         };
       }, [tickOf(stop), stop.speed]);
       writeFileSync(join(out, `${tickOf(stop)}-${stop.speed}x.png`), await page.screenshot({ timeout: TIMEOUT_MS }));
       await page.waitForTimeout(HOLD_MS);
-      const { later, walked } = await page.evaluate(() => ({ later: window.Hollowmere.status().tickCount, walked: window.Hollowmere.motion().walked }));
+      const { later, ...held } = await page.evaluate(() => ({
+        later: window.Hollowmere.status().tickCount,
+        walked: window.Hollowmere.motion().walked,
+        inspectorLater: document.getElementById('inspector').textContent,
+      }));
       console.log(`check-pause: ${stop.speed}x to tick ${tickOf(stop)}: ${seen.hud.split('\n')[0]}`);
-      problems.push(...pauseProblems(stop, { ...seen, walked }, later));
+      problems.push(...pauseProblems(stop, { ...seen, ...held }, later));
     }
     for (const p of problems) console.error(`check-pause: FAIL ${p}`);
     if (problems.length > 0) process.exitCode = 1;
