@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { init, tick, getState, villagers, villager, tile, ecologyState, climateSnapshot, chronicle, disasterEvents, yearlyRecords, triggerDisaster, save, load, villagerPosition, animals, animal, buildings, building, buildingAt, treeAt } from '../src/worker/index.js';
+import { ww } from '../src/worker/state.js';
 import { Camera } from '../src/renderer/camera.js';
 import { ObserverUI, SPEEDS, OVERLAY_IDS, DEFAULT_SEED, TICKS_PER_YEAR } from '../src/ui/observer.js';
 import { MAX_STEP_TICKS, type SimBindings, type VillagerDetail, type TileDetail } from '../src/ui/types.js';
@@ -279,7 +280,7 @@ describe('Observer UI: debug menu', () => {
     await oneYearWorld();
     const ui = new ObserverUI(bindings());
     // All the town's food: a burning house loses its own larder, not the store's.
-    const foodInTown = () => getState().food + (getState().homeStocks ?? []).reduce((kg, h) => kg + h.foodKg, 0);
+    const foodInTown = () => ww.settlement!.state.food + (getState().homeStocks ?? []).reduce((kg, h) => kg + h.foodKg, 0);
     const foodBefore = foodInTown();
     const event = ui.debugTriggerDisaster('fire');
     expect(event.type).toBe('fire');

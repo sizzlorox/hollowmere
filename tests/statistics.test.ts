@@ -174,7 +174,7 @@ describe('statistics from a live worker run', () => {
     expect(h.samples[1].foodByType.store).toBeGreaterThan(0);
     expect(h.samples[1].avgHealth).toBeGreaterThan(0);
     expect(h.forecasts.map((f) => f.resourceId)).toContain('food');
-    expect(h.stocks.food).toBeCloseTo(worker.getState().food, 5);
+    expect(h.stocks.food).toBeCloseTo(ww.settlement!.state.food, 5);
     // The year in progress is last, numbered like the clock (from 0).
     expect(h.deathsByYear[h.deathsByYear.length - 1].year).toBe(Math.floor(worker.state().tickCount / TICKS_PER_YEAR));
   });
@@ -375,7 +375,7 @@ describe('the town view on a live town', () => {
       expect(row!.points, id).toHaveLength(months);
       expect(row!.points.at(-1)!.y, id).toBeCloseTo(qty, 6);
     }
-    expect(p.resources!.find((r) => r.id === 'food')!.count).toBeCloseTo(worker.getState().food, 6);
+    expect(p.resources!.find((r) => r.id === 'food')!.count).toBeCloseTo(ww.settlement!.state.food, 6);
     // A history, not today's figure repeated: the town arrived with 40 logs.
     const logs = p.resources!.find((r) => r.id === 'log')!.points;
     expect(logs[0].y).toBe(40);

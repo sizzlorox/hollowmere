@@ -39,7 +39,7 @@ export type { BuildingAgentDetail, NeedBar, OverlayGrid, StatsHistory, StatsSamp
 export interface SimBindings {
   init: (seed?: number) => { ticksPerYear: number };
   tick: () => number;
-  getState: () => { tickCount: number; food: number; genealogy: unknown[] };
+  getState: () => { tickCount: number; genealogy: unknown[] };
   world: () => World;
   villagers: () => ReadonlyArray<VillagerRecord>;
   villager: (id: number) => VillagerRecord | undefined;

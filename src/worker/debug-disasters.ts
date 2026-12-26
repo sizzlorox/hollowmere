@@ -59,9 +59,9 @@ function placeOf(type: DisasterType, settlement: Settlement): Tile {
 
 /** What a strike can cost the town, read before and after it. */
 function tally(settlement: Settlement) {
-  const { food, population, disasters } = settlement.getState();
+  const { population, disasters } = settlement.getState();
   return {
-    food: food + settlement.getHomeStocks().reduce((kg, h) => kg + h.foodKg, 0),
+    food: settlement.state.food + settlement.getHomeStocks().reduce((kg, h) => kg + h.foodKg, 0),
     population,
     herd: settlement.herdSize(),
     infected: disasters.infected,

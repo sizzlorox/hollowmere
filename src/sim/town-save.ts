@@ -14,7 +14,6 @@ import type { LiveSave, LiveTown } from './live-save.js';
 import { restoreConstruction, snapshotConstruction } from './construction-save.js';
 import { rebuildWorldFromGenealogy } from './town-people.js';
 import { readStateField, readTownSave } from './town-save-read.js';
-import { storeRoomsOf } from './systems/stores.js';
 import type { WorldState } from './town-types.js';
 import type { Town } from './town.js';
 
@@ -29,7 +28,6 @@ export function getState(town: Town): WorldState {
     season: town.clock.season,
     population: town.state.population,
     wolfPop: town.state.wolfPop,
-    food: town.state.food,
     farms: town.state.farms,
     houses: town.state.houses,
     birthsThisYear: town.state.birthsThisYear,
@@ -174,28 +172,26 @@ export function setState(town: Town, state: WorldState): void {
   const checked = readTownSave(state, town.households.tents().length);
   const takeOver = town.systems.with('saved').map(({ saved }) => saved.read(readStateField(state, saved.key)));
   restoreTown(town, state, checked);
+  // After the world: the economy settles the shelves standing in it.
+  town.economy.setState(checked.economy);
   for (const take of takeOver) take();
-  storeRoomsOf(town).settleAll();
 }
 
 function restoreTown(town: Town, state: WorldState, checked: ReturnType<typeof readTownSave>): void {
   const {
-    ticks, population, wolfPop, food, farms, houses, birthsThisYear, deathsThisYear, deathsByCause,
+    ticks, population, wolfPop, farms, houses, birthsThisYear, deathsThisYear, deathsByCause,
     completedYears, lastHarvestYear, starvedSinceHarvest, bodyReserveDays, records,
     lastInfantDeathDay, constructionWeather, genealogy, needs, skills, blockedWaits,
-    homes, homeStocks, coats, construction, pregnancies, live, rngState, weatherRngState, lifecycleRngState, economy,
+    homes, homeStocks, coats, construction, pregnancies, live, rngState, weatherRngState, lifecycleRngState,
   } = checked;
   // Disasters check themselves as they are restored, so they go first: a
   // rejected restore (e.g. an out-of-bounds burning index) leaves the rest of
-  // the town untouched. The economy was checked by readTownSave.
+  // the town untouched.
   const disastersValue = readStateField(state, 'disasters');
   if (typeof disastersValue !== 'object' || disastersValue === null) {
     throw new RangeError('settlement.setState: disasters state is unreadable');
   }
   town.disasters.setState(disastersValue as Parameters<Disasters['setState']>[0]);
-
-  if (economy !== undefined) town.economy.setState(economy);
-  town.economy.restoreFoodPool(food);
 
   town.rng.setState(rngState);
   town.weatherRng.setState(weatherRngState);

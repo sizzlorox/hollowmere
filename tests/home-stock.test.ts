@@ -308,7 +308,7 @@ describe('save and load', () => {
     run(s, 600);
     const old = { ...s.getState() };
     delete old.homeStocks;
-    old.construction = { ...old.construction!, hauls: old.construction!.hauls.filter((h) => h.kind === 'goods') };
+    old.construction = { ...old.construction!, hauls: old.construction!.hauls.filter((h) => h.kind !== 'home') };
     const loaded = town();
     loaded.setState(old);
     expect(lived(loaded).length).toBeGreaterThan(0);

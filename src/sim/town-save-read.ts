@@ -241,13 +241,6 @@ export function readTownSave(state: WorldState, tents: number) {
     );
   }
 
-  const food = readNumberField(state, 'food');
-  if (!Number.isFinite(food) || food < 0) {
-    throw new RangeError(
-      `settlement.setState: food must be non-negative and finite, got ${safeString(food)}`,
-    );
-  }
-
   const farms = readNumberField(state, 'farms');
   if (!Number.isFinite(farms) || farms < 0 || Math.floor(farms) !== farms) {
     throw new RangeError(
@@ -554,7 +547,7 @@ export function readTownSave(state: WorldState, tents: number) {
   const economy = readEconomySave(readStateField(state, 'economy'));
 
   return {
-    economy, ticks, population, wolfPop, food, farms, houses, birthsThisYear, deathsThisYear, deathsByCause,
+    economy, ticks, population, wolfPop, farms, houses, birthsThisYear, deathsThisYear, deathsByCause,
     completedYears, lastHarvestYear, starvedSinceHarvest, bodyReserveDays, records,
     lastInfantDeathDay, constructionWeather, genealogy: genealogyValue as unknown[], needs, skills, blockedWaits,
     homes, homeStocks, coats, construction, pregnancies, live, rngState, weatherRngState, lifecycleRngState,

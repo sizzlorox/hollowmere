@@ -6,7 +6,7 @@
   "files": ["src/**/*.ts"],
   "pattern": "\\bstate(?:\\.food|\\[[\"'`]food[\"'`]\\])\\s*(?:\\+\\+|--|(?:[-+*/%]|\\*\\*|\\?\\?|\\|\\||&&)?=(?![=>]))",
   "why": "Food was put in or taken from the stores by one call and entered in the books by another: a caller that forgot either made food from nothing, lost it, or left it lying on shelves the books no longer had it on.",
-  "fix": "Food in: economy.putBack(FOOD_POOL, kg), with 'pile' for food the town already owns. Food out: economy.withdraw(FOOD_POOL, kg), which returns what there was. Both write the books and settle the shelves. Loading a save: economy.restoreFoodPool(kg). state.food only reads the books.",
+  "fix": "Food in: economy.putBack(FOOD_POOL, kg), with 'pile' for food the town already owns. Food out: economy.withdraw(FOOD_POOL, kg), which returns what there was. Both write the books and settle the shelves. A save has the pool among the economy's stocks. state.food only reads the books.",
   "examples": {
     "bad": [
       {

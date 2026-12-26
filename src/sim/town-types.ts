@@ -23,6 +23,7 @@ import type { SavedHomes } from './homes-save.js';
 import type { Households, SavedHomeStock } from './home-stock.js';
 import type { LiveSave } from './live-save.js';
 import type { ConstructionSave } from './construction-save.js';
+import { FOOD_POOL } from './storage.js';
 
 /** How a town is founded. */
 export interface TownOptions {
@@ -63,7 +64,6 @@ export interface WorldState {
   timeOfDay: number;
   season: number;
   population: number;
-  food: number;
   farms: number;
   houses: number;
   birthsThisYear: number;
@@ -124,7 +124,8 @@ export interface WorldState {
    *  (construction-save.ts). Optional: states built before it existed have
    *  no construction. */
   construction?: ConstructionSave;
-  /** The town economy: stocks, buildings, fields, pastures and RNG. */
+  /** The town economy: stocks (the food pool among them), buildings, fields,
+   *  pastures and RNG. */
   economy: EconomyState;
   /** Disaster system state (fire, disease, famine, cold, storms, wildlife). */
   disasters: {
@@ -237,6 +238,30 @@ export interface SimState {
   buildings: Array<{ readonly x: number; readonly y: number; readonly typeId: string; readonly state: string }>;
   /** Wolf population, driven by season and prey (used by the wolf disaster). */
   wolfPop: number;
+}
+
+/** The state of a town newly founded by `settlers`, whose stores are in the
+ *  books of `economy`. */
+export function foundingState(economy: Pick<EconomySystem, 'getStock'>, settlers: number): SimState {
+  return {
+    population: settlers,
+    get food(): number {
+      return economy.getStock(FOOD_POOL);
+    },
+    farms: tuning.startingFarms,
+    houses: tuning.startingHouses,
+    birthsThisYear: 0,
+    deathsThisYear: 0,
+    completedYears: 0,
+    lastHarvestYear: -1,
+    starvedSinceHarvest: false,
+    bodyReserveDays: tuning.starvationGraceDays,
+    deathsByCause: emptyDeathsByCause(),
+    records: [],
+    roadTiles: new Set(),
+    buildings: [],
+    wolfPop: 4,
+  };
 }
 
 /** Context handed to every system hook. Sub-systems and helpers are read-only;

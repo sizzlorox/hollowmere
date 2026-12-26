@@ -20,7 +20,7 @@ import { Genealogy } from '../src/sim/genealogy.js';
 import type { DeathCause } from '../src/sim/needs.js';
 import { FoodSystem, Settlement } from '../src/sim/settlement.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../src/sim/config.js';
-import { stateWithPool } from './food-pool.js';
+import { foundingState } from '../src/sim/town-types.js';
 
 function spawnVillager(world: World, name: string, ageYears: number): number {
   const e = world.createEntity();
@@ -63,11 +63,7 @@ function makeCtx(
     }
   };
   const economy = new EconomySystem(1);
-  const state = stateWithPool(economy, {
-    population,
-    deathsThisYear: 0,
-    deathsByCause: { starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 0 },
-  });
+  const state = Object.assign(foundingState(economy, population), { bodyReserveDays: 7 });
   return {
     tick: 0,
     dayChanged: true,

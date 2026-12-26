@@ -79,11 +79,6 @@ export class StoreRooms implements GoodsKeeper {
     }
   }
 
-  /** Take off the shelves what the books of a save do not have. */
-  settleAll(): void {
-    for (const id of new Set(this.rooms().flatMap(({ stock }) => [...stock.stacks.keys()]))) this.settle(id);
-  }
-
   /** All that lies in the store `entity` is gone (fire, a fallen roof). */
   destroyContents(entity: Entity): void {
     const stock = this.roomAt(entity)?.stock;
@@ -93,23 +88,18 @@ export class StoreRooms implements GoodsKeeper {
     for (const [id, { quantity }] of lost) this.town.economy.withdraw(id, quantity);
   }
 
-  /** Kilograms of goods the town has. */
-  storedKg(): number {
-    return this.town.economy.storedKg();
-  }
-
   /** Kilograms the yard and the stores can hold. */
   capacityKg(): number {
     return this.rooms().reduce((kg, { stock }) => kg + stock.capacityKg, YARD_KG);
   }
 
   freeKg(): number {
-    return Math.max(0, this.capacityKg() - this.storedKg() - this.onTheWayKg());
+    return Math.max(0, this.capacityKg() - this.town.economy.storedKg() - this.onTheWayKg());
   }
 
   /** Kilograms lying in the yard. */
   yardKg(): number {
-    return this.rooms().reduce((kg, { stock }) => kg - stock.storedWeightKg(), this.storedKg());
+    return this.rooms().reduce((kg, { stock }) => kg - stock.storedWeightKg(), this.town.economy.storedKg());
   }
 
   /** Share of the yard's capacity in use. */

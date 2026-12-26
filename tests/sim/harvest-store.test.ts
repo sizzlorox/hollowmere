@@ -5,6 +5,7 @@ import { HARVEST_DAY_OF_YEAR, Settlement } from '../../src/sim/settlement.js';
 import { placeBuilding } from '../../src/sim/town-projects.js';
 import { TICKS_PER_YEAR } from '../../src/sim/config.js';
 import simData from '../../data/sim.json';
+import { withFoodPool } from '../food-pool.js';
 
 // M5 (docs/devlog/24-final.md bug 1): after a famine the council orders fields
 // for the hungry town and never takes them back. Seed 3 ended with 26 fields
@@ -61,7 +62,7 @@ describe('settlement harvest stops at what the store wants', () => {
   it('a town of 20 with years of food in store and 20 fields brings in about a year of eating plus the margin', () => {
     const s = new Settlement(7, undefined, { settlers: 20 });
     // 20,000 kg is 10,000 days for 20 people: far past any sane store target.
-    s.setState({ ...s.getState(), farms: 20, food: 20_000 });
+    s.setState(withFoodPool({ ...s.getState(), farms: 20 }, 20_000));
     // Room for all that food and the harvest besides: seven storehouses.
     for (let i = 0; i < 7; i++) placeBuilding(s, 'storehouse', { x: s.camp.x + 4 + 3 * i, y: s.camp.y + 6 });
     for (const [, building] of s.world.query(Building)) building.state = 'active';

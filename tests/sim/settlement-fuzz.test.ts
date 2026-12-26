@@ -22,7 +22,7 @@ function runWithInvariants(seed: number, ticks: number): Settlement {
       const state = s.getState();
       const population = state.population;
       expect(Number.isInteger(population) && population >= 0).toBe(true);
-      expect(Number.isFinite(state.food) && state.food >= 0).toBe(true);
+      expect(Number.isFinite(s.getFood()) && s.getFood() >= 0).toBe(true);
       expect(population).toBe(livingGenealogyCount(state));
       const dbc = s.getDeathsByCause();
       expect(dbc.starvation).toBeGreaterThanOrEqual(0);
@@ -103,7 +103,7 @@ describe('settlement fuzz: edge cases and invalid input (registry change)', () =
       s.tick();
       if ((t + 1) % TICKS_PER_DAY === 0) {
         expect(s.getState().population).toBeGreaterThanOrEqual(0);
-        expect(s.getState().food).toBeGreaterThanOrEqual(0);
+        expect(s.getFood()).toBeGreaterThanOrEqual(0);
       }
     }
     // The drain really did push the town to the floor the invariant guards.
