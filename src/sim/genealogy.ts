@@ -16,6 +16,7 @@
 import { Xoshiro128StarStar } from './rng.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR } from './config.js';
 import type { DeathCause } from './needs.js';
+import { bandForAge } from './lifecycle.js';
 import simData from '../../data/sim.json';
 import type { SimLifecycle, SimVillager } from '../../data/sim.d.js';
 
@@ -70,11 +71,7 @@ function stageForAge(age: number): 'infant' | 'child' | 'adult' | 'elder' {
 
 /** Relative chance that a villager aged `age` years is the one an exposure death takes. */
 export function exposureFrailty(age: number): number {
-  let weight = 1;
-  for (const band of tuning.lifecycle.exposureFrailtyByAge) {
-    if (age >= band.fromYears) weight = band.weight;
-  }
-  return weight;
+  return bandForAge(tuning.lifecycle.exposureFrailtyByAge, age)?.weight ?? 1;
 }
 
 /** Deaths from want of food or warmth: the frail die first (exposureFrailty). */

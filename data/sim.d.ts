@@ -257,6 +257,12 @@ export interface SimLifecycle {
   /** Days of food in store at which conception reaches its full daily chance; less store, fewer births. */
   fullFertilityFoodDays: number;
   infantDeathChancePerTick: number;
+  /**
+   * Yearly chance of dying of old age before `maxAgeYears`, by age band: a band
+   * runs from `fromYears` to the next band's start. Nobody younger than the
+   * first band dies of age.
+   */
+  oldAgeDeathByAge: Array<{ fromYears: number; perYear: number }>;
   griefInitialIntensity: number;
   griefDecayPerYear: number;
   /**
