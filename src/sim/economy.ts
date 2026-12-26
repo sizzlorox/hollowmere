@@ -119,9 +119,12 @@ export interface TownTable {
   /** Grain to bring in for meals on the day the fields are cut, on top of what
    *  the mill and the herd draw. */
   grainWantedKg(): number;
+  /** Share of a normal crop standing in the fields: the season's weather, less
+   *  what storms, floods and blight took. */
+  cropShare(): number;
 }
-/** A town that eats well. */
-export const FULL_TABLE: TownTable = { onRations: () => false, hasYearInStore: () => true, grainWantedKg: () => 0 };
+/** A town that eats well, in a normal year. */
+export const FULL_TABLE: TownTable = { onRations: () => false, hasYearInStore: () => true, grainWantedKg: () => 0, cropShare: () => 1 };
 
 /** Summary of one tick's economic activity, consumed by the settlement layer. */
 export interface TickSummary {
@@ -751,6 +754,7 @@ export class EconomySystem {
     const factor = SEASON_GROWTH[season] ?? 0;
     // Worked out at the first ripe field of the day, not for every field every day.
     let grainWanted: number | null = null;
+    let cropShare: number | null = null;
     const dayOfYear = ((day % DAYS_PER_YEAR) + DAYS_PER_YEAR) % DAYS_PER_YEAR;
     const sowingTime = Math.floor(dayOfYear / DAYS_PER_MONTH) === SOWING_MONTH;
     const rest = agricultureData.fallowRestorePerYear / DAYS_PER_YEAR;
@@ -793,7 +797,8 @@ export class EconomySystem {
 
       // Harvest when mature.
       if (field.growth >= 1) {
-        const yieldKg = FIELD_YIELD_KG * field.fertility; // kg of grain per field
+        cropShare ??= table.cropShare();
+        const yieldKg = FIELD_YIELD_KG * field.fertility * cropShare; // kg of grain per field
         // Only what the store will draw before the next harvest is brought in,
         // and what a town short of food will eat of it; the rest is ploughed
         // back, so the soil loses only the share taken.

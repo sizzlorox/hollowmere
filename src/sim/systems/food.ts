@@ -118,6 +118,7 @@ export function townTable(ctx: SimContext): TownTable {
     onRations: () => eatFromStores(pantryKg(ctx), ctx.economy.famineFoodKg(), dayNeedKg(ctx), daysToHarvest(ctx.clock.dayOfYear)).ration < 1,
     hasYearInStore: () => pantryKg(ctx) + ctx.economy.famineFoodKg() >= dayNeedKg(ctx) * DAYS_PER_YEAR,
     grainWantedKg: () => tableGrainKg(ctx),
+    cropShare: () => ctx.disasters.cropShare(ctx.clock.year),
   };
 }
 

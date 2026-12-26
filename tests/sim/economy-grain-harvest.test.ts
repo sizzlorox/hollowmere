@@ -11,7 +11,10 @@
  * takes the whole crop.
  */
 import { describe, it, expect } from 'vitest';
-import { EconomySystem, fieldSown, FULL_TABLE } from '../../src/sim/economy.js';
+import { harvestWeather } from '../../src/sim/disasters.js';
+import { EconomySystem, fieldSown, FULL_TABLE, type TownTable } from '../../src/sim/economy.js';
+import { Settlement } from '../../src/sim/settlement.js';
+import { townTable } from '../../src/sim/systems/food.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
 import simData from '../../data/sim.json';
 
@@ -31,9 +34,9 @@ function town(grainKg: number): EconomySystem {
 }
 
 /** The first day of autumn: every ripe field is cut. Returns grain brought in. */
-function harvest(econ: EconomySystem, population: number): number {
+function harvest(econ: EconomySystem, population: number, table: TownTable = FULL_TABLE): number {
   const before = econ.getStock('grain');
-  econ.tick(2 * SEASON_DAYS * TICKS_PER_DAY, 2, population, true, undefined, FULL_TABLE);
+  econ.tick(2 * SEASON_DAYS * TICKS_PER_DAY, 2, population, true, undefined, table);
   return econ.getStock('grain') - before;
 }
 
@@ -41,6 +44,27 @@ function harvest(econ: EconomySystem, population: number): number {
 function yearDrawKg(econ: EconomySystem, population: number): number {
   return (econ.getConsumptionPerMonth(population, false).get('grain') ?? 0) * 12 * simData.council.foodFieldMargin;
 }
+
+describe('grain in a failed year', () => {
+  it('the fields bring in the share of a crop the season left standing', () => {
+    const normal = harvest(town(0), 200);
+    expect(harvest(town(0), 200, { ...FULL_TABLE, cropShare: () => 0.25 })).toBeCloseTo(normal / 4, -1);
+  });
+
+  it('a town cuts what the weather of its year gives, less what storms and blight took', () => {
+    const s = new Settlement(45);
+    const at = (year: number): number => {
+      const tickCount = year * TICKS_PER_YEAR + 2 * SEASON_DAYS * TICKS_PER_DAY;
+      s.setState({ ...s.getState(), tickCount, year, month: 6, dayOfMonth: 0, season: 2 });
+      return townTable(s.buildContext()).cropShare();
+    };
+    expect(harvestWeather(45, 9).failed).toBe(true);
+    expect(at(8)).toBeCloseTo(harvestWeather(45, 8).factor, 9);
+    expect(at(9)).toBeCloseTo(harvestWeather(45, 9).factor, 9);
+    s.disasters.setState({ ...s.disasters.getState(), standingCrop: 0.5 });
+    expect(townTable(s.buildContext()).cropShare()).toBeCloseTo(harvestWeather(45, 9).factor / 2, 9);
+  });
+});
 
 describe('economy: grain fields bring in what the town will use', () => {
   it('a hungry store takes the whole crop', () => {
