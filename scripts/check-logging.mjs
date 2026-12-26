@@ -13,6 +13,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { playUntil, settled } from './play.mjs';
 import { openHarness } from './screenshot.mjs';
 import { isMain } from './is-main.mjs';
 
@@ -57,22 +58,8 @@ async function read(page) {
   return { ...readPage(shown.inspector, shown.hud), day: shown.status.day, tick: shown.status.tickCount };
 }
 
-const setSpeed = (page, speed) => page.click(`button[data-speed="${speed}"]`);
-
-/** Let the game run at `speed` until the page reads as wanted, then pause. */
-async function runUntil(page, speed, wanted, what) {
-  const deadline = Date.now() + TIMEOUT_MS;
-  await setSpeed(page, speed);
-  for (;;) {
-    const now = await read(page);
-    if (wanted(now)) break;
-    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}: ${JSON.stringify(now)}`);
-    await page.waitForTimeout(100);
-  }
-  await setSpeed(page, 0);
-  await page.waitForTimeout(600); // the last packets land and the frame draws
-  return read(page);
-}
+/** Let the game run at `speed` until the page reads as wanted. */
+const runUntil = (page, speed, wanted, what) => playUntil(page, speed, () => read(page), wanted, what, TIMEOUT_MS);
 
 async function main() {
   const at = process.argv.indexOf('--out');
@@ -85,7 +72,7 @@ async function main() {
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(`${harness.base}?${new URLSearchParams(START)}`, { timeout: TIMEOUT_MS });
     await page.waitForFunction((day) => window.Hollowmere?.status?.().ready && window.Hollowmere.status().day >= day, Number(START.day), { timeout: TIMEOUT_MS, polling: 250 });
-    await page.waitForTimeout(2500);
+    await settled(page);
     const box = await page.locator('#app canvas').first().boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     for (let i = 0; i < ZOOM_NOTCHES; i++) {
