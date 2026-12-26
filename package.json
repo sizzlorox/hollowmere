@@ -33,6 +33,7 @@
     "check-pace": "node scripts/check-pace.mjs",
     "check-pause": "tsx scripts/check-pause.mjs",
     "live-play": "tsx scripts/live-play.mts",
+    "live-play-compare": "tsx scripts/live-play-compare.mts",
     "validate-art": "node scripts/validate-manifest.js",
     "rooflines": "tsx scripts/rooflines.mts",
     "audit-provenance": "node scripts/audit-provenance.mjs",
