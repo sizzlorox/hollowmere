@@ -1,15 +1,17 @@
 /** The client side of the sim worker: who waits for what, and whose word the speed is. */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Renderer } from '../../src/renderer/Renderer.js';
 import { createSimClient, type SimClient } from '../../src/renderer/sim-client.js';
 import { SimFeed } from '../../src/renderer/sim-feed.js';
 import type { Speed } from '../../src/ui/types.js';
+import { workerClock } from '../../src/worker/handlers.js';
 import { handleMessage, type WorkerRequest } from '../../src/worker/router.js';
 
 /** A Worker that keeps what it is sent until the test has the sim answer it. */
 class HeldWorker {
   static last: HeldWorker;
   onmessage: ((e: { data: unknown }) => void) | null = null;
+  onerror: ((err: unknown) => void) | null = null;
   readonly inbox: WorkerRequest[] = [];
   constructor() {
     HeldWorker.last = this;
@@ -75,11 +77,35 @@ describe('the sim client', () => {
     expect(speeds).toEqual([0]);
   });
 
+  it('holds the tick it is at against the speed pressed to get there, and says which tick that is', async () => {
+    const at = client.bindings.getState().tickCount;
+    const paused = client.pauseAt(at);
+    client.bindings.setSpeed!(100);
+    await worker.answerAll();
+    expect(await paused).toBe(at);
+    expect(workerClock.getSpeed()).toBe(0);
+    expect(speeds.at(-1)).toBe(0);
+
+    client.bindings.setSpeed!(100); // pressed after the pause: play
+    await worker.answerAll();
+    expect(workerClock.getSpeed()).toBe(100);
+    workerClock.setSpeed(0);
+  });
+
+  it('ends every wait when the sim worker dies, and starts none after', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const paused = client.pauseAt(500);
+    worker.onerror?.(new Error('out of memory'));
+    await expect(paused).rejects.toThrow('sim worker');
+    await expect(client.pauseAt(500)).rejects.toThrow('sim worker');
+    quiet.mockRestore();
+  });
+
   it('keeps the speed a player picks while the word of the pause is on its way', async () => {
     client.bindings.setSpeed!(100);
     const paused = client.pauseAt(500);
     const first = worker.take('setSpeed');
-    client.bindings.setSpeed!(10); // the worker has paused by now and takes this after
+    client.bindings.setSpeed!(10); // whether the clock takes it is the worker's word, said last
     worker.say({ type: 'speedResult', id: first.id, speed: 100 });
     worker.say({ type: 'pausedResult', id: worker.take('pauseAt').id, tickCount: 500 });
     await paused;

@@ -24,9 +24,9 @@ const critical = (simData.needs as unknown as SimNeeds).critical;
 /** Large boost applied when a need is at or below its critical threshold. */
 export const SURVIVAL_BOOST = 2.0;
 /** Urgency weight for a need above its critical threshold (0..1 range). */
-export const URGENCY_FACTOR = 1.0;
+const URGENCY_FACTOR = 1.0;
 /** Night boost for the rest motive. */
-export const NIGHT_BOOST = 1.5;
+const NIGHT_BOOST = 1.5;
 /** Base score of the night 'sleep' motive (systems/mind.ts): work scores at
  *  most 0.4 + 0.5 diligence at night; a need motive (base 0.5) under the
  *  threshold scores 0.5 + (1 - value) > 0.9. */
@@ -158,6 +158,18 @@ function scoreOne(ctx: ScoreContext, motive: Motive): ScoredMotive {
   }
 
   return { motive, score, reasons };
+}
+
+/** What the night 'sleep' motive (systems/mind.ts) scores while it serves
+ *  `need`, which stands at `level`; `temperature` and `weather` count too. */
+export function sleepScore(need: 'rest' | 'warmth', level: number, temperature = COMFORT_TEMPERATURE, weather = 'clear'): number {
+  return scoreOne(
+    {
+      needs: { [need]: level }, traits: { diligence: 0, sociability: 0, bravery: 0, frugality: 0 },
+      timeOfDay: 0, dayOfYear: 0, season: 0, temperature, weather, jobDuty: null, familyObligations: [], knownFacts: {},
+    },
+    { id: 'sleep', type: 'personal', basePriority: SLEEP_PRIORITY, need, facts: {}, isSatisfied: () => false },
+  ).score;
 }
 
 /**

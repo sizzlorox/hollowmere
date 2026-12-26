@@ -21,7 +21,7 @@ import type { NeedsInputs } from '../needs.js';
 import type { CostGrid, Pt } from '../pathfind.js';
 import { Position, tileKey } from '../position.js';
 import { remember } from '../remember.js';
-import { dayPart, NIGHT_BOOST, SLEEP_PRIORITY, SURVIVAL_BOOST, URGENCY_FACTOR } from '../scorer.js';
+import { dayPart, sleepScore, SURVIVAL_BOOST } from '../scorer.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { MotiveCall, SimContext, SimSystem } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -48,16 +48,13 @@ const DRINK_PRIORITY = 1.45;
  *  (0.5 + the boost). A villager with no job looks for work all day and would
  *  never set out for a drink. */
 const DRINK_BEFORE_COMFORT = 0.4 + SURVIVAL_BOOST;
-const { purpose: NO_PURPOSE, safety: NO_SAFETY } = simData.needs.critical;
-/** Above every other need gone critical, cold in a snap too (at most 6, sleep
- *  by the fire): thirst kills soonest. */
-const URGENT_PRIORITY = 7;
-/** The most sleep scores by night while rest is not critical yet, and what it
- *  scores from there on (scorer.ts). */
-const SLEEP_OVERDUE = SLEEP_PRIORITY + NIGHT_BOOST + (1 - simData.needs.critical.rest) * URGENCY_FACTOR;
-const SLEEP_CRITICAL = SLEEP_PRIORITY + NIGHT_BOOST + SURVIVAL_BOOST;
-/** Above work, the tavern and sleep, overdue sleep too; below sleep gone critical. */
-export const FIRE_PRIORITY = (SLEEP_OVERDUE + SLEEP_CRITICAL) / 2;
+const { purpose: NO_PURPOSE, safety: NO_SAFETY, rest: NO_REST } = simData.needs.critical;
+const COLDEST = Math.min(...simData.climate.seasonTemperatureMin, simData.disasters.cold.snapTemperatureC);
+/** Above every other need gone critical, of which bed by the fire on the
+ *  coldest stormy night weighs most: thirst kills soonest. */
+export const URGENT_PRIORITY = sleepScore('warmth', 0, COLDEST, 'storm') + 0.5;
+/** Above work, the tavern and sleep, long overdue sleep too; below sleep gone critical. */
+export const FIRE_PRIORITY = (sleepScore('rest', NO_REST + Number.EPSILON) + sleepScore('rest', NO_REST)) / 2;
 /** Rest below which a villager leaves the line for its bed at night, and the
  *  rest at which one asleep gets up for a fire. */
 const WORN_OUT = 0.3;

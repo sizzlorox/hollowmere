@@ -4,6 +4,7 @@ import {
 } from '../../src/worker/pacing.js';
 import { init, tick, getState, state, renderState } from '../../src/worker/index.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
+import { workerClock } from '../../src/worker/handlers.js';
 import { handleMessage } from '../../src/worker/router.js';
 import { SPEEDS, type Speed } from '../../src/ui/types.js';
 import { PACE_GAME_MINUTES_PER_SECOND } from '../../scripts/pace-check.js';
@@ -16,6 +17,7 @@ function fakeHost(): PacedLoopHost & { clock: number; ticks: number; advanced: n
     advanced: [] as number[],
     now: () => host.clock,
     tick: () => ++host.ticks,
+    tickCount: () => host.ticks,
     onAdvanced: (n: number) => void host.advanced.push(n),
   };
   return host;
@@ -88,6 +90,7 @@ describe('tick pacing', () => {
     const loop = new PacedLoop({
       now: () => clock,
       tick,
+      tickCount: () => state().tickCount,
       onAdvanced: () => {
         for (const v of renderState().villagers) {
           const p = last.get(v.id);
@@ -157,7 +160,7 @@ describe('tick pacing', () => {
 
   it('drives the real worker tick: a 1x second advances the sim clock by exactly the 1x count, all ticks simulated', () => {
     init(7);
-    const host: PacedLoopHost = { now: () => clock, tick, onAdvanced: () => undefined };
+    const host: PacedLoopHost = { now: () => clock, tick, tickCount: () => state().tickCount, onAdvanced: () => undefined };
     let clock = 0;
     const loop = new PacedLoop(host);
     loop.setSpeed(1);
@@ -246,6 +249,54 @@ describe('pausing at a tick', () => {
     loop.pump();
     await second;
     expect(host.ticks).toBe(8);
+  });
+
+  it('holds on the tick it is at: a speed sent to get there does not run it on, a later one does', async () => {
+    const host = fakeHost();
+    const loop = new PacedLoop(host);
+    await loop.pauseAt(0, 7);
+    loop.setSpeed(100, 7);
+    host.clock += 1000;
+    expect({ ran: loop.pump(), speed: loop.getSpeed() }).toEqual({ ran: 0, speed: 0 });
+    loop.setSpeed(100);
+    host.clock += 250;
+    expect(loop.pump()).toBe(100);
+  });
+
+  it('a speed sent for a stop still ahead runs there', async () => {
+    const host = fakeHost();
+    const loop = new PacedLoop(host);
+    const paused = loop.pauseAt(5, 7);
+    loop.setSpeed(100, 7);
+    host.clock += 1000;
+    loop.pump();
+    await paused;
+    expect({ ticks: host.ticks, speed: loop.getSpeed() }).toEqual({ ticks: 5, speed: 0 });
+  });
+
+  it('is there without another tick when something else ran the town to the stop', async () => {
+    const host = fakeHost();
+    const loop = new PacedLoop(host);
+    loop.setSpeed(10);
+    const paused = loop.pauseAt(5);
+    host.ticks = 5;
+    host.clock += 1000;
+    expect(loop.pump()).toBe(0);
+    await paused;
+    expect({ ticks: host.ticks, speed: loop.getSpeed() }).toEqual({ ticks: 5, speed: 0 });
+  });
+
+  it('the router says which tick the town is really on, and holds it there', async () => {
+    await handleMessage({ kind: 'init', seed: 3, id: 1 });
+    const waiting = handleMessage({ kind: 'pauseAt', toTick: 20, id: 2 });
+    await handleMessage({ kind: 'fastForward', toTick: 30, id: 3 });
+    workerClock.pump();
+    expect(await waiting).toMatchObject({ type: 'pausedResult', tickCount: 30, id: 2 });
+
+    expect(await handleMessage({ kind: 'pauseAt', toTick: 30, id: 4 })).toMatchObject({ type: 'pausedResult', tickCount: 30 });
+    expect(await handleMessage({ kind: 'setSpeed', speed: 100, toStop: 4, id: 5 })).toMatchObject({ type: 'speedResult', speed: 0 });
+    expect(await handleMessage({ kind: 'setSpeed', speed: 100, id: 6 })).toMatchObject({ type: 'speedResult', speed: 100 });
+    await handleMessage({ kind: 'setSpeed', speed: 0, id: 7 });
   });
 
   it('the router answers pauseAt once the town is there, refuses a tick gone by, and a new world drops the stop', async () => {

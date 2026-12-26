@@ -22,6 +22,7 @@ import type { Camera } from './camera.js';
 import { HALF_TH, HALF_TW } from './iso.js';
 import { coalesce } from './coalesce.js';
 import { LoadingScreen } from './loading-state.js';
+import { PauseSystem } from './pause-at.js';
 
 /** How often the inspector and chronicle re-read the worker caches. */
 const OBSERVER_REFRESH_MS = 1000;
@@ -156,16 +157,6 @@ async function start(loading: LoadingScreen): Promise<void> {
     stockpileGoods: feed.latest?.stockpileGoods ?? 0,
     stages: Object.fromEntries((feed.latest?.buildings ?? []).map((b) => [b.id, b.stage])),
   });
-  /** Let the town run to `tick` and pause it there. Resolves once the page
-   *  shows that moment: the frame, the HUD, the speed and the panels. */
-  const pauseAt = async (tick: number): Promise<void> => {
-    await sim.pauseAt(tick);
-    await sim.refresh();
-    drawPanels();
-    await renderer.drawnAtRest();
-  };
-  exposeOnWindow({ urlParams: params, status, villagers, progress, pauseAt });
-
   // ?bench=N (dev builds only): an N-villager world and the fps counter, for
   // the M8 performance target (docs/devlog/23-performance.md).
   const bench = import.meta.env?.DEV ? params.bench : null;
@@ -203,6 +194,9 @@ async function start(loading: LoadingScreen): Promise<void> {
     ui.renderChronicle();
     ui.renderStatistics();
   };
+  const pausing = new PauseSystem({ sim, renderer, shownTick: () => feed.latest?.tickCount ?? 0, drawPanels });
+  renderer.registerSystem(pausing);
+  exposeOnWindow({ urlParams: params, status, villagers, progress, pauseAt: (tick: number) => pausing.pauseAt(tick) });
   const renderPanels = coalesce(
     drawPanels,
     (cb) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : setTimeout(cb, 0)),

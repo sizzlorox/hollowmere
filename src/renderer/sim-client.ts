@@ -72,8 +72,10 @@ export interface SimClient {
    *  was at this call or later, and so does the render state. */
   refresh(): Promise<void>;
   /** Pause the clock on `tick`, however fast it runs there (worker/pacing.ts).
-   *  Resolves once it has; rejects for a tick gone by. */
-  pauseAt(tick: number): Promise<void>;
+   *  A speed set before this resolves is the speed to run there at. Resolves,
+   *  once paused, with the tick the town is really at; rejects for a tick gone
+   *  by. */
+  pauseAt(tick: number): Promise<number>;
 }
 
 /** On-demand inspector detail is re-requested at most this often per entity. */
@@ -192,6 +194,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
   let currentSeed = startSeed;
 
   function request<T>(kind: string, payload?: Record<string, unknown>): Promise<T> {
+    if (!worker) return Promise.reject(new Error(`${kind}: the sim worker is not running`));
     const id = ++nextMessageId;
     let resolve!: (value: unknown) => void;
     let reject!: (reason: unknown) => void;
@@ -200,8 +203,22 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       reject = rej;
     });
     pending.set(id, { resolve, reject });
-    worker!.postMessage({ kind, id, ...payload });
+    worker.postMessage({ kind, id, ...payload });
     return promise as Promise<T>;
+  }
+
+  /** Id of the pauseAt request not answered yet, if any. */
+  let stopRequest: number | undefined;
+  async function pauseAt(tick: number): Promise<number> {
+    if (!live) throw new Error('pauseAt: the town is not up yet');
+    const paused = request<number>('pauseAt', { toTick: tick });
+    const id = nextMessageId;
+    stopRequest = id;
+    try {
+      return await paused;
+    } finally {
+      if (stopRequest === id) stopRequest = undefined;
+    }
   }
 
   async function refreshObserverCaches(): Promise<void> {
@@ -224,7 +241,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
   let speedRequest = 0;
   function sendSpeed(): void {
     speedRequest = ++nextMessageId;
-    worker?.postMessage({ kind: 'setSpeed', id: speedRequest, speed });
+    worker?.postMessage({ kind: 'setSpeed', id: speedRequest, speed, toStop: stopRequest });
   }
 
   /** The worker's clock says it runs at `running`. */
@@ -474,6 +491,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
         break;
       case 'pausedResult':
         clockRuns(0);
+        settle(m.id, (p) => p.resolve(m.tickCount));
         break;
       case 'error': {
         console.error('sim worker:', m.message);
@@ -504,6 +522,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
     worker.onerror = (err) => {
       console.error('sim worker error:', err);
       worker = null;
+      for (const id of [...pending.keys()]) settle(id, (p) => p.reject(new Error('the sim worker stopped')));
       if (!live) options.onStartFailed?.();
     };
     // A bench world (?bench=) founds the first world with that many settlers.
@@ -514,7 +533,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
   return {
     bindings,
     refresh: refreshObserverCaches,
-    pauseAt: (tick) => (live ? request<void>('pauseAt', { toTick: tick }) : Promise.reject(new Error('pauseAt: the town is not up yet'))),
+    pauseAt,
     start(): void {
       startWorker();
     },

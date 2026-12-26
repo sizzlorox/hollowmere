@@ -11,8 +11,8 @@ import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { MindComponent } from '../../src/sim/mind.js';
 import { Position } from '../../src/sim/position.js';
 import { Settlement } from '../../src/sim/settlement.js';
-import { pickMotive, SLEEP_PRIORITY, type Motive } from '../../src/sim/scorer.js';
-import { BUCKET_ACTION, FIRE_PRIORITY } from '../../src/sim/systems/well.js';
+import { pickMotive, scoreMotives, sleepScore, SLEEP_PRIORITY, type Motive } from '../../src/sim/scorer.js';
+import { BUCKET_ACTION, FIRE_PRIORITY, URGENT_PRIORITY } from '../../src/sim/systems/well.js';
 import { NeedsComponent, Villager } from '../../src/sim/villager.js';
 import { buildingActivity } from '../../src/worker/building-activity.js';
 import { fastForward, init, load, save, tick, triggerDisaster } from '../../src/worker/index.js';
@@ -331,6 +331,18 @@ describe('bucket lines', () => {
     }, [fire, sleep])?.id;
     expect(wants(critical + 0.001)).toBe('fight fire');
     expect(wants(critical)).toBe('sleep');
+  });
+
+  it('water that cannot wait outweighs bed by the fire on the coldest, stormiest night', () => {
+    const drink: Motive = { id: 'fetch water', type: 'survival', basePriority: URGENT_PRIORITY, facts: {}, isSatisfied: () => false };
+    const bed: Motive = { id: 'sleep', type: 'personal', need: 'warmth', basePriority: SLEEP_PRIORITY, facts: {}, isSatisfied: () => false };
+    const coldest = Math.min(...simData.climate.seasonTemperatureMin, simData.disasters.cold.snapTemperatureC);
+    const [first, second] = scoreMotives({
+      needs: { warmth: 0 }, traits: { diligence: 1, sociability: 1, bravery: 1, frugality: 1 }, timeOfDay: 0, dayOfYear: 0, season: 3,
+      temperature: coldest, weather: 'storm', jobDuty: null, familyObligations: [], knownFacts: {},
+    }, [bed, drink]);
+    expect(first.motive.id).toBe('fetch water');
+    expect(second.score).toBe(sleepScore('warmth', 0, coldest, 'storm'));
   });
 
   it('a starving villager sees to itself first', () => {

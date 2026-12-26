@@ -37,6 +37,8 @@ export interface WorkerRequest {
   readonly toTick?: unknown;
   readonly target?: unknown;
   readonly speed?: unknown;
+  /** 'setSpeed' only: the id of the unanswered 'pauseAt' it is to run to. */
+  readonly toStop?: unknown;
   /** 'init' only: founding settler count (the ?bench= world). */
   readonly settlers?: unknown;
 }
@@ -64,15 +66,15 @@ export interface WorkerRequest {
  *    'getOverlayGrid'  { target: OverlayId } 'overlayGridResult' { target, grid }
  *    'save'            {}                   'saveResult' { bytes }
  *    'load'            { bytes }            'loadResult' { seed, tickCount, state }
- *    'setSpeed'        { speed }            'speedResult' { speed }
- *    'pauseAt'         { toTick }           'pausedResult' { tickCount }, once the clock has paused there
+ *    'setSpeed'        { speed, toStop? }   'speedResult' { speed }, 0 when already held at `toStop`
+ *    'pauseAt'         { toTick }           'pausedResult' { tickCount: the tick it is really at }, once the clock has paused
  * While the speed is above 0 the worker also posts unsolicited 'tickResult'
  * messages (no id) as its clock advances the sim (see pacing.ts). The main
  * thread answers each with `{ kind: 'streamAck' }` (no reply); at most
  * STREAM_WINDOW are unacked at once (stream-flow.ts).
  */
 export async function handleMessage(data: WorkerRequest | null | undefined): Promise<Record<string, unknown>> {
-  const { kind, seed, type, id, bytes, toTick, target, speed, settlers } = data ?? {};
+  const { kind, seed, type, id, bytes, toTick, target, speed, toStop, settlers } = data ?? {};
   const reply = (payload: Record<string, unknown>): Record<string, unknown> => ({ ...payload, id });
   try {
     switch (kind) {
@@ -139,9 +141,9 @@ export async function handleMessage(data: WorkerRequest | null | undefined): Pro
           state: streamPacket(true),
         });
       case 'setSpeed':
-        return reply({ type: 'speedResult', speed: setSpeed(speed as Speed) });
+        return reply({ type: 'speedResult', speed: setSpeed(speed as Speed, toStop) });
       case 'pauseAt':
-        return reply({ type: 'pausedResult', tickCount: await pauseAt(toTick as number) });
+        return reply({ type: 'pausedResult', tickCount: await pauseAt(toTick as number, id) });
       default:
         return reply({ type: 'error', message: `worker: unknown message kind ${String(kind)}` });
     }
