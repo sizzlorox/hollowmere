@@ -11,9 +11,12 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PAGES_URL, gameUrl, mergeCouncil, parseArgs, watchErrors, type Cdp } from '../scripts/live-play.mjs';
+import { PAGES_URL, gameUrl, hudTotals, mergeCouncil, parseArgs, watchErrors, type Cdp } from '../scripts/live-play.mjs';
+import { hudStatus, hudStocks } from '../src/renderer/hud';
 import { tickDateLabel, tickOfDate } from '../src/ui/calendar';
 import { SPEEDS } from '../src/ui/types';
+import { LIVESTOCK_ID_BASE } from '../src/worker/render-livestock';
+import { renderClimate, type SimRenderState } from '../src/worker/render-state';
 
 const DAY = 1440;
 
@@ -53,6 +56,7 @@ describe('live-play arguments', () => {
   it.each([
     [[], '--until'],
     [['--until'], '--until needs a value'],
+    [['--until', 'D5', '--report', ''], '--report needs a value'],
     [['--until', '--shots', 'D1'], '--until needs a value'],
     [['--until', 'D5', '--sped', '3'], 'unknown argument --sped'],
     [['--until', 'D5', '--speed', '0'], '--speed'],
@@ -117,7 +121,33 @@ describe('live-play council log', () => {
   });
 });
 
-/** The parts of the game's page the script uses. `fault` runs once the clock does. */
+describe('live-play HUD totals', () => {
+  /** The strip as the game writes it, for a town of 13 with `herd` animals of its own. */
+  function strip(herd: number, over: object = {}): string {
+    const animals = [...Array(356).fill({ id: 3 }), ...Array.from({ length: herd }, (_, i) => ({ id: LIVESTOCK_ID_BASE + i }))];
+    const stocks = { food: 1993.4, firewood: 300, firewoodDays: 12, materials: [{ id: 'log', amount: 40 }], tools: 5, clothing: 6 };
+    const state = {
+      season: 0, year: 0, month: 0, dayOfMonth: 3, timeOfDay: 720, population: 13, people: { adults: 9, children: 4 },
+      climate: renderClimate(null), buildings: [{}, {}], animals, stocks, ...over,
+    } as unknown as SimRenderState;
+    return [hudStatus(state, 20268), hudStocks(state)].filter((row) => row !== null).join('\n');
+  }
+
+  it("reads back what the game's own HUD writes", () => {
+    expect(hudTotals(strip(5))).toEqual({ buildings: 2, people: 13, food: 1993, firewood: 300, wildAnimals: 356, herd: 5 });
+  });
+
+  it('counts no herd where the HUD names none', () => {
+    expect(hudTotals(strip(0))).toMatchObject({ wildAnimals: 356, herd: 0 });
+  });
+
+  it('has null, not 0, for what the HUD does not show', () => {
+    expect(hudTotals(strip(5, { stocks: undefined }))).toMatchObject({ people: 13, food: null, firewood: null });
+    expect(hudTotals('')).toEqual({ buildings: null, people: null, food: null, firewood: null, wildAnimals: null, herd: null });
+  });
+});
+
+/** The parts of the game's page the script uses.`fault` runs once the clock does. */
 const page = (fault: string) => `<!doctype html><body>
 <div id="hud"></div>
 ${SPEEDS.map((s) => `<button data-speed="${s}">${s}</button>`).join('')}
@@ -127,7 +157,7 @@ ${SPEEDS.map((s) => `<button data-speed="${s}">${s}</button>`).join('')}
   let tick = 360, speed = 0, stop = Infinity, stopped = () => {};
   const pauseAt = (at) => new Promise((ok) => { stop = at; stopped = ok; });
   const seed = Number(new URLSearchParams(location.search).get('seed') ?? 42);
-  const draw = () => { document.getElementById('hud').textContent = 'Year 1 M1 day 1 · 8 people · ' + (tick < 1440 ? '6 buildings (2 sites)' : '4 buildings') + ' · map: 3 animals'; };
+  const draw = () => { document.getElementById('hud').textContent = 'Year 1 M1 day 1 · 8 people · ' + (tick < 1440 ? '6 buildings (2 sites)' : '4 buildings') + ' · map: 3 animals, 2 herd\\nfood ' + (tick < 1440 ? 2107 : 2050) + ' kg · firewood 300 kg (9 winter days)'; };
   window.Hollowmere = { urlParams: { seed }, pauseAt, status: () => ({ ready: true, tickCount: tick, day: Math.floor(tick / 1440), errors: [] }) };
   for (const b of document.querySelectorAll('[data-speed]')) b.onclick = () => { speed = Number(b.dataset.speed); if (speed) { ${fault} } };
   document.querySelector('[data-chronicle-filter]').onclick = () => {
@@ -158,7 +188,10 @@ describe('live-play exit codes', () => {
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), 'live play '));
     server = createServer((req, res) => {
-      const html = PAGES[new URL(req.url ?? '/', 'http://x').pathname];
+      const { pathname, search } = new URL(req.url ?? '/', 'http://x');
+      // A folder asked for without its slash, as GitHub Pages answers it.
+      if (pathname === '/game-v1.2') return void res.writeHead(301, { location: `/game-v1.2/${search}` }).end();
+      const html = pathname === '/game-v1.2/' ? page('') : PAGES[pathname];
       res.writeHead(html ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' }).end(html ?? 'not found');
     });
     await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
@@ -190,11 +223,25 @@ describe('live-play exit codes', () => {
       { day: 'Y1 M1 D2', buildings: 4 },
       { day: 'Y1 M1 D3', buildings: 4 },
     ]);
+    const steady = { people: 8, firewood: 300, wildAnimals: 3, herd: 2 };
+    expect(report.hud).toEqual([
+      { day: 'Y1 M1 D1', ...steady, food: 2107 },
+      { day: 'Y1 M1 D2', ...steady, food: 2050 },
+      { day: 'Y1 M1 D3', ...steady, food: 2050 },
+    ]);
     expect(report.council).toEqual([{ date: 'Y1 M1', decision: 'Build a well', reasons: ['water is far'] }]);
     const dates = ['Y1 M1 D1 06:00', 'Y1 M1 D1 16:33', 'Y1 M1 D1 16:34', 'Y1 M1 D3 00:00'];
     expect(report.shots).toEqual(dates.map((date) => ({ asked: date, shown: date, file: expect.any(String) })));
     for (const shot of report.shots) expect(readFileSync(shot.file).subarray(1, 4).toString()).toBe('PNG');
     expect(run.code).toBe(0);
+  }, 90_000);
+
+  it('reports the address the server redirected to, and writes the report into a folder it makes', async () => {
+    const file = join(dir, 'fresh', 'reports', 'before.json');
+    const run = await play('--url', `${base}/game-v1.2`, '--until', 'D2', '--out', join(dir, 'redirected'), '--report', file);
+    expect(run.code).toBe(0);
+    expect(JSON.parse(run.stdout).url).toBe(`${base}/game-v1.2/?speed=0`);
+    expect(readFileSync(file, 'utf8')).toBe(run.stdout);
   }, 90_000);
 
   it('exits 1 on a game built before it could pause at a date, and says so', async () => {
@@ -212,6 +259,15 @@ describe('live-play exit codes', () => {
     expect(report.reached).toBe(true);
     expect(report.errors.join('\n')).toContain(error);
     expect(run.code).toBe(1);
+  }, 90_000);
+
+  it.each([
+    ['is a folder', () => dir],
+    ['ends in a slash', () => `${join(dir, 'reports')}/`],
+  ])('refuses a --report that %s before playing', async (_name, path) => {
+    const run = await play('--url', `${base}/ok`, '--until', 'D2', '--out', join(dir, 'unwritable'), '--report', path());
+    expect(run).toMatchObject({ code: 1, stdout: '' });
+    expect(run.stderr).toContain('--report must name a file');
   }, 90_000);
 
   it('exits 1 when the date is not reached within the cap', async () => {

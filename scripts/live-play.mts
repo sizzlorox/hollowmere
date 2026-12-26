@@ -1,12 +1,16 @@
 /**
  * npm run -s live-play -- --until "Y1 M2 D6" [--url http://localhost:4173/] [--seed 42]
  *                         [--speed 100] [--shots "D1 16:30,D1 19:30"] [--out out/live-play]
- *                         [--max-minutes 10]
+ *                         [--max-minutes 10] [--report out/before.json]
  *
  * Plays the deployed game (or any served build, --url) in a headless browser
- * from its opening morning to --until, and prints one JSON report on stdout:
- *   errors     uncaught errors, console.error and failed requests, once each
+ * from its opening morning to --until, and prints one JSON report on stdout,
+ * also written to --report:
+ *   url        the page played, after any redirect
+ *   errors    uncaught errors, console.error and failed requests, once each
  *   buildings  the HUD's building count at the opening and as each day begins
+ *   hud        the HUD's other totals on the same days: people, food and firewood
+ *              (kg), wild animals and herd; null for one the HUD does not show
  *   council    the Chronicle's council entries, newest first as it lists them
  *   shots      per --shots date, the PNG in --out and the date it shows
  *   reached / ended   whether --until was reached, and the date play stopped
@@ -19,9 +23,10 @@
  *
  * Exits 0 when --until was reached with no page error; 1 otherwise, on wrong
  * arguments too. --max-minutes is real time from opening the page.
+ * scripts/live-play-compare.mts compares the reports of two runs.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 // @ts-expect-error plain JS, no types
 import { sleep } from 'wololo/src/features/verify/app/run.js';
 // @ts-expect-error plain JS, no types
@@ -33,7 +38,7 @@ import { isMain } from './is-main.mjs';
 
 export const PAGES_URL = 'https://sizzlorox.github.io/hollowmere/';
 
-const FLAGS = ['url', 'seed', 'speed', 'until', 'shots', 'out', 'max-minutes'];
+const FLAGS = ['url', 'seed', 'speed', 'until', 'shots', 'out', 'max-minutes', 'report'];
 const RUNNING_SPEEDS = SPEEDS.filter((s) => s > 0);
 const VIEWPORT = { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false };
 /** How often a page still loading is asked whether the town is up. */
@@ -54,6 +59,8 @@ export interface PlayArgs {
   readonly shots: readonly number[];
   readonly out: string;
   readonly maxMinutes: number;
+  /** Where to write the report besides stdout. */
+  readonly report?: string;
 }
 
 export interface CouncilEntry {
@@ -62,8 +69,18 @@ export interface CouncilEntry {
   readonly reasons: readonly string[];
 }
 
-interface Report {
-  readonly url: string;
+/** The totals on the HUD; null for one it does not show. */
+export interface HudTotals {
+  readonly buildings: number | null;
+  readonly people: number | null;
+  readonly food: number | null;
+  readonly firewood: number | null;
+  readonly wildAnimals: number | null;
+  readonly herd: number | null;
+}
+
+export interface PlayReport {
+  url: string;
   seed: number | null;
   readonly speed: Speed;
   readonly until: string;
@@ -71,15 +88,18 @@ interface Report {
   ended: string | null;
   errors: string[];
   readonly buildings: { day: string; buildings: number | null }[];
+  readonly hud: ({ day: string } & Omit<HudTotals, 'buildings'>)[];
   council: readonly CouncilEntry[];
   readonly shots: { asked: string; shown: string; file: string }[];
 }
 
 /** What the game shows at one moment. */
 interface Seen {
+  readonly url: string;
   readonly seed: number;
   readonly tick: number;
-  readonly buildings: number | null;
+  /** The HUD strip's text. */
+  readonly hud: string;
   readonly council: readonly CouncilEntry[];
 }
 
@@ -96,10 +116,10 @@ export function parseArgs(argv: readonly string[]): PlayArgs {
   for (let i = 0; i < argv.length; i += 2) {
     const [flag, value] = [argv[i], argv[i + 1]];
     if (!flag.startsWith('--') || !FLAGS.includes(flag.slice(2))) throw new Error(`unknown argument ${flag}; flags: ${FLAGS.map((f) => `--${f}`).join(' ')}`);
-    if (value === undefined || value.startsWith('--')) throw new Error(`${flag} needs a value`);
+    if (!value || value.startsWith('--')) throw new Error(`${flag} needs a value`);
     given[flag.slice(2)] = value;
   }
-  const { url = PAGES_URL, seed, speed: speedText = '100', until, shots, out = 'out/live-play', 'max-minutes': maxMinutes = '10' } = given;
+  const { url = PAGES_URL, seed, speed: speedText = '100', until, shots, out = 'out/live-play', 'max-minutes': maxMinutes = '10', report } = given;
   if (until === undefined) throw new Error('--until <game date> is required, like --until "Y1 M2 D6"');
   if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) throw new Error(`--url must be an http(s) address, got ${url}`);
   if (seed !== undefined && !(/^\d+$/.test(seed) && Number.isSafeInteger(Number(seed)))) throw new Error(`--seed must be a non-negative integer, got ${seed}`);
@@ -110,7 +130,7 @@ export function parseArgs(argv: readonly string[]): PlayArgs {
   const stops = [...new Set((shots?.split(',') ?? []).map(tickOfDate))].sort((a, b) => a - b);
   const late = stops.find((tick) => tick > end);
   if (late !== undefined) throw new Error(`the shot at ${tickDateLabel(late)} is after --until ${tickDateLabel(end)}`);
-  return { url, seed: seed === undefined ? null : Number(seed), speed, until: end, shots: stops, out, maxMinutes: Number(maxMinutes) };
+  return { url, seed: seed === undefined ? null : Number(seed), speed, until: end, shots: stops, out, maxMinutes: Number(maxMinutes), report };
 }
 
 /** The page to open: paused, so that play starts from the opening moment. */
@@ -131,18 +151,37 @@ export function mergeCouncil(known: readonly CouncilEntry[], listed: readonly Co
   return [...listed, ...known.slice(listed.length - fresh)];
 }
 
+/** The totals in the HUD strip's text (hudStatus and hudStocks in
+ *  src/renderer/hud.ts write it). */
+export function hudTotals(hud: string): HudTotals {
+  const figure = (pattern: RegExp): number | null => {
+    const found = pattern.exec(hud);
+    return found && Number(found[1]);
+  };
+  const wildAnimals = figure(/\bmap: (\d+) animals\b/);
+  return {
+    buildings: figure(/(\d+) buildings?\b/),
+    people: figure(/(\d+) people\b/),
+    food: figure(/\bfood (\d+) kg\b/),
+    firewood: figure(/\bfirewood (\d+) kg\b/),
+    wildAnimals,
+    // The HUD names the herd after the wild animals, and only when there is one.
+    herd: figure(/\banimals, (\d+) herd\b/) ?? (wildAnimals === null ? null : 0),
+  };
+}
+
 /** Read in the page: what the game shows now, or null before the town is up.
  *  Text, not a function: tsx rewrites functions with helpers no page has. */
 const READ_GAME = `(() => {
   const game = window.Hollowmere;
   const status = game?.status?.();
   if (!status?.ready) return null;
-  const count = /(\\d+) buildings?\\b/.exec(document.getElementById('hud')?.textContent ?? '')?.[1];
   const text = (el) => el?.textContent.trim() ?? '';
   return {
+    url: location.href,
     seed: game.urlParams.seed,
     tick: status.tickCount,
-    buildings: count === undefined ? null : Number(count),
+    hud: text(document.getElementById('hud')),
     council: [...document.querySelectorAll('.chronicle-entry[data-category="council"]')].map((entry) => ({
       date: text(entry.querySelector('.chronicle-date')),
       decision: text(entry.querySelector('.chronicle-decision')),
@@ -175,7 +214,7 @@ export async function watchErrors(cdp: Cdp, report: (error: string) => void): Pr
 }
 
 /** Play the game on the page behind `cdp`, filling in `report` as it goes. */
-async function play(cdp: Cdp, args: PlayArgs, report: Report): Promise<void> {
+async function play(cdp: Cdp, args: PlayArgs, report: PlayReport): Promise<void> {
   const evaluate = async (expression: string): Promise<unknown> => {
     const { result, exceptionDetails } = await cdp.send('Runtime.evaluate', { returnByValue: true, awaitPromise: true, expression });
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
@@ -185,13 +224,16 @@ async function play(cdp: Cdp, args: PlayArgs, report: Report): Promise<void> {
   const look = async (): Promise<Seen | null> => {
     const seen = (await evaluate(READ_GAME)) as Seen | null;
     if (!seen) return null;
+    report.url = seen.url;
     report.seed = seen.seed;
     report.ended = tickDateLabel(seen.tick);
     report.council = mergeCouncil(report.council, seen.council);
     const day = tickDayLabel(seen.tick);
     if (report.buildings.at(-1)?.day !== day) {
-      report.buildings.push({ day, buildings: seen.buildings });
-      console.error(`live-play: ${day}, ${seen.buildings} buildings`);
+      const { buildings, ...totals } = hudTotals(seen.hud);
+      report.buildings.push({ day, buildings });
+      report.hud.push({ day, ...totals });
+      console.error(`live-play: ${day}, ${buildings} buildings`);
     }
     return seen;
   };
@@ -240,8 +282,14 @@ async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   if (!findBrowser()) throw new Error('no Chrome, Chromium or Edge found; install one or set WOLOLO_BROWSER to its path');
   mkdirSync(args.out, { recursive: true });
+  if (args.report !== undefined) {
+    mkdirSync(dirname(args.report), { recursive: true });
+    if (/[\\/]$/.test(args.report) || statSync(args.report, { throwIfNoEntry: false })?.isDirectory()) {
+      throw new Error(`--report must name a file, got the folder ${args.report}`);
+    }
+  }
   const errors = new Set<string>();
-  const report: Report = { url: gameUrl(args.url, args.seed), seed: args.seed, speed: args.speed, until: tickDateLabel(args.until), reached: false, ended: null, errors: [], buildings: [], council: [], shots: [] };
+  const report: PlayReport = { url: gameUrl(args.url, args.seed), seed: args.seed, speed: args.speed, until: tickDateLabel(args.until), reached: false, ended: null, errors: [], buildings: [], hud: [], council: [], shots: [] };
   const browser = await openBrowser();
   try {
     const cdp: Cdp = await connect(browser.ws, Math.min(MAX_TIMER_MS, args.maxMinutes * 60_000 + ANSWER_MS));
@@ -255,7 +303,9 @@ async function main(): Promise<void> {
     await browser.stop();
   }
   report.errors = [...errors];
-  console.log(JSON.stringify(report, null, 2));
+  const json = `${JSON.stringify(report, null, 2)}\n`;
+  process.stdout.write(json);
+  if (args.report !== undefined) writeFileSync(args.report, json);
   for (const error of report.errors) console.error(`live-play: FAIL ${error}`);
   if (!report.reached) console.error(`live-play: FAIL ${report.until} not reached; play ended at ${report.ended ?? 'the loading screen'}`);
   if (report.errors.length > 0 || !report.reached) process.exitCode = 1;

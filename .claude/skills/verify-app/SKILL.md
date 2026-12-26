@@ -9,7 +9,7 @@ When a step here is wrong or missing, fix this file in the same change.
 
 ## Play the game to a date
 
-`npm run -s live-play -- --until "<game date>"` opens the deployed game (https://sizzlorox.github.io/hollowmere/) as a player gets it and plays it to that date. It prints one JSON report: page errors, buildings per game day, the Chronicle's council entries and the screenshot paths. It exits 1 on any page error, or when the date is not reached within `--max-minutes`. Each shot is taken on the very minute asked for. All flags are described at the top of `scripts/live-play.mts`.
+`npm run -s live-play -- --until "<game date>"` opens the deployed game (https://sizzlorox.github.io/hollowmere/) as a player gets it and plays it to that date. It prints one JSON report: page errors, buildings and the HUD's other totals (people, food, firewood, wild animals, herd) per game day, the Chronicle's council entries and the screenshot paths. It exits 1 on any page error, or when the date is not reached within `--max-minutes`. Each shot is taken on the very minute asked for. All flags are described at the top of `scripts/live-play.mts`.
 
 - The council's first weeks, building by building:
   `npm run -s live-play -- --seed 42 --until "Y1 M2 D6"`
@@ -19,6 +19,10 @@ When a step here is wrong or missing, fix this file in the same change.
   `npm run -s live-play -- --seed 42 --speed 100 --until "Y1 M6 D1" --max-minutes 30`
 
 Check a change before it is deployed on a production build of it: `npm run build`, then `npx vite preview --port 4173 --strictPort` in the background, and add `--url http://localhost:4173/`.
+
+## Compare two runs
+
+Save each report (`npm run -s live-play -- --seed 42 --until "Y1 M2 D6" --report out/before.json`), then `npm run -s live-play-compare -- out/before.json out/after.json`. It prints the page errors, the days on which buildings or HUD totals differ (`before -> after`) and the council orders made in one run only (date and project, newest first). It exits 1 on a new page error, on a later run that did not reach its date and on two different seeds; a changed total or order alone exits 0, so read them. Give both runs the same `--seed` and `--until`.
 
 ## Look at one moment
 
