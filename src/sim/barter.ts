@@ -8,7 +8,8 @@
  */
 import simData from '../../data/sim.json';
 import type { SimTrader } from '../../data/sim.d.js';
-import { goodsName, ITEM_TYPES } from './items.js';
+import { goodsName, ITEM_TYPES, itemType } from './items.js';
+import { storedGood } from './storage.js';
 
 export const traderTuning = simData.trader as unknown as SimTrader;
 
@@ -23,6 +24,13 @@ export interface Deal {
   readonly bought: readonly Lot[];
   readonly paid: readonly Lot[];
 }
+
+/** Whether the town ever gives `id` away in a barter, at the trading post or
+ *  at market. */
+export const isBarterable = (id: string): boolean => {
+  const good = storedGood(id);
+  return good !== undefined && !good.neverBartered;
+};
 
 const worthOf = (id: string): number => traderTuning.values[id] ?? 0;
 const worth = (lots: readonly Lot[]): number => lots.reduce((sum, l) => sum + l.units * worthOf(l.id), 0);
@@ -68,8 +76,7 @@ export function surplusOf(town: TownStores, buying: ReadonlySet<string>): Lot[] 
   const t = traderTuning;
   const out: Lot[] = [];
   for (const [id, have] of town.stocks) {
-    const type = ITEM_TYPES.get(id);
-    if (!type || buying.has(id) || worthOf(id) <= 0 || (type.edible && !town.foodToSpare)) continue;
+    if (!isBarterable(id) || buying.has(id) || worthOf(id) <= 0 || (itemType(id).edible && !town.foodToSpare)) continue;
     const keep = Math.max(t.keepUnits, (town.consumptionPerMonth.get(id) ?? 0) * t.keepMonths);
     const units = Math.floor(Math.min(have - keep, have * t.offerShare));
     if (units > 0) out.push({ id, units });

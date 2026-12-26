@@ -37,6 +37,7 @@
     "validate-art": "node scripts/validate-manifest.js",
     "rooflines": "tsx scripts/rooflines.mts",
     "audit-provenance": "node scripts/audit-provenance.mjs",
+    "perf-headroom": "tsx scripts/perf-headroom.mts",
     "verify-min": "tsx scripts/verify-min.mts",
     "verify-fast": "tsx scripts/verify-fast.mts",
     "verify-lifecycle": "tsx scripts/verify-lifecycle.mts",

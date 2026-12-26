@@ -36,6 +36,19 @@
         "timeoutSec": 120
       },
       {
+        "name": "perf-headroom",
+        "paths": [
+          "src/**",
+          "data/**",
+          "tests/perf/**",
+          "tests/perf.test.ts",
+          "scripts/perf-headroom.mts",
+          "package.json"
+        ],
+        "run": "npm run -s perf-headroom",
+        "timeoutSec": 120
+      },
+      {
         "name": "test",
         "run": "npm run test -- --minWorkers=1 --maxWorkers=3",
         "when": "pr",
