@@ -16,7 +16,7 @@
  * drift at age boundaries; ageYears is derived as ageDays / daysPerYear.
  */
 
-import { Entity, World, type Rows } from './ecs.js';
+import { Entity, World } from './ecs.js';
 import { remember } from './remember.js';
 import { Villager, type Sex } from './villager.js';
 import { type DeathCause } from './needs.js';
@@ -237,8 +237,8 @@ export class LifecycleSystem {
    *  Ages change with the day; nobody comes back from the dead, so the number
    *  living tells of every death. Whoever has married since is still listed. */
   private readonly courtships = remember(
-    (villagers: Rows<[Villager]>, world: World, _day: number, _living: number) => {
-      const free = villagers.filter(([, v]) => !v.dead && v.ageYears >= tuning.marriageMinAgeYears && this.isFree(world, v));
+    (world: World, _structureVersion: number, _day: number, _living: number) => {
+      const free = everyone(world).filter(([, v]) => !v.dead && v.ageYears >= tuning.marriageMinAgeYears && this.isFree(world, v));
       return free
         .map(([entity, villager]) => ({
           entity,
@@ -258,7 +258,7 @@ export class LifecycleSystem {
     const villagers = everyone(world);
     let living = 0;
     for (let i = 0; i < villagers.length; i++) if (!villagers[i][1].dead) living++;
-    for (const { entity: e, villager: v, matches } of this.courtships(villagers, world, day, living)) {
+    for (const { entity: e, villager: v, matches } of this.courtships(world, world.structureVersion, day, living)) {
       if (!this.isFree(world, v)) continue;
       for (const [c, vc] of matches) {
         if (!this.isFree(world, vc)) continue;

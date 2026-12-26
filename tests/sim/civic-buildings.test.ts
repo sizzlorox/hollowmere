@@ -32,6 +32,7 @@ import { MindComponent } from '../../src/sim/mind.js';
 import { Settlement } from '../../src/sim/settlement.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
+import { setFoodPool } from '../food-pool.js';
 
 const civic = (simData as unknown as { civic: Record<string, number> }).civic;
 const CLEAR: Weather = { season: 1, temperature: 18, precipitation: 0 };
@@ -447,5 +448,15 @@ describe('civic buildings: wired into the settlement', () => {
       ([, v, k]) => !v.dead && know(k, 'stock:food')?.source === 'town-board',
     );
     expect(informed.length).toBeGreaterThan(0);
+
+    // An empty pool is news too, on the board and to the settlers.
+    let emptied = false;
+    for (let t = 0; t < 2 * TICKS_PER_DAY; t++) {
+      setFoodPool(s.economy, 0);
+      s.tick();
+      emptied ||= [...world.query(Villager, KnowledgeComponent)].some(([, v, k]) => !v.dead && know(k, 'stock:food')?.value === 0);
+    }
+    expect(emptied).toBe(true);
+    expect([...s.getBoardKnowledge().stocks][0]).toEqual(['food', 0]);
   });
 });

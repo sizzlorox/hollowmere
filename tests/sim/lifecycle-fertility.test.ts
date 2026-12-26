@@ -159,6 +159,38 @@ describe('widowhood: the bereaved may marry again', () => {
   });
 });
 
+describe('courtship hears of a suitor', () => {
+  const { marriageMinAgeYears } = simData.lifecycle;
+
+  it('who comes to town, on the day they come, as another dies', () => {
+    const world = new World();
+    const system = new LifecycleSystem(9);
+    const woman = spawn(world, 'female', 25, null);
+    const elder = spawn(world, 'male', 60, null);
+    let t = 1;
+    for (; t < 10; t++) system.tick(world, t, housing(false));
+    world.getComponent(elder, Villager)!.dead = true;
+    const newcomer = spawn(world, 'male', 26, null);
+    for (; t < TICKS_PER_DAY; t++) system.tick(world, t, housing(false));
+    expect(world.getComponent(woman, Villager)!.spouse).toBe(newcomer);
+  });
+
+  it('who comes of age, though nobody came, went or died', () => {
+    const world = new World();
+    const system = new LifecycleSystem(9);
+    const woman = spawn(world, 'female', marriageMinAgeYears + 1, null);
+    const youth = spawn(world, 'male', marriageMinAgeYears - 0.01, null);
+    let t = 1;
+    for (; world.getComponent(youth, Villager)!.ageYears < marriageMinAgeYears; t++) {
+      expect(world.getComponent(woman, Villager)!.spouse).toBeNull();
+      system.tick(world, t, housing(false));
+    }
+    expect(t).toBeGreaterThan(TICKS_PER_DAY); // a birthday some days on, not the first day's
+    for (const end = t + TICKS_PER_DAY; t < end; t++) system.tick(world, t, housing(false));
+    expect(world.getComponent(woman, Villager)!.spouse).toBe(youth);
+  });
+});
+
 describe('fertility in the settlement: no founding baby boom', () => {
   it('8 founders (4 couples) bear at most three children each in the first two years', () => {
     // Before: seed 4 had 24 births in its first two years. runSeed is the balance

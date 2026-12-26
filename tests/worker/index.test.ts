@@ -269,6 +269,7 @@ describe('worker module split: index re-exports the feature modules', () => {
     const handlers = await import('../../src/worker/handlers.js');
     const renderStateMod = await import('../../src/worker/render-state.js');
     const saveMod = await import('../../src/worker/save.js');
+    const saveVersions = await import('../../src/worker/save-versions.js');
     const lifecycle = await import('../../src/worker/lifecycle.js');
     expect(index.init).toBe(lifecycle.init);
     expect(index.tick).toBe(lifecycle.tick);
@@ -279,7 +280,7 @@ describe('worker module split: index re-exports the feature modules', () => {
     expect(index.hitVillager).toBe(renderStateMod.hitVillager);
     expect(index.save).toBe(saveMod.save);
     expect(index.load).toBe(saveMod.load);
-    expect(index.SAVE_SCHEMA_VERSION).toBe(saveMod.SAVE_SCHEMA_VERSION);
+    expect(index.SAVE_SCHEMA_VERSION).toBe(saveVersions.SAVE_SCHEMA_VERSION);
   });
 });
 

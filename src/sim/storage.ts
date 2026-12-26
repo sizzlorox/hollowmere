@@ -43,7 +43,8 @@ export const FOOD_POOL = 'food';
 /** What storing a good depends on. */
 interface StoredGood extends Pick<ItemType, 'weightKg' | 'spoilagePerDay' | 'coldStorageMultiplier'> {
   /** Meals set by for the town: they rot with the larders, before the day's
-   *  meals (systems/food.ts), and are never bartered away. */
+   *  meals (systems/food.ts), are never bartered away, and the town hears of
+   *  it when there are none (town-board.ts). */
   readonly mealsSetBy?: true;
 }
 
@@ -67,6 +68,14 @@ export function savedStackProblem(typeId: unknown, stack: unknown): string | und
   const { quantity, spoilageTicks } = (stack ?? {}) as Partial<ItemStack>;
   if (!isAmount(quantity)) return `quantity must be a number of at least 0, got ${String(quantity)}`;
   return isAmount(spoilageTicks) ? undefined : `spoilageTicks must be a number of at least 0, got ${String(spoilageTicks)}`;
+}
+
+/** What is wrong with a saved load of goods that someone carries; undefined for a sound one. */
+export function savedLoadProblem(load: unknown): string | undefined {
+  const { type, quantity, weightKg } = (load ?? {}) as Partial<Record<string, unknown>>;
+  if (typeof type !== 'string' || !storedGood(type)) return `type "${String(type)}" is unknown`;
+  if (!isAmount(quantity)) return `quantity must be a number of at least 0, got ${String(quantity)}`;
+  return isAmount(weightKg) ? undefined : `weightKg must be a number of at least 0, got ${String(weightKg)}`;
 }
 
 /** Kilograms one unit of `id` weighs in store; 0 for an unknown good. */
