@@ -23,6 +23,7 @@ import { loadClock, loadMinute, WorkLoadSystem } from '../src/sim/work-loads.js'
 import { Stockpile, StorageSystem } from '../src/sim/storage.js';
 import { Building } from '../src/sim/building.js';
 import { TICKS_PER_DAY } from '../src/sim/config.js';
+import { itemType } from '../src/sim/items.js';
 import { generateWorld } from '../src/sim/worldgen.js';
 import { Settlement } from '../src/sim/settlement.js';
 import { Council } from '../src/sim/council.js';
@@ -30,6 +31,7 @@ import { buildSiteContext } from '../src/sim/site-context.js';
 
 const SEASON_SUMMER = 1; // index into simData.seasons
 const SEASON_WINTER = 3;
+const milk = itemType('milk');
 
 function makeWorld(): World {
   return new World();
@@ -293,6 +295,19 @@ describe('storage: spoilage applies while stored, slowed by cold storage', () =>
     const coldRemaining = cs.stacks.get('bread')!.quantity;
     expect(coldRemaining).toBeGreaterThan(warmRemaining);
     expect(warmRemaining).toBeLessThan(100);
+  });
+
+  it.each([['storehouse', 1], ['cellar', milk.coldStorageMultiplier]] as const)('milk in a %s loses its share of the day, in one step or minute by minute', (type, cold) => {
+    const world = makeWorld();
+    const s = world.getComponent(addStockpile(world, 0, 0, type, 3000), Stockpile)!;
+    const system = new StorageSystem();
+    const leftAfter = (steps: number): number => {
+      s.stacks.set('milk', { quantity: 100, spoilageTicks: 0 });
+      for (let i = 0; i < steps; i++) system.tick(world, SEASON_SUMMER, TICKS_PER_DAY / steps);
+      return s.stacks.get('milk')!.quantity;
+    };
+    const left = 100 * (1 - milk.spoilagePerDay[SEASON_SUMMER] * cold);
+    for (const steps of [1, 2, TICKS_PER_DAY]) expect(leftAfter(steps)).toBeCloseTo(left, 6);
   });
 
   it('firewood does not spoil (zero spoilage rate)', () => {

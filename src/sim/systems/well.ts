@@ -245,7 +245,7 @@ class Water implements SimSystem {
   /** Form the line for the fire burning now, if a well is in reach of it. */
   private callLine(): void {
     const fires = this.fires();
-    this.line = fires.length === 0 ? null : this.lineAt(this.supply, fires.join(' '), this.hands().map((h) => `${h.entity}${h.passing ? ' passing' : ''}`).join(' '));
+    this.line = fires.length === 0 ? null : this.lineAt(this.supply, fires.join(' '), this.hands().map((h) => `${h.entity}${h.passing ? ` passing ${String(h.at)}` : ''}`).join(' '));
   }
 
   /** The line from the wells of `supply` to the fires at `_fires`, of `_hands`. */
@@ -289,8 +289,15 @@ class Water implements SimSystem {
     return town.world.query(Villager).flatMap(([entity, v]) => {
       if (v.dead || v.ageYears < GROWN_UP || this.bedBound(entity)) return [];
       const passing = town.world.getComponent(entity, MindComponent)?.currentGoalId === BUCKET_GOAL;
-      return [{ entity, id: town.entityToGenealogy.get(entity) ?? entity, passing }];
+      return [{ entity, id: town.entityToGenealogy.get(entity) ?? entity, passing, at: passing ? this.headedFor(entity) : null }];
     });
+  }
+
+  /** The tile `entity` walks to, or stands on; null when it is not on the map. */
+  private headedFor(entity: Entity): Pt | null {
+    const { world } = this.town;
+    const pos = world.getComponent(entity, Position);
+    return world.getComponent(entity, Movement)?.destination ?? (pos ? [pos.x, pos.y] : null);
   }
 }
 
@@ -305,5 +312,5 @@ registerTownSystem({ name: NAME, order: TICK_ORDER.needs - 10, create: (town) =>
 
 /** The water system of a running town, for the inspector. */
 export function wellOf(town: Town): Water {
-  return town.systems.named(NAME) as Water;
+  return town.systems.get(Water);
 }

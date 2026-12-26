@@ -331,5 +331,5 @@ registerTownSystem({ name: NAME, order: TICK_ORDER.tradeAndMigration, create: (t
 
 /** The traders of a running town, for the inspector, chronicle and renderer. */
 export function traderOf(town: Town): TravellingTraders {
-  return town.systems.named(NAME) as TravellingTraders;
+  return town.systems.get(TravellingTraders);
 }

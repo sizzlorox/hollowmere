@@ -480,8 +480,8 @@ describe('economy: stored food has a sink (M5: food must not grow unbounded)', (
   });
 
   it("the settlement's daily spoilage step applies the rot to the pool the town eats from", () => {
-    const economy = new EconomySystem(1);
     const state = { population: 0, food: 10_000 };
+    const economy = new EconomySystem(1).keepPool(state);
     const ctx = { state, economy, clock: { season: 1 } };
     new FoodSpoilageSystem().onDay(ctx as unknown as Parameters<FoodSpoilageSystem['onDay']>[0]);
     expect(state.food).toBeCloseTo(10_000 - economy.foodPoolSpoilageKg(10_000, 1), 6);

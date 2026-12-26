@@ -72,5 +72,5 @@ registerTownSystem({
 
 /** How the founders' campfire burns; cold in a town founded without a camp. */
 export function campfireState(town: Town): CampfireState {
-  return (town.systems.named(NAME) as Campfire | undefined)?.state() ?? 'cold';
+  return town.systems.find(Campfire)?.state() ?? 'cold';
 }

@@ -95,7 +95,7 @@ let offered = 0;
 registerTownSystem({ name: 'mapless', order: 0, create: (town) => (offered++, town.map ? { name: 'mapless' } : null) });
 
 const map = generateWorld(42);
-const well = (s: Settlement): WishingWell => s.systems.named('wishing-well') as WishingWell;
+const well = (s: Settlement): WishingWell => s.systems.get(WishingWell);
 const found = (): Settlement => new Settlement(42, map);
 const dig = (site?: { x: number; y: number }): CouncilDecision =>
   ({ projectId: 'dig-wishing-well', type: 'project', site }) as unknown as CouncilDecision;

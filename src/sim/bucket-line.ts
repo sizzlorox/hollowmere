@@ -49,12 +49,21 @@ export interface Hand {
   readonly id: number;
   /** Already passing buckets. */
   readonly passing: boolean;
+  /** The tile it passes them on, or is on its way to; null for a newcomer. */
+  readonly at: Pt | null;
 }
 
-/** One hand to a place. Those already passing buckets stay, and newcomers only
- *  fill the places left. Both go by genealogy id, whoever moves house meanwhile. */
+/** One hand to a place. Those already passing buckets stay, each on its place
+ *  while the line still runs there; the rest fill the places left. All go by
+ *  genealogy id, whoever moves house meanwhile. */
 export function formLine(hands: readonly Hand[], places: readonly Pt[]): Map<Entity, Pt> {
   const stayersFirst = [...hands].sort((a, b) => Number(b.passing) - Number(a.passing) || a.id - b.id);
   const line = stayersFirst.slice(0, places.length).sort((a, b) => a.id - b.id);
-  return new Map(line.map((h, i) => [h.entity, places[i]]));
+  const left = [...places];
+  const kept = new Map<Entity, Pt>();
+  for (const { entity, passing, at } of line) {
+    const place = passing && at ? left.findIndex(([x, y]) => x === at[0] && y === at[1]) : -1;
+    if (place >= 0) kept.set(entity, left.splice(place, 1)[0]);
+  }
+  return new Map(line.map(({ entity }) => [entity, kept.get(entity) ?? left.shift()!]));
 }

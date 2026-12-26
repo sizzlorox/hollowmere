@@ -190,6 +190,7 @@ function runHungry(town: Omit<Hungry, 'starved'>, days: number): Hungry {
     deathsThisYear: 0,
     deathsByCause: { starvation: 0 },
   };
+  const economy = new EconomySystem(1).keepPool(state);
   for (let d = 0; d < days; d++) {
     const ctx = {
       clock: { dayOfYear: (HARVEST_DAY_OF_YEAR + 1 + d) % 360 },
@@ -202,6 +203,7 @@ function runHungry(town: Omit<Hungry, 'starved'>, days: number): Hungry {
         bodyReserveRefillDays: 160,
       },
       state,
+      economy,
       genealogy,
       markGenealogyDeath: () => {},
     } as never;

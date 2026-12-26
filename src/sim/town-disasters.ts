@@ -6,13 +6,14 @@ import { Building, isStanding } from './building.js';
 import { diseaseCaseFatalityPerDay, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome, type DisasterType } from './disasters.js';
 import { fireMaterial, layFireMap as layFireGrid } from './fire-map.js';
 import { HomeStock } from './home-stock.js';
+import { FOOD_POOL } from './storage.js';
 import { storeRoomsOf } from './systems/stores.js';
 import { wellOf } from './systems/well.js';
 import { applyKill } from './town-people.js';
 import type { Town } from './town.js';
 
-/** Share of the town's food lost when the camp burns. */
-const STORE_FIRE_LOSS = 0.25;
+/** Share of the food in the yard lost when the camp burns. */
+const CAMP_FIRE_LOSS = 0.25;
 /** How hard a forced disaster (debug menu) strikes, 0..1. */
 const DEBUG_SEVERITY = 0.6;
 
@@ -39,7 +40,7 @@ export function applyDisasterEffects(town: Town, outcome: DisasterOutcome, malnu
         }
         break;
       case 'foodLoss':
-        town.state.food = Math.max(0, town.state.food - effect.amount);
+        town.economy.withdraw(FOOD_POOL, effect.amount);
         break;
       case 'cropLoss':
         // The share of the standing crop lost; it comes out of the next
@@ -127,7 +128,7 @@ export function strikeDisaster(town: Town, type: DisasterType, at: { x: number; 
   });
   const event = town.disasters.takeLastEvent()!;
   const campBurns = effects.some((e) => e.kind === 'burnBuilding') && standingBuildingAt(town, target) === undefined;
-  if (campBurns) effects.push({ kind: 'foodLoss', target: 'camp stores', x: gx, y: gy, amount: town.state.food * STORE_FIRE_LOSS });
+  if (campBurns) effects.push({ kind: 'foodLoss', target: 'camp stores', x: gx, y: gy, amount: storeRoomsOf(town).inYard(FOOD_POOL) * CAMP_FIRE_LOSS });
   applyDisasterEffects(town, { events: [], effects, burning: new Map(), burnt: new Set() });
   return { ...event, ...target, tick: town.clock.ticks, dayOfYear: town.clock.dayOfYear, season: town.clock.season };
 }

@@ -14,6 +14,7 @@ import type { LiveSave, LiveTown } from './live-save.js';
 import { restoreConstruction, snapshotConstruction } from './construction-save.js';
 import { rebuildWorldFromGenealogy } from './town-people.js';
 import { readStateField, readTownSave } from './town-save-read.js';
+import { storeRoomsOf } from './systems/stores.js';
 import type { WorldState } from './town-types.js';
 import type { Town } from './town.js';
 
@@ -174,6 +175,7 @@ export function setState(town: Town, state: WorldState): void {
   const takeOver = town.systems.with('saved').map(({ saved }) => saved.read(readStateField(state, saved.key)));
   restoreTown(town, state, checked);
   for (const take of takeOver) take();
+  storeRoomsOf(town).settleAll();
 }
 
 function restoreTown(town: Town, state: WorldState, checked: ReturnType<typeof readTownSave>): void {

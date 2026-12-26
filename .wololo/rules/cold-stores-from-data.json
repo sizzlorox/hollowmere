@@ -4,7 +4,7 @@
   "kind": "forbid",
   "severity": "error",
   "files": ["src/sim/**/*.ts"],
-  "pattern": "'cellar'",
+  "pattern": "[\"'`]cellar[\"'`]",
   "why": "data/sim.json `storage` says which store is cold, but the economy, the board and the council each asked for the cellar by name.",
   "fix": "Use isColdStore(typeId) or storeToBuild(cold) from src/sim/storage.ts.",
   "examples": {
@@ -12,6 +12,14 @@
       {
         "path": "src/sim/economy.ts",
         "content": "if (this.hasBuilding('cellar')) perDay *= 0.5;\n"
+      },
+      {
+        "path": "src/sim/economy.ts",
+        "content": "if (this.hasBuilding(\"cellar\")) perDay *= 0.5;\n"
+      },
+      {
+        "path": "src/sim/economy.ts",
+        "content": "if (this.hasBuilding(`cellar`)) perDay *= 0.5;\n"
       }
     ],
     "good": [

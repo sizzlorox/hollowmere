@@ -6,7 +6,7 @@
  * Every lived-in home (a founders' tent, or a standing house) is a household
  * with its own food and firewood. The town's goods stay in the town store
  * until a villager walks to storage, takes some and carries it home: a
- * household `HaulJob` that `HaulSystem` walks (haul.ts). That haul is the only
+ * `home` `HaulJob` that `HaulSystem` walks (haul.ts). That haul is the only
  * way stock enters a home. Meals and the hearth draw it down once a day.
  *
  * Who does not eat from a home: campers (no home, or one still being built)
@@ -19,7 +19,7 @@
  */
 import type { Entity, Rows, World } from './ecs.js';
 import { Building, buildingType, isStanding } from './building.js';
-import { HaulJob, Hauling, type HouseholdGood } from './haul.js';
+import { HaulJob, Hauling, sendOnTrip, type HouseholdGood } from './haul.js';
 import { Position } from './position.js';
 import { remember } from './remember.js';
 import { isStorage } from './store-rooms.js';
@@ -314,9 +314,9 @@ export class Households {
    * Send for what each home is running low on, when the store `has` it: a
    * resident walks to the storage nearest the home that `holds` it and carries
    * it back. A household with nobody to send gets a neighbour's help. One trip
-   * per home and good at a time. Returns the villagers who set off.
+   * per home and good at a time.
    */
-  sendForGoods(has: (good: HouseholdGood) => boolean, yard: () => Entity, holds: (storage: Entity, good: HouseholdGood) => boolean): Entity[] {
+  sendForGoods(has: (good: HouseholdGood) => boolean, yard: () => Entity, holds: (storage: Entity, good: HouseholdGood) => boolean): void {
     const low: Array<{ household: Household; good: HouseholdGood }> = [];
     for (const household of this.households()) {
       for (const good of GOODS) {
@@ -324,14 +324,13 @@ export class Households {
         if (need > 0 && kgOf(household.stock, good) < need && has(good)) low.push({ household, good });
       }
     }
-    if (low.length === 0) return [];
+    if (low.length === 0) return;
 
     const world = this.world!;
     const underway = new Set<string>();
     for (const [, job] of world.query(HaulJob)) {
-      if (job.household && job.state !== 'delivered') underway.add(`${job.destEntity} ${job.typeId}`);
+      if (job.kind === 'home' && job.state !== 'delivered') underway.add(`${job.destEntity} ${job.typeId}`);
     }
-    const sent: Entity[] = [];
     for (const { household, good } of low) {
       if (underway.has(`${household.entity} ${good}`)) continue;
       const source = nearestStorage(world, yard(), world.getComponent(household.entity, Position)!, (storage) => holds(storage, good));
@@ -342,19 +341,8 @@ export class Households {
       const v = world.getComponent(carrier, Villager)!;
       const quantity = Math.min(Math.ceil(wantKg), Math.floor(v.weightLimitKg - v.carriedWeightKg()));
       if (quantity < 1) continue;
-      const jobEntity = world.createEntity();
-      world.addComponent(jobEntity, HaulJob, {
-        sourceEntity: source,
-        destEntity: household.entity,
-        typeId: good,
-        quantity,
-        household: true,
-      });
-      world.getComponent(jobEntity, HaulJob)!.assignedVillager = carrier;
-      world.getComponent(carrier, Hauling)!.jobEntity = jobEntity;
-      sent.push(carrier);
+      sendOnTrip(world, carrier, { kind: 'home', sourceEntity: source, destEntity: household.entity, typeId: good, quantity });
     }
-    return sent;
   }
 
   /** Every living villager who walks the map. */

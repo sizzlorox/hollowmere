@@ -4,7 +4,7 @@ import type { Entity } from '../ecs.js';
 import { HaulJob } from '../haul.js';
 import type { Job } from '../jobs.js';
 import { loadClock, loadMinute, type WorkerAtWork } from '../work-loads.js';
-import { interrupt, MindComponent } from '../mind.js';
+import { MindComponent } from '../mind.js';
 import { remember } from '../remember.js';
 import { loadWork } from './logging.js';
 import { storeRoomsOf } from './stores.js';
@@ -60,13 +60,7 @@ registerTownSystem({
       // Workers due a load pick it up at their job and carry it to the
       // town stockpile (once construction has made one).
       if (town.townStockpile) {
-        const loaded = town.workLoads.tick(town.world, workersDueLoad(town, ctx.clock.ticks), town.townStockpile);
-        // Its 'work at job' step ended on arrival; re-plan so it walks
-        // straight back to work once the load is in.
-        for (const entity of loaded) {
-          const mind = town.world.getComponent(entity, MindComponent);
-          if (mind) interrupt(mind);
-        }
+        town.workLoads.tick(town.world, workersDueLoad(town, ctx.clock.ticks), town.townStockpile);
         if (ctx.dayChanged) {
           town.workLoads.useYardGoods(town.world, town.townStockpile);
           town.workLoads.pruneJobs(town.world);

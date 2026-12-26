@@ -14,7 +14,8 @@
  */
 import { World } from './ecs.js';
 import type { Entity } from './ecs.js';
-import { typeSpoilagePerTick, ITEM_TYPES, type ItemType } from './items.js';
+import { TICKS_PER_DAY } from './config.js';
+import { ITEM_TYPES, type ItemType } from './items.js';
 import simData from '../../data/sim.json';
 import type { SimStorageType } from '../../data/sim.d.js';
 
@@ -105,30 +106,17 @@ export class Stockpile {
 
 const stockpiles = World.standing(Stockpile);
 
-/** Share of a stack lost per game minute, by item id, in a plain and in a cold store. */
-type SpoilageRates = ReadonlyMap<string, { readonly plain: number; readonly cold: number }>;
-
-/** The rates of `season`, made on first use. */
-const spoilageRates = (() => {
-  const bySeason = new Map<number, SpoilageRates>();
-  return (season: number): SpoilageRates => {
-    let rates = bySeason.get(season);
-    if (!rates) {
-      rates = new Map(
-        [...STORED_GOODS].map(([id, type]) => {
-          const plain = typeSpoilagePerTick(type, season);
-          return [id, { plain, cold: plain * type.coldStorageMultiplier }];
-        }),
-      );
-      bySeason.set(season, rates);
-    }
-    return rates;
-  };
-})();
+/** Share of a stack left after `minutes` of `season` in a store, cold or not.
+ *  A good loses the same share of what is left every minute, so that a whole
+ *  day costs it `spoilagePerDay` however the day is cut up. */
+function shareLeft(good: StoredGood, season: number, minutes: number, cold: boolean): number {
+  const perDay = (good.spoilagePerDay[season] ?? 0) * (cold ? good.coldStorageMultiplier : 1);
+  return perDay > 0 ? Math.max(0, 1 - perDay) ** (minutes / TICKS_PER_DAY) : 1;
+}
 
 /**
  * Applies spoilage to every stored stack, and removes stacks whose quantity has
- * decayed away. Cold storage multiplies the rate by the item's
+ * decayed away. Cold storage multiplies the daily share by the item's
  * coldStorageMultiplier (e.g. 0.4 for bread in a cellar).
  */
 export class StorageSystem {
@@ -138,18 +126,16 @@ export class StorageSystem {
    *  must lose it too. */
   tick(world: World, season: number, minutes = 1, onRot?: (store: Entity, typeId: string, lost: number) => void): void {
     this.lostThisTick = 0;
-    const rates = spoilageRates(season);
     for (const [entity, stockpile] of stockpiles(world)) {
-      const { coldStorage } = stockpile;
       for (const [typeId, stack] of stockpile.stacks) {
-        const kept = rates.get(typeId);
-        if (!kept) continue; // unknown type: no spoilage data for it
-        const rate = coldStorage ? kept.cold : kept.plain;
+        const good = storedGood(typeId);
+        if (!good) continue; // unknown type: no spoilage data for it
         const before = stack.quantity;
-        stack.quantity *= Math.max(0, 1 - rate * minutes);
+        stack.quantity *= shareLeft(good, season, minutes, stockpile.coldStorage);
         stack.spoilageTicks += minutes;
-        this.lostThisTick += before - stack.quantity;
-        if (rate > 0) onRot?.(entity, typeId, before - stack.quantity);
+        const lost = before - stack.quantity;
+        this.lostThisTick += lost;
+        if (lost > 0) onRot?.(entity, typeId, lost);
         if (stack.quantity <= 1e-6) {
           stockpile.stacks.delete(typeId);
         }

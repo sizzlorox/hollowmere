@@ -11,15 +11,17 @@ import { Building } from '../../src/sim/building.js';
 import { storageProject } from '../../src/sim/council-storage.js';
 import { EconomySystem } from '../../src/sim/economy.js';
 import type { Entity } from '../../src/sim/ecs.js';
-import { Hauling, HaulJob, ItemPile, storeTrip } from '../../src/sim/haul.js';
+import { Hauling, HaulJob, ItemPile, storeTrip, type HaulKind } from '../../src/sim/haul.js';
 import { HomeStock } from '../../src/sim/home-stock.js';
 import { Position } from '../../src/sim/position.js';
 import { Settlement } from '../../src/sim/settlement.js';
 import { Stockpile, unitKg } from '../../src/sim/storage.js';
+import { FoodSystem } from '../../src/sim/systems/food.js';
+import { stoneworkOf } from '../../src/sim/systems/stonework.js';
 import { storeRoomsOf } from '../../src/sim/systems/stores.js';
-import { burnBuildingAt } from '../../src/sim/town-disasters.js';
+import { applyDisasterEffects, burnBuildingAt, strikeDisaster } from '../../src/sim/town-disasters.js';
 import { placeBuilding, startRepair } from '../../src/sim/town-projects.js';
-import { Villager } from '../../src/sim/villager.js';
+import { Movement, Villager } from '../../src/sim/villager.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
 
 const world = generateWorld(42);
@@ -230,10 +232,10 @@ describe('a load on somebody\'s back', () => {
   }
 
   /** The first settler, two tiles from `dest` with `quantity` of `typeId`. */
-  function carry(typeId: string, quantity: number, source: Entity, dest: Entity, household: boolean): { job: HaulJob; villager: Villager; entity: Entity } {
+  function carry(typeId: string, quantity: number, source: Entity, dest: Entity, kind: HaulKind): { job: HaulJob; villager: Villager; entity: Entity } {
     const [entity, villager] = [...town.world.query(Villager)][0];
     const jobEntity = town.world.createEntity();
-    const job = town.world.addComponent(jobEntity, HaulJob, { sourceEntity: source, destEntity: dest, typeId, quantity, household });
+    const job = town.world.addComponent(jobEntity, HaulJob, { sourceEntity: source, destEntity: dest, typeId, quantity, kind });
     Object.assign(job, { assignedVillager: entity, state: 'carrying', pickedUp: quantity });
     villager.inventory = [{ type: typeId, quantity, weightKg: unitKg(typeId) }];
     town.world.getComponent(entity, Hauling)!.jobEntity = jobEntity;
@@ -250,7 +252,7 @@ describe('a load on somebody\'s back', () => {
   it('keeps its room: what comes in meanwhile fills the rest, and all of it is put down', () => {
     const { entity: cellar, stock } = stand('cellar');
     clear();
-    const { job } = carry('food', 10, yard, cellar, true);
+    const { job } = carry('food', 10, yard, cellar, 'store');
     const rooms = storeRoomsOf(town);
     town.economy.putBack('log', FULL);
     expect(rooms.storedKg()).toBeCloseTo(rooms.capacityKg() - 10, 6);
@@ -261,11 +263,11 @@ describe('a load on somebody\'s back', () => {
     expect(rooms.storedKg()).toBeCloseTo(rooms.capacityKg(), 6);
   });
 
-  it.each(['cellar', 'home'])('comes back to the town when its carrier dies on the way to the %s', (to) => {
+  it.each(['store', 'home'] as const)('comes back to the town when its carrier dies on the way to the %s', (to) => {
     const { entity: cellar } = stand('cellar');
     clear();
-    const dest = to === 'cellar' ? cellar : [...town.world.query(HomeStock, Position)][0][0];
-    const { job, villager } = carry('food', 10, yard, dest, true);
+    const dest = to === 'store' ? cellar : [...town.world.query(HomeStock, Position)][0][0];
+    const { job, villager } = carry('food', 10, yard, dest, to);
     villager.dead = true;
     finish(job);
     expect(town.state.food).toBeCloseTo(210, 9);
@@ -273,7 +275,7 @@ describe('a load on somebody\'s back', () => {
   });
 
   it.each([['the yard filled up meanwhile', false], ['its carrier died', true]])('of stone from the quarry enters the books although %s', (_why, dies) => {
-    const { job, villager } = carry('stone', 3, order('quarry'), yard, false);
+    const { job, villager } = carry('stone', 3, order('quarry'), yard, 'goods');
     town.economy.putBack('log', FULL);
     villager.dead = dies;
     finish(job);
@@ -285,10 +287,48 @@ describe('a load on somebody\'s back', () => {
     const workplace = order('quarry');
     const [entity] = [...town.world.query(Villager)][0];
     town.economy.putBack('log', FULL);
-    const setOff = (): boolean => town.workLoads.setOff(town.world, { entity, workplace }, yard, { type: 'stone', quantity: 3 });
-    expect(setOff()).toBe(false);
+    const setOff = (): number => town.workLoads.setOff(town.world, { entity, workplace }, yard, { type: 'stone', quantity: 3 });
+    expect(setOff()).toBe(0);
     town.economy.withdraw('log', 50);
-    expect(setOff()).toBe(true);
+    expect(setOff()).toBe(3);
+  });
+
+  it('leaves its room free when it goes out of the stores to a home', () => {
+    clear();
+    const rooms = storeRoomsOf(town);
+    const free = rooms.freeKg();
+    const [home] = [...town.world.query(HomeStock, Position)][0];
+    carry('food', 10, yard, home, 'home');
+    expect(rooms.freeKg()).toBe(free);
+  });
+
+  it('is as large as there is room for, and the quarry rests only without room for one stone', () => {
+    const workplace = order('quarry');
+    town.world.getComponent(workplace, Building)!.state = 'active';
+    const [entity, villager] = [...town.world.query(Villager)][0];
+    expect(Math.floor(villager.weightLimitKg / unitKg('stone'))).toBeGreaterThan(1);
+    town.economy.putBack('log', (storeRoomsOf(town).freeKg() - 1.5 * unitKg('stone')) / unitKg('log'));
+    const resting = (): string | null | undefined => stoneworkOf(town)!.restingBecause(workplace);
+    expect(resting()).toBeNull();
+    town.workLoads.tick(town.world, [{ entity, workplace }], yard);
+    expect(villager.inventory.map(({ type, quantity }) => [type, quantity])).toEqual([['stone', 1]]);
+    expect(resting()).toMatch(/resting/); // that stone has the last of the room
+  });
+
+  it('for a building site does not throw its carrier back on the way it was walking before', () => {
+    const { job, entity } = carry('log', 5, yard, order('woodcutter'), 'goods');
+    const pos = town.world.getComponent(entity, Position)!;
+    const path = Array.from({ length: 12 }, (_, i): [number, number] => [pos.x + i, pos.y]);
+    Object.assign(town.world.getComponent(entity, Movement)!, { destination: path.at(-1), path, pathIndex: 4 });
+    let [x, y] = [pos.x, pos.y];
+    let after = 0;
+    for (let i = 0; i < 40 && after < 5; i++) {
+      town.tick();
+      expect(Math.max(Math.abs(pos.x - x), Math.abs(pos.y - y))).toBeLessThanOrEqual(1);
+      [x, y] = [pos.x, pos.y];
+      if (job.state === 'delivered') after++;
+    }
+    expect(after).toBe(5);
   });
 
   it('for a building site goes back to the yard for the next carrier when its own dies', () => {
@@ -296,11 +336,79 @@ describe('a load on somebody\'s back', () => {
     const pile = town.world.getComponent(site, ItemPile)!;
     pile.stacks.clear();
     town.world.getComponent(yard, Stockpile)!.stacks.clear();
-    const { job, villager, entity } = carry('log', 5, yard, site, false);
+    const { job, villager, entity } = carry('log', 5, yard, site, 'goods');
     villager.dead = true;
     for (let i = 0; i < 60; i++) town.haulSystem.tick(town.world);
     expect(job.assignedVillager).not.toBe(entity);
     expect(pile.quantityOf('log')).toBe(5);
+  });
+});
+
+describe('the books and the shelves', () => {
+  /** 1000 kg of food, `inCellar` of them there, out of reach of a camp fire. */
+  function shelve(inCellar: number): Stockpile {
+    const { stock } = stand('cellar', 30, 4);
+    town.state.food = 1000;
+    stock.stacks.set('food', { quantity: inCellar, spoilageTicks: 0 });
+    return stock;
+  }
+  const shelved = (): number => storeRoomsOf(town).held('food');
+
+  it('lose the same food at once to a disaster', () => {
+    shelve(1000);
+    applyDisasterEffects(town, { events: [], effects: [{ kind: 'foodLoss', target: 'store', x: 0, y: 0, amount: 300 }], burning: new Map(), burnt: new Set() });
+    expect(town.state.food).toBeCloseTo(700, 9);
+    expect(shelved()).toBeCloseTo(700, 9);
+  });
+
+  it("lose the same food at once to the day's meals", () => {
+    shelve(1000);
+    for (const id of [...town.economy.stockIds()]) town.economy.withdraw(id, 1e9);
+    for (const [, home] of town.world.query(HomeStock)) home.foodKg = 0;
+    town.state.population = 500;
+    new FoodSystem().onDay(town.buildContext());
+    expect(town.state.food).toBeLessThan(999);
+    expect(shelved()).toBeCloseTo(town.state.food, 9);
+  });
+
+  it('lose a quarter of the food in the yard to a camp fire, and none in the cellar', () => {
+    shelve(600);
+    expect(strikeDisaster(town, 'fire', { x: town.camp.x, y: town.camp.y }).type).toBe('fire');
+    expect(town.state.food).toBeCloseTo(900, 9);
+    expect(shelved()).toBe(600);
+  });
+
+  it('give out the food pool by the same call as any other good', () => {
+    shelve(1000);
+    expect(town.economy.withdraw('food', 100)).toBe(100);
+    expect(town.state.food).toBeCloseTo(900, 9);
+    expect(shelved()).toBeCloseTo(900, 9);
+  });
+
+  it.each(['full', 'plain'])('agree after a load of a %s save whose shelves hold more than its books', (kind) => {
+    shelve(1000);
+    const state = structuredClone(kind === 'full' ? town.saveState() : town.getState());
+    state.food = 400;
+    town = new Settlement(42, world);
+    town.setState(state);
+    expect(shelved()).toBeCloseTo(400, 9);
+  });
+});
+
+describe('a workshop in a town piled over its capacity', () => {
+  it('loses nothing of what it makes', () => {
+    town = new Settlement(42, world, { settlers: 0 });
+    for (const id of [...town.economy.stockIds()]) town.economy.withdraw(id, 1e9);
+    town.state.food = 0;
+    town.economy.setBuildingCounts(new Map([['charcoalKiln', 1]]));
+    town.economy.putBack('log', (YARD_KG * 1.5) / unitKg('log'), 'pile');
+    const logs = town.economy.getStock('log');
+    const { inputs, outputQuantity } = simData.economy.recipes.find((r) => r.outputId === 'charcoal')!;
+    const table = { onRations: () => false, hasYearInStore: () => true, grainWantedKg: () => 0 };
+    for (let t = 1; t < TICKS_PER_DAY; t++) town.economy.tick(t, 0, 50, false, 0, table);
+    const used = logs - town.economy.getStock('log');
+    expect(used).toBeGreaterThan(0);
+    expect(town.economy.getStock('charcoal')).toBeCloseTo((used / inputs.log!) * outputQuantity, 6);
   });
 });
 
@@ -448,6 +556,62 @@ describe('a save', () => {
     run(2 * TICKS_PER_DAY);
     run(2 * TICKS_PER_DAY, loaded);
     expect(loaded.getState()).toEqual(town.getState());
+  });
+
+  describe('names what each haul is for', () => {
+    type Saved = ReturnType<Settlement['getState']>;
+    type SavedHaul = { kind?: unknown; household?: unknown };
+    const plain = { take: () => town.getState(), hauls: (s: Saved) => s.construction!.hauls as SavedHaul[] };
+    const full = { take: () => town.saveState(), hauls: (s: Saved) => s.live!.world.components.haulJob.map(([, job]) => job as SavedHaul) };
+    const kinds = (s: Settlement): string[] => [...s.world.query(HaulJob)].map(([, job]) => job.kind);
+
+    beforeEach(() => {
+      const { entity: cellar } = stand('cellar');
+      const yard = town.ensureTownStockpile();
+      const [home] = [...town.world.query(HomeStock, Position)][0];
+      const people = [...town.world.query(Villager)];
+      const trips = [['food', yard, home, 'home'], ['clothing', yard, yard, 'coat'], ['food', yard, cellar, 'store']] as const;
+      for (const [i, [typeId, sourceEntity, destEntity, kind]] of trips.entries()) {
+        const jobEntity = town.world.createEntity();
+        const job = town.world.addComponent(jobEntity, HaulJob, { sourceEntity, destEntity, typeId, quantity: 1, kind });
+        job.assignedVillager = people[i][0];
+        town.world.getComponent(people[i][0], Hauling)!.jobEntity = jobEntity;
+      }
+      expect(new Set(kinds(town))).toEqual(new Set(['goods', 'home', 'coat', 'store']));
+    });
+
+    it.each([['plain', plain], ['full', full]] as const)('in a %s save, also one from before it did', (_what, { take, hauls }) => {
+      const before = kinds(town);
+      const older = (haul: SavedHaul): void => {
+        haul.household = haul.kind !== 'goods';
+        delete haul.kind;
+      };
+      for (const change of [(): void => undefined, older]) {
+        const state = structuredClone(take());
+        hauls(state).forEach(change);
+        const loaded = new Settlement(42, world);
+        loaded.setState(state);
+        expect(kinds(loaded)).toEqual(before);
+      }
+    });
+
+    it.each([['plain', plain], ['full', full]] as const)('and a %s save with one nobody knows is refused', (_what, { take, hauls }) => {
+      const state = structuredClone(take());
+      hauls(state)[0].kind = 'stroll';
+      expect(() => new Settlement(42, world).setState(state)).toThrow(/stroll/);
+    });
+  });
+
+  it.each(['the yard', 'a site', 'a store'])('is refused when %s holds goods nobody knows', (where) => {
+    stand('storehouse');
+    town.ensureTownStockpile();
+    const state = structuredClone(town.getState());
+    const { stockpile, buildings } = state.construction!;
+    const gold: [string, { quantity: number; spoilageTicks: number }] = ['gold', { quantity: 5, spoilageTicks: 0 }];
+    if (where === 'the yard') stockpile!.stacks.push(gold);
+    else if (where === 'a site') buildings[0].pile = [gold];
+    else buildings[0].store = [gold];
+    expect(() => new Settlement(42, world).setState(state)).toThrow(/gold/);
   });
 
   it('is refused when a house is said to store goods', () => {

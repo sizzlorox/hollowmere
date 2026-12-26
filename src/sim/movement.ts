@@ -221,9 +221,13 @@ export class MovementSystem {
     for (const [entity, pos, move, villager, mind] of entries) {
       if (villager.dead) continue;
       // A hauler is walked by the haul system; two systems stepping one
-      // villager would move it two tiles a tick.
+      // villager would move it two tiles a tick. Its own route starts where it
+      // left off, not where the haul will end.
       const haulJob = hauling[entity]?.jobEntity;
-      if (haulJob !== null && haulJob !== undefined) continue;
+      if (haulJob !== null && haulJob !== undefined) {
+        if (move.destination !== null) Object.assign(move, new Movement());
+        continue;
+      }
 
       const step = mind.currentPlan[mind.planStepIndex];
       // Jobs are reassigned hourly: a worker walking to a tile that is no
