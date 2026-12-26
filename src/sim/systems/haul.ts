@@ -60,7 +60,7 @@ registerTownSystem({
       // Workers due a load pick it up at their job and carry it to the
       // town stockpile (once construction has made one).
       if (town.townStockpile) {
-        const loaded = town.workLoads.tick(town.world, ctx.clock.ticks, workersDueLoad(town, ctx.clock.ticks), town.townStockpile, town.turnOf);
+        const loaded = town.workLoads.tick(town.world, workersDueLoad(town, ctx.clock.ticks), town.townStockpile);
         // Its 'work at job' step ended on arrival; re-plan so it walks
         // straight back to work once the load is in.
         for (const entity of loaded) {

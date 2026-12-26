@@ -41,20 +41,15 @@ export interface WorkerAtWork {
   readonly source?: { readonly units: number; take(units: number): void };
 }
 
-/** True on the ticks the worker whose turn is `turn` (Town.turnOf) finishes a
- *  load: every `ticksPerLoad` minutes, staggered so a crew does not leave its
- *  job in lockstep. Pure in the tick, so a loaded town loads exactly when a
- *  continuous run does. */
-export function isLoadDue(tick: number, turn: number, config: WorkLoadConfig = WORK_LOADS): boolean {
-  return loadClock(tick, config) === loadMinute(turn, config);
-}
-
 /** The minute `tick` falls on in the round of loads, 0..`ticksPerLoad`-1. */
 export function loadClock(tick: number, config: WorkLoadConfig = WORK_LOADS): number {
   return tick % config.ticksPerLoad;
 }
 
-/** The `loadClock` minute at which the worker of this turn finishes its loads. */
+/** The `loadClock` minute at which the worker of this turn (Town.turnOf)
+ *  finishes its loads: every `ticksPerLoad` minutes, staggered so a crew does
+ *  not leave its job in lockstep. Pure in the tick, so a loaded town loads
+ *  exactly when a continuous run does. */
 export function loadMinute(turn: number, config: WorkLoadConfig = WORK_LOADS): number {
   return (config.ticksPerLoad - ((turn * 37) % config.ticksPerLoad)) % config.ticksPerLoad;
 }
@@ -127,12 +122,11 @@ export class WorkLoadSystem {
     }
   }
 
-  /** Start a load for each due worker in `workers`. Returns the workers that
-   *  set off with one. */
-  tick(world: World, tick: number, workers: Iterable<WorkerAtWork>, stockpile: Entity, turnOf: (worker: Entity) => number): Entity[] {
+  /** Start a load for each of `workers`, those due one now. Returns the
+   *  workers that set off with one. */
+  tick(world: World, workers: Iterable<WorkerAtWork>, stockpile: Entity): Entity[] {
     const started: Entity[] = [];
     for (const worker of workers) {
-      if (!isLoadDue(tick, turnOf(worker.entity), this.config)) continue;
       const load = workLoadOf(world, worker, this.config);
       if (!load || !this.setOff(world, worker, stockpile, load)) continue;
       worker.source?.take(load.quantity);

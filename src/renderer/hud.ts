@@ -5,7 +5,7 @@
  * the ` key. The strip used to run all of those together, clamped to two
  * lines with an ellipsis that cut off the date and population.
  */
-import { hudDateLabel } from '../ui/calendar.js';
+import { gameClockLabel, hudDateLabel } from '../ui/calendar.js';
 import { townStructures, type SimRenderState } from '../worker/render-state.js';
 import { isLivestockId } from '../worker/render-livestock.js';
 import { SEASONS } from './frame.js';
@@ -23,13 +23,6 @@ export const HUD_CONTROLS = `drag to pan  ·  wheel to zoom  ·  click to inspec
 /** Between status segments. One space each side: the map-wide counts'
  *  labels ('map:', '(standing)') need the room in the 150-character row. */
 export const HUD_SEP = ' · ';
-
-/** Game minute as HH:MM. */
-export function gameClockLabel(minute: number): string {
-  const h = Math.floor(minute / 60) % 24;
-  const m = Math.floor(minute % 60);
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
 
 function plural(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? '' : 's'}`;

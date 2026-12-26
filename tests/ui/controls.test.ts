@@ -173,6 +173,18 @@ describe('controls: seed, new world, speed', () => {
     ui.setSpeed(0);
     expect(sent).toEqual([100, 0]);
   });
+
+  it('shows a pause the clock made by itself, without sending it back', () => {
+    const sent: Speed[] = [];
+    const ui = new ObserverUI(bindings({ setSpeed: (s) => void sent.push(s) }));
+    ui.mount(dom.body as unknown as HTMLElement);
+    ui.setSpeed(100);
+    ui.showSpeed(0);
+    expect(controlsHtml()).toContain('data-speed="0" aria-pressed="true"');
+    expect(controlsHtml()).toContain('>Paused<');
+    expect(sent).toEqual([100]);
+    ui.unmount();
+  });
 });
 
 describe('debug disaster menu', () => {

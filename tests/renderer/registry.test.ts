@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { DrawCommand } from '../../src/renderer/frame.js';
+import type { DrawCommand, PlaceEntity } from '../../src/renderer/frame.js';
+import { GLIDE_MS } from '../../src/renderer/interpolate.js';
 import {
   HUD_REFRESH_MS,
   Renderer,
@@ -34,6 +35,7 @@ function installDOM(): void {
   };
   globalThis.document = {
     createElement,
+    getElementById: () => null,
     addEventListener: () => {},
     removeEventListener: () => {},
     body: { appendChild: () => {}, removeChild: () => {} },
@@ -235,6 +237,53 @@ describe('renderer registry', () => {
       oneTick(r);
       expect(overlays()).toBe(2);
       expect(container.textContent).toContain('seed 99');
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('says when the state it was fed is on screen: walkers arrived, the HUD in step', async () => {
+    let now = 1000;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    try {
+      const r = new Renderer(container, 3);
+      const at = { x: r.world.width / 2, y: r.world.height / 2 };
+      const villager = (tx: number): PlaceEntity => ({ id: 1, kind: 'villager', tx, ty: at.y, season: 'Spring', direction: 0, action: '' });
+      let state = { tick: 1, tx: at.x };
+      r.registerSystem({
+        name: 'feed',
+        onFrame: (ctx) => void (ctx.entities = [villager(state.tx)]),
+        onStatus: () => [`tick ${state.tick}`],
+      });
+      await r.init();
+      const frame = async (): Promise<void> => {
+        now += 10;
+        oneTick(r);
+        await Promise.resolve();
+      };
+      for (let i = 0; i < 3; i++) await frame();
+
+      state = { tick: 2, tx: at.x + 1 };
+      let shown = false;
+      void r.drawnAtRest().then(() => (shown = true));
+      await frame(); // takes the state in
+      await frame(); // sets the villager walking
+      expect(shown).toBe(false);
+      for (let i = 0; i < 100 && !shown; i++) await frame();
+      expect(shown).toBe(true);
+      expect(now - 1030).toBeGreaterThanOrEqual(GLIDE_MS);
+      expect(container.textContent).toContain('tick 2');
+
+      // Nothing walks now: the state is drawn a frame after it is taken in, and
+      // the HUD does not wait for its turn.
+      state = { ...state, tick: 3 };
+      shown = false;
+      void r.drawnAtRest().then(() => (shown = true));
+      await frame();
+      expect(shown).toBe(false);
+      await frame();
+      expect(shown).toBe(true);
+      expect(container.textContent).toContain('tick 3');
     } finally {
       clock.mockRestore();
     }

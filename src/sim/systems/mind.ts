@@ -5,17 +5,12 @@ import { KnowledgeComponent } from '../knowledge.js';
 import { interrupt, MindComponent, shouldThink, think, type MindContextBuilder } from '../mind.js';
 import { MIND_ACTIONS, MIND_GOALS, NEED_SATISFIED, WARMED_THROUGH, planMind, startFacts } from '../mind-tables.js';
 import type { Action, Goal, WorldState as PlanWorldState } from '../planner.js';
-import { dayPart, type Motive, type MotiveType, type ScoreContext } from '../scorer.js';
+import { dayPart, SLEEP_PRIORITY, type Motive, type MotiveType, type ScoreContext } from '../scorer.js';
 import { World } from '../ecs.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SimContext } from '../town-types.js';
 import type { Town } from '../town.js';
 import { NeedsComponent, Villager } from '../villager.js';
-
-/** Score of the night 'sleep' motive (src/sim/scorer.ts): work scores at most
- *  0.4 + 0.5 diligence at night; a need motive (base 0.5) under the
- *  threshold scores 0.5 + (1 - value) > 0.9. */
-const SLEEP_PRIORITY = 1.0;
 
 const thinkers = World.standing(Villager, NeedsComponent, MindComponent);
 type Thinker = ReturnType<typeof thinkers>[number];
@@ -53,7 +48,7 @@ registerTownSystem({
     name: 'mind',
     wakeCalls: [
       // Dawn wakes the sleepers.
-      { isDue: ({ dayOfYear, timeOfDay }) => timeOfDay === dayHours(dayOfYear).dawn, reaches: (_entity, mind) => mind.currentGoalId === 'sleep' },
+      { isDue: ({ dayOfYear, timeOfDay }) => timeOfDay === dayHours(dayOfYear).dawn, reaches: (_entity, mind) => town.hasTurnedIn(mind) },
       // A worker's break starts and ends (jobs.ts onWorkBreak).
       {
         isDue: ({ timeOfDay }) => breaksMayTurn(timeOfDay),

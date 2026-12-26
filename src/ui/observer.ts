@@ -278,6 +278,12 @@ export class ObserverUI {
     this.sim.setSpeed?.(level);
   }
 
+  /** The sim changed speed by itself (it paused at a tick): show it. */
+  showSpeed(level: Speed): void {
+    this.speed = level;
+    this.systems.find((s) => s.name === 'controls')?.render?.(this.ctx());
+  }
+
   getSpeed(): Speed {
     return this.speed;
   }

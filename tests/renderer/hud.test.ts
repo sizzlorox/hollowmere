@@ -5,7 +5,8 @@
  * controls; the debug detail is behind a key.
  */
 import { describe, expect, it } from 'vitest';
-import { HUD_CONTROLS, HUD_SEP, HUD_STATUS_MAX_CHARS, gameClockLabel, hudStatus, hudStocks, hudText } from '../../src/renderer/hud.js';
+import { HUD_CONTROLS, HUD_SEP, HUD_STATUS_MAX_CHARS, hudStatus, hudStocks, hudText } from '../../src/renderer/hud.js';
+import { gameClockLabel } from '../../src/ui/calendar.js';
 import { townPeople, townStocks } from '../../src/worker/render-town.js';
 import { renderClimate, type SimRenderState } from '../../src/worker/render-state.js';
 import { LIVESTOCK_ID_BASE } from '../../src/worker/render-livestock.js';

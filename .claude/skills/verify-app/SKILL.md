@@ -9,7 +9,7 @@ When a step here is wrong or missing, fix this file in the same change.
 
 ## Play the game to a date
 
-`npm run -s live-play -- --until "<game date>"` opens the deployed game (https://sizzlorox.github.io/hollowmere/) as a player gets it and plays it to that date. It prints one JSON report: page errors, buildings per game day, the Chronicle's council entries and the screenshot paths. It exits 1 on any page error, or when the date is not reached within `--max-minutes`. All flags are described at the top of `scripts/live-play.mjs`.
+`npm run -s live-play -- --until "<game date>"` opens the deployed game (https://sizzlorox.github.io/hollowmere/) as a player gets it and plays it to that date. It prints one JSON report: page errors, buildings per game day, the Chronicle's council entries and the screenshot paths. It exits 1 on any page error, or when the date is not reached within `--max-minutes`. Each shot is taken on the very minute asked for. All flags are described at the top of `scripts/live-play.mts`.
 
 - The council's first weeks, building by building:
   `npm run -s live-play -- --seed 42 --until "Y1 M2 D6"`
@@ -23,6 +23,10 @@ Check a change before it is deployed on a production build of it: `npm run build
 ## Look at one moment
 
 `npm run screenshot -- --day 200 --hour 12 --out out/x.png` fast-forwards the dev build to a date without playing it. `npm run check-*` are the checks of one behaviour each; the header of each script in `scripts/` says what it proves.
+
+## Stop at a moment in your own script
+
+`await window.Hollowmere.pauseAt(tick)` in the page lets the town run, at the speed the speed bar is set to, and pauses it on that sim tick (one tick is one game minute, tick 0 is Y1 M1 D1 00:00). It resolves once the frame, HUD and chronicle show that moment, so take the screenshot straight after it, with no sleeps. Call it before you press the speed button. `scripts/check-pause.mjs` is an example.
 
 ## Done when
 

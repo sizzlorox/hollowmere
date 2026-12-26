@@ -156,7 +156,15 @@ async function start(loading: LoadingScreen): Promise<void> {
     stockpileGoods: feed.latest?.stockpileGoods ?? 0,
     stages: Object.fromEntries((feed.latest?.buildings ?? []).map((b) => [b.id, b.stage])),
   });
-  exposeOnWindow({ urlParams: params, status, villagers, progress });
+  /** Let the town run to `tick` and pause it there. Resolves once the page
+   *  shows that moment: the frame, the HUD, the speed and the panels. */
+  const pauseAt = async (tick: number): Promise<void> => {
+    await sim.pauseAt(tick);
+    await sim.refresh();
+    drawPanels();
+    await renderer.drawnAtRest();
+  };
+  exposeOnWindow({ urlParams: params, status, villagers, progress, pauseAt });
 
   // ?bench=N (dev builds only): an N-villager world and the fps counter, for
   // the M8 performance target (docs/devlog/23-performance.md).
@@ -180,7 +188,7 @@ async function start(loading: LoadingScreen): Promise<void> {
       // Keep the inspector and chronicle live: refresh the worker caches and
       // re-render both panels while the world runs.
       setInterval(() => {
-        sim.refresh();
+        void sim.refresh();
         renderPanels();
       }, OBSERVER_REFRESH_MS);
     },
@@ -188,13 +196,15 @@ async function start(loading: LoadingScreen): Promise<void> {
     // Observer data arrived (caches or on-demand detail): redraw the panels,
     // once per frame however many replies of a refresh batch arrive.
     onObserverData: () => renderPanels(),
+    onSpeed: (running) => ui.showSpeed(running),
   });
+  const drawPanels = (): void => {
+    ui.renderInspectorDetail();
+    ui.renderChronicle();
+    ui.renderStatistics();
+  };
   const renderPanels = coalesce(
-    () => {
-      ui.renderInspectorDetail();
-      ui.renderChronicle();
-      ui.renderStatistics();
-    },
+    drawPanels,
     (cb) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : setTimeout(cb, 0)),
   );
 

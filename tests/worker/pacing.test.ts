@@ -183,3 +183,80 @@ describe('tick pacing', () => {
     await handleMessage({ kind: 'setSpeed', speed: 0, id: 4 });
   });
 });
+
+describe('pausing at a tick', () => {
+  /** Pump a quarter of a second at a time until `done`, at most 40 times. */
+  async function pumpUntil(loop: PacedLoop, host: { clock: number }, done: () => boolean): Promise<void> {
+    for (let i = 0; i < 40 && !done(); i++) {
+      host.clock += 250;
+      loop.pump();
+      await Promise.resolve();
+    }
+  }
+
+  it.each([1, 3, 10, 30, 100] as const)('stops on the very tick at %ix, and stays there', async (speed) => {
+    const host = fakeHost();
+    const loop = new PacedLoop(host);
+    loop.setSpeed(speed);
+    let paused = false;
+    void loop.pauseAt(37).then(() => (paused = true));
+    await pumpUntil(loop, host, () => paused);
+    expect({ paused, ticks: host.ticks, speed: loop.getSpeed() }).toEqual({ paused: true, ticks: 37, speed: 0 });
+    host.clock += 1000;
+    expect(loop.pump()).toBe(0);
+  });
+
+  it('reports the last ticks before it says it is paused, and drops the time it still owed', async () => {
+    const host = fakeHost();
+    const loop = new PacedLoop(host);
+    const said: string[] = [];
+    host.onAdvanced = (n) => void said.push(`ran ${n}`);
+    loop.setSpeed(100);
+    const paused = loop.pauseAt(10).then(() => said.push('paused'));
+    host.clock += 1000; // owes 400
+    loop.pump();
+    await paused;
+    expect(said).toEqual(['ran 10', 'paused']);
+    loop.setSpeed(1);
+    host.clock += 250;
+    expect(loop.pump()).toBe(1);
+  });
+
+  it('runs on past a stop that was reached: it holds once', async () => {
+    const host = fakeHost();
+    const loop = new PacedLoop(host);
+    loop.setSpeed(10);
+    const paused = loop.pauseAt(5);
+    host.clock += 1000;
+    loop.pump();
+    await paused;
+    loop.setSpeed(10);
+    host.clock += 1000;
+    expect(loop.pump()).toBe(40);
+  });
+
+  it('a new stop takes the place of the one before, which is told so', async () => {
+    const host = fakeHost();
+    const loop = new PacedLoop(host);
+    loop.setSpeed(10);
+    const first = loop.pauseAt(5);
+    const second = loop.pauseAt(8);
+    await expect(first).rejects.toThrow('tick 5');
+    host.clock += 1000;
+    loop.pump();
+    await second;
+    expect(host.ticks).toBe(8);
+  });
+
+  it('the router answers pauseAt once the town is there, refuses a tick gone by, and a new world drops the stop', async () => {
+    await handleMessage({ kind: 'init', seed: 3, id: 1 });
+    await handleMessage({ kind: 'fastForward', toTick: 20, id: 2 });
+    expect(await handleMessage({ kind: 'pauseAt', toTick: 20, id: 3 })).toMatchObject({ type: 'pausedResult', tickCount: 20, id: 3 });
+    for (const toTick of [19, 20.5, '30', undefined]) {
+      expect(await handleMessage({ kind: 'pauseAt', toTick, id: 4 })).toMatchObject({ type: 'error', id: 4 });
+    }
+    const waiting = handleMessage({ kind: 'pauseAt', toTick: 50, id: 5 });
+    await handleMessage({ kind: 'init', seed: 4, id: 6 });
+    expect(await waiting).toMatchObject({ type: 'error', id: 5 });
+  });
+});

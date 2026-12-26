@@ -26,12 +26,8 @@ it('probe: a dead worker stops hauling', () => {
   world.addComponent(y, Stockpile, { typeId: 'stockpileYard', capacityKg: 5000 } as never);
   const work = new WorkLoadSystem();
   const haul = new HaulSystem();
-  let t = 0;
-  while (!world.getComponent(w, Hauling)!.jobEntity && t < 500) {
-    t++;
-    work.tick(world, t, [{ entity: w, workplace: wp }], y, () => 1);
-    haul.tick(world);
-  }
+  work.tick(world, [{ entity: w, workplace: wp }], y);
+  haul.tick(world);
   expect(world.getComponent(w, Hauling)!.jobEntity).not.toBeNull();
   world.getComponent(w, Villager)!.dead = true;
   const p0 = { ...world.getComponent(w, Position)! };

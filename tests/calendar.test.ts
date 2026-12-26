@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dateLabel, monthIndexLabel, hudDateLabel, yearLabel } from '../src/ui/calendar.js';
+import { dateLabel, monthIndexLabel, hudDateLabel, tickDateLabel, tickDayLabel, yearLabel } from '../src/ui/calendar.js';
 import { chronicleHtml, buildChronicleEntries } from '../src/ui/chronicle.js';
 import { gatherAll } from '../src/ui/statistics.js';
 import { SimFeed, type SimRenderState } from '../src/renderer/sim-feed.js';
@@ -47,6 +47,13 @@ describe('calendar labels', () => {
     expect(monthIndexLabel(0)).toBe('Y1 M1');
     expect(monthIndexLabel(16)).toBe('Y2 M5');
     expect(monthIndexLabel(16.6)).toBe('Y2 M5');
+  });
+});
+
+describe('the date of a tick', () => {
+  it('prints the day and the minute a tick falls on', () => {
+    expect(tickDateLabel(TICKS_PER_YEAR - 1)).toBe('Y1 M12 D30 23:59');
+    expect(tickDayLabel(TICKS_PER_YEAR)).toBe('Y2 M1 D1');
   });
 });
 

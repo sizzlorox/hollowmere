@@ -53,6 +53,7 @@ import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { decodePng } from './png-pixels.js';
 import { diffFrame, frameDiffProblems, frameDiffSummary, watchDataPath } from './screenshot-frame-diff.mjs';
+import { SPEEDS } from '../src/ui/types.ts';
 import { isMain } from './is-main.mjs';
 
 /** Same calendar as the sim (src/sim/config.ts reads it from here too). */
@@ -69,8 +70,6 @@ const MIN_FILLED_SHARE = 0.1;
 /** Flags passed straight through to the page as URL params. */
 const URL_FLAGS = ['seed', 'day', 'hour', 'select', 'panel', 'debug', 'bench', 'speed'];
 const SCRIPT_FLAGS = ['out', 'timeout', 'width', 'height', 'fps', 'gpu', 'zoom', 'watch', 'frames', 'throttle'];
-/** Clock speeds (src/ui/types.ts SPEEDS). */
-const SPEEDS = ['0', '1', '3', '10', '30', '100'];
 /** Seconds a bench measures fps for when --fps is not given. */
 export const DEFAULT_BENCH_FPS_SECONDS = 10;
 /** Frames a --watch takes by default (the wololo app step takes 6 too). */
@@ -118,7 +117,7 @@ export function parseArgs(argv) {
     if (args.fps === undefined) throw new Error('--throttle needs --bench <villagers> (it slows the page for a measured fps run)');
     if (Number(args.throttle) < 1) throw new Error(`--throttle must be a slow-down rate of at least 1, got ${args.throttle}`);
   }
-  if (args.speed !== undefined && !SPEEDS.includes(args.speed)) {
+  if (args.speed !== undefined && !SPEEDS.map(String).includes(args.speed)) {
     throw new Error(`--speed must be one of ${SPEEDS.join(', ')}, got ${args.speed}`);
   }
   if (args.watch !== undefined && (args.speed === undefined || args.speed === '0')) {
