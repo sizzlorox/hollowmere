@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   BASE_TICKS_PER_SECOND, PacedLoop, TickPacer, realSecondsPerGameDay, ticksPerRealSecond, type PacedLoopHost,
 } from '../../src/worker/pacing.js';
-import { init, tick, getState, state, renderState } from '../../src/worker/index.js';
+import { fastForward, init, pauseAt, setSpeed, tick, getState, state, renderState } from '../../src/worker/index.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { workerClock } from '../../src/worker/handlers.js';
 import { handleMessage } from '../../src/worker/router.js';
@@ -284,6 +284,17 @@ describe('pausing at a tick', () => {
     expect(loop.pump()).toBe(0);
     await paused;
     expect({ ticks: host.ticks, speed: loop.getSpeed() }).toEqual({ ticks: 5, speed: 0 });
+  });
+
+  it('is part of the worker API: a caller runs the town to a tick and learns where it stands', async () => {
+    init(3);
+    expect(setSpeed(100)).toBe(100);
+    const paused = pauseAt(12);
+    fastForward(12);
+    workerClock.pump();
+    expect(await paused).toBe(12);
+    expect(workerClock.getSpeed()).toBe(0);
+    await expect(pauseAt(11)).rejects.toThrow(RangeError);
   });
 
   it('the router says which tick the town is really on, and holds it there', async () => {

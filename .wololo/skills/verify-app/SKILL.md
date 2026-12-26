@@ -26,7 +26,7 @@ Check a change before it is deployed on a production build of it: `npm run build
 
 ## Stop at a moment in your own script
 
-`await window.Hollowmere.pauseAt(tick)` in the page lets the town run, at the speed the speed bar is set to, and pauses it on that sim tick (one tick is one game minute, tick 0 is Y1 M1 D1 00:00). It resolves with the tick the town is really at once the frame, HUD and chronicle show that moment, so take the screenshot straight after it, with no sleeps. Call it before you press the speed button; a town already on that tick stays there. It rejects for a tick gone by, when the town leaves the tick before it is drawn, and on a hidden page, which draws no frames. `scripts/check-pause.mjs` is an example.
+`await window.Hollowmere.pauseAt(tick)` in the page lets the town run, at the speed the speed bar is set to, and pauses it on that sim tick (one tick is one game minute, tick 0 is Y1 M1 D1 00:00). It resolves with the tick the town is really at once the frame, HUD, inspector and chronicle show that moment, so take the screenshot straight after it, with no sleeps. Call it before you press the speed button; a town already on that tick stays there. It rejects for a tick gone by, when the town leaves the tick before it is drawn, and on a hidden page, which draws no frames. A Playwright script plays with `scripts/play.mjs`: `playTo` a tick, `playOn` some minutes, `playUntil` the page shows something, `settled` after a click.
 
 ## Done when
 

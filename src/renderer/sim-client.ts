@@ -67,7 +67,8 @@ export interface SimClient {
   readonly bindings: SimBindings;
   /** Spawn the sim worker and initialise the first world. */
   start(): void;
-  /** Re-request the observer caches (villagers, chronicle, records, events…).
+  /** Re-request the observer caches (villagers, chronicle, records, events…)
+   *  and the detail of the villager and the building the inspector last read.
    *  Resolves once every one has been answered: they then hold the town as it
    *  was at this call or later, and so does the render state. */
   refresh(): Promise<void>;
@@ -148,6 +149,8 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
   const overlayCache = new Map<OverlayId, OverlayGrid>();
   /** `${kind}:${id}` -> when that detail was last requested. */
   const detailRequestedAt = new Map<string, number>();
+  /** The entity last read of each kind: what the inspector shows. A refresh asks for it anew. */
+  const inspected = new Map<'getVillagerAgent' | 'getBuildingDetail', number>();
   /** Ask the worker for one entity's detail unless asked very recently. */
   function requestDetail(
     kind: 'getVillagerAgent' | 'getBuildingDetail' | 'getOverlayGrid',
@@ -160,6 +163,17 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
     if (now - (detailRequestedAt.get(key) ?? -Infinity) < minIntervalMs) return;
     detailRequestedAt.set(key, now);
     worker.postMessage({ kind, id: ++nextMessageId, target });
+  }
+  function inspect(kind: 'getVillagerAgent' | 'getBuildingDetail', target: number): void {
+    inspected.set(kind, target);
+    requestDetail(kind, target);
+  }
+  /** Forget the details of the world that was. */
+  function clearDetails(): void {
+    agentCache.clear();
+    buildingDetailCache.clear();
+    overlayCache.clear();
+    inspected.clear();
   }
   let deathsByCauseCache: Record<DeathCause, number> = {
     starvation: 0,
@@ -234,7 +248,11 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       'getTownEvents',
       'getStatsHistory',
     ];
-    await Promise.allSettled(kinds.map((kind) => request<void>(kind)));
+    const details = [...inspected].map(([kind, target]) => {
+      detailRequestedAt.set(`${kind}:${target}`, performance.now());
+      return request<void>(kind, { target });
+    });
+    await Promise.allSettled([...kinds.map((kind) => request<void>(kind)), ...details]);
   }
 
   /** Id of the latest setSpeed request: its reply is the last word on the speed. */
@@ -357,11 +375,11 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
       await request<void>('load', { bytes });
     },
     villagerAgent: (id) => {
-      requestDetail('getVillagerAgent', id);
+      inspect('getVillagerAgent', id);
       return agentCache.get(id);
     },
     buildingDetail: (id) => {
-      requestDetail('getBuildingDetail', id);
+      inspect('getBuildingDetail', id);
       return buildingDetailCache.get(id);
     },
     townEvents: () => townEventsCache,
@@ -387,9 +405,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
     switch (m.type) {
       case 'initResult': {
         latest = stream.decode(m.state);
-        agentCache.clear();
-        buildingDetailCache.clear();
-        overlayCache.clear();
+        clearDetails();
         statsCache = null;
         currentSeed = m.seed;
         worldCache = generateWorld(m.seed);
@@ -475,9 +491,7 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
         // The loaded world replaces the running one: its seed may differ, so
         // regenerate the terrain and take its full render state.
         latest = stream.decode(m.state);
-        agentCache.clear();
-        buildingDetailCache.clear();
-        overlayCache.clear();
+        clearDetails();
         statsCache = null;
         currentSeed = m.seed;
         worldCache = generateWorld(m.seed);

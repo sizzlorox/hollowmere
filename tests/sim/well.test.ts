@@ -333,6 +333,14 @@ describe('bucket lines', () => {
     expect(wants(critical)).toBe('sleep');
   });
 
+  it('on a stormy night too, when bed weighs more, the fire comes between sleep long overdue and sleep gone critical', () => {
+    const critical = simData.needs.critical.rest;
+    const overdue = sleepScore('rest', critical + 0.001, undefined, 'storm');
+    expect(overdue).toBeGreaterThan(sleepScore('rest', critical + 0.001));
+    expect(FIRE_PRIORITY).toBeGreaterThan(overdue);
+    expect(FIRE_PRIORITY).toBeLessThan(sleepScore('rest', critical, undefined, 'storm'));
+  });
+
   it('water that cannot wait outweighs bed by the fire on the coldest, stormiest night', () => {
     const drink: Motive = { id: 'fetch water', type: 'survival', basePriority: URGENT_PRIORITY, facts: {}, isSatisfied: () => false };
     const bed: Motive = { id: 'sleep', type: 'personal', need: 'warmth', basePriority: SLEEP_PRIORITY, facts: {}, isSatisfied: () => false };

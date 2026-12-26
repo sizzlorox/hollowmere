@@ -41,6 +41,8 @@ export {
   townEvents,
   statsHistory,
   overlayGrid,
+  pauseAt,
+  setSpeed,
 } from './handlers.js';
 export type { TownEvent } from './town-events.js';
 export type { StatsHistory, StatsSample } from './observer-stats.js';

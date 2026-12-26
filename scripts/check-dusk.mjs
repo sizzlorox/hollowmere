@@ -10,19 +10,21 @@
  * Exits 0 when people worked by daylight and by dark nobody does and most of
  * those who were out of doors have gone in; 1 otherwise.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { playTo } from './play.mjs';
 import { openHarness } from './screenshot.mjs';
 import { isMain } from './is-main.mjs';
 
+const TICKS_PER_DAY = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar.ticksPerDay;
+
 /** Seed 42, Year 1 M7 day 6: the sun sets at about 17:45. */
 const START = { seed: '42', day: '185', hour: '16', select: 'villager:2', speed: '0' };
-const MINUTES_PER_DAY = 1440;
 /** Frames, by game minute of the day. */
 const FRAMES = [
-  { name: 'working', from: 16 * 60 + 30 },
-  { name: 'knocking-off', from: 18 * 60 },
-  { name: 'dark', from: 19 * 60 + 15 },
+  { name: 'working', at: 16 * 60 + 30 },
+  { name: 'knocking-off', at: 18 * 60 },
+  { name: 'dark', at: 19 * 60 + 15 },
 ];
 /** Share of the villagers seen by day that may still be out after dark. */
 const OUT_AT_NIGHT = 0.5;
@@ -46,20 +48,10 @@ export function duskProblems(frames) {
   return problems;
 }
 
-const setSpeed = (page, speed) => page.click(`button[data-speed="${speed}"]`);
-
-/** Let the game run to `minute` of the day, pause, and read what it shows. */
-async function frameAt(page, { name, from }) {
-  await setSpeed(page, 3);
-  await page.waitForFunction(
-    ([minute, perDay]) => window.Hollowmere.status().tickCount % perDay >= minute,
-    [from, MINUTES_PER_DAY],
-    { timeout: TIMEOUT_MS, polling: 100 },
-  );
-  await setSpeed(page, 0);
-  await page.waitForTimeout(800); // the last packets land and the frame draws
-  const shown = await page.evaluate(() => ({ tick: window.Hollowmere.status().tickCount, villagers: window.Hollowmere.villagers() }));
-  return readFrame(name, shown.tick % MINUTES_PER_DAY, shown.villagers);
+/** Let the game run to minute `at` of the day, and read what it shows. */
+async function frameAt(page, { name, at }) {
+  const tick = await playTo(page, 3, Number(START.day) * TICKS_PER_DAY + at);
+  return readFrame(name, tick % TICKS_PER_DAY, await page.evaluate(() => window.Hollowmere.villagers()));
 }
 
 async function main() {
