@@ -5,12 +5,10 @@
  * inside a grove and draw through its trees.
  */
 import { townGround } from '../sim/land.js';
-import { registerSystem, type WorkerContext } from './lifecycle.js';
+import type { WorkerContext, WorkerSystem } from './lifecycle.js';
 
 function clear(ctx: WorkerContext): void {
   ctx.ecology.trees.clearGround(townGround(ctx.settlement));
 }
 
-// Runs after the ecology's day (registered after lifecycle's built-ins), so
-// a seedling of the day never stands on taken ground in the next frame.
-registerSystem({ name: 'town-ground', onInit: clear, onDay: clear });
+export const TOWN_GROUND: WorkerSystem = { name: 'town-ground', onInit: clear, onDay: clear };
