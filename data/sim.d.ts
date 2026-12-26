@@ -659,6 +659,8 @@ declare const simData: {
     startingFarms: number;
     startingHouses: number;
     foodPerPersonPerDay: number;
+    /** Food at least this rich fills a meal by its weight; thinner food takes more of it (food-draw.ts). */
+    mealCaloriesPerKg: number;
     farmYieldPerYear: number;
     /** Days of the town's eating farmers fill the food store to at harvest (economy.ts fieldsWanted). */
     foodStoreTargetDays: number;

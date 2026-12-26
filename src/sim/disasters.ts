@@ -600,6 +600,13 @@ export class Disasters {
     return harvestWeather(this.seed, year).factor * this.standingCrop;
   }
 
+  /** The share of its usual wild food a meadow bears in `year`: the drought or
+   *  frost that fails the harvest thins it as much. */
+  wildFoodShare(year: number): number {
+    const weather = harvestWeather(this.seed, year);
+    return weather.failed ? weather.factor : 1;
+  }
+
   /** Bring in `year`'s harvest: the share of a normal one, after the season's
    *  weather ({@link harvestWeather}) and the crop that blight, storms and
    *  floods destroyed in the field. The next crop starts whole. */

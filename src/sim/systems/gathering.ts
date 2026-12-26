@@ -58,6 +58,8 @@ interface Ground {
   isLasting(x: number, y: number): boolean;
   /** Whether tile (x, y) holds the good. */
   holds(x: number, y: number): boolean;
+  /** The share of a usual load a year's weather leaves; without it, all of it. */
+  yearShare?(year: number): number;
 }
 
 interface SavedGathering {
@@ -100,7 +102,14 @@ export class Gathering implements SimSystem {
     const forage = (x: number, y: number): boolean => inMeadow(x, y) || byOldTree(x, y);
     this.grounds = {
       fisherHut: { ...hut('fisherHut'), stock: waters, isStand: onBank, crowd: treesInTheWay, isLasting: onBank, holds: isWater },
-      foragerHut: { ...hut('foragerHut'), stock: this.greens, isStand: forage, isLasting: inMeadow, holds: forage },
+      foragerHut: {
+        ...hut('foragerHut'),
+        stock: this.greens,
+        isStand: forage,
+        isLasting: inMeadow,
+        holds: forage,
+        yearShare: (year) => town.disasters.wildFoodShare(year),
+      },
     };
   }
 
@@ -291,7 +300,8 @@ export class Gathering implements SimSystem {
     if (cast.length === 0) return 0;
     const full = cast.reduce((sum, i) => sum + ground.stock.shareAt(i), 0);
     const { unitsPerLoad, seasonShare, kgPerTile } = ground.tuning;
-    const offered = unitsPerLoad * (full / cast.length) * seasonShare[this.town.clock.season];
+    const { season, year } = this.town.clock;
+    const offered = unitsPerLoad * (full / cast.length) * seasonShare[season] * (ground.yearShare?.(year) ?? 1);
     return Math.floor(Math.min(offered, (full * kgPerTile) / itemType(ground.good).weightKg));
   }
 

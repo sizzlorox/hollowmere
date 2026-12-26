@@ -21,7 +21,7 @@
  */
 import { Xoshiro128StarStar } from './rng.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
-import { drawSoonestToRot, EDIBLE_IDS } from './food-draw.js';
+import { drawSoonestToRot, EDIBLE_IDS, mealKgIn } from './food-draw.js';
 import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 import { remember } from './remember.js';
 import { isBarterable } from './barter.js';
@@ -122,9 +122,20 @@ export interface TownTable {
   /** Share of a normal crop standing in the fields: the season's weather, less
    *  what storms, floods and blight took. */
   cropShare(): number;
+  /** Grain fields the town has the hands to cut. */
+  fieldsCut(): number;
+  /** People have starved since the last harvest, and food is still short. */
+  starving(): boolean;
 }
-/** A town that eats well, in a normal year. */
-export const FULL_TABLE: TownTable = { onRations: () => false, hasYearInStore: () => true, grainWantedKg: () => 0, cropShare: () => 1 };
+/** A town that eats well, in a normal year, with hands to spare. */
+export const FULL_TABLE: TownTable = {
+  onRations: () => false,
+  hasYearInStore: () => true,
+  grainWantedKg: () => 0,
+  cropShare: () => 1,
+  fieldsCut: () => Infinity,
+  starving: () => false,
+};
 
 /** Summary of one tick's economic activity, consumed by the settlement layer. */
 export interface TickSummary {
@@ -439,15 +450,13 @@ export class EconomySystem {
     return this.books.all().keys();
   }
 
-  /** Kilograms of food in the granary and stores the town can eat when its
+  /** Kilograms of meals in the granary and stores the town can eat when its
    *  food pool runs dry: every edible stock (grain, flour, bread, cheese...). */
   famineFoodKg(): number {
-    let total = 0;
-    for (const id of EDIBLE_IDS) total += this.books.of(id);
-    return total;
+    return mealKgIn(this);
   }
 
-  /** Eat up to `kg` of the granary in a famine, the food that would rot
+  /** Eat up to `kg` of meals from the granary in a famine, the food that would rot
    *  soonest in `season` first (bread before grain), and return what was
    *  taken. A town with an empty food pool eats its grain before it starves
    *  (manual:a7c2853c: seed 45 starved 46 -> 6 beside 1200-2700 kg of grain). */
@@ -559,6 +568,7 @@ export class EconomySystem {
 
     // Livestock: wool, milk and eggs, every day (spoilage below eats what is left).
     this.collectAnimalProducts(population);
+    if (table.starving()) this.eatHerd();
 
     // Wear: tools, pottery and remedies are used up.
     this.wear(population, events);
@@ -755,6 +765,7 @@ export class EconomySystem {
     // Worked out at the first ripe field of the day, not for every field every day.
     let grainWanted: number | null = null;
     let cropShare: number | null = null;
+    let handsLeft: number | null = null;
     const dayOfYear = ((day % DAYS_PER_YEAR) + DAYS_PER_YEAR) % DAYS_PER_YEAR;
     const sowingTime = Math.floor(dayOfYear / DAYS_PER_MONTH) === SOWING_MONTH;
     const rest = agricultureData.fallowRestorePerYear / DAYS_PER_YEAR;
@@ -800,11 +811,15 @@ export class EconomySystem {
         cropShare ??= table.cropShare();
         const yieldKg = FIELD_YIELD_KG * field.fertility * cropShare; // kg of grain per field
         // Only what the store will draw before the next harvest is brought in,
-        // and what a town short of food will eat of it; the rest is ploughed
-        // back, so the soil loses only the share taken.
+        // and what a town short of food will eat of it, as far as its hands
+        // reach; the rest is ploughed back, so the soil loses only the share
+        // taken.
         grainWanted ??= this.grainWantedKg(population) + table.grainWantedKg();
-        const takenKg = this.putBack('grain', Math.min(yieldKg, Math.max(0, grainWanted - this.getStock('grain'))));
+        handsLeft ??= table.fieldsCut();
+        const cutKg = yieldKg * Math.min(1, handsLeft);
+        const takenKg = this.putBack('grain', Math.min(cutKg, Math.max(0, grainWanted - this.getStock('grain'))));
         const share = yieldKg > 0 ? takenKg / yieldKg : 0;
+        handsLeft -= share;
         field.fertility = Math.max(0, field.fertility - agricultureData.soilDepletionPerHarvest * share);
         field.growth = 0;
         // Cut: the field lies bare until the next sowing.
@@ -1026,6 +1041,17 @@ export class EconomySystem {
       this.putBack('leather', culled * (species?.leatherPerSlaughter ?? 0));
       events.push(`economy: autumn cull of ${culled} ${speciesId}`);
     }
+  }
+
+  /** A starving town's day: one animal for meat, of the kind that feeds the
+   *  town least alive, so the milk goes last. */
+  private eatHerd(): void {
+    const feeds = (s: SimLivestock['species'][number]): number =>
+      Object.entries(s.yieldPerAnimalPerDay).reduce((sum, [id, perDay]) => sum + (ITEM_TYPES.get(id)?.calories ?? 0) * perDay, 0);
+    const [next] = livestockData.species
+      .filter((s) => this.herdCount(s.id) > 0)
+      .sort((a, b) => feeds(a) - feeds(b) || b.meatPerSlaughter - a.meatPerSlaughter);
+    if (next) this.slaughter(next.id, 1);
   }
 
   slaughter(speciesId: string, count: number): number {

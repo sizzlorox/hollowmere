@@ -101,10 +101,13 @@ export function daysToHarvest(dayOfYear: number): number {
  */
 function tableGrainKg(ctx: SimContext): number {
   const lackKg = dayNeedKg(ctx) * DAYS_PER_YEAR - pantryKg(ctx);
-  if (lackKg <= 0) return 0;
-  const labour = ctx.tuning.harvestLabour;
-  const hands = harvestHands(ctx.genealogy.byStage(), ctx.state.starvedSinceHarvest, labour);
-  return Math.min(lackKg, fieldsBroughtIn(ctx.economy.getFields().length, hands, labour.workersPerField) * simData.agriculture.fieldYieldKg);
+  return lackKg <= 0 ? 0 : Math.min(lackKg, grainFieldsCut(ctx) * simData.agriculture.fieldYieldKg);
+}
+
+/** Grain fields the town has the hands to cut, fewer in a famine. */
+function grainFieldsCut(ctx: SimContext): number {
+  const hands = harvestHands(ctx.genealogy.byStage(), ctx.state.starvedSinceHarvest, ctx.tuning.harvestLabour);
+  return fieldsBroughtIn(ctx.economy.getFields().length, hands, simData.agriculture.harvestLabourPerField);
 }
 
 /** The town's meals for a day, in kg. */
@@ -114,11 +117,15 @@ const pantryKg = (ctx: SimContext): number => ctx.state.food + (ctx.households?.
 
 /** How the town's meals stand, for its fields and kitchens (EconomySystem). */
 export function townTable(ctx: SimContext): TownTable {
+  const onRations = (): boolean =>
+    eatFromStores(pantryKg(ctx), ctx.economy.famineFoodKg(), dayNeedKg(ctx), daysToHarvest(ctx.clock.dayOfYear)).ration < 1;
   return {
-    onRations: () => eatFromStores(pantryKg(ctx), ctx.economy.famineFoodKg(), dayNeedKg(ctx), daysToHarvest(ctx.clock.dayOfYear)).ration < 1,
+    onRations,
+    starving: () => ctx.state.starvedSinceHarvest && onRations(),
     hasYearInStore: () => pantryKg(ctx) + ctx.economy.famineFoodKg() >= dayNeedKg(ctx) * DAYS_PER_YEAR,
     grainWantedKg: () => tableGrainKg(ctx),
     cropShare: () => ctx.disasters.cropShare(ctx.clock.year),
+    fieldsCut: () => grainFieldsCut(ctx),
   };
 }
 

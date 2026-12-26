@@ -23,6 +23,8 @@ import { Xoshiro128StarStar } from '../src/sim/rng.js';
 import { FoodSystem, HARVEST_DAY_OF_YEAR, Settlement, type WorldState } from '../src/sim/settlement.js';
 import { EconomySystem } from '../src/sim/economy.js';
 import { TICKS_PER_DAY } from '../src/sim/config.js';
+import { ITEM_TYPES } from '../src/sim/items.js';
+import simData from '../data/sim.json';
 import { foundingState } from '../src/sim/town-types.js';
 
 function spawnMother(world: World): number {
@@ -207,6 +209,13 @@ describe('famine draws on the settlement granary', () => {
     expect(economy.getStock('grain')).toBeLessThan(5);
   });
 
+  it('a dairy\'s milk does not carry a handful as far as the same weight of grain', () => {
+    const starvedOn = (good: string): number =>
+      runOnEmptyPool(new EconomySystem(1, new Map([[good, 200]])), 15, 150, HARVEST_DAY_OF_YEAR - 150).deathsByCause.starvation;
+    expect(starvedOn('grain')).toBe(0);
+    expect(starvedOn('milk')).toBeGreaterThan(0);
+  });
+
   it('eats the pool before the granary: grain stays put while the pool feeds the town', () => {
     const economy = new EconomySystem(1, new Map([['food', 1000], ['grain', 500]]));
     const genealogy = new Genealogy(3);
@@ -233,6 +242,19 @@ describe('EconomySystem famine food', () => {
       new Map([['grain', 100], ['flour', 20], ['bread', 5], ['log', 400], ['firewood', 50]]),
     );
     expect(economy.famineFoodKg()).toBeCloseTo(125);
+  });
+
+  it('counts milk, mostly water, for the calories in it and not its weight', () => {
+    const milk = ITEM_TYPES.get('milk')!;
+    const share = milk.calories / milk.weightKg / simData.settlement.mealCaloriesPerKg;
+    expect(share).toBeLessThan(0.5);
+    const economy = new EconomySystem(1, new Map([['milk', 100]]));
+    expect(economy.famineFoodKg()).toBeCloseTo(100 * share);
+    // A meal of milk takes the more of it, and there is no more than there is.
+    expect(economy.drawFamineFood(4, 1)).toBeCloseTo(4);
+    expect(economy.getStock('milk')).toBeCloseTo(100 - 4 / share);
+    expect(economy.drawFamineFood(500, 1)).toBeCloseTo(100 * share - 4);
+    expect(economy.getStock('milk')).toBe(0);
   });
 
   it('draws the most perishable food first and never more than is stored', () => {

@@ -32,6 +32,7 @@
     "startingFarms": 2,
     "startingHouses": 3,
     "foodPerPersonPerDay": 0.1,
+    "mealCaloriesPerKg": 250,
     "farmYieldPerYear": 400,
     "foodStoreTargetDays": 1080,
     "houseCapacity": 4,
@@ -44,11 +45,11 @@
     "spentReserveSafeShare": 1.0,
     "bodyReserveRefillDays": 160,
     "harvestLabour": {
-      "workersPerField": 2,
+      "workersPerField": 3,
       "childWorkShare": 0.25,
       "elderWorkShare": 0.5,
-      "famineWorkShare": 0.35,
-      "choreHands": 0.75
+      "famineWorkShare": 0.42,
+      "choreHands": 0.9
     }
   },
   "ecology": {
@@ -582,7 +583,7 @@
     "famine": {
       "reserveDays": 30,
       "failedHarvestChancePerYear": 0.08,
-      "failedHarvestSpellChance": 0.4,
+      "failedHarvestSpellChance": 0.5,
       "failedHarvestYield": [0.1, 0.5]
     },
     "cold": { "temperatureThresholdC": -15, "snapTemperatureC": -20, "snapDays": 3 },

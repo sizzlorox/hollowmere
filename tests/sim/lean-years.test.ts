@@ -22,6 +22,8 @@ const table = (over: Partial<TownTable> = {}): TownTable => ({
   hasYearInStore: () => true,
   grainWantedKg: () => 0,
   cropShare: () => 1,
+  fieldsCut: () => Infinity,
+  starving: () => false,
   ...over,
 });
 
@@ -58,6 +60,58 @@ describe('a town short of food: its grain', () => {
   it('takes hands: two starving survivors cut none, however many fields stand', () => {
     expect(wanted(2, 0)).toBeGreaterThan(0);
     expect(wanted(2, 0, true)).toBe(0);
+  });
+});
+
+// docs/devlog/53-balance-8x40.txt (M6, no town ever collapsed): a famine thinned
+// a town of 137 to ten people, who lived for years on the milk of a herd kept
+// for a hundred.
+describe('a starving town: its herd', () => {
+  function herd(): EconomySystem {
+    const econ = new EconomySystem(5);
+    econ.addPasture();
+    for (const species of ['cattle', 'chicken', 'sheep', 'pig']) econ.addAnimals(species, 2);
+    return econ;
+  }
+
+  /** The days `from` to `to` of a summer in a town of 20. */
+  function live(econ: EconomySystem, from: number, to: number, t: TownTable): void {
+    for (let day = from; day < to; day++) econ.tick(day * TICKS_PER_DAY, 1, 20, true, 0, t);
+  }
+  const kinds = (econ: EconomySystem): string[] => [...econ.getState().pastures[0].animals.keys()];
+  const starving = table({ onRations: () => true, starving: () => true });
+
+  it('goes to the pot one head a day, the cows last', () => {
+    const econ = herd();
+    const before = econ.getTotalAnimals();
+    live(econ, 0, 1, starving);
+    // Seasonal breeding runs on the first day, after the slaughter.
+    const left = econ.getTotalAnimals();
+    expect(left).toBeGreaterThanOrEqual(before - 1);
+    expect(econ.getStock('driedFood')).toBeGreaterThan(0);
+    const cows = econ.getState().pastures[0].animals.get('cattle')!;
+    live(econ, 1, 1 + left - cows, starving);
+    expect(kinds(econ)).toEqual(['cattle']);
+    live(econ, 1 + left - cows, 1 + left, starving);
+    expect(econ.getTotalAnimals()).toBe(0);
+  });
+
+  it('is left alone on rations that starve nobody', () => {
+    const econ = herd();
+    const before = econ.getTotalAnimals();
+    live(econ, 0, 20, table({ onRations: () => true }));
+    expect(econ.getTotalAnimals()).toBeGreaterThanOrEqual(before);
+  });
+
+  it('is spared once there is food again, and before anyone has starved', () => {
+    const s = new Settlement(7, undefined, { settlers: 20 });
+    const at = (food: number, starvedSinceHarvest: boolean): boolean => {
+      s.setState(withFoodPool({ ...s.getState(), starvedSinceHarvest }, food));
+      return townTable(s.buildContext()).starving();
+    };
+    expect(at(10, true)).toBe(true);
+    expect(at(10, false)).toBe(false);
+    expect(at(20_000, true)).toBe(false);
   });
 });
 
