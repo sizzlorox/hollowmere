@@ -56,6 +56,7 @@ describe('live-play arguments', () => {
   it.each([
     [[], '--until'],
     [['--until'], '--until needs a value'],
+    [['--until', 'D5', '--report', ''], '--report needs a value'],
     [['--until', '--shots', 'D1'], '--until needs a value'],
     [['--until', 'D5', '--sped', '3'], 'unknown argument --sped'],
     [['--until', 'D5', '--speed', '0'], '--speed'],
@@ -258,6 +259,15 @@ describe('live-play exit codes', () => {
     expect(report.reached).toBe(true);
     expect(report.errors.join('\n')).toContain(error);
     expect(run.code).toBe(1);
+  }, 90_000);
+
+  it.each([
+    ['is a folder', () => dir],
+    ['ends in a slash', () => `${join(dir, 'reports')}/`],
+  ])('refuses a --report that %s before playing', async (_name, path) => {
+    const run = await play('--url', `${base}/ok`, '--until', 'D2', '--out', join(dir, 'unwritable'), '--report', path());
+    expect(run).toMatchObject({ code: 1, stdout: '' });
+    expect(run.stderr).toContain('--report must name a file');
   }, 90_000);
 
   it('exits 1 when the date is not reached within the cap', async () => {

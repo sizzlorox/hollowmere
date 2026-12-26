@@ -25,7 +25,7 @@
  * arguments too. --max-minutes is real time from opening the page.
  * scripts/live-play-compare.mts compares the reports of two runs.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 // @ts-expect-error plain JS, no types
 import { sleep } from 'wololo/src/features/verify/app/run.js';
@@ -116,7 +116,7 @@ export function parseArgs(argv: readonly string[]): PlayArgs {
   for (let i = 0; i < argv.length; i += 2) {
     const [flag, value] = [argv[i], argv[i + 1]];
     if (!flag.startsWith('--') || !FLAGS.includes(flag.slice(2))) throw new Error(`unknown argument ${flag}; flags: ${FLAGS.map((f) => `--${f}`).join(' ')}`);
-    if (value === undefined || value.startsWith('--')) throw new Error(`${flag} needs a value`);
+    if (!value || value.startsWith('--')) throw new Error(`${flag} needs a value`);
     given[flag.slice(2)] = value;
   }
   const { url = PAGES_URL, seed, speed: speedText = '100', until, shots, out = 'out/live-play', 'max-minutes': maxMinutes = '10', report } = given;
@@ -282,6 +282,12 @@ async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   if (!findBrowser()) throw new Error('no Chrome, Chromium or Edge found; install one or set WOLOLO_BROWSER to its path');
   mkdirSync(args.out, { recursive: true });
+  if (args.report !== undefined) {
+    mkdirSync(dirname(args.report), { recursive: true });
+    if (/[\\/]$/.test(args.report) || statSync(args.report, { throwIfNoEntry: false })?.isDirectory()) {
+      throw new Error(`--report must name a file, got the folder ${args.report}`);
+    }
+  }
   const errors = new Set<string>();
   const report: PlayReport = { url: gameUrl(args.url, args.seed), seed: args.seed, speed: args.speed, until: tickDateLabel(args.until), reached: false, ended: null, errors: [], buildings: [], hud: [], council: [], shots: [] };
   const browser = await openBrowser();
@@ -299,10 +305,7 @@ async function main(): Promise<void> {
   report.errors = [...errors];
   const json = `${JSON.stringify(report, null, 2)}\n`;
   process.stdout.write(json);
-  if (args.report !== undefined) {
-    mkdirSync(dirname(args.report), { recursive: true });
-    writeFileSync(args.report, json);
-  }
+  if (args.report !== undefined) writeFileSync(args.report, json);
   for (const error of report.errors) console.error(`live-play: FAIL ${error}`);
   if (!report.reached) console.error(`live-play: FAIL ${report.until} not reached; play ended at ${report.ended ?? 'the loading screen'}`);
   if (report.errors.length > 0 || !report.reached) process.exitCode = 1;
