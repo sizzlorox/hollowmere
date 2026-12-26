@@ -57,7 +57,7 @@ import { SPEEDS } from '../src/ui/types.ts';
 import { isMain } from './is-main.mjs';
 
 /** Same calendar as the sim (src/sim/config.ts reads it from here too). */
-const TICKS_PER_DAY = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar.ticksPerDay;
+export const TICKS_PER_DAY = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar.ticksPerDay;
 const HOURS_PER_DAY = 24;
 /** Renderer clear colour (Renderer.ts backgroundColor 0x1a1a1a). */
 const BACKGROUND = [0x1a, 0x1a, 0x1a];

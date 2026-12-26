@@ -12,9 +12,8 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { TICKS_PER_DAY } from '../src/sim/config.ts';
 import { playTo } from './play.mjs';
-import { openHarness } from './screenshot.mjs';
+import { openHarness, TICKS_PER_DAY } from './screenshot.mjs';
 import { isMain } from './is-main.mjs';
 
 /** Seed 42, Year 1 M7 day 6: the sun sets at about 17:45. */
