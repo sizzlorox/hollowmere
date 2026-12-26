@@ -12,7 +12,7 @@ import { Position } from './position.js';
 import { Clothing, Movement, NeedsComponent, Villager } from './villager.js';
 import { Building } from './building.js';
 import { HaulJob, Hauling, ItemPile, savedHaulKind, savedHaulProblem } from './haul.js';
-import { Stockpile, savedStackProblem } from './storage.js';
+import { Stockpile, savedLoadProblem, savedStackProblem } from './storage.js';
 import { HomeStock } from './home-stock.js';
 import { MindComponent } from './mind.js';
 import { KnowledgeComponent } from './knowledge.js';
@@ -48,6 +48,15 @@ function readStacks(fields: Plain): Plain {
   return fields;
 }
 
+/** The fields of a villager, the loads in its hands checked. */
+function readVillager(fields: Plain): Plain {
+  for (const load of Array.isArray(fields.inventory) ? fields.inventory : []) {
+    const problem = savedLoadProblem(load);
+    if (problem !== undefined) fail(`has a load whose ${problem}`);
+  }
+  return fields;
+}
+
 const BLANK_VILLAGER = {
   name: '', sex: 'male', ageYears: 0, mother: null, father: null, spouse: null, children: [],
   traits: { diligence: 0, sociability: 0, bravery: 0, frugality: 0 },
@@ -59,7 +68,7 @@ const BLANK_VILLAGER = {
  *  names do not survive the production build's minifier). */
 const COMPONENTS: Readonly<Record<string, ComponentSpec>> = {
   position: { klass: Position },
-  villager: { klass: Villager, blank: [BLANK_VILLAGER] },
+  villager: { klass: Villager, blank: [BLANK_VILLAGER], read: readVillager },
   needs: { klass: NeedsComponent },
   clothing: { klass: Clothing },
   movement: { klass: Movement },

@@ -8,8 +8,6 @@ import { init, loadSystems, saveSystems } from './lifecycle.js';
 import { keepStatsHistory, restartStatsHistory } from './observer-stats.js';
 import { SAVE_SCHEMA_VERSION, upgradeState } from './save-versions.js';
 
-export { SAVE_SCHEMA_VERSION };
-
 /** Read a ReadableStream<Uint8Array> to a byte array. */
 async function streamToBytes(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());

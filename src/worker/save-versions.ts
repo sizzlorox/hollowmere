@@ -5,7 +5,7 @@
  * A step sees the file before anything has checked it: what does not look as
  * that version wrote it is passed on as it is, for load() to refuse.
  */
-import { FOOD_POOL, storedGood, unitKg } from '../sim/storage.js';
+import { FOOD_POOL, unitKg } from '../sim/storage.js';
 
 /** Increment whenever a field changes its place or meaning. A field that is
  *  only added is optional instead: load() says what a save without it gets. */
@@ -22,7 +22,7 @@ const eachValue = (pairs: unknown, change: (value: unknown) => unknown): unknown
   each(pairs, (pair) => (Array.isArray(pair) ? [pair[0], change(pair[1])] : pair));
 
 const weighedByUnit = (items: unknown): unknown =>
-  each(items, (item) => (isPlain(item) && storedGood(String(item.type)) ? { ...item, weightKg: unitKg(String(item.type)) } : item));
+  each(items, (item) => (isPlain(item) ? { ...item, weightKg: unitKg(String(item.type)) } : item));
 
 /** Version 4 has the food pool among the economy's stocks, and `weightKg` of a
  *  carried item is that of one unit. Before, the pool was the state's `food`,

@@ -56,13 +56,38 @@ describe('a version 3 save', () => {
   it.each([
     ['negative food', (file: any) => (file.state.food = -5)],
     ['no food', (file: any) => delete file.state.food],
-    ['no economy', (file: any) => delete file.state.economy],
     ['a carried load of an unreadable kind', (file: any) => (file.state.construction.carried[0][1] = [null])],
     ['no state', (file: any) => delete file.state],
     ['a live town that is no object', (file: any) => (file.state.live = 5)],
   ])('with %s is refused and leaves the running town alone', async (_name, change) => {
     const before = JSON.stringify(ww.settlement!.getState());
     await expect(load(oldFile(change))).rejects.toThrow(/setState/);
+    expect(JSON.stringify(ww.settlement!.getState())).toBe(before);
+  });
+});
+
+/** The first load in the hands of a villager of the live town. */
+const liveLoad = (file: any): any => file.state.live.world.components.villager.find(([, v]: [number, any]) => v.inventory.length > 0)[1].inventory[0];
+
+describe.each([3, SAVE_SCHEMA_VERSION])('a version %i save, spoiled by hand', (version) => {
+  let file: any;
+  beforeEach(async () => {
+    await load(OLD);
+    file = unpack(version === 3 ? OLD : await save());
+    expect(file.version).toBe(version);
+    init(7);
+  });
+
+  it.each<[string, RegExp, (file: any) => void]>([
+    ['no economy', /economy\.setState: state must be an object/, (file) => delete file.state.economy],
+    ['an unknown good in the books', /unknown stock item "moonstone"/, (file) => file.state.economy.stocks.push(['moonstone', 3])],
+    ['an unknown good on its way', /construction carried 0 item 0 .*"moonstone" is unknown/, (file) => (file.state.construction.carried[0][1][0].type = 'moonstone')],
+    ['an unknown good in the hands of the live town', /world has a load whose .*"moonstone" is unknown/, (file) => (liveLoad(file).type = 'moonstone')],
+    ['a load of the live town with no amount', /world has a load whose quantity/, (file) => (liveLoad(file).quantity = null)],
+  ])('with %s is refused by name and leaves the running town alone', async (_name, message, spoil) => {
+    spoil(file);
+    const before = JSON.stringify(ww.settlement!.getState());
+    await expect(load(gzipSync(JSON.stringify(file)))).rejects.toThrow(message);
     expect(JSON.stringify(ww.settlement!.getState())).toBe(before);
   });
 });

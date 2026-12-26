@@ -18,7 +18,7 @@ import type { Entity, World } from './ecs.js';
 import { Position } from './position.js';
 import { Building, BUILDING_TYPES, type BuildingState } from './building.js';
 import { HaulJob, ItemPile, postTrip, savedHaulKind, savedHaulProblem, takeOn, type HaulKind } from './haul.js';
-import { STORAGE, Stockpile, savedStackProblem, type StorageType } from './storage.js';
+import { STORAGE, Stockpile, savedLoadProblem, savedStackProblem, type StorageType } from './storage.js';
 import { isStorage, openStore } from './store-rooms.js';
 import { Villager, type Item } from './villager.js';
 
@@ -254,8 +254,10 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
   const carried = arr(value.carried, 'carried').map((raw, i): [number, Item[]] => {
     const pair = arr(raw, `carried ${i}`);
     const items = arr(pair[1], `carried ${i} items`).map((it, k) => {
-      const o = isObj(it) ? it : fail(`carried ${i} item ${k} must be an object`);
-      return { type: str(o.type, `carried ${i} item ${k} type`), quantity: num(o.quantity, `carried ${i} item ${k} quantity`, 0), weightKg: num(o.weightKg, `carried ${i} item ${k} weightKg`, 0) };
+      const problem = savedLoadProblem(it);
+      if (problem !== undefined) fail(`carried ${i} item ${k} ${problem}`);
+      const { type, quantity, weightKg } = it as Item;
+      return { type, quantity, weightKg };
     });
     return [int(pair[0], `carried ${i} hauler`, 0, villagers - 1), items];
   });
