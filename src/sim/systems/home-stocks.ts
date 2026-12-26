@@ -4,13 +4,13 @@
 // sets off takes its first step next tick, not a second one this tick.
 import type { Entity } from '../ecs.js';
 import { sendForCoats } from '../coats.js';
-import { EDIBLE_IDS } from '../food-draw.js';
-import type { HouseholdGood } from '../haul.js';
+import type { TripGood } from '../haul.js';
 import { dayPart } from '../scorer.js';
 import { FOOD_POOL } from '../storage.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
+import { holdsAny } from '../town-store.js';
 import type { SimContext } from '../town-types.js';
-import { leaveForTrip, storeRoomsOf } from './stores.js';
+import { storeRoomsOf } from './stores.js';
 
 registerTownSystem({
   name: 'home-stocks',
@@ -26,14 +26,9 @@ registerTownSystem({
       if (ctx.clock.ticks % 60 !== 0 || dayPart(ctx.clock.dayOfYear, ctx.clock.timeOfDay) !== 'work') return;
       const yard = (): Entity => town.ensureTownStockpile();
       const rooms = storeRoomsOf(town);
-      const holds = (storage: Entity, good: HouseholdGood): boolean => {
-        const shelf = rooms.shelf(storage);
-        return good === 'firewood' ? shelf.getStock(good) >= 1 : shelf.getStock(FOOD_POOL) >= 1 || EDIBLE_IDS.some((id) => shelf.getStock(id) >= 1);
-      };
-      const sent = town.households.sendForGoods((good) => town.inStore(good), yard, holds);
-      const takeCoat = (): boolean => ctx.economy.getStock('clothing') >= 1 && ctx.economy.withdraw('clothing', 1) > 0;
-      sent.push(...sendForCoats(town.world, ctx.economy.getStock('clothing'), takeCoat, yard, (storage) => rooms.shelf(storage).getStock('clothing') >= 1));
-      for (const entity of sent) leaveForTrip(town, entity);
+      const holds = (storage: Entity, good: TripGood): boolean => holdsAny(rooms.shelf(storage), good);
+      town.households.sendForGoods((good) => town.inStore(good), yard, holds);
+      sendForCoats(town.world, ctx.economy, yard, (storage) => holds(storage, 'clothing'));
     },
   }),
 });

@@ -77,5 +77,5 @@ registerTownSystem({ name: NAME, order: TICK_ORDER.tavern, create: (town) => new
 
 /** The tavern of a running town, for the inspector and the renderer. */
 export function tavernOf(town: Town): TavernSystem {
-  return (town.systems.named(NAME) as TavernEvenings).tavern;
+  return town.systems.get(TavernEvenings).tavern;
 }

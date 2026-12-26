@@ -25,11 +25,12 @@
 import { Entity, World } from './ecs.js';
 import { Position } from './position.js';
 import { Villager, type Item } from './villager.js';
-import { Stockpile, unitKg } from './storage.js';
+import { Stockpile, storedGood, unitKg } from './storage.js';
 import { isStorage } from './store-rooms.js';
 import { itemType, ITEM_TYPES } from './items.js';
 import { Building } from './building.js';
 import { haulsUnderWay } from './haul-under-way.js';
+import { interrupt, MindComponent } from './mind.js';
 
 /** Loose item stacks sitting on the ground at a tile (a haul source). */
 export class ItemPile {
@@ -104,8 +105,49 @@ export interface TownStore {
   received?(typeId: string, quantity: number, source: Entity): void;
 }
 
+/**
+ * What a haul is for.
+ * - `goods`: units lying on a pile go to a building site or the yard.
+ * - `home`: kg of a `HouseholdGood`, out of the town's books at the source,
+ *   go into the stock of the home at the destination (home-stock.ts).
+ * - `coat`: one coat out of the books, put on at the storage: source and
+ *   destination are the same (coats.ts).
+ * - `store`: units of any good in the books go from the yard or a storehouse
+ *   into the storehouse or cellar at the destination (systems/stores.ts).
+ */
+export const HAUL_KINDS = ['goods', 'home', 'coat', 'store'] as const;
+export type HaulKind = (typeof HAUL_KINDS)[number];
+
+/** The kind of a haul in a save: `kind`, or for one from before hauls had a
+ *  kind, what its `household` flag, its ends and the building type at its
+ *  destination say. Undefined for a kind nobody knows. */
+export function savedHaulKind({ kind, household }: { readonly kind?: unknown; readonly household?: unknown }, staysPut: boolean, destTypeId: string | undefined): HaulKind | undefined {
+  if (kind !== undefined) return HAUL_KINDS.find((known) => known === kind);
+  if (household !== true) return 'goods';
+  if (staysPut) return 'coat';
+  return destTypeId !== undefined && isStorage(destTypeId) ? 'store' : 'home';
+}
+
+/** What is wrong with a saved haul that is still under way; undefined for a
+ *  sound one. `destTypeId`: the building type at its destination. */
+export function savedHaulProblem(
+  { kind, typeId, quantity, pickedUp, hauler }: { readonly kind: HaulKind; readonly typeId: unknown; readonly quantity: unknown; readonly pickedUp: unknown; readonly hauler: unknown },
+  destTypeId: string | undefined,
+): string | undefined {
+  const good = String(typeId);
+  if (typeof quantity !== 'number' || !(quantity >= 0 && quantity < Infinity)) return `has quantity ${String(quantity)}`;
+  if (typeof pickedUp !== 'number' || !(pickedUp >= 0 && pickedUp <= quantity)) return `has picked up ${String(pickedUp)} of quantity ${quantity}`;
+  if (kind === 'goods') return storedGood(good) ? undefined : `hauls "${good}", which is no good`;
+  if (kind === 'store' && !(destTypeId !== undefined && isStorage(destTypeId))) return `takes "${good}" to a store, but its end is none`;
+  if (kind === 'store' && !storedGood(good)) return `takes "${good}" to a store, which is no good`;
+  if (kind === 'home' && good !== 'food' && good !== 'firewood') return `takes "${good}" home, not food or firewood`;
+  if (kind === 'coat' && good !== 'clothing') return `fetches "${good}", not a coat`;
+  return hauler === null ? 'is a trip with nobody on it' : undefined;
+}
+
 /** One haul job: move `quantity` of `typeId` from source to destination. */
 export class HaulJob {
+  kind: HaulKind;
   sourceEntity: Entity;
   destEntity: Entity;
   typeId: string;
@@ -116,13 +158,6 @@ export class HaulJob {
   assignedVillager: Entity | null = null;
   /** Quantity already picked up (for partial loads). */
   pickedUp: number = 0;
-  /** A household's trip (home-stock.ts): `quantity` kg of a `HouseholdGood`
-   *  from the town store (kept in the town's books, `TownStore`) at the source
-   *  building into the stock of the home at the destination. Or one coat
-   *  (coats.ts), put on at the storage: source and destination are the same.
-   *  Or `quantity` units of any good from the yard or a storehouse into the
-   *  storehouse or cellar at the destination (isStoreTrip). */
-  household: boolean;
 
   constructor(...args: unknown[]) {
     const [source] = args as [
@@ -131,11 +166,11 @@ export class HaulJob {
           destEntity?: Entity;
           typeId?: string;
           quantity?: number;
-          household?: boolean;
+          kind?: HaulKind;
         }
       | undefined,
     ];
-    this.household = source?.household ?? false;
+    this.kind = source?.kind ?? 'goods';
     this.sourceEntity = source?.sourceEntity ?? 0;
     this.destEntity = source?.destEntity ?? 0;
     this.typeId = source?.typeId ?? '';
@@ -148,13 +183,6 @@ export class HaulJob {
   }
 }
 
-/** Whether `job` carries the town's goods into a storehouse or cellar. */
-export function isStoreTrip(world: World, job: HaulJob): boolean {
-  if (!job.household || job.sourceEntity === job.destEntity) return false;
-  const dest = world.getComponent(job.destEntity, Building);
-  return dest !== undefined && isStorage(dest.typeId);
-}
-
 /** Whether `entity` is the open stockpile, no building that stores goods. */
 const isYard = (world: World, entity: Entity): boolean => world.hasComponent(entity, Stockpile) && !world.hasComponent(entity, Building);
 
@@ -163,6 +191,20 @@ const haulJobs = World.standing(HaulJob);
 /** Per-villager haul state: which job it is executing and its carry load. */
 export class Hauling {
   jobEntity: Entity | null = null; // the HaulJob entity this villager serves
+}
+
+/** Send `carrier`, whose hands are free, on `trip`. */
+export function sendOnTrip(world: World, carrier: Entity, trip: Pick<HaulJob, 'kind' | 'sourceEntity' | 'destEntity' | 'typeId' | 'quantity'>): void {
+  const jobEntity = world.createEntity();
+  world.addComponent(jobEntity, HaulJob, trip).assignedVillager = carrier;
+  world.getComponent(carrier, Hauling)!.jobEntity = jobEntity;
+}
+
+/** `villager`'s haul is over: it thinks of what to do from where it is now. */
+function setFree(world: World, villager: Entity, hauling: Hauling): void {
+  hauling.jobEntity = null;
+  const mind = world.getComponent(villager, MindComponent);
+  if (mind) interrupt(mind);
 }
 
 /** Step `pos` one tile closer to `target` (Manhattan, deterministic). */
@@ -209,20 +251,20 @@ function isIdle(world: World, villager: Entity): boolean {
 export class HaulSystem {
   private completedThisTick = 0;
 
-  /** @param store the town store and homes that household trips move goods
-   *  between; without one there are no household trips. */
+  /** @param store the town's books and homes that trips move goods between;
+   *  without one there are only hauls of `goods`. */
   constructor(private readonly store: TownStore | null = null) {}
 
-  /** Step one household trip: walk to the storage, take the goods out of the
-   *  town store, walk home, put them in the home's stock. */
-  private stepHousehold(world: World, job: HaulJob, pos: Position, villager: Villager, hauling: Hauling): void {
+  /** Step one trip with goods in the town's books: walk to the storage, take
+   *  them out, walk to the home or store, put them down there. */
+  private stepTrip(world: World, job: HaulJob, pos: Position, villager: Villager, hauling: Hauling): void {
     const store = this.store;
     const good = job.typeId as TripGood;
-    const toStore = isStoreTrip(world, job);
+    const toStore = job.kind === 'store';
     const finish = (): void => {
       job.state = 'delivered';
       this.completedThisTick += 1;
-      hauling.jobEntity = null;
+      setFree(world, job.assignedVillager!, hauling);
     };
     const target = world.getComponent(job.state === 'assigned' ? job.sourceEntity : job.destEntity, Position);
     if (store === null || !target || villager.dead) {
@@ -282,8 +324,8 @@ export class HaulSystem {
       const hauling = world.getComponent(villager, Hauling);
       if (!villagerPos || !villagerComp || !hauling) continue;
 
-      if (job.household) {
-        this.stepHousehold(world, job, villagerPos, villagerComp, hauling);
+      if (job.kind !== 'goods') {
+        this.stepTrip(world, job, villagerPos, villagerComp, hauling);
         continue;
       }
 
@@ -324,7 +366,7 @@ export class HaulSystem {
             if (holder && available <= 0) {
               job.state = 'delivered';
               this.completedThisTick += 1;
-              hauling.jobEntity = null;
+              setFree(world, villager, hauling);
             }
             // else: no holder: stay 'assigned', villager keeps retrying.
           }
@@ -343,7 +385,7 @@ export class HaulSystem {
             // free to serve another job.
             job.state = 'delivered';
             this.completedThisTick += 1;
-            hauling.jobEntity = null;
+            setFree(world, villager, hauling);
             if (isYard(world, job.destEntity)) this.store?.received?.(job.typeId, job.pickedUp, job.sourceEntity);
           }
           // A blocked unload keeps the job `carrying`: the villager stays at
@@ -499,29 +541,26 @@ export function carriedItem(world: World, villager: Entity): string | null {
   return job?.state === 'carrying' ? job.typeId : null;
 }
 
-/** The trip for goods in the town's books that `villager` is on, or null while
- *  it is on none. */
-function bookedTrip(world: World, villager: Entity): HaulJob | null {
+/** The haul `villager` is on, or null while it is on none of `kinds`. */
+function haulOf(world: World, villager: Entity, ...kinds: HaulKind[]): HaulJob | null {
   const jobEntity = world.getComponent(villager, Hauling)?.jobEntity;
   const job = jobEntity == null ? undefined : world.getComponent(jobEntity, HaulJob);
-  return job?.household && job.state !== 'delivered' ? job : null;
+  return job && kinds.includes(job.kind) && job.state !== 'delivered' ? job : null;
 }
 
 /** The household trip `villager` is on (what it fetches, and whether it has it
  *  on its back yet), or null while it is on none. */
 export function householdTrip(world: World, villager: Entity): { good: TripGood; carrying: boolean } | null {
-  const job = bookedTrip(world, villager);
-  if (job === null || isStoreTrip(world, job)) return null;
-  return { good: job.typeId as TripGood, carrying: job.state === 'carrying' };
+  const job = haulOf(world, villager, 'home', 'coat');
+  return job && { good: job.typeId as TripGood, carrying: job.state === 'carrying' };
 }
 
 /** The trip to a storehouse or cellar `villager` is on: what it carries there,
  *  from where ('yard' or a building type) and into which building type. Null
  *  while it is on none. */
 export function storeTrip(world: World, villager: Entity): { good: string; from: string; store: string; carrying: boolean } | null {
-  const job = bookedTrip(world, villager);
-  if (job === null || !isStoreTrip(world, job)) return null;
-  return {
+  const job = haulOf(world, villager, 'store');
+  return job && {
     good: job.typeId,
     from: world.getComponent(job.sourceEntity, Building)?.typeId ?? 'yard',
     store: world.getComponent(job.destEntity, Building)!.typeId,
@@ -535,7 +574,8 @@ export function storeTrip(world: World, villager: Entity): { good: string; from:
 export function haulDestination(world: World, villager: Entity): string | null {
   if (carriedItem(world, villager) === null) return null;
   const job = world.getComponent(world.getComponent(villager, Hauling)!.jobEntity!, HaulJob)!;
-  if (job.household && !isStoreTrip(world, job)) return job.typeId === 'clothing' ? null : 'home'; // a coat goes on its back
+  if (job.kind === 'coat') return null; // it goes on its back
+  if (job.kind === 'home') return 'home';
   if (isYard(world, job.destEntity)) return 'stockpile';
   return world.getComponent(job.destEntity, Building)?.typeId ?? null;
 }

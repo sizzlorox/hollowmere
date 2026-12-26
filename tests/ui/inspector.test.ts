@@ -186,7 +186,7 @@ describe('inspector: other kinds', () => {
     let hauler: number | null = null;
     for (let t = 0; t < 120 && hauler === null; t++) {
       tick();
-      hauler = settlement.getState().construction!.hauls.find((h) => h.household && h.state === 'carrying')?.hauler ?? null;
+      hauler = settlement.getState().construction!.hauls.find((h) => h.kind === 'home' && h.state === 'carrying')?.hauler ?? null;
     }
     const ui = new ObserverUI(bindings());
     ui.selectVillager(hauler!);

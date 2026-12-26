@@ -10,8 +10,7 @@ import { bookedKgOnTheWay } from '../booked-loads.js';
 import { DAYS_PER_MONTH } from '../config.js';
 import type { StorageKnowledge, TownBoardKnowledge } from '../council.js';
 import type { Entity } from '../ecs.js';
-import { HaulJob, Hauling, isStoreTrip } from '../haul.js';
-import { MindComponent } from '../mind.js';
+import { HaulJob, sendOnTrip } from '../haul.js';
 import { Position } from '../position.js';
 import { dayPart } from '../scorer.js';
 import { keepsLongerCold, StoreRooms, storageKg, type StoreRoom } from '../store-rooms.js';
@@ -20,7 +19,7 @@ import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import { unfinishedBuildingCounts } from '../town-board.js';
 import type { SimContext, SimSystem } from '../town-types.js';
 import type { Town } from '../town.js';
-import { Movement, NeedsComponent, Villager } from '../villager.js';
+import { NeedsComponent, Villager } from '../villager.js';
 import { expectedHarvest } from './food.js';
 
 const tuning: SimStoreKeeping = simData.storeKeeping;
@@ -28,16 +27,6 @@ const NAME = 'stores';
 const YARD_GOODS: ReadonlySet<string> = new Set(tuning.yardGoods);
 /** Nobody hungry, thirsty, cold or tired is sent hauling. */
 const FIT = 0.5;
-
-/** Put `entity` on the trip it was just given: its old route starts where it
- *  no longer is once the trip is done, and a worker's 'work at job' step ended
- *  on arrival. It drops the route and thinks again after the trip. */
-export function leaveForTrip({ world }: Town, entity: Entity): void {
-  const move = world.getComponent(entity, Movement);
-  if (move) Object.assign(move, new Movement());
-  const mind = world.getComponent(entity, MindComponent);
-  if (mind) mind.interrupted = true;
-}
 
 /** Share of a good that rots in a day of the year, on average. */
 function rotPerDay(id: string): number {
@@ -109,20 +98,15 @@ class Stores implements SimSystem {
       const villager = world.getComponent(carrier, Villager)!;
       const quantity = Math.floor(Math.min(load.quantity, (villager.weightLimitKg - villager.carriedWeightKg()) / unitKg(load.id)));
       if (quantity < 1) return;
-      const jobEntity = world.createEntity();
-      const job = world.addComponent(jobEntity, HaulJob, { sourceEntity: load.source, destEntity: load.store, typeId: load.id, quantity, household: true });
-      job.assignedVillager = carrier;
-      world.getComponent(carrier, Hauling)!.jobEntity = jobEntity;
-      leaveForTrip(town, carrier);
+      sendOnTrip(world, carrier, { kind: 'store', sourceEntity: load.source, destEntity: load.store, typeId: load.id, quantity });
       underway.add({ ...load, quantity }, true);
     }
   }
 
   private underway(): Underway {
-    const { world } = this.town;
     const out = new Underway();
-    for (const [, job] of world.query(HaulJob)) {
-      if (job.state === 'delivered' || !isStoreTrip(world, job)) continue;
+    for (const [, job] of this.town.world.query(HaulJob)) {
+      if (job.state === 'delivered' || job.kind !== 'store') continue;
       out.add({ source: job.sourceEntity, store: job.destEntity, id: job.typeId, quantity: job.quantity }, job.state === 'assigned');
     }
     return out;
@@ -190,7 +174,7 @@ class Stores implements SimSystem {
     const { rooms } = this;
     const waiting = [FOOD_POOL, ...this.town.economy.stockIds()]
       .filter(keepsLongerCold)
-      .map((id) => ({ kg: (rooms.inBooks(id) - rooms.heldCold(id)) * unitKg(id), saved: savedPerMonth(id) }))
+      .map((id) => ({ kg: (this.town.economy.getStock(id) - rooms.heldCold(id)) * unitKg(id), saved: savedPerMonth(id) }))
       .sort((a, b) => b.saved - a.saved);
     let present = rooms.rooms().reduce((kg, { stock }) => kg + (stock.coldStorage ? stock.freeCapacityKg() : 0), 0);
     const cellar = storeToBuild(true);
@@ -214,5 +198,5 @@ registerTownSystem({ name: NAME, order: TICK_ORDER.homeStocks + 10, create: (tow
 
 /** The yard, storehouses and cellars of `town`. */
 export function storeRoomsOf(town: Town): StoreRooms {
-  return (town.systems.named(NAME) as Stores).rooms;
+  return town.systems.get(Stores).rooms;
 }

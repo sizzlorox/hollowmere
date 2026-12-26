@@ -4,12 +4,18 @@
  * a storehouse.
  */
 import { bookedUnits } from './booked-loads.js';
-import { putOnCoat } from './coats.js';
-import { drawFreshFood, drawSoonestToRot, EDIBLE_IDS } from './food-draw.js';
-import type { TownStore } from './haul.js';
+import { putOnCoat, takeCoat } from './coats.js';
+import { drawFreshFood, drawSoonestToRot, EDIBLE_IDS, type FoodStore } from './food-draw.js';
+import type { TownStore, TripGood } from './haul.js';
 import { FOOD_POOL } from './storage.js';
 import { storeRoomsOf } from './systems/stores.js';
 import type { Town } from './town.js';
+
+/** What a trip for `good` may draw on. */
+const drawnFor = (good: TripGood): readonly string[] => (good === 'food' ? [FOOD_POOL, ...EDIBLE_IDS] : [good]);
+
+/** Whether a trip for `good` finds any worth the walk on `shelf`. */
+export const holdsAny = (shelf: FoodStore, good: TripGood): boolean => drawnFor(good).some((id) => shelf.getStock(id) >= 1);
 
 export function townStore(town: Town): Required<TownStore> {
   return {
@@ -18,8 +24,7 @@ export function townStore(town: Town): Required<TownStore> {
      *  villager to carry home. */
     withdraw(good, kg, source) {
       const shelf = storeRoomsOf(town).shelf(source);
-      // Coats go out whole: half a coat in the books (a trade) dresses nobody.
-      if (good === 'clothing') return shelf.getStock('clothing') >= 1 ? shelf.withdraw('clothing', 1) : 0;
+      if (good === 'clothing') return takeCoat(shelf);
       if (good === 'firewood') return shelf.withdraw('firewood', kg);
       const { season } = town.clock;
       const fresh = drawFreshFood(shelf, kg, season);

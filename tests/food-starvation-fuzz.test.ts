@@ -13,6 +13,7 @@
  * determinism across seeds.
  */
 import { describe, it, expect } from 'vitest';
+import { EconomySystem } from '../src/sim/economy.js';
 import { World } from '../src/sim/ecs.js';
 import { Villager } from '../src/sim/villager.js';
 import { Genealogy } from '../src/sim/genealogy.js';
@@ -60,6 +61,12 @@ function makeCtx(
       v.causeOfDeath = cause;
     }
   };
+  const state = {
+    population,
+    food: 0,
+    deathsThisYear: 0,
+    deathsByCause: { starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 0 },
+  };
   return {
     tick: 0,
     dayChanged: true,
@@ -73,12 +80,8 @@ function makeCtx(
       starvationGraceDays: 7,
       rationSafeShare: 0.5,
     } as never,
-    state: {
-      population,
-      food: 0,
-      deathsThisYear: 0,
-      deathsByCause: { starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 0 },
-    } as never,
+    state,
+    economy: new EconomySystem(1).keepPool(state),
     genealogy,
     markGenealogyDeath,
   } as never;

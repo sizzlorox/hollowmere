@@ -24,7 +24,8 @@ import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_YEAR } from '
 import { drawSoonestToRot, EDIBLE_IDS } from './food-draw.js';
 import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 import { remember } from './remember.js';
-import { isColdStore, unitKg, type GoodsKeeper, type WhenFull } from './storage.js';
+import { Books } from './books.js';
+import { isColdStore, storedGood, unitKg, type GoodsKeeper, type WhenFull } from './storage.js';
 import simData from '../../data/sim.json';
 import type {
   SimEconomy,
@@ -280,8 +281,8 @@ export function fieldsWanted(w: HarvestWant): number {
 export class EconomySystem {
   private readonly rng: Xoshiro128StarStar;
   private readonly recipes: Map<string, Recipe>;
-  /** item id → quantity (kg or count) currently in town stockpiles. */
-  private readonly stocks = new Map<string, number>();
+  /** How much the town has of every good. */
+  private readonly books = new Books();
   /** building id → number of that building completed and active. */
   private readonly buildingCounts = new Map<string, number>();
   /** recipe outputId → production progress 0..>=1. */
@@ -321,7 +322,7 @@ export class EconomySystem {
     this.recipes = RECIPES;
     for (const [id, qty] of startingStocks) {
       if (ITEM_TYPES.has(id) && Number.isFinite(qty) && qty > 0) {
-        this.stocks.set(id, qty);
+        this.books.set(id, qty);
       }
     }
     // Initialize recipe progress so each recipe starts partway through its
@@ -331,15 +332,14 @@ export class EconomySystem {
     for (const [outputId, recipe] of this.recipes) {
       this.recipeProgress.set(outputId, recipe.comfort ? 0 : this.rng.nextFloat() * 0.5);
     }
-    this.log(`economy: seed ${seed} initialised with ${this.stocks.size} stocked item types`);
+    this.log(`economy: seed ${seed} initialised with ${this.books.items().size} stocked item types`);
   }
 
-  /** Current stock of `id` (0 when none). */
+  /** How much of `id`, an item or the food pool, the town has (0 when none). */
   getStock(id: string): number {
-    return this.stocks.get(id) ?? 0;
+    return this.books.of(id);
   }
 
-  /** A copy of the full stock map. */
   /** Total animals across all pastures (0 when none). */
   getTotalAnimals(): number {
     let total = 0;
@@ -351,8 +351,9 @@ export class EconomySystem {
     return total;
   }
 
+  /** A copy of every item in stock and how much. */
   getStocks(): Map<string, number> {
-    return new Map(this.stocks);
+    return new Map(this.books.items());
   }
 
   /** Town reputation (0..1). */
@@ -415,37 +416,18 @@ export class EconomySystem {
     }
   }
 
-  /** Remove `quantity` of `id` from stock, returning the amount actually removed. */
-  private take(id: string, quantity: number): number {
-    const have = this.stocks.get(id) ?? 0;
-    if (!ITEM_TYPES.has(id) || !Number.isFinite(quantity) || quantity <= 0 || have <= 0) return 0;
-    const taken = Math.min(have, quantity);
-    const remaining = have - taken;
-    if (remaining <= 1e-9) {
-      this.stocks.delete(id);
-    } else {
-      this.stocks.set(id, remaining);
-    }
-    this.keeper?.settle(id);
-    return taken;
+  /** Count the food pool in `pool` (SimState) from now on. */
+  keepPool(pool: { food: number }): this {
+    this.books.keepPool(pool);
+    return this;
   }
 
-  /** Keep the town's goods in the yard and buildings of `keeper` from now on.
-   *  Without one (tests of the economy alone) there is room for everything.
-   *  Returns the pen for the books of stocks: only the keeper, who knows where
-   *  goods lie, writes in them; everyone else brings goods in by `putBack`. */
-  keepIn(keeper: GoodsKeeper): (id: string, quantity: number) => void {
+  /** Keep the town's goods in the yard and buildings of `keeper` from now on,
+   *  who shares the books. Without one (tests of the economy alone) there is
+   *  room for everything. */
+  keepIn(keeper: GoodsKeeper): Books {
     this.keeper = keeper;
-    return (id, quantity) => this.enter(id, quantity);
-  }
-
-  /** Enter `quantity` of `id` in the books: goods already put away, or, below
-   *  zero, lost from where they lay. */
-  private enter(id: string, quantity: number): void {
-    if (quantity === 0) return;
-    const now = (this.stocks.get(id) ?? 0) + quantity;
-    if (now <= 1e-9) this.stocks.delete(id);
-    else this.stocks.set(id, now);
+    return this.books;
   }
 
   /** How much of `id` lies in storehouses and cellars, not out in the yard. */
@@ -453,28 +435,21 @@ export class EconomySystem {
     return this.keeper?.held(id) ?? 0;
   }
 
-  /** Whether the stores have room for `kg` more. */
-  hasRoomFor(kg: number): boolean {
-    return this.keeper === null || this.keeper.freeKg() >= kg;
-  }
-
-  /** Kilograms every stock weighs together. */
-  stockWeightKg(): number {
-    let kg = 0;
-    for (const [id, quantity] of this.stocks) kg += unitKg(id) * quantity;
-    return kg;
+  /** Kilograms the stores have room for. */
+  freeKg(): number {
+    return this.keeper?.freeKg() ?? Infinity;
   }
 
   /** The item ids in stock. */
   stockIds(): Iterable<string> {
-    return this.stocks.keys();
+    return this.books.items().keys();
   }
 
   /** Kilograms of food in the granary and stores the town can eat when its
    *  food pool runs dry: every edible stock (grain, flour, bread, cheese...). */
   famineFoodKg(): number {
     let total = 0;
-    for (const id of EDIBLE_IDS) total += this.stocks.get(id) ?? 0;
+    for (const id of EDIBLE_IDS) total += this.books.of(id);
     return total;
   }
 
@@ -486,11 +461,15 @@ export class EconomySystem {
     return drawSoonestToRot(this, EDIBLE_IDS, kg, season);
   }
 
-
-  /** Take up to `kg` of `id` out of the store (a villager carrying it home,
-   *  home-stock.ts); returns the kg taken. */
-  withdraw(id: string, kg: number): number {
-    return this.take(id, kg);
+  /** Take up to `quantity` of `id`, an item or the food pool, out of the yard
+   *  or, once that has none, off the shelves. Returns how much was taken. */
+  withdraw(id: string, quantity: number): number {
+    const have = this.books.of(id);
+    if (!Number.isFinite(quantity) || quantity <= 0 || have <= 0) return 0;
+    const taken = Math.min(have, quantity);
+    this.books.set(id, have - taken);
+    this.keeper?.settle(id);
+    return taken;
   }
 
   /** The one way into the books: put `quantity` of `id`, an item or the food
@@ -499,8 +478,8 @@ export class EconomySystem {
   putBack(id: string, quantity: number, whenFull: WhenFull = 'leave'): number {
     if (!Number.isFinite(quantity) || quantity <= 0) return 0;
     if (this.keeper !== null) return this.keeper.putAway(id, quantity, whenFull);
-    if (!ITEM_TYPES.has(id)) return 0;
-    this.enter(id, quantity);
+    if (storedGood(id) === undefined) return 0;
+    this.books.enter(id, quantity);
     return quantity;
   }
 
@@ -572,7 +551,7 @@ export class EconomySystem {
     let foodConsumedCalories = 0;
     const unfedPeople = 0;
     for (const [id, monthly] of table.onRations() ? [] : Object.entries(economyData.foodDemandPerPersonPerMonth)) {
-      const taken = this.take(id, (population * monthly) / 30);
+      const taken = this.withdraw(id, (population * monthly) / 30);
       const type = ITEM_TYPES.get(id);
       if (taken > 0 && type) foodConsumedCalories += (taken / type.weightKg) * type.calories;
     }
@@ -580,7 +559,7 @@ export class EconomySystem {
     // Firewood: winter heating (cold months only).
     let firewoodConsumedKg = 0;
     if (EconomySystem.heatingSeason(season) && population > 0) {
-      firewoodConsumedKg = this.take('firewood', hearthKg);
+      firewoodConsumedKg = this.withdraw('firewood', hearthKg);
       if (firewoodConsumedKg < hearthKg) {
         events.push(`economy: day ${day} — firewood short ${(hearthKg - firewoodConsumedKg).toFixed(1)} kg`);
       }
@@ -609,7 +588,7 @@ export class EconomySystem {
       if (id === 'clothing') continue;
       const qty = (population * monthly) / 30;
       if (qty <= 0) continue;
-      const taken = this.take(id, qty);
+      const taken = this.withdraw(id, qty);
       if (taken > 0) {
         events.push(`economy: wear consumed ${taken.toFixed(3)} kg ${id}`);
       }
@@ -632,7 +611,7 @@ export class EconomySystem {
   private spoil(season: number, events: string[]): void {
     const chilled = this.everythingInCellar();
     let lostKg = 0;
-    for (const [id, qty] of this.stocks) {
+    for (const [id, qty] of this.books.items()) {
       if (!ITEM_TYPES.has(id)) continue;
       const type = itemType(id);
       const rate = spoilageRatePerTick(id, season);
@@ -647,11 +626,7 @@ export class EconomySystem {
       const stored = Math.min(qty, this.inStores(id));
       const after = Math.max(0, stored + (qty - stored) * (1 - perDay));
       lostKg += before - after;
-      if (after <= 1e-9) {
-        this.stocks.delete(id);
-      } else {
-        this.stocks.set(id, after);
-      }
+      this.books.set(id, after);
     }
     if (lostKg > 1e-6) {
       events.push(`economy: spoilage lost ${lostKg.toFixed(3)} kg this day`);
@@ -739,14 +714,13 @@ export class EconomySystem {
         // Tool requirement: without tools the recipe runs at reduced efficiency.
         let efficiency = 1;
         if (recipe.requiresTool) {
-          const tools = this.stocks.get('tool') ?? 0;
-          efficiency = tools > 0 ? 1 : economyData.toolRequirementMultiplier;
+          efficiency = this.books.of('tool') > 0 ? 1 : economyData.toolRequirementMultiplier;
         }
 
         // Check inputs.
         let feasible = true;
         for (const [inputId, inputQty] of recipe.inputs) {
-          if ((this.stocks.get(inputId) ?? 0) < inputQty * efficiency + recipe.keepInputPerPerson * population) {
+          if (this.books.of(inputId) < inputQty * efficiency + recipe.keepInputPerPerson * population) {
             feasible = false;
             break;
           }
@@ -755,15 +729,15 @@ export class EconomySystem {
         // Full stores: nothing heavier is made than what it is made of.
         let addedKg = unitKg(outputId) * recipe.outputQuantity * efficiency;
         for (const [inputId, inputQty] of recipe.inputs) addedKg -= unitKg(inputId) * inputQty * efficiency;
-        if (addedKg > 0 && !this.hasRoomFor(addedKg)) continue;
+        if (addedKg > 0 && this.freeKg() < addedKg) continue;
 
         // Consume inputs.
         for (const [inputId, inputQty] of recipe.inputs) {
-          this.take(inputId, inputQty * efficiency);
+          this.withdraw(inputId, inputQty * efficiency);
         }
 
         const outputQty = recipe.outputQuantity * efficiency;
-        this.putBack(outputId, outputQty);
+        this.putBack(outputId, outputQty, 'pile');
         produced += outputQty;
 
         this.exercise(
@@ -894,11 +868,11 @@ export class EconomySystem {
    *  food pool or firewood. Takes `kg` of them in stock order and returns
    *  true, or takes nothing and returns false when the surplus falls short. */
   private barterSurplus(kg: number): boolean {
-    const surplus = [...this.stocks].filter(([id, qty]) => isBarterable(id) && qty > BARTER_KEEP_KG);
+    const surplus = [...this.books.items()].filter(([id, qty]) => isBarterable(id) && qty > BARTER_KEEP_KG);
     if (surplus.reduce((sum, [, qty]) => sum + qty - BARTER_KEEP_KG, 0) < kg) return false;
     let owed = kg;
     for (const [id, qty] of surplus) {
-      owed -= this.take(id, Math.min(owed, qty - BARTER_KEEP_KG));
+      owed -= this.withdraw(id, Math.min(owed, qty - BARTER_KEEP_KG));
       if (owed <= 1e-9) break;
     }
     return true;
@@ -956,8 +930,8 @@ export class EconomySystem {
           if (species) fodderNeed += count * species.fodderPerWinter;
         }
         // Hay first; grain doubles as winter fodder when the hay runs out.
-        const hayTaken = this.take('hay', fodderNeed);
-        const fodderTaken = hayTaken + this.take('grain', fodderNeed - hayTaken);
+        const hayTaken = this.withdraw('hay', fodderNeed);
+        const fodderTaken = hayTaken + this.withdraw('grain', fodderNeed - hayTaken);
         if (fodderTaken < fodderNeed) {
           const shortfallRatio = 1 - fodderTaken / Math.max(fodderNeed, 1);
           for (const [speciesId, count] of [...pasture.animals]) {
@@ -1201,10 +1175,10 @@ export class EconomySystem {
     }
     // Town barters away a portion of surplus non-essential stock.
     let barteredKg = 0;
-    for (const [id, qty] of this.stocks) {
+    for (const [id, qty] of this.books.items()) {
       if (qty > BARTER_KEEP_KG && isBarterable(id)) {
         const give = qty * 0.05;
-        this.take(id, give);
+        this.withdraw(id, give);
         barteredKg += give;
       }
     }
@@ -1309,7 +1283,7 @@ export class EconomySystem {
   /** Full serialisable state. */
   getState(): EconomyState {
     return {
-      stocks: [...this.stocks],
+      stocks: [...this.books.items()],
       buildingCounts: [...this.buildingCounts],
       recipeProgress: [...this.recipeProgress],
       fields: [...this.fields],
@@ -1481,8 +1455,7 @@ export class EconomySystem {
 
     // All validation passed; commit. The class fields are `readonly`, so
     // clear-and-repopulate instead of reassignment.
-    this.stocks.clear();
-    for (const [id, qty] of stocks) this.stocks.set(id, qty);
+    this.books.restoreItems(stocks);
     this.buildingCounts.clear();
     for (const [id, n] of buildingCounts) this.buildingCounts.set(id, n);
     this.buildingsVersion++;

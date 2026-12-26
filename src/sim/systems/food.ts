@@ -26,7 +26,7 @@ class GenealogyAgeingSystem implements SimSystem {
 export class FoodSpoilageSystem implements SimSystem {
   readonly name = 'food-spoilage';
   onDay(ctx: SimContext): void {
-    ctx.state.food -= ctx.economy.foodPoolSpoilageKg(ctx.state.food - ctx.economy.inStores(FOOD_POOL), ctx.clock.season);
+    ctx.economy.withdraw(FOOD_POOL, ctx.economy.foodPoolSpoilageKg(ctx.state.food - ctx.economy.inStores(FOOD_POOL), ctx.clock.season));
     ctx.households?.spoilFood((kg) => ctx.economy.foodPoolSpoilageKg(kg, ctx.clock.season));
   }
 }
@@ -38,8 +38,8 @@ export class FoodSystem implements SimSystem {
     const need = ctx.state.population * ctx.tuning.foodPerPersonPerDay;
     // The pool first, then the granary (needs.ts eatFromStores): a store that
     // will not last to the harvest at full meals is rationed; half rations or
-    // more starve nobody. A context without an economy has no granary.
-    const granaryKg = ctx.economy?.famineFoodKg() ?? 0;
+    // more starve nobody.
+    const granaryKg = ctx.economy.famineFoodKg();
     // The ration is set by all the food there is, larders included. Each home
     // then eats its share from its own larder (home-stock.ts), and only the
     // rest of the town eats at the store.
@@ -47,10 +47,9 @@ export class FoodSystem implements SimSystem {
     const { ration } = eatFromStores(ctx.state.food + larderKg, granaryKg, need, daysToHarvest(ctx.clock.dayOfYear));
     const atStoreKg = ctx.households?.eatDay(ctx.state.population, ration) ?? need * ration;
     // Fish and wild food first: they would only rot.
-    const freshKg = ctx.economy ? drawFreshFood(ctx.economy, atStoreKg, ctx.clock.season) : 0;
-    const fromPoolKg = Math.min(Math.max(0, ctx.state.food), atStoreKg - freshKg);
+    const freshKg = drawFreshFood(ctx.economy, atStoreKg, ctx.clock.season);
+    const fromPoolKg = ctx.economy.withdraw(FOOD_POOL, atStoreKg - freshKg);
     const fromGranaryKg = Math.min(granaryKg - freshKg, atStoreKg - freshKg - fromPoolKg);
-    ctx.state.food = Math.max(0, ctx.state.food - fromPoolKg);
     if (fromGranaryKg > 0) ctx.economy.drawFamineFood(fromGranaryKg, ctx.clock.season);
     // Half rations are safe only while the body has a reserve to burn
     // (needs.ts famineSafeShare): a spell of failed years spends it, and then

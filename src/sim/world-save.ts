@@ -11,8 +11,8 @@ import { World, type ComponentClass, type Entity } from './ecs.js';
 import { Position } from './position.js';
 import { Clothing, Movement, NeedsComponent, Villager } from './villager.js';
 import { Building } from './building.js';
-import { HaulJob, Hauling, ItemPile } from './haul.js';
-import { Stockpile } from './storage.js';
+import { HaulJob, Hauling, ItemPile, savedHaulKind, savedHaulProblem } from './haul.js';
+import { Stockpile, savedStackProblem } from './storage.js';
 import { HomeStock } from './home-stock.js';
 import { MindComponent } from './mind.js';
 import { KnowledgeComponent } from './knowledge.js';
@@ -23,6 +23,29 @@ interface ComponentSpec {
   readonly klass: ComponentClass;
   /** Constructor arguments for a blank one, whose fields the save then fills. */
   readonly blank?: readonly unknown[];
+  /** The fields as they are now, from a save that may be older. */
+  readonly read?: (fields: Plain, typeAt: TypeAt) => Plain;
+}
+/** The type of the building that is `entity` in a save; undefined for none. */
+type TypeAt = (entity: unknown) => string | undefined;
+
+function readHaul({ household, ...fields }: Plain, typeAt: TypeAt): Plain {
+  const destTypeId = typeAt(fields.destEntity);
+  const kind = savedHaulKind({ kind: fields.kind, household }, fields.sourceEntity === fields.destEntity, destTypeId)
+    ?? fail(`has a haul of unknown kind "${String(fields.kind)}"`);
+  const { typeId, quantity, pickedUp, assignedVillager: hauler } = fields;
+  const problem = fields.state === 'delivered' ? undefined : savedHaulProblem({ kind, typeId, quantity, pickedUp, hauler }, destTypeId);
+  if (problem !== undefined) fail(`has a haul that ${problem}`);
+  return { ...fields, kind };
+}
+
+/** The fields of a stockpile or pile, its stacks checked. */
+function readStacks(fields: Plain): Plain {
+  for (const [typeId, stack] of fields.stacks instanceof Map ? fields.stacks : []) {
+    const problem = savedStackProblem(typeId, stack);
+    if (problem !== undefined) fail(`has a stack whose ${problem}`);
+  }
+  return fields;
 }
 
 const BLANK_VILLAGER = {
@@ -51,9 +74,9 @@ const COMPONENTS: Readonly<Record<string, ComponentSpec>> = {
   relationships: { klass: RelationshipsComponent },
   mood: { klass: MoodComponent },
   hauling: { klass: Hauling },
-  haulJob: { klass: HaulJob },
-  itemPile: { klass: ItemPile },
-  stockpile: { klass: Stockpile },
+  haulJob: { klass: HaulJob, read: readHaul },
+  itemPile: { klass: ItemPile, read: readStacks },
+  stockpile: { klass: Stockpile, read: readStacks },
   homeStock: { klass: HomeStock },
   building: { klass: Building, blank: [{ typeId: 'woodenHouse' }] },
 };
@@ -136,13 +159,19 @@ export function readWorld(value: unknown): World {
     if (!Number.isInteger(e) || e < 1 || e >= (nextId as number)) fail(`entity ${String(e)} is outside 1..${String(nextId)}`);
   }
   const world = World.withEntities(nextId as number, entities as Entity[]);
+  const buildings = new Map((Array.isArray(components.building) ? components.building : []).filter(Array.isArray).map(([entity, fields]) => [entity, isPlain(fields) ? fields.typeId : undefined]));
+  const typeAt: TypeAt = (entity) => {
+    const typeId = buildings.get(entity);
+    return typeof typeId === 'string' ? typeId : undefined;
+  };
   for (const [name, held] of Object.entries(components)) {
     const spec = Object.hasOwn(COMPONENTS, name) ? COMPONENTS[name]! : fail(`has an unknown component "${name}"`);
     if (!Array.isArray(held)) return fail(`component "${name}" must be a list`);
     for (const entry of held as unknown[]) {
       const [entity, saved] = Array.isArray(entry) ? (entry as unknown[]) : fail(`component "${name}" has a malformed entry`);
       if (!world.isAlive(entity as Entity) || !isPlain(saved)) return fail(`component "${name}" has a malformed entry`);
-      const fields = decode(saved) as Plain;
+      const decoded = decode(saved) as Plain;
+      const fields = spec.read?.(decoded, typeAt) ?? decoded;
       const component = world.addComponent(entity as Entity, spec.klass, ...(spec.blank ?? []));
       checkFields(fields, component, `${name} of entity ${String(entity)}`);
       Object.assign(component, fields);

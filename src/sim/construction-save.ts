@@ -17,13 +17,13 @@
 import type { Entity, World } from './ecs.js';
 import { Position } from './position.js';
 import { Building, BUILDING_TYPES, type BuildingState } from './building.js';
-import { HaulJob, Hauling, ItemPile } from './haul.js';
-import { STORAGE, Stockpile, storedGood, type StorageType } from './storage.js';
+import { HaulJob, Hauling, ItemPile, savedHaulKind, savedHaulProblem, type HaulKind } from './haul.js';
+import { STORAGE, Stockpile, savedStackProblem, type StorageType } from './storage.js';
 import { isStorage, openStore } from './store-rooms.js';
 import { Villager, type Item } from './villager.js';
 
 type Stacks = Array<[string, { quantity: number; spoilageTicks: number }]>;
-/** `tent:N` is home N, a founders' tent (home-stock.ts), on a household trip. */
+/** `tent:N` is home N, a founders' tent (home-stock.ts). */
 type HaulEnd = 'stockpile' | `tent:${number}` | number;
 
 export interface SavedStockpile {
@@ -55,6 +55,7 @@ export interface SavedBuilding {
 }
 
 export interface SavedHaul {
+  kind: HaulKind;
   source: HaulEnd;
   dest: HaulEnd;
   typeId: string;
@@ -63,8 +64,6 @@ export interface SavedHaul {
   pickedUp: number;
   /** Genealogy id of the hauler, or null while unassigned. */
   hauler: number | null;
-  /** Set on a household trip (haul.ts HaulJob.household). */
-  household?: true;
 }
 
 export interface ConstructionSave {
@@ -143,10 +142,7 @@ export function snapshotConstruction(
       throw new Error(`construction save: haul job ${job.typeId} is assigned to entity ${job.assignedVillager}, which is not a villager`);
     }
     if (job.assignedVillager !== null) haulers.add(job.assignedVillager);
-    hauls.push({
-      source, dest, typeId: job.typeId, quantity: job.quantity, state: job.state, pickedUp: job.pickedUp, hauler,
-      ...(job.household ? { household: true as const } : {}),
-    });
+    hauls.push({ kind: job.kind, source, dest, typeId: job.typeId, quantity: job.quantity, state: job.state, pickedUp: job.pickedUp, hauler });
   }
   const carried: Array<[number, Item[]]> = [];
   for (const entity of [...haulers].sort((a, b) => a - b)) {
@@ -180,7 +176,9 @@ function stacks(v: unknown, what: string): Stacks {
   return arr(v, what).map((e, i) => {
     const pair = arr(e, `${what}[${i}]`);
     const s = isObj(pair[1]) ? pair[1] : fail(`${what}[${i}] must be [typeId, stack]`);
-    return [str(pair[0], `${what}[${i}] typeId`), { quantity: num(s.quantity, `${what}[${i}] quantity`, 0), spoilageTicks: num(s.spoilageTicks, `${what}[${i}] spoilageTicks`, 0) }];
+    const problem = savedStackProblem(pair[0], s);
+    if (problem !== undefined) fail(`${what}[${i}] ${problem}`);
+    return [pair[0] as string, { quantity: s.quantity as number, spoilageTicks: s.spoilageTicks as number }];
   });
 }
 function counts(v: unknown, what: string): Array<[string, number]> {
@@ -239,19 +237,18 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
     const h = isObj(raw) ? raw : fail(`haul ${i} must be an object`);
     const state = h.state === 'assigned' || h.state === 'carrying' ? h.state : fail(`haul ${i} state must be assigned or carrying`);
     const quantity = num(h.quantity, `haul ${i} quantity`, 0);
-    const household = h.household !== undefined && bool(h.household, `haul ${i} household`);
     const typeId = str(h.typeId, `haul ${i} typeId`);
+    const source = end(h.source, `haul ${i} source`);
     const dest = end(h.dest, `haul ${i} dest`);
-    const toStore = typeof dest === 'number' && isStorage(buildings[dest].typeId);
-    if (household && toStore && storedGood(typeId) === undefined) fail(`haul ${i} takes "${typeId}" to a store, which is no good`);
-    if (household && !toStore && typeId !== 'food' && typeId !== 'firewood' && typeId !== 'clothing') fail(`haul ${i} takes "${typeId}" home, not food, firewood or a coat`);
-    if (household && h.hauler === null) fail(`haul ${i} is a household trip with nobody on it`);
+    if (h.household !== undefined) bool(h.household, `haul ${i} household`);
+    const destTypeId = typeof dest === 'number' ? buildings[dest].typeId : undefined;
+    const kind = savedHaulKind(h, source === dest, destTypeId) ?? fail(`haul ${i} kind "${String(h.kind)}" is unknown`);
+    const problem = savedHaulProblem({ kind, typeId, quantity, pickedUp: h.pickedUp, hauler: h.hauler }, destTypeId);
+    if (problem !== undefined) fail(`haul ${i} ${problem}`);
     return {
-      source: end(h.source, `haul ${i} source`), dest,
-      typeId, quantity, state,
-      pickedUp: num(h.pickedUp, `haul ${i} pickedUp`, 0, quantity),
+      kind, source, dest, typeId, quantity, state,
+      pickedUp: h.pickedUp as number,
       hauler: h.hauler === null ? null : int(h.hauler, `haul ${i} hauler`, 0, villagers - 1),
-      ...(household ? { household: true as const } : {}),
     };
   });
   const carried = arr(value.carried, 'carried').map((raw, i): [number, Item[]] => {
@@ -314,7 +311,7 @@ export function restoreConstruction(
   for (const h of save.hauls) {
     const job = world.createEntity();
     world.addComponent(job, HaulJob, {
-      sourceEntity: endEntity(h.source), destEntity: endEntity(h.dest), typeId: h.typeId, quantity: h.quantity, household: h.household,
+      kind: h.kind, sourceEntity: endEntity(h.source), destEntity: endEntity(h.dest), typeId: h.typeId, quantity: h.quantity,
     });
     const j = world.getComponent(job, HaulJob)!;
     j.state = h.state;

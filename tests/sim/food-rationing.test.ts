@@ -11,6 +11,7 @@
  * that stretches its grain loses few. An empty store still kills as before.
  */
 import { describe, it, expect } from 'vitest';
+import { EconomySystem } from '../../src/sim/economy.js';
 import { Genealogy } from '../../src/sim/genealogy.js';
 import { rationShare, starvingPersonDays } from '../../src/sim/needs.js';
 import { FoodSystem, HARVEST_DAY_OF_YEAR } from '../../src/sim/settlement.js';
@@ -32,6 +33,7 @@ function runDays(town: Town, startDay: number, days: number): Town {
     deathsThisYear: 0,
     deathsByCause: { starvation: 0 },
   };
+  const economy = new EconomySystem(1).keepPool(state);
   for (let d = 0; d < days; d++) {
     const ctx = {
       clock: { dayOfYear: (startDay + d) % 360 },
@@ -39,6 +41,7 @@ function runDays(town: Town, startDay: number, days: number): Town {
       rng: { nextFloat: () => ((rolls++ * 0.618034) % 1) },
       tuning: { foodPerPersonPerDay: 0.1, starvationGraceDays: 80, rationSafeShare: 0.5 },
       state,
+      economy,
       genealogy,
       markGenealogyDeath: () => {},
     } as never;

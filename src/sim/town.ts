@@ -64,7 +64,7 @@ export class Town {
    *  births, deaths or harvests. */
   readonly weatherRng: Xoshiro128StarStar;
   /** The systems that run this town, in tick order. A module reaches its own
-   *  from outside the tick with `systems.named(name)`. */
+   *  from outside the tick with `systems.get(Class)`. */
   readonly systems = new SystemList();
   /** ECS world holding the settlers as Villager entities with Needs components. */
   world!: World;
@@ -249,6 +249,7 @@ export class Town {
       ['clothing', 8],
     ]);
     this.economy = new EconomySystem(seed, cart, { logsHauledIn: this.forest !== null });
+    this.economy.keepPool(this.state);
     // Seed a small pasture so the livestock and wolf disasters have a natural
     // herd to act upon. The economy manages breeding, winter fodder and products
     // from here on; nothing about this is scripted.

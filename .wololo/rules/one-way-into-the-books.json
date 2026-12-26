@@ -4,18 +4,38 @@
   "kind": "forbid",
   "severity": "error",
   "files": ["src/**/*.ts"],
-  "exclude": ["src/sim/store-rooms.ts"],
-  "pattern": "state\\.food\\s*\\+=",
-  "why": "Food was put in the stores by one call and entered in the books by another, in four places: a caller that forgot either made food from nothing or lost it.",
-  "fix": "Use economy.putBack(FOOD_POOL, kg), with 'pile' for food the town already owns. It finds the room and writes the books.",
+  "exclude": ["src/sim/town-save.ts"],
+  "pattern": "\\bstate(?:\\.food|\\[[\"'`]food[\"'`]\\])\\s*(?:\\+\\+|--|(?:[-+*/%]|\\*\\*|\\?\\?|\\|\\||&&)?=(?![=>]))",
+  "why": "Food was put in or taken from the stores by one call and entered in the books by another: a caller that forgot either made food from nothing, lost it, or left it lying on shelves the books no longer had it on.",
+  "fix": "Food in: economy.putBack(FOOD_POOL, kg), with 'pile' for food the town already owns. Food out: economy.withdraw(FOOD_POOL, kg), which returns what there was. Both write the books and settle the shelves.",
   "examples": {
     "bad": [
       {
         "path": "src/sim/systems/food.ts",
         "content": "ctx.state.food += cropKg;\n"
+      },
+      {
+        "path": "src/sim/systems/food.ts",
+        "content": "state.food = state.food + cropKg;\n"
+      },
+      {
+        "path": "src/sim/town-disasters.ts",
+        "content": "town.state.food = Math.max(0, town.state.food - effect.amount);\n"
+      },
+      {
+        "path": "src/sim/systems/food.ts",
+        "content": "ctx.state.food -= rottenKg;\n"
+      },
+      {
+        "path": "src/sim/systems/food.ts",
+        "content": "ctx.state['food'] = 0;\n"
       }
     ],
     "good": [
+      {
+        "path": "src/sim/systems/food.ts",
+        "content": "const short = ctx.state.food === 0 || state.food <= 5 || state.food >= need;\n"
+      },
       {
         "path": "src/sim/systems/food.ts",
         "content": "ctx.economy.putBack(FOOD_POOL, cropKg);\n"

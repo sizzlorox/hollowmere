@@ -1,6 +1,6 @@
 /**
- * The loads on people's backs that belong in the town's books: goods taken out
- * of them for a home or a store, and work loads won from the land
+ * The loads on people's backs that will come into the town's books: goods on
+ * their way from the yard into a store, and work loads won from the land
  * (SimSystem.booked). A load keeps its room in the stores until it is put
  * down, so whatever comes in meanwhile cannot crowd it out.
  */
@@ -18,17 +18,25 @@ const haulJobs = World.standing(HaulJob);
 export const bookedUnits = (town: Town, typeId: string, quantity: number, workplace: Entity): number | undefined =>
   town.systems.ask('booked', typeId, quantity, workplace);
 
-/** Kilograms on people's backs that the books will take in, or take back. */
+/** How much of what `job` carries the books will take in. */
+function unitsComing(town: Town, { kind, destEntity, typeId, pickedUp, sourceEntity }: HaulJob): number {
+  if (kind === 'store') return pickedUp;
+  if (kind !== 'goods' || destEntity !== town.townStockpile) return 0;
+  return bookedUnits(town, typeId, pickedUp, sourceEntity) ?? 0;
+}
+
+/** Kilograms on people's backs that the books will take in. */
 export function bookedKgOnTheWay(town: Town): number {
   let kg = 0;
   for (const [, job] of haulJobs(town.world)) {
-    if (job.state !== 'carrying') continue;
-    const units = job.household ? job.pickedUp : job.destEntity === town.townStockpile ? bookedUnits(town, job.typeId, job.pickedUp, job.sourceEntity) : 0;
-    if (units) kg += units * unitKg(job.typeId);
+    if (job.state === 'carrying') kg += unitsComing(town, job) * unitKg(job.typeId);
   }
   return kg;
 }
 
-/** The work loads of `town`: nobody picks up one the books have no room for. */
+/** The work loads of `town`: nobody picks up more than the books have room for. */
 export const townWorkLoads = (town: Town): WorkLoadSystem =>
-  new WorkLoadSystem(undefined, (typeId, quantity, workplace) => town.economy.hasRoomFor((bookedUnits(town, typeId, quantity, workplace) ?? 0) * unitKg(typeId)));
+  new WorkLoadSystem(undefined, (typeId, workplace) => {
+    const kgEach = (bookedUnits(town, typeId, 1, workplace) ?? 0) * unitKg(typeId);
+    return kgEach > 0 ? Math.floor(town.economy.freeKg() / kgEach) : Infinity;
+  });

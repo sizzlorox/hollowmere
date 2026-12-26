@@ -12,6 +12,7 @@ const HOOKS: Readonly<Record<Exclude<keyof SimSystem, 'name'>, true>> = {
   projects: true, board: true, drainEvents: true, saved: true,
 };
 type Hook = keyof typeof HOOKS;
+type SystemClass<S extends SimSystem> = abstract new (...args: never[]) => S;
 /** The hooks that answer undefined for what is another system's business. */
 type Question = 'placeFor' | 'booked' | 'activity' | 'restingBecause';
 
@@ -34,6 +35,18 @@ export class SystemList {
   /** The system called `name`; undefined when this town runs none. */
   named(name: string): SimSystem | undefined {
     return this.all.find((s) => s.name === name);
+  }
+
+  /** The running system of class `kind`; undefined when this town runs none. */
+  find<S extends SimSystem>(kind: SystemClass<S>): S | undefined {
+    return this.all.find((s): s is S => s instanceof kind);
+  }
+
+  /** The system of class `kind`, which every town runs. */
+  get<S extends SimSystem>(kind: SystemClass<S>): S {
+    const system = this.find(kind);
+    if (system === undefined) throw new Error(`this town runs no ${kind.name}`);
+    return system;
   }
 
   /** The answer of the first system whose `hook` has one for `about`;

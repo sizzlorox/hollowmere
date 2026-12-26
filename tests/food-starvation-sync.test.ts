@@ -50,6 +50,12 @@ function makeCtx(
   markGenealogyDeath: (id: number, cause: DeathCause) => void,
   opts: { population?: number; roll?: () => number } = {},
 ): Parameters<FoodSystem['onDay']>[0] {
+  const state = {
+    population: opts.population ?? 1,
+    food: 0,
+    deathsThisYear: 0,
+    deathsByCause: { starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 0 },
+  };
   return {
     tick: 0,
     dayChanged: true,
@@ -61,12 +67,8 @@ function makeCtx(
       starvationGraceDays: 40,
       rationSafeShare: 0.5,
     } as never,
-    state: {
-      population: opts.population ?? 1,
-      food: 0,
-      deathsThisYear: 0,
-      deathsByCause: { starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 0 },
-    } as never,
+    state,
+    economy: new EconomySystem(1).keepPool(state),
     genealogy,
     markGenealogyDeath,
   } as never;
@@ -168,6 +170,7 @@ describe('famine draws on the settlement granary', () => {
     genealogy.init(population);
     const rng = new Xoshiro128StarStar(7);
     const state = { population, food: 0, deathsThisYear: 0, deathsByCause: { starvation: 0 } };
+    economy.keepPool(state);
     const food = new FoodSystem();
     for (let d = 0; d < days; d++) {
       food.onDay({
@@ -213,6 +216,7 @@ describe('famine draws on the settlement granary', () => {
     const genealogy = new Genealogy(3);
     genealogy.init(10);
     const state = { population: 10, food: 1000, deathsThisYear: 0, deathsByCause: { starvation: 0 } };
+    economy.keepPool(state);
     new FoodSystem().onDay({
       clock: { dayOfYear: HARVEST_DAY_OF_YEAR - 30, season: 1 },
       rng: { nextFloat: () => 0 },

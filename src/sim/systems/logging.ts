@@ -21,7 +21,6 @@ import type { WorkerAtWork } from '../work-loads.js';
 import type { Job } from '../jobs.js';
 import { interrupt, MindComponent } from '../mind.js';
 import { Position, tileKey } from '../position.js';
-import { unitKg } from '../storage.js';
 import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
 import type { SavedPart, SimContext, SimSystem, Staffing } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -184,7 +183,7 @@ export class Logging implements SimSystem {
     felling.chopped = Math.min(ticksPerTree, felling.chopped + 1);
     if (felling.chopped < ticksPerTree || town.townStockpile === null) return false;
     const { workplace } = town.jobs.get(entity)!;
-    if (!town.workLoads.setOff(town.world, { entity, workplace }, town.townStockpile, { type: LOG, quantity: logsPerTree })) return false;
+    if (town.workLoads.setOff(town.world, { entity, workplace }, town.townStockpile, { type: LOG, quantity: logsPerTree }, logsPerTree) === 0) return false;
     forest.fellTree(felling.tree[0], felling.tree[1]);
     this.felled += 1;
     return true;
@@ -195,10 +194,10 @@ export class Logging implements SimSystem {
    *  split; a camp chopper has nothing to do. */
   private seekTree(entity: Entity): void {
     const { town, map } = this;
-    const { tile } = town.jobs.get(entity)!;
+    const { tile, workplace } = town.jobs.get(entity)!;
     const site = this.siteOf(entity);
     const found =
-      town.economy.getStock(LOG) >= stockCap || !town.economy.hasRoomFor(logsPerTree * unitKg(LOG))
+      town.economy.getStock(LOG) >= stockCap || town.workLoads.roomFor(LOG, workplace) < logsPerTree
         ? null
         : nearestTree({ stages: this.forest.treeStages(), width: map.width, height: map.height }, site, treeReach, {
             walkable: (x, y) => town.moveGrid!.cost(x, y).walkable,
@@ -207,7 +206,7 @@ export class Logging implements SimSystem {
     if (found) {
       this.goTo(entity, { site, anchor: [tile[0], tile[1]], ...found, chopped: 0 });
       this.replan(entity);
-    } else if (!town.world.hasComponent(town.jobs.get(entity)!.workplace, Building)) this.standDown(entity);
+    } else if (!town.world.hasComponent(workplace, Building)) this.standDown(entity);
   }
 
   private standDown(entity: Entity): void {
@@ -286,7 +285,7 @@ registerTownSystem({
 
 /** The logging of a running town; undefined in one without a forest. */
 export function loggingOf(town: Town): Logging | undefined {
-  return town.systems.named(NAME) as Logging | undefined;
+  return town.systems.find(Logging);
 }
 
 /** The work `entity` does at its job by the load (work-loads.ts WorkLoadSystem), or

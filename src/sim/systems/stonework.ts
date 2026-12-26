@@ -21,7 +21,7 @@ import type { Entity } from '../ecs.js';
 import { walkOut } from '../flood.js';
 import { ItemPile } from '../haul.js';
 import { Position, tileKey } from '../position.js';
-import { FOOD_POOL, unitKg } from '../storage.js';
+import { FOOD_POOL } from '../storage.js';
 import { payForSite, supplySite } from '../town-projects.js';
 import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
 import type { SavedPart, SimContext, SimSystem, Staffing } from '../town-types.js';
@@ -73,14 +73,17 @@ export class Stonework implements SimSystem {
   /** Quarries short of stone want a worker, beside the pit; with enough in
    *  store they have no tile to stand on. */
   staffing(): Staffing {
-    const quarries = this.quarries();
-    const urgency = STAFF_FIRST.stone;
-    return this.isStocked() ? { urgency, first: [], grounds: new Map(quarries.map((entity) => [entity, []])) } : { urgency, first: quarries };
+    const resting = this.quarries().filter((entity) => this.isStocked(entity));
+    return {
+      urgency: STAFF_FIRST.stone,
+      first: this.quarries().filter((entity) => !resting.includes(entity)),
+      grounds: new Map(resting.map((entity) => [entity, []])),
+    };
   }
 
   restingBecause(entity: Entity): string | null | undefined {
     if (!this.isQuarry(entity)) return undefined;
-    return this.isStocked() ? 'enough stone in store: resting' : null;
+    return this.isStocked(entity) ? 'enough stone in store: resting' : null;
   }
 
   /** Only a quarry's loads are stone dug. */
@@ -92,9 +95,11 @@ export class Stonework implements SimSystem {
     return this.town.world.getComponent(entity, Building)?.typeId === 'quarry';
   }
 
-  private isStocked(): boolean {
-    const { economy } = this.town;
-    return economy.getStock(STONE) >= tuning.stockCap || !economy.hasRoomFor(unitKg(STONE));
+  /** Whether the town has all the stone it wants, or no room for a stone more
+   *  from `quarry`. */
+  private isStocked(quarry: Entity): boolean {
+    const { economy, workLoads } = this.town;
+    return economy.getStock(STONE) >= tuning.stockCap || workLoads.roomFor(STONE, quarry) < 1;
   }
 
   private quarries(): Entity[] {
@@ -197,5 +202,5 @@ registerTownSystem({
 
 /** The stonework of a running town. */
 export function stoneworkOf(town: Town): Stonework | undefined {
-  return town.systems.named(NAME) as Stonework | undefined;
+  return town.systems.find(Stonework);
 }

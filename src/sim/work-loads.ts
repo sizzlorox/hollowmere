@@ -111,11 +111,11 @@ export interface SavedLoadJobs {
 }
 
 export class WorkLoadSystem {
-  /** @param hasRoom whether the town's books have room for `quantity` of
-   *  `typeId` from `workplace` (booked-loads.ts). */
+  /** @param roomFor how many units of `typeId` from `workplace` the town's
+   *  books have room for (booked-loads.ts). */
   constructor(
     private readonly config: WorkLoadConfig = WORK_LOADS,
-    private readonly hasRoom: (typeId: string, quantity: number, workplace: Entity) => boolean = () => true,
+    readonly roomFor: (typeId: string, workplace: Entity) => number = () => Infinity,
   ) {
     for (const [building, good] of Object.entries(config.products)) {
       if (!ITEM_TYPES.has(good)) throw new Error(`workLoads: ${building} makes unknown good "${good}"`);
@@ -128,25 +128,35 @@ export class WorkLoadSystem {
     const started: Entity[] = [];
     for (const worker of workers) {
       const load = workLoadOf(world, worker, this.config);
-      if (!load || !this.setOff(world, worker, stockpile, load)) continue;
-      worker.source?.take(load.quantity);
+      const taken = load && this.setOff(world, worker, stockpile, load);
+      if (!taken) continue;
+      worker.source?.take(taken);
       started.push(worker.entity);
     }
     return started;
   }
 
-  /** Put `load` on `worker`'s back and send it to `stockpile`. False, with
-   *  nothing changed, while it is hauling already, cannot carry the whole load
-   *  or the yard has no room for it. */
-  setOff(world: World, { entity, workplace }: WorkerAtWork, stockpile: Entity, { type, quantity }: { readonly type: string; readonly quantity: number }): boolean {
+  /** Put `load`, or as much of it as there is room for but no less than
+   *  `atLeast`, on `worker`'s back and send it to `stockpile`. Returns how much
+   *  it took: 0, with nothing changed, while it is hauling already, cannot
+   *  carry the whole load or finds too little room. */
+  setOff(
+    world: World,
+    { entity, workplace }: WorkerAtWork,
+    stockpile: Entity,
+    { type, quantity: made }: { readonly type: string; readonly quantity: number },
+    atLeast = 1,
+  ): number {
     const yard = world.getComponent(stockpile, Stockpile);
     const villager = world.getComponent(entity, Villager);
     const hauling = world.getComponent(entity, Hauling);
-    if (!yard || !villager || villager.dead || !hauling || hauling.jobEntity !== null) return false;
-    const weightKg = itemType(type).weightKg * quantity;
-    if (villager.weightLimitKg - villager.carriedWeightKg() < weightKg) return false;
+    if (!yard || !villager || villager.dead || !hauling || hauling.jobEntity !== null) return 0;
+    const unitWeightKg = itemType(type).weightKg;
+    if (villager.weightLimitKg - villager.carriedWeightKg() < unitWeightKg * made) return 0;
+    const quantity = Math.min(made, this.roomFor(type, workplace));
+    const weightKg = unitWeightKg * quantity;
     // No room: keep working.
-    if (yard.freeCapacityKg() - incomingKg(world, stockpile) < weightKg || !this.hasRoom(type, quantity, workplace)) return false;
+    if (quantity < atLeast || yard.freeCapacityKg() - incomingKg(world, stockpile) < weightKg) return 0;
 
     const jobEntity = this.jobFor(world, entity);
     const job = world.getComponent(jobEntity, HaulJob)!;
@@ -159,7 +169,7 @@ export class WorkLoadSystem {
     job.assignedVillager = entity;
     hauling.jobEntity = jobEntity;
     villager.inventory.push({ type, quantity, weightKg });
-    return true;
+    return quantity;
   }
 
   /** Each worker's one reusable load job: delivered jobs are reset for the

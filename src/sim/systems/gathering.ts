@@ -360,5 +360,5 @@ registerTownSystem({
 /** The gathering of a running town; undefined in one founded without its
  *  land's fish and forest. */
 export function gatheringOf(town: Town): Gathering | undefined {
-  return town.systems.named(NAME) as Gathering | undefined;
+  return town.systems.find(Gathering);
 }
