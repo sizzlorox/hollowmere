@@ -69,9 +69,13 @@ That mends M4, but seed 5 is then no longer a collapse, and it is the only one k
 
 ## Next
 
+Run both steps on a remote or cloud machine only, never on the owner's PC, however long the time
+limit. The 13 seeds and the replays above did run on the owner's PC, on up to 4 cores for about
+3.5 hours.
+
 1. Try `famineWorkShare` 0.5 and `choreHands` 1.0 with spell chance 0.5 on seeds 49, 42, 3, 5 and 18,
    the worst weather. At least one must die out and at most five of all 50 may fail M4.
-2. Once a tuning holds there, run all 50. That took about 35 minutes a seed per core here, so about
-   7 hours on 4 cores.
+2. Once a tuning holds there, run all 50. A seed took about 35 minutes on one
+   core here, so expect about 7 hours on 4 such cores and less on more.
 3. Seeds 49 and 5 stood at one or two people for years. Whether the last few should leave is queued
    as `manual:a064ed34`.
