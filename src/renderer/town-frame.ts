@@ -100,7 +100,7 @@ function sameView(a: CameraState, b: CameraState): boolean {
  * wheel, follow, a chronicle jump) the view is the player's and stays put.
  */
 export class TownFraming {
-  private framed: { view: CameraState; size: number; clear: ScreenRect; fits: boolean } | null = null;
+  private framed: { view: CameraState; canvas: string; size: number; clear: ScreenRect; fits: boolean } | null = null;
   /** The entity list last found to need no re-framing, and the view it was
    *  judged in. Lists are not changed in place (the sim feed sends a new one
    *  per state), so until either changes the answer stays "no": frames in
@@ -114,7 +114,8 @@ export class TownFraming {
    *  town is to be framed; null while it cannot be measured yet). True when
    *  it moved the camera. Also re-frames, the same way, when a villager has
    *  walked out of the framed view (the founders leaving the camp for their
-   *  chores on day 1), judged against the clear map it last framed in. */
+   *  chores on day 1), judged against the clear map it last framed in, and
+   *  when the canvas changes size. */
   update(camera: Camera, entities: ReadonlyArray<PlaceEntity>, clearMap: () => ScreenRect | null): boolean {
     this.entities = entities;
     this.clearMap = clearMap;
@@ -125,17 +126,19 @@ export class TownFraming {
     const view = camera.state;
     // The player has the camera: nothing to do (and no list to walk).
     if (this.framed && !sameView(view, this.framed.view)) return false;
-    if (this.settled && this.settled.list === entities && sameView(view, this.settled.view)) return false;
+    const canvas = `${camera.width}x${camera.height}`;
+    const resized = this.framed !== null && this.framed.canvas !== canvas;
+    if (!resized && this.settled && this.settled.list === entities && sameView(view, this.settled.view)) return false;
     let size = 0;
     for (const e of entities) if (e.kind === 'building' || e.kind === 'villager') size += 1;
     // A town too big to fit even at zoom 1 is not chased step by step.
-    if (this.framed && size === this.framed.size && !(this.framed.fits && villagerOutOfView(camera, entities, this.framed.clear))) {
+    if (this.framed && !resized && size === this.framed.size &&!(this.framed.fits && villagerOutOfView(camera, entities, this.framed.clear))) {
       this.settled = { list: entities, view };
       return false;
     }
     const clear = size > 0 ? clearMap() : null;
     if (!clear || !fitTown(camera, entities, clear)) return false;
-    this.framed = { view: camera.state, size, clear, fits: !villagerOutOfView(camera, entities, clear) };
+    this.framed = { view: camera.state, canvas, size,clear, fits: !villagerOutOfView(camera, entities, clear) };
     return true;
   }
 

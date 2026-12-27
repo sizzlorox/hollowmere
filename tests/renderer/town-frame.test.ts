@@ -114,6 +114,18 @@ describe('TownFraming', () => {
     expect(framed(cam, town)).toBe(true);
   });
 
+  it('re-frames an untouched view when the canvas changes size', () => {
+    const cam = new Camera(W, H);
+    const f = new TownFraming();
+    f.update(cam, town, () => CLEAR);
+    cam.resize(1920, 1080);
+    const wide = { left: 0, top: 130, right: 1920, bottom: 1040 };
+    expect(f.update(cam, town, () => wide)).toBe(true);
+    const fresh = new Camera(1920, 1080);
+    fitTown(fresh, town, wide);
+    expect(cam.state).toEqual(fresh.state);
+  });
+
   // Day 1 (seed 42): the view framed the 8 settlers at the fire, zoom 2;
   // by 07:00 they had walked out to chop and gather 7-14 tiles away and the
   // view showed an empty camp. The town is the same size, but its people left

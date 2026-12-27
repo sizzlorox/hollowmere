@@ -88,9 +88,15 @@ export class Camera {
   private zooms = 0;
 
   constructor(
-    private readonly screenW: number,
-    private readonly screenH: number,
+    private screenW: number,
+    private screenH: number,
   ) {}
+
+  /** The canvas changed size; the world centre stays mid-screen. */
+  resize(width: number, height: number): void {
+    this.screenW = width;
+    this.screenH = height;
+  }
 
   get state(): CameraState {
     return { x: this.cx, y: this.cy, zoom: this.zoom };
