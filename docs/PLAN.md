@@ -235,7 +235,7 @@ together; adult children move out when a house is free.
   trees.
 - Character sprites: 8-direction, walk/idle/carry/work animations (chop, dig, hammer, harvest,
   fish); children smaller, elders stooped; clothing colour by palette swap.
-- Camera: pan, zoom (integer pixel scales, nearest-neighbour), click to inspect, follow mode.
+- Camera: pan, zoom (integer pixel scales, nearest-neighbour; half size when the town is too wide for 1), click to inspect, follow mode.
 - Render only visible chunks; sprite batching and texture atlases.
 
 ### 3.11 Observer UI (watch only, no control)

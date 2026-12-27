@@ -22,7 +22,12 @@ const VIEWPORT = { width: 1280, height: 800 };
 
 export const STATES = [
   { name: 'founding', query: { seed: '42', day: '0', hour: '10' }, day: 0 },
+  { name: 'day1', query: { seed: '42', day: '1', hour: '10' }, day: 1 },
   { name: 'y2-town', query: { seed: '42', day: '495', hour: '10' }, day: 495 },
+  // The quarry, 24 tiles east of the houses, stands from here on: the town is
+  // too wide for zoom 1.
+  { name: 'y2-quarry', query: { seed: '42', day: '640', hour: '10' }, day: 640 },
+  { name: 'y3-town', query: { seed: '42', day: '1010', hour: '10' }, day: 1010 },
 ];
 
 /** A folded panel is its title bar; an open one is taller than this. */

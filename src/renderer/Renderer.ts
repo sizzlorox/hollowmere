@@ -219,8 +219,12 @@ export class Renderer implements RendererFeed {
       camera,
       stage: app.stage,
       worldContainer,
-      screenW,
-      screenH,
+      get screenW() {
+        return camera.width;
+      },
+      get screenH() {
+        return camera.height;
+      },
       overlay,
       world,
       entities,
@@ -305,7 +309,19 @@ export class Renderer implements RendererFeed {
       this.renderFrame();
     };
     this.context.app.ticker.add(this.tickerCb);
+    if (typeof window !== 'undefined') {
+      window.addEventListener?.('resize', this.onResize);
+      this.onResize();
+    }
   }
+
+  private readonly onResize = (): void => {
+    const { width, height } = viewportSize(window);
+    const { camera } = this.context;
+    if (width === camera.width && height === camera.height) return;
+    camera.resize(width, height);
+    this.context.app.renderer.resize(width, height);
+  };
 
   /** Rebuild the visible set of tiles and entities each frame. Pure compute is
    *  in computeVisibleFrame(); the built-in frame system applies the commands
@@ -386,6 +402,7 @@ export class Renderer implements RendererFeed {
 
   destroy(): void {
     this.dropWait('the renderer was closed');
+    if (typeof window !== 'undefined') window.removeEventListener?.('resize', this.onResize);
     if (this.tickerCb) this.context.app.ticker.remove(this.tickerCb);
     for (const system of this.systems) {
       system.onDestroy?.(this.context);

@@ -37,8 +37,8 @@ function keyOf(s: FollowSelection): string | null {
  * interpolated (gliding) position, the same glide the frame renderer draws.
  *
  * - Selecting a new villager or animal turns follow on (`ctx.follow`) and,
- *   unless the user has zoomed, zooms out to FOLLOW_ZOOM so the town around
- *   it stays in view.
+ *   unless the user has zoomed, goes to FOLLOW_ZOOM so the town around it
+ *   stays in view.
  * - Any camera move it did not make (a drag or arrow-key pan) turns it off;
  *   the camera stays where the user put it.
  * - Turning `ctx.follow` back on (the F key) recentres on the selection.
@@ -92,7 +92,7 @@ export class FollowSystem implements RendererSystem {
       if (key !== null) {
         ctx.follow = true;
         // A zoom the user wheeled to is theirs; a framing zoom is not.
-        if (ctx.camera.zoomCount === 0) ctx.camera.setViewZoom(Math.min(ctx.camera.state.zoom, FOLLOW_ZOOM));
+        if (ctx.camera.zoomCount === 0) ctx.camera.setViewZoom(FOLLOW_ZOOM);
       }
     }
     if (!ctx.follow || key === null) {

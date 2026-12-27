@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { RendererContext } from '../../src/renderer/Renderer.js';
 import type { PlaceEntity } from '../../src/renderer/frame.js';
-import { Camera } from '../../src/renderer/camera.js';
+import { Camera, HALF_ZOOM } from '../../src/renderer/camera.js';
 import type { ScreenRect } from '../../src/renderer/camera.js';
 import { FOLLOW_ZOOM, FollowSystem, type FollowSelection } from '../../src/renderer/follow.js';
 import { GLIDE_MS } from '../../src/renderer/interpolate.js';
@@ -283,6 +283,13 @@ describe('FollowSystem zoom: following keeps the town in view', () => {
     expect(offCentreFlat(camera, 121, 136)).toEqual({ dx: 0, dy: 0 });
     // At the old zoom 2 only 4 of the 12 fit; several at work at once needs half.
     expect(villagersInView(camera, entities, DAY495_CLEAR)).toBeGreaterThanOrEqual(entities.length / 2);
+  });
+
+  it('selecting a villager on a town framed at half size comes in to FOLLOW_ZOOM', () => {
+    const { camera, ctx, follow } = day495();
+    camera.frame({ left: -900, top: -500, right: 900, bottom: 500 }, DAY495_CLEAR, HALF_ZOOM);
+    follow.update(ctx, 0);
+    expect(camera.state.zoom).toBe(FOLLOW_ZOOM);
   });
 
   it('a zoom the user wheeled to is theirs: selecting a villager keeps it', () => {
