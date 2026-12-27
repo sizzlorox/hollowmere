@@ -81,6 +81,23 @@ describe('fire map', () => {
     expect(endings([manned(7, 7)])).toContain('fire put out by a bucket line');
   });
 
+  it('a fire goes on where the building has gone since, and burns out there', () => {
+    const d = lay([site('woodenHouse', 1, 1)]);
+    d.trigger('fire', { x: 1, y: 1 });
+    d.takeEvents();
+    layFireMap(d, []);
+    expect(d.canIgnite(HOUSE)).toBe(false);
+    expect(d.burningTiles()).toMatchObject([{ x: 1, y: 1 }]);
+    const fires = [1, 2, 3].flatMap((day) => d.advanceDay(calmDay(day * 1440)).events).filter((e) => e.type === 'fire');
+    expect(fires).toMatchObject([{ x: 1, y: 1, description: 'fire burnt out' }]);
+  });
+
+  it('bare ground a building once stood on does not catch', () => {
+    const d = lay([site('woodenHouse', 1, 1)]);
+    layFireMap(d, []);
+    expect(d.canIgnite(HOUSE)).toBe(false);
+  });
+
   it('draws the same natural fires whatever order the map was laid in', () => {
     const strikes = (relaid: boolean): number[] => {
       const houses = [site('woodenHouse', 1, 1), site('woodenHouse', 10, 10)];

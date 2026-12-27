@@ -181,14 +181,15 @@ describe('drinking happens at a water source', () => {
 
 describe('the council digs a well early', () => {
   // Seed 15's camp is the furthest from water of the seeds probed: 74 tiles.
-  it.each([42, 15])('seed %i: a well stands within the first two months, inside the fire grid, and people drink there', (seed) => {
+  it.each([42, 15])('seed %i: a well stands within the first two months, close by the camp, and people drink there', (seed) => {
     init(seed);
     fastForward(60 * TICKS_PER_DAY);
     expect(town().getDeathsByCause().thirst).toBe(0);
     const well = town().getBuildingSites().find((b) => b.typeId === 'well' && b.state === 'active');
     expect(well).toBeDefined();
-    const { gx, gy } = town().worldToDisaster(well!.x, well!.y);
-    expect(gx >= 0 && gx < 12 && gy >= 0 && gy < 12, `well at ${gx},${gy} on the fire grid`).toBe(true);
+    const camp = town().getCamp();
+    const [dx, dy] = [well!.x - camp.x, well!.y - camp.y];
+    expect(dx >= -6 && dx < 6 && dy >= -6 && dy < 6, `well ${dx},${dy} from the camp`).toBe(true);
     const drinks = watchDrinking();
     expect(drinks.some((d) => beside(d, well!))).toBe(true);
   }, 120_000);
@@ -391,7 +392,7 @@ describe('bucket lines', () => {
           s.agentView().world.addComponent(e, Position, { x, y });
           s.agentView().world.addComponent(e, Building, { typeId, state: 'active' });
         };
-        // No map: the camp is (0,0), so the fire grid runs from -6 to 5.
+        // No map: the camp is (0,0).
         put('woodenHouse', -5, -5);
         if (well) put('well', -3, -4);
         s.strikeDisaster('fire', { x: -5, y: -5 });

@@ -53,7 +53,25 @@ describe('a version 3 save', () => {
     expect(new Map(again.state.economy.stocks).get('food')).toBe(ww.settlement!.state.food);
   });
 
+  it('has the fires of its 12x12 grid round the camp burn on where they were', async () => {
+    const tile = (gx: number, gy: number): number => gy * 12 + gx;
+    await load(oldFile((file) => {
+      file.state.disasters.burning = [[tile(5, 6), 2], [tile(0, 11), 1]];
+      file.state.disasters.burnt = [tile(7, 4)];
+      file.state.disasters.pending = [{ type: 'fire', tick: 1, dayOfYear: 0, season: 0, severity: 1, x: 5, y: 6, description: 'fire breaks out' }];
+    }));
+    const town = ww.settlement!;
+    const { x, y } = town.getCamp();
+    expect(town.getBurningTiles()).toEqual([{ x: x - 1, y }, { x: x - 6, y: y + 5 }]);
+    const { burnt, pending } = town.disasters.getState();
+    const width = town.disasters.gridWidth;
+    expect(burnt.map((i) => town.disasterToWorld(i % width, Math.floor(i / width)))).toEqual([{ x: x + 1, y: y - 2 }]);
+    expect(pending.map((e) => town.disasterToWorld(e.x!, e.y!))).toEqual([{ x: x - 1, y }]);
+  });
+
   it.each([
+    ['a fire off its 12x12 grid', (file: any) => (file.state.disasters.burning = [[144, 1]])],
+    ['burnt ground off its 12x12 grid', (file: any) => (file.state.disasters.burnt = [150])],
     ['negative food', (file: any) => (file.state.food = -5)],
     ['no food', (file: any) => delete file.state.food],
     ['a carried load of an unreadable kind', (file: any) => (file.state.construction.carried[0][1] = [null])],

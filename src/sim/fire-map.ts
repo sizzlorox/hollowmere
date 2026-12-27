@@ -1,16 +1,15 @@
 /**
  * What on the disaster system's fire grid can burn: the camp's tents and
- * stores around the camp fire, and every finished building of wood that stands
- * inside the grid; and the finished wells that bucket lines draw from. Rebuilt
- * from the live buildings before each use (a pure function of them), so it
- * needs no save state.
+ * stores around the camp fire in the middle of the grid, and every finished
+ * building with wood in it; and the finished wells that bucket lines draw from.
+ * Rebuilt from the live buildings before each use (a pure function of them), so
+ * it needs no save state.
  */
 import { buildingType, isStanding } from './building.js';
 import type { Disasters } from './disasters.js';
 
-/** Half-open grid range of the camp cluster around its fire. */
-const CAMP_FROM = 4;
-const CAMP_TO = 8;
+/** How far the camp cluster reaches each way from the middle of the grid. */
+const CAMP_REACH = 2;
 
 const WOODEN = ['log', 'plank'] as const;
 
@@ -38,33 +37,27 @@ export function fireMaterial(typeId: string): 'wood' | 'stone' | null {
   return wood >= other ? 'wood' : 'stone';
 }
 
-/** Lay the fire grid out over the camp and the standing buildings. */
+/** Lay the fire grid out over the camp and the standing buildings: only what
+ *  can burn is laid, the rest of the grid being bare ground. */
 export function layFireMap(disasters: Disasters, sites: ReadonlyArray<FireSite>): void {
   const width = disasters.gridWidth;
   const height = disasters.gridHeight;
-  const byTile = new Map<number, FireSite>();
-  for (const s of sites) {
-    if (s.gx >= 0 && s.gy >= 0 && s.gx < width && s.gy < height) byTile.set(s.gy * width + s.gx, s);
+  const burns = (gx: number, gy: number, material: 'wood' | 'stone'): void =>
+    disasters.configureTile(gy * width + gx, gx, gy, { flammable: true, material, hasBuilding: true });
+
+  disasters.clearTiles();
+  const [campX, campY] = [width / 2 - CAMP_REACH, height / 2 - CAMP_REACH];
+  for (let y = 0; y < 2 * CAMP_REACH; y++) {
+    for (let x = 0; x < 2 * CAMP_REACH; x++) burns(campX + x, campY + y, 'wood');
   }
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const index = y * width + x;
-      const site = byTile.get(index);
-      const standing = site !== undefined && isStanding(site.state);
-      const material = standing ? fireMaterial(site.typeId) : null;
-      const camp = x >= CAMP_FROM && x < CAMP_TO && y >= CAMP_FROM && y < CAMP_TO;
-      disasters.configureTile(index, x, y, {
-        flammable: material !== null || camp,
-        material: material ?? (camp ? 'wood' : 'stone'),
-        hasBuilding: material !== null || camp,
-      });
-      // Built or repaired since it burnt: there is something to burn again.
-      if (standing && site.state === 'active') disasters.clearBurnt(index);
-    }
-  }
-  // Wells reach into the grid from wherever they stand, on it or off.
-  disasters.buckets.clear();
-  for (const s of sites) {
-    if (s.typeId === 'well' && isStanding(s.state))disasters.buckets.set(s.gx, s.gy, s.bucketLine ?? 0);
+  for (const { gx, gy, typeId, state, bucketLine } of sites) {
+    if (!isStanding(state)) continue;
+    // Wells reach into the grid from wherever they stand, on it or off.
+    if (typeId === 'well') disasters.buckets.set(gx, gy, bucketLine ?? 0);
+    if (gx < 0 || gy < 0 || gx >= width || gy >= height) continue;
+    const material = fireMaterial(typeId);
+    if (material !== null) burns(gx, gy, material);
+    // Built or repaired since it burnt: there is something to burn again.
+    if (state === 'active') disasters.clearBurnt(gy * width + gx);
   }
 }

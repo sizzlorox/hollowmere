@@ -137,19 +137,17 @@ export function strikeDisaster(town: Town, type: DisasterType, at: { x: number; 
   return { ...event, ...target, tick: town.clock.ticks, dayOfYear: town.clock.dayOfYear, season: town.clock.season };
 }
 
-/** Where a forced fire breaks out: a standing building that can burn, is
- *  inside the fire grid and has not caught yet, else a camp tile not burnt yet, nearest the
- *  north-west of the camp fire, else the camp itself. */
+/** Where a forced fire breaks out: a standing building that can burn and has
+ *  not caught yet, else a camp tile not burnt yet, nearest the north-west of
+ *  the camp fire, else the camp itself. */
 export function fireTarget(town: Town): { x: number; y: number } {
-  const canBurn = (x: number, y: number): boolean => {
+  const indexOf = (x: number, y: number): number => {
     const { gx, gy } = town.worldToDisaster(x, y);
-    if (gx < 0 || gy < 0 || gx >= town.disasters.gridWidth || gy >= town.disasters.gridHeight) return false;
-    return town.disasters.canIgnite(gy * town.disasters.gridWidth + gx);
+    return gy * town.disasters.gridWidth + gx;
   };
+  const canBurn = (x: number, y: number): boolean => town.disasters.canIgnite(indexOf(x, y));
   const caught = (x: number, y: number): boolean => {
-    const { gx, gy } = town.worldToDisaster(x, y);
-    if (gx < 0 || gy < 0 || gx >= town.disasters.gridWidth || gy >= town.disasters.gridHeight) return false;
-    const index = gy * town.disasters.gridWidth + gx;
+    const index = indexOf(x, y);
     return town.disasters.isBurning(index) || town.disasters.isBurnt(index);
   };
   for (const b of town.getBuildingSites()) {

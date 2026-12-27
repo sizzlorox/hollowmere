@@ -354,7 +354,7 @@ describe('save/load: rejects invalid restored state (edge cases & invalid input)
     // A valid-but-different economy state paired with invalid disasters state:
     // the economy mutation must not survive a rejected restore.
     const mutatedEconomy = { ...base.economy, forestLogsKg: base.economy.forestLogsKg + 100 };
-    const badDisasters = { ...base.disasters, burning: [[999999, 1] as [number, number]] }; // 12x12 grid = 144 tiles
+    const badDisasters = { ...base.disasters, burning: [[1e9, 1] as [number, number]] }; // off the fire grid
     expect(() =>
       s.setState({ ...base, economy: mutatedEconomy, disasters: badDisasters }),
     ).toThrow(RangeError);

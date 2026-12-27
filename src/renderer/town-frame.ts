@@ -132,13 +132,13 @@ export class TownFraming {
     let size = 0;
     for (const e of entities) if (e.kind === 'building' || e.kind === 'villager') size += 1;
     // A town too big to fit even at zoom 1 is not chased step by step.
-    if (this.framed && !resized && size === this.framed.size &&!(this.framed.fits && villagerOutOfView(camera, entities, this.framed.clear))) {
+    if (this.framed && !resized && size === this.framed.size && !(this.framed.fits && villagerOutOfView(camera, entities, this.framed.clear))) {
       this.settled = { list: entities, view };
       return false;
     }
     const clear = size > 0 ? clearMap() : null;
     if (!clear || !fitTown(camera, entities, clear)) return false;
-    this.framed = { view: camera.state, canvas, size,clear, fits: !villagerOutOfView(camera, entities, clear) };
+    this.framed = { view: camera.state, canvas, size, clear, fits: !villagerOutOfView(camera, entities, clear) };
     return true;
   }
 

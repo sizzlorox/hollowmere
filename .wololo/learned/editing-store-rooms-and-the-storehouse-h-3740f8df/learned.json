@@ -12,7 +12,7 @@
       "src/sim/systems/stores.ts"
     ]
   },
-  "status": "trial",
+  "status": "retired",
   "evidence": {
     "calls": [
       "edit: src/sim/store-rooms.ts",
@@ -30,5 +30,7 @@
     ],
     "baselineTurns": 36
   },
-  "created": "2026-12-26T13:59:40.183Z"
+  "created": "2026-12-26T13:59:40.183Z",
+  "reason": "never matched in 15 agent runs",
+  "decided": "2026-12-27T21:44:24.835Z"
 }

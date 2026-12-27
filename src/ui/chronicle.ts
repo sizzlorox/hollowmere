@@ -132,7 +132,9 @@ export function buildChronicleEntries(sim: SimBindings, filter: ChronicleFilter)
     ...debugDisasters,
     ...recordEntries(sim),
   ];
-  return all.filter((e) => filter === 'all' || e.category === filter).sort((a, b) => b.tick - a.tick);
+  // Each source lists its entries oldest first; reversed, those of one minute
+  // stay newest first through the sort.
+  return all.filter((e) => filter === 'all' || e.category === filter).reverse().sort((a, b) => b.tick - a.tick);
 }
 
 /** What a click on the entry selects (ObserverUI.jumpToEntry), written as the
