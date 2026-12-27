@@ -38,7 +38,8 @@ import { SystemList } from './system-list.js';
 import type { TownNote } from './town-note.js';
 import { applyKill, rebuildWorldFromGenealogy } from './town-people.js';
 import { applyDisasterEffects } from './town-disasters.js';
-import { DISASTER_GRID_CENTRE, foundingState, tuning, type ContextHooks, type SimContext, type SimState, type TownOptions } from './town-types.js';
+import { layFireMap } from './fire-map.js';
+import { DISASTER_GRID_CENTRE, DISASTER_GRID_SIZE, foundingState, tuning, type ContextHooks, type SimContext, type SimState, type TownOptions } from './town-types.js';
 
 /** Which houses stand, as a key (Settlement.homesStanding). */
 export const standingKey = (standing: readonly boolean[]): string => standing.map((s) => (s ? '1' : '0')).join('');
@@ -246,28 +247,13 @@ export class Town {
     for (const [species, count] of Object.entries(simData.livestock.startingHerd)) {
       this.economy.addAnimals(species, count);
     }
-    // Disaster geography: a small fixed grid representing the town layout.
-    // Wooden structures are flammable so fire can ignite and spread naturally;
-    // a well, once built, lets bucket lines put flames out (fire-map.ts lays
-    // the grid over the buildings each day). The river flag enables flood risk
-    // on seeded worlds.
+    // The river flag enables flood risk on seeded worlds.
     this.hasRiver = this.rng.nextBoolean(0.4);
     this.weatherRng = new Xoshiro128StarStar((seed * 2654435761) | 0);
-    const dWidth = 12;
-    const dHeight = 12;
-    this.disasters = new Disasters(seed, dWidth, dHeight);
     // Grid tile (gx, gy) is world tile camp + (gx, gy) - DISASTER_GRID_CENTRE.
-    for (let y = 0; y < dHeight; y++) {
-      for (let x = 0; x < dWidth; x++) {
-        const index = y * dWidth + x;
-        const wooden = x >= 4 && x <= 7 && y >= 4 && y <= 7; // central town cluster
-        this.disasters.configureTile(index, x, y, {
-          flammable: wooden,
-          material: wooden ? 'wood' : 'stone',
-          hasBuilding: wooden,
-        });
-      }
-    }
+    // Nothing is built yet; the grid is laid over the buildings again each day.
+    this.disasters = new Disasters(seed, DISASTER_GRID_SIZE, DISASTER_GRID_SIZE);
+    layFireMap(this.disasters, []);
     // Spawn the founding settlers as ECS villagers with Needs components.
     rebuildWorldFromGenealogy(this);
     if (world) {
@@ -499,7 +485,7 @@ export class Town {
     return { x: this.camp.x + gx - DISASTER_GRID_CENTRE, y: this.camp.y + gy - DISASTER_GRID_CENTRE };
   }
 
-  /** Disaster grid tile of world tile (x, y); may lie outside the grid. */
+  /** Disaster grid tile of world tile (x, y). */
   worldToDisaster(x: number, y: number): { gx: number; gy: number } {
     return { gx: x - this.camp.x + DISASTER_GRID_CENTRE, gy: y - this.camp.y + DISASTER_GRID_CENTRE };
   }

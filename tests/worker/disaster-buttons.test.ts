@@ -84,6 +84,15 @@ describe('debug fire', () => {
     expect(b.b.state).toBe('damaged');
   });
 
+  it('reaches a house on the edge of the town, 30 tiles from the camp', () => {
+    const house = build('woodenHouse', 30, 0);
+    const event = triggerDisaster('fire');
+    expect(event.description).toBe('Fire breaks out in the wooden house');
+    expect(event).toMatchObject({ x: house.x, y: house.y });
+    expect(house.b.state).toBe('damaged');
+    expect(renderState().buildings.find((b) => b.x === house.x && b.y === house.y)!.burning).toBe(true);
+  });
+
   it('spreads to a house next door over the following days, then burns out where it stood', () => {
     build('woodenHouse', -6, 2);
     const next = build('woodenHouse', -4, 2);

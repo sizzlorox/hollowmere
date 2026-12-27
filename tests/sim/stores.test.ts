@@ -443,8 +443,11 @@ describe('the books and the shelves', () => {
   });
 
   it('lose a quarter of the food in the yard to a camp fire, and none in the cellar', () => {
-    shelve(600);
-    expect(strikeDisaster(town, 'fire', { x: town.camp.x, y: town.camp.y }).type).toBe('fire');
+    const cellar = shelve(0);
+    const strikeFire = () => strikeDisaster(town, 'fire', { x: town.camp.x, y: town.camp.y });
+    strikeFire(); // the cellar catches while it is empty, so the next fire is the camp's
+    cellar.stacks.set('food', { quantity: 600, spoilageTicks: 0 });
+    expect(strikeFire()).toMatchObject({ type: 'fire', x: town.camp.x - 1, y: town.camp.y - 1 });
     expect(town.state.food).toBeCloseTo(900, 9);
     expect(shelved()).toBe(600);
   });

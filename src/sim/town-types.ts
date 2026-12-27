@@ -24,6 +24,7 @@ import type { Households, SavedHomeStock } from './home-stock.js';
 import type { LiveSave } from './live-save.js';
 import type { ConstructionSave } from './construction-save.js';
 import { FOOD_POOL } from './storage.js';
+import { MAX_WORLD_DIMENSION } from './worldgen.js';
 
 /** How a town is founded. */
 export interface TownOptions {
@@ -186,9 +187,14 @@ export interface SettlementTuning {
 
 export const tuning = simData.settlement as unknown as SettlementTuning;
 
-/** Disaster grid tile that sits on the camp tile. Maps the abstract fire grid
- *  onto world tiles. */
-export const DISASTER_GRID_CENTRE = 6;
+/** Disaster grid tile, both ways, that sits on the camp tile: as far from each
+ *  edge of the grid as the widest map reaches, so every tile of any map is on
+ *  it. Saves hold fires by grid tile: a change here needs a step in
+ *  worker/save-versions.ts. */
+export const DISASTER_GRID_CENTRE = MAX_WORLD_DIMENSION;
+/** Tiles along each side of the disaster grid. Only what can burn takes room
+ *  (fire-map.ts). */
+export const DISASTER_GRID_SIZE = 2 * DISASTER_GRID_CENTRE;
 
 /** Return a zeroed deaths-by-cause record covering every death cause, so no
  *  disaster death is silently folded into 'other'. */
