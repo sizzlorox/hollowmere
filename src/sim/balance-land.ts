@@ -44,8 +44,8 @@ export interface TownOnLand {
   readonly council: Council;
   /** One town tick in the worker's order: as a day turns, the land's day, then
    *  the council, then the felling of what stands on ground the town has
-   *  taken. Returns what the council decided. */
-  tick(): CouncilDecision[];
+   *  taken. Returns what the council decided, and whether the town took it up. */
+  tick(): Array<{ decision: CouncilDecision; ordered: boolean }>;
   thinning(): ForestThinning;
 }
 
@@ -66,11 +66,12 @@ export function foundTownOnLand(seed: number, world: World): TownOnLand {
       const dayTurns = tickCount % TICKS_PER_DAY === 0;
       if (dayTurns) liveDay(land);
       const decisions = isCouncilTick(tickCount) ? holdCouncil(council, settlement, world) : [];
-      for (const decision of decisions) {
-        if (decision.type === 'project' && decision.projectId) settlement.applyProject(decision);
-      }
+      const outcomes = decisions.map((decision) => ({
+        decision,
+        ordered: decision.type === 'project' && decision.projectId !== null && settlement.applyProject(decision),
+      }));
       if (dayTurns) clearGround();
-      return decisions;
+      return outcomes;
     },
     thinning: () => ({
       felled: loggingOf(settlement)?.felled ?? 0,
