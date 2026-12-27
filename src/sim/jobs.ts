@@ -20,7 +20,7 @@ import { ItemPile } from './haul.js';
 import { Position, tileKey } from './position.js';
 import { Villager } from './villager.js';
 import { builtTiles } from './built-tiles.js';
-import { sidesFirst, workTiles } from './work-tiles.js';
+import { homeTiles, workTiles } from './work-tiles.js';
 import type { SkillId } from './skills-social.js';
 import type { CampChore, CampChoreSite } from './camp.js';
 import simData from '../../data/sim.json';
@@ -225,7 +225,7 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
       if (ring === undefined) {
         const [entity, building] = house;
         const { x, y } = world.getComponent(entity, Position)!;
-        ring = workTiles([x, y], building.footprint, blocked, walkable);
+        ring = homeTiles([x, y], building.footprint, blocked, walkable);
         rings.set(k, ring);
       }
     }
@@ -290,7 +290,7 @@ export function assignJobs(
       ? [origin].slice(0, BUILDERS_PER_SITE)
       : (
           grounds?.get(entity)?.filter(([x, y]) => !blocked.has(tileKey(x, y))) ??
-          sidesFirst(workTiles(origin, b.footprint, blocked, walkable), origin, b.footprint)
+          workTiles(origin, b.footprint, blocked, walkable)
         ).slice(0, WORKERS_PER_WORKPLACE);
     if (tiles.length === 0) continue;
     // Neighbouring workshops share ring tiles; the first claims it.

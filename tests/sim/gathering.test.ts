@@ -12,6 +12,7 @@ import { Ecology } from '../../src/sim/ecology.js';
 import { drawFreshFood } from '../../src/sim/food-draw.js';
 import { SIDES } from '../../src/sim/flood.js';
 import { itemType } from '../../src/sim/items.js';
+import { Position } from '../../src/sim/position.js';
 import { Settlement } from '../../src/sim/settlement.js';
 import { gatheringOf } from '../../src/sim/systems/gathering.js';
 import { townStore } from '../../src/sim/town-store.js';
@@ -153,6 +154,40 @@ describe('where they work', () => {
       expect(t.meadow || t.wildFood || old, `tile ${x},${y}`).toBe(true);
       expect(gatheringOf(s)!.poseOf(entity)!.work).toBe(POSE.foragerHut);
     }
+  }, 60_000);
+
+  it('look for stands again as soon as fish, greens, trees or buildings change, and only then', () => {
+    const { s, land } = found([...HUTS]);
+    const standsOf = (hut: Hut) => gatheringOf(s)!.workGrounds().get(hutEntity(s, hut))!;
+    for (const hut of HUTS) expect(standsOf(hut)).toBe(standsOf(hut));
+
+    // The first stand is fished or picked bare.
+    const [[fx, fy]] = standsOf('fisherHut');
+    const reach = simData.gathering.huts.fisherHut.castReach;
+    for (let y = fy - reach; y <= fy + reach; y++) for (let x = fx - reach; x <= fx + reach; x++) land.fish.take(y * world.width + x, 1);
+    expect(standsOf('fisherHut')).not.toContainEqual([fx, fy]);
+    run(s, 1);
+    const [forager, { tile }] = crew(s, 'foragerHut')[0];
+    const { source } = gatheringOf(s)!.workOf(forager)!;
+    while (gatheringOf(s)!.workOf(forager)!.source!.units > 0) source!.take(1);
+    expect(standsOf('foragerHut')).not.toContainEqual(tile);
+
+    // Someone builds on the stand.
+    const [[bx, by]] = standsOf('foragerHut');
+    s.world.addComponent(s.world.createEntity(), Building, { typeId: 'well', state: 'planned' });
+    const well = [...s.world.query(Building)].find(([, b]) => b.typeId === 'well')![0];
+    s.world.addComponent(well, Position, { x: bx, y: by });
+    expect(standsOf('foragerHut')).not.toContainEqual([bx, by]);
+
+    // A tree grows over a bank and is felled again.
+    const plant = (...trees: number[]) => land.setState({ ...land.getState(), treeStage: land.getState().treeStage.map((_, i) => (trees.includes(i) ? 3 : -1)) });
+    plant();
+    const [[ox, oy]] = standsOf('fisherHut');
+    const [tx, ty] = SIDES.map(([dx, dy]) => [ox + dx, oy + dy]).find(([x, y]) => !isWater(x, y))!;
+    plant(ty * world.width + tx);
+    expect(standsOf('fisherHut')[0]).not.toEqual([ox, oy]);
+    expect(land.trees.fellTree(tx, ty)).toBe(true);
+    expect(standsOf('fisherHut')[0]).toEqual([ox, oy]);
   }, 60_000);
 
   it('the builder of a hut just finished brings nothing from it', () => {

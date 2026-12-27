@@ -48,7 +48,9 @@ export function buildSiteContext(settlement: SiteSource, world: World): SiteCont
   let candidates: Tile[] | null = null;
   const listCandidates = (): Tile[] => {
     const occupied = tilesUnder([...(settlement.getCampTiles?.() ?? []), ...buildings]);
-    return dryLand(world).filter((t) => !occupied.has(t.key)).map((t) => t.tile);
+    const free: Tile[] = [];
+    for (const { tile, key } of dryLand(world)) if (!occupied.has(key)) free.push(tile);
+    return free;
   };
   return {
     homes,

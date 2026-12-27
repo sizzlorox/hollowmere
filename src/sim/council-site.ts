@@ -1,6 +1,7 @@
 /** Where the council builds: how good a tile is, and the best one on the map. */
 import type { BuildingType } from './building.js';
 import type { SiteContext } from './council.js';
+import { remember } from './remember.js';
 import type { Tile } from './worldgen.js';
 
 interface Point {
@@ -52,7 +53,7 @@ export function bestSite(type: BuildingType | null, context: SiteContext, claime
   const roads = roadPoints(context.roads);
   // Nearest the homes first: most of the map is too far out to beat the best
   // found by then, and is never scored.
-  for (const [homeDist, tiles] of ringsRoundHomes(context).entries()) {
+  for (const [homeDist, tiles] of ringsRoundHomes(context.candidates, context.homes).entries()) {
     if (best && homeFactor(homeDist) * ON_ROAD < best.score) break;
     for (const tile of tiles) {
       // The size first: with nothing claimed yet, building a key for every
@@ -76,11 +77,11 @@ export function bestSite(type: BuildingType | null, context: SiteContext, claime
 
 /** The candidate tiles by distance to the nearest home; the last ring holds
  *  every tile from HOME_REACH out. */
-function ringsRoundHomes(context: SiteContext): Tile[][] {
+const ringsRoundHomes = remember((candidates: SiteContext['candidates'], homes: SiteContext['homes']): Tile[][] => {
   const rings: Tile[][] = Array.from({ length: HOME_REACH + 1 }, () => []);
-  for (const tile of context.candidates) rings[Math.min(HOME_REACH, homeDistance(tile, context))].push(tile);
+  for (const tile of candidates) rings[Math.min(HOME_REACH, homeDistance(tile, homes))].push(tile);
   return rings;
-}
+});
 
 /** The "x,y" road keys as points, parsed once per site search. */
 export function roadPoints(roads: ReadonlySet<string>): ReadonlyArray<Point> {
@@ -91,7 +92,7 @@ export function roadPoints(roads: ReadonlySet<string>): ReadonlyArray<Point> {
 }
 
 /** Tiles to the nearest home; 5 while there is none. */
-const homeDistance = (tile: Point, context: SiteContext): number => (context.homes.length ? nearest(tile, context.homes) : 5);
+const homeDistance = (tile: Point, homes: ReadonlyArray<Point>): number => (homes.length ? nearest(tile, homes) : 5);
 /** Tiles from a home at which closeness stops counting. */
 const HOME_REACH = 20;
 /** What a home `distance` tiles away leaves of a tile's score (0.5..1). */
@@ -120,7 +121,7 @@ export function siteScore(
   }
 
   // Distance to homes: closer is better (up to a cap).
-  const homeDist = homeDistance(tile, context);
+  const homeDist = homeDistance(tile, context.homes);
   score *= homeFactor(homeDist);
   reasons?.push(`${homeDist} tile(s) to the nearest home (scored ${Math.max(0, 1 - homeDist / HOME_REACH).toFixed(2)})`);
 

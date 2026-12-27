@@ -13,6 +13,8 @@ export interface WildStock {
   shareAt(i: number): number;
   /** Take `share` of a fill from tile `i`, down to nothing. */
   take(i: number, share: number): void;
+  /** Goes up whenever a tile's share may have changed (as TreeLayer.revision). */
+  readonly revision: number;
 }
 
 const fishTuning = (simData.ecology as unknown as SimEcology).fish;
@@ -23,6 +25,7 @@ const FISH_FLOOR = 0.001;
 
 /** The fish of every water tile: logistic growth, losses in winter. */
 export class FishWaters implements WildStock {
+  revision = 0;
   private stock: Float64Array;
   /** Tile index -> its place in `stock`. */
   private slots = new Map<number, number>();
@@ -46,10 +49,13 @@ export class FishWaters implements WildStock {
 
   take(i: number, share: number): void {
     const slot = this.slots.get(i);
-    if (slot !== undefined) this.stock[slot] = Math.max(FISH_FLOOR, this.stock[slot] - share);
+    if (slot === undefined) return;
+    this.stock[slot] = Math.max(FISH_FLOOR, this.stock[slot] - share);
+    this.revision++;
   }
 
   advanceDay(season: number): void {
+    this.revision++;
     const { growthRate, carryingCapacity, winterDepletion } = fishTuning;
     const { stock } = this;
     for (let i = 0; i < stock.length; i++) {
@@ -82,12 +88,14 @@ export class FishWaters implements WildStock {
     this.stock = stock;
     this.tiles = tiles;
     this.index();
+    this.revision++;
   }
 }
 
 /** Greens, roots and berries: every tile starts full, and what is picked
  *  grows back a little each day outside winter. Only picked tiles are kept. */
 export class WildGreens implements WildStock {
+  revision = 0;
   /** Tile index -> share picked, not yet grown back. */
   private picked = new Map<number, number>();
 
@@ -98,11 +106,14 @@ export class WildGreens implements WildStock {
   }
 
   take(i: number, share: number): void {
-    if (share > 0) this.picked.set(i, Math.min(1, (this.picked.get(i) ?? 0) + share));
+    if (!(share > 0)) return;
+    this.picked.set(i, Math.min(1, (this.picked.get(i) ?? 0) + share));
+    this.revision++;
   }
 
   advanceDay(season: number): void {
     if (season === 3) return;
+    this.revision++;
     for (const [i, share] of this.picked) {
       if (share <= this.regrowPerDay) this.picked.delete(i);
       else this.picked.set(i, share - this.regrowPerDay);
@@ -116,5 +127,6 @@ export class WildGreens implements WildStock {
   /** Take over saved tiles, checked by the caller. */
   restore(picked: ReadonlyArray<readonly [number, number]>): void {
     this.picked = new Map(picked);
+    this.revision++;
   }
 }

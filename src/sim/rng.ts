@@ -151,7 +151,7 @@ export class Xoshiro128StarStar {
   }
 
   private next(): number {
-    const result = (rotl(this.s1 * 5, 7) * 9) & MASK;
+    const result = Math.imul(rotl(Math.imul(this.s1, 5), 7), 9);
     const t = this.s1 << 9;
     this.s2 ^= this.s0;
     this.s3 ^= this.s1;
