@@ -122,7 +122,7 @@ export class OverlayLayerSystem implements RendererSystem {
     if (!g) return;
     const grids = this.activeGrids(ctx);
     const s = ctx.camera.state;
-    const key = `${s.x},${s.y},${s.zoom},${commands.length}|${grids.map((x) => this.gridId(x)).join(',')}`;
+    const key = `${s.x},${s.y},${s.zoom},${ctx.screenW}x${ctx.screenH},${commands.length}|${grids.map((x) => this.gridId(x)).join(',')}`;
     if (key === this.drawnKey) return;
     this.drawnKey = key;
     this.report(ctx, overlayDrawReport(grids, commands));

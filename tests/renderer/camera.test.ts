@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Camera, spritePlacement } from '../../src/renderer/camera.js';
+import { Camera, HALF_ZOOM, spritePlacement } from '../../src/renderer/camera.js';
 import { HALF_TH, HALF_TW } from '../../src/renderer/iso.js';
 
 describe('isometric camera', () => {
@@ -48,6 +48,27 @@ describe('isometric camera', () => {
       cam.zoomIn();
       expect(Number.isInteger(cam.state.zoom)).toBe(true);
     }
+  });
+
+  it('a view framed at half size gives the wheel that step too, so the player can get back to it', () => {
+    const cam = new Camera(W, H);
+    cam.frame({ left: -900, top: -500, right: 900, bottom: 500 }, { left: 0, top: 0, right: W, bottom: H }, HALF_ZOOM);
+    expect(cam.state.zoom).toBe(HALF_ZOOM);
+    cam.zoomOut(); // already as far out as it goes
+    expect(cam.state.zoom).toBe(HALF_ZOOM);
+    expect(cam.zoomCount).toBe(0);
+    const levels: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      cam.zoomIn();
+      levels.push(cam.state.zoom);
+    }
+    for (let i = 0; i < 4; i++) {
+      cam.zoomOut();
+      levels.push(cam.state.zoom);
+    }
+    expect(levels).toEqual([1, 2, 3, 2, 1, HALF_ZOOM, HALF_ZOOM]);
+    cam.zoomTo(NaN);
+    expect(cam.state.zoom).toBe(1);
   });
 
   it('sprites scale by the integer zoom and keep their foot pivot on the tile', () => {

@@ -27,7 +27,7 @@ function floor(tx: number): DrawCommand {
 function fakeCtx(): RendererContext {
   return {
     worldContainer: new PIXI.Container(),
-    camera: { state: { x: 0, y: 0, zoom: 1 }, width: 800, height: 600, focusAt: () => {} },
+    camera: { state: { x: 0, y: 0, zoom: 1 }, width: 800, height: 600, focusAt: () => {}, halfZoomWhen: () => {} },
     entities: [],
     art: null,
     artReady: false,
