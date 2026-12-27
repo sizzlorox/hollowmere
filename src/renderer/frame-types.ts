@@ -86,7 +86,7 @@ export interface SelectedTile {
 export interface FrameOptions {
   cameraX: number; // world-space center x (tile units)
   cameraY: number; // world-space center y (tile units)
-  zoom: number; // integer pixel scale
+  zoom: number; // integer pixel scale, or HALF_ZOOM (camera.ts)
   world: World;
   entities: PlaceEntity[];
   seasonIndex: number; // index into SEASONS

@@ -4,7 +4,7 @@
  * appears or grows until the player takes the camera.
  */
 
-import type { Camera, CameraState, ScreenRect } from './camera.js';
+import { HALF_ZOOM, fitScale, projectedBounds, type Camera, type CameraState, type ScreenRect } from './camera.js';
 import { buildingFootprint } from './atlas.js';
 import type { PlaceEntity } from './frame-types.js';
 
@@ -19,25 +19,72 @@ export const VILLAGER_PAD: ScreenRect = { left: 46, right: 46, top: 70, bottom: 
 /** The opening view zooms in on a small camp, but no further than this. */
 export const TOWN_MAX_ZOOM = 2;
 
-/** Every building's footprint corners and every villager's tile (padded as
- *  a villager sprite). */
-function townPoints(entities: ReadonlyArray<PlaceEntity>): { x: number; y: number; pad?: ScreenRect }[] {
-  const points: { x: number; y: number; pad?: ScreenRect }[] = [];
-  for (const e of entities) {
-    if (e.kind === 'villager') points.push({ x: e.tx, y: e.ty, pad: VILLAGER_PAD });
-    if (e.kind !== 'building') continue;
-    const { w, h } = buildingFootprint(e.buildingType);
-    points.push({ x: e.tx, y: e.ty }, { x: e.tx + w - 1, y: e.ty }, { x: e.tx, y: e.ty + h - 1 }, { x: e.tx + w - 1, y: e.ty + h - 1 });
-  }
-  return points;
+/** A building's bounds (footprint corners, room for its roof) or a villager's
+ *  (its tile, room for its sprite), as projectedBounds gives them. */
+function entityBounds(e: PlaceEntity): ScreenRect {
+  if (e.kind === 'villager') return projectedBounds([tileCentre(e.tx, e.ty)], VILLAGER_PAD);
+  const { w, h } = buildingFootprint(e.buildingType);
+  const right = e.tx + w - 1;
+  const front = e.ty + h - 1;
+  return projectedBounds([tileCentre(e.tx, e.ty), tileCentre(right, e.ty), tileCentre(e.tx, front), tileCentre(right, front)], TOWN_PAD);
 }
 
-/** Frame the settlement in `clear` (the map no panel covers). False when
- *  nobody is placed yet. */
+/** The world point that projects to the middle of tile (tx, ty) as drawn,
+ *  where sprites have their foot (art.ts footAnchor, Camera.centreOnTile). */
+function tileCentre(tx: number, ty: number): { x: number; y: number } {
+  return { x: tx + 1, y: ty };
+}
+
+function union(a: ScreenRect, b: ScreenRect): ScreenRect {
+  return { left: Math.min(a.left, b.left), top: Math.min(a.top, b.top), right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) };
+}
+
+/** The zoom that shows all of `list` in `clear`: a whole step up to
+ *  TOWN_MAX_ZOOM, else HALF_ZOOM; 0 when not even that does. */
+function zoomShowing(list: readonly ScreenRect[], clear: ScreenRect): number {
+  const fit = fitScale(list.reduce(union), clear);
+  return fit >= 1 ? Math.min(Math.floor(fit), TOWN_MAX_ZOOM) : fit >= HALF_ZOOM ? HALF_ZOOM : 0;
+}
+
+function median(values: number[]): number {
+  return values.sort((a, b) => a - b)[values.length >> 1]!;
+}
+
+/** `list` from the middle of the town (the median of `core`, which a far-off
+ *  site does not move) outwards. */
+function fromMiddle(list: readonly ScreenRect[], core: readonly ScreenRect[]): ScreenRect[] {
+  const midX = (b: ScreenRect): number => (b.left + b.right) / 2;
+  const midY = (b: ScreenRect): number => (b.top + b.bottom) / 2;
+  const x = median(core.map(midX));
+  const y = median(core.map(midY));
+  const distance = (b: ScreenRect): number => Math.hypot(midX(b) - x, midY(b) - y);
+  return [...list].sort((a, b) => distance(a) - distance(b));
+}
+
+/**
+ * Frame the settlement in `clear` (the map no panel covers). False when
+ * nobody is placed yet.
+ *
+ * The view goes as far out as it takes to show everyone and everything, down
+ * to HALF_ZOOM. When someone is too far off even for that, the buildings alone
+ * set the zoom (1 at most, to keep more people in view), and what does not
+ * fit is left out farthest first, villagers before buildings: the view holds
+ * the town and not the ground beside it.
+ */
 export function fitTown(camera: Camera, entities: ReadonlyArray<PlaceEntity>, clear: ScreenRect): boolean {
-  const points = townPoints(entities);
-  if (points.length === 0) return false;
-  camera.fitTo(points, clear, TOWN_PAD, TOWN_MAX_ZOOM);
+  const buildings = entities.filter((e) => e.kind === 'building').map(entityBounds);
+  const villagers = entities.filter((e) => e.kind === 'villager').map(entityBounds);
+  const all = [...buildings, ...villagers];
+  if (all.length === 0) return false;
+  const core = buildings.length > 0 ? buildings : villagers;
+  const zoom = zoomShowing(all, clear) || Math.min(zoomShowing(core, clear), 1) || HALF_ZOOM;
+  const [first, ...rest] = [...fromMiddle(buildings, core), ...fromMiddle(villagers, core)];
+  let framed = first!;
+  for (const b of rest) {
+    const wider = union(framed, b);
+    if (fitScale(wider, clear) >= zoom) framed = wider;
+  }
+  camera.frame(framed, clear, zoom);
   return true;
 }
 
@@ -91,7 +138,8 @@ function villagerOutOfView(camera: Camera, entities: ReadonlyArray<PlaceEntity>,
   const pad = VILLAGER_PAD;
   for (const e of entities) {
     if (e.kind !== 'villager') continue;
-    const s = camera.toScreen(e.tx, e.ty);
+    const foot = tileCentre(e.tx, e.ty);
+    const s = camera.toScreen(foot.x, foot.y);
     if (s.x - pad.left * z < clear.left || s.x + pad.right * z > clear.right) return true;
     if (s.y - pad.top * z < clear.top || s.y + pad.bottom * z > clear.bottom) return true;
   }

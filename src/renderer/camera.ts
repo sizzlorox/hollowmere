@@ -2,8 +2,8 @@
  * Isometric camera: pan + zoom at integer pixel scales.
  *
  * Zoom levels are integers (1, 2, 3, ...) so the renderer can use nearest-neighbour
- * filtering and snap to integer pixels. The camera offset is kept at integer pixels
- * for crisp pixel art.
+ * filtering and snap to integer pixels, plus HALF_ZOOM for a town too wide for
+ * zoom 1. The camera offset is kept at integer pixels for crisp pixel art.
  */
 
 import { HALF_TH, HALF_TW, worldToScreen } from './iso.js';
@@ -11,7 +11,7 @@ import { HALF_TH, HALF_TW, worldToScreen } from './iso.js';
 export interface CameraState {
   x: number; // world-space center x (tile units)
   y: number; // world-space center y (tile units)
-  zoom: number; // integer pixel scale
+  zoom: number; // integer pixel scale, or HALF_ZOOM
 }
 
 /**
@@ -38,13 +38,50 @@ export interface ScreenRect {
   bottom: number;
 }
 
-/** Pixels fitTo leaves spare so toScreen rounding cannot push a point out. */
+/** The one step below zoom 1, for a town too wide to show whole at it. Tile
+ *  steps (32x16 px) stay whole pixels at half size, so the floor has no seams. */
+export const HALF_ZOOM = 0.5;
+
+/** Pixels a fit leaves spare so toScreen rounding cannot push a point out. */
 const FIT_SLACK = 2;
+
+/** A world point to frame, with its own padding if it has one. */
+export interface FramePoint {
+  x: number;
+  y: number;
+  elevation?: number;
+  pad?: ScreenRect;
+}
+
+/** The bounds of `points` as drawn at zoom 1 before the camera moves them,
+ *  each widened by its own pad, else `pad`. */
+export function projectedBounds(points: ReadonlyArray<FramePoint>, pad: ScreenRect): ScreenRect {
+  const bounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+  for (const p of points) {
+    const s = worldToScreen(p.x, p.y, p.elevation ?? 0);
+    const own = p.pad ?? pad;
+    bounds.left = Math.min(bounds.left, s.x - own.left);
+    bounds.right = Math.max(bounds.right, s.x + own.right);
+    bounds.top = Math.min(bounds.top, s.y - own.top);
+    bounds.bottom = Math.max(bounds.bottom, s.y + own.bottom);
+  }
+  return bounds;
+}
+
+/** The largest (fractional) zoom at which `bounds` fits in `area`. */
+export function fitScale(bounds: ScreenRect, area: ScreenRect): number {
+  return Math.min(
+    (area.right - area.left - FIT_SLACK) / (bounds.right - bounds.left),
+    (area.bottom - area.top - FIT_SLACK) / (bounds.bottom - bounds.top),
+  );
+}
 
 export class Camera {
   private cx = 0;
   private cy = 0;
   private zoom = 1;
+  /** The furthest out the zoom goes: 1 until a view is framed at HALF_ZOOM. */
+  private minZoom = 1;
   private pans = 0;
   private zooms = 0;
 
@@ -112,21 +149,22 @@ export class Camera {
     return this.zooms;
   }
 
-  /** The user zooms to an integer level, clamped to [1, 8]. */
+  /** The user zooms to an integer level, clamped to [1, 8]; below 1 is
+   *  HALF_ZOOM once a view has been framed at it. */
   zoomTo(level: number): void {
     const before = this.zoom;
     this.setViewZoom(level);
     if (this.zoom !== before) this.zooms += 1;
   }
 
-  /** Set the zoom to an integer level, clamped to [1, 8], without counting
-   *  it as the user's (town framing, follow). */
+  /** Set the zoom to a level zoomTo allows, without counting it as the
+   *  user's (town framing, follow). */
   setViewZoom(level: number): void {
     let z = Math.floor(level);
     if (!Number.isFinite(z)) {
       z = 1;
     }
-    this.zoom = Math.min(Math.max(z, 1), 8);
+    this.zoom = z < 1 ? this.minZoom : Math.min(z, 8);
   }
 
   zoomIn(): void {
@@ -151,29 +189,24 @@ export class Camera {
    *  A point with its own `pad` (a villager, far shorter than a roof) is
    *  padded by that instead. Programmatic, so it does not count as a user pan. */
   fitTo(
-    points: ReadonlyArray<{ x: number; y: number; elevation?: number; pad?: ScreenRect }>,
+    points: ReadonlyArray<FramePoint>,
     area: ScreenRect,
     pad: ScreenRect,
     maxZoom = 3,
   ): void {
     if (points.length === 0) return;
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (const p of points) {
-      const s = worldToScreen(p.x, p.y, p.elevation ?? 0);
-      const own = p.pad ?? pad;
-      minX = Math.min(minX, s.x - own.left);
-      maxX = Math.max(maxX, s.x + own.right);
-      minY = Math.min(minY, s.y - own.top);
-      maxY = Math.max(maxY, s.y + own.bottom);
-    }
-    // Two pixels of slack for toScreen's per-point rounding.
-    const fit = Math.min((area.right - area.left - FIT_SLACK) / (maxX - minX), (area.bottom - area.top - FIT_SLACK) / (maxY - minY));
-    this.setViewZoom(Math.min(Math.max(Math.floor(fit), 1), maxZoom));
-    const ux = (minX + maxX) / 2;
-    const uy = (minY + maxY) / 2;
+    const bounds = projectedBounds(points, pad);
+    this.frame(bounds, area, Math.min(Math.max(Math.floor(fitScale(bounds, area)), 1), maxZoom));
+  }
+
+  /** Centre `bounds` (projectedBounds) in the screen rectangle `area` at
+   *  `zoom`. Framing at HALF_ZOOM opens that step to the wheel as well, so a
+   *  player who zooms in can get back out to the view the game opened with. */
+  frame(bounds: ScreenRect, area: ScreenRect, zoom: number): void {
+    if (zoom < 1) this.minZoom = HALF_ZOOM;
+    this.setViewZoom(zoom);
+    const ux = (bounds.left + bounds.right) / 2;
+    const uy = (bounds.top + bounds.bottom) / 2;
     this.focusAt(
       (ux / HALF_TW + uy / HALF_TH) / 2,
       (uy / HALF_TH - ux / HALF_TW) / 2,

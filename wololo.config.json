@@ -278,6 +278,21 @@
           ".github/workflows/**"
         ],
         "run": "go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7"
+      },
+      {
+        "name": "app-framing",
+        "paths": [
+          "src/**",
+          "data/**",
+          "public/**",
+          "index.html",
+          "scripts/**",
+          "package.json",
+          "vite.config.*"
+        ],
+        "run": "npm run -s check-framing",
+        "timeoutSec": 600,
+        "browser": true
       }
     ]
   },

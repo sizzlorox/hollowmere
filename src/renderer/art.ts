@@ -353,6 +353,9 @@ export class ArtManifest {
       // Crisp pixel art at every integer zoom: nearest-neighbour filtering.
       const texture = (await PIXI.Assets.load(entry.file)) as PIXI.Texture;
       texture.source.scaleMode = 'nearest';
+      // At HALF_ZOOM, blend 2x2 pixels instead of dropping three of the four.
+      // Not the floor: its blended diamond edges would show as seams.
+      if (!gameId.startsWith('terrain/')) texture.source.style.minFilter = 'linear';
       return withoutTopRows(texture, entry.paintedSmokeRows ?? 0);
     } catch {
       return null;
