@@ -1,7 +1,8 @@
 /** The day's weather and disasters, on a fire grid laid over the town. */
 import simData from '../../../data/sim.json';
+import type { FloodReach } from '../disasters.js';
 import { malnutritionShare } from '../needs.js';
-import { layFireMap } from '../town-disasters.js';
+import { floodOnGrid, layFireMap } from '../town-disasters.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SimContext, SimSystem } from '../town-types.js';
 import { daysToHarvest } from './food.js';
@@ -9,6 +10,9 @@ import { daysToHarvest } from './food.js';
 /** Advance the disaster system one game day and apply its effects to the settlement. */
 class DisastersDaySystem implements SimSystem {
   readonly name = 'disasters-day';
+  /** @param flood what a river in flood would reach of the town today, on the disaster grid. */
+  constructor(private readonly flood: () => FloodReach | null) {}
+
   onDay(ctx: SimContext): void {
     if (ctx.state.population === 0) {
       // A collapsed town has no one to be affected; keep the clock ticking.
@@ -65,7 +69,7 @@ class DisastersDaySystem implements SimSystem {
       hasHealer: ctx.economy.hasBuilding('herbalist'),
       hasQuarantine: ctx.economy.hasBuilding('herbalist'),
       hasMigrant: false,
-      hasRiver: ctx.hasRiver,
+      flood: this.flood(),
       malnutrition,
       crowding,
     };
@@ -90,4 +94,4 @@ registerTownSystem({
   order: TICK_ORDER.fireMap,
   create: (town) => ({ name: 'fire-map', onDay: () => layFireMap(town) }),
 });
-registerTownSystem({ name: 'disasters-day', order: TICK_ORDER.disastersDay, create: () => new DisastersDaySystem() });
+registerTownSystem({ name: 'disasters-day', order: TICK_ORDER.disastersDay, create: (town) => new DisastersDaySystem(() => floodOnGrid(town)) });

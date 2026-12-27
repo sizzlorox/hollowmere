@@ -13,8 +13,22 @@ import { NEED_SATISFIED } from '../src/sim/mind-tables.js';
 import { createNeeds, harvestShareOfNeed, malnutritionShare, NeedsEngine, type LifeStageCounts } from '../src/sim/needs.js';
 import { Position } from '../src/sim/position.js';
 import { Settlement } from '../src/sim/settlement.js';
+import { campOrigin } from '../src/sim/camp.js';
 import { layFireMap } from '../src/sim/town-disasters.js';
+import { generateWorld, type Tile, type World } from '../src/sim/worldgen.js';
 import simData from '../data/sim.json';
+
+/** A town on `map`, or on none (its camp then at (0,0)), with nothing but its camp and the finished buildings given. */
+function foundTown(seed: number, map: World | undefined, ...sites: Array<[typeId: string, x: number, y: number]>) {
+  const town = new Settlement(seed, map);
+  const { world } = town.agentView();
+  const buildings = sites.map(([typeId, x, y]) => {
+    const entity = world.createEntity();
+    world.addComponent(entity, Position, { x, y });
+    return world.addComponent(entity, Building, { typeId, state: 'active' });
+  });
+  return { town, buildings };
+}
 
 const W = 9;
 const H = 9;
@@ -54,7 +68,7 @@ function baseInputs(overrides: Partial<Parameters<Disasters['advanceDay']>[0]> =
     hasHealer: false,
     hasQuarantine: false,
     hasMigrant: false,
-    hasRiver: false,
+    flood: null,
     malnutrition: 0,
     crowding: 0,
     ...overrides,
@@ -68,22 +82,10 @@ function eventTypes(outcome: DisasterOutcome): DisasterType[] {
 describe('disasters: a building far from the camp', () => {
   const FAR = 30;
 
-  /** A town with nothing but its camp, at (0,0), and the finished buildings given. */
-  function townWith(seed: number, ...sites: Array<[typeId: string, x: number, y: number]>) {
-    const town = new Settlement(seed);
-    const { world } = town.agentView();
-    const buildings = sites.map(([typeId, x, y]) => {
-      const entity = world.createEntity();
-      world.addComponent(entity, Position, { x, y });
-      return world.addComponent(entity, Building, { typeId, state: 'active' });
-    });
-    return { town, buildings };
-  }
-
   it('catches fire and passes it to the wooden house next door, not to the one across the fields', () => {
     for (let seed = 1; seed <= 4; seed++) {
-      const { town, buildings: [house, neighbour, apart] } = townWith(
-        seed, ['woodenHouse', FAR, FAR], ['woodenHouse', FAR + 2, FAR], ['woodenHouse', FAR, FAR + 12],
+      const { town, buildings: [house, neighbour, apart] } = foundTown(
+        seed, undefined, ['woodenHouse', FAR, FAR], ['woodenHouse', FAR + 2, FAR], ['woodenHouse', FAR, FAR + 12],
       );
       const event = town.strikeDisaster('fire', { x: 0, y: 0 });
       expect(event).toMatchObject({ x: FAR, y: FAR });
@@ -104,7 +106,7 @@ describe('disasters: a building far from the camp', () => {
   }, 60_000);
 
   it.each([[FAR, 0], [-FAR, -FAR]])('is struck by natural fire at %i,%i', (x, y) => {
-    const { town, buildings: [house] } = townWith(3, ['woodenHouse', x, y]);
+    const { town, buildings: [house] } = foundTown(3, undefined, ['woodenHouse', x, y]);
     layFireMap(town);
     const tiles = new Set(house!.footprint.map((f) => `${x + f.dx},${y + f.dy}`));
     let struck = false;
@@ -119,10 +121,98 @@ describe('disasters: a building far from the camp', () => {
   }, 60_000);
 
   it('is battered by a storm like any other', () => {
-    const { town, buildings: [near, far] } = townWith(1, ['woodenHouse', -5, 2], ['woodenHouse', FAR, FAR]);
+    const { town, buildings: [near, far] } = foundTown(1, undefined, ['woodenHouse', -5, 2], ['woodenHouse', FAR, FAR]);
     town.strikeDisaster('storm', { x: 0, y: 0 });
     expect(far!.condition).toBeLessThan(1);
     expect(far!.condition).toBe(near!.condition);
+  });
+});
+
+describe('disasters: floods come from the river', () => {
+  const SIZE = 64;
+  /** The camp stands in the middle of the map. */
+  const MIDDLE = SIZE / 2;
+
+  /** Grass with water down column `at`; level unless `elevation` says otherwise. */
+  function valley(water: 'river' | 'lake', at: number, elevation = (_x: number): number => 0.5): World {
+    const tiles: Tile[] = [];
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        tiles.push({
+          x, y, elevation: elevation(x), terrain: x === at ? 'water' : 'grass',
+          river: x === at && water === 'river', lake: x === at && water === 'lake',
+          fertility: 0.8, moisture: 0.5, forestDensity: 0, forestAge: 0, deposit: 'none', meadow: false, wildFood: false,
+        });
+      }
+    }
+    return {
+      seed: 1, width: SIZE, height: SIZE, tiles,
+      getTile: (x, y) => (x < 0 || y < 0 || x >= SIZE || y >= SIZE ? undefined : tiles[y * SIZE + x]),
+    };
+  }
+
+  /** The disasters' day over and over, in the spring: what struck each day,
+   *  and what it left of the buildings, mended every morning. */
+  function springDays({ town, buildings }: ReturnType<typeof foundTown>, days: number) {
+    const daily = town.systems.with('onDay').find((s) => s.name === 'disasters-day')!;
+    const people = town.state.population;
+    const log: Array<{ types: DisasterType[]; conditions: number[] }> = [];
+    for (let day = 0; day < days; day++) {
+      town.state.population = people;
+      for (const b of buildings) Object.assign(b, { state: 'active', condition: 1 });
+      const before = town.disasterEvents.length;
+      daily.onDay(town.buildContext(true));
+      log.push({ types: town.disasterEvents.slice(before).map((e) => e.type), conditions: buildings.map((b) => b.condition) });
+    }
+    return log;
+  }
+
+  it('a river in flood wears the house on its bank and leaves the one up the valley alone', () => {
+    const founded = foundTown(1, valley('river', MIDDLE + 10), ['woodenHouse', MIDDLE + 7, 20], ['woodenHouse', MIDDLE - 12, 20]);
+    const floods = springDays(founded, 12_000).filter((d) => d.types.includes('flood') && !d.types.includes('storm') && !d.types.includes('fire'));
+    expect(floods.length).toBeGreaterThan(3);
+    for (const { conditions: [bank, upTheValley] } of floods) {
+      expect(bank).toBeLessThan(1);
+      expect(upTheValley).toBe(1);
+    }
+    // The event names a tile of the house that went under.
+    const { x, y } = founded.town.disasterEvents.find((e) => e.type === 'flood')!;
+    expect(founded.buildings[0]!.footprint.map((f) => `${MIDDLE + 7 + f.dx},${20 + f.dy}`)).toContain(`${x},${y}`);
+  }, 60_000);
+
+  it.each([
+    ['whose river runs far off', valley('river', MIDDLE + 30)],
+    ['by a lake', valley('lake', MIDDLE + 10)],
+    ['on a bluff above the river', valley('river', MIDDLE + 10, (x) => (x === MIDDLE + 10 ? 0.4 : 0.5))],
+  ])('a town %s is never flooded', (_where, map) => {
+    const days = springDays(foundTown(3, map, ['woodenHouse', MIDDLE + 7, 20], ['field', MIDDLE + 7, 30]), 12_000);
+    expect(days.some((d) => d.types.includes('storm'))).toBe(true);
+    expect(days.filter((d) => d.types.includes('flood'))).toEqual([]);
+  }, 60_000);
+
+  /** The share of the crop a forced flood takes from a town with these fields. */
+  const cropTaken = (...fields: Array<[x: number, y: number]>): number => {
+    const { town } = foundTown(1, valley('river', MIDDLE + 10), ...fields.map(([x, y]): [string, number, number] => ['field', x, y]));
+    for (const _ of fields) town.economy.addField('grain');
+    town.strikeDisaster('flood', { x: MIDDLE, y: MIDDLE });
+    return 1 - town.getState().disasters.standingCrop!;
+  };
+
+  it('takes its share of the crop from the fields under water only', () => {
+    const [wet, wetToo, dry, dryToo]: Array<[number, number]> = [[MIDDLE + 6, 10], [MIDDLE + 6, 40], [MIDDLE - 12, 10], [MIDDLE - 12, 40]];
+    const whole = cropTaken(wet, wetToo);
+    expect(whole).toBeGreaterThan(0.1);
+    expect(cropTaken(wet, dry)).toBeCloseTo(whole / 2, 9);
+    expect(cropTaken(dry, dryToo)).toBe(0);
+  });
+
+  // Seed 45 has a river one tile from its camp, seed 14 none within 89.
+  it.each([[45, true], [14, false]])('on the generated map of seed %i, a flood reaching the camp ground is %s', (seed, reached) => {
+    const map = generateWorld(seed);
+    const { x, y } = campOrigin(map);
+    const { town, buildings: [house] } = foundTown(seed, map, ['woodenHouse', x - 1, y - 1]);
+    town.strikeDisaster('flood', { x, y });
+    expect(house!.condition < 1).toBe(reached);
   });
 });
 
@@ -478,7 +568,7 @@ describe('disasters: blight, storms and floods damage the standing crop, not the
     const shares: number[] = [];
     for (let day = 0; day < days; day++) {
       const out = d.advanceDay(
-        baseInputs({ tick: day * 1440, season, cropAcres: 40, hasRiver: true, precipitation: 10 }),
+        baseInputs({ tick: day * 1440, season, cropAcres: 40, flood: { x: 4, y: 4, fieldShare: 1 }, precipitation: 10 }),
       );
       for (const e of out.effects) if (e.kind === 'cropLoss') shares.push(e.amount);
     }

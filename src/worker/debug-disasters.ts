@@ -5,6 +5,7 @@
  */
 import { isStanding } from '../sim/building.js';
 import { isDisasterType, type DisasterType } from '../sim/disasters.js';
+import { floodedSites, townFlood } from '../sim/town-disasters.js';
 import { registerSystem } from './lifecycle.js';
 import { liveHerd } from './render-state.js';
 import { ww, type DisasterEvent, type WorkerWorld } from './state.js';
@@ -23,10 +24,9 @@ const nearestTo = (from: Tile, places: ReadonlyArray<Tile>): Tile | undefined =>
   return best && { x: best.x, y: best.y };
 };
 
-
-/** The river or lake tile nearest the camp. */
-function nearestWater(camp: Tile): Tile | undefined {
-  return nearestTo(camp, ww.currentWorld!.tiles.filter((t) => t.river || t.lake));
+/** The river tile nearest the camp. */
+function nearestRiver(camp: Tile): Tile | undefined {
+  return nearestTo(camp, ww.currentWorld!.tiles.filter((t) => t.river));
 }
 
 /** The tile the chronicle row of a `type` strike points at: where in the town
@@ -37,8 +37,10 @@ function placeOf(type: DisasterType, settlement: Settlement): Tile {
   switch (type) {
     case 'storm':
       return nearestTo(camp, standing) ?? camp;
-    case 'flood':
-      return nearestTo(nearestWater(camp) ?? camp, standing) ?? camp;
+    case 'flood': {
+      const { x, y } = townFlood(settlement) ?? nearestRiver(camp) ?? camp;
+      return { x, y };
+    }
     case 'wolf':
     case 'livestock': {
       const state = settlement.getState();
@@ -99,9 +101,11 @@ function describe(type: DisasterType, at: Tile, lost: ReturnType<typeof tally>, 
         return cases > 0 ? `Disease breaks out: ${count(cases, 'villager falls', 'villagers fall')} ill` : 'Disease: nobody left to infect';
       }
       case 'storm':
+        return sites.length > 0 ? `Storm: ${count(sites.length, 'building', 'buildings')} battered` : 'Storm';
       case 'flood': {
-        const name = type === 'storm' ? 'Storm' : 'Flood';
-        return sites.length > 0 ? `${name}: ${count(sites.length, 'building', 'buildings')} battered` : name;
+        if (townFlood(settlement) === null) return 'The river floods, clear of the town';
+        const flooded = floodedSites(settlement).length;
+        return flooded > 0 ? `The river floods: ${count(flooded, 'building', 'buildings')} under water` : 'The river floods';
       }
       case 'cold':
         return `Cold snap: ${settlement.coldSnapC()} °C`;
