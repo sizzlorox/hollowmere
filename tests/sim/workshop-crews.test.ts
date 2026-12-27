@@ -188,6 +188,23 @@ describe('who counts as at work', () => {
     building.state = 'active';
   });
 
+  it('counts a builder alike before and after a load, when the repair is done mid-hour', () => {
+    const { world } = town();
+    const [grown] = [...world.query(Villager)].find(([, v]) => v.name === 'Grown')!;
+    const building = world.getComponent(smithy, Building)!;
+    building.state = 'damaged';
+    building.repair = { materials: new Map([['plank', 2]]), stocked: true };
+    hire(grown, 'building');
+    expect(crewAt(town(), 'smithy')).toBe(0);
+    building.repair = null;
+    building.state = 'active';
+    const running = crewAt(town(), 'smithy');
+    // A load deals the saved jobs into a new map and remembers nothing else.
+    town().jobs = new Map(town().jobs);
+    expect(crewAt(town(), 'smithy')).toBe(running);
+    expect(running).toBe(0); // a builder's job until the next job round
+  });
+
   it('the inspector says "no worker" at the empty smithy and shows the forging at the manned one', () => {
     const { world, economy } = town();
     const id = town().getBuildingSites().findIndex((s) => s.entity === smithy);

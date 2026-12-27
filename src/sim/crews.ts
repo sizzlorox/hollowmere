@@ -34,11 +34,13 @@ interface Holder {
  *  deals a new map; between rounds a villager can only lose its job. */
 const holders = remember((jobs: ReadonlyMap<Entity, Job>, world: World): ReadonlyArray<readonly [typeId: string, crew: readonly Holder[]]> => {
   const byType = new Map<string, Holder[]>([...WORKSHOPS].map((typeId) => [typeId, []]));
-  for (const [entity, { workplace }] of jobs) {
+  for (const [entity, { workplace, skill }] of jobs) {
     const building = world.getComponent(workplace, Building);
     const villager = world.getComponent(entity, Villager);
     const crew = building && byType.get(building.typeId);
-    if (crew === undefined || villager === undefined || building!.wantsBuilder()) continue;
+    // By the job's skill, not the building's state: a load works this list out
+    // anew mid-hour, when the site may be finished.
+    if (crew === undefined || villager === undefined || skill === 'building') continue;
     const mind = world.hasComponent(entity, Position) ? (world.getComponent(entity, MindComponent) ?? null) : null;
     crew.push({ entity, villager, workplace, building: building!, mind });
   }
