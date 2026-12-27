@@ -89,7 +89,6 @@ describe('worker registry: new systems plug in without editing worker/index.ts',
 
     // One game month = 1440 * 30 = 43200 ticks; the council meets several times.
     for (let i = 0; i < 43200; i++) tick();
-    // The built-in council-projects applier and this test applier both ran.
     expect(decisions.length).toBeGreaterThan(0);
     // Chronicle is populated by the council (built-in), proving its system
     // ran and decisions were logged with reasons.

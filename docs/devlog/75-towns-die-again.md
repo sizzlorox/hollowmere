@@ -23,8 +23,9 @@ As a day turns, the game holds the council and then fells the trees on the groun
 and it does so at founding too. The balance run felled first, and not at founding. Seed 5 left the
 game's town on day 96. By Y25 M4 it had 17 people where the game had 102.
 
-`foundTownOnLand` (`src/sim/balance-land.ts`) now lives the day in the game's order. Seed 5 is
-identical for 720 days, and `tests/sim/balance-plays-the-game.test.ts` keeps it so for the first 110.
+Both now found their town and turn its day through one module, `src/sim/town-day.ts` (`foundTown`,
+`turnDay`), so there is no second copy of the order. With the order corrected, seed 5 was identical
+for 720 days, and `tests/sim/balance-plays-the-game.test.ts` keeps it so for the first 110.
 Balance results from before this commit are for towns the game never plays.
 
 ## Measured before that fix
@@ -37,9 +38,12 @@ Balance results from before this commit are for towns the game never plays.
 
 ## To finish
 
+Run it on a remote or cloud machine, not on the owner's PC: it fills every core it is given for
+hours (about 8 hours on 4 cores here). On a checkout of this branch there, after `npm ci`:
+
 ```
-npm run balance -- --seeds 50 --years 50 --jobs 4 --checkpoint D:/workspace/.v-sim-v2-balance-ckpt/159-2351b3d-50x50.jsonl
+npm run balance -- --seeds 50 --years 50 --jobs <cores> --checkpoint out/159-50x50.jsonl
 ```
 
-It takes about 8 hours and resumes from the finished seeds. The simulation is the same from 2351b3d
-to this commit.
+It resumes from the finished seeds. No seed has finished on the corrected tool yet, so the run starts
+from nothing. Copy its report to `docs/devlog/` and record the M2-M6 verdicts here.

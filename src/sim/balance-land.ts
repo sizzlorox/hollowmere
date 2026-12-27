@@ -4,13 +4,12 @@
  * trees near the camp.
  */
 import { buildingType } from './building.js';
-import { TICKS_PER_DAY } from './config.js';
-import { Council, type CouncilDecision } from './council.js';
-import { holdCouncil, isCouncilTick } from './council-meeting.js';
-import { FOREST_RADIUS,foundLand, liveDay, matureNear, townGround } from './land.js';
-import { Settlement } from './settlement.js';
+import type { Council } from './council.js';
+import { FOREST_RADIUS, matureNear } from './land.js';
+import type { Settlement } from './settlement.js';
 import { gatheringOf } from './systems/gathering.js';
 import { loggingOf } from './systems/logging.js';
+import { foundTown, turnDay, type CouncilOutcome } from './town-day.js';
 import type { World } from './worldgen.js';
 
 /** Trees the loggers felled, and the mature trees near the camp (matureNear)
@@ -42,36 +41,22 @@ export function landLines(perSeed: ReadonlyArray<{ seed: number; forest?: Forest
 export interface TownOnLand {
   readonly settlement: Settlement;
   readonly council: Council;
-  /** One town tick in the worker's order: as a day turns, the land's day, then
-   *  the council, then the felling of what stands on ground the town has
-   *  taken. Returns what the council decided, and whether the town took it up. */
-  tick(): Array<{ decision: CouncilDecision; ordered: boolean }>;
+  /** One town tick, with what follows it as a day turns (town-day.ts). */
+  tick(): CouncilOutcome[];
   thinning(): ForestThinning;
 }
 
 export function foundTownOnLand(seed: number, world: World): TownOnLand {
-  const land = foundLand(seed, world);
-  const settlement = new Settlement(seed, world, { forest: land.ecology.trees, waters: land.ecology.fish });
-  const council = new Council(seed);
-  const clearGround = (): number => land.ecology.trees.clearGround(townGround(settlement));
-  clearGround();
-  const nearCamp = (): number => matureNear(land.ecology.treeStages(), world.width, settlement.getCamp());
+  const town = foundTown(seed, world);
+  const { settlement, ecology, council } = town;
+  const nearCamp = (): number => matureNear(ecology.treeStages(), world.width, settlement.getCamp());
   const nearStart = nearCamp();
   return {
     settlement,
     council,
     tick() {
       settlement.tick();
-      const tickCount = settlement.getTickCount();
-      const dayTurns = tickCount % TICKS_PER_DAY === 0;
-      if (dayTurns) liveDay(land);
-      const decisions = isCouncilTick(tickCount) ? holdCouncil(council, settlement, world) : [];
-      const outcomes = decisions.map((decision) => ({
-        decision,
-        ordered: decision.type === 'project' && decision.projectId !== null && settlement.applyProject(decision),
-      }));
-      if (dayTurns) clearGround();
-      return outcomes;
+      return turnDay(town);
     },
     thinning: () => ({
       felled: loggingOf(settlement)?.felled ?? 0,

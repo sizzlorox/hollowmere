@@ -1,22 +1,20 @@
 import { TICKS_PER_DAY, TICKS_PER_YEAR, DAYS_PER_MONTH } from '../sim/config.js';
-import { Settlement } from '../sim/settlement.js';
+import type { Settlement } from '../sim/settlement.js';
 import { generateWorld, type World } from '../sim/worldgen.js';
 import type { Climate } from '../sim/climate.js';
 import type { Ecology } from '../sim/ecology.js';
-import { foundLand } from '../sim/land.js';
-import { Council, type CouncilDecision } from '../sim/council.js';
-import { holdCouncil, isCouncilTick } from '../sim/council-meeting.js';
+import { foundTown, turnDay } from '../sim/town-day.js';
+import type { Council, CouncilDecision } from '../sim/council.js';
+import { isCouncilTick } from '../sim/council-meeting.js';
 import { ww } from './state.js';
-import { TOWN_GROUND } from './town-ground.js';
 
 // ============================================================================
 // Worker registry — simulation systems plug in here.
 //
 // Integration steps register a WorkerSystem with registerSystem(); none of
 // them edit this file. Hooks run in registration order: onInit once at
-// init(), onTick every tick, onDay when the game day changes, onCouncilTick
-// when the council may meet, onMonth when the game month changes, and
-// onCouncilDecision for each council decision.
+// init(), onTick every tick, onCouncilDecision for each council decision, onDay
+// when the game day changes, and onMonth when the game month changes.
 // ============================================================================
 
 /** Snapshot of the worker's world handed to every system hook. `settlement`,
@@ -49,12 +47,9 @@ export interface WorkerSystem {
   onInit?(ctx: WorkerContext): void;
   onTick?(ctx: WorkerContext): void;
   onDay?(ctx: WorkerContext): void;
-  /** Once on each tick of the council's schedule (council-meeting.ts
-   *  isCouncilTick), in turn with the onDay hooks. */
-  onCouncilTick?(ctx: WorkerContext): void;
   onMonth?(ctx: WorkerContext): void;
-  /** Called once per council decision, on the tick the decision was made.
-   *  Each applier decides which `decision.type` it handles. */
+  /** Called once per council decision, on the tick the decision was made,
+   *  after the town took up its projects (town-day.ts turnDay). */
   onCouncilDecision?(decision: CouncilDecision, ctx: WorkerContext): void;
   /** What this system remembers that belongs in a save file: plain data,
    *  sharing nothing with the system. Keyed by `name` in the save. */
@@ -126,23 +121,6 @@ registerSystem({
   },
 });
 
-/** Advance the climate one game day when the day changes. */
-registerSystem({
-  name: 'climate',
-  onDay: (ctx: WorkerContext): void => {
-    ctx.climate.advanceDay();
-  },
-});
-
-/** Advance the ecology one game day when the day changes, reading the climate
- *  that was just advanced. */
-registerSystem({
-  name: 'ecology',
-  onDay: (ctx: WorkerContext): void => {
-    ctx.ecology.advanceDay(ctx.climate.snapshot());
-  },
-});
-
 /** Animals walk through the day as it passes, a step every few game minutes,
  *  rather than all their steps at once when the day changes. */
 registerSystem({
@@ -151,27 +129,6 @@ registerSystem({
     ctx.ecology.moveAnimals(ctx.tick % TICKS_PER_DAY);
   },
 });
-
-/** Hold the council's meetings (council-meeting.ts) and dispatch each of its
- *  decisions to the registered decision appliers. */
-registerSystem({ name: 'council', onCouncilTick: runCouncil });
-
-/** Built-in council decision applier: applies 'project' decisions to the
- *  settlement. Integration steps add appliers for 'build'/'demolish'/'road'
- *  by registering their own WorkerSystem with onCouncilDecision; they never
- *  edit this file. */
-registerSystem({
-  name: 'council-projects',
-  onCouncilDecision: (decision: CouncilDecision, ctx: WorkerContext): void => {
-    if (decision.type === 'project' && decision.projectId) {
-      ctx.settlement.applyProject(decision);
-    }
-  },
-});
-
-/** Runs after the ecology's day, so a seedling of the day never stands on
- *  taken ground in the next frame. */
-registerSystem(TOWN_GROUND);
 
 /**
  * Headless simulation worker boundary. The same source runs in a Web Worker
@@ -209,12 +166,12 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   // Same source runs headless in Node and in a Web Worker. No DOM here.
   // The land comes with day 0's weather and ecology, before the first tick;
   // the town fells the trees standing on it and fishes its water.
-  const { climate, ecology } = foundLand(resolvedSeed, world);
-  ww.settlement = new Settlement(resolvedSeed, world, { settlers, forest: ecology.trees, waters: ecology.fish });
-  ww.climate = climate;
-  ww.ecology = ecology;
+  const town = foundTown(resolvedSeed, world, settlers);
+  ww.settlement = town.settlement;
+  ww.climate = town.climate;
+  ww.ecology = town.ecology;
   ww.worldSeed = resolvedSeed;
-  ww.council = new Council(resolvedSeed);
+  ww.council = town.council;
   ww.lastCouncilMonth = null;
   // A new world starts with a clean disaster log: old events must not leak
   // into the new world's chronicle.
@@ -257,14 +214,16 @@ export function tick(): number {
   if (dayChanged) {
     ww.lastDay = day;
   }
-  const councilTick = isCouncilTick(tickCount);
   // Most ticks turn none: no context is built for hooks that will not run.
-  if (!dayChanged && !monthChanged && !councilTick) return tickCount;
+  if (!dayChanged && !monthChanged && !isCouncilTick(tickCount)) return tickCount;
   const ctx = makeContext(tickCount, dayChanged, monthChanged);
-  // 3. onDay systems (climate, ecology) and the council, then onMonth.
-  for (const system of systems) {
-    if (dayChanged) system.onDay?.(ctx);
-    if (councilTick) system.onCouncilTick?.(ctx);
+  // 3. The land's day and the council (town-day.ts), what the council decided
+  //    to the systems that watch it, then the onDay and onMonth hooks.
+  for (const { decision } of turnDay(ctx)) {
+    for (const system of systems) system.onCouncilDecision?.(decision, ctx);
+  }
+  if (dayChanged) {
+    for (const system of systems) system.onDay?.(ctx);
   }
   if (monthChanged) {
     for (const system of systems) {
@@ -272,16 +231,4 @@ export function tick(): number {
     }
   }
   return tickCount;
-}
-
-function runCouncil(ctx: WorkerContext): void {
-  const decisions = holdCouncil(ctx.council, ctx.settlement, ctx.world);
-  // Dispatch each decision to every registered decision applier. Each applier
-  // decides which decision types it handles; the built-in 'council-projects'
-  // applier handles 'project', integration steps add 'build'/'demolish'/'road'.
-  for (const decision of decisions) {
-    for (const system of systems) {
-      system.onCouncilDecision?.(decision, ctx);
-    }
-  }
 }
