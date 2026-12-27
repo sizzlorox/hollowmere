@@ -106,6 +106,9 @@ export class TownFraming {
    *  per state), so until either changes the answer stays "no": frames in
    *  between skip walking 20,000+ entities. */
   private settled: { list: ReadonlyArray<PlaceEntity>; view: CameraState } | null = null;
+  private entities: ReadonlyArray<PlaceEntity> = [];
+  private clearMap: () => ScreenRect | null = () => null;
+  private camera: Camera | null = null;
 
   /** One frame. `clearMap` measures the clear map (only called when the
    *  town is to be framed; null while it cannot be measured yet). True when
@@ -113,6 +116,12 @@ export class TownFraming {
    *  walked out of the framed view (the founders leaving the camp for their
    *  chores on day 1), judged against the clear map it last framed in. */
   update(camera: Camera, entities: ReadonlyArray<PlaceEntity>, clearMap: () => ScreenRect | null): boolean {
+    this.entities = entities;
+    this.clearMap = clearMap;
+    if (this.camera !== camera) {
+      this.camera = camera;
+      camera.halfZoomWhen(() => this.tooWideForFullSize());
+    }
     const view = camera.state;
     // The player has the camera: nothing to do (and no list to walk).
     if (this.framed && !sameView(view, this.framed.view)) return false;
@@ -128,6 +137,12 @@ export class TownFraming {
     if (!clear || !fitTown(camera, entities, clear)) return false;
     this.framed = { view: camera.state, size, clear, fits: !villagerOutOfView(camera, entities, clear) };
     return true;
+  }
+
+  private tooWideForFullSize(): boolean {
+    const clear = this.clearMap();
+    const town = this.entities.filter((e) => e.kind === 'building' || e.kind === 'villager').map(entityBounds);
+    return clear !== null && town.length > 0 && fitScale(town.reduce(union), clear) < 1;
   }
 }
 

@@ -323,6 +323,20 @@ describe('fitTown on a town with a far-off work site (seed 42, day 1010)', () =>
     expect(inClear(cam, walked, CLEAR)).toHaveLength(walked.length);
   });
 
+  it('lets the wheel out to half size on a town that grew too wide after the player took the camera', () => {
+    const f = new TownFraming();
+    const cam = new Camera(W, H);
+    f.update(cam, camp, () => CLEAR);
+    cam.pan(1, 0);
+    cam.zoomTo(1);
+    cam.zoomOut();
+    expect(cam.state.zoom).toBe(1); // the camp fits at full size: no half step
+    f.update(cam, day1010(), () => CLEAR);
+    expect(cam.state.zoom).toBe(1); // the view stays the player's
+    cam.zoomOut();
+    expect(cam.state.zoom).toBe(HALF_ZOOM);
+  });
+
   it('re-frames in full size when the far site is gone again', () => {
     const f = new TownFraming();
     const cam = new Camera(W, H);

@@ -80,8 +80,10 @@ export class Camera {
   private cx = 0;
   private cy = 0;
   private zoom = 1;
-  /** The furthest out the zoom goes: 1 until a view is framed at HALF_ZOOM. */
+  /** The furthest out the zoom goes: 1 until a view is framed at HALF_ZOOM or
+   *  the user zooms out past 1 on a town too wide for it. */
   private minZoom = 1;
+  private tooWide: () => boolean = () => false;
   private pans = 0;
   private zooms = 0;
 
@@ -149,10 +151,17 @@ export class Camera {
     return this.zooms;
   }
 
+  /** How the camera learns, when the user zooms out past 1, that the town no
+   *  longer fits at 1 (town-frame.ts). */
+  halfZoomWhen(tooWide: () => boolean): void {
+    this.tooWide = tooWide;
+  }
+
   /** The user zooms to an integer level, clamped to [1, 8]; below 1 is
-   *  HALF_ZOOM once a view has been framed at it. */
+   *  HALF_ZOOM once a view has been framed at it or the town is too wide. */
   zoomTo(level: number): void {
     const before = this.zoom;
+    if (Math.floor(level) < 1 && this.minZoom === 1 && this.tooWide()) this.minZoom = HALF_ZOOM;
     this.setViewZoom(level);
     if (this.zoom !== before) this.zooms += 1;
   }
