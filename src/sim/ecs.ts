@@ -15,8 +15,6 @@
  * construction time. Test components therefore use `...args: unknown[]` constructors so
  * they are directly assignable and their concrete instance types flow through `query`.
  */
-import { remember } from './remember.js';
-
 export type Entity = number;
 
 /**
@@ -101,6 +99,11 @@ export class World {
   // the next change: most ticks add or remove nothing, and a dozen systems
   // each re-ran the same villager queries every tick.
   private version = 0;
+  // Each standing query's last result here and the version it was found at, by
+  // the query's number. Kept on the world, not in `remember`: these are asked
+  // so often every game minute that looking the world up is most of the cost.
+  private readonly answers: ({ readonly version: number; readonly rows: Rows<object[]> } | undefined)[] = [];
+  private static queriesMade = 0;
   // First queried class -> the queries starting with it, for every world.
   private static readonly standingQueries = new Map<ComponentClass, { klasses: readonly ComponentClass[]; query: StandingQuery<never> }[]>();
 
@@ -243,12 +246,16 @@ export class World {
     for (const known of sameFirst) {
       if (known.klasses.length === ks.length && known.klasses.every((k, i) => k === ks[i])) return known.query as StandingQuery<T>;
     }
-    const rows = remember((world: World, _version: number): Rows<T> => {
+    const id = World.queriesMade++;
+    const query: StandingQuery<T> = (world) => {
+      const last = world.answers[id];
+      if (last !== undefined && last.version === world.version) return last.rows as Rows<T>;
       const stores = ks.map((k) => world.storeFor(k));
       const memberSets = ks.map((k) => world.memberSet(k));
-      return Object.freeze(queryComponents<T>(stores, memberSets, world.unordered));
-    });
-    const query: StandingQuery<T> = (world) => rows(world, world.version);
+      const rows = Object.freeze(queryComponents<T>(stores, memberSets, world.unordered));
+      world.answers[id] = { version: world.version, rows };
+      return rows;
+    };
     sameFirst.push({ klasses: ks, query: query as StandingQuery<never> });
     return query;
   }

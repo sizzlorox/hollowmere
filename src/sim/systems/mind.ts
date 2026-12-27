@@ -48,6 +48,38 @@ function sendWakeCalls({ clock, systems, world }: Town): void {
   }
 }
 
+/** What one villager weighs its motives by. A class, not a literal with a
+ *  getter: making one of those is slow, and villagers think all day long. */
+class Thought implements ScoreContext {
+  readonly needs: ScoreContext['needs'];
+  readonly traits: ScoreContext['traits'];
+  readonly timeOfDay: number;
+  readonly dayOfYear: number;
+  readonly season: number;
+  readonly temperature: number;
+  readonly weather: string;
+  readonly jobDuty: string | null;
+  readonly familyObligations: readonly string[];
+
+  constructor(private readonly knowledge: KnowledgeComponent, seen: Omit<ScoreContext, 'knownFacts'>) {
+    this.needs = seen.needs;
+    this.traits = seen.traits;
+    this.timeOfDay = seen.timeOfDay;
+    this.dayOfYear = seen.dayOfYear;
+    this.season = seen.season;
+    this.temperature = seen.temperature;
+    this.weather = seen.weather;
+    this.jobDuty = seen.jobDuty;
+    this.familyObligations = seen.familyObligations;
+  }
+
+  /** Copied only when read: a villager knows ever more facts as gossip
+   *  spreads, and the scorer does not read them. */
+  get knownFacts(): Record<string, unknown> {
+    return Object.fromEntries(Object.entries(this.knowledge.knownFacts).map(([key, entry]) => [key, entry.value]));
+  }
+}
+
 registerTownSystem({
   name: 'mind',
   order: TICK_ORDER.mind,
@@ -139,20 +171,7 @@ registerTownSystem({
         build: (entity: number, _tick: number, knowledge: KnowledgeComponent): ScoreContext => {
           const needsC = town.world.getComponent(entity, NeedsComponent)!;
           const villager = town.world.getComponent(entity, Villager)!;
-          // The fact copy is built on first read: a villager knows ever more
-          // facts as gossip spreads, and the scorer does not read them, so
-          // copying them on every think was a steady share of the tick.
-          let knownFacts: Record<string, unknown> | null = null;
-          return {
-            get knownFacts(): Record<string, unknown> {
-              if (knownFacts === null) {
-                knownFacts = {};
-                for (const [key, entry] of Object.entries(knowledge.knownFacts)) {
-                  knownFacts[key] = entry.value;
-                }
-              }
-              return knownFacts;
-            },
+          return new Thought(knowledge, {
             needs: {
               hunger: needsC.hunger, thirst: needsC.thirst, warmth: needsC.warmth, rest: needsC.rest,
               health: needsC.health, social: needsC.social, safety: needsC.safety, purpose: needsC.purpose, mood: needsC.mood,
@@ -165,7 +184,7 @@ registerTownSystem({
             weather,
             jobDuty: null,
             familyObligations: [],
-          };
+          });
         },
         worldState: (entity: number): PlanWorldState => {
           const needsC = town.world.getComponent(entity, NeedsComponent)!;

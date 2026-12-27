@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import simData from '../../data/sim.json';
 import { Building } from '../../src/sim/building.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
-import { countCrews, crewOf } from '../../src/sim/crews.js';
+import { crewIn, crewOf } from '../../src/sim/crews.js';
 import { dayHours } from '../../src/sim/climate.js';
 import type { Entity } from '../../src/sim/ecs.js';
 import type { Job } from '../../src/sim/jobs.js';
@@ -126,11 +126,6 @@ describe('seed 9, a worker whose bench moves at the job round', () => {
 describe('who counts as at work', () => {
   let smithy: Entity;
   const atNoon = 12 * 60;
-  const counts = new Map<string, number>();
-  const crewAt = (settlement: ReturnType<typeof town>, typeId: string): number => {
-    countCrews(settlement, counts);
-    return counts.get(typeId) ?? 0;
-  };
 
   /** Give villager `entity` the smithy's job, on tile `tile`. */
   const hire = (entity: Entity, skill: Job['skill'] = 'crafting'): void => {
@@ -148,7 +143,7 @@ describe('who counts as at work', () => {
 
   it('nobody, when nobody holds a job there', () => {
     town().jobs = new Map();
-    expect(crewAt(town(), 'smithy')).toBe(0);
+    expect(crewIn(town(), 'smithy')).toBe(0);
     expect(crewOf(town(), smithy)).toBe(0);
   });
 
@@ -158,17 +153,17 @@ describe('who counts as at work', () => {
     const parent = [...world.query(Villager)][0][1];
     world.addComponent(child, Villager, { ...parent, name: 'Grown', dead: false });
     hire(child);
-    expect(crewAt(town(), 'smithy')).toBe(1);
+    expect(crewIn(town(), 'smithy')).toBe(1);
     expect(crewOf(town(), smithy)).toBe(1);
 
     const { dusk } = dayHours(clock.dayOfYear);
     while (clock.timeOfDay < dusk) clock.step();
-    expect(crewAt(town(), 'smithy')).toBe(0);
+    expect(crewIn(town(), 'smithy')).toBe(0);
 
     while (clock.timeOfDay !== atNoon) clock.step();
-    expect(crewAt(town(), 'smithy')).toBe(1);
+    expect(crewIn(town(), 'smithy')).toBe(1);
     world.getComponent(child, Villager)!.dead = true;
-    expect(crewAt(town(), 'smithy')).toBe(0);
+    expect(crewIn(town(), 'smithy')).toBe(0);
     world.getComponent(child, Villager)!.dead = false;
   });
 
@@ -179,12 +174,12 @@ describe('who counts as at work', () => {
     building.state = 'damaged';
     building.repair = { materials: new Map([['plank', 2]]), stocked: true };
     hire(grown, 'building');
-    expect(crewAt(town(), 'smithy')).toBe(0);
+    expect(crewIn(town(), 'smithy')).toBe(0);
     building.repair = null;
     hire(grown);
-    expect(crewAt(town(), 'smithy')).toBe(1); // damaged, it keeps working
+    expect(crewIn(town(), 'smithy')).toBe(1); // damaged, it keeps working
     building.state = 'ruin';
-    expect(crewAt(town(), 'smithy')).toBe(0);
+    expect(crewIn(town(), 'smithy')).toBe(0);
     building.state = 'active';
   });
 
@@ -195,13 +190,13 @@ describe('who counts as at work', () => {
     building.state = 'damaged';
     building.repair = { materials: new Map([['plank', 2]]), stocked: true };
     hire(grown, 'building');
-    expect(crewAt(town(), 'smithy')).toBe(0);
+    expect(crewIn(town(), 'smithy')).toBe(0);
     building.repair = null;
     building.state = 'active';
-    const running = crewAt(town(), 'smithy');
+    const running = crewIn(town(), 'smithy');
     // A load deals the saved jobs into a new map and remembers nothing else.
     town().jobs = new Map(town().jobs);
-    expect(crewAt(town(), 'smithy')).toBe(running);
+    expect(crewIn(town(), 'smithy')).toBe(running);
     expect(running).toBe(0); // a builder's job until the next job round
   });
 

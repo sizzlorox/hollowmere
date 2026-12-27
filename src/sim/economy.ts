@@ -757,10 +757,10 @@ export class EconomySystem {
   private produce(season: number, population: number, table: TownTable, events: string[]): void {
     for (const { outputId, recipe, target } of this.workingRecipes(this.buildingCounts, population, this.buildingsVersion)) {
       if (recipe.season !== null && recipe.season !== season) continue;
-      const crew = this.crewIn(recipe.building);
-      if (crew <= 0) continue;
       // A full store: the workshop idles instead of piling up goods nobody uses.
       if (this.getStock(outputId) >= target) continue;
+      const crew = this.crewIn(recipe.building);
+      if (crew <= 0) continue;
 
       const progress = (this.recipeProgress.get(outputId) ?? 0) + crew / recipe.ticksPerBatch;
       const batches = Math.min(Math.floor(progress), MAX_BATCHES_PER_TICK);
@@ -1036,7 +1036,7 @@ export class EconomySystem {
     // Ore, clay and herbs are dug or picked by the crew of the workshop that
     // uses them, up to the stock cap in data/sim.json.
     for (const [id, source] of naturalSourceEntries) {
-      if (this.crewIn(source.building) <= 0 || this.getStock(id) >= source.stockCap) continue;
+      if (this.getStock(id) >= source.stockCap || this.crewIn(source.building) <= 0) continue;
       const take = Math.min(this.naturalSourceKg(id), 1, source.stockCap - this.getStock(id));
       if (take <= 0) continue;
       this.setNaturalSourceKg(id, this.naturalSourceKg(id) - take);

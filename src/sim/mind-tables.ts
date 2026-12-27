@@ -62,9 +62,9 @@ export const MIND_GOALS: Readonly<Record<string, Goal>> = mindGoals;
 export interface MindFact {
   /** Its value as a villager starts to plan, unless SimSystem.mindFacts says otherwise. */
   readonly start: unknown;
-  /** The same string for any two values the actions and goals treat alike: the
+  /** The same digit for any two values the actions and goals treat alike: the
    *  plan memo tells starts apart by it. `flagKey` for a done-flag. */
-  key(value: unknown): string;
+  key(value: unknown): KeyDigit;
 }
 
 const mindFacts = new Map<string, MindFact>();
@@ -98,30 +98,48 @@ export function startFacts(): Record<string, unknown> {
   return out;
 }
 
-/** How a done-flag reads to the actions (`!s.fed`) and the goals (`=== true`). */
-export function flagKey(v: unknown): string {
-  return v === true ? 't' : v ? 'y' : 'n';
-}
-const needKey = (v: unknown, enough = NEED_SATISFIED): string => (((v ?? 1) as number) > enough ? '1' : '0');
-const stockKey = (v: unknown): string => (((v ?? 0) as number) > 0 ? '1' : '0');
+/** A base-3 digit of a memo key. */
+type KeyDigit = 0 | 1 | 2;
 
-/** Memo key for a mindGoals plan from `s`: every fact mindActions and
- *  mindGoals read. Each action only sets done-flags, `at`, or takes one off a
+/** How a done-flag reads to the actions (`!s.fed`) and the goals (`=== true`). */
+export function flagKey(v: unknown): KeyDigit {
+  return v === true ? 2 : v ? 1 : 0;
+}
+const needKey = (v: unknown, enough = NEED_SATISFIED): KeyDigit => (((v ?? 1) as number) > enough ? 1 : 0);
+const stockKey = (v: unknown): KeyDigit => (((v ?? 0) as number) > 0 ? 1 : 0);
+
+/** Memo key for a plan from `s`: every fact mindActions and mindGoals read, a
+ *  digit each. Each action only sets done-flags, `at`, or takes one off a
  *  positive stock (always a new state), so two starts that agree on these give
  *  the same search graph and the same plan. Keep in step with the tables;
- *  systems' own facts bring their keys (registerMindPieces). */
-function mindPlanKey(s: PlanWorldState, goal: Goal): string {
-  // Added up, not joined from a list: villagers plan all day long.
-  let key = '';
-  for (const [id, fact] of mindFacts) key += `|${fact.key(s[id])}`;
-  key += goal.id + (s.at === 'home' ? 'h' : 'a');
-  key += flagKey(s.fed) + flagKey(s.drunk) + flagKey(s.warm) + flagKey(s.rested) + flagKey(s.worked) + flagKey(s.socialized);
-  key += flagKey(s.purposeful) + flagKey(s.safe) + flagKey(s.healthy) + flagKey(s.idled);
-  key += stockKey(s.foodStock) + stockKey(s.firewoodStock);
-  key += needKey(s.hunger) + needKey(s.thirst) + needKey(s.warmth, WARMED_THROUGH) + needKey(s.rest) + needKey(s.social);
-  return key + needKey(s.purpose) + needKey(s.safety) + needKey(s.health);
+ *  systems' own facts bring their keys (registerMindPieces). A number holds
+ *  33 digits exactly; a text key cost more than the rest of the lookup. */
+function mindPlanKey(s: PlanWorldState): number {
+  let key: number = s.at === 'home' ? 1 : 0;
+  for (const [id, fact] of mindFacts) key = key * 3 + fact.key(s[id]);
+  key = key * 3 + flagKey(s.fed);
+  key = key * 3 + flagKey(s.drunk);
+  key = key * 3 + flagKey(s.warm);
+  key = key * 3 + flagKey(s.rested);
+  key = key * 3 + flagKey(s.worked);
+  key = key * 3 + flagKey(s.socialized);
+  key = key * 3 + flagKey(s.purposeful);
+  key = key * 3 + flagKey(s.safe);
+  key = key * 3 + flagKey(s.healthy);
+  key = key * 3 + flagKey(s.idled);
+  key = key * 3 + stockKey(s.foodStock);
+  key = key * 3 + stockKey(s.firewoodStock);
+  key = key * 3 + needKey(s.hunger);
+  key = key * 3 + needKey(s.thirst);
+  key = key * 3 + needKey(s.warmth, WARMED_THROUGH);
+  key = key * 3 + needKey(s.rest);
+  key = key * 3 + needKey(s.social);
+  key = key * 3 + needKey(s.purpose);
+  key = key * 3 + needKey(s.safety);
+  return key * 3 + needKey(s.health);
 }
-const mindPlanCache = new Map<string, PlanResult | null>();
+/** The plans found so far, by goal id and mindPlanKey. */
+const mindPlanCache = new Map<string, Map<number, PlanResult | null>>();
 
 /**
  * `plan()` for villagers, memoised. Every villager plans from the same small
@@ -131,11 +149,13 @@ const mindPlanCache = new Map<string, PlanResult | null>();
  */
 export function planMind(state: PlanWorldState, goal: Goal, actions: readonly Action[]): PlanResult | null {
   if (actions !== mindActions || mindGoals[goal.id] !== goal) return plan(state, goal, actions);
-  const key = mindPlanKey(state, goal);
-  let result = mindPlanCache.get(key);
+  let plans = mindPlanCache.get(goal.id);
+  if (plans === undefined) mindPlanCache.set(goal.id, (plans = new Map()));
+  const key = mindPlanKey(state);
+  let result = plans.get(key);
   if (result === undefined) {
     result = plan(state, goal, actions);
-    mindPlanCache.set(key, result);
+    plans.set(key, result);
   }
   return result === null ? null : { steps: [...result.steps], cost: result.cost };
 }

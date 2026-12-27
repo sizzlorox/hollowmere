@@ -14,7 +14,7 @@ import { LifecycleSystem } from './lifecycle.js';
 import { EconomySystem } from './economy.js';
 import { Disasters, type DisasterEvent, type DisasterOutcome } from './disasters.js';
 import type { DeathCause } from './needs.js';
-import type { World, Entity } from './ecs.js';
+import { World, type Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
 import { campNews } from './camp-news.js';
 import { campChoreSites, campLayout, campOrigin, isCampable, pitchedTents, spreadHomes, type CampChoreSite, type CampLayout, type CampOrigin } from './camp.js';
@@ -42,6 +42,8 @@ import { DISASTER_GRID_CENTRE, foundingState, tuning, type ContextHooks, type Si
 
 /** Which houses stand, as a key (Settlement.homesStanding). */
 export const standingKey = (standing: readonly boolean[]): string => standing.map((s) => (s ? '1' : '0')).join('');
+
+const everyone = World.standing(Villager);
 
 export class Town {
   readonly clock: GameClock;
@@ -424,7 +426,9 @@ export class Town {
     } else {
       for (let i = 0; i < houses; i++) occupancy[i] = 0;
     }
-    for (const [, v] of this.world.query(Villager)) {
+    const rows = everyone(this.world);
+    for (let i = 0; i < rows.length; i++) {
+      const v = rows[i][1];
       if (!v.dead && v.home !== null && v.home < houses) occupancy[v.home] += 1;
     }
     return occupancy;

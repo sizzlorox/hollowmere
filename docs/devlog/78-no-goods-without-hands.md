@@ -80,6 +80,13 @@ No good was stuck at zero or unbounded in any seed. At zero most often: bread
 One year of seed 42 costs 5659 to 5853 of the 6250 units allowed, in four runs
 taken in turn with the old code's 5492 to 5602.
 
+That was too close: the merge gate read 6508. The crews are now counted only for
+goods the store has room for, and a few costs of every minute and every thought
+are gone (query lookups, plan keys, the thinker's context). Six runs in turn
+outside the test runner: 5126 to 5462, against 5542 to 5931 before and 5286 to
+5542 without the workshop change. The towns came out the same
+(`tests/same-towns.test.ts`).
+
 ## Still open
 
 - A workshop with two recipes (woodcutter, tailor) runs both at once on the same

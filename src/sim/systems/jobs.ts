@@ -1,11 +1,13 @@
 /** The labour market: who works where, settled once a game hour. */
 import simData from '../../../data/sim.json';
+import { Building } from '../building.js';
 import { TICKS_PER_DAY } from '../config.js';
 import { fieldNeedsHands } from '../economy.js';
 import type { Entity } from '../ecs.js';
 import { buildingFrozen } from '../construction.js';
 import { assignHomeTiles, assignJobs, LONELY_BELOW, type CampChores } from '../jobs.js';
 import { interrupt, MindComponent } from '../mind.js';
+import { Position } from '../position.js';
 import { dayPart } from '../scorer.js';
 import { NeedsComponent, Villager } from '../villager.js';
 import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
@@ -18,7 +20,7 @@ import { standingKey, type Town } from '../town.js';
  * Field i lies on the i-th field plot (getFields).
  */
 export function staffFields(town: Town): Staffing {
-  const plots = town.getBuildingSites().filter((b) => b.typeId === 'field').map((b) => b.entity);
+  const plots = town.world.query(Building, Position).filter(([, b]) => b.typeId === 'field').map(([entity]) => entity);
   const fields = town.economy.getFields();
   const { season } = town.clock;
   const hasWork = (i: number): boolean => i < fields.length && fieldNeedsHands(fields[i], season);

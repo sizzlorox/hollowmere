@@ -32,7 +32,7 @@ interface Holder {
 
 /** Who holds a job at each kind of workshop, every kind listed. A job round
  *  deals a new map; between rounds a villager can only lose its job. */
-const holders = remember((jobs: ReadonlyMap<Entity, Job>, world: World): ReadonlyArray<readonly [typeId: string, crew: readonly Holder[]]> => {
+const holders = remember((jobs: ReadonlyMap<Entity, Job>, world: World): ReadonlyMap<string, readonly Holder[]> => {
   const byType = new Map<string, Holder[]>([...WORKSHOPS].map((typeId) => [typeId, []]));
   for (const [entity, { workplace, skill }] of jobs) {
     const building = world.getComponent(workplace, Building);
@@ -44,7 +44,7 @@ const holders = remember((jobs: ReadonlyMap<Entity, Job>, world: World): Readonl
     const mind = world.hasComponent(entity, Position) ? (world.getComponent(entity, MindComponent) ?? null) : null;
     crew.push({ entity, villager, workplace, building: building!, mind });
   }
-  return [...byType];
+  return byType;
 });
 
 /** Whether `holder` works its job this minute. */
@@ -54,18 +54,15 @@ function worksNow(town: Town, { entity, villager, building, mind }: Holder): boo
   return there && !villager.dead && isStanding(building.state) && !building.wantsBuilder();
 }
 
-/** Bring `crews` up to date: how many people are at work now in each kind of
- *  workshop. Called every game minute, so it writes only what has changed. */
-export function countCrews(town: Town, crews: Map<string, number>): void {
-  for (const [typeId, crew] of holders(town.jobs, town.world)) {
-    let there = 0;
-    for (const holder of crew) if (worksNow(town, holder)) there++;
-    if (crews.get(typeId) !== there) crews.set(typeId, there);
-  }
+/** How many people are at work now in the town's workshops of kind `typeId`. */
+export function crewIn(town: Town, typeId: string): number {
+  let there = 0;
+  for (const holder of holders(town.jobs, town.world).get(typeId) ?? []) if (worksNow(town, holder)) there++;
+  return there;
 }
 
 /** How many people are at work now in workshop `workplace`. */
 export function crewOf(town: Town, workplace: Entity): number {
-  const everyone = holders(town.jobs, town.world).flatMap(([, crew]) => crew);
+  const everyone = [...holders(town.jobs, town.world).values()].flat();
   return everyone.filter((holder) => holder.workplace === workplace && worksNow(town, holder)).length;
 }
