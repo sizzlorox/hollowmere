@@ -117,7 +117,11 @@ describe('the quarry', () => {
   it('keeps a worker when the fields could take everybody', () => {
     const s = withQuarry();
     const { camp } = s;
-    for (let i = 0; i < 12; i++) order(s, 'field', { x: camp.x - 6 + i, y: camp.y + 8 });
+    // Five sown fields: a farmer each, and a second place for everyone else.
+    for (let i = 0; i < 5; i++) {
+      order(s, 'field', { x: camp.x - 6 + i, y: camp.y + 8 });
+      s.economy.addField('grain');
+    }
     setState(s, 'field', 'active');
     run(s, 61);
     const [quarry] = only(s, 'quarry');

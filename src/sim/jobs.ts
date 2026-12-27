@@ -250,8 +250,8 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
  * can reach. Writes `Villager.workplace`; returns each worker's job.
  *
  * `staffFirst`: the workplaces that cannot wait, most urgent first (the huts
- * of a town short of logs, the fisher's and forager's huts, the field plots in
- * their farming year; systems/jobs.ts). Right after the builders each takes its first worker, the
+ * of a town short of logs, the fisher's and forager's huts, the field plots
+ * with work to do; systems/jobs.ts). Right after the builders each takes its first worker, the
  * best one free (its skill, then nearest home): without it both farming jobs
  * of the nearest field took the town's farmers and the other fields grew with
  * nobody on them.
@@ -263,7 +263,8 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
  *
  * `grounds`: the workplaces whose work lies away from the building (a fisher's
  * hut: the bank; systems/gathering.ts), and the tiles to stand on, nearest
- * first. One with no tiles has no work now and posts no job.
+ * first. One with no tiles has no work now (a field in winter) and posts no
+ * job.
  */
 export function assignJobs(
   world: World,

@@ -101,6 +101,21 @@ export function fieldSown(f: Readonly<Pick<FieldState, 'crop' | 'growth' | 'plan
   return f.crop !== null && (f.plantedDay !== null || f.growth > 0);
 }
 
+/** Season index → growth factor for crops (winter = no growth). */
+const SEASON_GROWTH = [0.8, 1.0, 0.4, 0.0];
+/** The last season (summer) in which a bare field is readied for sowing. */
+const LAST_READYING_SEASON = 1;
+
+/**
+ * Whether farmers have anything to do on a field in `season`: a crop in the
+ * ground to tend and cut, or, in spring and summer, a bare field to ready. A
+ * field cut for the year or lying fallow needs no hands, nor does any field
+ * while nothing grows.
+ */
+export function fieldNeedsHands(f: Readonly<Pick<FieldState, 'crop' | 'growth' | 'plantedDay'>>, season: number): boolean {
+  return f.crop !== null && SEASON_GROWTH[season] > 0 && (fieldSown(f) || season <= LAST_READYING_SEASON);
+}
+
 /** A pasture with livestock. */
 interface PastureState {
   /** species id → animal count. */
@@ -152,10 +167,6 @@ export interface EconomyState {
   rng: [number, number, number, number];
   exercisedChains: string[];
 }
-
-
-/** Season index → growth factor for crops (winter = no growth). */
-const SEASON_GROWTH = [0.8, 1.0, 0.4, 0.0];
 
 const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
 
