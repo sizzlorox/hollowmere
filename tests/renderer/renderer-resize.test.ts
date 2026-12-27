@@ -42,7 +42,21 @@ function fakeElement(): Record<string, unknown> {
 describe('Renderer window resize', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it('takes a resize made while it was still starting up', async () => {
+    resized.length = 0;
+    const win = { innerWidth: 1280, innerHeight: 800, addEventListener: () => {}, removeEventListener: () => {} };
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('document', { createElement: fakeElement, addEventListener: () => {}, removeEventListener: () => {}, body: fakeElement() });
+    const r = new Renderer(fakeElement() as unknown as HTMLElement, 3);
+    const started = r.init();
+    [win.innerWidth, win.innerHeight] = [800, 1280];
+    await started;
+    expect(resized).toEqual([[800, 1280]]);
+    r.destroy();
+  });
+
   it('resizes the canvas with the browser window until destroyed', async () => {
+    resized.length = 0;
     const listeners = new Map<string, () => void>();
     const win = {
       innerWidth: 1280,

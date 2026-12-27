@@ -309,12 +309,17 @@ export class Renderer implements RendererFeed {
       this.renderFrame();
     };
     this.context.app.ticker.add(this.tickerCb);
-    if (typeof window !== 'undefined') window.addEventListener?.('resize', this.onResize);
+    if (typeof window !== 'undefined') {
+      window.addEventListener?.('resize', this.onResize);
+      this.onResize();
+    }
   }
 
   private readonly onResize = (): void => {
     const { width, height } = viewportSize(window);
-    this.context.camera.resize(width, height);
+    const { camera } = this.context;
+    if (width === camera.width && height === camera.height) return;
+    camera.resize(width, height);
     this.context.app.renderer.resize(width, height);
   };
 
