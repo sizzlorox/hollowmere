@@ -69,11 +69,6 @@ export interface MindFact {
 
 const mindFacts = new Map<string, MindFact>();
 
-/** Digits mindPlanKey spends on the shared facts. */
-const SHARED_DIGITS = 21;
-/** How many facts systems may add before a memo key is no longer exact. */
-export const MAX_OWN_FACTS = Math.floor(Math.log(Number.MAX_SAFE_INTEGER) / Math.log(3)) - SHARED_DIGITS;
-
 /**
  * Give every villager more to plan with: actions, goals (each reached through
  * a motive of the same id, SimSystem.motives) and every fact they read beyond
@@ -112,8 +107,36 @@ type KeyDigit = 0 | 1 | 2;
 export function flagKey(v: unknown): KeyDigit {
   return v === true ? 2 : v ? 1 : 0;
 }
-const needKey = (v: unknown, enough = NEED_SATISFIED): KeyDigit => (((v ?? 1) as number) > enough ? 1 : 0);
+const needAbove = (enough: number) => (v: unknown): KeyDigit => (((v ?? 1) as number) > enough ? 1 : 0);
+const needKey = needAbove(NEED_SATISFIED);
 const stockKey = (v: unknown): KeyDigit => (((v ?? 0) as number) > 0 ? 1 : 0);
+
+/** Every fact the shared actions and goals read, with its digit of a memo key. */
+const SHARED_FACTS: ReadonlyArray<readonly [id: string, key: MindFact['key']]> = [
+  ['at', (v) => (v === 'home' ? 1 : 0)],
+  ['fed', flagKey],
+  ['drunk', flagKey],
+  ['warm', flagKey],
+  ['rested', flagKey],
+  ['worked', flagKey],
+  ['socialized', flagKey],
+  ['purposeful', flagKey],
+  ['safe', flagKey],
+  ['healthy', flagKey],
+  ['idled', flagKey],
+  ['foodStock', stockKey],
+  ['firewoodStock', stockKey],
+  ['hunger', needKey],
+  ['thirst', needKey],
+  ['warmth', needAbove(WARMED_THROUGH)],
+  ['rest', needKey],
+  ['social', needKey],
+  ['purpose', needKey],
+  ['safety', needKey],
+  ['health', needKey],
+];
+/** How many facts systems may add before a memo key is no longer exact. */
+export const MAX_OWN_FACTS = Math.floor(Math.log(Number.MAX_SAFE_INTEGER) / Math.log(3)) - SHARED_FACTS.length;
 
 /** Memo key for a plan from `s`: every fact mindActions and mindGoals read, a
  *  digit each. Each action only sets done-flags, `at`, or takes one off a
@@ -122,28 +145,10 @@ const stockKey = (v: unknown): KeyDigit => (((v ?? 0) as number) > 0 ? 1 : 0);
  *  systems' own facts bring their keys (registerMindPieces, which
  *  refuses more than the number holds exactly). */
 function mindPlanKey(s: PlanWorldState): number {
-  let key: number = s.at === 'home' ? 1 : 0;
+  let key = 0;
+  for (let i = 0; i < SHARED_FACTS.length; i++) key = key * 3 + SHARED_FACTS[i][1](s[SHARED_FACTS[i][0]]);
   for (const [id, fact] of mindFacts) key = key * 3 + fact.key(s[id]);
-  key = key * 3 + flagKey(s.fed);
-  key = key * 3 + flagKey(s.drunk);
-  key = key * 3 + flagKey(s.warm);
-  key = key * 3 + flagKey(s.rested);
-  key = key * 3 + flagKey(s.worked);
-  key = key * 3 + flagKey(s.socialized);
-  key = key * 3 + flagKey(s.purposeful);
-  key = key * 3 + flagKey(s.safe);
-  key = key * 3 + flagKey(s.healthy);
-  key = key * 3 + flagKey(s.idled);
-  key = key * 3 + stockKey(s.foodStock);
-  key = key * 3 + stockKey(s.firewoodStock);
-  key = key * 3 + needKey(s.hunger);
-  key = key * 3 + needKey(s.thirst);
-  key = key * 3 + needKey(s.warmth, WARMED_THROUGH);
-  key = key * 3 + needKey(s.rest);
-  key = key * 3 + needKey(s.social);
-  key = key * 3 + needKey(s.purpose);
-  key = key * 3 + needKey(s.safety);
-  return key * 3 + needKey(s.health);
+  return key;
 }
 /** The plans found so far, by goal id and mindPlanKey. */
 const mindPlanCache = new Map<string, Map<number, PlanResult | null>>();
