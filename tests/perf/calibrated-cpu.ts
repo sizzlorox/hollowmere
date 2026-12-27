@@ -30,6 +30,8 @@
  * +-15%. The sim is allocation- and GC-bound, so load stretches it the way it
  * stretches this, not the way it stretches arithmetic or memory latency.
  */
+import { keepScore } from '../../scripts/perf-headroom.mjs';
+import { TICKS_PER_YEAR } from '../../src/sim/config.js';
 
 export function cpuMs(): number {
   const { user, system } = process.cpuUsage();
@@ -115,6 +117,9 @@ export interface CalibratedRunOptions {
   now?: () => number;
   /** Test seam: the calibration work. Defaults to `calibrationUnit`. */
   unit?: () => void;
+  /** Test seam: what takes the score of a whole year on the real clock, the one
+   *  tests/perf.test.ts holds to its limit. Defaults to `keepScore`. */
+  keep?: (cost: number) => void;
 }
 
 /** Simulates `ticks` ticks with calibration units interleaved. */
@@ -154,6 +159,8 @@ export function runCalibrated(o: CalibratedRunOptions): CalibratedRun {
   const simMs = chunks.reduce((s, c) => s + c.simMs, setupMs);
   const calibrationMs = chunks.reduce((s, c) => s + c.unitMs, firstUnitMs);
   const calibrationUnits = chunks.length + 1;
+  const cost = simMs / (calibrationMs / calibrationUnits);
+  if (o.ticks === TICKS_PER_YEAR && o.now === undefined) (o.keep ?? keepScore)(cost);
   return {
     ticks: o.ticks,
     setupMs,
@@ -163,6 +170,6 @@ export function runCalibrated(o: CalibratedRunOptions): CalibratedRun {
     calibrationMs,
     calibrationUnits,
     totalCpuMs: cpuMs() - startCpu,
-    cost: simMs / (calibrationMs / calibrationUnits),
+    cost,
   };
 }

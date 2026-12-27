@@ -64,6 +64,8 @@ const DERIVED: Readonly<Record<string, string>> = {
   'Logging.loggers': 'cache of whose job makes logs, a function of the jobs compared here',
   'Logging.seenJobs': 'cache key',
   'TreeLayer.revision': 'cache key',
+  'FishWaters.revision': 'cache key: counts the changes of the stock compared here; a load counts as one',
+  'WildGreens.revision': 'cache key: counts the changes of the picked tiles compared here; a load counts as one',
 };
 
 /** Every field reachable from `root` as "path = value" lines. */

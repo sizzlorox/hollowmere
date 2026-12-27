@@ -162,6 +162,8 @@ export const MATURE_STAGE = 3;
 export interface Forest {
   /** Per-tile tree stage (TREE_NONE = no tree); live, read-only. */
   treeStages(): ArrayLike<number>;
+  /** Goes up whenever a tree may have grown, sprouted or gone. */
+  readonly revision: number;
   /** Fell the tree on tile (x, y); false when none stands there. */
   fellTree(x: number, y: number): boolean;
 }
@@ -277,6 +279,8 @@ export function updateTrees(
   const { width, height, tiles } = grid;
   const size = tiles.length;
   const result: TreeDayResult = { births: 0, deaths: 0 };
+  /** The mature, old and ancient trees pass 1 leaves standing: only they seed. */
+  const mature: number[] = [];
 
   // Pass 1: growth and death.
   for (let i = 0; i < size; i++) {
@@ -309,14 +313,11 @@ export function updateTrees(
         continue;
       }
     }
+    if (stages[i] >= MATURE_STAGE) mature.push(i);
   }
 
   // Pass 2: seeding - mature trees drop seedlings on empty nearby tiles.
-  for (let i = 0; i < size; i++) {
-    const stage = stages[i];
-    if (stage < MATURE_STAGE) {
-      continue; // only mature, old, ancient seed
-    }
+  for (const i of mature) {
     if (rng.nextFloat() > seedChance) {
       continue;
     }
