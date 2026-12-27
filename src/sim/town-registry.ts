@@ -45,6 +45,7 @@ export const TICK_ORDER = {
 export const STAFF_FIRST = {
   logs: 100,
   wildFood: 200,
+  workshops: 250,
   fields: 300,
   stone: 400,
 } as const;

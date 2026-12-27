@@ -17,8 +17,9 @@
 import simData from '../../data/sim.json';
 import type { SimTavern } from '../../data/sim.d.js';
 import { TICKS_PER_DAY } from './config.js';
-import type { Entity, World } from './ecs.js';
+import { World, type Entity } from './ecs.js';
 import { Building, isStanding } from './building.js';
+import { buildingsOf } from './buildings-by-type.js';
 import { builtTiles } from './built-tiles.js';
 import { Position, tileKey } from './position.js';
 import { remember } from './remember.js';
@@ -85,6 +86,11 @@ interface Seating {
   readonly host: Entity | null;
   readonly seats: ReadonlyMap<Entity, Pt>;
 }
+
+/** A town with no tavern standing. */
+const NOWHERE: Seating = { host: null, seats: new Map() };
+
+const everyone = World.standing(Villager);
 
 export class TavernSystem {
   constructor(
@@ -160,15 +166,12 @@ export class TavernSystem {
   /** Who sits where at `tick`: asked for once per guest and more each minute,
    *  so the town is counted once. */
   private readonly seating = remember((world: World, tick: number): Seating => {
-    const buildings = world.query(Building, Position);
-    const tavern = buildings.find(([, b]) => b.typeId === 'tavern' && isStanding(b.state));
+    const tavern = buildingsOf(world, 'tavern').find(([, b]) => isStanding(b.state));
+    if (tavern === undefined) return NOWHERE;
+    const villagers = everyone(world);
     let living = 0;
-    let everyone = 0;
-    for (const [, v] of world.query(Villager)) {
-      everyone++;
-      if (!v.dead) living++;
-    }
-    return this.seatsAt(world, tavern?.[0] ?? null, Math.floor(tick / 60), living, everyone, buildings.length);
+    for (let i = 0; i < villagers.length; i++) if (!villagers[i][1].dead) living++;
+    return this.seatsAt(world, tavern[0], Math.floor(tick / 60), living, villagers.length, world.query(Building, Position).length);
   });
 
   /** Seat this evening's guests in genealogy order: entity ids are renumbered
@@ -176,8 +179,7 @@ export class TavernSystem {
    *  again each hour and whenever a villager or a building comes or goes, or
    *  the tavern falls. */
   private readonly seatsAt = remember(
-    (world: World, host: Entity | null, hour: number, _living: number, _everyone: number, _buildings: number): Seating => {
-      if (host === null) return { host, seats: new Map() };
+    (world: World, host: Entity, hour: number, _living: number, _everyone: number, _buildings: number): Seating => {
       const built = builtTiles(world);
       const at = world.getComponent(host, Position)!;
       const { footprint } = world.getComponent(host, Building)!;

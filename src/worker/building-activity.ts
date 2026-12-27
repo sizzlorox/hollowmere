@@ -9,6 +9,7 @@ import simData from '../../data/sim.json';
 import type { SimRecipe } from '../../data/sim.d.js';
 import { Building, buildingType } from '../sim/building.js';
 import { buildingFrozen } from '../sim/construction.js';
+import { crewOf } from '../sim/crews.js';
 import type { Entity } from '../sim/ecs.js';
 import { EconomySystem } from '../sim/economy.js';
 import { ItemPile } from '../sim/haul.js';
@@ -88,7 +89,7 @@ export function buildingActivity(settlement: Settlement, entity: Entity, staff: 
   if (jobSkillOf(b.typeId, b.state) === null) return SERVICE[b.typeId] ?? 'in use';
   if (staff.workers === 0) return settlement.systems.ask('restingBecause', entity) ?? 'no worker';
   const recipes = RECIPES.filter((r) => r.building === b.typeId);
-  if (recipes.length > 0) return workshopActivity(settlement, recipes, staff);
+  if (recipes.length > 0) return workshopActivity(settlement, entity, recipes, staff);
   return staff.atWork ? (GATHERING[b.typeId] ?? 'at work') : 'workers away';
 }
 
@@ -132,8 +133,9 @@ function fieldActivity(settlement: Settlement, entity: Entity, staff: Staff): st
 }
 
 /** What the workshop's recipes are at, by the rules of EconomySystem.produce:
- *  a full store rests a recipe, and a batch needs its inputs in the store. */
-function workshopActivity(settlement: Settlement, recipes: readonly SimRecipe[], staff: Staff): string {
+ *  a full store rests a recipe, a batch needs its inputs in the store, and
+ *  nothing is made while the crew is away. */
+function workshopActivity(settlement: Settlement, entity: Entity, recipes: readonly SimRecipe[], staff: Staff): string {
   const economy = settlement['economy'];
   const population = settlement.getPopulation();
   const running: string[] = [];
@@ -153,7 +155,7 @@ function workshopActivity(settlement: Settlement, recipes: readonly SimRecipe[],
       running.push(`${CRAFT[r.outputId] ?? `making ${goods(r.outputId)}`}, ${percent(economy['recipeProgress'].get(r.outputId) ?? 0)}`);
     }
   }
-  if (running.length > 0) return running.join('; ') + (staff.atWork ? '' : ' (workers away)');
+  if (running.length > 0) return running.join('; ') + (crewOf(settlement, entity) > 0 ? '' : ' (workers away)');
   if (lacking.size > 0) return `waiting for ${[...lacking].join(' and ')}`;
   // The store is full, but its workers still carry goods to the yard (haul.ts
   // WorkLoadSystem), so a watcher sees them busy.

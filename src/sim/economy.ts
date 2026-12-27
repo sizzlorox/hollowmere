@@ -101,6 +101,21 @@ export function fieldSown(f: Readonly<Pick<FieldState, 'crop' | 'growth' | 'plan
   return f.crop !== null && (f.plantedDay !== null || f.growth > 0);
 }
 
+/** Season index → growth factor for crops (winter = no growth). */
+const SEASON_GROWTH = [0.8, 1.0, 0.4, 0.0];
+/** The last season (summer) in which a bare field is readied for sowing. */
+const LAST_READYING_SEASON = 1;
+
+/**
+ * Whether farmers have anything to do on a field in `season`: a crop in the
+ * ground to tend and cut, or, in spring and summer, a bare field to ready. A
+ * field cut for the year or lying fallow needs no hands, nor does any field
+ * while nothing grows.
+ */
+export function fieldNeedsHands(f: Readonly<Pick<FieldState, 'crop' | 'growth' | 'plantedDay'>>, season: number): boolean {
+  return f.crop !== null && SEASON_GROWTH[season] > 0 && (fieldSown(f) || season <= LAST_READYING_SEASON);
+}
+
 /** A pasture with livestock. */
 interface PastureState {
   /** species id → animal count. */
@@ -137,6 +152,10 @@ export const FULL_TABLE: TownTable = {
   starving: () => false,
 };
 
+/** How many people are at work now in the town's buildings of kind `typeId`
+ *  (crews.ts). A recipe's `ticksPerBatch` is one person's work on a batch. */
+export type Crews = (typeId: string) => number;
+
 /** Summary of one tick's economic activity, consumed by the settlement layer. */
 export interface TickSummary {
   /** Calories of food consumed this tick (0 unless a day boundary). */
@@ -166,10 +185,6 @@ export interface EconomyState {
   rng: [number, number, number, number];
   exercisedChains: string[];
 }
-
-
-/** Season index → growth factor for crops (winter = no growth). */
-const SEASON_GROWTH = [0.8, 1.0, 0.4, 0.0];
 
 const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
 
@@ -313,18 +328,19 @@ export class EconomySystem {
   private readonly events: string[] = [];
   /** Goes up with every change of buildingCounts. */
   private buildingsVersion = 0;
-  /** Recipes with at least one building, in recipe order, with that count and
-   *  the stock its workshops work up to. */
+  /** Recipes with at least one building, in recipe order, and the stock its
+   *  workshops work up to. */
   private readonly workingRecipes = remember((counts: ReadonlyMap<string, number>, population: number, _buildingsVersion: number) =>
     [...this.recipes].flatMap(([outputId, recipe]) => {
       const count = counts.get(recipe.building) ?? 0;
-      return count > 0 ? [{ outputId, recipe, count, target: this.stockTarget(outputId, population) }] : [];
+      return count > 0 ? [{ outputId, recipe, target: this.stockTarget(outputId, population) }] : [];
     }),
   );
 
   /** Logs enter the stock only as loggers haul them in (systems/logging.ts). */
   private readonly logsHauledIn: boolean;
   private keeper: GoodsKeeper | null = null;
+  private crews: Crews | null = null;
 
   constructor(seed: number, startingStocks: ReadonlyMap<string, number> = new Map(), { logsHauledIn = false } = {}) {
     this.logsHauledIn = logsHauledIn;
@@ -428,6 +444,13 @@ export class EconomySystem {
    *  Without one (tests of the economy alone) there is room for everything. */
   keepIn(keeper: GoodsKeeper): void {
     this.keeper = keeper;
+  }
+
+  /** Have the workshops worked by the people `crews` counts from now on.
+   *  Without it (tests of the economy alone) one person is at work in each
+   *  building at all hours. */
+  staffedBy(crews: Crews): void {
+    this.crews = crews;
   }
 
   /** Kilograms everything the town has weighs together. */
@@ -696,39 +719,75 @@ export class EconomySystem {
     return target;
   }
 
+  /** How many people are at work now in the buildings of kind `typeId`. */
+  private crewIn(typeId: string): number {
+    return this.crews !== null ? this.crews(typeId) : (this.buildingCounts.get(typeId) ?? 0);
+  }
+
+  /** Whether the store has what one batch of `recipe` takes at `efficiency`,
+   *  over what is kept back for the town. */
+  private hasInputs(recipe: Recipe, population: number, efficiency: number): boolean {
+    for (const inputId of recipe.inputs.keys()) if (!this.hasInput(recipe, inputId, population, efficiency)) return false;
+    return true;
+  }
+
+  private hasInput(recipe: Recipe, inputId: string, population: number, efficiency: number): boolean {
+    return this.books.of(inputId) >= recipe.inputs.get(inputId)! * efficiency + recipe.keepInputPerPerson * population;
+  }
+
+  /** Whether a crew would have something to work on: each input lies in store,
+   *  or is dug or picked by the crew itself (regenerateSources). */
+  private hasWork(recipe: Recipe, population: number): boolean {
+    const efficiency = this.toolShare(recipe);
+    return [...recipe.inputs.keys()].every(
+      (id) => economyData.naturalSources[id]?.building === recipe.building || this.hasInput(recipe, id, population, efficiency),
+    );
+  }
+
+  /** The kinds of building the town cannot leave empty now, in recipe order:
+   *  one of their goods runs short (data/sim.json `workshopStock.staffBelow`)
+   *  and what it is made of lies in store or is fetched by the crew. */
+  shortWorkshops(season: number, population: number, table: TownTable): ReadonlySet<string> {
+    const short = new Set<string>();
+    for (const { outputId, recipe, target } of this.workingRecipes(this.buildingCounts, population, this.buildingsVersion)) {
+      if (recipe.season !== null && recipe.season !== season) continue;
+      if (this.getStock(outputId) >= target * economyData.workshopStock.staffBelow) continue;
+      if (this.sparesFood(recipe, table) && this.hasWork(recipe, population)) short.add(recipe.building);
+    }
+    return short;
+  }
+
+  /** A town on rations eats its grain as it is, and malts none it may need. */
+  private sparesFood(recipe: Recipe, table: TownTable): boolean {
+    return !recipe.spendsFood || (recipe.comfort ? table.hasYearInStore() : !table.onRations());
+  }
+
+  /** The size of a batch: without tools a recipe that needs one makes less. */
+  private toolShare(recipe: Recipe): number {
+    return recipe.requiresTool && this.books.of('tool') <= 0 ? economyData.toolRequirementMultiplier : 1;
+  }
+
   private produce(season: number, population: number, table: TownTable, events: string[]): void {
-    for (const { outputId, recipe, count, target } of this.workingRecipes(this.buildingCounts, population, this.buildingsVersion)) {
+    for (const { outputId, recipe, target } of this.workingRecipes(this.buildingCounts, population, this.buildingsVersion)) {
       if (recipe.season !== null && recipe.season !== season) continue;
       // A full store: the workshop idles instead of piling up goods nobody uses.
       if (this.getStock(outputId) >= target) continue;
+      const crew = this.crewIn(recipe.building);
+      if (crew <= 0) continue;
 
-      const progress = (this.recipeProgress.get(outputId) ?? 0) + count / recipe.ticksPerBatch;
+      const progress = (this.recipeProgress.get(outputId) ?? 0) + crew / recipe.ticksPerBatch;
       const batches = Math.min(Math.floor(progress), MAX_BATCHES_PER_TICK);
       if (batches <= 0) {
         this.recipeProgress.set(outputId, progress);
         continue;
       }
       this.recipeProgress.set(outputId, progress - batches);
-      // A town on rations eats its grain as it is, and malts none it may need.
-      if (recipe.spendsFood && (recipe.comfort ? !table.hasYearInStore() : table.onRations())) continue;
+      if (!this.sparesFood(recipe, table)) continue;
 
       let produced = 0;
       for (let b = 0; b < batches; b++) {
-        // Tool requirement: without tools the recipe runs at reduced efficiency.
-        let efficiency = 1;
-        if (recipe.requiresTool) {
-          efficiency = this.books.of('tool') > 0 ? 1 : economyData.toolRequirementMultiplier;
-        }
-
-        // Check inputs.
-        let feasible = true;
-        for (const [inputId, inputQty] of recipe.inputs) {
-          if (this.books.of(inputId) < inputQty * efficiency + recipe.keepInputPerPerson * population) {
-            feasible = false;
-            break;
-          }
-        }
-        if (!feasible) continue;
+        const efficiency = this.toolShare(recipe);
+        if (!this.hasInputs(recipe, population, efficiency)) continue;
         // Full stores: nothing heavier is made than what it is made of.
         let addedKg = unitKg(outputId) * recipe.outputQuantity * efficiency;
         for (const [inputId, inputQty] of recipe.inputs) addedKg -= unitKg(inputId) * inputQty * efficiency;
@@ -994,10 +1053,10 @@ export class EconomySystem {
     this.ironOreKg = Math.min(100, this.ironOreKg + 0.5);
     this.clayKg = Math.min(200, this.clayKg + 1);
     this.herbsKg = Math.min(50, this.herbsKg + 0.3);
-    // Ore, clay and herbs are dug or picked only while the workshop that uses
-    // them stands (its workers fetch them), up to the stock cap in data/sim.json.
+    // Ore, clay and herbs are dug or picked by the crew of the workshop that
+    // uses them, up to the stock cap in data/sim.json.
     for (const [id, source] of naturalSourceEntries) {
-      if (!this.hasBuilding(source.building) || this.getStock(id) >= source.stockCap) continue;
+      if (this.getStock(id) >= source.stockCap || this.crewIn(source.building) <= 0) continue;
       const take = Math.min(this.naturalSourceKg(id), 1, source.stockCap - this.getStock(id));
       if (take <= 0) continue;
       this.setNaturalSourceKg(id, this.naturalSourceKg(id) - take);

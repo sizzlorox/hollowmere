@@ -240,28 +240,38 @@ export interface SimState {
   wolfPop: number;
 }
 
+/** The state of a town newly founded. A class, not an object literal: V8 keeps
+ *  a literal with a getter as a hash table, and every system reads this record
+ *  every game minute. */
+class TownState implements SimState {
+  farms = tuning.startingFarms;
+  houses = tuning.startingHouses;
+  birthsThisYear = 0;
+  deathsThisYear = 0;
+  completedYears = 0;
+  lastHarvestYear = -1;
+  starvedSinceHarvest = false;
+  bodyReserveDays = tuning.starvationGraceDays;
+  deathsByCause = emptyDeathsByCause();
+  records: SettlementRecord[] = [];
+  roadTiles = new Set<string>();
+  buildings: SimState['buildings'] = [];
+  wolfPop = 4;
+
+  constructor(
+    private readonly economy: Pick<EconomySystem, 'getStock'>,
+    public population: number,
+  ) {}
+
+  get food(): number {
+    return this.economy.getStock(FOOD_POOL);
+  }
+}
+
 /** The state of a town newly founded by `settlers`, whose stores are in the
  *  books of `economy`. */
 export function foundingState(economy: Pick<EconomySystem, 'getStock'>, settlers: number): SimState {
-  return {
-    population: settlers,
-    get food(): number {
-      return economy.getStock(FOOD_POOL);
-    },
-    farms: tuning.startingFarms,
-    houses: tuning.startingHouses,
-    birthsThisYear: 0,
-    deathsThisYear: 0,
-    completedYears: 0,
-    lastHarvestYear: -1,
-    starvedSinceHarvest: false,
-    bodyReserveDays: tuning.starvationGraceDays,
-    deathsByCause: emptyDeathsByCause(),
-    records: [],
-    roadTiles: new Set(),
-    buildings: [],
-    wolfPop: 4,
-  };
+  return new TownState(economy, settlers);
 }
 
 /** Context handed to every system hook. Sub-systems and helpers are read-only;

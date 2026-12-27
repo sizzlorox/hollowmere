@@ -20,7 +20,7 @@ import { ItemPile } from './haul.js';
 import { Position, tileKey } from './position.js';
 import { Villager } from './villager.js';
 import { builtTiles } from './built-tiles.js';
-import { sidesFirst, workTiles } from './work-tiles.js';
+import { homeTiles, workTiles } from './work-tiles.js';
 import type { SkillId } from './skills-social.js';
 import type { CampChore, CampChoreSite } from './camp.js';
 import simData from '../../data/sim.json';
@@ -210,7 +210,8 @@ export interface HomeCamp {
  * Pure in the world, so a loaded town assigns exactly as a continuous run.
  */
 export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: number, y: number) => boolean): void {
-  const blocked = builtTiles(world);
+  const built = builtTiles(world);
+  const isFree = (x: number, y: number): boolean => !built.has(tileKey(x, y)) && walkable(x, y);
   const houses = housesIn(world);
   const rings = new Map<number, Pt[]>();
   const residents = new Map<number, number>();
@@ -225,7 +226,7 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
       if (ring === undefined) {
         const [entity, building] = house;
         const { x, y } = world.getComponent(entity, Position)!;
-        ring = workTiles([x, y], building.footprint, blocked, walkable);
+        ring = homeTiles([x, y], building.footprint, isFree);
         rings.set(k, ring);
       }
     }
@@ -250,8 +251,8 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
  * can reach. Writes `Villager.workplace`; returns each worker's job.
  *
  * `staffFirst`: the workplaces that cannot wait, most urgent first (the huts
- * of a town short of logs, the fisher's and forager's huts, the field plots in
- * their farming year; systems/jobs.ts). Right after the builders each takes its first worker, the
+ * of a town short of logs, the fisher's and forager's huts, the workshops
+ * whose goods run short, the field plots with work to do; systems/*.ts `staffing`). Right after the builders each takes its first worker, the
  * best one free (its skill, then nearest home): without it both farming jobs
  * of the nearest field took the town's farmers and the other fields grew with
  * nobody on them.
@@ -263,7 +264,8 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
  *
  * `grounds`: the workplaces whose work lies away from the building (a fisher's
  * hut: the bank; systems/gathering.ts), and the tiles to stand on, nearest
- * first. One with no tiles has no work now and posts no job.
+ * first. One with no tiles has no work now (a field in winter) and posts no
+ * job.
  */
 export function assignJobs(
   world: World,
@@ -275,7 +277,14 @@ export function assignJobs(
   grounds?: ReadonlyMap<Entity, readonly Pt[]>,
 ): Map<Entity, Job> {
   const buildings = world.query(Building, Position);
-  const blocked = new Set(builtTiles(world));
+  const built = builtTiles(world);
+  // Neighbouring workshops share ring tiles; the first claims it.
+  const claimed = new Set<number>();
+  const isTaken = (x: number, y: number): boolean => {
+    const tile = tileKey(x, y);
+    return built.has(tile) || claimed.has(tile);
+  };
+  const isFree = (x: number, y: number): boolean => !isTaken(x, y) && walkable(x, y);
   const openings: Opening[] = [];
   for (const [entity, b, pos] of buildings) {
     // A damaged building under a repair order is a builder's job, like an
@@ -288,13 +297,10 @@ export function assignJobs(
     const origin: Pt = [pos.x, pos.y];
     const tiles = unfinished
       ? [origin].slice(0, BUILDERS_PER_SITE)
-      : (
-          grounds?.get(entity)?.filter(([x, y]) => !blocked.has(tileKey(x, y))) ??
-          sidesFirst(workTiles(origin, b.footprint, blocked, walkable), origin, b.footprint)
-        ).slice(0, WORKERS_PER_WORKPLACE);
+      : (grounds?.get(entity)?.filter(([x, y]) => !isTaken(x, y)).slice(0, WORKERS_PER_WORKPLACE) ??
+        workTiles(origin, b.footprint, WORKERS_PER_WORKPLACE, isFree));
     if (tiles.length === 0) continue;
-    // Neighbouring workshops share ring tiles; the first claims it.
-    for (const [x, y] of tiles) blocked.add(tileKey(x, y));
+    for (const [x, y] of tiles) claimed.add(tileKey(x, y));
     openings.push({ entity, skill, origin, unfinished, tiles, filled: 0 });
   }
 
@@ -318,14 +324,14 @@ export function assignJobs(
   const fillBest = (o: Opening, upTo: number, rank: (v: Villager, entity: Entity) => number): void => {
     while (o.filled < Math.min(upTo, o.tiles.length)) {
       let best: [Entity, Villager] | null = null;
+      let bestRank = 0;
       for (const w of workers) {
         if (jobs.has(w[0])) continue;
-        if (best === null) {
+        const ranked = rank(w[1], w[0]);
+        if (best === null || ranked > bestRank || (ranked === bestRank && distance(w[1], o.origin) < distance(best[1], o.origin))) {
           best = w;
-          continue;
+          bestRank = ranked;
         }
-        const ds = rank(w[1], w[0]) - rank(best[1], best[0]);
-        if (ds > 0 || (ds === 0 && distance(w[1], o.origin) < distance(best[1], o.origin))) best = w;
       }
       if (best === null) break;
       take(best[0], best[1], o);
@@ -371,7 +377,7 @@ export function assignJobs(
   // choosing like any job (skill against the walk). Without this the
   // founders had two sites between eight and six sat by the fire all day 1.
   if (chores !== undefined) {
-    const sites = chores.sites.filter((s) => !blocked.has(tileKey(s.x, s.y)) && walkable(s.x, s.y));
+    const sites = chores.sites.filter((s) => isFree(s.x, s.y));
     const free = new Set(sites.keys());
     for (const [entity, v] of workers) {
       if (jobs.has(entity)) continue;

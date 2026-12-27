@@ -79,6 +79,71 @@ describe('economy: production chains', () => {
     expect([...econ.exercised()]).toContain('chain: clay→pottery');
   });
 
+  describe('a workshop is worked by people', () => {
+    /** Flour ground in ten days by a mill with `crew(t)` people at it at minute `t`. */
+    function flourFrom(crew: (t: number) => number): number {
+      let now = 0;
+      const econ = new EconomySystem(5, new Map([['grain', 1000]]));
+      econ.addBuilding('mill');
+      // 400 mouths and a bakery that wants flour (but has no baker): the store never fills.
+      econ.addBuilding('bakery');
+      econ.staffedBy((typeId) => (typeId === 'mill' ? crew(now) : 0));
+      for (; now < 10 * TICKS_PER_DAY; now++) econ.tick(now, 0, 400, false, undefined, FULL_TABLE);
+      return econ.getStock('flour');
+    }
+
+    it('grinds nothing with nobody at it, though the grain is there', () => {
+      expect(flourFrom(() => 0)).toBe(0);
+    });
+
+    it('turns out a batch for every ticksPerBatch minutes somebody works, two people twice as much', () => {
+      const { ticksPerBatch } = simData.economy.recipes.find((r) => r.outputId === 'flour')!;
+      const alone = (10 * TICKS_PER_DAY) / ticksPerBatch;
+      expect(Math.abs(flourFrom(() => 1) - alone)).toBeLessThanOrEqual(1);
+      expect(Math.abs(flourFrom(() => 2) - 2 * alone)).toBeLessThanOrEqual(1);
+      const eightHours = (t: number): number => (t % TICKS_PER_DAY < TICKS_PER_DAY / 3 ? 1 : 0);
+      expect(Math.abs(flourFrom(eightHours) - alone / 3)).toBeLessThanOrEqual(1);
+    });
+
+    it('digs no clay for an empty pottery, and some for a manned one', () => {
+      const clayWith = (crew: number): number => {
+        const econ = new EconomySystem(5);
+        econ.addBuilding('potter');
+        econ.staffedBy(() => crew);
+        for (let t = 0; t < TICKS_PER_DAY; t++) econ.tick(t, 0, 10, false, undefined, FULL_TABLE);
+        return econ.getStock('clay') + econ.getStock('pottery');
+      };
+      expect(clayWith(0)).toBe(0);
+      expect(clayWith(1)).toBeGreaterThan(0);
+    });
+  });
+
+  describe('the workshops that cannot stand empty', () => {
+    const wants = (stocks: Record<string, number>, buildings: string[], table = FULL_TABLE): string[] => {
+      const econ = new EconomySystem(5, new Map(Object.entries(stocks)));
+      for (const id of buildings) econ.addBuilding(id);
+      return [...econ.shortWorkshops(0, 10, table)];
+    };
+
+    it('are those short of a good whose inputs lie in store', () => {
+      expect(wants({ log: 50, tool: 5 }, ['woodcutter', 'smithy'])).toEqual(['woodcutter']);
+      expect(wants({ iron: 5 }, ['woodcutter', 'smithy'])).toEqual(['smithy']);
+      expect(wants({ iron: 5, tool: 1000 }, ['smithy'])).toEqual([]);
+      expect(wants({ iron: 5 }, [])).toEqual([]);
+    });
+
+    it('include one whose crew digs its own clay or ore, but not one that waits for charcoal', () => {
+      expect(wants({}, ['potter'])).toEqual(['potter']);
+      expect(wants({}, ['bloomery'])).toEqual([]);
+      expect(wants({ charcoal: 5 }, ['bloomery'])).toEqual(['bloomery']);
+    });
+
+    it('leave out the mill of a town on rations, which eats its grain as it is', () => {
+      expect(wants({ grain: 500 }, ['mill', 'bakery'])).toEqual(['mill']);
+      expect(wants({ grain: 500 }, ['mill', 'bakery'], { ...FULL_TABLE, onRations: () => true })).toEqual([]);
+    });
+  });
+
   it('produces nothing without the required building', () => {
     const econ = new EconomySystem(8, new Map([['log', 100]]));
     runDays(econ, 5);

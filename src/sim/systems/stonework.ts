@@ -15,6 +15,7 @@
 import simData from '../../../data/sim.json';
 import type { SimStonework } from '../../../data/sim.d.js';
 import { Building, buildingType, isStanding } from '../building.js';
+import { buildingsOf } from '../buildings-by-type.js';
 import { takenTiles } from '../built-tiles.js';
 import type { CouncilDecision, TownBoardKnowledge } from '../council.js';
 import type { Entity } from '../ecs.js';
@@ -103,7 +104,7 @@ export class Stonework implements SimSystem {
   }
 
   private quarries(): Entity[] {
-    return [...this.town.world.query(Building)].filter(([, b]) => b.typeId === 'quarry' && isStanding(b.state)).map(([entity]) => entity);
+    return buildingsOf(this.town.world, 'quarry').filter(([, b]) => isStanding(b.state)).map(([entity]) => entity);
   }
 
   board(): Partial<TownBoardKnowledge> {

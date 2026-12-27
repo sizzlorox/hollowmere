@@ -1,7 +1,8 @@
 /** The labour market: who works where, settled once a game hour. */
 import simData from '../../../data/sim.json';
+import { buildingsOf } from '../buildings-by-type.js';
 import { TICKS_PER_DAY } from '../config.js';
-import { fieldSown } from '../economy.js';
+import { fieldNeedsHands } from '../economy.js';
 import type { Entity } from '../ecs.js';
 import { buildingFrozen } from '../construction.js';
 import { assignHomeTiles, assignJobs, LONELY_BELOW, type CampChores } from '../jobs.js';
@@ -9,24 +10,24 @@ import { interrupt, MindComponent } from '../mind.js';
 import { dayPart } from '../scorer.js';
 import { NeedsComponent, Villager } from '../villager.js';
 import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
-import { tuning, type SimContext } from '../town-types.js';
+import { tuning, type SimContext, type Staffing } from '../town-types.js';
 import { standingKey, type Town } from '../town.js';
 
 /**
- * The field plots in their farming year, which each take a farmer first
- * (jobs.ts assignJobs): a crop in the ground, or a crop chosen in spring
- * or summer (readied for the spring sowing). A field cut for the year or
- * resting fallow needs no hands. Field i lies on the i-th field plot
- * (getFields).
+ * The field plots' part in the job round: each with work to do (economy.ts
+ * fieldNeedsHands) takes a farmer first, any other has no tile to work on.
+ * Field i lies on the i-th field plot (getFields).
  */
-export function tendedFieldPlots(town: Town): Set<Entity> {
-  const plots = town.getBuildingSites().filter((b) => b.typeId === 'field');
-  const farmingYear = town.clock.season <= 1;
-  const tended = new Set<Entity>();
-  town.economy.getFields().forEach((f, i) => {
-    if (plots[i] && f.crop !== null && (fieldSown(f) || farmingYear)) tended.add(plots[i].entity);
-  });
-  return tended;
+export function staffFields(town: Town): Staffing {
+  const plots = buildingsOf(town.world, 'field').map(([entity]) => entity);
+  const fields = town.economy.getFields();
+  const { season } = town.clock;
+  const hasWork = (i: number): boolean => i < fields.length && fieldNeedsHands(fields[i], season);
+  return {
+    urgency: STAFF_FIRST.fields,
+    first: plots.filter((_, i) => hasWork(i)),
+    grounds: new Map(plots.filter((_, i) => !hasWork(i)).map((plot) => [plot, []])),
+  };
 }
 
 /**
@@ -96,13 +97,25 @@ export function refreshJobs(town: Town, ticks: number, beforeNeeds = false): voi
   const grounds = new Map(claims.flatMap((claim) => [...(claim.grounds ?? [])]));
   const staffFirst = claims.flatMap(({ first }) => first);
   town.jobs = assignJobs(town.world, walkable, campChores(town), staffFirst, town.jobsFrozen, lonely, grounds);
-  // Work is a motive only with a job: a villager who just gained or lost
-  // one re-thinks now, instead of idling (or heading for a job it no longer
-  // has) until its staggered think slot comes round. So does a fisher or
-  // forager whose ground has moved on, or it stands where its work was.
+  town.jobsBefore = before;
+}
+
+/**
+ * Work is a motive only with a job: a villager whose job began, ended or moved
+ * re-thinks now, instead of idling (or heading for a job it no longer has)
+ * until its staggered think slot comes round. Moved is to another workplace or
+ * to another tile of the same one: a second baker takes the first one's bench,
+ * the fish leave a stretch of bank. Asked once every system has had its say on
+ * this round's tiles (logging.ts sends its loggers back to their trees).
+ */
+function rouseReassigned(town: Town): void {
+  const before = town.jobsBefore;
+  if (before === null) return;
+  town.jobsBefore = null;
   for (const [entity, , , mind] of town.world.query(Villager, NeedsComponent, MindComponent)) {
     const [was, is] = [before.get(entity), town.jobs.get(entity)];
-    if (!was !== !is || (is && grounds.has(is.workplace) && String(was!.tile) !== String(is.tile))) interrupt(mind);
+    if (was === is) continue;
+    if (was?.workplace !== is?.workplace || was!.tile[0] !== is!.tile[0] || was!.tile[1] !== is!.tile[1]) interrupt(mind);
   }
 }
 
@@ -122,7 +135,8 @@ registerTownSystem({
   order: TICK_ORDER.jobs,
   create: (town) => ({
     name: 'jobs',
-    staffing: () => ({ urgency: STAFF_FIRST.fields, first: [...tendedFieldPlots(town)] }),
+    staffing: () => staffFields(town),
     onTick: (ctx: SimContext): void => refreshJobs(town, ctx.clock.ticks),
+    rouse: (): void => rouseReassigned(town),
   }),
 });

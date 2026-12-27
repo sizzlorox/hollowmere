@@ -1,17 +1,85 @@
 /** The early warning before tests/perf.test.ts fails (scripts/perf-headroom.mts). */
-import { describe, expect, it } from 'vitest';
-import { headroomAlarm, readScore, type Finding } from '../../scripts/perf-headroom.mjs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { headroomAlarm, keepScore, readLimit, takeScore, type Finding } from '../../scripts/perf-headroom.mjs';
+import { TICKS_PER_YEAR } from '../../src/sim/config.js';
+import { runCalibrated } from './calibrated-cpu.js';
 
-const LINE = 'perf: 1 game-year (518400 ticks) cpu 13.10 s, wall 12.02 s, cost 5700 of 6250 units (261 units at 2.10 ms)';
+describe('the score the speed test leaves', () => {
+  let root: string;
+  let code: string;
+  const at = (path: string, time: number): void => utimesSync(path, time, time);
+  const score = (): string => join(root, 'out', 'perf-score.json');
 
-describe('perf headroom', () => {
-  it('reads the score and the limit from what the perf test prints', () => {
-    expect(readScore(`stdout | tests/perf.test.ts\n${LINE}\n\n ✓ 1 passed`)).toEqual({ cost: 5700, limit: 6250 });
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'perf headroom ')); // a folder with a space in its name
+    mkdirSync(join(root, 'src', 'sim'), { recursive: true });
+    code = join(root, 'src', 'sim', 'town.ts');
+    writeFileSync(code, '');
+    at(code, 1000);
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it('is read back once: the next look measures again', () => {
+    keepScore(5359.4, root);
+    expect(takeScore(root)).toBe(5359.4);
+    expect(takeScore(root)).toBeNull();
   });
 
-  it('is an error, not a quiet pass, when the perf test printed no score', () => {
-    expect(() => readScore('perf self-check: machine 3x slower: raw 19.5 s, cost 4063')).toThrow(/no score/);
-    expect(() => readScore('')).toThrow(/no score/);
+  it('is the latest one', () => {
+    keepScore(5900, root);
+    keepScore(5400, root);
+    expect(takeScore(root)).toBe(5400);
+  });
+
+  it('does not count for code changed since, however deep in the tree', () => {
+    keepScore(5359, root);
+    at(score(), 2000);
+    at(code, 3000);
+    expect(takeScore(root)).toBeNull();
+    expect(existsSync(score())).toBe(false);
+  });
+
+  it.each([
+    ['deleted', () => rmSync(code)],
+    ['renamed', () => renameSync(code, join(root, 'src', 'sim', 'city.ts'))],
+  ])('does not count for code with a file %s since', (_, change) => {
+    for (const dir of [join(root, 'src', 'sim'), join(root, 'src')]) at(dir, 1000);
+    keepScore(5359, root);
+    at(score(), 2000);
+    change();
+    expect(takeScore(root)).toBeNull();
+  });
+
+  it('is an error, not a quiet pass, when it is no number', () => {
+    for (const broken of ['', '{}', '{"cost":null}', '{"cost":"5359"}']) {
+      keepScore(1, root);
+      writeFileSync(score(), broken);
+      expect(() => takeScore(root)).toThrow(/perf-score\.json/);
+    }
+  });
+
+  it('is left by a year on the real clock, and by no other measurement', () => {
+    const kept: number[] = [];
+    const run = (o: { ticks: number; now?: () => number }): number =>
+      runCalibrated({ setup: () => {}, step: () => {}, chunkTicks: 100_000, keep: (cost) => kept.push(cost), ...o }).cost;
+    run({ ticks: 50 }); // like the frame budget of tests/renderer/frame.test.ts
+    let clock = 0;
+    run({ ticks: TICKS_PER_YEAR, now: () => ++clock }); // like the self-checks on a virtual clock
+    expect(kept).toEqual([]);
+    const cost = run({ ticks: TICKS_PER_YEAR });
+    expect(kept).toEqual([cost]);
+  });
+});
+
+describe('perf headroom', () => {
+  it('reads the limit where the speed test sets it', () => {
+    const source = readFileSync(new URL('../perf.test.ts', import.meta.url), 'utf8');
+    expect(source).toContain(`expect(run.cost).toBeLessThan(BUDGET_UNITS)`);
+    expect(readLimit(source)).toBe(6250);
+    expect(() => readLimit('const BUDGET = 6_250;')).toThrow(/no limit/);
   });
 
   it('is quiet up to 90% of the limit and warns above it', () => {

@@ -81,7 +81,7 @@ export class Gathering implements SimSystem {
     private readonly town: Town,
     private readonly map: GameWorld,
     private readonly grid: CostGrid,
-    forest: Forest,
+    private readonly forest: Forest,
     waters: WildStock,
   ) {
     const isWater = (x: number, y: number): boolean => map.getTile(x, y)?.terrain === 'water';
@@ -134,26 +134,33 @@ export class Gathering implements SimSystem {
 
   /** Every finished hut and the tiles its workers stand on this hour, nearest
    *  first; none while there is nothing to gather in reach, or not yet enough. */
-  workGrounds(): Map<Entity, Pt[]> {
-    const out = new Map<Entity, Pt[]>();
-    let taken: ReadonlySet<number> | null = null;
+  workGrounds(): Map<Entity, readonly Pt[]> {
+    const out = new Map<Entity, readonly Pt[]>();
     for (const [entity, b, pos] of this.town.world.query(Building, Position)) {
       const ground = this.groundOf(b.typeId);
       if (!ground || !isStanding(b.state)) continue;
-      const stands: Pt[] = [];
-      out.set(entity, stands);
-      if (ground.tuning.seasonShare[this.town.clock.season] === 0) continue;
-      taken ??= this.builtOn();
       const enough = this.resting.has(this.tileOf(entity)) ? tuning.resumeUnits : 1;
-      for (const [x, y] of this.freeStands(ground, b, [pos.x, pos.y], taken)) {
-        if (stands.length === WORKERS_PER_WORKPLACE) break;
-        // Workers keep apart, each with its own ground.
-        if (stands.some(([sx, sy]) => Math.max(Math.abs(sx - x), Math.abs(sy - y)) <= ground.tuning.castReach)) continue;
-        if (this.unitsAt(ground, [x, y]) >= enough) stands.push([x, y]);
-      }
+      const land = `${this.forest.revision} ${ground.stock.revision} ${this.town.civic.crossings()}`;
+      out.set(entity, this.standsOf(b, pos, enough, this.town.clock.season, this.builtOn(), land));
     }
     return out;
   }
+
+  /** Where the workers of `hut` on `at` stand while a load of `enough` units is
+   *  worth the walk. `_land` tells of every change to the trees, the stock and
+   *  the bridges: most hours, and all night, there is none. */
+  private readonly standsOf = remember((hut: Building, at: Position, enough: number, season: number, taken: ReadonlySet<number>, _land: string): readonly Pt[] => {
+    const ground = this.groundOf(hut.typeId)!;
+    const stands: Pt[] = [];
+    if (ground.tuning.seasonShare[season] === 0) return stands;
+    for (const [x, y] of this.freeStands(ground, hut, [at.x, at.y], taken)) {
+      if (stands.length === WORKERS_PER_WORKPLACE) break;
+      // Workers keep apart, each with its own ground.
+      if (stands.some(([sx, sy]) => Math.max(Math.abs(sx - x), Math.abs(sy - y)) <= ground.tuning.castReach)) continue;
+      if (this.unitsAt(ground, [x, y]) >= enough) stands.push([x, y]);
+    }
+    return stands;
+  });
 
   /** The stands a worker of the hut on `at` can take, best first, found one by
    *  one: usually the first few will do. */
