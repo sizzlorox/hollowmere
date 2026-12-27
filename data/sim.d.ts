@@ -334,8 +334,10 @@ export interface SimEconomy {
   /** Raw inputs gathered while the workshop that uses them stands, up to a stock cap. */
   naturalSources: Record<string, { building: string; stockCap: number }>;
   /** Workshops idle once their output stock covers `targetMonths` of demand (at least `minUnits`).
-   *  Below the share `staffBelow` of that a workshop with its inputs in store gets a worker first. */
-  workshopStock: { targetMonths: number; minUnits: number; staffBelow: number };
+   *  Below the share `staffBelow` of that a workshop with its inputs in store gets a worker first.
+   *  A good that rots is stocked no further ahead than `shareOfKeeping` of the time it keeps:
+   *  about that share of the demand rots on top of it. */
+  workshopStock: { targetMonths: number; minUnits: number; staffBelow: number; shareOfKeeping: number };
   toolRequirementMultiplier: number;
   /** Fraction of the settlement's food pool that rots per day, by season (4 entries):
    *  the pool's sink besides eating, so a glut cannot pile up forever. */
@@ -420,6 +422,8 @@ export interface SimAgriculture {
   /** Grain (kg) one field gives at each harvest at full fertility (scaled by fertility). */
   fieldYieldKg: number;
   harvestLabourPerField: number;
+  /** Grain brought in, as a multiple of a year's draw by the mill, the maltster and the herd. */
+  grainMargin: number;
   pestBlightChancePerYear: number;
   orchardYearsToMature: number;
   orchardFruitPerYear: number;

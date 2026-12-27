@@ -116,17 +116,17 @@ describe('a starving town: its herd', () => {
 });
 
 describe('a town short of food: its kitchens', () => {
-  /** The stores after `days` summer days of a town of 40 with every grain workshop. */
-  function kitchens(days: number, t: TownTable): EconomySystem {
+  /** The stores after `days` summer days of a town of `people` with every grain workshop. */
+  function kitchens(days: number, t: TownTable, people = 40): EconomySystem {
     const econ = new EconomySystem(3, new Map([['grain', 2000], ['firewood', 2000]]));
     for (const id of ['mill', 'bakery', 'malthouse', 'brewhouse', 'tavern']) econ.addBuilding(id);
-    for (let tick = 0; tick < days * TICKS_PER_DAY; tick++) econ.tick(tick, 1, 40, tick % TICKS_PER_DAY === 0, 0, t);
+    for (let tick = 0; tick < days * TICKS_PER_DAY; tick++) econ.tick(tick, 1, people, tick % TICKS_PER_DAY === 0, 0, t);
     return econ;
   }
 
   it('on rations the mill stands still and the grain is kept for meals', () => {
-    const fed = kitchens(20, table({ hasYearInStore: () => false }));
-    const rationed = kitchens(20, table({ onRations: () => true, hasYearInStore: () => false }));
+    const fed = kitchens(20, table({ hasYearInStore: () => false }), 120);
+    const rationed = kitchens(20, table({ onRations: () => true, hasYearInStore: () => false }), 120);
     expect(fed.getStock('flour')).toBeGreaterThan(0);
     expect(rationed.getStock('flour')).toBe(0);
     expect(rationed.getStock('grain')).toBeGreaterThan(fed.getStock('grain') + 200);

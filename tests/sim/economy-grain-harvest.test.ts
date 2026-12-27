@@ -6,8 +6,8 @@
  * held 5000 kg of grain for 14 people from 43 fields.
  *
  * Like the food farms (fieldsWanted), the farmers bring in the grain the town
- * will draw before the next harvest (the mill and winter fodder, with the
- * council's field margin) and leave the rest standing. A hungry store still
+ * will draw before the next harvest (the mill and winter fodder, and a tenth
+ * over: `agriculture.grainMargin`) and leave the rest standing. A hungry store still
  * takes the whole crop.
  */
 import { describe, it, expect } from 'vitest';
@@ -40,15 +40,18 @@ function harvest(econ: EconomySystem, population: number, table: TownTable = FUL
   return econ.getStock('grain') - before;
 }
 
-/** Grain the town draws in a year: the mill's share of its bread, times the field margin. */
+/** Grain the town draws in a year: the mill's share of its bread. */
 function yearDrawKg(econ: EconomySystem, population: number): number {
-  return (econ.getConsumptionPerMonth(population, false).get('grain') ?? 0) * 12 * simData.council.foodFieldMargin;
+  return (econ.getConsumptionPerMonth(population, false).get('grain') ?? 0) * 12;
 }
+
+/** People enough to want all `FIELDS` cut. */
+const HUNGRY = 300;
 
 describe('grain in a failed year', () => {
   it('the fields bring in the share of a crop the season left standing', () => {
-    const normal = harvest(town(0), 200);
-    expect(harvest(town(0), 200, { ...FULL_TABLE, cropShare: () => 0.25 })).toBeCloseTo(normal / 4, -1);
+    const normal = harvest(town(0), HUNGRY);
+    expect(harvest(town(0), HUNGRY, { ...FULL_TABLE, cropShare: () => 0.25 })).toBeCloseTo(normal / 4, -1);
   });
 
   it('a town cuts what the weather of its year gives, less what storms and blight took', () => {
@@ -68,10 +71,10 @@ describe('grain in a failed year', () => {
 
 describe('grain takes hands to cut, whoever it is for', () => {
   it('the mill and the herd get no more fields than there are hands for', () => {
-    const normal = harvest(town(0), 200);
-    const few = harvest(town(0), 200, { ...FULL_TABLE, fieldsCut: () => 2.5 });
+    const normal = harvest(town(0), HUNGRY);
+    const few = harvest(town(0), HUNGRY, { ...FULL_TABLE, fieldsCut: () => 2.5 });
     expect(few).toBeCloseTo((normal * 2.5) / FIELDS, 0);
-    expect(harvest(town(0), 200, { ...FULL_TABLE, fieldsCut: () => 0 })).toBe(0);
+    expect(harvest(town(0), HUNGRY,{ ...FULL_TABLE, fieldsCut: () => 0 })).toBe(0);
   });
 
   it('a famine leaves a town hands for fewer fields', () => {
@@ -90,7 +93,7 @@ describe('grain takes hands to cut, whoever it is for', () => {
 describe('economy: grain fields bring in what the town will use', () => {
   it('a hungry store takes the whole crop', () => {
     const econ = town(0);
-    const population = 200;
+    const population = HUNGRY;
     expect(yearDrawKg(econ, population)).toBeGreaterThan(FIELDS * simData.agriculture.fieldYieldKg);
     // The day's spoilage takes a little of it at once.
     expect(harvest(econ, population)).toBeGreaterThan(0.99 * FIELDS * simData.agriculture.fieldYieldKg);
@@ -103,7 +106,9 @@ describe('economy: grain fields bring in what the town will use', () => {
     expect(want).toBeLessThan((FIELDS * simData.agriculture.fieldYieldKg) / 2);
     const brought = harvest(econ, population);
     expect(brought).toBeGreaterThan(0.99 * want);
-    expect(brought).toBeLessThan(want + 2 * simData.agriculture.fieldYieldKg);
+    // Half as much again was cut, so the store climbed for decades toward a
+    // mark the fields could not reach (docs/devlog/77-towns-die-again.md).
+    expect(brought).toBeLessThan(1.2 * want);
   });
 
   it('a granary still full from before a crash takes nothing in', () => {

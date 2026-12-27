@@ -477,7 +477,7 @@
     "consumptionPerPersonPerDay": {"foodCalories": 900, "firewoodKg": 0.1},
     "wearPerPersonPerMonth": {"tool": 0.02, "clothing": 0.025, "pottery": 0.01, "remedies": 0.005},
     "foodDemandPerPersonPerMonth": {"bread": 0.25, "cheese": 0.25},
-    "workshopStock": {"targetMonths": 6, "minUnits": 20, "staffBelow": 0.5},
+    "workshopStock": {"targetMonths": 6, "minUnits": 20, "staffBelow": 0.5, "shareOfKeeping": 0.25},
     "naturalSources": {
       "ironOre": {"building": "bloomery", "stockCap": 200},
       "clay": {"building": "potter", "stockCap": 200},
@@ -497,6 +497,7 @@
     "replantFertility": 0.5,
     "fieldYieldKg": 100,
     "harvestLabourPerField": 2,
+    "grainMargin": 1.1,
     "pestBlightChancePerYear": 0.08,
     "orchardYearsToMature": 4,
     "orchardFruitPerYear": 60

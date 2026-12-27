@@ -673,7 +673,7 @@ export class EconomySystem {
 
   /** Stock each workshop works up to: `targetMonths` of the town's demand for
    *  its output (winter heating included), never below `minUnits`. A good that
-   *  rots sooner is stocked only as far ahead as it keeps, floor included:
+   *  rots is stocked only `shareOfKeeping` of the time it keeps, floor included:
    *  bread is baked days ahead for the mouths there are, and the flour waits
    *  in store (M5: months of loaves rotted, so bread sat at zero most months
    *  and spiked after a crash). Derived from population and building counts
@@ -685,10 +685,10 @@ export class EconomySystem {
   /** `stockTarget` of every recipe's output. */
   private readonly stockTargets = remember((_buildingCounts: ReadonlyMap<string, number>,population: number, _buildingsVersion: number): ReadonlyMap<string, number> => {
     const monthlyDemand = this.getConsumptionPerMonth(population, true);
-    const { targetMonths, minUnits } = economyData.workshopStock;
+    const { targetMonths, minUnits, shareOfKeeping } = economyData.workshopStock;
     return new Map(
       [...this.recipes.keys()].map((outputId) => {
-        const months = Math.min(targetMonths, this.keepsMonths(outputId));
+        const months = Math.min(targetMonths, this.keepsMonths(outputId) * shareOfKeeping);
         return [outputId, Math.max((minUnits * months) / targetMonths, (monthlyDemand.get(outputId) ?? 0) * months)];
       }),
     );
@@ -897,7 +897,7 @@ export class EconomySystem {
   /**
    * Kilograms of grain the store should hold after the harvest: what the mill
    * draws for the town's bread in a year and the herd's winter fodder, times
-   * the council's field margin (as fieldsWanted does for food farms), never
+   * `agriculture.grainMargin` (data/sim.json), never
    * below the mill's own stock target. Without it every field was brought in
    * whole, and fields sown for a bigger town filled the granary after a crash
    * (M5 grain "unbounded", docs/devlog/41-balance-50x50.md bug 1).
@@ -910,7 +910,7 @@ export class EconomySystem {
         fodder += count * (livestockData.species.find((s) => s.id === speciesId)?.fodderPerWinter ?? 0);
       }
     }
-    const margin = simData.council.foodFieldMargin;
+    const margin = agricultureData.grainMargin;
     return Math.max(this.inputTarget('grain', population) ?? 0, (millPerYear + fodder) * margin);
   }
 
