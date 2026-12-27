@@ -71,6 +71,15 @@ const logsOnBacks = (s: Settlement): number => {
   return n;
 };
 
+it('no tree stands on ground from the moment the town takes it', () => {
+  const forest = new Ecology(SEED, world);
+  const s = new Settlement(SEED, world, { forest: forest.trees });
+  const stageAt = (t: { x: number; y: number }): number => forest.treeStages()[t.y * world.width + t.x];
+  const wooded = buildSiteContext(s, world).candidates.find((t) => stageAt(t) !== TREE_NONE)!;
+  s.applyProject({ decision: 'order a woodcutter', type: 'project', projectId: 'woodcutter', buildingTypeId: 'woodcutter', site: { x: wooded.x, y: wooded.y }, budgetSpent: 0, reasons: ['test'] });
+  expect(stageAt(wooded)).toBe(TREE_NONE);
+});
+
 describe('a load of logs is a tree felled', () => {
   it('trees gone from the forest match the logs brought in, each one mature', () => {
     const { s, forest, delivered } = found();

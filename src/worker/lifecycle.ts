@@ -3,7 +3,7 @@ import type { Settlement } from '../sim/settlement.js';
 import { generateWorld, type World } from '../sim/worldgen.js';
 import type { Climate } from '../sim/climate.js';
 import type { Ecology } from '../sim/ecology.js';
-import { foundTown, turnDay } from '../sim/town-day.js';
+import { foundTown, meetCouncil, turnLand } from '../sim/town-day.js';
 import type { Council, CouncilDecision } from '../sim/council.js';
 import { isCouncilTick } from '../sim/council-meeting.js';
 import { ww } from './state.js';
@@ -49,7 +49,7 @@ export interface WorkerSystem {
   onDay?(ctx: WorkerContext): void;
   onMonth?(ctx: WorkerContext): void;
   /** Called once per council decision, on the tick the decision was made,
-   *  after the town took up its projects (town-day.ts turnDay). */
+   *  after the town took up its projects (town-day.ts meetCouncil). */
   onCouncilDecision?(decision: CouncilDecision, ctx: WorkerContext): void;
   /** What this system remembers that belongs in a save file: plain data,
    *  sharing nothing with the system. Keyed by `name` in the save. */
@@ -219,7 +219,8 @@ export function tick(): number {
   const ctx = makeContext(tickCount, dayChanged, monthChanged);
   // 3. The land's day and the council (town-day.ts), what the council decided
   //    to the systems that watch it, then the onDay and onMonth hooks.
-  for (const { decision } of turnDay(ctx)) {
+  turnLand(ctx);
+  for (const { decision } of meetCouncil(ctx)) {
     for (const system of systems) system.onCouncilDecision?.(decision, ctx);
   }
   if (dayChanged) {

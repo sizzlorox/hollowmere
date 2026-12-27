@@ -19,6 +19,7 @@ it('a balance town is the town the game plays, day for day', () => {
   for (let day = 1; day <= DAYS; day++) {
     for (let t = 0; t < TICKS_PER_DAY; t++) {
       town.tick();
+      town.meet();
       tick();
     }
     expect(town.settlement.getState(), `day ${day}`).toEqual(ww.settlement!.getState());

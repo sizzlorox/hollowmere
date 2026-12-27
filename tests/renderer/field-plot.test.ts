@@ -186,7 +186,7 @@ describe('every stage of a field plot lies on its own tile', () => {
  * The live town in summer (the app-day495-work date, and a second town with a
  * storm-damaged plot): every field plot the sim lays is a field with its
  * crop up, every field has its plot, and no tree stands on field ground (the
- * town fells them as each day turns, src/sim/town-day.ts).
+ * town fells them as it takes the ground, Settlement.applyProject).
  *
  * The storm is struck the day before (the `damageBuilding` effect a storm
  * applies): seed 3 first has a damaged plot in summer on its own in Y3, and

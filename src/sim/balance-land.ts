@@ -9,7 +9,7 @@ import { FOREST_RADIUS, matureNear } from './land.js';
 import type { Settlement } from './settlement.js';
 import { gatheringOf } from './systems/gathering.js';
 import { loggingOf } from './systems/logging.js';
-import { foundTown, turnDay, type CouncilOutcome } from './town-day.js';
+import { foundTown, meetCouncil, turnLand, type CouncilOutcome } from './town-day.js';
 import type { World } from './worldgen.js';
 
 /** Trees the loggers felled, and the mature trees near the camp (matureNear)
@@ -41,8 +41,10 @@ export function landLines(perSeed: ReadonlyArray<{ seed: number; forest?: Forest
 export interface TownOnLand {
   readonly settlement: Settlement;
   readonly council: Council;
-  /** One town tick, with what follows it as a day turns (town-day.ts). */
-  tick(): CouncilOutcome[];
+  /** One town tick, and the land's day when it ends one. */
+  tick(): void;
+  /** The council's meeting, when this tick is due one. */
+  meet(): CouncilOutcome[];
   thinning(): ForestThinning;
 }
 
@@ -56,8 +58,9 @@ export function foundTownOnLand(seed: number, world: World): TownOnLand {
     council,
     tick() {
       settlement.tick();
-      return turnDay(town);
+      turnLand(town);
     },
+    meet: () => meetCouncil(town),
     thinning: () => ({
       felled: loggingOf(settlement)?.felled ?? 0,
       nearStart,

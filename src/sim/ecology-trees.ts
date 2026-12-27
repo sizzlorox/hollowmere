@@ -164,6 +164,8 @@ export interface Forest {
   treeStages(): ArrayLike<number>;
   /** Fell the tree on tile (x, y); false when none stands there. */
   fellTree(x: number, y: number): boolean;
+  /** Fell the trees on ground the town has taken and keep seedlings off it. */
+  clearGround(tiles: Iterable<{ x: number; y: number }>): number;
 }
 
 /** Take the tree at tile `i` out of the forest; false when there is none. */

@@ -155,7 +155,8 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
   };
 
   for (let t = 0; t < years * TICKS_PER_YEAR; t++) {
-    councilDecisions += town.tick().length;
+    town.tick();
+    councilDecisions += town.meet().length;
     const tickCount = settlement.getTickCount();
     const day = Math.floor(tickCount / TICKS_PER_DAY);
     const year = Math.floor(tickCount / TICKS_PER_YEAR);

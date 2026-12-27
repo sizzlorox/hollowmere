@@ -14,6 +14,8 @@
  */
 import { foundTownOnLand } from '../src/sim/balance-land.js';
 import { TICKS_PER_DAY } from '../src/sim/config.js';
+import { Council } from '../src/sim/council.js';
+import { holdCouncil } from '../src/sim/council-meeting.js';
 import { unfinishedBuildingCounts } from '../src/sim/town-board.js';
 import { generateWorld } from '../src/sim/worldgen.js';
 
@@ -26,12 +28,13 @@ function failures(seed: number): string[] {
   const world = generateWorld(seed);
   const town = foundTownOnLand(seed, world);
   const { settlement } = town;
+  const council = new Council(seed);
   const orders: string[] = [];
   let secondOrderDay = Infinity;
   let sitesOpenSince: number | null = null;
   let longestSiteDays = 0;
   for (let tick = 1; tick <= DAYS * TICKS_PER_DAY; tick++) {
-    const outcomes = town.tick();
+    town.tick();
     const day = tick / TICKS_PER_DAY;
     if (tick % 60 === 0) {
       const open = [...unfinishedBuildingCounts(settlement).values()].reduce((a, b) => a + b, 0);
@@ -39,8 +42,8 @@ function failures(seed: number): string[] {
       else longestSiteDays = Math.max(longestSiteDays, day - (sitesOpenSince ??= day));
     }
     if (tick !== 1 && tick % TICKS_PER_DAY !== 0) continue;
-    for (const { decision, ordered } of outcomes) {
-      if (!ordered) continue;
+    for (const decision of holdCouncil(council, settlement, world)) {
+      if (decision.type !== 'project' || !settlement.applyProject(decision)) continue;
       orders.push(`day ${Math.floor(day)} ${decision.buildingTypeId ?? decision.projectId}`);
       if (tick > 1) secondOrderDay = Math.min(secondOrderDay, day);
     }
