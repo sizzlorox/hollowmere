@@ -45,6 +45,7 @@ const DERIVED: Readonly<Record<string, string>> = {
   'MovementSystem.paths': 'cache of routes, a function of the ground',
   'MovementSystem.occupied': 'refilled every tick',
   'MovementSystem.sites': 'refilled every tick',
+  'EconomyTickSystem.crews': 'counted afresh by each tick before the economy reads it (crews.ts), from the jobs and people compared here',
   'Settlement.storeHasFood': 'set at the start of every tick',
   'Settlement.storeHasFirewood': 'set at the start of every tick',
   'Settlement.famine': 'set at the start of every tick',
