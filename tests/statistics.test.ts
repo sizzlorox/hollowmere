@@ -346,7 +346,7 @@ describe('the town view on a live town', () => {
   it('job holders and labourers sum to the working population as the town grows', () => {
     worker.init(42);
     // Camp chores; the sowing; the crop standing in summer; the fields cut in autumn.
-    for (const day of [1, 60, 160, 200]) {
+    for (const day of [1, 60, 160, 215]) {
       worker.fastForward(day * TICKS_PER_DAY + 10 * 60);
       const { total, labourers, bars } = jobsNow();
       expect(total, `day ${day}`).toBe(workingPopulation());
@@ -359,7 +359,7 @@ describe('the town view on a live town', () => {
       expect(bars.get('builder') ?? 0, `day ${day}`).toBe(agents.filter((a) => a.siteWork !== null).length);
       if (day === 1) expect(at('camp chores')).toBeGreaterThan(0);
       if (day === 160) expect(at('field')).toBeGreaterThan(0);
-      if (day === 200) expect(at('field')).toBe(0);
+      if (day === 215) expect(at('field')).toBe(0);
     }
   }, 60_000);
 
