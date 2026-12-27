@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { Building } from '../../src/sim/building.js';
 import { Council, type CouncilDecision, type TownBoardKnowledge } from '../../src/sim/council.js';
 import type { Entity } from '../../src/sim/ecs.js';
-import { flagKey, registerMindPieces, MIND_ACTIONS, MIND_GOALS, planMind } from '../../src/sim/mind-tables.js';
+import { flagKey, MAX_OWN_FACTS, registerMindPieces, MIND_ACTIONS, MIND_GOALS, planMind, startFacts } from '../../src/sim/mind-tables.js';
 import { interrupt, MindComponent } from '../../src/sim/mind.js';
 import { Position } from '../../src/sim/position.js';
 import { Settlement, type SimSystem, type WorldState } from '../../src/sim/settlement.js';
@@ -137,6 +137,14 @@ describe('town registry: a new piece plugs in without editing settlement.ts', ()
     expect(() => registerMindPieces({ actions: [action] })).toThrow(/already registered/);
     expect(() => registerMindPieces({ goals: [MIND_GOALS.eat] })).toThrow(/already registered/);
     expect(() => registerMindPieces({ facts: { wished: { start: 0, key: flagKey } } })).toThrow(/already registered/);
+  });
+
+  it('refuses more facts than a plan\'s memo key can tell apart, and keeps none of them', () => {
+    // The facts registered already (wished, hasCoin and the systems' own) count too.
+    const facts = Object.fromEntries(Array.from({ length: MAX_OWN_FACTS }, (_, i) => [`spare${i}`, { start: false, key: flagKey }]));
+    expect(() => registerMindPieces({ facts })).toThrow(/has room for 12/);
+    expect(Object.keys(startFacts())).toContain('wished');
+    expect(Object.keys(startFacts())).not.toContain('spare0');
   });
 });
 

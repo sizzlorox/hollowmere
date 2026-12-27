@@ -69,6 +69,11 @@ export interface MindFact {
 
 const mindFacts = new Map<string, MindFact>();
 
+/** Digits mindPlanKey spends on the shared facts. */
+const SHARED_DIGITS = 21;
+/** How many facts systems may add before a memo key is no longer exact. */
+export const MAX_OWN_FACTS = Math.floor(Math.log(Number.MAX_SAFE_INTEGER) / Math.log(3)) - SHARED_DIGITS;
+
 /**
  * Give every villager more to plan with: actions, goals (each reached through
  * a motive of the same id, SimSystem.motives) and every fact they read beyond
@@ -84,6 +89,8 @@ export function registerMindPieces(pieces: {
   for (const { id } of actions) if (mindActions.some((a) => a.id === id)) throw new Error(`mind action '${id}' is already registered`);
   for (const { id } of goals) if (Object.hasOwn(mindGoals, id)) throw new Error(`mind goal '${id}' is already registered`);
   for (const id of Object.keys(facts)) if (mindFacts.has(id)) throw new Error(`mind fact '${id}' is already registered`);
+  const count = mindFacts.size + Object.keys(facts).length;
+  if (count > MAX_OWN_FACTS) throw new Error(`${count} mind facts: a plan's memo key (mindPlanKey) has room for ${MAX_OWN_FACTS}`);
   const own = [...mindActions.splice(SHARED_ACTIONS), ...actions];
   mindActions.push(...own.sort((a, b) => (a.id < b.id ? -1 : 1)));
   for (const goal of goals) mindGoals[goal.id] = goal;
@@ -112,8 +119,8 @@ const stockKey = (v: unknown): KeyDigit => (((v ?? 0) as number) > 0 ? 1 : 0);
  *  digit each. Each action only sets done-flags, `at`, or takes one off a
  *  positive stock (always a new state), so two starts that agree on these give
  *  the same search graph and the same plan. Keep in step with the tables;
- *  systems' own facts bring their keys (registerMindPieces). A number holds
- *  33 digits exactly; a text key cost more than the rest of the lookup. */
+ *  systems' own facts bring their keys (registerMindPieces, which
+ *  refuses more than the number holds exactly). */
 function mindPlanKey(s: PlanWorldState): number {
   let key: number = s.at === 'home' ? 1 : 0;
   for (const [id, fact] of mindFacts) key = key * 3 + fact.key(s[id]);
