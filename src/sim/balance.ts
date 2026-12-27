@@ -20,6 +20,7 @@ import type { DeathCause } from './needs.js';
 import { DISASTER_TYPES, type DisasterType } from './disasters.js';
 import { Council } from './council.js';
 import { foundTownOnLand, type ForestThinning } from './balance-land.js';
+import { balanceJobs } from './balance-host.js';
 import { generateWorld } from './worldgen.js';
 import { holdCouncil, isCouncilTick } from './council-meeting.js';
 import {
@@ -44,7 +45,6 @@ import {
 
 import { createHash } from 'node:crypto';
 import { appendFileSync,existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
@@ -508,7 +508,7 @@ async function main(): Promise<void> {
   const isList = flags.seeds?.includes(',') === true;
   const seedCount = seeds.length;
   const years = positiveInt('years', flags.years, 15);
-  const jobs = positiveInt('jobs', flags.jobs, availableParallelism());
+  const jobs = balanceJobs(flags.jobs === undefined ? undefined : positiveInt('jobs', flags.jobs, 1));
   const started = Date.now();
   const onSeed = (e: PerSeedResult): void =>
     console.error(
