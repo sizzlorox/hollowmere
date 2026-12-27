@@ -49,11 +49,12 @@ export function keepScore(cost: number, root = ROOT): void {
   writeFileSync(scoreFile(root), JSON.stringify({ cost }));
 }
 
-/** When `path`, or the newest file under it, last changed (ms); 0 for none. */
+/** When `path`, or anything under it, last changed (ms); 0 for none. A
+ *  directory changes when a file in it is added, renamed or deleted. */
 function changedAt(path: string): number {
   const stat = statSync(path, { throwIfNoEntry: false });
   if (!stat?.isDirectory()) return stat?.mtimeMs ?? 0;
-  return Math.max(0, ...readdirSync(path).map((name) => changedAt(join(path, name))));
+  return Math.max(stat.mtimeMs, ...readdirSync(path).map((name) => changedAt(join(path, name))));
 }
 
 /** The cost `keepScore` left, and gone with this look; null when there is none

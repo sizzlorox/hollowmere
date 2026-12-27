@@ -1,5 +1,5 @@
 /** The early warning before tests/perf.test.ts fails (scripts/perf-headroom.mts). */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -40,6 +40,17 @@ describe('the score the speed test leaves', () => {
     at(code, 3000);
     expect(takeScore(root)).toBeNull();
     expect(existsSync(score())).toBe(false);
+  });
+
+  it.each([
+    ['deleted', () => rmSync(code)],
+    ['renamed', () => renameSync(code, join(root, 'src', 'sim', 'city.ts'))],
+  ])('does not count for code with a file %s since', (_, change) => {
+    for (const dir of [join(root, 'src', 'sim'), join(root, 'src')]) at(dir, 1000);
+    keepScore(5359, root);
+    at(score(), 2000);
+    change();
+    expect(takeScore(root)).toBeNull();
   });
 
   it('is an error, not a quiet pass, when it is no number', () => {
