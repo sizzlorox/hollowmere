@@ -13,7 +13,7 @@
       "src/sim/*-save.ts"
     ]
   },
-  "status": "trial",
+  "status": "kept",
   "evidence": {
     "calls": [
       "edit: src/sim/construction-save.ts",
@@ -30,5 +30,7 @@
     ],
     "baselineTurns": 54
   },
-  "created": "2026-12-26T17:53:33.500Z"
+  "created": "2026-12-26T17:53:33.500Z",
+  "reason": "matched runs took 28 turns (median) vs 54 before",
+  "decided": "2026-12-27T19:04:26.153Z"
 }
