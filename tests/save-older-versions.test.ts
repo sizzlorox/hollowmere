@@ -72,7 +72,7 @@ describe('a version 3 save', () => {
   it.each([
     ['a fire off its 12x12 grid', (file: any) => (file.state.disasters.burning = [[144, 1]])],
     ['burnt ground off its 12x12 grid', (file: any) => (file.state.disasters.burnt = [150])],
-    ['negative food',(file: any) => (file.state.food = -5)],
+    ['negative food', (file: any) => (file.state.food = -5)],
     ['no food', (file: any) => delete file.state.food],
     ['a carried load of an unreadable kind', (file: any) => (file.state.construction.carried[0][1] = [null])],
     ['no state', (file: any) => delete file.state],
