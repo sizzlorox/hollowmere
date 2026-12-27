@@ -1,5 +1,6 @@
 /** The labour market: who works where, settled once a game hour. */
 import simData from '../../../data/sim.json';
+import { buildingsOf } from '../buildings-by-type.js';
 import { TICKS_PER_DAY } from '../config.js';
 import { fieldNeedsHands } from '../economy.js';
 import type { Entity } from '../ecs.js';
@@ -18,7 +19,7 @@ import { standingKey, type Town } from '../town.js';
  * Field i lies on the i-th field plot (getFields).
  */
 export function staffFields(town: Town): Staffing {
-  const plots = town.getBuildingSites().filter((b) => b.typeId === 'field').map((b) => b.entity);
+  const plots = buildingsOf(town.world, 'field').map(([entity]) => entity);
   const fields = town.economy.getFields();
   const { season } = town.clock;
   const hasWork = (i: number): boolean => i < fields.length && fieldNeedsHands(fields[i], season);
@@ -96,14 +97,25 @@ export function refreshJobs(town: Town, ticks: number, beforeNeeds = false): voi
   const grounds = new Map(claims.flatMap((claim) => [...(claim.grounds ?? [])]));
   const staffFirst = claims.flatMap(({ first }) => first);
   town.jobs = assignJobs(town.world, walkable, campChores(town), staffFirst, town.jobsFrozen, lonely, grounds);
-  // Work is a motive only with a job: a villager whose job began, ended or
-  // moved to another workplace re-thinks now, instead of idling (or heading
-  // for a job it no longer has) until its staggered think slot comes round.
-  // So does a fisher or forager whose ground has moved on, or it stands where
-  // its work was.
+  town.jobsBefore = before;
+}
+
+/**
+ * Work is a motive only with a job: a villager whose job began, ended or moved
+ * re-thinks now, instead of idling (or heading for a job it no longer has)
+ * until its staggered think slot comes round. Moved is to another workplace or
+ * to another tile of the same one: a second baker takes the first one's bench,
+ * the fish leave a stretch of bank. Asked once every system has had its say on
+ * this round's tiles (logging.ts sends its loggers back to their trees).
+ */
+function rouseReassigned(town: Town): void {
+  const before = town.jobsBefore;
+  if (before === null) return;
+  town.jobsBefore = null;
   for (const [entity, , , mind] of town.world.query(Villager, NeedsComponent, MindComponent)) {
     const [was, is] = [before.get(entity), town.jobs.get(entity)];
-    if (was?.workplace !== is?.workplace || (is && grounds.has(is.workplace) && String(was!.tile) !== String(is.tile))) interrupt(mind);
+    if (was === is) continue;
+    if (was?.workplace !== is?.workplace || was!.tile[0] !== is!.tile[0] || was!.tile[1] !== is!.tile[1]) interrupt(mind);
   }
 }
 
@@ -125,5 +137,6 @@ registerTownSystem({
     name: 'jobs',
     staffing: () => staffFields(town),
     onTick: (ctx: SimContext): void => refreshJobs(town, ctx.clock.ticks),
+    rouse: (): void => rouseReassigned(town),
   }),
 });

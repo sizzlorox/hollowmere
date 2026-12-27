@@ -1,12 +1,22 @@
 /** The town economy, ticked every minute; its daily work runs at the day's turn. */
+import { isStanding } from '../building.js';
+import { buildingsOf } from '../buildings-by-type.js';
+import { crewIn } from '../crews.js';
 import { EconomySystem } from '../economy.js';
-import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
-import type { SimContext, SimSystem } from '../town-types.js';
+import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
+import { tuning, type SimContext, type SimSystem, type Staffing } from '../town-types.js';
+import type { Town } from '../town.js';
 import { townTable } from './food.js';
 
 /** Drive the town economy every tick; its daily activity runs on day boundaries. */
 class EconomyTickSystem implements SimSystem {
   readonly name = 'economy-tick';
+
+  /** The town's workshops make goods only by its people's work (crews.ts). */
+  constructor(private readonly town: Town) {
+    town.economy.staffedBy((typeId) => crewIn(town, typeId));
+  }
+
   onTick(ctx: SimContext): void {
     const { households, clock, state } = ctx;
     // Each home burns its own wood; only campers burn the store's.
@@ -17,6 +27,17 @@ class EconomyTickSystem implements SimSystem {
     }
     ctx.economy.tick(clock.ticks, clock.season, state.population, ctx.dayChanged, hearthKg, townTable(ctx));
   }
+
+  /** Workshops whose goods run short, with something to work on, cannot stand
+   *  empty: the town freezes with logs in the yard and nobody to split them. */
+  staffing(): Staffing {
+    const { world, economy, clock, state, genealogy, households } = this.town;
+    const table = townTable({ economy, clock, state, genealogy, households, tuning });
+    const first = [...economy.shortWorkshops(clock.season, state.population, table)].flatMap((typeId) =>
+      buildingsOf(world, typeId).filter(([, b]) => isStanding(b.state)).map(([entity]) => entity),
+    );
+    return { urgency: STAFF_FIRST.workshops, first };
+  }
 }
 
-registerTownSystem({ name: 'economy-tick', order: TICK_ORDER.economy, create: () => new EconomyTickSystem() });
+registerTownSystem({ name: 'economy-tick', order: TICK_ORDER.economy, create: (town) => new EconomyTickSystem(town) });

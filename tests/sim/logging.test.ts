@@ -183,7 +183,8 @@ describe('a load of logs is a tree felled', () => {
     const before = stagesOf(forest);
     const carried = new Set<string>();
     for (let t = 0; t < 30 * TICKS_PER_DAY; t++) {
-      s.economy.putBack('log', Math.max(0, stockCap - s.economy.getStock('log')));
+      // A tree over the cap: what the hut splits this very minute leaves enough.
+      s.economy.putBack('log', Math.max(0, stockCap + logsPerTree - s.economy.getStock('log')));
       s.tick();
       const hut = s.getBuildingSites()[0];
       if (hut.state !== 'active') continue;

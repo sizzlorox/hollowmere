@@ -1,6 +1,5 @@
 /** The tiles round a building where people stand: its workers (jobs.ts
  *  assignJobs) or, at a house, those who live there (assignHomeTiles). */
-import { tileKey } from './position.js';
 import { remember } from './remember.js';
 
 type Pt = [number, number];
@@ -32,14 +31,20 @@ const sidesFirst = remember((footprint: Footprint, x: number, y: number): readon
   return [...ring.filter(isSide), ...ring.filter((t) => !isSide(t))];
 });
 
-/** `tiles` less those under any building (`blocked`, by tileKey) and those `walkable` rejects. */
-const free = (tiles: readonly Pt[], blocked: ReadonlySet<number>, walkable: (x: number, y: number) => boolean): Pt[] =>
-  tiles.filter(([x, y]) => !blocked.has(tileKey(x, y)) && walkable(x, y));
+type IsFree = (x: number, y: number) => boolean;
 
-/** Where those who live in a house of `footprint` on `origin` stand. */
-export const homeTiles = (origin: Pt, footprint: Footprint, blocked: ReadonlySet<number>, walkable: (x: number, y: number) => boolean): Pt[] =>
-  free(ringRound(footprint, ...origin), blocked, walkable);
+/** Where those who live in a house of `footprint` on `origin` stand: on every
+ *  free tile round it. */
+export const homeTiles = (origin: Pt, footprint: Footprint, isFree: IsFree): Pt[] =>
+  ringRound(footprint, ...origin).filter(([x, y]) => isFree(x, y));
 
-/** Where the workers of a building of `footprint` on `origin` stand, best first. */
-export const workTiles = (origin: Pt, footprint: Footprint, blocked: ReadonlySet<number>, walkable: (x: number, y: number) => boolean): Pt[] =>
-  free(sidesFirst(footprint, ...origin), blocked, walkable);
+/** Where the first `workers` workers of a building of `footprint` on `origin`
+ *  stand, best first; fewer when there is no room for them all. */
+export function workTiles(origin: Pt, footprint: Footprint, workers: number, isFree: IsFree): Pt[] {
+  const out: Pt[] = [];
+  for (const tile of sidesFirst(footprint, ...origin)) {
+    if (out.length === workers) break;
+    if (isFree(tile[0], tile[1])) out.push(tile);
+  }
+  return out;
+}

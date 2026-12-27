@@ -28,6 +28,8 @@ const DERIVED: Readonly<Record<string, string>> = {
   'World.unordered': 'whether a query must sort',
   'World.maxInserted': 'whether a query must sort',
   'World.version': 'cache key',
+  'World.answers': 'cache of query results, each kept with the version it was found at',
+  'World.columns': 'the stores above, by the number of the reader that reads them',
   'Animals.c': 'columns with spare room at the end; the animals are compared by getState',
   'Animals.wolfGrid': 'cache of where the wolves stand',
   'Animals.gridStale': 'cache key',

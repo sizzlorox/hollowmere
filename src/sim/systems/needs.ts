@@ -1,6 +1,6 @@
 /** Every villager's needs, minute by minute, and the deaths they cause. */
 import simData from '../../../data/sim.json';
-import type { Entity } from '../ecs.js';
+import { World, type Entity } from '../ecs.js';
 import { COAT_WEAR_MINUTE, wearCoats } from '../coats.js';
 import { stockAmong, type Homes } from '../home-stock.js';
 import { isDrinkTime, isMealtime, type NeedsInputs } from '../needs.js';
@@ -32,6 +32,8 @@ const needsInput: NeedsInputs = {
 const shared = { temperature: 0, drank: true, night: false, familyTime: false };
 
 const CHILD_MAX_YEARS = simData.lifecycle.childMaxYears;
+
+const mindOf = World.reader(MindComponent);
 
 /** The inputs every villager shares this minute, worked out once per tick
  *  before makeNeedsInput fills in each villager's own. */
@@ -85,7 +87,7 @@ export function makeNeedsInput(
   // Set again for each villager: a system may have changed them for the last.
   input.temperature = shared.temperature;
   input.drank = shared.drank;
-  input.slept = shared.night && town.isAsleep(entity, town.world.getComponent(entity, MindComponent));
+  input.slept = shared.night && town.isAsleep(entity, mindOf(town.world, entity));
   for (let i = 0; i < systems.length; i++) systems[i].needsInput(entity, villager, input);
   return input;
 }
@@ -114,7 +116,7 @@ registerTownSystem({
       // diverge from the continuous run.
       if (town.jobsHour === -1) refreshJobs(town, ctx.clock.ticks, true);
       if (ctx.clock.timeOfDay === COAT_WEAR_MINUTE) wearCoats(town.world);
-      town.needsDeathsThisTick.length = 0;
+      if (town.needsDeathsThisTick.length > 0) town.needsDeathsThisTick.length = 0;
       setSharedNeedsInput(town);
       const homes = town.households.homes();
       const systems = town.systems.with('needsInput');

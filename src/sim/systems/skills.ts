@@ -54,11 +54,14 @@ const townsfolk = World.standing(Villager, NeedsComponent, MindComponent, Knowle
  *  its situation and the town's mourning. Worked out again only when one of
  *  those changes (once a game hour, a birth, a death), not every minute. */
 const lotMoods = remember(
-  (rows: ReturnType<typeof townsfolk>, town: Town, lifeMood: Float64Array, situation: ReadonlyMap<Entity, number>, mourning: number): Float64Array =>
-    Float64Array.from(rows, ([entity]) => {
-      const gid = town.entityToGenealogy.get(entity);
-      return (gid === undefined ? 0 : (lifeMood[gid] ?? 0)) + (situation.get(entity) ?? 0) - mourning;
-    }),
+  (rows: ReturnType<typeof townsfolk>, town: Town, lifeMood: Float64Array, situation: ReadonlyMap<Entity, number>, mourning: number): Float64Array => {
+    const lots = new Float64Array(rows.length);
+    for (let i = 0; i < rows.length; i++) {
+      const gid = town.entityToGenealogy.get(rows[i][0]);
+      lots[i] = (gid === undefined ? 0 : (lifeMood[gid] ?? 0)) + (situation.get(rows[i][0]) ?? 0) - mourning;
+    }
+    return lots;
+  },
 );
 
 registerTownSystem({

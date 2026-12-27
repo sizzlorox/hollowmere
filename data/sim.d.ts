@@ -327,8 +327,9 @@ export interface SimEconomy {
   foodDemandPerPersonPerMonth: Record<string, number>;
   /** Raw inputs gathered while the workshop that uses them stands, up to a stock cap. */
   naturalSources: Record<string, { building: string; stockCap: number }>;
-  /** Workshops idle once their output stock covers `targetMonths` of demand (at least `minUnits`). */
-  workshopStock: { targetMonths: number; minUnits: number };
+  /** Workshops idle once their output stock covers `targetMonths` of demand (at least `minUnits`).
+   *  Below the share `staffBelow` of that a workshop with its inputs in store gets a worker first. */
+  workshopStock: { targetMonths: number; minUnits: number; staffBelow: number };
   toolRequirementMultiplier: number;
   /** Fraction of the settlement's food pool that rots per day, by season (4 entries):
    *  the pool's sink besides eating, so a glut cannot pile up forever. */

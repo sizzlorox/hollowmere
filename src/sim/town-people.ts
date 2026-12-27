@@ -101,6 +101,7 @@ export function reconcileLifecycle(
 ): void {
   const world = town.world;
   if (world === null) return;
+  if (births.length === 0 && deaths.length === 0 && town.needsDeathsThisTick.length === 0) return;
 
   const processed = new Set<Entity>();
 

@@ -23,7 +23,15 @@ export function remember<S extends object, I extends UpToFive, A>(
     const last = kept.get(subject);
     if (last !== undefined && last.a === a && last.b === b && last.c === c && last.d === d && last.e === e) return last.answer;
     const answer = workOut(subject, a, b, c, d, e);
-    kept.set(subject, { a, b, c, d, e, answer });
+    if (last === undefined) kept.set(subject, { a, b, c, d, e, answer });
+    else {
+      last.a = a;
+      last.b = b;
+      last.c = c;
+      last.d = d;
+      last.e = e;
+      last.answer = answer;
+    }
     return answer;
   };
   return ask as unknown as (subject: S, ...inputs: I) => A;
@@ -32,10 +40,10 @@ export function remember<S extends object, I extends UpToFive, A>(
 type UpToFive = readonly unknown[] & { readonly length: 0 | 1 | 2 | 3 | 4 | 5 };
 
 interface Kept<A> {
-  readonly a: unknown;
-  readonly b: unknown;
-  readonly c: unknown;
-  readonly d: unknown;
-  readonly e: unknown;
-  readonly answer: A;
+  a: unknown;
+  b: unknown;
+  c: unknown;
+  d: unknown;
+  e: unknown;
+  answer: A;
 }
