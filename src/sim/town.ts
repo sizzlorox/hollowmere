@@ -61,8 +61,6 @@ export class Town {
   readonly disasters: Disasters;
   /** Cumulative disaster census: one entry per naturally-occurring disaster event. */
   readonly disasterEvents: DisasterEvent[] = [];
-  /** Whether this world has a river (flood risk). Fixed at worldgen from the seed. */
-  readonly hasRiver: boolean;
   /** Dedicated weather stream for disaster inputs (temperature noise, precipitation,
    *  wind). Kept separate from the main sim rng so disaster draws do not perturb
    *  births, deaths or harvests. */
@@ -247,8 +245,6 @@ export class Town {
     for (const [species, count] of Object.entries(simData.livestock.startingHerd)) {
       this.economy.addAnimals(species, count);
     }
-    // The river flag enables flood risk on seeded worlds.
-    this.hasRiver = this.rng.nextBoolean(0.4);
     this.weatherRng = new Xoshiro128StarStar((seed * 2654435761) | 0);
     // Grid tile (gx, gy) is world tile camp + (gx, gy) - DISASTER_GRID_CENTRE.
     // Nothing is built yet; the grid is laid over the buildings again each day.
@@ -280,7 +276,6 @@ export class Town {
       economy: this.economy,
       households: this.households,
       disasters: this.disasters,
-      hasRiver: this.hasRiver,
       weatherRng: this.weatherRng,
       applyKill: hooks.applyKill,
       markGenealogyDeath: hooks.markGenealogyDeath,

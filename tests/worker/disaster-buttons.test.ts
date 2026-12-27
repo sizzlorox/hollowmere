@@ -200,15 +200,44 @@ describe('debug disease', () => {
 });
 
 describe('debug storm and flood', () => {
-  for (const type of ['storm', 'flood'] as const) {
-    it(`${type} wears every standing building and flattens part of the crop`, () => {
-      const houses = [build('woodenHouse', -5, 2), build('hunterLodge', 9, -9)];
-      const crop = disasters().standingCrop;
-      triggerDisaster(type);
-      for (const h of houses) expect(h.b.condition).toBeLessThan(0.95);
-      expect(disasters().standingCrop).toBeLessThan(crop);
-    });
-  }
+  it('a storm wears every standing building and flattens part of the crop', () => {
+    const houses = [build('woodenHouse', -5, 2), build('hunterLodge', 9, -9)];
+    const crop = disasters().standingCrop;
+    triggerDisaster('storm');
+    for (const h of houses) expect(h.b.condition).toBeLessThan(0.95);
+    expect(disasters().standingCrop).toBeLessThan(crop);
+  });
+
+  /** The dry tile beside the river nearest the camp, from the camp. */
+  const riverside = (): { dx: number; dy: number } => {
+    const { x, y } = settlement().getCamp();
+    const map = ww.currentWorld!;
+    const away = (t: { x: number; y: number }): number => Math.hypot(t.x - x, t.y - y);
+    const bank = map.tiles
+      .filter((t) => t.terrain !== 'water' && [1, -1].some((d) => map.getTile(t.x + d, t.y)?.river || map.getTile(t.x, t.y + d)?.river))
+      .reduce((near, t) => (away(t) < away(near) ? t : near));
+    return { dx: bank.x - x, dy: bank.y - y };
+  };
+
+  it('a flood wears the building by the river, not the one by the camp, and says so', () => {
+    const { dx, dy } = riverside();
+    const [bank, camp] = [build('woodenHouse', dx, dy), build('woodenHouse', -5, 2)];
+    const event = triggerDisaster('flood');
+    expect(bank.b.condition).toBeLessThan(0.95);
+    expect(camp.b.condition).toBe(1);
+    expect(event.description).toMatch(/^The river floods: 1 building under water/);
+    expect(bank.b.footprint.map((f) => `${bank.x + f.dx},${bank.y + f.dy}`)).toContain(`${event.x},${event.y}`);
+  });
+
+  it('a flood that reaches nothing of the town costs it nothing and points at the river', () => {
+    const house = build('woodenHouse', -5, 2);
+    const crop = disasters().standingCrop;
+    const event = triggerDisaster('flood');
+    expect(house.b.condition).toBe(1);
+    expect(disasters().standingCrop).toBe(crop);
+    expect(event.description).toBe('The river floods, clear of the town');
+    expect(ww.currentWorld!.getTile(event.x!, event.y!)?.river).toBe(true);
+  });
 });
 
 describe('debug cold snap', () => {
