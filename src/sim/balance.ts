@@ -18,10 +18,8 @@
 import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
 import type { DeathCause } from './needs.js';
 import { DISASTER_TYPES, type DisasterType } from './disasters.js';
-import { Council } from './council.js';
 import { foundTownOnLand, type ForestThinning } from './balance-land.js';
 import { generateWorld } from './worldgen.js';
-import { holdCouncil, isCouncilTick } from './council-meeting.js';
 import {
   auditReasons,
   collapseAndRecovery,
@@ -133,8 +131,7 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
   // The same generated world the worker builds, so the council can place buildings.
   const world = generateWorld(seed);
   const town = foundTownOnLand(seed, world);
-  const { settlement } = town;
-  const council = new Council(seed);
+  const { settlement, council } = town;
   const initialPopulation = settlement.getPopulation();
   const initialFood = settlement.getFood();
   let councilDecisions = 0;
@@ -158,7 +155,7 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
   };
 
   for (let t = 0; t < years * TICKS_PER_YEAR; t++) {
-    town.tick();
+    councilDecisions += town.tick().length;
     const tickCount = settlement.getTickCount();
     const day = Math.floor(tickCount / TICKS_PER_DAY);
     const year = Math.floor(tickCount / TICKS_PER_YEAR);
@@ -173,15 +170,6 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
         monthlyStocks.push(
           Object.fromEntries(tracked.map((r) => [r, Math.round((knowledge.stocks.get(r) ?? 0) * 100) / 100])),
         );
-      }
-    }
-    if (isCouncilTick(tickCount)) {
-      const decisions = holdCouncil(council, settlement, world);
-      councilDecisions += decisions.length;
-      for (const decision of decisions) {
-        if (decision.type === 'project' && decision.projectId) {
-          settlement.applyProject(decision);
-        }
       }
     }
     const pop = settlement.getPopulation();

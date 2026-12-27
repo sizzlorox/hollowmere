@@ -26,10 +26,9 @@ export function foundLand(seed: number, world: World): Land {
 }
 
 /** One game day of the land with no worker to run it (headless runs). */
-export function liveDay({ climate, ecology }: Land, town?: ObservedTown): void {
+export function liveDay({ climate, ecology }: Land): void {
   climate.advanceDay();
   ecology.advanceDay(climate.snapshot());
-  if (town) ecology.trees.clearGround(townGround(town));
 }
 
 /** How far from the camp fire a run counts the trees its loggers thin. */

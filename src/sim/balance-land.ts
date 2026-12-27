@@ -5,7 +5,9 @@
  */
 import { buildingType } from './building.js';
 import { TICKS_PER_DAY } from './config.js';
-import { FOREST_RADIUS, foundLand, liveDay, matureNear } from './land.js';
+import { Council, type CouncilDecision } from './council.js';
+import { holdCouncil, isCouncilTick } from './council-meeting.js';
+import { FOREST_RADIUS,foundLand, liveDay, matureNear, townGround } from './land.js';
 import { Settlement } from './settlement.js';
 import { gatheringOf } from './systems/gathering.js';
 import { loggingOf } from './systems/logging.js';
@@ -39,21 +41,36 @@ export function landLines(perSeed: ReadonlyArray<{ seed: number; forest?: Forest
 
 export interface TownOnLand {
   readonly settlement: Settlement;
-  /** One town tick, and the land's day when it ends one. */
-  tick(): void;
+  readonly council: Council;
+  /** One town tick in the worker's order: as a day turns, the land's day, then
+   *  the council, then the felling of what stands on ground the town has
+   *  taken. Returns what the council decided. */
+  tick(): CouncilDecision[];
   thinning(): ForestThinning;
 }
 
 export function foundTownOnLand(seed: number, world: World): TownOnLand {
   const land = foundLand(seed, world);
   const settlement = new Settlement(seed, world, { forest: land.ecology.trees, waters: land.ecology.fish });
+  const council = new Council(seed);
+  const clearGround = (): number => land.ecology.trees.clearGround(townGround(settlement));
+  clearGround();
   const nearCamp = (): number => matureNear(land.ecology.treeStages(), world.width, settlement.getCamp());
   const nearStart = nearCamp();
   return {
     settlement,
+    council,
     tick() {
       settlement.tick();
-      if (settlement.getTickCount() % TICKS_PER_DAY === 0) liveDay(land, settlement);
+      const tickCount = settlement.getTickCount();
+      const dayTurns = tickCount % TICKS_PER_DAY === 0;
+      if (dayTurns) liveDay(land);
+      const decisions = isCouncilTick(tickCount) ? holdCouncil(council, settlement, world) : [];
+      for (const decision of decisions) {
+        if (decision.type === 'project' && decision.projectId) settlement.applyProject(decision);
+      }
+      if (dayTurns) clearGround();
+      return decisions;
     },
     thinning: () => ({
       felled: loggingOf(settlement)?.felled ?? 0,
