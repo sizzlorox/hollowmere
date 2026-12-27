@@ -55,17 +55,25 @@ describe('leisure: the goal of a villager with nothing to do', () => {
 
   describe('seed 42 with its map, sampled every game hour for 3 days', () => {
     const samples: Snap[][] = [];
+    /** Without a goal or a plan at the sample and still a minute later: whoever
+     *  set down a load on the very minute thinks again on the next. */
+    const bare: Snap[] = [];
     beforeAll(() => {
       init(42);
-      for (let t = 1; t <= 3 * 1440; t++) {
+      const isBare = (v: Snap): boolean => v.currentGoalId === null || v.currentPlan.length === 0;
+      for (let t = 1; t <= 3 * 1440 + 1; t++) {
         tick();
-        if (t % 60 === 0) samples.push(ww.settlement!.getVillagers().filter((v) => !v.dead));
+        const living = ww.settlement!.getVillagers().filter((v) => !v.dead);
+        if (t % 60 === 0) samples.push(living);
+        else if (t % 60 === 1 && samples.length > 0) {
+          const before = new Set(samples.at(-1)!.filter(isBare).map((v) => v.entity));
+          bare.push(...living.filter((v) => isBare(v) && before.has(v.entity)));
+        }
       }
     }, 120_000);
 
     it('every living villager has a goal and a non-empty plan once it has thought', () => {
       // Hour 1 onward: each villager has had its staggered think tick.
-      const bare = samples.flat().filter((v) => v.currentGoalId === null || v.currentPlan.length === 0);
       expect(bare.map((v) => `${v.name}: ${v.currentGoalId} [${v.currentPlan.join(',')}]`)).toEqual([]);
     });
 

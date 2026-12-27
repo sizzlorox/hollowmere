@@ -103,7 +103,7 @@ export interface SavedLoadJobs {
  * carries it to the town stockpile itself through a `HaulJob` that
  * `HaulSystem` walks. It goes back to work when the load is in.
  *
- * The economy keeps its own books (economy.ts produces by workshop count);
+ * The economy keeps its own books (economy.ts produces by the crews at work);
  * these loads are what that production looks like on the ground, so they add
  * nothing to the economy's stocks. The exceptions come out of the land and
  * enter the books when they reach the yard: logs, each load a tree felled

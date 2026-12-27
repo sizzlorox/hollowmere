@@ -11,6 +11,7 @@ import type { Entity } from '../src/sim/ecs.js';
 import { ItemPile } from '../src/sim/haul.js';
 import { HomeStock } from '../src/sim/home-stock.js';
 import { jobSkillOf } from '../src/sim/jobs.js';
+import { MindComponent } from '../src/sim/mind.js';
 import { Position } from '../src/sim/position.js';
 import { Villager } from '../src/sim/villager.js';
 import { inspectorHtml } from '../src/ui/inspector.js';
@@ -47,6 +48,15 @@ function staff(entity: Entity): void {
   v.workplace = entity;
 }
 
+/** Have that villager stand at its job at `entity`, working. */
+function putToWork(entity: Entity): void {
+  staff(entity);
+  const [worker] = [...world().query(Villager)].find(([, x]) => !x.dead)!;
+  const { x, y } = world().getComponent(worker, Position)!;
+  world().getComponent(worker, MindComponent)!.currentGoalId = 'work';
+  town().jobs = new Map([[worker, { workplace: entity, skill: 'crafting', tile: [x, y] }]]);
+}
+
 function setStock(id: string, quantity: number): void {
   economy().withdraw(id, economy().getStock(id));
   if (quantity > 0) economy().putBack(id, quantity);
@@ -64,13 +74,28 @@ describe('what a building is doing now', () => {
     setStock('firewood', 50);
     setStock('bread', 0);
     staff(entity);
-    const before = Number(/^baking flour into bread, (\d+)%/.exec(doing(entity)!)![1]);
+    const progress = (): number => Number(/^baking flour into bread, (\d+)%/.exec(doing(entity)!)![1]);
     const { ticksPerBatch } = simData.economy.recipes.find((r) => r.outputId === 'bread')!;
-    for (let t = 0; t < ticksPerBatch / 4; t++) tick();
-    staff(entity); // the hourly job market may have moved the villager
-    const after = Number(/^baking flour into bread, (\d+)%/.exec(doing(entity)!)![1]);
+    const before = progress();
+    for (let t = 0; t < ticksPerBatch / 4; t++) {
+      putToWork(entity); // before every minute: the job market and its needs may call the villager away
+      tick();
+    }
+    putToWork(entity);
+    const after = progress();
     expect(after - before).toBeGreaterThanOrEqual(24);
     expect(after - before).toBeLessThanOrEqual(26);
+    expect(doing(entity)).not.toContain('away');
+
+    // The baker gone home, the bread waits.
+    for (let t = 0; t < ticksPerBatch / 4; t++) {
+      town().jobs = new Map();
+      tick();
+    }
+    staff(entity);
+    town().jobs = new Map();
+    expect(progress()).toBe(after);
+    expect(doing(entity)).toMatch(/ \(workers away\)$/);
   });
 
   it('a workshop short of an input names what it waits for', () => {

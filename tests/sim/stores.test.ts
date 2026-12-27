@@ -490,6 +490,7 @@ describe('a workshop in a town piled over its capacity', () => {
     town = new Settlement(42, world, { settlers: 0 });
     for (const id of [...town.economy.stockIds()]) town.economy.withdraw(id, 1e9);
     town.economy.setBuildingCounts(new Map([['charcoalKiln', 1]]));
+    town.economy.staffedBy(() => 1); // a town of nobody, but for its charcoal burner
     town.economy.putBack('log', (YARD_KG * 1.5) / unitKg('log'), 'pile');
     const logs = town.economy.getStock('log');
     const { inputs, outputQuantity } = simData.economy.recipes.find((r) => r.outputId === 'charcoal')!;

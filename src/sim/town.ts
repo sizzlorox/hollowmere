@@ -119,6 +119,8 @@ export class Town {
   readonly movement: MovementSystem | null = null;
   /** Each working villager's job (workplace, skill, tile), reassigned hourly. */
   jobs = new Map<Entity, Job>();
+  /** The jobs before this tick's job round, until the town thinks; else null. */
+  jobsBefore: ReadonlyMap<Entity, Job> | null = null;
   /** The game hour `jobs` was assigned in; -1 forces an assignment. */
   jobsHour = -1;
   /** Whether `jobs` was assigned with building stopped by frost. */
