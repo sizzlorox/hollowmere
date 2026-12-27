@@ -192,8 +192,6 @@ const NEIGHBOURS = [
 ];
 
 interface TileConfig {
-  x: number;
-  y: number;
   flammable: boolean;
   material: string;
   hasWell: boolean;
@@ -305,7 +303,20 @@ export class Disasters {
     this.height = height;
   }
 
-  /** Configure one tile's disaster-relevant properties. Call once per tile. */
+  /** Bare ground everywhere, and no buckets. Fires already burning go on. */
+  clearTiles(): void {
+    this.tiles.clear();
+    this.flammableTiles.clear();
+    this.buckets.clear();
+  }
+
+  /** The grid coordinates of tile `index`. */
+  private tileXY(index: number): { x: number; y: number } {
+    return { x: index % this.width, y: Math.floor(index / this.width) };
+  }
+
+  /** Configure one tile's disaster-relevant properties. A tile never
+   *  configured is bare ground. */
   configureTile(
     index: number,
     x: number,
@@ -321,8 +332,6 @@ export class Disasters {
       throw new RangeError(`disasters: tile index ${index} out of bounds`);
     }
     this.tiles.set(index, {
-      x,
-      y,
       flammable: props.flammable ?? false,
       material: props.material ?? 'stone',
       hasWell: props.hasWell ?? false,
@@ -342,17 +351,9 @@ export class Disasters {
     return this.burning.has(index);
   }
 
-  /** Every burning tile with its configured grid (x, y), in ignition order.
-   *  Pure read. */
+  /** Every burning tile with its grid (x, y), in ignition order. Pure read. */
   burningTiles(): Array<{ index: number; x: number; y: number; burnDaysLeft: number }> {
-    const out = [];
-    for (const [index, burnDaysLeft] of this.burning) {
-      const cfg = this.tiles.get(index);
-      const x = cfg?.x ?? index % this.width;
-      const y = cfg?.y ?? Math.floor(index / this.width);
-      out.push({ index, x, y, burnDaysLeft });
-    }
-    return out;
+    return Array.from(this.burning, ([index, burnDaysLeft]) => ({ index, ...this.tileXY(index), burnDaysLeft }));
   }
 
   /** Today's wind (grid tiles, the vector fire spreads along): from the last
@@ -402,8 +403,7 @@ export class Disasters {
       type: 'fire',
       ...this.today,
       severity,
-      x: cfg.x,
-      y: cfg.y,
+      ...this.tileXY(index),
       description: `fire breaks out — ${source}`,
     });
   }
@@ -532,9 +532,9 @@ export class Disasters {
 
   /** Report tile `index` catching fire, and the building on it if there is one. */
   private igniteEffects(index: number, effects: DisasterEffect[]): void {
-    const cfg = this.tiles.get(index)!;
-    effects.push({ kind: 'ignite', target: 'tile', x: cfg.x, y: cfg.y, amount: 1 });
-    if (cfg.hasBuilding) effects.push({ kind: 'burnBuilding', target: 'building', x: cfg.x, y: cfg.y, amount: 1 });
+    const at = this.tileXY(index);
+    effects.push({ kind: 'ignite', target: 'tile', ...at, amount: 1 });
+    if (this.tiles.get(index)?.hasBuilding) effects.push({ kind: 'burnBuilding', target: 'building', ...at, amount: 1 });
   }
 
   /** Advance the simulation by exactly one game day. Never skips a day. */
@@ -548,15 +548,14 @@ export class Disasters {
 
     /** Log an event at tile `index`, or town-wide when index is null. */
     const stamp = (type: DisasterType, index: number | null, severity: number, description: string): void => {
-      const cfg = index === null ? undefined : this.tiles.get(index);
+      const at = index === null ? { x: null, y: null } : this.tileXY(index);
       this.events.push({
         type,
         tick,
         dayOfYear,
         season,
         severity,
-        x: cfg?.x ?? null,
-        y: cfg?.y ?? null,
+        ...at,
         description,
       });
     };
@@ -802,9 +801,7 @@ export class Disasters {
     const goingOut = new Map<number, string>();
 
     for (const [index, burnDaysLeft] of [...this.burning]) {
-      const cfg = this.tiles.get(index)!;
-      const cx = cfg.x;
-      const cy = cfg.y;
+      const { x: cx, y: cy } = this.tileXY(index);
 
       // Spread to neighbours.
       for (const { dx, dy } of NEIGHBOURS) {
@@ -845,8 +842,7 @@ export class Disasters {
     for (const [index, how] of goingOut) {
       this.burning.delete(index);
       this.burnt.add(index);
-      const cfg = this.tiles.get(index)!;
-      effects.push({ kind: 'extinguish', target: 'tile', x: cfg.x, y: cfg.y, amount: 1 });
+      effects.push({ kind: 'extinguish', target: 'tile', ...this.tileXY(index), amount: 1 });
       stamp('fire', index, 0, how);
     }
   }

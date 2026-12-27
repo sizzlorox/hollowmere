@@ -1,4 +1,4 @@
-/** A well dug late in a town's life can stand beyond the fire grid: its line
+/** A well dug late in a town's life can stand well away from the camp: its line
  *  still puts out the fires within its reach. */
 import { describe, expect, it } from 'vitest';
 import { Building } from '../../src/sim/building.js';
@@ -19,7 +19,7 @@ describe('a well just outside the fire grid', () => {
         world.addComponent(e, Building, { typeId, state: 'active' });
         return e;
       };
-      // No map: the camp is (0,0), so the fire grid runs from -6 to 5.
+      // No map: the camp is (0,0).
       put('woodenHouse', -5, -5);
       put('well', -8, -5);
       s.strikeDisaster('fire', { x: -5, y: -5 });

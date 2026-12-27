@@ -7,9 +7,13 @@ import {
   type DisasterType,
   type DisasterOutcome,
 } from '../src/sim/disasters.js';
+import { Building } from '../src/sim/building.js';
 import { TICKS_PER_DAY } from '../src/sim/config.js';
 import { NEED_SATISFIED } from '../src/sim/mind-tables.js';
 import { createNeeds, harvestShareOfNeed, malnutritionShare, NeedsEngine, type LifeStageCounts } from '../src/sim/needs.js';
+import { Position } from '../src/sim/position.js';
+import { Settlement } from '../src/sim/settlement.js';
+import { layFireMap } from '../src/sim/town-disasters.js';
 import simData from '../data/sim.json';
 
 const W = 9;
@@ -60,6 +64,67 @@ function baseInputs(overrides: Partial<Parameters<Disasters['advanceDay']>[0]> =
 function eventTypes(outcome: DisasterOutcome): DisasterType[] {
   return outcome.events.map((e) => e.type);
 }
+
+describe('disasters: a building far from the camp', () => {
+  const FAR = 30;
+
+  /** A town with nothing but its camp, at (0,0), and the finished buildings given. */
+  function townWith(seed: number, ...sites: Array<[typeId: string, x: number, y: number]>) {
+    const town = new Settlement(seed);
+    const { world } = town.agentView();
+    const buildings = sites.map(([typeId, x, y]) => {
+      const entity = world.createEntity();
+      world.addComponent(entity, Position, { x, y });
+      return world.addComponent(entity, Building, { typeId, state: 'active' });
+    });
+    return { town, buildings };
+  }
+
+  it('catches fire and passes it to the wooden house next door, not to the one across the fields', () => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const { town, buildings: [house, neighbour, apart] } = townWith(
+        seed, ['woodenHouse', FAR, FAR], ['woodenHouse', FAR + 2, FAR], ['woodenHouse', FAR, FAR + 12],
+      );
+      const event = town.strikeDisaster('fire', { x: 0, y: 0 });
+      expect(event).toMatchObject({ x: FAR, y: FAR });
+      expect(house!.state).toBe('damaged');
+      expect(neighbour!.state).toBe('active');
+
+      let worst = 1;
+      const burning = new Set<string>();
+      for (let day = 0; day < 10; day++) {
+        for (let i = 0; i < TICKS_PER_DAY; i++) town.tick();
+        worst = Math.min(worst, neighbour!.condition);
+        for (const { x, y } of town.getBurningTiles()) burning.add(`${x},${y}`);
+      }
+      expect(worst, `seed ${seed}`).toBeLessThanOrEqual(0.2);
+      expect([...burning].some((tile) => tile.startsWith(`${FAR + 2},`)), `seed ${seed}: ${[...burning].join(' ')}`).toBe(true);
+      expect(apart!.condition, `seed ${seed}`).toBeGreaterThan(0.2);
+    }
+  }, 60_000);
+
+  it.each([[FAR, 0], [-FAR, -FAR]])('is struck by natural fire at %i,%i', (x, y) => {
+    const { town, buildings: [house] } = townWith(3, ['woodenHouse', x, y]);
+    layFireMap(town);
+    const tiles = new Set(house!.footprint.map((f) => `${x + f.dx},${y + f.dy}`));
+    let struck = false;
+    for (let day = 1; day <= 400_000 && !struck; day++) {
+      const { effects } = town.disasters.advanceDay(baseInputs({ tick: day * TICKS_PER_DAY }));
+      struck = effects.some((e) => {
+        const at = town.disasterToWorld(e.x, e.y);
+        return e.kind === 'burnBuilding' && tiles.has(`${at.x},${at.y}`);
+      });
+    }
+    expect(struck).toBe(true);
+  }, 60_000);
+
+  it('is battered by a storm like any other', () => {
+    const { town, buildings: [near, far] } = townWith(1, ['woodenHouse', -5, 2], ['woodenHouse', FAR, FAR]);
+    town.strikeDisaster('storm', { x: 0, y: 0 });
+    expect(far!.condition).toBeLessThan(1);
+    expect(far!.condition).toBe(near!.condition);
+  });
+});
 
 describe('disasters: fire spread and bucket lines', () => {
   it('spreads fire to flammable wooden neighbours', () => {
