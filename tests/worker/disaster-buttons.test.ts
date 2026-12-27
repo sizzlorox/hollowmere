@@ -93,6 +93,14 @@ describe('debug fire', () => {
     expect(renderState().buildings.find((b) => b.x === house.x && b.y === house.y)!.burning).toBe(true);
   });
 
+  it('is listed first in the chronicle, above another fire of the same minute', () => {
+    build('woodenHouse', -5, 2);
+    build('hunterLodge', 0, -4);
+    const [first, second] = [triggerDisaster('fire'), triggerDisaster('fire')];
+    expect(second.tick).toBe(first.tick);
+    expect(disasterRows().map((e) => e.decision)).toEqual([second.description, first.description]);
+  });
+
   it('spreads to a house next door over the following days, then burns out where it stood', () => {
     build('woodenHouse', -6, 2);
     const next = build('woodenHouse', -4, 2);

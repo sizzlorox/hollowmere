@@ -25,13 +25,11 @@ const FAR_TILES = 30;
 const MOST_PRESSES = 60;
 const MINUTES_PER_DAY = 1440;
 
-/** Press Fire for the `press`th time; the chronicle row it adds, with the tile
- *  it points at. The town is paused, so the fires share one minute, and the
- *  chronicle lists those of one minute in the order they came. */
-async function setFire(page, press) {
+/** Press Fire; the chronicle row it adds, with the tile it points at. */
+async function setFire(page) {
   await page.click('#observer-debug-menu button[data-disaster="fire"]');
   await settled(page);
-  const row = page.locator('#chronicle .chronicle-entry[data-category="disasters"]').nth(press - 1);
+  const row = page.locator('#chronicle .chronicle-entry[data-category="disasters"]').first();
   const text = (await row.locator('.chronicle-decision').innerText()).trim();
   const [, x, y] = /^tile:(\d+),(\d+)$/.exec((await row.getAttribute('data-jump')) ?? '') ?? [];
   return { row, text, x: Number(x), y: Number(y) };
@@ -40,7 +38,7 @@ async function setFire(page, press) {
 /** Press Fire until a building FAR_TILES or more from the camp catches. */
 async function setFarFire(page) {
   for (let press = 1; press <= MOST_PRESSES; press++) {
-    const fire = await setFire(page, press);
+    const fire = await setFire(page);
     if (!/^Fire breaks out in the /.test(fire.text) || /in the camp/.test(fire.text)) {
       throw new Error(`press ${press}: no building ${FAR_TILES} tiles out had burnt when the chronicle said "${fire.text}"`);
     }
