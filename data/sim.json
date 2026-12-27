@@ -583,7 +583,7 @@
     "famine": {
       "reserveDays": 30,
       "failedHarvestChancePerYear": 0.08,
-      "failedHarvestSpellChance": 0.5,
+      "failedHarvestSpellChance": 0.45,
       "failedHarvestYield": [0.1, 0.5]
     },
     "cold": { "temperatureThresholdC": -15, "snapTemperatureC": -20, "snapDays": 3 },
