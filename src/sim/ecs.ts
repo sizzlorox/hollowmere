@@ -104,6 +104,9 @@ export class World {
   // so often every game minute that looking the world up is most of the cost.
   private readonly answers: ({ readonly version: number; readonly rows: Rows<object[]> } | undefined)[] = [];
   private static queriesMade = 0;
+  // The store each reader reads here, by the reader's number.
+  private readonly columns: unknown[][] = [];
+  private static readersMade = 0;
   // First queried class -> the queries starting with it, for every world.
   private static readonly standingQueries = new Map<ComponentClass, { klasses: readonly ComponentClass[]; query: StandingQuery<never> }[]>();
 
@@ -258,6 +261,13 @@ export class World {
     };
     sameFirst.push({ klasses: ks, query: query as StandingQuery<never> });
     return query;
+  }
+
+  /** `getComponent` with its class already looked up, for one asked of every
+   *  villager every game minute: make it once per module. */
+  static reader<T extends object>(klass: ComponentClass<T>): (world: World, entity: Entity) => T | undefined {
+    const id = World.readersMade++;
+    return (world, entity) => (world.columns[id] ??= world.storeFor(klass as unknown as ComponentClass))[entity] as T | undefined;
   }
 
   /** A world whose living entities are exactly `alive` and which hands out

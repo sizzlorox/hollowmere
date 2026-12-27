@@ -77,6 +77,7 @@ registerMindPieces({
 });
 
 const placed = World.standing(Building, Position);
+const placeOf = World.reader(Position);
 
 /** Where the buildings are, in one line, and those of them that open and
  *  close: wells (standing or not) and bridges (their tile). */
@@ -113,7 +114,7 @@ class Water implements SimSystem {
   /** Derived from the buildings, never saved; see refresh(). */
   private supply: Supply = { wells: [], water: null };
   /** Whoever stands at water this minute. */
-  private readonly drinking: Entity[] = [];
+  private drinking: Entity[] = [];
   private line: Line | null = null;
 
   constructor(private readonly town: Town) {}
@@ -124,13 +125,13 @@ class Water implements SimSystem {
 
   /** Just before needs are met: is the water where it was? */
   onTick(): void {
-    this.drinking.length = 0;
+    this.drinking = [];
     this.refresh();
   }
 
   needsInput(entity: Entity, villager: Villager, input: NeedsInputs): void {
     const { water } = this;
-    const pos = water && this.town.world.getComponent(entity, Position);
+    const pos = water && placeOf(this.town.world, entity);
     if (!pos) return;
     // 0 steps from water is at it: one lookup answers both, for every villager
     // every game minute.

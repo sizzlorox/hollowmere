@@ -1,5 +1,6 @@
 /** The town economy, ticked every minute; its daily work runs at the day's turn. */
-import { Building, isStanding } from '../building.js';
+import { isStanding } from '../building.js';
+import { buildingsOf } from '../buildings-by-type.js';
 import { crewIn } from '../crews.js';
 import { EconomySystem } from '../economy.js';
 import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
@@ -33,7 +34,7 @@ class EconomyTickSystem implements SimSystem {
     const { world, economy, clock, state, genealogy, households } = this.town;
     const table = townTable({ economy, clock, state, genealogy, households, tuning });
     const first = [...economy.shortWorkshops(clock.season, state.population, table)].flatMap((typeId) =>
-      world.query(Building).filter(([, b]) => b.typeId === typeId && isStanding(b.state)).map(([entity]) => entity),
+      buildingsOf(world, typeId).filter(([, b]) => isStanding(b.state)).map(([entity]) => entity),
     );
     return { urgency: STAFF_FIRST.workshops, first };
   }

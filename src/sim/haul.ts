@@ -193,6 +193,10 @@ export class Hauling {
   jobEntity: Entity | null = null; // the HaulJob entity this villager serves
 }
 
+const placeOf = World.reader(Position);
+const villagerOf = World.reader(Villager);
+const haulingOf = World.reader(Hauling);
+
 /** What a haul moves, from where to where and what for. */
 export type Trip = Pick<HaulJob, 'kind' | 'sourceEntity' | 'destEntity' | 'typeId' | 'quantity'>;
 
@@ -352,9 +356,9 @@ export class HaulSystem {
       const villager = job.assignedVillager;
       if (villager === null) continue;
 
-      const villagerPos = world.getComponent(villager, Position);
-      const villagerComp = world.getComponent(villager, Villager);
-      const hauling = world.getComponent(villager, Hauling);
+      const villagerPos = placeOf(world, villager);
+      const villagerComp = villagerOf(world, villager);
+      const hauling = haulingOf(world, villager);
       if (!villagerPos || !villagerComp || !hauling) continue;
 
       if (job.kind !== 'goods') {

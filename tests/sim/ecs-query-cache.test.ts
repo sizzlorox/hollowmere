@@ -30,6 +30,26 @@ describe('ECS column', () => {
   });
 });
 
+describe('ECS reader', () => {
+  it('reads what getComponent does in every world it is asked of, through adds, replacements and removals', () => {
+    const readA = World.reader(A);
+    const readB = World.reader(B);
+    const [w, other] = [new World(), new World()];
+    const e = w.createEntity();
+    const o = other.createEntity();
+    expect(readA(w, e)).toBeUndefined(); // before anyone holds the component
+    w.addComponent(e, A, 1);
+    other.addComponent(o, A, 2);
+    expect([readA(w, e)?.v, readA(other, o)?.v]).toEqual([1, 2]);
+    expect(readB(w, e)).toBeUndefined();
+    w.addComponent(e, A, 9);
+    expect(readA(w, e)).toBe(w.getComponent(e, A));
+    w.removeComponent(e, A);
+    other.destroyEntity(o);
+    expect([readA(w, e), readA(other, o)]).toEqual([undefined, undefined]);
+  });
+});
+
 describe('ECS query cache', () => {
   it('sees every add, replace, remove and destroy after a cached query', () => {
     const w = new World();

@@ -210,7 +210,8 @@ export interface HomeCamp {
  * Pure in the world, so a loaded town assigns exactly as a continuous run.
  */
 export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: number, y: number) => boolean): void {
-  const blocked = builtTiles(world);
+  const built = builtTiles(world);
+  const isFree = (x: number, y: number): boolean => !built.has(tileKey(x, y)) && walkable(x, y);
   const houses = housesIn(world);
   const rings = new Map<number, Pt[]>();
   const residents = new Map<number, number>();
@@ -225,7 +226,7 @@ export function assignHomeTiles(world: World, camp: HomeCamp, walkable: (x: numb
       if (ring === undefined) {
         const [entity, building] = house;
         const { x, y } = world.getComponent(entity, Position)!;
-        ring = homeTiles([x, y], building.footprint, blocked, walkable);
+        ring = homeTiles([x, y], building.footprint, isFree);
         rings.set(k, ring);
       }
     }
@@ -276,7 +277,14 @@ export function assignJobs(
   grounds?: ReadonlyMap<Entity, readonly Pt[]>,
 ): Map<Entity, Job> {
   const buildings = world.query(Building, Position);
-  const blocked = new Set(builtTiles(world));
+  const built = builtTiles(world);
+  // Neighbouring workshops share ring tiles; the first claims it.
+  const claimed = new Set<number>();
+  const isTaken = (x: number, y: number): boolean => {
+    const tile = tileKey(x, y);
+    return built.has(tile) || claimed.has(tile);
+  };
+  const isFree = (x: number, y: number): boolean => !isTaken(x, y) && walkable(x, y);
   const openings: Opening[] = [];
   for (const [entity, b, pos] of buildings) {
     // A damaged building under a repair order is a builder's job, like an
@@ -289,13 +297,10 @@ export function assignJobs(
     const origin: Pt = [pos.x, pos.y];
     const tiles = unfinished
       ? [origin].slice(0, BUILDERS_PER_SITE)
-      : (
-          grounds?.get(entity)?.filter(([x, y]) => !blocked.has(tileKey(x, y))) ??
-          workTiles(origin, b.footprint, blocked, walkable)
-        ).slice(0, WORKERS_PER_WORKPLACE);
+      : (grounds?.get(entity)?.filter(([x, y]) => !isTaken(x, y)).slice(0, WORKERS_PER_WORKPLACE) ??
+        workTiles(origin, b.footprint, WORKERS_PER_WORKPLACE, isFree));
     if (tiles.length === 0) continue;
-    // Neighbouring workshops share ring tiles; the first claims it.
-    for (const [x, y] of tiles) blocked.add(tileKey(x, y));
+    for (const [x, y] of tiles) claimed.add(tileKey(x, y));
     openings.push({ entity, skill, origin, unfinished, tiles, filled: 0 });
   }
 
@@ -319,14 +324,14 @@ export function assignJobs(
   const fillBest = (o: Opening, upTo: number, rank: (v: Villager, entity: Entity) => number): void => {
     while (o.filled < Math.min(upTo, o.tiles.length)) {
       let best: [Entity, Villager] | null = null;
+      let bestRank = 0;
       for (const w of workers) {
         if (jobs.has(w[0])) continue;
-        if (best === null) {
+        const ranked = rank(w[1], w[0]);
+        if (best === null || ranked > bestRank || (ranked === bestRank && distance(w[1], o.origin) < distance(best[1], o.origin))) {
           best = w;
-          continue;
+          bestRank = ranked;
         }
-        const ds = rank(w[1], w[0]) - rank(best[1], best[0]);
-        if (ds > 0 || (ds === 0 && distance(w[1], o.origin) < distance(best[1], o.origin))) best = w;
       }
       if (best === null) break;
       take(best[0], best[1], o);
@@ -372,7 +377,7 @@ export function assignJobs(
   // choosing like any job (skill against the walk). Without this the
   // founders had two sites between eight and six sat by the fire all day 1.
   if (chores !== undefined) {
-    const sites = chores.sites.filter((s) => !blocked.has(tileKey(s.x, s.y)) && walkable(s.x, s.y));
+    const sites = chores.sites.filter((s) => isFree(s.x, s.y));
     const free = new Set(sites.keys());
     for (const [entity, v] of workers) {
       if (jobs.has(entity)) continue;

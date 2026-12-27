@@ -56,8 +56,10 @@ function worksNow(town: Town, { entity, villager, building, mind }: Holder): boo
 
 /** How many people are at work now in the town's workshops of kind `typeId`. */
 export function crewIn(town: Town, typeId: string): number {
+  const crew = holders(town.jobs, town.world).get(typeId);
+  if (crew === undefined) return 0;
   let there = 0;
-  for (const holder of holders(town.jobs, town.world).get(typeId) ?? []) if (worksNow(town, holder)) there++;
+  for (let i = 0; i < crew.length; i++) if (worksNow(town, crew[i])) there++;
   return there;
 }
 

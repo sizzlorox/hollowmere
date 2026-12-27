@@ -15,6 +15,7 @@ import { NeedsComponent, Villager } from '../villager.js';
 
 const thinkers = World.standing(Villager, NeedsComponent, MindComponent);
 type Thinker = ReturnType<typeof thinkers>[number];
+const minds = World.standing(Villager, MindComponent);
 
 /** Each thinker's turn (Town.turnOf), by its place in `rows`. */
 const turnsOf = remember((rows: ReturnType<typeof thinkers>, town: Town): readonly number[] => rows.map(([entity]) => town.turnOf(entity)));
@@ -41,8 +42,10 @@ function sendWakeCalls({ clock, systems, world }: Town): void {
   for (const { wakeCalls } of systems.with('wakeCalls')) {
     for (const call of wakeCalls) {
       if (!call.isDue(clock)) continue;
-      for (const [entity, villager, mind] of world.query(Villager, MindComponent)) {
-        if (!villager.dead && call.reaches(entity, mind, clock)) interrupt(mind);
+      const rows = minds(world);
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row[1].dead && call.reaches(row[0], row[2], clock)) interrupt(row[2]);
       }
     }
   }

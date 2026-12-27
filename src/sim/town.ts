@@ -44,6 +44,7 @@ import { DISASTER_GRID_CENTRE, foundingState, tuning, type ContextHooks, type Si
 export const standingKey = (standing: readonly boolean[]): string => standing.map((s) => (s ? '1' : '0')).join('');
 
 const everyone = World.standing(Villager);
+const placeOf = World.reader(Position);
 
 export class Town {
   readonly clock: GameClock;
@@ -340,14 +341,14 @@ export class Town {
   isAtHome(entity: Entity): boolean {
     if (this.movement === null) return true;
     const villager = this.world.getComponent(entity, Villager);
-    const pos = this.world.getComponent(entity, Position);
+    const pos = placeOf(this.world, entity);
     return villager !== undefined && pos !== undefined && pos.x === villager.homeTile[0] && pos.y === villager.homeTile[1];
   }
 
   /** True while `entity` walks the map away from its home and the fire there. */
   isAwayFromHome(entity: Entity, villager: Villager): boolean {
     if (this.movement === null) return false;
-    const pos = this.world.getComponent(entity, Position);
+    const pos = placeOf(this.world, entity);
     return pos !== undefined && (pos.x !== villager.homeTile[0] || pos.y !== villager.homeTile[1]);
   }
 
@@ -395,7 +396,7 @@ export class Town {
     const job = this.jobs.get(entity);
     if (!job) return false;
     if (this.movement === null) return true;
-    const pos = this.world.getComponent(entity, Position);
+    const pos = placeOf(this.world, entity);
     return pos !== undefined && pos.x === job.tile[0] && pos.y === job.tile[1];
   }
 

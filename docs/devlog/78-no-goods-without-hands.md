@@ -87,6 +87,15 @@ outside the test runner: 5126 to 5462, against 5542 to 5931 before and 5286 to
 5542 without the workshop change. The towns came out the same
 (`tests/same-towns.test.ts`).
 
+It was still too close on a busy machine: the gate read 6399, and the test run
+alone 6209 to 6534. No single thing was slow, so many small costs went:
+component lookups for every villager every minute, needs read back just after
+they were written, lists emptied and refilled each minute, and in the hourly job
+round every building searched for each kind and every tile round a workshop
+listed to use two. In turn with the code before, under the test runner's module
+loader, a year takes 0.89 to 0.91 of the time. The speed test read 5206 and 5675.
+The towns came out the same again.
+
 ## Still open
 
 - A workshop with two recipes (woodcutter, tailor) runs both at once on the same

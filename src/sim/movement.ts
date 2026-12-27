@@ -207,18 +207,18 @@ export class MovementSystem {
     const occupied = this.occupied;
     const entries = walkers(world);
     let counted = false;
-    const countOccupied = (): void => {
-      if (counted) return;
-      counted = true;
-      occupied.reset();
-      for (const entry of entries) occupied.enter(entry[1].x, entry[1].y);
-    };
 
     // Unfinished building sites, gathered at most once per tick.
     this.sites = null;
 
     const hauling = world.column(Hauling);
-    for (const [entity, pos, move, villager, mind] of entries) {
+    for (let i = 0; i < entries.length; i++) {
+      const row = entries[i];
+      const entity = row[0];
+      const pos = row[1];
+      const move = row[2];
+      const villager = row[3];
+      const mind = row[4];
       if (villager.dead) continue;
       // A hauler is walked by the haul system; two systems stepping one
       // villager would move it two tiles a tick. Its own route starts where it
@@ -283,7 +283,11 @@ export class MovementSystem {
       // would block it forever, so after BLOCKED_PATIENCE ticks it squeezes
       // past onto the shared tile, still one tile per tick.
       const intended = move.path[move.pathIndex];
-      countOccupied();
+      if (!counted) {
+        counted = true;
+        occupied.reset();
+        for (let k = 0; k < entries.length; k++) occupied.enter(entries[k][1].x, entries[k][1].y);
+      }
       if (occupied.has(intended[0], intended[1])) {
         const waited = (this.waited.get(entity) ?? 0) + 1;
         if (waited <= BLOCKED_PATIENCE) {
