@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { BASE_TICKS_PER_SECOND } from '../src/worker/pacing';
 // @ts-expect-error plain .mjs script without type declarations
-import {
-  BASE_TICKS_PER_SECOND as SCRIPT_BASE_TICKS_PER_SECOND,
+import * as screenshot from '../scripts/screenshot.mjs';
+
+const {
+  BASE_TICKS_PER_SECOND: SCRIPT_BASE_TICKS_PER_SECOND,
   DEFAULT_BENCH_FPS_SECONDS,
   benchLine,
   benchQuery,
@@ -14,7 +16,7 @@ import {
   watchFramePath,
   watchProblems,
   watchStartTick,
-} from '../scripts/screenshot.mjs';
+} = screenshot;
 
 const UNCAP = ['--disable-gpu-vsync', '--disable-frame-rate-limit'];
 
