@@ -509,7 +509,7 @@ export interface SimMigrant {
   smallTownPopulation: number;
   /** Most migrant groups a town under `smallTownPopulation` admits in a year. */
   smallTownGroupsPerYear: number;
-  /** A town that starved since its last harvest and has no more than this many people left is abandoned: they leave. */
+  /** A town that starved since its last harvest, with no more than this many people left and more dead than living, is abandoned: they leave. */
   abandonPopulation: number;
 }
 export interface SimDisasters {
