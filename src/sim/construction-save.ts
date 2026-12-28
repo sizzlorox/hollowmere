@@ -16,7 +16,7 @@
  */
 import type { Entity, World } from './ecs.js';
 import { Position } from './position.js';
-import { Building, BUILDING_TYPES, MAX_FOOTPRINT_OFFSET, type BuildingState } from './building.js';
+import { Building, BUILDING_TYPES, savedFootprintProblem, type BuildingState } from './building.js';
 import { HaulJob, ItemPile, postTrip, savedHaulKind, savedHaulProblem, takeOn, type HaulKind } from './haul.js';
 import { STORAGE, Stockpile, savedLoadProblem, savedStackProblem, type StorageType } from './storage.js';
 import { isStorage, openStore } from './store-rooms.js';
@@ -262,11 +262,10 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
       consumed: counts(b.consumed, `building ${i} consumed`),
       repair,
       footprint: arr(b.footprint, `building ${i} footprint`).map((f, k) => {
-        const t = isObj(f) ? f : fail(`building ${i} footprint ${k} must be an object`);
-        return {
-          dx: int(t.dx, `building ${i} footprint dx`, -MAX_FOOTPRINT_OFFSET, MAX_FOOTPRINT_OFFSET),
-          dy: int(t.dy, `building ${i} footprint dy`, -MAX_FOOTPRINT_OFFSET, MAX_FOOTPRINT_OFFSET),
-        };
+        const problem = savedFootprintProblem(f);
+        if (problem !== undefined) fail(`building ${i} tile ${k}: ${problem}`);
+        const { dx, dy } = f as { dx: number; dy: number };
+        return { dx, dy };
       }),
       pile: b.pile === null ? null : stacks(b.pile, `building ${i} pile`),
       ...(b.store === undefined

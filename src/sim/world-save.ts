@@ -10,7 +10,7 @@
 import { World, type ComponentClass, type Entity } from './ecs.js';
 import { Position } from './position.js';
 import { Clothing, Movement, NeedsComponent, Villager } from './villager.js';
-import { Building, MAX_FOOTPRINT_OFFSET } from './building.js';
+import { Building, savedFootprintProblem } from './building.js';
 import { HaulJob, Hauling, ItemPile, savedHaulKind, savedHaulProblem } from './haul.js';
 import { Stockpile, savedLoadProblem, savedStackProblem } from './storage.js';
 import { HomeStock } from './home-stock.js';
@@ -66,11 +66,8 @@ function readVillager(fields: Plain): Plain {
 function readBuilding(fields: Plain): Plain {
   const { footprint, repair, consumed } = fields;
   for (const tile of Array.isArray(footprint) ? (footprint as unknown[]) : []) {
-    for (const axis of ['dx', 'dy']) {
-      const at = isPlain(tile) ? tile[axis] : undefined;
-      if (!Number.isInteger(at) || Math.abs(at as number) > MAX_FOOTPRINT_OFFSET)
-        fail(`has a building whose footprint ${axis} is not a whole number within ${MAX_FOOTPRINT_OFFSET} tiles`);
-    }
+    const problem = savedFootprintProblem(tile);
+    if (problem !== undefined) fail(`has a building whose ${problem}`);
   }
   checkMaterials(consumed, 'consumed');
   if (repair !== undefined && repair !== null) {
