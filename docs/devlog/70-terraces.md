@@ -12,6 +12,10 @@ A bank on both sides of the camp in seed 7, and winter in seed 14:
 ![seed 7](70-terraces-seed7.png)
 ![seed 14 in winter](70-terraces-winter-seed14.png)
 
+Seed 42 in autumn: the town and its fields stand on level ground, with banks beyond them:
+
+![seed 42 in autumn](70-terraces-fields-seed42.png)
+
 ## What changed
 
 - **The terrace step is in the renderer** (`src/renderer/terraces.ts`), not in worldgen: the heightmap also
