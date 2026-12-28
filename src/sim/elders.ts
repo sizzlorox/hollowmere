@@ -152,6 +152,7 @@ export function readElders(value: unknown): Elder[] {
     throw new RangeError(`council.setState: ${what}`);
   };
   if (!Array.isArray(value)) return fail('elders must be a list');
+  if (value.length > SEATS) return fail(`elders must number at most ${SEATS}`);
   const seen = new Set<number>();
   return value.map((raw: unknown, i): Elder => {
     const { id, name, traits } = (raw ?? {}) as Partial<Elder>;

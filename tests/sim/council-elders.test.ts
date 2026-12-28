@@ -248,6 +248,7 @@ describe('the elders in a save', () => {
 
   it.each([
     ['not a list', 'x'],
+    ['more than there are seats', Array.from({ length: SEATS + 1 }, (_, id) => ({ id, name: 'A', traits: EVEN }))],
     ['nobody', [null]],
     ['an elder twice', [0, 0].map((id) => ({ id, name: 'A', traits: EVEN }))],
     ['no villager id', [{ id: -1, name: 'A', traits: EVEN }]],
