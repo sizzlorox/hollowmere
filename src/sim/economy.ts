@@ -264,6 +264,12 @@ function buildRecipes(): Map<string, Recipe> {
 }
 
 const RECIPES = buildRecipes();
+/** Each comfort made only to be worked up into another (malt), and the recipe that does. */
+const COMFORT_USES: ReadonlyMap<string, Recipe> = new Map(
+  [...RECIPES.values()].flatMap((next) =>
+    [...next.inputs.keys()].filter((id) => RECIPES.get(id)?.comfort).map((id) => [id, next] as const),
+  ),
+);
 /** Stringify `value` for an error message without ever throwing itself. */
 function safeString(value: unknown): string {
   try {
@@ -755,6 +761,16 @@ export class EconomySystem {
     },
   );
 
+  /** How much of `outputId` its workshop works up to today: its stock target,
+   *  and of a comfort that goes into another (malt into ale) no more than the
+   *  other's store still lacks. */
+  private storeWanted(outputId: string, population: number, target = this.stockTarget(outputId, population)): number {
+    const next = COMFORT_USES.get(outputId);
+    if (next === undefined) return target;
+    const lacking = Math.max(0, this.stockTarget(next.outputId, population) - this.getStock(next.outputId));
+    return Math.min(target, (lacking * next.inputs.get(outputId)!) / next.outputQuantity);
+  }
+
   /** Months a store of `id` keeps: one over its mean daily spoilage (a cellar
    *  slows it, as in spoil()). Infinity for a good that does not rot. */
   private keepsMonths(id: string): number {
@@ -819,7 +835,8 @@ export class EconomySystem {
       this.buildingsVersion,
     )) {
       if (recipe.season !== null && recipe.season !== season) continue;
-      if (this.getStock(outputId) >= target * economyData.workshopStock.staffBelow) continue;
+      const wanted = this.storeWanted(outputId, population, target);
+      if (this.getStock(outputId) >= wanted * economyData.workshopStock.staffBelow) continue;
       if (this.sparesFood(recipe, table) && this.hasWork(recipe, population)) short.add(recipe.building);
     }
     return short;
@@ -848,7 +865,7 @@ export class EconomySystem {
     )) {
       if (recipe.season !== null && recipe.season !== season) continue;
       // A full store: the workshop idles instead of piling up goods nobody uses.
-      if (this.getStock(outputId) >= target) continue;
+      if (this.getStock(outputId) >= this.storeWanted(outputId, population, target)) continue;
       const crew = this.crewIn(recipe.building);
       if (crew <= 0) continue;
 

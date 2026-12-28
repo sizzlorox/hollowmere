@@ -59,6 +59,24 @@ describe('grain → malt → ale: each step has its own inputs and stock', () =>
     expect(economy.getStock('malt')).toBe(malt);
   });
 
+  it('malts only what the ale store still lacks: a full one rests the malthouse, a drawn one wakes it', () => {
+    const chain = { malthouse: 1, brewhouse: 1, tavern: 1 };
+    const economy = town({ grain: 5000 }, chain);
+    work(economy, 60);
+    const full = economy.getStock('ale');
+    expect(full).toBeGreaterThan(0);
+    expect(economy.getStock('malt')).toBeLessThanOrEqual(1);
+    expect(economy.shortWorkshops(1, PEOPLE, FULL_TABLE)).not.toContain('malthouse');
+    const grain = economy.getStock('grain');
+    work(economy, 10);
+    expect(economy.getStock('grain')).toBe(grain);
+
+    const drawn = town({ grain: 5000, ale: full / 4 }, chain);
+    expect(drawn.shortWorkshops(1, PEOPLE, FULL_TABLE)).toContain('malthouse');
+    work(drawn, 60);
+    expect(drawn.getStock('ale')).toBeGreaterThanOrEqual(full);
+  });
+
   it('never malts the grain the town keeps for bread and hunger', () => {
     const recipe = simData.economy.recipes.find((r) => r.outputId === 'malt') as { keepInputPerPerson?: number };
     const kept = recipe.keepInputPerPerson! * PEOPLE;

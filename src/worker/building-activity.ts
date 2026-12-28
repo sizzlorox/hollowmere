@@ -146,7 +146,7 @@ function workshopActivity(settlement: Settlement, entity: Entity, recipes: reado
   const lacking = new Set<string>();
   const full: string[] = [];
   for (const r of recipes) {
-    if (economy.getStock(r.outputId) >= economy['stockTarget'](r.outputId, population)) {
+    if (economy.getStock(r.outputId) >= economy['storeWanted'](r.outputId, population)) {
       full.push(goods(r.outputId));
       continue;
     }
