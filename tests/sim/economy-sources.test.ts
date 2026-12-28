@@ -181,10 +181,10 @@ describe('economy: households use up crafted goods, and workshops demand their i
     econ.setBuildingCounts(new Map([['mill', 1]]));
     const people = 60;
     run(econ, 30 * TICKS_PER_DAY, people);
-    const { targetMonths, minUnits } = simData.economy.workshopStock;
-    expect(econ.getStock('flour')).toBeLessThanOrEqual(minUnits + 1);
+    const alone = econ.getStock('flour');
+    expect(alone).toBeLessThanOrEqual(simData.economy.workshopStock.minUnits + 1);
     // A bakery now stands (no firewood, so it cannot eat the flour): bread demand
-    // flows down to flour and the mill works up to months of it.
+    // flows down to flour and the mill works up to its months of it.
     econ.setBuildingCounts(
       new Map([
         ['mill', 1],
@@ -192,9 +192,10 @@ describe('economy: households use up crafted goods, and workshops demand their i
       ]),
     );
     run(econ, 30 * TICKS_PER_DAY, people, 30 * TICKS_PER_DAY);
-    const flourTarget = people * simData.economy.foodDemandPerPersonPerMonth.bread * 2 * targetMonths;
-    expect(flourTarget).toBeGreaterThan(minUnits * 2);
-    expect(econ.getStock('flour')).toBeGreaterThan(minUnits * 2);
+    const { stockMonths } = simData.economy.recipes.find((r) => r.outputId === 'flour') as { stockMonths: number };
+    const flourTarget = people * simData.economy.foodDemandPerPersonPerMonth.bread * 2 * stockMonths;
+    expect(flourTarget).toBeGreaterThan(alone * 2);
+    expect(econ.getStock('flour')).toBeGreaterThan(flourTarget - 1);
   });
 
   it('a fallow field is sown again in spring once its soil has recovered', () => {

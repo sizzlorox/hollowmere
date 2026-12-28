@@ -284,6 +284,8 @@ export interface SimRecipe {
   comfort?: boolean;
   /** Units of each input per villager the workshop leaves in the store for other uses. */
   keepInputPerPerson?: number;
+  /** Most months of demand kept made up: flour rots sooner than the grain it is ground from. */
+  stockMonths?: number;
 }
 
 /** Drinking and bucket lines (src/sim/systems/well.ts). */

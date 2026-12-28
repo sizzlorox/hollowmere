@@ -58,6 +58,8 @@ interface Recipe {
   readonly comfort: boolean;
   /** Units of each input per villager left in the store (grain for bread and hunger). */
   readonly keepInputPerPerson: number;
+  /** Most months of demand its workshop keeps made up. */
+  readonly stockMonths: number;
   /** Uses up food that feeds more people as it is: the product is no food, or
    *  rots sooner (grain into flour or malt; not milk into cheese). */
   readonly spendsFood: boolean;
@@ -258,6 +260,7 @@ function buildRecipes(): Map<string, Recipe> {
       requiresTool: r.requiresTool,
       comfort: r.comfort ?? false,
       keepInputPerPerson: r.keepInputPerPerson ?? 0,
+      stockMonths: r.stockMonths ?? Infinity,
       spendsFood: Object.keys(r.inputs).some((id) => losesFood(id, r.outputId)),
     });
   }
@@ -754,8 +757,8 @@ export class EconomySystem {
       const monthlyDemand = this.getConsumptionPerMonth(population, true);
       const { targetMonths, minUnits, shareOfKeeping } = economyData.workshopStock;
       return new Map(
-        [...this.recipes.keys()].map((outputId) => {
-          const months = Math.min(targetMonths, this.keepsMonths(outputId) * shareOfKeeping);
+        [...this.recipes].map(([outputId, { stockMonths }]) => {
+          const months = Math.min(targetMonths, stockMonths, this.keepsMonths(outputId) * shareOfKeeping);
           return [outputId, Math.max((minUnits * months) / targetMonths, (monthlyDemand.get(outputId) ?? 0) * months)];
         }),
       );

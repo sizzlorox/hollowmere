@@ -467,7 +467,7 @@
       {"outputId":"cloth","outputQuantity":1,"inputs":{"wool":2},"building":"tailor","ticksPerBatch":120,"season":null,"requiresTool":false},
       {"outputId":"hide","outputQuantity":1,"inputs":{"leather":1},"building":"tanner","ticksPerBatch":90,"season":null,"requiresTool":false},
       {"outputId":"clothing","outputQuantity":1,"inputs":{"hide":1,"cloth":1},"building":"tailor","ticksPerBatch":150,"season":null,"requiresTool":false},
-      {"outputId":"flour","outputQuantity":1,"inputs":{"grain":2},"building":"mill","ticksPerBatch":90,"season":null,"requiresTool":false},
+      {"outputId":"flour","outputQuantity":1,"inputs":{"grain":2},"building":"mill","ticksPerBatch":90,"season":null,"requiresTool":false,"stockMonths":1},
       {"outputId":"bread","outputQuantity":1,"inputs":{"flour":2,"firewood":1},"building":"bakery","ticksPerBatch":120,"season":null,"requiresTool":false},
       {"outputId":"cheese","outputQuantity":1,"inputs":{"milk":5},"building":"dairy","ticksPerBatch":150,"season":null,"requiresTool":false},
       {"outputId":"remedies","outputQuantity":1,"inputs":{"herbs":2},"building":"herbalist","ticksPerBatch":120,"season":null,"requiresTool":false},

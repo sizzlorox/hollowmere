@@ -78,6 +78,15 @@ describe('grain → malt → ale: each step has its own inputs and stock', () =>
     expect(drawn.getStock('ale')).toBeGreaterThanOrEqual(full);
   });
 
+  it('the mill grinds a month ahead and leaves the rest of the harvest in the ear', () => {
+    const economy = town({ grain: 5000 }, { mill: 1, bakery: 1 });
+    economy.tick(1, 1, 120, false, undefined, FULL_TABLE);
+    for (let t = 2; t <= 60 * TICKS_PER_DAY; t++) economy.tick(t, 1, 120, false, undefined, FULL_TABLE);
+    const month = economy.getConsumptionPerMonth(120, false).get('flour')!;
+    expect(economy.getStock('flour')).toBeGreaterThan(month / 2);
+    expect(economy.getStock('flour')).toBeLessThanOrEqual(month + 1);
+  });
+
   it('never malts the grain the town keeps for bread and hunger', () => {
     const recipe = simData.economy.recipes.find((r) => r.outputId === 'malt') as { keepInputPerPerson?: number };
     const kept = recipe.keepInputPerPerson! * PEOPLE;
