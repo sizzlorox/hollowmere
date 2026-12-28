@@ -66,12 +66,12 @@ describe('watched days: every worker at its site animates its work (seed 42)', (
   /** Days that between them staff every workplace. No single day does: fields
    *  and the mine draw workers from one pool, and a workshop with a full store
    *  posts no job. Seed 42 bakes on day 60, tailors on day 70, smiths on day 96
-   *  and mines on day 108. The test's cost is the days
+   *  and mines on day 112. The test's cost is the days
    *  simulated to get there (a town's days are one run), and it runs in
    *  test-fast, which has a 600 s wall-clock cap (two towns at day 1500 took
    *  240-380 s of it). If a sim change moves the staffing, look for other early
    *  days before going later. */
-  const WATCHED = [{ seed: 42, days: [60, 70, 96, 108] }];
+  const WATCHED = [{ seed: 42, days: [60, 70, 96, 112] }];
   /** Per workplace type: ticks drawn working at the site, by pose, and the work-bar values seen. */
   const seen = new Map<string, { poses: Map<string, number>; bars: Set<number> }>();
 
