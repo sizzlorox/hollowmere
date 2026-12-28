@@ -2,6 +2,7 @@
 import simData from '../../data/sim.json';
 import type { DamagedBuildingKnowledge, TownBoardKnowledge } from './council.js';
 import { Building } from './building.js';
+import { postedFields } from './field-plots.js';
 import { fieldsBroughtIn, harvestHands } from './needs.js';
 import { Position } from './position.js';
 import { FOOD_POOL, GOODS, storedGood } from './storage.js';
@@ -77,6 +78,7 @@ export function getBoardKnowledge(town: Town): TownBoardKnowledge {
     burning: town.disasters.burningTiles().length > 0,
     standing: town.workingBuildingCounts(),
     farms: { count: town.state.farms, workable: workableFarms(town) },
+    fields: postedFields(town),
     projects: townProjects(town),
   };
   return Object.assign(board, ...town.systems.with('board').map((system) => system.board()));

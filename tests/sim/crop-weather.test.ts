@@ -314,9 +314,9 @@ describe('seed 42, Y2: the harvest', () => {
         if (was.cutMinutes > 0 && f.growth === 0) cut.add(i);
         if (was.growth > 0 && f.growth > was.growth && f.growth < 1) {
           growthSteps++;
-          const grew =
-            ((f.growth - was.growth) * simData.agriculture.growingDegreeDaysToMature.grain) /
-            simData.agriculture.baseGDDPerDay;
+          const { growingDegreeDaysToMature, baseGDDPerDay } = simData.agriculture;
+          const maturity = growingDegreeDaysToMature[f.crop as keyof typeof growingDegreeDaysToMature];
+          const grew = ((f.growth - was.growth) * maturity) / baseGDDPerDay;
           if (Math.abs(grew - cropGrowthShare(temperature, soilMoisture)) > 1e-9)
             strange.push(`day ${t / TICKS_PER_DAY}: ${grew}`);
         }

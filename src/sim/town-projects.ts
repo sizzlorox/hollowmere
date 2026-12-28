@@ -67,6 +67,13 @@ export const PROJECTS: Readonly<Record<string, Project>> = {
       return true;
     },
   },
+  'rotate-fields': {
+    apply: (town, { sowing }) => {
+      if (!sowing) return false;
+      town.economy.assignCrops(sowing);
+      return true;
+    },
+  },
   'build-house': { builds: 'woodenHouse' },
   repair: {
     apply: (town, { site, buildingTypeId }) => site !== undefined && startRepair(town, site, buildingTypeId),

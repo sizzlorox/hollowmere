@@ -23,6 +23,7 @@ import { Xoshiro128StarStar } from './rng.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
 import { MOIST_SOIL_MM, usualTemperature } from './climate.js';
 import { cropGrowthShare } from './crop-growth.js';
+import { tableCropWantedKg } from './crops.js';
 import { drawSoonestToRot, EDIBLE_IDS } from './food-draw.js';
 import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 import { remember } from './remember.js';
@@ -169,8 +170,8 @@ export interface TownTable {
   onRations(): boolean;
   /** All the food in store, the granary's too, would feed the town for a year. */
   hasYearInStore(): boolean;
-  /** Grain to bring in for meals on the day the fields are cut, on top of what
-   *  the mill and the herd draw. */
+  /** Kilograms of a crop to bring in for meals on the day a field is cut, on
+   *  top of what the town draws of it in an ordinary year. */
   grainWantedKg(): number;
   /** Share of a normal crop standing in the fields: the season's weather, less
    *  what storms, floods and blight took. */
@@ -220,7 +221,7 @@ export interface EconomyState {
 
 const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
 
-/** Grain from one harvest of a field at full fertility (kg). */
+/** Crop from one harvest of a field at full fertility (kg). */
 const FIELD_YIELD_KG = agricultureData.fieldYieldKg;
 
 /** Cap on batches a single recipe may complete in one tick, so a corrupted
@@ -932,22 +933,23 @@ export class EconomySystem {
     }
   }
 
-  /** Bring in the grain of `field`, cut, which then lies bare until the next sowing. */
+  /** Bring in the crop of `field`, cut, which then lies bare until the next sowing. */
   private bringIn(field: FieldState, population: number, table: TownTable, events: string[]): void {
-    const yieldKg = FIELD_YIELD_KG * field.fertility * table.cropShare(); // kg of grain per field
+    const crop = field.crop!;
+    const yieldKg = FIELD_YIELD_KG * field.fertility * table.cropShare();
     // Only what the store will draw before the next harvest is brought in,
     // and what a town short of food will eat of it; the rest is ploughed
     // back, so the soil loses only the share taken.
-    const grainWanted = this.grainWantedKg(population) + table.grainWantedKg();
-    const takenKg = this.putBack('grain', Math.min(yieldKg, Math.max(0, grainWanted - this.getStock('grain'))));
+    const wanted = (tableCropWantedKg(crop, population) ?? this.grainWantedKg(population)) + table.grainWantedKg();
+    const takenKg = this.putBack(crop, Math.min(yieldKg, Math.max(0, wanted - this.getStock(crop))));
     const share = yieldKg > 0 ? takenKg / yieldKg : 0;
     field.fertility = Math.max(0, field.fertility - agricultureData.soilDepletionPerHarvest * share);
     clearField(field);
     this.exercise(
-      'field→grain',
+      `field→${crop}`,
       `harvested ${takenKg.toFixed(1)} of ${yieldKg.toFixed(1)} kg, fertility ${field.fertility.toFixed(2)}`,
     );
-    events.push(`economy: field harvested ${takenKg.toFixed(1)} kg grain`);
+    events.push(`economy: field harvested ${takenKg.toFixed(1)} kg ${crop}`);
     // Soil too poor: go fallow until fertility recovers.
     if (field.fertility < 0.3) {
       field.crop = null;
@@ -1258,6 +1260,18 @@ export class EconomySystem {
     this.log(`economy: field created (${crop ?? 'fallow'})`);
   }
 
+  /** Have field i grow `crops[i]` from the next sowing on (crops.ts
+   *  planSowing). A change of crop rests the soil; a field that is sown or
+   *  fallow keeps what it has. */
+  assignCrops(crops: readonly (string | null)[]): void {
+    this.fields.forEach((field, i) => {
+      const crop = crops[i] ?? null;
+      if (crop === null || field.crop === null || crop === field.crop || fieldSown(field)) return;
+      field.crop = crop;
+      field.fertility = Math.min(1, field.fertility + agricultureData.rotationRestore);
+    });
+  }
+
   /** Create a pasture (council build-pasture). */
   addPasture(): void {
     this.pastures.push({ animals: new Map(), lastBreedSeason: null, lastFodderYear: null });
@@ -1369,9 +1383,8 @@ export class EconomySystem {
     // Fields with a crop: one harvest of FIELD_YIELD_KG × fertility a year
     // (sown once, in SOWING_MONTH), spread over the year's months.
     for (const field of this.fields) {
-      const maturity = field.crop ? agricultureData.growingDegreeDaysToMature[field.crop] : 0;
-      if (!maturity) continue;
-      out.set('grain', (out.get('grain') ?? 0) + (FIELD_YIELD_KG * field.fertility) / MONTHS_PER_YEAR);
+      if (field.crop === null || !agricultureData.growingDegreeDaysToMature[field.crop]) continue;
+      out.set(field.crop, (out.get(field.crop) ?? 0) + (FIELD_YIELD_KG * field.fertility) / MONTHS_PER_YEAR);
     }
     return out;
   }
