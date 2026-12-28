@@ -38,9 +38,9 @@ function failures(seed: number): string[] {
   let slowest = 0;
   for (let tick = 1; tick <= YEARS * TICKS_PER_YEAR; tick++) {
     const orders = tickValley(valley);
+    mostStone = Math.max(mostStone, settlement.economy.getStock('stone'));
     if (tick !== 1 && tick % TICKS_PER_DAY !== 0) continue;
     const day = tick / TICKS_PER_DAY;
-    mostStone = Math.max(mostStone, settlement.economy.getStock('stone'));
     if (openSince !== null) slowest = Math.max(slowest, day - openSince);
     if ((unfinishedBuildingCounts(settlement).get('stoneHouse') ?? 0) === 0) openSince = null;
     for (const { decision: d, applied } of orders) {
