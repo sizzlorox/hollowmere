@@ -44,7 +44,14 @@ describe('campOrigin: the settlers camp sits near the map centre, on land', () =
   });
 
   it('walks out to the nearest land tile when the centre is water', () => {
-    expect(campOrigin(fakeWorld(10, 10, [[7, 5], [0, 0]]))).toEqual({ x: 7, y: 5 });
+    expect(
+      campOrigin(
+        fakeWorld(10, 10, [
+          [7, 5],
+          [0, 0],
+        ]),
+      ),
+    ).toEqual({ x: 7, y: 5 });
   });
 
   it('is never on water, river or lake in a generated world', () => {

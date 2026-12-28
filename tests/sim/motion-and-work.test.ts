@@ -31,7 +31,8 @@ const SEED = 42;
 const DAYS = 60;
 const HOUR = 60;
 /** Game minutes between two animal behaviour steps. */
-const STEP_TICKS = TICKS_PER_DAY / (simData.ecology.animal as unknown as { individual: { stepsPerDay: number } }).individual.stepsPerDay;
+const STEP_TICKS =
+  TICKS_PER_DAY / (simData.ecology.animal as unknown as { individual: { stepsPerDay: number } }).individual.stepsPerDay;
 /** Tiles a mostly-walking animal must cover in a day. */
 const MIN_TILES_PER_WALKING_DAY = 3;
 /** Hourly samples a villager may go without progress: one game day. */
@@ -98,7 +99,9 @@ describe(`seed ${SEED}: animals and villagers move and finish work (${DAYS} game
 
       // ---- animals -------------------------------------------------------
       const entities = buildEntities(rs, 'Summer');
-      const animalEntities = new Map(entities.filter((e) => e.kind === 'animal').map((e) => [e.id - ANIMAL_ENTITY_ID_OFFSET, e] as const));
+      const animalEntities = new Map(
+        entities.filter((e) => e.kind === 'animal').map((e) => [e.id - ANIMAL_ENTITY_ID_OFFSET, e] as const),
+      );
       for (const a of rs.animals) {
         const before = beforeStep.get(a.id);
         const anim = entityAnimation(animalEntities.get(a.id)!);
@@ -106,18 +109,25 @@ describe(`seed ${SEED}: animals and villagers move and finish work (${DAYS} game
           animalWalkSamples++;
           walkHours.set(a.id, (walkHours.get(a.id) ?? 0) + 1);
           if (before && before.x === a.x && before.y === a.y) {
-            animalWalkWithoutStep.push({ hour, what: `animal ${a.id} (${a.species}) drawn walking (${a.state}) but did not move in its last step at ${a.x},${a.y}` });
+            animalWalkWithoutStep.push({
+              hour,
+              what: `animal ${a.id} (${a.species}) drawn walking (${a.state}) but did not move in its last step at ${a.x},${a.y}`,
+            });
           }
         }
         const last = lastAnimal.get(a.id);
-        if (last) pathTiles.set(a.id, (pathTiles.get(a.id) ?? 0) + Math.max(Math.abs(a.x - last.x), Math.abs(a.y - last.y)));
+        if (last)
+          pathTiles.set(a.id, (pathTiles.get(a.id) ?? 0) + Math.max(Math.abs(a.x - last.x), Math.abs(a.y - last.y)));
         lastAnimal.set(a.id, { x: a.x, y: a.y });
       }
       if (hour % 24 === 0) {
         for (const [id, hours] of walkHours) {
           const tiles = pathTiles.get(id) ?? 0;
           if (hours >= 12 && tiles < MIN_TILES_PER_WALKING_DAY) {
-            animalLazyDays.push({ hour, what: `animal ${id} drawn walking ${hours}/24 h but covered ${tiles} tiles that day` });
+            animalLazyDays.push({
+              hour,
+              what: `animal ${id} drawn walking ${hours}/24 h but covered ${tiles} tiles that day`,
+            });
           }
         }
         walkHours.clear();
@@ -144,7 +154,10 @@ describe(`seed ${SEED}: animals and villagers move and finish work (${DAYS} game
         const moved = prev.x !== rv.x || prev.y !== rv.y;
 
         if (mind.currentGoalId === null && !moved && anim !== 'idle') {
-          idleNotIdle.push({ hour, what: `villager ${rv.id} has no goal and stands still but is drawn '${anim}' (action ${rv.action})` });
+          idleNotIdle.push({
+            hour,
+            what: `villager ${rv.id} has no goal and stands still but is drawn '${anim}' (action ${rv.action})`,
+          });
         }
         if (WORK_POSES.has(anim) && rv.action === 'work at job') {
           villagerWorkSamples++;
@@ -160,7 +173,11 @@ describe(`seed ${SEED}: animals and villagers move and finish work (${DAYS} game
               : choreTile
                 ? Math.max(Math.abs(rv.x - choreTile[0]), Math.abs(rv.y - choreTile[1]))
                 : distanceToBuilding(rv.x, rv.y, v.workplace);
-          if (away > 1) poseAwayFromWork.push({ hour, what: `villager ${rv.id} drawn '${anim}' ${away} tiles from its workplace ${v.workplace}` });
+          if (away > 1)
+            poseAwayFromWork.push({
+              hour,
+              what: `villager ${rv.id} drawn '${anim}' ${away} tiles from its workplace ${v.workplace}`,
+            });
         }
 
         const dest = move?.destination ? `${move.destination[0]},${move.destination[1]}` : 'none';
@@ -171,7 +188,10 @@ describe(`seed ${SEED}: animals and villagers move and finish work (${DAYS} game
           if (s && s.key === key && s.sig === sig) {
             s.hours++;
             if (s.hours === MAX_STALL_HOURS + 1) {
-              workStalls.push({ hour, what: `villager ${rv.id} at ${rv.x},${rv.y}: goal work, workplace ${v.workplace}, destination ${dest}, no progress for over a game day` });
+              workStalls.push({
+                hour,
+                what: `villager ${rv.id} at ${rv.x},${rv.y}: goal work, workplace ${v.workplace}, destination ${dest}, no progress for over a game day`,
+              });
             }
           } else stall.set(rv.id, { key, sig, hours: 0 });
         }
@@ -183,14 +203,22 @@ describe(`seed ${SEED}: animals and villagers move and finish work (${DAYS} game
           const tr = trip.get(rv.id);
           if (tr && tr.key === key) {
             tr.hours++;
-            if (tr.hours === MAX_STALL_HOURS + 1) stuckTrips.push({ hour, what: `villager ${rv.id} stuck at ${rv.x},${rv.y} heading for ${dest} for a game day` });
+            if (tr.hours === MAX_STALL_HOURS + 1)
+              stuckTrips.push({
+                hour,
+                what: `villager ${rv.id} stuck at ${rv.x},${rv.y} heading for ${dest} for a game day`,
+              });
           } else trip.set(rv.id, { key, hours: 0 });
         } else trip.delete(rv.id);
       }
     }
   }, 600_000);
 
-  const show = (v: Violation[]): string => v.slice(0, 8).map((x) => `day ${Math.floor(x.hour / 24)} h${x.hour % 24}: ${x.what}`).join('\n');
+  const show = (v: Violation[]): string =>
+    v
+      .slice(0, 8)
+      .map((x) => `day ${Math.floor(x.hour / 24)} h${x.hour % 24}: ${x.what}`)
+      .join('\n');
 
   it('animals are drawn walking at times (the check is not vacuous)', () => {
     expect(animalWalkSamples).toBeGreaterThan(1000);

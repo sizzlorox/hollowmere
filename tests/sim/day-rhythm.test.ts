@@ -97,13 +97,18 @@ describe('the town keeps the hours of daylight (seed 42)', () => {
   it('a town saved in the middle of knocking off goes home as the run it was saved from', async () => {
     const day = 460;
     const { dusk } = dayHours(day % 360);
-    const goals = (): string => JSON.stringify(ww.settlement!.getVillagers()
-      .map((v) => [ww.settlement!.agentView().genealogyOf(v.entity), v.currentGoalId])
-      .sort((a, b) => Number(a[0]) - Number(b[0])));
-    const every5 = (): string[] => [10, 15, 20, 25, 30, 40].map((m) => {
-      fastForward(day * TICKS_PER_DAY + dusk + m);
-      return goals();
-    });
+    const goals = (): string =>
+      JSON.stringify(
+        ww
+          .settlement!.getVillagers()
+          .map((v) => [ww.settlement!.agentView().genealogyOf(v.entity), v.currentGoalId])
+          .sort((a, b) => Number(a[0]) - Number(b[0])),
+      );
+    const every5 = (): string[] =>
+      [10, 15, 20, 25, 30, 40].map((m) => {
+        fastForward(day * TICKS_PER_DAY + dusk + m);
+        return goals();
+      });
     fastForward(day * TICKS_PER_DAY + dusk + 8);
     const bytes = await save();
     const continued = every5();

@@ -35,7 +35,19 @@ describe('every job has a work pose', () => {
   const jobTypes = simData.buildings.map((b) => b.id).filter((id) => jobSkillOf(id, 'active') !== null);
 
   it('covers the brief jobs: farmer, woodcutter, miner, baker, smith, weaver, herder, hunter', () => {
-    for (const id of ['field', 'woodcutter', 'quarry', 'mine', 'bakery', 'smithy', 'tailor', 'pasture', 'dairy', 'hunterLodge', 'fisherHut']) {
+    for (const id of [
+      'field',
+      'woodcutter',
+      'quarry',
+      'mine',
+      'bakery',
+      'smithy',
+      'tailor',
+      'pasture',
+      'dairy',
+      'hunterLodge',
+      'fisherHut',
+    ]) {
       expect(jobTypes).toContain(id);
     }
   });
@@ -59,7 +71,10 @@ describe('watched days: every worker at its site animates its work (seed 42)', (
    *  test-fast, which has a 600 s wall-clock cap (two towns at day 1500 took
    *  240-380 s of it). If a sim change moves the staffing, look for other early
    *  days before going later. */
-  const WATCHED = [{ seed: 42, days: [60, 70, 82] }, { seed: 5, days: [151] }];
+  const WATCHED = [
+    { seed: 42, days: [60, 70, 82] },
+    { seed: 5, days: [151] },
+  ];
   /** Per workplace type: ticks drawn working at the site, by pose, and the work-bar values seen. */
   const seen = new Map<string, { poses: Map<string, number>; bars: Set<number> }>();
 
@@ -87,7 +102,7 @@ describe('watched days: every worker at its site animates its work (seed 42)', (
         // Drawn standing at work: 'work at job', on the same tile as last tick.
         if (v.action !== 'work at job' || !before || before.x !== v.x || before.y !== v.y) continue;
         const entity = view.entityOf(e.id);
-        const workplace = entity == null ? null : view.world.getComponent(entity, Villager)?.workplace ?? null;
+        const workplace = entity == null ? null : (view.world.getComponent(entity, Villager)?.workplace ?? null);
         if (workplace === null) continue;
         const typeId = view.world.getComponent(workplace, Building)?.typeId ?? 'camp';
         const s = seen.get(typeId) ?? { poses: new Map(), bars: new Set() };
@@ -101,7 +116,8 @@ describe('watched days: every worker at its site animates its work (seed 42)', (
   }
 
   it('sees the towns at work: farmer, woodcutter, miner, baker, smith, weaver, herder and hunter among them', () => {
-    for (const id of ['field', 'woodcutter', 'mine', 'bakery', 'smithy', 'tailor', 'dairy', 'hunterLodge']) expect([...seen.keys()]).toContain(id);
+    for (const id of ['field', 'woodcutter', 'mine', 'bakery', 'smithy', 'tailor', 'dairy', 'hunterLodge'])
+      expect([...seen.keys()]).toContain(id);
   });
 
   it('every worker standing at its site is in a work pose, never idle', () => {

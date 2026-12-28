@@ -63,7 +63,9 @@ export function migrantIntake(town: MigrantIntakeTown, tuning: MigrantIntakeTuni
     if (freeHousing < 2 * groupSize) {
       return {
         accept: false,
-        reasons: [`only ${freeHousing} free home(s) for ${groupSize} newcomer(s) and ${groupSize} left free for births in a small town`],
+        reasons: [
+          `only ${freeHousing} free home(s) for ${groupSize} newcomer(s) and ${groupSize} left free for births in a small town`,
+        ],
       };
     }
     reasons.push(`small town of ${town.population} (under ${smallTownPopulation}) takes up to ${cap} group(s) a year`);

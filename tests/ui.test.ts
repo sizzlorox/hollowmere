@@ -1,5 +1,27 @@
 import { describe, it, expect } from 'vitest';
-import { init, tick, getState, villagers, villager, tile, ecologyState, climateSnapshot, chronicle, disasterEvents, yearlyRecords, triggerDisaster, save, load, villagerPosition, animals, animal, buildings, building, buildingAt, treeAt } from '../src/worker/index.js';
+import {
+  init,
+  tick,
+  getState,
+  villagers,
+  villager,
+  tile,
+  ecologyState,
+  climateSnapshot,
+  chronicle,
+  disasterEvents,
+  yearlyRecords,
+  triggerDisaster,
+  save,
+  load,
+  villagerPosition,
+  animals,
+  animal,
+  buildings,
+  building,
+  buildingAt,
+  treeAt,
+} from '../src/worker/index.js';
 import { ww } from '../src/worker/state.js';
 import { Camera } from '../src/renderer/camera.js';
 import { ObserverUI, SPEEDS, OVERLAY_IDS, DEFAULT_SEED, TICKS_PER_YEAR } from '../src/ui/observer.js';
@@ -29,9 +51,22 @@ function bindings(): SimBindings {
     disasterEvents,
     yearlyRecords,
     getDeathsByCause: () => ({
-      starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0,
-      fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0,
-      blight: 0, livestock: 0, accident: 0, other: 0,
+      starvation: 0,
+      cold: 0,
+      thirst: 0,
+      health: 0,
+      oldAge: 0,
+      infant: 0,
+      fire: 0,
+      disease: 0,
+      famine: 0,
+      storm: 0,
+      flood: 0,
+      wolf: 0,
+      blight: 0,
+      livestock: 0,
+      accident: 0,
+      other: 0,
     }),
     triggerDisaster,
     save,
@@ -163,7 +198,6 @@ describe('Observer UI: inspector', () => {
     }
   });
 
-
   it('returns none when nothing is selected', async () => {
     await oneYearWorld();
     const ui = new ObserverUI(bindings());
@@ -280,7 +314,8 @@ describe('Observer UI: debug menu', () => {
     await oneYearWorld();
     const ui = new ObserverUI(bindings());
     // All the town's food: a burning house loses its own larder, not the store's.
-    const foodInTown = () => ww.settlement!.state.food + (getState().homeStocks ?? []).reduce((kg, h) => kg + h.foodKg, 0);
+    const foodInTown = () =>
+      ww.settlement!.state.food + (getState().homeStocks ?? []).reduce((kg, h) => kg + h.foodKg, 0);
     const foodBefore = foodInTown();
     const event = ui.debugTriggerDisaster('fire');
     expect(event.type).toBe('fire');

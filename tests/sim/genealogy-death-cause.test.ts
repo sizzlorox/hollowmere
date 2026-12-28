@@ -81,9 +81,7 @@ describe('settlement.setState: save/load with a new-cause death', () => {
     const genealogy = [...(state.genealogy as Record<string, unknown>[])];
     genealogy[0] = { ...genealogy[0], dead: true, causeOfDeath: 'wolf', ageAtDeath: 33 };
     const copy = new Settlement(1);
-    expect(() =>
-      copy.setState({ ...state, population: 7, genealogy } as WorldState),
-    ).not.toThrow();
+    expect(() => copy.setState({ ...state, population: 7, genealogy } as WorldState)).not.toThrow();
     const restored = copy.getState().genealogy as Record<string, unknown>[];
     expect(restored[0].causeOfDeath).toBe('wolf');
     expect(copy.getPopulation()).toBe(7);
@@ -101,7 +99,12 @@ describe('genealogy records the tick a villager died on', () => {
     let now = start;
     const g = new Genealogy(5, () => now);
     g.init(4);
-    return { g, set: (t) => { now = t; } };
+    return {
+      g,
+      set: (t) => {
+        now = t;
+      },
+    };
   }
 
   it('recordDeath stamps the clock tick, not bornTick + ageDays', () => {

@@ -20,7 +20,10 @@ function toolUse(id: string, name: string, input: unknown): string {
 }
 
 function toolResult(id: string, text: string): string {
-  return line({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: [{ type: 'text', text }] }] } });
+  return line({
+    type: 'user',
+    message: { content: [{ type: 'tool_result', tool_use_id: id, content: [{ type: 'text', text }] }] },
+  });
 }
 
 describe('pixellabIdsInTranscript', () => {

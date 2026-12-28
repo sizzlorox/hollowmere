@@ -11,7 +11,15 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PAGES_URL, gameUrl, hudTotals, mergeCouncil, parseArgs, watchErrors, type Cdp } from '../scripts/live-play.mjs';
+import {
+  PAGES_URL,
+  gameUrl,
+  hudTotals,
+  mergeCouncil,
+  parseArgs,
+  watchErrors,
+  type Cdp,
+} from '../scripts/live-play.mjs';
 import { hudStatus, hudStocks } from '../src/renderer/hud';
 import { tickDateLabel, tickOfDate } from '../src/ui/calendar';
 import { SPEEDS } from '../src/ui/types';
@@ -45,12 +53,41 @@ describe('live-play dates', () => {
 
 describe('live-play arguments', () => {
   it('plays the deployed game at 100x unless told otherwise', () => {
-    expect(parseArgs(['--until', 'M1 D5'])).toMatchObject({ url: PAGES_URL, seed: null, speed: 100, until: 4 * DAY, shots: [] });
+    expect(parseArgs(['--until', 'M1 D5'])).toMatchObject({
+      url: PAGES_URL,
+      seed: null,
+      speed: 100,
+      until: 4 * DAY,
+      shots: [],
+    });
   });
 
   it('reads every flag, with the shots in game order and once each', () => {
-    const args = parseArgs(['--url', 'http://localhost:4173/', '--seed', '7', '--speed', '10', '--until', 'D2', '--shots', '19:30, D1 16:30,16:30', '--out', 'out/x', '--max-minutes', '0.5']);
-    expect(args).toEqual({ url: 'http://localhost:4173/', seed: 7, speed: 10, until: DAY, shots: [990, 1170], out: 'out/x', maxMinutes: 0.5 });
+    const args = parseArgs([
+      '--url',
+      'http://localhost:4173/',
+      '--seed',
+      '7',
+      '--speed',
+      '10',
+      '--until',
+      'D2',
+      '--shots',
+      '19:30, D1 16:30,16:30',
+      '--out',
+      'out/x',
+      '--max-minutes',
+      '0.5',
+    ]);
+    expect(args).toEqual({
+      url: 'http://localhost:4173/',
+      seed: 7,
+      speed: 10,
+      until: DAY,
+      shots: [990, 1170],
+      out: 'out/x',
+      maxMinutes: 0.5,
+    });
   });
 
   it.each([
@@ -81,7 +118,9 @@ describe('live-play page errors', () => {
   async function reported(...events: [string, object][]): Promise<string[]> {
     let tell: Parameters<Cdp['on']>[0] = () => {};
     const errors: string[] = [];
-    await watchErrors({ send: async () => ({}), on: (listener) => void (tell = listener), close: () => {} }, (e) => errors.push(e));
+    await watchErrors({ send: async () => ({}), on: (listener) => void (tell = listener), close: () => {} }, (e) =>
+      errors.push(e),
+    );
     for (const [method, params] of events) tell(method, params);
     return errors;
   }
@@ -91,21 +130,35 @@ describe('live-play page errors', () => {
   });
 
   it('reports console.error and no other logging', async () => {
-    const say = (type: string): [string, object] => ['Runtime.consoleAPICalled', { type, args: [{ value: 'the well' }, { description: 'Error: dry' }] }];
+    const say = (type: string): [string, object] => [
+      'Runtime.consoleAPICalled',
+      { type, args: [{ value: 'the well' }, { description: 'Error: dry' }] },
+    ];
     expect(await reported(say('error'))).toEqual(['console.error: the well Error: dry']);
     expect(await reported(say('log'), say('warning'))).toEqual([]);
   });
 
   it('names the address of a request that failed, and lets a cancelled one go', async () => {
-    const sent: [string, object] = ['Network.requestWillBeSent', { requestId: '1', request: { url: 'http://x/tile.png' } }];
-    const failed = (canceled: boolean): [string, object] => ['Network.loadingFailed', { requestId: '1', errorText: 'net::ERR_FAILED', canceled }];
+    const sent: [string, object] = [
+      'Network.requestWillBeSent',
+      { requestId: '1', request: { url: 'http://x/tile.png' } },
+    ];
+    const failed = (canceled: boolean): [string, object] => [
+      'Network.loadingFailed',
+      { requestId: '1', errorText: 'net::ERR_FAILED', canceled },
+    ];
     expect(await reported(sent, failed(false))).toEqual(['failed to load (net::ERR_FAILED): http://x/tile.png']);
     expect(await reported(sent, failed(true))).toEqual([]);
   });
 
   it('reports a missing file, but not the icon the browser asks for by itself', async () => {
-    const answer = (url: string, status: number): [string, object] => ['Network.responseReceived', { response: { url, status } }];
-    expect(await reported(answer('http://x/tile.png', 404), answer('http://x/ok.png', 200))).toEqual(['404 http://x/tile.png']);
+    const answer = (url: string, status: number): [string, object] => [
+      'Network.responseReceived',
+      { response: { url, status } },
+    ];
+    expect(await reported(answer('http://x/tile.png', 404), answer('http://x/ok.png', 200))).toEqual([
+      '404 http://x/tile.png',
+    ]);
     expect(await reported(answer('http://x/favicon.ico', 404))).toEqual([]);
   });
 });
@@ -117,24 +170,54 @@ describe('live-play council log', () => {
     const known = [e('build house'), e('dig well'), e('build house')]; // newest first, as the panel lists them
     expect(mergeCouncil([], known)).toEqual(known);
     expect(mergeCouncil(known, known)).toEqual(known);
-    expect(mergeCouncil(known, [e('build house'), e('build house'), e('dig well')])).toEqual([e('build house'), ...known]);
+    expect(mergeCouncil(known, [e('build house'), e('build house'), e('dig well')])).toEqual([
+      e('build house'),
+      ...known,
+    ]);
   });
 });
 
 describe('live-play HUD totals', () => {
   /** The strip as the game writes it, for a town of 13 with `herd` animals of its own. */
   function strip(herd: number, over: object = {}): string {
-    const animals = [...Array(356).fill({ id: 3 }), ...Array.from({ length: herd }, (_, i) => ({ id: LIVESTOCK_ID_BASE + i }))];
-    const stocks = { food: 1993.4, firewood: 300, firewoodDays: 12, materials: [{ id: 'log', amount: 40 }], tools: 5, clothing: 6 };
+    const animals = [
+      ...Array(356).fill({ id: 3 }),
+      ...Array.from({ length: herd }, (_, i) => ({ id: LIVESTOCK_ID_BASE + i })),
+    ];
+    const stocks = {
+      food: 1993.4,
+      firewood: 300,
+      firewoodDays: 12,
+      materials: [{ id: 'log', amount: 40 }],
+      tools: 5,
+      clothing: 6,
+    };
     const state = {
-      season: 0, year: 0, month: 0, dayOfMonth: 3, timeOfDay: 720, population: 13, people: { adults: 9, children: 4 },
-      climate: renderClimate(null), buildings: [{}, {}], animals, stocks, ...over,
+      season: 0,
+      year: 0,
+      month: 0,
+      dayOfMonth: 3,
+      timeOfDay: 720,
+      population: 13,
+      people: { adults: 9, children: 4 },
+      climate: renderClimate(null),
+      buildings: [{}, {}],
+      animals,
+      stocks,
+      ...over,
     } as unknown as SimRenderState;
     return [hudStatus(state, 20268), hudStocks(state)].filter((row) => row !== null).join('\n');
   }
 
   it("reads back what the game's own HUD writes", () => {
-    expect(hudTotals(strip(5))).toEqual({ buildings: 2, people: 13, food: 1993, firewood: 300, wildAnimals: 356, herd: 5 });
+    expect(hudTotals(strip(5))).toEqual({
+      buildings: 2,
+      people: 13,
+      food: 1993,
+      firewood: 300,
+      wildAnimals: 356,
+      herd: 5,
+    });
   });
 
   it('counts no herd where the HUD names none', () => {
@@ -143,7 +226,14 @@ describe('live-play HUD totals', () => {
 
   it('has null, not 0, for what the HUD does not show', () => {
     expect(hudTotals(strip(5, { stocks: undefined }))).toMatchObject({ people: 13, food: null, firewood: null });
-    expect(hudTotals('')).toEqual({ buildings: null, people: null, food: null, firewood: null, wildAnimals: null, herd: null });
+    expect(hudTotals('')).toEqual({
+      buildings: null,
+      people: null,
+      food: null,
+      firewood: null,
+      wildAnimals: null,
+      herd: null,
+    });
   });
 });
 
@@ -204,7 +294,11 @@ describe('live-play exit codes', () => {
   });
 
   async function play(...argv: string[]) {
-    const child = spawn(process.execPath, [resolve('node_modules/tsx/dist/cli.mjs'), resolve('scripts/live-play.mts'), ...argv]);
+    const child = spawn(process.execPath, [
+      resolve('node_modules/tsx/dist/cli.mjs'),
+      resolve('scripts/live-play.mts'),
+      ...argv,
+    ]);
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (b) => (stdout += b));
@@ -214,7 +308,18 @@ describe('live-play exit codes', () => {
   }
 
   it('exits 0 at the date, with a building count per day, the council orders and the shots', async () => {
-    const run = await play('--url', `${base}/ok`, '--seed', '7', '--until', 'D3', '--shots', '06:00,16:33,16:34,D3', '--out', join(dir, 'shots'));
+    const run = await play(
+      '--url',
+      `${base}/ok`,
+      '--seed',
+      '7',
+      '--until',
+      'D3',
+      '--shots',
+      '06:00,16:33,16:34,D3',
+      '--out',
+      join(dir, 'shots'),
+    );
     expect(run.stderr).not.toContain('FAIL');
     const report = JSON.parse(run.stdout);
     expect(report).toMatchObject({ seed: 7, reached: true, errors: [] });
@@ -238,7 +343,16 @@ describe('live-play exit codes', () => {
 
   it('reports the address the server redirected to, and writes the report into a folder it makes', async () => {
     const file = join(dir, 'fresh', 'reports', 'before.json');
-    const run = await play('--url', `${base}/game-v1.2`, '--until', 'D2', '--out', join(dir, 'redirected'), '--report', file);
+    const run = await play(
+      '--url',
+      `${base}/game-v1.2`,
+      '--until',
+      'D2',
+      '--out',
+      join(dir, 'redirected'),
+      '--report',
+      file,
+    );
     expect(run.code).toBe(0);
     expect(JSON.parse(run.stdout).url).toBe(`${base}/game-v1.2/?speed=0`);
     expect(readFileSync(file, 'utf8')).toBe(run.stdout);
@@ -253,25 +367,51 @@ describe('live-play exit codes', () => {
   it.each([
     ['/throws', 'the mill fell over'],
     ['/missing', '404'],
-  ])('exits 1 when the page has an error (%s), though the date is reached', async (path, error) => {
-    const run = await play('--url', base + path, '--until', 'D2', '--out', join(dir, 'errors'));
-    const report = JSON.parse(run.stdout);
-    expect(report.reached).toBe(true);
-    expect(report.errors.join('\n')).toContain(error);
-    expect(run.code).toBe(1);
-  }, 90_000);
+  ])(
+    'exits 1 when the page has an error (%s), though the date is reached',
+    async (path, error) => {
+      const run = await play('--url', base + path, '--until', 'D2', '--out', join(dir, 'errors'));
+      const report = JSON.parse(run.stdout);
+      expect(report.reached).toBe(true);
+      expect(report.errors.join('\n')).toContain(error);
+      expect(run.code).toBe(1);
+    },
+    90_000,
+  );
 
   it.each([
     ['is a folder', () => dir],
     ['ends in a slash', () => `${join(dir, 'reports')}/`],
-  ])('refuses a --report that %s before playing', async (_name, path) => {
-    const run = await play('--url', `${base}/ok`, '--until', 'D2', '--out', join(dir, 'unwritable'), '--report', path());
-    expect(run).toMatchObject({ code: 1, stdout: '' });
-    expect(run.stderr).toContain('--report must name a file');
-  }, 90_000);
+  ])(
+    'refuses a --report that %s before playing',
+    async (_name, path) => {
+      const run = await play(
+        '--url',
+        `${base}/ok`,
+        '--until',
+        'D2',
+        '--out',
+        join(dir, 'unwritable'),
+        '--report',
+        path(),
+      );
+      expect(run).toMatchObject({ code: 1, stdout: '' });
+      expect(run.stderr).toContain('--report must name a file');
+    },
+    90_000,
+  );
 
   it('exits 1 when the date is not reached within the cap', async () => {
-    const run = await play('--url', `${base}/frozen`, '--until', 'D2', '--max-minutes', '0.05', '--out', join(dir, 'cap'));
+    const run = await play(
+      '--url',
+      `${base}/frozen`,
+      '--until',
+      'D2',
+      '--max-minutes',
+      '0.05',
+      '--out',
+      join(dir, 'cap'),
+    );
     expect(JSON.parse(run.stdout)).toMatchObject({ reached: false, errors: [], ended: 'Y1 M1 D1 06:00' });
     expect(run.stderr).toContain('not reached');
     expect(run.code).toBe(1);
@@ -280,17 +420,34 @@ describe('live-play exit codes', () => {
   it.each([
     ['--shots', ['--until', 'D2', '--shots', '05:00']],
     ['--until', ['--until', '05:00']],
-  ])('exits 1 on a %s date before the game opens, saving no frame', async (flag, argv) => {
-    const out = join(dir, `early${flag}`);
-    const run = await play('--url', `${base}/ok`, ...argv, '--out', out);
-    const report = JSON.parse(run.stdout);
-    expect(report).toMatchObject({ reached: false, shots: [], errors: ['Y1 M1 D1 05:00 is before the game opens, at Y1 M1 D1 06:00'] });
-    expect(readdirSync(out)).toEqual([]);
-    expect(run.code).toBe(1);
-  }, 90_000);
+  ])(
+    'exits 1 on a %s date before the game opens, saving no frame',
+    async (flag, argv) => {
+      const out = join(dir, `early${flag}`);
+      const run = await play('--url', `${base}/ok`, ...argv, '--out', out);
+      const report = JSON.parse(run.stdout);
+      expect(report).toMatchObject({
+        reached: false,
+        shots: [],
+        errors: ['Y1 M1 D1 05:00 is before the game opens, at Y1 M1 D1 06:00'],
+      });
+      expect(readdirSync(out)).toEqual([]);
+      expect(run.code).toBe(1);
+    },
+    90_000,
+  );
 
   it('exits 1 on a page that is not the game', async () => {
-    const run = await play('--url', `${base}/elsewhere`, '--until', 'D2', '--max-minutes', '0.05', '--out', join(dir, 'none'));
+    const run = await play(
+      '--url',
+      `${base}/elsewhere`,
+      '--until',
+      'D2',
+      '--max-minutes',
+      '0.05',
+      '--out',
+      join(dir, 'none'),
+    );
     expect(JSON.parse(run.stdout)).toMatchObject({ reached: false, ended: null });
     expect(run.code).toBe(1);
   }, 90_000);

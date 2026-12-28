@@ -19,7 +19,16 @@ import { crc32, deflateSync } from 'node:zlib';
 import { decodePng } from './png-pixels.js';
 import { isMain } from './is-main.mjs';
 
-export const DIRECTION_ORDER = ['south', 'south-west', 'west', 'north-west', 'north', 'north-east', 'east', 'south-east'];
+export const DIRECTION_ORDER = [
+  'south',
+  'south-west',
+  'west',
+  'north-west',
+  'north',
+  'north-east',
+  'east',
+  'south-east',
+];
 
 function chunk(type, data) {
   const len = Buffer.alloc(4);
@@ -42,17 +51,27 @@ export function encodePng(width, height, rgba) {
     Buffer.from(rgba.buffer, rgba.byteOffset + y * width * 4, width * 4).copy(raw, y * (width * 4 + 1) + 1);
   }
   const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  return Buffer.concat([signature, chunk('IHDR', header), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+  return Buffer.concat([
+    signature,
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
 }
 
 /** Opaque bounding box of a cell inside a sheet, or null when blank. */
 function cellBox(rgba, sheetW, x0, y0, w, h) {
-  let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -1,
+    maxY = -1;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (rgba[((y0 + y) * sheetW + x0 + x) * 4 + 3] === 0) continue;
-      minX = Math.min(minX, x); minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
     }
   }
   return maxX < 0 ? null : { minX, minY, maxX, maxY };
@@ -70,10 +89,14 @@ export function snapToPalette(rgba, palette) {
   let changed = 0;
   for (let i = 0; i < rgba.length; i += 4) {
     if (rgba[i + 3] === 0 || exact.has((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2])) continue;
-    let best = cols[0], bestD = Infinity;
+    let best = cols[0],
+      bestD = Infinity;
     for (const c of cols) {
       const d = (c[0] - rgba[i]) ** 2 + (c[1] - rgba[i + 1]) ** 2 + (c[2] - rgba[i + 2]) ** 2;
-      if (d < bestD) { bestD = d; best = c; }
+      if (d < bestD) {
+        bestD = d;
+        best = c;
+      }
     }
     rgba.set(best, i);
     changed++;
@@ -132,10 +155,12 @@ export function keepLargestShape(rgba, sheetW, x0, y0, w, h) {
     while (stack.length) {
       const p = stack.pop();
       size++;
-      const px = p % w, py = Math.floor(p / w);
+      const px = p % w,
+        py = Math.floor(p / w);
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
-          const nx = px + dx, ny = py + dy;
+          const nx = px + dx,
+            ny = py + dy;
           if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
           const q = ny * w + nx;
           if (label[q] >= 0 || !isOpaque(nx, ny)) continue;
@@ -168,15 +193,20 @@ export function assemble(rows, palette = null, drop = [], largest = false) {
   const cols = frames[0].length;
   if (frames.some((r) => r.length !== cols)) throw new Error('directions differ in frame count');
   const cell = Math.max(...frames.flat().map((f) => Math.max(f.width, f.height)));
-  const sheetW = cols * cell, sheetH = DIRECTION_ORDER.length * cell;
+  const sheetW = cols * cell,
+    sheetH = DIRECTION_ORDER.length * cell;
   const rgba = new Uint8Array(sheetW * sheetH * 4);
-  frames.forEach((row, r) => row.forEach((f, c) => {
-    if ((cell - f.width) % 2 || (cell - f.height) % 2) throw new Error(`frame ${f.width}x${f.height} cannot centre in ${cell}`);
-    const ox = c * cell + (cell - f.width) / 2, oy = r * cell + (cell - f.height) / 2;
-    for (let y = 0; y < f.height; y++) {
-      rgba.set(f.rgba.subarray(y * f.width * 4, (y + 1) * f.width * 4), ((oy + y) * sheetW + ox) * 4);
-    }
-  }));
+  frames.forEach((row, r) =>
+    row.forEach((f, c) => {
+      if ((cell - f.width) % 2 || (cell - f.height) % 2)
+        throw new Error(`frame ${f.width}x${f.height} cannot centre in ${cell}`);
+      const ox = c * cell + (cell - f.width) / 2,
+        oy = r * cell + (cell - f.height) / 2;
+      for (let y = 0; y < f.height; y++) {
+        rgba.set(f.rgba.subarray(y * f.width * 4, (y + 1) * f.width * 4), ((oy + y) * sheetW + ox) * 4);
+      }
+    }),
+  );
   // Snap first, so a drifted shade of a dropped colour is dropped with it.
   const snapped = palette ? snapToPalette(rgba, palette) : 0;
   let dropped = dropColours(rgba, drop);
@@ -190,7 +220,14 @@ export function assemble(rows, palette = null, drop = [], largest = false) {
   const anchor = [Math.round((box.minX + box.maxX) / 2), box.maxY];
   return {
     png: encodePng(sheetW, sheetH, rgba),
-    frameData: { frameWidth: cell, frameHeight: cell, frameCount: cols * DIRECTION_ORDER.length, directions: 8, seasons: 1, directionOrder: DIRECTION_ORDER },
+    frameData: {
+      frameWidth: cell,
+      frameHeight: cell,
+      frameCount: cols * DIRECTION_ORDER.length,
+      directions: 8,
+      seasons: 1,
+      directionOrder: DIRECTION_ORDER,
+    },
     framesPerDirection: cols,
     anchor,
     snapped,
@@ -209,7 +246,9 @@ function main(argv) {
   if (at >= 0) args.splice(at, 2);
   const [dir, state, outDir, prefix, paletteFile] = args;
   if (!dir || !state || !outDir || !prefix) {
-    console.error('usage: node scripts/assemble-character-sheet.js <unzipped-dir> <state> <out-dir> <prefix> [palette.json] [--drop #rrggbb,...] [--largest] [--base-colours]');
+    console.error(
+      'usage: node scripts/assemble-character-sheet.js <unzipped-dir> <state> <out-dir> <prefix> [palette.json] [--drop #rrggbb,...] [--largest] [--base-colours]',
+    );
     return 2;
   }
   const meta = JSON.parse(fs.readFileSync(path.join(dir, 'metadata.json'), 'utf8'));

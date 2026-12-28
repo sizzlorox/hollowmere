@@ -10,19 +10,17 @@ import { describe, it, expect } from 'vitest';
 import { World } from '../src/sim/ecs.js';
 import { Villager, type Sex } from '../src/sim/villager.js';
 import { Building } from '../src/sim/building.js';
-import {
-  LifeStageComponent,
-  PregnancyComponent,
-  LifecycleSystem,
-} from '../src/sim/lifecycle.js';
+import { LifeStageComponent, PregnancyComponent, LifecycleSystem } from '../src/sim/lifecycle.js';
 import { TICKS_PER_YEAR } from '../src/sim/config.js';
 import simData from '../data/sim.json';
 import type { SimLifecycle } from '../data/sim.d.js';
 
 const tuning = (simData as unknown as { lifecycle: SimLifecycle }).lifecycle;
-const HOUSE_CAPACITY: number = (simData as unknown as {
-  settlement: { houseCapacity: number };
-}).settlement.houseCapacity;
+const HOUSE_CAPACITY: number = (
+  simData as unknown as {
+    settlement: { houseCapacity: number };
+  }
+).settlement.houseCapacity;
 
 const stageRank: Record<LifeStageComponent['stage'], number> = {
   infant: 0,
@@ -36,7 +34,13 @@ function traits(): Record<string, number> {
 }
 function skills(): Record<string, number> {
   return {
-    farming: 0, woodcutting: 0, building: 0, hunting: 0, crafting: 0, healing: 0, teaching: 0,
+    farming: 0,
+    woodcutting: 0,
+    building: 0,
+    hunting: 0,
+    crafting: 0,
+    healing: 0,
+    teaching: 0,
   };
 }
 
@@ -113,11 +117,7 @@ function livingOccupants(world: World, home: number): number {
   return n;
 }
 
-function collectErrors(
-  world: World,
-  tick: number,
-  previousStage: Map<number, number>,
-): string[] {
+function collectErrors(world: World, tick: number, previousStage: Map<number, number>): string[] {
   const errors: string[] = [];
   const occupants = new Map<number, number>();
 
@@ -132,9 +132,7 @@ function collectErrors(
       const rank = stageRank[ls.stage];
       const before = previousStage.get(e);
       if (before !== undefined && rank < before) {
-        errors.push(
-          `${tick}: entity ${e} (${v.name}) stage regressed ${ls.stage} from rank ${before}`,
-        );
+        errors.push(`${tick}: entity ${e} (${v.name}) stage regressed ${ls.stage} from rank ${before}`);
       }
       previousStage.set(e, rank);
       // Stage must match the age-derived stage.
@@ -145,9 +143,7 @@ function collectErrors(
       else if (age >= tuning.elderMinYears) expected = 'elder';
       else expected = 'adult';
       if (ls.stage !== expected) {
-        errors.push(
-          `${tick}: entity ${e} (${v.name}) stage ${ls.stage} inconsistent with age ${age}`,
-        );
+        errors.push(`${tick}: entity ${e} (${v.name}) stage ${ls.stage} inconsistent with age ${age}`);
       }
     }
 
@@ -169,9 +165,7 @@ function collectErrors(
         }
       }
       if (v.ageYears < tuning.pregnancyMinAgeYears || v.ageYears > tuning.pregnancyMaxAgeYears) {
-        errors.push(
-          `${tick}: pregnant entity ${e} (age ${v.ageYears}) outside fertile range`,
-        );
+        errors.push(`${tick}: pregnant entity ${e} (age ${v.ageYears}) outside fertile range`);
       }
     }
   }
@@ -189,9 +183,7 @@ function collectErrors(
       if (!child) {
         errors.push(`${tick}: entity ${e} references nonexistent child ${childId}`);
       } else if (child.mother !== e && child.father !== e) {
-        errors.push(
-          `${tick}: entity ${e} references child ${childId} who does not link back`,
-        );
+        errors.push(`${tick}: entity ${e} references child ${childId} who does not link back`);
       }
     }
   }
@@ -243,7 +235,7 @@ describe('lifecycle fuzz: edge cases and invalid input', () => {
     }
   });
 
-  it('a birth never pushes a mother\'s home over capacity, even with several concurrent pregnancies', () => {
+  it("a birth never pushes a mother's home over capacity, even with several concurrent pregnancies", () => {
     const world = new World();
     const system = new LifecycleSystem(99);
     const previousStage = new Map<number, number>();
@@ -315,9 +307,7 @@ describe('lifecycle fuzz: edge cases and invalid input', () => {
     system.tick(world, 0);
     const errors = collectErrors(world, 0, previousStage);
     expect(errors).toEqual([]);
-    const born = Array.from(world.query(Villager)).filter(
-      ([, v]) => v.mother === wife || v.father === wife,
-    );
+    const born = Array.from(world.query(Villager)).filter(([, v]) => v.mother === wife || v.father === wife);
     expect(born.length).toBeGreaterThanOrEqual(1);
     expect(world.hasComponent(wife, PregnancyComponent)).toBe(false);
   });
@@ -341,9 +331,7 @@ describe('lifecycle fuzz: edge cases and invalid input', () => {
 
     system.tick(world, 0);
 
-    const children = Array.from(world.query(Villager)).filter(
-      ([, v]) => v.mother === wife || v.father === wife,
-    );
+    const children = Array.from(world.query(Villager)).filter(([, v]) => v.mother === wife || v.father === wife);
     expect(children).toHaveLength(0);
     expect(world.hasComponent(wife, PregnancyComponent)).toBe(false);
   });

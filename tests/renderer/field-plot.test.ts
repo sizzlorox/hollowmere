@@ -47,7 +47,13 @@ const art = { entry: (k: string): AssetEntry | null => assets[k] ?? null };
  *  between the leftmost and rightmost opaque columns, y the lowest row that
  *  reaches both (the side corners' post feet). */
 function plotGroundCentre(file: string): [number, number] {
-  const png = decodePng(readFileSync(join(ROOT, file))) as { width: number; height: number; data?: Uint8Array; pixels?: Uint8Array; rgba?: Uint8Array };
+  const png = decodePng(readFileSync(join(ROOT, file))) as {
+    width: number;
+    height: number;
+    data?: Uint8Array;
+    pixels?: Uint8Array;
+    rgba?: Uint8Array;
+  };
   const data = (png.data ?? png.pixels ?? png.rgba)!;
   const span: Array<[number, number] | null> = [];
   let minX = Infinity;
@@ -122,7 +128,9 @@ describe('a field draws its crop inside its fenced plot', () => {
         // diamond is centred on the floor tile's diamond (whose manifest
         // anchor is its centre), so the field soil drawn on that tile lies
         // inside the fence, not half a tile in front of it.
-        const floor = computeVisibleFrame(opts).commands.find((c) => c.kind !== 'entity' && c.tx === cx && c.ty === cy && /^terrain/.test(c.texture))!;
+        const floor = computeVisibleFrame(opts).commands.find(
+          (c) => c.kind !== 'entity' && c.tx === cx && c.ty === cy && /^terrain/.test(c.texture),
+        )!;
         expect(floor, 'floor tile under the field').toBeDefined();
         const fp = spritePlacement(floor.x, floor.y, floor.anchor, zoom);
         const floorAnchor = assets[floor.texture].anchor;
@@ -163,10 +171,30 @@ describe('every stage of a field plot lies on its own tile', () => {
   for (const key of intact) {
     it(`${key}: the fenced diamond's centre lands within a pixel of the floor tile's centre`, () => {
       const [, , stage, season] = key.split('/');
-      const plot: PlaceEntity = { tx: cx, ty: cy, season, direction: 0, action: '', id: 1, kind: 'building', buildingType: 'field', stage } as PlaceEntity;
+      const plot: PlaceEntity = {
+        tx: cx,
+        ty: cy,
+        season,
+        direction: 0,
+        action: '',
+        id: 1,
+        kind: 'building',
+        buildingType: 'field',
+        stage,
+      } as PlaceEntity;
       const opts: FrameOptions = {
-        cameraX: cx, cameraY: cy, zoom: 1, world, entities: [plot],
-        seasonIndex: season === 'Winter' ? 3 : 1, artReady: true, art, screenW: 960, screenH: 640, selected: null, renderTime: 0,
+        cameraX: cx,
+        cameraY: cy,
+        zoom: 1,
+        world,
+        entities: [plot],
+        seasonIndex: season === 'Winter' ? 3 : 1,
+        artReady: true,
+        art,
+        screenW: 960,
+        screenH: 640,
+        selected: null,
+        renderTime: 0,
       };
       const cmds = computeVisibleFrame(opts).commands;
       const cmd = cmds.find((c) => c.kind === 'entity')!;
@@ -193,16 +221,26 @@ describe('every stage of a field plot lies on its own tile', () => {
  * simulating to day 860 for it took a tenth of test-fast's 600 s.
  */
 describe('the live town farms every field plot it lays, tree-free', () => {
-  for (const [seed, day, storm] of [[42, 495, false], [3, 510, true]] as const) {
+  for (const [seed, day, storm] of [
+    [42, 495, false],
+    [3, 510, true],
+  ] as const) {
     it(`seed ${seed}, day ${day}${storm ? ', a plot storm-damaged' : ''}: no orphaned plot, no bare summer field, no tree on a field tile`, () => {
       init(seed);
       // A plot laid out once summer has begun waits for the spring sowing.
       fastForward(SUMMER_START * TICKS_PER_DAY);
-      const laidBySummer = new Set(ww.settlement!.getBuildingSites().filter((b) => b.typeId === 'field').map((b) => `${b.x},${b.y}`));
+      const laidBySummer = new Set(
+        ww
+          .settlement!.getBuildingSites()
+          .filter((b) => b.typeId === 'field')
+          .map((b) => `${b.x},${b.y}`),
+      );
       expect(laidBySummer.size).toBeGreaterThan(0);
       if (storm) {
         fastForward((day - 1) * TICKS_PER_DAY + 10 * 60);
-        const plot = [...ww.settlement!.agentView().world.query(Building)].map(([, b]) => b).find((b) => b.typeId === 'field')!;
+        const plot = [...ww.settlement!.agentView().world.query(Building)]
+          .map(([, b]) => b)
+          .find((b) => b.typeId === 'field')!;
         for (let i = 0; i < 2; i++) plot.applyDisasterEffect('damageBuilding', 1);
       }
       fastForward(day * TICKS_PER_DAY + 10 * 60);
@@ -210,7 +248,10 @@ describe('the live town farms every field plot it lays, tree-free', () => {
       expect(s.season, 'a summer date').toBe(SUMMER_INDEX);
       const plots = s.buildings.filter((b) => b.typeId === 'field');
       expect(plots.length).toBeGreaterThan(0);
-      expect(plots.some((b) => b.stage === 'damaged'), 'a plot still damaged').toBe(storm);
+      expect(
+        plots.some((b) => b.stage === 'damaged'),
+        'a plot still damaged',
+      ).toBe(storm);
       // One field per plot, each on its plot's tiles.
       expect(s.fields.length).toBe(plots.length);
       const plotTiles = new Set(plots.flatMap((b) => b.footprint.map((f) => `${b.x + f.dx},${b.y + f.dy}`)));
@@ -230,7 +271,10 @@ describe('the live town farms every field plot it lays, tree-free', () => {
       // soil (terrain-tiles.ts pickTerrain), so a road laid onto the plot
       // hid its soil and drew the crop on a cart track.
       const roads = new Set(ww.settlement!.getRoadTiles());
-      expect(fieldTiles.filter((t) => roads.has(t)), 'roads on field tiles').toEqual([]);
+      expect(
+        fieldTiles.filter((t) => roads.has(t)),
+        'roads on field tiles',
+      ).toEqual([]);
     }, 120_000);
   }
 });
@@ -254,7 +298,8 @@ describe('field soil stays inside its fenced plot', () => {
           const tx = Math.floor(world.width / 2) + dx;
           const ty = Math.floor(world.height / 2) + dy;
           let ok = true;
-          for (let y = -2; y <= 2 && ok; y++) for (let x = -2; x <= 2 && ok; x++) ok = world.getTile(tx + x, ty + y)?.terrain === 'grass';
+          for (let y = -2; y <= 2 && ok; y++)
+            for (let x = -2; x <= 2 && ok; x++) ok = world.getTile(tx + x, ty + y)?.terrain === 'grass';
           if (ok) return { tx, ty };
         }
       }
@@ -262,9 +307,22 @@ describe('field soil stays inside its fenced plot', () => {
     throw new Error('no grass stretch');
   })();
 
-  for (const [stage, ground] of [['fallow', 'tilled'], ['growing', 'planted']] as const) {
+  for (const [stage, ground] of [
+    ['fallow', 'tilled'],
+    ['growing', 'planted'],
+  ] as const) {
     it(`a lone ${stage} field draws ${ground} soil on its tile and none on its neighbours`, () => {
-      const field: PlaceEntity = { tx: at.tx, ty: at.ty, season: 'Summer', direction: 0, action: '', id: 1, kind: 'field', crop: stage === 'fallow' ? undefined : 'grain', stage };
+      const field: PlaceEntity = {
+        tx: at.tx,
+        ty: at.ty,
+        season: 'Summer',
+        direction: 0,
+        action: '',
+        id: 1,
+        kind: 'field',
+        crop: stage === 'fallow' ? undefined : 'grain',
+        stage,
+      };
       const g = worldGroundGrid(world, { season: 'Summer', snowCover: 0, entities: [field], roads: new Set() });
       expect(pickTerrain(g, at.tx, at.ty, 'Summer', has)?.key).toBe(`terrain/${ground}/Summer`);
       for (let dy = -1; dy <= 1; dy++) {
@@ -278,7 +336,16 @@ describe('field soil stays inside its fenced plot', () => {
   }
 
   it('two touching fields still join: a sown field beside a fallow one keeps the planted-tilled edge', () => {
-    const fallow: PlaceEntity = { tx: at.tx, ty: at.ty, season: 'Summer', direction: 0, action: '', id: 1, kind: 'field', stage: 'fallow' };
+    const fallow: PlaceEntity = {
+      tx: at.tx,
+      ty: at.ty,
+      season: 'Summer',
+      direction: 0,
+      action: '',
+      id: 1,
+      kind: 'field',
+      stage: 'fallow',
+    };
     const sown: PlaceEntity = { ...fallow, id: 2, tx: at.tx + 1, crop: 'grain', stage: 'growing' };
     const g = worldGroundGrid(world, { season: 'Summer', snowCover: 0, entities: [fallow, sown], roads: new Set() });
     expect(pickTerrain(g, at.tx, at.ty, 'Summer', has)?.key).toMatch(/^terrain-edge\/planted-tilled\/Summer\//);

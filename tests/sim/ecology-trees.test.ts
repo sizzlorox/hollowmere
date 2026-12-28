@@ -79,7 +79,10 @@ describe('the founding site is cleared of forest', () => {
   /** A 41x41 all-forest grid with a clearing of radius 6 around (20, 20). */
   function woods(): { tiles: Tile[]; width: number; height: number; clearing: Clearing } {
     const width = 41;
-    const tiles = Array.from({ length: width * width }, () => ({ terrain: 'grass', forestDensity: 1, forestAge: 0.7 }) as Tile);
+    const tiles = Array.from(
+      { length: width * width },
+      () => ({ terrain: 'grass', forestDensity: 1, forestAge: 0.7 }) as Tile,
+    );
     return { tiles, width, height: width, clearing: { x: 20, y: 20, radius: 6 } };
   }
   const inClearing = (i: number, width: number, c: Clearing): boolean => {
@@ -123,7 +126,12 @@ describe('the founding site is cleared of forest', () => {
   it('a new world has no tree within the clearing radius of its camp fire', () => {
     const world = generateWorld(42);
     const camp = campOrigin(world);
-    expect(campClearing(world)).toEqual({ ...camp, radius: CAMP_TREE_CLEARING_RADIUS, edge: CAMP_TREELINE_EDGE, seed: 42 });
+    expect(campClearing(world)).toEqual({
+      ...camp,
+      radius: CAMP_TREE_CLEARING_RADIUS,
+      edge: CAMP_TREELINE_EDGE,
+      seed: 42,
+    });
     const stages = new Ecology(42, world).getState().treeStage;
     const r = CAMP_TREE_CLEARING_RADIUS;
     let checked = 0;
@@ -147,7 +155,10 @@ describe('a treeline of groves rings the founding clearing', () => {
   /** A 61x61 all-forest grid with a bare radius of 6 and a treeline to 16. */
   function woods(clearing: Clearing = C): { tiles: Tile[]; width: number; height: number; clearing: Clearing } {
     const width = 61;
-    const tiles = Array.from({ length: width * width }, () => ({ terrain: 'grass', forestDensity: 1, forestAge: 0.7 }) as Tile);
+    const tiles = Array.from(
+      { length: width * width },
+      () => ({ terrain: 'grass', forestDensity: 1, forestAge: 0.7 }) as Tile,
+    );
     return { tiles, width, height: width, clearing };
   }
   const dist = (i: number): number => Math.hypot((i % 61) - C.x, Math.floor(i / 61) - C.y);
@@ -181,7 +192,12 @@ describe('a treeline of groves rings the founding clearing', () => {
     expect(grove / band).toBeLessThan(0.5);
     expect(bandTrees).toBeGreaterThan(grove * 0.4);
     // Every quarter of the ring has groves, so any view of the camp sees some.
-    for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    for (const [sx, sy] of [
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ]) {
       let q = 0;
       for (let i = 0; i < stages.length; i++) {
         const dx = (i % 61) - C.x;
@@ -227,7 +243,8 @@ describe('a treeline of groves rings the founding clearing', () => {
     const grid = woods();
     const stages = initTrees(grid, new Xoshiro128StarStar(3));
     const groveTiles: Array<{ x: number; y: number }> = [];
-    for (let i = 0; i < stages.length; i++) if (stages[i] !== TREE_NONE && inBand(i)) groveTiles.push({ x: i % 61, y: Math.floor(i / 61) });
+    for (let i = 0; i < stages.length; i++)
+      if (stages[i] !== TREE_NONE && inBand(i)) groveTiles.push({ x: i % 61, y: Math.floor(i / 61) });
     const taken = groveTiles.slice(0, 10);
     const taker = { ...grid, taken: new Uint8Array(stages.length) };
     expect(clearTreeGround(taker, stages, taken)).toBe(10);

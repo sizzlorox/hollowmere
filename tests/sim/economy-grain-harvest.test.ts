@@ -74,7 +74,7 @@ describe('grain takes hands to cut, whoever it is for', () => {
     const normal = harvest(town(0), HUNGRY);
     const few = harvest(town(0), HUNGRY, { ...FULL_TABLE, fieldsCut: () => 2.5 });
     expect(few).toBeCloseTo((normal * 2.5) / FIELDS, 0);
-    expect(harvest(town(0), HUNGRY,{ ...FULL_TABLE, fieldsCut: () => 0 })).toBe(0);
+    expect(harvest(town(0), HUNGRY, { ...FULL_TABLE, fieldsCut: () => 0 })).toBe(0);
   });
 
   it('a famine leaves a town hands for fewer fields', () => {

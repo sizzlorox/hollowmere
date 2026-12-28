@@ -42,15 +42,29 @@ import {
 } from './balance-report.js';
 
 import { createHash } from 'node:crypto';
-import { appendFileSync,existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 export type DeathCauseTally = Record<DeathCause, number>;
 
 const CAUSES: readonly DeathCause[] = [
-  'starvation', 'cold', 'thirst', 'health', 'oldAge', 'infant', 'fire', 'disease',
-  'famine', 'storm', 'flood', 'wolf', 'blight', 'livestock', 'accident', 'other',
+  'starvation',
+  'cold',
+  'thirst',
+  'health',
+  'oldAge',
+  'infant',
+  'fire',
+  'disease',
+  'famine',
+  'storm',
+  'flood',
+  'wolf',
+  'blight',
+  'livestock',
+  'accident',
+  'other',
 ];
 
 export interface PerSeedResult {
@@ -286,9 +300,16 @@ export function aggregate(perSeed: PerSeedResult[], years: number): BalanceRepor
 }
 
 /** Run the settlement (with its council) for every seed and aggregate a deterministic report. */
-export function runBalance(options: { seeds: readonly number[]; years: number; stopWhenDecided?: boolean }): BalanceReport {
+export function runBalance(options: {
+  seeds: readonly number[];
+  years: number;
+  stopWhenDecided?: boolean;
+}): BalanceReport {
   const { years, stopWhenDecided } = options;
-  return aggregate(options.seeds.map((seed) => runSeed(seed, years, { stopWhenDecided })), years);
+  return aggregate(
+    options.seeds.map((seed) => runSeed(seed, years, { stopWhenDecided })),
+    years,
+  );
 }
 
 /**
@@ -510,21 +531,22 @@ async function main(): Promise<void> {
   if (checkpoint) console.error(`checkpoint ${checkpoint}: ${done?.size ?? 0} seed(s) already done`);
   const reportOnly = flags['report-only'] === 'true';
   if (reportOnly && !done) throw new Error('--report-only needs --checkpoint <file>');
-  const report = reportOnly && done
-    ? checkpointReport(seeds, years, done)
-    : jobs > 1 || checkpoint
-    ? await runBalanceParallel({
-        seeds,
-        years,
-        jobs,
-        stopWhenDecided,
-        done,
-        onSeed: (e) => {
-          if (checkpoint) appendCheckpoint(checkpoint, e);
-          onSeed(e);
-        },
-      })
-    : runBalance({ seeds, years, stopWhenDecided });
+  const report =
+    reportOnly && done
+      ? checkpointReport(seeds, years, done)
+      : jobs > 1 || checkpoint
+        ? await runBalanceParallel({
+            seeds,
+            years,
+            jobs,
+            stopWhenDecided,
+            done,
+            onSeed: (e) => {
+              if (checkpoint) appendCheckpoint(checkpoint, e);
+              onSeed(e);
+            },
+          })
+        : runBalance({ seeds, years, stopWhenDecided });
 
   console.log(
     `Hollowmere balance — ${report.seeds}${reportOnly ? ` of ${seedCount} (report-only, from checkpoint)` : ''} ` +

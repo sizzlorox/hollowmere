@@ -45,7 +45,10 @@ export class EffectPainter {
     let t = this.frames.get(k);
     if (!t) {
       const sheet = ctx.art!.textureSync(s.gameId)!;
-      t = new PIXI.Texture({ source: sheet.source, frame: new PIXI.Rectangle(s.frame.x, s.frame.y, s.frame.w, s.frame.h) });
+      t = new PIXI.Texture({
+        source: sheet.source,
+        frame: new PIXI.Rectangle(s.frame.x, s.frame.y, s.frame.w, s.frame.h),
+      });
       this.frames.set(k, t);
     }
     return t;

@@ -50,7 +50,9 @@ const holders = remember((jobs: ReadonlyMap<Entity, Job>, world: World): Readonl
 /** Whether `holder` works its job this minute. */
 function worksNow(town: Town, { entity, villager, building, mind }: Holder): boolean {
   const there =
-    mind !== null ? town.isAtWork(entity, mind) : town.jobs.has(entity) && dayPart(town.clock.dayOfYear, town.clock.timeOfDay) === 'work';
+    mind !== null
+      ? town.isAtWork(entity, mind)
+      : town.jobs.has(entity) && dayPart(town.clock.dayOfYear, town.clock.timeOfDay) === 'work';
   return there && !villager.dead && isStanding(building.state) && !building.wantsBuilder();
 }
 

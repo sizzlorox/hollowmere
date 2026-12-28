@@ -106,10 +106,7 @@ export class FrameRenderSystem implements RendererSystem {
    *  (animated) textures are cached so a new PIXI.Texture is not allocated
    *  every frame. */
   private resolveTexture(ctx: RendererContext, command: DrawCommand): PIXI.Texture {
-    const useArt =
-      command.texture !== command.placeholder &&
-      ctx.art !== null &&
-      ctx.artReady;
+    const useArt = command.texture !== command.placeholder && ctx.art !== null && ctx.artReady;
     const art = useArt && ctx.art ? ctx.art.textureSync(command.texture) : null;
     if (art === null) {
       this.placeholders.hit(command.texture);
@@ -159,7 +156,14 @@ export class FrameRenderSystem implements RendererSystem {
     for (const [key, { sprite }] of this.sprites) {
       const kind = key.split(':')[1] ?? '';
       if (!kinds.includes(kind)) continue;
-      rects.push({ kind, key, left: sprite.x, top: sprite.y, right: sprite.x + sprite.width, bottom: sprite.y + sprite.height });
+      rects.push({
+        kind,
+        key,
+        left: sprite.x,
+        top: sprite.y,
+        right: sprite.x + sprite.width,
+        bottom: sprite.y + sprite.height,
+      });
     }
     const total = this.entities.filter((e) => kinds.includes(e.kind)).length;
     return { total, rects };

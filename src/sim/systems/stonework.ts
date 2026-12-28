@@ -104,7 +104,9 @@ export class Stonework implements SimSystem {
   }
 
   private quarries(): Entity[] {
-    return buildingsOf(this.town.world, 'quarry').filter(([, b]) => isStanding(b.state)).map(([entity]) => entity);
+    return buildingsOf(this.town.world, 'quarry')
+      .filter(([, b]) => isStanding(b.state))
+      .map(([entity]) => entity);
   }
 
   board(): Partial<TownBoardKnowledge> {
@@ -117,7 +119,8 @@ export class Stonework implements SimSystem {
     if (!map || !moveGrid) return null;
     const taken = takenTiles(world, campPlan);
     for (const [x, y] of walkOut(moveGrid, [camp.x, camp.y], tuning.siteReach)) {
-      if (map.getTile(x, y)?.deposit === STONE && !taken.has(tileKey(x, y)) && !state.roadTiles.has(`${x},${y}`)) return { x, y };
+      if (map.getTile(x, y)?.deposit === STONE && !taken.has(tileKey(x, y)) && !state.roadTiles.has(`${x},${y}`))
+        return { x, y };
     }
     return null;
   }
@@ -128,7 +131,8 @@ export class Stonework implements SimSystem {
     let best: { building: Building; pos: Position } | null = null;
     for (const [, building, pos] of this.town.world.query(Building, Position)) {
       if (!canGiveWay(building) || building.condition >= tuning.wornBelow) continue;
-      const order = best === null ? -1 : building.condition - best.building.condition || pos.x - best.pos.x || pos.y - best.pos.y;
+      const order =
+        best === null ? -1 : building.condition - best.building.condition || pos.x - best.pos.x || pos.y - best.pos.y;
       if (order < 0) best = { building, pos };
     }
     return best && { x: best.pos.x, y: best.pos.y };
@@ -160,7 +164,9 @@ export class Stonework implements SimSystem {
     world.addComponent(house.entity, Building, { typeId: 'stoneHouse' });
     if (!world.hasComponent(house.entity, ItemPile)) world.addComponent(house.entity, ItemPile);
     supplySite(town, house.entity, buildingType('stoneHouse').materials);
-    state.buildings = state.buildings.map((b) => (b.x === x && b.y === y && b.typeId === 'woodenHouse' ? { ...b, typeId: 'stoneHouse', state: 'planned' } : b));
+    state.buildings = state.buildings.map((b) =>
+      b.x === x && b.y === y && b.typeId === 'woodenHouse' ? { ...b, typeId: 'stoneHouse', state: 'planned' } : b,
+    );
     this.movedOut = [...this.movedOut, { x, y, family }];
     town.rebalanceHomes();
     return true;
@@ -183,14 +189,19 @@ function checkMovedOut(saved: unknown): MovedOut[] {
   const fail = (what: string): never => {
     throw new RangeError(`settlement.setState: stonework ${what}`);
   };
-  const whole = (v: unknown, what: string): number => (Number.isInteger(v) && (v as number) >= 0 ? (v as number) : fail(`${what} must be a whole number of 0 or more`));
+  const whole = (v: unknown, what: string): number =>
+    Number.isInteger(v) && (v as number) >= 0 ? (v as number) : fail(`${what} must be a whole number of 0 or more`);
   const { movedOut } = (saved ?? fail('must be an object')) as Record<string, unknown>;
   if (!Array.isArray(movedOut)) return fail('movedOut must be a list');
   return Array.from(movedOut as unknown[], (raw) => {
     const { x, y, family } = (raw ?? fail('moved-out family must be an object')) as Record<string, unknown>;
     if (!Array.isArray(family)) return fail('family must be a list');
     if (!Number.isInteger(x) || !Number.isInteger(y)) return fail('house must stand on a tile');
-    return { x: x as number, y: y as number, family: Array.from(family as unknown[], (id) => whole(id, 'family member')) };
+    return {
+      x: x as number,
+      y: y as number,
+      family: Array.from(family as unknown[], (id) => whole(id, 'family member')),
+    };
   });
 }
 

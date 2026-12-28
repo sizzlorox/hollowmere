@@ -22,7 +22,9 @@ function victimAge(seed: number, ages: number[], cause: DeathCause): number {
   const g = new Genealogy(seed);
   g.init(ages.length);
   const vs = g.getVillagers() as ReadonlyArray<{ ageDays: number }>;
-  ages.forEach((a, i) => { vs[i].ageDays = a * DAYS_PER_YEAR; });
+  ages.forEach((a, i) => {
+    vs[i].ageDays = a * DAYS_PER_YEAR;
+  });
   const id = g.recordDeath(cause);
   return Math.floor(g.getVillagers()[id!].ageDays / DAYS_PER_YEAR);
 }

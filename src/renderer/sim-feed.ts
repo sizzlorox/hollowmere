@@ -173,7 +173,10 @@ export function buildEntities(
   // tent and stockpileYard building art (the fire is an effect, effects.ts).
   const camp = state.camp;
   if (camp) {
-    const structures = [...camp.tents.map((t) => ({ ...t, type: 'tent' })), { ...camp.stockpile, type: 'stockpileYard' }];
+    const structures = [
+      ...camp.tents.map((t) => ({ ...t, type: 'tent' })),
+      { ...camp.stockpile, type: 'stockpileYard' },
+    ];
     structures.forEach((s, i) => {
       entities.push({
         id: CAMP_ENTITY_ID_OFFSET + i,

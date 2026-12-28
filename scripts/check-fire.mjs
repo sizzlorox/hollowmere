@@ -40,7 +40,9 @@ async function setFarFire(page) {
   for (let press = 1; press <= MOST_PRESSES; press++) {
     const fire = await setFire(page);
     if (!/^Fire breaks out in the /.test(fire.text) || /in the camp/.test(fire.text)) {
-      throw new Error(`press ${press}: no building ${FAR_TILES} tiles out had burnt when the chronicle said "${fire.text}"`);
+      throw new Error(
+        `press ${press}: no building ${FAR_TILES} tiles out had burnt when the chronicle said "${fire.text}"`,
+      );
     }
     const tiles = Math.max(Math.abs(fire.x - CAMP.x), Math.abs(fire.y - CAMP.y));
     if (tiles >= FAR_TILES) return { ...fire, tiles, press };
@@ -58,10 +60,14 @@ async function main(argv) {
     const errors = [];
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(`${harness.base}?${new URLSearchParams(QUERY)}`);
-    await page.waitForFunction((day) => {
-      const s = window.Hollowmere?.status?.();
-      return s && s.ready && s.day === day && window.Hollowmere.drawnRects;
-    }, Number(QUERY.day), { timeout: READY_TIMEOUT_MS, polling: 250 });
+    await page.waitForFunction(
+      (day) => {
+        const s = window.Hollowmere?.status?.();
+        return s && s.ready && s.day === day && window.Hollowmere.drawnRects;
+      },
+      Number(QUERY.day),
+      { timeout: READY_TIMEOUT_MS, polling: 250 },
+    );
     await settled(page);
 
     await page.keyboard.press('c'); // unfold the chronicle
@@ -69,7 +75,10 @@ async function main(argv) {
     const fire = await setFarFire(page);
     await fire.row.locator('.chronicle-decision').click();
     const tile = `tile:${fire.x},${fire.y}`;
-    await page.waitForFunction((want) => document.querySelector('canvas[data-selection-marker]')?.dataset.selectionMarker === want, tile);
+    await page.waitForFunction(
+      (want) => document.querySelector('canvas[data-selection-marker]')?.dataset.selectionMarker === want,
+      tile,
+    );
     await page.keyboard.press('c'); // and fold it away, off the view
     await settled(page);
     await page.screenshot({ path: `${out}-breaks-out.png` });
@@ -77,7 +86,9 @@ async function main(argv) {
     await page.screenshot({ path: `${out}-day-after.png` });
 
     if (errors.length > 0) throw new Error(`page errors: ${errors.join('; ')}`);
-    console.log(`check-fire: OK, "${fire.text}" at ${fire.x},${fire.y}, ${fire.tiles} tiles from the camp (press ${fire.press})`);
+    console.log(
+      `check-fire: OK, "${fire.text}" at ${fire.x},${fire.y}, ${fire.tiles} tiles from the camp (press ${fire.press})`,
+    );
   } finally {
     await harness.close();
   }

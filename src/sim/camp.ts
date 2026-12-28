@@ -33,14 +33,41 @@ export interface CampLayout {
 /** Tent pitches, best first: the first three arc behind the fire on screen
  *  (2:1 iso, screen up is -x-y), then the rest of the ring at distance 2. */
 const TENT_OFFSETS: ReadonlyArray<readonly [number, number]> = [
-  [-2, 0], [0, -2], [-2, -2], [2, -2], [-2, 2], [2, 0], [0, 2], [2, 2],
+  [-2, 0],
+  [0, -2],
+  [-2, -2],
+  [2, -2],
+  [-2, 2],
+  [2, 0],
+  [0, 2],
+  [2, 2],
 ];
 /** The stockpile sits to the side of the fire, in front of the tents. */
-const STOCKPILE_OFFSETS: ReadonlyArray<readonly [number, number]> = [[2, 0], [0, 2], [2, 2], [2, -2], [-2, 2]];
+const STOCKPILE_OFFSETS: ReadonlyArray<readonly [number, number]> = [
+  [2, 0],
+  [0, 2],
+  [2, 2],
+  [2, -2],
+  [-2, 2],
+];
 /** Spots around the fire: the ring at distance 1, going round, then ring 2. */
 const SPOT_OFFSETS: ReadonlyArray<readonly [number, number]> = [
-  [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1],
-  [-1, -2], [1, -2], [-2, -1], [-2, 1], [2, -1], [2, 1], [-1, 2], [1, 2],
+  [1, 0],
+  [1, 1],
+  [0, 1],
+  [-1, 1],
+  [-1, 0],
+  [-1, -1],
+  [0, -1],
+  [1, -1],
+  [-1, -2],
+  [1, -2],
+  [-2, -1],
+  [-2, 1],
+  [2, -1],
+  [2, 1],
+  [-1, 2],
+  [1, 2],
 ];
 /** How far the camp may spread when the preferred tiles are not land. */
 const MAX_CAMP_RADIUS = 4;
@@ -264,7 +291,14 @@ const GATHER_DISTANCE = 8;
 /** Headings round the camp, opposite pairs first so the sites spread out
  *  however many there are: E, W, S, N, SE, NW, SW, NE. */
 const CHORE_HEADINGS: ReadonlyArray<readonly [number, number]> = [
-  [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [-1, 1], [1, -1],
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [1, 1],
+  [-1, -1],
+  [-1, 1],
+  [1, -1],
 ];
 
 /**
@@ -279,11 +313,21 @@ const CHORE_HEADINGS: ReadonlyArray<readonly [number, number]> = [
  */
 export function campChoreSites(
   origin: CampOrigin,
-  options: { readonly count: number; readonly campable: (x: number, y: number) => boolean; readonly grove: (x: number, y: number) => boolean },
+  options: {
+    readonly count: number;
+    readonly campable: (x: number, y: number) => boolean;
+    readonly grove: (x: number, y: number) => boolean;
+  },
 ): CampChoreSite[] {
   const out: CampChoreSite[] = [];
   const taken = new Set<string>();
-  const along = (dx: number, dy: number, side: number, from: number, ok: (x: number, y: number) => boolean): CampTile | null => {
+  const along = (
+    dx: number,
+    dy: number,
+    side: number,
+    from: number,
+    ok: (x: number, y: number) => boolean,
+  ): CampTile | null => {
     // The heading, shifted `side` tiles across it (perpendicular).
     const sx = -dy * side;
     const sy = dx * side;
@@ -296,7 +340,8 @@ export function campChoreSites(
     }
     return null;
   };
-  const chop = (dx: number, dy: number, side: number): CampTile | null => along(dx, dy, side, CAMP_CHORE_MIN_DISTANCE, options.grove);
+  const chop = (dx: number, dy: number, side: number): CampTile | null =>
+    along(dx, dy, side, CAMP_CHORE_MIN_DISTANCE, options.grove);
   const gather = (dx: number, dy: number, side: number): CampTile | null =>
     along(dx, dy, side, GATHER_DISTANCE, (x, y) => !options.grove(x, y));
   // Bounded: a few laps round the headings, so a camp hemmed in by water

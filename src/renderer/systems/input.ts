@@ -94,12 +94,16 @@ export class InputSystem implements RendererSystem {
       if (this.ctx) this.ctx.selected = null;
     });
 
-    this.canvas.addEventListener('wheel', (evt) => {
-      if (this.claimed(evt as unknown as PointerEvent)) return;
-      evt.preventDefault();
-      if (!this.ctx) return;
-      this.ctx.camera.zoomTo(this.ctx.camera.state.zoom + (evt.deltaY > 0 ? -1 : 1));
-    }, { passive: false });
+    this.canvas.addEventListener(
+      'wheel',
+      (evt) => {
+        if (this.claimed(evt as unknown as PointerEvent)) return;
+        evt.preventDefault();
+        if (!this.ctx) return;
+        this.ctx.camera.zoomTo(this.ctx.camera.state.zoom + (evt.deltaY > 0 ? -1 : 1));
+      },
+      { passive: false },
+    );
 
     window.addEventListener('keydown', (evt) => {
       if (!this.ctx) return;
@@ -114,12 +118,7 @@ export class InputSystem implements RendererSystem {
         this.ctx.hudDebug = !this.ctx.hudDebug;
         return;
       }
-      if (
-        evt.key === 'ArrowUp' ||
-        evt.key === 'ArrowDown' ||
-        evt.key === 'ArrowLeft' ||
-        evt.key === 'ArrowRight'
-      ) {
+      if (evt.key === 'ArrowUp' || evt.key === 'ArrowDown' || evt.key === 'ArrowLeft' || evt.key === 'ArrowRight') {
         evt.preventDefault();
         const step = 2;
         if (evt.key === 'ArrowUp') this.ctx.camera.pan(0, -step);

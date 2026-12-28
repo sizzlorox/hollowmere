@@ -52,17 +52,26 @@ describe('perf measurement: a core that is taken away and given back', () => {
     { share: 0.1, sliceMs: 15, within: 0.08 },
     { share: 0.3, sliceMs: 15, within: 0.12 },
     { share: 0.3, sliceMs: 30, within: 0.16 },
-  ])('scores the same year alike $share of the time without the core, $sliceMs ms at a time', ({ share, sliceMs, within }) => {
-    const truth = 6500 / UNIT_MS;
-    const off = Array.from({ length: RUNS }, (_, seed) => interruptedYear(6500, share, sliceMs, seed + 1) / truth - 1);
-    console.log(`perf interrupted: ${share * 100}% in ${sliceMs} ms slices: ${(Math.min(...off) * 100).toFixed(1)}% to +${(Math.max(...off) * 100).toFixed(1)}%`);
-    expect(Math.max(...off.map(Math.abs))).toBeLessThan(within);
-    // Not low on average either: that would let a slower simulation through.
-    expect(Math.abs(off.reduce((a, b) => a + b, 0) / RUNS)).toBeLessThan(0.03);
-  });
+  ])(
+    'scores the same year alike $share of the time without the core, $sliceMs ms at a time',
+    ({ share, sliceMs, within }) => {
+      const truth = 6500 / UNIT_MS;
+      const off = Array.from(
+        { length: RUNS },
+        (_, seed) => interruptedYear(6500, share, sliceMs, seed + 1) / truth - 1,
+      );
+      console.log(
+        `perf interrupted: ${share * 100}% in ${sliceMs} ms slices: ${(Math.min(...off) * 100).toFixed(1)}% to +${(Math.max(...off) * 100).toFixed(1)}%`,
+      );
+      expect(Math.max(...off.map(Math.abs))).toBeLessThan(within);
+      // Not low on average either: that would let a slower simulation through.
+      expect(Math.abs(off.reduce((a, b) => a + b, 0) / RUNS)).toBeLessThan(0.03);
+    },
+  );
 
   it('still tells a year that costs a quarter more from one that does not, in every run', () => {
-    const costs = (yearMs: number): number[] => Array.from({ length: RUNS }, (_, seed) => interruptedYear(yearMs, 0.3, 15, seed + 1));
+    const costs = (yearMs: number): number[] =>
+      Array.from({ length: RUNS }, (_, seed) => interruptedYear(yearMs, 0.3, 15, seed + 1));
     expect(Math.max(...costs(6500))).toBeLessThan(Math.min(...costs(6500 * 1.25)));
   });
 });

@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { generateWorld, type World } from '../src/sim/worldgen.js';
 
-
 const WIDTH = 256;
 const HEIGHT = 256;
 
@@ -89,9 +88,7 @@ describe('worldgen: deterministic procedural terrain from seed (256x256)', () =>
       expect(t.forestAge).toBeGreaterThan(0);
     }
     // water tiles are never forested
-    expect(
-      world.tiles.every((t) => t.terrain !== 'water' || t.forestDensity === 0),
-    ).toBe(true);
+    expect(world.tiles.every((t) => t.terrain !== 'water' || t.forestDensity === 0)).toBe(true);
   });
 
   it('has stone and iron deposits', () => {
@@ -99,18 +96,14 @@ describe('worldgen: deterministic procedural terrain from seed (256x256)', () =>
     expect(world.tiles.some((t) => t.deposit === 'stone')).toBe(true);
     expect(world.tiles.some((t) => t.deposit === 'iron')).toBe(true);
     // deposits never sit in water
-    expect(
-      world.tiles.filter((t) => t.deposit !== 'none').every((t) => t.terrain !== 'water'),
-    ).toBe(true);
+    expect(world.tiles.filter((t) => t.deposit !== 'none').every((t) => t.terrain !== 'water')).toBe(true);
   });
 
   it('has meadows', () => {
     const world = generateWorld(42);
     expect(world.tiles.some((t) => t.meadow)).toBe(true);
     // meadows are never water and are lightly forested
-    expect(
-      world.tiles.every((t) => !t.meadow || (t.terrain !== 'water' && t.forestDensity < 0.25)),
-    ).toBe(true);
+    expect(world.tiles.every((t) => !t.meadow || (t.terrain !== 'water' && t.forestDensity < 0.25))).toBe(true);
   });
 
   it('fertility follows elevation: mid elevations are more fertile than extremes', () => {

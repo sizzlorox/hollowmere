@@ -28,7 +28,8 @@ const YEARS = 4;
 const MIN_STONE_HOUSES = 2;
 const REBUILD_DAYS = 30;
 /** Two workers can each be carrying a load when the store fills. */
-const LOADS_ON_THE_WAY = 2 * Math.floor(simData.villager.weightLimitKg / simData.items.find((i) => i.id === 'stone')!.weightKg);
+const LOADS_ON_THE_WAY =
+  2 * Math.floor(simData.villager.weightLimitKg / simData.items.find((i) => i.id === 'stone')!.weightKg);
 
 function failures(seed: number): string[] {
   const world = generateWorld(seed);
@@ -51,21 +52,28 @@ function failures(seed: number): string[] {
       if (d.type !== 'project' || !settlement.applyProject(d)) continue;
       if (d.projectId === 'rebuild-stoneHouse') openSince = day;
       if (d.projectId === 'build-quarry') quarryOn = world.getTile(d.site!.x, d.site!.y)!.deposit;
-      if (d.projectId === 'build-quarry' || d.projectId === 'rebuild-stoneHouse') orders.push(`year ${(tick / TICKS_PER_YEAR + 1).toFixed(1)} ${d.buildingTypeId}`);
+      if (d.projectId === 'build-quarry' || d.projectId === 'rebuild-stoneHouse')
+        orders.push(`year ${(tick / TICKS_PER_YEAR + 1).toFixed(1)} ${d.buildingTypeId}`);
     }
   }
   const standing = settlement.workingBuildingCounts();
   const [stone, wooden] = [standing.get('stoneHouse') ?? 0, standing.get('woodenHouse') ?? 0];
   const { movedOut } = stoneworkOf(settlement)!.saved.take() as { movedOut: unknown[] };
   const homeless = [...settlement.world.query(Villager)].filter(([, v]) => !v.dead && v.home === null).length;
-  console.log(`seed ${seed}: ${stone} stone and ${wooden} wooden houses after ${YEARS} years, at most ${mostStone} stone in store, slowest rebuild ${slowest} days (${orders.join(', ')})`);
+  console.log(
+    `seed ${seed}: ${stone} stone and ${wooden} wooden houses after ${YEARS} years, at most ${mostStone} stone in store, slowest rebuild ${slowest} days (${orders.join(', ')})`,
+  );
   const cap = simData.stonework.stockCap + LOADS_ON_THE_WAY;
   return [
     ...(quarryOn !== 'stone' ? [`the quarry stands on ${quarryOn ?? 'nothing: none was ordered'}`] : []),
     ...(mostStone === 0 || mostStone > cap ? [`at most ${mostStone} stone was in store, want 1 to ${cap}`] : []),
-    ...(stone < MIN_STONE_HOUSES || wooden === 0 ? [`${stone} stone and ${wooden} wooden houses, want ${MIN_STONE_HOUSES} stone or more and some wooden`] : []),
+    ...(stone < MIN_STONE_HOUSES || wooden === 0
+      ? [`${stone} stone and ${wooden} wooden houses, want ${MIN_STONE_HOUSES} stone or more and some wooden`]
+      : []),
     ...(slowest > REBUILD_DAYS ? [`a rebuild took ${slowest} days, want ${REBUILD_DAYS} at most`] : []),
-    ...(movedOut.length > (openSince === null ? 0 : 1) || homeless > 0 ? [`${movedOut.length} families still wait for a finished house, ${homeless} people have no home`] : []),
+    ...(movedOut.length > (openSince === null ? 0 : 1) || homeless > 0
+      ? [`${movedOut.length} families still wait for a finished house, ${homeless} people have no home`]
+      : []),
   ].map((f) => `seed ${seed}: ${f}`);
 }
 

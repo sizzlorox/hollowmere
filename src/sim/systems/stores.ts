@@ -37,7 +37,9 @@ function rotPerDay(id: string): number {
 /** Share of a good left after a month out of the cold, and how much more in it. */
 const leftAfterMonth = (rot: number): number => (1 - Math.min(1, rot)) ** DAYS_PER_MONTH;
 const savedPerMonth = (id: string): number =>
-  keepsLongerCold(id) ? leftAfterMonth(rotPerDay(id) * storedGood(id)!.coldStorageMultiplier) - leftAfterMonth(rotPerDay(id)) : 0;
+  keepsLongerCold(id)
+    ? leftAfterMonth(rotPerDay(id) * storedGood(id)!.coldStorageMultiplier) - leftAfterMonth(rotPerDay(id))
+    : 0;
 
 /** `quantity` of the good `id` to go from `source` into `store`. */
 interface Load {
@@ -96,9 +98,17 @@ class Stores implements SimSystem {
       const carrier = load && households.pickCarrier(fit, world.getComponent(load.source, Position)!);
       if (!load || carrier === null) return;
       const villager = world.getComponent(carrier, Villager)!;
-      const quantity = Math.floor(Math.min(load.quantity, (villager.weightLimitKg - villager.carriedWeightKg()) / unitKg(load.id)));
+      const quantity = Math.floor(
+        Math.min(load.quantity, (villager.weightLimitKg - villager.carriedWeightKg()) / unitKg(load.id)),
+      );
       if (quantity < 1) return;
-      sendOnTrip(world, carrier, { kind: 'store', sourceEntity: load.source, destEntity: load.store, typeId: load.id, quantity });
+      sendOnTrip(world, carrier, {
+        kind: 'store',
+        sourceEntity: load.source,
+        destEntity: load.store,
+        typeId: load.id,
+        quantity,
+      });
       underway.add({ ...load, quantity }, true);
     }
   }
@@ -107,7 +117,10 @@ class Stores implements SimSystem {
     const out = new Underway();
     for (const [, job] of this.town.world.query(HaulJob)) {
       if (job.state === 'delivered' || job.kind !== 'store') continue;
-      out.add({ source: job.sourceEntity, store: job.destEntity, id: job.typeId, quantity: job.quantity }, job.state === 'assigned');
+      out.add(
+        { source: job.sourceEntity, store: job.destEntity, id: job.typeId, quantity: job.quantity },
+        job.state === 'assigned',
+      );
     }
     return out;
   }
@@ -125,7 +138,13 @@ class Stores implements SimSystem {
     const yardIsFull = rooms.yardFullness() >= tuning.yardFullShare;
     let best: Load | null = null;
     let bestGain = -1;
-    for (const source of [yard, ...rooms.rooms().filter(({ stock }) => !stock.coldStorage).map(({ entity }) => entity)]) {
+    for (const source of [
+      yard,
+      ...rooms
+        .rooms()
+        .filter(({ stock }) => !stock.coldStorage)
+        .map(({ entity }) => entity),
+    ]) {
       const shelf = rooms.shelf(source);
       for (const id of this.town.economy.stockIds()) {
         const cellar = keepsLongerCold(id) ? roomFor(id, true) : undefined;
@@ -174,7 +193,10 @@ class Stores implements SimSystem {
     const { rooms } = this;
     const waiting = [...this.town.economy.stockIds()]
       .filter(keepsLongerCold)
-      .map((id) => ({ kg: (this.town.economy.getStock(id) - rooms.heldCold(id)) * unitKg(id), saved: savedPerMonth(id) }))
+      .map((id) => ({
+        kg: (this.town.economy.getStock(id) - rooms.heldCold(id)) * unitKg(id),
+        saved: savedPerMonth(id),
+      }))
       .sort((a, b) => b.saved - a.saved);
     let present = rooms.rooms().reduce((kg, { stock }) => kg + (stock.coldStorage ? stock.freeCapacityKg() : 0), 0);
     const cellar = storeToBuild(true);

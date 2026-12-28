@@ -1,12 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { World } from '../src/sim/ecs.js';
-import {
-  type DeathCause,
-  type LifeEnd,
-  type NeedsInputs,
-  NeedsEngine,
-  createNeeds,
-} from '../src/sim/needs.js';
+import { type DeathCause, type LifeEnd, type NeedsInputs, NeedsEngine, createNeeds } from '../src/sim/needs.js';
 import { Settlement, type WorldState } from '../src/sim/settlement.js';
 import { ITEM_TYPES } from '../src/sim/items.js';
 import { NeedsSystem, Villager, NeedsComponent } from '../src/sim/villager.js';
@@ -24,9 +18,7 @@ const tuning = simData.needs as unknown as Record<string, unknown>;
 const villagerTuning = simData.villager as unknown as Record<string, unknown>;
 
 /** Tick at which hunger reaches 0 with no food, given the data-driven decay. */
-const starvationTick = Math.ceil(
-  (1 / (tuning.decayPerDay as Record<string, number>).hunger) * TICKS_PER_DAY,
-);
+const starvationTick = Math.ceil((1 / (tuning.decayPerDay as Record<string, number>).hunger) * TICKS_PER_DAY);
 
 function freshNeeds(): NeedsComponent {
   return new NeedsComponent(createNeeds());
@@ -182,32 +174,28 @@ describe('needs system (ECS integration)', () => {
   it('kills a villager of starvation through the world query', () => {
     const world = new World();
     const villager = world.createEntity();
-    world.addComponent(
-      villager,
-      Villager,
-      {
-        name: 'Ada',
-        sex: 'female',
-        ageYears: 30,
-        mother: null,
-        father: null,
-        spouse: null,
-        children: [],
-        traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
-        skills: {
-          farming: 0,
-          woodcutting: 0,
-          building: 0,
-          hunting: 0,
-          crafting: 0,
-          healing: 0,
-          teaching: 0,
-        },
-        weightLimitKg: (villagerTuning as Record<string, number>).weightLimitKg,
-        home: null,
-        workplace: null,
+    world.addComponent(villager, Villager, {
+      name: 'Ada',
+      sex: 'female',
+      ageYears: 30,
+      mother: null,
+      father: null,
+      spouse: null,
+      children: [],
+      traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
+      skills: {
+        farming: 0,
+        woodcutting: 0,
+        building: 0,
+        hunting: 0,
+        crafting: 0,
+        healing: 0,
+        teaching: 0,
       },
-    );
+      weightLimitKg: (villagerTuning as Record<string, number>).weightLimitKg,
+      home: null,
+      workplace: null,
+    });
     world.addComponent(villager, NeedsComponent, createNeeds());
 
     const system = new NeedsSystem(new NeedsEngine());
@@ -297,9 +285,7 @@ describe('needs: invalid dtTicks (boundary validation)', () => {
     world.addComponent(entity, NeedsComponent, createNeeds());
 
     const system = new NeedsSystem(new NeedsEngine());
-    expect(() =>
-      system.tick(world, -5, (_e, v, _n, _c) => baseInputs({ ageYears: v.ageYears })),
-    ).toThrow(RangeError);
+    expect(() => system.tick(world, -5, (_e, v, _n, _c) => baseInputs({ ageYears: v.ageYears }))).toThrow(RangeError);
 
     const v = world.getComponent(entity, Villager)!;
     expect(v.dead).toBe(false);
@@ -337,7 +323,7 @@ describe('settlement: per-villager needs wired into the tick (M2)', () => {
     expect(after.entity).toBe(before.entity);
     expect(after.hunger).toBeLessThan(before.hunger);
     expect(after.hunger).toBeGreaterThanOrEqual(0);
-      expect(after.health).toBeGreaterThanOrEqual(0);
+    expect(after.health).toBeGreaterThanOrEqual(0);
     expect(after.health).toBeLessThanOrEqual(1);
   });
 

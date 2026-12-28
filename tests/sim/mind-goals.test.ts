@@ -23,9 +23,28 @@ describe('every villager goal has a plan', () => {
   // The planning state a villager in need starts from (settlement worldState):
   // every need low, nothing done yet, away from home, nothing in store.
   const inNeed = {
-    at: 'field', fed: false, drunk: false, warm: false, rested: false, worked: false, socialized: false, idled: false,
-    hunger: 0.2, thirst: 0.2, warmth: 0.2, rest: 0.2, health: 0.2, social: 0.2, purpose: 0.2, safety: 0.2,
-    foodStock: 0, firewoodStock: 0, timeOfDay: 600, season: 1, temperature: 10, weather: 'clear',
+    at: 'field',
+    fed: false,
+    drunk: false,
+    warm: false,
+    rested: false,
+    worked: false,
+    socialized: false,
+    idled: false,
+    hunger: 0.2,
+    thirst: 0.2,
+    warmth: 0.2,
+    rest: 0.2,
+    health: 0.2,
+    social: 0.2,
+    purpose: 0.2,
+    safety: 0.2,
+    foodStock: 0,
+    firewoodStock: 0,
+    timeOfDay: 600,
+    season: 1,
+    temperature: 10,
+    weather: 'clear',
   };
 
   it.each(Object.keys(MIND_GOALS))('goal "%s" is unmet in need and the planner reaches it', (id) => {
@@ -66,7 +85,12 @@ describe('leisure: the goal of a villager with nothing to do', () => {
         const living = ww.settlement!.getVillagers().filter((v) => !v.dead);
         if (t % 60 === 0) samples.push(living);
         else if (t % 60 === 1 && samples.length > 0) {
-          const before = new Set(samples.at(-1)!.filter(isBare).map((v) => v.entity));
+          const before = new Set(
+            samples
+              .at(-1)!
+              .filter(isBare)
+              .map((v) => v.entity),
+          );
           bare.push(...living.filter((v) => isBare(v) && before.has(v.entity)));
         }
       }

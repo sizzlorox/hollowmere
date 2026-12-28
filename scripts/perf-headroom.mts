@@ -78,7 +78,8 @@ export function readLimit(source: string): number {
   return Number(found[1].replaceAll('_', ''));
 }
 
-const scoreText = ({ cost, limit }: Score): string => `${cost.toFixed(0)} of ${limit} units, ${((100 * cost) / limit).toFixed(1)}% of the limit`;
+const scoreText = ({ cost, limit }: Score): string =>
+  `${cost.toFixed(0)} of ${limit} units, ${((100 * cost) / limit).toFixed(1)}% of the limit`;
 
 /** The finding to queue for `score` at `commit`; null when there is room
  *  enough, or an earlier warning in `queue` is not settled yet. */
@@ -103,7 +104,11 @@ function outputOf(command: string, input?: string): string {
 
 /** The cost of a year measured now. The test may fail (over the limit); it must leave a score. */
 function measure(): number {
-  const run = spawnSync('npx vitest run --minWorkers=1 --maxWorkers=1 tests/perf.test.ts -t "simulates seed 42"', { cwd: ROOT, shell: true, encoding: 'utf8' });
+  const run = spawnSync('npx vitest run --minWorkers=1 --maxWorkers=1 tests/perf.test.ts -t "simulates seed 42"', {
+    cwd: ROOT,
+    shell: true,
+    encoding: 'utf8',
+  });
   const cost = takeScore();
   if (cost === null) throw new Error(`tests/perf.test.ts left no score:\n${`${run.stdout}${run.stderr}`.slice(-2000)}`);
   return cost;
@@ -112,12 +117,16 @@ function measure(): number {
 function main(): void {
   const kept = takeScore();
   const score = { cost: kept ?? measure(), limit: readLimit(readFileSync(join(ROOT, SPEED_TEST), 'utf8')) };
-  console.log(`perf-headroom: ${scoreText(score)} (${kept === null ? 'measured now' : 'measured by the last speed test'})`);
+  console.log(
+    `perf-headroom: ${scoreText(score)} (${kept === null ? 'measured now' : 'measured by the last speed test'})`,
+  );
   if (score.cost <= WARN_ABOVE * score.limit) return;
   const { data: queue } = JSON.parse(outputOf('npx wololo queue list --status all --json')) as { data: Finding[] };
   const alarm = headroomAlarm(score, queue, outputOf('git rev-parse --short HEAD').trim());
   if (alarm !== null) outputOf('npx wololo queue add --stdin', JSON.stringify(alarm));
-  console.warn(`perf-headroom: WARNING, above ${WARN_ABOVE * 100}% of the limit; ${alarm === null ? 'a warning is already' : 'warning now'} in wololo queue list`);
+  console.warn(
+    `perf-headroom: WARNING, above ${WARN_ABOVE * 100}% of the limit; ${alarm === null ? 'a warning is already' : 'warning now'} in wololo queue list`,
+  );
 }
 
 if (isMain(import.meta.url)) main();

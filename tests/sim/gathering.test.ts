@@ -48,7 +48,15 @@ function found(huts: readonly Hut[]): Town {
   const s = new Settlement(SEED, world, { forest: land.trees, waters: land.fish });
   for (const hut of huts) {
     const site = s.getBoardKnowledge().gatheringSite!(hut)!;
-    s.applyProject({ decision: hut, type: 'project', projectId: `build-${hut}`, buildingTypeId: hut, site, budgetSpent: 0, reasons: ['test'] });
+    s.applyProject({
+      decision: hut,
+      type: 'project',
+      projectId: `build-${hut}`,
+      buildingTypeId: hut,
+      site,
+      budgetSpent: 0,
+      reasons: ['test'],
+    });
   }
   for (const [, b] of s.world.query(Building)) if (huts.includes(b.typeId as Hut)) b.state = 'active';
   const booked: Record<string, number> = {};
@@ -64,7 +72,8 @@ function run(s: Settlement, days: number): void {
   for (let t = 0; t < days * TICKS_PER_DAY; t++) s.tick();
 }
 
-const hutEntity = (s: Settlement, hut: Hut): number => [...s.world.query(Building)].find(([, b]) => b.typeId === hut)![0];
+const hutEntity = (s: Settlement, hut: Hut): number =>
+  [...s.world.query(Building)].find(([, b]) => b.typeId === hut)![0];
 const crew = (s: Settlement, hut: Hut) => [...s.jobs].filter(([, job]) => job.workplace === hutEntity(s, hut));
 const fishLeft = (land: Ecology): number => land.getState().fishStock.reduce((a, b) => a + b, 0);
 const isWater = (x: number, y: number): boolean => world.getTile(x, y)?.terrain === 'water';
@@ -72,7 +81,8 @@ const isWater = (x: number, y: number): boolean => world.getTile(x, y)?.terrain 
 /** Kilograms of `good` on villagers' backs. */
 function carriedKg(s: Settlement, good: string): number {
   let kg = 0;
-  for (const [, v] of s.world.query(Villager)) for (const i of v.inventory) if (i.type === good) kg += i.quantity * itemType(good).weightKg;
+  for (const [, v] of s.world.query(Villager))
+    for (const i of v.inventory) if (i.type === good) kg += i.quantity * itemType(good).weightKg;
   return kg;
 }
 
@@ -98,9 +108,15 @@ describe('the catch comes out of the land', () => {
     // No regrowth, so every kilogram picked still shows.
     gatheringOf(s)!.onDay = () => {};
     run(s, 20);
-    const { picked, brought } = gatheringOf(s)!.saved.take() as { picked: Array<[number, number]>; brought: Record<string, number> };
+    const { picked, brought } = gatheringOf(s)!.saved.take() as {
+      picked: Array<[number, number]>;
+      brought: Record<string, number>;
+    };
     expect(brought.wildFood).toBeGreaterThan(5);
-    expect(picked.reduce((sum, [, share]) => sum + share, 0) * simData.gathering.huts.foragerHut.kgPerTile).toBeCloseTo(brought.wildFood, 6);
+    expect(picked.reduce((sum, [, share]) => sum + share, 0) * simData.gathering.huts.foragerHut.kgPerTile).toBeCloseTo(
+      brought.wildFood,
+      6,
+    );
     expect(delivered('wildFood') + carriedKg(s, 'wildFood')).toBeCloseTo(brought.wildFood, 6);
   }, 60_000);
 
@@ -121,7 +137,12 @@ describe('where they work', () => {
     run(s, 2);
     const fishers = crew(s, 'fisherHut');
     expect(fishers).toHaveLength(2);
-    for (const [entity, { tile: [x, y] }] of fishers) {
+    for (const [
+      entity,
+      {
+        tile: [x, y],
+      },
+    ] of fishers) {
       expect(isWater(x, y)).toBe(false);
       const pose = gatheringOf(s)!.poseOf(entity)!;
       expect(pose.work).toBe('fishing');
@@ -135,7 +156,10 @@ describe('where they work', () => {
     const stands = (treeAt: (x: number, y: number) => boolean): Array<[number, number]> => {
       const { s, land } = found(['fisherHut']);
       const state = land.getState();
-      land.setState({ ...state, treeStage: state.treeStage.map((_, i) => (treeAt(i % world.width, Math.floor(i / world.width)) ? 3 : -1)) });
+      land.setState({
+        ...state,
+        treeStage: state.treeStage.map((_, i) => (treeAt(i % world.width, Math.floor(i / world.width)) ? 3 : -1)),
+      });
       return gatheringOf(s)!.workGrounds().get(hutEntity(s, 'fisherHut'))! as Array<[number, number]>;
     };
     const [nearest] = stands(() => false);
@@ -149,9 +173,19 @@ describe('where they work', () => {
     run(s, 2);
     const foragers = crew(s, 'foragerHut');
     expect(foragers.length).toBeGreaterThan(0);
-    for (const [entity, { tile: [x, y] }] of foragers) {
+    for (const [
+      entity,
+      {
+        tile: [x, y],
+      },
+    ] of foragers) {
       const t = world.getTile(x, y)!;
-      const old = [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([dx, dy]) => land.treeStages()[(y + dy) * world.width + x + dx] >= 4);
+      const old = [
+        [0, 1],
+        [1, 0],
+        [0, -1],
+        [-1, 0],
+      ].some(([dx, dy]) => land.treeStages()[(y + dy) * world.width + x + dx] >= 4);
       expect(t.meadow || t.wildFood || old, `tile ${x},${y}`).toBe(true);
       expect(gatheringOf(s)!.poseOf(entity)!.work).toBe(POSE.foragerHut);
     }
@@ -165,7 +199,8 @@ describe('where they work', () => {
     // The first stand is fished or picked bare.
     const [[fx, fy]] = standsOf('fisherHut');
     const reach = simData.gathering.huts.fisherHut.castReach;
-    for (let y = fy - reach; y <= fy + reach; y++) for (let x = fx - reach; x <= fx + reach; x++) land.fish.take(y * world.width + x, 1);
+    for (let y = fy - reach; y <= fy + reach; y++)
+      for (let x = fx - reach; x <= fx + reach; x++) land.fish.take(y * world.width + x, 1);
     expect(standsOf('fisherHut')).not.toContainEqual([fx, fy]);
     run(s, 1);
     const [forager, { tile }] = crew(s, 'foragerHut')[0];
@@ -181,7 +216,11 @@ describe('where they work', () => {
     expect(standsOf('foragerHut')).not.toContainEqual([bx, by]);
 
     // A tree grows over a bank and is felled again.
-    const plant = (...trees: number[]) => land.setState({ ...land.getState(), treeStage: land.getState().treeStage.map((_, i) => (trees.includes(i) ? 3 : -1)) });
+    const plant = (...trees: number[]) =>
+      land.setState({
+        ...land.getState(),
+        treeStage: land.getState().treeStage.map((_, i) => (trees.includes(i) ? 3 : -1)),
+      });
     plant();
     const [[ox, oy]] = standsOf('fisherHut');
     const [tx, ty] = SIDES.map(([dx, dy]) => [ox + dx, oy + dy]).find(([x, y]) => !isWater(x, y))!;
@@ -221,7 +260,9 @@ describe('a year of failed harvests', () => {
     const usual = loads(good);
     const poor = loads(failed);
     expect(usual.foragerHut).toBeGreaterThan(1);
-    expect(poor.foragerHut).toBe(Math.floor(simData.gathering.huts.foragerHut.unitsPerLoad * harvestWeather(SEED, failed).factor));
+    expect(poor.foragerHut).toBe(
+      Math.floor(simData.gathering.huts.foragerHut.unitsPerLoad * harvestWeather(SEED, failed).factor),
+    );
     expect(poor.foragerHut).toBeLessThan(usual.foragerHut);
     expect(poor.fisherHut).toBe(usual.fisherHut);
   }, 60_000);
@@ -237,7 +278,9 @@ describe('ground worked out', () => {
     emptyWaters(land);
     run(s, 1);
     expect(crew(s, 'fisherHut')).toHaveLength(0);
-    expect(buildingActivity(s, hutEntity(s, 'fisherHut'), { workers: 0, atWork: false }, 0)).toBe('fishing water worked out: waiting for it to recover');
+    expect(buildingActivity(s, hutEntity(s, 'fisherHut'), { workers: 0, atWork: false }, 0)).toBe(
+      'fishing water worked out: waiting for it to recover',
+    );
     land.setState(full);
     run(s, 1);
     expect(crew(s, 'fisherHut')).toHaveLength(2);
@@ -354,7 +397,15 @@ describe('in the save', () => {
     const state = s.getState();
     for (const gathering of [
       7,
-      ...[{ picked: 'x' }, { picked: [[-1, 0.5]] }, { picked: [[1, 2]] }, { brought: { gold: 1 } }, { brought: { fish: -1 } }, { resting: [-1] }, { resting: 3 }].map((bad) => ({ picked: [], brought: {}, resting: [], ...bad })),
+      ...[
+        { picked: 'x' },
+        { picked: [[-1, 0.5]] },
+        { picked: [[1, 2]] },
+        { brought: { gold: 1 } },
+        { brought: { fish: -1 } },
+        { resting: [-1] },
+        { resting: 3 },
+      ].map((bad) => ({ picked: [], brought: {}, resting: [], ...bad })),
     ]) {
       expect(() => s.setState({ ...state, gathering } as typeof state), JSON.stringify(gathering)).toThrow(RangeError);
     }
@@ -363,11 +414,19 @@ describe('in the save', () => {
 });
 
 describe('the watcher sees it', () => {
-  it('a fisher works at the water\'s edge, facing the water, and walks home with fish', () => {
+  it("a fisher works at the water's edge, facing the water, and walks home with fish", () => {
     init(SEED);
     const s = ww.settlement!;
     const site = s.getBoardKnowledge().gatheringSite!('fisherHut')!;
-    s.applyProject({ decision: 'fisherHut', type: 'project', projectId: 'build-fisherHut', buildingTypeId: 'fisherHut', site, budgetSpent: 0, reasons: ['test'] });
+    s.applyProject({
+      decision: 'fisherHut',
+      type: 'project',
+      projectId: 'build-fisherHut',
+      buildingTypeId: 'fisherHut',
+      site,
+      budgetSpent: 0,
+      reasons: ['test'],
+    });
     for (const [, b] of s.world.query(Building)) if (b.typeId === 'fisherHut') b.state = 'active';
     let fished = false;
     let carried = false;
@@ -378,7 +437,9 @@ describe('the watcher sees it', () => {
         if (v.carry === 'fish') carried = true;
         // A work bar is drawn only over someone standing at its work.
         if (v.work !== 'fishing' || v.workProgress === undefined) continue;
-        const ahead = SIDES.filter(([dx, dy]) => isWater(v.x + dx, v.y + dy)).map(([dx, dy]) => directionOf(dx, dy, -1));
+        const ahead = SIDES.filter(([dx, dy]) => isWater(v.x + dx, v.y + dy)).map(([dx, dy]) =>
+          directionOf(dx, dy, -1),
+        );
         expect(ahead, `fisher at ${v.x},${v.y}`).toContain(v.direction);
         fished = true;
       }
@@ -390,7 +451,8 @@ describe('the watcher sees it', () => {
 describe('where a hut could stand', () => {
   it('beside its ground, clear of water, buildings and roads, and no longer posted once it is ordered', () => {
     const { s } = found([]);
-    const posted = (town: Settlement): Hut[] => HUTS.filter((hut) => town.getBoardKnowledge().gatheringSite!(hut) !== null);
+    const posted = (town: Settlement): Hut[] =>
+      HUTS.filter((hut) => town.getBoardKnowledge().gatheringSite!(hut) !== null);
     const { x, y } = s.getBoardKnowledge().gatheringSite!('fisherHut')!;
     expect(isWater(x, y)).toBe(false);
     expect(posted(s)).toEqual([...HUTS]);

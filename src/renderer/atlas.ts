@@ -245,7 +245,16 @@ function floorSpec(name: string, colour: string, seed: number, dots: number): Pl
     draw(ctx, ox, oy) {
       const cx = ox + HALF_TW;
       const cy = oy + HALF_TH;
-      poly(ctx, [[cx, oy], [ox + TILE_WIDTH, cy], [cx, oy + TILE_HEIGHT], [ox, cy]], colour);
+      poly(
+        ctx,
+        [
+          [cx, oy],
+          [ox + TILE_WIDTH, cy],
+          [cx, oy + TILE_HEIGHT],
+          [ox, cy],
+        ],
+        colour,
+      );
       ctx.lineWidth = 1;
       ctx.strokeStyle = shade(colour, 0.22);
       ctx.beginPath();
@@ -292,7 +301,16 @@ function terrainSpecs(): PlaceholderSpec[] {
       shape: 'tile',
       style: 'solid',
       draw: (ctx, ox, oy) =>
-        poly(ctx, [[ox + HALF_TW, oy], [ox + TILE_WIDTH, oy + HALF_TH], [ox + HALF_TW, oy + TILE_HEIGHT], [ox, oy + HALF_TH]], '#7a8a5a'),
+        poly(
+          ctx,
+          [
+            [ox + HALF_TW, oy],
+            [ox + TILE_WIDTH, oy + HALF_TH],
+            [ox + HALF_TW, oy + TILE_HEIGHT],
+            [ox, oy + HALF_TH],
+          ],
+          '#7a8a5a',
+        ),
     },
   ];
 }
@@ -308,7 +326,17 @@ function markerSpec(name: string, colour: string, size: number): PlaceholderSpec
     shape: 'marker',
     style: 'solid',
     draw: (ctx, ox, oy) =>
-      poly(ctx, [[ox + size / 2, oy], [ox + size, oy + size / 2], [ox + size / 2, oy + size], [ox, oy + size / 2]], colour, shade(colour, -0.4)),
+      poly(
+        ctx,
+        [
+          [ox + size / 2, oy],
+          [ox + size, oy + size / 2],
+          [ox + size / 2, oy + size],
+          [ox, oy + size / 2],
+        ],
+        colour,
+        shade(colour, -0.4),
+      ),
   };
 }
 
@@ -340,7 +368,8 @@ function boxSpec(
   flat: boolean,
   variant: 'planned' | 'construction' | 'built',
 ): PlaceholderSpec {
-  const wallH = variant === 'planned' ? 0 : variant === 'construction' ? Math.max(1, Math.round(fullWall / 2)) : fullWall;
+  const wallH =
+    variant === 'planned' ? 0 : variant === 'construction' ? Math.max(1, Math.round(fullWall / 2)) : fullWall;
   const w = (wt + ht) * HALF_TW;
   const h = (wt + ht) * HALF_TH + wallH + (variant === 'planned' ? 1 : 0);
   return {
@@ -406,7 +435,14 @@ function boxSpec(
       poly(ctx, [tt, rr, bb, ll], null, shade(roof, -0.4));
       // A door on the front-left face.
       const door = mid(l, b);
-      rect(ctx, Math.round(door[0]) - 2, Math.round(door[1]) - Math.min(9, wallH - 2), 4, Math.min(9, wallH - 2), '#3a2a1c');
+      rect(
+        ctx,
+        Math.round(door[0]) - 2,
+        Math.round(door[1]) - Math.min(9, wallH - 2),
+        4,
+        Math.min(9, wallH - 2),
+        '#3a2a1c',
+      );
     },
   };
 }
@@ -430,7 +466,15 @@ function tentSpec(name: string, colour: string, variant: 'planned' | 'constructi
       poly(ctx, [inset(l), b, apex], colour, shade(colour, -0.45));
       poly(ctx, [b, inset(r), apex], shade(colour, -0.25), shade(colour, -0.45));
       // Door flap.
-      poly(ctx, [[b[0] - 4, b[1] - 1], [b[0], b[1] - 12], [b[0] + 1, b[1]]], '#4a3a28');
+      poly(
+        ctx,
+        [
+          [b[0] - 4, b[1] - 1],
+          [b[0], b[1] - 12],
+          [b[0] + 1, b[1]],
+        ],
+        '#4a3a28',
+      );
     },
   };
 }
@@ -446,7 +490,9 @@ function buildingSpecs(): PlaceholderSpec[] {
     const wall = WALL[def.category] ?? '#b0a090';
     for (const variant of ['planned', 'construction', 'built'] as const) {
       const name = `building/${def.id}/${variant}`;
-      out.push(def.id === 'tent' ? tentSpec(name, roof, variant) : boxSpec(name, w, h, full, roof, wall, flat, variant));
+      out.push(
+        def.id === 'tent' ? tentSpec(name, roof, variant) : boxSpec(name, w, h, full, roof, wall, flat, variant),
+      );
     }
   });
   return out;
@@ -530,7 +576,17 @@ function cropSpec(name: string, stalk: number, colour: string, soil: string): Pl
     draw(ctx, ox, oy) {
       const cy = oy + CROP_FRAME_HEADROOM + HALF_TH;
       const cx = ox + HALF_TW;
-      poly(ctx, [[cx, cy - HALF_TH], [ox + w, cy], [cx, cy + HALF_TH], [ox, cy]], soil, shade(soil, -0.3));
+      poly(
+        ctx,
+        [
+          [cx, cy - HALF_TH],
+          [ox + w, cy],
+          [cx, cy + HALF_TH],
+          [ox, cy],
+        ],
+        soil,
+        shade(soil, -0.3),
+      );
       // Furrows run along the tile's x axis (screen down-right).
       for (let row = -2; row <= 2; row++) {
         for (let k = -3; k <= 3; k++) {

@@ -43,11 +43,17 @@ const hex = (img: DecodedPng, i: number) =>
 
 /** Opaque bounding box of one cell. */
 function box(img: DecodedPng, fw: number, fh: number, col: number, row: number) {
-  let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -1,
+    maxY = -1;
   for (let y = 0; y < fh; y++) {
     for (let x = 0; x < fw; x++) {
       if (img.rgba[((row * fh + y) * img.width + col * fw + x) * 4 + 3] === 0) continue;
-      minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
     }
   }
   return { minX, minY, maxX, maxY, h: maxY - minY + 1, w: maxX - minX + 1 };
@@ -73,13 +79,17 @@ describe('deriveSheet (scripts/derive-villager-variant.js)', () => {
   const T = [181, 162, 138, 255]; // tunic #b5a28a
   const make = (rows: string[]) => {
     const rgba = new Uint8Array(6 * 6 * 4);
-    rows.forEach((r, y) => [...r].forEach((ch, x) => rgba.set(ch === 'O' ? O : ch === 'T' ? T : [0, 0, 0, 0], (y * 6 + x) * 4)));
+    rows.forEach((r, y) =>
+      [...r].forEach((ch, x) => rgba.set(ch === 'O' ? O : ch === 'T' ? T : [0, 0, 0, 0], (y * 6 + x) * 4)),
+    );
     return { width: 6, height: 6, rgba };
   };
   const fd = { frameWidth: 6, frameHeight: 6, frameCount: 1, directions: 1 };
   const src = make(['......', '..OO..', '..TT..', '..TT..', '..OO..', '......']);
-  const at = (rgba: Uint8Array, x: number, y: number) => rgba[(y * 6 + x) * 4 + 3] === 0 ? '.' : rgba[(y * 6 + x) * 4] === 30 ? 'O' : 'T';
-  const draw = (rgba: Uint8Array) => [0, 1, 2, 3, 4, 5].map((y) => [0, 1, 2, 3, 4, 5].map((x) => at(rgba, x, y)).join(''));
+  const at = (rgba: Uint8Array, x: number, y: number) =>
+    rgba[(y * 6 + x) * 4 + 3] === 0 ? '.' : rgba[(y * 6 + x) * 4] === 30 ? 'O' : 'T';
+  const draw = (rgba: Uint8Array) =>
+    [0, 1, 2, 3, 4, 5].map((y) => [0, 1, 2, 3, 4, 5].map((x) => at(rgba, x, y)).join(''));
 
   it('map recolours only the listed colours inside the rows it names (counted up from the foot)', () => {
     const out = deriveSheet(src, fd, [3, 4], [{ op: 'map', fromFoot: [2, 1], colours: { '#b5a28a': '#1e1a17' } }]);
@@ -107,9 +117,11 @@ describe('deriveSheet (scripts/derive-villager-variant.js)', () => {
     expect(b.h).toBeLessThanOrEqual(3);
     expect(b.w).toBeLessThanOrEqual(3);
     // every remaining edge pixel is outline
-    for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) if (at(out, x, y) === 'T') {
-      expect([at(out, x - 1, y), at(out, x + 1, y), at(out, x, y - 1), at(out, x, y + 1)]).not.toContain('.');
-    }
+    for (let y = 0; y < 6; y++)
+      for (let x = 0; x < 6; x++)
+        if (at(out, x, y) === 'T') {
+          expect([at(out, x - 1, y), at(out, x + 1, y), at(out, x, y - 1), at(out, x, y + 1)]).not.toContain('.');
+        }
   });
 });
 
@@ -121,7 +133,8 @@ describe('villager variant art', () => {
   });
 
   it('the fragment registers only villager variant animations', () => {
-    for (const key of Object.keys(fragment.assets)) expect(key).toMatch(/^animation\/villager_(?!base\/)[a-z]+\/[a-z]+$/);
+    for (const key of Object.keys(fragment.assets))
+      expect(key).toMatch(/^animation\/villager_(?!base\/)[a-z]+\/[a-z]+$/);
   });
 
   const FRAGMENT_KEYS = Object.keys(fragment.assets).map((k) => k.split('/').slice(1) as [string, string]);
@@ -131,7 +144,7 @@ describe('villager variant art', () => {
   });
 
   it.each(FRAGMENT_KEYS)(
-    '%s %s is a paid PixelLab animation of the variant\'s own character, not a recolour of the base',
+    "%s %s is a paid PixelLab animation of the variant's own character, not a recolour of the base",
     (variant, action) => {
       const e = entry(`animation/${variant}/${action}`);
       expect(e.derivation).toBeUndefined();
@@ -146,7 +159,7 @@ describe('villager variant art', () => {
     },
   );
 
-  it('the women\'s outfits are worn by the woman villager, a character of her own', () => {
+  it("the women's outfits are worn by the woman villager, a character of her own", () => {
     const [woad, madder] = VILLAGER_OUTFITS.female.map((o) => entry(`animation/${o}/walk`).pixellab);
     expect(woad.character.tool).toBe('create_character');
     expect(woad.character.sourceId).toBeUndefined();
@@ -160,7 +173,8 @@ describe('villager variant art', () => {
   it.each(FRAGMENT_KEYS)('%s %s draws only locked palette colours', (v, a) => {
     const img = sheet(`animation/${v}/${a}`);
     const off = new Set<string>();
-    for (let i = 0; i < img.rgba.length; i += 4) if (img.rgba[i + 3] > 0 && !palette.has(hex(img, i))) off.add(hex(img, i));
+    for (let i = 0; i < img.rgba.length; i += 4)
+      if (img.rgba[i + 3] > 0 && !palette.has(hex(img, i))) off.add(hex(img, i));
     expect([...off]).toEqual([]);
   });
 
@@ -170,13 +184,17 @@ describe('villager variant art', () => {
     const img = sheet(key);
     const cols = fd.frameCount / fd.directions;
     let sum = 0;
-    for (let r = 0; r < fd.directions; r++) for (let c = 0; c < cols; c++) sum += box(img, fd.frameWidth, fd.frameHeight, c, r).h;
+    for (let r = 0; r < fd.directions; r++)
+      for (let c = 0; c < cols; c++) sum += box(img, fd.frameWidth, fd.frameHeight, c, r).h;
     return sum / (fd.directions * cols);
   };
   /** Bounding box and colour counts of south frame 0, each sheet at its own cell size. */
   const south0 = (key: string) => {
     const fd = entry(key).frameData;
-    return { box: box(sheet(key), fd.frameWidth, fd.frameHeight, 0, 0), colours: colours(sheet(key), fd.frameWidth, fd.frameHeight, 0, 0) };
+    return {
+      box: box(sheet(key), fd.frameWidth, fd.frameHeight, 0, 0),
+      colours: colours(sheet(key), fd.frameWidth, fd.frameHeight, 0, 0),
+    };
   };
 
   /** Mean opaque pixels per cell of a sheet (size-independent, unlike a box width a big head can stretch). */

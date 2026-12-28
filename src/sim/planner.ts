@@ -206,11 +206,7 @@ class Frontier {
  * States are marked processed when popped, not when pushed, so a cheaper
  * re-discovery of a state can still replace a costlier frontier entry.
  */
-export function plan(
-  state: WorldState,
-  goal: Goal,
-  actions: readonly Action[],
-): PlanResult | null {
+export function plan(state: WorldState, goal: Goal, actions: readonly Action[]): PlanResult | null {
   if (goal.isSatisfied(state)) {
     return { steps: [], cost: 0 };
   }

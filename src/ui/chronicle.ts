@@ -57,7 +57,9 @@ function villagerEntries(sim: SimBindings): ChronicleViewEntry[] {
     }
     if (v.dead) {
       const end = v.causeOfDeath === 'left' ? 'leaves the town' : `dies (${v.causeOfDeath ?? 'unknown'})`;
-      out.push(entry(deathTick(v), 'deaths', `${v.name} ${end} aged ${Math.floor(v.ageAtDeath ?? v.ageDays / 360)}`, at));
+      out.push(
+        entry(deathTick(v), 'deaths', `${v.name} ${end} aged ${Math.floor(v.ageAtDeath ?? v.ageDays / 360)}`, at),
+      );
     }
   }
   return out;
@@ -87,11 +89,17 @@ function councilEntries(sim: SimBindings): ChronicleViewEntry[] {
     // ids are the type's own ('woodcutter'), some 'build-<type>' or 'rebuild-<type>'.
     const { site } = e;
     const typeId = e.projectId?.replace(/^(build|rebuild)-/, '');
-    const isIts = (b: { x: number; y: number; typeId: string }): boolean => (site ? b.x === site.x && b.y === site.y : b.typeId === typeId);
+    const isIts = (b: { x: number; y: number; typeId: string }): boolean =>
+      site ? b.x === site.x && b.y === site.y : b.typeId === typeId;
     const b = typeId ? [...buildings].reverse().find(isIts) : undefined;
     const at = b ? { subject: { kind: SELECTION_BUILDING, id: b.id }, x: b.x, y: b.y } : { ...site };
     const fold = e.type === 'deferral' ? { foldReasons: true } : {};
-    return { ...entry(e.tick, 'council', e.decision, { reasons: [...e.reasons], ...at }), year: e.year, month: e.month, ...fold };
+    return {
+      ...entry(e.tick, 'council', e.decision, { reasons: [...e.reasons], ...at }),
+      year: e.year,
+      month: e.month,
+      ...fold,
+    };
   });
 }
 
@@ -126,16 +134,13 @@ export function buildChronicleEntries(sim: SimBindings, filter: ChronicleFilter)
     .disasterEvents()
     .filter((e) => !listed.has(`${e.tick}|${e.description}`))
     .map((e) => entry(e.tick, 'disasters', e.description, { x: e.x, y: e.y }));
-  const all = [
-    ...villagerEntries(sim),
-    ...towns,
-    ...councilEntries(sim),
-    ...debugDisasters,
-    ...recordEntries(sim),
-  ];
+  const all = [...villagerEntries(sim), ...towns, ...councilEntries(sim), ...debugDisasters, ...recordEntries(sim)];
   // Each source lists its entries oldest first; reversed, those of one minute
   // stay newest first through the sort.
-  return all.filter((e) => filter === 'all' || e.category === filter).reverse().sort((a, b) => b.tick - a.tick);
+  return all
+    .filter((e) => filter === 'all' || e.category === filter)
+    .reverse()
+    .sort((a, b) => b.tick - a.tick);
 }
 
 /** What a click on the entry selects (ObserverUI.jumpToEntry), written as the

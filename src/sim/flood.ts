@@ -1,7 +1,12 @@
 /** Walking outward over the map, nearest tiles first. */
 import type { CostGrid, Pt } from './pathfind.js';
 
-export const SIDES: readonly Pt[] = [[0, 1], [1, 0], [-1, 0], [0, -1]];
+export const SIDES: readonly Pt[] = [
+  [0, 1],
+  [1, 0],
+  [-1, 0],
+  [0, -1],
+];
 
 /** Every tile that can be walked to from `from` in at most `reach` steps,
  *  itself first, then by steps. Always in the same order for the same map. */

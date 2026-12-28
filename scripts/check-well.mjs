@@ -29,7 +29,14 @@ const inspector = (page) => page.locator('#inspector').innerText();
 
 /** Let the clock run at `speed` until the inspector's text matches `pattern`; the match. */
 async function runUntil(page, speed, pattern) {
-  const text = await playUntil(page, speed, () => inspector(page), (now) => pattern.test(now), String(pattern), WATCH_TIMEOUT_MS);
+  const text = await playUntil(
+    page,
+    speed,
+    () => inspector(page),
+    (now) => pattern.test(now),
+    String(pattern),
+    WATCH_TIMEOUT_MS,
+  );
   return pattern.exec(text)[0];
 }
 
@@ -37,7 +44,11 @@ async function runUntil(page, speed, pattern) {
  *  building near the middle of the view is clicked until one is the well. */
 async function selectWell(page) {
   await page.keyboard.press('c'); // unfold the chronicle
-  await page.locator('#chronicle .chronicle-entry[data-jump]', { hasText: 'orders well' }).first().locator('.chronicle-decision').click();
+  await page
+    .locator('#chronicle .chronicle-entry[data-jump]', { hasText: 'orders well' })
+    .first()
+    .locator('.chronicle-decision')
+    .click();
   await settled(page);
   await page.keyboard.press('c'); // and fold it away, off the view
   if (/\bwell\b/i.test(await inspector(page))) return;
@@ -62,10 +73,14 @@ async function main(argv) {
     const errors = [];
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(`${harness.base}?${new URLSearchParams(QUERY)}`);
-    await page.waitForFunction((day) => {
-      const s = window.Hollowmere?.status?.();
-      return s && s.ready && s.day === day && window.Hollowmere.drawnRects;
-    }, Number(QUERY.day), { timeout: READY_TIMEOUT_MS, polling: 250 });
+    await page.waitForFunction(
+      (day) => {
+        const s = window.Hollowmere?.status?.();
+        return s && s.ready && s.day === day && window.Hollowmere.drawnRects;
+      },
+      Number(QUERY.day),
+      { timeout: READY_TIMEOUT_MS, polling: 250 },
+    );
     await settled(page);
 
     await selectWell(page);

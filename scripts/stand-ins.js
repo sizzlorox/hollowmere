@@ -37,8 +37,11 @@ export function checkStandIn(key, entry, err) {
     err('standInReason is set but standIn is not true: flag the entry "standIn": true or drop the reason');
   }
   if (standIn !== true && madeWithoutGeneration(key, entry)) {
-    const how = entry.derivation !== undefined ? 'made by a script (derivation)' : `a building drawn with the free ${WORKBENCH}`;
-    err(`${how}, so it is a stand-in: add "standIn": true and a standInReason (docs/devlog/art-budget.md, Remaining art)`);
+    const how =
+      entry.derivation !== undefined ? 'made by a script (derivation)' : `a building drawn with the free ${WORKBENCH}`;
+    err(
+      `${how}, so it is a stand-in: add "standIn": true and a standInReason (docs/devlog/art-budget.md, Remaining art)`,
+    );
   }
   return standIn === true;
 }
@@ -63,17 +66,26 @@ export function checkStandInIds(assets, err) {
     if (e?.standIn !== true) continue;
     const p = e.pixellab ?? {};
     if (p.chargedGenerations !== 0) {
-      err(key, `a stand-in must state pixellab.chargedGenerations 0 (got ${JSON.stringify(p.chargedGenerations)}): it was not a paid generation`);
+      err(
+        key,
+        `a stand-in must state pixellab.chargedGenerations 0 (got ${JSON.stringify(p.chargedGenerations)}): it was not a paid generation`,
+      );
     }
     if (e.derivation !== undefined) {
       const from = e.derivation?.from;
       const source = typeof from === 'string' ? assets[from] : undefined;
       if (!source) err(key, `derivation.from ${JSON.stringify(from)} is not an entry in the manifest`);
       else if (source.pixellab?.id !== p.id) {
-        err(key, `pixellab.id ${JSON.stringify(p.id)} looks like its own generation: a derived stand-in carries its source ${from}'s id (${JSON.stringify(source.pixellab?.id)})`);
+        err(
+          key,
+          `pixellab.id ${JSON.stringify(p.id)} looks like its own generation: a derived stand-in carries its source ${from}'s id (${JSON.stringify(source.pixellab?.id)})`,
+        );
       }
     } else if (generated.has(p.id)) {
-      err(key, `pixellab.id ${JSON.stringify(p.id)} is the id of the generated entry ${generated.get(p.id)}: a stand-in must not pass for that generation`);
+      err(
+        key,
+        `pixellab.id ${JSON.stringify(p.id)} is the id of the generated entry ${generated.get(p.id)}: a stand-in must not pass for that generation`,
+      );
     }
   }
 }

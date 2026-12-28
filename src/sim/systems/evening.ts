@@ -23,7 +23,14 @@ const EVENING_PRIORITY = 1.0;
 const OUT_OF_DOORS: ReadonlySet<string | null> = new Set(['work', TAVERN_GOAL]);
 
 registerMindPieces({
-  actions: [{ id: EVENING_ACTION, cost: 1, isApplicable: (s) => s.at === 'home' && !s.homely, apply: (s) => ({ ...s, homely: true }) }],
+  actions: [
+    {
+      id: EVENING_ACTION,
+      cost: 1,
+      isApplicable: (s) => s.at === 'home' && !s.homely,
+      apply: (s) => ({ ...s, homely: true }),
+    },
+  ],
   goals: [{ id: EVENING_GOAL, facts: { homely: true }, isSatisfied: (s) => s.homely === true }],
   facts: { homely: { start: false, key: flagKey } },
 });
@@ -41,7 +48,8 @@ registerTownSystem({
           return timeOfDay >= dusk && timeOfDay < dusk + KNOCK_OFF_SPREAD;
         },
         reaches: (entity, mind, { dayOfYear, timeOfDay }) =>
-          mind.currentGoalId !== EVENING_GOAL && knocksOff(dayOfYear, timeOfDay, town.entityToGenealogy.get(entity) ?? 0),
+          mind.currentGoalId !== EVENING_GOAL &&
+          knocksOff(dayOfYear, timeOfDay, town.entityToGenealogy.get(entity) ?? 0),
       },
     ],
     motives: ({ consider }): void => {

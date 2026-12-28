@@ -105,7 +105,7 @@ describe('worker registry: new systems plug in without editing worker/index.ts',
     expect(order).toEqual(['first', 'second']);
   });
 });
- 
+
 describe('worker registry: save/load keeps the council on its schedule', () => {
   it('does not run the council again for a day the loaded save already had', async () => {
     init();

@@ -41,7 +41,8 @@ export function differences(a, b, limit = 10, path = 'save') {
 /** Why the loaded game is not the saved one. */
 export function saveProblems(saved, loaded) {
   const problems = [];
-  if (saved.rows.length < STRIKES.length) problems.push(`only ${saved.rows.length} disaster row(s) before the save, ${STRIKES.length} struck`);
+  if (saved.rows.length < STRIKES.length)
+    problems.push(`only ${saved.rows.length} disaster row(s) before the save, ${STRIKES.length} struck`);
   if (JSON.stringify(saved.rows) !== JSON.stringify(loaded.rows)) {
     problems.push(`disaster rows changed: ${JSON.stringify(saved.rows)} became ${JSON.stringify(loaded.rows)}`);
   }
@@ -54,7 +55,10 @@ export function saveProblems(saved, loaded) {
 async function openGame(harness, query) {
   const page = await harness.browser.newPage({ viewport: VIEWPORT, acceptDownloads: true });
   await page.goto(`${harness.base}?${new URLSearchParams(query)}`, { timeout: READY_TIMEOUT_MS });
-  await page.waitForFunction(() => window.Hollowmere?.status?.()?.ready, null, { timeout: READY_TIMEOUT_MS, polling: 250 });
+  await page.waitForFunction(() => window.Hollowmere?.status?.()?.ready, null, {
+    timeout: READY_TIMEOUT_MS,
+    polling: 250,
+  });
   await page.click('#controls button[data-speed="0"]');
   await page.click('#controls button[data-action="world"]');
   await page.keyboard.press('c');
@@ -63,7 +67,9 @@ async function openGame(harness, query) {
 }
 
 const waitForStatus = (page, start) =>
-  page.waitForFunction((s) => document.querySelector('#controls [role=status]')?.textContent?.startsWith(s), start, { timeout: SHOW_MS });
+  page.waitForFunction((s) => document.querySelector('#controls [role=status]')?.textContent?.startsWith(s), start, {
+    timeout: SHOW_MS,
+  });
 
 /** The disaster rows once there are `atLeast` of them, or as they are after SHOW_MS. */
 async function disasterRows(page, atLeast) {
@@ -74,7 +80,10 @@ async function disasterRows(page, atLeast) {
 
 /** Press Save; the downloaded file's path and its content. */
 async function pressSave(page) {
-  const [download] = await Promise.all([page.waitForEvent('download', { timeout: SHOW_MS }), page.click('#controls button[data-action="save"]')]);
+  const [download] = await Promise.all([
+    page.waitForEvent('download', { timeout: SHOW_MS }),
+    page.click('#controls button[data-action="save"]'),
+  ]);
   const path = await download.path();
   return { path, file: JSON.parse(gunzipSync(readFileSync(path)).toString('utf8')) };
 }
@@ -103,7 +112,9 @@ async function main(argv) {
 
     const problems = saveProblems({ rows, file }, loaded);
     if (!status.startsWith('Loaded')) problems.unshift(status);
-    console.log(`check-save: ${rows.length} disaster rows saved, ${loaded.rows.length} after the load; frames in ${out}`);
+    console.log(
+      `check-save: ${rows.length} disaster rows saved, ${loaded.rows.length} after the load; frames in ${out}`,
+    );
     for (const row of loaded.rows) console.log(`check-save:   ${row.replace(/\s+/g, ' ')}`);
     for (const p of problems) console.error(`check-save: FAIL ${p}`);
     if (problems.length > 0) process.exitCode = 1;

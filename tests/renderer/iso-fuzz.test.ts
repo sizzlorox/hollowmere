@@ -1,10 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  depthKey,
-  screenToWorld,
-  visibleTileRange,
-  worldToScreen,
-} from '../../src/renderer/iso.js';
+import { depthKey, screenToWorld, visibleTileRange, worldToScreen } from '../../src/renderer/iso.js';
 import { Camera } from '../../src/renderer/camera.js';
 
 const W = 960;
@@ -28,11 +23,7 @@ class Rng {
 const rng = new Rng();
 
 /** Diamond (tile footprint) vs axis-aligned viewport overlap, in screen px. */
-function diamondOverlapsViewport(
-  rx: number,
-  ry: number,
-  z: number,
-): boolean {
+function diamondOverlapsViewport(rx: number, ry: number, z: number): boolean {
   const hw = 32 * z;
   const hh = 16 * z;
   const cx = Math.min(Math.max(rx, 0), W);
@@ -97,8 +88,7 @@ describe('renderer: fuzz edge cases & invalid input (reachable ranges)', () => {
       const kb = depthKey(b[0], b[1], b[2]);
       const [ta, ya, la] = a;
       const [tb, yb, lb] = b;
-      const first =
-        la !== lb ? la - lb : ya !== yb ? ya - yb : ta - tb;
+      const first = la !== lb ? la - lb : ya !== yb ? ya - yb : ta - tb;
       if (first < 0) expect(ka).toBeLessThan(kb);
       else if (first > 0) expect(ka).toBeGreaterThan(kb);
       else expect(ka).toBe(kb);

@@ -57,14 +57,28 @@ describe('playing a page', () => {
 
   it('stops at the first look that is wanted, a quarter of a second of play apart', async () => {
     const { game, page } = gamePage(100);
-    const seen = await playUntil(page, 3, async () => ({ tick: game.tick }), (now: { tick: number }) => now.tick >= 107, 'tick 107', 1000);
+    const seen = await playUntil(
+      page,
+      3,
+      async () => ({ tick: game.tick }),
+      (now: { tick: number }) => now.tick >= 107,
+      'tick 107',
+      1000,
+    );
     expect(seen).toEqual({ tick: 109 });
     expect(game.stops).toEqual([103, 106, 109]);
   });
 
   it('plays no further when the page shows what is wanted already', async () => {
     const { game, page } = gamePage(100);
-    await playUntil(page, 1, async () => 'fishing', (now: string) => now === 'fishing', 'a fisher', 1000);
+    await playUntil(
+      page,
+      1,
+      async () => 'fishing',
+      (now: string) => now === 'fishing',
+      'a fisher',
+      1000,
+    );
     expect(game.stops).toEqual([]);
   });
 
@@ -74,7 +88,9 @@ describe('playing a page', () => {
       vi.advanceTimersByTime(400);
       return `idle at ${game.tick}`;
     };
-    await expect(playUntil(page, 1, look, () => false, 'a fisher', 1000)).rejects.toThrow('a fisher never showed; the page shows: "idle at 102"');
+    await expect(playUntil(page, 1, look, () => false, 'a fisher', 1000)).rejects.toThrow(
+      'a fisher never showed; the page shows: "idle at 102"',
+    );
   });
 
   it('passes on why the game could not stop there', async () => {

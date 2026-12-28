@@ -31,9 +31,7 @@ const CAP_SAVE_TICK = 3 * TICKS_PER_DAY * 30 - 1;
 
 /** Number of living villagers in the genealogy (must always equal the population). */
 function livingInGenealogy(s: Settlement): number {
-  return (s.getState().genealogy as unknown[]).filter(
-    (g: unknown) => !(g as { dead: boolean }).dead,
-  ).length;
+  return (s.getState().genealogy as unknown[]).filter((g: unknown) => !(g as { dead: boolean }).dead).length;
 }
 
 interface SharedRun {
@@ -116,12 +114,16 @@ function runTicks(seed: number, ticks: number): SettlementSnapshot {
 }
 
 describe('settlement (headless, deterministic yearly model)', () => {
-  it('produces one yearly record per simulated year', () => {
-    const { records } = shared().final;
-    expect(records).toHaveLength(2);
-    expect(records[0].year).toBe(1);
-    expect(records[1].year).toBe(2);
-  }, SHARED_TIMEOUT);
+  it(
+    'produces one yearly record per simulated year',
+    () => {
+      const { records } = shared().final;
+      expect(records).toHaveLength(2);
+      expect(records[0].year).toBe(1);
+      expect(records[1].year).toBe(2);
+    },
+    SHARED_TIMEOUT,
+  );
 
   it('records population, births, deaths and food stock for every year', () => {
     const { records } = shared().final;
@@ -136,23 +138,31 @@ describe('settlement (headless, deterministic yearly model)', () => {
     }
   });
 
-  it('is deterministic: same seed yields identical records across repeated runs', () => {
-    // A second, separate run of the shared seed for one full year (every daily, monthly
-    // and yearly path runs at least once), compared with the shared run at year 1.
-    const again = runTicks(SHARED_SEED, TICKS_PER_YEAR);
-    expect(again.records).toHaveLength(1);
-    expect(again).toEqual(shared().atYear1);
-  }, SHARED_TIMEOUT);
+  it(
+    'is deterministic: same seed yields identical records across repeated runs',
+    () => {
+      // A second, separate run of the shared seed for one full year (every daily, monthly
+      // and yearly path runs at least once), compared with the shared run at year 1.
+      const again = runTicks(SHARED_SEED, TICKS_PER_YEAR);
+      expect(again.records).toHaveLength(1);
+      expect(again).toEqual(shared().atYear1);
+    },
+    SHARED_TIMEOUT,
+  );
 
-  it('diverges for different seeds', () => {
-    // Was seeds 1 and 2 for 3 years. The snapshot is the yearly model, which is the
-    // same for every seed until the first yearly record closes (measured: seeds 2 and
-    // 11 match at day 120), so one year is the shortest run that can diverge. Seed 3's
-    // one-year run (shared with the disaster census) is compared with seed 11's.
-    const other = seed3().snapshot;
-    expect(other.records).toHaveLength(1);
-    expect(JSON.stringify(other)).not.toEqual(JSON.stringify(shared().atYear1));
-  }, SHARED_TIMEOUT);
+  it(
+    'diverges for different seeds',
+    () => {
+      // Was seeds 1 and 2 for 3 years. The snapshot is the yearly model, which is the
+      // same for every seed until the first yearly record closes (measured: seeds 2 and
+      // 11 match at day 120), so one year is the shortest run that can diverge. Seed 3's
+      // one-year run (shared with the disaster census) is compared with seed 11's.
+      const other = seed3().snapshot;
+      expect(other.records).toHaveLength(1);
+      expect(JSON.stringify(other)).not.toEqual(JSON.stringify(shared().atYear1));
+    },
+    SHARED_TIMEOUT,
+  );
 
   it('does not advance the year mid-tick; the clock is fixed one minute per tick', () => {
     const s = new Settlement(5);
@@ -188,12 +198,14 @@ describe('settlement: invalid seed rejection (edge cases & invalid input)', () =
       expect(() => new Settlement(seed as number)).toThrow(RangeError);
     });
   }
-  it('throws RangeError (not Error) when the seed\'s string coercion throws', () => {
+  it("throws RangeError (not Error) when the seed's string coercion throws", () => {
     // The error message interpolates the seed, so a seed whose toString() throws
     // must still surface as RangeError, not a raw Error/TypeError.
-    const badSeed = { toString: () => {
-      throw new Error('seed toString throws');
-    } } as unknown as number;
+    const badSeed = {
+      toString: () => {
+        throw new Error('seed toString throws');
+      },
+    } as unknown as number;
     expect(() => new Settlement(badSeed)).toThrow(RangeError);
   });
 
@@ -202,257 +214,315 @@ describe('settlement: invalid seed rejection (edge cases & invalid input)', () =
     expect(() => new Settlement(42)).not.toThrow();
     expect(new Settlement(0)).toBeInstanceOf(Settlement);
   });
-describe('settlement.setState: invalid restored state (edge cases & invalid input)', () => {
-  function baseState(): WorldState {
-    const s = new Settlement(3);
-    for (let t = 0; t < 60; t++) {
-      s.tick();
+  describe('settlement.setState: invalid restored state (edge cases & invalid input)', () => {
+    function baseState(): WorldState {
+      const s = new Settlement(3);
+      for (let t = 0; t < 60; t++) {
+        s.tick();
+      }
+      return s.getState();
     }
-    return s.getState();
-  }
 
-  it('throws RangeError (not Error) when an invalid field\'s string coercion throws', () => {
-    const settlement = new Settlement(3);
-    const state = baseState();
-    const bad = { toString: () => {
-      throw new Error('field toString throws');
-    } } as unknown as number;
-    // Every validation message interpolates the invalid field, so a throwing
-    // toString() must not escape as a raw Error instead of RangeError.
-    expect(() => settlement.setState({ ...state, tickCount: bad })).toThrow(RangeError);
-    expect(() => settlement.setState({ ...state, population: bad })).toThrow(RangeError);
-    expect(() => settlement.setState(withFoodPool(state, bad))).toThrow(RangeError);
-    expect(() => settlement.setState({ ...state, birthsThisYear: bad })).toThrow(RangeError);
-    expect(() => settlement.setState({ ...state, deathsThisYear: bad })).toThrow(RangeError);
-    expect(() => settlement.setState({ ...state, completedYears: bad })).toThrow(RangeError);
-    expect(() => settlement.setState({ ...state, lastHarvestYear: bad })).toThrow(RangeError);
-  });
-
-  it('leaves the settlement unmodified after a rejected setState', () => {
-    const settlement = new Settlement(3);
-    const bad = { toString: () => {
-      throw new Error('field toString throws');
-    } } as unknown as number;
-    expect(() => settlement.setState({ ...settlement.getState(), tickCount: bad })).toThrow(RangeError);
-    expect(settlement.getTickCount()).toBe(0);
-    expect(settlement.getPopulation()).toBe(8);
-    expect(settlement.getFood()).toBe(2000);
-  });
-  it('rejects a non-object economy field as RangeError and leaves the settlement untouched', () => {
-    const settlement = new Settlement(3);
-    for (let t = 0; t < 60; t++) settlement.tick();
-    const base = settlement.getState();
-    const beforeFood = settlement.getFood();
-    const beforeTick = settlement.getTickCount();
-    // A saved state may legitimately omit `economy` (settlement keeps its
-    // current economy), so only non-object, non-undefined values are rejected.
-    for (const bad of [5, 'x', null, true, []]) {
-      expect(() =>
-        settlement.setState({ ...base, economy: bad as unknown as WorldState['economy'] }),
-      ).toThrow(RangeError);
-      // The settlement must be completely untouched by a rejected restore.
-      expect(settlement.getFood()).toBe(beforeFood);
-      expect(settlement.getTickCount()).toBe(beforeTick);
-    }
-  });
-  it('rejects an invalid record with RangeError even when it cannot be stringified', () => {
-    const settlement = new Settlement(3);
-    const base = settlement.getState();
-
-    // A record with an invalid field and a circular reference: JSON.stringify
-    // of the record would throw, so the validation message must still surface
-    // RangeError, not TypeError.
-    const circular: unknown = { year: 'x', population: 0, births: 0, deaths: 0, food: 0 };
-    (circular as Record<string, unknown>).self = circular;
-    expect(() =>
-      settlement.setState({ ...base, records: [circular] as WorldState['records'] }),
-    ).toThrow(RangeError);
-
-    // A record whose property access throws while building the message.
-    const throwing: unknown = { year: 'x', population: 0, births: 0, deaths: 0, food: 0 };
-    Object.defineProperty(throwing as object, 'boom', {
-      enumerable: true,
-      get() {
-        throw new Error('record getter throws');
-      },
+    it("throws RangeError (not Error) when an invalid field's string coercion throws", () => {
+      const settlement = new Settlement(3);
+      const state = baseState();
+      const bad = {
+        toString: () => {
+          throw new Error('field toString throws');
+        },
+      } as unknown as number;
+      // Every validation message interpolates the invalid field, so a throwing
+      // toString() must not escape as a raw Error instead of RangeError.
+      expect(() => settlement.setState({ ...state, tickCount: bad })).toThrow(RangeError);
+      expect(() => settlement.setState({ ...state, population: bad })).toThrow(RangeError);
+      expect(() => settlement.setState(withFoodPool(state, bad))).toThrow(RangeError);
+      expect(() => settlement.setState({ ...state, birthsThisYear: bad })).toThrow(RangeError);
+      expect(() => settlement.setState({ ...state, deathsThisYear: bad })).toThrow(RangeError);
+      expect(() => settlement.setState({ ...state, completedYears: bad })).toThrow(RangeError);
+      expect(() => settlement.setState({ ...state, lastHarvestYear: bad })).toThrow(RangeError);
     });
-    expect(() =>
-      settlement.setState({ ...base, records: [throwing] as WorldState['records'] }),
-    ).toThrow(RangeError);
 
-    // The settlement is left unmodified after a rejected setState.
-    expect(settlement.getTickCount()).toBe(0);
-    expect(settlement.getPopulation()).toBe(8);
-  });
-  it('throws RangeError when the restored state or a record has throwing accessors', () => {
-    const settlement = new Settlement(3);
-    const base = settlement.getState();
+    it('leaves the settlement unmodified after a rejected setState', () => {
+      const settlement = new Settlement(3);
+      const bad = {
+        toString: () => {
+          throw new Error('field toString throws');
+        },
+      } as unknown as number;
+      expect(() => settlement.setState({ ...settlement.getState(), tickCount: bad })).toThrow(RangeError);
+      expect(settlement.getTickCount()).toBe(0);
+      expect(settlement.getPopulation()).toBe(8);
+      expect(settlement.getFood()).toBe(2000);
+    });
+    it('rejects a non-object economy field as RangeError and leaves the settlement untouched', () => {
+      const settlement = new Settlement(3);
+      for (let t = 0; t < 60; t++) settlement.tick();
+      const base = settlement.getState();
+      const beforeFood = settlement.getFood();
+      const beforeTick = settlement.getTickCount();
+      // A saved state may legitimately omit `economy` (settlement keeps its
+      // current economy), so only non-object, non-undefined values are rejected.
+      for (const bad of [5, 'x', null, true, []]) {
+        expect(() => settlement.setState({ ...base, economy: bad as unknown as WorldState['economy'] })).toThrow(
+          RangeError,
+        );
+        // The settlement must be completely untouched by a rejected restore.
+        expect(settlement.getFood()).toBe(beforeFood);
+        expect(settlement.getTickCount()).toBe(beforeTick);
+      }
+    });
+    it('rejects an invalid record with RangeError even when it cannot be stringified', () => {
+      const settlement = new Settlement(3);
+      const base = settlement.getState();
 
-    // A hostile state object whose field accessor throws must still be rejected
-    // with RangeError (the documented validation contract), never a raw Error,
-    // and the settlement must stay unmodified.
-    const stateFields = [
-      'tickCount',
-      'population',
-      'economy',
-      'birthsThisYear',
-      'deathsThisYear',
-      'completedYears',
-      'lastHarvestYear',
-      'records',
-      'rng',
-    ] as const;
-    for (const field of stateFields) {
-      const hostile = { ...base };
-      Object.defineProperty(hostile, field, {
+      // A record with an invalid field and a circular reference: JSON.stringify
+      // of the record would throw, so the validation message must still surface
+      // RangeError, not TypeError.
+      const circular: unknown = { year: 'x', population: 0, births: 0, deaths: 0, food: 0 };
+      (circular as Record<string, unknown>).self = circular;
+      expect(() => settlement.setState({ ...base, records: [circular] as WorldState['records'] })).toThrow(RangeError);
+
+      // A record whose property access throws while building the message.
+      const throwing: unknown = { year: 'x', population: 0, births: 0, deaths: 0, food: 0 };
+      Object.defineProperty(throwing as object, 'boom', {
         enumerable: true,
         get() {
-          throw new Error(`state ${String(field)} accessor throws`);
+          throw new Error('record getter throws');
         },
       });
-      expect(() => settlement.setState(hostile)).toThrow(RangeError);
-    }
-    expect(settlement.getTickCount()).toBe(0);
-    expect(settlement.getPopulation()).toBe(8);
+      expect(() => settlement.setState({ ...base, records: [throwing] as WorldState['records'] })).toThrow(RangeError);
 
-    // A record whose validated-field accessor throws is likewise rejected with
-    // RangeError, and no partial restore is applied.
-    const recordFields = ['year', 'population', 'births', 'deaths', 'food'] as const;
-    for (const field of recordFields) {
-      const record = { year: 1, population: 0, births: 0, deaths: 0, food: 0 };
-      Object.defineProperty(record, field, {
+      // The settlement is left unmodified after a rejected setState.
+      expect(settlement.getTickCount()).toBe(0);
+      expect(settlement.getPopulation()).toBe(8);
+    });
+    it('throws RangeError when the restored state or a record has throwing accessors', () => {
+      const settlement = new Settlement(3);
+      const base = settlement.getState();
+
+      // A hostile state object whose field accessor throws must still be rejected
+      // with RangeError (the documented validation contract), never a raw Error,
+      // and the settlement must stay unmodified.
+      const stateFields = [
+        'tickCount',
+        'population',
+        'economy',
+        'birthsThisYear',
+        'deathsThisYear',
+        'completedYears',
+        'lastHarvestYear',
+        'records',
+        'rng',
+      ] as const;
+      for (const field of stateFields) {
+        const hostile = { ...base };
+        Object.defineProperty(hostile, field, {
+          enumerable: true,
+          get() {
+            throw new Error(`state ${String(field)} accessor throws`);
+          },
+        });
+        expect(() => settlement.setState(hostile)).toThrow(RangeError);
+      }
+      expect(settlement.getTickCount()).toBe(0);
+      expect(settlement.getPopulation()).toBe(8);
+
+      // A record whose validated-field accessor throws is likewise rejected with
+      // RangeError, and no partial restore is applied.
+      const recordFields = ['year', 'population', 'births', 'deaths', 'food'] as const;
+      for (const field of recordFields) {
+        const record = { year: 1, population: 0, births: 0, deaths: 0, food: 0 };
+        Object.defineProperty(record, field, {
+          enumerable: true,
+          get() {
+            throw new Error(`record ${String(field)} accessor throws`);
+          },
+        });
+        expect(() => settlement.setState({ ...base, records: [record] as WorldState['records'] })).toThrow(RangeError);
+      }
+      expect(settlement.getTickCount()).toBe(0);
+      expect(settlement.getPopulation()).toBe(8);
+    });
+    it('throws RangeError when a records array element accessor throws', () => {
+      const settlement = new Settlement(3);
+      const base = settlement.getState();
+
+      // Reading a records array element is a read that must be surfaced as
+      // RangeError (the documented validation contract), never a raw Error, and
+      // the settlement must stay unmodified because every read happens before
+      // any mutation.
+      const records: WorldState['records'] = [
+        {
+          year: 1,
+          population: 0,
+          births: 0,
+          deaths: 0,
+          food: 0,
+          deathsByCause: {
+            starvation: 0,
+            cold: 0,
+            thirst: 0,
+            health: 0,
+            oldAge: 0,
+            infant: 0,
+            fire: 0,
+            disease: 0,
+            famine: 0,
+            storm: 0,
+            flood: 0,
+            wolf: 0,
+            blight: 0,
+            livestock: 0,
+            accident: 0,
+            other: 0,
+          },
+        },
+      ];
+      Object.defineProperty(records, '0', {
         enumerable: true,
         get() {
-          throw new Error(`record ${String(field)} accessor throws`);
+          throw new Error('record element accessor throws');
         },
       });
-      expect(() =>
-        settlement.setState({ ...base, records: [record] as WorldState['records'] }),
-      ).toThrow(RangeError);
-    }
-    expect(settlement.getTickCount()).toBe(0);
-    expect(settlement.getPopulation()).toBe(8);
-  });
-  it('throws RangeError when a records array element accessor throws', () => {
-    const settlement = new Settlement(3);
-    const base = settlement.getState();
+      expect(() => settlement.setState({ ...base, records })).toThrow(RangeError);
 
-    // Reading a records array element is a read that must be surfaced as
-    // RangeError (the documented validation contract), never a raw Error, and
-    // the settlement must stay unmodified because every read happens before
-    // any mutation.
-    const records: WorldState['records'] = [{ year: 1, population: 0, births: 0, deaths: 0, food: 0, deathsByCause: { starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 0 } }];
-    Object.defineProperty(records, '0', {
-      enumerable: true,
-      get() {
-        throw new Error('record element accessor throws');
-      },
+      expect(settlement.getTickCount()).toBe(0);
+      expect(settlement.getPopulation()).toBe(8);
     });
-    expect(() => settlement.setState({ ...base, records })).toThrow(RangeError);
 
-    expect(settlement.getTickCount()).toBe(0);
-    expect(settlement.getPopulation()).toBe(8);
-  });
+    it('throws RangeError when the restored rng state has a throwing element accessor', () => {
+      const settlement = new Settlement(3);
+      const base = settlement.getState();
 
-  it('throws RangeError when the restored rng state has a throwing element accessor', () => {
-    const settlement = new Settlement(3);
-    const base = settlement.getState();
+      // The rng state is restored during the mutation phase, so a hostile rng
+      // array whose element accessor throws must surface as RangeError (the
+      // documented validation contract), never a raw Error, and the settlement
+      // must stay unmodified because every read happens before any mutation.
+      const hostile = [1, 2, 3, 4];
+      Object.defineProperty(hostile, '1', {
+        enumerable: true,
+        configurable: true,
+        get() {
+          throw new Error('rng element accessor throws');
+        },
+      });
+      expect(() => settlement.setState({ ...base, rng: hostile as WorldState['rng'] })).toThrow(RangeError);
 
-    // The rng state is restored during the mutation phase, so a hostile rng
-    // array whose element accessor throws must surface as RangeError (the
-    // documented validation contract), never a raw Error, and the settlement
-    // must stay unmodified because every read happens before any mutation.
-    const hostile = [1, 2, 3, 4];
-    Object.defineProperty(hostile, '1', {
-      enumerable: true,
-      configurable: true,
-      get() {
-        throw new Error('rng element accessor throws');
-      },
+      expect(settlement.getTickCount()).toBe(0);
+      expect(settlement.getPopulation()).toBe(8);
     });
-    expect(() =>
-      settlement.setState({ ...base, rng: hostile as WorldState['rng'] }),
-    ).toThrow(RangeError);
-
-    expect(settlement.getTickCount()).toBe(0);
-    expect(settlement.getPopulation()).toBe(8);
-  });
-  it('restores deathsByCause on records through setState (save/load keeps death-cause history)', () => {
-    const settlement = new Settlement(3);
-    const base = settlement.getState();
-    base.records = [
-      {
-        year: 1,
-        population: 6,
-        births: 3,
-        deaths: 5,
-        food: 100,
-        deathsByCause: { starvation: 0, cold: 2, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 3 },
-      },
-    ];
-    expect(() => settlement.setState(base)).not.toThrow();
-    const restored = settlement.getState().records[0];
-    expect(restored.deathsByCause).toEqual({ starvation: 0, cold: 2, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 3 });
-  });
-
-  it('restores old-shape yearly records (pre-expansion buckets only)', () => {
-    const settlement = new Settlement(3);
-    const base = settlement.getState();
-    base.records = [
-      {
-        year: 1,
-        population: 6,
-        births: 3,
-        deaths: 5,
-        food: 100,
-        deathsByCause: ({ starvation: 2, cold: 1, other: 2 } as Record<DeathCause, number>),
-      },
-    ];
-    // Older saves only wrote starvation/cold/other; every newer bucket is
-    // absent and must count as 0 instead of rejecting the restore.
-    expect(() => settlement.setState(base)).not.toThrow();
-    const restored = settlement.getState().records[0];
-    expect(restored.deathsByCause).toEqual({
-      starvation: 2,
-      cold: 1,
-      thirst: 0,
-      health: 0,
-      oldAge: 0,
-      infant: 0,
-      fire: 0,
-      disease: 0,
-      famine: 0,
-      storm: 0,
-      flood: 0,
-      wolf: 0,
-      blight: 0,
-      livestock: 0,
-      accident: 0,
-      other: 2,
+    it('restores deathsByCause on records through setState (save/load keeps death-cause history)', () => {
+      const settlement = new Settlement(3);
+      const base = settlement.getState();
+      base.records = [
+        {
+          year: 1,
+          population: 6,
+          births: 3,
+          deaths: 5,
+          food: 100,
+          deathsByCause: {
+            starvation: 0,
+            cold: 2,
+            thirst: 0,
+            health: 0,
+            oldAge: 0,
+            infant: 0,
+            fire: 0,
+            disease: 0,
+            famine: 0,
+            storm: 0,
+            flood: 0,
+            wolf: 0,
+            blight: 0,
+            livestock: 0,
+            accident: 0,
+            other: 3,
+          },
+        },
+      ];
+      expect(() => settlement.setState(base)).not.toThrow();
+      const restored = settlement.getState().records[0];
+      expect(restored.deathsByCause).toEqual({
+        starvation: 0,
+        cold: 2,
+        thirst: 0,
+        health: 0,
+        oldAge: 0,
+        infant: 0,
+        fire: 0,
+        disease: 0,
+        famine: 0,
+        storm: 0,
+        flood: 0,
+        wolf: 0,
+        blight: 0,
+        livestock: 0,
+        accident: 0,
+        other: 3,
+      });
     });
-  });
 
-  it('reads the genealogy field once so a mutating accessor cannot desync '
-     + 'population from the restored genealogy', () => {
-    const settlement = new Settlement(3);
-    const base = settlement.getState();
-    const goodGenealogy = [...(base.genealogy as unknown[])];
-    const badGenealogy = JSON.parse(JSON.stringify(goodGenealogy)) as unknown[];
-    (badGenealogy[0] as Record<string, unknown>).dead = true; // one fewer living
-    let reads = 0;
-    const hostile = {
-      ...base,
-      get genealogy() {
-        reads += 1;
-        return reads === 1 ? goodGenealogy : badGenealogy;
+    it('restores old-shape yearly records (pre-expansion buckets only)', () => {
+      const settlement = new Settlement(3);
+      const base = settlement.getState();
+      base.records = [
+        {
+          year: 1,
+          population: 6,
+          births: 3,
+          deaths: 5,
+          food: 100,
+          deathsByCause: { starvation: 2, cold: 1, other: 2 } as Record<DeathCause, number>,
+        },
+      ];
+      // Older saves only wrote starvation/cold/other; every newer bucket is
+      // absent and must count as 0 instead of rejecting the restore.
+      expect(() => settlement.setState(base)).not.toThrow();
+      const restored = settlement.getState().records[0];
+      expect(restored.deathsByCause).toEqual({
+        starvation: 2,
+        cold: 1,
+        thirst: 0,
+        health: 0,
+        oldAge: 0,
+        infant: 0,
+        fire: 0,
+        disease: 0,
+        famine: 0,
+        storm: 0,
+        flood: 0,
+        wolf: 0,
+        blight: 0,
+        livestock: 0,
+        accident: 0,
+        other: 2,
+      });
+    });
+
+    it(
+      'reads the genealogy field once so a mutating accessor cannot desync ' + 'population from the restored genealogy',
+      () => {
+        const settlement = new Settlement(3);
+        const base = settlement.getState();
+        const goodGenealogy = [...(base.genealogy as unknown[])];
+        const badGenealogy = JSON.parse(JSON.stringify(goodGenealogy)) as unknown[];
+        (badGenealogy[0] as Record<string, unknown>).dead = true; // one fewer living
+        let reads = 0;
+        const hostile = {
+          ...base,
+          get genealogy() {
+            reads += 1;
+            return reads === 1 ? goodGenealogy : badGenealogy;
+          },
+        };
+        expect(() => settlement.setState(hostile as WorldState)).not.toThrow();
+        const st = settlement.getState();
+        const living = (st.genealogy as { dead: boolean }[]).filter((g) => !g.dead).length;
+        expect(st.population).toBe(living);
       },
-    };
-    expect(() => settlement.setState(hostile as WorldState)).not.toThrow();
-    const st = settlement.getState();
-    const living = (st.genealogy as { dead: boolean }[]).filter((g) => !g.dead).length;
-    expect(st.population).toBe(living);
+    );
   });
-});
 });
 
 describe('settlement: farms, houses and board knowledge (M3)', () => {
@@ -529,7 +599,13 @@ describe('settlement: farms, houses and board knowledge (M3)', () => {
     // No council, so no woodcutter: give the hearths wood for both winters, or
     // the town freezes when the cart's 60 kg runs out.
     const start = s.getState();
-    s.setState({ ...start, economy: { ...start.economy, stocks: [...start.economy.stocks.filter(([id]) => id !== 'firewood'), ['firewood', 1000]] } });
+    s.setState({
+      ...start,
+      economy: {
+        ...start.economy,
+        stocks: [...start.economy.stocks.filter(([id]) => id !== 'firewood'), ['firewood', 1000]],
+      },
+    });
     expect(s.getHousingCapacity()).toBe(settlers);
     // Houses at capacity -> no births. 300 days is longer than a gestation (270 days),
     // so a conception allowed on day 0 would already have given a birth.
@@ -543,59 +619,63 @@ describe('settlement: farms, houses and board knowledge (M3)', () => {
     for (let t = 0; t < 300 * TICKS_PER_DAY; t++) s.tick();
     expect(s.getPopulation()).toBeGreaterThan(settlers);
   });
-describe('settlement: disasters occur naturally (M6)', () => {
-  it('produces a disaster census across a one-year run', () => {
-    // Was 10 years. Seed 3 already has six distinct disaster types in year 1 (five
-    // within 120 days), measured. The run is shared with the divergence test.
-    const events = seed3().events;
-    const types = [...new Set(events.map((e) => e.type))];
-    // Several distinct disaster types should fire naturally.
-    expect(types.length).toBeGreaterThanOrEqual(3);
-    expect(events.length).toBeGreaterThan(0);
-    // Every event carries a tick, day, season and description.
-    for (const e of events) {
-      expect(typeof e.tick).toBe('number');
-      expect(typeof e.dayOfYear).toBe('number');
-      expect(typeof e.season).toBe('number');
-      expect(typeof e.severity).toBe('number');
-      expect(typeof e.description).toBe('string');
-    }
-  }, SHARED_TIMEOUT);
-
-  it('is deterministic: identical seeds yield an identical disaster census', () => {
-    // Was 5 years per run. 60 days is enough: by day 60 seed 7 has one storm and
-    // seed 8 four (measured), so the censuses are non-empty and differ.
-    const run = (seed: number) => {
-      const s = new Settlement(seed);
-      for (let t = 0; t < 60 * TICKS_PER_DAY; t++) s.tick();
-      return s.getDisasterEvents().map((e) => e.type);
-    };
-    const seven = run(7);
-    expect(seven.length).toBeGreaterThan(0);
-    expect(run(7)).toEqual(seven);
-    expect(seven).not.toEqual(run(8));
-  });
-
-  it('records disasters even when a town collapses', () => {
-    // This used to run seed 3 for 40 years and never checked that the town collapsed.
-    // Now the collapse is forced: a system empties the food store every tick, the
-    // town starves within months (an unfed villager lasts starvationGraceDays on
-    // average), and the disaster record must survive the collapse.
-    const s = new Settlement(3);
-    s.registerSystem({
-      name: 'test-drain-food',
-      onTick(ctx) {
-        setFoodPool(ctx.economy, 0);
-        // The town eats its granary once the pool is bare: empty that too.
-        ctx.economy.drawFamineFood(ctx.economy.famineFoodKg(), ctx.clock.season);
+  describe('settlement: disasters occur naturally (M6)', () => {
+    it(
+      'produces a disaster census across a one-year run',
+      () => {
+        // Was 10 years. Seed 3 already has six distinct disaster types in year 1 (five
+        // within 120 days), measured. The run is shared with the divergence test.
+        const events = seed3().events;
+        const types = [...new Set(events.map((e) => e.type))];
+        // Several distinct disaster types should fire naturally.
+        expect(types.length).toBeGreaterThanOrEqual(3);
+        expect(events.length).toBeGreaterThan(0);
+        // Every event carries a tick, day, season and description.
+        for (const e of events) {
+          expect(typeof e.tick).toBe('number');
+          expect(typeof e.dayOfYear).toBe('number');
+          expect(typeof e.season).toBe('number');
+          expect(typeof e.severity).toBe('number');
+          expect(typeof e.description).toBe('string');
+        }
       },
+      SHARED_TIMEOUT,
+    );
+
+    it('is deterministic: identical seeds yield an identical disaster census', () => {
+      // Was 5 years per run. 60 days is enough: by day 60 seed 7 has one storm and
+      // seed 8 four (measured), so the censuses are non-empty and differ.
+      const run = (seed: number) => {
+        const s = new Settlement(seed);
+        for (let t = 0; t < 60 * TICKS_PER_DAY; t++) s.tick();
+        return s.getDisasterEvents().map((e) => e.type);
+      };
+      const seven = run(7);
+      expect(seven.length).toBeGreaterThan(0);
+      expect(run(7)).toEqual(seven);
+      expect(seven).not.toEqual(run(8));
     });
-    for (let t = 0; t < 360 * TICKS_PER_DAY && s.getPopulation() > 0; t++) s.tick();
-    expect(s.getPopulation()).toBe(0);
-    const events = s.getDisasterEvents();
-    expect(events.length).toBeGreaterThan(0);
+
+    it('records disasters even when a town collapses', () => {
+      // This used to run seed 3 for 40 years and never checked that the town collapsed.
+      // Now the collapse is forced: a system empties the food store every tick, the
+      // town starves within months (an unfed villager lasts starvationGraceDays on
+      // average), and the disaster record must survive the collapse.
+      const s = new Settlement(3);
+      s.registerSystem({
+        name: 'test-drain-food',
+        onTick(ctx) {
+          setFoodPool(ctx.economy, 0);
+          // The town eats its granary once the pool is bare: empty that too.
+          ctx.economy.drawFamineFood(ctx.economy.famineFoodKg(), ctx.clock.season);
+        },
+      });
+      for (let t = 0; t < 360 * TICKS_PER_DAY && s.getPopulation() > 0; t++) s.tick();
+      expect(s.getPopulation()).toBe(0);
+      const events = s.getDisasterEvents();
+      expect(events.length).toBeGreaterThan(0);
+    });
   });
-});
 });
 
 // 'balance: M3 report fields' moved to tests/sim/balance-m3-fields.test.ts.
@@ -622,9 +702,7 @@ describe('settlement.setState: invalid genealogy payloads (restored via load())'
     ];
     for (const mutated of cases) {
       const payload = genealogy.map((g) => (g === target ? mutated : g));
-      expect(() =>
-        settlement.setState({ ...base, genealogy: payload as unknown[] }),
-      ).toThrow(RangeError);
+      expect(() => settlement.setState({ ...base, genealogy: payload as unknown[] })).toThrow(RangeError);
     }
     // A rejected restore leaves the settlement unmodified.
     expect(settlement.getTickCount()).toBe(0);
@@ -636,22 +714,16 @@ describe('settlement.setState: invalid genealogy payloads (restored via load())'
     const base = baseState();
     const genealogy = [...(base.genealogy as unknown[])] as Record<string, unknown>[];
     const dup = { ...genealogy[1], id: (genealogy[0] as Record<string, unknown>).id };
-    expect(() =>
-      settlement.setState({ ...base, genealogy: [...genealogy, dup] as unknown[] }),
-    ).toThrow(RangeError);
+    expect(() => settlement.setState({ ...base, genealogy: [...genealogy, dup] as unknown[] })).toThrow(RangeError);
     expect(settlement.getPopulation()).toBe(8);
   });
 
   it('rejects a population that does not match the genealogy living count', () => {
     const settlement = new Settlement(3);
     const base = baseState();
-    const living = (base.genealogy as unknown[]).filter(
-      (g: unknown) => !(g as { dead: boolean }).dead,
-    ).length;
+    const living = (base.genealogy as unknown[]).filter((g: unknown) => !(g as { dead: boolean }).dead).length;
     expect(living).toBe(base.population); // the invariant a valid save always satisfies
-    expect(() => settlement.setState({ ...base, population: base.population + 999 })).toThrow(
-      RangeError,
-    );
+    expect(() => settlement.setState({ ...base, population: base.population + 999 })).toThrow(RangeError);
     expect(() => settlement.setState({ ...base, population: 0 })).toThrow(RangeError);
     expect(settlement.getTickCount()).toBe(0);
   });
@@ -668,9 +740,7 @@ describe('settlement.setState: invalid genealogy payloads (restored via load())'
     const mutated = [...genealogy];
     [mutated[0], mutated[1]] = [mutated[1], mutated[0]]; // ids now 1, 0 at indices 0, 1
     // All references still point to existing ids; only id-vs-position is broken.
-    expect(() =>
-      settlement.setState({ ...base, genealogy: mutated as unknown[] }),
-    ).toThrow(RangeError);
+    expect(() => settlement.setState({ ...base, genealogy: mutated as unknown[] })).toThrow(RangeError);
     // A rejected restore leaves the settlement unmodified.
     expect(settlement.getTickCount()).toBe(0);
     expect(settlement.getPopulation()).toBe(8);
@@ -711,9 +781,7 @@ describe('settlement.setState: restore fidelity (a loaded save does not re-proce
     ];
     const fresh = new Settlement(3);
     for (const constructionWeather of bad) {
-      expect(() =>
-        fresh.setState({ ...base, constructionWeather } as unknown as WorldState),
-      ).toThrow(RangeError);
+      expect(() => fresh.setState({ ...base, constructionWeather } as unknown as WorldState)).toThrow(RangeError);
     }
     expect(fresh.getTickCount()).toBe(0);
     // An older save without the field still loads.
@@ -755,17 +823,21 @@ describe('settlement fuzz: population and genealogy stay in sync', () => {
   // Was 8 seeds x 3 years in one test (24 settlement-years, ~5 min). Now the long
   // horizon is the shared run (seed 11, every day for two years, through births,
   // deaths and migrant intake), and each fuzz seed is its own short test.
-  it('keeps the population count and the genealogy living count in sync every day of the shared two-year run', () => {
-    const run = shared();
-    expect(run.daysChecked).toBe((SHARED_YEARS * TICKS_PER_YEAR) / TICKS_PER_DAY);
-    expect(run.syncMismatches).toEqual([]);
-    // The run actually changes the population (births, deaths or admitted
-    // migrants: parentless records arriving after tick 0), so the check bites.
-    // With no council building homes, migrants fill the starting houses and
-    // nobody has room to conceive, so here the change is the newcomers.
-    const vital = run.final.records.reduce((n, r) => n + r.births + r.deaths, 0);
-    expect(vital + run.newcomers).toBeGreaterThan(0);
-  }, SHARED_TIMEOUT);
+  it(
+    'keeps the population count and the genealogy living count in sync every day of the shared two-year run',
+    () => {
+      const run = shared();
+      expect(run.daysChecked).toBe((SHARED_YEARS * TICKS_PER_YEAR) / TICKS_PER_DAY);
+      expect(run.syncMismatches).toEqual([]);
+      // The run actually changes the population (births, deaths or admitted
+      // migrants: parentless records arriving after tick 0), so the check bites.
+      // With no council building homes, migrants fill the starting houses and
+      // nobody has room to conceive, so here the change is the newcomers.
+      const vital = run.final.records.reduce((n, r) => n + r.births + r.deaths, 0);
+      expect(vital + run.newcomers).toBeGreaterThan(0);
+    },
+    SHARED_TIMEOUT,
+  );
 
   // Each fuzz seed runs 30 days (sized so the file stays under two minutes), with
   // a daily check. The seed is in the test name.
@@ -777,9 +849,7 @@ describe('settlement fuzz: population and genealogy stay in sync', () => {
         s.tick();
         if ((t + 1) % TICKS_PER_DAY === 0) {
           const state = s.getState();
-          const living = (state.genealogy as unknown[]).filter(
-            (g: unknown) => !(g as { dead: boolean }).dead,
-          ).length;
+          const living = (state.genealogy as unknown[]).filter((g: unknown) => !(g as { dead: boolean }).dead).length;
           expect(state.population).toBe(living);
         }
       }
@@ -787,51 +857,59 @@ describe('settlement fuzz: population and genealogy stay in sync', () => {
   }
 });
 describe('trade and migration: intake survives the year boundary (edge case)', () => {
-  it('still considers migrant groups in year 2 and beyond', () => {
-    // The intake cooldown (nextMigrantMonth) is an absolute month index that
-    // advances by +2 each consideration. Without a year-relative reset it
-    // reaches 13 during the first December and no month of a later year ever
-    // reaches it, so council intake silently stops after year 1.
-    // Seed 11 over two years, counted in the shared run (it drains trade events every tick).
-    const [year0Considerations, year1Considerations] = shared().considerationsByYear;
-    expect(year0Considerations).toBeGreaterThan(0);
-    expect(year1Considerations).toBeGreaterThan(0);
-  }, SHARED_TIMEOUT);
+  it(
+    'still considers migrant groups in year 2 and beyond',
+    () => {
+      // The intake cooldown (nextMigrantMonth) is an absolute month index that
+      // advances by +2 each consideration. Without a year-relative reset it
+      // reaches 13 during the first December and no month of a later year ever
+      // reaches it, so council intake silently stops after year 1.
+      // Seed 11 over two years, counted in the shared run (it drains trade events every tick).
+      const [year0Considerations, year1Considerations] = shared().considerationsByYear;
+      expect(year0Considerations).toBeGreaterThan(0);
+      expect(year1Considerations).toBeGreaterThan(0);
+    },
+    SHARED_TIMEOUT,
+  );
 });
 describe('trade and migration: save/load preserves the annual intake cap', () => {
-  it('does not admit migrants after a load when the cap was already reached this year', () => {
-    // The save point is the last tick of month 2 in the shared seed-11 run: month 2
-    // is processed and month 3 (a consideration month) starts on the next tick.
-    // The saves are the real save with only the cap counter set. The control is
-    // one group short of the normal cap (data/sim.json migrant.groupsPerYear):
-    // the extra small-town groups also need spare beds for births, which this
-    // 10-person town lacks, so only the normal-cap intake is a fair control.
-    // The case under test is at the town's own cap (smallTownGroupsPerYear
-    // for a town under smallTownPopulation).
-    const run = shared();
-    const { groupsPerYear, smallTownPopulation, smallTownGroupsPerYear } = simData.migrant;
-    const cap = run.capSave.population < smallTownPopulation ? smallTownGroupsPerYear : groupsPerYear;
-    expect(run.capSave.tickCount).toBe(CAP_SAVE_TICK);
-    expect(run.capSave.tradeMigration.lastMonth).toBe(2);
-    expect(run.capSave.tradeMigration.nextMigrantMonth).toBe(3);
+  it(
+    'does not admit migrants after a load when the cap was already reached this year',
+    () => {
+      // The save point is the last tick of month 2 in the shared seed-11 run: month 2
+      // is processed and month 3 (a consideration month) starts on the next tick.
+      // The saves are the real save with only the cap counter set. The control is
+      // one group short of the normal cap (data/sim.json migrant.groupsPerYear):
+      // the extra small-town groups also need spare beds for births, which this
+      // 10-person town lacks, so only the normal-cap intake is a fair control.
+      // The case under test is at the town's own cap (smallTownGroupsPerYear
+      // for a town under smallTownPopulation).
+      const run = shared();
+      const { groupsPerYear, smallTownPopulation, smallTownGroupsPerYear } = simData.migrant;
+      const cap = run.capSave.population < smallTownPopulation ? smallTownGroupsPerYear : groupsPerYear;
+      expect(run.capSave.tickCount).toBe(CAP_SAVE_TICK);
+      expect(run.capSave.tradeMigration.lastMonth).toBe(2);
+      expect(run.capSave.tradeMigration.nextMigrantMonth).toBe(3);
 
-    const admittedAfterLoad = (saved: WorldState): boolean => {
-      const restored = new Settlement(SHARED_SEED);
-      restored.setState(saved);
-      restored.tick(); // month 3 begins: one migrant group is considered
-      return restored.drainTradeEvents().some((ev) => ev.startsWith('economy: admitted'));
-    };
+      const admittedAfterLoad = (saved: WorldState): boolean => {
+        const restored = new Settlement(SHARED_SEED);
+        restored.setState(saved);
+        restored.tick(); // month 3 begins: one migrant group is considered
+        return restored.drainTradeEvents().some((ev) => ev.startsWith('economy: admitted'));
+      };
 
-    // Control: with intake left this year, the same load admits a group, so the
-    // capped case below is refused by the cap and not by housing or food.
-    const control = structuredClone(run.capSave);
-    control.tradeMigration = { ...control.tradeMigration, migrantsThisYear: groupsPerYear - 1 };
-    expect(admittedAfterLoad(control)).toBe(true);
+      // Control: with intake left this year, the same load admits a group, so the
+      // capped case below is refused by the cap and not by housing or food.
+      const control = structuredClone(run.capSave);
+      control.tradeMigration = { ...control.tradeMigration, migrantsThisYear: groupsPerYear - 1 };
+      expect(admittedAfterLoad(control)).toBe(true);
 
-    // With the cap reached, a load must keep it. If setState dropped
-    // migrantsThisYear (back to 0), the group would be wrongly admitted.
-    const capped = structuredClone(run.capSave);
-    capped.tradeMigration = { ...capped.tradeMigration, migrantsThisYear: cap };
-    expect(admittedAfterLoad(capped)).toBe(false);
-  }, SHARED_TIMEOUT);
+      // With the cap reached, a load must keep it. If setState dropped
+      // migrantsThisYear (back to 0), the group would be wrongly admitted.
+      const capped = structuredClone(run.capSave);
+      capped.tradeMigration = { ...capped.tradeMigration, migrantsThisYear: cap };
+      expect(admittedAfterLoad(capped)).toBe(false);
+    },
+    SHARED_TIMEOUT,
+  );
 });

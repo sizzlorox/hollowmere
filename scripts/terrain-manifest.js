@@ -69,11 +69,14 @@ for (const set of spec.sets) {
   };
   if (set.kind === 'edge') {
     const [first, second] = set.pair;
-    for (let m = 1; m <= 14; m++) add(`terrain-edge/${first}-${second}/${set.season}/${m}`, entry(set, m, { mask: m }, take()));
+    for (let m = 1; m <= 14; m++)
+      add(`terrain-edge/${first}-${second}/${set.season}/${m}`, entry(set, m, { mask: m }, take()));
   } else if (set.kind === 'cliff') {
-    for (const [mask, tile] of Object.entries(set.cliffTiles)) add(`terrain-cliff/${set.season}/${mask}`, entry(set, tile, { mask: Number(mask) }, take()));
+    for (const [mask, tile] of Object.entries(set.cliffTiles))
+      add(`terrain-cliff/${set.season}/${mask}`, entry(set, tile, { mask: Number(mask) }, take()));
   } else if (set.kind === 'road') {
-    for (const [mask, tile] of Object.entries(set.roadTiles)) add(`terrain-road/${set.season}/${mask}`, entry(set, tile, { edgeMask: Number(mask) }, take()));
+    for (const [mask, tile] of Object.entries(set.roadTiles))
+      add(`terrain-road/${set.season}/${mask}`, entry(set, tile, { edgeMask: Number(mask) }, take()));
   } else if (set.kind !== 'solid') {
     throw new Error(`terrain-manifest: unknown kind ${set.kind} for ${set.dir}`);
   }

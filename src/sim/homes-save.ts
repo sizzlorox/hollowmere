@@ -23,7 +23,8 @@ function fail(message: string): never {
 
 const key = (value: unknown, what: string): number | null => {
   if (value === null) return null;
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) fail(`homes.${what} must be a non-negative integer or null`);
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0)
+    fail(`homes.${what} must be a non-negative integer or null`);
   return value;
 };
 
@@ -34,7 +35,8 @@ export function readHomesSave(value: unknown, villagers: number): SavedHomes | u
   if (typeof value !== 'object' || value === null) fail('homes must be an object');
   const v = value as Record<string, unknown>;
   if (!Array.isArray(v.of)) fail('homes.of must be an array');
-  if (v.of.length !== villagers) fail(`homes.of has ${v.of.length} entries but the genealogy has ${villagers} villagers`);
+  if (v.of.length !== villagers)
+    fail(`homes.of has ${v.of.length} entries but the genealogy has ${villagers} villagers`);
   const of = v.of.map((h: unknown, i) => key(h, `of[${i}]`));
   if (typeof v.standing !== 'string' || !/^[01]*$/.test(v.standing)) fail('homes.standing must be a string of 0 and 1');
   return { of, population: key(v.population, 'population'), houses: key(v.houses, 'houses'), standing: v.standing };

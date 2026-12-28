@@ -27,9 +27,10 @@ const gridOf = (season: string, entities: PlaceEntity[] = []) =>
 
 function dirtTiles(): [number, number][] {
   const out: [number, number][] = [];
-  for (let y = PATCH.y0; y <= PATCH.y1; y++) for (let x = PATCH.x0; x <= PATCH.x1; x++) {
-    if (world.getTile(x, y)?.terrain === 'dirt') out.push([x, y]);
-  }
+  for (let y = PATCH.y0; y <= PATCH.y1; y++)
+    for (let x = PATCH.x0; x <= PATCH.x1; x++) {
+      if (world.getTile(x, y)?.terrain === 'dirt') out.push([x, y]);
+    }
   return out;
 }
 
@@ -70,13 +71,19 @@ describe('natural dirt breaks up into the grass', () => {
     const g = gridOf('Summer');
     const shown = [0, 0, 0, 0, 0];
     const total = [0, 0, 0, 0, 0];
-    for (let y = 1; y < world.height; y++) for (let x = 1; x < world.width; x++) {
-      const around = [[x - 1, y - 1], [x, y - 1], [x - 1, y], [x, y]].map(([tx, ty]) => g.ground(tx, ty));
-      if (around.some((a) => a !== 'dirt' && a !== 'grass')) continue;
-      const n = around.filter((a) => a === 'dirt').length;
-      total[n]++;
-      if (vertexGround(g, x, y) === 'dirt') shown[n]++;
-    }
+    for (let y = 1; y < world.height; y++)
+      for (let x = 1; x < world.width; x++) {
+        const around = [
+          [x - 1, y - 1],
+          [x, y - 1],
+          [x - 1, y],
+          [x, y],
+        ].map(([tx, ty]) => g.ground(tx, ty));
+        if (around.some((a) => a !== 'dirt' && a !== 'grass')) continue;
+        const n = around.filter((a) => a === 'dirt').length;
+        total[n]++;
+        if (vertexGround(g, x, y) === 'dirt') shown[n]++;
+      }
     const share = shown.map((s, i) => s / total[i]);
     expect(total[4]).toBeGreaterThan(50);
     expect(share[0]).toBe(0);
@@ -87,7 +94,8 @@ describe('natural dirt breaks up into the grass', () => {
   it('stays put: the same corners are bare in every season and on every rebuild', () => {
     const corners = (g: GroundGrid) => {
       const out: string[] = [];
-      for (let y = PATCH.y0; y <= PATCH.y1 + 1; y++) for (let x = PATCH.x0; x <= PATCH.x1 + 1; x++) out.push(vertexGround(g, x, y));
+      for (let y = PATCH.y0; y <= PATCH.y1 + 1; y++)
+        for (let x = PATCH.x0; x <= PATCH.x1 + 1; x++) out.push(vertexGround(g, x, y));
       return out;
     };
     const summer = corners(gridOf('Summer'));
@@ -97,10 +105,19 @@ describe('natural dirt breaks up into the grass', () => {
   });
 
   it('a field ploughed on the patch is still drawn whole, with field soil', () => {
-    const fields = dirtTiles().map(([tx, ty], id): PlaceEntity => (
-      { id, kind: 'field', tx, ty, season: 'Summer', direction: 0, action: '', stage: 'fallow' }));
+    const fields = dirtTiles().map(([tx, ty], id): PlaceEntity => ({
+      id,
+      kind: 'field',
+      tx,
+      ty,
+      season: 'Summer',
+      direction: 0,
+      action: '',
+      stage: 'fallow',
+    }));
     const g = gridOf('Summer', fields);
-    for (const { tx, ty } of fields) expect(pickSeasonGround(g, tx, ty, 'Summer', has)!.key).toBe('terrain/tilled/Summer');
+    for (const { tx, ty } of fields)
+      expect(pickSeasonGround(g, tx, ty, 'Summer', has)!.key).toBe('terrain/tilled/Summer');
   });
 });
 

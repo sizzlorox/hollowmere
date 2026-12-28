@@ -7,7 +7,15 @@ import { describe, expect, it } from 'vitest';
 import { Building } from '../../src/sim/building.js';
 import { Council, type CouncilDecision, type TownBoardKnowledge } from '../../src/sim/council.js';
 import type { Entity } from '../../src/sim/ecs.js';
-import { flagKey, MAX_OWN_FACTS, registerMindPieces, MIND_ACTIONS, MIND_GOALS, planMind, startFacts } from '../../src/sim/mind-tables.js';
+import {
+  flagKey,
+  MAX_OWN_FACTS,
+  registerMindPieces,
+  MIND_ACTIONS,
+  MIND_GOALS,
+  planMind,
+  startFacts,
+} from '../../src/sim/mind-tables.js';
 import { interrupt, MindComponent } from '../../src/sim/mind.js';
 import { Position } from '../../src/sim/position.js';
 import { Settlement, type SimSystem, type WorldState } from '../../src/sim/settlement.js';
@@ -23,7 +31,9 @@ import { jsonSerialize } from '../../src/worker/save.js';
 
 const WISH = 'make a wish';
 registerMindPieces({
-  actions: [{ id: WISH, cost: 1, isApplicable: (s) => !s.wished && s.hasCoin === true, apply: (s) => ({ ...s, wished: true }) }],
+  actions: [
+    { id: WISH, cost: 1, isApplicable: (s) => !s.wished && s.hasCoin === true, apply: (s) => ({ ...s, wished: true }) },
+  ],
   goals: [{ id: 'wish', facts: { wished: true }, isSatisfied: (s) => s.wished === true }],
   facts: { wished: { start: false, key: flagKey }, hasCoin: { start: false, key: flagKey } },
 });
@@ -50,7 +60,11 @@ class WishingWell implements SimSystem {
   placeFor(_entity: Entity, actionId: string): [number, number] | null | undefined {
     return actionId === WISH ? this.tile : undefined;
   }
-  needsInput(entity: Entity, _villager: Villager, input: { temperature: number; drank: boolean; slept: boolean }): void {
+  needsInput(
+    entity: Entity,
+    _villager: Villager,
+    input: { temperature: number; drank: boolean; slept: boolean },
+  ): void {
     if (this.coins.has(entity)) Object.assign(input, { temperature: 99, drank: true, slept: true });
   }
   readonly projects = {
@@ -114,9 +128,28 @@ describe('town registry: a new piece plugs in without editing settlement.ts', ()
   it('keeps the built-in systems in their tick order', () => {
     const names = townSystems().map((e) => e.name);
     const builtIn = [
-      'genealogy-ageing', 'food-spoilage', 'food', 'fire-map', 'disasters-day', 'year-flush', 'harvest', 'economy-tick',
-      'trade-and-migration', 'needs', 'lifecycle', 'jobs', 'mind', 'evening', 'movement', 'storage', 'haul', 'home-stocks',
-      'construction', 'civic', 'tavern', 'skills',
+      'genealogy-ageing',
+      'food-spoilage',
+      'food',
+      'fire-map',
+      'disasters-day',
+      'year-flush',
+      'harvest',
+      'economy-tick',
+      'trade-and-migration',
+      'needs',
+      'lifecycle',
+      'jobs',
+      'mind',
+      'evening',
+      'movement',
+      'storage',
+      'haul',
+      'home-stocks',
+      'construction',
+      'civic',
+      'tavern',
+      'skills',
     ];
     expect(names.filter((n) => builtIn.includes(n))).toEqual(builtIn);
   });
@@ -139,9 +172,11 @@ describe('town registry: a new piece plugs in without editing settlement.ts', ()
     expect(() => registerMindPieces({ facts: { wished: { start: 0, key: flagKey } } })).toThrow(/already registered/);
   });
 
-  it('refuses more facts than a plan\'s memo key can tell apart, and keeps none of them', () => {
+  it("refuses more facts than a plan's memo key can tell apart, and keeps none of them", () => {
     // The facts registered already (wished, hasCoin and the systems' own) count too.
-    const facts = Object.fromEntries(Array.from({ length: MAX_OWN_FACTS }, (_, i) => [`spare${i}`, { start: false, key: flagKey }]));
+    const facts = Object.fromEntries(
+      Array.from({ length: MAX_OWN_FACTS }, (_, i) => [`spare${i}`, { start: false, key: flagKey }]),
+    );
     expect(() => registerMindPieces({ facts })).toThrow(/has room for 12/);
     expect(Object.keys(startFacts())).toContain('wished');
     expect(Object.keys(startFacts())).not.toContain('spare0');
@@ -181,7 +216,9 @@ describe('town registry: what a piece can hook into', () => {
     const s = found();
     for (let i = 0; i < 9 * 60 + 30; i++) s.tick();
     const [first, second] = [...s.world.query(Villager, NeedsComponent)];
-    const input = ([entity, villager, needs]: typeof first) => ({ ...makeNeedsInput(s, entity, villager, needs, null, s.households.homes()) });
+    const input = ([entity, villager, needs]: typeof first) => ({
+      ...makeNeedsInput(s, entity, villager, needs, null, s.households.homes()),
+    });
     const plain = input(second);
     expect(plain).toMatchObject({ slept: false });
     well(s).coins.add(first[0]);
@@ -208,7 +245,9 @@ describe('town registry: what a piece can hook into', () => {
     /** On which of three days the council orders a well. */
     const days = (over: Partial<TownBoardKnowledge>): number[] => {
       const council = new Council(1, { planningBudgetPerMonth: 300, projectCost: new Map([['dig-wishing-well', 1]]) });
-      return [0, 1, 2].filter((day) => council.act(day * 1440, { ...posted, ...over }, demand).some((d) => d.projectId === 'dig-wishing-well'));
+      return [0, 1, 2].filter((day) =>
+        council.act(day * 1440, { ...posted, ...over }, demand).some((d) => d.projectId === 'dig-wishing-well'),
+      );
     };
     const room = { count: 1, workable: 5 };
     expect(days({ farms: room, productionPerMonth: new Map() })).toEqual([0, 1, 2]);
@@ -228,7 +267,12 @@ describe('town registry: what a piece can hook into', () => {
 describe('town registry: a piece with a workplace of its own', () => {
   /** Order a building of `typeId` and finish it on the spot. */
   function build(s: Settlement, typeId: string, site: { x: number; y: number }): Entity {
-    s.applyProject({ projectId: `build-${typeId}`, buildingTypeId: typeId, site, type: 'project' } as unknown as CouncilDecision);
+    s.applyProject({
+      projectId: `build-${typeId}`,
+      buildingTypeId: typeId,
+      site,
+      type: 'project',
+    } as unknown as CouncilDecision);
     const [entity, building] = [...s.world.query(Building)].find(([, b]) => b.typeId === typeId)!;
     building.state = 'active';
     return entity;
@@ -241,28 +285,43 @@ describe('town registry: a piece with a workplace of its own', () => {
   const idle = { workers: 0, atWork: false };
 
   it('says where its workers stand, and the most urgent workplace gets the best hand', () => {
-    for (const [potterUrgency, tannerUrgency] of [[1, 2], [2, 1]]) {
+    for (const [potterUrgency, tannerUrgency] of [
+      [1, 2],
+      [2, 1],
+    ]) {
       const s = found();
       const { x, y } = s.getCamp();
       const [potter, tanner] = ['potter', 'tanner'].map((typeId, i) => build(s, typeId, { x: x + 5 + 3 * i, y }));
-      const stands = new Map<Entity, [number, number]>([[potter, [x + 5, y + 2]], [tanner, [x + 8, y + 2]]]);
+      const stands = new Map<Entity, [number, number]>([
+        [potter, [x + 5, y + 2]],
+        [tanner, [x + 8, y + 2]],
+      ]);
       const people = [...s.world.query(Villager)];
       people.forEach(([, v], i) => (v.skills.crafting = i === 3 ? 1 : 0));
-      const staff = (urgency: number, workplace: Entity) => (): Staffing => ({ urgency, first: [workplace], grounds: new Map([[workplace, [stands.get(workplace)!]]]) });
+      const staff = (urgency: number, workplace: Entity) => (): Staffing => ({
+        urgency,
+        first: [workplace],
+        grounds: new Map([[workplace, [stands.get(workplace)!]]]),
+      });
       s.registerSystem({ name: 'potters', staffing: staff(potterUrgency, potter) });
       s.registerSystem({ name: 'tanners', staffing: staff(tannerUrgency, tanner) });
       s.tick();
       const urgent = potterUrgency < tannerUrgency ? potter : tanner;
       expect(s.jobs.get(people[3][0])).toMatchObject({ workplace: urgent, tile: stands.get(urgent) });
       for (const workplace of [potter, tanner]) {
-        expect([...s.jobs.values()].filter((j) => j.workplace === workplace).map((j) => j.tile)).toEqual([stands.get(workplace)]);
+        expect([...s.jobs.values()].filter((j) => j.workplace === workplace).map((j) => j.tile)).toEqual([
+          stands.get(workplace),
+        ]);
       }
     }
   });
 
   it('puts what its loads are worth in the books; a load nobody claims stays out', () => {
     const { s, entity } = withPotter();
-    s.registerSystem({ name: 'pots', booked: (typeId, quantity, source) => (typeId === 'pottery' && source === entity ? quantity * 2 : undefined) });
+    s.registerSystem({
+      name: 'pots',
+      booked: (typeId, quantity, source) => (typeId === 'pottery' && source === entity ? quantity * 2 : undefined),
+    });
     townStore(s).received('pottery', 3, entity);
     expect(s.economy.getStock('pottery')).toBe(6);
     townStore(s).received('pottery', 3, entity + 1);
@@ -290,7 +349,12 @@ describe('town registry: a piece with a workplace of its own', () => {
     const asked: number[] = [];
     s.registerSystem({
       name: 'crier',
-      wakeCalls: [{ isDue: ({ timeOfDay }) => timeOfDay === minute, reaches: (entity) => (asked.push(entity), entity === people[2]) }],
+      wakeCalls: [
+        {
+          isDue: ({ timeOfDay }) => timeOfDay === minute,
+          reaches: (entity) => (asked.push(entity), entity === people[2]),
+        },
+      ],
     });
     const lastThought = (): number[] => people.map((e) => s.world.getComponent(e, MindComponent)!.lastThinkTick);
     while (s.getTickCount() < minute - 1) s.tick();
@@ -335,8 +399,15 @@ describe('town registry: a piece in the save', () => {
     const state = copy(s.saveState());
     for (let i = 0; i < 100; i++) s.tick();
     const before = JSON.stringify(s.saveState());
-    expect(() => s.setState({ ...state, wishingWell: { wishes: 'many' } } as unknown as WorldState)).toThrow(RangeError);
-    expect(() => s.setState({ ...state, tradeMigration: { lastMonth: 0.5, nextMigrantMonth: 0, migrantsThisYear: 0 } } as unknown as WorldState)).toThrow(RangeError);
+    expect(() => s.setState({ ...state, wishingWell: { wishes: 'many' } } as unknown as WorldState)).toThrow(
+      RangeError,
+    );
+    expect(() =>
+      s.setState({
+        ...state,
+        tradeMigration: { lastMonth: 0.5, nextMigrantMonth: 0, migrantsThisYear: 0 },
+      } as unknown as WorldState),
+    ).toThrow(RangeError);
     expect(JSON.stringify(s.saveState())).toBe(before);
   });
 

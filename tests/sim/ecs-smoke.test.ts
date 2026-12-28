@@ -70,12 +70,7 @@ function runWorld(seed: number, ticks: number) {
   return { world, clock, weather, spawned };
 }
 
-function snapshot(
-  world: World,
-  clock: GameClock,
-  weather: Xoshiro128StarStar,
-  spawned: number[],
-) {
+function snapshot(world: World, clock: GameClock, weather: Xoshiro128StarStar, spawned: number[]) {
   const collect = <T>(klass: new (...args: unknown[]) => T): T[] => {
     const rows: T[] = [];
     for (const [, comp] of world.query(klass as never)) {
@@ -126,10 +121,7 @@ describe('M0 sim core: ECS, per-system PRNG, fixed tick', () => {
     expect(clock.timeOfDay).toBe(10_000 % simData.calendar.ticksPerDay);
     expect(clock.year).toBe(
       Math.floor(
-        10_000 /
-          simData.calendar.ticksPerDay /
-          simData.calendar.daysPerMonth /
-          simData.calendar.monthsPerYear,
+        10_000 / simData.calendar.ticksPerDay / simData.calendar.daysPerMonth / simData.calendar.monthsPerYear,
       ),
     );
   });
@@ -223,9 +215,7 @@ describe('RNG setState validation (invalid input)', () => {
       [0, 0, 0, 0],
     ];
     for (const state of bad) {
-      expect(() =>
-        rng.setState(state as [number, number, number, number]),
-      ).toThrow(RangeError);
+      expect(() => rng.setState(state as [number, number, number, number])).toThrow(RangeError);
     }
   });
 

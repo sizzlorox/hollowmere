@@ -80,7 +80,10 @@ function checkPixels(file, decoded, palette, err) {
     return;
   }
   if (strays.size > 0) {
-    const list = [...strays].slice(0, 8).map(([h, n]) => `${h} x${n}`).join(', ');
+    const list = [...strays]
+      .slice(0, 8)
+      .map(([h, n]) => `${h} x${n}`)
+      .join(', ');
     err(`style.reference ${file} uses ${strays.size} colour(s) outside the palette: ${list}`);
   }
 }
@@ -101,7 +104,9 @@ export function checkStyleLock(root, style, checkPixellab, errors) {
   checkPixellab(ref.pixellab, (msg) => err(`style.reference: ${msg}`));
   const params = ref.pixellab?.params;
   if (palette && isObject(params) && !samePalette(params.palette, palette)) {
-    err('style.reference: pixellab.params.palette must equal the colours in style.palette (the reference is made with the lock)');
+    err(
+      'style.reference: pixellab.params.palette must equal the colours in style.palette (the reference is made with the lock)',
+    );
   }
 
   if (typeof ref.file !== 'string' || ref.file.length === 0) {

@@ -20,7 +20,12 @@ function sample(t: number, over: Partial<MemorySample> = {}): MemorySample {
 /** The town as measured on the fixed build: flat heap, GL objects steady. */
 function good(): MemorySession {
   return {
-    samples: [sample(0), sample(15, { heapMB: 27.5 }), sample(30, { heapMB: 26.8, nodes: 1100 }), sample(45, { heapMB: 28 })],
+    samples: [
+      sample(0),
+      sample(15, { heapMB: 27.5 }),
+      sample(30, { heapMB: 26.8, nodes: 1100 }),
+      sample(45, { heapMB: 28 }),
+    ],
     stallBurst: 9,
   };
 }

@@ -66,7 +66,6 @@ describe('isometric projection', () => {
     expect(range.maxTx).toBeGreaterThanOrEqual(0);
   });
 
-
   it('visibleTileRange shrinks as zoom grows', () => {
     const near = visibleTileRange(0, 0, 800, 600, 1);
     const far = visibleTileRange(0, 0, 800, 600, 4);

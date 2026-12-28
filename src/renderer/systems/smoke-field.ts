@@ -114,7 +114,10 @@ export class SmokeField {
   /** The sim tick last shown (null: never told). */
   private tick: number | null = null;
 
-  constructor(seed: number, private readonly zoom = 1) {
+  constructor(
+    seed: number,
+    private readonly zoom = 1,
+  ) {
     this.random = mulberry32(seed);
   }
 
@@ -153,7 +156,7 @@ export class SmokeField {
   ): void {
     if (view) this.follow(view);
     const dt = Number.isFinite(dtMs) && dtMs > 0 ? Math.min(dtMs, 100) / 1000 : 0;
-    for (let i = 0; i < this.live; ) {
+    for (let i = 0; i < this.live;) {
       const p = this.pool[i];
       p.age += dt;
       if (p.age >= PUFF_LIFE_S) {

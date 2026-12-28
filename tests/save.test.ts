@@ -45,9 +45,7 @@ describe('save/load: versioned JSON + gzip', () => {
 
   it('rejects a save with an unsupported schema version', async () => {
     runWorld(7, 100);
-    await expect(load(unsupportedVersionBytes())).rejects.toThrow(
-      /unsupported save schema version/,
-    );
+    await expect(load(unsupportedVersionBytes())).rejects.toThrow(/unsupported save schema version/);
   });
   it('rejects an old pre-M3 save (schema version 2, state without farms/houses)', async () => {
     runWorld(7, 100);

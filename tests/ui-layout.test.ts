@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
-  centreRegion, findOverlaps, largestClearRect, measureLayout, panelsOverCentre, publishBottom, LAYOUT_IDS, type Box, type Rect,
+  centreRegion,
+  findOverlaps,
+  largestClearRect,
+  measureLayout,
+  panelsOverCentre,
+  publishBottom,
+  LAYOUT_IDS,
+  type Box,
+  type Rect,
 } from '../src/ui/layout.js';
 import { inspectorHtml } from '../src/ui/inspector.js';
 import { controlsShellHtml } from '../src/ui/controls.js';
@@ -43,7 +51,12 @@ describe('largestClearRect', () => {
   });
 
   it('starts below a full-width HUD strip', () => {
-    expect(largestClearRect(1280, 800, [box('hud', 10, 10, 1270, 56)])).toEqual({ left: 0, top: 56, right: 1280, bottom: 800 });
+    expect(largestClearRect(1280, 800, [box('hud', 10, 10, 1270, 56)])).toEqual({
+      left: 0,
+      top: 56,
+      right: 1280,
+      bottom: 800,
+    });
   });
 
   it('avoids every panel of the 1280x800 page and is the biggest such rectangle', () => {
@@ -64,14 +77,21 @@ describe('largestClearRect', () => {
   });
 
   it('ignores boxes off the screen', () => {
-    expect(largestClearRect(100, 100, [box('far', 200, 200, 300, 300)])).toEqual({ left: 0, top: 0, right: 100, bottom: 100 });
+    expect(largestClearRect(100, 100, [box('far', 200, 200, 300, 300)])).toEqual({
+      left: 0,
+      top: 0,
+      right: 100,
+      bottom: 100,
+    });
   });
 });
 
 describe('publishBottom', () => {
   it('publishes the element bottom edge as a CSS variable and follows resizes', () => {
     let bottom = 110;
-    const el = { getBoundingClientRect: () => ({ left: 0, top: 78, right: 500, bottom, width: 500, height: bottom - 78 }) };
+    const el = {
+      getBoundingClientRect: () => ({ left: 0, top: 78, right: 500, bottom, width: 500, height: bottom - 78 }),
+    };
     const vars: Record<string, string> = {};
     const root = { style: { setProperty: (k: string, v: string) => void (vars[k] = v) } };
     let onResize: () => void = () => {};
@@ -85,7 +105,16 @@ describe('publishBottom', () => {
 });
 
 describe('measureLayout', () => {
-  type FakeEl = { getBoundingClientRect(): { left: number; top: number; right: number; bottom: number; width: number; height: number } };
+  type FakeEl = {
+    getBoundingClientRect(): {
+      left: number;
+      top: number;
+      right: number;
+      bottom: number;
+      width: number;
+      height: number;
+    };
+  };
   const el = (left: number, top: number, w: number, h: number): FakeEl => ({
     getBoundingClientRect: () => ({ left, top, right: left + w, bottom: top + h, width: w, height: h }),
   });
@@ -127,7 +156,9 @@ describe('panelsOverCentre: the followed villager and its work site stay in view
   });
 
   it('is clear when panels only touch the region edge or sit outside it', () => {
-    expect(panelsOverCentre([box('inspector', 960, 62, 1272, 792), box('controls', 8, 62, 470, 200)], 1280, 800)).toEqual([]);
+    expect(
+      panelsOverCentre([box('inspector', 960, 62, 1272, 792), box('controls', 8, 62, 470, 200)], 1280, 800),
+    ).toEqual([]);
   });
 });
 
@@ -135,16 +166,41 @@ describe('panelsOverCentre: the followed villager and its work site stay in view
  *  app-day495-work (seed 42, Y2 M5) whose Memories ran off the screen. */
 function longVillagerSim(): SimBindings {
   const record = {
-    id: 0, name: 'Alden', sex: 'male', ageDays: 19 * 360, dead: false, bornTick: 0,
-    mother: null, father: null, spouse: 1, children: [], ageAtDeath: null,
+    id: 0,
+    name: 'Alden',
+    sex: 'male',
+    ageDays: 19 * 360,
+    dead: false,
+    bornTick: 0,
+    mother: null,
+    father: null,
+    spouse: 1,
+    children: [],
+    ageAtDeath: null,
   } as unknown as VillagerRecord;
   const spouse = { ...record, id: 1, name: 'Branwen', spouse: 0 } as unknown as VillagerRecord;
   const agent = {
-    needs: [{ id: 'hunger', value: 0.96 }, { id: 'rest', value: 0.94 }],
-    diet: { caloriesPerDay: 900, foodDaysInStore: 1347, caloriesInStorePerHead: 516, variety: 6, foods: ['grain', 'milk'] },
-    currentGoal: 'work', plan: ['work at job'], planStep: 0,
-    home: 'woodenHouse #3', workplace: 'dairy', workProgress: 0.3, haulingTo: null, inventory: [],
-    skills: { farming: 1 }, traits: { diligence: 0.5 },
+    needs: [
+      { id: 'hunger', value: 0.96 },
+      { id: 'rest', value: 0.94 },
+    ],
+    diet: {
+      caloriesPerDay: 900,
+      foodDaysInStore: 1347,
+      caloriesInStorePerHead: 516,
+      variety: 6,
+      foods: ['grain', 'milk'],
+    },
+    currentGoal: 'work',
+    plan: ['work at job'],
+    planStep: 0,
+    home: 'woodenHouse #3',
+    workplace: 'dairy',
+    workProgress: 0.3,
+    haulingTo: null,
+    inventory: [],
+    skills: { farming: 1 },
+    traits: { diligence: 0.5 },
     relationships: Array.from({ length: 8 }, (_, i) => ({ name: `Friend${i}`, kind: 'acquaintance', affinity: 0.04 })),
     memories: Array.from({ length: 6 }, (_, i) => ({ tick: (490 - i * 60) * 1440, text: `Remembered thing ${i}` })),
   } as unknown as VillagerAgentDetail;
@@ -167,8 +223,13 @@ describe('inspector folds its long sections', () => {
 
   it('opens with needs, goal, plan, work and carrying shown and the long sections folded', () => {
     const html = inspectorHtml(ctx);
-    for (const shown of ['data-need="hunger"', 'Goal:', 'Plan:', 'Work:</b> dairy', 'Carrying:']) expect(html).toContain(shown);
-    expect(details(html).map((d) => d.name).sort()).toEqual(['Family', 'Life', 'Memories', 'Relationships', 'Skills']);
+    for (const shown of ['data-need="hunger"', 'Goal:', 'Plan:', 'Work:</b> dairy', 'Carrying:'])
+      expect(html).toContain(shown);
+    expect(
+      details(html)
+        .map((d) => d.name)
+        .sort(),
+    ).toEqual(['Family', 'Life', 'Memories', 'Relationships', 'Skills']);
     expect(details(html).filter((d) => d.open)).toEqual([]);
     // Folded, not dropped: the content is still there to unfold.
     expect(html).toContain('Remembered thing 5');
@@ -178,17 +239,34 @@ describe('inspector folds its long sections', () => {
   it("a builder's Work row reads its site's progress, anyone else's the next load", () => {
     expect(inspectorHtml(ctx)).toContain('Work:</b> dairy · next load 30.0%');
     const base = longVillagerSim();
-    const builder = { ...base.villagerAgent!(0)!, workplace: 'woodenHouse', siteWork: 'under construction', workProgress: 0.459 };
+    const builder = {
+      ...base.villagerAgent!(0)!,
+      workplace: 'woodenHouse',
+      siteWork: 'under construction',
+      workProgress: 0.459,
+    };
     const html = inspectorHtml({ ...ctx, sim: { ...base, villagerAgent: () => builder } });
     expect(html).toContain('Work:</b> woodenHouse · under construction 45.9%');
     expect(html).not.toContain('next load');
-    const fisher = { ...base.villagerAgent!(0)!, workplace: 'fisherHut', siteWork: null, gathering: 'fishing', workProgress: 0.4 };
-    expect(inspectorHtml({ ...ctx, sim: { ...base, villagerAgent: () => fisher } })).toContain('Work:</b> fisherHut · fishing 40.0%');
+    const fisher = {
+      ...base.villagerAgent!(0)!,
+      workplace: 'fisherHut',
+      siteWork: null,
+      gathering: 'fishing',
+      workProgress: 0.4,
+    };
+    expect(inspectorHtml({ ...ctx, sim: { ...base, villagerAgent: () => fisher } })).toContain(
+      'Work:</b> fisherHut · fishing 40.0%',
+    );
   });
 
   it('keeps a section the user unfolded open across re-renders', () => {
     const html = inspectorHtml(ctx, new Set(['Memories']));
-    expect(details(html).filter((d) => d.open).map((d) => d.name)).toEqual(['Memories']);
+    expect(
+      details(html)
+        .filter((d) => d.open)
+        .map((d) => d.name),
+    ).toEqual(['Memories']);
   });
 });
 

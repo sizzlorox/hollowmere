@@ -12,7 +12,19 @@ describe('RNG setState validation fuzz (edge cases & invalid input)', () => {
 
   it('rejects non-array state inputs', () => {
     const rng = new Xoshiro128StarStar(1);
-    const bad: unknown[] = [null, undefined, true, false, 'abc', 5, 1.5, {}, { 0: 1, 1: 2, 2: 3, 3: 4, length: 4 }, Symbol('x'), 1n];
+    const bad: unknown[] = [
+      null,
+      undefined,
+      true,
+      false,
+      'abc',
+      5,
+      1.5,
+      {},
+      { 0: 1, 1: 2, 2: 3, 3: 4, length: 4 },
+      Symbol('x'),
+      1n,
+    ];
     for (const state of bad) {
       expect(() => rng.setState(state as [number, number, number, number])).toThrow(RangeError);
     }
@@ -39,20 +51,24 @@ describe('RNG setState validation fuzz (edge cases & invalid input)', () => {
       expect(() => rng.setState(state as [number, number, number, number])).toThrow(RangeError);
     }
   });
-  it('throws RangeError (not Error) when a state word\'s string coercion throws', () => {
+  it("throws RangeError (not Error) when a state word's string coercion throws", () => {
     const rng = new Xoshiro128StarStar(1);
     // The validation message interpolates the bad word, so a toString() that
     // throws must not escape as a raw Error.
-    const badWord = { toString: () => {
-      throw new Error('state word toString throws');
-    } } as unknown as number;
+    const badWord = {
+      toString: () => {
+        throw new Error('state word toString throws');
+      },
+    } as unknown as number;
     expect(() => rng.setState([0, 0, 0, badWord])).toThrow(RangeError);
   });
-  it('throws RangeError (not Error) when a non-array state\'s string coercion throws', () => {
+  it("throws RangeError (not Error) when a non-array state's string coercion throws", () => {
     const rng = new Xoshiro128StarStar(1);
-    const badState = { toString: () => {
-      throw new Error('state toString throws');
-    } } as unknown as never;
+    const badState = {
+      toString: () => {
+        throw new Error('state toString throws');
+      },
+    } as unknown as never;
     expect(() => rng.setState(badState)).toThrow(RangeError);
   });
 
@@ -60,7 +76,7 @@ describe('RNG setState validation fuzz (edge cases & invalid input)', () => {
     const rng = new Xoshiro128StarStar(1);
     const good: number[][] = [
       [-0x80000000, 0, 0, 1], // signed int32 min
-      [0, 0, 0, 0xffffffff],   // uint32 max
+      [0, 0, 0, 0xffffffff], // uint32 max
       [0x7fffffff, -0x80000000, 0xffffffff, -1],
       [42, 42, 42, 42],
     ];
@@ -89,17 +105,17 @@ describe('RNG setState validation fuzz (edge cases & invalid input)', () => {
     expect(rng.getState()).toEqual(before); // no partial mutation
     expect(Number.isNaN(rng.nextFloat())).toBe(false);
   });
- });
+});
 
 describe('nextInt bounds validation (edge cases & invalid input)', () => {
   const rng = new Xoshiro128StarStar(1);
 
   it('rejects non-integer bounds: result must be an integer in [min, max]', () => {
     for (const [min, max] of [
-      [0, 0.5],       // can return 1, outside [0, 0.5]
-      [0.5, 1.5],     // returns 0.5 or 1.5, neither an integer
-      [2.25, 2.25],   // returns 2.25, not an integer
-      [0, 1.5],       // can return 1, not an integer in every draw
+      [0, 0.5], // can return 1, outside [0, 0.5]
+      [0.5, 1.5], // returns 0.5 or 1.5, neither an integer
+      [2.25, 2.25], // returns 2.25, not an integer
+      [0, 1.5], // can return 1, not an integer in every draw
     ]) {
       expect(() => rng.nextInt(min, max)).toThrow(RangeError);
     }
@@ -147,15 +163,16 @@ describe('nextInt bounds validation (edge cases & invalid input)', () => {
       expect(() => rng.nextInt(min as number, max as number)).toThrow(RangeError);
     }
   });
-  it('throws RangeError (not Error) when a bound\'s string coercion throws', () => {
+  it("throws RangeError (not Error) when a bound's string coercion throws", () => {
     const rng = new Xoshiro128StarStar(1);
     // The validation message interpolates the bounds, so a toString() that
     // throws must not escape as a raw Error instead of RangeError.
-    const bad = { toString: () => {
-      throw new Error('bound toString throws');
-    } } as unknown as number;
+    const bad = {
+      toString: () => {
+        throw new Error('bound toString throws');
+      },
+    } as unknown as number;
     expect(() => rng.nextInt(bad, 5)).toThrow(RangeError);
     expect(() => rng.nextInt(0, bad)).toThrow(RangeError);
   });
-
 });

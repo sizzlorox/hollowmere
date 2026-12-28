@@ -100,7 +100,8 @@ export class Logging implements SimSystem {
    *  without wood. */
   staffing(): Staffing {
     const { economy, world } = this.town;
-    const huts = economy.getStock(LOG) >= staffBelow ? [] : world.query(Building).filter(([, b]) => PRODUCTS[b.typeId] === LOG);
+    const huts =
+      economy.getStock(LOG) >= staffBelow ? [] : world.query(Building).filter(([, b]) => PRODUCTS[b.typeId] === LOG);
     return { urgency: STAFF_FIRST.logs, first: huts.map(([entity]) => entity) };
   }
 
@@ -116,7 +117,9 @@ export class Logging implements SimSystem {
     const { jobs, world } = this.town;
     this.seenJobs = jobs;
     // Whoever was born in the town has no body to walk to a tree (jobs.ts).
-    this.loggers = [...jobs].filter(([entity, job]) => makesLogs(this.town, job) && world.hasComponent(entity, Position)).map(([entity]) => entity);
+    this.loggers = [...jobs]
+      .filter(([entity, job]) => makesLogs(this.town, job) && world.hasComponent(entity, Position))
+      .map(([entity]) => entity);
     const before = new Map(this.fellings);
     this.fellings.clear();
     const without: Entity[] = [];
@@ -183,7 +186,16 @@ export class Logging implements SimSystem {
     felling.chopped = Math.min(ticksPerTree, felling.chopped + 1);
     if (felling.chopped < ticksPerTree || town.townStockpile === null) return false;
     const { workplace } = town.jobs.get(entity)!;
-    if (town.workLoads.setOff(town.world, { entity, workplace }, town.townStockpile, { type: LOG, quantity: logsPerTree }, logsPerTree) === 0) return false;
+    if (
+      town.workLoads.setOff(
+        town.world,
+        { entity, workplace },
+        town.townStockpile,
+        { type: LOG, quantity: logsPerTree },
+        logsPerTree,
+      ) === 0
+    )
+      return false;
     forest.fellTree(felling.tree[0], felling.tree[1]);
     this.felled += 1;
     return true;
@@ -197,7 +209,8 @@ export class Logging implements SimSystem {
     const { tile, workplace } = town.jobs.get(entity)!;
     const site = this.siteOf(entity);
     const found =
-      town.economy.getStock(LOG) >= stockCap || town.workLoads.roomFor(town.world, town.townStockpile, LOG, workplace) < logsPerTree
+      town.economy.getStock(LOG) >= stockCap ||
+      town.workLoads.roomFor(town.world, town.townStockpile, LOG, workplace) < logsPerTree
         ? null
         : nearestTree({ stages: this.forest.treeStages(), width: map.width, height: map.height }, site, treeReach, {
             walkable: (x, y) => town.moveGrid!.cost(x, y).walkable,
@@ -229,7 +242,18 @@ export class Logging implements SimSystem {
       felled: this.felled,
       crews: [...this.fellings].flatMap(([entity, f]) => {
         const worker = this.town.entityToGenealogy.get(entity);
-        return worker === undefined ? [] : [{ worker, site: [...f.site], anchor: [...f.anchor], tree: [...f.tree], stand: [...f.stand], chopped: f.chopped }];
+        return worker === undefined
+          ? []
+          : [
+              {
+                worker,
+                site: [...f.site],
+                anchor: [...f.anchor],
+                tree: [...f.tree],
+                stand: [...f.stand],
+                chopped: f.chopped,
+              },
+            ];
       }),
     }),
     read: (saved) => {
@@ -252,7 +276,8 @@ export class Logging implements SimSystem {
     const fail = (what: string): never => {
       throw new RangeError(`settlement.setState: logging ${what}`);
     };
-    const count = (v: unknown, what: string): number => (Number.isInteger(v) && (v as number) >= 0 ? (v as number) : fail(`${what} must be a whole number of 0 or more`));
+    const count = (v: unknown, what: string): number =>
+      Number.isInteger(v) && (v as number) >= 0 ? (v as number) : fail(`${what} must be a whole number of 0 or more`);
     const tile = (v: unknown, what: string): Pt => {
       const [x, y] = Array.isArray(v) && v.length === 2 ? (v as unknown[]) : fail(`${what} must be a tile`);
       if (count(x, what) >= this.map.width || count(y, what) >= this.map.height) fail(`${what} is off the map`);

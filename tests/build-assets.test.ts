@@ -89,7 +89,9 @@ describe('production build ships assets/', () => {
       await page.goto(base, { timeout: 60_000 });
       await page.waitForFunction(
         () => {
-          const h = (window as unknown as { Hollowmere?: { status?: () => { ready: boolean }; placeholderCount?: number } }).Hollowmere;
+          const h = (
+            window as unknown as { Hollowmere?: { status?: () => { ready: boolean }; placeholderCount?: number } }
+          ).Hollowmere;
           return h?.status?.().ready === true && typeof h.placeholderCount === 'number';
         },
         undefined,
@@ -104,7 +106,11 @@ describe('production build ships assets/', () => {
           { timeout: 60_000, polling: 250 },
         )
         .then(() => 0)
-        .catch(() => page.evaluate(() => (window as unknown as { Hollowmere: { placeholderCount: number } }).Hollowmere.placeholderCount));
+        .catch(() =>
+          page.evaluate(
+            () => (window as unknown as { Hollowmere: { placeholderCount: number } }).Hollowmere.placeholderCount,
+          ),
+        );
       expect(count).toBe(0);
       expect(errors).toEqual([]);
     } finally {

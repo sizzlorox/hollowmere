@@ -48,7 +48,11 @@ export function deathTick(v: VillagerRecord): number {
 }
 
 /** A villager's life events in date order: arrival or birth, marriage, children, death. */
-export function lifeHistory(v: VillagerRecord, byId: Map<number, VillagerRecord>, sim: Pick<SimBindings, 'townEvents'>): VillagerDetail['lifeHistory'] {
+export function lifeHistory(
+  v: VillagerRecord,
+  byId: Map<number, VillagerRecord>,
+  sim: Pick<SimBindings, 'townEvents'>,
+): VillagerDetail['lifeHistory'] {
   // Founders and migrants arrive as adults (no parents in the genealogy).
   const founder = v.mother === null && v.father === null;
   const events: { tick: number; event: string }[] = [
@@ -67,7 +71,11 @@ export function lifeHistory(v: VillagerRecord, byId: Map<number, VillagerRecord>
     const c = byId.get(id);
     if (c) events.push({ tick: c.bornTick, event: `Child ${c.name} born` });
   }
-  if (v.dead) events.push({ tick: deathTick(v), event: v.causeOfDeath === 'left' ? 'Left the town' : `Died (${v.causeOfDeath ?? 'unknown'})` });
+  if (v.dead)
+    events.push({
+      tick: deathTick(v),
+      event: v.causeOfDeath === 'left' ? 'Left the town' : `Died (${v.causeOfDeath ?? 'unknown'})`,
+    });
   return events.sort((a, b) => a.tick - b.tick);
 }
 
@@ -175,7 +183,14 @@ inspectorRegistry.registerHandler({
     const t = sim.treeAt(selection.x, selection.y);
     if (!t) return null;
     const tile = sim.tile(t.x, t.y);
-    return { x: t.x, y: t.y, species: TREE_SPECIES, age: tile ? tile.forestAge : null, stage: t.stage, stageName: t.stageName };
+    return {
+      x: t.x,
+      y: t.y,
+      species: TREE_SPECIES,
+      age: tile ? tile.forestAge : null,
+      stage: t.stage,
+      stageName: t.stageName,
+    };
   },
 });
 
@@ -226,7 +241,10 @@ function workPercent(progress: number): string {
 /** A household's own food and firewood, and how many days each lasts it. */
 function homeStockRow(s: HomeStockDetail): string {
   const days = (n: number | null): string => (n === null ? '' : ` (${n} ${n === 1 ? 'day' : 'days'})`);
-  return row('At home', `${s.foodKg.toFixed(1)} kg food${days(s.foodDays)}, ${s.firewoodKg.toFixed(1)} kg firewood${days(s.firewoodDays)}`);
+  return row(
+    'At home',
+    `${s.foodKg.toFixed(1)} kg food${days(s.foodDays)}, ${s.firewoodKg.toFixed(1)} kg firewood${days(s.firewoodDays)}`,
+  );
 }
 
 /** How good a villager's coat still is. */
@@ -246,7 +264,11 @@ function renderVillager(v: VillagerDetail, open: ReadonlySet<string>): string {
       .filter((n) => n.id !== 'purpose')
       .map((n) =>
         n.id === 'hunger' && a
-          ? bar('hunger', n.value, `${a.diet.caloriesPerDay} kcal/day · store ${a.diet.foodDaysInStore} days + ${a.diet.caloriesInStorePerHead} kcal/head in goods · variety ${a.diet.variety} (${list(a.diet.foods)})`)
+          ? bar(
+              'hunger',
+              n.value,
+              `${a.diet.caloriesPerDay} kcal/day · store ${a.diet.foodDaysInStore} days + ${a.diet.caloriesInStorePerHead} kcal/head in goods · variety ${a.diet.variety} (${list(a.diet.foods)})`,
+            )
           : bar(n.id, n.value),
       );
     parts.push(section('Needs', bars.join('')));
@@ -254,14 +276,24 @@ function renderVillager(v: VillagerDetail, open: ReadonlySet<string>): string {
     parts.push(section('Needs', `<p>${a ? 'Not tracked for this villager.' : 'Loading…'}</p>`));
   }
   parts.push(row('Goal', escapeHtml(v.currentGoal ?? 'idle')));
-  parts.push(row('Plan', v.currentPlan.map((s, i) => (a && i === a.planStep ? `<u>${escapeHtml(s)}</u>` : escapeHtml(s))).join(' → ')));
+  parts.push(
+    row(
+      'Plan',
+      v.currentPlan.map((s, i) => (a && i === a.planStep ? `<u>${escapeHtml(s)}</u>` : escapeHtml(s))).join(' → '),
+    ),
+  );
   if (a) {
-    const doing = a.workProgress == null ? '' : ` · ${escapeHtml(a.siteWork ?? (a.fellingTree ? 'felling a tree' : (a.gathering ?? 'next load')))} ${workPercent(a.workProgress)}`;
+    const doing =
+      a.workProgress == null
+        ? ''
+        : ` · ${escapeHtml(a.siteWork ?? (a.fellingTree ? 'felling a tree' : (a.gathering ?? 'next load')))} ${workPercent(a.workProgress)}`;
     parts.push(row('Home', escapeHtml(a.home ?? 'homeless')) + (a.homeStock ? homeStockRow(a.homeStock) : ''));
     if (a.coat) parts.push(row('Coat', coatText(a.coat)));
     parts.push(row('Work', escapeHtml(a.workplace ?? 'none') + doing));
     const to = a.haulingTo ? ` → ${escapeHtml(a.haulingTo)}` : '';
-    const carried = a.inventory.map((i) => `${quantity(i.quantity)} ${escapeHtml(i.type)}`).join(', ') + (a.inventory.length > 0 ? to : '');
+    const carried =
+      a.inventory.map((i) => `${quantity(i.quantity)} ${escapeHtml(i.type)}`).join(', ') +
+      (a.inventory.length > 0 ? to : '');
     const making = a.loadInHand ? `${a.loadInHand.made} of ${a.loadInHand.of} ${escapeHtml(a.loadInHand.type)}` : '';
     parts.push(row('Carrying', [carried, making].filter(Boolean).join(', ')));
   }
@@ -280,27 +312,56 @@ function renderVillager(v: VillagerDetail, open: ReadonlySet<string>): string {
     parts.push(
       fold(
         'Skills',
-        row('Skills', Object.entries(a.skills).map(([k, s]) => `${k} ${s.toFixed(2)}`).join(', ')) +
-          row('Traits', Object.entries(a.traits).map(([k, s]) => `${k} ${s.toFixed(2)}`).join(', ')),
+        row(
+          'Skills',
+          Object.entries(a.skills)
+            .map(([k, s]) => `${k} ${s.toFixed(2)}`)
+            .join(', '),
+        ) +
+          row(
+            'Traits',
+            Object.entries(a.traits)
+              .map(([k, s]) => `${k} ${s.toFixed(2)}`)
+              .join(', '),
+          ),
         open,
       ),
     );
     parts.push(
       fold(
         'Relationships',
-        `<p>${a.relationships.slice(0, 8).map((r) => `${escapeHtml(r.name)} (${escapeHtml(r.kind)} ${r.affinity >= 0 ? '+' : ''}${r.affinity.toFixed(2)})`).join(', ') || '—'}</p>`,
+        `<p>${
+          a.relationships
+            .slice(0, 8)
+            .map(
+              (r) =>
+                `${escapeHtml(r.name)} (${escapeHtml(r.kind)} ${r.affinity >= 0 ? '+' : ''}${r.affinity.toFixed(2)})`,
+            )
+            .join(', ') || '—'
+        }</p>`,
         open,
       ),
     );
     parts.push(
       fold(
         'Memories',
-        `<p>${a.memories.slice(0, 6).map((m) => `day ${Math.floor(m.tick / TICKS_PER_DAY)}: ${escapeHtml(m.text)}`).join('; ') || '—'}</p>`,
+        `<p>${
+          a.memories
+            .slice(0, 6)
+            .map((m) => `day ${Math.floor(m.tick / TICKS_PER_DAY)}: ${escapeHtml(m.text)}`)
+            .join('; ') || '—'
+        }</p>`,
         open,
       ),
     );
   }
-  parts.push(fold('Life', `<p>${v.lifeHistory.map((e) => `day ${Math.floor(e.tick / TICKS_PER_DAY)}: ${escapeHtml(e.event)}`).join('; ')}</p>`, open));
+  parts.push(
+    fold(
+      'Life',
+      `<p>${v.lifeHistory.map((e) => `day ${Math.floor(e.tick / TICKS_PER_DAY)}: ${escapeHtml(e.event)}`).join('; ')}</p>`,
+      open,
+    ),
+  );
   return parts.join('');
 }
 
@@ -314,8 +375,20 @@ function renderBuilding(b: BuildingDetail): string {
       bar('condition', l.condition),
       l.state === 'under construction' ? bar('progress', l.progress) : '',
       l.homeStock ? homeStockRow(l.homeStock) : '',
-      l.storage ? bar('full', l.storage.storedKg / l.storage.capacityKg, `${Math.round(l.storage.storedKg)} of ${l.storage.capacityKg} kg`) : '',
-      row('Stock', l.stock.filter((s) => s.quantity >= LEAST_SHOWN).map((s) => `${quantity(s.quantity)} ${escapeHtml(goodsName(s.type))}`).join(', ')),
+      l.storage
+        ? bar(
+            'full',
+            l.storage.storedKg / l.storage.capacityKg,
+            `${Math.round(l.storage.storedKg)} of ${l.storage.capacityKg} kg`,
+          )
+        : '',
+      row(
+        'Stock',
+        l.stock
+          .filter((s) => s.quantity >= LEAST_SHOWN)
+          .map((s) => `${quantity(s.quantity)} ${escapeHtml(goodsName(s.type))}`)
+          .join(', '),
+      ),
       row('Workers', list(l.workers.map((w) => w.name))),
       row('Residents', list(l.residents.map((r) => r.name))),
     );
@@ -366,7 +439,10 @@ const RENDERERS: Record<string, (detail: never, open: ReadonlySet<string>) => st
 
 /** Inspector detail HTML for the current selection; `open` names the folded
  *  sections the user has unfolded. */
-export function inspectorHtml(ctx: Pick<ObserverContext, 'sim' | 'selection'>, open: ReadonlySet<string> = new Set()): string {
+export function inspectorHtml(
+  ctx: Pick<ObserverContext, 'sim' | 'selection'>,
+  open: ReadonlySet<string> = new Set(),
+): string {
   const result = inspectorRegistry.buildDetail(ctx);
   const render = RENDERERS[result.kind];
   if (result.detail && render) return render(result.detail as never, open);

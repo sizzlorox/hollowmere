@@ -2,7 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { Camera } from '../../src/renderer/camera.js';
 import { ObserverUI } from '../../src/ui/observer.js';
 import { chronicleHtml } from '../../src/ui/chronicle.js';
-import { CHRONICLE_CATEGORIES, type ChronicleFilter, type SimBindings, type VillagerDetail } from '../../src/ui/types.js';
+import {
+  CHRONICLE_CATEGORIES,
+  type ChronicleFilter,
+  type SimBindings,
+  type VillagerDetail,
+} from '../../src/ui/types.js';
 import type { VillagerRecord } from '../../src/sim/genealogy.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 
@@ -10,8 +15,20 @@ const DAY = TICKS_PER_DAY;
 
 function rec(id: number, name: string, extra: Partial<VillagerRecord> = {}): VillagerRecord {
   return {
-    id, name, sex: 'female', ageDays: 9000, mother: null, father: null, spouse: null, children: [],
-    dead: false, causeOfDeath: null, ageAtDeath: null, bornTick: -9000 * DAY, deathTick: null, ...extra,
+    id,
+    name,
+    sex: 'female',
+    ageDays: 9000,
+    mother: null,
+    father: null,
+    spouse: null,
+    children: [],
+    dead: false,
+    causeOfDeath: null,
+    ageAtDeath: null,
+    bornTick: -9000 * DAY,
+    deathTick: null,
+    ...extra,
   };
 }
 
@@ -21,9 +38,21 @@ function town(): SimBindings {
     rec(0, 'Alda', { spouse: 1, children: [2] }),
     rec(1, 'Bram', { sex: 'male', spouse: 0, children: [2] }),
     rec(2, 'Cora', { mother: 0, father: 1, ageDays: 40, bornTick: 100 * DAY }),
-    rec(3, 'Dunn', { dead: true, causeOfDeath: 'cold', ageAtDeath: 61, ageDays: 22_000, bornTick: -21_900 * DAY, deathTick: 100 * DAY }),
+    rec(3, 'Dunn', {
+      dead: true,
+      causeOfDeath: 'cold',
+      ageAtDeath: 61,
+      ageDays: 22_000,
+      bornTick: -21_900 * DAY,
+      deathTick: 100 * DAY,
+    }),
   ];
-  const positions: Record<number, { x: number; y: number }> = { 0: { x: 40, y: 41 }, 1: { x: 42, y: 43 }, 2: { x: 44, y: 45 }, 3: { x: 46, y: 47 } };
+  const positions: Record<number, { x: number; y: number }> = {
+    0: { x: 40, y: 41 },
+    1: { x: 42, y: 43 },
+    2: { x: 44, y: 45 },
+    3: { x: 46, y: 47 },
+  };
   return {
     villagers: () => people,
     villager: (id: number) => people.find((p) => p.id === id),
@@ -31,10 +60,25 @@ function town(): SimBindings {
     buildings: () => [{ id: 0, typeId: 'woodenHouse', x: 70, y: 71 }],
     building: (id: number) => (id === 0 ? { id: 0, typeId: 'woodenHouse', x: 70, y: 71 } : undefined),
     chronicle: () => [
-      { tick: 30 * DAY, year: 0, month: 1, decision: 'Council orders a woodenHouse', type: 'project', projectId: 'woodenHouse', reasons: ['housing 12/10'] },
+      {
+        tick: 30 * DAY,
+        year: 0,
+        month: 1,
+        decision: 'Council orders a woodenHouse',
+        type: 'project',
+        projectId: 'woodenHouse',
+        reasons: ['housing 12/10'],
+      },
     ],
     townEvents: () => [
-      { tick: 20 * DAY, kind: 'camp', text: 'A tent is struck: 1 person moves into a house', subject: null, x: 50, y: 51 },
+      {
+        tick: 20 * DAY,
+        kind: 'camp',
+        text: 'A tent is struck: 1 person moves into a house',
+        subject: null,
+        x: 50,
+        y: 51,
+      },
       { tick: 50 * DAY, kind: 'marriage', text: 'Alda and Bram are married', subject: 0, x: null, y: null },
       { tick: 200 * DAY, kind: 'disaster', text: 'Fire at the storehouse', subject: null, x: 90, y: 91 },
       { tick: 220 * DAY, kind: 'trade', text: 'Trader Osric of Thornby barters', subject: null, x: 60, y: 61 },
@@ -67,11 +111,16 @@ describe('chronicle: disaster duplicates', () => {
   it('lists a debug-menu disaster that only the debug feed carries', () => {
     const sim = {
       ...town(),
-      disasterEvents: () => [{ tick: 300 * DAY, type: 'storm', description: 'Disaster: storm triggered', foodLost: 0, populationLost: 0 }],
+      disasterEvents: () => [
+        { tick: 300 * DAY, type: 'storm', description: 'Disaster: storm triggered', foodLost: 0, populationLost: 0 },
+      ],
     } as unknown as SimBindings;
     const ui = new ObserverUI(sim);
     ui.setChronicleFilter('disasters');
-    expect(ui.chronicleEntries().map((e) => e.decision)).toEqual(['Disaster: storm triggered', 'Fire at the storehouse']);
+    expect(ui.chronicleEntries().map((e) => e.decision)).toEqual([
+      'Disaster: storm triggered',
+      'Fire at the storehouse',
+    ]);
   });
 });
 
@@ -85,7 +134,9 @@ describe('chronicle: where a council order leads', () => {
     const sim = {
       ...town(),
       buildings: () => houses,
-      chronicle: () => [{ tick: DAY, year: 0, month: 0, decision: 'Council orders it', type: 'project', reasons: [], ...order }],
+      chronicle: () => [
+        { tick: DAY, year: 0, month: 0, decision: 'Council orders it', type: 'project', reasons: [], ...order },
+      ],
     } as unknown as SimBindings;
     const ui = new ObserverUI(sim);
     ui.setChronicleFilter('council');
@@ -113,7 +164,13 @@ describe('chronicle: death dates', () => {
   // put 'Gareth dies' ~39 years in the future (24-final.md bug 1).
   const now = 135 * DAY;
   const gareth = rec(4, 'Gareth', {
-    sex: 'male', bornTick: 0, ageDays: 14_000, dead: true, causeOfDeath: 'starvation', ageAtDeath: 38.8, deathTick: 120 * DAY,
+    sex: 'male',
+    bornTick: 0,
+    ageDays: 14_000,
+    dead: true,
+    causeOfDeath: 'starvation',
+    ageAtDeath: 38.8,
+    deathTick: 120 * DAY,
   });
   /** town() as it stands at day 135: the day-200 fire and the year-1 record have not happened yet. */
   function withGareth(): SimBindings {
@@ -221,14 +278,34 @@ describe('chronicle: filters', () => {
 describe('chronicle: deferrals stay one line', () => {
   // Y1 M1 opened on a 'Defer woodcutter, mill, dairy, …' entry whose seven
   // reasons filled the panel and pushed the council's orders out of view.
-  const deferReasons = ['woodcutter costs 5 budget, only 0 remains', 'mill costs 7 budget, only 0 remains', 'dairy costs 6 budget, only 0 remains'];
-  const sim = (): SimBindings => ({
-    ...town(),
-    chronicle: () => [
-      { tick: 30 * DAY, year: 0, month: 1, decision: 'Council orders a woodenHouse', type: 'project', projectId: 'woodenHouse', reasons: ['housing 12/10'] },
-      { tick: 30 * DAY, year: 0, month: 1, decision: 'Defer woodcutter, mill, dairy: planning budget spent for now', type: 'deferral', reasons: deferReasons },
-    ],
-  }) as unknown as SimBindings;
+  const deferReasons = [
+    'woodcutter costs 5 budget, only 0 remains',
+    'mill costs 7 budget, only 0 remains',
+    'dairy costs 6 budget, only 0 remains',
+  ];
+  const sim = (): SimBindings =>
+    ({
+      ...town(),
+      chronicle: () => [
+        {
+          tick: 30 * DAY,
+          year: 0,
+          month: 1,
+          decision: 'Council orders a woodenHouse',
+          type: 'project',
+          projectId: 'woodenHouse',
+          reasons: ['housing 12/10'],
+        },
+        {
+          tick: 30 * DAY,
+          year: 0,
+          month: 1,
+          decision: 'Defer woodcutter, mill, dairy: planning budget spent for now',
+          type: 'deferral',
+          reasons: deferReasons,
+        },
+      ],
+    }) as unknown as SimBindings;
 
   function rows(): string[] {
     const ui = new ObserverUI(sim());
@@ -242,7 +319,7 @@ describe('chronicle: deferrals stay one line', () => {
     for (const reason of deferReasons) expect(defer.indexOf(reason)).toBeGreaterThan(defer.indexOf('<details'));
   });
 
-  it('still prints an order\'s reasons in full', () => {
+  it("still prints an order's reasons in full", () => {
     const order = rows().find((r) => r.includes('Council orders a woodenHouse'))!;
     expect(order).toContain('<div class="chronicle-reason">housing 12/10</div>');
     expect(order).not.toContain('<details');

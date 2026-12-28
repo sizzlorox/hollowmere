@@ -51,7 +51,9 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
       for (let now = 0; now <= 100 * everyMs; now += 16) {
         tile = Math.floor(now / everyMs);
         const p = g.at('v', tile, 0, now);
-        probe.begin(); probe.see('v', p.x, p.y); probe.end();
+        probe.begin();
+        probe.see('v', p.x, p.y);
+        probe.end();
         lag = Math.max(lag, tile - p.x);
       }
       const r = probe.report();
@@ -76,7 +78,9 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
     for (let now = 0; now <= 4500; now += 26) {
       const tile = arrivals.filter((t) => t <= now).length;
       const p = g.at('v', tile, 0, now);
-      probe.begin(now); probe.see('v', p.x, p.y); probe.end();
+      probe.begin(now);
+      probe.see('v', p.x, p.y);
+      probe.end();
       lag = Math.max(lag, tile - p.x);
     }
     expect(probe.report().maxJump).toBeLessThanOrEqual(0.5);
@@ -93,7 +97,9 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
     for (const now of frames) {
       const tile = tileAt(now);
       const p = g.at('v', tile, 0, now);
-      probe.begin(now); probe.see('v', p.x, p.y); probe.end();
+      probe.begin(now);
+      probe.see('v', p.x, p.y);
+      probe.end();
       lag = tile - p.x;
     }
     return { ...probe.report(), lag };
@@ -149,7 +155,9 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
         flow.acked();
       }
       const p = g.at('v', shown, 0, now);
-      probe.begin(now); probe.see('v', p.x, p.y); probe.end();
+      probe.begin(now);
+      probe.see('v', p.x, p.y);
+      probe.end();
       if (!late) dash = Math.max(dash, p.x - drawn);
       drawn = p.x;
       late = now < stallAt && now + 16 >= stallAt;
@@ -183,12 +191,15 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
   it('stalls so close together that their lag adds up past a load-sized gap still walk it off', () => {
     // No single stall is as long as a load looks (16 tiles), but one frame
     // between them is no time to catch up, so the sprite ends up 20+ behind.
-    for (const [tickMs, stallMs] of [[250, 2000], [83, 900]] as const) {
+    for (const [tickMs, stallMs] of [
+      [250, 2000],
+      [83, 900],
+    ] as const) {
       const frames: number[] = [];
       let now = 0;
       for (; now < 2000; now += 16) frames.push(now);
       for (let i = 0; i < 4; i++) frames.push((now += stallMs));
-      for (const end = now + 6000; now < end; ) frames.push((now += 16));
+      for (const end = now + 6000; now < end;) frames.push((now += 16));
       const g = walkGlide();
       const probe = new MotionProbe();
       let furthest = 0;
@@ -198,7 +209,9 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
         const tile = Math.floor(at / tickMs);
         furthest = Math.max(furthest, tile - drawn);
         drawn = g.at('v', tile, 0, at).x;
-        probe.begin(at); probe.see('v', drawn, 0); probe.end();
+        probe.begin(at);
+        probe.see('v', drawn, 0);
+        probe.end();
         lag = tile - drawn;
       }
       expect(furthest, `tick ${tickMs} ms: the scenario reaches a load-sized lag`).toBeGreaterThan(16);
@@ -230,14 +243,19 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
   it('keeps up with a tile that moves several tiles a frame: 10x and 30x on a slow page', () => {
     // A walker catching up at 3 tiles a step (0.9 a frame) fell without bound
     // behind a villager that moves more: 30x at 30 fps, 10x and up at 20 fps.
-    for (const [tickMs, frameMs] of [[1000 / 120, 33], [25, 50], [1000 / 120, 50]] as const) {
+    for (const [tickMs, frameMs] of [
+      [1000 / 120, 33],
+      [25, 50],
+      [1000 / 120, 50],
+    ] as const) {
       const g = walkGlide();
       let lag = 0;
       // Twelve seconds of walking.
       for (let now = 0; now <= 12000; now += frameMs) {
         const tile = Math.floor(now / tickMs);
         lag = tile - g.at('v', tile, 0, now).x;
-        if (now > 3000) expect(lag, `a tile every ${tickMs} ms, ${frameMs} ms frames, ${now} ms`).toBeLessThanOrEqual(8);
+        if (now > 3000)
+          expect(lag, `a tile every ${tickMs} ms, ${frameMs} ms frames, ${now} ms`).toBeLessThanOrEqual(8);
       }
     }
   });
@@ -245,7 +263,13 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
   it('never trails without bound on a page too slow to walk each tile: 1x, 3x and 10x', () => {
     // One or two tiles a frame is no pace and 0.9 a frame is less than the
     // villager walks, so the sprite ended up hundreds of tiles off the map.
-    for (const [tickMs, frameMs] of [[250, 300], [1000 / 12, 100], [1000 / 12, 200], [25, 160], [25, 300]] as const) {
+    for (const [tickMs, frameMs] of [
+      [250, 300],
+      [1000 / 12, 100],
+      [1000 / 12, 200],
+      [25, 160],
+      [25, 300],
+    ] as const) {
       const g = walkGlide();
       let drawn = 0;
       for (let now = 0; now <= 60000; now += frameMs) {
@@ -282,9 +306,18 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
 describe('MotionProbe: the largest step any sprite takes between two drawn frames', () => {
   it('measures the biggest per-frame jump in tiles and which key made it', () => {
     const p = new MotionProbe();
-    p.begin(); p.see('a', 0, 0); p.see('b', 5, 5); p.end();
-    p.begin(); p.see('a', 0.25, 0); p.see('b', 5, 7); p.end();
-    p.begin(); p.see('a', 0.5, 0); p.see('b', 5, 7.5); p.end();
+    p.begin();
+    p.see('a', 0, 0);
+    p.see('b', 5, 5);
+    p.end();
+    p.begin();
+    p.see('a', 0.25, 0);
+    p.see('b', 5, 7);
+    p.end();
+    p.begin();
+    p.see('a', 0.5, 0);
+    p.see('b', 5, 7.5);
+    p.end();
     const r = p.report();
     expect(r.frames).toBe(3);
     expect(r.maxJump).toBeCloseTo(2, 9);
@@ -294,34 +327,57 @@ describe('MotionProbe: the largest step any sprite takes between two drawn frame
 
   it('a diagonal step counts its true length, not one axis', () => {
     const p = new MotionProbe();
-    p.begin(); p.see('a', 0, 0); p.end();
-    p.begin(); p.see('a', 3, 4); p.end();
+    p.begin();
+    p.see('a', 0, 0);
+    p.end();
+    p.begin();
+    p.see('a', 3, 4);
+    p.end();
     expect(p.report().maxJump).toBeCloseTo(5, 9);
   });
 
   it('a sprite that was not drawn last frame (woke, came out of a door) is not a jump', () => {
     const p = new MotionProbe();
-    p.begin(); p.see('a', 0, 0); p.end();
-    p.begin(); p.end();
-    p.begin(); p.see('a', 30, 30); p.end();
+    p.begin();
+    p.see('a', 0, 0);
+    p.end();
+    p.begin();
+    p.end();
+    p.begin();
+    p.see('a', 30, 30);
+    p.end();
     expect(p.report().maxJump).toBe(0);
   });
 
   it('reset starts a new window and forgets the last frame', () => {
     const p = new MotionProbe();
-    p.begin(); p.see('a', 0, 0); p.end();
-    p.begin(); p.see('a', 9, 0); p.end();
+    p.begin();
+    p.see('a', 0, 0);
+    p.end();
+    p.begin();
+    p.see('a', 9, 0);
+    p.end();
     p.reset();
-    p.begin(); p.see('a', 9.5, 0); p.end();
+    p.begin();
+    p.see('a', 9.5, 0);
+    p.end();
     expect(p.report()).toEqual({ frames: 1, maxJump: 0, maxJumpKey: null, maxJumpFrameMs: null, walked: 0 });
   });
 
   it('records how long the frame of the biggest jump took, so a stalled page reads apart from a teleport', () => {
     const p = new MotionProbe();
-    p.begin(0); p.see('a', 0, 0); p.end();
-    p.begin(16); p.see('a', 0.1, 0); p.end();
-    p.begin(316); p.see('a', 1.3, 0); p.end(); // the page stalled 300 ms
-    p.begin(332); p.see('a', 1.4, 0); p.end();
+    p.begin(0);
+    p.see('a', 0, 0);
+    p.end();
+    p.begin(16);
+    p.see('a', 0.1, 0);
+    p.end();
+    p.begin(316);
+    p.see('a', 1.3, 0);
+    p.end(); // the page stalled 300 ms
+    p.begin(332);
+    p.see('a', 1.4, 0);
+    p.end();
     expect(p.report().maxJump).toBeCloseTo(1.2, 9);
     expect(p.report().maxJumpFrameMs).toBeCloseTo(300, 9);
   });

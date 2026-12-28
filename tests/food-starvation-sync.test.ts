@@ -168,7 +168,9 @@ describe('famine draws on the settlement granary', () => {
     const genealogy = new Genealogy(7);
     genealogy.init(population);
     const rng = new Xoshiro128StarStar(7);
-    const state = Object.assign(foundingState(economy, population), { bodyReserveDays: STARVE_TUNING.starvationGraceDays });
+    const state = Object.assign(foundingState(economy, population), {
+      bodyReserveDays: STARVE_TUNING.starvationGraceDays,
+    });
     const food = new FoodSystem();
     for (let d = 0; d < days; d++) {
       food.onDay({
@@ -209,15 +211,22 @@ describe('famine draws on the settlement granary', () => {
     expect(economy.getStock('grain')).toBeLessThan(5);
   });
 
-  it('a dairy\'s milk does not carry a handful as far as the same weight of grain', () => {
+  it("a dairy's milk does not carry a handful as far as the same weight of grain", () => {
     const starvedOn = (good: string): number =>
-      runOnEmptyPool(new EconomySystem(1, new Map([[good, 200]])), 15, 150, HARVEST_DAY_OF_YEAR - 150).deathsByCause.starvation;
+      runOnEmptyPool(new EconomySystem(1, new Map([[good, 200]])), 15, 150, HARVEST_DAY_OF_YEAR - 150).deathsByCause
+        .starvation;
     expect(starvedOn('grain')).toBe(0);
     expect(starvedOn('milk')).toBeGreaterThan(0);
   });
 
   it('eats the pool before the granary: grain stays put while the pool feeds the town', () => {
-    const economy = new EconomySystem(1, new Map([['food', 1000], ['grain', 500]]));
+    const economy = new EconomySystem(
+      1,
+      new Map([
+        ['food', 1000],
+        ['grain', 500],
+      ]),
+    );
     const genealogy = new Genealogy(3);
     genealogy.init(10);
     const state = foundingState(economy, 10);
@@ -239,7 +248,13 @@ describe('EconomySystem famine food', () => {
   it('counts every edible stock and nothing else', () => {
     const economy = new EconomySystem(
       1,
-      new Map([['grain', 100], ['flour', 20], ['bread', 5], ['log', 400], ['firewood', 50]]),
+      new Map([
+        ['grain', 100],
+        ['flour', 20],
+        ['bread', 5],
+        ['log', 400],
+        ['firewood', 50],
+      ]),
     );
     expect(economy.famineFoodKg()).toBeCloseTo(125);
   });
@@ -258,7 +273,14 @@ describe('EconomySystem famine food', () => {
   });
 
   it('draws the most perishable food first and never more than is stored', () => {
-    const economy = new EconomySystem(1, new Map([['grain', 100], ['bread', 5], ['log', 400]]));
+    const economy = new EconomySystem(
+      1,
+      new Map([
+        ['grain', 100],
+        ['bread', 5],
+        ['log', 400],
+      ]),
+    );
     // Bread rots in days, grain keeps for years: the bread goes first.
     expect(economy.drawFamineFood(3, 1)).toBeCloseTo(3);
     expect(economy.getStock('bread')).toBeCloseTo(2);
@@ -278,7 +300,20 @@ describe('EconomySystem famine food', () => {
 });
 
 describe('Settlement: agent villagers eat from the granary when the pool is empty', () => {
-  const EDIBLE = ['food', 'grain', 'flour', 'bread', 'driedFood', 'milk', 'cheese', 'fruit', 'wildFood', 'game', 'fish', 'eggs'];
+  const EDIBLE = [
+    'food',
+    'grain',
+    'flour',
+    'bread',
+    'driedFood',
+    'milk',
+    'cheese',
+    'fruit',
+    'wildFood',
+    'game',
+    'fish',
+    'eggs',
+  ];
 
   /** Seed 42 with an empty food pool and the given granary, run `days` days. */
   const starvedAfter = (granaryGrainKg: number, days: number): number => {

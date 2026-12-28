@@ -92,7 +92,7 @@ describe('villagers work at a job in year 1 (seed 42)', () => {
       const rv = frame.villagers.find((r) => entityOf(r) === id)!;
       // A fisher or forager is drawn at its own work, not its skill's.
       const huts: Record<string, { work: string }> = simData.gathering.huts;
-      expect(rv.work).toBe(b.state === 'active' ? huts[b.typeId]?.work ?? skill : skill);
+      expect(rv.work).toBe(b.state === 'active' ? (huts[b.typeId]?.work ?? skill) : skill);
       const practice = world.getComponent(id, SkillPracticeComponent)!;
       expect(now - practice.practicedAt[skill!]).toBeLessThanOrEqual(60);
       expect(v.skills[skill!]).toBeGreaterThan(0);
@@ -101,7 +101,9 @@ describe('villagers work at a job in year 1 (seed 42)', () => {
 
   it('the inspector names a workplace for working villagers', () => {
     const world = ww.settlement!.agentView().world;
-    const named = frame.villagers.filter((rv) => !rv.dead && world.getComponent(entityOf(rv), Villager)!.workplace !== null);
+    const named = frame.villagers.filter(
+      (rv) => !rv.dead && world.getComponent(entityOf(rv), Villager)!.workplace !== null,
+    );
     expect(named.length).toBeGreaterThanOrEqual(3);
   });
 });
@@ -131,7 +133,13 @@ let run: Promise<void> | null = null;
 function order(typeId: string): void {
   const site = bestSite(buildingType(typeId), buildSiteContext(ww.settlement!, ww.currentWorld!), new Set())!;
   ww.settlement!.applyProject({
-    decision: `build ${typeId}`, type: 'project', projectId: `build-${typeId}`, buildingTypeId: typeId, site, budgetSpent: 0, reasons: ['test'],
+    decision: `build ${typeId}`,
+    type: 'project',
+    projectId: `build-${typeId}`,
+    buildingTypeId: typeId,
+    site,
+    budgetSpent: 0,
+    reasons: ['test'],
   });
 }
 
@@ -180,7 +188,9 @@ function jobsNow(): string {
   const { world, genealogyOf } = ww.settlement!.agentView();
   const siteOf = new Map(ww.settlement!.getBuildingSites().map((b) => [b.entity, `${b.typeId}@${b.x},${b.y}`]));
   const living = [...world.query(Villager)].filter(([, v]) => !v.dead);
-  return JSON.stringify(living.map(([e, v]) => [genealogyOf(e), v.workplace === null ? '-' : (siteOf.get(v.workplace) ?? 'camp')]));
+  return JSON.stringify(
+    living.map(([e, v]) => [genealogyOf(e), v.workplace === null ? '-' : (siteOf.get(v.workplace) ?? 'camp')]),
+  );
 }
 
 interface Watched {
@@ -204,11 +214,18 @@ interface Watched {
 function watch(day: number): Watched {
   fastForward(day * TICKS_PER_DAY + HOUR * 60);
   const { world, entityOf } = ww.settlement!.agentView();
-  const sites = (): [number, Building][] => [...world.query(Building)].filter(([, b]) => b.wantsBuilder()).map(([e, b]) => [e, b]);
+  const sites = (): [number, Building][] =>
+    [...world.query(Building)].filter(([, b]) => b.wantsBuilder()).map(([e, b]) => [e, b]);
   const stateOf = (b: Building): string => `${b.state}:${b.progress}:${b.condition}`;
   const start = sites().map(([, b]) => b);
   const w: Watched = {
-    looks: new Map(), workTicks: new Map(), buildTicks: 0, stalledBuildTicks: 0, wrongBars: [], phantomLoads: [], finished: [],
+    looks: new Map(),
+    workTicks: new Map(),
+    buildTicks: 0,
+    stalledBuildTicks: 0,
+    wrongBars: [],
+    phantomLoads: [],
+    finished: [],
     unfinishedAtStart: start.map((b) => b.typeId),
   };
   let carrying = new Set<number>();
@@ -233,7 +250,9 @@ function watch(day: number): Watched {
       const agent = villagerAgent(v.id)!;
       const doing = site.state === 'planned' ? 'clearing the site' : 'under construction';
       if (v.workProgress !== site.progress || agent.workProgress !== site.progress || agent.siteWork !== doing) {
-        w.wrongBars.push(`${v.name}: bar ${v.workProgress}, inspector ${agent.siteWork} ${agent.workProgress}; ${site.state} ${site.typeId} ${site.progress}`);
+        w.wrongBars.push(
+          `${v.name}: bar ${v.workProgress}, inspector ${agent.siteWork} ${agent.workProgress}; ${site.state} ${site.typeId} ${site.progress}`,
+        );
       }
     }
     carrying = new Set(villagers.filter((v) => v.carrying).map((v) => v.id));
@@ -289,19 +308,31 @@ describe('frost stops building, so it posts no builder job', () => {
     const settler = world.createEntity();
     world.addComponent(settler, Position, { x: 12, y: 10 });
     world.addComponent(settler, Villager, {
-      name: 'Test', sex: 'male', ageYears: 30, mother: null, father: null, spouse: null, children: [],
+      name: 'Test',
+      sex: 'male',
+      ageYears: 30,
+      mother: null,
+      father: null,
+      spouse: null,
+      children: [],
       traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
       skills: { farming: 0, woodcutting: 0, building: 0, hunting: 0, crafting: 0, healing: 0, teaching: 0 },
-      weightLimitKg: 40, home: null, homeTile: [12, 10], workplace: null,
+      weightLimitKg: 40,
+      home: null,
+      homeTile: [12, 10],
+      workplace: null,
     });
     return { world, site, settler };
   }
 
-  it.each(['planned', 'materials delivered'] as const)('a %s site takes a builder in open weather and none in frost', (state) => {
-    const { world, site, settler } = siteAndSettler(state);
-    expect(assignJobs(world, open).get(settler)?.workplace).toBe(site);
-    expect(assignJobs(world, open, undefined, undefined, true).has(settler)).toBe(false);
-  });
+  it.each(['planned', 'materials delivered'] as const)(
+    'a %s site takes a builder in open weather and none in frost',
+    (state) => {
+      const { world, site, settler } = siteAndSettler(state);
+      expect(assignJobs(world, open).get(settler)?.workplace).toBe(site);
+      expect(assignJobs(world, open, undefined, undefined, true).has(settler)).toBe(false);
+    },
+  );
 
   it('a finished workshop keeps its workers in frost', () => {
     const { world, site, settler } = siteAndSettler('active');
@@ -341,10 +372,19 @@ describe('queued houses and fields advance by a fixed amount per work tick until
     const e = world.createEntity();
     world.addComponent(e, Position, { x: home[0], y: home[1] });
     world.addComponent(e, Villager, {
-      name: 'Test', sex: 'female', ageYears: 30, mother: null, father: null, spouse: null, children: [],
+      name: 'Test',
+      sex: 'female',
+      ageYears: 30,
+      mother: null,
+      father: null,
+      spouse: null,
+      children: [],
       traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
       skills: { farming: 0, woodcutting: 0, building, hunting: 0, crafting: 0, healing: 0, teaching: 0 },
-      weightLimitKg: 40, home: null, homeTile: home, workplace: null,
+      weightLimitKg: 40,
+      home: null,
+      homeTile: home,
+      workplace: null,
     });
     return e;
   }
@@ -355,7 +395,8 @@ describe('queued houses and fields advance by a fixed amount per work tick until
     world.addComponent(e, Position, { x, y });
     world.addComponent(e, Building, { typeId });
     const pile = world.addComponent(e, ItemPile);
-    for (const [good, quantity] of buildingType(typeId).materials) pile.stacks.set(good, { quantity, spoilageTicks: 0 });
+    for (const [good, quantity] of buildingType(typeId).materials)
+      pile.stacks.set(good, { quantity, spoilageTicks: 0 });
     return e;
   }
 
@@ -369,7 +410,13 @@ describe('queued houses and fields advance by a fixed amount per work tick until
     const construction = new ConstructionSystem();
     const sites = [house, field].map((entity) => {
       const b = world.getComponent(entity, Building)!;
-      return { entity, b, labour: buildingType(b.typeId).labourTicks, steps: { planned: [] as number[], 'under construction': [] as number[] }, doneAt: 0 };
+      return {
+        entity,
+        b,
+        labour: buildingType(b.typeId).labourTicks,
+        steps: { planned: [] as number[], 'under construction': [] as number[] },
+        doneAt: 0,
+      };
     });
 
     for (let t = 1; t <= 1000 && sites.some((s) => s.doneAt === 0); t++) {
@@ -383,7 +430,8 @@ describe('queued houses and fields advance by a fixed amount per work tick until
       construction.tick(world, { season: 1, temperature: 18, precipitation: 0 });
       sites.forEach((s, i) => {
         const { state, progress } = before[i];
-        if ((state === 'planned' || state === 'under construction') && s.b.state === state) s.steps[state].push(s.b.progress - progress);
+        if ((state === 'planned' || state === 'under construction') && s.b.state === state)
+          s.steps[state].push(s.b.progress - progress);
         if (s.doneAt === 0 && s.b.state === 'active') s.doneAt = t;
       });
     }
@@ -402,7 +450,9 @@ describe('queued houses and fields advance by a fixed amount per work tick until
     const site = addSite(world, 'field', 10, 10);
     const lonely = addSettler(world, 1, [12, 10]);
     const unskilled = addSettler(world, 0, [60, 60]);
-    expect(assignJobs(world, open, undefined, undefined, false, new Set([lonely])).get(unskilled)?.workplace).toBe(site);
+    expect(assignJobs(world, open, undefined, undefined, false, new Set([lonely])).get(unskilled)?.workplace).toBe(
+      site,
+    );
   });
 
   it('a villager seeking company still builds when nobody else is free', () => {
@@ -416,7 +466,9 @@ describe('queued houses and fields advance by a fixed amount per work tick until
 describe('a lonely master builder does not hold up the town (seed 42, day 1)', () => {
   /** Everyone's part in the scene: adults, by entity. */
   function adults(): [number, Villager][] {
-    return [...ww.settlement!.agentView().world.query(Villager)].filter(([, v]) => !v.dead && v.ageYears >= simData.lifecycle.childMaxYears);
+    return [...ww.settlement!.agentView().world.query(Villager)].filter(
+      ([, v]) => !v.dead && v.ageYears >= simData.lifecycle.childMaxYears,
+    );
   }
   const needsOf = (e: number): NeedsComponent => ww.settlement!.agentView().world.getComponent(e, NeedsComponent)!;
 
@@ -433,7 +485,14 @@ describe('a lonely master builder does not hold up the town (seed 42, day 1)', (
     const camp = settlement.getCampLayout()!;
     const site = { x: camp.tents[0].x + 8, y: camp.tents[0].y + 8 };
     settlement.applyProject({
-      decision: 'sow', type: 'project', projectId: 'sow-grain', buildingTypeId: 'field', site, roadTiles: [], budgetSpent: 0, reasons: [],
+      decision: 'sow',
+      type: 'project',
+      projectId: 'sow-grain',
+      buildingTypeId: 'field',
+      site,
+      roadTiles: [],
+      budgetSpent: 0,
+      reasons: [],
     });
     const field = [...world.query(Building)].find(([, b]) => b.typeId === 'field')![1];
     fastForward(2 * TICKS_PER_DAY);
@@ -450,8 +509,14 @@ describe('a lonely master builder does not hold up the town (seed 42, day 1)', (
     needsOf(first[0]).social = LONELY_BELOW + (simData.needs.decayPerDay.social / TICKS_PER_DAY) * 30;
     // A fresh order, so there is a builder's place to give at 10:00.
     ww.settlement!.applyProject({
-      decision: 'sow', type: 'project', projectId: 'sow-grain', buildingTypeId: 'field',
-      site: { x: first[1].homeTile[0] + 8, y: first[1].homeTile[1] + 8 }, roadTiles: [], budgetSpent: 0, reasons: [],
+      decision: 'sow',
+      type: 'project',
+      projectId: 'sow-grain',
+      buildingTypeId: 'field',
+      site: { x: first[1].homeTile[0] + 8, y: first[1].homeTile[1] + 8 },
+      roadTiles: [],
+      budgetSpent: 0,
+      reasons: [],
     });
     fastForward(10 * 60);
     expect(ww.settlement!.agentView().world.getComponent(first[1].workplace!, Building)?.wantsBuilder()).toBe(true);
@@ -476,8 +541,14 @@ describe('a lonely master builder does not hold up the town (seed 42, day 1)', (
     // Half a minute's drift above the line at 09:59, so below it at 10:00.
     needsOf(first[0]).social = LONELY_BELOW + (simData.needs.decayPerDay.social / TICKS_PER_DAY) * 0.5;
     ww.settlement!.applyProject({
-      decision: 'sow', type: 'project', projectId: 'sow-grain', buildingTypeId: 'field',
-      site: { x: first[1].homeTile[0] + 8, y: first[1].homeTile[1] + 8 }, roadTiles: [], budgetSpent: 0, reasons: [],
+      decision: 'sow',
+      type: 'project',
+      projectId: 'sow-grain',
+      buildingTypeId: 'field',
+      site: { x: first[1].homeTile[0] + 8, y: first[1].homeTile[1] + 8 },
+      roadTiles: [],
+      budgetSpent: 0,
+      reasons: [],
     });
     const bytes = await save();
     fastForward(10 * 60);
@@ -519,28 +590,32 @@ describe('a villager with a job never looks the same for 25 s of a working day (
     return out;
   }
 
-  it.each(['social', 'safety', 'purpose'] as const)('however low its %s need, it goes back to work', (need) => {
-    townInWantOf(need);
-    const since = new Map<number, { look: string; tick: number }>();
-    const employed = new Set<number>();
-    const worked = new Set<number>();
-    const stuck = new Map<number, string>();
-    for (let t = MORNING; t < EVENING; t++) {
-      tick();
-      const now = looks();
-      for (const id of since.keys()) if (!now.has(id)) since.delete(id);
-      for (const [id, look] of now) {
-        employed.add(id);
-        if (look.startsWith('work at job')) worked.add(id);
-        const last = since.get(id);
-        if (last?.look !== look) since.set(id, { look, tick: t });
-        else if (t - last.tick > MAX_STILL_TICKS) stuck.set(id, `${look} for ${t - last.tick} minutes`);
+  it.each(['social', 'safety', 'purpose'] as const)(
+    'however low its %s need, it goes back to work',
+    (need) => {
+      townInWantOf(need);
+      const since = new Map<number, { look: string; tick: number }>();
+      const employed = new Set<number>();
+      const worked = new Set<number>();
+      const stuck = new Map<number, string>();
+      for (let t = MORNING; t < EVENING; t++) {
+        tick();
+        const now = looks();
+        for (const id of since.keys()) if (!now.has(id)) since.delete(id);
+        for (const [id, look] of now) {
+          employed.add(id);
+          if (look.startsWith('work at job')) worked.add(id);
+          const last = since.get(id);
+          if (last?.look !== look) since.set(id, { look, tick: t });
+          else if (t - last.tick > MAX_STILL_TICKS) stuck.set(id, `${look} for ${t - last.tick} minutes`);
+        }
       }
-    }
-    expect(employed.size).toBeGreaterThanOrEqual(6);
-    expect([...stuck]).toEqual([]);
-    expect([...worked].sort()).toEqual([...employed].sort());
-  }, 60_000);
+      expect(employed.size).toBeGreaterThanOrEqual(6);
+      expect([...stuck]).toEqual([]);
+      expect([...worked].sort()).toEqual([...employed].sort());
+    },
+    60_000,
+  );
 
   it('it still takes a midday break for company, and a town saved during it carries on as the run it was saved from', async () => {
     townInWantOf('social');
@@ -569,7 +644,10 @@ describe('a villager with a job never looks the same for 25 s of a working day (
     const visitors = (): string[] =>
       Array.from({ length: 100 }, () => {
         tick();
-        return [...looks()].filter(([, look]) => look.startsWith('visit friends')).map(([id]) => id).join();
+        return [...looks()]
+          .filter(([, look]) => look.startsWith('visit friends'))
+          .map(([id]) => id)
+          .join();
       });
     const continued = visitors();
     expect(continued.some((ids) => ids !== '')).toBe(true);
@@ -595,7 +673,10 @@ describe("the followed worker's readout moves with its work (seed 42, day 1)", (
   function readout(id: number): Readout {
     const html = inspectorHtml({ sim, selection: { kind: 'villager', id, x: null, y: null } });
     const row = (label: string): string => new RegExp(`<b>${label}:</b> ([^<]*)`).exec(html)![1];
-    return { percent: Number(/(?:next load|felling a tree) ([\d.]+)%/.exec(row('Work'))?.[1] ?? NaN), carrying: row('Carrying') };
+    return {
+      percent: Number(/(?:next load|felling a tree) ([\d.]+)%/.exec(row('Work'))?.[1] ?? NaN),
+      carrying: row('Carrying'),
+    };
   }
 
   /** Tick the town on until a villager (not a builder, whose work is its
@@ -603,7 +684,9 @@ describe("the followed worker's readout moves with its work (seed 42, day 1)", (
   function workerStartingALoad(): number {
     for (let t = 0; t < TICKS_PER_DAY; t++) {
       tick();
-      const starting = renderState({ trees: false }).villagers.find((v) => (v.workProgress ?? 1) < 0.06 && villagerAgent(v.id)!.siteWork === null);
+      const starting = renderState({ trees: false }).villagers.find(
+        (v) => (v.workProgress ?? 1) < 0.06 && villagerAgent(v.id)!.siteWork === null,
+      );
       if (starting) return starting.id;
     }
     throw new Error('nobody started a load within a game day');

@@ -1,12 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { createHash } from 'node:crypto';
-import {
-  init,
-  tick,
-  ecologyYearlyRecords,
-  getState,
-  world,
-} from '../src/worker/index.js';
+import { init, tick, ecologyYearlyRecords, getState, world } from '../src/worker/index.js';
 import { TICKS_PER_YEAR } from '../src/sim/config.js';
 import type { EcologyYearlyRecord, EcologyState } from '../src/sim/ecology.js';
 import { Ecology } from '../src/sim/ecology.js';
@@ -210,8 +204,7 @@ describe('ecology: 20-year headless run, zero settlers', () => {
     expect(totalSeedlings).toBeGreaterThan(0);
 
     // The forest retains structure: mature-plus trees persist (old-growth continuity).
-    const lastMaturePlus =
-      last.treesByStage[3] + last.treesByStage[4] + last.treesByStage[5];
+    const lastMaturePlus = last.treesByStage[3] + last.treesByStage[4] + last.treesByStage[5];
     expect(lastMaturePlus).toBeGreaterThan(0);
 
     // Forest area is stable, not collapsing or carpeting the map.
@@ -272,7 +265,6 @@ describe('ecology.setState: rejects invalid state', () => {
       // A rejected setState must not leave partial mutations behind.
       expect(eco.getState()).toEqual(base);
     }
-
   });
 
   it('validates the rng exactly once: a valid hostile input applies atomically', () => {
@@ -298,8 +290,12 @@ describe('ecology.setState: rejects invalid state', () => {
     const eco = advancedEcology();
     const base = eco.getState();
     const size = base.treeStage.length;
-    expect(() => eco.setState({ ...base, treeStage: base.treeStage.slice(0, size - 1) } as unknown as EcologyState)).toThrow(RangeError);
-    expect(() => eco.setState({ ...base, treeStage: [...base.treeStage, -1] } as unknown as EcologyState)).toThrow(RangeError);
+    expect(() =>
+      eco.setState({ ...base, treeStage: base.treeStage.slice(0, size - 1) } as unknown as EcologyState),
+    ).toThrow(RangeError);
+    expect(() => eco.setState({ ...base, treeStage: [...base.treeStage, -1] } as unknown as EcologyState)).toThrow(
+      RangeError,
+    );
     expect(eco.getState()).toEqual(base);
   });
 
@@ -310,21 +306,33 @@ describe('ecology.setState: rejects invalid state', () => {
     overCap.animalPop[0] = 1201; // rabbit: cap is 1200 (data/sim.json)
     expect(() => eco.setState(overCap)).toThrow(RangeError);
     // An absurd population is rejected instead of running an O(pop) breeding loop.
-    expect(() => eco.setState({ ...base, animalPop: [1_000_000_000, 0, 0, 0] } as unknown as EcologyState)).toThrow(RangeError);
+    expect(() => eco.setState({ ...base, animalPop: [1_000_000_000, 0, 0, 0] } as unknown as EcologyState)).toThrow(
+      RangeError,
+    );
     expect(eco.getState()).toEqual(base);
   });
 
   it('requires fishStock to match waterTileIndices one-to-one', () => {
     const eco = advancedEcology();
     const base = eco.getState();
-    expect(() => eco.setState({ ...base, fishStock: base.fishStock.slice(0, base.fishStock.length - 1) } as unknown as EcologyState)).toThrow(RangeError);
+    expect(() =>
+      eco.setState({
+        ...base,
+        fishStock: base.fishStock.slice(0, base.fishStock.length - 1),
+      } as unknown as EcologyState),
+    ).toThrow(RangeError);
     expect(eco.getState()).toEqual(base);
   });
 
   it('requires waterTileIndices to reference existing tiles', () => {
     const eco = advancedEcology();
     const base = eco.getState();
-    expect(() => eco.setState({ ...base, waterTileIndices: [...base.waterTileIndices, base.treeStage.length] } as unknown as EcologyState)).toThrow(RangeError);
+    expect(() =>
+      eco.setState({
+        ...base,
+        waterTileIndices: [...base.waterTileIndices, base.treeStage.length],
+      } as unknown as EcologyState),
+    ).toThrow(RangeError);
     expect(eco.getState()).toEqual(base);
   });
 

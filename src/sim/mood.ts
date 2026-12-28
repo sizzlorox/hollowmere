@@ -141,9 +141,7 @@ export function situationMood(s: Situation): number {
 
 /** Per genealogy id: living spouse, living children and the ids of living
  *  kin (spouse, parents, children, siblings). Nobody for the dead. */
-export function familyOf(
-  records: ReadonlyArray<Rec>,
-): Array<{ spouse: boolean; children: number; kin: number[] }> {
+export function familyOf(records: ReadonlyArray<Rec>): Array<{ spouse: boolean; children: number; kin: number[] }> {
   const alive = (id: number | null): boolean => id !== null && records[id] !== undefined && !records[id].dead;
   return records.map((r) => {
     if (r.dead) return { spouse: false, children: 0, kin: [] };

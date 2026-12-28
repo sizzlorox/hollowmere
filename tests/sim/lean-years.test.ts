@@ -119,9 +119,16 @@ describe('a starving town: its herd', () => {
 describe('a town short of food: its kitchens', () => {
   /** The stores after `days` summer days of a town of `people` with every grain workshop. */
   function kitchens(days: number, t: TownTable, people = 40): EconomySystem {
-    const econ = new EconomySystem(3, new Map([['grain', 2000], ['firewood', 2000]]));
+    const econ = new EconomySystem(
+      3,
+      new Map([
+        ['grain', 2000],
+        ['firewood', 2000],
+      ]),
+    );
     for (const id of ['mill', 'bakery', 'malthouse', 'brewhouse', 'tavern']) econ.addBuilding(id);
-    for (let tick = 0; tick < days * TICKS_PER_DAY; tick++) econ.tick(tick, 1, people, tick % TICKS_PER_DAY === 0, 0, t);
+    for (let tick = 0; tick < days * TICKS_PER_DAY; tick++)
+      econ.tick(tick, 1, people, tick % TICKS_PER_DAY === 0, 0, t);
     return econ;
   }
 
@@ -139,10 +146,14 @@ describe('a town short of food: its kitchens', () => {
       econ.tick(0, 1, 40, true, 0, table({ onRations: () => onRations }));
       return econ.getStock('cheese');
     };
-    expect(cheeseAfterADay(true) - cheeseAfterADay(false)).toBeCloseTo((40 * simData.economy.foodDemandPerPersonPerMonth.cheese) / 30, 1);
+    expect(cheeseAfterADay(true) - cheeseAfterADay(false)).toBeCloseTo(
+      (40 * simData.economy.foodDemandPerPersonPerMonth.cheese) / 30,
+      1,
+    );
     const dairy = new EconomySystem(3, new Map([['milk', 500]]));
     dairy.addBuilding('dairy');
-    for (let tick = 1; tick < TICKS_PER_DAY; tick++) dairy.tick(tick, 1, 40, false, 0, table({ onRations: () => true }));
+    for (let tick = 1; tick < TICKS_PER_DAY; tick++)
+      dairy.tick(tick, 1, 40, false, 0, table({ onRations: () => true }));
     expect(dairy.getStock('cheese')).toBeGreaterThan(0);
   });
 
@@ -162,7 +173,15 @@ describe('a town short of food: its kitchens', () => {
     /** Seed 45, 40 people, farms to spare and `years` of meals, on the first day of `season`. */
     const ahead = (year: number, season: number, years: number): boolean => {
       const s = new Settlement(45, undefined, { settlers: 40 });
-      s.setState({ ...s.getState(), tickCount: (year * 360 + season * 90) * TICKS_PER_DAY, year, month: season * 3, dayOfMonth: 0, season, farms: 20 });
+      s.setState({
+        ...s.getState(),
+        tickCount: (year * 360 + season * 90) * TICKS_PER_DAY,
+        year,
+        month: season * 3,
+        dayOfMonth: 0,
+        season,
+        farms: 20,
+      });
       s.setState(withFoodPool(s.getState(), 40 * simData.settlement.foodPerPersonPerDay * 360 * years));
       const t = townTable(s.buildContext());
       expect(t.onRations()).toBe(false);

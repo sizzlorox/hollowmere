@@ -53,10 +53,7 @@ export interface Needs {
 }
 
 /** Needs that have per-stat tuning (decay + critical). Excludes `health`. */
-type NeedStat = Extract<
-  keyof Needs,
-  keyof SimNeeds['critical'] & keyof SimNeeds['decayPerDay']
->;
+type NeedStat = Extract<keyof Needs, keyof SimNeeds['critical'] & keyof SimNeeds['decayPerDay']>;
 
 export interface NeedsInputs {
   temperature: number; // outdoor temperature, degrees C
@@ -191,7 +188,12 @@ export function nextBodyReserve(reserveDays: number, ration: number, capacityDay
  * remnant whose own failed harvest gives it 60 % of its meals keeps dying
  * until a good year comes. A missing `spentShare` reads as full meals.
  */
-export function famineSafeShare(safeShare: number, reserveDays: number, capacityDays: number, spentShare: number): number {
+export function famineSafeShare(
+  safeShare: number,
+  reserveDays: number,
+  capacityDays: number,
+  spentShare: number,
+): number {
   if (!(capacityDays > 0)) throw new RangeError(`body reserve: capacity must be positive, got ${capacityDays}`);
   if (reserveDays > 0) return safeShare;
   return Number.isFinite(spentShare) ? Math.min(1, Math.max(safeShare, spentShare)) : 1;
@@ -309,14 +311,8 @@ const ALIVE: NeedsUpdate = Object.freeze({ dead: false, cause: null });
 export class NeedsEngine {
   /** Advance one villager's needs by `dtTicks` game minutes. */
   update(needs: Needs, inputs: NeedsInputs, dtTicks: number): NeedsUpdate {
-    if (
-      typeof dtTicks !== 'number' ||
-      !Number.isFinite(dtTicks) ||
-      dtTicks < 0
-    ) {
-      throw new RangeError(
-        `needs: dtTicks must be a finite non-negative number, got ${dtTicks}`,
-      );
+    if (typeof dtTicks !== 'number' || !Number.isFinite(dtTicks) || dtTicks < 0) {
+      throw new RangeError(`needs: dtTicks must be a finite non-negative number, got ${dtTicks}`);
     }
     const fraction = dtTicks / DAY; // days elapsed in this call
     this.applyNeeds(needs, inputs, fraction);
@@ -326,11 +322,15 @@ export class NeedsEngine {
 
   private applyNeeds(needs: Needs, inputs: NeedsInputs, fraction: number): void {
     // --- Hunger ---
-    const hunger = clamp(inputs.ate ? needs.hunger + tuning.hungerRestorePerDay * fraction : needs.hunger - DECAY_HUNGER * fraction);
+    const hunger = clamp(
+      inputs.ate ? needs.hunger + tuning.hungerRestorePerDay * fraction : needs.hunger - DECAY_HUNGER * fraction,
+    );
     needs.hunger = hunger;
 
     // --- Thirst ---
-    const thirst = clamp(inputs.drank ? needs.thirst + tuning.thirstRestorePerDay * fraction : needs.thirst - DECAY_THIRST * fraction);
+    const thirst = clamp(
+      inputs.drank ? needs.thirst + tuning.thirstRestorePerDay * fraction : needs.thirst - DECAY_THIRST * fraction,
+    );
     needs.thirst = thirst;
 
     // --- Warmth (temperature, shelter, firewood, clothing) ---
@@ -351,29 +351,33 @@ export class NeedsEngine {
       // wear lasts a winter workday, no coat at all does not.
       const clothingProtection = Math.sqrt(inputs.clothingCondition) * WARMTH.clothingProtection;
       const coldDegrees = WARMTH.comfortTemperature - effectiveTemperature;
-      const coldDecay =
-        WARMTH.coldDecayPerDegreePerDay *
-        coldDegrees *
-        (1 - clothingProtection) *
-        fraction;
+      const coldDecay = WARMTH.coldDecayPerDegreePerDay * coldDegrees * (1 - clothingProtection) * fraction;
       warmth = clamp(needs.warmth - coldDecay);
     }
     needs.warmth = warmth;
 
     // --- Rest ---
-    const rest = clamp(inputs.slept ? needs.rest + tuning.restRestorePerDay * fraction : needs.rest - DECAY_REST * fraction);
+    const rest = clamp(
+      inputs.slept ? needs.rest + tuning.restRestorePerDay * fraction : needs.rest - DECAY_REST * fraction,
+    );
     needs.rest = rest;
 
     // --- Social ---
-    const social = clamp(inputs.socialized ? needs.social + tuning.socialRestorePerDay * fraction : needs.social - DECAY_SOCIAL * fraction);
+    const social = clamp(
+      inputs.socialized ? needs.social + tuning.socialRestorePerDay * fraction : needs.social - DECAY_SOCIAL * fraction,
+    );
     needs.social = social;
 
     // --- Safety ---
-    const safety = clamp(inputs.feltSafe ? needs.safety + DECAY_SAFETY * fraction : needs.safety - DECAY_SAFETY * fraction);
+    const safety = clamp(
+      inputs.feltSafe ? needs.safety + DECAY_SAFETY * fraction : needs.safety - DECAY_SAFETY * fraction,
+    );
     needs.safety = safety;
 
     // --- Purpose ---
-    const purpose = clamp(inputs.feltPurposeful ? needs.purpose + DECAY_PURPOSE * fraction : needs.purpose - DECAY_PURPOSE * fraction);
+    const purpose = clamp(
+      inputs.feltPurposeful ? needs.purpose + DECAY_PURPOSE * fraction : needs.purpose - DECAY_PURPOSE * fraction,
+    );
     needs.purpose = purpose;
 
     // --- Mood (aggregates the other needs, slowly) ---
@@ -385,10 +389,7 @@ export class NeedsEngine {
     // leaving; BRIEF "Purpose and mood"), not through the body: an idle,
     // lonely villager is unhappy, not wounded.
     const anyUnmet =
-      hunger < CRITICAL_HUNGER ||
-      thirst < CRITICAL_THIRST ||
-      warmth < CRITICAL_WARMTH ||
-      rest < CRITICAL_REST;
+      hunger < CRITICAL_HUNGER || thirst < CRITICAL_THIRST || warmth < CRITICAL_WARMTH || rest < CRITICAL_REST;
     if (anyUnmet) {
       needs.health = clamp(needs.health - tuning.healthDamagePerDay * fraction);
     } else {

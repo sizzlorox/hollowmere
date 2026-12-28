@@ -23,7 +23,12 @@ export type PanelId = (typeof COLLAPSIBLE_PANELS)[number];
 const DEFAULT_COLLAPSED: readonly PanelId[] = ['chronicle', 'statistics', 'overlays'];
 
 /** The key that folds or unfolds each panel (either case). */
-const PANEL_KEYS: Readonly<Record<string, PanelId>> = { i: 'inspector', c: 'chronicle', s: 'statistics', o: 'overlays' };
+const PANEL_KEYS: Readonly<Record<string, PanelId>> = {
+  i: 'inspector',
+  c: 'chronicle',
+  s: 'statistics',
+  o: 'overlays',
+};
 
 /** Text fields keep their keys: typing a seed must not fold panels. */
 const TYPING_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
@@ -81,7 +86,9 @@ export class PanelToggles {
 export function collapsedPanelCss(): string {
   const rules = COLLAPSIBLE_PANELS.map((id) => {
     const folded = `body[data-collapsed~="${id}"]:not([data-panel="${id}"]) #${id}`;
-    const key = Object.keys(PANEL_KEYS).find((k) => PANEL_KEYS[k] === id)!.toUpperCase();
+    const key = Object.keys(PANEL_KEYS)
+      .find((k) => PANEL_KEYS[k] === id)!
+      .toUpperCase();
     return [
       `#${id} .observer-panel > h2::after{content:" [${key}] \\25BE";color:#9a9078;font-weight:normal}`,
       `${folded} .observer-panel > :not(h2){display:none}`,

@@ -65,15 +65,16 @@ async function main(): Promise<void> {
   console.log(`Hollowmere headless sim — seed ${seed}, ${years} year(s)`);
   console.log('year,population,births,deaths,food');
   for (const record of records) {
-    console.log(
-      `${record.year},${record.population},${record.births},${record.deaths},${Math.round(record.food)}`,
-    );
+    console.log(`${record.year},${record.population},${record.births},${record.deaths},${Math.round(record.food)}`);
   }
 
   // CSV output.
   mkdirSync('out', { recursive: true });
   const outPath = join('out', `sim_seed${seed}_years${years}.csv`);
-  const lines = ['year,population,births,deaths,food', ...records.map((r) => `${r.year},${r.population},${r.births},${r.deaths},${Math.round(r.food)}`)];
+  const lines = [
+    'year,population,births,deaths,food',
+    ...records.map((r) => `${r.year},${r.population},${r.births},${r.deaths},${Math.round(r.food)}`),
+  ];
   writeFileSync(outPath, lines.join('\n') + '\n', 'utf8');
   console.log(`wrote ${outPath}`);
 }

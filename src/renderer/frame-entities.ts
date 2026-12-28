@@ -32,7 +32,14 @@ import { LAYER_ENTITY, type DrawCommand, type EntityKind, type PlaceEntity } fro
 const ENTITY_DEPTH_BASE = depthKey(0, 0, LAYER_ENTITY);
 /** Draw order among entities whose foot rows tie: a villager on a tree's or a
  *  building's front row stands in front of it. */
-const ENTITY_SUBLAYER: Record<EntityKind, number> = { field: -0.5, building: 0, tree: 1, animal: 2, villager: 3, trader: 3 };
+const ENTITY_SUBLAYER: Record<EntityKind, number> = {
+  field: -0.5,
+  building: 0,
+  tree: 1,
+  animal: 2,
+  villager: 3,
+  trader: 3,
+};
 const SUBLAYERS = 4;
 
 /** Placeholder pivot by frame name: the spec's foot pixel lands on the tile
@@ -161,7 +168,12 @@ function placed(e: PlaceEntity, sprite: SpriteArt, art: ArtLookup | null): Sprit
 }
 
 /** The prep of `e`, or null when it is not drawn (asleep, or off the map). */
-function prepOf(memo: EntityMemo, cache: FrameCache | undefined, e: PlaceEntity, renderTime: number): EntityPrep | null {
+function prepOf(
+  memo: EntityMemo,
+  cache: FrameCache | undefined,
+  e: PlaceEntity,
+  renderTime: number,
+): EntityPrep | null {
   let prep = memo.preps.get(e);
   if (prep !== undefined) return prep;
   const tile = isDrawn(e) ? memo.world.getTile(e.tx, e.ty) : undefined;

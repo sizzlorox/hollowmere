@@ -78,7 +78,8 @@ describe('sleeping villagers are indoors at night, not standing in the street', 
         const sleepingAtHome = v.goal === 'sleep' && v.atHome;
         expect({ day: n.day, id: v.id, asleep: v.asleep }).toEqual({ day: n.day, id: v.id, asleep: sleepingAtHome });
         // 'sleep at home' is only ever drawn for a villager on its home tile.
-        if (v.action === 'sleep at home') expect({ day: n.day, id: v.id, atHome: v.atHome }).toEqual({ day: n.day, id: v.id, atHome: true });
+        if (v.action === 'sleep at home')
+          expect({ day: n.day, id: v.id, atHome: v.atHome }).toEqual({ day: n.day, id: v.id, atHome: true });
       }
     }
   });
@@ -86,7 +87,9 @@ describe('sleeping villagers are indoors at night, not standing in the street', 
   it('has most of the town asleep at 03:00 (the check is not vacuous)', () => {
     for (const n of nights) {
       const asleep = n.villagers.filter((v) => v.asleep).length;
-      expect(asleep, `day ${n.day}: ${asleep} of ${n.villagers.length} asleep`).toBeGreaterThanOrEqual(Math.ceil(n.villagers.length * 0.75));
+      expect(asleep, `day ${n.day}: ${asleep} of ${n.villagers.length} asleep`).toBeGreaterThanOrEqual(
+        Math.ceil(n.villagers.length * 0.75),
+      );
     }
   });
 
@@ -99,10 +102,20 @@ describe('sleeping villagers are indoors at night, not standing in the street', 
         const cx = villagers.reduce((s, e) => s + e.tx, 0) / villagers.length;
         const cy = villagers.reduce((s, e) => s + e.ty, 0) / villagers.length;
         return computeVisibleFrame({
-          cameraX: cx, cameraY: cy, zoom: 1, world, entities,
-          seasonIndex: 1, artReady: false, screenW: 4000, screenH: 3000,
-          selected: null, renderTime: 0,
-        }).commands.filter((c) => c.entityKind === 'villager').map((c) => c.id!);
+          cameraX: cx,
+          cameraY: cy,
+          zoom: 1,
+          world,
+          entities,
+          seasonIndex: 1,
+          artReady: false,
+          screenW: 4000,
+          screenH: 3000,
+          selected: null,
+          renderTime: 0,
+        })
+          .commands.filter((c) => c.entityKind === 'villager')
+          .map((c) => c.id!);
       };
       const drawn = new Set(drawnVillagers());
       const awake = new Set(n.villagers.filter((v) => !v.asleep).map((v) => v.id));

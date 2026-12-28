@@ -26,7 +26,9 @@ function isStandIn(key: string, e: Entry): boolean {
 
 function manifestStandIns(): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const f of readdirSync(FRAGMENTS).filter((n) => n.endsWith('.json')).sort()) {
+  for (const f of readdirSync(FRAGMENTS)
+    .filter((n) => n.endsWith('.json'))
+    .sort()) {
     const assets = JSON.parse(readFileSync(join(FRAGMENTS, f), 'utf8')).assets as Record<string, Entry>;
     const n = Object.entries(assets).filter(([k, e]) => isStandIn(k, e)).length;
     if (n > 0) out[f] = n;
@@ -58,7 +60,9 @@ describe('remaining art table in the art budget ledger', () => {
   it('recognises both kinds of stand-in (so an empty table means none are left, not a blind check)', () => {
     // The manifest has no stand-ins (task 50 replaced the villagers and buildings,
     // devlog 58 the worn earth), so the detector is pinned on the shapes they had.
-    expect(isStandIn('animation/villager_moss/walk', { derivation: { script: 'scripts/derive-villager-variant.js' } })).toBe(true);
+    expect(
+      isStandIn('animation/villager_moss/walk', { derivation: { script: 'scripts/derive-villager-variant.js' } }),
+    ).toBe(true);
     expect(isStandIn('building/smithy/damaged', { pixellab: { tool: 'pixelart_workbench' } })).toBe(true);
     expect(isStandIn('building/smithy/damaged', { pixellab: { tool: 'create_object_state' } })).toBe(false);
     expect(isStandIn('animation/villager_moss/walk', { pixellab: { tool: 'animate_character' } })).toBe(false);

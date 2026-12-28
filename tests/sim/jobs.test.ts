@@ -73,7 +73,8 @@ function addBuilding(world: World, typeId: string, x: number, y: number, state: 
 /** Chebyshev distance from `tile` to the nearest footprint tile of a building at (x, y). */
 function distanceToFootprint(typeId: string, x: number, y: number, tile: readonly number[]): number {
   let best = Infinity;
-  for (const f of buildingType(typeId).footprint) best = Math.min(best, Math.max(Math.abs(x + f.dx - tile[0]), Math.abs(y + f.dy - tile[1])));
+  for (const f of buildingType(typeId).footprint)
+    best = Math.min(best, Math.max(Math.abs(x + f.dx - tile[0]), Math.abs(y + f.dy - tile[1])));
   return best;
 }
 
@@ -189,7 +190,11 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: villagers go to work, wor
       }
       for (const v of rs.villagers) {
         const start = startTile.get(v.id);
-        if (start && !v.dead) farthest.set(v.id, Math.max(farthest.get(v.id) ?? 0, Math.max(Math.abs(v.x - start[0]), Math.abs(v.y - start[1]))));
+        if (start && !v.dead)
+          farthest.set(
+            v.id,
+            Math.max(farthest.get(v.id) ?? 0, Math.max(Math.abs(v.x - start[0]), Math.abs(v.y - start[1]))),
+          );
       }
       const watched = view.world.getComponent(view.entityOf(WATCHED)!, Villager)!;
       if (watched.inventory.length > 0) watchedCarried++;
@@ -200,7 +205,8 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: villagers go to work, wor
         // Home index tents + k is the k-th housing building in entity order.
         const houses: { typeId: string; state: string; x: number; y: number }[] = [];
         for (const [, b, pos] of view.world.query(Building, Position)) {
-          if (buildingType(b.typeId).category === 'housing') houses.push({ typeId: b.typeId, state: b.state, x: pos.x, y: pos.y });
+          if (buildingType(b.typeId).category === 'housing')
+            houses.push({ typeId: b.typeId, state: b.state, x: pos.x, y: pos.y });
         }
         for (const [, v, pos] of view.world.query(Villager, Position)) {
           if (v.dead) continue;
@@ -264,7 +270,8 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: villagers go to work, wor
  * at the treeline groves or gathering in the meadow, each at its own site
  * out past the clearing, spread round the camp.
  */
-const chebyshev = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+const chebyshev = (a: { x: number; y: number }, b: { x: number; y: number }): number =>
+  Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 describe('campChoreSites: where settlers without a job go to chop and gather', () => {
   const origin = { x: 50, y: 50 };
@@ -290,7 +297,8 @@ describe('campChoreSites: where settlers without a job go to chop and gather', (
 
   it('spreads the sites round the camp, not to one side', () => {
     const sites = campChoreSites(origin, { count: 8, campable: open, grove });
-    const octant = (s: { x: number; y: number }): number => Math.round((Math.atan2(s.y - origin.y, s.x - origin.x) / (2 * Math.PI)) * 8 + 8) % 8;
+    const octant = (s: { x: number; y: number }): number =>
+      Math.round((Math.atan2(s.y - origin.y, s.x - origin.x) / (2 * Math.PI)) * 8 + 8) % 8;
     expect(new Set(sites.map(octant)).size).toBeGreaterThanOrEqual(6);
   });
 
@@ -457,8 +465,20 @@ describe(`seed ${WORKSHOP_SEED} from day ${WORKSHOP_DAY} 10:00, 30 s at 3x: work
         let s = seen.get(entity);
         if (!s) {
           s = {
-            typeId: b.typeId, workFrames: 0, workFramesAway: 0, workFramesOffCorner: 0, loads: 0, stall: 0, longestStall: 0, tiles: new Set(),
-            progressSteps: 0, progressStalled: 0, progressMissing: 0, loadsFromWork: 0, loadsEarly: 0, lastProgress: undefined,
+            typeId: b.typeId,
+            workFrames: 0,
+            workFramesAway: 0,
+            workFramesOffCorner: 0,
+            loads: 0,
+            stall: 0,
+            longestStall: 0,
+            tiles: new Set(),
+            progressSteps: 0,
+            progressStalled: 0,
+            progressMissing: 0,
+            loadsFromWork: 0,
+            loadsEarly: 0,
+            lastProgress: undefined,
           };
           seen.set(entity, s);
         }
@@ -467,9 +487,11 @@ describe(`seed ${WORKSHOP_SEED} from day ${WORKSHOP_DAY} 10:00, 30 s at 3x: work
         // forager on its own stretch of bank or meadow, any other at its workshop.
         const tree = ww.settlement!.treeBeingFelled(entity);
         const stand = gatheringOf(ww.settlement!)!.poseOf(entity) && ww.settlement!.jobs.get(entity)!.tile;
-        const touching = stand ? tile.join() === stand.join()
-          : tree ? Math.abs(tree[0] - drawn.x) + Math.abs(tree[1] - drawn.y) === 1
-          : distanceToFootprint(b.typeId, at.x, at.y, tile) === 1;
+        const touching = stand
+          ? tile.join() === stand.join()
+          : tree
+            ? Math.abs(tree[0] - drawn.x) + Math.abs(tree[1] - drawn.y) === 1
+            : distanceToFootprint(b.typeId, at.x, at.y, tile) === 1;
         if (drawn.action === 'work at job') {
           s.workFrames++;
           if (!touching) s.workFramesAway++;
@@ -481,7 +503,11 @@ describe(`seed ${WORKSHOP_SEED} from day ${WORKSHOP_DAY} 10:00, 30 s at 3x: work
           s.progressSteps++;
           if (drawn.workProgress <= s.lastProgress) s.progressStalled++;
         }
-        if (drawn.carrying && !wasCarrying.get(entity) && (drawn.carry === PRODUCTS[b.typeId] || drawn.carry === MEANWHILE[b.typeId])) {
+        if (
+          drawn.carrying &&
+          !wasCarrying.get(entity) &&
+          (drawn.carry === PRODUCTS[b.typeId] || drawn.carry === MEANWHILE[b.typeId])
+        ) {
           s.loads++;
           // A load straight from work (not another haul, such as a
           // woodcutter's daily log run while idle) must come at full progress.

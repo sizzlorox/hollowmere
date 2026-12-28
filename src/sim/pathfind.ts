@@ -85,11 +85,7 @@ export class CostGrid {
     return this.changes;
   }
 
-  constructor(
-    width: number,
-    height: number,
-    costFn: (x: number, y: number) => TerrainCost,
-  ) {
+  constructor(width: number, height: number, costFn: (x: number, y: number) => TerrainCost) {
     if (!Number.isInteger(width) || width <= 0) {
       throw new RangeError(`CostGrid: width must be a positive integer, got ${width}`);
     }
@@ -161,12 +157,15 @@ class Heap {
   private tie = 0;
   push(f: number, g: number, idx: number): void {
     this.a.push(f, g, this.tie++, idx);
-    this.siftUp((this.a.length / 4) - 1);
+    this.siftUp(this.a.length / 4 - 1);
   }
   private siftUp(i: number): void {
     while (i > 0) {
       const p = (i - 1) >> 1;
-      if (this.less(i, p)) { this.swap(i, p); i = p; } else break;
+      if (this.less(i, p)) {
+        this.swap(i, p);
+        i = p;
+      } else break;
     }
   }
   private siftDown(i: number): void {
@@ -174,7 +173,8 @@ class Heap {
     const n = a.length / 4;
     while (true) {
       let best = i;
-      const l = 2 * i + 1, r = 2 * i + 2;
+      const l = 2 * i + 1,
+        r = 2 * i + 2;
       if (l < n && this.less(l, best)) best = l;
       if (r < n && this.less(r, best)) best = r;
       if (best === i) break;
@@ -183,9 +183,11 @@ class Heap {
     }
   }
   private less(i: number, j: number): boolean {
-    const fi = entryF(this.a, i), fj = entryF(this.a, j);
+    const fi = entryF(this.a, i),
+      fj = entryF(this.a, j);
     if (fi !== fj) return fi < fj;
-    const gi = entryG(this.a, i), gj = entryG(this.a, j);
+    const gi = entryG(this.a, i),
+      gj = entryG(this.a, j);
     if (gi !== gj) return gi < gj;
     return entryTie(this.a, i) < entryTie(this.a, j);
   }
@@ -205,18 +207,31 @@ class Heap {
     const topG = entryG(a, 0);
     const topIdx = entryIdx(a, 0);
     const last = a.length - 4;
-    a[0] = a[last]; a[1] = a[last + 1]; a[2] = a[last + 2]; a[3] = a[last + 3];
+    a[0] = a[last];
+    a[1] = a[last + 1];
+    a[2] = a[last + 2];
+    a[3] = a[last + 3];
     a.length = last;
     if (a.length > 0) this.siftDown(0);
     return { f: topF, g: topG, idx: topIdx };
   }
-  get size(): number { return this.a.length / 4; }
+  get size(): number {
+    return this.a.length / 4;
+  }
 }
 
-function entryF(a: number[], i: number): number { return a[i * 4]; }
-function entryG(a: number[], i: number): number { return a[i * 4 + 1]; }
-function entryTie(a: number[], i: number): number { return a[i * 4 + 2]; }
-function entryIdx(a: number[], i: number): number { return a[i * 4 + 3]; }
+function entryF(a: number[], i: number): number {
+  return a[i * 4];
+}
+function entryG(a: number[], i: number): number {
+  return a[i * 4 + 1];
+}
+function entryTie(a: number[], i: number): number {
+  return a[i * 4 + 2];
+}
+function entryIdx(a: number[], i: number): number {
+  return a[i * 4 + 3];
+}
 
 /** ------------------------------------------------------------------ */
 /** Interruptible A* session (spread across ticks).                    */
@@ -370,13 +385,19 @@ export class AstarSession {
     return { found: true, path, cost: this.g[this.toIdx] };
   }
 
-  get pending(): boolean { return !this.done; }
+  get pending(): boolean {
+    return !this.done;
+  }
 
   /** Whether the session has finished (success or failure). */
-  isDone(): boolean { return this.done; }
+  isDone(): boolean {
+    return this.done;
+  }
 
   /** The final result, only meaningful once isDone() is true. */
-  getResult(): PathResult | null { return this.result; }
+  getResult(): PathResult | null {
+    return this.result;
+  }
 }
 
 /** The marks syncAst searches on. A search that runs to its end shares them with
@@ -441,7 +462,7 @@ export class HpaIndex {
   }
 
   clusterId(x: number, y: number): number {
-    return (Math.floor(y / this.clusterSize) * this.numClustersX) + Math.floor(x / this.clusterSize);
+    return Math.floor(y / this.clusterSize) * this.numClustersX + Math.floor(x / this.clusterSize);
   }
 
   /** The portal graph of `grid` at `grid.revision`. */
@@ -473,7 +494,10 @@ export class HpaIndex {
               const qIdx = grid.idx(nx, ny);
               const portal: Portal = { pIdx, qIdx };
               let list = portalsAB.get(b);
-              if (!list) { list = []; portalsAB.set(b, list); }
+              if (!list) {
+                list = [];
+                portalsAB.set(b, list);
+              }
               list.push(portal);
               if (!seenTo.has(b)) {
                 seenTo.add(b);
@@ -606,7 +630,8 @@ export class HpaIndex {
         const qx = portal.qIdx % grid.width;
         const qy = (portal.qIdx - qx) / grid.width;
         const score =
-          (Math.abs(position[0] - px) + Math.abs(position[1] - py)) +
+          Math.abs(position[0] - px) +
+          Math.abs(position[1] - py) +
           (Math.abs(qx - to[0]) + Math.abs(qy - to[1])) * 0.5 +
           (portal.pIdx + portal.qIdx) * 1e-9;
         if (score < bestScore) {
@@ -650,12 +675,7 @@ export class HpaIndex {
 const indexOf = remember((grid: CostGrid, clusterSize: number) => new HpaIndex(grid.width, grid.height, clusterSize));
 
 /** Synchronous HPA* convenience wrapper. */
-export function hpaFindPath(
-  grid: CostGrid,
-  from: Pt,
-  to: Pt,
-  opts?: { clusterSize?: number },
-): PathResult | null {
+export function hpaFindPath(grid: CostGrid, from: Pt, to: Pt, opts?: { clusterSize?: number }): PathResult | null {
   return indexOf(grid, opts?.clusterSize ?? 8).findPath(grid, from, to);
 }
 
@@ -705,7 +725,9 @@ export class PathCache {
     this.entries.clear();
   }
 
-  size(): number { return this.entries.size; }
+  size(): number {
+    return this.entries.size;
+  }
 }
 
 /**
@@ -776,7 +798,9 @@ export class FlowField {
     return x >= 0 && x < this.width && y >= 0 && y < this.height;
   }
 
-  private idx(x: number, y: number): number { return y * this.width + x; }
+  private idx(x: number, y: number): number {
+    return y * this.width + x;
+  }
 
   /**
    * The movement direction (dx, dy) from (x, y) that most reduces distance to
@@ -838,7 +862,9 @@ export class BudgetedPathfinder {
   /** Register (or replace) a path request. */
   request(id: string, from: Pt, to: Pt): void {
     this.requests.set(id, {
-      id, from, to,
+      id,
+      from,
+      to,
       session: new AstarSession(this.grid, from, to),
       done: false,
       result: null,
@@ -917,11 +943,7 @@ export function healthFactor(health: number): number {
 }
 
 /** Walking speed for one tile step. 0 for impassable tiles. */
-export function movementSpeed(
-  baseSpeed: number,
-  costInfo: TerrainCost,
-  ctx: MovementCtx,
-): number {
+export function movementSpeed(baseSpeed: number, costInfo: TerrainCost, ctx: MovementCtx): number {
   if (!costInfo.walkable) return 0;
   if (!costInfo.cost || costInfo.cost <= 0) return 0;
   let s = baseSpeed / costInfo.cost;
@@ -932,11 +954,7 @@ export function movementSpeed(
 }
 
 /** Light local avoidance: prefer the intended tile, else a free alternative. */
-export function localAvoidance(
-  intended: Pt,
-  occupied: Set<string>,
-  alternatives: Pt[],
-): Pt | null {
+export function localAvoidance(intended: Pt, occupied: Set<string>, alternatives: Pt[]): Pt | null {
   const intendedKey = `${intended[0]},${intended[1]}`;
   if (!occupied.has(intendedKey)) return [intended[0], intended[1]];
   for (const alt of alternatives) {

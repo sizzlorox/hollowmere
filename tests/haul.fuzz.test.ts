@@ -60,13 +60,7 @@ function addStockpile(
   return e;
 }
 
-function addHaulJob(
-  world: World,
-  source: number,
-  dest: number,
-  typeId: string,
-  quantity: number,
-): number {
+function addHaulJob(world: World, source: number, dest: number, typeId: string, quantity: number): number {
   const e = world.createEntity();
   world.addComponent(e, HaulJob, { sourceEntity: source, destEntity: dest, typeId, quantity });
   return e;

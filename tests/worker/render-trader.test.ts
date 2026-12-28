@@ -42,19 +42,37 @@ const until = (doing: string): boolean =>
 /** What a click on `e` opens. */
 function clicked(e: PlaceEntity): unknown[] {
   const calls: unknown[] = [];
-  const call = (kind: string) => (...ids: number[]) => void calls.push([kind, ...ids]);
+  const call =
+    (kind: string) =>
+    (...ids: number[]) =>
+      void calls.push([kind, ...ids]);
   const ui = {
-    selectVillager: call('villager'), selectAnimal: call('animal'), selectBuilding: call('building'),
-    selectTree: call('tree'), selectTile: call('tile'),
+    selectVillager: call('villager'),
+    selectAnimal: call('animal'),
+    selectBuilding: call('building'),
+    selectTree: call('tree'),
+    selectTile: call('tile'),
   } as unknown as InspectUI;
   const ctx = {
     app: { canvas: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 960, height: 640 }) } },
-    camera: { state: { x: e.tx, y: e.ty, zoom: 1 } }, entities: [e], selected: null, follow: false,
+    camera: { state: { x: e.tx, y: e.ty, zoom: 1 } },
+    entities: [e],
+    selected: null,
+    follow: false,
   } as unknown as RendererContext;
   const system = new ClickToInspectSystem(ui);
   const { commands } = computeVisibleFrame({
-    cameraX: e.tx, cameraY: e.ty, zoom: 1, world: ww.currentWorld!, entities: [e], seasonIndex: 1,
-    artReady: false, screenW: 960, screenH: 640, selected: null, renderTime: 0,
+    cameraX: e.tx,
+    cameraY: e.ty,
+    zoom: 1,
+    world: ww.currentWorld!,
+    entities: [e],
+    seasonIndex: 1,
+    artReady: false,
+    screenW: 960,
+    screenH: 640,
+    selected: null,
+    renderTime: 0,
   });
   system.onFrame(ctx, commands);
   // The middle of the figure (the adult placeholder is 20 px tall).
@@ -71,7 +89,11 @@ describe('the trader on screen', () => {
     awaitTrader(ww.settlement!);
     const people = buildEntities(renderState(), 'Summer').filter((e) => e.kind === 'villager').length;
     expect(people).toBe(ww.settlement!.state.population);
-    for (const [doing, action] of [['coming', 'walk'], ['trading', 'idle'], ['leaving', 'walk']] as const) {
+    for (const [doing, action] of [
+      ['coming', 'walk'],
+      ['trading', 'idle'],
+      ['leaving', 'walk'],
+    ] as const) {
       expect(until(doing)).toBe(true);
       const at = traderOf(ww.settlement!).seen()!;
       expect(drawn()).toMatchObject([{ tx: at.x, ty: at.y, action }]);
@@ -137,6 +159,9 @@ describe('the trader in the chronicle feed', () => {
     expect(ticks).toEqual([...ticks].sort((a, b) => a - b));
     until('trading');
     const { x, y } = traderOf(ww.settlement!).seen()!;
-    expect(trades.map((e) => [e.x, e.y])).toEqual([[x, y], [x, y]]);
+    expect(trades.map((e) => [e.x, e.y])).toEqual([
+      [x, y],
+      [x, y],
+    ]);
   });
 });

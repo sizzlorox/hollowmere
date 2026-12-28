@@ -17,12 +17,17 @@ import { REPO } from './manifest-fixture';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-const spec: Json = JSON.parse(readFileSync(join(REPO, 'assets', 'characters', 'villager', 'villager.spec.json'), 'utf8'));
+const spec: Json = JSON.parse(
+  readFileSync(join(REPO, 'assets', 'characters', 'villager', 'villager.spec.json'), 'utf8'),
+);
 
 describe('villager-manifest.js', () => {
   it('the fragments on disk are exactly what the spec and the sheets make', () => {
     const built = buildFragments(spec, REPO);
-    expect(Object.keys(built).sort()).toEqual(['assets/manifest.d/villager-variants.json', 'assets/manifest.d/villager-work.json']);
+    expect(Object.keys(built).sort()).toEqual([
+      'assets/manifest.d/villager-variants.json',
+      'assets/manifest.d/villager-work.json',
+    ]);
     for (const [file, text] of Object.entries(built)) expect(readFileSync(join(REPO, file), 'utf8'), file).toBe(text);
   });
 
@@ -43,7 +48,10 @@ describe('villager-manifest.js', () => {
     const cell = 8;
     const rgba = new Uint8Array(cell * cell * 8 * 4);
     const put = (x: number, y: number) => rgba.set([30, 26, 23, 255], (y * cell + x) * 4);
-    for (let y = 1; y <= 6; y++) { put(3, y); put(4, y); }
+    for (let y = 1; y <= 6; y++) {
+      put(3, y);
+      put(4, y);
+    }
     for (let x = 0; x <= 2; x++) put(x, 2);
     const dir = mkdtempSync(join(tmpdir(), 'villager-manifest-'));
     try {
@@ -81,7 +89,8 @@ describe('villager-manifest.js', () => {
     const cols = img.width / cell;
     for (const [to, from] of Object.entries(spec.directions.mirrored as Record<string, string>)) {
       const [rt, rf] = [DIRECTION_ORDER.indexOf(to), DIRECTION_ORDER.indexOf(from)];
-      let differ = 0, drawn = 0;
+      let differ = 0,
+        drawn = 0;
       for (let c = 0; c < cols; c++) {
         for (let y = 0; y < cell; y++) {
           for (let x = 0; x < cell; x++) {

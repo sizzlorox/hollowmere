@@ -20,7 +20,12 @@ const img = decodePng(readFileSync(join(REPO, smoke.file)));
 /** A villager figure at zoom 1 (assets/characters/villager, 41 px tall). */
 const VILLAGER_PX = 41;
 const EMITTER = { key: 'chimney:1', x: 200, y: 200 };
-const WINDS = [{ dx: 0, dy: 0 }, { dx: 1, dy: 1 }, { dx: -1, dy: -1 }, { dx: 1, dy: -1 }];
+const WINDS = [
+  { dx: 0, dy: 0 },
+  { dx: 1, dy: 1 },
+  { dx: -1, dy: -1 },
+  { dx: 1, dy: -1 },
+];
 
 /** Share of the background hidden (0..1) per pixel by all the live puffs. */
 function cover(field: SmokeField): Map<string, number> {
@@ -28,12 +33,13 @@ function cover(field: SmokeField): Map<string, number> {
   for (const s of smokeSprites(smoke, field)) {
     const x0 = Math.round(s.x - s.anchor[0]);
     const y0 = Math.round(s.y - s.anchor[1]);
-    for (let y = 0; y < s.frame.h; y++) for (let x = 0; x < s.frame.w; x++) {
-      const a = (img.rgba[((s.frame.y + y) * img.width + s.frame.x + x) * 4 + 3] / 255) * s.alpha;
-      if (a === 0) continue;
-      const k = `${x0 + x},${y0 + y}`;
-      seen.set(k, 1 - (1 - (seen.get(k) ?? 0)) * (1 - a));
-    }
+    for (let y = 0; y < s.frame.h; y++)
+      for (let x = 0; x < s.frame.w; x++) {
+        const a = (img.rgba[((s.frame.y + y) * img.width + s.frame.x + x) * 4 + 3] / 255) * s.alpha;
+        if (a === 0) continue;
+        const k = `${x0 + x},${y0 + y}`;
+        seen.set(k, 1 - (1 - (seen.get(k) ?? 0)) * (1 - a));
+      }
   }
   return seen;
 }
@@ -48,7 +54,10 @@ describe('smoke belongs to the moment shown', () => {
     return field;
   };
 
-  it.each([[999, 'an earlier save'], [1000 + 1440, 'a later date']])('leaves none over a fire that is out at tick %d (%s)', (tick) => {
+  it.each([
+    [999, 'an earlier save'],
+    [1000 + 1440, 'a later date'],
+  ])('leaves none over a fire that is out at tick %d (%s)', (tick) => {
     const field = smoking();
     field.at(tick);
     field.update([], WINDS[0], 16);
@@ -113,7 +122,8 @@ describe('smoke plume: soft translucent puffs, not a grey statue', () => {
 
   it('the puff art has no dark outline: every pixel is a light grey', () => {
     for (let i = 0; i < img.rgba.length; i += 4) {
-      if (img.rgba[i + 3] > 0) expect(Math.min(img.rgba[i], img.rgba[i + 1], img.rgba[i + 2])).toBeGreaterThanOrEqual(0xa0);
+      if (img.rgba[i + 3] > 0)
+        expect(Math.min(img.rgba[i], img.rgba[i + 1], img.rgba[i + 2])).toBeGreaterThanOrEqual(0xa0);
     }
   });
 });

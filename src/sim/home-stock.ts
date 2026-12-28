@@ -131,25 +131,32 @@ interface Home {
 /** Home index -> its entity and stock, null where nobody can live yet. */
 export type Homes = ReadonlyArray<Home | null>;
 
-const housesAmong = remember((buildings: Rows<[Building]>): Rows<[Building]> => buildings.filter(([, b]) => buildingType(b.typeId).category === 'housing'));
+const housesAmong = remember((buildings: Rows<[Building]>): Rows<[Building]> =>
+  buildings.filter(([, b]) => buildingType(b.typeId).category === 'housing'),
+);
 
 /** The houses of `world`, finished or not, in the order the council ordered
  *  them, which numbers the homes: house k is home `tents + k`. */
 export const housesIn = (world: World): Rows<[Building]> => housesAmong(world.query(Building));
 
 /** The homes of `tents` and of the houses `standing` marks '1', by home index. */
-const homesOf = remember((world: World, tents: readonly Entity[], standing: string, _structureVersion: number): Homes => {
-  return [
-    ...tents.map((entity) => ({ entity, stock: world.getComponent(entity, HomeStock)! })),
-    ...housesIn(world).map(([entity], k) =>
-      standing[k] === '1' ? { entity, stock: world.getComponent(entity, HomeStock) ?? world.addComponent(entity, HomeStock) } : null,
-    ),
-  ];
-});
+const homesOf = remember(
+  (world: World, tents: readonly Entity[], standing: string, _structureVersion: number): Homes => {
+    return [
+      ...tents.map((entity) => ({ entity, stock: world.getComponent(entity, HomeStock)! })),
+      ...housesIn(world).map(([entity], k) =>
+        standing[k] === '1'
+          ? { entity, stock: world.getComponent(entity, HomeStock) ?? world.addComponent(entity, HomeStock) }
+          : null,
+      ),
+    ];
+  },
+);
 
 /** The stock of home `home` among `homes`, or null for a camper (no home, or
  *  an unfinished one). */
-export const stockAmong = (homes: Homes, home: number | null): HomeStock | null => (home === null ? null : (homes[home]?.stock ?? null));
+export const stockAmong = (homes: Homes, home: number | null): HomeStock | null =>
+  home === null ? null : (homes[home]?.stock ?? null);
 
 /** A house on the map: its building and its home index. */
 export interface House {
@@ -316,7 +323,11 @@ export class Households {
    * it back. A household with nobody to send gets a neighbour's help. One trip
    * per home and good at a time.
    */
-  sendForGoods(has: (good: HouseholdGood) => boolean, yard: () => Entity, holds: (storage: Entity, good: HouseholdGood) => boolean): void {
+  sendForGoods(
+    has: (good: HouseholdGood) => boolean,
+    yard: () => Entity,
+    holds: (storage: Entity, good: HouseholdGood) => boolean,
+  ): void {
     const low: Array<{ household: Household; good: HouseholdGood }> = [];
     for (const household of this.households()) {
       for (const good of GOODS) {
@@ -333,15 +344,25 @@ export class Households {
     }
     for (const { household, good } of low) {
       if (underway.has(`${household.entity} ${good}`)) continue;
-      const source = nearestStorage(world, yard(), world.getComponent(household.entity, Position)!, (storage) => holds(storage, good));
+      const source = nearestStorage(world, yard(), world.getComponent(household.entity, Position)!, (storage) =>
+        holds(storage, good),
+      );
       const helpers = household.walkers.length > 0 ? household.walkers : this.walkers();
       const carrier = this.pickCarrier(helpers, world.getComponent(source, Position)!);
       if (carrier === null) continue; // all busy: asked again next hour
-      const wantKg = household.residents.length * perDay(world, household.entity, good) * HOME_STOCK.targetDays - kgOf(household.stock, good);
+      const wantKg =
+        household.residents.length * perDay(world, household.entity, good) * HOME_STOCK.targetDays -
+        kgOf(household.stock, good);
       const v = world.getComponent(carrier, Villager)!;
       const quantity = Math.min(Math.ceil(wantKg), Math.floor(v.weightLimitKg - v.carriedWeightKg()));
       if (quantity < 1) continue;
-      sendOnTrip(world, carrier, { kind: 'home', sourceEntity: source, destEntity: household.entity, typeId: good, quantity });
+      sendOnTrip(world, carrier, {
+        kind: 'home',
+        sourceEntity: source,
+        destEntity: household.entity,
+        typeId: good,
+        quantity,
+      });
     }
   }
 
@@ -362,7 +383,11 @@ export class Households {
       if (world.getComponent(entity, Hauling)!.jobEntity !== null) continue;
       const workplace = world.getComponent(entity, Villager)!.workplace;
       const builds = workplace !== null && (world.getComponent(workplace, Building)?.wantsBuilder() ?? false);
-      const rank = [workplace === null ? 0 : builds ? 2 : 1, distance(world.getComponent(entity, Position)!, to), this.host.genealogyOf(entity)] as const;
+      const rank = [
+        workplace === null ? 0 : builds ? 2 : 1,
+        distance(world.getComponent(entity, Position)!, to),
+        this.host.genealogyOf(entity),
+      ] as const;
       if (best === null || isBefore(rank, best.rank)) best = { entity, rank };
     }
     return best?.entity ?? null;
@@ -371,7 +396,8 @@ export class Households {
   snapshot(): SavedHomeStock[] {
     const out: SavedHomeStock[] = [];
     this.homes().forEach((h, home) => {
-      if (h) out.push({ home, foodKg: h.stock.foodKg, firewoodKg: h.stock.firewoodKg, fed: h.stock.fed, lit: h.stock.lit });
+      if (h)
+        out.push({ home, foodKg: h.stock.foodKg, firewoodKg: h.stock.firewoodKg, fed: h.stock.fed, lit: h.stock.lit });
     });
     return out;
   }
@@ -430,9 +456,12 @@ export function readHomeStocks(value: unknown): SavedHomeStock[] {
   return Array.from(value, (raw: unknown, i): SavedHomeStock => {
     if (typeof raw !== 'object' || raw === null) return fail(`entry ${i} must be an object`);
     const { home, foodKg, firewoodKg, fed, lit } = raw as Record<string, unknown>;
-    if (typeof home !== 'number' || !Number.isInteger(home) || home < 0) return fail(`entry ${i} home must be a non-negative integer`);
+    if (typeof home !== 'number' || !Number.isInteger(home) || home < 0)
+      return fail(`entry ${i} home must be a non-negative integer`);
     const kg = (v: unknown, what: string): number =>
-      typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fail(`entry ${i} ${what} must be a finite number >= 0`);
+      typeof v === 'number' && Number.isFinite(v) && v >= 0
+        ? v
+        : fail(`entry ${i} ${what} must be a finite number >= 0`);
     if (typeof fed !== 'boolean' || typeof lit !== 'boolean') return fail(`entry ${i} fed and lit must be booleans`);
     return { home, foodKg: kg(foodKg, 'foodKg'), firewoodKg: kg(firewoodKg, 'firewoodKg'), fed, lit };
   });

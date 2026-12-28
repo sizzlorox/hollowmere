@@ -162,7 +162,12 @@ export function parseAnimalsState(
     throw new RangeError('ecology.setState: animals.nextId must be a non-negative 32-bit integer');
   }
   const stepsToday = s.stepsToday ?? 0;
-  if (typeof stepsToday !== 'number' || !Number.isInteger(stepsToday) || stepsToday < 0 || stepsToday > MAX_STEPS_TODAY) {
+  if (
+    typeof stepsToday !== 'number' ||
+    !Number.isInteger(stepsToday) ||
+    stepsToday < 0 ||
+    stepsToday > MAX_STEPS_TODAY
+  ) {
     throw new RangeError(`ecology.setState: animals.stepsToday must be an integer in [0, ${MAX_STEPS_TODAY}]`);
   }
   const id = intColumn(s, 'id', n, 0, nextId - 1);

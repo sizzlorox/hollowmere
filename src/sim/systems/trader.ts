@@ -76,7 +76,9 @@ export function visitChance(season: number, reputation: number, leads: { river: 
 
 /** The ways in to the gate at (x, y). The search covers the whole map, and
  *  month after month finds the same. */
-const waysTo = remember((grid: CostGrid, _revision: number, map: GameWorld, x: number, y: number) => traderRoutes(map, grid, [x, y]));
+const waysTo = remember((grid: CostGrid, _revision: number, map: GameWorld, x: number, y: number) =>
+  traderRoutes(map, grid, [x, y]),
+);
 
 export class TravellingTraders implements SimSystem {
   readonly name = NAME;
@@ -161,7 +163,8 @@ export class TravellingTraders implements SimSystem {
     const deal = strikeBarter(wanted, spare);
     if (deal.bought.length === 0) {
       economy.adjustReputation(traderTuning.wastedTripReputation);
-      const why = wanted.length === 0 ? 'Hollowmere needs nothing from the pack' : 'Hollowmere has nothing to spare in return';
+      const why =
+        wanted.length === 0 ? 'Hollowmere needs nothing from the pack' : 'Hollowmere has nothing to spare in return';
       this.note(ctx.tick, visit, `${who(visit)} finds no bargain at the trading post: ${why}`);
       return;
     }
@@ -197,7 +200,9 @@ export class TravellingTraders implements SimSystem {
     const pastures = economy.getState().pastures.length > 0;
     return pack.flatMap(({ id, units }) => {
       const short = SPECIES.includes(id)
-        ? pastures ? livestock.wantHead - this.herd(id) : 0
+        ? pastures
+          ? livestock.wantHead - this.herd(id)
+          : 0
         : Math.ceil((enough.get(id) ?? 0) - economy.getStock(id));
       return short > 0 ? [{ id, units: Math.min(units, short) }] : [];
     });
@@ -226,7 +231,8 @@ export class TravellingTraders implements SimSystem {
   /** The first standing trading post, or null. */
   private post(): { entity: Entity; building: Building; at: Pt } | null {
     for (const [entity, building, pos] of this.town.world.query(Building, Position)) {
-      if (building.typeId === 'tradingPost' && isStanding(building.state)) return { entity, building, at: [pos.x, pos.y] };
+      if (building.typeId === 'tradingPost' && isStanding(building.state))
+        return { entity, building, at: [pos.x, pos.y] };
     }
     return null;
   }
@@ -282,8 +288,7 @@ export class TravellingTraders implements SimSystem {
 
   readonly saved: SavedPart = {
     key: NAME,
-    take: (): SavedTrader =>
-      copyOf({ rng: this.rng.getState(), month: this.month, visit: this.visit, log: this.log }),
+    take: (): SavedTrader => copyOf({ rng: this.rng.getState(), month: this.month, visit: this.visit, log: this.log }),
     read: (value) => {
       // A save from before traders: nobody on the way, and the month as loaded.
       if (value === undefined) return () => Object.assign(this, { visit: null, log: [], month: this.town.clock.month });
@@ -301,7 +306,12 @@ const who = (t: { name: string; home: string }): string => `Trader ${t.name} of 
 /** A copy the running town cannot change: it marks a visit dealt, swaps its
  *  pack and adds to the log, but never edits a tile, lot or note. */
 function copyOf({ rng, month, visit, log }: SavedTrader): SavedTrader {
-  return { rng: [...rng], month, visit: visit && { ...visit, path: [...visit.path], pack: [...visit.pack] }, log: [...log] };
+  return {
+    rng: [...rng],
+    month,
+    visit: visit && { ...visit, path: [...visit.path], pack: [...visit.pack] },
+    log: [...log],
+  };
 }
 
 function readTrader(value: unknown): SavedTrader {
@@ -318,7 +328,8 @@ function readTrader(value: unknown): SavedTrader {
   if (visit !== null) {
     const lotOk = (l: Lot): boolean =>
       typeof l?.id === 'string' && Object.hasOwn(traderTuning.values, l.id) && Number.isInteger(l.units) && l.units > 0;
-    if (typeof visit !== 'object' || typeof visit.name !== 'string' || typeof visit.home !== 'string') return bad('visit');
+    if (typeof visit !== 'object' || typeof visit.name !== 'string' || typeof visit.home !== 'string')
+      return bad('visit');
     if ((visit.way !== 'road' && visit.way !== 'river') || typeof visit.dealt !== 'boolean') return bad('visit');
     if (!Number.isInteger(visit.enters)) return bad('visit.enters');
     if (!Array.isArray(visit.path) || visit.path.length === 0 || !visit.path.every(isTile)) return bad('visit.path');

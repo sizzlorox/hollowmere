@@ -40,7 +40,10 @@ export function builtTiles(world: World): ReadonlySet<number> {
   return underBuildings(buildings(world));
 }
 
-const withCamp = remember((built: ReadonlySet<number>, camp: CampLayout): ReadonlySet<number> => new Set([...built, ...tilesUnder(campGround(camp))]));
+const withCamp = remember(
+  (built: ReadonlySet<number>, camp: CampLayout): ReadonlySet<number> =>
+    new Set([...built, ...tilesUnder(campGround(camp))]),
+);
 
 /** `builtTiles` and the camp's own ground: where the town puts up nothing new. */
 export function takenTiles(world: World, camp: CampLayout | null): ReadonlySet<number> {

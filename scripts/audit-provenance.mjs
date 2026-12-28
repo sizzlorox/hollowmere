@@ -77,7 +77,9 @@ function main() {
   }
   const ledger = readFileSync(LEDGER, 'utf8');
   const { ids, files } = transcriptIds(opts.transcripts, opts.project);
-  console.log(`audit-provenance: ${files} transcripts under ${opts.transcripts} (*${opts.project}*), ${ids.size} ids in PixelLab calls`);
+  console.log(
+    `audit-provenance: ${files} transcripts under ${opts.transcripts} (*${opts.project}*), ${ids.size} ids in PixelLab calls`,
+  );
 
   const r = auditProvenance({ manifest, ledger, transcriptIds: ids });
   console.log(
@@ -86,11 +88,15 @@ function main() {
   );
   if (r.missing.length > 0) {
     ok = false;
-    for (const m of r.missing.slice(0, 50)) console.error(`  UNPROVEN ${m.key}: pixellab.id ${m.id ?? '(none)'} (${m.tool ?? 'no tool'})`);
+    for (const m of r.missing.slice(0, 50))
+      console.error(`  UNPROVEN ${m.key}: pixellab.id ${m.id ?? '(none)'} (${m.tool ?? 'no tool'})`);
     if (r.missing.length > 50) console.error(`  ... and ${r.missing.length - 50} more`);
   }
 
-  const validate = spawnSync(process.execPath, [join(ROOT, 'scripts', 'validate-manifest.js')], { cwd: ROOT, encoding: 'utf8' });
+  const validate = spawnSync(process.execPath, [join(ROOT, 'scripts', 'validate-manifest.js')], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
   const tail = `${validate.stdout}${validate.stderr}`.trim().split('\n').slice(-3).join('\n  ');
   if (validate.status === 0) console.log(`audit-provenance: validate-art passed\n  ${tail}`);
   else {

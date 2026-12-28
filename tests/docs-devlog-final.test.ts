@@ -32,7 +32,10 @@ function resultRows(md: string): Row[] {
     .split('\n')
     .filter((l) => l.startsWith('|') && !/^\|\s*-/.test(l) && !/^\|\s*Criterion\s*\|/.test(l))
     .map((l) => {
-      const cells = l.split('|').slice(1, -1).map((c) => c.trim());
+      const cells = l
+        .split('|')
+        .slice(1, -1)
+        .map((c) => c.trim());
       return { criterion: cells[0], verdict: cells[1], evidence: cells[2] };
     });
 }
@@ -69,7 +72,11 @@ describe('docs/devlog/24-final.md', () => {
       /^M8: .*500 villagers/,
       /^M8: .*headless/,
     ];
-    for (const re of wanted) expect(rows.filter((r) => re.test(r.criterion)), String(re)).toHaveLength(1);
+    for (const re of wanted)
+      expect(
+        rows.filter((r) => re.test(r.criterion)),
+        String(re),
+      ).toHaveLength(1);
     expect(rows).toHaveLength(wanted.length);
   });
 
@@ -114,11 +121,19 @@ describe('docs/devlog/24-final.md', () => {
     const csv = REPORT_LINES.slice(csvStart + 1)
       .filter((l) => /^\d+,/.test(l))
       .map((l) => Object.fromEntries(l.split(',').map((v, i) => [cols[i], v])));
-    const table = FINAL.split(/^Per seed .*$/m)[1]?.trimStart().split(/\n\n/)[0] ?? '';
+    const table =
+      FINAL.split(/^Per seed .*$/m)[1]
+        ?.trimStart()
+        .split(/\n\n/)[0] ?? '';
     const docRows = table
       .split('\n')
       .filter((l) => /^\|\s*\d+\s*\|/.test(l))
-      .map((l) => l.split('|').slice(1, -1).map((c) => c.trim().replace(/\*\*/g, '')));
+      .map((l) =>
+        l
+          .split('|')
+          .slice(1, -1)
+          .map((c) => c.trim().replace(/\*\*/g, '')),
+      );
     expect(docRows.length, 'one doc row per CSV row').toBe(csv.length);
     for (const [seed, end, peak, y40, starv, disease, food, life, gens, m5] of docRows) {
       const c = csv.find((r) => r.seed === seed);
@@ -142,7 +157,10 @@ describe('docs/devlog/24-final.md', () => {
     const items = bugs.split('\n').filter((l) => /^\d+\. \*\*/.test(l));
     for (const r of rows.filter((x) => /^\*\*FAIL/.test(x.verdict))) {
       const milestone = r.criterion.split(':')[0];
-      expect(items.some((i) => i.includes(`**${milestone}:`)), `a bug for ${r.criterion}`).toBe(true);
+      expect(
+        items.some((i) => i.includes(`**${milestone}:`)),
+        `a bug for ${r.criterion}`,
+      ).toBe(true);
     }
   });
 

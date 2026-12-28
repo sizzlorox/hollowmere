@@ -32,7 +32,8 @@ const allSpecies = [...ANIMAL_SPECIES, ...livestock];
 /** Every stage key SimFeed can hand the renderer (building state machine). */
 const stages = ['planned', 'cleared', 'materials', 'under-construction', 'active', 'damaged', 'abandoned', 'ruin'];
 
-const building = (buildingType: string, stage = 'active') => entity({ kind: 'building', buildingType, stage, action: '' });
+const building = (buildingType: string, stage = 'active') =>
+  entity({ kind: 'building', buildingType, stage, action: '' });
 
 describe('placeholder atlas: every entity the sim has is drawable and readable', () => {
   it('has a frame for every building type in data/sim.json at every construction stage', () => {
@@ -80,7 +81,9 @@ describe('placeholder atlas: every entity the sim has is drawable and readable',
   });
 
   it('colours trees by season', () => {
-    const colours = SEASONS.map((season) => specFor(entity({ kind: 'tree', stage: 'mature', season, action: '' })).colour);
+    const colours = SEASONS.map(
+      (season) => specFor(entity({ kind: 'tree', stage: 'mature', season, action: '' })).colour,
+    );
     expect(new Set(colours).size).toBe(SEASONS.length);
   });
 

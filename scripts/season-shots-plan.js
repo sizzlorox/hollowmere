@@ -45,9 +45,24 @@ export function seasonShots(calendar) {
       select: 'villager:4',
       zoom: 3,
     },
-    { name: 'panel-inspector', what: 'the inspector on a villager', seed: SEED, day: summer, hour: MIDDAY, select: 'villager:3', panel: 'inspector' },
+    {
+      name: 'panel-inspector',
+      what: 'the inspector on a villager',
+      seed: SEED,
+      day: summer,
+      hour: MIDDAY,
+      select: 'villager:3',
+      panel: 'inspector',
+    },
     { name: 'panel-chronicle', what: 'the chronicle', seed: SEED, day: summer, hour: MIDDAY, panel: 'chronicle' },
-    { name: 'panel-statistics', what: 'the statistics charts', seed: SEED, day: summer, hour: MIDDAY, panel: 'statistics' },
+    {
+      name: 'panel-statistics',
+      what: 'the statistics charts',
+      seed: SEED,
+      day: summer,
+      hour: MIDDAY,
+      panel: 'statistics',
+    },
     {
       name: 'panel-overlay-fertility',
       what: 'the fertility debug overlay',
@@ -72,9 +87,28 @@ export function seasonShots(calendar) {
  */
 export function openingShots(_calendar) {
   return [
-    { name: 'tick0-camp', what: 'tick 0 (day 1, 00:00): the eight settlers, tents, cart stockpile and campfire at night', seed: SEED, day: 0, hour: 0 },
-    { name: 'tick0-statistics', what: 'tick 0: the statistics panel with the founding sample only', seed: SEED, day: 0, hour: 0, panel: 'statistics' },
-    { name: 'day1-morning', what: 'day 1, 09:00: the camp in daylight, the first two settlers at work', seed: SEED, day: 0, hour: 9 },
+    {
+      name: 'tick0-camp',
+      what: 'tick 0 (day 1, 00:00): the eight settlers, tents, cart stockpile and campfire at night',
+      seed: SEED,
+      day: 0,
+      hour: 0,
+    },
+    {
+      name: 'tick0-statistics',
+      what: 'tick 0: the statistics panel with the founding sample only',
+      seed: SEED,
+      day: 0,
+      hour: 0,
+      panel: 'statistics',
+    },
+    {
+      name: 'day1-morning',
+      what: 'day 1, 09:00: the camp in daylight, the first two settlers at work',
+      seed: SEED,
+      day: 0,
+      hour: 9,
+    },
     {
       name: 'day1-inspector',
       what: 'day 1, 09:00: the inspector on villager 1 Branwen, at work at the hunter lodge',
@@ -93,8 +127,22 @@ export function openingShots(_calendar) {
       select: 'villager:0',
       zoom: 3,
     },
-    { name: 'day4-chronicle', what: "day 4, 12:00: the chronicle with the council's first orders; the deferral folded", seed: SEED, day: 3, hour: 12, panel: 'chronicle' },
-    { name: 'day7-statistics', what: 'day 7, 12:00: the statistics charts, tick 0 to now, labelled by day', seed: SEED, day: 6, hour: 12, panel: 'statistics' },
+    {
+      name: 'day4-chronicle',
+      what: "day 4, 12:00: the chronicle with the council's first orders; the deferral folded",
+      seed: SEED,
+      day: 3,
+      hour: 12,
+      panel: 'chronicle',
+    },
+    {
+      name: 'day7-statistics',
+      what: 'day 7, 12:00: the statistics charts, tick 0 to now, labelled by day',
+      seed: SEED,
+      day: 6,
+      hour: 12,
+      panel: 'statistics',
+    },
     {
       name: 'day7-overlay-jobdemand',
       what: 'day 7, 12:00: the job-demand debug overlay',
@@ -104,7 +152,13 @@ export function openingShots(_calendar) {
       panel: 'overlays',
       debug: 'jobDemand',
     },
-    { name: 'day7-evening', what: 'day 7, 20:00: evening light, campfire and chimney smoke', seed: SEED, day: 6, hour: 20 },
+    {
+      name: 'day7-evening',
+      what: 'day 7, 20:00: evening light, campfire and chimney smoke',
+      seed: SEED,
+      day: 6,
+      hour: 20,
+    },
   ];
 }
 
@@ -137,7 +191,8 @@ export function shotSet(name, calendar) {
 export function shotReport(results) {
   const cell = (n) => (typeof n === 'number' ? String(n) : 'unreported');
   const lines = [`${'frame'.padEnd(26)} | ${'placeholders'.padEnd(12)} | stand-ins`];
-  for (const r of results) lines.push(`${r.name.padEnd(26)}   ${cell(r.placeholderCount).padEnd(12)}   ${cell(r.standInCount)}`);
+  for (const r of results)
+    lines.push(`${r.name.padEnd(26)}   ${cell(r.placeholderCount).padEnd(12)}   ${cell(r.standInCount)}`);
   const counted = results.filter((r) => typeof r.standInCount === 'number');
   const total = counted.reduce((sum, r) => sum + r.standInCount, 0);
   const withAny = counted.filter((r) => r.standInCount > 0).length;
@@ -164,9 +219,11 @@ function keyList(keys, fmt = (k) => k) {
 export function placeholderFailures(results) {
   const out = [];
   for (const r of results) {
-    if (typeof r.placeholderCount !== 'number') out.push(`${r.name}: window.Hollowmere.placeholderCount was not reported`);
+    if (typeof r.placeholderCount !== 'number')
+      out.push(`${r.name}: window.Hollowmere.placeholderCount was not reported`);
     else if (r.placeholderCount !== 0) {
-      const keys = r.placeholderKeys && Object.keys(r.placeholderKeys).length > 0 ? ` (${keyList(r.placeholderKeys)})` : '';
+      const keys =
+        r.placeholderKeys && Object.keys(r.placeholderKeys).length > 0 ? ` (${keyList(r.placeholderKeys)})` : '';
       out.push(`${r.name}: ${r.placeholderCount} placeholders drawn${keys}`);
     }
   }
@@ -205,7 +262,8 @@ export function checkShots(results, assets) {
     for (const [key, n] of Object.entries(r.standInKeys)) {
       const entry = Object.hasOwn(assets, key) ? assets[key] : undefined;
       if (entry === undefined) errors.push(`${r.name}: drew ${key}, which is not in the manifest`);
-      else if (entry?.standIn !== true) errors.push(`${r.name}: drew ${key} as a stand-in but the manifest does not flag it`);
+      else if (entry?.standIn !== true)
+        errors.push(`${r.name}: drew ${key} as a stand-in but the manifest does not flag it`);
       const seen = onScreen.get(key) ?? { key, frames: 0, shots: [] };
       seen.frames += n;
       seen.shots.push(r.name);
@@ -228,7 +286,10 @@ export function checkShots(results, assets) {
  */
 export function shotTable(set, results, check) {
   const cell = (n) => (typeof n === 'number' ? String(n) : 'unreported');
-  const placeholders = results.reduce((a, r) => a + (typeof r.placeholderCount === 'number' ? r.placeholderCount : 0), 0);
+  const placeholders = results.reduce(
+    (a, r) => a + (typeof r.placeholderCount === 'number' ? r.placeholderCount : 0),
+    0,
+  );
   const code = (k) => `\`${k}\``;
   const lines = [
     `## Placeholders and stand-ins on screen (\`--set ${set}\`)`,

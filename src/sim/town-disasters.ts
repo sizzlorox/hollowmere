@@ -4,7 +4,14 @@
  */
 import { Building, isStanding } from './building.js';
 import { coveredTiles, type Placed } from './built-tiles.js';
-import { diseaseCaseFatalityPerDay, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome, type DisasterType, type FloodReach } from './disasters.js';
+import {
+  diseaseCaseFatalityPerDay,
+  diseaseDeathsToday,
+  type DisasterEvent,
+  type DisasterOutcome,
+  type DisasterType,
+  type FloodReach,
+} from './disasters.js';
 import { fireMaterial, layFireMap as layFireGrid } from './fire-map.js';
 import { floodplain } from './floodplain.js';
 import { HomeStock } from './home-stock.js';
@@ -37,8 +44,7 @@ export function applyDisasterEffects(town: Town, outcome: DisasterOutcome, malnu
       case 'kill':
         if (effect.target === 'villager') {
           const kills =
-            Math.floor(effect.amount * 0.4) +
-            (town.weatherRng.nextFloat() < (effect.amount * 0.4) % 1 ? 1 : 0);
+            Math.floor(effect.amount * 0.4) + (town.weatherRng.nextFloat() < (effect.amount * 0.4) % 1 ? 1 : 0);
           applyKill(town, Math.max(0, kills), effect.cause ?? 'other');
         }
         break;
@@ -100,9 +106,9 @@ export function burnBuildingAt(town: Town, at: { x: number; y: number }): void {
 
 /** The finished building, damaged or not, covering world tile `at`. */
 export function standingBuildingAt(town: Town, at: { x: number; y: number }) {
-  return town.getBuildingSites().find(
-    (b) => isStanding(b.state) && b.footprint.some((f) => b.x + f.dx === at.x && b.y + f.dy === at.y),
-  );
+  return town
+    .getBuildingSites()
+    .find((b) => isStanding(b.state) && b.footprint.some((f) => b.x + f.dx === at.x && b.y + f.dy === at.y));
 }
 
 /** The tiles of `site` that go under when the river floods. */
@@ -122,7 +128,10 @@ export function floodedSites(town: Town) {
 export function townFlood(town: Town): FloodReach | null {
   // Field i of the economy lies on the i-th plot (ObservedTown.getFields).
   const fields = town.economy.getFields().length;
-  const plots = town.getBuildingSites().filter((b) => b.typeId === 'field').slice(0, fields);
+  const plots = town
+    .getBuildingSites()
+    .filter((b) => b.typeId === 'field')
+    .slice(0, fields);
   const wetPlots = plots.map((plot) => tilesUnderWater(town, plot));
   const wet = [...floodedSites(town).flatMap((b) => tilesUnderWater(town, b)), ...wetPlots.flat()];
   if (wet.length === 0) return null;
@@ -145,7 +154,12 @@ export function floodOnGrid(town: Town): FloodReach | null {
 export function layFireMap(town: Town): void {
   const sites = town.getBuildingSites().flatMap((b) => {
     const bucketLine = b.typeId === 'well' ? wellOf(town).lineShare(b.entity) : 0;
-    return b.footprint.map((f) => ({ ...town.worldToDisaster(b.x + f.dx, b.y + f.dy), typeId: b.typeId, state: b.state, bucketLine }));
+    return b.footprint.map((f) => ({
+      ...town.worldToDisaster(b.x + f.dx, b.y + f.dy),
+      typeId: b.typeId,
+      state: b.state,
+      bucketLine,
+    }));
   });
   layFireGrid(town.disasters, sites);
 }
@@ -176,7 +190,14 @@ export function strikeDisaster(town: Town, type: DisasterType, at: { x: number; 
   });
   const event = town.disasters.takeLastEvent()!;
   const campBurns = effects.some((e) => e.kind === 'burnBuilding') && standingBuildingAt(town, target) === undefined;
-  if (campBurns) effects.push({ kind: 'foodLoss', target: 'camp stores', x: gx, y: gy, amount: storeRoomsOf(town).inYard(FOOD_POOL) * CAMP_FIRE_LOSS });
+  if (campBurns)
+    effects.push({
+      kind: 'foodLoss',
+      target: 'camp stores',
+      x: gx,
+      y: gy,
+      amount: storeRoomsOf(town).inYard(FOOD_POOL) * CAMP_FIRE_LOSS,
+    });
   applyDisasterEffects(town, { events: [], effects, burning: new Map(), burnt: new Set() });
   return { ...event, ...target, tick: town.clock.ticks, dayOfYear: town.clock.dayOfYear, season: town.clock.season };
 }

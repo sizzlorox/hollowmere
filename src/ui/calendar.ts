@@ -66,7 +66,14 @@ export function tickDateLabel(tick: number): string {
 export function tickOfDate(text: string): number {
   const parts = /^(?:Y(\d+))?\s*(?:M(\d+))?\s*(?:D(\d+))?\s*(?:(\d{1,2}):(\d{2}))?$/i.exec(text.trim());
   const [year, month, day, hour, minute] = (parts ?? []).slice(1).map((p, i) => Number(p ?? (i < 3 ? 1 : 0)));
-  const inCalendar = year >= 1 && month >= 1 && month <= MONTHS_PER_YEAR && day >= 1 && day <= DAYS_PER_MONTH && hour < 24 && minute < 60;
+  const inCalendar =
+    year >= 1 &&
+    month >= 1 &&
+    month <= MONTHS_PER_YEAR &&
+    day >= 1 &&
+    day <= DAYS_PER_MONTH &&
+    hour < 24 &&
+    minute < 60;
   if (text.trim() === '' || !inCalendar) throw new Error(`"${text}" is not a game date like "Y1 M2 D6 16:30"`);
   const days = ((year - 1) * MONTHS_PER_YEAR + month - 1) * DAYS_PER_MONTH + day - 1;
   return days * TICKS_PER_DAY + hour * 60 + minute;

@@ -21,7 +21,11 @@ interface V {
   drawn: boolean;
   carry: string | null;
 }
-function frame(villagers: V[], tint: [number, number, number] = [1, 1, 1], progress = { stockpileGoods: 10, stages: {} }) {
+function frame(
+  villagers: V[],
+  tint: [number, number, number] = [1, 1, 1],
+  progress = { stockpileGoods: 10, stages: {} },
+) {
   const rgba = new Uint8Array(W * H * 4);
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
@@ -73,7 +77,16 @@ describe('canvasPixels: the canvas cut out of a page screenshot', () => {
 
 describe('villagerBoxes: the canvas pixels a villager sprite can cover', () => {
   it('a box around each drawn villager foot, scaled by zoom and clipped to the frame', () => {
-    const boxes = villagerBoxes([villager(1, 80, 60), villager(2, 2, 2), villager(3, 50, 50, { drawn: false }), villager(4, 0, 0, { screen: null })], W, H);
+    const boxes = villagerBoxes(
+      [
+        villager(1, 80, 60),
+        villager(2, 2, 2),
+        villager(3, 50, 50, { drawn: false }),
+        villager(4, 0, 0, { screen: null }),
+      ],
+      W,
+      H,
+    );
     expect(boxes).toHaveLength(2);
     const [a, b] = boxes;
     expect(a.x0).toBeLessThan(80 - 8);
@@ -137,8 +150,12 @@ describe('indicatorKey: the work-progress and carry indicator of a frame', () =>
     const base = frame([villager(1, 40, 40)]);
     expect(indicatorKey(frame([villager(1, 90, 90)]))).toBe(indicatorKey(base));
     expect(indicatorKey(frame([villager(1, 40, 40, { carry: 'log' })]))).not.toBe(indicatorKey(base));
-    expect(indicatorKey(frame([villager(1, 40, 40)], undefined, { stockpileGoods: 11, stages: {} }))).not.toBe(indicatorKey(base));
-    expect(indicatorKey(frame([villager(1, 40, 40)], undefined, { stockpileGoods: 10, stages: { 3: 'built' } }))).not.toBe(indicatorKey(base));
+    expect(indicatorKey(frame([villager(1, 40, 40)], undefined, { stockpileGoods: 11, stages: {} }))).not.toBe(
+      indicatorKey(base),
+    );
+    expect(
+      indicatorKey(frame([villager(1, 40, 40)], undefined, { stockpileGoods: 10, stages: { 3: 'built' } })),
+    ).not.toBe(indicatorKey(base));
   });
 });
 

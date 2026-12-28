@@ -18,17 +18,17 @@ function traits(): Record<string, number> {
 }
 function skills(): Record<string, number> {
   return {
-    farming: 0, woodcutting: 0, building: 0, hunting: 0, crafting: 0, healing: 0, teaching: 0,
+    farming: 0,
+    woodcutting: 0,
+    building: 0,
+    hunting: 0,
+    crafting: 0,
+    healing: 0,
+    teaching: 0,
   };
 }
 
-function spawn(
-  world: World,
-  name: string,
-  sex: Sex,
-  ageYears: number,
-  home: number | null = null,
-): number {
+function spawn(world: World, name: string, sex: Sex, ageYears: number, home: number | null = null): number {
   const id = world.createEntity();
   world.addComponent(id, Villager, {
     name,
@@ -106,9 +106,7 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     const pregnancy = world.getComponent(wife, PregnancyComponent)!;
     const ticksToBirth = Math.max(1, pregnancy.dueTick - worldTick + 1);
     runTicks(world, system, ticksToBirth);
-    const child = Array.from(world.query(Villager)).find(
-      ([, v]) => v.mother === wife || v.father === wife,
-    );
+    const child = Array.from(world.query(Villager)).find(([, v]) => v.mother === wife || v.father === wife);
     expect(child).toBeDefined();
     const childId = child![0];
     const childV = world.getComponent(childId, Villager)!;
@@ -133,9 +131,7 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     expect(elderV.dead).toBe(true);
     expect(elderV.causeOfDeath).toBe('oldAge');
 
-    const grave = Array.from(world.query(GraveComponent)).find(
-      ([, g]) => g.deceasedName === 'Olaf',
-    );
+    const grave = Array.from(world.query(GraveComponent)).find(([, g]) => g.deceasedName === 'Olaf');
     expect(grave).toBeDefined();
     expect(grave![1].buried).toBe(true);
 
@@ -164,9 +160,7 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     // filled to capacity (2 parents + houseCapacity children), which then
     // blocks further conception. This is the correct M4 behaviour: children
     // survive infancy and family trees can form.
-    const children = Array.from(world2.query(Villager)).filter(
-      ([, v]) => v.mother !== null || v.father !== null,
-    );
+    const children = Array.from(world2.query(Villager)).filter(([, v]) => v.mother !== null || v.father !== null);
     expect(children.length).toBeGreaterThan(0);
     for (const [, child] of children) {
       expect(child.mother).not.toBeNull();
@@ -253,7 +247,7 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
       expect(v.home).toBe(e === m3 ? spareHouse : fullHouse);
     }
   });
-  it('a birth cannot push a mother\'s home over its capacity', () => {
+  it("a birth cannot push a mother's home over its capacity", () => {
     const world = new World();
     const system = new LifecycleSystem(11);
 
@@ -358,9 +352,7 @@ describe('lifecycle: aging, families, courtship, birth, death, burial, grief', (
     const s = new Settlement(42);
     for (let t = 0; t < 2 * TICKS_PER_YEAR; t++) s.tick();
     const genealogy: VillagerRecord[] = s.getState().genealogy as VillagerRecord[];
-    const survivors = genealogy.filter(
-      (g) => g.bornTick !== 0 && !g.dead && g.mother !== null && g.father !== null,
-    );
+    const survivors = genealogy.filter((g) => g.bornTick !== 0 && !g.dead && g.mother !== null && g.father !== null);
     expect(survivors.length).toBeGreaterThan(0);
     const depth = genealogyAnalysis.maxGenerationDepth(genealogy);
     expect(depth).toBeGreaterThanOrEqual(1);
@@ -402,9 +394,7 @@ describe('M4: births are spaced the way a pre-industrial town spaced them', () =
         c.home = own;
       }
     }
-    const intervals = [...birthDays.values()].flatMap((days) =>
-      days.slice(1).map((d, i) => (d - days[i]) / 360),
-    );
+    const intervals = [...birthDays.values()].flatMap((days) => days.slice(1).map((d, i) => (d - days[i]) / 360));
     const total = [...birthDays.values()].reduce((a, d) => a + d.length, 0);
     expect(total).toBeGreaterThan(0);
     const meanInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;

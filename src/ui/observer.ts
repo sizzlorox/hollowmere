@@ -226,8 +226,10 @@ export class ObserverUI {
   jumpToEntry(entry: ChronicleViewEntry): void {
     this.focusTick = entry.tick;
     const { subject, x, y } = entry;
-    if (subject?.kind === SELECTION_VILLAGER) this.selection = { kind: SELECTION_VILLAGER, id: subject.id, x: null, y: null };
-    else if (subject?.kind === SELECTION_BUILDING) this.selection = { kind: SELECTION_BUILDING, id: subject.id, x: null, y: null };
+    if (subject?.kind === SELECTION_VILLAGER)
+      this.selection = { kind: SELECTION_VILLAGER, id: subject.id, x: null, y: null };
+    else if (subject?.kind === SELECTION_BUILDING)
+      this.selection = { kind: SELECTION_BUILDING, id: subject.id, x: null, y: null };
     else if (x !== null && y !== null) this.selection = { kind: 'tile', id: null, x, y };
     if (x !== null && y !== null) this.follow(x, y);
     this.renderAll();

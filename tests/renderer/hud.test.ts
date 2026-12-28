@@ -13,16 +13,32 @@ import { LIVESTOCK_ID_BASE } from '../../src/worker/render-livestock.js';
 
 function state(over: Partial<SimRenderState> = {}): SimRenderState {
   return {
-    tickCount: 5040, season: 0, year: 0, month: 0, dayOfMonth: 3, timeOfDay: 12 * 60, population: 8, food: 1993.4,
+    tickCount: 5040,
+    season: 0,
+    year: 0,
+    month: 0,
+    dayOfMonth: 3,
+    timeOfDay: 12 * 60,
+    population: 8,
+    food: 1993.4,
     climate: { ...renderClimate(null), temperature: -2.7, precipitation: 0 },
-    villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] }, fires: [], fields: [], wind: { dx: 0, dy: 0 },
+    villagers: [],
+    buildings: [],
+    animals: [],
+    trees: { full: true, tiles: [] },
+    fires: [],
+    fields: [],
+    wind: { dx: 0, dy: 0 },
     ...over,
   } as SimRenderState;
 }
 
 describe('hudStatus', () => {
   it('reads the date, season, time, weather and town counts in one line', () => {
-    const line = hudStatus(state({ buildings: [{}, {}] as SimRenderState['buildings'], animals: new Array(414).fill({}) }), 13503);
+    const line = hudStatus(
+      state({ buildings: [{}, {}] as SimRenderState['buildings'], animals: new Array(414).fill({}) }),
+      13503,
+    );
     expect(line).not.toContain('\n');
     expect(line).toContain('Year 1  M1 day 4');
     expect(line).toContain('Spring');
@@ -40,7 +56,7 @@ describe('hudStatus', () => {
   // 20k+ trees while the town has 13 people), not the town's: the label says
   // so, after the town counts, so '356 animals, 20268 trees' does not read as
   // the town owning them.
-  it('labels the animal and tree totals as the whole map\'s, after the town counts', () => {
+  it("labels the animal and tree totals as the whole map's, after the town counts", () => {
     const line = hudStatus(state({ population: 13, animals: new Array(356).fill({ id: 3 }) }), 20268);
     const segments = line.split(HUD_SEP);
     const people = segments.indexOf('13 people');
@@ -51,7 +67,7 @@ describe('hudStatus', () => {
     expect(segments[map + 1]).toBe('20268 trees (standing)');
   });
 
-  it('counts wild animals (the Wildlife chart\'s total) apart from the settlers\' herd', () => {
+  it("counts wild animals (the Wildlife chart's total) apart from the settlers' herd", () => {
     const wild = new Array(5).fill({ id: 3, species: 'deer' });
     const herd = [0, 1, 2].map((k) => ({ id: LIVESTOCK_ID_BASE + k, species: 'chicken' }));
     const line = hudStatus(state({ animals: [...wild, ...herd] as SimRenderState['animals'] }), 0);
@@ -68,11 +84,22 @@ describe('hudStatus', () => {
 
   it('fits the one-line budget even for a big late town', () => {
     const big = state({
-      year: 49, month: 11, dayOfMonth: 29, season: 3, timeOfDay: 23 * 60 + 59, population: 500, food: 123_456.7,
+      year: 49,
+      month: 11,
+      dayOfMonth: 29,
+      season: 3,
+      timeOfDay: 23 * 60 + 59,
+      population: 500,
+      food: 123_456.7,
       climate: { ...renderClimate(null), temperature: -25.3, precipitation: 4 },
       // 999 drawn buildings: standing, sites, 3 tents and the stockpile yard.
       buildings: [...new Array(900).fill({ stage: 'active' }), ...new Array(95).fill({ stage: 'under construction' })],
-      camp: { fire: { x: 0, y: 0 }, fireState: 'lit', tents: new Array(3).fill({ x: 0, y: 0 }), stockpile: { x: 0, y: 0 } },
+      camp: {
+        fire: { x: 0, y: 0 },
+        fireState: 'lit',
+        tents: new Array(3).fill({ x: 0, y: 0 }),
+        stockpile: { x: 0, y: 0 },
+      },
       animals: [...new Array(9999).fill({ id: 1 }), ...new Array(99).fill({ id: LIVESTOCK_ID_BASE })],
       people: { adults: 380, children: 120 },
     });
@@ -84,8 +111,13 @@ describe('hudStatus', () => {
     expect(line.length).toBeLessThanOrEqual(HUD_STATUS_MAX_CHARS);
   });
 
-  it('counts the camp\'s tents and yard as buildings and names sites apart while there is room', () => {
-    const camp = { fire: { x: 0, y: 0 }, fireState: 'lit' as const, tents: new Array(3).fill({ x: 0, y: 0 }), stockpile: { x: 0, y: 0 } };
+  it("counts the camp's tents and yard as buildings and names sites apart while there is room", () => {
+    const camp = {
+      fire: { x: 0, y: 0 },
+      fireState: 'lit' as const,
+      tents: new Array(3).fill({ x: 0, y: 0 }),
+      stockpile: { x: 0, y: 0 },
+    };
     const sites = [{ stage: 'planned' }, { stage: 'materials delivered' }] as SimRenderState['buildings'];
     const standing = [{ stage: 'active' }, { stage: 'damaged' }, { stage: 'ruin' }] as SimRenderState['buildings'];
     expect(hudStatus(state({ camp }), 0)).toContain(`${HUD_SEP}4 buildings${HUD_SEP}`);
@@ -96,19 +128,31 @@ describe('hudStatus', () => {
 
   it('breaks the total into adults and children, not counting the dead', () => {
     // Grown up at 13 years of 360 days.
-    const records = [[40 * 360, false], [13 * 360, false], [13 * 360 - 1, false], [70 * 360, true], [3 * 360, true]] as const;
+    const records = [
+      [40 * 360, false],
+      [13 * 360, false],
+      [13 * 360 - 1, false],
+      [70 * 360, true],
+      [3 * 360, true],
+    ] as const;
     const people = townPeople(records.map(([ageDays, dead]) => ({ ageDays, dead })));
     const line = hudStatus(state({ population: 3, people }), 0);
     expect(line).toContain(`${HUD_SEP}3 people (2 adults, 1 child)${HUD_SEP}`);
   });
 
-  it('drops the map\'s counts, never the town\'s, when the row cannot hold both', () => {
-    const line = hudStatus(state({
-      year: 9999, month: 11, dayOfMonth: 29, population: 100_000,
-      people: { adults: 60_000, children: 40_000 },
-      buildings: new Array(20_000).fill({ stage: 'planned' }),
-      animals: new Array(10_000).fill({ id: 1 }),
-    }), 1e20);
+  it("drops the map's counts, never the town's, when the row cannot hold both", () => {
+    const line = hudStatus(
+      state({
+        year: 9999,
+        month: 11,
+        dayOfMonth: 29,
+        population: 100_000,
+        people: { adults: 60_000, children: 40_000 },
+        buildings: new Array(20_000).fill({ stage: 'planned' }),
+        animals: new Array(10_000).fill({ id: 1 }),
+      }),
+      1e20,
+    );
     expect(line.length).toBeLessThanOrEqual(HUD_STATUS_MAX_CHARS);
     expect(line).toContain('100000 people (60000 adults, 40000 children)');
     expect(line).toContain('20000 buildings');
@@ -122,7 +166,11 @@ describe('hudStocks', () => {
 
   it('groups food, firewood, building materials, tools and clothing', () => {
     // Food is the pool plus what is edible (bread, not herbs or cloth).
-    const row = stocksRow(1993.4, { bread: 6, herbs: 50, cloth: 9, firewood: 60, log: 40, stone: 12.4, clay: 7, tool: 2, clothing: 8 }, 8);
+    const row = stocksRow(
+      1993.4,
+      { bread: 6, herbs: 50, cloth: 9, firewood: 60, log: 40, stone: 12.4, clay: 7, tool: 2, clothing: 8 },
+      8,
+    );
     expect(row.split(HUD_SEP)).toEqual([
       'food 1999 kg',
       'firewood 60 kg (75 winter days)',
@@ -139,7 +187,19 @@ describe('hudStocks', () => {
   });
 
   it('fits one row for a rich late town: the material split gives way, no group does', () => {
-    const row = stocksRow(1_234_567, { firewood: 999_999, log: 999_999, plank: 999_999, stone: 999_999, iron: 999_999, tool: 99_999, clothing: 99_999 }, 500);
+    const row = stocksRow(
+      1_234_567,
+      {
+        firewood: 999_999,
+        log: 999_999,
+        plank: 999_999,
+        stone: 999_999,
+        iron: 999_999,
+        tool: 99_999,
+        clothing: 99_999,
+      },
+      500,
+    );
     expect(row.length).toBeLessThanOrEqual(HUD_STATUS_MAX_CHARS);
     expect(row).toContain(`${HUD_SEP}building materials 3999996 kg${HUD_SEP}tools 99999${HUD_SEP}clothing 99999`);
   });

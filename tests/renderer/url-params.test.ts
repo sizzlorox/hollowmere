@@ -6,7 +6,16 @@ describe('parseUrlParams', () => {
   it('defaults to seed 42, no fast-forward, no selection, no panel, no debug', () => {
     const { params, errors } = parseUrlParams('');
     expect(errors).toEqual([]);
-    expect(params).toEqual({ seed: 42, day: null, hour: null, select: null, panel: null, debug: [], bench: null, speed: null });
+    expect(params).toEqual({
+      seed: 42,
+      day: null,
+      hour: null,
+      select: null,
+      panel: null,
+      debug: [],
+      bench: null,
+      speed: null,
+    });
   });
 
   it('reads bench=<villagers> for the performance bench world', () => {

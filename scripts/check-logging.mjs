@@ -41,9 +41,11 @@ export function readPage(inspector, hud) {
 export function loggingProblems(before, after) {
   const problems = [];
   if (before.percent === null) problems.push('nobody is felling a tree in the first frame');
-  if (after.percent !== null && after.percent >= (before.percent ?? 0)) problems.push('the tree is still being felled in the second frame');
+  if (after.percent !== null && after.percent >= (before.percent ?? 0))
+    problems.push('the tree is still being felled in the second frame');
   if (before.trees === null || after.trees === null) problems.push('the HUD shows no tree count');
-  else if (after.trees >= before.trees) problems.push(`the HUD counted ${before.trees} trees before the fall and ${after.trees} after it`);
+  else if (after.trees >= before.trees)
+    problems.push(`the HUD counted ${before.trees} trees before the fall and ${after.trees} after it`);
   if (!/\d+ log/.test(after.carrying)) problems.push(`the settler carries "${after.carrying}", not logs`);
   if (before.day !== after.day) problems.push(`the frames are of day ${before.day} and day ${after.day}`);
   return problems;
@@ -71,7 +73,11 @@ async function main() {
     const errors = [];
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(`${harness.base}?${new URLSearchParams(START)}`, { timeout: TIMEOUT_MS });
-    await page.waitForFunction((day) => window.Hollowmere?.status?.().ready && window.Hollowmere.status().day >= day, Number(START.day), { timeout: TIMEOUT_MS, polling: 250 });
+    await page.waitForFunction(
+      (day) => window.Hollowmere?.status?.().ready && window.Hollowmere.status().day >= day,
+      Number(START.day),
+      { timeout: TIMEOUT_MS, polling: 250 },
+    );
     await settled(page);
     const box = await page.locator('#app canvas').first().boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

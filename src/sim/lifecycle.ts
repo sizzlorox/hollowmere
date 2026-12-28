@@ -21,19 +21,17 @@ import { remember } from './remember.js';
 import { Villager, type Sex } from './villager.js';
 import { type DeathCause } from './needs.js';
 import { Building, buildingType } from './building.js';
-import {
-  TICKS_PER_DAY,
-  DAYS_PER_MONTH,
-  MONTHS_PER_YEAR,
-} from './config.js';
+import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR } from './config.js';
 import { Xoshiro128StarStar } from './rng.js';
 import simData from '../../data/sim.json';
 import type { SimLifecycle } from '../../data/sim.d.js';
 
 const tuning = (simData as unknown as { lifecycle: SimLifecycle }).lifecycle;
-const houseCapacity: number = (simData as unknown as {
-  settlement: { houseCapacity: number };
-}).settlement.houseCapacity;
+const houseCapacity: number = (
+  simData as unknown as {
+    settlement: { houseCapacity: number };
+  }
+).settlement.houseCapacity;
 const daysPerYear: number = DAYS_PER_MONTH * MONTHS_PER_YEAR;
 
 export class LifeStageComponent {
@@ -55,9 +53,7 @@ export class PregnancyComponent {
   father: Entity | null = null;
   dueTick: number = 0;
   constructor(...args: unknown[]) {
-    const [source] = args as [
-      { mother?: Entity; father?: Entity | null; dueTick?: number } | undefined,
-    ];
+    const [source] = args as [{ mother?: Entity; father?: Entity | null; dueTick?: number } | undefined];
     this.mother = source?.mother ?? 0;
     this.father = source?.father ?? null;
     this.dueTick = source?.dueTick ?? 0;
@@ -69,9 +65,7 @@ export class GraveComponent {
   deceasedEntity: Entity = 0;
   buried: boolean = false;
   constructor(...args: unknown[]) {
-    const [source] = args as [
-      { deceasedName?: string; deceasedEntity?: Entity; buried?: boolean } | undefined,
-    ];
+    const [source] = args as [{ deceasedName?: string; deceasedEntity?: Entity; buried?: boolean } | undefined];
     this.deceasedName = source?.deceasedName ?? '';
     this.deceasedEntity = source?.deceasedEntity ?? 0;
     this.buried = source?.buried ?? false;
@@ -87,14 +81,15 @@ export class GriefMemoryComponent {
   }> = [];
   constructor(...args: unknown[]) {
     const [source] = args as [
-      {
-        memories?: Array<{
-          relationship: string;
-          deceasedName: string;
-          intensity: number;
-          acquiredAt: number;
-        }>;
-      } | undefined,
+      | {
+          memories?: Array<{
+            relationship: string;
+            deceasedName: string;
+            intensity: number;
+            acquiredAt: number;
+          }>;
+        }
+      | undefined,
     ];
     this.memories = source?.memories ?? [];
   }
@@ -243,23 +238,23 @@ export class LifecycleSystem {
   /** Everyone free to marry and whom each could marry, both in entity-id order.
    *  Ages change with the day; nobody comes back from the dead, so the number
    *  living tells of every death. Whoever has married since is still listed. */
-  private readonly courtships = remember(
-    (world: World, _structureVersion: number, _day: number, _living: number) => {
-      const free = everyone(world).filter(([, v]) => !v.dead && v.ageYears >= tuning.marriageMinAgeYears && this.isFree(world, v));
-      return free
-        .map(([entity, villager]) => ({
-          entity,
-          villager,
-          matches: free.filter(
-            ([other, v]) =>
-              v.sex !== villager.sex &&
-              Math.abs(villager.ageYears - v.ageYears) <= tuning.marriageMaxAgeDifferenceYears &&
-              !isRelative(entity, villager, other, v),
-          ),
-        }))
-        .filter(({ matches }) => matches.length > 0);
-    },
-  );
+  private readonly courtships = remember((world: World, _structureVersion: number, _day: number, _living: number) => {
+    const free = everyone(world).filter(
+      ([, v]) => !v.dead && v.ageYears >= tuning.marriageMinAgeYears && this.isFree(world, v),
+    );
+    return free
+      .map(([entity, villager]) => ({
+        entity,
+        villager,
+        matches: free.filter(
+          ([other, v]) =>
+            v.sex !== villager.sex &&
+            Math.abs(villager.ageYears - v.ageYears) <= tuning.marriageMaxAgeDifferenceYears &&
+            !isRelative(entity, villager, other, v),
+        ),
+      }))
+      .filter(({ matches }) => matches.length > 0);
+  });
 
   private marriages(world: World, day: number): void {
     const villagers = everyone(world);
@@ -418,11 +413,7 @@ export class LifecycleSystem {
     return born;
   }
 
-  private deaths(
-    world: World,
-    tick: number,
-    deaths: Array<{ entity: Entity; cause: DeathCause }>,
-  ): void {
+  private deaths(world: World, tick: number, deaths: Array<{ entity: Entity; cause: DeathCause }>): void {
     const day = Math.floor(tick / TICKS_PER_DAY);
     // Roll infant and old-age mortality once per day, not every tick: a per-tick
     // roll with infantDeathChancePerTick kills infants within days, so no child
@@ -445,11 +436,7 @@ export class LifecycleSystem {
         deaths.push({ entity: e, cause: 'oldAge' });
         continue;
       }
-      if (
-        newDay &&
-        stage === 'infant' &&
-        this.rng.nextFloat() < tuning.infantDeathChancePerTick
-      ) {
+      if (newDay && stage === 'infant' && this.rng.nextFloat() < tuning.infantDeathChancePerTick) {
         this.die(world, e, v, 'infant', tick);
         deaths.push({ entity: e, cause: 'infant' });
       }
@@ -464,13 +451,7 @@ export class LifecycleSystem {
     this.die(world, e, v, cause, tick);
   }
 
-  private die(
-    world: World,
-    e: Entity,
-    v: Villager,
-    cause: DeathCause,
-    tick: number,
-  ): void {
+  private die(world: World, e: Entity, v: Villager, cause: DeathCause, tick: number): void {
     if (v.dead) return;
     v.dead = true;
     v.causeOfDeath = cause;
@@ -495,13 +476,7 @@ export class LifecycleSystem {
     }
   }
 
-  private addGrief(
-    world: World,
-    e: Entity,
-    relationship: string,
-    deceasedName: string,
-    tick: number,
-  ): void {
+  private addGrief(world: World, e: Entity, relationship: string, deceasedName: string, tick: number): void {
     const villager = world.getComponent(e, Villager);
     if (!villager || villager.dead) return;
     const grief = world.hasComponent(e, GriefMemoryComponent)

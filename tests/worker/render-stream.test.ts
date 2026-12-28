@@ -15,16 +15,43 @@ import {
  * state the worker built, or the renderer draws the wrong town.
  */
 function villager(id: number, x: number, extra: Partial<RenderVillager> = {}): RenderVillager {
-  return { id, name: `v${id}`, sex: 'female', ageYears: 20, dead: false, x, y: 0, prevX: x, prevY: 0, action: 'idle', direction: 0, ...extra };
+  return {
+    id,
+    name: `v${id}`,
+    sex: 'female',
+    ageYears: 20,
+    dead: false,
+    x,
+    y: 0,
+    prevX: x,
+    prevY: 0,
+    action: 'idle',
+    direction: 0,
+    ...extra,
+  };
 }
 function animal(id: number, x: number): RenderAnimal {
   return { id, species: 'deer', x, y: 1, state: 'graze', direction: 0 };
 }
 function state(villagers: RenderVillager[], animals: RenderAnimal[], tickCount = 0): SimRenderState {
   return {
-    tickCount, season: 0, year: 0, month: 0, dayOfMonth: 0, timeOfDay: 0, population: villagers.length, food: 0,
+    tickCount,
+    season: 0,
+    year: 0,
+    month: 0,
+    dayOfMonth: 0,
+    timeOfDay: 0,
+    population: villagers.length,
+    food: 0,
     climate: { sunrise: 360, sunset: 1080, temperature: 10, precipitation: 0, snowCover: 0 },
-    villagers, buildings: [], animals, trees: { full: false, tiles: [] }, fires: [], fields: [], roads: [], wind: { dx: 0, dy: 0 },
+    villagers,
+    buildings: [],
+    animals,
+    trees: { full: false, tiles: [] },
+    fires: [],
+    fields: [],
+    roads: [],
+    wind: { dx: 0, dy: 0 },
   };
 }
 

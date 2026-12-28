@@ -121,7 +121,10 @@ export function candidateKeys(s: ArtSubject): string[] {
       // A variant's own body beats the base's action: a child that has no chop
       // stands as a child rather than chopping as an adult.
       const keys = [gameIdOf(s), gameIdOf({ ...s, action: 'idle' }), gameIdOf({ ...s, variant: BASE_VILLAGER })];
-      keys.push(gameIdOf({ kind: 'character', variant: s.variant }), gameIdOf({ kind: 'character', variant: BASE_VILLAGER }));
+      keys.push(
+        gameIdOf({ kind: 'character', variant: s.variant }),
+        gameIdOf({ kind: 'character', variant: BASE_VILLAGER }),
+      );
       return [...new Set(keys)];
     }
     case 'animal':

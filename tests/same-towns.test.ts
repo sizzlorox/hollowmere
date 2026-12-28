@@ -22,7 +22,10 @@ const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
  *  hash of all of it. */
 async function town(): Promise<string> {
   const { population, houses, food } = ww.settlement!.state;
-  const hash = createHash('sha256').update(gunzipSync(await save())).digest('hex').slice(0, 16);
+  const hash = createHash('sha256')
+    .update(gunzipSync(await save()))
+    .digest('hex')
+    .slice(0, 16);
   return `${population} people, ${houses} houses, ${food.toFixed(1)} kg food, state ${hash}`;
 }
 

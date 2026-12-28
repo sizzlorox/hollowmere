@@ -39,12 +39,17 @@ const sheet = (key: string): DecodedPng => decodePng(readFileSync(join(REPO, ent
 const KEYS = SPECIES.flatMap((s) => ACTIONS.map((a) => `animal/${s}/${a}`));
 
 function cellBox(img: DecodedPng, fw: number, fh: number, col: number, row: number) {
-  let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -1,
+    maxY = -1;
   for (let y = 0; y < fh; y++) {
     for (let x = 0; x < fw; x++) {
       if (img.rgba[((row * fh + y) * img.width + col * fw + x) * 4 + 3] > 0) {
-        minX = Math.min(minX, x); minY = Math.min(minY, y);
-        maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
       }
     }
   }
@@ -129,7 +134,8 @@ describe('animal art', () => {
     const img = sheet(key);
     expect([img.width, img.height]).toEqual([cols * fw, directions * fh]);
     for (let row = 0; row < directions; row++) {
-      for (let col = 0; col < cols; col++) expect(cellBox(img, fw, fh, col, row), `row ${row} col ${col}`).not.toBeNull();
+      for (let col = 0; col < cols; col++)
+        expect(cellBox(img, fw, fh, col, row), `row ${row} col ${col}`).not.toBeNull();
     }
     expect(cellBytes(img, fw, fh, 0, 6)).not.toBe(cellBytes(img, fw, fh, 0, 2)); // east vs west
     expect(cellBytes(img, fw, fh, 0, 0)).not.toBe(cellBytes(img, fw, fh, 0, 4)); // south vs north

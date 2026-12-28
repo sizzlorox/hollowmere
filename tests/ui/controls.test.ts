@@ -3,9 +3,29 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import {
-  init, tick, getState, villagers, villager, villagerPosition, tile, animals, animal, buildings, building,
-  buildingAt, treeAt, ecologyState, climateSnapshot, chronicle, disasterEvents, yearlyRecords,
-  getDeathsByCause, triggerDisaster, save, load, SAVE_SCHEMA_VERSION,
+  init,
+  tick,
+  getState,
+  villagers,
+  villager,
+  villagerPosition,
+  tile,
+  animals,
+  animal,
+  buildings,
+  building,
+  buildingAt,
+  treeAt,
+  ecologyState,
+  climateSnapshot,
+  chronicle,
+  disasterEvents,
+  yearlyRecords,
+  getDeathsByCause,
+  triggerDisaster,
+  save,
+  load,
+  SAVE_SCHEMA_VERSION,
 } from '../../src/worker/index.js';
 import { ObserverUI } from '../../src/ui/observer.js';
 import { loadFromFile, parseSeed, saveFileName, saveToFile, speedReadout } from '../../src/ui/controls.js';
@@ -18,11 +38,31 @@ function hashState(): string {
 
 function bindings(extra: Partial<SimBindings> = {}): SimBindings {
   return {
-    init, tick, getState: () => getState(),
-    world: () => { throw new Error('world: not used'); },
-    villagers, villager, villagerPosition, tile, animals, animal, buildings, building, buildingAt, treeAt,
-    ecologyState, climateSnapshot, chronicle, disasterEvents, yearlyRecords, getDeathsByCause,
-    triggerDisaster, save, load,
+    init,
+    tick,
+    getState: () => getState(),
+    world: () => {
+      throw new Error('world: not used');
+    },
+    villagers,
+    villager,
+    villagerPosition,
+    tile,
+    animals,
+    animal,
+    buildings,
+    building,
+    buildingAt,
+    treeAt,
+    ecologyState,
+    climateSnapshot,
+    chronicle,
+    disasterEvents,
+    yearlyRecords,
+    getDeathsByCause,
+    triggerDisaster,
+    save,
+    load,
     ...extra,
   };
 }
@@ -68,7 +108,10 @@ describe('controls: save and load', () => {
     const ui = new ObserverUI(bindings());
     let bytes = new Uint8Array();
     await saveToFile(ui, 42, (_n, b) => void (bytes = b));
-    const thenHash = (() => { for (let i = 0; i < 100; i++) tick(); return hashState(); })();
+    const thenHash = (() => {
+      for (let i = 0; i < 100; i++) tick();
+      return hashState();
+    })();
 
     ui.newWorld(7);
     for (let i = 0; i < 50; i++) tick();

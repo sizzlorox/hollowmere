@@ -85,23 +85,33 @@ export class Gathering implements SimSystem {
     waters: WildStock,
   ) {
     const isWater = (x: number, y: number): boolean => map.getTile(x, y)?.terrain === 'water';
-    const onBank = (x: number, y: number): boolean => !isWater(x, y) && SIDES.some(([dx, dy]) => isWater(x + dx, y + dy));
+    const onBank = (x: number, y: number): boolean =>
+      !isWater(x, y) && SIDES.some(([dx, dy]) => isWater(x + dx, y + dy));
     const inMeadow = (x: number, y: number): boolean => {
       const t = map.getTile(x, y);
       return t !== undefined && t.terrain !== 'water' && (t.meadow || t.wildFood);
     };
     const stageAt = (x: number, y: number): number => (grid.inBounds(x, y) ? forest.treeStages()[grid.idx(x, y)] : -1);
-    const byOldTree = (x: number, y: number): boolean => !isWater(x, y) && stageAt(x, y) < 0 && SIDES.some(([dx, dy]) => stageAt(x + dx, y + dy) >= OLD_STAGE);
+    const byOldTree = (x: number, y: number): boolean =>
+      !isWater(x, y) && stageAt(x, y) < 0 && SIDES.some(([dx, dy]) => stageAt(x + dx, y + dy) >= OLD_STAGE);
     /** Trees whose branches would catch the line, and hide the fisher from the watcher. */
     const treesInTheWay = (x: number, y: number): number => {
       let trees = 0;
-      for (let dy = -CAST_ROOM; dy <= CAST_ROOM; dy++) for (let dx = -CAST_ROOM; dx <= CAST_ROOM; dx++) if (stageAt(x + dx, y + dy) > SAPLING_STAGE) trees++;
+      for (let dy = -CAST_ROOM; dy <= CAST_ROOM; dy++)
+        for (let dx = -CAST_ROOM; dx <= CAST_ROOM; dx++) if (stageAt(x + dx, y + dy) > SAPLING_STAGE) trees++;
       return trees;
     };
     const hut = (id: string): Pick<Ground, 'tuning' | 'good'> => ({ tuning: tuning.huts[id], good: PRODUCTS[id] });
     const forage = (x: number, y: number): boolean => inMeadow(x, y) || byOldTree(x, y);
     this.grounds = {
-      fisherHut: { ...hut('fisherHut'), stock: waters, isStand: onBank, crowd: treesInTheWay, isLasting: onBank, holds: isWater },
+      fisherHut: {
+        ...hut('fisherHut'),
+        stock: waters,
+        isStand: onBank,
+        crowd: treesInTheWay,
+        isLasting: onBank,
+        holds: isWater,
+      },
       foragerHut: {
         ...hut('foragerHut'),
         stock: this.greens,
@@ -149,18 +159,28 @@ export class Gathering implements SimSystem {
   /** Where the workers of `hut` on `at` stand while a load of `enough` units is
    *  worth the walk. `_land` tells of every change to the trees, the stock and
    *  the bridges: most hours, and all night, there is none. */
-  private readonly standsOf = remember((hut: Building, at: Position, enough: number, season: number, taken: ReadonlySet<number>, _land: string): readonly Pt[] => {
-    const ground = this.groundOf(hut.typeId)!;
-    const stands: Pt[] = [];
-    if (ground.tuning.seasonShare[season] === 0) return stands;
-    for (const [x, y] of this.freeStands(ground, hut, [at.x, at.y], taken)) {
-      if (stands.length === WORKERS_PER_WORKPLACE) break;
-      // Workers keep apart, each with its own ground.
-      if (stands.some(([sx, sy]) => Math.max(Math.abs(sx - x), Math.abs(sy - y)) <= ground.tuning.castReach)) continue;
-      if (this.unitsAt(ground, [x, y]) >= enough) stands.push([x, y]);
-    }
-    return stands;
-  });
+  private readonly standsOf = remember(
+    (
+      hut: Building,
+      at: Position,
+      enough: number,
+      season: number,
+      taken: ReadonlySet<number>,
+      _land: string,
+    ): readonly Pt[] => {
+      const ground = this.groundOf(hut.typeId)!;
+      const stands: Pt[] = [];
+      if (ground.tuning.seasonShare[season] === 0) return stands;
+      for (const [x, y] of this.freeStands(ground, hut, [at.x, at.y], taken)) {
+        if (stands.length === WORKERS_PER_WORKPLACE) break;
+        // Workers keep apart, each with its own ground.
+        if (stands.some(([sx, sy]) => Math.max(Math.abs(sx - x), Math.abs(sy - y)) <= ground.tuning.castReach))
+          continue;
+        if (this.unitsAt(ground, [x, y]) >= enough) stands.push([x, y]);
+      }
+      return stands;
+    },
+  );
 
   /** The stands a worker of the hut on `at` can take, best first, found one by
    *  one: usually the first few will do. */
@@ -186,10 +206,12 @@ export class Gathering implements SimSystem {
   /** The tiles within a worker's walk of a hut on (x, y), nearest first, less
    *  those the land itself rules out. The bridges open (`crossings`) are the
    *  only change of the way over the land; the round asks hourly. */
-  private readonly inReach = remember((_hut: Building, ground: Ground, x: number, y: number, _crossings: string): readonly Pt[] => {
-    const walked = [...walkOut(this.grid, [x, y], tuning.groundReach)];
-    return ground.isStand === ground.isLasting ? walked.filter((tile) => ground.isStand(...tile)) : walked;
-  });
+  private readonly inReach = remember(
+    (_hut: Building, ground: Ground, x: number, y: number, _crossings: string): readonly Pt[] => {
+      const walked = [...walkOut(this.grid, [x, y], tuning.groundReach)];
+      return ground.isStand === ground.isLasting ? walked.filter((tile) => ground.isStand(...tile)) : walked;
+    },
+  );
 
   /** The work `entity` does at a gathering hut, its load bounded by the ground
    *  it stands on; null for the hut's builder, undefined for any other job. */
@@ -213,7 +235,8 @@ export class Gathering implements SimSystem {
     const ground = job && this.groundAt(job);
     if (!ground || job.skill === 'building') return null;
     const [x, y] = job.tile;
-    const side = ground.isStand(x, y) && !ground.holds(x, y) ? SIDES.find(([dx, dy]) => ground.holds(x + dx, y + dy)) : undefined;
+    const side =
+      ground.isStand(x, y) && !ground.holds(x, y) ? SIDES.find(([dx, dy]) => ground.holds(x + dx, y + dy)) : undefined;
     return { work: ground.tuning.work, faces: side ? [x + side[0], y + side[1]] : null };
   }
 
@@ -222,7 +245,9 @@ export class Gathering implements SimSystem {
     const ground = b && this.groundOf(b.typeId);
     if (!ground) return undefined;
     if (this.workGrounds().get(entity)?.length !== 0) return null;
-    return ground.tuning.seasonShare[this.town.clock.season] === 0 ? 'nothing to gather until spring' : `${ground.tuning.ground} worked out: waiting for it to recover`;
+    return ground.tuning.seasonShare[this.town.clock.season] === 0
+      ? 'nothing to gather until spring'
+      : `${ground.tuning.ground} worked out: waiting for it to recover`;
   }
 
   /** The huts' fish and wild food are booked in kg, like all food; a camp
@@ -248,7 +273,8 @@ export class Gathering implements SimSystem {
   private siteOf(hut: string): { x: number; y: number } | null {
     const ground = this.groundOf(hut);
     if (!ground) return null;
-    for (const [, b] of this.town.world.query(Building)) if (b.typeId === hut && b.state !== 'ruin' && b.state !== 'abandoned') return null;
+    for (const [, b] of this.town.world.query(Building))
+      if (b.typeId === hut && b.state !== 'ruin' && b.state !== 'abandoned') return null;
     const site = this.siteFor(ground, this.builtOn());
     return site && { x: site[0], y: site[1] };
   }
@@ -259,12 +285,18 @@ export class Gathering implements SimSystem {
     const { grid, map } = this;
     const camp: Pt = [this.town.camp.x, this.town.camp.y];
     const near = (x: number, y: number): boolean => {
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (taken.has(tileKey(x + dx, y + dy))) return true;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) if (taken.has(tileKey(x + dx, y + dy))) return true;
       return false;
     };
     for (const isGround of new Set([ground.isLasting, ground.isStand])) {
       for (const [x, y] of walkOut(grid, camp, tuning.siteReach)) {
-        if (map.getTile(x, y)?.terrain === 'water' || isGround(x, y) || !SIDES.some(([dx, dy]) => isGround(x + dx, y + dy))) continue;
+        if (
+          map.getTile(x, y)?.terrain === 'water' ||
+          isGround(x, y) ||
+          !SIDES.some(([dx, dy]) => isGround(x + dx, y + dy))
+        )
+          continue;
         if (near(x, y) || this.town.state.roadTiles.has(`${x},${y}`)) continue;
         let stands = 0;
         for (const [sx, sy] of walkOut(grid, [x, y], tuning.groundReach)) {
@@ -323,9 +355,14 @@ export class Gathering implements SimSystem {
 
   readonly saved: SavedPart = {
     key: NAME,
-    take: (): SavedGathering => ({ picked: this.greens.getState(), brought: { ...this.brought }, resting: [...this.resting] }),
+    take: (): SavedGathering => ({
+      picked: this.greens.getState(),
+      brought: { ...this.brought },
+      resting: [...this.resting],
+    }),
     read: (saved) => {
-      const { picked, brought, resting } = saved === undefined ? { picked: [], brought: {}, resting: [] } : this.check(saved);
+      const { picked, brought, resting } =
+        saved === undefined ? { picked: [], brought: {}, resting: [] } : this.check(saved);
       return () => {
         this.greens.restore(picked);
         this.resting = new Set(resting);
@@ -342,7 +379,9 @@ export class Gathering implements SimSystem {
     };
     const { picked, brought, resting } = (saved ?? fail('must be an object')) as Record<string, unknown>;
     const tile = (i: unknown, what: string): number =>
-      Number.isInteger(i) && (i as number) >= 0 && (i as number) < this.map.tiles.length ? (i as number) : fail(`${what} is off the map`);
+      Number.isInteger(i) && (i as number) >= 0 && (i as number) < this.map.tiles.length
+        ? (i as number)
+        : fail(`${what} is off the map`);
     if (!Array.isArray(picked)) return fail('picked must be a list');
     if (!Array.isArray(resting)) return fail('resting must be a list');
     if (typeof brought !== 'object' || brought === null) return fail('brought must be an object');
@@ -356,7 +395,8 @@ export class Gathering implements SimSystem {
       resting: Array.from(resting as unknown[], (i) => tile(i, 'resting hut')),
       brought: Object.fromEntries(
         Object.entries(brought).map(([good, kg]: [string, unknown]) => {
-          if (!goods.has(good) || typeof kg !== 'number' || !Number.isFinite(kg) || kg < 0) fail('brought must be kilograms by good');
+          if (!goods.has(good) || typeof kg !== 'number' || !Number.isFinite(kg) || kg < 0)
+            fail('brought must be kilograms by good');
           return [good, kg as number];
         }),
       ),

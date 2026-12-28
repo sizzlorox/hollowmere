@@ -183,5 +183,14 @@ export function overlayGrid(id: OverlayId): OverlayGrid {
     if (v > max) max = v;
   }
   if (min > max) min = max = 0;
-  return { id, width: world.width, height: world.height, values, min, max, scale: id === 'pathHeatmap' ? 'log' : 'linear', label };
+  return {
+    id,
+    width: world.width,
+    height: world.height,
+    values,
+    min,
+    max,
+    scale: id === 'pathHeatmap' ? 'log' : 'linear',
+    label,
+  };
 }

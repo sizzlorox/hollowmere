@@ -56,7 +56,13 @@ function couple(world: World): number {
 const housing = (famine: boolean) => ({ totalHouses: 100, houseCapacity: 4, population: 0, famine });
 
 /** First tick on which `wife` is pregnant, or null within `maxTicks`. */
-function ticksToConception(world: World, system: LifecycleSystem, wife: number, maxTicks: number, famine = false): number | null {
+function ticksToConception(
+  world: World,
+  system: LifecycleSystem,
+  wife: number,
+  maxTicks: number,
+  famine = false,
+): number | null {
   for (let t = 0; t < maxTicks; t++) {
     system.tick(world, t, housing(famine));
     if (world.hasComponent(wife, PregnancyComponent)) return t;
@@ -73,7 +79,8 @@ describe('fertility: births are spaced, not one per free bed', () => {
     for (let t = 0; t < 3 * TICKS_PER_YEAR && conceivedDay.size < wives.length; t++) {
       system.tick(world, t, housing(false));
       for (const w of wives) {
-        if (!conceivedDay.has(w) && world.hasComponent(w, PregnancyComponent)) conceivedDay.set(w, Math.floor(t / TICKS_PER_DAY));
+        if (!conceivedDay.has(w) && world.hasComponent(w, PregnancyComponent))
+          conceivedDay.set(w, Math.floor(t / TICKS_PER_DAY));
       }
     }
     const days = [...conceivedDay.values()];

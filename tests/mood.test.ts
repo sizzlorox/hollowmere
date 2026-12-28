@@ -8,9 +8,19 @@ const DAY = TICKS_PER_DAY;
 
 function rec(id: number, over: Partial<VillagerRecord> = {}): VillagerRecord {
   return {
-    id, name: `V${id}`, sex: 'female', ageDays: 9000,
-    mother: null, father: null, spouse: null, children: [],
-    dead: false, causeOfDeath: null, ageAtDeath: null, bornTick: 0, deathTick: null,
+    id,
+    name: `V${id}`,
+    sex: 'female',
+    ageDays: 9000,
+    mother: null,
+    father: null,
+    spouse: null,
+    children: [],
+    dead: false,
+    causeOfDeath: null,
+    ageAtDeath: null,
+    bornTick: 0,
+    deathTick: null,
     ...over,
   };
 }
@@ -28,7 +38,18 @@ function family(): VillagerRecord[] {
 
 describe('needsMood', () => {
   it('is the mean of the seven felt needs', () => {
-    const n = { ...createNeeds(), hunger: 0, thirst: 0.7, warmth: 0.7, rest: 0.7, social: 0.7, safety: 0.7, purpose: 0.7, health: 0, mood: 0.9 };
+    const n = {
+      ...createNeeds(),
+      hunger: 0,
+      thirst: 0.7,
+      warmth: 0.7,
+      rest: 0.7,
+      social: 0.7,
+      safety: 0.7,
+      purpose: 0.7,
+      health: 0,
+      mood: 0.9,
+    };
     expect(needsMood(n)).toBeCloseTo(0.6, 10);
   });
 });
@@ -82,13 +103,23 @@ describe('villagerMood', () => {
     expect(villagerMood(n, 0)).toBe(1);
     expect(villagerMood(n, -0.3)).toBeCloseTo(0.7, 10);
     expect(villagerMood(n, -0.3, 0.4)).toBeCloseTo(0.6, 10);
-    expect(villagerMood({ ...n, hunger: 0, thirst: 0, warmth: 0, rest: 0, social: 0, safety: 0, purpose: 0 }, -0.3)).toBe(0);
+    expect(
+      villagerMood({ ...n, hunger: 0, thirst: 0, warmth: 0, rest: 0, social: 0, safety: 0, purpose: 0 }, -0.3),
+    ).toBe(0);
   });
 });
 
 describe('situationMood', () => {
   /** A housed, married worker of middling skill, one child, a two-food table. */
-  const base: Situation = { home: 'woodenHouse', strangers: 0, spouse: true, children: 1, kin: 2, jobSkill: 0.5, foodVariety: 3 };
+  const base: Situation = {
+    home: 'woodenHouse',
+    strangers: 0,
+    spouse: true,
+    children: 1,
+    kin: 2,
+    jobSkill: 0.5,
+    foodVariety: 3,
+  };
 
   it('a house of their own beats one shared with another family, up to a point', () => {
     expect(situationMood({ ...base, strangers: 2 })).toBeLessThan(situationMood({ ...base, strangers: 1 }));
@@ -128,8 +159,24 @@ describe('situationMood', () => {
   });
 
   it('stays a nudge, not the whole mood', () => {
-    const best = situationMood({ home: 'stoneHouse', strangers: 0, spouse: true, children: 9, kin: 9, jobSkill: 1, foodVariety: 9 });
-    const worst = situationMood({ home: null, strangers: 0, spouse: false, children: 0, kin: 0, jobSkill: 0, foodVariety: 0 });
+    const best = situationMood({
+      home: 'stoneHouse',
+      strangers: 0,
+      spouse: true,
+      children: 9,
+      kin: 9,
+      jobSkill: 1,
+      foodVariety: 9,
+    });
+    const worst = situationMood({
+      home: null,
+      strangers: 0,
+      spouse: false,
+      children: 0,
+      kin: 0,
+      jobSkill: 0,
+      foodVariety: 0,
+    });
     expect(best).toBeGreaterThan(0);
     expect(best).toBeLessThan(0.25);
     expect(worst).toBeLessThan(-0.2);
@@ -140,7 +187,10 @@ describe('situationMood', () => {
 describe('familyOf', () => {
   it('counts only the living: spouse, children, and all kin', () => {
     const r = family();
-    const sorted = (f: { spouse: boolean; children: number; kin: number[] }): unknown => ({ ...f, kin: [...f.kin].sort() });
+    const sorted = (f: { spouse: boolean; children: number; kin: number[] }): unknown => ({
+      ...f,
+      kin: [...f.kin].sort(),
+    });
     expect(familyOf(r).map(sorted)).toEqual([
       { spouse: true, children: 1, kin: [1, 2] },
       { spouse: true, children: 1, kin: [0, 2] },

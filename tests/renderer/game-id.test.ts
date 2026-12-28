@@ -27,7 +27,10 @@ const has = (...keys: string[]) => {
 describe('gameIdOf: the manifest key convention', () => {
   const cases: Array<[ArtSubject, string]> = [
     [{ kind: 'terrain', type: 'grass', season: 'Autumn' }, 'terrain/grass/Autumn'],
-    [{ kind: 'building', type: 'woodenHouse', stage: 'active', season: 'Winter' }, 'building/woodenHouse/active/Winter'],
+    [
+      { kind: 'building', type: 'woodenHouse', stage: 'active', season: 'Winter' },
+      'building/woodenHouse/active/Winter',
+    ],
     [{ kind: 'tree', species: 'pine', stage: 'old', season: 'Spring' }, 'tree/pine/old/Spring'],
     [{ kind: 'character', variant: 'villager_base' }, 'character/villager_base'],
     [{ kind: 'animation', variant: 'villager_base', action: 'chop' }, 'animation/villager_base/chop'],
@@ -71,9 +74,9 @@ describe('resolveGameId: fallbacks', () => {
 
   it('a damaged building borrows the active art; a pegged-out site never shows a finished building', () => {
     const keys = has('building/woodenHouse/active/Summer');
-    expect(
-      resolveGameId(keys, { kind: 'building', type: 'woodenHouse', stage: 'damaged', season: 'Summer' }),
-    ).toBe('building/woodenHouse/active/Summer');
+    expect(resolveGameId(keys, { kind: 'building', type: 'woodenHouse', stage: 'damaged', season: 'Summer' })).toBe(
+      'building/woodenHouse/active/Summer',
+    );
     expect(
       resolveGameId(keys, { kind: 'building', type: 'woodenHouse', stage: 'planned', season: 'Summer' }),
     ).toBeNull();
@@ -93,7 +96,12 @@ describe('resolveGameId: fallbacks', () => {
   it('a missing key resolves to null (placeholder)', () => {
     expect(resolveGameId(has('terrain/grass/Summer'), { kind: 'terrain', type: 'stone', season: 'Summer' })).toBeNull();
     expect(
-      resolveGameId(has('building/tent/active/Summer'), { kind: 'building', type: 'mill', stage: 'active', season: 'Summer' }),
+      resolveGameId(has('building/tent/active/Summer'), {
+        kind: 'building',
+        type: 'mill',
+        stage: 'active',
+        season: 'Summer',
+      }),
     ).toBeNull();
   });
 });
@@ -155,7 +163,10 @@ describe('villagerVariant', () => {
 
   it('outfits do not follow id parity: founders alternate sex by id, and each sex still wears both', () => {
     // Seed 42's founders: ids 1..8, odd ids men, even ids women (worker render state).
-    for (const [sex, ids] of [['male', [1, 3, 5, 7]], ['female', [2, 4, 6, 8]]] as const) {
+    for (const [sex, ids] of [
+      ['male', [1, 3, 5, 7]],
+      ['female', [2, 4, 6, 8]],
+    ] as const) {
       const worn = new Set(ids.map((id) => villagerVariant({ ...adult, id, sex })));
       expect(worn.size).toBe(VILLAGER_OUTFITS[sex].length);
     }
@@ -320,8 +331,18 @@ describe('computeVisibleFrame with manifest art', () => {
 
   function frame(entities: PlaceEntity[], seasonIndex = 1) {
     return computeVisibleFrame({
-      cameraX: cx, cameraY: cy, zoom: 1, world, entities, seasonIndex, artReady: true, art,
-      screenW: 640, screenH: 480, selected: null, renderTime: 0,
+      cameraX: cx,
+      cameraY: cy,
+      zoom: 1,
+      world,
+      entities,
+      seasonIndex,
+      artReady: true,
+      art,
+      screenW: 640,
+      screenH: 480,
+      selected: null,
+      renderTime: 0,
     });
   }
 
@@ -333,7 +354,15 @@ describe('computeVisibleFrame with manifest art', () => {
 
   it('an entity with art uses its manifest key and foot anchor; one without keeps its placeholder', () => {
     const tent: PlaceEntity = {
-      id: 7, kind: 'building', tx: cx, ty: cy, season: 'Autumn', direction: 0, action: '', buildingType: 'tent', stage: 'active',
+      id: 7,
+      kind: 'building',
+      tx: cx,
+      ty: cy,
+      season: 'Autumn',
+      direction: 0,
+      action: '',
+      buildingType: 'tent',
+      stage: 'active',
     };
     const mill: PlaceEntity = { ...tent, id: 8, buildingType: 'mill' };
     const cmds = frame([tent, mill]).commands.filter((c) => c.kind === 'entity');

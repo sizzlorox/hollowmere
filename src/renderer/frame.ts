@@ -93,20 +93,9 @@ const NO_ROADS: ReadonlySet<string> = new Set();
  * commands sharing the same `texture` in a single atlas batch.
  */
 export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
-  const {
-    cameraX,
-    cameraY,
-    zoom,
-    world,
-    entities,
-    seasonIndex,
-    artReady,
-    screenW,
-    screenH,
-    selected,
-    renderTime,
-  } = options;
-  const art = artReady ? options.art ?? null : null;
+  const { cameraX, cameraY, zoom, world, entities, seasonIndex, artReady, screenW, screenH, selected, renderTime } =
+    options;
+  const art = artReady ? (options.art ?? null) : null;
   const season = SEASONS[seasonIndex] ?? SEASONS[1];
 
   const range = visibleTileRange(cameraX, cameraY, screenW, screenH, zoom);

@@ -11,7 +11,16 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { REPO, REAL_ID, baseManifest, cleanupFixtures, fixture, png, validate, type Json } from './art/manifest-fixture';
+import {
+  REPO,
+  REAL_ID,
+  baseManifest,
+  cleanupFixtures,
+  fixture,
+  png,
+  validate,
+  type Json,
+} from './art/manifest-fixture';
 import { checkShots, shotSet, shotTable, spliceTable, type ShotResult } from '../scripts/season-shots-plan.js';
 import { readManifest } from '../scripts/manifest-read.js';
 import simData from '../data/sim.json';
@@ -178,7 +187,10 @@ function listedStandIns(out: string): Map<string, string> {
   const at = out.indexOf('\nstand-ins:');
   const listed = new Map<string, string>();
   if (at < 0) return listed;
-  for (const line of out.slice(at + 1).split('\n').slice(1)) {
+  for (const line of out
+    .slice(at + 1)
+    .split('\n')
+    .slice(1)) {
     const m = /^ {4}(\S+): (.+)$/.exec(line.trimEnd());
     if (m) listed.set(m[1], m[2]);
   }
@@ -218,7 +230,11 @@ describe('validate-manifest stand-ins', () => {
     expect(r.out).toContain('standIn');
   });
 
-  it.each([['"yes"', 'yes'], ['1', 1], ['false', false]])('fails when standIn is %s, not true', (_label, value) => {
+  it.each([
+    ['"yes"', 'yes'],
+    ['1', 1],
+    ['false', false],
+  ])('fails when standIn is %s, not true', (_label, value) => {
     const r = validate(
       withEntry((e) => {
         e.standIn = value;
@@ -231,7 +247,10 @@ describe('validate-manifest stand-ins', () => {
 
   it('fails when an entry made by a script (derivation) is not flagged', () => {
     const r = validate(
-      withEntry((e) => (e.derivation = { script: 'scripts/derive-villager-variant.js', from: 'animation/x' }), 'animation/villager_walk'),
+      withEntry(
+        (e) => (e.derivation = { script: 'scripts/derive-villager-variant.js', from: 'animation/x' }),
+        'animation/villager_walk',
+      ),
     );
     expect(r.status).toBe(1);
     expect(r.out).toContain('assets["animation/villager_walk"]');
@@ -289,15 +308,16 @@ describe('validate-manifest stand-ins', () => {
   });
 
   it('fails when a derived stand-in names a source that is not in the manifest', () => {
-    const r = validate(
-      derivedStandIn((e) => ((e.derivation as Json).from = 'animation/nowhere')),
-    );
+    const r = validate(derivedStandIn((e) => ((e.derivation as Json).from = 'animation/nowhere')));
     expect(r.status).toBe(1);
     expect(r.out).toContain('animation/nowhere');
   });
 
   it("fails when a building stand-in drawn with the pixel tools carries a generated entry's id", () => {
-    const assets: Record<string, Json> = { 'terrain/grass/Summer': tileEntry(), 'building/smithy/ruin/Summer': tileEntry() };
+    const assets: Record<string, Json> = {
+      'terrain/grass/Summer': tileEntry(),
+      'building/smithy/ruin/Summer': tileEntry(),
+    };
     const ruin = assets['building/smithy/ruin/Summer'];
     Object.assign(ruin.pixellab as Json, { tool: 'pixelart_workbench', chargedGenerations: 0 });
     ruin.standIn = true;
@@ -309,7 +329,10 @@ describe('validate-manifest stand-ins', () => {
   });
 
   it('passes a pixel-tools building stand-in with its own id', () => {
-    const assets: Record<string, Json> = { 'terrain/grass/Summer': tileEntry(), 'building/smithy/ruin/Summer': tileEntry() };
+    const assets: Record<string, Json> = {
+      'terrain/grass/Summer': tileEntry(),
+      'building/smithy/ruin/Summer': tileEntry(),
+    };
     const ruin = assets['building/smithy/ruin/Summer'];
     Object.assign(ruin.pixellab as Json, { tool: 'pixelart_workbench', id: OTHER_ID, chargedGenerations: 0 });
     ruin.standIn = true;
@@ -335,7 +358,8 @@ describe('validate-manifest stand-ins in the checked-in manifest', () => {
     for (const f of readdirSync(fragmentsDir).filter((n) => n.endsWith('.json'))) {
       const assets = JSON.parse(readFileSync(join(fragmentsDir, f), 'utf8')).assets as Record<string, Entry>;
       for (const [k, e] of Object.entries(assets)) {
-        const made = e.derivation !== undefined || (k.startsWith('building/') && e.pixellab?.tool === 'pixelart_workbench');
+        const made =
+          e.derivation !== undefined || (k.startsWith('building/') && e.pixellab?.tool === 'pixelart_workbench');
         if (made) out.set(k, f);
       }
     }
@@ -366,7 +390,8 @@ describe('validate-manifest stand-ins in the checked-in manifest', () => {
     const r = validate(REPO);
     const counts: Record<string, number> = {};
     for (const f of ledgerDefinition().values()) counts[f] = (counts[f] ?? 0) + 1;
-    for (const [f, n] of Object.entries(counts)) expect(r.out).toMatch(new RegExp(`^ {2}${f.replace('.', '\\.')} \\(${n}\\)$`, 'm'));
+    for (const [f, n] of Object.entries(counts))
+      expect(r.out).toMatch(new RegExp(`^ {2}${f.replace('.', '\\.')} \\(${n}\\)$`, 'm'));
   });
 });
 
@@ -411,7 +436,9 @@ describe('validate-manifest --shots', () => {
   });
 
   it('fails on an unflagged placeholder, naming the shot and key', () => {
-    const { root, shots } = withShots([shot({ placeholderCount: 1, placeholderKeys: { 'building/well/active/Summer': 1 } })]);
+    const { root, shots } = withShots([
+      shot({ placeholderCount: 1, placeholderKeys: { 'building/well/active/Summer': 1 } }),
+    ]);
     const r = validate(root, ['--shots', shots]);
     expect(r.status).toBe(1);
     expect(r.out).toContain('season-spring: 1 placeholders drawn (building/well/active/Summer x1)');

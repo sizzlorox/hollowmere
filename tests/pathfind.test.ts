@@ -88,9 +88,7 @@ describe('HPA* hierarchical pathfinding', () => {
     assertValidPath(grid, result!.path, [6, 6], [30, 6]);
 
     // The path must cross the wall inside the gap zone.
-    const crossedGap = result!.path.some(
-      ([x, y]) => x >= 17 && x <= 19 && y >= 12 && y <= 14,
-    );
+    const crossedGap = result!.path.some(([x, y]) => x >= 17 && x <= 19 && y >= 12 && y <= 14);
     expect(crossedGap).toBe(true);
   });
 
@@ -182,7 +180,10 @@ describe('searches share their working memory', () => {
 
   it('finds the way a changed tile opens and closes, as a fresh grid does', () => {
     const grid = testGrid(40, 40, wall(3));
-    const [from, to]: Pt[] = [[5, 35], [35, 35]];
+    const [from, to]: Pt[] = [
+      [5, 35],
+      [35, 35],
+    ];
     expect(hpaFindPath(grid, from, to)).toEqual(hpaFindPath(testGrid(40, 40, wall(3)), from, to));
 
     grid.setTile(20, 35, { walkable: true, cost: 1 });
@@ -237,9 +238,7 @@ describe('path cache invalidation on terrain/building change', () => {
     expect(rerouted).not.toBeNull();
     expect(rerouted!.found).toBe(true);
     expect(rerouted).not.toBe(first);
-    expect(
-      rerouted!.path.some(([x, y]) => x === blockedTile[0] && y === blockedTile[1]),
-    ).toBe(false);
+    expect(rerouted!.path.some(([x, y]) => x === blockedTile[0] && y === blockedTile[1])).toBe(false);
     for (const [x, y] of rerouted!.path) {
       expect(grid.cost(x, y).walkable).toBe(true);
     }
@@ -405,14 +404,22 @@ describe('movement costs and local avoidance', () => {
   });
 
   it('carrying weight slows walking', () => {
-    const unladen = movementSpeed(1, { walkable: true, cost: 1 }, {
-      ...ctx,
-      carryWeightKg: 0,
-    });
-    const laden = movementSpeed(1, { walkable: true, cost: 1 }, {
-      ...ctx,
-      carryWeightKg: 15, // at the 15 kg limit
-    });
+    const unladen = movementSpeed(
+      1,
+      { walkable: true, cost: 1 },
+      {
+        ...ctx,
+        carryWeightKg: 0,
+      },
+    );
+    const laden = movementSpeed(
+      1,
+      { walkable: true, cost: 1 },
+      {
+        ...ctx,
+        carryWeightKg: 15, // at the 15 kg limit
+      },
+    );
     expect(laden).toBeGreaterThan(0);
     expect(laden).toBeLessThan(unladen);
     expect(loadFactor(0, 15)).toBe(1);
@@ -421,26 +428,42 @@ describe('movement costs and local avoidance', () => {
   });
 
   it('age and health slow walking', () => {
-    const young = movementSpeed(1, { walkable: true, cost: 1 }, {
-      ...ctx,
-      ageYears: 30,
-    });
-    const old = movementSpeed(1, { walkable: true, cost: 1 }, {
-      ...ctx,
-      ageYears: 80,
-    });
+    const young = movementSpeed(
+      1,
+      { walkable: true, cost: 1 },
+      {
+        ...ctx,
+        ageYears: 30,
+      },
+    );
+    const old = movementSpeed(
+      1,
+      { walkable: true, cost: 1 },
+      {
+        ...ctx,
+        ageYears: 80,
+      },
+    );
     expect(old).toBeLessThan(young);
     expect(ageFactor(35)).toBe(1);
     expect(ageFactor(80)).toBeCloseTo(1.45);
 
-    const healthy = movementSpeed(1, { walkable: true, cost: 1 }, {
-      ...ctx,
-      health: 1,
-    });
-    const injured = movementSpeed(1, { walkable: true, cost: 1 }, {
-      ...ctx,
-      health: 0,
-    });
+    const healthy = movementSpeed(
+      1,
+      { walkable: true, cost: 1 },
+      {
+        ...ctx,
+        health: 1,
+      },
+    );
+    const injured = movementSpeed(
+      1,
+      { walkable: true, cost: 1 },
+      {
+        ...ctx,
+        health: 0,
+      },
+    );
     expect(injured).toBeLessThan(healthy);
     expect(healthFactor(0)).toBeCloseTo(0.5);
     expect(healthFactor(1)).toBeCloseTo(1.5);
@@ -462,13 +485,7 @@ describe('movement costs and local avoidance', () => {
     expect(localAvoidance([10, 10], occupied, alternatives)).toEqual([9, 10]);
 
     // All alternatives occupied: villager waits (null) rather than stacking.
-    const allOccupied = new Set([
-      '10,10',
-      '9,10',
-      '11,10',
-      '10,9',
-      '10,11',
-    ]);
+    const allOccupied = new Set(['10,10', '9,10', '11,10', '10,9', '10,11']);
     expect(localAvoidance([10, 10], allOccupied, alternatives)).toBeNull();
   });
 });
@@ -483,9 +500,7 @@ import { MindComponent } from '../src/sim/mind.js';
 import { World, Entity } from '../src/sim/ecs.js';
 import { Building, type BuildingState } from '../src/sim/building.js';
 
-function movementWorld(
-  terrain: Record<string, string> = {},
-): {
+function movementWorld(terrain: Record<string, string> = {}): {
   width: number;
   height: number;
   getTile(x: number, y: number): { readonly terrain: string } | undefined;
@@ -500,12 +515,7 @@ function movementWorld(
   };
 }
 
-function walkingVillager(
-  world: World,
-  x: number,
-  y: number,
-  ageYears = 30,
-): Entity {
+function walkingVillager(world: World, x: number, y: number, ageYears = 30): Entity {
   const entity = world.createEntity();
   world.addComponent(entity, Position, { x, y });
   world.addComponent(entity, Villager, {
@@ -648,7 +658,6 @@ describe('MovementSystem: one tile per tile per tick, arrives at destination', (
     expect(dist).toBeLessThanOrEqual(1);
     expect([pos.x, pos.y]).not.toEqual([7, 5]);
   });
-
 });
 
 describe('MovementSystem: work at job walks to the nearest unfinished site', () => {

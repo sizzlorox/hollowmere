@@ -33,9 +33,21 @@ const sim: Json = JSON.parse(readFileSync(join(REPO, 'data', 'sim.json'), 'utf8'
 const HOUSING = ['tent', 'woodenHouse', 'stoneHouse'];
 const BUILDINGS = [
   ...HOUSING,
-  'stockpileYard', 'storehouse', 'cellar',
-  'woodcutter', 'forester', 'quarry', 'mine',
-  'orchard', 'pasture', 'hunterLodge', 'fisherHut', 'foragerHut', 'mill', 'bakery', 'smokehouse',
+  'stockpileYard',
+  'storehouse',
+  'cellar',
+  'woodcutter',
+  'forester',
+  'quarry',
+  'mine',
+  'orchard',
+  'pasture',
+  'hunterLodge',
+  'fisherHut',
+  'foragerHut',
+  'mill',
+  'bakery',
+  'smokehouse',
 ];
 const STAGES = STAGE_ORDER.building.flat();
 /** Stages drawn as a state of the building's own object (not a bare site). */
@@ -57,19 +69,25 @@ const hexAt = (img: DecodedPng, i: number) =>
   '#' + [0, 1, 2].map((k) => img.rgba[i + k].toString(16).padStart(2, '0')).join('');
 
 function opaqueBox(img: DecodedPng) {
-  let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -1,
+    maxY = -1;
   for (let y = 0; y < img.height; y++) {
     for (let x = 0; x < img.width; x++) {
       if (alpha(img, x, y) === 0) continue;
-      minX = Math.min(minX, x); minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
     }
   }
   return maxX < 0 ? null : { minX, minY, maxX, maxY };
 }
 
 function snowShare(img: DecodedPng): number {
-  let snow = 0, opaque = 0;
+  let snow = 0,
+    opaque = 0;
   for (let i = 0; i < img.rgba.length; i += 4) {
     if (img.rgba[i + 3] === 0) continue;
     opaque++;
@@ -130,7 +148,10 @@ describe('building art A: housing, storage, wood/stone and food', () => {
       for (let i = 0; i < img.rgba.length; i += 4) {
         if (img.rgba[i + 3] === 0) continue;
         const hex = hexAt(img, i);
-        if (!allowed.has(hex)) { strays.push(`${k}: ${hex}`); break; }
+        if (!allowed.has(hex)) {
+          strays.push(`${k}: ${hex}`);
+          break;
+        }
       }
     }
     expect(strays).toEqual([]);
@@ -160,7 +181,9 @@ describe('building art A: housing, storage, wood/stone and food', () => {
       for (const k of [...STATES.map((s) => key(id, s)), key(id, 'active', 'Winter'), key(id, 'active', 'Autumn')]) {
         if (!entry(k)) continue;
         expect(entry(k).anchor, k).toEqual(anchor);
-        expect(opaqueBox(image(k))!.maxY, `${k} stands on its footprint`).toBeGreaterThanOrEqual(anchor[1] - halfDiamond);
+        expect(opaqueBox(image(k))!.maxY, `${k} stands on its footprint`).toBeGreaterThanOrEqual(
+          anchor[1] - halfDiamond,
+        );
       }
     }
   });
@@ -176,7 +199,10 @@ describe('building art A: housing, storage, wood/stone and food', () => {
     });
 
     it('every 2x2 building is drawn wider than every 1x1 building', () => {
-      const width = (id: string) => { const b = opaqueBox(image(key(id, 'active')))!; return b.maxX - b.minX + 1; };
+      const width = (id: string) => {
+        const b = opaqueBox(image(key(id, 'active')))!;
+        return b.maxX - b.minX + 1;
+      };
       const big = BUILDINGS.filter((id) => tilesAcross(id) === 2).map(width);
       const small = BUILDINGS.filter((id) => tilesAcross(id) === 1).map(width);
       expect(big.length).toBeGreaterThan(0);
@@ -185,21 +211,24 @@ describe('building art A: housing, storage, wood/stone and food', () => {
   });
 
   describe('construction, damage and ruin are states of the same building', () => {
-    it.each(BUILDINGS)('%s: scaffold, damaged and ruin are create_object_state edits of its own active object', (id) => {
-      const active = entry(key(id, 'active'));
-      const base = image(key(id, 'active'));
-      const seen = new Set([Buffer.from(base.rgba).toString('base64')]);
-      for (const stage of STATES) {
-        const e = entry(key(id, stage));
-        expect(e.pixellab.tool, stage).toBe('create_object_state');
-        expect(e.pixellab.params.object_id, `${stage} edits ${id}'s active object`).toBe(active.pixellab.id);
-        const img = image(key(id, stage));
-        expect([img.width, img.height], stage).toEqual([base.width, base.height]);
-        seen.add(Buffer.from(img.rgba).toString('base64'));
-      }
-      // Four different pictures: active, scaffold, damaged and ruin.
-      expect(seen.size).toBe(1 + STATES.length);
-    });
+    it.each(BUILDINGS)(
+      '%s: scaffold, damaged and ruin are create_object_state edits of its own active object',
+      (id) => {
+        const active = entry(key(id, 'active'));
+        const base = image(key(id, 'active'));
+        const seen = new Set([Buffer.from(base.rgba).toString('base64')]);
+        for (const stage of STATES) {
+          const e = entry(key(id, stage));
+          expect(e.pixellab.tool, stage).toBe('create_object_state');
+          expect(e.pixellab.params.object_id, `${stage} edits ${id}'s active object`).toBe(active.pixellab.id);
+          const img = image(key(id, stage));
+          expect([img.width, img.height], stage).toEqual([base.width, base.height]);
+          seen.add(Buffer.from(img.rgba).toString('base64'));
+        }
+        // Four different pictures: active, scaffold, damaged and ruin.
+        expect(seen.size).toBe(1 + STATES.length);
+      },
+    );
 
     it.each(BUILDINGS)('%s: the ruin stands lower than the finished building', (id) => {
       const top = (k: string) => opaqueBox(image(k))!.minY;
@@ -233,7 +262,11 @@ describe('building art A: housing, storage, wood/stone and food', () => {
         bySize.get(n)!.add(entry(key(id, 'planned')).file);
       }
       expect([...bySize.values()].map((s) => s.size)).toEqual([...bySize.keys()].map(() => 1));
-      const w = (n: number) => { const id = BUILDINGS.find((b) => tilesAcross(b) === n)!; const b = opaqueBox(image(key(id, 'planned')))!; return b.maxX - b.minX; };
+      const w = (n: number) => {
+        const id = BUILDINGS.find((b) => tilesAcross(b) === n)!;
+        const b = opaqueBox(image(key(id, 'planned')))!;
+        return b.maxX - b.minX;
+      };
       expect(w(2)).toBeGreaterThan(w(1));
     });
   });
@@ -274,10 +307,12 @@ describe('building art A: housing, storage, wood/stone and food', () => {
         expect(cx >= 0 && cy >= 0 && cx < img.width && cy < img.height, `${k} chimney inside the frame`).toBe(true);
         // On (or touching) a drawn pixel, in the upper half of the drawing: smoke leaves the roof, not the air.
         let near = false;
-        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-          const x = cx + dx, y = cy + dy;
-          if (x >= 0 && y >= 0 && x < img.width && y < img.height && alpha(img, x, y) > 0) near = true;
-        }
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dx = -2; dx <= 2; dx++) {
+            const x = cx + dx,
+              y = cy + dy;
+            if (x >= 0 && y >= 0 && x < img.width && y < img.height && alpha(img, x, y) > 0) near = true;
+          }
         expect(near, `${k} chimney on the drawing`).toBe(true);
         const box = opaqueBox(img)!;
         expect(cy, `${k} chimney high on the drawing`).toBeLessThan((box.minY + box.maxY) / 2);

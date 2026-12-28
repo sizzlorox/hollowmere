@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { dateLabel, monthIndexLabel, hudDateLabel, tickDateLabel, tickDayLabel, yearLabel } from '../src/ui/calendar.js';
+import {
+  dateLabel,
+  monthIndexLabel,
+  hudDateLabel,
+  tickDateLabel,
+  tickDayLabel,
+  yearLabel,
+} from '../src/ui/calendar.js';
 import { chronicleHtml, buildChronicleEntries } from '../src/ui/chronicle.js';
 import { gatherAll } from '../src/ui/statistics.js';
 import { SimFeed, type SimRenderState } from '../src/renderer/sim-feed.js';
@@ -62,20 +69,41 @@ describe('HUD, chronicle and statistics agree on the date', () => {
     const c = clockAt(TICK);
     const feed = new SimFeed();
     feed.accept({
-      tickCount: TICK, season: c.season, year: c.year, month: c.month, dayOfMonth: c.dayOfMonth, timeOfDay: 720,
-      population: 0, food: 0,
+      tickCount: TICK,
+      season: c.season,
+      year: c.year,
+      month: c.month,
+      dayOfMonth: c.dayOfMonth,
+      timeOfDay: 720,
+      population: 0,
+      food: 0,
       climate: { sunrise: 360, sunset: 1080, temperature: 10, precipitation: 0, snowCover: 0 },
-      villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
-      fires: [], fields: [], wind: { dx: 0, dy: 0 },
+      villagers: [],
+      buildings: [],
+      animals: [],
+      trees: { full: true, tiles: [] },
+      fires: [],
+      fields: [],
+      wind: { dx: 0, dy: 0 },
     } as SimRenderState);
     const hud = feed.onOverlay({} as RendererContext, []).join('\n');
     expect(hud).toContain('Year 2  M5 day 16');
   });
 
   it('a chronicle entry on that tick is dated Y2 M5', () => {
-    const html = chronicleHtml('all', [{
-      tick: TICK, year: 1, month: 4, category: 'births', decision: 'Perrin is born', reasons: [], subject: null, x: null, y: null,
-    }]);
+    const html = chronicleHtml('all', [
+      {
+        tick: TICK,
+        year: 1,
+        month: 4,
+        category: 'births',
+        decision: 'Perrin is born',
+        reasons: [],
+        subject: null,
+        x: null,
+        y: null,
+      },
+    ]);
     expect(html).toContain('>Y2 M5<');
   });
 
@@ -99,10 +127,32 @@ describe('HUD, chronicle and statistics agree on the date', () => {
   });
 
   it('the statistics deaths chart labels years the same way', () => {
-    const none = { starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0, fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0, blight: 0, livestock: 0, accident: 0, other: 0 };
+    const none = {
+      starvation: 0,
+      cold: 0,
+      thirst: 0,
+      health: 0,
+      oldAge: 0,
+      infant: 0,
+      fire: 0,
+      disease: 0,
+      famine: 0,
+      storm: 0,
+      flood: 0,
+      wolf: 0,
+      blight: 0,
+      livestock: 0,
+      accident: 0,
+      other: 0,
+    };
     const h = {
-      samples: [{ monthIndex: 0 }], stocks: {}, forecasts: [],
-      deathsByYear: [{ year: 0, deaths: { ...none, cold: 1 } }, { year: 1, deaths: { ...none, oldAge: 1 } }],
+      samples: [{ monthIndex: 0 }],
+      stocks: {},
+      forecasts: [],
+      deathsByYear: [
+        { year: 0, deaths: { ...none, cold: 1 } },
+        { year: 1, deaths: { ...none, oldAge: 1 } },
+      ],
     } as unknown as StatsHistory;
     const sim = {
       getState: () => ({ tickCount: TICK, food: 0, genealogy: [] }),

@@ -128,13 +128,19 @@ describe('a home running low', () => {
     let setOffWalking = 0;
     for (let i = 0; i < 2 * TICKS_PER_DAY; i++) {
       if (s.getTickCount() % 60 === 59) for (const [, stock] of ecs.query(HomeStock)) stock.foodKg = 0;
-      const walking = new Set([...ecs.query(Villager, Movement, Hauling)].filter(([, , m, h]) => m.path.length > 0 && h.jobEntity === null).map(([e]) => e));
+      const walking = new Set(
+        [...ecs.query(Villager, Movement, Hauling)]
+          .filter(([, , m, h]) => m.path.length > 0 && h.jobEntity === null)
+          .map(([e]) => e),
+      );
       s.tick();
       for (const e of walking) if (householdTrip(ecs, e) !== null) setOffWalking++;
       const now = new Map(s.getVillagerPositions().map((p) => [p.entity, p]));
       for (const [entity, p] of now) {
         const was = last.get(entity)!;
-        expect(Math.abs(p.x - was.x) + Math.abs(p.y - was.y), `villager ${entity} at minute ${i}`).toBeLessThanOrEqual(1);
+        expect(Math.abs(p.x - was.x) + Math.abs(p.y - was.y), `villager ${entity} at minute ${i}`).toBeLessThanOrEqual(
+          1,
+        );
       }
       last = now;
     }
@@ -252,8 +258,16 @@ describe('a lit hearth', () => {
       needs,
       {
         temperature: temperatureAnnualMean - temperatureAnnualAmplitude - 4,
-        sheltered: true, homeFirewood, clothingCondition: 1,
-        ate: true, drank: true, slept: true, socialized: true, feltSafe: true, feltPurposeful: true, ageYears: 30,
+        sheltered: true,
+        homeFirewood,
+        clothingCondition: 1,
+        ate: true,
+        drank: true,
+        slept: true,
+        socialized: true,
+        feltSafe: true,
+        feltPurposeful: true,
+        ageYears: 30,
       },
       TICKS_PER_DAY,
     );

@@ -58,7 +58,9 @@ function blend(values, n, u, v, ease) {
   const p = ease(u - i);
   const q = ease(v - j);
   const at = (a, b) => values[(((b % n) + n) % n) * n + (((a % n) + n) % n)];
-  return at(i, j) * (1 - p) * (1 - q) + at(i + 1, j) * p * (1 - q) + at(i, j + 1) * (1 - p) * q + at(i + 1, j + 1) * p * q;
+  return (
+    at(i, j) * (1 - p) * (1 - q) + at(i + 1, j) * p * (1 - q) + at(i, j + 1) * (1 - p) * q + at(i + 1, j + 1) * p * q
+  );
 }
 
 /** For each pixel of the picture, true where the guide shows grass. */
@@ -119,7 +121,12 @@ function changeMask(layout) {
   const changes = layout.map((ground, p) => {
     const x = p % W;
     const y = Math.floor(p / W);
-    return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => inside(x + dx, y + dy) && layout[p + dy * W + dx] !== ground);
+    return [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ].some(([dx, dy]) => inside(x + dx, y + dy) && layout[p + dy * W + dx] !== ground);
   });
   const rgba = new Uint8Array(W * H * 4);
   for (let p = 0; p < W * H; p++) {

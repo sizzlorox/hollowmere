@@ -8,7 +8,13 @@ import { generateWorld } from '../../src/sim/worldgen.js';
 
 const land = generateWorld(42).tiles.filter((t) => t.terrain !== 'water' && !t.river && !t.lake);
 const base: SiteContext = {
-  homes: [{ x: 124, y: 128 }], storage: [], resources: [], roads: new Set(), buildings: [], purpose: 'field', candidates: land,
+  homes: [{ x: 124, y: 128 }],
+  storage: [],
+  resources: [],
+  roads: new Set(),
+  buildings: [],
+  purpose: 'field',
+  candidates: land,
 };
 const at = (site: { x: number; y: number }): string => `${site.x},${site.y}`;
 

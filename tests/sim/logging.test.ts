@@ -55,19 +55,32 @@ function countDeliveries(s: Settlement): () => number {
 function found(bareFor = 0): Town {
   const forest = new Ecology(SEED, world);
   const camp = campOrigin(world);
-  const near = (i: number): boolean => Math.hypot((i % world.width) - camp.x, Math.floor(i / world.width) - camp.y) < bareFor;
+  const near = (i: number): boolean =>
+    Math.hypot((i % world.width) - camp.x, Math.floor(i / world.width) - camp.y) < bareFor;
   const state = forest.getState();
-  forest.setState({ ...state, treeStage: state.treeStage.map((stage, i) => (stage >= MATURE && near(i) ? TREE_NONE : stage)) });
+  forest.setState({
+    ...state,
+    treeStage: state.treeStage.map((stage, i) => (stage >= MATURE && near(i) ? TREE_NONE : stage)),
+  });
   const s = new Settlement(SEED, world, { forest: forest.trees });
   const free = buildSiteContext(s, world).candidates.find((t) => t.x === camp.x + 6 && t.y >= camp.y)!;
-  s.applyProject({ decision: 'order a woodcutter', type: 'project', projectId: 'woodcutter', buildingTypeId: 'woodcutter', site: { x: free.x, y: free.y }, budgetSpent: 0, reasons: ['test'] });
+  s.applyProject({
+    decision: 'order a woodcutter',
+    type: 'project',
+    projectId: 'woodcutter',
+    buildingTypeId: 'woodcutter',
+    site: { x: free.x, y: free.y },
+    budgetSpent: 0,
+    reasons: ['test'],
+  });
   return { s, forest, delivered: countDeliveries(s) };
 }
 
 const stagesOf = (forest: Ecology): number[] => Array.from(forest.treeStages());
 const logsOnBacks = (s: Settlement): number => {
   let n = 0;
-  for (const [, v] of s.agentView().world.query(Villager)) for (const i of v.inventory) if (i.type === 'log') n += i.quantity;
+  for (const [, v] of s.agentView().world.query(Villager))
+    for (const i of v.inventory) if (i.type === 'log') n += i.quantity;
   return n;
 };
 
@@ -76,7 +89,15 @@ it('no tree stands on ground from the moment the town takes it', () => {
   const s = new Settlement(SEED, world, { forest: forest.trees });
   const stageAt = (t: { x: number; y: number }): number => forest.treeStages()[t.y * world.width + t.x];
   const wooded = buildSiteContext(s, world).candidates.find((t) => stageAt(t) !== TREE_NONE)!;
-  s.applyProject({ decision: 'order a woodcutter', type: 'project', projectId: 'woodcutter', buildingTypeId: 'woodcutter', site: { x: wooded.x, y: wooded.y }, budgetSpent: 0, reasons: ['test'] });
+  s.applyProject({
+    decision: 'order a woodcutter',
+    type: 'project',
+    projectId: 'woodcutter',
+    buildingTypeId: 'woodcutter',
+    site: { x: wooded.x, y: wooded.y },
+    budgetSpent: 0,
+    reasons: ['test'],
+  });
   expect(stageAt(wooded)).toBe(TREE_NONE);
 });
 
@@ -119,7 +140,8 @@ describe('a load of logs is a tree felled', () => {
     const { s } = found(Infinity);
     const { world: ecs } = s.agentView();
     const [hut, building] = [...ecs.query(Building)].find(([, b]) => b.typeId === 'woodcutter')!;
-    const builderOf = (): number | undefined => [...s.jobs].find(([, job]) => job.workplace === hut && job.skill === 'building')?.[0];
+    const builderOf = (): number | undefined =>
+      [...s.jobs].find(([, job]) => job.workplace === hut && job.skill === 'building')?.[0];
     for (let t = 0; t < 10 * TICKS_PER_DAY && builderOf() === undefined; t++) s.tick();
     const builder = builderOf()!;
     building.state = 'active';
@@ -149,7 +171,8 @@ describe('a load of logs is a tree felled', () => {
       ecs.addComponent(lodge, Position, { x: camp.x - 6 + 3 * i, y: camp.y + 9 });
     }
     for (const [, v] of ecs.query(Villager)) Object.assign(v.skills, { hunting: 1, woodcutting: 0 });
-    const atHut = (): number => [...s.jobs.values()].filter((job) => job.workplace === s.getBuildingSites()[0].entity).length;
+    const atHut = (): number =>
+      [...s.jobs.values()].filter((job) => job.workplace === s.getBuildingSites()[0].entity).length;
 
     s.economy.putBack('log', staffBelow * 2);
     for (let t = 0; t < 120; t++) s.tick();
@@ -172,7 +195,14 @@ describe('a load of logs is a tree felled', () => {
     while (s.getBuildingSites()[0].state !== 'active') s.tick();
     const born = [0, 1].map(() => {
       const entity = ecs.createEntity();
-      ecs.addComponent(entity, Villager, { ageYears: 20, children: [], traits: {}, home: 0, homeTile: [s.getCamp().x + 6, s.getCamp().y], skills: { ...[...ecs.query(Villager)][0][1].skills, woodcutting: 1 } });
+      ecs.addComponent(entity, Villager, {
+        ageYears: 20,
+        children: [],
+        traits: {},
+        home: 0,
+        homeTile: [s.getCamp().x + 6, s.getCamp().y],
+        skills: { ...[...ecs.query(Villager)][0][1].skills, woodcutting: 1 },
+      });
       return entity;
     });
     const hut = s.getBuildingSites()[0].entity;
@@ -197,7 +227,8 @@ describe('a load of logs is a tree felled', () => {
       s.tick();
       const hut = s.getBuildingSites()[0];
       if (hut.state !== 'active') continue;
-      for (const [, haul] of s.agentView().world.query(HaulJob)) if (haul.sourceEntity === hut.entity && haul.state === 'carrying') carried.add(haul.typeId);
+      for (const [, haul] of s.agentView().world.query(HaulJob))
+        if (haul.sourceEntity === hut.entity && haul.state === 'carrying') carried.add(haul.typeId);
     }
     expect(stagesOf(forest)).toEqual(before);
     expect([...carried]).toContain('firewood');
@@ -231,7 +262,12 @@ describe('a load of logs is a tree felled', () => {
     const { s } = found();
     for (let t = 0; t < 10; t++) s.tick();
     const state = s.getState();
-    for (const logging of [7, { felled: -1, crews: [] }, { felled: 0, crews: [{ worker: 0 }] }, { felled: 0, crews: 'x' }]) {
+    for (const logging of [
+      7,
+      { felled: -1, crews: [] },
+      { felled: 0, crews: [{ worker: 0 }] },
+      { felled: 0, crews: 'x' },
+    ]) {
       expect(() => s.setState({ ...state, logging } as typeof state), JSON.stringify(logging)).toThrow(RangeError);
     }
     expect(() => s.setState({ ...state, logging: undefined } as typeof state)).not.toThrow();
@@ -244,7 +280,10 @@ describe('the watcher sees it', () => {
     let before = Int8Array.from(ww.ecology!.treeStages());
     streamRenderState();
     for (let t = 0; t < 6 * TICKS_PER_DAY; t++) {
-      const choppers = t % TICKS_PER_DAY > 6 * 60 ? ww.settlement!.getVillagers().filter((v) => v.atWork && loggingOf(ww.settlement!)!.treeOf(v.entity)) : [];
+      const choppers =
+        t % TICKS_PER_DAY > 6 * 60
+          ? ww.settlement!.getVillagers().filter((v) => v.atWork && loggingOf(ww.settlement!)!.treeOf(v.entity))
+          : [];
       const drawn = choppers.length > 0 ? renderState({ trees: false }).villagers : [];
       tick();
       if (ww.settlement!.getTickCount() % TICKS_PER_DAY === 0) {
@@ -262,7 +301,11 @@ describe('the watcher sees it', () => {
       expect(trees.tiles).toContainEqual({ ...tile, stage: TREE_NONE });
       const logger = drawn.find((v) => Math.abs(v.x - tile.x) + Math.abs(v.y - tile.y) === 1)!;
       expect(logger, 'nobody was chopping beside the tree').toBeDefined();
-      expect(logger).toMatchObject({ action: 'work at job', work: 'woodcutting', direction: directionOf(tile.x - logger.x, tile.y - logger.y, -1) });
+      expect(logger).toMatchObject({
+        action: 'work at job',
+        work: 'woodcutting',
+        direction: directionOf(tile.x - logger.x, tile.y - logger.y, -1),
+      });
       expect(logger.workProgress).toBeGreaterThan(0.9);
       const carrying = renderState({ trees: false }).villagers.find((v) => v.id === logger.id)!;
       expect(carrying.carry).toBe('log');
@@ -275,7 +318,10 @@ describe('the watcher sees it', () => {
 describe('nearestTree', () => {
   const W = 9;
   const at = (x: number, y: number): number => y * W + x;
-  const search = (trees: Array<[number, number, number]>, opts: { water?: (x: number, y: number) => boolean; free?: (x: number, y: number) => boolean; reach?: number } = {}) => {
+  const search = (
+    trees: Array<[number, number, number]>,
+    opts: { water?: (x: number, y: number) => boolean; free?: (x: number, y: number) => boolean; reach?: number } = {},
+  ) => {
     const stages = new Int8Array(W * W).fill(TREE_NONE);
     for (const [x, y, stage] of trees) stages[at(x, y)] = stage;
     return nearestTree({ stages, width: W, height: W }, [1, 4], opts.reach ?? 20, {
@@ -285,7 +331,13 @@ describe('nearestTree', () => {
   };
 
   it('takes the nearest mature tree on foot and stands in front of it, never a sapling', () => {
-    expect(search([[2, 4, 2], [5, 4, 3], [7, 4, 5]])).toEqual({ tree: [5, 4], stand: [5, 5] });
+    expect(
+      search([
+        [2, 4, 2],
+        [5, 4, 3],
+        [7, 4, 5],
+      ]),
+    ).toEqual({ tree: [5, 4], stand: [5, 5] });
     expect(search([[2, 4, 2]])).toBeNull();
   });
 
@@ -297,7 +349,15 @@ describe('nearestTree', () => {
   });
 
   it('leaves taken trees and stands to others', () => {
-    expect(search([[5, 4, 3], [7, 4, 3]], { free: (x, y) => !(x === 5 && y === 4) })!.tree).toEqual([7, 4]);
+    expect(
+      search(
+        [
+          [5, 4, 3],
+          [7, 4, 3],
+        ],
+        { free: (x, y) => !(x === 5 && y === 4) },
+      )!.tree,
+    ).toEqual([7, 4]);
     expect(search([[5, 4, 3]], { free: (x, y) => !(x === 5 && y === 5) })!.stand).toEqual([6, 4]);
   });
 });

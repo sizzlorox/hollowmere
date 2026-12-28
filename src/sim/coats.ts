@@ -61,14 +61,20 @@ export function putOnCoat(world: World, entity: Entity): void {
 
 /** Take one coat out of `store`; returns how many it had to give, 1 or 0.
  *  Coats go out whole: half a coat in the books (a trade) dresses nobody. */
-export const takeCoat = (store: FoodStore): number => (store.getStock('clothing') >= 1 ? store.withdraw('clothing', 1) : 0);
+export const takeCoat = (store: FoodStore): number =>
+  store.getStock('clothing') >= 1 ? store.withdraw('clothing', 1) : 0;
 
 /**
  * Send everyone in a worn-out coat to storage for a new one, the barest first,
  * never more people than the coats in `store` not yet spoken for. Those not on
  * the map are handed theirs. `holdsOne`: a coat lies in that storage.
  */
-export function sendForCoats(world: World, store: FoodStore, yard: () => Entity, holdsOne: (storage: Entity) => boolean): void {
+export function sendForCoats(
+  world: World,
+  store: FoodStore,
+  yard: () => Entity,
+  holdsOne: (storage: Entity) => boolean,
+): void {
   const inStore = store.getStock('clothing');
   if (inStore < 1) return;
   const takers: Array<{ entity: Entity; condition: number }> = [];
@@ -94,7 +100,13 @@ export function sendForCoats(world: World, store: FoodStore, yard: () => Entity,
     if (hauling.jobEntity !== null) continue; // busy (or on its way): asked again next hour
     // It puts the coat on where it picks it up: both ends are the storage.
     const storage = nearestStorage(world, yard(), pos, holdsOne);
-    sendOnTrip(world, entity, { kind: 'coat', sourceEntity: storage, destEntity: storage, typeId: 'clothing', quantity: 1 });
+    sendOnTrip(world, entity, {
+      kind: 'coat',
+      sourceEntity: storage,
+      destEntity: storage,
+      typeId: 'clothing',
+      quantity: 1,
+    });
     free -= 1;
   }
 }

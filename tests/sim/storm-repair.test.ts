@@ -55,9 +55,12 @@ describe('storm repair (seed 42)', () => {
 
     const town = standing();
     const damaged = town.filter((b) => b.state === 'damaged');
-    const summary = damaged.map((b) => `${b.typeId} ${Math.round(b.condition * 100)}% ${b.repair ? 'ordered' : 'no order'}`);
-    expect(damaged.length / town.length, `still damaged on day ${CHECK_DAY}: ${summary.join('; ')}`).toBeLessThanOrEqual(
-      MAX_DAMAGED_SHARE,
+    const summary = damaged.map(
+      (b) => `${b.typeId} ${Math.round(b.condition * 100)}% ${b.repair ? 'ordered' : 'no order'}`,
     );
+    expect(
+      damaged.length / town.length,
+      `still damaged on day ${CHECK_DAY}: ${summary.join('; ')}`,
+    ).toBeLessThanOrEqual(MAX_DAMAGED_SHARE);
   }, 300_000);
 });

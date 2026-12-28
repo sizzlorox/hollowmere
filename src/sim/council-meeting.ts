@@ -34,7 +34,12 @@ export function readLastMeeting(value: unknown): LastMeeting | null {
   if (value === undefined || value === null) return null;
   const { tick, budget, waitingFor, repairsHeldUntil = null } = value as Record<string, unknown>;
   const amount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
-  if (!amount(tick) || !amount(budget) || (waitingFor !== null && !amount(waitingFor)) || (repairsHeldUntil !== null && !amount(repairsHeldUntil))) {
+  if (
+    !amount(tick) ||
+    !amount(budget) ||
+    (waitingFor !== null && !amount(waitingFor)) ||
+    (repairsHeldUntil !== null && !amount(repairsHeldUntil))
+  ) {
     throw new RangeError('council.setState: lastMeeting is malformed');
   }
   return { tick, budget, waitingFor, repairsHeldUntil };
@@ -64,7 +69,8 @@ export function waitsFromMonthlyCouncil(
   const waits = new Map<string, number>();
   // Oldest first, so each project keeps its latest order.
   for (const { projectId, tick } of chronicle) {
-    if (projectId !== undefined && waiting.has(projectId)) waits.set(projectId, Math.floor(tick / TICKS_PER_MONTH) * TICKS_PER_MONTH + waitTicks);
+    if (projectId !== undefined && waiting.has(projectId))
+      waits.set(projectId, Math.floor(tick / TICKS_PER_MONTH) * TICKS_PER_MONTH + waitTicks);
   }
   return waits;
 }

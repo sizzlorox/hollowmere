@@ -242,7 +242,12 @@ const FIELD_SOIL: ReadonlySet<Ground> = new Set(['tilled', 'planted']);
 export function vertexGround(g: GroundGrid, vx: number, vy: number, soil = true): Ground {
   let best: Ground | null = null;
   let dirt = 0;
-  for (const [tx, ty] of [[vx - 1, vy - 1], [vx, vy - 1], [vx - 1, vy], [vx, vy]]) {
+  for (const [tx, ty] of [
+    [vx - 1, vy - 1],
+    [vx, vy - 1],
+    [vx - 1, vy],
+    [vx, vy],
+  ]) {
     const ground = g.ground(tx, ty);
     if (!ground || (!soil && FIELD_SOIL.has(ground))) continue;
     if (ground === 'dirt') dirt++;
@@ -270,7 +275,12 @@ export function cornerMask(corners: readonly Ground[], first: Ground): number {
 /** Lowest corner level of the vertex (vx, vy). */
 function vertexLevel(g: GroundGrid, vx: number, vy: number): number {
   let low = Infinity;
-  for (const [tx, ty] of [[vx - 1, vy - 1], [vx, vy - 1], [vx - 1, vy], [vx, vy]]) {
+  for (const [tx, ty] of [
+    [vx - 1, vy - 1],
+    [vx, vy - 1],
+    [vx - 1, vy],
+    [vx, vy],
+  ]) {
     if (g.ground(tx, ty) !== null) low = Math.min(low, g.level(tx, ty));
   }
   return low;
@@ -334,7 +344,10 @@ function groundPick(has: (key: string) => boolean, own: Ground, start: Corners, 
     }
     if (kinds.length === 2) {
       const [a, b] = kinds;
-      for (const [first, second] of [[a, b], [b, a]]) {
+      for (const [first, second] of [
+        [a, b],
+        [b, a],
+      ]) {
         const key = `terrain-edge/${first}-${second}/${season}/${cornerMask(corners, first)}`;
         if (has(key)) return { key, kind: 'edge' };
       }
@@ -352,7 +365,13 @@ function groundPick(has: (key: string) => boolean, own: Ground, start: Corners, 
 }
 
 /** The tile to draw at (tx, ty), or null to draw the placeholder. */
-export function pickTerrain(g: GroundGrid, tx: number, ty: number, season: string, has: (key: string) => boolean): TerrainPick | null {
+export function pickTerrain(
+  g: GroundGrid,
+  tx: number,
+  ty: number,
+  season: string,
+  has: (key: string) => boolean,
+): TerrainPick | null {
   const own = g.ground(tx, ty);
   if (own === null) return null;
   const level = g.level(tx, ty);
@@ -363,7 +382,12 @@ export function pickTerrain(g: GroundGrid, tx: number, ty: number, season: strin
   // Water and its shore never draw a terrace: the cliff art is dry grass on
   // both levels, so a river stepping down a terrace, or a lake below a bank,
   // would read as a green band across the water.
-  const vertices: [number, number][] = [[tx, ty], [tx + 1, ty], [tx, ty + 1], [tx + 1, ty + 1]];
+  const vertices: [number, number][] = [
+    [tx, ty],
+    [tx + 1, ty],
+    [tx, ty + 1],
+    [tx + 1, ty + 1],
+  ];
   const corners = vertices.map(([vx, vy]) => vertexGround(g, vx, vy, FIELD_SOIL.has(own))) as Corners;
   const wet = corners.includes('water');
   const high = vertices.map(([vx, vy]) => vertexLevel(g, vx, vy) >= level);

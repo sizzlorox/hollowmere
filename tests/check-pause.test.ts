@@ -28,7 +28,9 @@ describe('check-pause', () => {
 
   it('fails an inspector that showed an earlier moment and catches up while the town stands still', () => {
     const stale = { ...seen, inspector: 'felling a tree 80%', inspectorLater: 'felling a tree 97%' };
-    expect(pauseProblems(stop, stale, seen.tick)).toEqual([expect.stringContaining('"felling a tree 80%", then "felling a tree 97%"')]);
+    expect(pauseProblems(stop, stale, seen.tick)).toEqual([
+      expect.stringContaining('"felling a tree 80%", then "felling a tree 97%"'),
+    ]);
   });
 
   it('fails a town that runs on', () => {
