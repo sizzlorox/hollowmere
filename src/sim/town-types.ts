@@ -296,7 +296,6 @@ export interface SimContext {
    *  of one system) eats and burns everything from the store. */
   readonly households?: Households;
   readonly disasters: Disasters;
-  readonly hasRiver: boolean;
   readonly weatherRng: Xoshiro128StarStar;
   applyKill(count: number, cause?: DeathCause): void;
   /** Mark the ECS villager behind a genealogy record dead, or gone, keeping

@@ -13,5 +13,7 @@
  * Re-measured when M4 birth spacing and food rationing (docs/devlog/32-m4-birth-spacing.md)
  * changed the sim: seed 8 lost nobody in year one any more; of seeds 4-19 only 5 and 17
  * do (one death each). Seed 5 is the lowest not already in FIVE_SEEDS.
+ * Re-measured when floods came from the map's river, not a random draw: of seeds
+ * 4-7 only 7 loses anyone in year one (one death).
  */
-export const DEATH_IN_FIRST_YEAR_SEED = 5;
+export const DEATH_IN_FIRST_YEAR_SEED = 7;

@@ -3,9 +3,12 @@
  * day's outcome does to people, stores and roofs, and the observer's strikes.
  */
 import { Building, isStanding } from './building.js';
-import { diseaseCaseFatalityPerDay, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome, type DisasterType } from './disasters.js';
+import { coveredTiles, type Placed } from './built-tiles.js';
+import { diseaseCaseFatalityPerDay, diseaseDeathsToday, type DisasterEvent, type DisasterOutcome, type DisasterType, type FloodReach } from './disasters.js';
 import { fireMaterial, layFireMap as layFireGrid } from './fire-map.js';
+import { floodplain } from './floodplain.js';
 import { HomeStock } from './home-stock.js';
+import { tileKey } from './position.js';
 import { FOOD_POOL } from './storage.js';
 import { storeRoomsOf } from './systems/stores.js';
 import { wellOf } from './systems/well.js';
@@ -54,11 +57,16 @@ export function applyDisasterEffects(town: Town, outcome: DisasterOutcome, malnu
         town.economy.removeAnimals(Math.max(0, Math.round(effect.amount)));
         break;
       case 'damageBuilding':
-        // Storms and floods strike the whole town: every standing building
-        // loses condition, and one pushed past the damage line is damaged
-        // until the council orders it repaired.
+        // A storm strikes the whole town: every standing building loses
+        // condition, and one pushed past the damage line is damaged until
+        // the council orders it repaired.
         for (const [, b] of town.world.query(Building)) {
           b.applyDisasterEffect('damageBuilding', effect.amount);
+        }
+        break;
+      case 'floodBuilding':
+        for (const { entity } of floodedSites(town)) {
+          town.world.getComponent(entity, Building)!.applyDisasterEffect('damageBuilding', effect.amount);
         }
         break;
       case 'burnBuilding':
@@ -97,6 +105,41 @@ export function standingBuildingAt(town: Town, at: { x: number; y: number }) {
   );
 }
 
+/** The tiles of `site` that go under when the river floods. */
+function tilesUnderWater(town: Town, site: Placed): Array<{ x: number; y: number }> {
+  if (town.map === null) return [];
+  const wet = floodplain(town.map);
+  return coveredTiles(site).filter((t) => wet.has(tileKey(t.x, t.y)));
+}
+
+/** The finished buildings, damaged or not, that a river in flood reaches. */
+export function floodedSites(town: Town) {
+  return town.getBuildingSites().filter((b) => isStanding(b.state) && tilesUnderWater(town, b).length > 0);
+}
+
+/** What a river in flood would reach of the town as it stands now, in world
+ *  tiles; null when nothing of it lies on the floodplain. */
+export function townFlood(town: Town): FloodReach | null {
+  // Field i of the economy lies on the i-th plot (ObservedTown.getFields).
+  const fields = town.economy.getFields().length;
+  const plots = town.getBuildingSites().filter((b) => b.typeId === 'field').slice(0, fields);
+  const wetPlots = plots.map((plot) => tilesUnderWater(town, plot));
+  const wet = [...floodedSites(town).flatMap((b) => tilesUnderWater(town, b)), ...wetPlots.flat()];
+  if (wet.length === 0) return null;
+  const fromCamp = (t: { x: number; y: number }): number => Math.hypot(t.x - town.camp.x, t.y - town.camp.y);
+  const { x, y } = wet.reduce((near, t) => (fromCamp(t) < fromCamp(near) ? t : near));
+  const wetShares = plots.map((plot, i) => wetPlots[i].length / plot.footprint.length);
+  return { x, y, fieldShare: fields === 0 ? 0 : wetShares.reduce((sum, s) => sum + s, 0) / fields };
+}
+
+/** `townFlood` on the disaster system's grid. */
+export function floodOnGrid(town: Town): FloodReach | null {
+  const flood = townFlood(town);
+  if (flood === null) return null;
+  const { gx, gy } = town.worldToDisaster(flood.x, flood.y);
+  return { ...flood, x: gx, y: gy };
+}
+
 /** Lay the disaster system's fire grid over the buildings standing now, and
  *  the bucket lines at the wells. */
 export function layFireMap(town: Town): void {
@@ -128,6 +171,7 @@ export function strikeDisaster(town: Town, type: DisasterType, at: { x: number; 
       population: town.state.population,
       herdSize: town.herdSize(),
       foodStockKg: town.state.food,
+      flood: floodOnGrid(town),
     },
   });
   const event = town.disasters.takeLastEvent()!;

@@ -59,6 +59,7 @@ export interface DisasterEffect {
     | 'extinguish'
     | 'burnBuilding'
     | 'damageBuilding'
+    | 'floodBuilding'
     | 'infect'
     | 'recover'
     | 'kill'
@@ -198,6 +199,15 @@ interface TileConfig {
   hasBuilding: boolean;
 }
 
+/** What a river in flood would reach of the town. */
+export interface FloodReach {
+  /** The tile nearest the camp that goes under. */
+  readonly x: number;
+  readonly y: number;
+  /** Share of the town's field ground that goes under, 0..1. */
+  readonly fieldShare: number;
+}
+
 interface AdvanceInputs {
   tick: number;
   dayOfYear: number;
@@ -213,7 +223,8 @@ interface AdvanceInputs {
   hasHealer: boolean;
   hasQuarantine: boolean;
   hasMigrant: boolean;
-  hasRiver: boolean;
+  /** Null while the town lies clear of any river. */
+  flood: FloodReach | null;
   malnutrition: number; // 0..1
   crowding: number; // 0..1
 }
@@ -225,6 +236,7 @@ export interface StruckTown {
   readonly population: number;
   readonly herdSize: number;
   readonly foodStockKg: number;
+  readonly flood: FloodReach | null;
 }
 
 /** A `kill` effect of this amount is one certain death (the settlement scales
@@ -494,8 +506,7 @@ export class Disasters {
         log('storm damages buildings and crops');
         break;
       case 'flood':
-        effects.push({ kind: 'damageBuilding', target: 'building', ...at, amount: severity * 0.5 });
-        if (cropStands) this.damageCrop(severity * tuning.flood.cropLossFraction, effects);
+        if (town?.flood) this.floodTown(town.flood, severity, cropStands, effects);
         log('river floods the floodplain');
         break;
       case 'wolf':
@@ -629,6 +640,12 @@ export class Disasters {
     if (s <= 0) return;
     this.standingCrop *= 1 - s;
     effects.push({ kind: 'cropLoss', target: 'field', x: 0, y: 0, amount: s });
+  }
+
+  /** The river covers what it reaches: it wears the buildings and takes the crop there. */
+  private floodTown(flood: FloodReach, severity: number, cropStands: boolean, effects: DisasterEffect[]): void {
+    effects.push({ kind: 'floodBuilding', target: 'building', x: flood.x, y: flood.y, amount: severity * 0.5 });
+    if (cropStands) this.damageCrop(severity * tuning.flood.cropLossFraction * flood.fieldShare, effects);
   }
 
   /** Take back the newest event (what trigger just logged), leaving older ones
@@ -983,12 +1000,11 @@ export class Disasters {
     effects: DisasterEffect[],
   ): void {
     const fl = tuning.flood;
-    if (inputs.hasRiver && inputs.precipitation > fl.riverOverflowRainMm) {
+    if (inputs.flood && inputs.precipitation > fl.riverOverflowRainMm) {
       if (this.rng.nextFloat() < fl.floodChancePerDay) {
         const severity = 0.4 + 0.6 * this.rng.nextFloat();
-        stamp('flood', null, severity, 'river floods the floodplain');
-        if (inputs.season !== WINTER) this.damageCrop(severity * fl.cropLossFraction, effects);
-        effects.push({ kind: 'damageBuilding', target: 'building', x: 0, y: 0, amount: severity * 0.5 });
+        stamp('flood', inputs.flood.y * this.width + inputs.flood.x, severity, 'river floods the floodplain');
+        this.floodTown(inputs.flood, severity, inputs.season !== WINTER, effects);
       }
     }
   }

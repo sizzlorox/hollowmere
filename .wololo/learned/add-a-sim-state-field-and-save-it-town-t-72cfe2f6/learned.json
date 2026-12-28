@@ -1,0 +1,36 @@
+{
+  "id": "add-a-sim-state-field-and-save-it-town-t-72cfe2f6",
+  "title": "Add a sim state field and save it (town-types, town.ts)",
+  "kind": "skill",
+  "body": "Adding state to the settlement touches two files in order. 1) src/sim/town-types.ts: add the field to SimState (with a doc comment) and give it a default in foundingState(). If it is a system's own state, expose it through a SavedPart (key unique, never a WorldState key). 2) src/sim/town.ts: wire it through save and load. take() returns plain data that shares nothing with the live system; read(saved) treats undefined as an old save, returns a restore step, and throws RangeError on bad data without changing anything. Name villagers by genealogy id in saved data. Old saves must still load: add or extend a save-compat test that loads a pre-change save. Then run `wololo verify`; merge only when `wololo gate` exits 0. Do not weaken save validation to get green.",
+  "trigger": {
+    "roles": [
+      "builder"
+    ],
+    "files": [
+      "src/sim/town-types.ts",
+      "src/sim/town.ts"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "edit: src/sim/town-types.ts",
+      "edit: src/sim/town.ts"
+    ],
+    "runs": [
+      "2026-12-27T23-17-15-750Z-70424-builder-restore-m4-and-m6-balance-acceptance-on-head",
+      "2026-12-27T21-44-27-708Z-50184-builder-derive-river-floods-from-the-generated-river-not-a-coin-flip",
+      "2026-12-27T20-10-42-705Z-27684-builder-let-fire-storms-and-lightning-reach-every-standing-building",
+      "2026-12-26T12-29-31-244Z-38620-builder-books-leftovers-food-pool-save-path-old-save-load-weights-two-loosened-tests"
+    ],
+    "tasks": [
+      "plan-finish-hollowmere-close--eca58397-159",
+      "plan-finish-hollowmere-close--eca58397-165",
+      "plan-finish-hollowmere-close--eca58397-164",
+      "books-leftovers-food-poo-21b60d1e"
+    ],
+    "baselineTurns": 38.5
+  },
+  "created": "2026-12-28T00:14:56.378Z"
+}
