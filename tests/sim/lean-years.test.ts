@@ -42,24 +42,37 @@ describe('a town short of food: its grain', () => {
     expect(cut(700) - cut(0)).toBeCloseTo(700, -1);
   });
 
-  /** What Settlement(7) of `settlers` with `food` kg and 40 grain fields wants cut for its table. */
-  function wanted(settlers: number, food: number, starvedSinceHarvest = false): number {
+  /** What Settlement(7) of `settlers`, with 40 grain fields and `food` kg on
+   *  the first day of autumn, wants cut for its table. */
+  function wanted(settlers: number, food: number, { farms = 0, starvedSinceHarvest = false } = {}): number {
     const s = new Settlement(7, undefined, { settlers });
     for (let i = 0; i < 40; i++) s.economy.addField('grain');
-    s.setState(withFoodPool({ ...s.getState(), starvedSinceHarvest }, food));
+    const autumn = { tickCount: AUTUMN_TICK, month: 6, dayOfMonth: 0, season: AUTUMN };
+    s.setState(withFoodPool({ ...s.getState(), ...autumn, farms, starvedSinceHarvest }, food));
     return townTable(s.buildContext()).grainWantedKg();
   }
+  const dayKg = 20 * simData.settlement.foodPerPersonPerDay;
+  /** Meals until the crop comes in, that day's too, and for the year after it. */
+  const untilNextHarvestKg = dayKg * (91 + 360);
 
-  it('is wanted for what a year of meals is short of', () => {
-    const yearKg = 20 * simData.settlement.foodPerPersonPerDay * 360;
-    expect(wanted(20, yearKg - 300)).toBeCloseTo(300, 6);
-    expect(wanted(20, yearKg)).toBe(0);
-    expect(wanted(20, 10 * yearKg)).toBe(0);
+  it('is wanted for what the meals until the next harvest but one are short of', () => {
+    expect(wanted(20, untilNextHarvestKg - 300)).toBeCloseTo(300, 6);
+    expect(wanted(20, untilNextHarvestKg)).toBe(0);
+    expect(wanted(20, 10 * untilNextHarvestKg)).toBe(0);
+  });
+
+  // Seed 47 cut a year of grain for the table in the first good autumn after a
+  // failed harvest, three months before farms brought in twice that year's meals.
+  it('is not wanted for the meals that the crop standing on the farms will make', () => {
+    expect(harvestWeather(7, 0).failed).toBe(false);
+    const cropKg = simData.settlement.farmYieldPerYear * harvestWeather(7, 0).factor;
+    expect(wanted(20, untilNextHarvestKg - 600, { farms: 1 })).toBeCloseTo(600 - cropKg, 6);
+    expect(wanted(20, untilNextHarvestKg - 600, { farms: 4 })).toBe(0);
   });
 
   it('takes hands: two starving survivors cut none, however many fields stand', () => {
     expect(wanted(2, 0)).toBeGreaterThan(0);
-    expect(wanted(2, 0, true)).toBe(0);
+    expect(wanted(2, 0, { starvedSinceHarvest: true })).toBe(0);
   });
 });
 

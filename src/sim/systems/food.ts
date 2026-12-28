@@ -107,13 +107,15 @@ export function daysToHarvest(dayOfYear: number): number {
 
 /**
  * Kilograms of grain the farmers cut for the table, on top of what the mill and
- * the herd draw: a year of the town's meals less the food in the pool and the
- * larders, and no more than the hands at harvest can bring in. 0 for a town
- * with a year in store. Without it the farmers ploughed ripe grain back in
+ * the herd draw: a year of the town's meals from harvest day on, less what the
+ * pool and the larders then still hold and the farms' crop, and no more than
+ * the hands at harvest can bring in. Without it the farmers ploughed ripe grain back in
  * while the town starved (seed 45, docs/devlog/63-seed-45-famine.md).
  */
 function tableGrainKg(ctx: MealsContext): number {
-  const lackKg = dayNeedKg(ctx) * DAYS_PER_YEAR - pantryKg(ctx);
+  const dayKg = dayNeedKg(ctx);
+  const leftKg = Math.max(0, pantryKg(ctx) - dayKg * daysToHarvest(ctx.clock.dayOfYear));
+  const lackKg = dayKg * DAYS_PER_YEAR - leftKg - standingCropKg(ctx, leftKg);
   return lackKg <= 0 ? 0 : Math.min(lackKg, grainFieldsCut(ctx) * simData.agriculture.fieldYieldKg);
 }
 
@@ -134,6 +136,10 @@ const dayNeedKg = (ctx: MealsContext): number => ctx.state.population * ctx.tuni
 /** Food set by for meals: the pool and the larders. */
 const pantryKg = (ctx: MealsContext): number => ctx.state.food + (ctx.households?.foodKg() ?? 0);
 
+/** What the farms' crop now standing will bring in, with `leftKg` in the pool. */
+const standingCropKg = (ctx: MealsContext, leftKg: number): number =>
+  harvestKg(ctx, leftKg, ctx.disasters.cropShare(ctx.clock.year));
+
 /** The food left on harvest day, and what the crop now standing will bring in,
  *  are less than a year of meals. Before autumn the crop is too young to tell. */
 function leanYearAhead(ctx: MealsContext): boolean {
@@ -141,7 +147,7 @@ function leanYearAhead(ctx: MealsContext): boolean {
   const dayKg = dayNeedKg(ctx);
   const yearKg = dayKg * DAYS_PER_YEAR;
   const leftKg = Math.max(0, pantryKg(ctx) + ctx.economy.famineFoodKg() - dayKg * daysToHarvest(ctx.clock.dayOfYear));
-  return leftKg < yearKg && leftKg + harvestKg(ctx, leftKg, ctx.disasters.cropShare(ctx.clock.year)) < yearKg;
+  return leftKg < yearKg && leftKg + standingCropKg(ctx, leftKg) < yearKg;
 }
 
 /** How the town's meals stand, for its fields and kitchens (EconomySystem). */
