@@ -33,6 +33,7 @@ describe.each([42, 3])('seed %i as played', (seed) => {
       chronicle: () => ww.council!.chronicle(),
       buildings: () => sites.map((b, id) => ({ id, typeId: b.typeId, x: b.x, y: b.y })),
       villagers: () => [],
+      villagerPosition: () => null,
       townEvents: () => [],
       disasterEvents: () => [],
       yearlyRecords: () => [],

@@ -7,7 +7,7 @@
 import type { Climate } from './climate.js';
 import { TICKS_PER_DAY } from './config.js';
 import { Council, type CouncilDecision } from './council.js';
-import { holdCouncil, isCouncilTick } from './council-meeting.js';
+import { holdCouncil, holdElection, isCouncilTick } from './council-meeting.js';
 import type { Ecology } from './ecology.js';
 import { foundLand, liveDay, townGround } from './land.js';
 import { Settlement } from './settlement.js';
@@ -21,8 +21,9 @@ export interface Valley {
   readonly council: Council;
 }
 
-/** One thing the council decided, and whether the town took it up. It does not
- *  take up what the council put off, nor what its store cannot pay for. */
+/** One thing the council decided, or the election of its elders, and whether
+ *  the town took it up. It does not take up what the council put off, nor what
+ *  its store cannot pay for, and an election leaves nothing to take up. */
 export interface CouncilOrder {
   readonly decision: CouncilDecision;
   readonly applied: boolean;
@@ -71,7 +72,8 @@ export function tickValley(valley: Valley): readonly CouncilOrder[] {
 }
 
 function meet({ council, settlement, world }: Valley): CouncilOrder[] {
-  return holdCouncil(council, settlement, world).map((decision) => ({
+  const decisions = [...holdElection(council, settlement), ...holdCouncil(council, settlement, world)];
+  return decisions.map((decision) => ({
     decision,
     applied: decision.type === 'project' && settlement.applyProject(decision),
   }));

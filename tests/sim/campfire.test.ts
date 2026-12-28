@@ -18,7 +18,7 @@ import { renderState } from '../../src/worker/render-state.js';
 import { ww } from '../../src/worker/state.js';
 
 const EMBER_TICKS = simData.campfire.emberHours * 60;
-/** Seed 42 strikes its last tent on day 129 and pitches again on day 150. */
+/** Seed 7 strikes its last tent on day 124 and pitches again on day 150. */
 const GIVE_UP = 170 * TICKS_PER_DAY;
 
 interface Phase {
@@ -31,7 +31,7 @@ interface Phase {
 const copy = (s: WorldState): WorldState => JSON.parse(jsonSerialize(s)) as WorldState;
 const camp = () => renderState({ trees: false }).camp!;
 
-describe('seed 42 from day 1: the campfire goes out once the camp is struck', () => {
+describe('seed 7 from day 1: the campfire goes out once the camp is struck', () => {
   const phases: Phase[] = [];
   /** Hours at which the fire and the tents disagreed. */
   const wrong: string[] = [];
@@ -41,7 +41,7 @@ describe('seed 42 from day 1: the campfire goes out once the camp is struck', ()
   let whenCold: WorldState;
 
   beforeAll(() => {
-    init(42);
+    init(7);
     const town = ww.settlement!;
     const spots = new Set(town.campPlan!.spots.map((s) => `${s.x},${s.y}`));
     for (let t = 0; t < GIVE_UP && phases.length < 4; t++) {

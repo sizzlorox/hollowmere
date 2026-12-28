@@ -100,7 +100,7 @@ function watchDrinking(): Person[] {
 
 describe('drinking happens at a water source', () => {
   it('a town with a well drinks at the well, everyone, every day', () => {
-    init(42); // the river is 25 tiles from the camp
+    init(9); // the river is 30 tiles from the camp, and nobody fells trees beside it
     fastForward(at(6));
     const well = build('well', 4, 3);
     const drinks = watchDrinking();
@@ -156,7 +156,7 @@ describe('drinking happens at a water source', () => {
   }, 60_000);
 
   it('a villager with no job stops looking for work to drink before it is parched', () => {
-    init(42);
+    init(9);
     fastForward(at(9, 19)); // the camp has wood enough: its choppers have no work
     const well = build('well', 4, 3);
     const jobless = (entity: number): boolean => world().getComponent(entity, Villager)!.workplace === null;

@@ -148,7 +148,10 @@
   "villager": {
     "weightLimitKg": 15,
     "startingAgeMinYears": 18,
-    "startingAgeMaxYears": 40
+    "startingAgeMaxYears": 40,
+    "traitMin": 0.2,
+    "traitMax": 0.8,
+    "traitDrift": 0.15
   },
   "skills": {
     "xpPerPracticeTick": 0.01,
@@ -294,6 +297,7 @@
     "builderShare": 0.5,
     "maxUnfinishedPerType": 3,
     "repairBudgetShare": 0.5,
+    "elders": {"seats": 3, "leaningFrom": 0.04, "rankLean": 0.4, "housingLean": 0.3, "reserveLean": 0.4},
     "projectCost": {
       "repair": 1,
       "expand-farming": 4,

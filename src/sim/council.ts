@@ -14,8 +14,8 @@
  *
  * The council is deliberately imperfect: a fixed planning budget per month,
  * only town-board knowledge (no hidden sim state), and it can err and recover.
- * Personalities come from elected elders' traits, so different seeds play out
- * differently.
+ * Its personality comes from its elected elders' traits (elders.ts) and bends
+ * its planning (council-style.ts), so different seeds play out differently.
  *
  * Deterministic: every choice derives from the seeded PRNG and the board
  * knowledge; no Math.random, no Date.now, no iteration-order dependence.
@@ -32,7 +32,17 @@ import { gatheringProblems, gatheringProject, gatheringSite, isGathering } from 
 import { bestSite, changedContext, distance, nearest, roadPoints, siteScore } from './council-site.js';
 import { isStonework, stoneworkProblems, stoneworkProject, stoneworkSite } from './council-stone.js';
 import { isStorageProblem, storageProblems, storageProject } from './council-storage.js';
+import { farmsFirst, occupancyWanted, rankByStyle, reserveWanted } from './council-style.js';
 import { WELL_PROBLEM, wellProblems, wellSite } from './council-well.js';
+import {
+  electElders,
+  electionReasons,
+  personalityOf,
+  readElders,
+  SEATS,
+  type Candidate,
+  type Elder,
+} from './elders.js';
 import { PROJECTS, type ProjectPlan } from './town-projects.js';
 import {
   budgetInHand,
@@ -182,11 +192,16 @@ export interface CouncilPersonality {
   readonly farmingFirst: number;
 }
 
-/** One council decision returned by act(). */
+const DECISION_TYPES = ['project', 'deferral', 'election'] as const;
+type DecisionType = (typeof DECISION_TYPES)[number];
+
+/** One council decision returned by act(), or the election of its elders. */
 export interface CouncilDecision {
   /** Short human-readable decision sentence. */
   readonly decision: string;
-  readonly type: 'project' | 'deferral';
+  readonly type: DecisionType;
+  /** Genealogy id of the elder elected first, when type === 'election'. */
+  readonly villagerId?: number;
   /** Set when type === 'project'. */
   readonly projectId?: string;
   /** Scored build/demolish/road site, when the project targets a tile. */
@@ -206,7 +221,7 @@ export interface CouncilDecision {
 /** One chronicle entry: every decision, with reasons, is visible in the UI. */
 export interface ChronicleEntry {
   readonly decision: string;
-  readonly type: 'project' | 'deferral';
+  readonly type: DecisionType;
   readonly reasons: string[];
   readonly tick: number;
   readonly year: number;
@@ -214,7 +229,12 @@ export interface ChronicleEntry {
   readonly projectId?: string;
   /** The tile a project was sited on; absent in saves from before it was kept. */
   readonly site?: { readonly x: number; readonly y: number };
+  /** Genealogy id of the villager an election is about. */
+  readonly villagerId?: number;
 }
+
+/** When something in the chronicle happened. */
+type ChronicleDate = Pick<ChronicleEntry, 'tick' | 'year' | 'month'>;
 
 /** Migrant evaluation verdict. */
 export interface MigrantVerdict {
@@ -282,6 +302,8 @@ const FOUNDATIONS: ReadonlyArray<{
   readonly need: string;
   readonly meetsIt: ReadonlyArray<string>;
   readonly projectId: string;
+  /** What a farming council orders instead, while the town has hands for it. */
+  readonly farmingProjectId?: string;
   readonly severity: number;
   readonly reason: string;
 }> = [
@@ -296,9 +318,9 @@ const FOUNDATIONS: ReadonlyArray<{
     need: 'food',
     meetsIt: ['field', 'orchard', 'pasture', 'hunterLodge', 'fisherHut', 'foragerHut'],
     projectId: 'build-hunterLodge',
+    farmingProjectId: 'expand-farming',
     severity: 2.8,
-    reason:
-      'no food building stands or is being built: the cart supplies will not last, and game feeds the camp until the fields yield',
+    reason: 'no food building stands or is being built: the cart supplies will not last',
   },
   {
     need: 'firewood',
@@ -455,6 +477,8 @@ export interface CouncilState {
   deferredThisMonth: string[];
   /** Absent in saves from when the council met once a month. */
   lastMeeting?: LastMeeting | null;
+  /** Absent in saves from before the town elected them. */
+  elders?: Elder[];
 }
 
 /** Check a saved council, copying it. Throws a RangeError when malformed. */
@@ -463,7 +487,10 @@ function readCouncilState(value: unknown): CouncilState {
     throw new RangeError(`council.setState: ${what}`);
   };
   if (typeof value !== 'object' || value === null) return fail('state must be an object');
-  const { entries, activeProjects, deferredMonth, deferredThisMonth, lastMeeting } = value as Record<string, unknown>;
+  const { entries, activeProjects, deferredMonth, deferredThisMonth, lastMeeting, elders } = value as Record<
+    string,
+    unknown
+  >;
   const strings = (v: unknown, what: string): string[] =>
     Array.isArray(v) && v.every((s) => typeof s === 'string') ? [...v] : fail(`${what} must be a list of strings`);
   if (!Array.isArray(entries)) return fail('entries must be a list');
@@ -474,11 +501,11 @@ function readCouncilState(value: unknown): CouncilState {
       const e = (
         typeof raw === 'object' && raw !== null ? raw : fail(`entry ${i} must be an object`)
       ) as ChronicleEntry;
-      if (typeof e.decision !== 'string' || (e.type !== 'project' && e.type !== 'deferral'))
-        return fail(`entry ${i} is malformed`);
+      if (typeof e.decision !== 'string' || !DECISION_TYPES.includes(e.type)) return fail(`entry ${i} is malformed`);
       if (![e.tick, e.year, e.month].every(Number.isFinite)) return fail(`entry ${i} has no date`);
       if (e.site !== undefined && ![e.site?.x, e.site?.y].every(Number.isInteger))
         return fail(`entry ${i} site is no tile`);
+      if (e.villagerId !== undefined && !Number.isInteger(e.villagerId)) return fail(`entry ${i} names no villager`);
       return {
         ...e,
         ...(e.site ? { site: { x: e.site.x, y: e.site.y } } : {}),
@@ -494,12 +521,16 @@ function readCouncilState(value: unknown): CouncilState {
     deferredMonth,
     deferredThisMonth: strings(deferredThisMonth, 'deferredThisMonth'),
     lastMeeting: readLastMeeting(lastMeeting),
+    elders: readElders(elders),
   };
 }
 
 export class Council {
   private readonly tuning: CouncilTuning;
-  private readonly personality: CouncilPersonality;
+  /** What the council is like while no elder sits on it. */
+  private readonly unled: CouncilPersonality;
+  private personality: CouncilPersonality;
+  private seated: readonly Elder[] = [];
   /** Entries appended each plan() call; exposed via chronicle(). */
   private readonly entries: ChronicleEntry[] = [];
   /** projectId -> tick until which the council waits to see what it brings
@@ -519,7 +550,46 @@ export class Council {
       ...tuning,
       projectCost: tuning.projectCost ? new Map(tuning.projectCost) : new Map(DEFAULT_TUNING.projectCost),
     };
-    this.personality = { ...DEFAULT_PERSONALITY, ...personality };
+    this.unled = { ...DEFAULT_PERSONALITY, ...personality };
+    this.personality = this.unled;
+  }
+
+  /** Who sits on the council. */
+  elders(): readonly Elder[] {
+    return this.seated;
+  }
+
+  private seat(elders: readonly Elder[]): void {
+    this.seated = elders;
+    this.personality = elders.length > 0 ? personalityOf(elders) : this.unled;
+  }
+
+  /** Have `people`, the town's living grown-ups, fill the seats of the elders
+   *  no longer among them. Null, with nothing logged, when nobody is elected. */
+  elect(date: ChronicleDate, people: readonly Candidate[]): CouncilDecision | null {
+    const alive = new Set(people.map((p) => p.id));
+    const sitting = this.seated.filter((e) => alive.has(e.id));
+    const gone = this.seated.filter((e) => !alive.has(e.id));
+    if (gone.length === 0 && sitting.length >= SEATS) return null;
+    const won = electElders(
+      people,
+      sitting.map((e) => e.id),
+      SEATS - sitting.length,
+    );
+    const elected = won.map(({ candidate: { id, name, traits } }): Elder => ({ id, name, traits: { ...traits } }));
+    this.seat([...sitting, ...elected]);
+    if (elected.length === 0) return null;
+    const names = (elders: readonly Elder[]): string => elders.map((e) => e.name).join(', ');
+    const instead = gone.length > 0 ? ` in place of ${names(gone)}` : '';
+    const decision: CouncilDecision = {
+      decision: `The town elects ${names(elected)} to its council${instead}`,
+      type: 'election',
+      villagerId: elected[0].id,
+      budgetSpent: 0,
+      reasons: electionReasons(won, this.personality),
+    };
+    this.logEntry(date.tick, date, decision);
+    return decision;
   }
 
   /** Phase 1 — assess: forecast each tracked resource from board knowledge. */
@@ -537,7 +607,7 @@ export class Council {
       const netPerMonth = production - consumption;
 
       const projected = stock + netPerMonth * horizon;
-      const need = consumption * horizon * this.tuning.safetyMarginMultiplier;
+      const need = consumption * horizon * reserveWanted(this.tuning.safetyMarginMultiplier, this.personality);
       // Workshops produce every day, so what they will make over the horizon
       // counts against the need. Food keeps the stock-only forecast: fields
       // yield at harvest, and the council cannot eat next autumn's grain now.
@@ -646,14 +716,15 @@ export class Council {
 
     // Housing is a board-level problem the council can observe directly.
     const occupancy = board.housingCapacity > 0 ? board.housingOccupied / board.housingCapacity : 0;
-    if (occupancy >= this.tuning.housingOccupancyThreshold) {
+    const crowdedFrom = occupancyWanted(this.tuning.housingOccupancyThreshold, this.personality);
+    if (occupancy >= crowdedFrom) {
       const severity = occupancy >= 1.0 ? 3 : 2;
       problems.push({
         id: 'housing-shortage',
         severity,
         reasons: [
           `housing at ${(occupancy * 100).toFixed(0)}% (${board.housingOccupied}/${board.housingCapacity})`,
-          `above the ${(this.tuning.housingOccupancyThreshold * 100).toFixed(0)}% occupancy threshold`,
+          `above the ${(crowdedFrom * 100).toFixed(0)}% occupancy threshold`,
         ],
       });
     }
@@ -663,7 +734,9 @@ export class Council {
     problems.push(...civicProblems(board, problems));
     problems.push(...stoneworkProblems(board, problems));
     problems.push(...storageProblems(board));
-    return rankComforts(problems).sort((a, b) => b.severity - a.severity || a.id.localeCompare(b.id));
+    return rankByStyle(rankComforts(problems), this.personality).sort(
+      (a, b) => b.severity - a.severity || a.id.localeCompare(b.id),
+    );
   }
 
   /** How long the council gives a project to show what it brings before
@@ -1015,11 +1088,13 @@ export class Council {
     }
     if (problem.id.startsWith(FOUNDATION_PREFIX)) {
       const foundation = FOUNDATIONS.find((f) => `${FOUNDATION_PREFIX}${f.need}` === problem.id);
-      if (!foundation || !this.tuning.projectCost.has(foundation.projectId)) return null;
-      return {
-        projectId: foundation.projectId,
-        sentence: `Council orders ${foundation.projectId}: the camp needs ${foundation.need} first`,
-      };
+      if (!foundation) return null;
+      const field = farmsFirst(this.personality) ? foundation.farmingProjectId : undefined;
+      const sows = field !== undefined && !this.atCapacity(this.planOf(field, board), board);
+      const projectId = sows ? field : foundation.projectId;
+      if (!this.tuning.projectCost.has(projectId)) return null;
+      const wish = sows ? ', and the elders put farming before hunting' : '';
+      return { projectId, sentence: `Council orders ${projectId}: the camp needs ${foundation.need} first${wish}` };
     }
     if (problem.id === WELL_PROBLEM) {
       if (!this.tuning.projectCost.has('well')) return null;
@@ -1110,7 +1185,7 @@ export class Council {
     return tiles;
   }
 
-  private logEntry(tick: number, board: TownBoardKnowledge, decision: CouncilDecision): void {
+  private logEntry(tick: number, board: Pick<ChronicleDate, 'year' | 'month'>, decision: CouncilDecision): void {
     this.entries.push({
       decision: decision.decision,
       type: decision.type,
@@ -1120,6 +1195,7 @@ export class Council {
       month: board.month,
       projectId: decision.projectId,
       ...(decision.site ? { site: { x: decision.site.x, y: decision.site.y } } : {}),
+      ...(decision.villagerId === undefined ? {} : { villagerId: decision.villagerId }),
     });
   }
 
@@ -1129,8 +1205,8 @@ export class Council {
   }
 
   /** The council's memory for a save: its chronicle, the projects under way,
-   *  the deferrals already logged this month and the last meeting. Tuning and personality come
-   *  from the constructor. */
+   *  the deferrals already logged this month, the last meeting and the elders,
+   *  who make its personality. Tuning comes from the constructor. */
   getState(): CouncilState {
     return {
       entries: this.entries.map((e) => ({ ...e, reasons: [...e.reasons] })),
@@ -1138,13 +1214,15 @@ export class Council {
       deferredMonth: this.deferredMonth,
       deferredThisMonth: [...this.deferredThisMonth],
       lastMeeting: this.meeting === null ? null : { ...this.meeting },
+      elders: this.seated.map((e) => ({ ...e, traits: { ...e.traits } })),
     };
   }
 
   /** Restore state produced by getState(). Rejects malformed state before
    *  changing anything. */
   setState(state: CouncilState): void {
-    const { entries, activeProjects, deferredMonth, deferredThisMonth, lastMeeting } = readCouncilState(state);
+    const { entries, activeProjects, deferredMonth, deferredThisMonth, lastMeeting, elders } = readCouncilState(state);
+    this.seat(elders ?? []);
     this.entries.length = 0;
     for (const entry of entries) this.entries.push(entry);
     this.activeProjects =

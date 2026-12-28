@@ -155,6 +155,11 @@ export interface SimVillager {
   weightLimitKg: number;
   startingAgeMinYears: number;
   startingAgeMaxYears: number;
+  /** The traits of one who came from elsewhere lie between these (0..1). */
+  traitMin: number;
+  traitMax: number;
+  /** A child's traits lie at most this far from the middle between its parents'. */
+  traitDrift: number;
 }
 export interface SimPathfinding {
   clusterSize: number;
@@ -218,6 +223,19 @@ export interface SimBuildingType {
   paidFromStore?: boolean;
   footprint: { dx: number; dy: number }[];
 };
+/** The council's elders, and how far their personality (0..1) bends it. */
+export interface SimElders {
+  /** How many sit on the council. */
+  seats: number;
+  /** A trait or personality this far from 0.5 is a leaning. */
+  leaningFrom: number;
+  /** Severity a problem gains or loses per unit of personality from 0.5. */
+  rankLean: number;
+  /** What the housing occupancy threshold loses per unit of expansionism above 0.5. */
+  housingLean: number;
+  /** Share the wanted stock gains per unit of caution above 0.5. */
+  reserveLean: number;
+}
 export interface SimCouncil {
   forecastHorizonMonths: number;
   /** Planning budget the council earns over a month, a little every day. */
@@ -232,6 +250,7 @@ export interface SimCouncil {
   maxUnfinishedPerType: number;
   /** Most of the planning budget in hand (0..1) a meeting spends on repairs, before new projects. */
   repairBudgetShare: number;
+  elders: SimElders;
   projectCost: Record<string, number>;
   foodShortfallRiskThreshold: number;
   housingOccupancyThreshold: number;

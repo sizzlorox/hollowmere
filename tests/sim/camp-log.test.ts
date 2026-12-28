@@ -41,8 +41,8 @@ describe('seed 42 on day 1', () => {
   it('counts the camp, then the first two sites, then one tent and the yard beside the two finished buildings', () => {
     expect(changes.map((c) => c.named)).toEqual([
       ['stockpileYard', 'tent', 'tent', 'tent'],
-      ['hunterLodge', 'stockpileYard', 'tent', 'tent', 'tent', 'woodenHouse'],
-      ['hunterLodge', 'stockpileYard', 'tent', 'woodenHouse'],
+      ['field', 'stockpileYard', 'tent', 'tent', 'tent', 'woodenHouse'],
+      ['field', 'stockpileYard', 'tent', 'woodenHouse'],
     ]);
     expect(changes.map((c) => c.hud)).toEqual(['4 buildings', '6 buildings (2 sites)', '4 buildings']);
   });

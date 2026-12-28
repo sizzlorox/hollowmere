@@ -15,11 +15,10 @@ import { Hauling } from './haul.js';
 import { townWorkLoads } from './booked-loads.js';
 import { restoreSkills, type SavedSkills } from './skills-save.js';
 import { startingCoat } from './coats.js';
+import { childTraits, settlerTraits } from './traits.js';
 import { tuning, type SimContext } from './town-types.js';
 import type { Town } from './town.js';
 
-/** Default traits for founding settlers; skills and traits are wired in later steps. */
-const defaultTraits: TraitSet = { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 };
 /** Default skills for founding settlers; skills are wired in later steps. */
 const defaultSkills: SkillSet = {
   farming: 0,
@@ -134,10 +133,25 @@ export function reconcileLifecycle(
     const genealogyId = ctx.genealogy.recordChild(motherGenealogyId, fatherGenealogyId, ctx.tick, v.sex);
     town.genealogyToEntity.set(genealogyId, entity);
     town.entityToGenealogy.set(entity, genealogyId);
+    v.traits = traitsFor(town, genealogyId, v.mother, v.father);
     world.addComponent(entity, Clothing, { condition: startingCoat(genealogyId) }); // a hand-me-down
     ctx.state.population += 1;
     ctx.state.birthsThisYear += 1;
   }
+}
+
+/** The traits of genealogy record `id`: its own when it came from elsewhere, or
+ *  taken after its parents, the mother alone when no father is known. */
+function traitsFor(
+  town: Town,
+  id: number,
+  mother: Entity | null | undefined,
+  father: Entity | null | undefined,
+): TraitSet {
+  const of = (parent: Entity | null | undefined): TraitSet | undefined =>
+    parent == null ? undefined : town.world.getComponent(parent, Villager)?.traits;
+  const hers = of(mother);
+  return hers ? childTraits(town.seed, id, hers, of(father) ?? hers) : settlerTraits(town.seed, id);
 }
 
 /**
@@ -200,7 +214,7 @@ export function admitSettlers(town: Town, count: number, tick: number): void {
       father: null,
       spouse: null,
       children: [],
-      traits: defaultTraits,
+      traits: settlerTraits(town.seed, genealogyId),
       skills: defaultSkills,
       weightLimitKg: simData.villager.weightLimitKg,
       home: null, // the lifecycle re-spreads homes on the next tick (population changed)
@@ -295,7 +309,12 @@ export function rebuildWorldFromGenealogy(
       father: null,
       spouse: null,
       children: [],
-      traits: defaultTraits,
+      traits: traitsFor(
+        town,
+        record.id,
+        record.mother === null ? null : genealogyIdToEntity.get(record.mother),
+        record.father === null ? null : genealogyIdToEntity.get(record.father),
+      ),
       skills: defaultSkills,
       weightLimitKg,
       home: homeId,
