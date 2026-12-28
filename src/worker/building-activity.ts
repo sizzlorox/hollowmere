@@ -131,7 +131,7 @@ function fieldActivity(settlement: Settlement, entity: Entity, staff: Staff): st
   if (!field.sown) return 'bare until the spring sowing';
   const worker = staff.workers === 0 ? '; no worker' : '';
   if (!field.ripe) return `growing ${goods(field.crop)}, ${percent(field.growth)}${worker}`;
-  if (staff.atWork) return `cutting the ripe ${goods(field.crop)}, ${percent(field.cut)} done`;
+  if (crewOf(settlement, entity) > 0) return `cutting the ripe ${goods(field.crop)}, ${percent(field.cut)} done`;
   return `ripe ${goods(field.crop)}, ${percent(field.cut)} cut${worker}`;
 }
 
