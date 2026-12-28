@@ -732,7 +732,11 @@ export class Disasters {
     const size = this.width * this.height;
     // Validate every entry before mutating: a rejected restore must leave the
     // world untouched (rng, burning and burnt all stay as they were).
-    for (const [index, days] of state.burning) {
+    if (!Array.isArray(state.burning) || !Array.isArray(state.burnt)) {
+      throw new RangeError('disasters.setState: burning and burnt must be arrays');
+    }
+    for (const entry of state.burning) {
+      const [index, days] = Array.isArray(entry) ? entry : [];
       if (typeof index !== 'number' || typeof days !== 'number') {
         throw new RangeError('disasters.setState: burning entries must be [number, number]');
       }

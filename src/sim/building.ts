@@ -46,6 +46,9 @@ export interface BuildingType {
   readonly footprint: ReadonlyArray<BuildingFootprintTile>;
 }
 
+/** How far a saved footprint tile may lie from its building's position. */
+export const MAX_FOOTPRINT_OFFSET = 64;
+
 type SimData = typeof simData;
 
 const rawBuildings = (simData as SimData).buildings as unknown as SimBuildingType[];

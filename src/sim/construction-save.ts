@@ -16,7 +16,7 @@
  */
 import type { Entity, World } from './ecs.js';
 import { Position } from './position.js';
-import { Building, BUILDING_TYPES, type BuildingState } from './building.js';
+import { Building, BUILDING_TYPES, MAX_FOOTPRINT_OFFSET, type BuildingState } from './building.js';
 import { HaulJob, ItemPile, postTrip, savedHaulKind, savedHaulProblem, takeOn, type HaulKind } from './haul.js';
 import { STORAGE, Stockpile, savedLoadProblem, savedStackProblem, type StorageType } from './storage.js';
 import { isStorage, openStore } from './store-rooms.js';
@@ -264,8 +264,8 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
       footprint: arr(b.footprint, `building ${i} footprint`).map((f, k) => {
         const t = isObj(f) ? f : fail(`building ${i} footprint ${k} must be an object`);
         return {
-          dx: int(t.dx, `building ${i} footprint dx`, -64, 64),
-          dy: int(t.dy, `building ${i} footprint dy`, -64, 64),
+          dx: int(t.dx, `building ${i} footprint dx`, -MAX_FOOTPRINT_OFFSET, MAX_FOOTPRINT_OFFSET),
+          dy: int(t.dy, `building ${i} footprint dy`, -MAX_FOOTPRINT_OFFSET, MAX_FOOTPRINT_OFFSET),
         };
       }),
       pile: b.pile === null ? null : stacks(b.pile, `building ${i} pile`),

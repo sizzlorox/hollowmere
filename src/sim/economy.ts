@@ -1507,7 +1507,11 @@ export class EconomySystem {
       } else {
         animalEntries = rawAnimals as Iterable<[string, unknown]>;
       }
-      for (const [id, count] of animalEntries) {
+      for (const entry of animalEntries) {
+        if (!Array.isArray(entry)) {
+          throw new RangeError(`economy.setState: invalid pasture animals entry ${safeString(entry)}`);
+        }
+        const [id, count] = entry;
         if (
           typeof id !== 'string' ||
           typeof count !== 'number' ||
