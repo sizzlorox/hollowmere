@@ -6,6 +6,7 @@
 import { isStanding } from '../sim/building.js';
 import { isDisasterType, type DisasterType } from '../sim/disasters.js';
 import { floodedSites, townFlood } from '../sim/town-disasters.js';
+import { chillClimate } from '../sim/valley.js';
 import { registerSystem } from './lifecycle.js';
 import { liveHerd } from './render-state.js';
 import { ww, type DisasterEvent, type WorkerWorld } from './state.js';
@@ -136,14 +137,6 @@ function describe(
   return costs.length > 0 ? `${headline}; ${costs.join(', ')}` : headline;
 }
 
-/** While a forced cold snap is on, the valley's weather is that cold too. */
-function chillClimate(): void {
-  const snapC = ww.settlement?.coldSnapC() ?? null;
-  if (snapC === null || !ww.climate) return;
-  const state = ww.climate.getState();
-  if (state.temperature > snapC) ww.climate.setState({ ...state, temperature: snapC });
-}
-
 /** The disaster log of a save, checked and copied; empty when it has none. */
 function readLog(saved: unknown): DisasterEvent[] {
   if (saved === undefined) return [];
@@ -164,7 +157,6 @@ function readLog(saved: unknown): DisasterEvent[] {
 
 registerSystem({
   name: 'debug-disasters',
-  onDay: chillClimate,
   onSave: (): DisasterEvent[] => ww.disasterEventLog.map((e) => ({ ...e })),
   // The log of the save, never the running town's.
   onLoad: (saved) => void (ww.disasterEventLog = readLog(saved)),
@@ -179,7 +171,7 @@ export function triggerDisaster(type: DisasterType): DisasterEvent {
   }
   const before = tally(settlement);
   const struck = settlement.strikeDisaster(type, placeOf(type, settlement));
-  chillClimate();
+  chillClimate({ settlement, climate: ww.climate! });
   const after = tally(settlement);
   const lost = {
     food: before.food - after.food,

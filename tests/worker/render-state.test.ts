@@ -387,11 +387,9 @@ function patch(fn: (s: WorldState) => WorldState): void {
 }
 
 /** Jump the clock to the last tick before winter with `firewoodKg` in stock,
- *  so the next tick crosses into a winter day. The council already counts
- *  that month as run, so the jump alone does not trigger it. */
+ *  so the next tick crosses into a winter day. */
 function jumpToWinterEve(firewoodKg: number): void {
   patch((s) => withStock({ ...s, tickCount: WINTER_START - 1 }, 'firewood', firewoodKg));
-  ww.lastCouncilMonth = { year: 0, month: 9 % DAYS_PER_MONTH };
 }
 
 function withStock(s: WorldState, id: string, qty: number): WorldState {

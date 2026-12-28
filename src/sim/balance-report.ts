@@ -211,7 +211,7 @@ export function judgeM1(samples: readonly EcologySample[]): M1Verdict {
 
 /**
  * M1 baseline: the world's climate and ecology with no settlers, stepped day by
- * day exactly as the worker does (src/worker/lifecycle.ts), sampled at each month end.
+ * day as a town's land is (land.ts liveDay), sampled at each month end.
  */
 export function runEcologyBaseline(
   seed: number,

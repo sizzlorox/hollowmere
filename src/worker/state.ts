@@ -29,12 +29,7 @@ export interface WorkerWorld {
   ecology: Ecology | null;
   currentWorld: World | null;
   worldSeed: number;
-  /** Last game day for which climate/ecology have been advanced. -1 = not yet
-   *  initialised; set to 0 during init() so day 0 exists before the first tick. */
-  lastDay: number;
   council: Council | null;
-  /** Last (year, month) the onMonth hooks ran for, so they run once per month. */
-  lastCouncilMonth: { year: number; month: number } | null;
   /** Disaster events triggered from the observer debug menu, newest last. */
   disasterEventLog: DisasterEvent[];
   /** Where the herd was last drawn: `grounds` of `settlement`, chosen by the
@@ -53,9 +48,7 @@ export const ww: WorkerWorld = {
   ecology: null,
   currentWorld: null,
   worldSeed: 1,
-  lastDay: -1,
   council: null,
-  lastCouncilMonth: null,
   disasterEventLog: [],
   herd: null,
 };

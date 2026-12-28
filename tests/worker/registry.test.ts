@@ -89,7 +89,6 @@ describe('worker registry: new systems plug in without editing worker/index.ts',
 
     // One game month = 1440 * 30 = 43200 ticks; the council meets several times.
     for (let i = 0; i < 43200; i++) tick();
-    // The built-in council-projects applier and this test applier both ran.
     expect(decisions.length).toBeGreaterThan(0);
     // Chronicle is populated by the council (built-in), proving its system
     // ran and decisions were logged with reasons.
@@ -111,7 +110,7 @@ describe('worker registry: save/load keeps the council on its schedule', () => {
   it('does not run the council again for a day the loaded save already had', async () => {
     init();
     // One month of ticks, up to the first tick of month 1: the council has
-    // been asked for that day. lastCouncilMonth is now month 1.
+    // been asked for that day.
     for (let i = 0; i < TICKS_PER_DAY * DAYS_PER_MONTH; i++) tick();
     const month0Save = await save();
     const chronicleAtSave = chronicle();

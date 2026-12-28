@@ -14,14 +14,11 @@
  * Gate step "stonework" in wololo.config.json.
  */
 import simData from '../data/sim.json';
-import { foundTownOnLand } from '../src/sim/balance-land.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../src/sim/config.js';
-import { Council } from '../src/sim/council.js';
-import { holdCouncil } from '../src/sim/council-meeting.js';
 import { stoneworkOf } from '../src/sim/systems/stonework.js';
 import { unfinishedBuildingCounts } from '../src/sim/town-board.js';
+import { foundValley, tickValley } from '../src/sim/valley.js';
 import { Villager } from '../src/sim/villager.js';
-import { generateWorld } from '../src/sim/worldgen.js';
 
 const SEEDS = [3, 7];
 const YEARS = 4;
@@ -32,28 +29,26 @@ const LOADS_ON_THE_WAY =
   2 * Math.floor(simData.villager.weightLimitKg / simData.items.find((i) => i.id === 'stone')!.weightKg);
 
 function failures(seed: number): string[] {
-  const world = generateWorld(seed);
-  const town = foundTownOnLand(seed, world);
-  const { settlement } = town;
-  const council = new Council(seed);
-  const orders: string[] = [];
+  const valley = foundValley(seed);
+  const { settlement, world } = valley;
+  const ordered: string[] = [];
   let quarryOn: string | null = null;
   let mostStone = 0;
   let openSince: number | null = null;
   let slowest = 0;
   for (let tick = 1; tick <= YEARS * TICKS_PER_YEAR; tick++) {
-    town.tick();
+    const orders = tickValley(valley);
     if (tick !== 1 && tick % TICKS_PER_DAY !== 0) continue;
     const day = tick / TICKS_PER_DAY;
     mostStone = Math.max(mostStone, settlement.economy.getStock('stone'));
     if (openSince !== null) slowest = Math.max(slowest, day - openSince);
     if ((unfinishedBuildingCounts(settlement).get('stoneHouse') ?? 0) === 0) openSince = null;
-    for (const d of holdCouncil(council, settlement, world)) {
-      if (d.type !== 'project' || !settlement.applyProject(d)) continue;
+    for (const { decision: d, applied } of orders) {
+      if (!applied) continue;
       if (d.projectId === 'rebuild-stoneHouse') openSince = day;
       if (d.projectId === 'build-quarry') quarryOn = world.getTile(d.site!.x, d.site!.y)!.deposit;
       if (d.projectId === 'build-quarry' || d.projectId === 'rebuild-stoneHouse')
-        orders.push(`year ${(tick / TICKS_PER_YEAR + 1).toFixed(1)} ${d.buildingTypeId}`);
+        ordered.push(`year ${(tick / TICKS_PER_YEAR + 1).toFixed(1)} ${d.buildingTypeId}`);
     }
   }
   const standing = settlement.workingBuildingCounts();
@@ -61,7 +56,7 @@ function failures(seed: number): string[] {
   const { movedOut } = stoneworkOf(settlement)!.saved.take() as { movedOut: unknown[] };
   const homeless = [...settlement.world.query(Villager)].filter(([, v]) => !v.dead && v.home === null).length;
   console.log(
-    `seed ${seed}: ${stone} stone and ${wooden} wooden houses after ${YEARS} years, at most ${mostStone} stone in store, slowest rebuild ${slowest} days (${orders.join(', ')})`,
+    `seed ${seed}: ${stone} stone and ${wooden} wooden houses after ${YEARS} years, at most ${mostStone} stone in store, slowest rebuild ${slowest} days (${ordered.join(', ')})`,
   );
   const cap = simData.stonework.stockCap + LOADS_ON_THE_WAY;
   return [

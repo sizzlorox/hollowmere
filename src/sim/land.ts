@@ -1,7 +1,7 @@
 /**
  * The land a town is founded on: its climate and its ecology, day 0 already
- * lived through. The worker and the headless balance runs found theirs here,
- * so both towns fell the same forest.
+ * lived through. A town on it is founded and run by valley.ts; on its own it
+ * is the wilderness of the M1 ecology runs.
  */
 import { coveredTiles } from './built-tiles.js';
 import { Climate } from './climate.js';
@@ -25,11 +25,10 @@ export function foundLand(seed: number, world: World): Land {
   return { climate, ecology };
 }
 
-/** One game day of the land with no worker to run it (headless runs). */
-export function liveDay({ climate, ecology }: Land, town?: ObservedTown): void {
+/** One game day of the land: the weather, then what grows and roams in it. */
+export function liveDay({ climate, ecology }: Land): void {
   climate.advanceDay();
   ecology.advanceDay(climate.snapshot());
-  if (town) ecology.trees.clearGround(townGround(town));
 }
 
 /** How far from the camp fire a run counts the trees its loggers thin. */
