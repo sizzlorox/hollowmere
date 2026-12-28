@@ -12,7 +12,7 @@
       "src/sim/store-rooms.ts"
     ]
   },
-  "status": "trial",
+  "status": "kept",
   "evidence": {
     "calls": [
       "edit: src/sim/economy.ts",
@@ -30,5 +30,7 @@
     ],
     "baselineTurns": 67
   },
-  "created": "2026-12-26T07:47:46.897Z"
+  "created": "2026-12-26T07:47:46.897Z",
+  "reason": "matched runs took 64 turns (median) vs 67 before",
+  "decided": "2026-12-28T05:56:39.070Z"
 }
