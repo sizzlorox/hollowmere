@@ -37,9 +37,6 @@ export interface Terraces {
   readonly level: Int8Array;
   /** Elevation per tile, steep hillsides cut to the flat of their level. */
   readonly elevation: Float64Array;
-  /** Height of the bank drawn on this tile of open country: 1..BANK_COURSES,
-   *  or 0 where there is none or it would be too short to read as one. */
-  readonly courses: Int8Array;
   readonly width: number;
   /** Corner mask of the wall a tile could draw, or 0. */
   readonly walls: Uint8Array;
@@ -138,69 +135,9 @@ export function cliffMask(level: TileValue, elevation: TileValue, tx: number, ty
   return mask !== 15 && mask !== 0 && steepestDrop(level, elevation, tx, ty) >= CLIFF_DROP ? mask : 0;
 }
 
-/** Fewest tiles in a row that read as a bank. Where a terrace edge runs
- *  straight down the screen, only every other tile side faces the viewer:
- *  single teeth, not a wall. */
-const MIN_RUN = 3;
-
-/** Tile sides a bank crosses to the next tile: [high corner, low corner, dx, dy]. */
-const BANK_SIDES: ReadonlyArray<readonly [number, number, number, number]> = [
-  [8, 2, -1, 0], // top-left side
-  [8, 4, 0, -1], // top-right side
-  [2, 1, 0, 1], // bottom-left side
-  [4, 1, 1, 0], // bottom-right side
-];
-
 /** Corner masks with a wall facing the viewer: the banks there is art for
  *  (scripts/cliff-tiles.js). */
 const WALL_MASKS: ReadonlySet<number> = new Set([2, 4, 6, 8, 9, 10, 11, 12, 13, 14]);
-
-/** Every tile of a bank shorter than MIN_RUN. */
-function shortBanks(mask: Uint8Array, width: number): number[] {
-  const height = mask.length / width;
-  const seen = new Uint8Array(mask.length);
-  const short: number[] = [];
-  for (let start = 0; start < mask.length; start++) {
-    if (mask[start] === 0 || seen[start]) continue;
-    seen[start] = 1;
-    const run = [start];
-    for (const i of run) {
-      const x = i % width;
-      const y = (i - x) / width;
-      for (const [high, low, dx, dy] of BANK_SIDES) {
-        if (!(mask[i] & high) || mask[i] & low) continue;
-        const nx = x + dx;
-        const ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-        const next = ny * width + nx;
-        if (mask[next] === 0 || seen[next]) continue;
-        seen[next] = 1;
-        run.push(next);
-      }
-    }
-    if (run.length < MIN_RUN) short.push(...run);
-  }
-  return short;
-}
-
-/** Course of bank per tile once the town has capped them ("x,y" -> highest
- *  allowed, 0 for none): what is left of a cut bank must still be a run of
- *  MIN_RUN. */
-export function bankCoursesUnder(terraces: Terraces, caps: ReadonlyMap<string, number>): Int8Array {
-  const { width } = terraces;
-  const walls = terraces.walls.slice();
-  const courses = terraces.steepness.slice();
-  for (const [key, cap] of caps) {
-    const [x, y] = key.split(',').map(Number);
-    if (x < 0 || y < 0 || x >= width || y * width + x >= walls.length) continue;
-    const i = y * width + x;
-    courses[i] = Math.min(courses[i], cap);
-    if (cap === 0) walls[i] = 0;
-  }
-  for (const i of shortBanks(walls, width)) walls[i] = 0;
-  for (let i = 0; i < courses.length; i++) if (walls[i] === 0) courses[i] = 0;
-  return courses;
-}
 
 /** Whether (x, y) or a tile beside it is water. */
 function onShore(water: ArrayLike<number>, width: number, x: number, y: number): boolean {
@@ -248,8 +185,7 @@ export function terraceRelief(
     const front = x === width - 1 || y === height - 1;
     if (!front && WALL_MASKS.has(mask) && !onShore(water, width, x, y)) walls[i] = mask;
   }
-  const terraces = { width, level, elevation, walls, steepness };
-  return { ...terraces, courses: bankCoursesUnder({ ...terraces, courses: steepness }, new Map()) };
+  return { width, level, elevation, walls, steepness };
 }
 
 /** Terraces per world, computed once (worlds are immutable terrain). */

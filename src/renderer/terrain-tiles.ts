@@ -17,7 +17,8 @@
  *   terrain-edge/<first>-<second>/<season>/<m>  corner transition, mask m
  *   terrain-cliff/<season>/<m>                  bank of a terrace edge, laid over
  *                                               the ground, set bit = high corner
- *   terrain-cliff/<season>/<m>/<c>              the same, only c courses high
+ *   terrain-cliff/<season>/<m>/<l><r>           the same, l courses high at its left
+ *                                               end and r at its right (banks.ts)
  *   terrain-road/<season>/<m>                   road piece, edge bits N1 E2 S4 W8
  *
  * When a pair has no tileset in this season, the lower-ranked mergeable ground
@@ -44,7 +45,8 @@
 import type { World } from '../sim/worldgen.js';
 import { cornerIsBare } from './bare-ground.js';
 import type { PlaceEntity } from './frame.js';
-import { BANK_COURSES, LEVEL_STEP, bankCoursesUnder, cliffMask, levelledPlots, worldTerraces } from './terraces.js';
+import { NO_BANK, banksUnder, type BankHeights } from './banks.js';
+import { BANK_COURSES, LEVEL_STEP, cliffMask, levelledPlots, worldTerraces } from './terraces.js';
 import { hash01 } from './tile-noise.js';
 
 export type Ground = 'grass' | 'dirt' | 'water' | 'snow' | 'tilled' | 'planted';
@@ -82,6 +84,8 @@ const SNOW_FULL = 2;
 
 const FALLBACK_SEASON = 'Summer';
 
+const FULL_BANK: BankHeights = [BANK_COURSES, BANK_COURSES];
+
 export interface GroundGrid {
   readonly width: number;
   readonly height: number;
@@ -93,9 +97,9 @@ export interface GroundGrid {
    *  full LEVEL_STEP drop. */
   elevation?(tx: number, ty: number): number;
   road(tx: number, ty: number): boolean;
-  /** Height of the bank a terrace edge on this tile has, in courses: 0 (level
-   *  ground around a building) to BANK_COURSES, which it is without this. */
-  bankCourses?(tx: number, ty: number): number;
+  /** Height of the bank on this tile (NO_BANK where there is none); without it
+   *  every terrace edge has a FULL_BANK. */
+  bank?(tx: number, ty: number): BankHeights;
   /** Whether natural dirt lies bare at vertex (vx, vy), with `dirtAround`
    *  dirt tiles sharing it, or is grown over; without it dirt is always bare. */
   bare?(vx: number, vy: number, dirtAround: number): boolean;
@@ -324,12 +328,12 @@ export function pickTerrain(
   const corners = vertices.map(([vx, vy]) => vertexGround(g, vx, vy, FIELD_SOIL.has(own))) as Corners;
   const wet = corners.includes('water');
   const worked = g.road(tx, ty) || FIELD_SOIL.has(own);
-  const courses = wet || worked ? 0 : (g.bankCourses?.(tx, ty) ?? BANK_COURSES);
+  const [left, right] = wet || worked ? NO_BANK : (g.bank?.(tx, ty) ?? FULL_BANK);
   const level = (x: number, y: number) => (g.ground(x, y) === null ? null : g.level(x, y));
   const elevation = (x: number, y: number) => g.elevation?.(x, y) ?? g.level(x, y) * LEVEL_STEP;
-  const cliff = courses > 0 ? cliffMask(level, elevation, tx, ty) : 0;
+  const cliff = left + right > 0 ? cliffMask(level, elevation, tx, ty) : 0;
   if (cliff !== 0) {
-    const height = courses < BANK_COURSES ? `/${courses}` : '';
+    const height = left + right < 2 * BANK_COURSES ? `/${left}${right}` : '';
     const key = seasonal(has, season, (s) => `terrain-cliff/${s}/${cliff}${height}`, snowy);
     if (key) return { key, kind: 'cliff' };
   }
@@ -380,7 +384,7 @@ export function worldGroundGrid(world: World, opts: WorldGroundOptions): GroundG
   const terraces = worldTerraces(world);
   const caps = levelledPlots(opts.entities);
   for (const road of opts.roads) caps.set(road, 0);
-  const courses = bankCoursesUnder(terraces, caps);
+  const banks = banksUnder(terraces, caps);
   const inMap = (tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < world.width && ty < world.height;
   const fields = new Map<string, Ground>();
   for (const e of opts.entities) {
@@ -401,7 +405,7 @@ export function worldGroundGrid(world: World, opts: WorldGroundOptions): GroundG
     },
     level: (tx, ty) => (inMap(tx, ty) ? terraces.level[ty * world.width + tx] : 0),
     elevation: (tx, ty) => (inMap(tx, ty) ? terraces.elevation[ty * world.width + tx] : 0),
-    bankCourses: (tx, ty) => (inMap(tx, ty) ? courses[ty * world.width + tx] : 0),
+    bank: (tx, ty) => (inMap(tx, ty) && banks.get(ty * world.width + tx)) || NO_BANK,
     road: (tx, ty) => opts.roads.has(`${tx},${ty}`),
     bare: cornerIsBare,
   };

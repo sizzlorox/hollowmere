@@ -11,7 +11,9 @@ import {
   levelledPlots,
   terraceMask,
   terraceRelief,
+  worldTerraces,
 } from '../../src/renderer/terraces';
+import { MIN_RUN, NO_BANK, bankShade, banksUnder } from '../../src/renderer/banks';
 import { computeVisibleFrame, type FrameOptions, type PlaceEntity } from '../../src/renderer/frame';
 import { FrameCache } from '../../src/renderer/frame-cache';
 import { pickTerrain, worldGroundGrid } from '../../src/renderer/terrain-tiles';
@@ -35,10 +37,11 @@ describe('terraceRelief', () => {
     const at = (v: ArrayLike<number>) => (x: number, y: number) =>
       x < 0 || y < 0 || x >= SIZE || y >= SIZE ? null : v[y * SIZE + x];
     const y = SIZE / 2;
+    const drawn = banksUnder(t);
     const out: number[] = [];
     // The smoothing flattens the hillside at the map edge: look at the middle.
     for (let x = 10; x < SIZE - 10; x++) {
-      if (cliffMask(at(t.level), at(t.elevation), x, y)) out.push(t.courses[y * SIZE + x]);
+      if (cliffMask(at(t.level), at(t.elevation), x, y)) out.push(Math.max(...(drawn.get(y * SIZE + x) ?? NO_BANK)));
     }
     return out;
   }
@@ -78,14 +81,13 @@ describe('terraceRelief', () => {
       world.width,
       world.height,
     );
-    const front: number[] = [];
-    for (let i = 0; i < world.width; i++) {
-      front.push(t.courses[(world.height - 1) * world.width + i], t.courses[i * world.width + world.width - 1]);
-    }
-    expect(front.filter((courses) => courses > 0)).toEqual([]);
+    const drawn = [...banksUnder(t).keys()];
+    expect(drawn.length).toBeGreaterThan(100);
+    const { width, height } = world;
+    expect(drawn.filter((i) => i % width === width - 1 || i >= (height - 1) * width)).toEqual([]);
   });
 
-  it('a single tooth of bank is dropped, a run of three stays', () => {
+  it('a single tooth of bank is dropped, a longer run stays', () => {
     const world = generateWorld(7);
     const t = terraceRelief(
       world.tiles.map((tile) => tile.elevation),
@@ -94,19 +96,19 @@ describe('terraceRelief', () => {
     );
     const at = (v: ArrayLike<number>) => (x: number, y: number) =>
       world.getTile(x, y) ? v[y * world.width + x] : null;
+    const drawn = banksUnder(t);
     let dropped = 0;
     let lone = 0;
     for (let y = 0; y < world.height; y++) {
       for (let x = 0; x < world.width; x++) {
         const mask = cliffMask(at(t.level), at(t.elevation), x, y);
         if (mask === 0) continue;
-        if (t.courses[y * world.width + x] === 0) {
+        if (!drawn.has(y * world.width + x)) {
           dropped++;
           continue;
         }
         const kept = (dx: number, dy: number) =>
-          cliffMask(at(t.level), at(t.elevation), x + dx, y + dy) !== 0 &&
-          t.courses[(y + dy) * world.width + x + dx] > 0;
+          cliffMask(at(t.level), at(t.elevation), x + dx, y + dy) !== 0 && drawn.has((y + dy) * world.width + x + dx);
         if (!kept(-1, 0) && !kept(1, 0) && !kept(0, -1) && !kept(0, 1)) lone++;
       }
     }
@@ -115,10 +117,78 @@ describe('terraceRelief', () => {
   });
 });
 
+describe('banksUnder', () => {
+  // A wall straight along row 1: high ground behind it, low ground before it.
+  const straight = (length: number, steep: number) => ({
+    width: length,
+    walls: Uint8Array.from({ length: 3 * length }, (_, i) => (Math.floor(i / length) === 1 ? 12 : 0)),
+    steepness: new Int8Array(3 * length).fill(steep),
+  });
+  const along = (length: number, banks: ReadonlyMap<number, readonly [number, number]>) =>
+    Array.from({ length }, (_, x) => (banks.get(length + x) ?? NO_BANK).join(''));
+
+  it('a bank runs out into the ground at both ends, a course a tile, and meets itself in between', () => {
+    expect(along(8, banksUnder(straight(8, BANK_COURSES)))).toEqual(['01', '12', '23', '33', '33', '32', '21', '10']);
+    expect(along(6, banksUnder(straight(6, 1)))).toEqual(['01', '11', '11', '11', '11', '10']);
+  });
+
+  it('a wall shorter than MIN_RUN is no bank', () => {
+    expect(banksUnder(straight(MIN_RUN, 1)).size).toBe(MIN_RUN);
+    expect(banksUnder(straight(MIN_RUN - 1, 1)).size).toBe(0);
+  });
+
+  it('a plot cutting a bank leaves finished ends on both sides, and nothing of a piece too short', () => {
+    const cut = banksUnder(straight(16, 2), new Map([['6,1', 0]]));
+    expect(along(16, cut)).toEqual(
+      ['01', '12', '22', '22', '21', '10', '00', '01'].concat(['12', '22', '22', '22', '22', '22', '21', '10']),
+    );
+    expect(along(9, banksUnder(straight(9, 2), new Map([['2,1', 0]]))).slice(0, 3)).toEqual(['00', '00', '00']);
+  });
+
+  it('on real maps every bank has two ends, and every height goes on into the next tile', () => {
+    const world = generateWorld(42);
+    const t = worldTerraces(world);
+    const drawn = banksUnder(t);
+    let ends = 0;
+    for (const [i, heights] of drawn) {
+      for (const [side, height] of heights.entries()) {
+        if (height === 0) ends++;
+        else {
+          const beside = side === 0 ? [i - 1, i + world.width] : [i + 1, i - world.width];
+          expect(beside.some((n) => drawn.get(n)?.[1 - side] === height)).toBe(true);
+        }
+      }
+    }
+    expect(ends).toBeGreaterThan(20);
+    expect(ends % 2).toBe(0);
+    expect(drawn.size / (ends / 2)).toBeGreaterThanOrEqual(MIN_RUN);
+  });
+});
+
+describe('bankShade: the low ground lies in the shade of the bank', () => {
+  const row = (tx: number, ty: number) => (ty === 0 && tx >= 0 && tx < 9 ? ([3, 3] as const) : NO_BANK);
+
+  it('darkest at the foot, fading out, and none on the high ground', () => {
+    const down = [-1, 0, 1, 2, 3, 4, 5].map((ty) => bankShade(row, 4, ty));
+    expect(down).toEqual([0, 0, 1, 0.75, 0.5, 0.25, 0]);
+  });
+
+  it('a bank lies in the shade of another one behind it, not in its own', () => {
+    const two = (tx: number, ty: number) => (ty === 2 ? row(tx, 0) : row(tx, ty));
+    expect(bankShade(two, 4, 0)).toBe(0);
+    expect(bankShade(two, 4, 2)).toBe(0.75);
+  });
+
+  it('a lower bank throws less shade', () => {
+    const low = (tx: number, ty: number) => (row(tx, ty) === NO_BANK ? NO_BANK : ([1, 1] as const));
+    expect(bankShade(low, 4, 1)).toBeCloseTo(1 / 3);
+  });
+});
+
 describe('no broken bank fragments on screen', () => {
   const assets = readManifest(process.cwd()).manifest!.assets as unknown as Record<string, AssetEntry>;
 
-  /** Drawn bank tiles in touching groups of fewer than three. */
+  /** Drawn bank tiles in touching groups of fewer than MIN_RUN. */
   function fragments(seed: number, roads: ReadonlySet<string>, entities: PlaceEntity[]): string[] {
     const world = generateWorld(seed);
     const g = worldGroundGrid(world, { season: 'Summer', snowCover: 0, entities, roads });
@@ -147,7 +217,7 @@ describe('no broken bank fragments on screen', () => {
           }
         }
       }
-      if (run.length < 3) out.push(run.join(' '));
+      if (run.length < MIN_RUN) out.push(run.join(' '));
     }
     return out;
   }
@@ -243,9 +313,20 @@ describe('the banks in a frame', () => {
       const floor = commands.find((c) => c.kind === 'floor' && c.tx === b.tx && c.ty === b.ty)!;
       expect([b.x, b.y, ...b.anchor]).toEqual([floor.x, floor.y, ...floor.anchor]);
       expect(floor.texture).toMatch(/^terrain(-edge)?\//);
-      expect(b.texture).toMatch(/^terrain-cliff\/Summer\/\d+(\/[12])?$/);
+      expect(b.texture).toMatch(/^terrain-cliff\/Summer\/\d+(\/[0-3][0-3])?$/);
+      expect(assets[b.texture]).toBeDefined();
       expect(b.zIndex).toBeGreaterThan(floor.zIndex);
     }
+  });
+
+  it('the ground in front of a bank is drawn darker than the ground behind it', () => {
+    const { commands } = computeVisibleFrame(options([]));
+    const bank = commands.find((c) => c.texture === 'terrain-cliff/Summer/12')!;
+    const tintAt = (dy: number) =>
+      commands.find((c) => c.kind === 'floor' && c.tx === bank.tx && c.ty === bank.ty + dy)!.tint;
+    expect(tintAt(-1)).toBe(0xffffff);
+    expect(tintAt(1)).toBeLessThan(tintAt(3));
+    expect(tintAt(3)).toBeLessThan(0xffffff);
   });
 
   it('whoever stands on or in front of a bank keeps their foot on their tile and is drawn over it', () => {

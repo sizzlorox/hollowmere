@@ -38,6 +38,19 @@ export function waterTint(depth: number, tx: number, ty: number, timeMs: number)
   return (ch(1 - 0.03 * depth) << 16) | (ch(1 - 0.015 * depth) << 8) | ch(1);
 }
 
+/** Brightness lost by ground in full shade: less on snow, whose plain white
+ *  shows every step from tile to tile. */
+const SHADE_DARKEN = 0.16;
+const SNOW_SHADE_DARKEN = 0.06;
+
+/** Multiply tint for ground lying `depth` (0..1) deep in shade: darker and a
+ *  little bluer, as under an open sky. */
+export function shadeTint(depth: number, snowy: boolean): number {
+  const darken = snowy ? SNOW_SHADE_DARKEN : SHADE_DARKEN;
+  const ch = (k: number) => Math.round(255 * (1 - darken * k * depth));
+  return (ch(1) << 16) | (ch(0.95) << 8) | ch(0.7);
+}
+
 /** Small deterministic PRNG (mulberry32) so the atlas looks the same every boot. */
 function rng(seed: number): () => number {
   let a = seed >>> 0;

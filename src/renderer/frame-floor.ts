@@ -7,7 +7,8 @@ import type { World } from '../sim/worldgen.js';
 import { TILE_WIDTH, TILE_HEIGHT, depthKey } from './iso.js';
 import { footAnchor, terrainArt, type ArtLookup, type SpriteArt } from './art.js';
 import { flatGround, waterDepth, type GroundGrid } from './terrain-tiles.js';
-import { waterTint } from './tile-shade.js';
+import { bankShade } from './banks.js';
+import { shadeTint, waterTint } from './tile-shade.js';
 import { pickSeasonGround } from './season-ground.js';
 import { CHUNK_SIZE, chunkRange, tileOnScreen, type TileRange } from './culling.js';
 import type { CliffSide, FloorChunk, FloorFrame, FloorTile, FloorView } from './frame-cache.js';
@@ -101,6 +102,12 @@ function floorArt(
   };
 }
 
+/** Tint of a tile's ground art: white, or shaded in front of a bank. */
+function groundTint(ground: GroundGrid | null, tx: number, ty: number, season: string): number {
+  if (!ground?.bank) return 0xffffff;
+  return shadeTint(bankShade(ground.bank, tx, ty), season === 'Winter' || ground.ground(tx, ty) === 'snow');
+}
+
 /**
  * The floor of one map chunk: each tile's autotile pick (or placeholder), the
  * banks of its terrace edges and, where no terrain art covers a tile, the
@@ -139,9 +146,9 @@ export function floorChunk(
         // A placeholder floor diamond is drawn from its top-left: (x, y) is
         // the tile's top-left, as footAnchor() assumes.
         anchor: sprite?.anchor ?? [0, 0],
-        // PixelLab tiles carry their own season and light: no wash over them,
-        // and opaque so neighbouring tiles leave no dark seams.
-        tint: sprite ? 0xffffff : seasonTint(seasonIndex),
+        // PixelLab tiles carry their own season and light: only a bank shades
+        // them, and they are opaque so neighbouring tiles leave no dark seams.
+        tint: sprite ? groundTint(ground, tx, ty, season) : seasonTint(seasonIndex),
         alpha: sprite ? 1 : 1 - Math.min(tile.elevation * 0.35, 0.5),
         waterDepth: sprite && ground ? waterDepth(ground, tx, ty) : -1,
       });

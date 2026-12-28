@@ -287,7 +287,7 @@ describe('pickTerrain: a terrace edge is a cliff only where the ground really dr
     it('gentle terrace edges stay slopes: only the steep hillsides break into banks', () => {
       const g = open(world);
       // With every terrace edge taken as a full-level drop, more tiles would be cliffs.
-      const stepsOnly: GroundGrid = { ...g, elevation: undefined, bankCourses: undefined };
+      const stepsOnly: GroundGrid = { ...g, elevation: undefined, bank: undefined };
       const cliffs = cliffsNearCamp(world, g, 128).length;
       const edges = cliffsNearCamp(world, stepsOnly, 128).length;
       expect(cliffs).toBeGreaterThan(200);
