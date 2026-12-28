@@ -6,7 +6,7 @@
 import { campGround, type CampOrigin, type CampTile } from './camp.js';
 import { Building } from './building.js';
 import type { DisasterEvent } from './disasters.js';
-import { EconomySystem, fieldSown } from './economy.js';
+import { EconomySystem, fieldRipe, fieldSown, HARVEST_MINUTES } from './economy.js';
 import type { Entity, World } from './ecs.js';
 import type { VillagerRecord } from './genealogy.js';
 import { HaulJob, Hauling, carriedItem } from './haul.js';
@@ -299,14 +299,15 @@ export class ObservedTown extends Town {
    * field i lies on the i-th 'field' building (in entity order). A field with
    * no field building has no tiles. `crop` null means fallow; `sown` is
    * false while the ground is bare (fallow, or waiting for the sowing month,
-   * economy fieldSown). Pure read.
+   * economy fieldSown); `ripe` once it stands ready to cut, and `cut` is how
+   * far that work has come, 0..1. Pure read.
    */
-  getFields(): Array<{ crop: string | null; sown: boolean; growth: number; fertility: number; tiles: Array<{ x: number; y: number }> }> {
+  getFields(): Array<{ crop: string | null; sown: boolean; growth: number; ripe: boolean; cut: number; fertility: number; tiles: Array<{ x: number; y: number }> }> {
     const plots = this.getBuildingSites().filter((b) => b.typeId === 'field');
     return this.economy.getFields().map((f, i) => {
       const plot = plots[i];
       const tiles = plot ? plot.footprint.map((t) => ({ x: plot.x + t.dx, y: plot.y + t.dy })) : [];
-      return { crop: f.crop, sown: fieldSown(f), growth: f.growth, fertility: f.fertility, tiles };
+      return { crop: f.crop, sown: fieldSown(f), growth: f.growth, ripe: fieldRipe(f), cut: f.cutMinutes / HARVEST_MINUTES, fertility: f.fertility, tiles };
     });
   }
 

@@ -1,12 +1,34 @@
 /** The town economy, ticked every minute; its daily work runs at the day's turn. */
 import { isStanding } from '../building.js';
 import { buildingsOf } from '../buildings-by-type.js';
-import { crewIn } from '../crews.js';
-import { EconomySystem } from '../economy.js';
+import { cropGrowthShare } from '../climate.js';
+import { crewIn, crewOf } from '../crews.js';
+import { EconomySystem, ORDINARY_YEAR, type Farming } from '../economy.js';
 import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
 import { tuning, type SimContext, type SimSystem, type Staffing } from '../town-types.js';
 import type { Town } from '../town.js';
 import { townTable } from './food.js';
+
+/** The town's fields: they lie under the land's climate and any cold snap, and
+ *  field i is worked on the i-th field plot (ObservedTown.getFields). */
+function farmingOf(town: Town): Farming {
+  const { climate } = town;
+  return {
+    growthShare(dayOfYear) {
+      if (climate === null) return ORDINARY_YEAR.growthShare(dayOfYear);
+      const { temperature, soilMoisture } = climate.snapshot();
+      return cropGrowthShare(temperature, soilMoisture);
+    },
+    frost(dayOfYear) {
+      const frozen = climate === null ? ORDINARY_YEAR.frost(dayOfYear) : climate.snapshot().temperature <= 0;
+      return frozen || (town.coldSnapC() ?? Infinity) <= 0;
+    },
+    handsOn(index) {
+      const plot = buildingsOf(town.world, 'field')[index];
+      return plot === undefined ? 0 : crewOf(town, plot[0]);
+    },
+  };
+}
 
 /** Drive the town economy every tick; its daily activity runs on day boundaries. */
 class EconomyTickSystem implements SimSystem {
@@ -15,6 +37,7 @@ class EconomyTickSystem implements SimSystem {
   /** The town's workshops make goods only by its people's work (crews.ts). */
   constructor(private readonly town: Town) {
     town.economy.staffedBy((typeId) => crewIn(town, typeId));
+    town.economy.farmedBy(farmingOf(town));
   }
 
   onTick(ctx: SimContext): void {
@@ -31,8 +54,8 @@ class EconomyTickSystem implements SimSystem {
   /** Workshops whose goods run short, with something to work on, cannot stand
    *  empty: the town freezes with logs in the yard and nobody to split them. */
   staffing(): Staffing {
-    const { world, economy, clock, state, genealogy, households } = this.town;
-    const table = townTable({ economy, clock, state, genealogy, households, tuning });
+    const { world, economy, clock, state, genealogy, households, disasters } = this.town;
+    const table = townTable({ economy, clock, state, genealogy, households, disasters, tuning });
     const first = [...economy.shortWorkshops(clock.season, state.population, table)].flatMap((typeId) =>
       buildingsOf(world, typeId).filter(([, b]) => isStanding(b.state)).map(([entity]) => entity),
     );

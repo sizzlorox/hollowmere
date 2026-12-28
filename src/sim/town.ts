@@ -11,6 +11,7 @@ import { GameClock } from './clock.js';
 import { Xoshiro128StarStar } from './rng.js';
 import { Genealogy } from './genealogy.js';
 import { LifecycleSystem } from './lifecycle.js';
+import type { Climate } from './climate.js';
 import { EconomySystem } from './economy.js';
 import { Disasters, type DisasterEvent, type DisasterOutcome } from './disasters.js';
 import type { DeathCause } from './needs.js';
@@ -150,6 +151,8 @@ export class Town {
    *  (systems/logging.ts). Null for a town founded without an ecology: its
    *  economy gathers logs from an abstract forest. */
   readonly forest: Forest | null;
+  /** The weather over the town's fields. Null for a town founded without its land. */
+  readonly climate: Climate | null;
   /** The nearest one-tile water crossing to the camp (null without a map). */
   readonly bridgeSite: { x: number; y: number } | null;
   /** The town stockpile ECS entity that supplies construction materials (created lazily). */
@@ -174,6 +177,7 @@ export class Town {
   constructor(seed: number, world?: GameWorld, options?: TownOptions) {
     this.map = world ?? null;
     this.forest = (world && options?.forest) ?? null;
+    this.climate = options?.climate ?? null;
     this.camp = world ? campOrigin(world) : { x: 0, y: 0 };
     this.bridgeSite = world ? findBridgeSite(world, this.camp, civicTuning.bridgeMaxDistance) : null;
     let rawSettlers: unknown;

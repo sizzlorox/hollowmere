@@ -129,7 +129,10 @@ function fieldActivity(settlement: Settlement, entity: Entity, staff: Staff): st
   const field = settlement.getFields()[plots.findIndex((s) => s.entity === entity)];
   if (!field || field.crop === null) return 'lying fallow';
   if (!field.sown) return 'bare until the spring sowing';
-  return `growing ${goods(field.crop)}, ${percent(field.growth)}${staff.workers === 0 ? '; no worker' : ''}`;
+  const worker = staff.workers === 0 ? '; no worker' : '';
+  if (!field.ripe) return `growing ${goods(field.crop)}, ${percent(field.growth)}${worker}`;
+  if (staff.atWork) return `cutting the ripe ${goods(field.crop)}, ${percent(field.cut)} done`;
+  return `ripe ${goods(field.crop)}, ${percent(field.cut)} cut${worker}`;
 }
 
 /** What the workshop's recipes are at, by the rules of EconomySystem.produce:

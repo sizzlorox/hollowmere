@@ -497,8 +497,7 @@ describe('a workshop in a town piled over its capacity', () => {
     town.economy.putBack('log', (YARD_KG * 1.5) / unitKg('log'), 'pile');
     const logs = town.economy.getStock('log');
     const { inputs, outputQuantity } = simData.economy.recipes.find((r) => r.outputId === 'charcoal')!;
-    const table = { onRations: () => false, hasYearInStore: () => true, grainWantedKg: () => 0 };
-    for (let t = 1; t < TICKS_PER_DAY; t++) town.economy.tick(t, 0, 50, false, 0, table);
+    for (let t = 1; t < TICKS_PER_DAY; t++) town.economy.tick(t, 0, 50, false, 0, FULL_TABLE);
     const used = logs - town.economy.getStock('log');
     expect(used).toBeGreaterThan(0);
     expect(town.economy.getStock('charcoal')).toBeCloseTo((used / inputs.log!) * outputQuantity, 6);

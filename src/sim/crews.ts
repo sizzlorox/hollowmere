@@ -4,6 +4,7 @@
  * BRIEF: every good is made by people's labour. A workshop runs only while
  * someone who holds a job there is at it, so an empty mill grinds nothing, and
  * a miller asleep, on a break or carrying flour to the yard grinds none either.
+ * A ripe field is cut the same way.
  */
 import { Building, isStanding } from './building.js';
 import type { Entity, World } from './ecs.js';
@@ -16,8 +17,9 @@ import type { Town } from './town.js';
 import { Villager } from './villager.js';
 import simData from '../../data/sim.json';
 
-/** The kinds of building a recipe is made in. */
-const WORKSHOPS: ReadonlySet<string> = new Set(simData.economy.recipes.map((r) => r.building));
+/** The kinds of building whose goods come by the hour worked there: those a
+ *  recipe is made in, and the fields, whose crop is cut. */
+const WORKSHOPS: ReadonlySet<string> = new Set([...simData.economy.recipes.map((r) => r.building), 'field']);
 
 /** Someone with a job at a workshop, builders and menders aside. */
 interface Holder {
@@ -65,6 +67,10 @@ export function crewIn(town: Town, typeId: string): number {
 
 /** How many people are at work now in workshop `workplace`. */
 export function crewOf(town: Town, workplace: Entity): number {
-  const everyone = [...holders(town.jobs, town.world).values()].flat();
-  return everyone.filter((holder) => holder.workplace === workplace && worksNow(town, holder)).length;
+  const typeId = town.world.getComponent(workplace, Building)?.typeId;
+  const crew = typeId === undefined ? undefined : holders(town.jobs, town.world).get(typeId);
+  if (crew === undefined) return 0;
+  let there = 0;
+  for (let i = 0; i < crew.length; i++) if (crew[i].workplace === workplace && worksNow(town, crew[i])) there++;
+  return there;
 }

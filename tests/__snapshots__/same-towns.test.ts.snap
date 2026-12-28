@@ -11,6 +11,7 @@ exports[`the same saves as before, field for field > seed 1 every ten days for h
   "climate.precipitation: 5feceb 5feceb 0d47c9 5feceb 5feceb a46d02 de0980 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 848036 bcc80e 366648",
   "climate.rng: 72d59c c75e2c 69ccb3 7fe0ae 7a7235 a96785 e450c9 43f4b4 8b12d6 1d5d08 1e5545 06b893 d58ebc b5275c 46c248 643697 d2a321 5ff36d",
   "climate.snowCover: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
+  "climate.soilMoisture: c0cf8e ea92a2 613233 0dd030 a1ad0e be6e7f 01fff0 0835dd fa20ec 1774a8 78ea5b cd9b81 83146d c981dc a47b94 5c4a1f 7cdc86 2874de",
   "climate.temperature: 93f4ab 14b283 7761a5 1f507f ab1c57 eec96f 4c800c 74c10f f3188c 4e0ba5 0dbfae 27a5a3 63107e 56e856 219015 4d53c2 37a842 01fb02",
   "climate.year: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
   "council.activeProjects: fe4d17 e060a7 7e0648 ab9d35 b1264e ad6fbb ae3f11 529a0c 68d92f 269834 3b6857 6e316d de3613 69259f 08b3e1 c41839 99d1a6 0896c4",
@@ -102,7 +103,7 @@ exports[`the same saves as before, field for field > seed 1 every ten days for h
   "state.economy.buildingCounts: 6661e3 45b802 330da8 db6735 aacb51 547581 2c0556 c23c06 460d22 4b886c dc4696 94d1e5 2b7f92 21665a 43a623 43a623 758b96 758b96",
   "state.economy.clayKg: 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc",
   "state.economy.exercisedChains: 102841 102841 5fc97e ab0dba 348e3e e913c3 e913c3 e913c3 e913c3 fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d",
-  "state.economy.fields: 4f53cd 4f53cd 4f53cd a1f415 0b1a32 15187a fdb1be 5532f2 4cd94a b6338c 9a3878 9abfc4 7b5479 27d646 f2aa93 2da1d9 21cfe3 0cb3db",
+  "state.economy.fields: 4f53cd 4f53cd 4f53cd 0e335c 25ce05 2cd8e5 8a95db 85ce9f 317bc9 5ba597 04333b a0545e 5f2dd1 74bd85 8c906a 287a39 4b78e7 052053",
   "state.economy.forestLogsKg: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
   "state.economy.herbsKg: 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562",
   "state.economy.ironOreKg: ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736",
@@ -210,6 +211,7 @@ exports[`the same saves as before, field for field > seed 2 every ten days for h
   "climate.precipitation: 5feceb 8637bd 54805d 96e19e 5feceb 648b60 5feceb 5feceb 7b9b08 5feceb c076bf 5feceb 5feceb 4c193f 5feceb 5feceb fe24bd 372948",
   "climate.rng: c792a4 ac6a71 159706 92d4d1 2f4660 7980da 1351bd 98482d 6fc8e3 31ee29 064300 ccba58 6d026d 05bc85 0203a6 43c32d d76523 2dca37",
   "climate.snowCover: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
+  "climate.soilMoisture: 5b2b50 e00449 b4209c 894947 87b80c 62b0ff b8c468 02183e adfcc1 4a6f25 667a2e 8bd276 f93eeb 269de3 3b251b 2b66ab 5c7967 cc8fb0",
   "climate.temperature: 774fe9 f601ad c016a5 134935 f51498 32e38a 1c2fff 20e096 54b819 586706 25b4aa 247755 f07cd9 8e4d83 475c36 9be22d 7744e0 23eb39",
   "climate.year: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
   "council.activeProjects: fe4d17 e060a7 7e0648 ab9d35 b1264e ad6fbb ae3f11 529a0c 68d92f 269834 3b6857 6e316d de3613 69259f 08b3e1 c41839 99d1a6 0896c4",
@@ -301,7 +303,7 @@ exports[`the same saves as before, field for field > seed 2 every ten days for h
   "state.economy.buildingCounts: 6661e3 45b802 330da8 db6735 aacb51 547581 2c0556 c23c06 460d22 4b886c dc4696 94d1e5 2b7f92 21665a 43a623 43a623 758b96 758b96",
   "state.economy.clayKg: 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc",
   "state.economy.exercisedChains: 102841 102841 5fc97e ab0dba 348e3e e913c3 e913c3 e913c3 e913c3 fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d",
-  "state.economy.fields: 4f53cd 4f53cd 4f53cd ab7310 585d56 da9445 4a3331 de9189 28fa92 02c090 900750 eb65cc d1b63d 40dab1 8853f1 e8949d cbdd02 cba0b6",
+  "state.economy.fields: 4f53cd 4f53cd 4f53cd 7dac51 228f80 1d0274 6859ef c391eb b04c9b 4a5bc1 28a356 c52352 47b361 15fc04 b6e74e 090b44 bf1014 032163",
   "state.economy.forestLogsKg: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
   "state.economy.herbsKg: 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562",
   "state.economy.ironOreKg: ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736",
@@ -409,6 +411,7 @@ exports[`the same saves as before, field for field > seed 3 every ten days for h
   "climate.precipitation: 5feceb 5feceb 4104e3 5feceb c55aaf 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 1c4811 5feceb 5feceb b296e3",
   "climate.rng: df97cc c345b1 1caaff e146ef eb0b15 439895 d13e32 758d2c 08951c 27a97e 46ef53 c9cd0d 079fa3 cc5155 1239fa c0c151 5ae88c 2f2ba8",
   "climate.snowCover: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
+  "climate.soilMoisture: 40d745 ea9cac 6fbc33 4ba6e5 ef1abe e02ee3 6011c6 0198f6 328813 5c4158 5e50f7 723b58 cfeefb dc126b 57f935 34c280 68e0b9 7f58fd",
   "climate.temperature: d9ebc4 f4d80d cd9e51 110c0a 3e280f 71c188 867217 35fe15 a9e14c 0fe7ec 7794a2 b17c74 e34a49 f60de0 707a0d a60346 062b30 ee3871",
   "climate.year: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
   "council.activeProjects: fe4d17 e060a7 7e0648 ab9d35 b1264e ad6fbb ae3f11 529a0c 68d92f 269834 3b6857 6e316d dd46e9 abd8f0 52b8ba 7d3e2a 1683ba 7ed6c3",
@@ -500,7 +503,7 @@ exports[`the same saves as before, field for field > seed 3 every ten days for h
   "state.economy.buildingCounts: 6661e3 45b802 330da8 db6735 aacb51 547581 2c0556 c23c06 460d22 4b886c dc4696 94d1e5 3b5b99 9f8a69 93948b 3319b0 6cfd5a 6cfd5a",
   "state.economy.clayKg: 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc",
   "state.economy.exercisedChains: 102841 102841 5fc97e ab0dba 348e3e e913c3 e913c3 e913c3 e913c3 fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d",
-  "state.economy.fields: 4f53cd 4f53cd 4f53cd 055cdf de3941 69c394 ee4faa ad0390 fdf9a7 6378eb 86129d cbbd61 e65f87 b62bd4 79a687 84fa36 372290 146446",
+  "state.economy.fields: 4f53cd 4f53cd 4f53cd 0e70a1 05cf69 6098a9 174e43 58fb0d 3da5a8 23afbb 1ef280 6b52a7 40733b 1dd68b cd5ba0 dfcdad 7d7acc cdf1e8",
   "state.economy.forestLogsKg: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
   "state.economy.herbsKg: 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562",
   "state.economy.ironOreKg: ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736",
@@ -614,6 +617,7 @@ exports[`the same saves as before, field for field > seed 5 every ten days for h
   "climate.precipitation: 3dd17e 5feceb 5feceb 5feceb 68b163 5feceb 5feceb 8bd15d 5feceb 5feceb 5feceb 1cd620 5feceb 5feceb ffad9e 5bfbbc 5feceb 5feceb",
   "climate.rng: d0590c cd7d3e 676577 0a569b 1b8aa0 94f5cc 9ce7b1 d19fbf 64be78 041b37 b4f108 6705fa 5e8a9b 4a643b 1043c6 d81536 b46c85 10c157",
   "climate.snowCover: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
+  "climate.soilMoisture: ca8df9 5dfec6 59a4eb a0383a 12b425 721ce3 c5ff69 6a6abe 82bb27 b2a376 37280d f13419 ac695e 9e0bf8 ffeb50 2490d4 3834d8 58289b",
   "climate.temperature: b7640f cf0ccd 48bb7e 7e67c3 313ca1 e82fd6 7e0a72 2d6b8a 503412 d57fdb 49a829 e2e0c5 092a1c 00bf1e 1ce152 6f0404 f99950 2ce158",
   "climate.year: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
   "council.activeProjects: fe4d17 e060a7 7e0648 ab9d35 b1264e ad6fbb ae3f11 529a0c 68d92f 269834 3b6857 6e316d cc4002 358edf 07f78b 9c03c7 fa7706 c91473",
@@ -705,7 +709,7 @@ exports[`the same saves as before, field for field > seed 5 every ten days for h
   "state.economy.buildingCounts: 6661e3 45b802 330da8 db6735 aacb51 547581 2c0556 c23c06 460d22 4b886c dc4696 94d1e5 2b7f92 21665a 43a623 43a623 758b96 758b96",
   "state.economy.clayKg: 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc",
   "state.economy.exercisedChains: 102841 102841 5fc97e ab0dba 348e3e e913c3 e913c3 e913c3 e913c3 fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d",
-  "state.economy.fields: 4f53cd 4f53cd 4f53cd f44ad0 b4fac3 38e477 ad96e6 72522f 21c172 197388 d02639 c205a3 20798e e7ae1b f84f81 1f4fef 066863 a85fbb",
+  "state.economy.fields: 4f53cd 4f53cd 4f53cd ca60f2 e181ae b923c0 2dc00d d2b717 e48662 5c119a ceb6c8 3d818d a247de 3f09a7 c5b080 69470a 2aff98 3e68c9",
   "state.economy.forestLogsKg: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
   "state.economy.herbsKg: 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562",
   "state.economy.ironOreKg: ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736",
@@ -813,6 +817,7 @@ exports[`the same saves as before, field for field > seed 42 every ten days for 
   "climate.precipitation: 379dfb 5feceb 5feceb 5feceb ff5269 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 70fa93",
   "climate.rng: 014b5a 054698 bce29d c73607 022638 c1eacf b32038 bf51fe 4cc580 e6c0db 846019 fd374b 84be9d f3080b 10540b 9ca2d7 c7dbd3 9f5f7a",
   "climate.snowCover: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
+  "climate.soilMoisture: 891612 96d416 b3c0f0 44ff5e c5fba0 a65b5a ccebc3 7cd9b0 858f0c 062bbd d79593 06aa1f 2b06a9 0ad431 c41e0a 5adb02 50d941 f6f720",
   "climate.temperature: 00faa3 8f2fa3 a29ad0 79856e 68f0ba d7d9fb cf657b 6fe924 14f4a2 4379f7 fcb350 b706bc 2b3452 003355 fc0441 289b75 638ef8 9f3762",
   "climate.year: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
   "council.activeProjects: fe4d17 e060a7 7e0648 ab9d35 b1264e ad6fbb ae3f11 529a0c 68d92f 269834 3b6857 6e316d dd46e9 abd8f0 52b8ba 7d3e2a 1683ba 7ed6c3",
@@ -904,7 +909,7 @@ exports[`the same saves as before, field for field > seed 42 every ten days for 
   "state.economy.buildingCounts: 6661e3 45b802 330da8 db6735 aacb51 547581 2c0556 c23c06 460d22 4b886c dc4696 94d1e5 3b5b99 9f8a69 93948b 3319b0 6cfd5a 6cfd5a",
   "state.economy.clayKg: 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc",
   "state.economy.exercisedChains: 102841 102841 5fc97e ab0dba 348e3e e913c3 e913c3 e913c3 e913c3 fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d",
-  "state.economy.fields: 4f53cd 4f53cd 4f53cd 5dafd8 cfb829 f3723d 72fe78 b2097d 2422b7 7069a0 0676d9 11867c 29ba78 a310bb a29b31 c27f9c 56f012 69eb3a",
+  "state.economy.fields: 4f53cd 4f53cd 4f53cd 520094 1a96a4 441638 b23ed4 73dad3 de463c 8bb1f4 0c1650 af90d4 1f84e7 1a114f f160a4 f549f2 35cff9 1306d0",
   "state.economy.forestLogsKg: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
   "state.economy.herbsKg: 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562",
   "state.economy.ironOreKg: ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736",
@@ -1011,6 +1016,7 @@ exports[`the same saves as before, field for field > seed 45 every ten days for 
   "climate.precipitation: cee078 96c174 5feceb 25ca87 cabf83 5feceb 5feceb 5feceb 5feceb 5feceb 703a4b 7a4159 5feceb 7c4c5b 5feceb 5feceb 5feceb 5feceb",
   "climate.rng: 571fa5 9eb0c0 844f7e 73175d 2d8cdf 459d5b 3e9852 af093a 6f6605 411fc4 34fa7f 039de4 da724a aa3115 4b3534 adaf34 ef0184 c8a47c",
   "climate.snowCover: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
+  "climate.soilMoisture: 745100 ee2eff 0d2b44 e5d813 820c6b 059756 896de0 f61e49 07884b b27908 dc70fb b2e496 76bf46 e96d9d 2a62cc 340f97 4afdbe 1f1e83",
   "climate.temperature: 4b52d5 b6b9f6 e8d76a dc60a0 4d226e 7c63ae b38a2e f73271 7e0598 4da1d7 6e68a7 97ecb2 42fa49 63e380 418c5b a1ade6 fda701 e3dd1e",
   "climate.year: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
   "council.activeProjects: fe4d17 e060a7 7e0648 ab9d35 b1264e ad6fbb ae3f11 529a0c 68d92f 269834 3b6857 6e316d cc4002 358edf 07f78b 9c03c7 fa7706 c91473",
@@ -1102,7 +1108,7 @@ exports[`the same saves as before, field for field > seed 45 every ten days for 
   "state.economy.buildingCounts: 6661e3 45b802 330da8 db6735 aacb51 547581 2c0556 c23c06 460d22 4b886c dc4696 94d1e5 2b7f92 21665a 43a623 43a623 758b96 758b96",
   "state.economy.clayKg: 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc 27badc",
   "state.economy.exercisedChains: 102841 102841 5fc97e ab0dba 348e3e e913c3 e913c3 e913c3 e913c3 fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d fb4b3d",
-  "state.economy.fields: 4f53cd 4f53cd 4f53cd de92da a10bd5 d58c95 308d14 359d8c afbc9c 4dc5bb 34c54e 680dd4 033b6b 3929bb 4c53e6 2e1465 19a65f 387cbf",
+  "state.economy.fields: 4f53cd 4f53cd 4f53cd e6897b 49fb29 cd0a40 7af424 07f633 1af764 43ff42 7a66c8 d1a010 756e6c b101c3 799553 a0c9bf 603d16 59c313",
   "state.economy.forestLogsKg: 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb 5feceb",
   "state.economy.herbsKg: 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562 1a6562",
   "state.economy.ironOreKg: ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736 ad5736",
@@ -1201,70 +1207,70 @@ exports[`the same saves as before, field for field > seed 45 every ten days for 
 
 exports[`the same towns as before > seed 1 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1939.5 kg food, state a7904a2b11ade9ca",
-  "year1": "17 people, 8 houses, 2065.7 kg food, state c41bd717decc7931",
+  "day30": "10 people, 4 houses, 1939.5 kg food, state 6bb9653cf7180ed1",
+  "year1": "17 people, 8 houses, 2066.1 kg food, state cf3aa127a8bf8b95",
 }
 `;
 
 exports[`the same towns as before > seed 2 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1939.5 kg food, state 4114ae41950ee320",
-  "year1": "18 people, 8 houses, 2167.9 kg food, state 3606c8137b626ed0",
+  "day30": "10 people, 4 houses, 1939.5 kg food, state fae0eb82923579ad",
+  "year1": "18 people, 8 houses, 2165.7 kg food, state 1763d6607ec32616",
 }
 `;
 
 exports[`the same towns as before > seed 3 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1939.5 kg food, state f4f07cb802246c5c",
-  "year1": "16 people, 8 houses, 1945.3 kg food, state 48ccd798c11fe330",
+  "day30": "10 people, 4 houses, 1939.5 kg food, state 2c4b8689a07f49b7",
+  "year1": "16 people, 8 houses, 1970.1 kg food, state 0a5fd461f04bddd3",
 }
 `;
 
 exports[`the same towns as before > seed 4 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1938.0 kg food, state 171f151b41503bfc",
-  "year1": "17 people, 8 houses, 2202.9 kg food, state 6cb0267ef631927f",
+  "day30": "10 people, 4 houses, 1938.0 kg food, state 53307d433e32df58",
+  "year1": "17 people, 8 houses, 2199.3 kg food, state 93f18302c20d75f1",
 }
 `;
 
 exports[`the same towns as before > seed 5 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1939.5 kg food, state 59cc8ede328d3e3c",
-  "year1": "17 people, 8 houses, 1899.4 kg food, state d32c0f892c5ac0df",
+  "day30": "10 people, 4 houses, 1939.5 kg food, state 6fa6ee2465aeefdb",
+  "year1": "17 people, 8 houses, 1891.9 kg food, state 256b100847900aec",
 }
 `;
 
 exports[`the same towns as before > seed 6 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1938.0 kg food, state f629edb6847860ef",
-  "year1": "17 people, 8 houses, 1942.8 kg food, state 676c11671ee02a2b",
+  "day30": "10 people, 4 houses, 1938.0 kg food, state 6f607d047a62cd47",
+  "year1": "17 people, 8 houses, 1944.4 kg food, state 55c0c9ab37177424",
 }
 `;
 
 exports[`the same towns as before > seed 7 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1938.0 kg food, state fc9cdb4df7d046e2",
-  "year1": "16 people, 8 houses, 2128.1 kg food, state 03ef476df9fd8da4",
+  "day30": "10 people, 4 houses, 1938.0 kg food, state 36a6b3f304d7cb5c",
+  "year1": "16 people, 8 houses, 2128.3 kg food, state 879361a8ccd6fe8e",
 }
 `;
 
 exports[`the same towns as before > seed 8 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1939.5 kg food, state 31d9bab6645ba1fa",
-  "year1": "18 people, 8 houses, 1951.7 kg food, state ca98e237a3afe4f5",
+  "day30": "10 people, 4 houses, 1939.5 kg food, state 79a77e5169e417a2",
+  "year1": "18 people, 8 houses, 1949.2 kg food, state 84113d9b4bee16c7",
 }
 `;
 
 exports[`the same towns as before > seed 9 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1939.5 kg food, state 0105bc3bdbbcce3f",
-  "year1": "17 people, 8 houses, 2211.7 kg food, state de787c88fa3752ab",
+  "day30": "10 people, 4 houses, 1939.5 kg food, state 4c67a119274f5b84",
+  "year1": "17 people, 8 houses, 2211.1 kg food, state 2292fda6cc71258a",
 }
 `;
 
 exports[`the same towns as before > seed 10 at day 30 and year 1 1`] = `
 {
-  "day30": "10 people, 4 houses, 1939.5 kg food, state 4bae6399a6107e9e",
-  "year1": "16 people, 8 houses, 2148.9 kg food, state 399dee20b2818c78",
+  "day30": "10 people, 4 houses, 1939.5 kg food, state 12095a5cf42b16f6",
+  "year1": "16 people, 8 houses, 2145.3 kg food, state b7e2caf203003d52",
 }
 `;
