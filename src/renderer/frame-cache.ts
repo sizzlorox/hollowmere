@@ -29,11 +29,13 @@ export interface FloorTile {
   readonly waterDepth: number;
 }
 
-/** One placeholder cliff side (only where no terrain art covers the tile). */
+/** One cliff sprite laid over its tile's ground: the bank of a terrace edge, or
+ *  a placeholder side where no terrain art covers the tile. */
 export interface CliffSide {
   readonly tx: number;
   readonly ty: number;
-  readonly sideIdx: number;
+  readonly texture: string;
+  readonly anchor: [number, number];
   /** Sprite key and depth, made once here instead of every frame. */
   readonly key: string;
   readonly zIndex: number;
@@ -94,8 +96,8 @@ export class FrameCache {
   keepFloorFrame(frame: Omit<FloorFrame, 'generation'>): void {
     this.floorFrame = { ...frame, generation: this.floor.generation };
   }
-  private fieldsOf: readonly PlaceEntity[] | null = null;
-  private fieldsKeyValue = '';
+  private sitesOf: readonly PlaceEntity[] | null = null;
+  private sitesKeyValue = '';
   private roadsOf: ReadonlySet<string> | null = null;
   private roadsKeyValue = '';
   /** Entity sprite keys by kind and id, kept across frames: the same string
@@ -129,17 +131,19 @@ export class FrameCache {
   }
 
   /** A string that changes exactly when the field tiles (and what grows on
-   *  them) change: fields are ground the autotiler draws. Recomputed once
-   *  per entity list, not per frame. */
-  fieldsKey(entities: readonly PlaceEntity[]): string {
-    if (entities !== this.fieldsOf) {
+   *  them) or the building plots change: fields are ground the autotiler
+   *  draws, and a plot is levelled. Recomputed once per entity list, not per
+   *  frame. */
+  sitesKey(entities: readonly PlaceEntity[]): string {
+    if (entities !== this.sitesOf) {
       const parts: string[] = [];
       for (const e of entities) {
         if (e.kind === 'field') parts.push(`${e.tx},${e.ty},${!e.crop || e.stage === 'fallow' ? 't' : 'p'}`);
+        else if (e.kind === 'building') parts.push(`${e.tx},${e.ty},${e.buildingType}`);
       }
-      this.fieldsKeyValue = parts.join(';');
-      this.fieldsOf = entities;
+      this.sitesKeyValue = parts.join(';');
+      this.sitesOf = entities;
     }
-    return this.fieldsKeyValue;
+    return this.sitesKeyValue;
   }
 }

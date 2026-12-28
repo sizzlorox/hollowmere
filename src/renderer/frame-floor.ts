@@ -1,13 +1,14 @@
 /**
- * The floor of the frame compute (frame.ts): each map chunk's tiles and
- * placeholder cliff sides, and the world -> screen foot every command uses.
+ * The floor of the frame compute (frame.ts): each map chunk's tiles, the
+ * cliffs over them, and the world -> screen foot every command uses.
  */
 
 import type { World } from '../sim/worldgen.js';
 import { TILE_WIDTH, TILE_HEIGHT, depthKey } from './iso.js';
 import { footAnchor, terrainArt, type ArtLookup, type SpriteArt } from './art.js';
-import { waterDepth, type GroundGrid } from './terrain-tiles.js';
-import { waterTint } from './tile-shade.js';
+import { flatGround, waterDepth, type GroundGrid } from './terrain-tiles.js';
+import { bankShade } from './banks.js';
+import { shadeTint, waterTint } from './tile-shade.js';
 import { pickSeasonGround } from './season-ground.js';
 import { CHUNK_SIZE, chunkRange, tileOnScreen, type TileRange } from './culling.js';
 import type { CliffSide, FloorChunk, FloorFrame, FloorTile, FloorView } from './frame-cache.js';
@@ -71,28 +72,47 @@ const CLIFF_SIDES: ReadonlyArray<readonly [number, number]> = [
 ];
 
 /** Terrain art for a tile: the autotile pick when the manifest has it, else
- *  the plain terrain key; null draws the placeholder. Either way the pivot
- *  is footAnchor() of the manifest foot anchor, as for every entity, so the
- *  ground and what stands on it share one tile foot. */
+ *  the plain terrain key (null draws the placeholder), and on a cliff tile the
+ *  bank laid over that ground. Every pivot is footAnchor() of the manifest
+ *  foot anchor, as for every entity, so the ground and what stands on it share
+ *  one tile foot. */
 function floorArt(
   art: ArtLookup | null,
-  ground: GroundGrid | null,
+  ground: { readonly terraced: GroundGrid; readonly flat: GroundGrid } | null,
   tx: number,
   ty: number,
   terrain: string,
   season: string,
-): SpriteArt | null {
-  if (!art) return null;
-  const pick = ground ? pickSeasonGround(ground, tx, ty, season, (key) => art.entry(key) !== null) : null;
-  const pickEntry = pick ? art.entry(pick.key) : null;
-  if (pick && pickEntry) return { gameId: pick.key, frame: null, anchor: footAnchor(pickEntry.anchor) };
-  return terrainArt(art, terrain, season);
+): { ground: SpriteArt | null; bank: SpriteArt | null } {
+  if (!art) return { ground: null, bank: null };
+  const pickOn = (grid: GroundGrid): { cliff: boolean; sprite: SpriteArt } | null => {
+    const pick = pickSeasonGround(grid, tx, ty, season, (key) => art.entry(key) !== null);
+    const entry = pick && art.entry(pick.key);
+    if (!pick || !entry) return null;
+    return {
+      cliff: pick.kind === 'cliff',
+      sprite: { gameId: pick.key, frame: null, anchor: footAnchor(entry.anchor) },
+    };
+  };
+  const top = ground && pickOn(ground.terraced);
+  const under = top?.cliff ? pickOn(ground!.flat) : top;
+  return {
+    ground: under?.sprite ?? terrainArt(art, terrain, season),
+    bank: top?.cliff ? top.sprite : null,
+  };
+}
+
+/** Tint of a tile's ground art: white, or shaded in front of a bank. */
+function groundTint(ground: GroundGrid | null, tx: number, ty: number, season: string): number {
+  if (!ground?.bank) return 0xffffff;
+  return shadeTint(bankShade(ground.bank, tx, ty), season === 'Winter' || ground.ground(tx, ty) === 'snow');
 }
 
 /**
- * The floor of one map chunk: each tile's autotile pick (or placeholder) and,
- * where no terrain art covers a tile, the cliff sides toward lower
- * neighbours. Camera-independent, so the FrameCache keeps it across frames.
+ * The floor of one map chunk: each tile's autotile pick (or placeholder), the
+ * banks of its terrace edges and, where no terrain art covers a tile, the
+ * placeholder cliff sides toward lower neighbours. Camera-independent, so the
+ * FrameCache keeps it across frames.
  */
 export function floorChunk(
   world: World,
@@ -105,6 +125,7 @@ export function floorChunk(
 ): FloorChunk {
   const tiles: FloorTile[] = [];
   const cliffs: CliffSide[] = [];
+  const grounds = ground && { terraced: ground, flat: flatGround(ground) };
   const x0 = cx * CHUNK_SIZE;
   const y0 = cy * CHUNK_SIZE;
   for (let ty = y0; ty < y0 + CHUNK_SIZE; ty++) {
@@ -112,7 +133,7 @@ export function floorChunk(
       const tile = world.getTile(tx, ty);
       if (!tile) continue;
       const floorPlaceholder = frameForTile(tile.terrain);
-      const sprite = floorArt(art, ground, tx, ty, tile.terrain, season);
+      const { ground: sprite, bank } = floorArt(art, grounds, tx, ty, tile.terrain, season);
       tiles.push({
         tx,
         ty,
@@ -125,13 +146,25 @@ export function floorChunk(
         // A placeholder floor diamond is drawn from its top-left: (x, y) is
         // the tile's top-left, as footAnchor() assumes.
         anchor: sprite?.anchor ?? [0, 0],
-        // PixelLab tiles carry their own season and light: no wash over them,
-        // and opaque so neighbouring tiles leave no dark seams.
-        tint: sprite ? 0xffffff : seasonTint(seasonIndex),
+        // PixelLab tiles carry their own season and light: only a bank shades
+        // them, and they are opaque so neighbouring tiles leave no dark seams.
+        tint: sprite ? groundTint(ground, tx, ty, season) : seasonTint(seasonIndex),
         alpha: sprite ? 1 : 1 - Math.min(tile.elevation * 0.35, 0.5),
         waterDepth: sprite && ground ? waterDepth(ground, tx, ty) : -1,
       });
-      // Tiles drawn by terrain art paint their own banks: no cliff sides.
+      if (bank) {
+        cliffs.push({
+          tx,
+          ty,
+          texture: bank.gameId,
+          anchor: bank.anchor,
+          key: `cliff:${tx}:${ty}`,
+          zIndex: depthKey(tx, ty, 0.5),
+          offsetX: 0,
+          offsetY: 0,
+          elevation: 0,
+        });
+      }
       if (sprite) continue;
       // Cliff sides: where a tile is higher than an orthogonal neighbour.
       for (let sideIdx = 0; sideIdx < CLIFF_SIDES.length; sideIdx++) {
@@ -142,7 +175,10 @@ export function floorChunk(
         cliffs.push({
           tx,
           ty,
-          sideIdx,
+          texture: 'cliff/side',
+          // Atlas-only placeholder (no manifest art): drawn from its
+          // top-left, offset by the side it faces.
+          anchor: [0, 0],
           key: `cliff:${tx}:${ty}:${sideIdx}`,
           zIndex: depthKey(tx, ty, 0.5),
           offsetX: dx < 0 ? -TILE_WIDTH / 2 : dx > 0 ? TILE_WIDTH / 2 : 0,
@@ -219,12 +255,10 @@ export function floorCommands(
           x: x + c.offsetX,
           y: y + c.offsetY - c.elevation * TILE_HEIGHT,
           zIndex: c.zIndex,
-          texture: 'cliff/side',
+          texture: c.texture,
           placeholder: 'cliff/side',
           frame: null,
-          // Atlas-only placeholder (no manifest art): drawn from its
-          // top-left, offset by the side it faces.
-          anchor: [0, 0],
+          anchor: c.anchor,
           tint: 0xffffff,
           alpha: 1,
           kind: 'cliff',
