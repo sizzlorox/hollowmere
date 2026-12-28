@@ -21,7 +21,8 @@
  */
 import { Xoshiro128StarStar } from './rng.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
-import { cropGrowthShare, MOIST_SOIL_MM, usualTemperature } from './climate.js';
+import { MOIST_SOIL_MM, usualTemperature } from './climate.js';
+import { cropGrowthShare } from './crop-growth.js';
 import { drawSoonestToRot, EDIBLE_IDS } from './food-draw.js';
 import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 import { remember } from './remember.js';
@@ -101,7 +102,7 @@ export const HARVEST_MINUTES = agricultureData.harvestLabourPerField * WORKDAY_M
 /** The weather over the fields and the people working them. */
 export interface Farming {
   /** Share of its fastest growth a crop makes on `dayOfYear`, today, 0..1
-   *  (climate.ts cropGrowthShare). */
+   *  (crop-growth.ts). */
   growthShare(dayOfYear: number): number;
   /** Whether it freezes on `dayOfYear`, today. */
   frost(dayOfYear: number): boolean;

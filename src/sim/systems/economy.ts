@@ -1,8 +1,8 @@
 /** The town economy, ticked every minute; its daily work runs at the day's turn. */
 import { isStanding } from '../building.js';
 import { buildingsOf } from '../buildings-by-type.js';
-import { cropGrowthShare } from '../climate.js';
 import { crewIn, crewOf } from '../crews.js';
+import { cropGrowthShare } from '../crop-growth.js';
 import { EconomySystem, ORDINARY_YEAR, type Farming } from '../economy.js';
 import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
 import { tuning, type SimContext, type SimSystem, type Staffing } from '../town-types.js';

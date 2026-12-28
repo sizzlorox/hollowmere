@@ -12,8 +12,7 @@
  *  - Daily temperature = annual sinusoid base + daily noise (±4 °C) + occasional
  *    winter cold snaps, clamped to seasonal bounds.
  *  - Precipitation falls with a per-season probability.
- *  - The ground holds the rain and dries out day by day; crops grow by the
- *    day's warmth and the water in it (cropGrowthShare).
+ *  - The ground holds the rain and dries out day by day.
  *  - Snow accumulates when temperature <= 0 with precipitation; melts when
  *    warm; no snow in summer.
  *  - Growing-degree-days accumulate only when temperature is above the base
@@ -50,19 +49,10 @@ export function usualTemperature(dayOfYear: number): number {
   return temperatureAnnualMean + temperatureAnnualAmplitude * Math.cos((2 * Math.PI * (dayOfYear - temperaturePeakDay)) / DAYS_PER_YEAR);
 }
 
-/** Degrees above climate.growingDegreeBase at which a crop grows its fastest. */
-const FULL_GROWTH_DEGREES = 8;
-/** Water in the ground, mm of rain, that is all a crop can use. */
+/** Water in moist ground, mm of rain. */
 export const MOIST_SOIL_MM = 12;
 /** Share of the water in the ground that dries off or drains away in a day. */
 const SOIL_DRYING_PER_DAY = 0.05;
-
-/** How much of its fastest growth a crop makes on a day of `temperature` with
- *  `soilMoisture` mm in the ground, 0..1: a warm day in dust grows nothing. */
-export function cropGrowthShare(temperature: number, soilMoisture: number): number {
-  const warmth = Math.min(1, Math.max(0, (temperature - simData.climate.growingDegreeBase) / FULL_GROWTH_DEGREES));
-  return warmth * Math.min(1, soilMoisture / MOIST_SOIL_MM);
-}
 
 /** Sunrise and sunset, minutes since midnight. */
 export interface SunTimes {

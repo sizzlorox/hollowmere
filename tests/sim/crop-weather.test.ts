@@ -5,8 +5,9 @@
  * themselves the day they ripened.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Climate, cropGrowthShare } from '../../src/sim/climate.js';
+import { Climate } from '../../src/sim/climate.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
+import { cropGrowthShare } from '../../src/sim/crop-growth.js';
 import { harvestWeather } from '../../src/sim/disasters.js';
 import { EconomySystem, FULL_TABLE, HARVEST_MINUTES, type Farming, type TownTable } from '../../src/sim/economy.js';
 import { MindComponent } from '../../src/sim/mind.js';
