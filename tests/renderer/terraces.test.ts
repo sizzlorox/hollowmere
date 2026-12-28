@@ -71,6 +71,20 @@ describe('terraceRelief', () => {
     expect(new Set(t.level)).toEqual(new Set([4]));
   });
 
+  it('no bank on the front edges of the map, where it would hang off the world', () => {
+    const world = generateWorld(42);
+    const t = terraceRelief(
+      world.tiles.map((tile) => tile.elevation),
+      world.width,
+      world.height,
+    );
+    const front: number[] = [];
+    for (let i = 0; i < world.width; i++) {
+      front.push(t.courses[(world.height - 1) * world.width + i], t.courses[i * world.width + world.width - 1]);
+    }
+    expect(front.filter((courses) => courses > 0)).toEqual([]);
+  });
+
   it('a single tooth of bank is dropped, a run of three stays', () => {
     const world = generateWorld(7);
     const t = terraceRelief(

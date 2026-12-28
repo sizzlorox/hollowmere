@@ -245,7 +245,8 @@ export function terraceRelief(
     const x = i % width;
     const y = (i - x) / width;
     const mask = cliffMask(at(level), at(elevation), x, y);
-    if (WALL_MASKS.has(mask) && !onShore(water, width, x, y)) walls[i] = mask;
+    const front = x === width - 1 || y === height - 1;
+    if (!front && WALL_MASKS.has(mask) && !onShore(water, width, x, y)) walls[i] = mask;
   }
   const terraces = { width, level, elevation, walls, steepness };
   return { ...terraces, courses: bankCoursesUnder({ ...terraces, courses: steepness }, new Map()) };
