@@ -407,11 +407,17 @@ export interface SimAgriculture {
   growingDegreeDaysToMature: Record<string, number>;
   baseGDDPerDay: number;
   frostKillChance: number;
+  /** Crop eaten as it is -> the largest share of a meal it makes up (0..1). */
+  tableCrops: Record<string, number>;
+  /** Largest share of the farmed fields under table crops; grain takes the rest. */
+  tableFieldShare: number;
   soilDepletionPerHarvest: number;
+  /** Fertility a field gains when it changes to another crop. */
+  rotationRestore: number;
   fallowRestorePerYear: number;
   /** A fallow field is sown again in spring once its fertility reaches this. */
   replantFertility: number;
-  /** Grain (kg) one field gives at each harvest at full fertility (scaled by fertility). */
+  /** Crop (kg) one field gives at each harvest at full fertility (scaled by fertility). */
   fieldYieldKg: number;
   harvestLabourPerField: number;
   pestBlightChancePerYear: number;
