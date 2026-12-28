@@ -129,6 +129,9 @@ interface PastureState {
 export interface TownTable {
   /** The food in store will not last to the harvest at full meals. */
   onRations(): boolean;
+  /** Autumn shows a crop that, with the food left, will not feed the town the
+   *  year after it. */
+  leanYearAhead(): boolean;
   /** All the food in store, the granary's too, would feed the town for a year. */
   hasYearInStore(): boolean;
   /** Grain to bring in for meals on the day the fields are cut, on top of what
@@ -145,6 +148,7 @@ export interface TownTable {
 /** A town that eats well, in a normal year, with hands to spare. */
 export const FULL_TABLE: TownTable = {
   onRations: () => false,
+  leanYearAhead: () => false,
   hasYearInStore: () => true,
   grainWantedKg: () => 0,
   cropShare: () => 1,
@@ -570,11 +574,11 @@ export class EconomySystem {
     // decides who starves). On top of that, households eat the prepared foods
     // they want (bread, cheese) at the rate in data/sim.json; grain, milk and
     // flour stay in store for the mill, the dairy, the bakery and winter fodder.
-    // A town on rations has nothing on top: its loaves and cheese are part of
+    // A town short of food has nothing on top: its loaves and cheese are part of
     // the ration (drawFamineFood).
     let foodConsumedCalories = 0;
     const unfedPeople = 0;
-    for (const [id, monthly] of table.onRations() ? [] : Object.entries(economyData.foodDemandPerPersonPerMonth)) {
+    for (const [id, monthly] of this.isShort(table) ? [] : Object.entries(economyData.foodDemandPerPersonPerMonth)) {
       const taken = this.withdraw(id, (population * monthly) / 30);
       const type = ITEM_TYPES.get(id);
       if (taken > 0 && type) foodConsumedCalories += (taken / type.weightKg) * type.calories;
@@ -757,9 +761,14 @@ export class EconomySystem {
     return short;
   }
 
-  /** A town on rations eats its grain as it is, and malts none it may need. */
+  /** A town short of food eats its grain as it is, and malts none it may need. */
   private sparesFood(recipe: Recipe, table: TownTable): boolean {
-    return !recipe.spendsFood || (recipe.comfort ? table.hasYearInStore() : !table.onRations());
+    return !recipe.spendsFood || (recipe.comfort ? table.hasYearInStore() : !this.isShort(table));
+  }
+
+  /** Food is short, or will be once the harvest is in. */
+  private isShort(table: TownTable): boolean {
+    return table.onRations() || table.leanYearAhead();
   }
 
   /** The size of a batch: without tools a recipe that needs one makes less. */

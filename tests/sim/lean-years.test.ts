@@ -19,6 +19,7 @@ const AUTUMN = 2;
 const AUTUMN_TICK = 6 * DAYS_PER_MONTH * TICKS_PER_DAY;
 const table = (over: Partial<TownTable> = {}): TownTable => ({
   onRations: () => false,
+  leanYearAhead: () => false,
   hasYearInStore: () => true,
   grainWantedKg: () => 0,
   cropShare: () => 1,
@@ -143,6 +144,35 @@ describe('a town short of food: its kitchens', () => {
     dairy.addBuilding('dairy');
     for (let tick = 1; tick < TICKS_PER_DAY; tick++) dairy.tick(tick, 1, 40, false, 0, table({ onRations: () => true }));
     expect(dairy.getStock('cheese')).toBeGreaterThan(0);
+  });
+
+  it('with a lean year ahead, the mill stands still and nobody eats cheese on top', () => {
+    const short = { hasYearInStore: () => false };
+    expect(kitchens(20, table(short), 120).getStock('flour')).toBeGreaterThan(0);
+    expect(kitchens(20, table({ ...short, leanYearAhead: () => true }), 120).getStock('flour')).toBe(0);
+    const cheeseAfterADay = (over: Partial<TownTable>): number => {
+      const econ = new EconomySystem(3, new Map([['cheese', 10]]));
+      econ.tick(0, 1, 40, true, 0, table(over));
+      return econ.getStock('cheese');
+    };
+    expect(cheeseAfterADay({ leanYearAhead: () => true })).toBeGreaterThan(cheeseAfterADay({}));
+  });
+
+  it('sees a lean year ahead in autumn, by the crop that stands and the food left', () => {
+    /** Seed 45, 40 people, farms to spare and `years` of meals, on the first day of `season`. */
+    const ahead = (year: number, season: number, years: number): boolean => {
+      const s = new Settlement(45, undefined, { settlers: 40 });
+      s.setState({ ...s.getState(), tickCount: (year * 360 + season * 90) * TICKS_PER_DAY, year, month: season * 3, dayOfMonth: 0, season, farms: 20 });
+      s.setState(withFoodPool(s.getState(), 40 * simData.settlement.foodPerPersonPerDay * 360 * years));
+      const t = townTable(s.buildContext());
+      expect(t.onRations()).toBe(false);
+      return t.leanYearAhead();
+    };
+    expect([8, 10].map((year) => harvestWeather(45, year).failed)).toEqual([false, true]);
+    expect(ahead(10, AUTUMN, 0.5)).toBe(true);
+    expect(ahead(8, AUTUMN, 0.5)).toBe(false); // an ordinary crop feeds them
+    expect(ahead(10, AUTUMN, 3)).toBe(false); // so does a full store
+    expect(ahead(10, 1, 0.6)).toBe(false); // in summer nobody knows the crop yet
   });
 
   it('malts no grain without a year of food in store', () => {

@@ -77,6 +77,8 @@ export class FoodSystem implements SimSystem {
 }
 
 const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
+/** Season index of autumn, when the crop shows what it will bring. */
+const AUTUMN = 2;
 /** Day of the year the harvest comes in: the first day of winter (season 3). */
 export const HARVEST_DAY_OF_YEAR = 3 * (MONTHS_PER_YEAR / 4) * DAYS_PER_MONTH;
 
@@ -118,12 +120,23 @@ const dayNeedKg = (ctx: MealsContext): number => ctx.state.population * ctx.tuni
 /** Food set by for meals: the pool and the larders. */
 const pantryKg = (ctx: MealsContext): number => ctx.state.food + (ctx.households?.foodKg() ?? 0);
 
+/** The food left on harvest day, and what the crop now standing will bring in,
+ *  are less than a year of meals. Before autumn the crop is too young to tell. */
+function leanYearAhead(ctx: MealsContext): boolean {
+  if (ctx.clock.season !== AUTUMN) return false;
+  const dayKg = dayNeedKg(ctx);
+  const yearKg = dayKg * DAYS_PER_YEAR;
+  const leftKg = Math.max(0, pantryKg(ctx) + ctx.economy.famineFoodKg() - dayKg * daysToHarvest(ctx.clock.dayOfYear));
+  return leftKg < yearKg && leftKg + harvestKg(ctx, leftKg, ctx.disasters.cropShare(ctx.clock.year)) < yearKg;
+}
+
 /** How the town's meals stand, for its fields and kitchens (EconomySystem). */
 export function townTable(ctx: MealsContext): TownTable {
   const onRations = (): boolean =>
     eatFromStores(pantryKg(ctx), ctx.economy.famineFoodKg(), dayNeedKg(ctx), daysToHarvest(ctx.clock.dayOfYear)).ration < 1;
   return {
     onRations,
+    leanYearAhead: () => leanYearAhead(ctx),
     starving: () => ctx.state.starvedSinceHarvest && onRations(),
     hasYearInStore: () => pantryKg(ctx) + ctx.economy.famineFoodKg() >= dayNeedKg(ctx) * DAYS_PER_YEAR,
     grainWantedKg: () => tableGrainKg(ctx),
@@ -157,7 +170,7 @@ class HarvestSystem implements SimSystem {
 
 /** Kilograms the town wants to bring in from its fields in a year of weather
  *  `factor`, with `storeKg` in the food pool. */
-function harvestKg({ state, tuning, genealogy }: SimContext, storeKg: number, factor: number): number {
+function harvestKg({ state, tuning, genealogy }: Pick<SimContext, 'state' | 'tuning' | 'genealogy'>,storeKg: number, factor: number): number {
   // Only the fields the town has hands for are brought in, and starving hands
   // do less: a famine that thins and weakens the town shrinks the next harvest.
   const labour = tuning.harvestLabour;
