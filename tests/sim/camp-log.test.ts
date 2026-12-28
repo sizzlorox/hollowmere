@@ -32,7 +32,8 @@ describe('seed 42 on day 1', () => {
     tentsAtStart = renderState({ trees: false }).camp!.tents;
     for (let t = 0; t < TICKS_PER_DAY; t++) {
       const now = seen();
-      if (changes.at(-1)?.named.join() !== now.named.join()) changes.push({ ...now, tick: ww.settlement!.getTickCount() });
+      if (changes.at(-1)?.named.join() !== now.named.join())
+        changes.push({ ...now, tick: ww.settlement!.getTickCount() });
       tick();
     }
   });
@@ -49,7 +50,10 @@ describe('seed 42 on day 1', () => {
   it('has the Chronicle say why two are gone, at the moment they go and at a tent that went', () => {
     const [struck, ...more] = campEvents();
     expect(more).toEqual([]);
-    expect(struck).toMatchObject({ tick: changes[2].tick, text: '2 tents are struck: 4 people move into a house, 1 into another tent' });
+    expect(struck).toMatchObject({
+      tick: changes[2].tick,
+      text: '2 tents are struck: 4 people move into a house, 1 into another tent',
+    });
     const left = renderState({ trees: false }).camp!.tents;
     const gone = tentsAtStart.filter((t) => !left.some((l) => l.x === t.x && l.y === t.y));
     expect(gone).toHaveLength(2);
@@ -101,7 +105,9 @@ describe('the camp log of a town', () => {
     const house = town.state.buildings.find((b) => b.typeId === 'woodenHouse')!;
     let { length } = town.campLog;
     let now = before;
-    expect(applyProject(town, { projectId: 'rebuild-stoneHouse', site: { x: house.x, y: house.y } } as CouncilDecision)).toBe(true);
+    expect(
+      applyProject(town, { projectId: 'rebuild-stoneHouse', site: { x: house.x, y: house.y } } as CouncilDecision),
+    ).toBe(true);
     const silent: string[] = [];
     let struck = false;
     for (let t = 0; t < 5 * TICKS_PER_DAY; t++) {

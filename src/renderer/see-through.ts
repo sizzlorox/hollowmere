@@ -157,11 +157,7 @@ function watched(commands: ReadonlyArray<DrawCommand>, selected: SelectedTile): 
  * it, stands beside it, or is drawn before it stays solid.
  * Commands must be in draw order, back to front.
  */
-export function fadeOccluders(
-  commands: DrawCommand[],
-  selected: SelectedTile | null,
-  zoom: number,
-): void {
+export function fadeOccluders(commands: DrawCommand[], selected: SelectedTile | null, zoom: number): void {
   if (!selected) return;
   const focus = watched(commands, selected);
   if (!focus) return;

@@ -45,7 +45,10 @@ export interface StatsHistory {
   readonly forecasts: ReadonlyArray<ResourceForecast>;
   /** Deaths by cause per completed year, then the year in progress; years
    *  count from 0 like the sim clock. */
-  readonly deathsByYear: ReadonlyArray<{ readonly year: number; readonly deaths: Readonly<Record<DeathCause, number>> }>;
+  readonly deathsByYear: ReadonlyArray<{
+    readonly year: number;
+    readonly deaths: Readonly<Record<DeathCause, number>>;
+  }>;
   /** Every job with its holders now, and the working-age villagers with no
    *  job; together the working population. */
   readonly jobs: ReadonlyArray<TownJob>;

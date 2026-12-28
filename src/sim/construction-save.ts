@@ -78,7 +78,14 @@ export interface ConstructionSave {
 }
 
 const BUILDING_STATES: ReadonlySet<string> = new Set<BuildingState>([
-  'planned', 'cleared', 'materials delivered', 'under construction', 'active', 'damaged', 'abandoned', 'ruin',
+  'planned',
+  'cleared',
+  'materials delivered',
+  'under construction',
+  'active',
+  'damaged',
+  'abandoned',
+  'ruin',
 ]);
 
 const stacksOf = (m: Map<string, { quantity: number; spoilageTicks: number }>): Stacks =>
@@ -97,7 +104,14 @@ export function snapshotConstruction(
     const s = world.getComponent(stockpileEntity, Stockpile);
     const pos = world.getComponent(stockpileEntity, Position);
     if (s && pos) {
-      stockpile = { x: pos.x, y: pos.y, type: s.type, capacityKg: s.capacityKg, coldStorage: s.coldStorage, stacks: stacksOf(s.stacks) };
+      stockpile = {
+        x: pos.x,
+        y: pos.y,
+        type: s.type,
+        capacityKg: s.capacityKg,
+        coldStorage: s.coldStorage,
+        stacks: stacksOf(s.stacks),
+      };
     }
   }
   const buildingIndex = new Map<Entity, number>();
@@ -125,7 +139,7 @@ export function snapshotConstruction(
   const endOf = (entity: Entity): HaulEnd | null => {
     if (stockpileEntity !== null && entity === stockpileEntity) return 'stockpile';
     const tent = tents.indexOf(entity);
-    return tent >= 0 ? `tent:${tent}` : buildingIndex.get(entity) ?? null;
+    return tent >= 0 ? `tent:${tent}` : (buildingIndex.get(entity) ?? null);
   };
   const hauls: SavedHaul[] = [];
   const haulers = new Set<Entity>();
@@ -135,14 +149,27 @@ export function snapshotConstruction(
     const source = endOf(job.sourceEntity);
     const dest = endOf(job.destEntity);
     if (source === null || dest === null) {
-      throw new Error(`construction save: haul job ${job.typeId} has an end that is neither the stockpile nor a building`);
+      throw new Error(
+        `construction save: haul job ${job.typeId} has an end that is neither the stockpile nor a building`,
+      );
     }
-    const hauler = job.assignedVillager === null ? null : genealogyOf(job.assignedVillager) ?? null;
+    const hauler = job.assignedVillager === null ? null : (genealogyOf(job.assignedVillager) ?? null);
     if (job.assignedVillager !== null && hauler === null) {
-      throw new Error(`construction save: haul job ${job.typeId} is assigned to entity ${job.assignedVillager}, which is not a villager`);
+      throw new Error(
+        `construction save: haul job ${job.typeId} is assigned to entity ${job.assignedVillager}, which is not a villager`,
+      );
     }
     if (job.assignedVillager !== null) haulers.add(job.assignedVillager);
-    hauls.push({ kind: job.kind, source, dest, typeId: job.typeId, quantity: job.quantity, state: job.state, pickedUp: job.pickedUp, hauler });
+    hauls.push({
+      kind: job.kind,
+      source,
+      dest,
+      typeId: job.typeId,
+      quantity: job.quantity,
+      state: job.state,
+      pickedUp: job.pickedUp,
+      hauler,
+    });
   }
   const carried: Array<[number, Item[]]> = [];
   for (const entity of [...haulers].sort((a, b) => a - b)) {
@@ -164,13 +191,16 @@ const fail = (msg: string): never => {
 };
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown, what: string, min = -Infinity, max = Infinity): number =>
-  typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : fail(`${what} must be a number in ${min}..${max}, got ${String(v)}`);
+  typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max
+    ? v
+    : fail(`${what} must be a number in ${min}..${max}, got ${String(v)}`);
 const int = (v: unknown, what: string, min: number, max: number): number =>
   Number.isInteger(num(v, what, min, max)) ? (v as number) : fail(`${what} must be an integer, got ${String(v)}`);
 const bool = (v: unknown, what: string): boolean => (typeof v === 'boolean' ? v : fail(`${what} must be a boolean`));
 const str = (v: unknown, what: string): string => (typeof v === 'string' ? v : fail(`${what} must be a string`));
 /** A copy with any gap filled by undefined, so that the reader of each entry sees it. */
-const arr = (v: unknown, what: string): unknown[] => (Array.isArray(v) ? Array.from(v) : fail(`${what} must be an array`));
+const arr = (v: unknown, what: string): unknown[] =>
+  Array.isArray(v) ? Array.from(v) : fail(`${what} must be an array`);
 
 function stacks(v: unknown, what: string): Stacks {
   return arr(v, what).map((e, i) => {
@@ -198,8 +228,11 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
     const type = str(s.type, 'stockpile type');
     if (!Object.hasOwn(STORAGE, type)) fail(`stockpile type "${type}" is unknown`);
     stockpile = {
-      x: int(s.x, 'stockpile x', -1e9, 1e9), y: int(s.y, 'stockpile y', -1e9, 1e9), type: type as StorageType,
-      capacityKg: num(s.capacityKg, 'stockpile capacityKg', 0), coldStorage: bool(s.coldStorage, 'stockpile coldStorage'),
+      x: int(s.x, 'stockpile x', -1e9, 1e9),
+      y: int(s.y, 'stockpile y', -1e9, 1e9),
+      type: type as StorageType,
+      capacityKg: num(s.capacityKg, 'stockpile capacityKg', 0),
+      coldStorage: bool(s.coldStorage, 'stockpile coldStorage'),
       stacks: stacks(s.stacks, 'stockpile stacks'),
     };
   }
@@ -212,30 +245,50 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
     let repair: SavedBuilding['repair'] = null;
     if (b.repair !== null) {
       const r = isObj(b.repair) ? b.repair : fail(`building ${i} repair must be an object or null`);
-      repair = { materials: counts(r.materials, `building ${i} repair materials`), stocked: bool(r.stocked, `building ${i} repair stocked`) };
+      repair = {
+        materials: counts(r.materials, `building ${i} repair materials`),
+        stocked: bool(r.stocked, `building ${i} repair stocked`),
+      };
     }
     return {
-      typeId, state: state as BuildingState,
-      x: int(b.x, `building ${i} x`, -1e9, 1e9), y: int(b.y, `building ${i} y`, -1e9, 1e9),
-      progress: num(b.progress, `building ${i} progress`, 0, 1), condition: num(b.condition, `building ${i} condition`, 0, 1),
-      cleared: bool(b.cleared, `building ${i} cleared`), materialsDelivered: bool(b.materialsDelivered, `building ${i} materialsDelivered`),
-      consumed: counts(b.consumed, `building ${i} consumed`), repair,
+      typeId,
+      state: state as BuildingState,
+      x: int(b.x, `building ${i} x`, -1e9, 1e9),
+      y: int(b.y, `building ${i} y`, -1e9, 1e9),
+      progress: num(b.progress, `building ${i} progress`, 0, 1),
+      condition: num(b.condition, `building ${i} condition`, 0, 1),
+      cleared: bool(b.cleared, `building ${i} cleared`),
+      materialsDelivered: bool(b.materialsDelivered, `building ${i} materialsDelivered`),
+      consumed: counts(b.consumed, `building ${i} consumed`),
+      repair,
       footprint: arr(b.footprint, `building ${i} footprint`).map((f, k) => {
         const t = isObj(f) ? f : fail(`building ${i} footprint ${k} must be an object`);
-        return { dx: int(t.dx, `building ${i} footprint dx`, -64, 64), dy: int(t.dy, `building ${i} footprint dy`, -64, 64) };
+        return {
+          dx: int(t.dx, `building ${i} footprint dx`, -64, 64),
+          dy: int(t.dy, `building ${i} footprint dy`, -64, 64),
+        };
       }),
       pile: b.pile === null ? null : stacks(b.pile, `building ${i} pile`),
-      ...(b.store === undefined ? {} : { store: isStorage(typeId) ? stacks(b.store, `building ${i} store`) : fail(`building ${i} is a ${typeId}, which stores no goods`) }),
+      ...(b.store === undefined
+        ? {}
+        : {
+            store: isStorage(typeId)
+              ? stacks(b.store, `building ${i} store`)
+              : fail(`building ${i} is a ${typeId}, which stores no goods`),
+          }),
     };
   });
   const end = (v: unknown, what: string): HaulEnd => {
-    if (v === 'stockpile') return stockpile === null ? fail(`${what} is the stockpile, but there is none`) : 'stockpile';
-    if (typeof v === 'string' && /^tent:\d+$/.test(v)) return `tent:${int(Number(v.slice('tent:'.length)), what, 0, tents - 1)}`;
+    if (v === 'stockpile')
+      return stockpile === null ? fail(`${what} is the stockpile, but there is none`) : 'stockpile';
+    if (typeof v === 'string' && /^tent:\d+$/.test(v))
+      return `tent:${int(Number(v.slice('tent:'.length)), what, 0, tents - 1)}`;
     return int(v, what, 0, buildings.length - 1);
   };
   const hauls = arr(value.hauls, 'hauls').map((raw, i): SavedHaul => {
     const h = isObj(raw) ? raw : fail(`haul ${i} must be an object`);
-    const state = h.state === 'assigned' || h.state === 'carrying' ? h.state : fail(`haul ${i} state must be assigned or carrying`);
+    const state =
+      h.state === 'assigned' || h.state === 'carrying' ? h.state : fail(`haul ${i} state must be assigned or carrying`);
     const quantity = num(h.quantity, `haul ${i} quantity`, 0);
     const typeId = str(h.typeId, `haul ${i} typeId`);
     const source = end(h.source, `haul ${i} source`);
@@ -246,7 +299,12 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
     const problem = savedHaulProblem({ kind, typeId, quantity, pickedUp: h.pickedUp, hauler: h.hauler }, destTypeId);
     if (problem !== undefined) fail(`haul ${i} ${problem}`);
     return {
-      kind, source, dest, typeId, quantity, state,
+      kind,
+      source,
+      dest,
+      typeId,
+      quantity,
+      state,
       pickedUp: h.pickedUp as number,
       hauler: h.hauler === null ? null : int(h.hauler, `haul ${i} hauler`, 0, villagers - 1),
     };
@@ -263,7 +321,11 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
   });
   const positions = arr(value.positions, 'positions').map((raw, i): [number, number, number] => {
     const t = arr(raw, `position ${i}`);
-    return [int(t[0], `position ${i} villager`, 0, villagers - 1), int(t[1], `position ${i} x`, -1e9, 1e9), int(t[2], `position ${i} y`, -1e9, 1e9)];
+    return [
+      int(t[0], `position ${i} villager`, 0, villagers - 1),
+      int(t[1], `position ${i} x`, -1e9, 1e9),
+      int(t[2], `position ${i} y`, -1e9, 1e9),
+    ];
   });
   return { stockpile, buildings, hauls, carried, positions };
 }
@@ -297,7 +359,12 @@ export function restoreConstruction(
       world.addComponent(e, ItemPile);
       world.getComponent(e, ItemPile)!.stacks = toMap(b.pile);
     }
-    world.addComponent(e, Building, { typeId: b.typeId, footprint: b.footprint, condition: b.condition, state: b.state });
+    world.addComponent(e, Building, {
+      typeId: b.typeId,
+      footprint: b.footprint,
+      condition: b.condition,
+      state: b.state,
+    });
     const c = world.getComponent(e, Building)!;
     if (b.store !== undefined) openStore(world, e, b.typeId).stacks = toMap(b.store);
     c.progress = b.progress;
@@ -312,12 +379,17 @@ export function restoreConstruction(
   };
   for (const h of save.hauls) {
     const job = postTrip(world, {
-      kind: h.kind, sourceEntity: endEntity(h.source), destEntity: endEntity(h.dest), typeId: h.typeId, quantity: h.quantity,
+      kind: h.kind,
+      sourceEntity: endEntity(h.source),
+      destEntity: endEntity(h.dest),
+      typeId: h.typeId,
+      quantity: h.quantity,
     });
     Object.assign(world.getComponent(job, HaulJob)!, { state: h.state, pickedUp: h.pickedUp });
     if (h.hauler !== null) {
       const v = entityOf(h.hauler);
-      if (v === undefined) throw new RangeError(`settlement.setState: construction haul hauler ${h.hauler} has no villager`);
+      if (v === undefined)
+        throw new RangeError(`settlement.setState: construction haul hauler ${h.hauler} has no villager`);
       takeOn(world, v, job);
     }
   }
@@ -338,4 +410,10 @@ export function restoreConstruction(
 }
 
 /** An empty construction world (a fresh town, or a state saved before construction was saved). */
-export const NO_CONSTRUCTION: ConstructionSave = { stockpile: null, buildings: [], hauls: [], carried: [], positions: [] };
+export const NO_CONSTRUCTION: ConstructionSave = {
+  stockpile: null,
+  buildings: [],
+  hauls: [],
+  carried: [],
+  positions: [],
+};

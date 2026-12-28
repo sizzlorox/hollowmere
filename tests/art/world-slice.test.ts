@@ -36,12 +36,17 @@ const ALL = [...TERRAIN, ...BUILDING_KEYS, TREE];
 const alpha = (img: DecodedPng, x: number, y: number) => img.rgba[(y * img.width + x) * 4 + 3];
 
 function opaqueBox(img: DecodedPng) {
-  let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -1,
+    maxY = -1;
   for (let y = 0; y < img.height; y++) {
     for (let x = 0; x < img.width; x++) {
       if (alpha(img, x, y) === 0) continue;
-      minX = Math.min(minX, x); minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
     }
   }
   return maxX < 0 ? null : { minX, minY, maxX, maxY };
@@ -49,8 +54,13 @@ function opaqueBox(img: DecodedPng) {
 
 /** Opaque x-range of one image row, or null if the row is empty. */
 function rowSpan(img: DecodedPng, y: number) {
-  let min = Infinity, max = -1;
-  for (let x = 0; x < img.width; x++) if (alpha(img, x, y) > 0) { min = Math.min(min, x); max = Math.max(max, x); }
+  let min = Infinity,
+    max = -1;
+  for (let x = 0; x < img.width; x++)
+    if (alpha(img, x, y) > 0) {
+      min = Math.min(min, x);
+      max = Math.max(max, x);
+    }
   return max < 0 ? null : { min, max };
 }
 
@@ -90,12 +100,18 @@ describe('vertical-slice world art', () => {
       // A kept-terrain set inherits shape from the set it keeps; follow the chain to the root.
       let root = e.pixellab.params;
       while (root.keep_terrain_from) {
-        const parent = Object.values(manifest.assets as Record<string, Json>)
-          .find((a) => a.pixellab?.id === root.keep_terrain_from);
+        const parent = Object.values(manifest.assets as Record<string, Json>).find(
+          (a) => a.pixellab?.id === root.keep_terrain_from,
+        );
         expect(parent, `kept set ${root.keep_terrain_from} is in the manifest`).toBeDefined();
         root = parent!.pixellab.params;
       }
-      expect(root).toMatchObject({ tile_type: 'isometric', tile_size: TILE_WIDTH, tile_view_angle: 30, tile_depth_ratio: 0 });
+      expect(root).toMatchObject({
+        tile_type: 'isometric',
+        tile_size: TILE_WIDTH,
+        tile_view_angle: 30,
+        tile_depth_ratio: 0,
+      });
       expect(e.category).toBe('terrain');
       expect([e.frameData.frameWidth, e.frameData.frameHeight]).toEqual([TILE_WIDTH, TILE_HEIGHT]);
       expect(e.anchor).toEqual([TILE_WIDTH / 2, TILE_HEIGHT / 2]); // diamond centre = tile foot
@@ -103,8 +119,15 @@ describe('vertical-slice world art', () => {
 
     it.each(TERRAIN)('%s fills the diamond and leaves its corners clear', (key) => {
       const img = image(key);
-      const w = img.width, h = img.height;
-      for (const [x, y] of [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]]) expect(alpha(img, x, y), `corner ${x},${y}`).toBe(0);
+      const w = img.width,
+        h = img.height;
+      for (const [x, y] of [
+        [0, 0],
+        [w - 1, 0],
+        [0, h - 1],
+        [w - 1, h - 1],
+      ])
+        expect(alpha(img, x, y), `corner ${x},${y}`).toBe(0);
       // The middle row spans nearly the full width; the top row is only a narrow cap.
       const mid = rowSpan(img, h / 2)!;
       expect(mid.max - mid.min + 1).toBeGreaterThanOrEqual(w - 4);
@@ -114,7 +137,7 @@ describe('vertical-slice world art', () => {
       let holes = 0;
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
-          const inside = Math.abs(x + 0.5 - w / 2) / (w / 2) + Math.abs(y + 0.5 - h / 2) / (h / 2) <= 1 - 4 / w * 2;
+          const inside = Math.abs(x + 0.5 - w / 2) / (w / 2) + Math.abs(y + 0.5 - h / 2) / (h / 2) <= 1 - (4 / w) * 2;
           if (inside && alpha(img, x, y) === 0) holes++;
         }
       }
@@ -140,31 +163,47 @@ describe('vertical-slice world art', () => {
       // the script-patched tiles 2.5-5, a flat snow tile with an edge shading
       // band 16.6 (all visibly gridded); seamless grass and dirt score <= 1.9.
       const img = image(key);
-      const N = 5, W = img.width * N, H = img.height * N;
+      const N = 5,
+        W = img.width * N,
+        H = img.height * N;
       const lum = new Float64Array(W * H).fill(NaN);
       const owner = new Int32Array(W * H).fill(-1);
-      for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
-        const ox = (tx - ty) * (TILE_WIDTH / 2) + W / 2 - img.width / 2, oy = (tx + ty) * (TILE_HEIGHT / 2);
-        for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
-          if (alpha(img, x, y) === 0) continue;
-          const X = ox + x, Y = oy + y;
-          if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
-          const i = (y * img.width + x) * 4;
-          lum[Y * W + X] = 0.299 * img.rgba[i] + 0.587 * img.rgba[i + 1] + 0.114 * img.rgba[i + 2];
-          owner[Y * W + X] = ty * N + tx;
+      for (let ty = 0; ty < N; ty++)
+        for (let tx = 0; tx < N; tx++) {
+          const ox = (tx - ty) * (TILE_WIDTH / 2) + W / 2 - img.width / 2,
+            oy = (tx + ty) * (TILE_HEIGHT / 2);
+          for (let y = 0; y < img.height; y++)
+            for (let x = 0; x < img.width; x++) {
+              if (alpha(img, x, y) === 0) continue;
+              const X = ox + x,
+                Y = oy + y;
+              if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+              const i = (y * img.width + x) * 4;
+              lum[Y * W + X] = 0.299 * img.rgba[i] + 0.587 * img.rgba[i + 1] + 0.114 * img.rgba[i + 2];
+              owner[Y * W + X] = ty * N + tx;
+            }
         }
-      }
-      let across = 0, acrossN = 0, within = 0, withinN = 0;
-      for (let Y = 0; Y < H - 1; Y++) for (let X = 0; X < W - 1; X++) {
-        const a = Y * W + X;
-        for (const b of [a + 1, a + W]) {
-          if (Number.isNaN(lum[a]) || Number.isNaN(lum[b])) continue;
-          const d = Math.abs(lum[a] - lum[b]);
-          if (owner[a] !== owner[b]) { across += d; acrossN++; } else { within += d; withinN++; }
+      let across = 0,
+        acrossN = 0,
+        within = 0,
+        withinN = 0;
+      for (let Y = 0; Y < H - 1; Y++)
+        for (let X = 0; X < W - 1; X++) {
+          const a = Y * W + X;
+          for (const b of [a + 1, a + W]) {
+            if (Number.isNaN(lum[a]) || Number.isNaN(lum[b])) continue;
+            const d = Math.abs(lum[a] - lum[b]);
+            if (owner[a] !== owner[b]) {
+              across += d;
+              acrossN++;
+            } else {
+              within += d;
+              withinN++;
+            }
+          }
         }
-      }
       expect(acrossN).toBeGreaterThan(0);
-      expect((across / acrossN) / (within / withinN)).toBeLessThanOrEqual(2);
+      expect(across / acrossN / (within / withinN)).toBeLessThanOrEqual(2);
     });
 
     it('the four tiles are four different pictures, and shared terrain is one tile', () => {
@@ -206,7 +245,10 @@ describe('vertical-slice world art', () => {
     });
 
     it('a 2x2 house is drawn bigger than a 1x1 tent', () => {
-      const w = (id: string) => { const b = opaqueBox(image(`building/${id}/active/Summer`))!; return b.maxX - b.minX; };
+      const w = (id: string) => {
+        const b = opaqueBox(image(`building/${id}/active/Summer`))!;
+        return b.maxX - b.minX;
+      };
       expect(w('woodenHouse')).toBeGreaterThan(w('tent'));
       expect(w('storehouse')).toBeGreaterThan(w('tent'));
     });

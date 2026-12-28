@@ -18,7 +18,9 @@ type Thinker = ReturnType<typeof thinkers>[number];
 const minds = World.standing(Villager, MindComponent);
 
 /** Each thinker's turn (Town.turnOf), by its place in `rows`. */
-const turnsOf = remember((rows: ReturnType<typeof thinkers>, town: Town): readonly number[] => rows.map(([entity]) => town.turnOf(entity)));
+const turnsOf = remember((rows: ReturnType<typeof thinkers>, town: Town): readonly number[] =>
+  rows.map(([entity]) => town.turnOf(entity)),
+);
 
 /** The living villagers who think on `tick` (their staggered slot, or an
  *  interrupted plan). */
@@ -64,7 +66,10 @@ class Thought implements ScoreContext {
   readonly jobDuty: string | null;
   readonly familyObligations: readonly string[];
 
-  constructor(private readonly knowledge: KnowledgeComponent, seen: Omit<ScoreContext, 'knownFacts'>) {
+  constructor(
+    private readonly knowledge: KnowledgeComponent,
+    seen: Omit<ScoreContext, 'knownFacts'>,
+  ) {
     this.needs = seen.needs;
     this.traits = seen.traits;
     this.timeOfDay = seen.timeOfDay;
@@ -90,11 +95,15 @@ registerTownSystem({
     name: 'mind',
     wakeCalls: [
       // Dawn wakes the sleepers.
-      { isDue: ({ dayOfYear, timeOfDay }) => timeOfDay === dayHours(dayOfYear).dawn, reaches: (_entity, mind) => town.hasTurnedIn(mind) },
+      {
+        isDue: ({ dayOfYear, timeOfDay }) => timeOfDay === dayHours(dayOfYear).dawn,
+        reaches: (_entity, mind) => town.hasTurnedIn(mind),
+      },
       // A worker's break starts and ends (jobs.ts onWorkBreak).
       {
         isDue: ({ timeOfDay }) => breaksMayTurn(timeOfDay),
-        reaches: (entity, _mind, { timeOfDay }) => town.jobs.has(entity) && breakTurns(timeOfDay, town.entityToGenealogy.get(entity) ?? 0),
+        reaches: (entity, _mind, { timeOfDay }) =>
+          town.jobs.has(entity) && breakTurns(timeOfDay, town.entityToGenealogy.get(entity) ?? 0),
       },
     ],
     onTick: (ctx: SimContext): void => {
@@ -120,7 +129,13 @@ registerTownSystem({
           const needsC = town.world.getComponent(entity, NeedsComponent);
           if (!needsC) return [];
           const m: Motive[] = [];
-          const consider = (id: string, type: MotiveType, need: string | undefined, basePriority: number, enough = NEED_SATISFIED): void => {
+          const consider = (
+            id: string,
+            type: MotiveType,
+            need: string | undefined,
+            basePriority: number,
+            enough = NEED_SATISFIED,
+          ): void => {
             if (need !== undefined) {
               const value = (needsC as unknown as Record<string, number>)[need];
               if (value !== undefined && value > enough) return;
@@ -135,7 +150,14 @@ registerTownSystem({
           // its bed is beside it: the cold sends it to sleep there.
           const tired = needsC.rest <= NEED_SATISFIED;
           const chilled = needsC.warmth <= NEED_SATISFIED;
-          if (!night) consider('warmth', 'survival', 'warmth', 0.5, byDay && town.warmingAtHome(entity) ? WARMED_THROUGH : NEED_SATISFIED);
+          if (!night)
+            consider(
+              'warmth',
+              'survival',
+              'warmth',
+              0.5,
+              byDay && town.warmingAtHome(entity) ? WARMED_THROUGH : NEED_SATISFIED,
+            );
           // At night everyone goes home to sleep; a tired villager by day
           // rests where it stands. Sleep scores a flat SLEEP_PRIORITY: above
           // work at night (base plus diligence, no day boost), level with or
@@ -176,8 +198,15 @@ registerTownSystem({
           const villager = town.world.getComponent(entity, Villager)!;
           return new Thought(knowledge, {
             needs: {
-              hunger: needsC.hunger, thirst: needsC.thirst, warmth: needsC.warmth, rest: needsC.rest,
-              health: needsC.health, social: needsC.social, safety: needsC.safety, purpose: needsC.purpose, mood: needsC.mood,
+              hunger: needsC.hunger,
+              thirst: needsC.thirst,
+              warmth: needsC.warmth,
+              rest: needsC.rest,
+              health: needsC.health,
+              social: needsC.social,
+              safety: needsC.safety,
+              purpose: needsC.purpose,
+              mood: needsC.mood,
             },
             traits: villager.traits,
             timeOfDay,
@@ -201,13 +230,32 @@ registerTownSystem({
             // Where the villager really stands: a plan that needs home
             // (sleep, the hearth, the larder) walks there first.
             at: town.isAtHome(entity) ? 'home' : 'away',
-            fed: false, drunk: false, warm: false, rested: false, worked: false, socialized: false,
-            purposeful: false, safe: false, healthy: false, idled: false,
-            hunger: needsC.hunger, thirst: needsC.thirst, warmth: needsC.warmth, rest: needsC.rest,
+            fed: false,
+            drunk: false,
+            warm: false,
+            rested: false,
+            worked: false,
+            socialized: false,
+            purposeful: false,
+            safe: false,
+            healthy: false,
+            idled: false,
+            hunger: needsC.hunger,
+            thirst: needsC.thirst,
+            warmth: needsC.warmth,
+            rest: needsC.rest,
             // Every need a goal reads: without purpose and safety here those
             // goals read as met (?? 1) and a villager in want of them idled.
-            health: needsC.health, social: needsC.social, purpose: needsC.purpose, safety: needsC.safety,
-            foodStock, firewoodStock, timeOfDay, season, temperature, weather,
+            health: needsC.health,
+            social: needsC.social,
+            purpose: needsC.purpose,
+            safety: needsC.safety,
+            foodStock,
+            firewoodStock,
+            timeOfDay,
+            season,
+            temperature,
+            weather,
           };
           for (const system of town.systems.with('mindFacts')) Object.assign(facts, system.mindFacts(entity));
           return facts;

@@ -15,7 +15,15 @@ import simData from '../../data/sim.json';
  */
 
 function skillsAt(value: number): Record<SkillId, number> {
-  return { farming: value, woodcutting: value, building: value, hunting: value, crafting: value, healing: value, teaching: value };
+  return {
+    farming: value,
+    woodcutting: value,
+    building: value,
+    hunting: value,
+    crafting: value,
+    healing: value,
+    teaching: value,
+  };
 }
 
 function spawn(world: World, ageYears: number, stage: LifeStageComponent['stage']): number {

@@ -33,15 +33,20 @@ function townWithTavern(ale: number, options: { tavern?: boolean } = {}): void {
   const { world } = s.agentView();
   if (options.tavern !== false) {
     const camp = s.getCamp();
-    const taken = new Set([...world.query(Building, Position)].flatMap(([, b, p]) => b.footprint.map((f) => `${p.x + f.dx},${p.y + f.dy}`)));
+    const taken = new Set(
+      [...world.query(Building, Position)].flatMap(([, b, p]) => b.footprint.map((f) => `${p.x + f.dx},${p.y + f.dy}`)),
+    );
     const free = (x: number, y: number): boolean => {
-      for (let dy = -1; dy <= 3; dy++) for (let dx = -1; dx <= 3; dx++) {
-        if (taken.has(`${x + dx},${y + dy}`) || ww.currentWorld!.getTile(x + dx, y + dy)?.terrain === 'water') return false;
-      }
+      for (let dy = -1; dy <= 3; dy++)
+        for (let dx = -1; dx <= 3; dx++) {
+          if (taken.has(`${x + dx},${y + dy}`) || ww.currentWorld!.getTile(x + dx, y + dy)?.terrain === 'water')
+            return false;
+        }
       return true;
     };
     let site: [number, number] | null = null;
-    for (let r = 4; r < 25 && !site; r++) for (let d = -r; d <= r && !site; d++) if (free(camp.x + r, camp.y + d)) site = [camp.x + r, camp.y + d];
+    for (let r = 4; r < 25 && !site; r++)
+      for (let d = -r; d <= r && !site; d++) if (free(camp.x + r, camp.y + d)) site = [camp.x + r, camp.y + d];
     const e = world.createEntity();
     world.addComponent(e, Position, { x: site![0], y: site![1] });
     world.addComponent(e, Building, { typeId: 'tavern', state: 'active' });
@@ -51,13 +56,16 @@ function townWithTavern(ale: number, options: { tavern?: boolean } = {}): void {
 const people = () => {
   const s = ww.settlement!;
   const { world, genealogyOf } = s.agentView();
-  return s.getVillagers().filter((v) => !v.dead).map((v) => ({
-    ...v,
-    id: genealogyOf(v.entity)!,
-    pos: world.getComponent(v.entity, Position)!,
-    home: world.getComponent(v.entity, Villager)!.homeTile,
-    drinks: (world.getComponent(v.entity, MoodComponent)?.events ?? []).filter((e) => e.kind === 'tavern').length,
-  }));
+  return s
+    .getVillagers()
+    .filter((v) => !v.dead)
+    .map((v) => ({
+      ...v,
+      id: genealogyOf(v.entity)!,
+      pos: world.getComponent(v.entity, Position)!,
+      home: world.getComponent(v.entity, Villager)!.homeTile,
+      drinks: (world.getComponent(v.entity, MoodComponent)?.events ?? []).filter((e) => e.kind === 'tavern').length,
+    }));
 };
 /** Living villagers within two tiles of the tavern. */
 function gathered() {
@@ -125,7 +133,10 @@ describe('what the inspector says the tavern is doing', () => {
   }, 60_000);
 
   it('and the renderer is told only while guests are there, so its windows light', () => {
-    const serving = (): string[] => renderState({ trees: false }).buildings.filter((b) => b.serving).map((b) => b.typeId);
+    const serving = (): string[] =>
+      renderState({ trees: false })
+        .buildings.filter((b) => b.serving)
+        .map((b) => b.typeId);
     townWithTavern(100);
     expect(serving()).toEqual([]);
     fastForward(at(OPEN + 45));
@@ -180,9 +191,19 @@ describe('what the evening does', () => {
     fastForward(at(OPEN + 45));
     s['hearthsBurn'] = true; // a winter's cold, on this evening
     const { world } = s.agentView();
-    const input = (entity: number) =>
-      ({ ...makeNeedsInput(s, entity, world.getComponent(entity, Villager)!, world.getComponent(entity, NeedsComponent)!, null, s.households.homes()) });
-    const [guest] = gathered().filter((v) => v.currentPlan.includes(TAVERN_ACTION) && (v.pos.x !== v.home[0] || v.pos.y !== v.home[1]));
+    const input = (entity: number) => ({
+      ...makeNeedsInput(
+        s,
+        entity,
+        world.getComponent(entity, Villager)!,
+        world.getComponent(entity, NeedsComponent)!,
+        null,
+        s.households.homes(),
+      ),
+    });
+    const [guest] = gathered().filter(
+      (v) => v.currentPlan.includes(TAVERN_ACTION) && (v.pos.x !== v.home[0] || v.pos.y !== v.home[1]),
+    );
     expect(input(guest.entity)).toMatchObject({ sheltered: true });
     world.getComponent(guest.entity, Position)!.x += 9; // out in the open
     expect(input(guest.entity)).toMatchObject({ sheltered: false, homeFirewood: false });
@@ -192,7 +213,8 @@ describe('what the evening does', () => {
     townWithTavern(100);
     fastForward(at(OPEN + 20));
     const bytes = await save();
-    const look = (): string => JSON.stringify([people().map((v) => [v.id, v.pos.x, v.pos.y, v.currentPlan, v.drinks, v.mood]), ale()]);
+    const look = (): string =>
+      JSON.stringify([people().map((v) => [v.id, v.pos.x, v.pos.y, v.currentPlan, v.drinks, v.mood]), ale()]);
     fastForward(at(CLOSE + 30));
     const continued = look();
     await load(bytes);

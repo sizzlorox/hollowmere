@@ -42,7 +42,10 @@ function parseArgs(argv) {
     else if (flag === '--speed') args.speed = Number(value);
     else if (flag === '--out') args.out = value;
     else if (flag === '--timeout') args.timeout = Number(value);
-    else throw new Error(`unknown flag ${flag}; flags: --seconds <s> --at <day:hour,...> --speed <n> --out <dir> --timeout <s>`);
+    else
+      throw new Error(
+        `unknown flag ${flag}; flags: --seconds <s> --at <day:hour,...> --speed <n> --out <dir> --timeout <s>`,
+      );
   }
   args.dates = args.at.split(',').map((d) => {
     const [day, hour] = d.split(':').map(Number);

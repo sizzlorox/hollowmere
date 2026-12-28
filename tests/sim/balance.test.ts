@@ -73,9 +73,7 @@ describe('balance harness (M2)', () => {
     }
     const survivedCount = report.perSeed.filter((e) => e.survived).length;
     expect(report.survivedSeeds).toHaveLength(survivedCount);
-    expect(report.survivedSeeds).toEqual(
-      report.perSeed.filter((e) => e.survived).map((e) => e.seed),
-    );
+    expect(report.survivedSeeds).toEqual(report.perSeed.filter((e) => e.survived).map((e) => e.seed));
     expect(report.survivalRate).toBeCloseTo(survivedCount / report.seeds);
   });
 
@@ -92,9 +90,7 @@ describe('balance harness (M2)', () => {
       report.perSeed.filter((e) => e.survivedFirstWinter).length / report.seeds,
     );
     expect(report.totalCouncilDecisions).toBeGreaterThan(0);
-    expect(report.totalDecisionsWithReason).toBe(
-      report.perSeed.reduce((n, e) => n + e.decisionsWithReason, 0),
-    );
+    expect(report.totalDecisionsWithReason).toBe(report.perSeed.reduce((n, e) => n + e.decisionsWithReason, 0));
     // Every council decision carries a reason.
     expect(report.totalDecisionsWithReason).toBe(report.totalCouncilDecisions);
   });
@@ -132,25 +128,33 @@ describe('balance harness (M2)', () => {
     const lines = summaryLines(fiveSeeds);
     // M4/M5 judge only the towns alive at the judged year; the rest are named as left out.
     const alive = fiveSeeds.perSeed.filter((e) => e.population > 0).length;
-    const m4 = new RegExp(`^M4 lifecycle: (PASS|FAIL) \\d+/${alive} surviving seeds plausible at year 1 .*left out ${5 - alive} seed`);
+    const m4 = new RegExp(
+      `^M4 lifecycle: (PASS|FAIL) \\d+/${alive} surviving seeds plausible at year 1 .*left out ${5 - alive} seed`,
+    );
     const m5 = new RegExp(`^M5 economy: (PASS|FAIL) \\d+/${alive} surviving seeds.*left out ${5 - alive} seed`);
     expect(lines.some((l) => m4.test(l))).toBe(true);
     expect(lines.some((l) => m5.test(l))).toBe(true);
-    expect(lines.some((l) => /^M6 disasters: (PASS|FAIL) \d+\/10 types occurred across 5 seeds x 1 years, below/.test(l))).toBe(true);
+    expect(
+      lines.some((l) => /^M6 disasters: (PASS|FAIL) \d+\/10 types occurred across 5 seeds x 1 years, below/.test(l)),
+    ).toBe(true);
   });
 
-  it('gives the same report when seeds run in parallel on worker threads', async () => {
-    const progress: number[] = [];
-    const parallel = await runBalanceParallel({
-      seeds: FIVE_SEEDS,
-      years: 1,
-      jobs: 5,
-      onSeed: (e) => progress.push(e.seed),
-    });
-    expect(parallel).toEqual(fiveSeeds);
-    // Progress reports each seed exactly once, as it finishes.
-    expect([...progress].sort((a, b) => a - b)).toEqual([...FIVE_SEEDS].sort((a, b) => a - b));
-  }, 5 * 60_000);
+  it(
+    'gives the same report when seeds run in parallel on worker threads',
+    async () => {
+      const progress: number[] = [];
+      const parallel = await runBalanceParallel({
+        seeds: FIVE_SEEDS,
+        years: 1,
+        jobs: 5,
+        onSeed: (e) => progress.push(e.seed),
+      });
+      expect(parallel).toEqual(fiveSeeds);
+      // Progress reports each seed exactly once, as it finishes.
+      expect([...progress].sort((a, b) => a - b)).toEqual([...FIVE_SEEDS].sort((a, b) => a - b));
+    },
+    5 * 60_000,
+  );
 
   it('attributes deaths to their real cause and aggregates them across seeds', () => {
     // Deaths are rare (~1 per 6 seed-years), so this used to run 50 seeds x 3 years

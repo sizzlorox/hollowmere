@@ -15,21 +15,44 @@ function flatWorld(): World {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       tiles.push({
-        x, y, elevation: 0, terrain: 'grass', river: false, lake: false, fertility: 0.5, moisture: 0.5,
-        forestDensity: 0, forestAge: 0, deposit: 'none', meadow: false, wildFood: false,
+        x,
+        y,
+        elevation: 0,
+        terrain: 'grass',
+        river: false,
+        lake: false,
+        fertility: 0.5,
+        moisture: 0.5,
+        forestDensity: 0,
+        forestAge: 0,
+        deposit: 'none',
+        meadow: false,
+        wildFood: false,
       });
     }
   }
   return {
-    seed: 1, width: size, height: size, tiles,
+    seed: 1,
+    width: size,
+    height: size,
+    tiles,
     getTile: (x, y) => (x >= 0 && y >= 0 && x < size && y < size ? tiles[y * size + x] : undefined),
   };
 }
 
 function frame(entities: PlaceEntity[], zoom: number): DrawCommand[] {
   return computeVisibleFrame({
-    cameraX: CENTRE, cameraY: CENTRE, zoom, world: flatWorld(), entities, seasonIndex: 1,
-    artReady: false, screenW: W, screenH: H, selected: null, renderTime: 0,
+    cameraX: CENTRE,
+    cameraY: CENTRE,
+    zoom,
+    world: flatWorld(),
+    entities,
+    seasonIndex: 1,
+    artReady: false,
+    screenW: W,
+    screenH: H,
+    selected: null,
+    renderTime: 0,
   }).commands;
 }
 
@@ -41,15 +64,27 @@ function deer(id: number, tx: number, ty: number): PlaceEntity {
 }
 function house(index: number, tx: number, ty: number): PlaceEntity {
   return {
-    id: 100000 + index, kind: 'building', tx, ty, season: SEASON, direction: 0, action: '',
-    buildingType: 'woodenHouse', stage: 'active', // 2x2 footprint
+    id: 100000 + index,
+    kind: 'building',
+    tx,
+    ty,
+    season: SEASON,
+    direction: 0,
+    action: '',
+    buildingType: 'woodenHouse',
+    stage: 'active', // 2x2 footprint
   };
 }
 function tree(tx: number, ty: number): PlaceEntity {
   return { id: ty * 65536 + tx, kind: 'tree', tx, ty, season: SEASON, direction: 0, action: '', stage: 'mature' };
 }
 
-const pick = (kind: string, id: number | null, x: number | null = null, y: number | null = null): MarkedSelection => ({ kind, id, x, y });
+const pick = (kind: string, id: number | null, x: number | null = null, y: number | null = null): MarkedSelection => ({
+  kind,
+  id,
+  x,
+  y,
+});
 
 /** Screen centre of tile (tx, ty)'s drawn diamond. */
 function tileCentre(commands: DrawCommand[], tx: number, ty: number, zoom: number): { x: number; y: number } {
@@ -58,11 +93,21 @@ function tileCentre(commands: DrawCommand[], tx: number, ty: number, zoom: numbe
 }
 
 describe.each([1, 2, 3])('selectionMarker at zoom %i', (zoom) => {
-  const town = [house(0, 28, 28), villager(0, 30, 33), villager(1, 33, 30), deer(5, 35, 35), deer(6, 36, 34), tree(26, 34)];
+  const town = [
+    house(0, 28, 28),
+    villager(0, 30, 33),
+    villager(1, 33, 30),
+    deer(5, 35, 35),
+    deer(6, 36, 34),
+    tree(26, 34),
+  ];
   const commands = frame(town, zoom);
 
   it('rings the selected villager at its feet, not another villager', () => {
-    for (const [id, tx, ty] of [[0, 30, 33], [1, 33, 30]] as const) {
+    for (const [id, tx, ty] of [
+      [0, 30, 33],
+      [1, 33, 30],
+    ] as const) {
       const m = selectionMarker(pick('villager', id), commands, town, zoom)!;
       expect(m).not.toBeNull();
       expect({ x: m.x, y: m.y }).toEqual(tileCentre(commands, tx, ty, zoom));

@@ -34,9 +34,13 @@ describe('balance: M3 report fields', () => {
     }
   });
 
-  it('is deterministic: identical inputs yield an identical report', () => {
-    const again = runBalance(BALANCE_INPUT);
-    expect(again).not.toBe(report); // a fresh run, not the shared object
-    expect(again).toEqual(report);
-  }, LONG);
+  it(
+    'is deterministic: identical inputs yield an identical report',
+    () => {
+      const again = runBalance(BALANCE_INPUT);
+      expect(again).not.toBe(report); // a fresh run, not the shared object
+      expect(again).toEqual(report);
+    },
+    LONG,
+  );
 });

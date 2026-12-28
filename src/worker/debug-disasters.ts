@@ -12,7 +12,10 @@ import { ww, type DisasterEvent, type WorkerWorld } from './state.js';
 
 type Settlement = NonNullable<WorkerWorld['settlement']>;
 type Site = ReturnType<Settlement['getBuildingSites']>[number];
-interface Tile { x: number; y: number }
+interface Tile {
+  x: number;
+  y: number;
+}
 
 const nearestTo = (from: Tile, places: ReadonlyArray<Tile>): Tile | undefined => {
   let best: Tile | undefined;
@@ -26,7 +29,10 @@ const nearestTo = (from: Tile, places: ReadonlyArray<Tile>): Tile | undefined =>
 
 /** The river tile nearest the camp. */
 function nearestRiver(camp: Tile): Tile | undefined {
-  return nearestTo(camp, ww.currentWorld!.tiles.filter((t) => t.river));
+  return nearestTo(
+    camp,
+    ww.currentWorld!.tiles.filter((t) => t.river),
+  );
 }
 
 /** The tile the chronicle row of a `type` strike points at: where in the town
@@ -78,7 +84,13 @@ const buildingName = (typeId: string): string => typeId.replace(/[A-Z]/g, (c) =>
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 /** The chronicle's line for a strike: what happened, and what it cost. */
-function describe(type: DisasterType, at: Tile, lost: ReturnType<typeof tally>, settlement: Settlement, logged: string): string {
+function describe(
+  type: DisasterType,
+  at: Tile,
+  lost: ReturnType<typeof tally>,
+  settlement: Settlement,
+  logged: string,
+): string {
   const covers = (b: Site): boolean => b.footprint.some((f) => b.x + f.dx === at.x && b.y + f.dy === at.y);
   const sites = settlement.getBuildingSites().filter((b) => isStanding(b.state));
   const costs: string[] = [];
@@ -98,14 +110,18 @@ function describe(type: DisasterType, at: Tile, lost: ReturnType<typeof tally>, 
       }
       case 'disease': {
         const cases = Math.round(-lost.infected);
-        return cases > 0 ? `Disease breaks out: ${count(cases, 'villager falls', 'villagers fall')} ill` : 'Disease: nobody left to infect';
+        return cases > 0
+          ? `Disease breaks out: ${count(cases, 'villager falls', 'villagers fall')} ill`
+          : 'Disease: nobody left to infect';
       }
       case 'storm':
         return sites.length > 0 ? `Storm: ${count(sites.length, 'building', 'buildings')} battered` : 'Storm';
       case 'flood': {
         if (townFlood(settlement) === null) return 'The river floods, clear of the town';
         const flooded = floodedSites(settlement).length;
-        return flooded > 0 ? `The river floods: ${count(flooded, 'building', 'buildings')} under water` : 'The river floods';
+        return flooded > 0
+          ? `The river floods: ${count(flooded, 'building', 'buildings')} under water`
+          : 'The river floods';
       }
       case 'cold':
         return `Cold snap: ${settlement.coldSnapC()} °C`;
@@ -136,8 +152,11 @@ function readLog(saved: unknown): DisasterEvent[] {
     Array.isArray(saved) &&
     saved.every(
       (e) =>
-        isDisasterType(e?.type) && typeof e.description === 'string' &&
-        [e.tick, e.foodLost, e.populationLost].every(Number.isFinite) && tile(e.x) && tile(e.y),
+        isDisasterType(e?.type) &&
+        typeof e.description === 'string' &&
+        [e.tick, e.foodLost, e.populationLost].every(Number.isFinite) &&
+        tile(e.x) &&
+        tile(e.y),
     );
   if (!wellFormed) throw new RangeError('load: the debug disaster log is malformed');
   return saved.map((e: DisasterEvent) => ({ ...e }));

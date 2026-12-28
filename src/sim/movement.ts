@@ -44,7 +44,10 @@ export class TileOccupancy {
   private readonly offGrid = new Map<number, number>();
   private generation = 0;
 
-  constructor(private readonly width: number, private readonly height: number) {
+  constructor(
+    private readonly width: number,
+    private readonly height: number,
+  ) {
     this.stamp = new Uint32Array(width * height);
     this.count = new Uint16Array(width * height);
   }
@@ -304,7 +307,13 @@ export class MovementSystem {
     }
   }
 
-  private destinationFor(world: World, actionId: string, entity: Entity, villager: Villager, from: Position): Pt | null {
+  private destinationFor(
+    world: World,
+    actionId: string,
+    entity: Entity,
+    villager: Villager,
+    from: Position,
+  ): Pt | null {
     const claimed = this.placeFor(entity, actionId);
     if (claimed !== undefined) return claimed;
     // Leisure and waiting for work happen at home (a founder's spot by the
@@ -312,7 +321,8 @@ export class MovementSystem {
     if (actionId === 'go home' || actionId === 'idle' || actionId === 'look for work') return villager.homeTile;
     // A worker goes to their job. Construction only advances while a
     // villager stands on the site, so one with no job goes and builds.
-    if (actionId === 'work at job') return this.workTile(entity) ?? nearest((this.sites ??= unfinishedSites(world)), from);
+    if (actionId === 'work at job')
+      return this.workTile(entity) ?? nearest((this.sites ??= unfinishedSites(world)), from);
     return null;
   }
 }

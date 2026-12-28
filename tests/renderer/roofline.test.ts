@@ -14,7 +14,13 @@ describe('rooflines', () => {
   it('finds the top opaque pixel of a column, in the first frame only', () => {
     // 16 x 4 sheet of two 8 x 4 frames; opaque at (0, 2), (4, 1) and, in the second frame, (8, 0).
     const rgba = new Uint8Array(16 * 4 * 4);
-    for (const [x, y] of [[0, 2], [0, 3], [4, 1], [8, 0]]) rgba[(y * 16 + x) * 4 + 3] = 255;
+    for (const [x, y] of [
+      [0, 2],
+      [0, 3],
+      [4, 1],
+      [8, 0],
+    ])
+      rgba[(y * 16 + x) * 4 + 3] = 255;
     const line = measureRoofline({ width: 16, rgba }, 8, 4);
     expect(line).toEqual([2, 1]);
     expect(roofAt(line, 1)).toBe(2);

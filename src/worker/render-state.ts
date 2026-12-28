@@ -10,7 +10,7 @@ import { ww } from './state.js';
 import { renderBuildings, type RenderBuilding } from './render-buildings.js';
 import { herdAnimals, herdCounts, herdGrounds, type HerdAnimal } from './render-livestock.js';
 import { renderTrader, type RenderTrader } from './render-trader.js';
-import { townPeople, townStocks,type TownPeople, type TownStocks } from './render-town.js';
+import { townPeople, townStocks, type TownPeople, type TownStocks } from './render-town.js';
 
 export type { RenderBuilding };
 
@@ -211,7 +211,12 @@ export function renderCamp(
 
 /** Building states before a building stands: the renderer draws these as a
  *  site (outline, frame), not as a building. */
-export const SITE_STAGES: ReadonlySet<string> = new Set(['planned', 'cleared', 'materials delivered', 'under construction']);
+export const SITE_STAGES: ReadonlySet<string> = new Set([
+  'planned',
+  'cleared',
+  'materials delivered',
+  'under construction',
+]);
 
 /** The structures a render state draws, by what they read as on screen:
  *  standing buildings (including damaged and ruined ones), construction
@@ -259,9 +264,22 @@ const sent: StreamBaseline = {
 
 function emptyState(): SimRenderState {
   return {
-    tickCount: 0, season: 0, year: 0, month: 0, dayOfMonth: 0, timeOfDay: 0, population: 0, food: 0,
-    climate: renderClimate(null), villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
-    fires: [], fields: [], wind: { dx: 0, dy: 0 },
+    tickCount: 0,
+    season: 0,
+    year: 0,
+    month: 0,
+    dayOfMonth: 0,
+    timeOfDay: 0,
+    population: 0,
+    food: 0,
+    climate: renderClimate(null),
+    villagers: [],
+    buildings: [],
+    animals: [],
+    trees: { full: true, tiles: [] },
+    fires: [],
+    fields: [],
+    wind: { dx: 0, dy: 0 },
   };
 }
 
@@ -297,7 +315,10 @@ export function drawnAction(plan: readonly string[], atWork: boolean): string {
  *  (WorldState.economy.pastures: callers already hold the state), penned by
  *  the first standing pasture, else by the camp fire (render-livestock.ts).
  *  Empty before init or without room for a pen. */
-export function liveHerd(pastures: ReadonlyArray<{ animals: ReadonlyMap<string, number> }>, tick: number): HerdAnimal[] {
+export function liveHerd(
+  pastures: ReadonlyArray<{ animals: ReadonlyMap<string, number> }>,
+  tick: number,
+): HerdAnimal[] {
   const { settlement, currentWorld: world, ecology } = ww;
   if (!settlement || !world) return [];
   const herd = herdCounts(pastures);
@@ -375,7 +396,8 @@ function build(trees: RenderTrees): SimRenderState {
     tiles: f.tiles,
   }));
   // Wild animals from the ecology, then the settlers' herd in its pen.
-  const wild: ReadonlyArray<{ id: number; species: string; x: number; y: number; state: string }> = ww.ecology?.animals() ?? [];
+  const wild: ReadonlyArray<{ id: number; species: string; x: number; y: number; state: string }> =
+    ww.ecology?.animals() ?? [];
   const herd = liveHerd(state.economy.pastures, state.tickCount);
   const animals = [...wild, ...herd].map((a): RenderAnimal => {
     const last = sent.animals.get(a.id);
@@ -398,7 +420,11 @@ function build(trees: RenderTrees): SimRenderState {
     population: state.population,
     food: settlement.state.food,
     people: townPeople(settlement.getGenealogyRecords()),
-    stocks: townStocks(new Map(state.economy.stocks), state.population, settlement.households.hearthKgPerDay(state.population)),
+    stocks: townStocks(
+      new Map(state.economy.stocks),
+      state.population,
+      settlement.households.hearthKgPerDay(state.population),
+    ),
     climate: renderClimate(ww.climate?.snapshot() ?? null),
     villagers,
     buildings,
@@ -473,8 +499,7 @@ type StreamBase = Omit<SimRenderState, 'villagers' | 'animals'>;
 /** One render-stream message on the wire: every list in full (the first
  *  message of a world), or villagers and animals as diffs. */
 export type StreamPacket =
-  | SimRenderState
-  | (StreamBase & { villagerDelta: ListDelta<RenderVillager>; animalDelta: ListDelta<RenderAnimal> });
+  SimRenderState | (StreamBase & { villagerDelta: ListDelta<RenderVillager>; animalDelta: ListDelta<RenderAnimal> });
 
 /** Shallow equality of two flat records (render entries hold primitives). */
 function sameEntry(a: object, b: object): boolean {
@@ -570,7 +595,11 @@ export class StreamDecoder {
   decode(packet: StreamPacket): SimRenderState {
     if ('villagers' in packet) {
       this.primed = true;
-      return { ...packet, villagers: this.villagers.reset(packet.villagers), animals: this.animals.reset(packet.animals) };
+      return {
+        ...packet,
+        villagers: this.villagers.reset(packet.villagers),
+        animals: this.animals.reset(packet.animals),
+      };
     }
     if (!this.primed) throw new Error('render stream: a diff arrived before any full state');
     const { villagerDelta, animalDelta, ...rest } = packet;

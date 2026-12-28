@@ -1,12 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { init, tick } from '../../src/worker/lifecycle.js';
 import { ww } from '../../src/worker/state.js';
-import {
-  renderState,
-  streamRenderState,
-  cropStage,
-  type SimRenderState,
-} from '../../src/worker/render-state.js';
+import { renderState, streamRenderState, cropStage, type SimRenderState } from '../../src/worker/render-state.js';
 import { directionOf } from '../../src/worker/facing.js';
 import { isLivestockId, PEN_H, PEN_W } from '../../src/worker/render-livestock.js';
 import { animal, triggerDisaster } from '../../src/worker/handlers.js';
@@ -132,7 +127,9 @@ describe('renderState: the live world snapshot for seed 42', () => {
     for (const b of s.buildings) {
       expect(typeof b.id).toBe('number');
       expect(typeof b.typeId).toBe('string');
-      expect(b.stage).toMatch(/^(planned|cleared|materials delivered|under construction|active|damaged|abandoned|ruin)$/);
+      expect(b.stage).toMatch(
+        /^(planned|cleared|materials delivered|under construction|active|damaged|abandoned|ruin)$/,
+      );
       expect(b.footprint.length).toBeGreaterThan(0);
     }
   });
@@ -166,7 +163,10 @@ function animalsInDefaultView(s: SimRenderState): number[] {
     renderTime: 0,
   });
   return commands
-    .filter((c) => c.entityKind === 'animal' && c.x >= CLEAR.left && c.x <= CLEAR.right && c.y >= CLEAR.top && c.y <= CLEAR.bottom)
+    .filter(
+      (c) =>
+        c.entityKind === 'animal' && c.x >= CLEAR.left && c.x <= CLEAR.right && c.y >= CLEAR.top && c.y <= CLEAR.bottom,
+    )
     .map((c) => c.id! - ANIMAL_ENTITY_ID_OFFSET);
 }
 
@@ -177,7 +177,8 @@ let y1m3Town: { seed: number; settlement: typeof ww.settlement } | null = null;
  *  left it when that one asked for the same town and ran no tick since. */
 function toY1M3(seed: number): SimRenderState {
   const start = TICKS_PER_DAY * DAYS_PER_MONTH * 2;
-  const kept = y1m3Town?.seed === seed && y1m3Town.settlement === ww.settlement && ww.settlement!.getTickCount() === start;
+  const kept =
+    y1m3Town?.seed === seed && y1m3Town.settlement === ww.settlement && ww.settlement!.getTickCount() === start;
   if (!kept) {
     init(seed);
     for (let i = 0; i < start; i++) tick();
@@ -191,17 +192,21 @@ function toY1M3(seed: number): SimRenderState {
 describe('renderState: animals in the default camera view', () => {
   // Seed 7's wild herds range 38+ tiles from the camp at Y1 M3: only the
   // settlers' own herd can be in view there. Last, so the next test keeps it.
-  it.each([42, 3, 7])('seed %i: at least 3 animals, the herd among them, drawn in the clear map at Y1 M3', (seed) => {
-    const s = toY1M3(seed);
-    const seen = animalsInDefaultView(s);
-    expect(seen.length, seen.join(',')).toBeGreaterThanOrEqual(3);
-    // The herd's pen lies in the clear map, not under the panels.
-    const herd = s.animals.filter((a) => isLivestockId(a.id)).length;
-    expect(seen.filter(isLivestockId).length, seen.join(',')).toBeGreaterThanOrEqual(Math.min(3, herd));
-    expect(herd).toBeGreaterThanOrEqual(3);
-  }, 60_000);
+  it.each([42, 3, 7])(
+    'seed %i: at least 3 animals, the herd among them, drawn in the clear map at Y1 M3',
+    (seed) => {
+      const s = toY1M3(seed);
+      const seen = animalsInDefaultView(s);
+      expect(seen.length, seen.join(',')).toBeGreaterThanOrEqual(3);
+      // The herd's pen lies in the clear map, not under the panels.
+      const herd = s.animals.filter((a) => isLivestockId(a.id)).length;
+      expect(seen.filter(isLivestockId).length, seen.join(',')).toBeGreaterThanOrEqual(Math.min(3, herd));
+      expect(herd).toBeGreaterThanOrEqual(3);
+    },
+    60_000,
+  );
 
-  it('draws the settlers\' herd as one animal per head, on clear land in a pen by the camp', () => {
+  it("draws the settlers' herd as one animal per head, on clear land in a pen by the camp", () => {
     const s = toY1M3(7);
     const herd = new Map<string, number>();
     for (const p of ww.settlement!.getState().economy.pastures) {
@@ -211,7 +216,11 @@ describe('renderState: animals in the default camera view', () => {
     expect(total).toBeGreaterThanOrEqual(3);
     const stock = s.animals.filter((a) => isLivestockId(a.id));
     expect(stock).toHaveLength(total);
-    for (const [sp, n] of herd) expect(stock.filter((a) => a.species === sp), sp).toHaveLength(n);
+    for (const [sp, n] of herd)
+      expect(
+        stock.filter((a) => a.species === sp),
+        sp,
+      ).toHaveLength(n);
 
     const settlement = ww.settlement!;
     const blocked = new Set<string>();
@@ -351,7 +360,9 @@ describe('streamRenderState: trees once in full, then per-day diffs', () => {
     expect(last.trees.full).toBe(false);
     applyTrees(client, last);
 
-    const expected = new Map([...ecologyTrees()].map((e) => e.split('=') as [string, string]).map(([k, s]) => [k, Number(s)]));
+    const expected = new Map(
+      [...ecologyTrees()].map((e) => e.split('=') as [string, string]).map(([k, s]) => [k, Number(s)]),
+    );
     expect(client.size).toBe(expected.size);
     expect(client).toEqual(expected);
     // A diff carries changed tiles only, far fewer than the full list.
@@ -394,8 +405,13 @@ function place(typeId: string, dx: number, dy: number): { x: number; y: number }
   const camp = ww.settlement!.getCamp();
   const site = { x: camp.x + dx, y: camp.y + dy };
   const ok = ww.settlement!.applyProject({
-    decision: `build ${typeId}`, type: 'project', projectId: `build-${typeId}`,
-    buildingTypeId: typeId, site, budgetSpent: 0, reasons: ['test'],
+    decision: `build ${typeId}`,
+    type: 'project',
+    projectId: `build-${typeId}`,
+    buildingTypeId: typeId,
+    site,
+    budgetSpent: 0,
+    reasons: ['test'],
   });
   expect(ok).toBe(true);
   return site;

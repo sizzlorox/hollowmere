@@ -21,9 +21,7 @@ export type Entity = number;
  * A component constructor, parameterized by the component instance type.
  * Constructor args are `unknown[]` because the ECS is agnostic to them.
  */
-export type ComponentClass<Instance extends object = object> = new (
-  ...args: unknown[]
-) => Instance;
+export type ComponentClass<Instance extends object = object> = new (...args: unknown[]) => Instance;
 
 /**
  * Entities that have all the given components, in entity-id order. Returns a
@@ -108,7 +106,10 @@ export class World {
   private readonly columns: unknown[][] = [];
   private static readersMade = 0;
   // First queried class -> the queries starting with it, for every world.
-  private static readonly standingQueries = new Map<ComponentClass, { klasses: readonly ComponentClass[]; query: StandingQuery<never> }[]>();
+  private static readonly standingQueries = new Map<
+    ComponentClass,
+    { klasses: readonly ComponentClass[]; query: StandingQuery<never> }[]
+  >();
 
   /** Goes up with every change to which entity holds which component (an
    *  entity created or destroyed, a component added or removed). Equal values
@@ -178,11 +179,7 @@ export class World {
    * Add a component to an entity and return it. Constructed from the remaining args,
    * so components can be plain classes with constructors.
    */
-  addComponent<T extends object>(
-    entity: Entity,
-    klass: ComponentClass<T>,
-    ...ctorArgs: unknown[]
-  ): T {
+  addComponent<T extends object>(entity: Entity, klass: ComponentClass<T>, ...ctorArgs: unknown[]): T {
     if (!this.isAlive(entity)) {
       throw new Error(`ecs: addComponent on dead or out-of-range entity ${entity}`);
     }
@@ -203,10 +200,7 @@ export class World {
     return comp;
   }
 
-  getComponent<T extends object>(
-    entity: Entity,
-    klass: ComponentClass<T>,
-  ): T | undefined {
+  getComponent<T extends object>(entity: Entity, klass: ComponentClass<T>): T | undefined {
     return this.storeFor(klass as unknown as ComponentClass)[entity] as T | undefined;
   }
 
@@ -218,10 +212,7 @@ export class World {
     return this.storeFor(klass as unknown as ComponentClass) as (T | undefined)[];
   }
 
-  removeComponent<T extends object>(
-    entity: Entity,
-    klass: ComponentClass<T>,
-  ): void {
+  removeComponent<T extends object>(entity: Entity, klass: ComponentClass<T>): void {
     const set = this.memberSet(klass as unknown as ComponentClass);
     if (set.has(entity)) {
       set.delete(entity);
@@ -247,7 +238,8 @@ export class World {
       World.standingQueries.set(ks[0], sameFirst);
     }
     for (const known of sameFirst) {
-      if (known.klasses.length === ks.length && known.klasses.every((k, i) => k === ks[i])) return known.query as StandingQuery<T>;
+      if (known.klasses.length === ks.length && known.klasses.every((k, i) => k === ks[i]))
+        return known.query as StandingQuery<T>;
     }
     const id = World.queriesMade++;
     const query: StandingQuery<T> = (world) => {
@@ -267,7 +259,8 @@ export class World {
    *  villager every game minute: make it once per module. */
   static reader<T extends object>(klass: ComponentClass<T>): (world: World, entity: Entity) => T | undefined {
     const id = World.readersMade++;
-    return (world, entity) => (world.columns[id] ??= world.storeFor(klass as unknown as ComponentClass))[entity] as T | undefined;
+    return (world, entity) =>
+      (world.columns[id] ??= world.storeFor(klass as unknown as ComponentClass))[entity] as T | undefined;
   }
 
   /** A world whose living entities are exactly `alive` and which hands out

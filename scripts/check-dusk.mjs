@@ -16,7 +16,8 @@ import { playTo } from './play.mjs';
 import { openHarness } from './screenshot.mjs';
 import { isMain } from './is-main.mjs';
 
-const TICKS_PER_DAY = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar.ticksPerDay;
+const TICKS_PER_DAY = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar
+  .ticksPerDay;
 
 /** Seed 42, Year 1 M7 day 6: the sun sets at about 17:45. */
 const START = { seed: '42', day: '185', hour: '16', select: 'villager:2', speed: '0' };
@@ -44,7 +45,8 @@ export function duskProblems(frames) {
   const problems = [];
   if (day.working === 0) problems.push('nobody works in the daylight frame');
   if (dark.working > 0) problems.push(`${dark.working} villagers still work after dark`);
-  if (dark.drawn > day.drawn * OUT_AT_NIGHT) problems.push(`${dark.drawn} villagers are out of doors after dark, ${day.drawn} were by day`);
+  if (dark.drawn > day.drawn * OUT_AT_NIGHT)
+    problems.push(`${dark.drawn} villagers are out of doors after dark, ${day.drawn} were by day`);
   return problems;
 }
 
@@ -64,7 +66,11 @@ async function main() {
     const errors = [];
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(`${harness.base}?${new URLSearchParams(START)}`, { timeout: TIMEOUT_MS });
-    await page.waitForFunction((day) => window.Hollowmere?.status?.().ready && window.Hollowmere.status().day >= day, Number(START.day), { timeout: TIMEOUT_MS, polling: 250 });
+    await page.waitForFunction(
+      (day) => window.Hollowmere?.status?.().ready && window.Hollowmere.status().day >= day,
+      Number(START.day),
+      { timeout: TIMEOUT_MS, polling: 250 },
+    );
     const frames = [];
     for (const wanted of FRAMES) {
       const frame = await frameAt(page, wanted);

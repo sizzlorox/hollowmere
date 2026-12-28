@@ -52,14 +52,17 @@ function diffLines(before: readonly string[], after: readonly string[]): string[
   let [i, j] = [0, 0];
   while (i < before.length || j < after.length) {
     if (i < before.length && j < after.length && before[i] === after[j]) [i, j] = [i + 1, j + 1];
-    else if (j === after.length || (i < before.length && common[i + 1][j] >= common[i][j + 1])) out.push(`- ${before[i++]}`);
+    else if (j === after.length || (i < before.length && common[i + 1][j] >= common[i][j + 1]))
+      out.push(`- ${before[i++]}`);
     else out.push(`+ ${after[j++]}`);
   }
   return out;
 }
 
 function summary(diff: readonly string[], before: number, after: number): string[] {
-  return diff.length === 0 ? [`same (${after})`] : [`differ: ${diff.length} (before ${before}, after ${after})`, ...diff];
+  return diff.length === 0
+    ? [`same (${after})`]
+    : [`differ: ${diff.length} (before ${before}, after ${after})`, ...diff];
 }
 
 /** The page errors as two builds at two addresses would both word them. */
@@ -77,7 +80,12 @@ function figuresByDay(report: SavedReport): Map<string, Partial<HudTotals>> {
 /** `rows` as text in columns. */
 function table(rows: readonly (readonly string[])[]): string[] {
   const widths = rows[0].map((_, c) => Math.max(...rows.map((row) => row[c].length)));
-  return rows.map((row) => row.map((cell, c) => cell.padEnd(widths[c])).join('  ').trimEnd());
+  return rows.map((row) =>
+    row
+      .map((cell, c) => cell.padEnd(widths[c]))
+      .join('  ')
+      .trimEnd(),
+  );
 }
 
 function compareDays(before: SavedReport, after: SavedReport): string[] {
@@ -96,7 +104,8 @@ function compareDays(before: SavedReport, after: SavedReport): string[] {
   const out = [`days that differ: ${rows.length} of ${shared.length}`];
   if (rows.length > 0) out.push(...table([['day', ...figures], ...rows]));
   const [onlyBefore, onlyAfter] = [was.size - shared.length, is.size - shared.length];
-  if (onlyBefore + onlyAfter > 0) out.push(`not compared: days in one report only (before ${onlyBefore}, after ${onlyAfter})`);
+  if (onlyBefore + onlyAfter > 0)
+    out.push(`not compared: days in one report only (before ${onlyBefore}, after ${onlyAfter})`);
   if (!bothHud) out.push('not compared: HUD totals, which a report made by an older live-play lacks');
   return out;
 }
@@ -105,7 +114,9 @@ function compareOrders(before: SavedReport, after: SavedReport): string[] {
   const sameEnd = before.ended === after.ended;
   // The chronicle dates an order by its month, so the month in which the
   // shorter run stops holds orders that run had no time to make.
-  const months = Math.floor(Math.min(...[before, after].map((r) => (r.ended === null ? 0 : tickOfDate(r.ended)))) / TICKS_PER_MONTH);
+  const months = Math.floor(
+    Math.min(...[before, after].map((r) => (r.ended === null ? 0 : tickOfDate(r.ended)))) / TICKS_PER_MONTH,
+  );
   const compared = ({ date }: CouncilEntry): boolean => sameEnd || tickOfDate(date) < months * TICKS_PER_MONTH;
   const orders = (report: SavedReport): string[] =>
     report.council.filter(compared).flatMap(({ date, decision }) => {
@@ -129,15 +140,20 @@ export function compareReports(before: SavedReport, after: SavedReport): Compari
   const fresh = is.filter((error) => !was.includes(error));
   const failures: string[] = [];
   if (fresh.length > 0) failures.push(`new page errors: ${fresh.length}`);
-  if (!after.reached) failures.push(`after did not reach ${after.until}; it ended at ${after.ended ?? 'the loading screen'}`);
+  if (!after.reached)
+    failures.push(`after did not reach ${after.until}; it ended at ${after.ended ?? 'the loading screen'}`);
 
-  const run = (name: string, r: SavedReport): string => `${name} ${r.url}, seed ${r.seed ?? 'unknown'} at ${r.speed}x, ended ${r.ended ?? 'at the loading screen'}${r.reached ? '' : ` (${r.until} not reached)`}`;
+  const run = (name: string, r: SavedReport): string =>
+    `${name} ${r.url}, seed ${r.seed ?? 'unknown'} at ${r.speed}x, ended ${r.ended ?? 'at the loading screen'}${r.reached ? '' : ` (${r.until} not reached)`}`;
   const section = (title: string, body: readonly string[]): string[] => [title, ...body.map((line) => `  ${line}`)];
   return {
     lines: [
       run('before:', before),
       run('after: ', after),
-      ...section('page errors', summary([...gone.map((e) => `- ${e}`), ...fresh.map((e) => `+ ${e}`)], was.length, is.length)),
+      ...section(
+        'page errors',
+        summary([...gone.map((e) => `- ${e}`), ...fresh.map((e) => `+ ${e}`)], was.length, is.length),
+      ),
       ...section('buildings and HUD totals', compareDays(before, after)),
       ...section('council orders', compareOrders(before, after)),
     ],

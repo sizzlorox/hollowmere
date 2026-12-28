@@ -1,11 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { World } from '../src/sim/ecs.js';
 import { Villager } from '../src/sim/villager.js';
-import {
-  SkillSocialSystem,
-  ALL_SKILLS,
-  type SkillId,
-} from '../src/sim/skills-social.js';
+import { SkillSocialSystem, ALL_SKILLS, type SkillId } from '../src/sim/skills-social.js';
 
 function spawn(world: World, name: string): number {
   const id = world.createEntity();
@@ -89,12 +85,7 @@ describe('skills fuzz', () => {
     const world = new World();
     const system = new SkillSocialSystem();
     const a = spawn(world, 'A');
-    const kinds: Array<'festival' | 'gathering' | 'variety' | 'event'> = [
-      'festival',
-      'gathering',
-      'variety',
-      'event',
-    ];
+    const kinds: Array<'festival' | 'gathering' | 'variety' | 'event'> = ['festival', 'gathering', 'variety', 'event'];
     let tick = 0;
     for (let i = 0; i < 1000; i++) {
       system.recordEvent(world, a, tick, kinds[i % 4], Math.sin(i) * 2);

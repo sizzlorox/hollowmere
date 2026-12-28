@@ -54,8 +54,12 @@ function expectRowsMatchTown(s: SimRenderState): void {
 }
 
 describe('HUD population and stocks against the live settlement, seed 42', () => {
-  beforeAll(() => { init(42); });
-  afterAll(() => { init(42); });
+  beforeAll(() => {
+    init(42);
+  });
+  afterAll(() => {
+    init(42);
+  });
 
   it('at tick 0: the settlers and their cart', () => {
     const s = renderState({ trees: false });

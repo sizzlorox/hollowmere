@@ -29,14 +29,14 @@ export type Deposit = 'none' | 'stone' | 'iron';
 export interface Tile {
   readonly x: number;
   readonly y: number;
-  readonly elevation: number;      // 0..1
+  readonly elevation: number; // 0..1
   readonly terrain: Terrain;
   readonly river: boolean;
   readonly lake: boolean;
-  readonly fertility: number;      // 0..1
-  readonly moisture: number;       // 0..1
-  readonly forestDensity: number;  // 0..1
-  readonly forestAge: number;      // 0..1
+  readonly fertility: number; // 0..1
+  readonly moisture: number; // 0..1
+  readonly forestDensity: number; // 0..1
+  readonly forestAge: number; // 0..1
   readonly deposit: Deposit;
   readonly meadow: boolean;
   readonly wildFood: boolean;
@@ -63,7 +63,7 @@ export const MAX_WORLD_TILES = 65_536;
 
 /** 32-bit integer hash of (seed, a, b) mapped to [0, 1). Fully deterministic. */
 function hashFloat(seed: number, a: number, b: number): number {
-  let h = ((Math.imul(seed, 0x9e3779b9) ^ Math.imul(a, 0x85ebca6b) ^ Math.imul(b, 0xc2b2ae35)) | 0);
+  let h = (Math.imul(seed, 0x9e3779b9) ^ Math.imul(a, 0x85ebca6b) ^ Math.imul(b, 0xc2b2ae35)) | 0;
   h = ((h ^ (h >>> 16)) * 0x85ebca6b) | 0;
   h = ((h ^ (h >>> 13)) * 0xc2b2ae35) | 0;
   h = h ^ (h >>> 16);
@@ -80,24 +80,14 @@ class ValueNoise {
 
   /** Hash of one grid cell at one octave, in [-1, 1]. */
   private cell(cx: number, cy: number, octave: number): number {
-    return (
-      hashFloat(this.seed, cx ^ (octave * 0x9e3779b9), cy ^ (octave * 0x85ebca6b)) * 2 -
-      1
-    );
+    return hashFloat(this.seed, cx ^ (octave * 0x9e3779b9), cy ^ (octave * 0x85ebca6b)) * 2 - 1;
   }
 
   /**
    * Fractional Brownian motion over bilinearly interpolated cell values.
    * octaves, persistence, lacunarity, cellSize control the shape.
    */
-  noise(
-    x: number,
-    y: number,
-    octaves: number,
-    persistence: number,
-    lacunarity: number,
-    cellSize: number,
-  ): number {
+  noise(x: number, y: number, octaves: number, persistence: number, lacunarity: number, cellSize: number): number {
     let sum = 0;
     let amp = 1;
     let maxAmp = 0;
@@ -206,11 +196,7 @@ function flowRiver(
 }
 
 /** Generate the complete tilemap for one seed. */
-export function generateWorld(
-  seed: number,
-  width: number = WORLD_WIDTH,
-  height: number = WORLD_HEIGHT,
-): World {
+export function generateWorld(seed: number, width: number = WORLD_WIDTH, height: number = WORLD_HEIGHT): World {
   if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
     let seedRepr: string;
     try {
@@ -220,12 +206,7 @@ export function generateWorld(
     }
     throw new RangeError(`worldgen: seed must be a finite non-negative integer, got ${seedRepr}`);
   }
-  if (
-    !Number.isInteger(width) ||
-    width <= 0 ||
-    !Number.isInteger(height) ||
-    height <= 0
-  ) {
+  if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) {
     throw new RangeError(`worldgen: width and height must be positive integers`);
   }
   if (width > MAX_WORLD_DIMENSION || height > MAX_WORLD_DIMENSION) {
@@ -363,8 +344,7 @@ export function generateWorld(
       forestAge[i] = 0;
       continue;
     }
-    const base =
-      0.5 * moisture[i] + 0.25 * (1 - elevation[i]) + 0.25 * fertility[i];
+    const base = 0.5 * moisture[i] + 0.25 * (1 - elevation[i]) + 0.25 * fertility[i];
     const n = noise.noise(x, y, 3, 0.6, 2, 24);
     let d = base * (0.6 + 0.8 * n);
     d = clamp01(d);
@@ -417,14 +397,10 @@ export function generateWorld(
         wildFood[i] = 1;
         const below = i + width;
         const right = i + 1;
-        if (
-          below < size &&
-          water[below] === 0 &&
-          rng.nextFloat() < 0.4
-        ) {
+        if (below < size && water[below] === 0 && rng.nextFloat() < 0.4) {
           wildFood[below] = 1;
         }
-        if ((i % width) < width - 1 && water[right] === 0 && rng.nextFloat() < 0.4) {
+        if (i % width < width - 1 && water[right] === 0 && rng.nextFloat() < 0.4) {
           wildFood[right] = 1;
         }
       }

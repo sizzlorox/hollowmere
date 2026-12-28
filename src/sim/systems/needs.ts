@@ -120,10 +120,8 @@ registerTownSystem({
       setSharedNeedsInput(town);
       const homes = town.households.homes();
       const systems = town.systems.with('needsInput');
-      for (const { cause, entity } of town.needsSystem.tick(
-        town.world,
-        1,
-        (entity, villager, needs, clothing) => makeNeedsInput(town, entity, villager, needs, clothing, homes, systems),
+      for (const { cause, entity } of town.needsSystem.tick(town.world, 1, (entity, villager, needs, clothing) =>
+        makeNeedsInput(town, entity, villager, needs, clothing, homes, systems),
       )) {
         if (ctx.state.population <= 0) break;
         town.needsDeathsThisTick.push({ entity, cause });

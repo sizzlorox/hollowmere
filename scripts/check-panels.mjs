@@ -75,7 +75,12 @@ async function waitCanvasData(page, key, test) {
 
 /** Parse data-overlays-drawn ("fertility:812 disease:3") into counts. */
 function drawnCounts(value) {
-  return Object.fromEntries((value ?? '').split(' ').filter(Boolean).map((p) => [p.split(':')[0], Number(p.split(':')[1])]));
+  return Object.fromEntries(
+    (value ?? '')
+      .split(' ')
+      .filter(Boolean)
+      .map((p) => [p.split(':')[0], Number(p.split(':')[1])]),
+  );
 }
 
 async function shot(page, out, name, saved) {
@@ -110,17 +115,23 @@ async function checkSeason(harness, season, args, saved) {
     for (const key of ['o', 'c', 's']) await page.keyboard.press(key);
     const folded = await page.evaluate(() => {
       const collapsed = (document.body.dataset.collapsed ?? '').split(' ');
-      return Object.fromEntries(['overlays', 'chronicle', 'statistics', 'inspector'].map((id) => [id, collapsed.includes(id)]));
+      return Object.fromEntries(
+        ['overlays', 'chronicle', 'statistics', 'inspector'].map((id) => [id, collapsed.includes(id)]),
+      );
     });
 
     // Statistics: wait for the worker's history to fill the charts.
     await page
-      .waitForFunction(() => document.querySelectorAll('#statistics .observer-chart-panel').length >= 8, null, { timeout: SHOW_MS })
+      .waitForFunction(() => document.querySelectorAll('#statistics .observer-chart-panel').length >= 8, null, {
+        timeout: SHOW_MS,
+      })
       .catch(() => {});
     await page.waitForTimeout(1500);
 
     // Overlays: each on alone, until the layer reports what it tinted.
-    const overlayButtons = await page.$$eval('#overlays button[data-overlay]', (bs) => bs.map((b) => b.dataset.overlay));
+    const overlayButtons = await page.$$eval('#overlays button[data-overlay]', (bs) =>
+      bs.map((b) => b.dataset.overlay),
+    );
     const overlaysDrawn = {};
     for (const id of overlayButtons) {
       await page.click(`#overlays button[data-overlay="${id}"]`);
@@ -168,7 +179,18 @@ async function checkSeason(harness, season, args, saved) {
     // No god powers in normal mode: this page has no ?debug=1.
     const normalModeMenu = (await page.locator('#observer-debug-menu').count()) > 0;
 
-    return { label, consoleErrors, canvasShare, folded, overlayButtons, overlaysDrawn, chronicle: { entries, jump }, charts, overlaps, normalModeMenu };
+    return {
+      label,
+      consoleErrors,
+      canvasShare,
+      folded,
+      overlayButtons,
+      overlaysDrawn,
+      chronicle: { entries, jump },
+      charts,
+      overlaps,
+      normalModeMenu,
+    };
   } finally {
     await page.close();
   }
@@ -181,16 +203,25 @@ async function checkDebugMenu(harness, args, saved) {
   const page = await harness.browser.newPage({ viewport: { width: 1280, height: 800 } });
   try {
     await page.goto(`${harness.base}?seed=${SEED}&debug=1`, { timeout: args.timeout * 1000 });
-    await page.waitForFunction(() => window.Hollowmere?.status?.()?.ready, null, { timeout: args.timeout * 1000, polling: 250 });
+    await page.waitForFunction(() => window.Hollowmere?.status?.()?.ready, null, {
+      timeout: args.timeout * 1000,
+      polling: 250,
+    });
     await page.keyboard.press('c');
     await page.click('#chronicle [data-chronicle-filter="disasters"]');
     const rows = () => page.locator('#chronicle .chronicle-entry[data-category="disasters"]').count();
-    const buttons = await page.$$eval('#observer-debug-menu button[data-disaster]', (bs) => bs.map((b) => b.dataset.disaster));
+    const buttons = await page.$$eval('#observer-debug-menu button[data-disaster]', (bs) =>
+      bs.map((b) => b.dataset.disaster),
+    );
     const spawns = [];
     for (const type of buttons) {
       const before = await rows();
       await page.click(`#observer-debug-menu button[data-disaster="${type}"]`);
-      const status = (await page.locator('#controls [role=status]').textContent().catch(() => '')) ?? '';
+      const status =
+        (await page
+          .locator('#controls [role=status]')
+          .textContent()
+          .catch(() => '')) ?? '';
       const deadline = Date.now() + SHOW_MS;
       let after = before;
       while (after <= before && Date.now() < deadline) {
@@ -221,7 +252,11 @@ async function main() {
       const { OVERLAY_IDS } = await import('/src/ui/types.ts');
       const { BRIEF_CHARTS } = await import('/src/ui/statistics.ts');
       const { DEBUG_DISASTERS } = await import('/src/ui/debug-menu.ts');
-      return { overlayIds: [...OVERLAY_IDS], briefCharts: [...BRIEF_CHARTS], disasters: DEBUG_DISASTERS.map((d) => d.type) };
+      return {
+        overlayIds: [...OVERLAY_IDS],
+        briefCharts: [...BRIEF_CHARTS],
+        disasters: DEBUG_DISASTERS.map((d) => d.type),
+      };
     });
     await page.close();
     let normalModeMenu = false;
@@ -230,7 +265,9 @@ async function main() {
       normalModeMenu ||= snap.normalModeMenu;
       const found = panelCheckProblems(snap, expect);
       const charts = snap.charts.map((c) => `${c.id}:${c.noData ? 'no-data' : c.marks}`).join(' ');
-      console.log(`check-panels: ${snap.label} ${snap.chronicle.entries} chronicle rows; charts ${charts}; ${found.length} problem(s)`);
+      console.log(
+        `check-panels: ${snap.label} ${snap.chronicle.entries} chronicle rows; charts ${charts}; ${found.length} problem(s)`,
+      );
       problems = problems.concat(found);
     }
     const debug = await checkDebugMenu(harness, args, saved);

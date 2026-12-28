@@ -105,7 +105,8 @@ function siteActivity(settlement: Settlement, b: Building, pile: ItemPile | unde
   const waiting = !repair?.stocked && delivered.some((m) => m.have < m.need - 1e-9);
   const parts: string[] = [];
   if (b.state === 'planned') parts.push(`clearing the site, ${percent(b.progress)}`);
-  if (waiting) parts.push(`${delivered.map((m) => `${Math.floor(m.have + 1e-9)}/${m.need} ${goods(m.id)}`).join(', ')} delivered`);
+  if (waiting)
+    parts.push(`${delivered.map((m) => `${Math.floor(m.have + 1e-9)}/${m.need} ${goods(m.id)}`).join(', ')} delivered`);
   else if (repair) parts.push(`condition ${percent(b.condition)}`);
   else if (b.state !== 'planned') parts.push(`building, ${percent(b.progress)}`);
   if (buildingFrozen(settlement['lastConstructionWeather']())) parts.push('stopped by frost');
@@ -155,7 +156,9 @@ function workshopActivity(settlement: Settlement, entity: Entity, recipes: reado
     const missing = Object.entries(r.inputs).filter(([id, qty]) => economy.getStock(id) < qty * share + kept);
     for (const [id] of missing) lacking.add(goods(id));
     if (missing.length === 0) {
-      running.push(`${CRAFT[r.outputId] ?? `making ${goods(r.outputId)}`}, ${percent(economy['recipeProgress'].get(r.outputId) ?? 0)}`);
+      running.push(
+        `${CRAFT[r.outputId] ?? `making ${goods(r.outputId)}`}, ${percent(economy['recipeProgress'].get(r.outputId) ?? 0)}`,
+      );
     }
   }
   if (running.length > 0) return running.join('; ') + (crewOf(settlement, entity) > 0 ? '' : ' (workers away)');

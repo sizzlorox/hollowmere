@@ -14,21 +14,25 @@ const DECADES = process.env.MODE === 'decades';
 const LONG = 30 * 60_000;
 
 describe.runIf(DECADES)('economy: 60-year settlement run stays bounded', () => {
-  it('runs 60 years with no crashes, NaN, or unbounded stocks', () => {
-    const settlement = new Settlement(42);
-    const years = 60;
-    for (let t = 0; t < years * TICKS_PER_YEAR; t++) {
-      // Settlement.tick must not throw, and the economy must stay sane.
-      settlement.tick();
-    }
-    // The simulation must still be in a sane state.
-    expect(Number.isFinite(settlement.getPopulation())).toBe(true);
-    expect(settlement.getPopulation()).toBeGreaterThanOrEqual(0);
-    expect(settlement.getFood()).toBeGreaterThanOrEqual(0);
-    const board = settlement.getBoardKnowledge();
-    for (const [, qty] of board.stocks) {
-      expect(Number.isFinite(qty)).toBe(true);
-      expect(qty).toBeGreaterThanOrEqual(0);
-    }
-  }, LONG);
+  it(
+    'runs 60 years with no crashes, NaN, or unbounded stocks',
+    () => {
+      const settlement = new Settlement(42);
+      const years = 60;
+      for (let t = 0; t < years * TICKS_PER_YEAR; t++) {
+        // Settlement.tick must not throw, and the economy must stay sane.
+        settlement.tick();
+      }
+      // The simulation must still be in a sane state.
+      expect(Number.isFinite(settlement.getPopulation())).toBe(true);
+      expect(settlement.getPopulation()).toBeGreaterThanOrEqual(0);
+      expect(settlement.getFood()).toBeGreaterThanOrEqual(0);
+      const board = settlement.getBoardKnowledge();
+      for (const [, qty] of board.stocks) {
+        expect(Number.isFinite(qty)).toBe(true);
+        expect(qty).toBeGreaterThanOrEqual(0);
+      }
+    },
+    LONG,
+  );
 });

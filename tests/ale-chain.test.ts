@@ -84,7 +84,7 @@ describe('grain → malt → ale: each step has its own inputs and stock', () =>
     expect(wants.get('grain')).toBeGreaterThan(dry.get('grain') ?? 0);
   });
 
-  it('a new recipe leaves every seed\'s other workshops as they were', () => {
+  it("a new recipe leaves every seed's other workshops as they were", () => {
     // The chain's recipes draw nothing from the economy's stream.
     const started = new Map(new EconomySystem(7).getState().recipeProgress);
     expect(started.get('malt')).toBe(0);
@@ -94,7 +94,10 @@ describe('grain → malt → ale: each step has its own inputs and stock', () =>
 });
 
 describe('grain → malt → ale: each step has its own worker', () => {
-  it.each([['malthouse', 'maltster', 'malt'], ['brewhouse', 'brewer', 'ale']])('a %s employs a %s who carries off %s', (id, title, good) => {
+  it.each([
+    ['malthouse', 'maltster', 'malt'],
+    ['brewhouse', 'brewer', 'ale'],
+  ])('a %s employs a %s who carries off %s', (id, title, good) => {
     expect(BUILDING_TYPES.get(id)).toBeDefined();
     const world = new World();
     const place = world.createEntity();
@@ -103,10 +106,19 @@ describe('grain → malt → ale: each step has its own worker', () => {
     const worker = world.createEntity();
     world.addComponent(worker, Position, { x: 5, y: 5 });
     world.addComponent(worker, Villager, {
-      name: 'Test', sex: 'male', ageYears: 30, mother: null, father: null, spouse: null, children: [],
+      name: 'Test',
+      sex: 'male',
+      ageYears: 30,
+      mother: null,
+      father: null,
+      spouse: null,
+      children: [],
       traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
       skills: { farming: 0, woodcutting: 0, building: 0, hunting: 0, crafting: 0, healing: 0, teaching: 0 },
-      weightLimitKg: 40, home: null, homeTile: [5, 5], workplace: null,
+      weightLimitKg: 40,
+      home: null,
+      homeTile: [5, 5],
+      workplace: null,
     });
     expect(assignJobs(world, () => true).get(worker)?.workplace).toBe(place);
     expect(JOB_TITLES[id]).toBe(title);
@@ -117,27 +129,54 @@ describe('grain → malt → ale: each step has its own worker', () => {
 /** A settled town of 30 with food, housing and every older civic building. */
 function board(over: Partial<TownBoardKnowledge> = {}): TownBoardKnowledge {
   return {
-    tick: 0, year: 3, month: 5, season: 1, population: 30,
+    tick: 0,
+    year: 3,
+    month: 5,
+    season: 1,
+    population: 30,
     stocks: new Map([['food', 50000]]),
     consumptionPerMonth: new Map([['food', 100]]),
     productionPerMonth: new Map([['food', 400]]),
-    housingCapacity: 60, housingOccupied: 30, children: 0, dead: 0,
-    standing: SETTLED, underway: new Map(), bridgeSite: null,
+    housingCapacity: 60,
+    housingOccupied: 30,
+    children: 0,
+    dead: 0,
+    standing: SETTLED,
+    underway: new Map(),
+    bridgeSite: null,
     ...over,
   };
 }
-const SETTLED = new Map([['woodenHouse', 8], ['hunterLodge', 1], ['woodcutter', 1], ['well', 1], ['townBoard', 1], ['chapel', 1], ['tradingPost', 1]]);
+const SETTLED = new Map([
+  ['woodenHouse', 8],
+  ['hunterLodge', 1],
+  ['woodcutter', 1],
+  ['well', 1],
+  ['townBoard', 1],
+  ['chapel', 1],
+  ['tradingPost', 1],
+]);
 const POURING = new Map([...SETTLED, ['tavern', 1]]);
 const thirsty = (over: Partial<TownBoardKnowledge>): TownBoardKnowledge =>
   board({
     standing: POURING,
-    stocks: new Map([['food', 50000], ['ale', 0], ['grain', 500]]),
-    consumptionPerMonth: new Map([['food', 100], ['ale', 30]]),
+    stocks: new Map([
+      ['food', 50000],
+      ['ale', 0],
+      ['grain', 500],
+    ]),
+    consumptionPerMonth: new Map([
+      ['food', 100],
+      ['ale', 30],
+    ]),
     ...over,
   });
 function orders(b: TownBoardKnowledge): string[] {
   const council = new Council(1);
-  return council.act(b.tick, b, council.prioritise(council.assess(b), b)).filter((d) => d.type === 'project').map((d) => d.projectId!);
+  return council
+    .act(b.tick, b, council.prioritise(council.assess(b), b))
+    .filter((d) => d.type === 'project')
+    .map((d) => d.projectId!);
 }
 
 describe('grain → malt → ale: the council builds the chain back from the tavern', () => {
@@ -154,19 +193,49 @@ describe('grain → malt → ale: the council builds the chain back from the tav
   it('orders the malthouse first, then the brewhouse, one of each', () => {
     expect(orders(thirsty({}))).toEqual(['malthouse']);
     expect(orders(thirsty({ underway: new Map([['malthouse', 1]]) }))).toEqual(['brewhouse']);
-    expect(orders(thirsty({ standing: new Map([...POURING, ['malthouse', 1]]), underway: new Map([['brewhouse', 1]]) }))).toEqual([]);
+    expect(
+      orders(thirsty({ standing: new Map([...POURING, ['malthouse', 1]]), underway: new Map([['brewhouse', 1]]) })),
+    ).toEqual([]);
   });
 
   it('sows grain first when there is none at all', () => {
-    expect(orders(thirsty({ stocks: new Map([['food', 50000], ['ale', 0]]) }))).toEqual(['sow-grain']);
+    expect(
+      orders(
+        thirsty({
+          stocks: new Map([
+            ['food', 50000],
+            ['ale', 0],
+          ]),
+        }),
+      ),
+    ).toEqual(['sow-grain']);
   });
 
   it('ranks ale below everything the town lives on, and forgets it in a famine', () => {
-    const short = thirsty({ consumptionPerMonth: new Map([['food', 100], ['ale', 30], ['tool', 1]]), stocks: new Map([['food', 50000], ['ale', 0], ['tool', 0], ['grain', 500]]) });
+    const short = thirsty({
+      consumptionPerMonth: new Map([
+        ['food', 100],
+        ['ale', 30],
+        ['tool', 1],
+      ]),
+      stocks: new Map([
+        ['food', 50000],
+        ['ale', 0],
+        ['tool', 0],
+        ['grain', 500],
+      ]),
+    });
     const council = new Council(1);
     const ids = council.prioritise(council.assess(short), short).map((p) => p.id);
     expect(ids.indexOf('tool-shortfall')).toBeLessThan(ids.indexOf('ale-shortfall'));
-    const hungry = thirsty({ stocks: new Map([['food', 10], ['ale', 0], ['grain', 500]]), productionPerMonth: new Map() });
+    const hungry = thirsty({
+      stocks: new Map([
+        ['food', 10],
+        ['ale', 0],
+        ['grain', 500],
+      ]),
+      productionPerMonth: new Map(),
+    });
     expect(council.prioritise(council.assess(hungry), hungry).map((p) => p.id)).not.toContain('ale-shortfall');
   });
 });

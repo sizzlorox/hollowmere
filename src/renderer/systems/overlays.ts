@@ -143,10 +143,14 @@ export class OverlayLayerSystem implements RendererSystem {
         for (const c of list) {
           // Floor sprites sit at (x, y) top-left with a TILE_WIDTH x TILE_HEIGHT diamond.
           g.poly([
-            c.x + HALF_TW * z, c.y,
-            c.x + TILE_WIDTH * z, c.y + HALF_TH * z,
-            c.x + HALF_TW * z, c.y + TILE_HEIGHT * z,
-            c.x, c.y + HALF_TH * z,
+            c.x + HALF_TW * z,
+            c.y,
+            c.x + TILE_WIDTH * z,
+            c.y + HALF_TH * z,
+            c.x + HALF_TW * z,
+            c.y + TILE_HEIGHT * z,
+            c.x,
+            c.y + HALF_TH * z,
           ]);
         }
         g.fill({ color: colour, alpha: OVERLAY_ALPHA });
@@ -156,7 +160,8 @@ export class OverlayLayerSystem implements RendererSystem {
 
   onOverlay(ctx: RendererContext): string[] {
     return this.activeGrids(ctx).map(
-      (g) => `overlay ${g.id}: ${g.label}  range ${fmt(g.min)}..${fmt(g.max)}${g.scale === 'log' ? ' (log colour scale)' : ''}`,
+      (g) =>
+        `overlay ${g.id}: ${g.label}  range ${fmt(g.min)}..${fmt(g.max)}${g.scale === 'log' ? ' (log colour scale)' : ''}`,
     );
   }
 

@@ -21,7 +21,10 @@ import { ww } from '../../src/worker/state.js';
 
 const RECIPES = simData.economy.recipes;
 const town = () => ww.settlement!;
-const progressOf = (outputId: string): number => town().economy.getState().recipeProgress.find(([id]) => id === outputId)![1];
+const progressOf = (outputId: string): number =>
+  town()
+    .economy.getState()
+    .recipeProgress.find(([id]) => id === outputId)![1];
 const typeOf = (entity: Entity): string | undefined => town().world.getComponent(entity, Building)?.typeId;
 
 describe('seed 42, two days in the second spring', () => {
@@ -33,7 +36,11 @@ describe('seed 42, two days in the second spring', () => {
   beforeAll(() => {
     init(42);
     fastForward(400 * TICKS_PER_DAY);
-    const standing = new Set(town().getBuildingSites().map((s) => s.typeId));
+    const standing = new Set(
+      town()
+        .getBuildingSites()
+        .map((s) => s.typeId),
+    );
     const recipes = RECIPES.filter((r) => standing.has(r.building));
     for (let t = 0; t < 2 * TICKS_PER_DAY; t++) {
       // The economy ticks before anyone moves: it sees the town as it stands here.
@@ -69,12 +76,15 @@ describe('seed 42, two days in the second spring', () => {
 });
 
 describe('seed 42, the firewood runs out with logs in the yard', () => {
-  it('the woodcutter\'s hut has a worker from the next job round on', () => {
+  it("the woodcutter's hut has a worker from the next job round on", () => {
     init(42);
     fastForward(100 * TICKS_PER_DAY + 10 * 60 + 58);
     const { economy } = town();
-    const hut = town().getBuildingSites().find((s) => s.typeId === 'woodcutter')!.entity;
-    const staffed = (): boolean => [...town().jobs.values()].some((job) => job.workplace === hut && job.skill !== 'building');
+    const hut = town()
+      .getBuildingSites()
+      .find((s) => s.typeId === 'woodcutter')!.entity;
+    const staffed = (): boolean =>
+      [...town().jobs.values()].some((job) => job.workplace === hut && job.skill !== 'building');
     economy.withdraw('firewood', economy.getStock('firewood'));
     economy.putBack('log', 400, 'pile'); // more than loggers are called out for (logging.staffBelow)
     // Everyone would rather do anything else.
@@ -110,10 +120,12 @@ describe('seed 9, a worker whose bench moves at the job round', () => {
     const from = new Map(moved.flat().map((entity) => [entity, tileOf(entity)]));
     tick();
     tick(); // the job round deals them their own benches back
-    const waiting = new Set([...from.keys()].filter((entity) => {
-      const { tile } = town().jobs.get(entity)!;
-      return JSON.stringify({ x: tile[0], y: tile[1] }) !== from.get(entity);
-    }));
+    const waiting = new Set(
+      [...from.keys()].filter((entity) => {
+        const { tile } = town().jobs.get(entity)!;
+        return JSON.stringify({ x: tile[0], y: tile[1] }) !== from.get(entity);
+      }),
+    );
     expect(waiting.size).toBeGreaterThan(0);
     for (let t = 0; t < 5; t++) {
       tick();
@@ -202,7 +214,9 @@ describe('who counts as at work', () => {
 
   it('the inspector says "no worker" at the empty smithy and shows the forging at the manned one', () => {
     const { world, economy } = town();
-    const id = town().getBuildingSites().findIndex((s) => s.entity === smithy);
+    const id = town()
+      .getBuildingSites()
+      .findIndex((s) => s.entity === smithy);
     economy.putBack('iron', 50);
     economy.withdraw('tool', economy.getStock('tool'));
     for (const [, v] of world.query(Villager)) if (v.workplace === smithy) v.workplace = null;

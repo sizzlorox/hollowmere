@@ -38,10 +38,12 @@ export function pauseProblems(stop, seen, later) {
   const at = `day ${stop.day} ${stop.clock} at ${stop.speed}x`;
   const problems = [];
   if (seen.tick !== tickOf(stop)) problems.push(`${at}: the sim is at tick ${seen.tick}, not ${tickOf(stop)}`);
-  if (!seen.hud.includes(`day ${stop.day} `) || !seen.hud.includes(stop.clock)) problems.push(`${at}: the HUD says "${seen.hud.split('\n')[0]}"`);
+  if (!seen.hud.includes(`day ${stop.day} `) || !seen.hud.includes(stop.clock))
+    problems.push(`${at}: the HUD says "${seen.hud.split('\n')[0]}"`);
   if (seen.pressed !== '0') problems.push(`${at}: the speed bar shows ${seen.pressed}x`);
   if (seen.walked > 0) problems.push(`${at}: villagers walk ${seen.walked.toFixed(2)} tiles on after the pause`);
-  if (seen.inspector !== seen.inspectorLater) problems.push(`${at}: the inspector said "${seen.inspector}", then "${seen.inspectorLater}"`);
+  if (seen.inspector !== seen.inspectorLater)
+    problems.push(`${at}: the inspector said "${seen.inspector}", then "${seen.inspectorLater}"`);
   if (later !== seen.tick) problems.push(`${at}: the town ran on to tick ${later}`);
   return problems;
 }
@@ -59,18 +61,21 @@ async function main() {
     await page.goto(`${harness.base}?seed=42&speed=0&select=villager:4`);
     await page.waitForFunction(() => window.Hollowmere?.status?.().ready);
     for (const stop of STOPS) {
-      const seen = await page.evaluate(async ([tick, speed]) => {
-        const shown = window.Hollowmere.pauseAt(tick);
-        document.querySelector(`button[data-speed="${speed}"]`).click();
-        const at = await shown;
-        window.Hollowmere.motionReset();
-        return {
-          tick: at,
-          hud: document.getElementById('hud').textContent,
-          inspector: document.getElementById('inspector').textContent,
-          pressed: document.querySelector('[data-speed][aria-pressed=true]')?.getAttribute('data-speed'),
-        };
-      }, [tickOf(stop), stop.speed]);
+      const seen = await page.evaluate(
+        async ([tick, speed]) => {
+          const shown = window.Hollowmere.pauseAt(tick);
+          document.querySelector(`button[data-speed="${speed}"]`).click();
+          const at = await shown;
+          window.Hollowmere.motionReset();
+          return {
+            tick: at,
+            hud: document.getElementById('hud').textContent,
+            inspector: document.getElementById('inspector').textContent,
+            pressed: document.querySelector('[data-speed][aria-pressed=true]')?.getAttribute('data-speed'),
+          };
+        },
+        [tickOf(stop), stop.speed],
+      );
       writeFileSync(join(out, `${tickOf(stop)}-${stop.speed}x.png`), await page.screenshot({ timeout: TIMEOUT_MS }));
       await page.waitForTimeout(HOLD_MS);
       const { later, ...held } = await page.evaluate(() => ({

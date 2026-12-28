@@ -90,7 +90,9 @@ describe('computeVisibleFrame: headless per-frame compute', () => {
     const base = { id: 7, tx: cx, ty: cy, season: 'Summer', direction: 0, action: '' };
     const kinds = ['villager', 'animal', 'tree', 'building'] as const;
     const keysOf = (es: PlaceEntity[]) =>
-      computeVisibleFrame(makeOptions(world, es)).commands.filter((c) => c.kind === 'entity').map((c) => c.key);
+      computeVisibleFrame(makeOptions(world, es))
+        .commands.filter((c) => c.kind === 'entity')
+        .map((c) => c.key);
     const keys = keysOf(kinds.map((kind) => ({ ...base, kind })));
     expect(new Set(keys).size).toBe(4);
     const moved = keysOf([{ ...base, kind: 'villager', tx: cx + 1 }]);
@@ -223,10 +225,24 @@ describe('depth order: villagers walk in front of and behind buildings and trees
     return c.zIndex;
   }
   const building = (buildingType: string): PlaceEntity => ({
-    id: 1, kind: 'building', tx: cx, ty: cy, season: 'Summer', direction: 0, action: '', buildingType, stage: 'active',
+    id: 1,
+    kind: 'building',
+    tx: cx,
+    ty: cy,
+    season: 'Summer',
+    direction: 0,
+    action: '',
+    buildingType,
+    stage: 'active',
   });
   const villager = (tx: number, ty: number): PlaceEntity => ({
-    id: 2, kind: 'villager', tx, ty, season: 'Summer', direction: 0, action: 'walk',
+    id: 2,
+    kind: 'villager',
+    tx,
+    ty,
+    season: 'Summer',
+    direction: 0,
+    action: 'walk',
   });
   /** True when the villager is drawn after (in front of) the building. */
   function inFront(buildingType: string, tx: number, ty: number): boolean {
@@ -257,7 +273,16 @@ describe('depth order: villagers walk in front of and behind buildings and trees
   });
 
   it('a villager sharing a tile with a tree stands in front of the trunk', () => {
-    const tree: PlaceEntity = { id: 3, kind: 'tree', tx: cx, ty: cy, season: 'Summer', direction: 0, action: '', stage: 'mature' };
+    const tree: PlaceEntity = {
+      id: 3,
+      kind: 'tree',
+      tx: cx,
+      ty: cy,
+      season: 'Summer',
+      direction: 0,
+      action: '',
+      stage: 'mature',
+    };
     const es = [tree, villager(cx, cy)];
     expect(z(es, 'villager', 2)).toBeGreaterThan(z(es, 'tree', 3));
   });
@@ -302,7 +327,15 @@ describe('manifest foot anchor: floor art and entity art put their foot on the s
     const p = spritePlacement(c.x, c.y, c.anchor, zoom);
     return [p.x + foot[0] * zoom, p.y + foot[1] * zoom];
   };
-  const villager: PlaceEntity = { id: 9, kind: 'villager', tx: cx, ty: cy, season: 'Summer', direction: 0, action: 'idle' };
+  const villager: PlaceEntity = {
+    id: 9,
+    kind: 'villager',
+    tx: cx,
+    ty: cy,
+    season: 'Summer',
+    direction: 0,
+    action: 'idle',
+  };
 
   /** The tile foot: where the placeholder floor diamond (64x32, drawn from
    *  its top-left) has its centre, with its elevation lift undone (art
@@ -396,7 +429,15 @@ describe('real manifest: every entity kind draws with its own manifest foot anch
 
   for (const zoom of [1, 2]) {
     it(`each entity's manifest foot pixel lands on its tile centre, or a building's footprint centre (zoom ${zoom})`, () => {
-      const opts = { ...makeOptions(world, placed.map((p) => p.e)), zoom, artReady: true, art };
+      const opts = {
+        ...makeOptions(
+          world,
+          placed.map((p) => p.e),
+        ),
+        zoom,
+        artReady: true,
+        art,
+      };
       const byId = new Map(
         computeVisibleFrame(opts)
           .commands.filter((c) => c.kind === 'entity')
@@ -434,7 +475,15 @@ describe('glideCommand: an interpolated entity moves on screen and in depth', ()
     const world = makeWorld();
     const cx = Math.floor(world.width / 2);
     const cy = Math.floor(world.height / 2);
-    const v: PlaceEntity = { id: 2, kind: 'villager', tx: cx + 1, ty: cy, season: 'Summer', direction: 0, action: 'walk' };
+    const v: PlaceEntity = {
+      id: 2,
+      kind: 'villager',
+      tx: cx + 1,
+      ty: cy,
+      season: 'Summer',
+      direction: 0,
+      action: 'walk',
+    };
     const cmd = computeVisibleFrame(makeOptions(world, [v])).commands.find((c) => c.kind === 'entity')!;
     const glided = glideCommand(cmd, cx + 0.5, cy, 2);
     // Half a tile back along -x: 16 px left, 8 px up at zoom 1, doubled at zoom 2.
@@ -446,10 +495,18 @@ describe('glideCommand: an interpolated entity moves on screen and in depth', ()
 
 describe('campFocus: the camera starts on the camp', () => {
   const at = (kind: PlaceEntity['kind'], tx: number, ty: number): PlaceEntity => ({
-    id: tx * 100 + ty, kind, tx, ty, season: 'Summer', direction: 0, action: '',
+    id: tx * 100 + ty,
+    kind,
+    tx,
+    ty,
+    season: 'Summer',
+    direction: 0,
+    action: '',
   });
   it('centres on the buildings when the camp has any', () => {
-    expect(campFocus([at('building', 10, 10), at('building', 14, 12), at('villager', 90, 90), at('tree', 0, 0)])).toEqual({ x: 12, y: 11 });
+    expect(
+      campFocus([at('building', 10, 10), at('building', 14, 12), at('villager', 90, 90), at('tree', 0, 0)]),
+    ).toEqual({ x: 12, y: 11 });
   });
   it('falls back to the villagers, and to null when there is no one', () => {
     expect(campFocus([at('villager', 4, 6), at('villager', 6, 8), at('animal', 50, 50)])).toEqual({ x: 5, y: 7 });
@@ -461,15 +518,39 @@ describe('see-through: what stands in front of the selected villager fades', () 
   const world = makeWorld();
   const cx = Math.floor(world.width / 2);
   const cy = Math.floor(world.height / 2);
-  const villager: PlaceEntity = { id: 2, kind: 'villager', tx: cx, ty: cy, season: 'Summer', direction: 0, action: 'walk' };
+  const villager: PlaceEntity = {
+    id: 2,
+    kind: 'villager',
+    tx: cx,
+    ty: cy,
+    season: 'Summer',
+    direction: 0,
+    action: 'walk',
+  };
   // A 2x2 house the villager stands in (its left tile, at work inside): the
   // box hides its whole body. (Standing beside a low placeholder box only
   // hides its feet, and that no longer fades: see-through.test.ts.)
   const house: PlaceEntity = {
-    id: 1, kind: 'building', tx: cx, ty: cy - 1, season: 'Summer', direction: 0, action: '', buildingType: 'woodenHouse', stage: 'active',
+    id: 1,
+    kind: 'building',
+    tx: cx,
+    ty: cy - 1,
+    season: 'Summer',
+    direction: 0,
+    action: '',
+    buildingType: 'woodenHouse',
+    stage: 'active',
   };
   const tree = (id: number, tx: number, ty: number): PlaceEntity => ({
-    id, kind: 'tree', tx, ty, season: 'Summer', direction: 0, action: '', species: 'pine', stage: 'ancient',
+    id,
+    kind: 'tree',
+    tx,
+    ty,
+    season: 'Summer',
+    direction: 0,
+    action: '',
+    species: 'pine',
+    stage: 'ancient',
   });
   const scene = [villager, house, tree(3, cx + 1, cy + 1), tree(4, cx - 1, cy - 1), tree(5, cx + 8, cy - 8)];
 
@@ -493,11 +574,14 @@ describe('see-through: what stands in front of the selected villager fades', () 
     }
   });
 
-  it('keeps solid a tree in front whose sprite only grazes the villager\'s feet, not its body', () => {
+  it("keeps solid a tree in front whose sprite only grazes the villager's feet, not its body", () => {
     // A mature placeholder tree (36 px tall) one tile straight in front: its
     // frame reaches 2 px above the villager's foot, short of its body.
     const mature: PlaceEntity = { ...tree(6, cx + 1, cy + 1), stage: 'mature' };
-    const { commands } = computeVisibleFrame({ ...makeOptions(world, [villager, mature]), selected: { tx: cx, ty: cy } });
+    const { commands } = computeVisibleFrame({
+      ...makeOptions(world, [villager, mature]),
+      selected: { tx: cx, ty: cy },
+    });
     const t = commands.find((c) => c.entityKind === 'tree')!;
     const v = commands.find((c) => c.entityKind === 'villager')!;
     expect(t.zIndex).toBeGreaterThan(v.zIndex); // drawn over the villager

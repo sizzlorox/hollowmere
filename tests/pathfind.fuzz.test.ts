@@ -26,23 +26,24 @@ type Pt = [number, number];
  * Deterministic xorshift32 PRNG so every fuzz run is repeatable.
  */
 let fuzzSeed = 0x12345678;
-function resetFuzz(seed: number): void { fuzzSeed = seed | 0; }
+function resetFuzz(seed: number): void {
+  fuzzSeed = seed | 0;
+}
 function nextU32(): number {
   fuzzSeed ^= fuzzSeed << 13;
   fuzzSeed ^= fuzzSeed >>> 7;
   fuzzSeed ^= fuzzSeed << 17;
   return fuzzSeed >>> 0;
 }
-function randInt(max: number): number { return Math.floor((nextU32() / 4294967296) * max); }
-function pick<T>(arr: T[]): T { return arr[randInt(arr.length)]!; }
+function randInt(max: number): number {
+  return Math.floor((nextU32() / 4294967296) * max);
+}
+function pick<T>(arr: T[]): T {
+  return arr[randInt(arr.length)]!;
+}
 
 /** Cost grid: each tile independently walkable with a random cost. */
-function fuzzGrid(
-  width: number,
-  height: number,
-  walkableP: number,
-  costs: number[],
-): CostGrid {
+function fuzzGrid(width: number, height: number, walkableP: number, costs: number[]): CostGrid {
   return new CostGrid(width, height, () => {
     const walkable = nextU32() / 4294967296 < walkableP;
     return { walkable, cost: pick(costs) };
@@ -74,8 +75,14 @@ function bfsReachable(grid: CostGrid, from: Pt): Set<string> {
   seen.add(`${from[0]},${from[1]}`);
   while (stack.length > 0) {
     const [x, y] = stack.pop()!;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx, ny = y + dy;
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const nx = x + dx,
+        ny = y + dy;
       if (nx < 0 || nx >= grid.width || ny < 0 || ny >= grid.height) continue;
       if (!grid.cost(nx, ny).walkable) continue;
       const key = `${nx},${ny}`;
@@ -230,7 +237,8 @@ describe('fuzz: flow field reachability and gradient with fractional terrain cos
           const g = ff.gradient(cur[0], cur[1]);
           expect(g, `gradient at ${cur} with dest ${dest}`).not.toBeNull();
           const [dx, dy] = g!;
-          const nx = cur[0] + dx, ny = cur[1] + dy;
+          const nx = cur[0] + dx,
+            ny = cur[1] + dy;
           expect(nx).toBeGreaterThanOrEqual(0);
           expect(ny).toBeGreaterThanOrEqual(0);
           expect(nx).toBeLessThan(width);
@@ -283,11 +291,12 @@ describe('fuzz: budgeted pathfinder runs every request to completion under tight
   });
 });
 
-
-
 describe('edge: movement cost and avoidance helpers', () => {
   const ctx: Parameters<typeof movementSpeed>[2] = {
-    carryWeightKg: 0, ageYears: 30, health: 1, weightLimitKg: 100,
+    carryWeightKg: 0,
+    ageYears: 30,
+    health: 1,
+    weightLimitKg: 100,
   };
 
   it('movementSpeed: unwalkable/zero-cost tiles give 0; normalisation at full health; age and weight slowdowns', () => {
@@ -326,9 +335,19 @@ describe('edge: movement cost and avoidance helpers', () => {
     const occupied = new Set(['5,5']);
     expect(localAvoidance([5, 5], occupied, [])).toBeNull();
     expect(localAvoidance([3, 3], occupied, [])).toEqual([3, 3]);
-    expect(localAvoidance([5, 5], occupied, [[4, 4], [6, 6]])).toEqual([4, 4]);
+    expect(
+      localAvoidance([5, 5], occupied, [
+        [4, 4],
+        [6, 6],
+      ]),
+    ).toEqual([4, 4]);
     const all = new Set(['5,5', '4,4', '6,6']);
-    expect(localAvoidance([5, 5], all, [[4, 4], [6, 6]])).toBeNull();
+    expect(
+      localAvoidance([5, 5], all, [
+        [4, 4],
+        [6, 6],
+      ]),
+    ).toBeNull();
   });
 });
 
@@ -336,7 +355,11 @@ describe('edge: path cache invalidation', () => {
   it('caches hits, drops paths touching an invalidated tile, and clears on invalidateAll', () => {
     const grid = new CostGrid(10, 10, () => ({ walkable: true, cost: 1 }));
     const calls: [Pt, Pt][] = [];
-    const cache = new PathCache((from, to) => { calls.push([from, to]); const r = syncAst(grid, from, to); return r; });
+    const cache = new PathCache((from, to) => {
+      calls.push([from, to]);
+      const r = syncAst(grid, from, to);
+      return r;
+    });
     const a = cache.get([0, 0], [5, 5]);
     const b = cache.get([0, 0], [5, 5]);
     expect(a).toEqual(b);
@@ -355,7 +378,12 @@ describe('fuzz: MovementSystem stays in-bounds, never walks on water, and clears
   const fullTraits = { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 };
   const fullSkills = { farming: 0, woodcutting: 0, building: 0, hunting: 0, crafting: 0, healing: 0, teaching: 0 };
 
-  function randomWorldTiles(): { width: number; height: number; getTile: (x: number, y: number) => { readonly terrain: string } | undefined; walkable: (x: number, y: number) => boolean } {
+  function randomWorldTiles(): {
+    width: number;
+    height: number;
+    getTile: (x: number, y: number) => { readonly terrain: string } | undefined;
+    walkable: (x: number, y: number) => boolean;
+  } {
     const width = randInt(24) + 8;
     const height = randInt(24) + 8;
     const waterP = 0.15 + (nextU32() / 4294967296) * 0.35; // 15..50% water
@@ -373,7 +401,8 @@ describe('fuzz: MovementSystem stays in-bounds, never walks on water, and clears
         if (x < 0 || x >= width || y < 0 || y >= height) return undefined;
         return { terrain: terrain[y * width + x] };
       },
-      walkable: (x: number, y: number) => x >= 0 && x < width && y >= 0 && y < height && terrain[y * width + x] !== 'water',
+      walkable: (x: number, y: number) =>
+        x >= 0 && x < width && y >= 0 && y < height && terrain[y * width + x] !== 'water',
     };
   }
 
@@ -407,8 +436,14 @@ describe('fuzz: MovementSystem stays in-bounds, never walks on water, and clears
     seen.add(`${from[0]},${from[1]}`);
     while (stack.length > 0) {
       const [x, y] = stack.pop()!;
-      for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
-        const nx = x + dx, ny = y + dy;
+      for (const [dx, dy] of [
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+        [0, -1],
+      ]) {
+        const nx = x + dx,
+          ny = y + dy;
         const key = `${nx},${ny}`;
         if (!grid.inBounds(nx, ny) || !grid.cost(nx, ny).walkable || seen.has(key)) continue;
         seen.add(key);
@@ -430,7 +465,10 @@ describe('fuzz: MovementSystem stays in-bounds, never walks on water, and clears
       const started: [Entity, Pt, Pt | null][] = []; // entity, start, assigned destination (null = plan-driven home)
       for (let v = 0; v < villagerCount; v++) {
         let x: number, y: number;
-        do { x = randInt(worldTiles.width); y = randInt(worldTiles.height); } while (!worldTiles.walkable(x, y));
+        do {
+          x = randInt(worldTiles.width);
+          y = randInt(worldTiles.height);
+        } while (!worldTiles.walkable(x, y));
         const home: Pt = [randInt(worldTiles.width), randInt(worldTiles.height)];
         const e = spawnVillager(world, x, y, home);
         const move = world.getComponent(e, Movement)!;
@@ -444,13 +482,19 @@ describe('fuzz: MovementSystem stays in-bounds, never walks on water, and clears
         } else if (r < 0.5) {
           // in-bounds walkable destination
           let dx: number, dy: number;
-          do { dx = randInt(worldTiles.width); dy = randInt(worldTiles.height); } while (!worldTiles.walkable(dx, dy));
+          do {
+            dx = randInt(worldTiles.width);
+            dy = randInt(worldTiles.height);
+          } while (!worldTiles.walkable(dx, dy));
           move.destination = [dx, dy];
           started.push([e, [x, y], [dx, dy]]);
         } else if (r < 0.75) {
           // in-bounds water destination: unreachable, must be cleared
           let dx: number, dy: number;
-          do { dx = randInt(worldTiles.width); dy = randInt(worldTiles.height); } while (worldTiles.walkable(dx, dy));
+          do {
+            dx = randInt(worldTiles.width);
+            dy = randInt(worldTiles.height);
+          } while (worldTiles.walkable(dx, dy));
           move.destination = [dx, dy];
           started.push([e, [x, y], [dx, dy]]);
         } else {

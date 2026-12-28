@@ -20,7 +20,10 @@ const rows = (DOC.split(/^## Results\s*$/m)[1]?.split(/^## /m)[0] ?? '')
   .split('\n')
   .filter((l) => l.startsWith('|') && !/^\|\s*-/.test(l) && !/^\|\s*Criterion\s*\|/.test(l))
   .map((l) => {
-    const [criterion, verdict, evidence] = l.split('|').slice(1, -1).map((c) => c.trim());
+    const [criterion, verdict, evidence] = l
+      .split('|')
+      .slice(1, -1)
+      .map((c) => c.trim());
     return { criterion, verdict, evidence };
   });
 
@@ -42,7 +45,11 @@ describe('docs/devlog/40-m4-m6-verdicts.md', () => {
   });
 
   it('has one bold-verdict row per M2-M6 criterion, plus the M5 chain row', () => {
-    for (const [re] of CRITERIA) expect(rows.filter((r) => re.test(r.criterion)), String(re)).toHaveLength(1);
+    for (const [re] of CRITERIA)
+      expect(
+        rows.filter((r) => re.test(r.criterion)),
+        String(re),
+      ).toHaveLength(1);
     expect(rows.filter((r) => /^M5: .*chain exercised/.test(r.criterion))).toHaveLength(1);
     expect(rows).toHaveLength(CRITERIA.length + 1);
     for (const r of rows) expect(r.verdict, r.criterion).toMatch(/^\*\*.+\*\*/);

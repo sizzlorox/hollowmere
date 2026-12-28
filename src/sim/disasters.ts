@@ -33,7 +33,16 @@ import simData from '../../data/sim.json';
 
 /** Every kind of disaster there is. */
 export const DISASTER_TYPES = [
-  'fire', 'disease', 'famine', 'cold', 'storm', 'flood', 'wolf', 'blight', 'livestock', 'accident',
+  'fire',
+  'disease',
+  'famine',
+  'cold',
+  'storm',
+  'flood',
+  'wolf',
+  'blight',
+  'livestock',
+  'accident',
 ] as const;
 
 export type DisasterType = (typeof DISASTER_TYPES)[number];
@@ -545,7 +554,8 @@ export class Disasters {
   private igniteEffects(index: number, effects: DisasterEffect[]): void {
     const at = this.tileXY(index);
     effects.push({ kind: 'ignite', target: 'tile', ...at, amount: 1 });
-    if (this.tiles.get(index)?.hasBuilding) effects.push({ kind: 'burnBuilding', target: 'building', ...at, amount: 1 });
+    if (this.tiles.get(index)?.hasBuilding)
+      effects.push({ kind: 'burnBuilding', target: 'building', ...at, amount: 1 });
   }
 
   /** Advance the simulation by exactly one game day. Never skips a day. */
@@ -744,7 +754,10 @@ export class Disasters {
       throw new RangeError('disasters.setState: wind must be two numbers');
     }
     const pending = state.pending ?? [];
-    if (!Array.isArray(pending) || pending.some((e) => typeof e?.type !== 'string' || typeof e.description !== 'string')) {
+    if (
+      !Array.isArray(pending) ||
+      pending.some((e) => typeof e?.type !== 'string' || typeof e.description !== 'string')
+    ) {
       throw new RangeError('disasters.setState: pending must be a list of events');
     }
 
@@ -777,10 +790,7 @@ export class Disasters {
 
   /* ---------------- natural ignition ---------------- */
 
-  private naturalIgnition(
-    inputs: AdvanceInputs,
-    effects: DisasterEffect[],
-  ): void {
+  private naturalIgnition(inputs: AdvanceInputs, effects: DisasterEffect[]): void {
     const { season, precipitation } = inputs;
     const dry = season !== 3 && precipitation === 0; // not winter, no rain today
     const summerOrAutumn = season === 1 || season === 2;
@@ -927,7 +937,6 @@ export class Disasters {
       effects.push({ kind: 'infect', target: 'population', x: 0, y: 0, amount: newInfections });
       effects.push({ kind: 'recover', target: 'population', x: 0, y: 0, amount: newRecoveries });
     }
-
   }
 
   /* ---------------- other disasters ---------------- */
@@ -944,7 +953,12 @@ export class Disasters {
         this.famineActive = true;
         const severity = Math.min(1, 1 - inputs.foodStockKg / threshold);
         const days = Math.floor(inputs.foodStockKg / (threshold / tuning.famine.reserveDays));
-        stamp('famine', null, severity, `famine — ${Math.round(inputs.foodStockKg)} kg of food left, ${days} day(s) for ${inputs.population} people`);
+        stamp(
+          'famine',
+          null,
+          severity,
+          `famine — ${Math.round(inputs.foodStockKg)} kg of food left, ${days} day(s) for ${inputs.population} people`,
+        );
       }
     } else {
       this.famineActive = false;
@@ -1040,7 +1054,13 @@ export class Disasters {
     if (inputs.herdSize > 0 && this.rng.nextFloat() < l.diseaseChancePerDay) {
       const severity = 0.3 + 0.7 * this.rng.nextFloat();
       stamp('livestock', null, severity, 'livestock disease in the pasture');
-      effects.push({ kind: 'animalLoss', target: 'herd', x: 0, y: 0, amount: severity * inputs.herdSize * l.herdLossFraction });
+      effects.push({
+        kind: 'animalLoss',
+        target: 'herd',
+        x: 0,
+        y: 0,
+        amount: severity * inputs.herdSize * l.herdLossFraction,
+      });
     }
   }
 

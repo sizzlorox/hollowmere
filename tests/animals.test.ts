@@ -167,7 +167,9 @@ describe('individual animals', () => {
     run(eco, 400, (e, d) => {
       if (d % 5 !== 0) return;
       for (const a of e.animals()) {
-        expect(isWater(world, a.x, a.y), `animal ${a.id} (${a.species}) on water at ${a.x},${a.y} day ${d}`).toBe(false);
+        expect(isWater(world, a.x, a.y), `animal ${a.id} (${a.species}) on water at ${a.x},${a.y} day ${d}`).toBe(
+          false,
+        );
       }
     });
   });
@@ -301,7 +303,9 @@ describe('individual animals', () => {
       expect(Number.isInteger(a.ageDays) && a.ageDays >= 0).toBe(true);
       const radius = tuning.wanderRadius[SPECIES.indexOf(a.species)];
       // Animals roam their own territory: never far from home.
-      expect(Math.max(Math.abs(a.x - a.homeX), Math.abs(a.y - a.homeY))).toBeLessThanOrEqual(radius + tuning.fleeRadius);
+      expect(Math.max(Math.abs(a.x - a.homeX), Math.abs(a.y - a.homeY))).toBeLessThanOrEqual(
+        radius + tuning.fleeRadius,
+      );
     }
     expect(states.size).toBeGreaterThan(1);
   });
@@ -333,7 +337,11 @@ describe('individual animals', () => {
     run(a, 60);
     run(b, 60);
     run(c, 60);
-    const pos = (e: Ecology): string => e.animals().map((x) => `${x.id}:${x.species}:${x.x},${x.y}`).join('|');
+    const pos = (e: Ecology): string =>
+      e
+        .animals()
+        .map((x) => `${x.id}:${x.species}:${x.x},${x.y}`)
+        .join('|');
     expect(pos(a)).toBe(pos(b));
     expect(pos(a)).not.toBe(pos(c));
   });

@@ -66,21 +66,34 @@ describe('the sim client', () => {
   });
 
   it.each([
-    ['villager', 'villagerAgent', 'getVillagerAgent', (detail: string) => ({ type: 'villagerAgentResult', agent: detail })],
-    ['building', 'buildingDetail', 'getBuildingDetail', (detail: string) => ({ type: 'buildingDetailResult', building: detail })],
-  ] as const)('has the %s the inspector shows as of the moment asked for, however lately it was read', async (_what, read, kind, answer) => {
-    client.bindings[read]!(2);
-    worker.say({ ...answer('felling a tree 80%'), target: 2, id: worker.take(kind).id });
+    [
+      'villager',
+      'villagerAgent',
+      'getVillagerAgent',
+      (detail: string) => ({ type: 'villagerAgentResult', agent: detail }),
+    ],
+    [
+      'building',
+      'buildingDetail',
+      'getBuildingDetail',
+      (detail: string) => ({ type: 'buildingDetailResult', building: detail }),
+    ],
+  ] as const)(
+    'has the %s the inspector shows as of the moment asked for, however lately it was read',
+    async (_what, read, kind, answer) => {
+      client.bindings[read]!(2);
+      worker.say({ ...answer('felling a tree 80%'), target: 2, id: worker.take(kind).id });
 
-    const refreshed = client.refresh();
-    const asked = worker.take(kind);
-    expect(asked.target).toBe(2);
-    worker.say({ ...answer('felling a tree 97%'), target: 2, id: asked.id });
-    await worker.answerAll();
-    await refreshed;
-    expect(client.bindings[read]!(2)).toBe('felling a tree 97%');
-    expect(worker.inbox).toEqual([]); // fresh: the panel need not ask again
-  });
+      const refreshed = client.refresh();
+      const asked = worker.take(kind);
+      expect(asked.target).toBe(2);
+      worker.say({ ...answer('felling a tree 97%'), target: 2, id: asked.id });
+      await worker.answerAll();
+      await refreshed;
+      expect(client.bindings[read]!(2)).toBe('felling a tree 97%');
+      expect(worker.inbox).toEqual([]); // fresh: the panel need not ask again
+    },
+  );
 
   it('asks for no detail of a world that is gone', async () => {
     client.bindings.villagerAgent!(2);

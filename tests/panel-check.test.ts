@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { debugMenuProblems, isConsoleProblem, panelCheckProblems, type DebugMenuSnapshot, type PanelSnapshot } from '../scripts/panel-check.js';
+import {
+  debugMenuProblems,
+  isConsoleProblem,
+  panelCheckProblems,
+  type DebugMenuSnapshot,
+  type PanelSnapshot,
+} from '../scripts/panel-check.js';
 import { OVERLAY_IDS } from '../src/ui/types.js';
 import { BRIEF_CHARTS } from '../src/ui/statistics.js';
 
@@ -29,7 +35,12 @@ describe('isConsoleProblem', () => {
 
   it('ignores logs and the GPU-stall notes the harness readback itself causes', () => {
     expect(isConsoleProblem('log', 'sim ready')).toBe(false);
-    expect(isConsoleProblem('warning', '[.WebGL-0x48]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels')).toBe(false);
+    expect(
+      isConsoleProblem(
+        'warning',
+        '[.WebGL-0x48]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',
+      ),
+    ).toBe(false);
     expect(isConsoleProblem('warning', '[.WebGL-0x48]GL Driver Message (OpenGL, Error): INVALID_OPERATION')).toBe(true);
   });
 });
@@ -72,7 +83,9 @@ describe('panelCheckProblems', () => {
   });
 
   it('fails a BRIEF chart that is missing, empty or "no data yet"', () => {
-    const charts = good().charts.filter((c) => c.id !== 'mood').map((c) => (c.id === 'health' ? { ...c, marks: 0 } : c.id === 'temperature' ? { ...c, noData: true } : c));
+    const charts = good()
+      .charts.filter((c) => c.id !== 'mood')
+      .map((c) => (c.id === 'health' ? { ...c, marks: 0 } : c.id === 'temperature' ? { ...c, noData: true } : c));
     const p = panelCheckProblems({ ...good(), charts }, EXPECT);
     expect(p).toEqual([
       'spring: statistics chart health draws no data',
@@ -85,7 +98,9 @@ describe('panelCheckProblems', () => {
     const zero = good().charts.map((c) => (c.id === 'deaths-by-cause' ? { ...c, marks: 0, value: '0' } : c));
     expect(panelCheckProblems({ ...good(), charts: zero }, EXPECT)).toEqual([]);
     const blank = good().charts.map((c) => (c.id === 'deaths-by-cause' ? { ...c, marks: 0, value: '' } : c));
-    expect(panelCheckProblems({ ...good(), charts: blank }, EXPECT)).toEqual(['spring: statistics chart deaths-by-cause draws no data']);
+    expect(panelCheckProblems({ ...good(), charts: blank }, EXPECT)).toEqual([
+      'spring: statistics chart deaths-by-cause draws no data',
+    ]);
   });
 
   it('fails when panels cover each other or the HUD', () => {
@@ -116,7 +131,11 @@ describe('debugMenuProblems', () => {
   });
 
   it('fails a missing disaster button and a spawn the chronicle never lists', () => {
-    const s = { ...ok(), buttons: ['fire'], spawns: [{ type: 'fire', status: 'Debug: spawned Fire', chronicled: false }] };
+    const s = {
+      ...ok(),
+      buttons: ['fire'],
+      spawns: [{ type: 'fire', status: 'Debug: spawned Fire', chronicled: false }],
+    };
     expect(debugMenuProblems(s, { disasters: DISASTERS })).toEqual([
       'debug menu: no storm button',
       'debug menu: spawned fire, but the chronicle disasters filter does not list it',
@@ -125,6 +144,8 @@ describe('debugMenuProblems', () => {
 
   it('fails a spawn the control bar did not confirm', () => {
     const s = { ...ok(), spawns: [{ type: 'fire', status: '', chronicled: true }, ok().spawns[1]!] };
-    expect(debugMenuProblems(s, { disasters: DISASTERS })).toEqual(['debug menu: clicking fire did not report a spawn']);
+    expect(debugMenuProblems(s, { disasters: DISASTERS })).toEqual([
+      'debug menu: clicking fire did not report a spawn',
+    ]);
   });
 });

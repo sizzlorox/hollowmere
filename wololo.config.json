@@ -13,6 +13,10 @@
         "name": "banished-docs-exists"
       },
       {
+        "run": "npm run -s check-format",
+        "name": "format"
+      },
+      {
         "run": "npx tsx scripts/verify-min.mts",
         "name": "verify-min"
       },

@@ -22,7 +22,8 @@ function oldFile(change: (file: any) => void): Uint8Array {
 }
 const withoutLiveTown = (): Uint8Array => oldFile((file) => delete file.state.live);
 
-const carriers = (): Villager[] => [...ww.settlement!.world.query(Villager)].map(([, v]) => v).filter((v) => v.inventory.length > 0);
+const carriers = (): Villager[] =>
+  [...ww.settlement!.world.query(Villager)].map(([, v]) => v).filter((v) => v.inventory.length > 0);
 
 beforeEach(() => init(7));
 
@@ -32,10 +33,15 @@ describe('a version 3 save', () => {
     expect(version).toBe(3);
     expect(state.food).toBe(1989);
     expect(state.economy.stocks.map(([id]: [string]) => id)).not.toContain('food');
-    expect(state.construction.carried.map(([, items]: [number, unknown]) => items)).toEqual(Array(2).fill([{ type: 'log', quantity: 7, weightKg: LOAD_KG }]));
+    expect(state.construction.carried.map(([, items]: [number, unknown]) => items)).toEqual(
+      Array(2).fill([{ type: 'log', quantity: 7, weightKg: LOAD_KG }]),
+    );
   });
 
-  it.each([['with the live town', () => OLD], ['without it', withoutLiveTown]])('%s loads its food, and loads in flight at their true weight', async (_name, bytes) => {
+  it.each([
+    ['with the live town', () => OLD],
+    ['without it', withoutLiveTown],
+  ])('%s loads its food, and loads in flight at their true weight', async (_name, bytes) => {
     await load(bytes());
     expect(ww.settlement!.state.food).toBe(1989);
     expect(ww.settlement!.economy.getStock('log')).toBe(54);
@@ -46,7 +52,9 @@ describe('a version 3 save', () => {
     await load(OLD);
     const loaded = new Set(carriers());
     for (let t = 0; t < 120; t++) tick();
-    expect([...loaded].filter((v) => v.inventory.some((i) => i.type === 'log' && i.weightKg !== unitKg('log')))).toEqual([]);
+    expect(
+      [...loaded].filter((v) => v.inventory.some((i) => i.type === 'log' && i.weightKg !== unitKg('log'))),
+    ).toEqual([]);
     const again = unpack(await save());
     expect(again.version).toBe(SAVE_SCHEMA_VERSION);
     expect(again.state).not.toHaveProperty('food');
@@ -55,14 +63,24 @@ describe('a version 3 save', () => {
 
   it('has the fires of its 12x12 grid round the camp burn on where they were', async () => {
     const tile = (gx: number, gy: number): number => gy * 12 + gx;
-    await load(oldFile((file) => {
-      file.state.disasters.burning = [[tile(5, 6), 2], [tile(0, 11), 1]];
-      file.state.disasters.burnt = [tile(7, 4)];
-      file.state.disasters.pending = [{ type: 'fire', tick: 1, dayOfYear: 0, season: 0, severity: 1, x: 5, y: 6, description: 'fire breaks out' }];
-    }));
+    await load(
+      oldFile((file) => {
+        file.state.disasters.burning = [
+          [tile(5, 6), 2],
+          [tile(0, 11), 1],
+        ];
+        file.state.disasters.burnt = [tile(7, 4)];
+        file.state.disasters.pending = [
+          { type: 'fire', tick: 1, dayOfYear: 0, season: 0, severity: 1, x: 5, y: 6, description: 'fire breaks out' },
+        ];
+      }),
+    );
     const town = ww.settlement!;
     const { x, y } = town.getCamp();
-    expect(town.getBurningTiles()).toEqual([{ x: x - 1, y }, { x: x - 6, y: y + 5 }]);
+    expect(town.getBurningTiles()).toEqual([
+      { x: x - 1, y },
+      { x: x - 6, y: y + 5 },
+    ]);
     const { burnt, pending } = town.disasters.getState();
     const width = town.disasters.gridWidth;
     expect(burnt.map((i) => town.disasterToWorld(i % width, Math.floor(i / width)))).toEqual([{ x: x + 1, y: y - 2 }]);
@@ -85,7 +103,8 @@ describe('a version 3 save', () => {
 });
 
 /** The first load in the hands of a villager of the live town. */
-const liveLoad = (file: any): any => file.state.live.world.components.villager.find(([, v]: [number, any]) => v.inventory.length > 0)[1].inventory[0];
+const liveLoad = (file: any): any =>
+  file.state.live.world.components.villager.find(([, v]: [number, any]) => v.inventory.length > 0)[1].inventory[0];
 
 describe.each([3, SAVE_SCHEMA_VERSION])('a version %i save, spoiled by hand', (version) => {
   let file: any;
@@ -98,10 +117,26 @@ describe.each([3, SAVE_SCHEMA_VERSION])('a version %i save, spoiled by hand', (v
 
   it.each<[string, RegExp, (file: any) => void]>([
     ['no economy', /economy\.setState: state must be an object/, (file) => delete file.state.economy],
-    ['an unknown good in the books', /unknown stock item "moonstone"/, (file) => file.state.economy.stocks.push(['moonstone', 3])],
-    ['an unknown good on its way', /construction carried 0 item 0 .*"moonstone" is unknown/, (file) => (file.state.construction.carried[0][1][0].type = 'moonstone')],
-    ['an unknown good in the hands of the live town', /world has a load whose .*"moonstone" is unknown/, (file) => (liveLoad(file).type = 'moonstone')],
-    ['a load of the live town with no amount', /world has a load whose quantity/, (file) => (liveLoad(file).quantity = null)],
+    [
+      'an unknown good in the books',
+      /unknown stock item "moonstone"/,
+      (file) => file.state.economy.stocks.push(['moonstone', 3]),
+    ],
+    [
+      'an unknown good on its way',
+      /construction carried 0 item 0 .*"moonstone" is unknown/,
+      (file) => (file.state.construction.carried[0][1][0].type = 'moonstone'),
+    ],
+    [
+      'an unknown good in the hands of the live town',
+      /world has a load whose .*"moonstone" is unknown/,
+      (file) => (liveLoad(file).type = 'moonstone'),
+    ],
+    [
+      'a load of the live town with no amount',
+      /world has a load whose quantity/,
+      (file) => (liveLoad(file).quantity = null),
+    ],
   ])('with %s is refused by name and leaves the running town alone', async (_name, message, spoil) => {
     spoil(file);
     const before = JSON.stringify(ww.settlement!.getState());

@@ -31,7 +31,11 @@ const inspector = (page) => page.locator('#inspector').innerText();
 /** Bring the hut to the middle of the view through the row that ordered it. */
 async function jumpToHut(page) {
   await page.keyboard.press('c'); // unfold the chronicle
-  await page.locator('#chronicle .chronicle-entry[data-jump]', { hasText: 'fisherHut' }).first().locator('.chronicle-decision').click();
+  await page
+    .locator('#chronicle .chronicle-entry[data-jump]', { hasText: 'fisherHut' })
+    .first()
+    .locator('.chronicle-decision')
+    .click();
   await page.keyboard.press('c'); // and fold it away, off the view
   await settled(page);
 }
@@ -45,7 +49,9 @@ async function selectFisher(page) {
   for (let nth = 0; nth < WORKERS_NEAR; nth++) {
     await jumpToHut(page);
     const { rects } = await page.evaluate(() => window.Hollowmere.drawnRects(['villager']));
-    const near = rects.filter((r) => centre(r).y > 0 && centre(r).y < VIEWPORT.height && fromMiddle(r) < VIEWPORT.width / 2);
+    const near = rects.filter(
+      (r) => centre(r).y > 0 && centre(r).y < VIEWPORT.height && fromMiddle(r) < VIEWPORT.width / 2,
+    );
     const r = near.sort((a, b) => fromMiddle(a) - fromMiddle(b))[nth];
     if (!r) return false;
     // Either shoulder, then the middle: a click belongs to the front-most
@@ -81,10 +87,14 @@ async function main(argv) {
     const errors = [];
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(`${harness.base}?${new URLSearchParams(QUERY)}`);
-    await page.waitForFunction((day) => {
-      const s = window.Hollowmere?.status?.();
-      return s && s.ready && s.day === day && window.Hollowmere.drawnRects;
-    }, Number(QUERY.day), { timeout: READY_TIMEOUT_MS, polling: 250 });
+    await page.waitForFunction(
+      (day) => {
+        const s = window.Hollowmere?.status?.();
+        return s && s.ready && s.day === day && window.Hollowmere.drawnRects;
+      },
+      Number(QUERY.day),
+      { timeout: READY_TIMEOUT_MS, polling: 250 },
+    );
     await settled(page);
 
     await findFisher(page);
@@ -94,10 +104,20 @@ async function main(argv) {
     }
     await settled(page);
     const fishing = FISHING.exec(await inspector(page));
-    if (!fishing) throw new Error(`the fisher stopped fishing while the clock stood; the inspector shows:\n${await inspector(page)}`);
+    if (!fishing)
+      throw new Error(
+        `the fisher stopped fishing while the clock stood; the inspector shows:\n${await inspector(page)}`,
+      );
     await page.screenshot({ path: `${out}-fishing.png` });
 
-    const carrying = await playUntil(page, 1, () => inspector(page), (now) => CARRYING_FISH.test(now), 'the fisher carrying fish', WATCH_TIMEOUT_MS);
+    const carrying = await playUntil(
+      page,
+      1,
+      () => inspector(page),
+      (now) => CARRYING_FISH.test(now),
+      'the fisher carrying fish',
+      WATCH_TIMEOUT_MS,
+    );
     await page.screenshot({ path: `${out}-carrying.png` });
 
     if (errors.length > 0) throw new Error(`page errors: ${errors.join('; ')}`);

@@ -11,7 +11,10 @@ it('the inspector says a field is being cut by a farmer born in the town', () =>
   fastForward(TICKS_PER_YEAR / 2 + TICKS_PER_DAY);
   const town = ww.settlement!;
   const state = town.economy.getState();
-  town.economy.setState({ ...state, fields: state.fields.map((f) => ({ ...f, crop: 'grain', growth: 1, plantedDay: 60 })) });
+  town.economy.setState({
+    ...state,
+    fields: state.fields.map((f) => ({ ...f, crop: 'grain', growth: 1, plantedDay: 60 })),
+  });
   const plots = town.getBuildingSites().flatMap((s, id) => (s.typeId === 'field' ? [{ id, entity: s.entity }] : []));
   for (const [entity, job] of town.jobs) {
     if (plots.some((p) => p.entity === job.workplace)) town.world.removeComponent(entity, Position);

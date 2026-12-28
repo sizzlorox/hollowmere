@@ -18,7 +18,17 @@ import type { DeathCause } from './needs.js';
 import { World, type Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
 import { campNews } from './camp-news.js';
-import { campChoreSites, campLayout, campOrigin, isCampable, pitchedTents, spreadHomes, type CampChoreSite, type CampLayout, type CampOrigin } from './camp.js';
+import {
+  campChoreSites,
+  campLayout,
+  campOrigin,
+  isCampable,
+  pitchedTents,
+  spreadHomes,
+  type CampChoreSite,
+  type CampLayout,
+  type CampOrigin,
+} from './camp.js';
 import { campClearing, inTreelineGrove, type Forest } from './ecology-trees.js';
 import { CivicSystem, civicTuning, findBridgeSite } from './civic.js';
 import { NeedsSystem, Villager } from './villager.js';
@@ -40,7 +50,16 @@ import type { TownNote } from './town-note.js';
 import { applyKill, rebuildWorldFromGenealogy } from './town-people.js';
 import { applyDisasterEffects } from './town-disasters.js';
 import { layFireMap } from './fire-map.js';
-import { DISASTER_GRID_CENTRE, DISASTER_GRID_SIZE, foundingState, tuning, type ContextHooks, type SimContext, type SimState, type TownOptions } from './town-types.js';
+import {
+  DISASTER_GRID_CENTRE,
+  DISASTER_GRID_SIZE,
+  foundingState,
+  tuning,
+  type ContextHooks,
+  type SimContext,
+  type SimState,
+  type TownOptions,
+} from './town-types.js';
 
 /** Which houses stand, as a key (Settlement.homesStanding). */
 export const standingKey = (standing: readonly boolean[]): string => standing.map((s) => (s ? '1' : '0')).join('');
@@ -143,7 +162,11 @@ export class Town {
   /** What the civic buildings do once standing (town board, burial ground,
    *  school, chapel, bridge), stepped once a day. A bridge opens its water tile. */
   readonly civic = new CivicSystem(this.skills, (x, y, open) =>
-    this.movement?.setTile(x, y, open ? { walkable: true, cost: civicTuning.bridgeMoveCost } : { walkable: false, cost: 0 }),
+    this.movement?.setTile(
+      x,
+      y,
+      open ? { walkable: true, cost: civicTuning.bridgeMoveCost } : { walkable: false, cost: 0 },
+    ),
   );
   /** The generated map the town stands on (null when no world is bound). */
   readonly map: GameWorld | null;
@@ -327,7 +350,9 @@ export class Town {
     if (this.movement === null) return true;
     const villager = this.world.getComponent(entity, Villager);
     const pos = placeOf(this.world, entity);
-    return villager !== undefined && pos !== undefined && pos.x === villager.homeTile[0] && pos.y === villager.homeTile[1];
+    return (
+      villager !== undefined && pos !== undefined && pos.x === villager.homeTile[0] && pos.y === villager.homeTile[1]
+    );
   }
 
   /** True while `entity` walks the map away from its home and the fire there. */
@@ -360,7 +385,7 @@ export class Town {
 
   /** True while `entity` is at home by a burning fire in the cold. */
   warmingAtHome(entity: Entity): boolean {
-    return this.isColdOut() &&this.isAtHome(entity) && this.hasHearth(this.world.getComponent(entity, Villager)!);
+    return this.isColdOut() && this.isAtHome(entity) && this.hasHearth(this.world.getComponent(entity, Villager)!);
   }
 
   /** True for whoever has turned in for the night: in bed, or on the way there. */
@@ -559,5 +584,4 @@ export class Town {
     }
     return counts;
   }
-
 }

@@ -18,7 +18,18 @@ import type { DeathCause } from '../sim/needs.js';
 import { ANIMAL_SPECIES } from '../sim/animals.js';
 import { escapeHtml, injectStyle } from './html.js';
 import { monthIndexDayLabel, monthIndexLabel, yearLabel } from './calendar.js';
-import { barChart, lineChart, pyramidChart, resourceTable, stackedChart, type Bar, type PyramidRow, type ResourceRow, type Series, type Stack } from './charts.js';
+import {
+  barChart,
+  lineChart,
+  pyramidChart,
+  resourceTable,
+  stackedChart,
+  type Bar,
+  type PyramidRow,
+  type ResourceRow,
+  type Series,
+  type Stack,
+} from './charts.js';
 import { sampleX, townHistory as history } from './stats-history.js';
 import './town-view.js'; // registers first: jobs and stores open the panel
 
@@ -111,7 +122,16 @@ function provider(id: string, label: string, gather: (sim: SimBindings) => Chart
   return { id, label, gather };
 }
 
-const populationProvider = provider('population', 'Population', sampleLine('population', (s) => s.population, 'number', (y) => y));
+const populationProvider = provider(
+  'population',
+  'Population',
+  sampleLine(
+    'population',
+    (s) => s.population,
+    'number',
+    (y) => y,
+  ),
+);
 
 const AGE_BANDS = ['0-9', '10-19', '20-29', '30-39', '40-49', '50-59', '60-69', '70+'];
 
@@ -170,12 +190,35 @@ const stockForecastProvider = provider('stock-forecast', 'Stock and forecasts', 
 });
 
 const pct = (v: number | null): number | null => (v === null ? null : v * 100);
-const healthProvider = provider('health', 'Health', sampleLine('avg health', (s) => pct(s.avgHealth), 'percent', (y) => `${y.toFixed(0)}%`));
-const moodProvider = provider('mood', 'Mood', sampleLine('avg mood', (s) => pct(s.avgMood), 'percent', (y) => `${y.toFixed(0)}%`));
+const healthProvider = provider(
+  'health',
+  'Health',
+  sampleLine(
+    'avg health',
+    (s) => pct(s.avgHealth),
+    'percent',
+    (y) => `${y.toFixed(0)}%`,
+  ),
+);
+const moodProvider = provider(
+  'mood',
+  'Mood',
+  sampleLine(
+    'avg mood',
+    (s) => pct(s.avgMood),
+    'percent',
+    (y) => `${y.toFixed(0)}%`,
+  ),
+);
 
 /** Temperature over time from the monthly samples; headline is today's. */
 const temperatureProvider = provider('temperature', 'Temperature', (sim) => {
-  const line = sampleLine('°C', (s) => s.temperature, 'celsius', (y) => y)(sim);
+  const line = sampleLine(
+    '°C',
+    (s) => s.temperature,
+    'celsius',
+    (y) => y,
+  )(sim);
   const snap = sim.climateSnapshot();
   const now = `${snap.temperature.toFixed(1)} °C`;
   const sub = `season ${snap.season}, day ${snap.dayOfYear}`;

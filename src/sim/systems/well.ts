@@ -86,7 +86,9 @@ const layoutOf = remember((buildings: Rows<[Building, Position]>) => ({
   changing: buildings.filter(([, b]) => b.typeId === 'well' || b.typeId === 'bridge'),
 }));
 
-const shoreOf = remember((grid: CostGrid, map: GameWorld) => shoreTiles(grid, (x, y) => map.getTile(x, y)?.terrain === 'water'));
+const shoreOf = remember((grid: CostGrid, map: GameWorld) =>
+  shoreTiles(grid, (x, y) => map.getTile(x, y)?.terrain === 'water'),
+);
 
 /** The wells that give water, and the way to them and the banks: no map, no way. */
 interface Supply {
@@ -209,7 +211,9 @@ class Water implements SimSystem {
     this.callLine();
     if (this.line?.well.entity !== entity) return 0;
     const { world } = this.town;
-    return [...this.line.places.keys()].filter((e) => world.getComponent(e, MindComponent)?.currentGoalId === BUCKET_GOAL && this.inPlace(e)).length;
+    return [...this.line.places.keys()].filter(
+      (e) => world.getComponent(e, MindComponent)?.currentGoalId === BUCKET_GOAL && this.inPlace(e),
+    ).length;
   }
 
   activity(entity: Entity): string | undefined {
@@ -243,7 +247,16 @@ class Water implements SimSystem {
   /** Form the line for the fire burning now, if a well is in reach of it. */
   private callLine(): void {
     const fires = this.fires();
-    this.line = fires.length === 0 ? null : this.lineAt(this.supply, fires.join(' '), this.hands().map((h) => `${h.entity}${h.passing ? ` passing ${String(h.at)}` : ''}`).join(' '));
+    this.line =
+      fires.length === 0
+        ? null
+        : this.lineAt(
+            this.supply,
+            fires.join(' '),
+            this.hands()
+              .map((h) => `${h.entity}${h.passing ? ` passing ${String(h.at)}` : ''}`)
+              .join(' '),
+          );
   }
 
   /** The line from the wells of `supply` to the fires at `_fires`, of `_hands`. */
@@ -256,9 +269,16 @@ class Water implements SimSystem {
     const built = builtTiles(world);
     const free = (x: number, y: number): boolean => {
       const tile = tileKey(x, y);
-      return !flames.has(tile) && !built.has(tile) && (moveGrid === null || (moveGrid.inBounds(x, y) && moveGrid.cost(x, y).walkable));
+      return (
+        !flames.has(tile) &&
+        !built.has(tile) &&
+        (moveGrid === null || (moveGrid.inBounds(x, y) && moveGrid.cost(x, y).walkable))
+      );
     };
-    return { well: alarm.well, places: formLine(this.hands(), linePlaces(alarm.well, alarm.fire, tuning.bucketLineSize, free)) };
+    return {
+      well: alarm.well,
+      places: formLine(this.hands(), linePlaces(alarm.well, alarm.fire, tuning.bucketLineSize, free)),
+    };
   });
 
   private fires(): Pt[] {
@@ -287,7 +307,14 @@ class Water implements SimSystem {
     return town.world.query(Villager).flatMap(([entity, v]) => {
       if (v.dead || v.ageYears < GROWN_UP || this.bedBound(entity)) return [];
       const passing = town.world.getComponent(entity, MindComponent)?.currentGoalId === BUCKET_GOAL;
-      return [{ entity, id: town.entityToGenealogy.get(entity) ?? entity, passing, at: passing ? this.headedFor(entity) : null }];
+      return [
+        {
+          entity,
+          id: town.entityToGenealogy.get(entity) ?? entity,
+          passing,
+          at: passing ? this.headedFor(entity) : null,
+        },
+      ];
     });
   }
 

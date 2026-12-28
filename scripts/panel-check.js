@@ -50,13 +50,18 @@ export function panelCheckProblems(snap, { overlayIds, briefCharts }) {
   if (entries === 0) out.push(at('chronicle lists no entries'));
   else if (!jump) out.push(at('chronicle has no entry with a subject to jump to'));
   else if (jump.marker !== jump.expected) {
-    out.push(at(`chronicle click on "${jump.entry}" should mark ${jump.expected} on the canvas, marked ${jump.marker ?? 'none'}`));
+    out.push(
+      at(
+        `chronicle click on "${jump.entry}" should mark ${jump.expected} on the canvas, marked ${jump.marker ?? 'none'}`,
+      ),
+    );
   }
   for (const id of briefCharts) {
     const chart = snap.charts.find((c) => c.id === id);
     if (!chart) out.push(at(`statistics chart ${id} is missing`));
     // A headline of 0 with nothing drawn is a real reading (no deaths yet).
-    else if (chart.noData || (chart.marks === 0 && chart.value !== '0')) out.push(at(`statistics chart ${id} draws no data`));
+    else if (chart.noData || (chart.marks === 0 && chart.value !== '0'))
+      out.push(at(`statistics chart ${id} draws no data`));
   }
   for (const o of snap.overlaps) {
     const r = o.rect;

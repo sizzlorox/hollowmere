@@ -40,9 +40,13 @@ const seed1AfterOneYear = (): WorldState =>
   (seed1Year ??= structuredClone(runWithInvariants(1, TICKS_PER_YEAR).getState()));
 
 describe('settlement fuzz: edge cases and invalid input (registry change)', () => {
-  it('keeps invariants every day for one year (seed 1)', () => {
-    expect(seed1AfterOneYear().records).toHaveLength(1);
-  }, LONG);
+  it(
+    'keeps invariants every day for one year (seed 1)',
+    () => {
+      expect(seed1AfterOneYear().records).toHaveLength(1);
+    },
+    LONG,
+  );
 
   // The other seeds run 45 days each (was 12 years each).
   const FUZZ_DAYS = 45;
@@ -59,19 +63,23 @@ describe('settlement fuzz: edge cases and invalid input (registry change)', () =
   // reference (ticking it after getState() is the same as a fresh run of the same seed).
   for (const [i, seed] of [1, 2, 3, 5, 8, 13].entries()) {
     const loadAt = (20 + 30 * i) * TICKS_PER_DAY + 97 * i;
-    it(`setState round-trip preserves the serialized contract (seed ${seed}, load at tick ${loadAt})`, () => {
-      const original = new Settlement(seed);
-      for (let t = 0; t < loadAt; t++) original.tick();
-      const saved = structuredClone(original.getState());
+    it(
+      `setState round-trip preserves the serialized contract (seed ${seed}, load at tick ${loadAt})`,
+      () => {
+        const original = new Settlement(seed);
+        for (let t = 0; t < loadAt; t++) original.tick();
+        const saved = structuredClone(original.getState());
 
-      for (let t = 0; t < 10 * TICKS_PER_DAY; t++) original.tick();
+        for (let t = 0; t < 10 * TICKS_PER_DAY; t++) original.tick();
 
-      const restored = new Settlement(seed);
-      restored.setState(saved);
-      for (let t = 0; t < 10 * TICKS_PER_DAY; t++) restored.tick();
+        const restored = new Settlement(seed);
+        restored.setState(saved);
+        for (let t = 0; t < 10 * TICKS_PER_DAY; t++) restored.tick();
 
-      expect(restored.getState()).toEqual(original.getState());
-    }, LONG);
+        expect(restored.getState()).toEqual(original.getState());
+      },
+      LONG,
+    );
   }
 
   it('registerSystem runs onInit exactly once per registration', () => {
@@ -150,26 +158,30 @@ describe('settlement fuzz: edge cases and invalid input (registry change)', () =
     expect(() => s.setState(hostile)).toThrow(RangeError);
     expect(s.getState()).toEqual(saved);
   });
-  it('setState rejects a yearly record whose deaths do not equal the cause sum', () => {
-    // Seed 1 after one year, from the shared invariant run above.
-    const s = new Settlement(1);
-    s.setState(structuredClone(seed1AfterOneYear()));
-    const saved = s.getState();
-    expect(saved.records.length).toBeGreaterThan(0);
+  it(
+    'setState rejects a yearly record whose deaths do not equal the cause sum',
+    () => {
+      // Seed 1 after one year, from the shared invariant run above.
+      const s = new Settlement(1);
+      s.setState(structuredClone(seed1AfterOneYear()));
+      const saved = s.getState();
+      expect(saved.records.length).toBeGreaterThan(0);
 
-    const baseRecord = saved.records[0];
-    // deaths must equal starvation + cold + other; deliberately break it.
-    const badRecord = {
-      ...baseRecord,
-      deaths: baseRecord.deaths + 5,
-      deathsByCause: { starvation: 0, cold: 0, other: 0 },
-    };
-    const state = { ...saved, records: [badRecord] } as WorldState;
+      const baseRecord = saved.records[0];
+      // deaths must equal starvation + cold + other; deliberately break it.
+      const badRecord = {
+        ...baseRecord,
+        deaths: baseRecord.deaths + 5,
+        deathsByCause: { starvation: 0, cold: 0, other: 0 },
+      };
+      const state = { ...saved, records: [badRecord] } as WorldState;
 
-    expect(() => s.setState(state)).toThrow(RangeError);
-    // A rejected restore leaves the settlement untouched.
-    expect(s.getState()).toEqual(saved);
-  }, LONG);
+      expect(() => s.setState(state)).toThrow(RangeError);
+      // A rejected restore leaves the settlement untouched.
+      expect(s.getState()).toEqual(saved);
+    },
+    LONG,
+  );
   it('serialises and restores the infant-death roll day so save/load does not re-roll', () => {
     const s = new Settlement(42);
     // Was day 180. The roll day advances once per day (even with no infants), so it is

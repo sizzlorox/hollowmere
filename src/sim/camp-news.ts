@@ -56,7 +56,10 @@ export function campNews(moves: readonly HomeMove[], tents: number): CampNews[] 
   }
   if (pitched.length > 0) {
     const campers = moves.filter((m) => m.to !== null && pitched.includes(m.to)).length;
-    out.push({ tent: pitched[0], text: `${tentsAre(pitched.length)} pitched: no house has room for ${people(campers)}` });
+    out.push({
+      tent: pitched[0],
+      text: `${tentsAre(pitched.length)} pitched: no house has room for ${people(campers)}`,
+    });
   }
   return out;
 }

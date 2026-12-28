@@ -113,7 +113,12 @@ export function parseUrlParams(search: string): ParsedUrlParams {
       null,
       'an integer 0..23',
     ),
-    select: read('select', parseSelect, null, 'villager:<id>, animal:<id>, building:<id>, tile:<x>,<y> or tree:<x>,<y>'),
+    select: read(
+      'select',
+      parseSelect,
+      null,
+      'villager:<id>, animal:<id>, building:<id>, tile:<x>,<y> or tree:<x>,<y>',
+    ),
     panel: read(
       'panel',
       (raw) => ((PANELS as readonly string[]).includes(raw) ? (raw as RegionId) : null),

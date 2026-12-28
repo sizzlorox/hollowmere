@@ -33,7 +33,19 @@ const sim: Json = JSON.parse(readFileSync(join(REPO, 'data', 'sim.json'), 'utf8'
 /** Every building here is a PixelLab object (create_object_pro_flash). The
  *  charcoal kiln and the field were drawn with the free pixel tools until the
  *  allowance reset on 2026-12-21 (docs/devlog/art-budget.md). */
-const BUILDINGS = ['smithy', 'tailor', 'potter', 'herbalist', 'well', 'tradingPost', 'bloomery', 'tanner', 'dairy', 'charcoalKiln', 'field'];
+const BUILDINGS = [
+  'smithy',
+  'tailor',
+  'potter',
+  'herbalist',
+  'well',
+  'tradingPost',
+  'bloomery',
+  'tanner',
+  'dairy',
+  'charcoalKiln',
+  'field',
+];
 /** Buildings with a forge, kiln or hearth: every standing entry has a smoke point. */
 const SMOKE = ['smithy', 'bloomery', 'potter', 'herbalist', 'dairy', 'charcoalKiln'];
 const STANDING = ['active', 'damaged', 'abandoned'];
@@ -55,19 +67,25 @@ const hexAt = (img: DecodedPng, i: number) =>
   '#' + [0, 1, 2].map((k) => img.rgba[i + k].toString(16).padStart(2, '0')).join('');
 
 function opaqueBox(img: DecodedPng) {
-  let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -1,
+    maxY = -1;
   for (let y = 0; y < img.height; y++) {
     for (let x = 0; x < img.width; x++) {
       if (alpha(img, x, y) === 0) continue;
-      minX = Math.min(minX, x); minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
     }
   }
   return maxX < 0 ? null : { minX, minY, maxX, maxY };
 }
 
 function snowShare(img: DecodedPng): number {
-  let snow = 0, opaque = 0;
+  let snow = 0,
+    opaque = 0;
   for (let i = 0; i < img.rgba.length; i += 4) {
     if (img.rgba[i + 3] === 0) continue;
     opaque++;
@@ -124,7 +142,10 @@ describe('building art B: crafts, care, community and the rest of data/sim.json'
       for (let i = 0; i < img.rgba.length; i += 4) {
         if (img.rgba[i + 3] === 0) continue;
         const hex = hexAt(img, i);
-        if (!allowed.has(hex)) { strays.push(`${k}: ${hex}`); break; }
+        if (!allowed.has(hex)) {
+          strays.push(`${k}: ${hex}`);
+          break;
+        }
       }
     }
     expect(strays).toEqual([]);
@@ -135,7 +156,9 @@ describe('building art B: crafts, care, community and the rest of data/sim.json'
       const k = key(id, 'active');
       const box = opaqueBox(image(k))!;
       const [ax, ay] = entry(k).anchor;
-      expect(Math.abs(ax - (box.minX + box.maxX) / 2), `${k} anchor x`).toBeLessThanOrEqual((tilesAcross(id) * TILE_WIDTH) / 8);
+      expect(Math.abs(ax - (box.minX + box.maxX) / 2), `${k} anchor x`).toBeLessThanOrEqual(
+        (tilesAcross(id) * TILE_WIDTH) / 8,
+      );
       expect(Math.abs(ay - box.maxY), `${k} anchor y`).toBeLessThanOrEqual(3);
     }
   });
@@ -146,25 +169,33 @@ describe('building art B: crafts, care, community and the rest of data/sim.json'
       const halfDiamond = (tilesAcross(id) * TILE_HEIGHT) / 2;
       for (const k of [...STATES.map((s) => key(id, s)), key(id, 'active', 'Winter')]) {
         expect(entry(k).anchor, k).toEqual(anchor);
-        expect(opaqueBox(image(k))!.maxY, `${k} stands on its footprint`).toBeGreaterThanOrEqual(anchor[1] - halfDiamond);
+        expect(opaqueBox(image(k))!.maxY, `${k} stands on its footprint`).toBeGreaterThanOrEqual(
+          anchor[1] - halfDiamond,
+        );
       }
     }
   });
 
   describe('the finished building', () => {
-    it.each(BUILDINGS)('%s active: a high top-down PixelLab object in the shared style, wide enough for its footprint', (id) => {
-      const e = entry(key(id, 'active'));
-      expect(e.pixellab.tool).toBe('create_object_pro_flash');
-      expect(e.pixellab.chargedGenerations).toBeGreaterThan(0);
-      expect(e.pixellab.params.object_id, 'the active is the root object, not a state of another').toBeUndefined();
-      expect(e.pixellab.params.view).toBe('high top-down');
-      expect(e.pixellab.params.style_image).toBe(manifest.style.reference.file);
-      const box = opaqueBox(image(key(id, 'active')))!;
-      expect(box.maxX - box.minX + 1).toBeGreaterThanOrEqual(tilesAcross(id) * TILE_WIDTH * 0.6);
-    });
+    it.each(BUILDINGS)(
+      '%s active: a high top-down PixelLab object in the shared style, wide enough for its footprint',
+      (id) => {
+        const e = entry(key(id, 'active'));
+        expect(e.pixellab.tool).toBe('create_object_pro_flash');
+        expect(e.pixellab.chargedGenerations).toBeGreaterThan(0);
+        expect(e.pixellab.params.object_id, 'the active is the root object, not a state of another').toBeUndefined();
+        expect(e.pixellab.params.view).toBe('high top-down');
+        expect(e.pixellab.params.style_image).toBe(manifest.style.reference.file);
+        const box = opaqueBox(image(key(id, 'active')))!;
+        expect(box.maxX - box.minX + 1).toBeGreaterThanOrEqual(tilesAcross(id) * TILE_WIDTH * 0.6);
+      },
+    );
 
     it('every 2x2 building is drawn wider than every 1x1 building (the field excepted: it is a flat plot marker)', () => {
-      const width = (id: string) => { const b = opaqueBox(image(key(id, 'active')))!; return b.maxX - b.minX + 1; };
+      const width = (id: string) => {
+        const b = opaqueBox(image(key(id, 'active')))!;
+        return b.maxX - b.minX + 1;
+      };
       const big = BUILDINGS.filter((id) => tilesAcross(id) === 2).map(width);
       const small = BUILDINGS.filter((id) => tilesAcross(id) === 1 && id !== 'field').map(width);
       expect(big.length).toBeGreaterThan(0);
@@ -175,24 +206,30 @@ describe('building art B: crafts, care, community and the rest of data/sim.json'
   describe('construction, damage, ruin and winter are edits of the same building', () => {
     const EDITED = [...STATES.map((s) => [s, 'Summer']), ['active', 'Winter']];
 
-    it.each(BUILDINGS)('%s: scaffold, damaged, ruin and winter are paid PixelLab states of its own active object', (id) => {
-      const active = entry(key(id, 'active'));
-      const base = image(key(id, 'active'));
-      const seen = new Set([Buffer.from(base.rgba).toString('base64')]);
-      for (const [stage, season] of EDITED) {
-        const e = entry(key(id, stage, season));
-        expect(e.pixellab.tool, stage).toBe('create_object_state');
-        expect(e.pixellab.id, `${stage} is its own object`).not.toBe(active.pixellab.id);
-        expect(e.pixellab.params.object_id, `${stage} is a state of ${id}'s active object`).toBe(active.pixellab.id);
-        expect(e.pixellab.chargedGenerations, `${stage} was paid for`).toBe(10);
-        expect(String(e.pixellab.params.edit_description).length, `${stage} records the edit asked for`).toBeGreaterThan(20);
-        const img = image(key(id, stage, season));
-        expect([img.width, img.height], stage).toEqual([base.width, base.height]);
-        seen.add(Buffer.from(img.rgba).toString('base64'));
-      }
-      // Five different pictures: active, scaffold, damaged, ruin and winter.
-      expect(seen.size).toBe(1 + EDITED.length);
-    });
+    it.each(BUILDINGS)(
+      '%s: scaffold, damaged, ruin and winter are paid PixelLab states of its own active object',
+      (id) => {
+        const active = entry(key(id, 'active'));
+        const base = image(key(id, 'active'));
+        const seen = new Set([Buffer.from(base.rgba).toString('base64')]);
+        for (const [stage, season] of EDITED) {
+          const e = entry(key(id, stage, season));
+          expect(e.pixellab.tool, stage).toBe('create_object_state');
+          expect(e.pixellab.id, `${stage} is its own object`).not.toBe(active.pixellab.id);
+          expect(e.pixellab.params.object_id, `${stage} is a state of ${id}'s active object`).toBe(active.pixellab.id);
+          expect(e.pixellab.chargedGenerations, `${stage} was paid for`).toBe(10);
+          expect(
+            String(e.pixellab.params.edit_description).length,
+            `${stage} records the edit asked for`,
+          ).toBeGreaterThan(20);
+          const img = image(key(id, stage, season));
+          expect([img.width, img.height], stage).toEqual([base.width, base.height]);
+          seen.add(Buffer.from(img.rgba).toString('base64'));
+        }
+        // Five different pictures: active, scaffold, damaged, ruin and winter.
+        expect(seen.size).toBe(1 + EDITED.length);
+      },
+    );
 
     it.each(BUILDINGS)('%s: the ruin stands lower than the finished building', (id) => {
       const top = (k: string) => opaqueBox(image(k))!.minY;
@@ -233,10 +270,12 @@ describe('building art B: crafts, care, community and the rest of data/sim.json'
         const img = image(k);
         const [cx, cy] = c;
         let near = false;
-        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-          const x = cx + dx, y = cy + dy;
-          if (x >= 0 && y >= 0 && x < img.width && y < img.height && alpha(img, x, y) > 0) near = true;
-        }
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dx = -2; dx <= 2; dx++) {
+            const x = cx + dx,
+              y = cy + dy;
+            if (x >= 0 && y >= 0 && x < img.width && y < img.height && alpha(img, x, y) > 0) near = true;
+          }
         expect(near, `${k} chimney on the drawing`).toBe(true);
         const box = opaqueBox(img)!;
         expect(cy, `${k} chimney high on the drawing`).toBeLessThan((box.minY + box.maxY) / 2);

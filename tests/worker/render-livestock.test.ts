@@ -23,12 +23,29 @@ function world(wet: (x: number, y: number) => boolean): World {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       tiles.push({
-        x, y, elevation: 0.3, terrain: wet(x, y) ? 'water' : 'grass', river: false, lake: false, fertility: 0.5,
-        moisture: 0.5, forestDensity: 0, forestAge: 0, deposit: 'none', meadow: false, wildFood: false,
+        x,
+        y,
+        elevation: 0.3,
+        terrain: wet(x, y) ? 'water' : 'grass',
+        river: false,
+        lake: false,
+        fertility: 0.5,
+        moisture: 0.5,
+        forestDensity: 0,
+        forestAge: 0,
+        deposit: 'none',
+        meadow: false,
+        wildFood: false,
       } as Tile);
     }
   }
-  return { seed: 1, width: size, height: size, tiles, getTile: (x, y) => (x >= 0 && y >= 0 && x < size && y < size ? tiles[y * size + x] : undefined) };
+  return {
+    seed: 1,
+    width: size,
+    height: size,
+    tiles,
+    getTile: (x, y) => (x >= 0 && y >= 0 && x < size && y < size ? tiles[y * size + x] : undefined),
+  };
 }
 
 describe('choosePen', () => {
@@ -55,7 +72,9 @@ describe('choosePen', () => {
   });
 
   it('finds nothing on a world of water', () => {
-    expect(choosePen({ x: 20, y: 20 }, { world: world(() => true), occupied: new Set(), tree: () => false })).toBeNull();
+    expect(
+      choosePen({ x: 20, y: 20 }, { world: world(() => true), occupied: new Set(), tree: () => false }),
+    ).toBeNull();
   });
 });
 
@@ -63,8 +82,22 @@ describe('herdAnimals', () => {
   const pen = { x: 10, y: 10, w: PEN_W, h: PEN_H };
 
   it('one animal per head inside the pen; a newborn adds an id, keeping the others', () => {
-    const small = herdAnimals(new Map([['sheep', 2], ['chicken', 3]]), { pen, pasture: null }, 12 * 60);
-    const grown = herdAnimals(new Map([['sheep', 3], ['chicken', 3]]), { pen, pasture: null }, 12 * 60);
+    const small = herdAnimals(
+      new Map([
+        ['sheep', 2],
+        ['chicken', 3],
+      ]),
+      { pen, pasture: null },
+      12 * 60,
+    );
+    const grown = herdAnimals(
+      new Map([
+        ['sheep', 3],
+        ['chicken', 3],
+      ]),
+      { pen, pasture: null },
+      12 * 60,
+    );
     expect(small.map((a) => a.species).sort()).toEqual(['chicken', 'chicken', 'chicken', 'sheep', 'sheep']);
     for (const a of grown) {
       expect(isLivestockId(a.id)).toBe(true);
@@ -90,8 +123,13 @@ describe('the herd goes out to pasture by day and home to its pen at night', () 
   const pen = { x: 10, y: 10, w: PEN_W, h: PEN_H };
   const pasture = { x: 17, y: 9, w: PASTURE_W, h: PASTURE_H };
   const grounds = { pen, pasture };
-  const herd = new Map([['cattle', 3], ['sheep', 4], ['chicken', 5]]);
-  const inside = (r: Pen, a: { x: number; y: number }) => a.x >= r.x && a.x < r.x + r.w && a.y >= r.y && a.y < r.y + r.h;
+  const herd = new Map([
+    ['cattle', 3],
+    ['sheep', 4],
+    ['chicken', 5],
+  ]);
+  const inside = (r: Pen, a: { x: number; y: number }) =>
+    a.x >= r.x && a.x < r.x + r.w && a.y >= r.y && a.y < r.y + r.h;
   const DAY = 1440;
 
   it.each([1, 2, 3, 40])('day %i: in the pen resting before dawn and by 22:00, on the pasture at noon', (day) => {
@@ -152,7 +190,8 @@ describe('herdGrounds', () => {
   const grass = world(() => false);
   const groundWith = (built: readonly Pen[]): PenGround => {
     const occupied = new Set<number>();
-    for (const { x, y, w, h } of built) for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) occupied.add(tileKey(x + dx, y + dy));
+    for (const { x, y, w, h } of built)
+      for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) occupied.add(tileKey(x + dx, y + dy));
     return { world: grass, occupied, tree: () => false };
   };
   /** The one tile at the corner of `pen`, built on. */
@@ -201,7 +240,8 @@ describe('choosePasture', () => {
 
   it('is null when the land around the pen is all built over', () => {
     const occupied = new Set<number>();
-    for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) if (x < 10 || x > 14 || y < 10 || y > 13) occupied.add(tileKey(x, y));
+    for (let y = 0; y < 40; y++)
+      for (let x = 0; x < 40; x++) if (x < 10 || x > 14 || y < 10 || y > 13) occupied.add(tileKey(x, y));
     const pen = { x: 10, y: 10, w: PEN_W, h: PEN_H };
     expect(choosePasture({ x: 12, y: 12 }, pen, { world: world(() => false), occupied, tree: () => false })).toBeNull();
   });

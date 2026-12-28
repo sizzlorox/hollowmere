@@ -183,7 +183,6 @@ export function attachWorkerBridge(self: WorkerGlobalLike = globalThis as unknow
   return true;
 }
 
-
 /** How often the worker clock pumps. Each pump runs every tick owed since the
  *  last (see pacing.ts), so this sets stream latency, not sim speed. */
 const PUMP_INTERVAL_MS = 16;

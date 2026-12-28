@@ -21,7 +21,8 @@ export function remember<S extends object, I extends UpToFive, A>(
   const workOut = work as unknown as (subject: S, ...inputs: unknown[]) => A;
   const ask = (subject: S, a?: unknown, b?: unknown, c?: unknown, d?: unknown, e?: unknown): A => {
     const last = kept.get(subject);
-    if (last !== undefined && last.a === a && last.b === b && last.c === c && last.d === d && last.e === e) return last.answer;
+    if (last !== undefined && last.a === a && last.b === b && last.c === c && last.d === d && last.e === e)
+      return last.answer;
     const answer = workOut(subject, a, b, c, d, e);
     if (last === undefined) kept.set(subject, { a, b, c, d, e, answer });
     else {

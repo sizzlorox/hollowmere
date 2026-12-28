@@ -36,7 +36,8 @@ describe('a field wants hands only while it has a task', () => {
     expect(fieldNeedsHands(field, AUTUMN)).toBe(false);
     expect(fieldNeedsHands(field, WINTER)).toBe(false);
     expect(fieldNeedsHands(sown, WINTER)).toBe(false);
-    for (const season of [SPRING, SUMMER, AUTUMN, WINTER]) expect(fieldNeedsHands({ ...field, crop: null }, season)).toBe(false);
+    for (const season of [SPRING, SUMMER, AUTUMN, WINTER])
+      expect(fieldNeedsHands({ ...field, crop: null }, season)).toBe(false);
   });
 });
 
@@ -55,7 +56,10 @@ describe('seed 42, a summer morning on which every crop is lost', () => {
     expect(farmers.length).toBeGreaterThan(0);
 
     const state = economy.getState();
-    economy.setState({ ...state, fields: state.fields.map((f) => ({ ...f, crop: null, growth: 0, plantedDay: null })) });
+    economy.setState({
+      ...state,
+      fields: state.fields.map((f) => ({ ...f, crop: null, growth: 0, plantedDay: null })),
+    });
     for (let t = 0; t < 2; t++) tick();
     const tileOf = (entity: Entity): string => JSON.stringify(world.getComponent(entity, Position));
     const from = new Map(farmers.map((entity) => [entity, tileOf(entity)]));

@@ -43,23 +43,30 @@ export function memoryCheckProblems(session) {
   const problems = [];
   const first = samples[0];
   const last = samples[samples.length - 1];
-  if (last.tick <= first.tick) problems.push(`the sim did not advance (tick ${first.tick} -> ${last.tick}): nothing was measured`);
+  if (last.tick <= first.tick)
+    problems.push(`the sim did not advance (tick ${first.tick} -> ${last.tick}): nothing was measured`);
   const heapGrowth = last.heapMB - first.heapMB;
   if (heapGrowth > HEAP_GROWTH_MB) {
-    problems.push(`JS heap grew ${heapGrowth.toFixed(1)} MB (${first.heapMB.toFixed(1)} -> ${last.heapMB.toFixed(1)}), bound ${HEAP_GROWTH_MB} MB`);
+    problems.push(
+      `JS heap grew ${heapGrowth.toFixed(1)} MB (${first.heapMB.toFixed(1)} -> ${last.heapMB.toFixed(1)}), bound ${HEAP_GROWTH_MB} MB`,
+    );
   }
   const nodes = Math.max(...samples.map((s) => s.nodes));
   if (nodes > MAX_DOM_NODES) problems.push(`DOM nodes reached ${nodes}, bound ${MAX_DOM_NODES}`);
   for (const kind of GL_KINDS) {
     const growth = last.gl[kind] - first.gl[kind];
     if (growth > GL_OBJECT_GROWTH) {
-      problems.push(`live GL ${kind} objects grew by ${growth} (${first.gl[kind]} -> ${last.gl[kind]}), bound ${GL_OBJECT_GROWTH}`);
+      problems.push(
+        `live GL ${kind} objects grew by ${growth} (${first.gl[kind]} -> ${last.gl[kind]}), bound ${GL_OBJECT_GROWTH}`,
+      );
     }
   }
   const textures = Math.max(...samples.map((s) => s.gl.texture));
   if (textures > MAX_TEXTURES) problems.push(`live GL textures reached ${textures}, bound ${MAX_TEXTURES}`);
   if (stallBurst > MAX_STALL_BURST) {
-    problems.push(`${stallBurst} render packets queued during a main-thread stall arrived at once, bound ${MAX_STALL_BURST}`);
+    problems.push(
+      `${stallBurst} render packets queued during a main-thread stall arrived at once, bound ${MAX_STALL_BURST}`,
+    );
   }
   return problems;
 }

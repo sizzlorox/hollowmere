@@ -27,7 +27,14 @@ describe('remember', () => {
       return worked.length;
     });
     const town = {};
-    const asked = [label(town, 1, 'a'), label(town, 1, 'a'), label(town, 2, 'a'), label(town, 2, 'b'), label(town, 2, 'b'), label(town, 1, 'a')];
+    const asked = [
+      label(town, 1, 'a'),
+      label(town, 1, 'a'),
+      label(town, 2, 'a'),
+      label(town, 2, 'b'),
+      label(town, 2, 'b'),
+      label(town, 1, 'a'),
+    ];
     expect(asked).toEqual([1, 1, 2, 3, 3, 4]);
     expect(worked).toEqual(['a 1', 'a 2', 'b 2', 'a 1']);
   });

@@ -49,7 +49,15 @@ export function buildWolfGrid(
     g = reuse.next.length >= c.n ? reuse : { ...reuse, next: new Int32Array(Math.max(64, c.n * 2)) };
   } else {
     const cells = cols * rows;
-    g = { cell: size, cols, rows, head: new Int32Array(cells).fill(-1), next: new Int32Array(Math.max(64, c.n * 2)), used: [], near: new Uint16Array(cells) };
+    g = {
+      cell: size,
+      cols,
+      rows,
+      head: new Int32Array(cells).fill(-1),
+      next: new Int32Array(Math.max(64, c.n * 2)),
+      used: [],
+      near: new Uint16Array(cells),
+    };
   }
   const { head, next, used } = g;
   for (let i = 0; i < c.n; i++) {
@@ -78,7 +86,12 @@ export function moveWolf(g: WolfGrid, i: number, x0: number, y0: number, x1: num
   if (from === to) return;
   const { head, next, used } = g;
   if (head[from] === i) head[from] = next[i];
-  else for (let w = head[from]; w >= 0; w = next[w]) if (next[w] === i) { next[w] = next[i]; break; }
+  else
+    for (let w = head[from]; w >= 0; w = next[w])
+      if (next[w] === i) {
+        next[w] = next[i];
+        break;
+      }
   if (head[from] === -1) {
     used.splice(used.indexOf(from), 1);
     markNear(g, from, 0);

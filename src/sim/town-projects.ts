@@ -105,12 +105,10 @@ export function applyProject(town: Town, decision: CouncilDecision): boolean {
  *  tiles that connect it to the existing road network. */
 function orderBuilding(town: Town, decision: CouncilDecision, projectId: string): boolean {
   const buildingTypeId =
-    decision.buildingTypeId ??
-    (projectId.startsWith('build-') ? projectId.slice('build-'.length) : null);
+    decision.buildingTypeId ?? (projectId.startsWith('build-') ? projectId.slice('build-'.length) : null);
   if (buildingTypeId && decision.site) {
     if (!payForSite(town, buildingTypeId)) return false;
-    town.state.houses +=
-      buildingType(buildingTypeId).category === 'housing' ? 1 : 0;
+    town.state.houses += buildingType(buildingTypeId).category === 'housing' ? 1 : 0;
     if (buildingTypeId === 'woodenHouse') {
       town.rebalanceHomes();
     }
@@ -233,7 +231,13 @@ export function supplySite(town: Town, siteEntity: Entity, materials: ReadonlyMa
     let remaining = qty;
     while (remaining > 0) {
       const jobQty = Math.min(remaining, chunk);
-      postTrip(town.world, { kind: 'goods', sourceEntity: source, destEntity: siteEntity, typeId: matId, quantity: jobQty });
+      postTrip(town.world, {
+        kind: 'goods',
+        sourceEntity: source,
+        destEntity: siteEntity,
+        typeId: matId,
+        quantity: jobQty,
+      });
       remaining -= jobQty;
     }
   }

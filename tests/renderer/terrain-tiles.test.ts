@@ -28,7 +28,15 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 /** Grid from rows of letters: g grass, d dirt, w water, s snow, t tilled, p planted; R marks a road on grass. */
 function grid(rows: string[], levels?: number[][]): GroundGrid {
-  const G: Record<string, Ground> = { g: 'grass', d: 'dirt', w: 'water', s: 'snow', t: 'tilled', p: 'planted', R: 'grass' };
+  const G: Record<string, Ground> = {
+    g: 'grass',
+    d: 'dirt',
+    w: 'water',
+    s: 'snow',
+    t: 'tilled',
+    p: 'planted',
+    R: 'grass',
+  };
   return {
     width: rows[0].length,
     height: rows.length,
@@ -57,7 +65,13 @@ describe('vertexGround: the ground a tile corner shows', () => {
 
   it('dirt wins over grass, so a lone dirt tile is drawn whole', () => {
     const g = grid(['ggg', 'gdg', 'ggg']);
-    for (const [vx, vy] of [[1, 1], [2, 1], [1, 2], [2, 2]]) expect(vertexGround(g, vx, vy)).toBe('dirt');
+    for (const [vx, vy] of [
+      [1, 1],
+      [2, 1],
+      [1, 2],
+      [2, 2],
+    ])
+      expect(vertexGround(g, vx, vy)).toBe('dirt');
     expect(vertexGround(g, 0, 0)).toBe('grass');
   });
 
@@ -78,7 +92,10 @@ describe('cornerMask: NW<<3 | NE<<2 | SW<<1 | SE, set bit = the first terrain', 
 
 describe('pickTerrain: ground transitions', () => {
   it('a tile with one ground all round draws that ground solid', () => {
-    expect(pickTerrain(grid(['ggg', 'ggg', 'ggg']), 1, 1, 'Summer', SUMMER)).toEqual({ key: 'terrain/grass/Summer', kind: 'full' });
+    expect(pickTerrain(grid(['ggg', 'ggg', 'ggg']), 1, 1, 'Summer', SUMMER)).toEqual({
+      key: 'terrain/grass/Summer',
+      kind: 'full',
+    });
   });
 
   it('a grass tile beside water draws the grass-to-water edge with water on the shared corners', () => {
@@ -153,7 +170,13 @@ describe('pickTerrain: terraces and cliffs', () => {
 
   it('a tile whose front corners drop a level draws the cliff tile one level down', () => {
     // (0,0) at level 1, its east and south neighbours at 0: only its NW corner stays high.
-    const g = grid(['gg', 'gg'], [[1, 0], [0, 0]]);
+    const g = grid(
+      ['gg', 'gg'],
+      [
+        [1, 0],
+        [0, 0],
+      ],
+    );
     expect(pickTerrain(g, 0, 0, 'Summer', CLIFFS)).toEqual({ key: 'terrain-cliff/Summer/8', kind: 'cliff' });
     // the low tiles stay flat at their own level.
     expect(pickTerrain(g, 1, 1, 'Summer', CLIFFS)).toEqual({ key: 'terrain/grass/Summer', kind: 'full' });
@@ -161,18 +184,37 @@ describe('pickTerrain: terraces and cliffs', () => {
 
   it('a season without cliff art borrows the summer cliff rather than a gap', () => {
     const has = (k: string) => CLIFFS(k) || k === 'terrain/grass/Winter';
-    const g = grid(['gg', 'gg'], [[1, 0], [0, 0]]);
+    const g = grid(
+      ['gg', 'gg'],
+      [
+        [1, 0],
+        [0, 0],
+      ],
+    );
     expect(pickTerrain(g, 0, 0, 'Winter', has)?.key).toBe('terrain-cliff/Summer/8');
   });
 
   it('without any cliff art the tile is drawn as plain ground', () => {
-    const g = grid(['gg', 'gg'], [[1, 0], [0, 0]]);
+    const g = grid(
+      ['gg', 'gg'],
+      [
+        [1, 0],
+        [0, 0],
+      ],
+    );
     expect(pickTerrain(g, 0, 0, 'Summer', SUMMER)).toEqual({ key: 'terrain/grass/Summer', kind: 'full' });
   });
 
   it('a terrace mask the set lacks (PixelLab gave no mask-3 tile) is drawn as plain ground', () => {
     // (0,1) sits a level above the row behind it: only its SW and SE corners stay high -> mask 3.
-    const g = grid(['gg', 'gg', 'gg'], [[0, 0], [1, 1], [1, 1]]);
+    const g = grid(
+      ['gg', 'gg', 'gg'],
+      [
+        [0, 0],
+        [1, 1],
+        [1, 1],
+      ],
+    );
     expect(pickTerrain(g, 0, 1, 'Summer', CLIFFS)?.key).toBe('terrain-cliff/Summer/3');
     const noMask3 = (k: string) => CLIFFS(k) && k !== 'terrain-cliff/Summer/3';
     expect(pickTerrain(g, 0, 1, 'Summer', noMask3)).toEqual({ key: 'terrain/grass/Summer', kind: 'full' });
@@ -181,7 +223,10 @@ describe('pickTerrain: terraces and cliffs', () => {
 
 describe('pickTerrain: a terrace edge is a cliff only where the ground really drops (else a slope, drawn flat)', () => {
   const CLIFFS = (k: string) => SUMMER(k) || /^terrain-cliff\/Summer\/\d+$/.test(k);
-  const levels = [[1, 0], [0, 0]];
+  const levels = [
+    [1, 0],
+    [0, 0],
+  ];
   /** The level grid with raw elevations: (0,0) high, the rest `low`. */
   const withElevation = (high: number, low: number): GroundGrid => ({
     ...grid(['gg', 'gg'], levels),
@@ -278,7 +323,10 @@ describe('pickTerrain: roads and cliffs under spring snow', () => {
   });
 
   it('a terrace edge on snow ground borrows the snowy winter cliff', () => {
-    const levels = [[1, 0], [0, 0]];
+    const levels = [
+      [1, 0],
+      [0, 0],
+    ];
     expect(pickTerrain(snowy('snow', levels), 0, 0, 'Spring', has)?.key).toBe('terrain-cliff/Winter/8');
     expect(pickTerrain(snowy('grass', levels), 0, 0, 'Spring', has)?.key).toBe('terrain-cliff/Summer/8');
   });
@@ -289,14 +337,27 @@ describe('water reads as water: never a grass terrace, never snow or ice outside
 
   it('a river tile stepping down a terrace draws water, not the grass cliff', () => {
     // A river running east drops a level between x=1 and x=2.
-    const g = grid(['wwww', 'wwww', 'wwww'], [[1, 1, 0, 0], [1, 1, 0, 0], [1, 1, 0, 0]]);
+    const g = grid(
+      ['wwww', 'wwww', 'wwww'],
+      [
+        [1, 1, 0, 0],
+        [1, 1, 0, 0],
+        [1, 1, 0, 0],
+      ],
+    );
     const pick = pickTerrain(g, 1, 1, 'Summer', CLIFFS);
     expect(pick?.key).toBe('terrain/water/Summer');
   });
 
   it('a bank tile whose low corners touch water draws the shore, not a dry terrace', () => {
     // Grass at level 1 above a lake at level 0: (0,0)'s east corners are water.
-    const g = grid(['gw', 'gw'], [[1, 0], [1, 0]]);
+    const g = grid(
+      ['gw', 'gw'],
+      [
+        [1, 0],
+        [1, 0],
+      ],
+    );
     expect(pickTerrain(g, 0, 0, 'Summer', CLIFFS)).toEqual({ key: 'terrain-edge/grass-water/Summer/10', kind: 'edge' });
   });
 
@@ -307,7 +368,13 @@ describe('water reads as water: never a grass terrace, never snow or ice outside
       keys('Winter', ['grass', 'water'], ['snow-water', 'grass-water'])(k) ||
       /^terrain-cliff\/(Summer|Winter)\/\d+$/.test(k);
     const rows = ['sssss', 'swwws', 'swwws', 'swwws', 'sssss'];
-    const levels = [[1, 1, 1, 1, 1], [1, 1, 1, 0, 1], [1, 1, 0, 0, 1], [1, 0, 0, 0, 1], [1, 1, 1, 1, 1]];
+    const levels = [
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 1],
+      [1, 1, 0, 0, 1],
+      [1, 0, 0, 0, 1],
+      [1, 1, 1, 1, 1],
+    ];
     const g = grid(rows, levels);
     for (let y = 1; y <= 3; y++) {
       for (let x = 1; x <= 3; x++) {
@@ -352,7 +419,12 @@ describe('water reads as water: never a grass terrace, never snow or ice outside
         for (let x = 0; x < world.width; x++) {
           const own = g.ground(x, y);
           if (own === null || own === 'water' || g.road(x, y)) continue;
-          const wet = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].some(([vx, vy]) => vertexGround(g, vx, vy) === 'water');
+          const wet = [
+            [x, y],
+            [x + 1, y],
+            [x, y + 1],
+            [x + 1, y + 1],
+          ].some(([vx, vy]) => vertexGround(g, vx, vy) === 'water');
           if (!wet) continue;
           const key = pickTerrain(g, x, y, 'Spring', has)?.key ?? 'none';
           if (!/water/.test(key)) dry.push(`${x},${y}:${key}`);
@@ -423,11 +495,19 @@ describe('terrainLevels: elevation in terrace steps', () => {
     const elev = [0, 0, 0, 0, 0.99, 0, 0, 0, 0];
     const lv = terrainLevels(elev, 3, 3);
     expect(lv[4]).toBe(1); // a spike is cut down to one step above its neighbours
-    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
-      const nx = x + dx, ny = y + dy;
-      if (nx < 0 || ny < 0 || nx > 2 || ny > 2) continue;
-      expect(Math.abs(lv[y * 3 + x] - lv[ny * 3 + nx])).toBeLessThanOrEqual(1);
-    }
+    for (let y = 0; y < 3; y++)
+      for (let x = 0; x < 3; x++)
+        for (const [dx, dy] of [
+          [1, 0],
+          [0, 1],
+          [1, 1],
+          [-1, 1],
+        ]) {
+          const nx = x + dx,
+            ny = y + dy;
+          if (nx < 0 || ny < 0 || nx > 2 || ny > 2) continue;
+          expect(Math.abs(lv[y * 3 + x] - lv[ny * 3 + nx])).toBeLessThanOrEqual(1);
+        }
   });
 });
 
@@ -444,13 +524,31 @@ describe('snow drifts: thin cover leaves patches below the snow line, not just w
   /** A flat lowland N x N, every tile far below any thin-cover snow line. */
   function lowland(n: number): World {
     const tiles: Tile[] = [];
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      tiles.push({
-        x, y, elevation: 0.3, terrain: 'grass', river: false, lake: false, fertility: 0.5,
-        moisture: 0.5, forestDensity: 0, forestAge: 0, deposit: 'none', meadow: false, wildFood: false,
-      });
-    }
-    return { seed: 0, width: n, height: n, tiles, getTile: (x, y) => (x >= 0 && y >= 0 && x < n && y < n ? tiles[y * n + x] : undefined) };
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        tiles.push({
+          x,
+          y,
+          elevation: 0.3,
+          terrain: 'grass',
+          river: false,
+          lake: false,
+          fertility: 0.5,
+          moisture: 0.5,
+          forestDensity: 0,
+          forestAge: 0,
+          deposit: 'none',
+          meadow: false,
+          wildFood: false,
+        });
+      }
+    return {
+      seed: 0,
+      width: n,
+      height: n,
+      tiles,
+      getTile: (x, y) => (x >= 0 && y >= 0 && x < n && y < n ? tiles[y * n + x] : undefined),
+    };
   }
   const N = 96;
   const world = lowland(N);
@@ -485,11 +583,12 @@ describe('snow drifts: thin cover leaves patches below the snow line, not just w
     const at = snowAt('Spring', 0.7);
     let snow = 0;
     let withNeighbour = 0;
-    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
-      if (!at(x, y)) continue;
-      snow += 1;
-      if (at(x + 1, y) || at(x - 1, y) || at(x, y + 1) || at(x, y - 1)) withNeighbour += 1;
-    }
+    for (let y = 1; y < N - 1; y++)
+      for (let x = 1; x < N - 1; x++) {
+        if (!at(x, y)) continue;
+        snow += 1;
+        if (at(x + 1, y) || at(x - 1, y) || at(x, y + 1) || at(x, y - 1)) withNeighbour += 1;
+      }
     expect(snow).toBeGreaterThan(0);
     expect(withNeighbour / snow).toBeGreaterThan(0.85);
   });
@@ -511,7 +610,12 @@ describe('snow drifts: thin cover leaves patches below the snow line, not just w
       let longest = 0;
       let rim = 0;
       let inLongRuns = 0;
-      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      for (const [dx, dy] of [
+        [0, -1],
+        [0, 1],
+        [-1, 0],
+        [1, 0],
+      ]) {
         for (let a = 1; a < N - 1; a++) {
           let run = 0;
           for (let b = 1; b < N; b++) {

@@ -63,7 +63,8 @@ function look(): Seen {
   const cover = document.getElementById('loading');
   const loading = shown(cover);
   const leaks: string[] = [];
-  const game = (window as unknown as { Hollowmere?: { placeholderCount?: number; villagers?: () => unknown[] } }).Hollowmere;
+  const game = (window as unknown as { Hollowmere?: { placeholderCount?: number; villagers?: () => unknown[] } })
+    .Hollowmere;
   if (loading) {
     const points = [
       [20, 12],
@@ -119,13 +120,17 @@ describe('first open in a browser', () => {
 
   const simLive = (page: Page) =>
     page.waitForFunction(
-      () => ((window as unknown as { Hollowmere?: { status?: () => { tickCount: number } } }).Hollowmere?.status?.().tickCount ?? 0) > 0,
+      () =>
+        ((window as unknown as { Hollowmere?: { status?: () => { tickCount: number } } }).Hollowmere?.status?.()
+          .tickCount ?? 0) > 0,
       undefined,
       { timeout: 120_000 },
     );
 
   const lifted = (page: Page) =>
-    page.waitForFunction(() => document.getElementById('loading')?.checkVisibility() === false, undefined, { timeout: 120_000 });
+    page.waitForFunction(() => document.getElementById('loading')?.checkVisibility() === false, undefined, {
+      timeout: 120_000,
+    });
 
   /** Hold every request matching `url` until the returned release is called. */
   async function hold(page: Page, url: RegExp): Promise<() => Promise<void>> {

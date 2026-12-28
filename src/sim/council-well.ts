@@ -15,7 +15,15 @@ const CLEARANCE = 3;
 export function wellProblems(board: TownBoardKnowledge): Problem[] {
   if (board.standing === undefined || board.population <= 0) return [];
   if ((board.standing.get('well') ?? 0) + (board.underway?.get('well') ?? 0) > 0) return [];
-  return [{ id: WELL_PROBLEM, severity: WELL_SEVERITY, reasons: ['no well stands or is being dug: everyone walks to the river to drink, and a fire would have no buckets'] }];
+  return [
+    {
+      id: WELL_PROBLEM,
+      severity: WELL_SEVERITY,
+      reasons: [
+        'no well stands or is being dug: everyone walks to the river to drink, and a fire would have no buckets',
+      ],
+    },
+  ];
 }
 
 /** Where to dig: the candidate with the shortest walk from all the homes
@@ -27,7 +35,8 @@ export function wellSite(context: SiteContext, claimed: ReadonlySet<string>): { 
   for (const { x, y } of context.candidates) {
     let walk = 0;
     for (const h of context.homes) walk += Math.abs(x - h.x) + Math.abs(y - h.y);
-    if (walk > bestWalk || (best !== null && walk === bestWalk && (x > best.x || (x === best.x && y > best.y)))) continue;
+    if (walk > bestWalk || (best !== null && walk === bestWalk && (x > best.x || (x === best.x && y > best.y))))
+      continue;
     if (claimed.has(`${x},${y}`)) continue;
     if (context.buildings.some((b) => Math.max(Math.abs(b.x - x), Math.abs(b.y - y)) < CLEARANCE)) continue;
     best = { x, y };

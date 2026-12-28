@@ -72,13 +72,15 @@ export function hudStatus(s: SimRenderState, trees: number): string {
   const animals = `map: ${s.animals.length - herd} animals${herd > 0 ? `, ${herd} herd` : ''}`;
   // What gives way when the row is full: the word '(standing)', the sites
   // detail, then the map's counts. The town's people and buildings stay.
-  return firstThatFits([
-    [...town(true), animals, `${trees} trees (standing)`],
-    [...town(true), animals, `${trees} trees`],
-    [...town(false), animals, `${trees} trees`],
-    [...town(false), animals],
-    town(false),
-  ].map((segments) => segments.join(HUD_SEP)));
+  return firstThatFits(
+    [
+      [...town(true), animals, `${trees} trees (standing)`],
+      [...town(true), animals, `${trees} trees`],
+      [...town(false), animals, `${trees} trees`],
+      [...town(false), animals],
+      town(false),
+    ].map((segments) => segments.join(HUD_SEP)),
+  );
 }
 
 /** The town's stocks in one row, grouped as the brief asks, so a watcher sees
@@ -91,13 +93,17 @@ export function hudStocks(s: Pick<SimRenderState, 'stocks'>): string | null {
   const heat = t.firewoodDays === null ? '' : ` (${plural(Math.floor(t.firewoodDays), 'winter day')})`;
   const materials = `building materials ${n(t.materials.reduce((sum, m) => sum + m.amount, 0))} kg`;
   const split = ` (${t.materials.map((m) => `${m.id} ${n(m.amount)}`).join(', ')})`;
-  return firstThatFits([materials + split, materials].map((group) => [
-    `food ${n(t.food)} kg`,
-    `firewood ${n(t.firewood)} kg${heat}`,
-    group,
-    `tools ${n(t.tools)}`,
-    `clothing ${n(t.clothing)}`,
-  ].join(HUD_SEP)));
+  return firstThatFits(
+    [materials + split, materials].map((group) =>
+      [
+        `food ${n(t.food)} kg`,
+        `firewood ${n(t.firewood)} kg${heat}`,
+        group,
+        `tools ${n(t.tools)}`,
+        `clothing ${n(t.clothing)}`,
+      ].join(HUD_SEP),
+    ),
+  );
 }
 
 /** The strip's text, one row per line: the status and the controls, or with

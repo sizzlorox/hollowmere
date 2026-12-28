@@ -104,9 +104,7 @@ export class Xoshiro128StarStar {
    * RangeError instead of escaping as a raw Error. Returns a fresh array so the
    * caller assigns from validated values, never re-reading the hostile input.
    */
-  public static validateState(
-    state: [number, number, number, number],
-  ): [number, number, number, number] {
+  public static validateState(state: [number, number, number, number]): [number, number, number, number] {
     let length: number;
     try {
       length = state.length;
@@ -114,9 +112,7 @@ export class Xoshiro128StarStar {
       throw new RangeError('rng: state length is unreadable');
     }
     if (!Array.isArray(state) || length !== 4) {
-      throw new RangeError(
-        `rng: state must be an array of four 32-bit integers, got ${safeString(state)}`,
-      );
+      throw new RangeError(`rng: state must be an array of four 32-bit integers, got ${safeString(state)}`);
     }
     const words: number[] = [];
     for (let i = 0; i < length; i++) {
@@ -139,12 +135,7 @@ export class Xoshiro128StarStar {
       words.push(word);
     }
     // xoshiro128** with an all-zero bit pattern is degenerate (produces only zeros).
-    if (
-      (words[0] >>> 0) === 0 &&
-      (words[1] >>> 0) === 0 &&
-      (words[2] >>> 0) === 0 &&
-      (words[3] >>> 0) === 0
-    ) {
+    if (words[0] >>> 0 === 0 && words[1] >>> 0 === 0 && words[2] >>> 0 === 0 && words[3] >>> 0 === 0) {
       throw new RangeError('rng: state must not be all zeros');
     }
     return [words[0], words[1], words[2], words[3]] as [number, number, number, number];

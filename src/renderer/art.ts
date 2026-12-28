@@ -150,7 +150,14 @@ export function animationFrame(
 /** Game direction names: index = PlaceEntity.direction (0 = screen south,
  *  clockwise), as computed from movement by worker render-state directionOf. */
 export const GAME_DIRECTIONS = [
-  'south', 'south-west', 'west', 'north-west', 'north', 'north-east', 'east', 'south-east',
+  'south',
+  'south-west',
+  'west',
+  'north-west',
+  'north',
+  'north-east',
+  'east',
+  'south-east',
 ] as const;
 
 /** The sheet row that draws game direction `direction`: the row whose
@@ -169,16 +176,15 @@ export function directionRow(fd: FrameData, direction: number): number {
  * centre for 1x1; for a w x h building, the middle of its ground diamond).
  */
 export function footAnchor(anchor: readonly [number, number], footprint = { w: 1, h: 1 }): [number, number] {
-  const offX = ((footprint.w - 1) - (footprint.h - 1)) * (TILE_WIDTH / 4);
-  const offY = ((footprint.w - 1) + (footprint.h - 1)) * (TILE_HEIGHT / 4);
+  const offX = (footprint.w - 1 - (footprint.h - 1)) * (TILE_WIDTH / 4);
+  const offY = (footprint.w - 1 + (footprint.h - 1)) * (TILE_HEIGHT / 4);
   return [anchor[0] - TILE_WIDTH / 2 - offX, anchor[1] - TILE_HEIGHT / 2 - offY];
 }
 
 /** The animation a villager plays: carry (or walk) while it moved since the
  *  last sim state, else its plan action's pose (game-id actionAnimation). */
 export function villagerAnimation(e: PlaceEntity): VillagerAnimation {
-  const moved =
-    (e.prevTx !== undefined && e.prevTx !== e.tx) || (e.prevTy !== undefined && e.prevTy !== e.ty);
+  const moved = (e.prevTx !== undefined && e.prevTx !== e.tx) || (e.prevTy !== undefined && e.prevTy !== e.ty);
   if (moved) return e.carrying ? 'carry' : 'walk';
   return actionAnimation(e.action, e.work);
 }
@@ -250,7 +256,14 @@ export function entityAnimation(e: PlaceEntity): string {
 export function entityArt(art: ArtLookup, e: PlaceEntity, renderTimeMs: number): SpriteArt | null {
   const action = entityAnimation(e);
   const footprint = e.kind === 'building' ? buildingFootprint(e.buildingType) : undefined;
-  return spriteArt(art, entitySubject(e, action), e.direction, action, renderTimeMs + e.id * PHASE_MS_PER_ID, footprint);
+  return spriteArt(
+    art,
+    entitySubject(e, action),
+    e.direction,
+    action,
+    renderTimeMs + e.id * PHASE_MS_PER_ID,
+    footprint,
+  );
 }
 
 /** True when entityArt(art, e, t) for an entity drawn with manifest key
@@ -272,7 +285,12 @@ export function withoutTopRows(texture: PIXI.Texture, rows: number): PIXI.Textur
   if (rows <= 0) return texture;
   const { width, height } = texture;
   const kept = new PIXI.Rectangle(0, rows, width, height - rows);
-  return new PIXI.Texture({ source: texture.source, frame: kept, orig: new PIXI.Rectangle(0, 0, width, height), trim: kept.clone() });
+  return new PIXI.Texture({
+    source: texture.source,
+    frame: kept,
+    orig: new PIXI.Rectangle(0, 0, width, height),
+    trim: kept.clone(),
+  });
 }
 
 /**
@@ -296,7 +314,7 @@ export class ArtManifest {
   }
 
   entry(gameId: string): AssetEntry | null {
-    return (this.manifest.assets[gameId] ?? null);
+    return this.manifest.assets[gameId] ?? null;
   }
 
   /** All asset keys, useful for deciding what to preload. */

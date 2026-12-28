@@ -11,9 +11,8 @@ export function constructionWeather(town: Town, ctx: SimContext): Weather {
   if (day !== town.constructionWeatherDay) {
     town.constructionWeatherDay = day;
     const season = ctx.clock.season;
-    const phase = (2 * Math.PI * (day % 360 - 135)) / 360;
-    let temperature =
-      6 + 12 * Math.cos(phase) + (town.weatherRng.nextFloat() - 0.5) * 8;
+    const phase = (2 * Math.PI * ((day % 360) - 135)) / 360;
+    let temperature = 6 + 12 * Math.cos(phase) + (town.weatherRng.nextFloat() - 0.5) * 8;
     const tMin = [-20, -5, -5, -20][season] ?? -20;
     const tMax = [24, 34, 34, 24][season] ?? 24;
     temperature = Math.min(tMax, Math.max(tMin, temperature));

@@ -22,7 +22,10 @@ export type Json = Record<string, unknown>;
 export type Rgba = [number, number, number, number];
 
 /** 32 distinct greys, #000000 .. #f8f8f8: a valid fixture palette. */
-export const PALETTE: string[] = Array.from({ length: 32 }, (_, i) => `#${(i * 8).toString(16).padStart(2, '0').repeat(3)}`);
+export const PALETTE: string[] = Array.from(
+  { length: 32 },
+  (_, i) => `#${(i * 8).toString(16).padStart(2, '0').repeat(3)}`,
+);
 
 export function hexToRgba(hex: string, alpha = 255): Rgba {
   const n = parseInt(hex.slice(1), 16);
@@ -87,7 +90,12 @@ export function png(width: number, height: number, pixel?: (x: number, y: number
 }
 
 /** Indexed-colour (type 3, 8-bit) PNG whose pixels are palette indices. */
-export function indexedPng(width: number, height: number, plte: string[], index: (x: number, y: number) => number): Buffer {
+export function indexedPng(
+  width: number,
+  height: number,
+  plte: string[],
+  index: (x: number, y: number) => number,
+): Buffer {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
@@ -120,7 +128,11 @@ export function styleLock(): Json {
     palette: 'assets/style/palette.json',
     reference: {
       file: 'assets/style/reference.png',
-      pixellab: { tool: 'create_image_pro_flash', id: STYLE_ID, params: { description: 'frontier scene', palette: PALETTE } },
+      pixellab: {
+        tool: 'create_image_pro_flash',
+        id: STYLE_ID,
+        params: { description: 'frontier scene', palette: PALETTE },
+      },
     },
   };
 }

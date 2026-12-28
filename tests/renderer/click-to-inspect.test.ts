@@ -139,7 +139,12 @@ describe.each([1, 2, 3])('click-to-inspect at zoom %i', (zoom) => {
     const head = { x: foot.x, y: foot.y - 18 * zoom };
 
     // Not a trivial pass: without the villager the same pixel is the house.
-    const behind = pickAt(commands.filter((c) => c.entityKind !== 'villager'), head.x, head.y, zoom);
+    const behind = pickAt(
+      commands.filter((c) => c.entityKind !== 'villager'),
+      head.x,
+      head.y,
+      zoom,
+    );
     expect(behind?.entityKind).toBe('building');
     expect(pickAt(commands, head.x, head.y, zoom)?.entityKind).toBe('villager');
 

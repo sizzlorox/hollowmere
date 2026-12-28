@@ -101,7 +101,16 @@ describe('action -> animation map covers the sim', () => {
 
 describe('villagerAnimation picks the pose from the sim state', () => {
   const v = (over: Partial<PlaceEntity>): PlaceEntity => ({
-    id: 1, kind: 'villager', tx: 5, ty: 5, prevTx: 5, prevTy: 5, season: 'Summer', direction: 0, action: 'idle', ...over,
+    id: 1,
+    kind: 'villager',
+    tx: 5,
+    ty: 5,
+    prevTx: 5,
+    prevTy: 5,
+    season: 'Summer',
+    direction: 0,
+    action: 'idle',
+    ...over,
   });
 
   it('works at its job with the pose of the skill it practises', () => {
@@ -157,7 +166,9 @@ describe('deriveSheet work ops', () => {
   const T = [181, 162, 138, 255]; // #b5a28a
   const make = (w: number, rows: string[]) => {
     const rgba = new Uint8Array(w * rows.length * 4);
-    rows.forEach((r, y) => [...r].forEach((ch, x) => rgba.set(ch === 'O' ? O : ch === 'T' ? T : [0, 0, 0, 0], (y * w + x) * 4)));
+    rows.forEach((r, y) =>
+      [...r].forEach((ch, x) => rgba.set(ch === 'O' ? O : ch === 'T' ? T : [0, 0, 0, 0], (y * w + x) * 4)),
+    );
     return { width: w, height: rows.length, rgba };
   };
   const draw = (rgba: Uint8Array, w: number, h: number) =>
@@ -170,7 +181,9 @@ describe('deriveSheet work ops', () => {
 
   it('stamp draws a sprite at the cell top + dy, shifted dx and mirrored by facing', () => {
     const src = make(8, ['........', '...OO...', '...TT...', '...TT...', '...OO...', '........']);
-    const ops = [{ op: 'stamp' as const, rows: ['OT'], colours: { O: '#1e1a17', T: '#b5a28a' }, top: 1, front: 2, side: -2 }];
+    const ops = [
+      { op: 'stamp' as const, rows: ['OT'], colours: { O: '#1e1a17', T: '#b5a28a' }, top: 1, front: 2, side: -2 },
+    ];
     const front = deriveSheet(src, { frameWidth: 8, frameHeight: 6, frameCount: 1, directions: 1 }, [4, 4], ops);
     // top row of the body is 1, so the stamp lands on row 2, centred at x = 4 + 2
     expect(draw(front, 8, 6)[2]).toBe('...TTOT.');
@@ -184,17 +197,31 @@ describe('deriveSheet work ops', () => {
 
   it('map with beyond recolours only columns further than that from the foot (the tool, not the body)', () => {
     const src = make(8, ['........', 'TT.OO...', 'TT.TT...', '...TT...', '...OO...', '........']);
-    const out = draw(deriveSheet(src, { frameWidth: 8, frameHeight: 6, frameCount: 1, directions: 1 }, [4, 4], [
-      { op: 'map', beyond: 2, colours: { '#b5a28a': '#1e1a17' } },
-    ]), 8, 6);
+    const out = draw(
+      deriveSheet(
+        src,
+        { frameWidth: 8, frameHeight: 6, frameCount: 1, directions: 1 },
+        [4, 4],
+        [{ op: 'map', beyond: 2, colours: { '#b5a28a': '#1e1a17' } }],
+      ),
+      8,
+      6,
+    );
     expect(out.slice(1, 4)).toEqual(['OO.OO...', 'OO.TT...', '...TT...']);
   });
 
   it('sink with byFrame sinks each frame by its own amount (a bend that rises again)', () => {
     const one = ['....', '.OO.', '.TT.', '.TT.', '.OO.', '....'];
-    const src = make(12, one.map((r) => r.repeat(3)));
+    const src = make(
+      12,
+      one.map((r) => r.repeat(3)),
+    );
     const fd = { frameWidth: 4, frameHeight: 6, frameCount: 3, directions: 1 };
-    const out = draw(deriveSheet(src, fd, [2, 4], [{ op: 'sink', above: 2, by: 0, byFrame: [0, 1, 2], lean: 0 }]), 12, 6);
+    const out = draw(
+      deriveSheet(src, fd, [2, 4], [{ op: 'sink', above: 2, by: 0, byFrame: [0, 1, 2], lean: 0 }]),
+      12,
+      6,
+    );
     const frame = (c: number) => out.map((r) => r.slice(c * 4, c * 4 + 4));
     expect(frame(0)).toEqual(one);
     expect(frame(1)).toEqual(['....', '....', '.OO.', '.TT.', '.OO.', '....']);
@@ -216,9 +243,11 @@ describe('villager work art', () => {
 
   /** The character a worker's walk animates: the one its work must animate too. */
   const ownCharacter = (variant: string): string =>
-    variant === BASE_VILLAGER ? entry('character/villager_base').pixellab.id : entry(`animation/${variant}/walk`).pixellab.characterId;
+    variant === BASE_VILLAGER
+      ? entry('character/villager_base').pixellab.id
+      : entry(`animation/${variant}/walk`).pixellab.characterId;
 
-  it.each(FRAGMENT_KEYS)('%s is a paid PixelLab animation of the worker\'s own character', (key) => {
+  it.each(FRAGMENT_KEYS)("%s is a paid PixelLab animation of the worker's own character", (key) => {
     const [, variant, action] = key.split('/');
     const e = entry(key);
     expect(e.derivation).toBeUndefined();
@@ -248,7 +277,8 @@ describe('villager work art', () => {
   it.each(FRAGMENT_KEYS)('%s draws only locked palette colours', (key) => {
     const img = sheet(key);
     const off = new Set<string>();
-    for (let i = 0; i < img.rgba.length; i += 4) if (img.rgba[i + 3] > 0 && !palette.has(hex(img, i))) off.add(hex(img, i));
+    for (let i = 0; i < img.rgba.length; i += 4)
+      if (img.rgba[i + 3] > 0 && !palette.has(hex(img, i))) off.add(hex(img, i));
     expect([...off]).toEqual([]);
   });
 
@@ -275,41 +305,49 @@ describe('villager work art', () => {
   };
   const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
-  it.each(WORKERS)('%s carries a sack: more burlap than its own walk in every frame, and 40+ px more on average', (variant) => {
-    // Seen from behind the sack overlaps the head, so it is counted by colour,
-    // not by outline. An undyed tunic is burlap too (base, elder), hence the
-    // per-frame floor is the walk's mean and the 40 px margin is on average.
-    const walk = mean(sackPixels(`animation/${variant}/walk`));
-    const carry = sackPixels(`animation/${variant}/carry`);
-    carry.forEach((n, i) => expect(n, `cell ${i}`).toBeGreaterThan(walk));
-    expect(mean(carry)).toBeGreaterThanOrEqual(walk + 40);
-    // Laden steps are slower than the same villager's walk.
-    expect(entry(`animation/${variant}/carry`).frameData.animations.carry.fps).toBeLessThan(
-      entry(`animation/${variant}/walk`).frameData.animations.walk.fps,
-    );
-  });
+  it.each(WORKERS)(
+    '%s carries a sack: more burlap than its own walk in every frame, and 40+ px more on average',
+    (variant) => {
+      // Seen from behind the sack overlaps the head, so it is counted by colour,
+      // not by outline. An undyed tunic is burlap too (base, elder), hence the
+      // per-frame floor is the walk's mean and the 40 px margin is on average.
+      const walk = mean(sackPixels(`animation/${variant}/walk`));
+      const carry = sackPixels(`animation/${variant}/carry`);
+      carry.forEach((n, i) => expect(n, `cell ${i}`).toBeGreaterThan(walk));
+      expect(mean(carry)).toBeGreaterThanOrEqual(walk + 40);
+      // Laden steps are slower than the same villager's walk.
+      expect(entry(`animation/${variant}/carry`).frameData.animations.carry.fps).toBeLessThan(
+        entry(`animation/${variant}/walk`).frameData.animations.walk.fps,
+      );
+    },
+  );
 
-  it.each(FRAGMENT_KEYS)('%s moves: in every direction most frames change from the last, and the stroke is big', (key) => {
-    // A motion may hold a frame (the hoe resting in the soil); it may not freeze.
-    const fd = entry(key).frameData;
-    const s = sheet(key);
-    const cols = fd.frameCount / fd.directions;
-    for (let r = 0; r < fd.directions; r++) {
-      const steps: number[] = [];
-      for (let c = 0; c < cols; c++) {
-        let changed = 0;
-        const n = (c + 1) % cols;
-        for (let y = 0; y < fd.frameHeight; y++) {
-          for (let x = 0; x < fd.frameWidth; x++) {
-            const i = ((r * fd.frameHeight + y) * s.width + c * fd.frameWidth + x) * 4;
-            const j = ((r * fd.frameHeight + y) * s.width + n * fd.frameWidth + x) * 4;
-            if (s.rgba[i + 3] !== s.rgba[j + 3] || s.rgba[i] !== s.rgba[j]) changed++;
+  it.each(FRAGMENT_KEYS)(
+    '%s moves: in every direction most frames change from the last, and the stroke is big',
+    (key) => {
+      // A motion may hold a frame (the hoe resting in the soil); it may not freeze.
+      const fd = entry(key).frameData;
+      const s = sheet(key);
+      const cols = fd.frameCount / fd.directions;
+      for (let r = 0; r < fd.directions; r++) {
+        const steps: number[] = [];
+        for (let c = 0; c < cols; c++) {
+          let changed = 0;
+          const n = (c + 1) % cols;
+          for (let y = 0; y < fd.frameHeight; y++) {
+            for (let x = 0; x < fd.frameWidth; x++) {
+              const i = ((r * fd.frameHeight + y) * s.width + c * fd.frameWidth + x) * 4;
+              const j = ((r * fd.frameHeight + y) * s.width + n * fd.frameWidth + x) * 4;
+              if (s.rgba[i + 3] !== s.rgba[j + 3] || s.rgba[i] !== s.rgba[j]) changed++;
+            }
           }
+          steps.push(changed);
         }
-        steps.push(changed);
+        expect(steps.filter((d) => d >= 15).length, `direction ${r} moving steps of ${steps}`).toBeGreaterThanOrEqual(
+          cols / 2,
+        );
+        expect(Math.max(...steps), `direction ${r} biggest step`).toBeGreaterThanOrEqual(40);
       }
-      expect(steps.filter((d) => d >= 15).length, `direction ${r} moving steps of ${steps}`).toBeGreaterThanOrEqual(cols / 2);
-      expect(Math.max(...steps), `direction ${r} biggest step`).toBeGreaterThanOrEqual(40);
-    }
-  });
+    },
+  );
 });

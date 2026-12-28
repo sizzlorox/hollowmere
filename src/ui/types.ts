@@ -300,9 +300,7 @@ export const inspectorRegistry: InspectorRegistry = {
       typeof handler !== 'object' ||
       typeof handler.build !== 'function'
     ) {
-      throw new Error(
-        'types: cannot register a null, undefined, non-object, or build-less inspector handler',
-      );
+      throw new Error('types: cannot register a null, undefined, non-object, or build-less inspector handler');
     }
     inspectorHandlers.push(handler);
   },
@@ -349,14 +347,8 @@ const statisticsProviders: StatisticsProvider[] = [];
 export const statisticsRegistry: StatisticsRegistry = {
   providers: statisticsProviders,
   registerProvider(provider: StatisticsProvider): void {
-    if (
-      provider === null ||
-      provider === undefined ||
-      typeof provider !== 'object'
-    ) {
-      throw new Error(
-        'types: cannot register a null, undefined, or non-object statistics provider',
-      );
+    if (provider === null || provider === undefined || typeof provider !== 'object') {
+      throw new Error('types: cannot register a null, undefined, or non-object statistics provider');
     }
     statisticsProviders.push(provider);
   },

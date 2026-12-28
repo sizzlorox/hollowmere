@@ -37,7 +37,9 @@ export function paceProblems(w) {
   const ceiling = PACE_GAME_MINUTES_PER_SECOND * (1 + PACE_TOLERANCE);
   if (!(w.seconds > 0)) problems.push(`window too short: ${w.seconds} s`);
   if (rate > ceiling) {
-    problems.push(`game time runs at ${rate.toFixed(2)} game min/s, faster than the 1x pace ${PACE_GAME_MINUTES_PER_SECOND}`);
+    problems.push(
+      `game time runs at ${rate.toFixed(2)} game min/s, faster than the 1x pace ${PACE_GAME_MINUTES_PER_SECOND}`,
+    );
   }
   if (!(rate >= PACE_GAME_MINUTES_PER_SECOND / 2)) {
     problems.push(`game time runs at ${rate.toFixed(2)} game min/s: the clock is not running at 1x, nothing to judge`);
@@ -46,7 +48,9 @@ export function paceProblems(w) {
     problems.push(`only ${w.frames} frames in ${w.seconds.toFixed(1)} s: too few to judge motion`);
   }
   if (w.maxJump > MAX_JUMP_TILES) {
-    problems.push(`${w.maxJumpKey} jumped ${w.maxJump.toFixed(2)} tiles between two frames (max ${MAX_JUMP_TILES}): it teleported`);
+    problems.push(
+      `${w.maxJumpKey} jumped ${w.maxJump.toFixed(2)} tiles between two frames (max ${MAX_JUMP_TILES}): it teleported`,
+    );
   }
   if (!(w.walked >= MIN_WALKED_TILES)) {
     problems.push(`villagers walked only ${w.walked.toFixed(2)} tiles: no motion to judge`);

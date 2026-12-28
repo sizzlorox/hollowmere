@@ -1,5 +1,14 @@
 /** The early warning before tests/perf.test.ts fails (scripts/perf-headroom.mts). */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -64,7 +73,8 @@ describe('the score the speed test leaves', () => {
   it('is left by a year on the real clock, and by no other measurement', () => {
     const kept: number[] = [];
     const run = (o: { ticks: number; now?: () => number }): number =>
-      runCalibrated({ setup: () => {}, step: () => {}, chunkTicks: 100_000, keep: (cost) => kept.push(cost), ...o }).cost;
+      runCalibrated({ setup: () => {}, step: () => {}, chunkTicks: 100_000, keep: (cost) => kept.push(cost), ...o })
+        .cost;
     run({ ticks: 50 }); // like the frame budget of tests/renderer/frame.test.ts
     let clock = 0;
     run({ ticks: TICKS_PER_YEAR, now: () => ++clock }); // like the self-checks on a virtual clock
@@ -98,7 +108,11 @@ describe('perf headroom', () => {
     const open: Finding = { source: 'perf-headroom', status: 'open' };
     expect(headroomAlarm(score, [open], 'def5678')).toBeNull();
     expect(headroomAlarm(score, [{ ...open, status: 'grouped' }], 'def5678')).toBeNull(); // someone is on it
-    const settled: Finding[] = [{ ...open, status: 'done' }, { ...open, status: 'dropped' }, { source: 'manual', status: 'open' }];
+    const settled: Finding[] = [
+      { ...open, status: 'done' },
+      { ...open, status: 'dropped' },
+      { source: 'manual', status: 'open' },
+    ];
     expect(headroomAlarm(score, settled, 'def5678')).not.toBeNull();
   });
 

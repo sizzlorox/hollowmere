@@ -180,9 +180,7 @@ registerSystem(TOWN_GROUND);
 export function init(seed?: number, config?: unknown): { ticksPerYear: number } {
   if (seed !== undefined) {
     if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
-      throw new TypeError(
-        `init: seed must be a finite non-negative integer, got ${seed}`,
-      );
+      throw new TypeError(`init: seed must be a finite non-negative integer, got ${seed}`);
     }
   }
   if (config !== undefined && (config === null || typeof config !== 'object')) {
@@ -193,10 +191,7 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   const settlers = (config as { settlers?: unknown } | undefined)?.settlers;
   if (
     settlers !== undefined &&
-    (typeof settlers !== 'number' ||
-      !Number.isFinite(settlers) ||
-      settlers < 0 ||
-      Math.floor(settlers) !== settlers)
+    (typeof settlers !== 'number' || !Number.isFinite(settlers) || settlers < 0 || Math.floor(settlers) !== settlers)
   ) {
     throw new TypeError(
       `init: config.settlers must be a finite non-negative integer, got ${typeof settlers === 'number' ? String(settlers) : `<${typeof settlers}>`}`,
@@ -210,7 +205,12 @@ export function init(seed?: number, config?: unknown): { ticksPerYear: number } 
   // The land comes with day 0's weather and ecology, before the first tick;
   // the town fells the trees standing on it and fishes its water.
   const { climate, ecology } = foundLand(resolvedSeed, world);
-  ww.settlement = new Settlement(resolvedSeed, world, { settlers, forest: ecology.trees, waters: ecology.fish, climate });
+  ww.settlement = new Settlement(resolvedSeed, world, {
+    settlers,
+    forest: ecology.trees,
+    waters: ecology.fish,
+    climate,
+  });
   ww.climate = climate;
   ww.ecology = ecology;
   ww.worldSeed = resolvedSeed;

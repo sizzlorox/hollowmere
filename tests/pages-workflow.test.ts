@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
-const workflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const workflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8').replace(
+  /\r\n/g,
+  '\n',
+);
 
 /** Each job's own block of the file, by job id (the ids sit two spaces under `jobs:`). */
 function jobBlocks(text: string): [id: string, block: string][] {

@@ -50,10 +50,7 @@ function makeCtx(
   genealogyToEntity: Map<number, number>,
   population: number,
 ): Parameters<FoodSystem['onDay']>[0] {
-  const markGenealogyDeath = (
-    id: number,
-    cause: DeathCause,
-  ): void => {
+  const markGenealogyDeath = (id: number, cause: DeathCause): void => {
     const entity = genealogyToEntity.get(id);
     if (entity === undefined) return;
     const v = world.getComponent(entity, Villager);

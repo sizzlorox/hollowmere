@@ -22,18 +22,53 @@ const art = new ArtManifest(composeManifest(root, bundledManifestFragments()).ma
 /** The lit windows of a lone tavern, with the command that draws it. */
 function tavernAt(timeOfDay: number, serving: boolean, stage = 'active', season = 1) {
   const state: SimRenderState = {
-    tickCount: 0, season, year: 0, month: 0, dayOfMonth: 0, timeOfDay, population: 4, food: 0,
+    tickCount: 0,
+    season,
+    year: 0,
+    month: 0,
+    dayOfMonth: 0,
+    timeOfDay,
+    population: 4,
+    food: 0,
     climate: { sunrise: 360, sunset: 1080, temperature: 10, precipitation: 0, snowCover: 0 },
-    villagers: [], animals: [], trees: { full: true, tiles: [] }, fires: [], fields: [], wind: { dx: 0, dy: 0 },
-    buildings: [{
-      id: 1, typeId: 'tavern', x: 98, y: 98, stage, hearth: false, serving, burning: false,
-      footprint: [{ dx: 0, dy: 0 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 1, dy: 1 }],
-    }],
+    villagers: [],
+    animals: [],
+    trees: { full: true, tiles: [] },
+    fires: [],
+    fields: [],
+    wind: { dx: 0, dy: 0 },
+    buildings: [
+      {
+        id: 1,
+        typeId: 'tavern',
+        x: 98,
+        y: 98,
+        stage,
+        hearth: false,
+        serving,
+        burning: false,
+        footprint: [
+          { dx: 0, dy: 0 },
+          { dx: 1, dy: 0 },
+          { dx: 0, dy: 1 },
+          { dx: 1, dy: 1 },
+        ],
+      },
+    ],
   };
   const { commands } = computeVisibleFrame({
-    cameraX: 100, cameraY: 100, zoom: ZOOM, world,
-    entities: buildEntities(state, ['Spring', 'Summer', 'Autumn', 'Winter'][season]), seasonIndex: season, artReady: true, art,
-    screenW: 1280, screenH: 720, selected: null, renderTime: 0,
+    cameraX: 100,
+    cameraY: 100,
+    zoom: ZOOM,
+    world,
+    entities: buildEntities(state, ['Spring', 'Summer', 'Autumn', 'Winter'][season]),
+    seasonIndex: season,
+    artReady: true,
+    art,
+    screenW: 1280,
+    screenH: 720,
+    selected: null,
+    renderTime: 0,
   });
   return { windows: litWindows(state, commands, ZOOM, art), cmd: commands.find((c) => c.entityKind === 'building')! };
 }
@@ -45,7 +80,11 @@ describe('the tavern after dark', () => {
     expect(tavernAt(NOON, true).windows).toEqual([]);
   });
 
-  it.each([['active', 1], ['active', 2], ['active', 3]])('%s in season %i glows on the yellow panes of its art', (stage, season) => {
+  it.each([
+    ['active', 1],
+    ['active', 2],
+    ['active', 3],
+  ])('%s in season %i glows on the yellow panes of its art', (stage, season) => {
     const { windows, cmd } = tavernAt(EVENING, true, stage, season);
     expect(cmd.texture).not.toBe(cmd.placeholder);
     const png = decodePng(readFileSync(resolve(REPO, art.entry(cmd.texture)!.file)));
@@ -55,10 +94,11 @@ describe('the tavern after dark', () => {
       const y = Math.floor((w.y - cmd.y) / ZOOM + cmd.anchor[1]);
       // Lamplight in the art: a strong yellow within two pixels of the glow's centre.
       let lamp = 0;
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-        const i = ((y + dy) * png.width + x + dx) * 4;
-        if (png.rgba[i] > 150 && png.rgba[i] - png.rgba[i + 2] > 110) lamp++;
-      }
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const i = ((y + dy) * png.width + x + dx) * 4;
+          if (png.rgba[i] > 150 && png.rgba[i] - png.rgba[i + 2] > 110) lamp++;
+        }
       expect(lamp, `window at ${x},${y}`).toBeGreaterThanOrEqual(3);
     }
   });

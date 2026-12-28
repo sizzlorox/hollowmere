@@ -3,7 +3,14 @@ import { init, tick, overlayGrid, world, getState, jsonSerialize, statsHistory }
 import { ww } from '../../src/worker/state.js';
 import { PATH_SAMPLE_TICKS } from '../../src/worker/overlay-grids.js';
 import { OVERLAY_IDS, type OverlayGrid, type OverlayId } from '../../src/ui/types.js';
-import { OVERLAY_RAMPS, OVERLAY_Z, overlayDrawReport, overlayTints, rampColour, NO_TINT } from '../../src/renderer/systems/overlays.js';
+import {
+  OVERLAY_RAMPS,
+  OVERLAY_Z,
+  overlayDrawReport,
+  overlayTints,
+  rampColour,
+  NO_TINT,
+} from '../../src/renderer/systems/overlays.js';
 import type { DrawCommand } from '../../src/renderer/frame-types.js';
 import { LAYER_ENTITY, LAYER_FLOOR } from '../../src/renderer/frame.js';
 import { depthKey } from '../../src/renderer/iso.js';
@@ -87,7 +94,9 @@ describe('debug overlay grids from the worker', () => {
 
   it('job demand and building condition mark the council-placed site', () => {
     // The first workplace: a finished house or store posts no work.
-    const sites = ww.settlement!.getBuildingSites().filter((site) => !['housing', 'storage'].includes(buildingType(site.typeId).category));
+    const sites = ww
+      .settlement!.getBuildingSites()
+      .filter((site) => !['housing', 'storage'].includes(buildingType(site.typeId).category));
     expect(sites.length).toBeGreaterThan(0);
     const w = world();
     const s = sites[0];
@@ -185,10 +194,24 @@ describe('overlay colour ramps', () => {
 describe('overlay draw report (canvas data-overlays-drawn for app checks)', () => {
   const floor = (tx: number, ty: number) => ({ kind: 'floor', tx, ty }) as unknown as DrawCommand;
   const grid = (id: OverlayId, values: number[]): OverlayGrid =>
-    ({ id, label: id, width: 2, height: 2, values: Float32Array.from(values), min: 0, max: 1, scale: 'linear' }) as OverlayGrid;
+    ({
+      id,
+      label: id,
+      width: 2,
+      height: 2,
+      values: Float32Array.from(values),
+      min: 0,
+      max: 1,
+      scale: 'linear',
+    }) as OverlayGrid;
 
   it('counts the visible floor tiles each overlay tinted, skipping untinted ones', () => {
-    const commands = [floor(0, 0), floor(1, 0), floor(0, 1), { kind: 'entity', tx: 1, ty: 1 } as unknown as DrawCommand];
+    const commands = [
+      floor(0, 0),
+      floor(1, 0),
+      floor(0, 1),
+      { kind: 'entity', tx: 1, ty: 1 } as unknown as DrawCommand,
+    ];
     const fert = grid('fertility', [0.2, NaN, 0.9, 0.5]);
     const heat = grid('pathHeatmap', [1, 1, 1, 1]);
     // fertility: (0,0) and (0,1) tinted, (1,0) is NaN; (1,1) is not a visible floor.

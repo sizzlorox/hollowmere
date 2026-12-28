@@ -39,13 +39,16 @@ const FOLDED_MAX_HEIGHT = 40;
 export function framingProblems(view, boxes, town) {
   const problems = [];
   if (town.total === 0) problems.push('no villagers or buildings in the world');
-  if (town.rects.length < town.total) problems.push(`${town.total - town.rects.length} of ${town.total} off screen (culled)`);
+  if (town.rects.length < town.total)
+    problems.push(`${town.total - town.rects.length} of ${town.total} off screen (culled)`);
   for (const r of town.rects) {
     if (r.left < 0 || r.top < 0 || r.right > view.width || r.bottom > view.height) {
       problems.push(`${r.key} cut by the canvas edge at (${Math.round(r.left)},${Math.round(r.top)})`);
       continue;
     }
-    const under = boxes.find((b) => b.rect.left < r.right && b.rect.right > r.left && b.rect.top < r.bottom && b.rect.bottom > r.top);
+    const under = boxes.find(
+      (b) => b.rect.left < r.right && b.rect.right > r.left && b.rect.top < r.bottom && b.rect.bottom > r.top,
+    );
     if (under) problems.push(`${r.key} under #${under.id} at (${Math.round(r.left)},${Math.round(r.top)})`);
   }
   return problems;
@@ -119,7 +122,10 @@ async function checkLive(harness, state, timeout) {
       ];
       const villagers = m.town.rects.filter((r) => r.kind === 'villager').length;
       const at = `${state.name} tick ${m.clock.tickCount}`;
-      if (problems.length === 0) console.log(`check-framing: ok   ${at}: ${villagers} villager sprites for ${/(\d+) people/.exec(m.hud)?.[1]} people, all in the clear map`);
+      if (problems.length === 0)
+        console.log(
+          `check-framing: ok   ${at}: ${villagers} villager sprites for ${/(\d+) people/.exec(m.hud)?.[1]} people, all in the clear map`,
+        );
       for (const p of problems) console.log(`check-framing: FAIL ${at}: ${p}`);
       if (problems.length > 0) await page.screenshot({ path: `out/framing-${state.name}-fail-${i}.png` });
       failures += problems.length;
@@ -156,7 +162,9 @@ async function expectPanel(page, label, panel, open, act) {
   const m = await measure(page);
   const h = m.heights[panel];
   const isOpen = h > FOLDED_MAX_HEIGHT && !m.collapsed.split(' ').includes(panel);
-  console.log(`check-framing: ${isOpen === open ? 'ok  ' : 'FAIL'} ${label}: #${panel} ${Math.round(h)} px tall, folded: [${m.collapsed}]`);
+  console.log(
+    `check-framing: ${isOpen === open ? 'ok  ' : 'FAIL'} ${label}: #${panel} ${Math.round(h)} px tall, folded: [${m.collapsed}]`,
+  );
   await page.screenshot({ path: `out/framing-${label}.png` });
   return isOpen === open ? 0 : 1;
 }
@@ -176,7 +184,9 @@ async function main() {
         const villagers = m.town.rects.filter((r) => r.kind === 'villager').length;
         const buildings = m.town.rects.length - villagers;
         if (problems.length === 0) {
-          console.log(`check-framing: ok   ${state.name}: ${villagers} villagers, ${buildings} buildings all in the clear map; folded: [${m.collapsed}]`);
+          console.log(
+            `check-framing: ok   ${state.name}: ${villagers} villagers, ${buildings} buildings all in the clear map; folded: [${m.collapsed}]`,
+          );
         }
         for (const p of problems) console.log(`check-framing: FAIL ${state.name}: ${p}`);
         failures += problems.length;
@@ -184,7 +194,9 @@ async function main() {
         failures += await expectPanel(page, 'chronicle-open', 'chronicle', true, () => page.keyboard.press('c'));
         failures += await expectPanel(page, 'chronicle-folded', 'chronicle', false, () => page.keyboard.press('c'));
         failures += await expectPanel(page, 'statistics-open', 'statistics', true, () => page.click('#statistics h2'));
-        failures += await expectPanel(page, 'statistics-folded', 'statistics', false, () => page.click('#statistics h2'));
+        failures += await expectPanel(page, 'statistics-folded', 'statistics', false, () =>
+          page.click('#statistics h2'),
+        );
       } finally {
         await page.close();
       }

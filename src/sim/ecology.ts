@@ -24,13 +24,7 @@ import { TICKS_PER_DAY } from './config.js';
 import type { Tile, World } from './worldgen.js';
 import { inGrowingSeason, type ClimateSnapshot } from './climate.js';
 import type { DisasterEffect } from './disasters.js';
-import {
-  campClearing,
-  countTrees,
-  parseTreeStage,
-  takenTiles,
-  type TreeGrid,
-} from './ecology-trees.js';
+import { campClearing, countTrees, parseTreeStage, takenTiles, type TreeGrid } from './ecology-trees.js';
 import { TreeLayer } from './tree-layer.js';
 import { FishWaters } from './wild-stock.js';
 import { SPECIES_COUNT, initPopulations, stepPopulations } from './animal-population.js';

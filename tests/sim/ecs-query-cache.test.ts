@@ -6,8 +6,15 @@ import { World } from '../../src/sim/ecs.js';
  * entity destroyed. Every such change must show up in the next query, or
  * systems would act on stale entities.
  */
-class A { constructor(...args: unknown[]) { this.v = Number(args[0] ?? 0); } v: number; }
-class B { constructor(..._args: unknown[]) {} }
+class A {
+  constructor(...args: unknown[]) {
+    this.v = Number(args[0] ?? 0);
+  }
+  v: number;
+}
+class B {
+  constructor(..._args: unknown[]) {}
+}
 
 const ids = (w: World): number[] => [...w.query(A, B)].map(([e]) => e);
 

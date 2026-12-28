@@ -97,7 +97,7 @@ describe('perf measurement: catches a slower sim, ignores a slower machine', () 
   const busy: Load = (now) => {
     if (now < 1000) return 1;
     const h = Math.imul(Math.floor(now / 200) + 1, 2654435761) >>> 0;
-    return (h & 15) === 0 ? 6 : 1 + 2 * ((h >>> 8) & 255) / 255;
+    return (h & 15) === 0 ? 6 : 1 + (2 * ((h >>> 8) & 255)) / 255;
   };
 
   /**

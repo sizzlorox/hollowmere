@@ -23,17 +23,39 @@ const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
 
 function noDeaths(): Record<DeathCause, number> {
   return {
-    starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0,
-    fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0,
-    blight: 0, livestock: 0, accident: 0, other: 0,
+    starvation: 0,
+    cold: 0,
+    thirst: 0,
+    health: 0,
+    oldAge: 0,
+    infant: 0,
+    fire: 0,
+    disease: 0,
+    famine: 0,
+    storm: 0,
+    flood: 0,
+    wolf: 0,
+    blight: 0,
+    livestock: 0,
+    accident: 0,
+    other: 0,
   };
 }
 
 function villager(id: number, sex: 'male' | 'female', ageYears: number, dead = false): VillagerRecord {
   return {
-    id, name: `V${id}`, sex, ageDays: ageYears * 360,
-    mother: null, father: null, spouse: null, children: [],
-    dead, causeOfDeath: null, ageAtDeath: null, bornTick: 0,
+    id,
+    name: `V${id}`,
+    sex,
+    ageDays: ageYears * 360,
+    mother: null,
+    father: null,
+    spouse: null,
+    children: [],
+    dead,
+    causeOfDeath: null,
+    ageAtDeath: null,
+    bornTick: 0,
   };
 }
 
@@ -57,8 +79,24 @@ function history(over: Partial<StatsHistory> = {}): StatsHistory {
     samples: [sample(0), sample(1), sample(2)],
     stocks: { food: 900, log: 3000 },
     forecasts: [
-      { resourceId: 'food', monthsUntilDepletion: 4, projectedStockKg: -200, shortfallKg: 200, netPerMonth: -300, risk: 'high', reasons: [] },
-      { resourceId: 'log', monthsUntilDepletion: null, projectedStockKg: 3000, shortfallKg: 0, netPerMonth: 0, risk: 'none', reasons: [] },
+      {
+        resourceId: 'food',
+        monthsUntilDepletion: 4,
+        projectedStockKg: -200,
+        shortfallKg: 200,
+        netPerMonth: -300,
+        risk: 'high',
+        reasons: [],
+      },
+      {
+        resourceId: 'log',
+        monthsUntilDepletion: null,
+        projectedStockKg: 3000,
+        shortfallKg: 0,
+        netPerMonth: 0,
+        risk: 'none',
+        reasons: [],
+      },
     ],
     deathsByYear: [
       { year: 0, deaths: { ...noDeaths(), oldAge: 2, cold: 1 } },
@@ -136,7 +174,7 @@ describe('statistics from a live worker run', () => {
     charts = gatherAll(sim);
   }, 60_000);
 
-  it('mood follows how well the living villagers\' needs are met, not a flat 50%', () => {
+  it("mood follows how well the living villagers' needs are met, not a flat 50%", () => {
     // Each villager's mood (felt needs moved by their situation; mood.ts),
     // read straight from the settlement state: the chart must show its mean.
     const { needs } = ww.settlement!.getState();
@@ -215,7 +253,10 @@ describe('statistics from the founding tick', () => {
 
   it('dates the axis of a one-sample chart by that sample, not by padding months', () => {
     const html = renderStatisticsShell(fakeSim(history({ samples: [sample(0)] })));
-    const population = html.slice(html.indexOf('id="observer-chart-population"'), html.indexOf('id="observer-chart-age-pyramid"'));
+    const population = html.slice(
+      html.indexOf('id="observer-chart-population"'),
+      html.indexOf('id="observer-chart-age-pyramid"'),
+    );
     expect(population).toContain('>Y1 M1 d1<');
     expect(population).not.toMatch(/>Y0|M0|M2/);
     expect(population).toContain('each month since the founding, and today');
@@ -224,7 +265,10 @@ describe('statistics from the founding tick', () => {
   it('footnotes a line chart in player words, not a debug sample count', () => {
     const week = history({ samples: [sample(0), sample(0, { tick: 7 * TICKS_PER_DAY })] });
     const html = renderStatisticsShell(fakeSim(week));
-    const population = html.slice(html.indexOf('id="observer-chart-population"'), html.indexOf('id="observer-chart-age-pyramid"'));
+    const population = html.slice(
+      html.indexOf('id="observer-chart-population"'),
+      html.indexOf('id="observer-chart-age-pyramid"'),
+    );
     expect(population).toContain('each month since the founding, and today');
     expect(population).not.toMatch(/samples?,|tick 0/);
   });
@@ -299,7 +343,7 @@ describe('statistics on seed 42 at day 495 match the sim', () => {
     }
   });
 
-  it('the mood line is the living villagers\' mean mood and moves over 16 months', () => {
+  it("the mood line is the living villagers' mean mood and moves over 16 months", () => {
     const living = ww.settlement!.getVillagers().filter((v) => !v.dead);
     expect(living.length).toBeGreaterThan(0);
     const meanMood = living.reduce((s, v) => s + v.mood, 0) / living.length;
@@ -312,7 +356,7 @@ describe('statistics on seed 42 at day 495 match the sim', () => {
     expect(ys.filter((y) => Math.abs(y - 50) < 0.5).length).toBeLessThan(ys.length / 2);
   });
 
-  it('population and health lines end at the sim\'s own totals', () => {
+  it("population and health lines end at the sim's own totals", () => {
     const last = (id: string) => byId(charts, id).series![0].points.at(-1)!.y;
     // Population counts everyone alive in the genealogy, newborns included.
     expect(last('population')).toBe(worker.getState().population);
@@ -331,7 +375,8 @@ const ADULT_DAYS = 13 * 360;
 const workingPopulation = (): number => worker.villagers().filter((v) => !v.dead && v.ageDays >= ADULT_DAYS).length;
 
 describe('the town view on a live town', () => {
-  const liveSim = (): SimBindings => ({ ...fakeSim(worker.statsHistory()), statsHistory: () => worker.statsHistory() }) as SimBindings;
+  const liveSim = (): SimBindings =>
+    ({ ...fakeSim(worker.statsHistory()), statsHistory: () => worker.statsHistory() }) as SimBindings;
   const jobsNow = (): { total: number; labourers: number; bars: ReadonlyMap<string, number> } => {
     const bars = new Map(byId(gatherAll(liveSim()), 'jobs').bars!.map((b) => [b.label, b.value]));
     return { total: [...bars.values()].reduce((a, b) => a + b, 0), labourers: bars.get('labourers')!, bars };
@@ -351,7 +396,10 @@ describe('the town view on a live town', () => {
       const { total, labourers, bars } = jobsNow();
       expect(total, `day ${day}`).toBe(workingPopulation());
       // Holders are the villagers whose workplace the inspector names so.
-      const agents = worker.villagers().filter((v) => !v.dead && v.ageDays >= ADULT_DAYS).map((v) => worker.villagerAgent(v.id)!);
+      const agents = worker
+        .villagers()
+        .filter((v) => !v.dead && v.ageDays >= ADULT_DAYS)
+        .map((v) => worker.villagerAgent(v.id)!);
       const at = (place: string): number => agents.filter((a) => a.workplace === place && a.siteWork === null).length;
       expect(labourers, `day ${day}`).toBe(agents.filter((a) => a.workplace === null).length);
       expect(bars.get('camp chores') ?? 0, `day ${day}`).toBe(at('camp chores'));
@@ -414,12 +462,27 @@ describe('the town view panel', () => {
     sample(1, { stocks: { food: 950, firewood: 30, tool: 1 } }),
     sample(2, { stocks: { food: 900, firewood: 0, tool: 1 } }),
   ];
-  const sim = fakeSim(history({ samples, jobs: [{ job: 'builder', holders: 1 }, { job: 'farmer', holders: 3 }, { job: 'baker', holders: 0 }], labourers: 2 }));
+  const sim = fakeSim(
+    history({
+      samples,
+      jobs: [
+        { job: 'builder', holders: 1 },
+        { job: 'farmer', holders: 3 },
+        { job: 'baker', holders: 0 },
+      ],
+      labourers: 2,
+    }),
+  );
   const charts = gatherAll(sim);
 
   it('lists jobs by holders, an unfilled job included, then the labourers', () => {
     const p = byId(charts, 'jobs');
-    expect(p.bars!.map((b) => [b.label, b.value])).toEqual([['farmer', 3], ['builder', 1], ['baker', 0], ['labourers', 2]]);
+    expect(p.bars!.map((b) => [b.label, b.value])).toEqual([
+      ['farmer', 3],
+      ['builder', 1],
+      ['baker', 0],
+      ['labourers', 2],
+    ]);
     expect(p.value).toBe('6 working age');
   });
 
@@ -427,14 +490,22 @@ describe('the town view panel', () => {
     const rows = byId(charts, 'resources').resources!;
     expect(rows.find((r) => r.id === 'firewood')).toMatchObject({ count: 0, points: [{ y: 60 }, { y: 30 }, { y: 0 }] });
     // Dropped from the town's stock map altogether: still 0, not missing.
-    expect(rows.find((r) => r.id === 'wildFood')).toMatchObject({ label: 'wild food', count: 0, points: [{ y: 5 }, { y: 0 }, { y: 0 }] });
+    expect(rows.find((r) => r.id === 'wildFood')).toMatchObject({
+      label: 'wild food',
+      count: 0,
+      points: [{ y: 5 }, { y: 0 }, { y: 0 }],
+    });
   });
 
   it('reads 0, not in store, for the crumbs a used-up stock leaves behind', () => {
     // Seed 99 after some years holds leather=3.8e-7 kg: too little to print.
     const crumbs = fakeSim(history({ samples: [sample(0, { stocks: { leather: 3.8e-7, flour: 0.047, hay: 0.06 } })] }));
     const p = byId(gatherAll(crumbs), 'resources');
-    expect(p.resources!.map((r) => [r.id, r.count]).sort()).toEqual([['flour', 0], ['hay', 0.06], ['leather', 0]]);
+    expect(p.resources!.map((r) => [r.id, r.count]).sort()).toEqual([
+      ['flour', 0],
+      ['hay', 0.06],
+      ['leather', 0],
+    ]);
     expect(p.value).toBe('1 in store');
   });
 
@@ -454,8 +525,11 @@ describe('the town view panel', () => {
 
 describe('statistics charts carry the history', () => {
   const villagers = [
-    villager(1, 'male', 30), villager(2, 'female', 31), villager(3, 'female', 4),
-    villager(4, 'male', 72), villager(5, 'female', 50, true),
+    villager(1, 'male', 30),
+    villager(2, 'female', 31),
+    villager(3, 'female', 4),
+    villager(4, 'male', 72),
+    villager(5, 'female', 50, true),
   ];
   const charts = gatherAll(fakeSim(history(), villagers));
 
@@ -507,7 +581,10 @@ describe('statistics charts carry the history', () => {
     // Sim years 0 and 1, labelled in the human calendar (src/ui/calendar.ts).
     expect(p.stacks!.map((s) => s.label)).toEqual(['Y1', 'Y2']);
     const y0 = p.stacks![0].segments.filter((g) => g.value > 0);
-    expect(y0).toEqual([{ name: 'Cold', value: 1 }, { name: 'Old age', value: 2 }]);
+    expect(y0).toEqual([
+      { name: 'Cold', value: 1 },
+      { name: 'Old age', value: 2 },
+    ]);
     expect(p.value).toBe(6);
   });
 
@@ -519,7 +596,12 @@ describe('statistics charts carry the history', () => {
   });
 
   it('a throwing binding hides that chart only', () => {
-    const sim = { ...fakeSim(history()), villagers: () => { throw new Error('not ready'); } } as unknown as SimBindings;
+    const sim = {
+      ...fakeSim(history()),
+      villagers: () => {
+        throw new Error('not ready');
+      },
+    } as unknown as SimBindings;
     const ids = gatherAll(sim).map((p) => p.id);
     expect(ids).not.toContain('age-pyramid');
     expect(ids).toContain('population');
@@ -536,7 +618,16 @@ function pathYs(svg: string): number[] {
 
 describe('chart drawing', () => {
   it('a line chart puts higher values higher, one vertex per point', () => {
-    const svg = lineChart([{ name: 'a', points: [{ x: 0, y: 1 }, { x: 1, y: 5 }, { x: 2, y: 3 }] }]);
+    const svg = lineChart([
+      {
+        name: 'a',
+        points: [
+          { x: 0, y: 1 },
+          { x: 1, y: 5 },
+          { x: 2, y: 3 },
+        ],
+      },
+    ]);
     const ys = pathYs(svg);
     expect(ys).toHaveLength(3);
     expect(ys[1]).toBeLessThan(ys[2]);
@@ -554,14 +645,23 @@ describe('chart drawing', () => {
   });
 
   it('bar widths are proportional to value', () => {
-    const svg = barChart([{ label: 'a', value: 10 }, { label: 'b', value: 5 }]);
+    const svg = barChart([
+      { label: 'a', value: 10 },
+      { label: 'b', value: 5 },
+    ]);
     const widths = [...svg.matchAll(/<rect [^>]*width="([\d.]+)"/g)].map((m) => Number(m[1]));
     expect(widths[0]).toBeCloseTo(widths[1] * 2, 1);
   });
 
   it('stacked columns are as tall as their totals', () => {
     const svg = stackedChart([
-      { label: 'Y0', segments: [{ name: 'a', value: 2 }, { name: 'b', value: 2 }] },
+      {
+        label: 'Y0',
+        segments: [
+          { name: 'a', value: 2 },
+          { name: 'b', value: 2 },
+        ],
+      },
       { label: 'Y1', segments: [{ name: 'a', value: 2 }] },
     ]);
     const heights = [...svg.matchAll(/<rect [^>]*height="([\d.]+)"/g)].map((m) => Number(m[1]));

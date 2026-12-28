@@ -139,7 +139,6 @@ describe('isometric camera', () => {
     expect(Number.isFinite(back.ty)).toBe(true);
   });
 
-
   it('focus sets the world-space center', () => {
     const cam = new Camera(W, H);
     cam.focus(50, 60);
@@ -151,7 +150,11 @@ describe('isometric camera', () => {
     const cam = new Camera(W, H);
     for (const zoom of [1, 2, 3]) {
       cam.zoomTo(zoom);
-      for (const [sx, sy] of [[W / 2, H / 2], [W / 2, Math.round(H * 0.38)], [100, 500]]) {
+      for (const [sx, sy] of [
+        [W / 2, H / 2],
+        [W / 2, Math.round(H * 0.38)],
+        [100, 500],
+      ]) {
         cam.focusAt(124, 128, sx, sy);
         expect(cam.toScreen(124, 128), `zoom ${zoom} at (${sx}, ${sy})`).toEqual({ x: sx, y: sy });
       }
@@ -276,7 +279,12 @@ describe('isometric camera', () => {
       expect(cam.state.zoom).toBe(1);
       const inside = (p: { x: number; y: number }, own: typeof pad): boolean => {
         const s = cam.toScreen(p.x, p.y, 0);
-        return s.x - own.left >= area.left && s.x + own.right <= area.right && s.y - own.top >= area.top && s.y + own.bottom <= area.bottom;
+        return (
+          s.x - own.left >= area.left &&
+          s.x + own.right <= area.right &&
+          s.y - own.top >= area.top &&
+          s.y + own.bottom <= area.bottom
+        );
       };
       expect(inside(house, pad)).toBe(true);
       for (const p of people) expect(inside(p, short)).toBe(true);

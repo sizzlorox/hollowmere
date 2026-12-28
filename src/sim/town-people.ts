@@ -126,19 +126,12 @@ export function reconcileLifecycle(
     processed.add(entity);
     const v = world.getComponent(entity, Villager);
     if (!v || v.dead) continue; // stillborn: not counted
-    const motherGenealogyId =
-      v.mother === null ? null : (town.entityToGenealogy.get(v.mother) ?? null);
+    const motherGenealogyId = v.mother === null ? null : (town.entityToGenealogy.get(v.mother) ?? null);
     // A father who died during gestation keeps his link: the genealogy
     // records a posthumous child with both parents.
-    const fatherGenealogyId =
-      v.father === null ? null : (town.entityToGenealogy.get(v.father) ?? null);
+    const fatherGenealogyId = v.father === null ? null : (town.entityToGenealogy.get(v.father) ?? null);
     if (motherGenealogyId === null) continue; // cannot attribute: skip
-    const genealogyId = ctx.genealogy.recordChild(
-      motherGenealogyId,
-      fatherGenealogyId,
-      ctx.tick,
-      v.sex,
-    );
+    const genealogyId = ctx.genealogy.recordChild(motherGenealogyId, fatherGenealogyId, ctx.tick, v.sex);
     town.genealogyToEntity.set(genealogyId, entity);
     town.entityToGenealogy.set(entity, genealogyId);
     world.addComponent(entity, Clothing, { condition: startingCoat(genealogyId) }); // a hand-me-down
@@ -151,12 +144,7 @@ export function reconcileLifecycle(
  * Record one villager death in the genealogy and fold it into the
  * settlement's population and deaths-by-cause counts.
  */
-function applyVillagerDeath(
-  town: Town,
-  ctx: SimContext,
-  entity: Entity,
-  cause: DeathCause,
-): void {
+function applyVillagerDeath(town: Town, ctx: SimContext, entity: Entity, cause: DeathCause): void {
   const genealogyId = town.entityToGenealogy.get(entity);
   if (genealogyId === undefined) return; // not a tracked villager
   const record = ctx.genealogy.getVillagers()[genealogyId];
@@ -233,7 +221,12 @@ export function admitSettlers(town: Town, count: number, tick: number): void {
  * settlers that own needs and can die are kept in sync with the restored
  * aggregate population. Used at init and after setState().
  */
-export function rebuildWorldFromGenealogy(town: Town, savedNeeds?: Needs[], savedSkills?: SavedSkills[], savedCoats?: readonly number[]): void {
+export function rebuildWorldFromGenealogy(
+  town: Town,
+  savedNeeds?: Needs[],
+  savedSkills?: SavedSkills[],
+  savedCoats?: readonly number[],
+): void {
   town.world = new World();
   town.townStockpile = null; // its entity belonged to the old world
   town.homesPopulation = NaN; // the first lifecycle tick re-spreads homes, as a continuous run has
@@ -259,8 +252,11 @@ export function rebuildWorldFromGenealogy(town: Town, savedNeeds?: Needs[], save
     // An arrival spawns on its camp spot; a child's home tile is its
     // mother's, as LifecycleSystem.births gives it in a continuous run.
     const motherTile =
-      record.mother === null ? undefined : town.world.getComponent(genealogyIdToEntity.get(record.mother) ?? -1, Villager)?.homeTile;
-    const spot = record.mother === null ? campSpot(town, arrivals++) : { x: motherTile?.[0] ?? 0, y: motherTile?.[1] ?? 0 };
+      record.mother === null
+        ? undefined
+        : town.world.getComponent(genealogyIdToEntity.get(record.mother) ?? -1, Villager)?.homeTile;
+    const spot =
+      record.mother === null ? campSpot(town, arrivals++) : { x: motherTile?.[0] ?? 0, y: motherTile?.[1] ?? 0 };
     const spawnX = spot.x;
     const spawnY = spot.y;
     // Assign a home matching the continuous run: founders are placed
@@ -275,10 +271,7 @@ export function rebuildWorldFromGenealogy(town: Town, savedNeeds?: Needs[], save
     if (numHouses > 0) {
       if (record.mother !== null) {
         const motherEntity = genealogyIdToEntity.get(record.mother);
-        const mother =
-          motherEntity === undefined
-            ? undefined
-            : town.world.getComponent(motherEntity, Villager);
+        const mother = motherEntity === undefined ? undefined : town.world.getComponent(motherEntity, Villager);
         homeId = mother?.home ?? null;
       } else {
         for (let k = 0; k < numHouses; k++) {

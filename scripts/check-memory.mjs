@@ -78,7 +78,13 @@ async function sample(page, cdp, t0) {
     tick: window.Hollowmere?.status?.()?.tickCount ?? 0,
     gl: { ...window.__memoryCheck.live },
   }));
-  const s = { t: Math.round((Date.now() - t0) / 1000), tick, heapMB: metrics.JSHeapUsedSize / 1048576, nodes: metrics.Nodes, gl };
+  const s = {
+    t: Math.round((Date.now() - t0) / 1000),
+    tick,
+    heapMB: metrics.JSHeapUsedSize / 1048576,
+    nodes: metrics.Nodes,
+    gl,
+  };
   console.log(
     `check-memory: ${s.t}s tick ${tick}  heap ${s.heapMB.toFixed(1)} MB  DOM ${s.nodes}  GL buffers ${gl.buffer} textures ${gl.texture} framebuffers ${gl.framebuffer} VAOs ${gl.vertexArray}`,
   );
@@ -119,7 +125,9 @@ async function main() {
       ({ from, span }) => window.__memoryCheck.arrivals.filter((t) => t >= from && t < from + span).length,
       { from: stallEnd, span: BURST_MS },
     );
-    console.log(`check-memory: ${stallBurst} render packets arrived in the ${BURST_MS} ms after a ${STALL_MS / 1000}s main-thread stall`);
+    console.log(
+      `check-memory: ${stallBurst} render packets arrived in the ${BURST_MS} ms after a ${STALL_MS / 1000}s main-thread stall`,
+    );
 
     const problems = memoryCheckProblems({ samples, stallBurst });
     for (const e of pageErrors) problems.push(`page error: ${e}`);

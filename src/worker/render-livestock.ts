@@ -250,7 +250,8 @@ export const PEN_MAX_SIDE = 8;
  *  per tree on it. */
 function placementCost(anchor: Tile, rect: Pen, ground: PenGround): number {
   let trees = 0;
-  for (let y = rect.y; y < rect.y + rect.h; y++) for (let x = rect.x; x < rect.x + rect.w; x++) if (ground.tree(x, y)) trees++;
+  for (let y = rect.y; y < rect.y + rect.h; y++)
+    for (let x = rect.x; x < rect.x + rect.w; x++) if (ground.tree(x, y)) trees++;
   const down = rect.x + rect.w - 1 + (rect.y + rect.h - 1) - (anchor.x + anchor.y);
   const up = anchor.x + anchor.y - (rect.x + rect.y);
   const right = rect.x + rect.w - 1 - rect.y - (anchor.x - anchor.y);

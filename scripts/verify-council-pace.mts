@@ -50,11 +50,17 @@ function failures(seed: number): string[] {
   }
   const buildings = settlement.getBuildings().length;
   const deaths = Object.values(settlement.getDeathsByCause()).reduce((a, b) => a + b, 0);
-  console.log(`seed ${seed}: ${buildings} buildings by day ${DAYS}, slowest site ${longestSiteDays.toFixed(1)} days, ${deaths} deaths (${orders.join(', ')})`);
+  console.log(
+    `seed ${seed}: ${buildings} buildings by day ${DAYS}, slowest site ${longestSiteDays.toFixed(1)} days, ${deaths} deaths (${orders.join(', ')})`,
+  );
   return [
-    ...(secondOrderDay > FIRST_ORDER_BY_DAY ? [`first order after the opening on day ${secondOrderDay}, want by day ${FIRST_ORDER_BY_DAY}`] : []),
+    ...(secondOrderDay > FIRST_ORDER_BY_DAY
+      ? [`first order after the opening on day ${secondOrderDay}, want by day ${FIRST_ORDER_BY_DAY}`]
+      : []),
     ...(buildings < MIN_BUILDINGS ? [`${buildings} buildings by day ${DAYS}, want ${MIN_BUILDINGS}`] : []),
-    ...(longestSiteDays > SITE_DAYS ? [`a site stood unfinished for ${longestSiteDays.toFixed(1)} days, want ${SITE_DAYS} at most`] : []),
+    ...(longestSiteDays > SITE_DAYS
+      ? [`a site stood unfinished for ${longestSiteDays.toFixed(1)} days, want ${SITE_DAYS} at most`]
+      : []),
     ...(deaths > 0 ? [`${deaths} people died`] : []),
   ].map((f) => `seed ${seed}: ${f}`);
 }

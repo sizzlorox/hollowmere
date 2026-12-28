@@ -36,8 +36,7 @@ class DisastersDaySystem implements SimSystem {
 
     // Precipitation (mm) with a seasonal chance.
     const precipChance = [0.4, 0.3, 0.4, 0.5][season] ?? 0;
-    const precipitation =
-      ctx.weatherRng.nextFloat() < precipChance ? ctx.weatherRng.nextFloat() * 6 : 0;
+    const precipitation = ctx.weatherRng.nextFloat() < precipChance ? ctx.weatherRng.nextFloat() * 6 : 0;
 
     // Wind vector driving fire spread.
     const wind = {
@@ -94,4 +93,8 @@ registerTownSystem({
   order: TICK_ORDER.fireMap,
   create: (town) => ({ name: 'fire-map', onDay: () => layFireMap(town) }),
 });
-registerTownSystem({ name: 'disasters-day', order: TICK_ORDER.disastersDay, create: (town) => new DisastersDaySystem(() => floodOnGrid(town)) });
+registerTownSystem({
+  name: 'disasters-day',
+  order: TICK_ORDER.disastersDay,
+  create: (town) => new DisastersDaySystem(() => floodOnGrid(town)),
+});

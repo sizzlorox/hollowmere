@@ -97,7 +97,11 @@ describe('FrameRenderSystem sprite pool', () => {
     expect(children()).toHaveLength(2);
     // Tile 2 kept its sprite across frames; tile 1's went back to the pool.
     expect(children()).toContain(second);
-    expect(children().map((s) => s.position.x).sort((a, b) => a - b)).toEqual([64, 96]);
+    expect(
+      children()
+        .map((s) => s.position.x)
+        .sort((a, b) => a - b),
+    ).toEqual([64, 96]);
 
     system.onFrame(ctx, []);
     expect(children()).toHaveLength(0);
@@ -159,7 +163,7 @@ describe('FrameRenderSystem steady frames', () => {
     }
   });
 
-  it('leaves a sprite alone when its command is last frame\'s object, but still takes its new tint', () => {
+  it("leaves a sprite alone when its command is last frame's object, but still takes its new tint", () => {
     const system = new FrameRenderSystem(new Map([['floor/grass', new PIXI.Texture()]]));
     const ctx = fakeCtx();
     // A still camera hands over the same floor command objects (frame-cache.ts),
@@ -185,7 +189,7 @@ describe('FrameRenderSystem steady frames', () => {
     expect(drawn(ctx).some((s) => s.position.x === 96)).toBe(true);
   });
 
-  it('gives a pooled sprite reused for another key that key\'s tint, alpha and texture', () => {
+  it("gives a pooled sprite reused for another key that key's tint, alpha and texture", () => {
     const sandTex = new PIXI.Texture();
     const system = new FrameRenderSystem(
       new Map([

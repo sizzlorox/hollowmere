@@ -22,11 +22,7 @@
  */
 
 import type { Action, Goal, PlanResult, WorldState } from './planner.js';
-import {
-  pickMotive,
-  type Motive,
-  type ScoreContext,
-} from './scorer.js';
+import { pickMotive, type Motive, type ScoreContext } from './scorer.js';
 import { plan } from './planner.js';
 import type { KnowledgeComponent } from './knowledge.js';
 
@@ -87,11 +83,7 @@ export interface MindContextBuilder {
   motives(entity: number): readonly Motive[];
   /** Build the scoring context for `entity` at `tick` from their own knowledge
    * only (no telepathy). */
-  build(
-    entity: number,
-    tick: number,
-    knowledge: KnowledgeComponent,
-  ): ScoreContext;
+  build(entity: number, tick: number, knowledge: KnowledgeComponent): ScoreContext;
   /** The current world state used as the planning start state. */
   worldState(entity: number): WorldState;
   /** Resolve a chosen motive id into a Goal the planner can use. */

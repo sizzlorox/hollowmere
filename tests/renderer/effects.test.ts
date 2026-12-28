@@ -37,10 +37,22 @@ const ZOOM = 2;
  *  then only a burning hearth (a firewood day) smokes. */
 function state(partial: Partial<SimRenderState>): SimRenderState {
   return {
-    tickCount: 0, season: 3, year: 0, month: 9, dayOfMonth: 0, timeOfDay: 600, population: 8, food: 0,
+    tickCount: 0,
+    season: 3,
+    year: 0,
+    month: 9,
+    dayOfMonth: 0,
+    timeOfDay: 600,
+    population: 8,
+    food: 0,
     climate: weather(15),
-    villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
-    fires: [], fields: [], wind: { dx: 1, dy: -1 },
+    villagers: [],
+    buildings: [],
+    animals: [],
+    trees: { full: true, tiles: [] },
+    fires: [],
+    fields: [],
+    wind: { dx: 1, dy: -1 },
     ...partial,
   };
 }
@@ -50,19 +62,46 @@ function weather(temperature: number): SimRenderState['climate'] {
   return { sunrise: 360, sunset: 1080, temperature, precipitation: 0, snowCover: 0 };
 }
 
-function house(id: number, x: number, y: number, hearth: boolean, burning = false, stage = 'active', typeId = 'woodenHouse'): RenderBuilding {
+function house(
+  id: number,
+  x: number,
+  y: number,
+  hearth: boolean,
+  burning = false,
+  stage = 'active',
+  typeId = 'woodenHouse',
+): RenderBuilding {
   return {
-    id, typeId, x, y, stage, hearth, burning,
-    footprint: [{ dx: 0, dy: 0 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 1, dy: 1 }],
+    id,
+    typeId,
+    x,
+    y,
+    stage,
+    hearth,
+    burning,
+    footprint: [
+      { dx: 0, dy: 0 },
+      { dx: 1, dy: 0 },
+      { dx: 0, dy: 1 },
+      { dx: 1, dy: 1 },
+    ],
   };
 }
 
 /** The draw commands the renderer would produce for `s` (placeholder art). */
 function commandsFor(s: SimRenderState): DrawCommand[] {
   return computeVisibleFrame({
-    cameraX: CAMERA.x, cameraY: CAMERA.y, zoom: ZOOM, world,
-    entities: buildEntities(s, 'Winter'), seasonIndex: 3, artReady: false,
-    screenW: 1280, screenH: 720, selected: null, renderTime: 0,
+    cameraX: CAMERA.x,
+    cameraY: CAMERA.y,
+    zoom: ZOOM,
+    world,
+    entities: buildEntities(s, 'Winter'),
+    seasonIndex: 3,
+    artReady: false,
+    screenW: 1280,
+    screenH: 720,
+    selected: null,
+    renderTime: 0,
   }).commands;
 }
 
@@ -78,7 +117,9 @@ function run(field: SmokeField, s: SimRenderState, seconds: number, art: ArtMani
 }
 
 function smokingKeys(s: SimRenderState): string[] {
-  return chimneyEmitters(s, commandsFor(s), ZOOM, null).map((e) => e.key).sort();
+  return chimneyEmitters(s, commandsFor(s), ZOOM, null)
+    .map((e) => e.key)
+    .sort();
 }
 
 describe('chimney smoke: lived-in houses are heated in cold weather', () => {
@@ -99,7 +140,11 @@ describe('chimney smoke: lived-in houses are heated in cold weather', () => {
   });
 
   it('empty houses stay cold: 4 villagers fill one house (capacity 4), the second has no smoke', () => {
-    const s = state({ population: 4, climate: weather(-5), buildings: [house(1, 98, 98, true), house(2, 103, 99, true)] });
+    const s = state({
+      population: 4,
+      climate: weather(-5),
+      buildings: [house(1, 98, 98, true), house(2, 103, 99, true)],
+    });
     expect(smokingKeys(s)).toEqual(['chimney:1']);
     expect(smokingKeys({ ...s, population: 5 })).toEqual(['chimney:1', 'chimney:2']);
     expect(smokingKeys({ ...s, population: 0 })).toEqual([]);
@@ -108,7 +153,10 @@ describe('chimney smoke: lived-in houses are heated in cold weather', () => {
   it('only standing houses smoke: no chimney on a construction site or a storehouse', () => {
     const s = state({
       climate: weather(-5),
-      buildings: [house(1, 98, 98, true, false, 'under construction'), house(2, 103, 99, true, false, 'active', 'storehouse')],
+      buildings: [
+        house(1, 98, 98, true, false, 'under construction'),
+        house(2, 103, 99, true, false, 'active', 'storehouse'),
+      ],
     });
     expect(smokingKeys(s)).toEqual([]);
   });
@@ -187,10 +235,13 @@ describe('chimney smoke: only while the hearth burns', () => {
   it('starts at the manifest chimney anchor when the house has art with one', () => {
     const s = state({ buildings: [house(1, 98, 98, true)] });
     const commands = commandsFor(s).map((c) =>
-      c.entityKind === 'building' ? { ...c, texture: 'building/woodenHouse/active/Winter', anchor: [60, 102] as [number, number] } : c,
+      c.entityKind === 'building'
+        ? { ...c, texture: 'building/woodenHouse/active/Winter', anchor: [60, 102] as [number, number] }
+        : c,
     );
     const art = {
-      entry: (id: string) => (id === 'building/woodenHouse/active/Winter' ? { anchor: [60, 102], chimney: [80, 20] } : null),
+      entry: (id: string) =>
+        id === 'building/woodenHouse/active/Winter' ? { anchor: [60, 102], chimney: [80, 20] } : null,
     } as unknown as ArtManifest;
     const [e] = chimneyEmitters(s, commands, ZOOM, art);
     const cmd = buildingCommand(commands, 0);
@@ -203,20 +254,35 @@ describe('chimney smoke stays on the world when the camera moves (no stray puffs
   /** Commands and the smoke view for the camera at (cx, cy, zoom). */
   function viewAt(s: SimRenderState, cx: number, cy: number, zoom: number) {
     const commands = computeVisibleFrame({
-      cameraX: cx, cameraY: cy, zoom, world,
-      entities: buildEntities(s, 'Winter'), seasonIndex: 3, artReady: false,
-      screenW: 1280, screenH: 720, selected: null, renderTime: 0,
+      cameraX: cx,
+      cameraY: cy,
+      zoom,
+      world,
+      entities: buildEntities(s, 'Winter'),
+      seasonIndex: 3,
+      artReady: false,
+      screenW: 1280,
+      screenH: 720,
+      selected: null,
+      renderTime: 0,
     }).commands;
-    return { commands, emitters: chimneyEmitters(s, commands, zoom, null), view: smokeView({ x: cx, y: cy, zoom }, 1280, 720) };
+    return {
+      commands,
+      emitters: chimneyEmitters(s, commands, zoom, null),
+      view: smokeView({ x: cx, y: cy, zoom }, 1280, 720),
+    };
   }
 
   /** Every live puff lies in the plume of a chimney on screen this frame:
    *  above it by at most a whole life's rise, beside it by at most the
    *  jitter (no wind). Anything else is a stray sprite nothing explains. */
   function strays(field: SmokeField, emitters: ReadonlyArray<{ x: number; y: number }>, zoom: number) {
-    return field.puffs().filter(
-      (p) => !emitters.some((e) => Math.abs(p.x - e.x) <= 12 * zoom && p.y <= e.y + 2 * zoom && e.y - p.y <= 64 * zoom),
-    );
+    return field
+      .puffs()
+      .filter(
+        (p) =>
+          !emitters.some((e) => Math.abs(p.x - e.x) <= 12 * zoom && p.y <= e.y + 2 * zoom && e.y - p.y <= 64 * zoom),
+      );
   }
 
   const s = state({ buildings: [house(1, 98, 98, true), house(2, 103, 99, true)], wind: { dx: 0, dy: 0 } });
@@ -273,8 +339,13 @@ describe('chimney smoke stays on the world when the camera moves (no stray puffs
     const evening = { ...s, season: 2, month: 6, timeOfDay: 20 * 60 + 30 };
     const camera = { state: { x: 100, y: 100, zoom: 2 } };
     const ctx = {
-      worldContainer: new PIXI.Container(), camera, screenW: 1280, screenH: 720,
-      app: { ticker: { deltaMS: 1000 / 60 } }, artReady: false, art: null,
+      worldContainer: new PIXI.Container(),
+      camera,
+      screenW: 1280,
+      screenH: 720,
+      app: { ticker: { deltaMS: 1000 / 60 } },
+      artReady: false,
+      art: null,
     } as unknown as RendererContext;
     const system = new EffectsSystem({ latest: evening });
     system.onInit(ctx);
@@ -293,8 +364,13 @@ describe('the effects debug line', () => {
   const lineFor = (camp: SimRenderState['camp']): string => {
     const s = state({ camp });
     const ctx = {
-      worldContainer: new PIXI.Container(), camera: { state: { x: 100, y: 100, zoom: ZOOM } }, screenW: 1280, screenH: 720,
-      app: { ticker: { deltaMS: 0 } }, artReady: false, art: null,
+      worldContainer: new PIXI.Container(),
+      camera: { state: { x: 100, y: 100, zoom: ZOOM } },
+      screenW: 1280,
+      screenH: 720,
+      app: { ticker: { deltaMS: 0 } },
+      artReady: false,
+      art: null,
     } as unknown as RendererContext;
     const system = new EffectsSystem({ latest: s });
     system.onInit(ctx);
@@ -306,7 +382,9 @@ describe('the effects debug line', () => {
 
   it.each(['lit', 'embers', 'cold'] as const)('says the campfire is %s, apart from the loads', (fireState) => {
     const camp = { fire: { x: 100, y: 100 }, fireState, tents: [], stockpile: { x: 103, y: 100 } };
-    expect(lineFor(camp)).toBe(`effects: 0 chimneys smoking (n puffs), 0 tiles burning, campfire ${fireState}, 0 loads carried`);
+    expect(lineFor(camp)).toBe(
+      `effects: 0 chimneys smoking (n puffs), 0 tiles burning, campfire ${fireState}, 0 loads carried`,
+    );
   });
 
   it('leaves the campfire out without a camp', () => {
@@ -323,7 +401,11 @@ describe('fire: only on burning tiles', () => {
   it('puts one flame on every visible burning tile and nowhere else', () => {
     const s = state({
       buildings: [house(1, 98, 98, false, true), house(2, 103, 99, false)],
-      fires: [{ x: 98, y: 98 }, { x: 99, y: 98 }, { x: 101, y: 102 }],
+      fires: [
+        { x: 98, y: 98 },
+        { x: 99, y: 98 },
+        { x: 101, y: 102 },
+      ],
     });
     const commands = commandsFor(s);
     const flames = fireEmitters(s, commands, ZOOM);
@@ -376,7 +458,10 @@ describe('effect sprites: fire and smoke drawn from the manifest art', () => {
   });
 
   it('one flame sprite per burning tile, its foot on the tile centre, cycling through the burn frames', () => {
-    const emitters = [{ key: 'fire:98,98', x: 400, y: 300 }, { key: 'fire:99,98', x: 432, y: 316 }];
+    const emitters = [
+      { key: 'fire:98,98', x: 400, y: 300 },
+      { key: 'fire:99,98', x: 432, y: 316 },
+    ];
     const frames = new Set<string>();
     for (let t = 0; t < 1000; t += 40) {
       const sprites = fireSprites(fire, emitters, t);
@@ -426,14 +511,30 @@ describe('effect sprites: fire and smoke drawn from the manifest art', () => {
 describe('carried goods: a hauler shows its load on its back', () => {
   function villager(id: number, x: number, y: number, carry?: string): SimRenderState['villagers'][number] {
     return {
-      id, name: `v${id}`, sex: 'male', ageYears: 30, dead: false, x, y, prevX: x, prevY: y,
-      action: carry ? 'work at job' : 'idle', carrying: carry !== undefined, carry, direction: 0,
+      id,
+      name: `v${id}`,
+      sex: 'male',
+      ageYears: 30,
+      dead: false,
+      x,
+      y,
+      prevX: x,
+      prevY: y,
+      action: carry ? 'work at job' : 'idle',
+      carrying: carry !== undefined,
+      carry,
+      direction: 0,
     };
   }
 
   it('draws one load per visible carrying villager, above its foot, shaped by the good', () => {
     const s = state({
-      villagers: [villager(1, 100, 100, 'log'), villager(2, 101, 100), villager(3, 100, 101, 'game'), villager(4, 99, 100, 'stone')],
+      villagers: [
+        villager(1, 100, 100, 'log'),
+        villager(2, 101, 100),
+        villager(3, 100, 101, 'game'),
+        villager(4, 99, 100, 'stone'),
+      ],
     });
     const commands = commandsFor(s);
     const loads = carriedGoods(s, commands, ZOOM);
@@ -490,8 +591,18 @@ describe('carried goods: a hauler shows its load on its back', () => {
 describe('work bars: a worker at work shows its next load filling', () => {
   function worker(id: number, x: number, y: number, workProgress?: number): SimRenderState['villagers'][number] {
     return {
-      id, name: `v${id}`, sex: 'male', ageYears: 30, dead: false, x, y, prevX: x, prevY: y,
-      action: workProgress === undefined ? 'idle' : 'work at job', workProgress, direction: 0,
+      id,
+      name: `v${id}`,
+      sex: 'male',
+      ageYears: 30,
+      dead: false,
+      x,
+      y,
+      prevX: x,
+      prevY: y,
+      action: workProgress === undefined ? 'idle' : 'work at job',
+      workProgress,
+      direction: 0,
     };
   }
 

@@ -61,8 +61,6 @@ describe('migrants join the town', () => {
       restored.tick();
     }
     expect(restored.getPopulation()).toBe(s.getPopulation());
-    expect(restored.getGenealogyRecords().map((r) => r.ageDays)).toEqual(
-      s.getGenealogyRecords().map((r) => r.ageDays),
-    );
+    expect(restored.getGenealogyRecords().map((r) => r.ageDays)).toEqual(s.getGenealogyRecords().map((r) => r.ageDays));
   }, 60_000);
 });

@@ -3,7 +3,15 @@ import { MAX_JUMP_TILES, PACE_GAME_MINUTES_PER_SECOND, paceProblems, type PaceWi
 
 /** A 20 s window that should pass: the 1x pace, 60 fps, villagers walking. */
 function calm(over: Partial<PaceWindow> = {}): PaceWindow {
-  return { seconds: 20, gameMinutes: 80, frames: 1200, maxJump: 0.07, maxJumpKey: '1:villager:3', walked: 120, ...over };
+  return {
+    seconds: 20,
+    gameMinutes: 80,
+    frames: 1200,
+    maxJump: 0.07,
+    maxJumpKey: '1:villager:3',
+    walked: 120,
+    ...over,
+  };
 }
 
 describe('check-pace verdict: 1x is calm and villagers never teleport', () => {

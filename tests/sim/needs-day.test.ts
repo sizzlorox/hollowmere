@@ -45,7 +45,10 @@ function tickTo(minute: number): void {
 }
 
 function livingIds(): number[] {
-  return ww.settlement!.getGenealogyRecords().filter((r) => !r.dead).map((r) => r.id);
+  return ww
+    .settlement!.getGenealogyRecords()
+    .filter((r) => !r.dead)
+    .map((r) => r.id);
 }
 
 describe('villager needs over a day (seed 42)', () => {
@@ -90,7 +93,9 @@ describe('villager needs over a day (seed 42)', () => {
       townAt(month * ticksPerMonth);
       // Noon, mid-shift: a sample at the hour the inspector is usually read.
       tickTo(12 * 60);
-      const moods = livingIds().map((id) => needsOf(id)?.mood).filter((m): m is number => m !== undefined);
+      const moods = livingIds()
+        .map((id) => needsOf(id)?.mood)
+        .filter((m): m is number => m !== undefined);
       expect(moods.length).toBeGreaterThan(0);
       const below = moods.filter((m) => m < 0.9).length;
       const spread = Math.max(...moods) - Math.min(...moods);

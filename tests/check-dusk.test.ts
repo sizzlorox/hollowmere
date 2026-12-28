@@ -22,7 +22,9 @@ describe('check-dusk', () => {
 
   it('fails work after dark, a town still out of doors, and a day without work', () => {
     expect(duskProblems([working, { ...dark, working: 1 }])).toEqual(['1 villagers still work after dark']);
-    expect(duskProblems([working, { ...dark, drawn: 9 }])).toEqual(['9 villagers are out of doors after dark, 10 were by day']);
+    expect(duskProblems([working, { ...dark, drawn: 9 }])).toEqual([
+      '9 villagers are out of doors after dark, 10 were by day',
+    ]);
     expect(duskProblems([{ ...working, working: 0 }, dark])).toEqual(['nobody works in the daylight frame']);
     expect(duskProblems([working])).toEqual(['the daylight frame or the dark one is missing']);
   });

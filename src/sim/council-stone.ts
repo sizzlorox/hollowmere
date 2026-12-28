@@ -24,24 +24,46 @@ interface Work {
 /** What the council wants of stone, by problem id. Both are for a town with
  *  nothing more pressing: below its comforts (0.4). */
 const WORKS: Readonly<Record<string, Work>> = {
-  'stone-quarry': { severity: 0.3, projectId: 'build-quarry', order: 'a quarry on the stone deposit', site: (board) => board.quarrySite?.() },
-  'stone-house': { severity: 0.2, projectId: 'rebuild-stoneHouse', order: 'a stone house in place of the wooden one', site: (board) => board.oldHouse?.() },
+  'stone-quarry': {
+    severity: 0.3,
+    projectId: 'build-quarry',
+    order: 'a quarry on the stone deposit',
+    site: (board) => board.quarrySite?.(),
+  },
+  'stone-house': {
+    severity: 0.2,
+    projectId: 'rebuild-stoneHouse',
+    order: 'a stone house in place of the wooden one',
+    site: (board) => board.oldHouse?.(),
+  },
 };
 const workOf = (problem: Problem) => (Object.hasOwn(WORKS, problem.id) ? WORKS[problem.id] : undefined);
 
 export const isStonework = (problem: Problem): boolean => workOf(problem) !== undefined;
 
 /** The order that answers a stonework problem; null when it has no price. */
-export function stoneworkProject(problem: Problem, costs: ReadonlyMap<string, number>): { projectId: string; sentence: string } | null {
+export function stoneworkProject(
+  problem: Problem,
+  costs: ReadonlyMap<string, number>,
+): { projectId: string; sentence: string } | null {
   const { projectId, order } = workOf(problem)!;
   return costs.has(projectId) ? { projectId, sentence: `Council orders ${order}` } : null;
 }
 
 /** Where the board says the work goes; undefined for any other problem, or
  *  when one of this meeting's `orders`, a repair say, is already for the tile. */
-export function stoneworkSite(problem: Problem, board: TownBoardKnowledge, orders: ReadonlyArray<CouncilDecision>): Point | undefined {
+export function stoneworkSite(
+  problem: Problem,
+  board: TownBoardKnowledge,
+  orders: ReadonlyArray<CouncilDecision>,
+): Point | undefined {
   const site = workOf(problem)?.site(board);
-  const isTaken = orders.some(({ site: at, buildingTypeId }) => at && buildingTypeId && buildingType(buildingTypeId).footprint.some((f) => at.x + f.dx === site?.x && at.y + f.dy === site.y));
+  const isTaken = orders.some(
+    ({ site: at, buildingTypeId }) =>
+      at &&
+      buildingTypeId &&
+      buildingType(buildingTypeId).footprint.some((f) => at.x + f.dx === site?.x && at.y + f.dy === site.y),
+  );
   return site && !isTaken ? site : undefined;
 }
 
@@ -57,11 +79,22 @@ export function stoneworkProblems(board: TownBoardKnowledge, problems: ReadonlyA
   const want = (id: keyof typeof WORKS, reasons: string[]): void => {
     if (WORKS[id].site(board)) out.push({ id, severity: WORKS[id].severity, reasons });
   };
-  if (!has('quarry')) want('stone-quarry', ['stone in reach and nobody digs it', 'wooden houses can give way to stone ones once there is stone']);
-  if (tuning.upgradeSeasons.includes(board.season) && !board.burning && (board.underway?.get('stoneHouse') ?? 0) === 0) {
+  if (!has('quarry'))
+    want('stone-quarry', [
+      'stone in reach and nobody digs it',
+      'wooden houses can give way to stone ones once there is stone',
+    ]);
+  if (
+    tuning.upgradeSeasons.includes(board.season) &&
+    !board.burning &&
+    (board.underway?.get('stoneHouse') ?? 0) === 0
+  ) {
     const materials = [...buildingType('stoneHouse').materials];
     if (materials.every(([id, qty]) => (board.stocks.get(id) ?? 0) >= qty)) {
-      want('stone-house', [`${materials.map(([id, qty]) => `${qty} ${goodsName(id)}`).join(' and ')} in store`, 'a stone house lasts longer and burns less firewood']);
+      want('stone-house', [
+        `${materials.map(([id, qty]) => `${qty} ${goodsName(id)}`).join(' and ')} in store`,
+        'a stone house lasts longer and burns less firewood',
+      ]);
     }
   }
   return out;

@@ -39,7 +39,15 @@ function run(s: Settlement, ticks: number, each?: () => void): void {
   }
 }
 function order(s: Settlement, typeId: string, site: { x: number; y: number }, verb = 'build'): boolean {
-  return s.applyProject({ decision: typeId, type: 'project', projectId: `${verb}-${typeId}`, buildingTypeId: typeId, site, budgetSpent: 0, reasons: ['test'] });
+  return s.applyProject({
+    decision: typeId,
+    type: 'project',
+    projectId: `${verb}-${typeId}`,
+    buildingTypeId: typeId,
+    site,
+    budgetSpent: 0,
+    reasons: ['test'],
+  });
 }
 const rebuild = (s: Settlement, site: { x: number; y: number }): boolean => order(s, 'stoneHouse', site, 'rebuild');
 const setState = (s: Settlement, typeId: string, state: BuildingState): void => {
@@ -60,7 +68,10 @@ function withQuarry(): Settlement {
 }
 
 /** Two wooden houses, everyone living in them, and stone and planks for one upgrade. */
-const HOUSES = [{ x: 6, y: 0 }, { x: -6, y: 0 }].map((d) => {
+const HOUSES = [
+  { x: 6, y: 0 },
+  { x: -6, y: 0 },
+].map((d) => {
   const { x, y } = found().camp;
   return { x: x + d.x, y: y + d.y };
 });
@@ -74,7 +85,9 @@ function withHouses(): Settlement {
   return s;
 }
 const residents = (s: Settlement, house: number): number[] =>
-  [...s.world.query(Villager)].filter(([, v]) => !v.dead && v.home === tuning.startingHouses + house).map(([e]) => s.entityToGenealogy.get(e)!);
+  [...s.world.query(Villager)]
+    .filter(([, v]) => !v.dead && v.home === tuning.startingHouses + house)
+    .map(([e]) => s.entityToGenealogy.get(e)!);
 /** Run until the upgrade stands. */
 function finishUpgrade(s: Settlement): void {
   for (let day = 0; day < 40; day++) {
@@ -185,7 +198,9 @@ describe('a wooden house replaced by a stone one', () => {
 
   it('goes up on the same spot, counts as one house, and its people live elsewhere until they move back in', () => {
     const s = withHouses();
-    const [house] = [...s.world.query(Building, Position)].find(([, b, p]) => b.typeId === 'woodenHouse' && p.x === HOUSES[0].x)!;
+    const [house] = [...s.world.query(Building, Position)].find(
+      ([, b, p]) => b.typeId === 'woodenHouse' && p.x === HOUSES[0].x,
+    )!;
     const family = residents(s, 0);
     const houses = s.state.houses;
     expect(family.length).toBeGreaterThan(0);
@@ -193,7 +208,12 @@ describe('a wooden house replaced by a stone one', () => {
     expect(residents(s, 0)).toEqual([]);
     expect(only(s, 'stoneHouse')).toMatchObject([house, { state: 'planned' }]);
     expect(s.state.houses).toBe(houses);
-    expect(s.getBuildings().map((b) => b.typeId).sort()).toEqual(['stoneHouse', 'woodenHouse']);
+    expect(
+      s
+        .getBuildings()
+        .map((b) => b.typeId)
+        .sort(),
+    ).toEqual(['stoneHouse', 'woodenHouse']);
     // Everybody still has a roof: the other house, or a tent.
     for (const [, v] of s.world.query(Villager)) expect(v.home).not.toBeNull();
 
@@ -273,7 +293,10 @@ describe('a wooden house replaced by a stone one', () => {
       const house = s.getBuildingSites().findIndex((b) => b.typeId === 'stoneHouse');
       expect(buildingAgent(house)!.homeStock!.firewoodDays).toBe(10);
       const hearths = (s.state.population - living * (1 - share)) * perPerson;
-      expect(renderState({ trees: false }).stocks!.firewoodDays).toBeCloseTo(s.economy.getStock('firewood') / hearths, 9);
+      expect(renderState({ trees: false }).stocks!.firewoodDays).toBeCloseTo(
+        s.economy.getStock('firewood') / hearths,
+        9,
+      );
     } finally {
       ww.settlement = null;
     }
@@ -327,7 +350,14 @@ describe('a save made while the house is rebuilt', () => {
     const s = withHouses();
     const { stonework: _, ...old } = s.getState() as unknown as Record<string, unknown>;
     expect(() => found().setState(old as never)).not.toThrow();
-    const bad = [null, {}, { movedOut: 3 }, { movedOut: [null] }, { movedOut: [{ x: 1.5, y: 0, family: [] }] }, { movedOut: [{ x: 1, y: 0, family: [-1] }] }];
+    const bad = [
+      null,
+      {},
+      { movedOut: 3 },
+      { movedOut: [null] },
+      { movedOut: [{ x: 1.5, y: 0, family: [] }] },
+      { movedOut: [{ x: 1, y: 0, family: [-1] }] },
+    ];
     for (const stonework of bad) {
       const before = JSON.stringify(s.getState());
       expect(() => s.setState({ ...s.getState(), stonework } as never), JSON.stringify(stonework)).toThrow(RangeError);

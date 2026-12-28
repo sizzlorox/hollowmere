@@ -72,25 +72,18 @@ async function decodeSave(bytes: Uint8Array | ArrayBuffer): Promise<SaveFile> {
     throw new Error('load: corrupted save payload (not gzip data, so not a Hollowmere save file)');
   }
   try {
-    const body = new Response(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).body as ReadableStream<Uint8Array>;
+    const body = new Response(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes))
+      .body as ReadableStream<Uint8Array>;
     const raw = body.pipeThrough(new DecompressionStream('gzip'));
     decompressed = await streamToBytes(raw);
   } catch (err) {
-    throw new Error(
-      `load: corrupted save payload (${
-        err instanceof Error ? err.message : String(err)
-      })`,
-    );
+    throw new Error(`load: corrupted save payload (${err instanceof Error ? err.message : String(err)})`);
   }
   let file: SaveFile;
   try {
     file = JSON.parse(new TextDecoder().decode(decompressed));
   } catch (err) {
-    throw new Error(
-      `load: save payload is not valid JSON (${
-        err instanceof Error ? err.message : String(err)
-      })`,
-    );
+    throw new Error(`load: save payload is not valid JSON (${err instanceof Error ? err.message : String(err)})`);
   }
   if (!file || typeof file !== 'object' || !('version' in file)) {
     throw new Error('load: save payload is missing a schema version');
@@ -139,7 +132,21 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
       ecology = ww.ecology!;
     }
     settlement.setState(file.state as WorldState);
-    climate.setState(file.climate as { dayOfYear: number; year: number; temperature: number; dayLengthFraction: number; daylightTicks: number; precipitation: number; snowCover: number; growingDegreeDays: number; lastFrost: number | null; firstFrost: number | null; rng: [number, number, number, number] });
+    climate.setState(
+      file.climate as {
+        dayOfYear: number;
+        year: number;
+        temperature: number;
+        dayLengthFraction: number;
+        daylightTicks: number;
+        precipitation: number;
+        snowCover: number;
+        growingDegreeDays: number;
+        lastFrost: number | null;
+        firstFrost: number | null;
+        rng: [number, number, number, number];
+      },
+    );
     ecology.setState(file.ecology as EcologyState);
     // A council of its own, never the running one's: its chronicle belongs to
     // the town that is being left.
@@ -165,9 +172,7 @@ export async function load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
     // the first tick) leaves it null so they run for month 0 on the next tick,
     // matching init(). When the council last met is in its own state.
     if (settlement.getTickCount() > 0) {
-      const restoredMonth = Math.floor(
-        settlement.getTickCount() / (TICKS_PER_DAY * DAYS_PER_MONTH),
-      );
+      const restoredMonth = Math.floor(settlement.getTickCount() / (TICKS_PER_DAY * DAYS_PER_MONTH));
       const restoredYear = Math.floor(settlement.getTickCount() / TICKS_PER_YEAR);
       ww.lastCouncilMonth = {
         year: restoredYear,

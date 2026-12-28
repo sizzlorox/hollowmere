@@ -31,10 +31,14 @@ type TypeAt = (entity: unknown) => string | undefined;
 
 function readHaul({ household, ...fields }: Plain, typeAt: TypeAt): Plain {
   const destTypeId = typeAt(fields.destEntity);
-  const kind = savedHaulKind({ kind: fields.kind, household }, fields.sourceEntity === fields.destEntity, destTypeId)
-    ?? fail(`has a haul of unknown kind "${String(fields.kind)}"`);
+  const kind =
+    savedHaulKind({ kind: fields.kind, household }, fields.sourceEntity === fields.destEntity, destTypeId) ??
+    fail(`has a haul of unknown kind "${String(fields.kind)}"`);
   const { typeId, quantity, pickedUp, assignedVillager: hauler } = fields;
-  const problem = fields.state === 'delivered' ? undefined : savedHaulProblem({ kind, typeId, quantity, pickedUp, hauler }, destTypeId);
+  const problem =
+    fields.state === 'delivered'
+      ? undefined
+      : savedHaulProblem({ kind, typeId, quantity, pickedUp, hauler }, destTypeId);
   if (problem !== undefined) fail(`has a haul that ${problem}`);
   return { ...fields, kind };
 }
@@ -58,10 +62,19 @@ function readVillager(fields: Plain): Plain {
 }
 
 const BLANK_VILLAGER = {
-  name: '', sex: 'male', ageYears: 0, mother: null, father: null, spouse: null, children: [],
+  name: '',
+  sex: 'male',
+  ageYears: 0,
+  mother: null,
+  father: null,
+  spouse: null,
+  children: [],
   traits: { diligence: 0, sociability: 0, bravery: 0, frugality: 0 },
   skills: { farming: 0, woodcutting: 0, building: 0, hunting: 0, crafting: 0, healing: 0, teaching: 0 },
-  weightLimitKg: 0, home: null, workplace: null, homeTile: [0, 0],
+  weightLimitKg: 0,
+  home: null,
+  workplace: null,
+  homeTile: [0, 0],
 };
 
 /** Every component a town's entities can hold, by its name in the save (class
@@ -126,7 +139,8 @@ function decode(value: unknown): unknown {
 export function snapshotWorld(world: World): SavedWorld {
   const names = new Map(Object.entries(COMPONENTS).map(([name, { klass }]) => [klass, name]));
   for (const klass of world.componentClasses()) {
-    if (!names.has(klass)) throw new Error(`world save: component ${klass.name} is not listed in world-save.ts COMPONENTS`);
+    if (!names.has(klass))
+      throw new Error(`world save: component ${klass.name} is not listed in world-save.ts COMPONENTS`);
   }
   const components: SavedWorld['components'] = {};
   for (const [name, { klass }] of Object.entries(COMPONENTS)) {
@@ -165,10 +179,15 @@ export function readWorld(value: unknown): World {
   if (!Number.isInteger(nextId) || (nextId as number) < 1) return fail('nextId must be a positive integer');
   if (!Array.isArray(entities) || !isPlain(components)) return fail('needs an entity list and components');
   for (const e of entities) {
-    if (!Number.isInteger(e) || e < 1 || e >= (nextId as number)) fail(`entity ${String(e)} is outside 1..${String(nextId)}`);
+    if (!Number.isInteger(e) || e < 1 || e >= (nextId as number))
+      fail(`entity ${String(e)} is outside 1..${String(nextId)}`);
   }
   const world = World.withEntities(nextId as number, entities as Entity[]);
-  const buildings = new Map((Array.isArray(components.building) ? components.building : []).filter(Array.isArray).map(([entity, fields]) => [entity, isPlain(fields) ? fields.typeId : undefined]));
+  const buildings = new Map(
+    (Array.isArray(components.building) ? components.building : [])
+      .filter(Array.isArray)
+      .map(([entity, fields]) => [entity, isPlain(fields) ? fields.typeId : undefined]),
+  );
   const typeAt: TypeAt = (entity) => {
     const typeId = buildings.get(entity);
     return typeof typeId === 'string' ? typeId : undefined;
@@ -177,7 +196,9 @@ export function readWorld(value: unknown): World {
     const spec = Object.hasOwn(COMPONENTS, name) ? COMPONENTS[name]! : fail(`has an unknown component "${name}"`);
     if (!Array.isArray(held)) return fail(`component "${name}" must be a list`);
     for (const entry of held as unknown[]) {
-      const [entity, saved] = Array.isArray(entry) ? (entry as unknown[]) : fail(`component "${name}" has a malformed entry`);
+      const [entity, saved] = Array.isArray(entry)
+        ? (entry as unknown[])
+        : fail(`component "${name}" has a malformed entry`);
       if (!world.isAlive(entity as Entity) || !isPlain(saved)) return fail(`component "${name}" has a malformed entry`);
       const decoded = decode(saved) as Plain;
       const fields = spec.read?.(decoded, typeAt) ?? decoded;

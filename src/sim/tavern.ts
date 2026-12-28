@@ -54,7 +54,11 @@ export function tavernHours(timeOfDay: number): boolean {
  * so the south and east sides fill up before the back. `free` rejects tiles
  * under buildings, water and the like.
  */
-export function tavernSeats(origin: Pt, footprint: readonly { dx: number; dy: number }[], free: (x: number, y: number) => boolean): Pt[] {
+export function tavernSeats(
+  origin: Pt,
+  footprint: readonly { dx: number; dy: number }[],
+  free: (x: number, y: number) => boolean,
+): Pt[] {
   const maxX = origin[0] + Math.max(...footprint.map((f) => f.dx));
   const maxY = origin[1] + Math.max(...footprint.map((f) => f.dy));
   const ranked: Array<{ tile: Pt; rank: number }> = [];
@@ -130,7 +134,9 @@ export class TavernSystem {
     if (!tavernHours(tick % TICKS_PER_DAY)) {
       return this.town.aleInStore() < tavernTuning.alePerVisit ? 'out of ale' : `opens at ${tavernTuning.openHour}:00`;
     }
-    const guests = [...this.seating(world, tick).seats.keys()].filter((entity) => this.isGuest(world, entity, tick)).length;
+    const guests = [...this.seating(world, tick).seats.keys()].filter((entity) =>
+      this.isGuest(world, entity, tick),
+    ).length;
     if (guests > 0) return `pouring ale for ${guests} guest${guests === 1 ? '' : 's'}`;
     return this.town.aleInStore() < tavernTuning.alePerVisit ? 'out of ale' : 'open, waiting for guests';
   }
@@ -160,7 +166,9 @@ export class TavernSystem {
   /** Whether `entity` has had its measure this evening. */
   private hasDrunk(world: World, entity: Entity, tick: number): boolean {
     const opened = tick - (tick % TICKS_PER_DAY) + OPENS;
-    return world.getComponent(entity, MoodComponent)?.events.some((e) => e.kind === 'tavern' && e.tick >= opened) ?? false;
+    return (
+      world.getComponent(entity, MoodComponent)?.events.some((e) => e.kind === 'tavern' && e.tick >= opened) ?? false
+    );
   }
 
   /** Who sits where at `tick`: asked for once per guest and more each minute,
@@ -171,7 +179,14 @@ export class TavernSystem {
     const villagers = everyone(world);
     let living = 0;
     for (let i = 0; i < villagers.length; i++) if (!villagers[i][1].dead) living++;
-    return this.seatsAt(world, tavern[0], Math.floor(tick / 60), living, villagers.length, world.query(Building, Position).length);
+    return this.seatsAt(
+      world,
+      tavern[0],
+      Math.floor(tick / 60),
+      living,
+      villagers.length,
+      world.query(Building, Position).length,
+    );
   });
 
   /** Seat this evening's guests in genealogy order: entity ids are renumbered
@@ -183,7 +198,11 @@ export class TavernSystem {
       const built = builtTiles(world);
       const at = world.getComponent(host, Position)!;
       const { footprint } = world.getComponent(host, Building)!;
-      const places = tavernSeats([at.x, at.y], footprint, (x, y) => !built.has(tileKey(x, y)) && this.town.walkable(x, y));
+      const places = tavernSeats(
+        [at.x, at.y],
+        footprint,
+        (x, y) => !built.has(tileKey(x, y)) && this.town.walkable(x, y),
+      );
       const day = Math.floor((hour * 60) / TICKS_PER_DAY);
       const guests: Array<{ entity: Entity; id: number }> = [];
       for (const [entity, v] of world.query(Villager)) {

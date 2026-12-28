@@ -22,7 +22,12 @@ const BORROWED_GROUND: Readonly<Record<string, readonly [string, string]>> = {
 /** Whether the tile at (tx, ty), or any of its corners, lies under snow. */
 function touchesSnow(g: GroundGrid, tx: number, ty: number): boolean {
   if (g.ground(tx, ty) === 'snow') return true;
-  for (const [vx, vy] of [[tx, ty], [tx + 1, ty], [tx, ty + 1], [tx + 1, ty + 1]]) {
+  for (const [vx, vy] of [
+    [tx, ty],
+    [tx + 1, ty],
+    [tx, ty + 1],
+    [tx + 1, ty + 1],
+  ]) {
     if (vertexGround(g, vx, vy) === 'snow') return true;
   }
   return false;

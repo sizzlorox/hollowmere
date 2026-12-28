@@ -6,7 +6,14 @@ import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import type { World } from '../../src/sim/worldgen.js';
 
 const LAND = { width: 0, height: 0, tiles: [] } as unknown as World;
-const COSTS = new Map([['build-house', 6], ['build-hunterLodge', 4], ['woodcutter', 5], ['well', 4], ['repair', 1], ['demolish', 1]]);
+const COSTS = new Map([
+  ['build-house', 6],
+  ['build-hunterLodge', 4],
+  ['woodcutter', 5],
+  ['well', 4],
+  ['repair', 1],
+  ['demolish', 1],
+]);
 
 /** A camp of eight whose ordered sites stay open until the test finishes them. */
 class Camp implements CouncilTown {
@@ -45,7 +52,8 @@ class Camp implements CouncilTown {
     this.day = day;
     const decisions = holdCouncil(this.council, this, LAND);
     for (const { buildingTypeId, projectId } of decisions) {
-      if (buildingTypeId && projectId !== 'repair') this.underway.set(buildingTypeId, (this.underway.get(buildingTypeId) ?? 0) + 1);
+      if (buildingTypeId && projectId !== 'repair')
+        this.underway.set(buildingTypeId, (this.underway.get(buildingTypeId) ?? 0) + 1);
     }
     return decisions;
   }
@@ -56,7 +64,8 @@ class Camp implements CouncilTown {
   }
 }
 
-const ordered = (decisions: CouncilDecision[]): string[] => decisions.flatMap((d) => (d.type === 'project' ? [d.projectId!] : []));
+const ordered = (decisions: CouncilDecision[]): string[] =>
+  decisions.flatMap((d) => (d.type === 'project' ? [d.projectId!] : []));
 
 describe('council meetings', () => {
   it('spends its reserve on the opening, then orders each next building on the day it can pay for it', () => {
@@ -69,7 +78,10 @@ describe('council meetings', () => {
       camp.finishSites();
     }
     // 30 a month is 1 a day: the woodcutter costs 5, the well 4 more.
-    expect(orders).toEqual([[5, 'woodcutter'], [9, 'well']]);
+    expect(orders).toEqual([
+      [5, 'woodcutter'],
+      [9, 'well'],
+    ]);
   });
 
   it('meets once a week when no order is waiting', () => {
@@ -107,7 +119,13 @@ describe('council meetings', () => {
   it('saves up for a put-off order through a long queue of repairs, which still get their weekly share', () => {
     const camp = new Camp();
     camp.population = 40;
-    camp.damaged = Array.from({ length: 30 }, (_, x) => ({ x, y: 3, typeId: 'woodenHouse', condition: 0.2, repairOrdered: false }));
+    camp.damaged = Array.from({ length: 30 }, (_, x) => ({
+      x,
+      y: 3,
+      typeId: 'woodenHouse',
+      condition: 0.2,
+      repairOrdered: false,
+    }));
     const built: number[] = [];
     const repaired: number[] = [];
     for (let day = 0; day <= 21; day++) {
@@ -129,7 +147,10 @@ describe('council meetings', () => {
     council.setState({ ...council.getState(), lastMeeting: { tick: 0, budget: 4.96, waitingFor: null } });
     const board = camp.getBoardKnowledge();
     council.act(0, board, council.prioritise(council.assess(board), board));
-    const reasons = council.chronicle().flatMap((e) => e.reasons).join('\n');
+    const reasons = council
+      .chronicle()
+      .flatMap((e) => e.reasons)
+      .join('\n');
     expect(reasons).toContain('woodcutter costs 5 budget, only 4.9 remains');
   });
 
@@ -138,7 +159,10 @@ describe('council meetings', () => {
     expect(freeBuilders(camp.getBoardKnowledge())).toBe(4);
     expect(freeBuilders({ ...camp.getBoardKnowledge(), children: 4 })).toBe(2);
     const damaged = { x: 1, y: 1, typeId: 'mill', condition: 0.2 };
-    camp.damaged = [{ ...damaged, repairOrdered: true }, { ...damaged, x: 9, repairOrdered: false }];
+    camp.damaged = [
+      { ...damaged, repairOrdered: true },
+      { ...damaged, x: 9, repairOrdered: false },
+    ];
     expect(freeBuilders(camp.getBoardKnowledge())).toBe(3);
   });
 
@@ -211,7 +235,15 @@ describe('council meetings across a save', () => {
 
   it('keeps waiting on the projects an older save counted in meetings, not ticks', () => {
     const { lastMeeting: _, ...old } = running().council.getState();
-    const order = { decision: 'Council orders build-house', type: 'project' as const, reasons: [], tick: 1, year: 0, month: 0, projectId: 'build-house' };
+    const order = {
+      decision: 'Council orders build-house',
+      type: 'project' as const,
+      reasons: [],
+      tick: 1,
+      year: 0,
+      month: 0,
+      projectId: 'build-house',
+    };
     const loaded = loadedFrom({ ...old, entries: [order], activeProjects: [['build-house', 1]] });
     loaded.standing.delete('woodenHouse');
     expect(ordered(loaded.ask(32))).not.toContain('build-house');
@@ -221,8 +253,16 @@ describe('council meetings across a save', () => {
   it('rejects a malformed last meeting and changes nothing', () => {
     const { council } = running();
     const before = council.getState();
-    for (const lastMeeting of [7, {}, { tick: NaN, budget: 1, waitingFor: null }, { tick: 1, budget: -1, waitingFor: null }, { tick: 1, budget: 1, waitingFor: 'x' }]) {
-      expect(() => council.setState({ ...before, entries: [], lastMeeting } as unknown as CouncilState)).toThrow(RangeError);
+    for (const lastMeeting of [
+      7,
+      {},
+      { tick: NaN, budget: 1, waitingFor: null },
+      { tick: 1, budget: -1, waitingFor: null },
+      { tick: 1, budget: 1, waitingFor: 'x' },
+    ]) {
+      expect(() => council.setState({ ...before, entries: [], lastMeeting } as unknown as CouncilState)).toThrow(
+        RangeError,
+      );
     }
     expect(council.getState()).toEqual(before);
   });

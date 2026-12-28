@@ -114,7 +114,7 @@ export class FollowSystem implements RendererSystem {
     // Drawn where computeVisibleFrame puts it: at its tile's elevation on the
     // placeholder ground, unlifted on autotiled terrain art (terrain-tiles.ts).
     const flat = ctx.artReady && ctx.art !== null;
-    const elevation = flat ? 0 : ctx.world.getTile(entity.tx, entity.ty)?.elevation ?? 0;
+    const elevation = flat ? 0 : (ctx.world.getTile(entity.tx, entity.ty)?.elevation ?? 0);
     ctx.camera.centreOnTile(p.x, p.y, elevation);
     ctx.selected = this.marked = { tx: entity.tx, ty: entity.ty };
   }

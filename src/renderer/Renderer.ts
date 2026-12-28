@@ -173,9 +173,7 @@ export class Renderer implements RendererFeed {
       );
     }
 
-    const { width: screenW, height: screenH } = viewportSize(
-      typeof window === 'undefined' ? undefined : window,
-    );
+    const { width: screenW, height: screenH } = viewportSize(typeof window === 'undefined' ? undefined : window);
     const camera = new Camera(screenW, screenH);
     camera.focus(Math.floor(world.width / 2), Math.floor(world.height / 2));
 
@@ -254,9 +252,7 @@ export class Renderer implements RendererFeed {
    */
   registerSystem(system: RendererSystem): void {
     if (system === null || system === undefined || typeof system !== 'object') {
-      throw new Error(
-        'renderer: cannot register a null, undefined, or non-object system',
-      );
+      throw new Error('renderer: cannot register a null, undefined, or non-object system');
     }
     this.systems.push(system);
   }
@@ -362,7 +358,8 @@ export class Renderer implements RendererFeed {
     // someone waits for.
     const now = performance.now();
     const awaited = this.awaited !== null && this.awaited.frames++ > 0 && this.frameRender.atRest ? this.awaited : null;
-    if (awaited || this.hudWrittenAt === null || now - this.hudWrittenAt >= HUD_REFRESH_MS) this.writeHud(now, commands);
+    if (awaited || this.hudWrittenAt === null || now - this.hudWrittenAt >= HUD_REFRESH_MS)
+      this.writeHud(now, commands);
     if (awaited) {
       this.awaited = null;
       awaited.drawn();

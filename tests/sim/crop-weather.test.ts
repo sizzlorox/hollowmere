@@ -39,7 +39,13 @@ function farm(farming: Farming, field: { growth: number; plantedDay: number | nu
 }
 
 /** Run minute by minute over days [from, to). */
-function run(econ: EconomySystem, from: number, to: number, table: TownTable = FULL_TABLE, each?: (day: number) => void): void {
+function run(
+  econ: EconomySystem,
+  from: number,
+  to: number,
+  table: TownTable = FULL_TABLE,
+  each?: (day: number) => void,
+): void {
   for (let t = from * TICKS_PER_DAY; t < to * TICKS_PER_DAY; t++) {
     const day = Math.floor(t / TICKS_PER_DAY);
     econ.tick(t, Math.floor((day % DAYS_PER_YEAR) / SEASON_DAYS), PEOPLE, t % TICKS_PER_DAY === 0, 0, table);
@@ -63,7 +69,11 @@ function yearOf(warmer: number, soilMm: number, hands = 1): Farming & { day: num
 }
 
 /** Sow on day 60 and farm to the year's end: the day the grain came in, and how much. */
-function farmYear(year: Farming & { day: number }): { harvestDay: number | null; grainKg: number; growthMidsummer: number } {
+function farmYear(year: Farming & { day: number }): {
+  harvestDay: number | null;
+  grainKg: number;
+  growthMidsummer: number;
+} {
   const econ = farm(year, { growth: 0, plantedDay: SOWN_DAY });
   let harvestDay: number | null = null;
   let grainKg = 0;
@@ -128,7 +138,14 @@ describe('a failed harvest fails in the grain fields too', () => {
   it("the share is the year's weather, less what storms and blight took", () => {
     const s = new Settlement(45);
     const at = (year: number): number => {
-      s.setState({ ...s.getState(), tickCount: year * TICKS_PER_YEAR + AUTUMN_DAY * TICKS_PER_DAY, year, month: 6, dayOfMonth: 0, season: 2 });
+      s.setState({
+        ...s.getState(),
+        tickCount: year * TICKS_PER_YEAR + AUTUMN_DAY * TICKS_PER_DAY,
+        year,
+        month: 6,
+        dayOfMonth: 0,
+        season: 2,
+      });
       return townTable(s.buildContext()).cropShare();
     };
     expect(harvestWeather(45, 9).failed).toBe(true);
@@ -148,7 +165,8 @@ describe('a ripe field is cut by the people at work on it', () => {
       const econ = farm({ ...still, handsOn: () => hands }, ripe);
       let t = AUTUMN_DAY * TICKS_PER_DAY + 1;
       const from = t;
-      for (; econ.getStock('grain') === 0 && t < from + 10 * TICKS_PER_DAY; t++) econ.tick(t, 2, PEOPLE, false, 0, FULL_TABLE);
+      for (; econ.getStock('grain') === 0 && t < from + 10 * TICKS_PER_DAY; t++)
+        econ.tick(t, 2, PEOPLE, false, 0, FULL_TABLE);
       return t - from;
     };
     expect(minutes(1)).toBe(HARVEST_MINUTES);
@@ -156,7 +174,14 @@ describe('a ripe field is cut by the people at work on it', () => {
   });
 
   it('with nobody on it stands ripe, and the frost takes it', () => {
-    const farming = { ...still, handsOn: () => 0, cold: false, frost() { return this.cold; } };
+    const farming = {
+      ...still,
+      handsOn: () => 0,
+      cold: false,
+      frost() {
+        return this.cold;
+      },
+    };
     const econ = farm(farming, ripe, 20);
     run(econ, AUTUMN_DAY, AUTUMN_DAY + 30);
     expect(econ.getStock('grain')).toBe(0);
@@ -185,7 +210,8 @@ describe('a ripe field is cut by the people at work on it', () => {
     const loaded = farm({ ...still, handsOn: () => 1 }, ripe);
     loaded.setState(structuredClone(econ.getState()));
     let more = 0;
-    for (; loaded.getStock('grain') === 0 && more < HARVEST_MINUTES; more++) loaded.tick(start + half + more, 2, PEOPLE, false, 0, FULL_TABLE);
+    for (; loaded.getStock('grain') === 0 && more < HARVEST_MINUTES; more++)
+      loaded.tick(start + half + more, 2, PEOPLE, false, 0, FULL_TABLE);
     expect(more).toBe(HARVEST_MINUTES - half);
   });
 
@@ -193,7 +219,9 @@ describe('a ripe field is cut by the people at work on it', () => {
     const econ = farm({ ...still, handsOn: () => 1 }, ripe);
     const state = econ.getState();
     for (const cutMinutes of [-1, NaN, '5', HARVEST_MINUTES + 1]) {
-      expect(() => econ.setState({ ...state, fields: [{ ...state.fields[0], cutMinutes: cutMinutes as number }] })).toThrow(/cutMinutes/);
+      expect(() =>
+        econ.setState({ ...state, fields: [{ ...state.fields[0], cutMinutes: cutMinutes as number }] }),
+      ).toThrow(/cutMinutes/);
     }
     const { cutMinutes: _cut, ...old } = state.fields[0];
     econ.setState({ ...state, fields: [old] });
@@ -286,8 +314,11 @@ describe('seed 42, Y2: the harvest', () => {
         if (was.cutMinutes > 0 && f.growth === 0) cut.add(i);
         if (was.growth > 0 && f.growth > was.growth && f.growth < 1) {
           growthSteps++;
-          const grew = ((f.growth - was.growth) * simData.agriculture.growingDegreeDaysToMature.grain) / simData.agriculture.baseGDDPerDay;
-          if (Math.abs(grew - cropGrowthShare(temperature, soilMoisture)) > 1e-9) strange.push(`day ${t / TICKS_PER_DAY}: ${grew}`);
+          const grew =
+            ((f.growth - was.growth) * simData.agriculture.growingDegreeDaysToMature.grain) /
+            simData.agriculture.baseGDDPerDay;
+          if (Math.abs(grew - cropGrowthShare(temperature, soilMoisture)) > 1e-9)
+            strange.push(`day ${t / TICKS_PER_DAY}: ${grew}`);
         }
       });
       before = now;

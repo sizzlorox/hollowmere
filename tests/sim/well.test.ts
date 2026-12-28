@@ -37,20 +37,48 @@ function build(typeId: string, dx: number, dy: number): { entity: number; x: num
   return { entity, ...spot };
 }
 
-interface Person { id: number; entity: number; name: string; age: number; thirst: number; goal: string | null; plan: string[]; x: number; y: number }
+interface Person {
+  id: number;
+  entity: number;
+  name: string;
+  age: number;
+  thirst: number;
+  goal: string | null;
+  plan: string[];
+  x: number;
+  y: number;
+}
 function people(): Person[] {
   const { genealogyOf } = town().agentView();
-  return town().getVillagers().filter((v) => !v.dead).map((v) => {
-    const pos = world().getComponent(v.entity, Position)!;
-    const thirst = world().getComponent(v.entity, NeedsComponent)!.thirst;
-    return { id: genealogyOf(v.entity)!, entity: v.entity, name: v.name, age: v.ageYears, thirst, goal: v.currentGoalId, plan: [...v.currentPlan], x: pos.x, y: pos.y };
-  });
+  return town()
+    .getVillagers()
+    .filter((v) => !v.dead)
+    .map((v) => {
+      const pos = world().getComponent(v.entity, Position)!;
+      const thirst = world().getComponent(v.entity, NeedsComponent)!.thirst;
+      return {
+        id: genealogyOf(v.entity)!,
+        entity: v.entity,
+        name: v.name,
+        age: v.ageYears,
+        thirst,
+        goal: v.currentGoalId,
+        plan: [...v.currentPlan],
+        x: pos.x,
+        y: pos.y,
+      };
+    });
 }
 
 const beside = (p: { x: number; y: number }, q: { x: number; y: number }): boolean =>
   Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)) === 1;
 const onShore = (p: { x: number; y: number }): boolean =>
-  [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ww.currentWorld!.getTile(p.x + dx, p.y + dy)?.terrain === 'water');
+  [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ].some(([dx, dy]) => ww.currentWorld!.getTile(p.x + dx, p.y + dy)?.terrain === 'water');
 
 /** Run a whole day, noting where everyone stood each minute their thirst
  *  eased. Needs are met before anyone steps, so that is where the minute
@@ -78,7 +106,8 @@ describe('drinking happens at a water source', () => {
     const drinks = watchDrinking();
     for (const d of drinks) expect(beside(d, well) || onShore(d), `${d.name} drank at ${d.x},${d.y}`).toBe(true);
     const atWell = new Set(drinks.filter((d) => beside(d, well)).map((d) => d.id));
-    for (const p of people()) if (p.age >= T.minAgeYears) expect(atWell.has(p.id), `${p.name} never came to the well`).toBe(true);
+    for (const p of people())
+      if (p.age >= T.minAgeYears) expect(atWell.has(p.id), `${p.name} never came to the well`).toBe(true);
   }, 60_000);
 
   it('a town without one walks to the river, and nobody goes dry', () => {
@@ -131,7 +160,9 @@ describe('drinking happens at a water source', () => {
     fastForward(at(9, 19)); // the camp has wood enough: its choppers have no work
     const well = build('well', 4, 3);
     const jobless = (entity: number): boolean => world().getComponent(entity, Villager)!.workplace === null;
-    const idler = people().find((p) => p.age >= simData.lifecycle.childMaxYears && jobless(p.entity) && !beside(p, well) && !onShore(p))!;
+    const idler = people().find(
+      (p) => p.age >= simData.lifecycle.childMaxYears && jobless(p.entity) && !beside(p, well) && !onShore(p),
+    )!;
     const needs = world().getComponent(idler.entity, NeedsComponent)!;
     expect(needs.purpose).toBeLessThanOrEqual(simData.needs.critical.purpose);
     needs.thirst = T.drinkBelow - 0.05;
@@ -175,24 +206,31 @@ describe('drinking happens at a water source', () => {
     const s = new Settlement(1);
     for (let i = 0; i < 3 * TICKS_PER_DAY; i++) s.tick();
     expect(s.getDeathsByCause().thirst).toBe(0);
-    for (const [, v, needs] of s.agentView().world.query(Villager, NeedsComponent)) if (!v.dead) expect(needs.thirst).toBeGreaterThan(0.6);
+    for (const [, v, needs] of s.agentView().world.query(Villager, NeedsComponent))
+      if (!v.dead) expect(needs.thirst).toBeGreaterThan(0.6);
   });
 });
 
 describe('the council digs a well early', () => {
   // Seed 15's camp is the furthest from water of the seeds probed: 74 tiles.
-  it.each([42, 15])('seed %i: a well stands within the first two months, close by the camp, and people drink there', (seed) => {
-    init(seed);
-    fastForward(60 * TICKS_PER_DAY);
-    expect(town().getDeathsByCause().thirst).toBe(0);
-    const well = town().getBuildingSites().find((b) => b.typeId === 'well' && b.state === 'active');
-    expect(well).toBeDefined();
-    const camp = town().getCamp();
-    const [dx, dy] = [well!.x - camp.x, well!.y - camp.y];
-    expect(dx >= -6 && dx < 6 && dy >= -6 && dy < 6, `well ${dx},${dy} from the camp`).toBe(true);
-    const drinks = watchDrinking();
-    expect(drinks.some((d) => beside(d, well!))).toBe(true);
-  }, 120_000);
+  it.each([42, 15])(
+    'seed %i: a well stands within the first two months, close by the camp, and people drink there',
+    (seed) => {
+      init(seed);
+      fastForward(60 * TICKS_PER_DAY);
+      expect(town().getDeathsByCause().thirst).toBe(0);
+      const well = town()
+        .getBuildingSites()
+        .find((b) => b.typeId === 'well' && b.state === 'active');
+      expect(well).toBeDefined();
+      const camp = town().getCamp();
+      const [dx, dy] = [well!.x - camp.x, well!.y - camp.y];
+      expect(dx >= -6 && dx < 6 && dy >= -6 && dy < 6, `well ${dx},${dy} from the camp`).toBe(true);
+      const drinks = watchDrinking();
+      expect(drinks.some((d) => beside(d, well!))).toBe(true);
+    },
+    120_000,
+  );
 });
 
 describe('bucket lines', () => {
@@ -218,7 +256,9 @@ describe('bucket lines', () => {
       const [y0, y1] = [Math.min(well.y, house.y) - 2, Math.max(well.y, house.y) + 2];
       expect(p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1, `${p.name} at ${p.x},${p.y}`).toBe(true);
     }
-    expect(buildingActivity(town(), well.entity, { workers: 0, atWork: false }, 0)).toBe(`bucket line to the fire: ${line.length} people`);
+    expect(buildingActivity(town(), well.entity, { workers: 0, atWork: false }, 0)).toBe(
+      `bucket line to the fire: ${line.length} people`,
+    );
   });
 
   it('and lets them go once the fire is out', () => {
@@ -255,7 +295,10 @@ describe('bucket lines', () => {
     expect(carriers().length).toBeGreaterThanOrEqual(3);
   });
 
-  it.each([['tired', 0.5], ['rested', 0.9]])('a %s villager chilled through at night goes to bed by its fire, not into the line', (_name, rest) => {
+  it.each([
+    ['tired', 0.5],
+    ['rested', 0.9],
+  ])('a %s villager chilled through at night goes to bed by its fire, not into the line', (_name, rest) => {
     fastForward(at(2, DAY + 1));
     build('well', -2, 4);
     build('woodenHouse', -5, 2);
@@ -267,11 +310,16 @@ describe('bucket lines', () => {
     triggerDisaster('fire');
     for (const [, mind] of world().query(MindComponent)) mind.interrupted = true;
     tick();
-    const goals = [...world().query(Villager, MindComponent)].filter(([, v]) => !v.dead).map(([, , mind]) => mind.currentGoalId);
+    const goals = [...world().query(Villager, MindComponent)]
+      .filter(([, v]) => !v.dead)
+      .map(([, , mind]) => mind.currentGoalId);
     expect(goals).toEqual(goals.map(() => 'sleep'));
   });
 
-  it.each([['by day', 12], ['at night', 2]])('a villager freezing and parched in a cold snap goes for water first, %s', (_name, hour) => {
+  it.each([
+    ['by day', 12],
+    ['at night', 2],
+  ])('a villager freezing and parched in a cold snap goes for water first, %s', (_name, hour) => {
     fastForward(at(hour, DAY + 1));
     triggerDisaster('cold');
     for (const [, v, needs] of world().query(Villager, NeedsComponent)) {
@@ -281,7 +329,9 @@ describe('bucket lines', () => {
     }
     for (const [, mind] of world().query(MindComponent)) mind.interrupted = true;
     tick();
-    const goals = people().filter((p) => p.age >= T.minAgeYears).map((p) => p.goal);
+    const goals = people()
+      .filter((p) => p.age >= T.minAgeYears)
+      .map((p) => p.goal);
     expect(goals).toEqual(goals.map(() => 'fetch water'));
   });
 
@@ -324,12 +374,37 @@ describe('bucket lines', () => {
 
   it('the fire outweighs sleep long overdue, and never sleep gone critical', () => {
     const critical = simData.needs.critical.rest;
-    const fire: Motive = { id: 'fight fire', type: 'personal', basePriority: FIRE_PRIORITY, facts: {}, isSatisfied: () => false };
-    const sleep: Motive = { id: 'sleep', type: 'personal', need: 'rest', basePriority: SLEEP_PRIORITY, facts: {}, isSatisfied: () => false };
-    const wants = (rest: number): string | undefined => pickMotive({
-      needs: { rest }, traits: { diligence: 1, sociability: 1, bravery: 1, frugality: 1 }, timeOfDay: 0, dayOfYear: 0, season: 0,
-      temperature: 10, weather: 'clear', jobDuty: null, familyObligations: [], knownFacts: {},
-    }, [fire, sleep])?.id;
+    const fire: Motive = {
+      id: 'fight fire',
+      type: 'personal',
+      basePriority: FIRE_PRIORITY,
+      facts: {},
+      isSatisfied: () => false,
+    };
+    const sleep: Motive = {
+      id: 'sleep',
+      type: 'personal',
+      need: 'rest',
+      basePriority: SLEEP_PRIORITY,
+      facts: {},
+      isSatisfied: () => false,
+    };
+    const wants = (rest: number): string | undefined =>
+      pickMotive(
+        {
+          needs: { rest },
+          traits: { diligence: 1, sociability: 1, bravery: 1, frugality: 1 },
+          timeOfDay: 0,
+          dayOfYear: 0,
+          season: 0,
+          temperature: 10,
+          weather: 'clear',
+          jobDuty: null,
+          familyObligations: [],
+          knownFacts: {},
+        },
+        [fire, sleep],
+      )?.id;
     expect(wants(critical + 0.001)).toBe('fight fire');
     expect(wants(critical)).toBe('sleep');
   });
@@ -343,13 +418,37 @@ describe('bucket lines', () => {
   });
 
   it('water that cannot wait outweighs bed by the fire on the coldest, stormiest night', () => {
-    const drink: Motive = { id: 'fetch water', type: 'survival', basePriority: URGENT_PRIORITY, facts: {}, isSatisfied: () => false };
-    const bed: Motive = { id: 'sleep', type: 'personal', need: 'warmth', basePriority: SLEEP_PRIORITY, facts: {}, isSatisfied: () => false };
+    const drink: Motive = {
+      id: 'fetch water',
+      type: 'survival',
+      basePriority: URGENT_PRIORITY,
+      facts: {},
+      isSatisfied: () => false,
+    };
+    const bed: Motive = {
+      id: 'sleep',
+      type: 'personal',
+      need: 'warmth',
+      basePriority: SLEEP_PRIORITY,
+      facts: {},
+      isSatisfied: () => false,
+    };
     const coldest = Math.min(...simData.climate.seasonTemperatureMin, simData.disasters.cold.snapTemperatureC);
-    const [first, second] = scoreMotives({
-      needs: { warmth: 0 }, traits: { diligence: 1, sociability: 1, bravery: 1, frugality: 1 }, timeOfDay: 0, dayOfYear: 0, season: 3,
-      temperature: coldest, weather: 'storm', jobDuty: null, familyObligations: [], knownFacts: {},
-    }, [bed, drink]);
+    const [first, second] = scoreMotives(
+      {
+        needs: { warmth: 0 },
+        traits: { diligence: 1, sociability: 1, bravery: 1, frugality: 1 },
+        timeOfDay: 0,
+        dayOfYear: 0,
+        season: 3,
+        temperature: coldest,
+        weather: 'storm',
+        jobDuty: null,
+        familyObligations: [],
+        knownFacts: {},
+      },
+      [bed, drink],
+    );
     expect(first.motive.id).toBe('fetch water');
     expect(second.score).toBe(sleepScore('warmth', 0, coldest, 'storm'));
   });

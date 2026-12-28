@@ -94,17 +94,13 @@ describe('registry: invalid system registrations fail clearly', () => {
   it('registerSystem(null) throws a clear error instead of an opaque init crash', async () => {
     registry.registerSystem(null as unknown as RendererSystem);
     const { bootstrap } = await import('../../src/renderer/index.js');
-    await expect(bootstrap()).rejects.toThrow(
-      'renderer: cannot register a null, undefined, or non-object system',
-    );
+    await expect(bootstrap()).rejects.toThrow('renderer: cannot register a null, undefined, or non-object system');
   });
 
   it('registerSystem(undefined) throws a clear error', async () => {
     registry.registerSystem(undefined as unknown as RendererSystem);
     const { bootstrap } = await import('../../src/renderer/index.js');
-    await expect(bootstrap()).rejects.toThrow(
-      'renderer: cannot register a null, undefined, or non-object system',
-    );
+    await expect(bootstrap()).rejects.toThrow('renderer: cannot register a null, undefined, or non-object system');
   });
 
   it('a valid system registered in the index.html registry runs through bootstrap()', async () => {

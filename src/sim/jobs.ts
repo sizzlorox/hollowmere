@@ -297,8 +297,10 @@ export function assignJobs(
     const origin: Pt = [pos.x, pos.y];
     const tiles = unfinished
       ? [origin].slice(0, BUILDERS_PER_SITE)
-      : (grounds?.get(entity)?.filter(([x, y]) => !isTaken(x, y)).slice(0, WORKERS_PER_WORKPLACE) ??
-        workTiles(origin, b.footprint, WORKERS_PER_WORKPLACE, isFree));
+      : (grounds
+          ?.get(entity)
+          ?.filter(([x, y]) => !isTaken(x, y))
+          .slice(0, WORKERS_PER_WORKPLACE) ?? workTiles(origin, b.footprint, WORKERS_PER_WORKPLACE, isFree));
     if (tiles.length === 0) continue;
     for (const [x, y] of tiles) claimed.add(tileKey(x, y));
     openings.push({ entity, skill, origin, unfinished, tiles, filled: 0 });
@@ -328,7 +330,11 @@ export function assignJobs(
       for (const w of workers) {
         if (jobs.has(w[0])) continue;
         const ranked = rank(w[1], w[0]);
-        if (best === null || ranked > bestRank || (ranked === bestRank && distance(w[1], o.origin) < distance(best[1], o.origin))) {
+        if (
+          best === null ||
+          ranked > bestRank ||
+          (ranked === bestRank && distance(w[1], o.origin) < distance(best[1], o.origin))
+        ) {
           best = w;
           bestRank = ranked;
         }
@@ -353,7 +359,12 @@ export function assignJobs(
   // 100 is past every skill level.
   for (const entity of staffFirst) {
     const o = openings.find((p) => p.entity === entity && !p.unfinished);
-    if (o) fillBest(o, 1, (v, worker) => Math.round(v.skills[o.skill] * 10) + (world.hasComponent(worker, Position) ? 100 : 0));
+    if (o)
+      fillBest(
+        o,
+        1,
+        (v, worker) => Math.round(v.skills[o.skill] * 10) + (world.hasComponent(worker, Position) ? 100 : 0),
+      );
   }
 
   // Everyone else picks the open job that suits them best.
@@ -395,7 +406,12 @@ export function assignJobs(
       free.delete(best);
       const s = sites[best];
       v.workplace = chores.workplace;
-      jobs.set(entity, { workplace: chores.workplace, skill: CHORE_SKILL[s.chore], tile: [s.x, s.y], good: CHORE_GOOD[s.chore] });
+      jobs.set(entity, {
+        workplace: chores.workplace,
+        skill: CHORE_SKILL[s.chore],
+        tile: [s.x, s.y],
+        good: CHORE_GOOD[s.chore],
+      });
     }
   }
   return jobs;

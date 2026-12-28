@@ -1,12 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { DrawCommand, PlaceEntity } from '../../src/renderer/frame.js';
 import { GLIDE_MS } from '../../src/renderer/interpolate.js';
-import {
-  HUD_REFRESH_MS,
-  Renderer,
-  type RendererSystem,
-  type RendererContext,
-} from '../../src/renderer/Renderer.js';
+import { HUD_REFRESH_MS, Renderer, type RendererSystem, type RendererContext } from '../../src/renderer/Renderer.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
 import { makeFake2dContext } from './fake-canvas.js';
 
@@ -40,7 +35,7 @@ function installDOM(): void {
     removeEventListener: () => {},
     body: { appendChild: () => {}, removeChild: () => {} },
   } as unknown as Document;
-  globalThis.window = globalThis as unknown as (Window & typeof globalThis);
+  globalThis.window = globalThis as unknown as Window & typeof globalThis;
   (globalThis as unknown as Window).addEventListener = () => {};
 }
 
@@ -127,11 +122,11 @@ describe('renderer registry', () => {
     };
     el.style.position = 'relative';
     el._children = [];
-    el.appendChild = ((n: Node) => { el._children!.push(n); }) as any;
+    el.appendChild = ((n: Node) => {
+      el._children!.push(n);
+    }) as any;
     Object.defineProperty(el, 'textContent', {
-      get: () => (el._children || [])
-        .map((c) => (c as { textContent?: string }).textContent || '')
-        .join('\n'),
+      get: () => (el._children || []).map((c) => (c as { textContent?: string }).textContent || '').join('\n'),
     });
     container = el;
     doc.body.appendChild(container);
@@ -152,7 +147,7 @@ describe('renderer registry', () => {
     expect(entities.length).toBe(0);
   });
 
-  it('runs a registered system\'s hooks without editing Renderer.ts', async () => {
+  it("runs a registered system's hooks without editing Renderer.ts", async () => {
     const r = new Renderer(container, 3);
     const probe = new ProbeSystem();
     r.registerSystem(probe);
@@ -248,7 +243,15 @@ describe('renderer registry', () => {
     try {
       const r = new Renderer(container, 3);
       const at = { x: r.world.width / 2, y: r.world.height / 2 };
-      const villager = (tx: number): PlaceEntity => ({ id: 1, kind: 'villager', tx, ty: at.y, season: 'Spring', direction: 0, action: '' });
+      const villager = (tx: number): PlaceEntity => ({
+        id: 1,
+        kind: 'villager',
+        tx,
+        ty: at.y,
+        season: 'Spring',
+        direction: 0,
+        action: '',
+      });
       let state = { tick: 1, tx: at.x };
       r.registerSystem({
         name: 'feed',

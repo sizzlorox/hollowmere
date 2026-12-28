@@ -26,7 +26,9 @@ type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const manifest: Json = readManifest(REPO).manifest!;
-const fragment: Json = JSON.parse(readFileSync(join(REPO, 'assets', 'manifest.d', 'terrain-transitions.json'), 'utf8')).assets;
+const fragment: Json = JSON.parse(
+  readFileSync(join(REPO, 'assets', 'manifest.d', 'terrain-transitions.json'), 'utf8'),
+).assets;
 const palette: string[] = JSON.parse(readFileSync(join(REPO, 'assets', 'style', 'palette.json'), 'utf8')).colors;
 const has = (k: string) => k in manifest.assets;
 const entry = (k: string): Json => manifest.assets[k];
@@ -44,14 +46,19 @@ const FLAT = OWN.filter((k) => k.startsWith('terrain/') || k.startsWith('terrain
 const MASKS = Array.from({ length: 14 }, (_, i) => i + 1);
 
 /** The transition sets in the fragment: "<pair>/<season>". */
-const EDGE_SETS = [...new Set(OWN.filter((k) => k.startsWith('terrain-edge/')).map((k) => k.split('/').slice(1, 3).join('/')))];
+const EDGE_SETS = [
+  ...new Set(OWN.filter((k) => k.startsWith('terrain-edge/')).map((k) => k.split('/').slice(1, 3).join('/'))),
+];
 
 describe('terrain transitions: registry', () => {
   it('passes npm run validate-art, and the fragment is exactly what scripts/terrain-manifest.js writes', () => {
     const r = validate(REPO);
     expect(r.out).toContain('manifest OK');
     expect(r.status).toBe(0);
-    const check = spawnSync(process.execPath, ['scripts/terrain-manifest.js', '--check'], { cwd: REPO, encoding: 'utf8' });
+    const check = spawnSync(process.execPath, ['scripts/terrain-manifest.js', '--check'], {
+      cwd: REPO,
+      encoding: 'utf8',
+    });
     expect(check.stderr).toBe('');
     expect(check.status).toBe(0);
   });
@@ -67,10 +74,13 @@ describe('terrain transitions: registry', () => {
     }
   });
 
-  it.each(['Spring', 'Autumn'])('%s has snow and every grass-to-snow transition (winter grass is snow already)', (season) => {
-    expect(has(`terrain/snow/${season}`)).toBe(true);
-    for (const m of MASKS) expect(has(`terrain-edge/grass-snow/${season}/${m}`)).toBe(true);
-  });
+  it.each(['Spring', 'Autumn'])(
+    '%s has snow and every grass-to-snow transition (winter grass is snow already)',
+    (season) => {
+      expect(has(`terrain/snow/${season}`)).toBe(true);
+      for (const m of MASKS) expect(has(`terrain-edge/grass-snow/${season}/${m}`)).toBe(true);
+    },
+  );
 
   it('field soil: tilled and planted ground, joined to grass and to each other', () => {
     expect(has('terrain/tilled/Summer')).toBe(true);
@@ -109,12 +119,22 @@ describe('terrain transitions: shape and joins', () => {
     expect([e.frameData.frameWidth, e.frameData.frameHeight]).toEqual([TILE_WIDTH, TILE_HEIGHT]);
     expect(e.anchor).toEqual([TILE_WIDTH / 2, TILE_HEIGHT / 2]);
     const img = image(key);
-    for (const [x, y] of [[0, 0], [TILE_WIDTH - 1, 0], [0, TILE_HEIGHT - 1], [TILE_WIDTH - 1, TILE_HEIGHT - 1]]) expect(alpha(img, x, y)).toBe(0);
+    for (const [x, y] of [
+      [0, 0],
+      [TILE_WIDTH - 1, 0],
+      [0, TILE_HEIGHT - 1],
+      [TILE_WIDTH - 1, TILE_HEIGHT - 1],
+    ])
+      expect(alpha(img, x, y)).toBe(0);
     let holes = 0;
-    for (let y = 0; y < TILE_HEIGHT; y++) for (let x = 0; x < TILE_WIDTH; x++) {
-      const inside = Math.abs(x + 0.5 - TILE_WIDTH / 2) / (TILE_WIDTH / 2) + Math.abs(y + 0.5 - TILE_HEIGHT / 2) / (TILE_HEIGHT / 2) <= 1 - 8 / TILE_WIDTH;
-      if (inside && alpha(img, x, y) === 0) holes++;
-    }
+    for (let y = 0; y < TILE_HEIGHT; y++)
+      for (let x = 0; x < TILE_WIDTH; x++) {
+        const inside =
+          Math.abs(x + 0.5 - TILE_WIDTH / 2) / (TILE_WIDTH / 2) +
+            Math.abs(y + 0.5 - TILE_HEIGHT / 2) / (TILE_HEIGHT / 2) <=
+          1 - 8 / TILE_WIDTH;
+        if (inside && alpha(img, x, y) === 0) holes++;
+      }
     expect(holes).toBe(0);
   });
 
@@ -124,7 +144,12 @@ describe('terrain transitions: shape and joins', () => {
     const files = (m: number) => {
       const k = `terrain-edge/${set.split('/')[0]}/${set.split('/')[1]}/${m}`;
       if (has(k)) return png(entry(k).file);
-      return png(entry(`terrain-edge/${set.split('/')[0]}/${set.split('/')[1]}/1`).file.replace(/tile_\d+\.png$/, `tile_${m}.png`));
+      return png(
+        entry(`terrain-edge/${set.split('/')[0]}/${set.split('/')[1]}/1`).file.replace(
+          /tile_\d+\.png$/,
+          `tile_${m}.png`,
+        ),
+      );
     };
     const map = cornerMap(8, 7);
     expect(seamRatio((tx, ty) => files(map(tx, ty)), 8)).toBeLessThanOrEqual(2);
@@ -141,7 +166,10 @@ describe('terrain transitions: shape and joins', () => {
     const [pair, season] = set.split('/');
     const [first, second] = pair.split('-');
     const dir = entry(`terrain-edge/${pair}/${season}/1`).file.replace(/tile_\d+\.png$/, '');
-    for (const [ground, tile] of [[first, 15], [second, 0]] as const) {
+    for (const [ground, tile] of [
+      [first, 15],
+      [second, 0],
+    ] as const) {
       const solidKey = has(`terrain/${ground}/${season}`) ? `terrain/${ground}/${season}` : `terrain/${ground}/Summer`;
       expect(has(solidKey), solidKey).toBe(true);
       const a = png(`${dir}tile_${tile}.png`).rgba;
@@ -155,36 +183,51 @@ describe('terrain transitions: a real world draws no placeholder ground', () => 
   const world = generateWorld(42);
   const fields: PlaceEntity[] = [];
   // A fallow and a sown field block on dry land near the map centre.
-  for (let ty = 120; ty < 136 && fields.length < 24; ty++) for (let tx = 120; tx < 136 && fields.length < 24; tx++) {
-    if (world.getTile(tx, ty)?.terrain !== 'water') {
-      fields.push({ id: fields.length, kind: 'field', tx, ty, season: 'Summer', direction: 0, action: '', crop: fields.length < 12 ? undefined : 'grain', stage: fields.length < 12 ? 'fallow' : 'growing' });
+  for (let ty = 120; ty < 136 && fields.length < 24; ty++)
+    for (let tx = 120; tx < 136 && fields.length < 24; tx++) {
+      if (world.getTile(tx, ty)?.terrain !== 'water') {
+        fields.push({
+          id: fields.length,
+          kind: 'field',
+          tx,
+          ty,
+          season: 'Summer',
+          direction: 0,
+          action: '',
+          crop: fields.length < 12 ? undefined : 'grain',
+          stage: fields.length < 12 ? 'fallow' : 'growing',
+        });
+      }
     }
-  }
   const roads = new Set<string>();
   for (let tx = 100; tx < 160; tx++) roads.add(`${tx},128`);
   for (let ty = 100; ty < 160; ty++) roads.add(`130,${ty}`);
 
-  it.each(SEASONS.flatMap((s) => [0, 0.8, 3].map((snow) => [s, snow] as const)))('%s with snow cover %s: every tile resolves to registered art', (season, snowCover) => {
-    const grid = worldGroundGrid(world, { season, snowCover, entities: fields, roads });
-    // The same world with every terrace step taken as a full-level drop (no
-    // raw elevation), so each terrace edge picks its cliff piece: the cliff
-    // art must resolve too, though seed 42's gentle relief draws none.
-    const steep = { ...grid, elevation: undefined };
-    const drawn = (g: typeof grid) => {
-      const kinds = new Set<string>();
-      let missing = 0;
-      for (let ty = 0; ty < world.height; ty++) for (let tx = 0; tx < world.width; tx++) {
-        const pick = pickTerrain(g, tx, ty, season, has);
-        if (!pick || !has(pick.key)) missing++;
-        else kinds.add(pick.kind);
-      }
-      return { missing, kinds: [...kinds].sort() };
-    };
-    // Not a flat sheet of one tile: shores and roads are drawn; terrace
-    // edges on rolling ground are slopes, drawn as plain ground.
-    expect(drawn(grid)).toEqual({ missing: 0, kinds: ['edge', 'full', 'road'] });
-    expect(drawn(steep)).toEqual({ missing: 0, kinds: ['cliff', 'edge', 'full', 'road'] });
-  });
+  it.each(SEASONS.flatMap((s) => [0, 0.8, 3].map((snow) => [s, snow] as const)))(
+    '%s with snow cover %s: every tile resolves to registered art',
+    (season, snowCover) => {
+      const grid = worldGroundGrid(world, { season, snowCover, entities: fields, roads });
+      // The same world with every terrace step taken as a full-level drop (no
+      // raw elevation), so each terrace edge picks its cliff piece: the cliff
+      // art must resolve too, though seed 42's gentle relief draws none.
+      const steep = { ...grid, elevation: undefined };
+      const drawn = (g: typeof grid) => {
+        const kinds = new Set<string>();
+        let missing = 0;
+        for (let ty = 0; ty < world.height; ty++)
+          for (let tx = 0; tx < world.width; tx++) {
+            const pick = pickTerrain(g, tx, ty, season, has);
+            if (!pick || !has(pick.key)) missing++;
+            else kinds.add(pick.kind);
+          }
+        return { missing, kinds: [...kinds].sort() };
+      };
+      // Not a flat sheet of one tile: shores and roads are drawn; terrace
+      // edges on rolling ground are slopes, drawn as plain ground.
+      expect(drawn(grid)).toEqual({ missing: 0, kinds: ['edge', 'full', 'road'] });
+      expect(drawn(steep)).toEqual({ missing: 0, kinds: ['cliff', 'edge', 'full', 'road'] });
+    },
+  );
 
   it('a road tile joins its road neighbours', () => {
     expect(ROAD_NEIGHBOURS).toHaveLength(4);

@@ -83,7 +83,7 @@ export function refreshJobs(town: Town, ticks: number, beforeNeeds = false): voi
   const hour = Math.floor(ticks / 60);
   if (hour === town.jobsHour) return;
   town.jobsHour = hour;
-  const lonely = lonelyVillagers(town, ticks, beforeNeeds);// before homes move: it reads who lived together this hour
+  const lonely = lonelyVillagers(town, ticks, beforeNeeds); // before homes move: it reads who lived together this hour
   const grid = town.moveGrid;
   const before = town.jobs;
   const walkable = (x: number, y: number): boolean => grid === null || grid.cost(x, y).walkable;
@@ -92,10 +92,17 @@ export function refreshJobs(town: Town, ticks: number, beforeNeeds = false): voi
   // the tents (rebalanceHomes).
   if (standingKey(town.houseStanding()) !== town.homesStanding) town.rebalanceHomes();
   if (town.campPlan !== null) {
-    assignHomeTiles(town.world, { tents: tuning.startingHouses, spots: town.campPlan.spots.map((s) => [s.x, s.y] as [number, number]) }, walkable);
+    assignHomeTiles(
+      town.world,
+      { tents: tuning.startingHouses, spots: town.campPlan.spots.map((s) => [s.x, s.y] as [number, number]) },
+      walkable,
+    );
   }
   town.jobsFrozen = buildingFrozen(town.lastConstructionWeather());
-  const claims = town.systems.with('staffing').map((system) => system.staffing()).sort((a, b) => a.urgency - b.urgency);
+  const claims = town.systems
+    .with('staffing')
+    .map((system) => system.staffing())
+    .sort((a, b) => a.urgency - b.urgency);
   const grounds = new Map(claims.flatMap((claim) => [...(claim.grounds ?? [])]));
   const staffFirst = claims.flatMap(({ first }) => first);
   town.jobs = assignJobs(town.world, walkable, campChores(town), staffFirst, town.jobsFrozen, lonely, grounds);
@@ -117,7 +124,8 @@ function rouseReassigned(town: Town): void {
   for (const [entity, , , mind] of town.world.query(Villager, NeedsComponent, MindComponent)) {
     const [was, is] = [before.get(entity), town.jobs.get(entity)];
     if (was === is) continue;
-    if (was?.workplace !== is?.workplace || was!.tile[0] !== is!.tile[0] || was!.tile[1] !== is!.tile[1]) interrupt(mind);
+    if (was?.workplace !== is?.workplace || was!.tile[0] !== is!.tile[0] || was!.tile[1] !== is!.tile[1])
+      interrupt(mind);
   }
 }
 

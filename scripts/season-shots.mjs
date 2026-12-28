@@ -79,8 +79,14 @@ async function main() {
   const harness = await openHarness();
   try {
     for (const shot of shots) {
-      const args = { seed: String(shot.seed), day: String(shot.day), hour: String(shot.hour), out: join(opts.out, `${shot.name}.png`) };
-      for (const key of ['select', 'panel', 'debug', 'zoom']) if (shot[key] !== undefined) args[key] = String(shot[key]);
+      const args = {
+        seed: String(shot.seed),
+        day: String(shot.day),
+        hour: String(shot.hour),
+        out: join(opts.out, `${shot.name}.png`),
+      };
+      for (const key of ['select', 'panel', 'debug', 'zoom'])
+        if (shot[key] !== undefined) args[key] = String(shot[key]);
       try {
         const r = await captureShot(harness, args);
         const { placeholderCount, placeholderKeys, standInCount, standInKeys } = r;
@@ -97,7 +103,8 @@ async function main() {
   const check = checkShots(results, manifest?.assets ?? {});
   console.log('\nseason-shots:');
   for (const line of shotReport(results)) console.log(`  ${line}`);
-  for (const s of check.onScreen) console.log(`  flagged stand-in ${s.key}: ${s.frames} frames in ${s.shots.join(', ')}`);
+  for (const s of check.onScreen)
+    console.log(`  flagged stand-in ${s.key}: ${s.frames} frames in ${s.shots.join(', ')}`);
   if (opts.only === null && errors.length === 0) writeTable(opts, results, check);
   else console.log('season-shots: table not written (a partial set, or a frame failed to capture)');
   const failures = [...errors, ...check.errors];

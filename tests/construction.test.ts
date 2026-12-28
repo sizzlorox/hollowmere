@@ -24,11 +24,7 @@ import { Villager, type SkillSet } from '../src/sim/villager.js';
 import { Stockpile } from '../src/sim/storage.js';
 import { Settlement } from '../src/sim/settlement.js';
 import { TICKS_PER_DAY } from '../src/sim/config.js';
-import {
-  ConstructionSystem,
-  type BuildingState,
-  type Weather,
-} from '../src/sim/construction.js';
+import { ConstructionSystem, type BuildingState, type Weather } from '../src/sim/construction.js';
 import type { CouncilDecision } from '../src/sim/council.js';
 import { assignJobs } from '../src/sim/jobs.js';
 
@@ -89,12 +85,7 @@ function addVillager(
 }
 
 /** A storage building with item stacks, used as a haul source. */
-function addStockpile(
-  world: World,
-  x: number,
-  y: number,
-  stacks: Record<string, number>,
-): number {
+function addStockpile(world: World, x: number, y: number, stacks: Record<string, number>): number {
   const e = world.createEntity();
   world.addComponent(e, Position, { x, y });
   const stockpile = world.addComponent(e, Stockpile, {
@@ -109,26 +100,14 @@ function addStockpile(
 }
 
 /** A haul job from one entity's position to another's. */
-function addHaulJob(
-  world: World,
-  source: number,
-  dest: number,
-  typeId: string,
-  quantity: number,
-): number {
+function addHaulJob(world: World, source: number, dest: number, typeId: string, quantity: number): number {
   const e = world.createEntity();
   world.addComponent(e, HaulJob, { sourceEntity: source, destEntity: dest, typeId, quantity });
   return e;
 }
 
 /** A construction site: Position + ItemPile (materials pile) + Building. */
-function addBuilding(
-  world: World,
-  typeId: string,
-  x: number,
-  y: number,
-  state: BuildingState = 'planned',
-): number {
+function addBuilding(world: World, typeId: string, x: number, y: number, state: BuildingState = 'planned'): number {
   const e = world.createEntity();
   world.addComponent(e, Position, { x, y });
   world.addComponent(e, ItemPile);

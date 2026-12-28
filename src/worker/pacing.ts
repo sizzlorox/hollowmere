@@ -123,7 +123,10 @@ export class PacedLoop {
   /** The stop the sim was last paused at. */
   private heldBy: Stop | null = null;
 
-  constructor(private readonly host: PacedLoopHost, private readonly budgetMs = SLICE_BUDGET_MS) {}
+  constructor(
+    private readonly host: PacedLoopHost,
+    private readonly budgetMs = SLICE_BUDGET_MS,
+  ) {}
 
   /** Pause once the sim is at `tick`, however fast it runs there; at once when
    *  it is there already. Resolves when it is, after `onAdvanced`; rejects when

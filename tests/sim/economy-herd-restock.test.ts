@@ -58,7 +58,14 @@ describe('economy: a town restocks a lost herd its workshop needs', () => {
   });
 
   it('food and firewood are never bartered for it', () => {
-    const econ = new EconomySystem(4, new Map([['firewood', 1000], ['food', 1000], ['driedFood', 0]]));
+    const econ = new EconomySystem(
+      4,
+      new Map([
+        ['firewood', 1000],
+        ['food', 1000],
+        ['driedFood', 0],
+      ]),
+    );
     econ.addBuilding('dairy');
     econ.addPasture();
     spring(econ);
@@ -88,7 +95,9 @@ describe('economy: a town restocks a lost herd its workshop needs', () => {
     // Cattle that die again within the same spring wait for the next one.
     econ.setState({
       ...econ.getState(),
-      pastures: econ.getState().pastures.map((p) => ({ ...p, animals: new Map([...p.animals].filter(([s]) => s !== 'cattle')) })),
+      pastures: econ
+        .getState()
+        .pastures.map((p) => ({ ...p, animals: new Map([...p.animals].filter(([s]) => s !== 'cattle')) })),
     });
     const logs = econ.getStock('log');
     for (let t = 2; t < 50; t++) econ.tick(t, 0, 10, false, undefined, FULL_TABLE);

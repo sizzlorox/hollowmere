@@ -103,7 +103,9 @@ export function windowGlow(t: number, sky: Pick<RenderClimate, 'sunrise' | 'suns
 }
 
 const HOUSE_CAPACITY: number = simData.settlement.houseCapacity;
-const HOUSING: ReadonlySet<string> = new Set(simData.buildings.filter((b) => b.category === 'housing').map((b) => b.id));
+const HOUSING: ReadonlySet<string> = new Set(
+  simData.buildings.filter((b) => b.category === 'housing').map((b) => b.id),
+);
 
 /** Ids of the houses people live in: the town's `population` fills the built
  *  houses in build (render) order, `houseCapacity` each; sites under
@@ -143,8 +145,14 @@ const DOOR_RAISE_PX = 5;
 const ART_WINDOWS: Readonly<Record<string, ReadonlyArray<readonly [number, number]>>> = {
   tent: [[32, 51]],
   woodenHouse: [[75, 90]],
-  stoneHouse: [[38, 89], [90, 89]],
-  tavern: [[52, 88], [89, 84]],
+  stoneHouse: [
+    [38, 89],
+    [90, 89],
+  ],
+  tavern: [
+    [52, 88],
+    [89, 84],
+  ],
 };
 
 /** Window centres as screen offsets (zoom 1) from the draw command's (x, y),
@@ -348,6 +356,8 @@ export class LightingSystem implements RendererSystem {
     if (!s) return [];
     const { sunrise, sunset } = s.climate;
     const clock = gameClockLabel;
-    return [`light ${lightPhase(s.timeOfDay, s.climate)} ${clock(s.timeOfDay)}  sunrise ${clock(sunrise)}  sunset ${clock(sunset)}  ${this.lit} windows lit`];
+    return [
+      `light ${lightPhase(s.timeOfDay, s.climate)} ${clock(s.timeOfDay)}  sunrise ${clock(sunrise)}  sunset ${clock(sunset)}  ${this.lit} windows lit`,
+    ];
   }
 }

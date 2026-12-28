@@ -25,7 +25,9 @@ export const isStorageProblem = (problem: Problem): boolean => Object.hasOwn(ANS
 export function storageProject(problem: Problem, costs: ReadonlyMap<string, number>): Order | null {
   const { cold, because } = ANSWERS[problem.id];
   const projectId = storeToBuild(cold);
-  return projectId !== undefined && costs.has(projectId) ? { projectId, sentence: `Council orders a ${projectId}: ${because}` } : null;
+  return projectId !== undefined && costs.has(projectId)
+    ? { projectId, sentence: `Council orders a ${projectId}: ${because}` }
+    : null;
 }
 
 /** Above every workshop's shortfall (2), below the well and the foundations:
@@ -47,12 +49,22 @@ export function storageProblems({ storage, population, consumptionPerMonth }: To
   const room = storage.capacityKg + storage.orderedKg;
   if (storage.expectedKg >= room * tuning.nearlyFullShare) {
     const full = storage.storedKg >= room * tuning.fullShare;
-    out.push({ id: 'storage-full', severity: full ? FULL_SEVERITY : FILLING_SEVERITY, reasons: [fillReason(storage, room)] });
+    out.push({
+      id: 'storage-full',
+      severity: full ? FULL_SEVERITY : FILLING_SEVERITY,
+      reasons: [fillReason(storage, room)],
+    });
   }
   const saves = storage.cellarSavesKgPerMonth;
   const eaten = consumptionPerMonth.get('food') ?? 0;
   if (population >= tuning.cellarMinPopulation && saves > 0 && saves >= eaten * tuning.cellarSavesShare) {
-    out.push({ id: 'storage-rot', severity: ROT_SEVERITY, reasons: [`food is spoiling: a ${storeToBuild(true)} would keep ${kg(saves)} a month from rotting, and the town eats ${kg(eaten)}`] });
+    out.push({
+      id: 'storage-rot',
+      severity: ROT_SEVERITY,
+      reasons: [
+        `food is spoiling: a ${storeToBuild(true)} would keep ${kg(saves)} a month from rotting, and the town eats ${kg(eaten)}`,
+      ],
+    });
   }
   return out;
 }

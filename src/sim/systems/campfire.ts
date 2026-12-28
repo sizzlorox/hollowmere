@@ -51,7 +51,12 @@ class Campfire implements SimSystem {
       return () => {
         this.seen = { population: NaN, houses: NaN, standing: '' };
         // A save from before the fire could go out: long out, if nobody camps.
-        this.outSince = outSince === undefined ? (this.anyoneCamps() ? null : Math.max(0, this.town.clock.ticks - EMBER_TICKS)) : outSince;
+        this.outSince =
+          outSince === undefined
+            ? this.anyoneCamps()
+              ? null
+              : Math.max(0, this.town.clock.ticks - EMBER_TICKS)
+            : outSince;
       };
     },
   };

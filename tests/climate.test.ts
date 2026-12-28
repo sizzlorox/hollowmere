@@ -18,8 +18,8 @@ const MIDWINTER = 270;
 /** Contract from data/sim.json climate tuning. If retuning, update both files. */
 const SEASON_TEMPERATURE_BOUNDS: [number, number][] = [
   [-20, 24], // Spring
-  [-5, 34],  // Summer
-  [-5, 34],  // Autumn
+  [-5, 34], // Summer
+  [-5, 34], // Autumn
   [-20, 24], // Winter
 ];
 
@@ -123,10 +123,7 @@ describe('climate (deterministic calendar + weather)', () => {
     // Dates vary from year to year.
     let differs = false;
     for (let y = 1; y < years; y++) {
-      if (
-        yearEndFrost[y][0] !== yearEndFrost[0][0] ||
-        yearEndFrost[y][1] !== yearEndFrost[0][1]
-      ) {
+      if (yearEndFrost[y][0] !== yearEndFrost[0][0] || yearEndFrost[y][1] !== yearEndFrost[0][1]) {
         differs = true;
         break;
       }
@@ -139,8 +136,7 @@ describe('climate (deterministic calendar + weather)', () => {
 
   it('day length varies by season', () => {
     const days = runYears(7, 1);
-    const bySeason = (season: number) =>
-      days.find((d) => d.season === season)!.dayLengthFraction;
+    const bySeason = (season: number) => days.find((d) => d.season === season)!.dayLengthFraction;
 
     expect(bySeason(3)).toBeGreaterThan(0);
     expect(bySeason(3)).toBeLessThan(bySeason(0));
@@ -216,8 +212,19 @@ function slope(): World {
   const tiles: Tile[] = [];
   for (let x = 0; x < 10; x++) {
     tiles.push({
-      x, y: 0, elevation: x / 10, terrain: 'grass', river: false, lake: false, fertility: 0.5,
-      moisture: 0.5, forestDensity: 0, forestAge: 0, deposit: 'none', meadow: false, wildFood: false,
+      x,
+      y: 0,
+      elevation: x / 10,
+      terrain: 'grass',
+      river: false,
+      lake: false,
+      fertility: 0.5,
+      moisture: 0.5,
+      forestDensity: 0,
+      forestAge: 0,
+      deposit: 'none',
+      meadow: false,
+      wildFood: false,
     });
   }
   return { seed: 0, width: 10, height: 1, tiles, getTile: (x, y) => (y === 0 ? tiles[x] : undefined) };
@@ -289,7 +296,9 @@ describe('temperature to weather and ground art: what falls lands on matching gr
 
   it('the opening drifts shrink day by day and are gone within the first week', () => {
     for (const seed of SEEDS) {
-      const week = runYears(seed, 1).slice(0, 8).map((d) => d.snowCover);
+      const week = runYears(seed, 1)
+        .slice(0, 8)
+        .map((d) => d.snowCover);
       for (let i = 1; i < week.length; i++) {
         if (week[i - 1] > 0) expect(week[i], `seed ${seed} d${i}`).toBeLessThan(week[i - 1]);
       }
@@ -303,8 +312,14 @@ describe('temperature to weather and ground art: what falls lands on matching gr
       const mean = m12.reduce((a, d) => a + d.temperature, 0) / m12.length;
       expect(mean, `seed ${seed}`).toBeGreaterThanOrEqual(5);
       expect(mean, `seed ${seed}`).toBeLessThanOrEqual(10);
-      expect(m12.every((d) => d.temperature > 0), `seed ${seed}`).toBe(true);
-      expect(m12.filter((d) => d.dayOfYear >= 7).every((d) => d.snowCover === 0), `seed ${seed}`).toBe(true);
+      expect(
+        m12.every((d) => d.temperature > 0),
+        `seed ${seed}`,
+      ).toBe(true);
+      expect(
+        m12.filter((d) => d.dayOfYear >= 7).every((d) => d.snowCover === 0),
+        `seed ${seed}`,
+      ).toBe(true);
     }
   });
 
@@ -347,7 +362,10 @@ describe('temperature to weather and ground art: what falls lands on matching gr
     for (const seed of SEEDS) {
       const m3 = runYears(seed, 1).filter((d) => d.month === 2);
       expect(m3.length).toBe(30);
-      expect(m3.map(snowTiles).every((n) => n === 0), `seed ${seed}`).toBe(true);
+      expect(
+        m3.map(snowTiles).every((n) => n === 0),
+        `seed ${seed}`,
+      ).toBe(true);
     }
   });
 });

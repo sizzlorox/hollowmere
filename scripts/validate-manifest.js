@@ -69,7 +69,8 @@ function checkPixellab(p, err) {
   }
   if (!isNonEmptyString(p.tool)) err('pixellab.tool must name the PixelLab tool that made it');
   if (!isNonEmptyString(p.id)) err('pixellab.id must be the PixelLab job/asset id');
-  else if (!PIXELLAB_ID.test(p.id)) err(`pixellab.id ${JSON.stringify(p.id)} is not a real PixelLab id (expected a UUID)`);
+  else if (!PIXELLAB_ID.test(p.id))
+    err(`pixellab.id ${JSON.stringify(p.id)} is not a real PixelLab id (expected a UUID)`);
   if (!isObject(p.params)) err('pixellab.params must be the generation parameters object');
 }
 
@@ -188,7 +189,10 @@ function validateShots(root, file) {
   if (results.length === 0) return { errors: [`--shots ${file}: no shot results`], lines: [] };
   const { manifest } = readManifest(root);
   const check = checkShots(results, manifest?.assets ?? {});
-  const placeholders = results.reduce((a, r) => a + (typeof r.placeholderCount === 'number' ? r.placeholderCount : 0), 0);
+  const placeholders = results.reduce(
+    (a, r) => a + (typeof r.placeholderCount === 'number' ? r.placeholderCount : 0),
+    0,
+  );
   const lines = [
     `shots OK: ${results.length} shots, ${placeholders} unflagged placeholders (${file})`,
     `stand-ins on screen: ${check.onScreen.length} key(s)`,

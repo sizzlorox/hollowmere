@@ -34,12 +34,7 @@ export function createKnowledge(): KnowledgeComponent {
 }
 
 /** Learn a fact through direct observation. */
-export function observe(
-  knowledge: KnowledgeComponent,
-  fact: string,
-  value: unknown,
-  tick: number,
-): void {
+export function observe(knowledge: KnowledgeComponent, fact: string, value: unknown, tick: number): void {
   knowledge.knownFacts[fact] = { value, source: 'seen', learnedAt: tick };
 }
 
@@ -56,20 +51,13 @@ export function tell(
 
 /** Read a fact the agent knows. Returns undefined when the agent has no
  * knowledge of the fact — never telepathy into another agent's mind. */
-export function know(
-  knowledge: KnowledgeComponent,
-  fact: string,
-): KnowledgeEntry | undefined {
+export function know(knowledge: KnowledgeComponent, fact: string): KnowledgeEntry | undefined {
   return knowledge.knownFacts[fact];
 }
 
 /** Merge gossip from a gathering place: another agent's known facts become
  * 'told' facts for this agent, but only facts the other agent actually knows. */
-export function gossipFrom(
-  knowledge: KnowledgeComponent,
-  other: KnowledgeComponent,
-  tick: number,
-): void {
+export function gossipFrom(knowledge: KnowledgeComponent, other: KnowledgeComponent, tick: number): void {
   // for...in, not Object.entries: company gossips every game minute.
   for (const fact in other.knownFacts) {
     // Gossip degrades reliability: even a directly observed fact becomes

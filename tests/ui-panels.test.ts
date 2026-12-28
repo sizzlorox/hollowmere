@@ -40,7 +40,10 @@ describe('PanelToggles', () => {
 });
 
 describe('panelForKey', () => {
-  const key = (k: string, extra: Partial<{ ctrlKey: boolean; altKey: boolean; metaKey: boolean; tag: string }> = {}) => ({
+  const key = (
+    k: string,
+    extra: Partial<{ ctrlKey: boolean; altKey: boolean; metaKey: boolean; tag: string }> = {},
+  ) => ({
     key: k,
     ctrlKey: extra.ctrlKey ?? false,
     altKey: extra.altKey ?? false,
@@ -82,7 +85,9 @@ describe('collapsedPanelCss', () => {
   it('folds each panel to its title only while collapsed and not opened by ?panel=', () => {
     const css = collapsedPanelCss();
     for (const id of ['inspector', 'chronicle', 'statistics', 'overlays']) {
-      expect(css).toContain(`body[data-collapsed~="${id}"]:not([data-panel="${id}"]) #${id} .observer-panel > :not(h2)`);
+      expect(css).toContain(
+        `body[data-collapsed~="${id}"]:not([data-panel="${id}"]) #${id} .observer-panel > :not(h2)`,
+      );
     }
   });
 });

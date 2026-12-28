@@ -32,9 +32,17 @@ import { gatheringProblems, gatheringProject, gatheringSite, isGathering } from 
 import { bestSite, changedContext, distance, nearest, roadPoints, siteScore } from './council-site.js';
 import { isStonework, stoneworkProblems, stoneworkProject, stoneworkSite } from './council-stone.js';
 import { isStorageProblem, storageProblems, storageProject } from './council-storage.js';
-import { WELL_PROBLEM,wellProblems, wellSite } from './council-well.js';
+import { WELL_PROBLEM, wellProblems, wellSite } from './council-well.js';
 import { PROJECTS, type ProjectPlan } from './town-projects.js';
-import { budgetInHand, freeBuilders, readLastMeeting, repairHold, repairsHeld, waitsFromMonthlyCouncil, type LastMeeting } from './council-meeting.js';
+import {
+  budgetInHand,
+  freeBuilders,
+  readLastMeeting,
+  repairHold,
+  repairsHeld,
+  waitsFromMonthlyCouncil,
+  type LastMeeting,
+} from './council-meeting.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from './config.js';
 
 /** A resource the town board tracks: id, current stock, monthly flow. */
@@ -277,9 +285,28 @@ const FOUNDATIONS: ReadonlyArray<{
   readonly severity: number;
   readonly reason: string;
 }> = [
-  { need: 'shelter', meetsIt: ['woodenHouse', 'stoneHouse'], projectId: 'build-house', severity: 2.9, reason: 'no house stands or is being built: tents will not keep the settlers through the winter' },
-  { need: 'food', meetsIt: ['field', 'orchard', 'pasture', 'hunterLodge', 'fisherHut', 'foragerHut'], projectId: 'build-hunterLodge', severity: 2.8, reason: 'no food building stands or is being built: the cart supplies will not last, and game feeds the camp until the fields yield' },
-  { need: 'firewood', meetsIt: ['woodcutter'], projectId: 'woodcutter', severity: 2.7, reason: 'no woodcutter stands or is being built: firewood runs out with the winter' },
+  {
+    need: 'shelter',
+    meetsIt: ['woodenHouse', 'stoneHouse'],
+    projectId: 'build-house',
+    severity: 2.9,
+    reason: 'no house stands or is being built: tents will not keep the settlers through the winter',
+  },
+  {
+    need: 'food',
+    meetsIt: ['field', 'orchard', 'pasture', 'hunterLodge', 'fisherHut', 'foragerHut'],
+    projectId: 'build-hunterLodge',
+    severity: 2.8,
+    reason:
+      'no food building stands or is being built: the cart supplies will not last, and game feeds the camp until the fields yield',
+  },
+  {
+    need: 'firewood',
+    meetsIt: ['woodcutter'],
+    projectId: 'woodcutter',
+    severity: 2.7,
+    reason: 'no woodcutter stands or is being built: firewood runs out with the winter',
+  },
 ];
 
 /** Every survival foundation not yet met. None for a board that does not post
@@ -314,10 +341,26 @@ function civicProblems(board: TownBoardKnowledge, problems: ReadonlyArray<Proble
   const children = board.children ?? 0;
   const dead = board.dead ?? 0;
   const demand: Array<[string, boolean, string]> = [
-    ['townBoard', pop >= civicTuning.townBoardMinPopulation, `${pop} people need a town board to post stock levels (from ${civicTuning.townBoardMinPopulation})`],
-    ['burialGround', dead >= civicTuning.burialGroundMinDead, `${dead} dead and no burial ground: the town mourns until they are buried`],
-    ['school', children >= civicTuning.schoolMinChildren, `${children} children and no school (from ${civicTuning.schoolMinChildren}); educated adults work faster`],
-    ['chapel', pop >= civicTuning.chapelMinPopulation, `${pop} people and no gathering hall (from ${civicTuning.chapelMinPopulation})`],
+    [
+      'townBoard',
+      pop >= civicTuning.townBoardMinPopulation,
+      `${pop} people need a town board to post stock levels (from ${civicTuning.townBoardMinPopulation})`,
+    ],
+    [
+      'burialGround',
+      dead >= civicTuning.burialGroundMinDead,
+      `${dead} dead and no burial ground: the town mourns until they are buried`,
+    ],
+    [
+      'school',
+      children >= civicTuning.schoolMinChildren,
+      `${children} children and no school (from ${civicTuning.schoolMinChildren}); educated adults work faster`,
+    ],
+    [
+      'chapel',
+      pop >= civicTuning.chapelMinPopulation,
+      `${pop} people and no gathering hall (from ${civicTuning.chapelMinPopulation})`,
+    ],
     [
       'bridge',
       pop >= civicTuning.bridgeMinPopulation && board.bridgeSite != null,
@@ -325,8 +368,16 @@ function civicProblems(board: TownBoardKnowledge, problems: ReadonlyArray<Proble
         ? `the river at ${board.bridgeSite.x},${board.bridgeSite.y} cuts the land; ${pop} people need a crossing (from ${civicTuning.bridgeMinPopulation})`
         : 'no water crossing known',
     ],
-    ['tradingPost', pop >= traderTuning.minPopulation, `${pop} people and nowhere for travelling traders to barter (from ${traderTuning.minPopulation}): seeds, livestock and rare tools pass the town by`],
-    ['tavern', pop >= tavernTuning.minPopulation, `${pop} people and nowhere to spend an evening (from ${tavernTuning.minPopulation})`],
+    [
+      'tradingPost',
+      pop >= traderTuning.minPopulation,
+      `${pop} people and nowhere for travelling traders to barter (from ${traderTuning.minPopulation}): seeds, livestock and rare tools pass the town by`,
+    ],
+    [
+      'tavern',
+      pop >= tavernTuning.minPopulation,
+      `${pop} people and nowhere to spend an evening (from ${tavernTuning.minPopulation})`,
+    ],
   ];
   const out: Problem[] = [];
   // Listed in priority order; each next one ranks a hair lower, so the cheap,
@@ -363,7 +414,9 @@ const COMFORT_SEVERITY = 0.4;
 /** Shortfalls of comforts rank last, and a town in a famine or without its
  *  survival foundations forgets them (as it does civic buildings). */
 function rankComforts(problems: ReadonlyArray<Problem>): Problem[] {
-  const pressing = problems.some((p) => (p.id === 'food-shortfall' && p.severity >= 3) || p.id.startsWith(FOUNDATION_PREFIX));
+  const pressing = problems.some(
+    (p) => (p.id === 'food-shortfall' && p.severity >= 3) || p.id.startsWith(FOUNDATION_PREFIX),
+  );
   return problems.flatMap((p) => {
     if (!COMFORT_GOODS.has(p.id.slice(0, -'-shortfall'.length))) return [p];
     return pressing ? [] : [{ ...p, severity: COMFORT_SEVERITY }];
@@ -378,10 +431,7 @@ const SOURCE_SITES: Readonly<Record<string, string>> = { ironOre: 'mine' };
 
 /** Follow the prerequisites of `projectId` back to the first project the town
  *  can use now, naming each missing input on the way. */
-function resolvePrerequisites(
-  projectId: string,
-  board: TownBoardKnowledge,
-): { projectId: string; missing: string[] } {
+function resolvePrerequisites(projectId: string, board: TownBoardKnowledge): { projectId: string; missing: string[] } {
   const missing: string[] = [];
   let current = projectId;
   for (let prereq = PREREQUISITES[current]; prereq !== undefined; prereq = PREREQUISITES[current]) {
@@ -421,15 +471,25 @@ function readCouncilState(value: unknown): CouncilState {
   if (typeof deferredMonth !== 'string') return fail('deferredMonth must be a string');
   return {
     entries: entries.map((raw: unknown, i): ChronicleEntry => {
-      const e = (typeof raw === 'object' && raw !== null ? raw : fail(`entry ${i} must be an object`)) as ChronicleEntry;
-      if (typeof e.decision !== 'string' || (e.type !== 'project' && e.type !== 'deferral')) return fail(`entry ${i} is malformed`);
+      const e = (
+        typeof raw === 'object' && raw !== null ? raw : fail(`entry ${i} must be an object`)
+      ) as ChronicleEntry;
+      if (typeof e.decision !== 'string' || (e.type !== 'project' && e.type !== 'deferral'))
+        return fail(`entry ${i} is malformed`);
       if (![e.tick, e.year, e.month].every(Number.isFinite)) return fail(`entry ${i} has no date`);
-      if (e.site !== undefined && ![e.site?.x, e.site?.y].every(Number.isInteger)) return fail(`entry ${i} site is no tile`);
-      return { ...e, ...(e.site ? { site: { x: e.site.x, y: e.site.y } } : {}), reasons: strings(e.reasons, `entry ${i} reasons`) };
+      if (e.site !== undefined && ![e.site?.x, e.site?.y].every(Number.isInteger))
+        return fail(`entry ${i} site is no tile`);
+      return {
+        ...e,
+        ...(e.site ? { site: { x: e.site.x, y: e.site.y } } : {}),
+        reasons: strings(e.reasons, `entry ${i} reasons`),
+      };
     }),
     activeProjects: activeProjects.map((raw: unknown, i): [string, number] => {
       const [id, left] = Array.isArray(raw) ? (raw as unknown[]) : [];
-      return typeof id === 'string' && typeof left === 'number' && Number.isFinite(left) ? [id, left] : fail(`active project ${i} is malformed`);
+      return typeof id === 'string' && typeof left === 'number' && Number.isFinite(left)
+        ? [id, left]
+        : fail(`active project ${i} is malformed`);
     }),
     deferredMonth,
     deferredThisMonth: strings(deferredThisMonth, 'deferredThisMonth'),
@@ -450,20 +510,14 @@ export class Council {
   private readonly deferredThisMonth = new Set<string>();
   private meeting: LastMeeting | null = null;
 
-  constructor(
-    seed: number,
-    tuning: Partial<CouncilTuning> = {},
-    personality: Partial<CouncilPersonality> = {},
-  ) {
+  constructor(seed: number, tuning: Partial<CouncilTuning> = {}, personality: Partial<CouncilPersonality> = {}) {
     if (!Number.isFinite(seed) || seed < 0 || Math.floor(seed) !== seed) {
       throw new RangeError(`council: seed must be a finite non-negative integer, got ${seed}`);
     }
     this.tuning = {
       ...DEFAULT_TUNING,
       ...tuning,
-      projectCost: tuning.projectCost
-        ? new Map(tuning.projectCost)
-        : new Map(DEFAULT_TUNING.projectCost),
+      projectCost: tuning.projectCost ? new Map(tuning.projectCost) : new Map(DEFAULT_TUNING.projectCost),
     };
     this.personality = { ...DEFAULT_PERSONALITY, ...personality };
   }
@@ -479,8 +533,7 @@ export class Council {
       const eaten = board.consumptionPerMonth.get(resourceId) ?? 0;
       const margin = this.marginFor(resourceId);
       const consumption = eaten * margin;
-      const production =
-        board.productionPerMonth.get(resourceId) ?? 0;
+      const production = board.productionPerMonth.get(resourceId) ?? 0;
       const netPerMonth = production - consumption;
 
       const projected = stock + netPerMonth * horizon;
@@ -506,7 +559,9 @@ export class Council {
         `stock ${stock.toFixed(0)} kg; consumption ${eaten.toFixed(0)} kg/month; production ${production.toFixed(0)} kg/month`,
       );
       if (margin !== 1) {
-        reasons.push(`planning for ${consumption.toFixed(0)} kg/month: consumption + ${((margin - 1) * 100).toFixed(0)}% for rot and bad harvests`);
+        reasons.push(
+          `planning for ${consumption.toFixed(0)} kg/month: consumption + ${((margin - 1) * 100).toFixed(0)}% for rot and bad harvests`,
+        );
       }
       if (netPerMonth < 0) {
         reasons.push(
@@ -524,7 +579,9 @@ export class Council {
 
       if (ratio >= this.tuning.foodShortfallRiskThreshold) {
         risk = 'high';
-        reasons.push(`shortfall ${shortfallKg.toFixed(0)} kg over ${horizon}-month horizon — above ${(this.tuning.foodShortfallRiskThreshold * 100).toFixed(0)}% risk threshold`);
+        reasons.push(
+          `shortfall ${shortfallKg.toFixed(0)} kg over ${horizon}-month horizon — above ${(this.tuning.foodShortfallRiskThreshold * 100).toFixed(0)}% risk threshold`,
+        );
       } else if (ratio > 0.15) {
         risk = 'medium';
         reasons.push(`shortfall ${shortfallKg.toFixed(0)} kg over ${horizon}-month horizon`);
@@ -550,10 +607,7 @@ export class Council {
   }
 
   /** Phase 2 — prioritise: rank problems from forecasts and board state. */
-  prioritise(
-    forecasts: ReadonlyArray<ResourceForecast>,
-    board: TownBoardKnowledge,
-  ): Problem[] {
+  prioritise(forecasts: ReadonlyArray<ResourceForecast>, board: TownBoardKnowledge): Problem[] {
     const problems: Problem[] = [];
 
     // Every tracked resource with a forecast shortfall becomes a problem, so
@@ -591,9 +645,7 @@ export class Council {
     }
 
     // Housing is a board-level problem the council can observe directly.
-    const occupancy = board.housingCapacity > 0
-      ? board.housingOccupied / board.housingCapacity
-      : 0;
+    const occupancy = board.housingCapacity > 0 ? board.housingOccupied / board.housingCapacity : 0;
     if (occupancy >= this.tuning.housingOccupancyThreshold) {
       const severity = occupancy >= 1.0 ? 3 : 2;
       problems.push({
@@ -730,7 +782,10 @@ export class Council {
             : shortOf === 'budget'
               ? `only ${Math.floor(budget * 10 + 1e-6) / 10} remains`
               : 'every builder the town can spare is on a site';
-        deferred.push({ projectId: project.projectId, reason: `${project.projectId} costs ${cost} budget, ${why}: ${problem.reasons.join('; ')}` });
+        deferred.push({
+          projectId: project.projectId,
+          reason: `${project.projectId} costs ${cost} budget, ${why}: ${problem.reasons.join('; ')}`,
+        });
         continue;
       }
 
@@ -754,11 +809,18 @@ export class Council {
       } else if (buildingTypeId && siteContext) {
         // The site context is a snapshot from before this meeting's orders, so
         // the tiles ordered at it are claimed here, not in the context.
-        const scored = groundSite ?? this.selectSite(buildingTypeId,changedContext(siteContext, { buildings: [...siteContext.buildings, ...claimedSites] }), claimedTiles);
+        const scored =
+          groundSite ??
+          this.selectSite(
+            buildingTypeId,
+            changedContext(siteContext, { buildings: [...siteContext.buildings, ...claimedSites] }),
+            claimedTiles,
+          );
         if (scored) {
           site = scored;
           claimedSites.push(scored);
-          for (const f of buildingType(buildingTypeId).footprint) claimedTiles.add(`${scored.x + f.dx},${scored.y + f.dy}`);
+          for (const f of buildingType(buildingTypeId).footprint)
+            claimedTiles.add(`${scored.x + f.dx},${scored.y + f.dy}`);
           roadTiles = this.roadTilesBetween(scored, siteContext);
           sentence = `${project.sentence} at ${scored.x},${scored.y}`;
         }
@@ -790,9 +852,7 @@ export class Council {
         let target: { x: number; y: number } | null = null;
         let bestDist = -1;
         for (const building of siteContext.buildings) {
-          const dist = siteContext.homes.length
-            ? nearest(building, siteContext.homes)
-            : 1000;
+          const dist = siteContext.homes.length ? nearest(building, siteContext.homes) : 1000;
           if (dist > bestDist) {
             bestDist = dist;
             target = building;
@@ -808,9 +868,7 @@ export class Council {
             projectId: 'demolish',
             site: target,
             budgetSpent: cost,
-            reasons: [
-              `redeveloping the site; it is ${bestDist} tile(s) from the nearest home`,
-            ],
+            reasons: [`redeveloping the site; it is ${bestDist} tile(s) from the nearest home`],
           };
           decisions.push(decision);
           this.logEntry(tick, board, decision);
@@ -880,13 +938,7 @@ export class Council {
     const isHousing = (typeId: string): number => (buildingType(typeId).category === 'housing' ? 0 : 1);
     const queue = (board.damagedBuildings ?? [])
       .filter((b) => !b.repairOrdered)
-      .sort(
-        (a, b) =>
-          isHousing(a.typeId) - isHousing(b.typeId) ||
-          a.condition - b.condition ||
-          a.x - b.x ||
-          a.y - b.y,
-      );
+      .sort((a, b) => isHousing(a.typeId) - isHousing(b.typeId) || a.condition - b.condition || a.x - b.x || a.y - b.y);
     let repairBudget = budget * councilData.repairBudgetShare;
     const out: CouncilDecision[] = [];
     for (const target of queue) {
@@ -985,7 +1037,7 @@ export class Council {
       if (!this.tuning.projectCost.has('build-house')) return null;
       return {
         projectId: 'build-house',
-        sentence: `Council orders build-house: housing at ${(board.housingOccupied / Math.max(1, board.housingCapacity) * 100).toFixed(0)}% occupancy`,
+        sentence: `Council orders build-house: housing at ${((board.housingOccupied / Math.max(1, board.housingCapacity)) * 100).toFixed(0)}% occupancy`,
       };
     }
     return null;
@@ -1024,10 +1076,7 @@ export class Council {
 
   /** Deterministic L-shaped road path from the nearest existing road or home
    *  to `site`. Returns "x,y" tile keys (excluding the start). */
-  private roadTilesBetween(
-    site: { x: number; y: number },
-    context: SiteContext,
-  ): string[] {
+  private roadTilesBetween(site: { x: number; y: number }, context: SiteContext): string[] {
     const starts: Array<{ x: number; y: number }> = [
       ...context.homes,
       ...[...context.roads].map((key) => {
@@ -1061,11 +1110,7 @@ export class Council {
     return tiles;
   }
 
-  private logEntry(
-    tick: number,
-    board: TownBoardKnowledge,
-    decision: CouncilDecision,
-  ): void {
+  private logEntry(tick: number, board: TownBoardKnowledge, decision: CouncilDecision): void {
     this.entries.push({
       decision: decision.decision,
       type: decision.type,
@@ -1113,10 +1158,7 @@ export class Council {
   }
 
   /** Accept or refuse a migrant group, based on food and housing forecasts. */
-  evaluateMigrants(
-    count: number,
-    board: TownBoardKnowledge,
-  ): MigrantVerdict {
+  evaluateMigrants(count: number, board: TownBoardKnowledge): MigrantVerdict {
     const reasons: string[] = [];
     const stock = board.stocks.get('food') ?? 0;
     const consumption = board.consumptionPerMonth.get('food') ?? 0;
@@ -1128,9 +1170,7 @@ export class Council {
       monthsUntilDepletion = stock / -net;
     }
 
-    const occupancy = board.housingCapacity > 0
-      ? board.housingOccupied / board.housingCapacity
-      : 0;
+    const occupancy = board.housingCapacity > 0 ? board.housingOccupied / board.housingCapacity : 0;
     const freeHousing = board.housingCapacity - board.housingOccupied;
     const fitsHousing = freeHousing >= count;
 

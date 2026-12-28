@@ -15,7 +15,8 @@ import type { Town } from './town.js';
 const drawnFor = (good: TripGood): readonly string[] => (good === 'food' ? [FOOD_POOL, ...EDIBLE_IDS] : [good]);
 
 /** Whether a trip for `good` finds any worth the walk on `shelf`. */
-export const holdsAny = (shelf: FoodStore, good: TripGood): boolean => drawnFor(good).some((id) => shelf.getStock(id) >= 1);
+export const holdsAny = (shelf: FoodStore, good: TripGood): boolean =>
+  drawnFor(good).some((id) => shelf.getStock(id) >= 1);
 
 export function townStore(town: Town): Required<TownStore> {
   return {

@@ -38,10 +38,7 @@ export class ItemPile {
   stacks: Map<string, { quantity: number; spoilageTicks: number }> = new Map();
 
   constructor(...args: unknown[]) {
-    const [source] = args as [
-      | { stacks?: Record<string, { quantity: number }> }
-      | undefined,
-    ];
+    const [source] = args as [{ stacks?: Record<string, { quantity: number }> } | undefined];
     if (source?.stacks) {
       for (const [typeId, stack] of Object.entries(source.stacks)) {
         this.stacks.set(typeId, { quantity: stack.quantity, spoilageTicks: 0 });
@@ -75,7 +72,6 @@ export class ItemPile {
     if (stack.quantity <= 0) this.stacks.delete(typeId);
     return taken;
   }
-
 }
 
 /** What a household keeps at home (home-stock.ts), counted in kg. */
@@ -121,7 +117,11 @@ export type HaulKind = (typeof HAUL_KINDS)[number];
 /** The kind of a haul in a save: `kind`, or for one from before hauls had a
  *  kind, what its `household` flag, its ends and the building type at its
  *  destination say. Undefined for a kind nobody knows. */
-export function savedHaulKind({ kind, household }: { readonly kind?: unknown; readonly household?: unknown }, staysPut: boolean, destTypeId: string | undefined): HaulKind | undefined {
+export function savedHaulKind(
+  { kind, household }: { readonly kind?: unknown; readonly household?: unknown },
+  staysPut: boolean,
+  destTypeId: string | undefined,
+): HaulKind | undefined {
   if (kind !== undefined) return HAUL_KINDS.find((known) => known === kind);
   if (household !== true) return 'goods';
   if (staysPut) return 'coat';
@@ -131,14 +131,29 @@ export function savedHaulKind({ kind, household }: { readonly kind?: unknown; re
 /** What is wrong with a saved haul that is still under way; undefined for a
  *  sound one. `destTypeId`: the building type at its destination. */
 export function savedHaulProblem(
-  { kind, typeId, quantity, pickedUp, hauler }: { readonly kind: HaulKind; readonly typeId: unknown; readonly quantity: unknown; readonly pickedUp: unknown; readonly hauler: unknown },
+  {
+    kind,
+    typeId,
+    quantity,
+    pickedUp,
+    hauler,
+  }: {
+    readonly kind: HaulKind;
+    readonly typeId: unknown;
+    readonly quantity: unknown;
+    readonly pickedUp: unknown;
+    readonly hauler: unknown;
+  },
   destTypeId: string | undefined,
 ): string | undefined {
   const good = String(typeId);
-  if (typeof quantity !== 'number' || !(quantity >= 0 && quantity < Infinity)) return `has quantity ${String(quantity)}`;
-  if (typeof pickedUp !== 'number' || !(pickedUp >= 0 && pickedUp <= quantity)) return `has picked up ${String(pickedUp)} of quantity ${quantity}`;
+  if (typeof quantity !== 'number' || !(quantity >= 0 && quantity < Infinity))
+    return `has quantity ${String(quantity)}`;
+  if (typeof pickedUp !== 'number' || !(pickedUp >= 0 && pickedUp <= quantity))
+    return `has picked up ${String(pickedUp)} of quantity ${quantity}`;
   if (kind === 'goods') return storedGood(good) ? undefined : `hauls "${good}", which is no good`;
-  if (kind === 'store' && !(destTypeId !== undefined && isStorage(destTypeId))) return `takes "${good}" to a store, but its end is none`;
+  if (kind === 'store' && !(destTypeId !== undefined && isStorage(destTypeId)))
+    return `takes "${good}" to a store, but its end is none`;
   if (kind === 'store' && !storedGood(good)) return `takes "${good}" to a store, which is no good`;
   if (kind === 'home' && good !== 'food' && good !== 'firewood') return `takes "${good}" home, not food or firewood`;
   if (kind === 'coat' && good !== 'clothing') return `fetches "${good}", not a coat`;
@@ -184,7 +199,8 @@ export class HaulJob {
 }
 
 /** Whether `entity` is the open stockpile, no building that stores goods. */
-const isYard = (world: World, entity: Entity): boolean => world.hasComponent(entity, Stockpile) && !world.hasComponent(entity, Building);
+const isYard = (world: World, entity: Entity): boolean =>
+  world.hasComponent(entity, Stockpile) && !world.hasComponent(entity, Building);
 
 const haulJobs = World.standing(HaulJob);
 
@@ -320,7 +336,9 @@ export class HaulSystem {
     }
     if (!pos.equals(target)) return stepTowards(pos, target);
     if (job.state === 'assigned') {
-      const taken = toStore ? store.load(good, job.quantity, job.sourceEntity) : store.withdraw(good, job.quantity, job.sourceEntity);
+      const taken = toStore
+        ? store.load(good, job.quantity, job.sourceEntity)
+        : store.withdraw(good, job.quantity, job.sourceEntity);
       if (taken <= 0) return finish(); // somebody else took the last of it
       job.quantity = taken;
       return pickUp(villager, job, taken);
@@ -340,7 +358,8 @@ export class HaulSystem {
       if (job.state !== 'assigned') continue;
       if (job.assignedVillager !== null) continue;
       if (!ITEM_TYPES.has(job.typeId)) continue; // unknown item type: cannot haul
-      if (job.quantity <= 0) { // nothing to haul: trivially complete, no villager needed
+      if (job.quantity <= 0) {
+        // nothing to haul: trivially complete, no villager needed
         job.state = 'delivered';
         this.completedThisTick += 1;
         continue;
@@ -480,11 +499,7 @@ function returnToSource(world: World, job: HaulJob): boolean {
 
 /** Load items from the source (a Stockpile or an ItemPile) into the villager's
  *  inventory. Returns true when something was picked up. */
-function loadIntoVillager(
-  world: World,
-  villagerComp: Villager,
-  job: HaulJob,
-): boolean {
+function loadIntoVillager(world: World, villagerComp: Villager, job: HaulJob): boolean {
   const stockpile = world.getComponent(job.sourceEntity, Stockpile);
   const pile = stockpile ? undefined : world.getComponent(job.sourceEntity, ItemPile);
   const holder = stockpile ?? pile;
@@ -521,14 +536,11 @@ export interface UnloadHolder {
  * job to `delivered` on success; a blocked unload keeps the job `carrying`
  * so the villager retries once space frees up.
  */
-function unloadIntoHolder(
-  world: World,
-  villagerComp: Villager,
-  job: HaulJob,
-): boolean {
+function unloadIntoHolder(world: World, villagerComp: Villager, job: HaulJob): boolean {
   // A storehouse under repair has both: its materials go on the site's pile,
   // not in among the goods it stores.
-  const holder: UnloadHolder | undefined = world.getComponent(job.destEntity, ItemPile) ?? world.getComponent(job.destEntity, Stockpile);
+  const holder: UnloadHolder | undefined =
+    world.getComponent(job.destEntity, ItemPile) ?? world.getComponent(job.destEntity, Stockpile);
   if (!holder) return false;
 
   // Consolidate everything the villager is carrying of this job's type.
@@ -555,11 +567,7 @@ function unloadIntoHolder(
   return true;
 }
 
-function unloadIntoStockpile(
-  world: World,
-  villagerComp: Villager,
-  job: HaulJob,
-): boolean {
+function unloadIntoStockpile(world: World, villagerComp: Villager, job: HaulJob): boolean {
   return unloadIntoHolder(world, villagerComp, job);
 }
 
@@ -589,14 +597,19 @@ export function householdTrip(world: World, villager: Entity): { good: TripGood;
 /** The trip to a storehouse or cellar `villager` is on: what it carries there,
  *  from where ('yard' or a building type) and into which building type. Null
  *  while it is on none. */
-export function storeTrip(world: World, villager: Entity): { good: string; from: string; store: string; carrying: boolean } | null {
+export function storeTrip(
+  world: World,
+  villager: Entity,
+): { good: string; from: string; store: string; carrying: boolean } | null {
   const job = haulOf(world, villager, 'store');
-  return job && {
-    good: job.typeId,
-    from: world.getComponent(job.sourceEntity, Building)?.typeId ?? 'yard',
-    store: world.getComponent(job.destEntity, Building)!.typeId,
-    carrying: job.state === 'carrying',
-  };
+  return (
+    job && {
+      good: job.typeId,
+      from: world.getComponent(job.sourceEntity, Building)?.typeId ?? 'yard',
+      store: world.getComponent(job.destEntity, Building)!.typeId,
+      carrying: job.state === 'carrying',
+    }
+  );
 }
 
 /** Where a villager carrying a load takes it: 'stockpile', 'home' on a

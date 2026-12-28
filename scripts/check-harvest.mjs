@@ -27,7 +27,8 @@ const BARE = /bare until the spring sowing/;
 const inspector = (page) => page.locator('#inspector').innerText();
 
 /** Let the clock run at `speed` until the inspector's text passes `wanted`; the text. */
-const runUntil = (page, speed, wanted, what) => playUntil(page, speed, () => inspector(page), wanted, what, WATCH_TIMEOUT_MS);
+const runUntil = (page, speed, wanted, what) =>
+  playUntil(page, speed, () => inspector(page), wanted, what, WATCH_TIMEOUT_MS);
 
 /** Click the buildings in view, nearest the middle first, until one is a ripe field. */
 async function selectRipeField(page) {
@@ -52,10 +53,14 @@ async function main(argv) {
     const errors = [];
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(`${harness.base}?${new URLSearchParams(QUERY)}`);
-    await page.waitForFunction((day) => {
-      const s = window.Hollowmere?.status?.();
-      return s && s.ready && s.day === day && window.Hollowmere.drawnRects;
-    }, Number(QUERY.day), { timeout: READY_TIMEOUT_MS, polling: 250 });
+    await page.waitForFunction(
+      (day) => {
+        const s = window.Hollowmere?.status?.();
+        return s && s.ready && s.day === day && window.Hollowmere.drawnRects;
+      },
+      Number(QUERY.day),
+      { timeout: READY_TIMEOUT_MS, polling: 250 },
+    );
     await settled(page);
 
     await selectRipeField(page);

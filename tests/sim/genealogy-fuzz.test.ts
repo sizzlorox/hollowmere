@@ -53,9 +53,7 @@ describe('genealogy fuzz: hostile setState payloads (edge cases & invalid input)
 
     for (const mutated of cases) {
       const payload = genealogy.map((g, i) => (i === 0 ? mutated : g));
-      expect(() =>
-        settlement.setState({ ...base, genealogy: payload as unknown[] }),
-      ).toThrow(RangeError);
+      expect(() => settlement.setState({ ...base, genealogy: payload as unknown[] })).toThrow(RangeError);
     }
     // A rejected restore leaves the settlement unmodified.
     expect(settlement.getTickCount()).toBe(0);
@@ -117,11 +115,15 @@ describe('genealogy fuzz: long-run simulations stay in sync and never crash', ()
   /** Seed 1 for one year, computed once (the food test starts from its end state). */
   const longSeedRun = () => (longRun ??= runChecked(LONG_SEED, TICKS_PER_YEAR));
 
-  it(`keeps population and genealogy living count in sync every day (seed ${LONG_SEED}, one year)`, () => {
-    const run = longSeedRun();
-    expect(run.days).toBe(TICKS_PER_YEAR / TICKS_PER_DAY);
-    expect(run.state.records).toHaveLength(1);
-  }, LONG);
+  it(
+    `keeps population and genealogy living count in sync every day (seed ${LONG_SEED}, one year)`,
+    () => {
+      const run = longSeedRun();
+      expect(run.days).toBe(TICKS_PER_YEAR / TICKS_PER_DAY);
+      expect(run.state.records).toHaveLength(1);
+    },
+    LONG,
+  );
 
   for (const seed of [2, 3, 4, 5, 6, 7, 8, 42, 100, 999]) {
     it(`keeps population and genealogy living count in sync every day (seed ${seed}, ${SHORT_DAYS} days)`, () => {
@@ -129,17 +131,21 @@ describe('genealogy fuzz: long-run simulations stay in sync and never crash', ()
     });
   }
 
-  it('survives extreme food exhaustion without crashing or desyncing', () => {
-    // Starts from seed 1 after one year (was five): a grown, running town whose
-    // food is then zeroed for 20 days.
-    const s = new Settlement(LONG_SEED);
-    const state = structuredClone(longSeedRun().state);
-    s.setState(withFoodPool(state, 0));
-    for (let t = 0; t < 20 * TICKS_PER_DAY; t++) {
-      s.tick();
-    }
-    const final = s.getState();
-    const living = (final.genealogy as unknown[]).filter(isLiving).length;
-    expect(final.population).toBe(living);
-  }, LONG);
+  it(
+    'survives extreme food exhaustion without crashing or desyncing',
+    () => {
+      // Starts from seed 1 after one year (was five): a grown, running town whose
+      // food is then zeroed for 20 days.
+      const s = new Settlement(LONG_SEED);
+      const state = structuredClone(longSeedRun().state);
+      s.setState(withFoodPool(state, 0));
+      for (let t = 0; t < 20 * TICKS_PER_DAY; t++) {
+        s.tick();
+      }
+      const final = s.getState();
+      const living = (final.genealogy as unknown[]).filter(isLiving).length;
+      expect(final.population).toBe(living);
+    },
+    LONG,
+  );
 });

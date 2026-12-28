@@ -89,7 +89,14 @@ const MEADOW = grid(['ggg', 'ggg', 'ggg']);
 // A straight north-south road through the middle tile.
 const ROAD = grid(['gRg', 'gRg', 'gRg']);
 // The middle tile is a terrace edge: its north corners are high.
-const BANK = grid(['ggg', 'ggg', 'ggg'], [[1, 1, 1], [1, 1, 1], [0, 0, 0]]);
+const BANK = grid(
+  ['ggg', 'ggg', 'ggg'],
+  [
+    [1, 1, 1],
+    [1, 1, 1],
+    [0, 0, 0],
+  ],
+);
 
 describe('autumn ground on screen', () => {
   const grass = onScreen(MEADOW, 1, 1, 'Autumn');

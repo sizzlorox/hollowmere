@@ -37,30 +37,33 @@ function quarter(growth: number): number {
 }
 
 describe('economy: fields follow the farming year', () => {
-  it.each([0.6, 1])('a field sown in spring (fertility %s) shows a crop all summer and is harvested at its end', (fertility) => {
-    const econ = new EconomySystem(5);
-    econ.addField('grain');
-    econ.setState({ ...econ.getState(), fields: [{ crop: 'grain', growth: 0, fertility, plantedDay: null }] });
-    runDays(econ, 0, SEASON_DAYS); // spring: sown
-    expect(fieldSown(econ.getFields()[0])).toBe(true);
-    let harvestDay = -1;
-    const summerQuarters: number[] = [];
-    runDays(econ, SEASON_DAYS, 2 * SEASON_DAYS, (d) => {
-      const f = econ.getFields()[0];
-      if (harvestDay < 0 && econ.getStock('grain') > 0) harvestDay = d;
-      // From the second week of summer the crop is up: sprouting or later.
-      if (d >= SEASON_DAYS + 7 && d < 2 * SEASON_DAYS) summerQuarters.push(fieldSown(f) ? quarter(f.growth) : -1);
-    });
-    expect(Math.min(...summerQuarters)).toBeGreaterThanOrEqual(1);
-    // Mid-summer (Y M5, the day-495 frame) the crop is still growing, not ripe or cut.
-    const mid = SEASON_DAYS + DAYS_PER_MONTH + 15;
-    expect(harvestDay).toBeGreaterThan(mid);
-    // Harvested by the first weeks of autumn, whatever the soil.
-    expect(harvestDay).toBeGreaterThan(0);
-    expect(harvestDay).toBeLessThan(2 * SEASON_DAYS + 21);
-    // Poor soil: a smaller harvest.
-    expect(econ.getStock('grain')).toBeLessThanOrEqual(simData.agriculture.fieldYieldKg * fertility + 1e-9);
-  });
+  it.each([0.6, 1])(
+    'a field sown in spring (fertility %s) shows a crop all summer and is harvested at its end',
+    (fertility) => {
+      const econ = new EconomySystem(5);
+      econ.addField('grain');
+      econ.setState({ ...econ.getState(), fields: [{ crop: 'grain', growth: 0, fertility, plantedDay: null }] });
+      runDays(econ, 0, SEASON_DAYS); // spring: sown
+      expect(fieldSown(econ.getFields()[0])).toBe(true);
+      let harvestDay = -1;
+      const summerQuarters: number[] = [];
+      runDays(econ, SEASON_DAYS, 2 * SEASON_DAYS, (d) => {
+        const f = econ.getFields()[0];
+        if (harvestDay < 0 && econ.getStock('grain') > 0) harvestDay = d;
+        // From the second week of summer the crop is up: sprouting or later.
+        if (d >= SEASON_DAYS + 7 && d < 2 * SEASON_DAYS) summerQuarters.push(fieldSown(f) ? quarter(f.growth) : -1);
+      });
+      expect(Math.min(...summerQuarters)).toBeGreaterThanOrEqual(1);
+      // Mid-summer (Y M5, the day-495 frame) the crop is still growing, not ripe or cut.
+      const mid = SEASON_DAYS + DAYS_PER_MONTH + 15;
+      expect(harvestDay).toBeGreaterThan(mid);
+      // Harvested by the first weeks of autumn, whatever the soil.
+      expect(harvestDay).toBeGreaterThan(0);
+      expect(harvestDay).toBeLessThan(2 * SEASON_DAYS + 21);
+      // Poor soil: a smaller harvest.
+      expect(econ.getStock('grain')).toBeLessThanOrEqual(simData.agriculture.fieldYieldKg * fertility + 1e-9);
+    },
+  );
 
   it('a harvested field lies bare through autumn and winter and is sown again next spring', () => {
     const econ = new EconomySystem(6);
@@ -139,7 +142,9 @@ describe('seed 42, Y2: no field lies untended in the farming year', () => {
     for (let day = FIRST_DAY; day <= LAST_DAY; day++) {
       fastForward(day * TICKS_PER_DAY + 10 * 60);
       const season = Math.floor((day % DAYS_PER_YEAR) / SEASON_DAYS);
-      const plots = settlement.getBuildingSites().flatMap((s, id) => (s.typeId === 'field' ? [{ id, entity: s.entity }] : []));
+      const plots = settlement
+        .getBuildingSites()
+        .flatMap((s, id) => (s.typeId === 'field' ? [{ id, entity: s.entity }] : []));
       for (const p of plots) if (!firstSeen.has(p.entity)) firstSeen.set(p.entity, day);
       // Spring and summer only: after the harvest a field lies bare by design.
       if (season > 1 || settlement.getState().population < 8) continue;

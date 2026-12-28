@@ -8,7 +8,12 @@ import {
   type TileRange,
 } from '../../src/renderer/culling.js';
 import { TILE_HEIGHT, TILE_WIDTH, visibleTileRange } from '../../src/renderer/iso.js';
-import { computeVisibleFrame, type DrawCommand, type FrameOptions, type PlaceEntity } from '../../src/renderer/frame.js';
+import {
+  computeVisibleFrame,
+  type DrawCommand,
+  type FrameOptions,
+  type PlaceEntity,
+} from '../../src/renderer/frame.js';
 import { FrameCache } from '../../src/renderer/frame-cache.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
 import type { AssetEntry } from '../../src/renderer/art.js';
@@ -48,7 +53,10 @@ describe('chunkRange', () => {
     const r = chunkRange({ minTx: 5, maxTx: 40, minTy: 17, maxTy: 31 }, 256, 256);
     expect(r).toEqual({ minCx: 0, maxCx: 2, minCy: 1, maxCy: 1 });
     expect(chunkRange({ minTx: -30, maxTx: 300, minTy: -1, maxTy: 0 }, 256, 256)).toEqual({
-      minCx: 0, maxCx: 256 / CHUNK_SIZE - 1, minCy: 0, maxCy: 0,
+      minCx: 0,
+      maxCx: 256 / CHUNK_SIZE - 1,
+      minCy: 0,
+      maxCy: 0,
     });
   });
 
@@ -72,7 +80,12 @@ describe('tileOnScreen', () => {
       [x - w / 2, y - h / 2, w, h],
       [x, y, w, h],
     ];
-    for (const [ox, oy] of [[-TILE_WIDTH / 2, 0], [TILE_WIDTH / 2, 0], [0, -TILE_HEIGHT / 2], [0, TILE_HEIGHT / 2]]) {
+    for (const [ox, oy] of [
+      [-TILE_WIDTH / 2, 0],
+      [TILE_WIDTH / 2, 0],
+      [0, -TILE_HEIGHT / 2],
+      [0, TILE_HEIGHT / 2],
+    ]) {
       boxes.push([x + ox, y + oy - elevation * TILE_HEIGHT, 10 * zoom, 16 * zoom]);
     }
     return boxes;
@@ -112,8 +125,8 @@ describe('tileOnScreen', () => {
       for (let ty = range.minTy; ty <= range.maxTy; ty++) {
         for (let tx = range.minTx; tx <= range.maxTx; tx++) {
           total++;
-          const x = Math.round(((tx - ty) - (128 - 128)) * (TILE_WIDTH / 2) * zoom) + sw / 2;
-          const y = Math.round(((tx + ty) - (128 + 128)) * (TILE_HEIGHT / 2) * zoom) + sh / 2;
+          const x = Math.round((tx - ty - (128 - 128)) * (TILE_WIDTH / 2) * zoom) + sw / 2;
+          const y = Math.round((tx + ty - (128 + 128)) * (TILE_HEIGHT / 2) * zoom) + sh / 2;
           if (tileOnScreen(x, y, zoom, sw, sh)) kept++;
         }
       }
@@ -139,9 +152,12 @@ describe('EntityChunks', () => {
       );
       expect(index.within(range)).toEqual(expected);
     }
-    expect(index.within({ minTx: 100, maxTx: 100, minTy: 100, maxTy: 100 }).map((e) => e.id).slice(-20)).toEqual(
-      Array.from({ length: 20 }, (_, i) => 5000 + i),
-    );
+    expect(
+      index
+        .within({ minTx: 100, maxTx: 100, minTy: 100, maxTy: 100 })
+        .map((e) => e.id)
+        .slice(-20),
+    ).toEqual(Array.from({ length: 20 }, (_, i) => 5000 + i));
   });
 
   it('handles an empty list and entities off the map edge (negative tiles)', () => {
@@ -206,14 +222,41 @@ describe('computeVisibleFrame with chunk culling', () => {
   const next = rng(3);
   const entities: PlaceEntity[] = [];
   for (let i = 0; i < 2000; i++) {
-    entities.push({ id: i, kind: 'tree', tx: next(256), ty: next(256), season: 'Spring', direction: 0, action: '', stage: 'mature' });
+    entities.push({
+      id: i,
+      kind: 'tree',
+      tx: next(256),
+      ty: next(256),
+      season: 'Spring',
+      direction: 0,
+      action: '',
+      stage: 'mature',
+    });
   }
   for (let i = 0; i < 500; i++) {
-    entities.push({ id: i, kind: 'villager', tx: 120 + next(16), ty: 120 + next(16), season: 'Spring', direction: next(8), action: 'idle' });
+    entities.push({
+      id: i,
+      kind: 'villager',
+      tx: 120 + next(16),
+      ty: 120 + next(16),
+      season: 'Spring',
+      direction: next(8),
+      action: 'idle',
+    });
   }
   const base = (over: Partial<FrameOptions> = {}): FrameOptions => ({
-    cameraX: 128, cameraY: 128, zoom: 2, world, entities, seasonIndex: 0, artReady: false,
-    screenW: 1280, screenH: 720, selected: null, renderTime: 0, ...over,
+    cameraX: 128,
+    cameraY: 128,
+    zoom: 2,
+    world,
+    entities,
+    seasonIndex: 0,
+    artReady: false,
+    screenW: 1280,
+    screenH: 720,
+    selected: null,
+    renderTime: 0,
+    ...over,
   });
 
   it('draws every on-screen tile and every entity in the camera range, and nothing far off screen', () => {
@@ -223,7 +266,8 @@ describe('computeVisibleFrame with chunk culling', () => {
     const range = visibleTileRange(128, 128, 1280, 720, 2);
     const drawn = new Set(commands.filter((c) => c.kind === 'entity').map((c) => c.key));
     for (const e of entities) {
-      const inRange = e.tx >= range.minTx - 1 && e.tx <= range.maxTx + 1 && e.ty >= range.minTy - 1 && e.ty <= range.maxTy + 1;
+      const inRange =
+        e.tx >= range.minTx - 1 && e.tx <= range.maxTx + 1 && e.ty >= range.minTy - 1 && e.ty <= range.maxTy + 1;
       expect(drawn.has(`1:${e.kind}:${e.id}`)).toBe(inRange);
     }
     // Every tile of the range whose sprite can show is drawn.
@@ -232,7 +276,9 @@ describe('computeVisibleFrame with chunk culling', () => {
       for (let tx = range.minTx; tx <= range.maxTx; tx++) {
         if (!world.getTile(tx, ty)) continue;
         const x = Math.round((tx - ty) * (TILE_WIDTH / 2) * 2) + 640;
-        const y = Math.round((tx + ty - 256) * (TILE_HEIGHT / 2) * 2 - world.getTile(tx, ty)!.elevation * TILE_HEIGHT * 2) + 360;
+        const y =
+          Math.round((tx + ty - 256) * (TILE_HEIGHT / 2) * 2 - world.getTile(tx, ty)!.elevation * TILE_HEIGHT * 2) +
+          360;
         if (tileOnScreen(x, y, 2, 1280, 720)) onScreen++;
       }
     }
@@ -269,7 +315,8 @@ describe('computeVisibleFrame with chunk culling', () => {
       for (let cy = 16; cy < world.height - 16; cy += 8) {
         for (let cx = 16; cx < world.width - 16; cx += 8) {
           let n = 0;
-          for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) if (world.getTile(cx + dx, cy + dy)?.terrain === 'water') n++;
+          for (let dy = -6; dy <= 6; dy++)
+            for (let dx = -6; dx <= 6; dx++) if (world.getTile(cx + dx, cy + dy)?.terrain === 'water') n++;
           if (n > best.n) best = { x: cx, y: cy, n };
         }
       }
@@ -334,8 +381,19 @@ describe('computeVisibleFrame with chunk culling', () => {
     computeVisibleFrame(base({ cache, roads: new Set(['128,128', '129,128', '130,128']) }));
     expect(cache.floor.builds).toBeGreaterThan(warm);
     const withRoad = cache.floor.builds;
-    const field: PlaceEntity = { id: 1, kind: 'field', tx: 128, ty: 129, season: 'Spring', direction: 0, action: '', stage: 'fallow' };
-    computeVisibleFrame(base({ cache, roads: new Set(['128,128', '129,128', '130,128']), entities: [...entities, field] }));
+    const field: PlaceEntity = {
+      id: 1,
+      kind: 'field',
+      tx: 128,
+      ty: 129,
+      season: 'Spring',
+      direction: 0,
+      action: '',
+      stage: 'fallow',
+    };
+    computeVisibleFrame(
+      base({ cache, roads: new Set(['128,128', '129,128', '130,128']), entities: [...entities, field] }),
+    );
     expect(cache.floor.builds).toBeGreaterThan(withRoad);
   });
 
@@ -344,14 +402,30 @@ describe('computeVisibleFrame with chunk culling', () => {
     const town: PlaceEntity[] = [];
     const pick = rng(21);
     for (let i = 0; i < 300; i++) {
-      town.push({ id: i, kind: 'tree', tx: 110 + pick(40), ty: 110 + pick(40), season: 'Summer', direction: 0, action: '', species: 'pine', stage: 'mature' });
+      town.push({
+        id: i,
+        kind: 'tree',
+        tx: 110 + pick(40),
+        ty: 110 + pick(40),
+        season: 'Summer',
+        direction: 0,
+        action: '',
+        species: 'pine',
+        stage: 'mature',
+      });
     }
     for (let i = 0; i < 200; i++) {
       const tx = 120 + pick(16);
       const ty = 120 + pick(16);
       const walking = i % 2 === 0;
       town.push({
-        id: 1000 + i, kind: 'villager', tx, ty, season: 'Summer', direction: pick(8), action: 'idle',
+        id: 1000 + i,
+        kind: 'villager',
+        tx,
+        ty,
+        season: 'Summer',
+        direction: pick(8),
+        action: 'idle',
         ...(walking ? { prevTx: tx - 1, prevTy: ty } : {}),
       });
     }
@@ -359,7 +433,7 @@ describe('computeVisibleFrame with chunk culling', () => {
     const artFrame = (art: ReturnType<typeof manifestArt>, over: Partial<FrameOptions> = {}): FrameOptions =>
       base({ artReady: true, art, entities: town, seasonIndex: 1, ...over });
 
-    it('resolves a still tree\'s art once per sim state, not every frame', () => {
+    it("resolves a still tree's art once per sim state, not every frame", () => {
       const art = manifestArt();
       const cache = new FrameCache();
       // The floor's art first, at every camera position used below: only
@@ -371,7 +445,8 @@ describe('computeVisibleFrame with chunk culling', () => {
       expect(art.lookups).toBeGreaterThan(floorOnly);
       const after = art.lookups;
       // ...and later frames of the same state, anywhere on that path, resolve none.
-      for (let t = 5; t >= 0; t--) computeVisibleFrame(artFrame(art, { cache, entities: trees, renderTime: 1000 + t * 100, cameraX: 128 + t }));
+      for (let t = 5; t >= 0; t--)
+        computeVisibleFrame(artFrame(art, { cache, entities: trees, renderTime: 1000 + t * 100, cameraX: 128 + t }));
       expect(art.lookups).toBe(after);
       // A new sim state brings new entity objects: their art is resolved again.
       computeVisibleFrame(artFrame(art, { cache, entities: trees.map((e) => ({ ...e })), renderTime: 600 }));
@@ -396,7 +471,8 @@ describe('computeVisibleFrame with chunk culling', () => {
         const warm = computeVisibleFrame(artFrame(art, { cache, ...over }));
         const cold = computeVisibleFrame(artFrame(art, over));
         expect(warm.commands).toEqual(cold.commands);
-        for (const c of warm.commands) if (c.entityKind === 'villager' && c.id === 1000) villagerFrames.add(JSON.stringify(c.frame));
+        for (const c of warm.commands)
+          if (c.entityKind === 'villager' && c.id === 1000) villagerFrames.add(JSON.stringify(c.frame));
       }
       // The walk cycle moved on between frames: the cache did not freeze it.
       expect(villagerFrames.size).toBeGreaterThan(2);

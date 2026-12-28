@@ -77,7 +77,11 @@ export function campClearing(world: World): TreeClearing {
 /** Uniform [0, 1) from integers (a stateless hash: the groves draw nothing
  *  from the ecology PRNG, so the forest beyond is unchanged). */
 function hash01(seed: number, a: number, b: number, salt: number): number {
-  let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(a, 0x27d4eb2f) ^ Math.imul(b, 0x165667b1) ^ Math.imul(salt, 0xc2b2ae35);
+  let h =
+    Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^
+    Math.imul(a, 0x27d4eb2f) ^
+    Math.imul(b, 0x165667b1) ^
+    Math.imul(salt, 0xc2b2ae35);
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
   h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
   h ^= h >>> 15;
@@ -179,7 +183,12 @@ type Pt = [number, number];
 
 /** Where a logger stands to a tree: the two sides in front of it on screen
  *  (2:1 iso, screen down is +x+y) first, so its crown does not hide them. */
-const BESIDE: readonly Readonly<Pt>[] = [[0, 1], [1, 0], [-1, 0], [0, -1]];
+const BESIDE: readonly Readonly<Pt>[] = [
+  [0, 1],
+  [1, 0],
+  [-1, 0],
+  [0, -1],
+];
 
 /**
  * The mature tree nearest to `from` on foot, at most `reach` steps away, and
@@ -195,7 +204,8 @@ export function nearestTree(
   ground: { walkable(x: number, y: number): boolean; free(x: number, y: number): boolean },
 ): { tree: Pt; stand: Pt } | null {
   const { stages, width, height } = forest;
-  const onFoot = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < width && y < height && ground.walkable(x, y);
+  const onFoot = (x: number, y: number): boolean =>
+    x >= 0 && y >= 0 && x < width && y < height && ground.walkable(x, y);
   const seen = new Set<number>([from[1] * width + from[0]]);
   let ring: Pt[] = [[from[0], from[1]]];
   for (let steps = 0; steps <= reach && ring.length > 0; steps++) {
@@ -205,7 +215,8 @@ export function nearestTree(
         for (const [dx, dy] of BESIDE) {
           const sx = x + dx;
           const sy = y + dy;
-          if (onFoot(sx, sy) && stages[sy * width + sx] === TREE_NONE && ground.free(sx, sy)) return { tree: [x, y], stand: [sx, sy] };
+          if (onFoot(sx, sy) && stages[sy * width + sx] === TREE_NONE && ground.free(sx, sy))
+            return { tree: [x, y], stand: [sx, sy] };
         }
       }
       for (const [dx, dy] of BESIDE) {
@@ -405,9 +416,7 @@ export function parseTreeStage(value: unknown, tileCount: number): Int8Array {
       throw new RangeError(`ecology.setState: treeStage[${i}] must be an integer`);
     }
     if (v < -1 || v > TREE_STAGE_COUNT - 1) {
-      throw new RangeError(
-        `ecology.setState: treeStage[${i}] must be in [-1, ${TREE_STAGE_COUNT - 1}], got ${v}`,
-      );
+      throw new RangeError(`ecology.setState: treeStage[${i}] must be in [-1, ${TREE_STAGE_COUNT - 1}], got ${v}`);
     }
     stages[i] = v;
   }

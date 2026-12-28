@@ -25,12 +25,7 @@ import { Position, tileKey } from './position.js';
 import { remember } from './remember.js';
 import { Villager } from './villager.js';
 import { ItemPile, HaulJob } from './haul.js';
-import {
-  Building,
-  BUILDING_TYPES,
-  buildingType,
-  DAMAGE_THRESHOLD,
-} from './building.js';
+import { Building, BUILDING_TYPES, buildingType, DAMAGE_THRESHOLD } from './building.js';
 import { skillSpeedFactor, EducationComponent } from './skills-social.js';
 import { TICKS_PER_DAY } from './config.js';
 import simData from '../../data/sim.json';
@@ -112,17 +107,16 @@ function indexBuilders(world: World): BuilderIndex {
   return index;
 }
 
-function findBuilderAt(
-  index: BuilderIndex,
-  pos: Position,
-): { entity: Entity; skill: number } | null {
+function findBuilderAt(index: BuilderIndex, pos: Position): { entity: Entity; skill: number } | null {
   return index.get(tileKey(pos.x, pos.y)) ?? null;
 }
 
 const placed = World.standing(Building, Position);
 
 /** Each building's DECAY_PER_TICK: every one standing is worn every tick. */
-const wearRatesOf = remember((listed: Rows<[Building, Position]>): readonly number[] => listed.map(([, b]) => DECAY_PER_TICK.get(b.typeId)!));
+const wearRatesOf = remember((listed: Rows<[Building, Position]>): readonly number[] =>
+  listed.map(([, b]) => DECAY_PER_TICK.get(b.typeId)!),
+);
 
 export class ConstructionSystem {
   tick(world: World, weather: Weather): void {
@@ -202,12 +196,7 @@ export class ConstructionSystem {
 }
 
 /** One tick of builder work: advance progress and consume materials from the pile. */
-function buildTick(
-  building: Building,
-  pile: ItemPile | undefined,
-  skill: number,
-  multiplier: number,
-): void {
+function buildTick(building: Building, pile: ItemPile | undefined, skill: number, multiplier: number): void {
   const type = buildingType(building.typeId);
   const rate = (skill * multiplier) / type.labourTicks;
   const before = building.progress;
@@ -241,7 +230,6 @@ function buildTick(
     const taken = pile.take(typeId, take);
     building.consumed.set(typeId, already + taken);
   }
-
 }
 
 /** One tick of a damaged building. Only a council repair order fixes it: once

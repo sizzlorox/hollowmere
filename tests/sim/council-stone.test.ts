@@ -12,13 +12,38 @@ const [SPRING, SUMMER, AUTUMN, WINTER] = [0, 1, 2, 3];
 
 /** A settled town of thirty with food for years and everything else built. */
 function board(over: Partial<TownBoardKnowledge> = {}): TownBoardKnowledge {
-  const stands = ['woodcutter', 'well', 'hunterLodge', 'townBoard', 'burialGround', 'school', 'chapel', 'tradingPost', 'tavern', 'fisherHut', 'foragerHut'];
+  const stands = [
+    'woodcutter',
+    'well',
+    'hunterLodge',
+    'townBoard',
+    'burialGround',
+    'school',
+    'chapel',
+    'tradingPost',
+    'tavern',
+    'fisherHut',
+    'foragerHut',
+  ];
   return {
-    tick: 0, year: 4, month: 1, season: SPRING, population: 30,
-    stocks: new Map([['food', 5000], ['log', 500], ['plank', 20], ['stone', 0]]),
+    tick: 0,
+    year: 4,
+    month: 1,
+    season: SPRING,
+    population: 30,
+    stocks: new Map([
+      ['food', 5000],
+      ['log', 500],
+      ['plank', 20],
+      ['stone', 0],
+    ]),
     consumptionPerMonth: new Map([['food', 60]]),
     productionPerMonth: new Map([['food', 200]]),
-    housingCapacity: 60, housingOccupied: 30, children: 0, dead: 0, bridgeSite: null,
+    housingCapacity: 60,
+    housingOccupied: 30,
+    children: 0,
+    dead: 0,
+    bridgeSite: null,
     standing: new Map([['woodenHouse', 12], ...stands.map((id): [string, number] => [id, 1])]),
     underway: new Map(),
     quarrySite: () => DEPOSIT,
@@ -32,7 +57,12 @@ const withStone = (stone: number, plank = 20): Partial<TownBoardKnowledge> => ({
 });
 
 const context: SiteContext = {
-  homes: [OLD_HOUSE], storage: [], resources: [], roads: new Set(), buildings: [OLD_HOUSE], purpose: 'workshop',
+  homes: [OLD_HOUSE],
+  storage: [],
+  resources: [],
+  roads: new Set(),
+  buildings: [OLD_HOUSE],
+  purpose: 'workshop',
   candidates: generateWorld(42).tiles.filter((t) => t.terrain !== 'water'),
 };
 
@@ -42,7 +72,11 @@ function orders(over: Partial<TownBoardKnowledge> = {}): CouncilDecision[] {
   return council.act(b.tick, b, council.prioritise(council.assess(b), b), context).filter((d) => d.type === 'project');
 }
 const ids = (over: Partial<TownBoardKnowledge>): string[] => orders(over).map((d) => d.projectId!);
-const HUNGRY = { stocks: new Map([...board().stocks, ['food', 20]]), consumptionPerMonth: new Map([['food', 120]]), productionPerMonth: new Map([['food', 0]]) };
+const HUNGRY = {
+  stocks: new Map([...board().stocks, ['food', 20]]),
+  consumptionPerMonth: new Map([['food', 120]]),
+  productionPerMonth: new Map([['food', 0]]),
+};
 
 describe('the council orders a quarry', () => {
   it('on the stone deposit the board names, with a road to it, and says why', () => {
@@ -80,7 +114,12 @@ describe('the council replaces a wooden house with a stone one', () => {
 
   it('in spring and summer only: autumn is too late to finish before the frost', () => {
     const inSeason = (season: number): string[] => ids({ ...withStone(HOUSE_STONE), season });
-    expect([SPRING, SUMMER, AUTUMN, WINTER].map((s) => inSeason(s).includes('rebuild-stoneHouse'))).toEqual([true, true, false, false]);
+    expect([SPRING, SUMMER, AUTUMN, WINTER].map((s) => inSeason(s).includes('rebuild-stoneHouse'))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 
   it('keeps the site in the chronicle through a save, and refuses one that is no tile', () => {
@@ -92,7 +131,10 @@ describe('the council replaces a wooden house with a stone one', () => {
     expect(loaded.chronicle().find((e) => e.projectId === 'rebuild-stoneHouse')?.site).toEqual(OLD_HOUSE);
     for (const site of [null, 3, { x: 1 }, { x: 1.5, y: 2 }]) {
       const state = council.getState();
-      expect(() => loaded.setState({ ...state, entries: state.entries.map((e) => ({ ...e, site })) } as never), JSON.stringify(site)).toThrow(RangeError);
+      expect(
+        () => loaded.setState({ ...state, entries: state.entries.map((e) => ({ ...e, site })) } as never),
+        JSON.stringify(site),
+      ).toThrow(RangeError);
     }
   });
 
@@ -108,7 +150,9 @@ describe('the council replaces a wooden house with a stone one', () => {
     expect(ids(stone)).toContain('rebuild-stoneHouse');
     expect(ids({ ...stone, underway: new Map([['stoneHouse', 1]]) })).not.toContain('rebuild-stoneHouse');
     expect(ids({ ...stone, housingOccupied: 60, population: 60 })).not.toContain('rebuild-stoneHouse');
-    expect(ids({ ...stone, ...HUNGRY, stocks: new Map([...stone.stocks!, ['food', 20]]) })).not.toContain('rebuild-stoneHouse');
+    expect(ids({ ...stone, ...HUNGRY, stocks: new Map([...stone.stocks!, ['food', 20]]) })).not.toContain(
+      'rebuild-stoneHouse',
+    );
     expect(ids({ ...stone, burning: true })).not.toContain('rebuild-stoneHouse');
     expect(ids({ ...stone, oldHouse: () => null })).not.toContain('rebuild-stoneHouse');
   });

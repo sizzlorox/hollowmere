@@ -40,7 +40,11 @@ describe('repo hygiene', () => {
           const base = f.slice(0, -'.d.ts'.length);
           const sibling = ['.js', '.json'].map((ext) => `${base}${ext}`).find((s) => existsSync(join(root, dir, s)));
           const first = readFileSync(join(root, dir, f), 'utf8').split(/\r?\n/, 1)[0];
-          return !sibling || first !== `// Hand-written typings for ./${sibling}: not generated (tsc runs with noEmit). Guarded by tests/repo-hygiene.test.ts.`;
+          return (
+            !sibling ||
+            first !==
+              `// Hand-written typings for ./${sibling}: not generated (tsc runs with noEmit). Guarded by tests/repo-hygiene.test.ts.`
+          );
         })
         .map((f) => `${dir}/${f}`),
     );
@@ -55,7 +59,9 @@ describe('repo hygiene', () => {
     for (const name of ['verify-min', 'verify-fast', 'verify-lifecycle']) {
       const path = join(root, 'scripts', `${name}.mts`);
       expect(existsSync(path), path).toBe(true);
-      expect(readFileSync(path, 'utf8'), path).toMatch(/^\/\*\*\r?\n \* scripts\/verify-[a-z]+\.mts: .+\r?\n(?: \*.*\r?\n)*? \* Proves:/);
+      expect(readFileSync(path, 'utf8'), path).toMatch(
+        /^\/\*\*\r?\n \* scripts\/verify-[a-z]+\.mts: .+\r?\n(?: \*.*\r?\n)*? \* Proves:/,
+      );
     }
   });
 

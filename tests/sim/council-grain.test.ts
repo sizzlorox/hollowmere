@@ -50,14 +50,38 @@ function projects(b: TownBoardKnowledge): string[] {
 describe('council: grain fields and food farms', () => {
   it('sows grain, not a food farm, when only grain is short', () => {
     // Food is in store and the farms make more than the town eats.
-    const p = projects(board([['food', 5000], ['grain', 0]], [['food', 60], ['grain', 30]], [['food', 100]]));
+    const p = projects(
+      board(
+        [
+          ['food', 5000],
+          ['grain', 0],
+        ],
+        [
+          ['food', 60],
+          ['grain', 30],
+        ],
+        [['food', 100]],
+      ),
+    );
     expect(p).toContain('sow-grain');
     expect(p).not.toContain('expand-farming');
   });
 
   it('expands farming when food is short', () => {
     // Grain is in store and the fields make more than the economy uses.
-    const p = projects(board([['food', 0], ['grain', 5000]], [['food', 60], ['grain', 30]], [['grain', 50]]));
+    const p = projects(
+      board(
+        [
+          ['food', 0],
+          ['grain', 5000],
+        ],
+        [
+          ['food', 60],
+          ['grain', 30],
+        ],
+        [['grain', 50]],
+      ),
+    );
     expect(p).toContain('expand-farming');
     expect(p).not.toContain('sow-grain');
   });

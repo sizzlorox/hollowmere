@@ -40,13 +40,18 @@ class TavernEvenings implements SimSystem {
 
   /** Opening time calls the evening's guests, closing time sends them home. */
   readonly wakeCalls: readonly WakeCall[] = [
-    { isDue: ({ timeOfDay }) => timeOfDay === OPENS, reaches: (entity, _mind, { ticks }) => this.tavern.seatOf(this.town.world, entity, ticks) !== null },
+    {
+      isDue: ({ timeOfDay }) => timeOfDay === OPENS,
+      reaches: (entity, _mind, { ticks }) => this.tavern.seatOf(this.town.world, entity, ticks) !== null,
+    },
     { isDue: ({ timeOfDay }) => timeOfDay === CLOSES, reaches: (_entity, mind) => mind.currentGoalId === TAVERN_GOAL },
   ];
 
   activity(entity: Entity): string | undefined {
     const { world, clock } = this.town;
-    return world.getComponent(entity, Building)?.typeId === 'tavern' ? this.tavern.activity(world, clock.ticks) : undefined;
+    return world.getComponent(entity, Building)?.typeId === 'tavern'
+      ? this.tavern.activity(world, clock.ticks)
+      : undefined;
   }
 
   /** An evening out beats work, never hunger, cold or illness. */
@@ -63,7 +68,12 @@ class TavernEvenings implements SimSystem {
   /** Its guests share the tavern's fire: as warm as at home. */
   needsInput(entity: Entity, villager: Villager, input: NeedsInputs): void {
     const { town } = this;
-    if (!town.hearthsBurn || !town.isAwayFromHome(entity, villager) || !this.tavern.isGuest(town.world, entity, town.clock.ticks)) return;
+    if (
+      !town.hearthsBurn ||
+      !town.isAwayFromHome(entity, villager) ||
+      !this.tavern.isGuest(town.world, entity, town.clock.ticks)
+    )
+      return;
     input.sheltered = town.state.houses > 0;
     input.homeFirewood = town.hasHearth(villager);
   }

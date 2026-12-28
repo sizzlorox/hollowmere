@@ -25,7 +25,14 @@ import {
   compactColumns,
   withRoom,
 } from './animals-state.js';
-import { type WolfGrid, buildWolfGrid, moveWolf, nearestWolf, nearestOfSpecies, markHungriest } from './animals-spatial.js';
+import {
+  type WolfGrid,
+  buildWolfGrid,
+  moveWolf,
+  nearestWolf,
+  nearestOfSpecies,
+  markHungriest,
+} from './animals-spatial.js';
 import { TICKS_PER_DAY } from './config.js';
 
 export type { AnimalsState } from './animals-state.js';
@@ -67,7 +74,10 @@ export interface AnimalView {
 /** 32-bit mix of three integers to [0, 1): an animal's own draw for a slot,
  *  apart from every random stream, so there is nothing extra to save. */
 function hash01(a: number, b: number, c: number): number {
-  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35) ^ Math.imul(c + 0x27d4eb2f, 0x165667b1);
+  let h =
+    Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^
+    Math.imul(b + 0x632be5ab, 0xc2b2ae35) ^
+    Math.imul(c + 0x27d4eb2f, 0x165667b1);
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;

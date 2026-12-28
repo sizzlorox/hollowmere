@@ -94,10 +94,7 @@ function expectEntriesLogged(entries: ReadonlyArray<ChronicleEntry>): void {
   }
 }
 
-function decisionsOfType(
-  decisions: CouncilDecision[],
-  type: ChronicleEntry['type'],
-): CouncilDecision[] {
+function decisionsOfType(decisions: CouncilDecision[], type: ChronicleEntry['type']): CouncilDecision[] {
   return decisions.filter((d) => d.type === type);
 }
 
@@ -180,11 +177,7 @@ describe('council: act — projects, budget, chronicle', () => {
     expectEntriesLogged(entries);
     // Every returned decision has a matching chronicle entry.
     for (const decision of decisions) {
-      expect(
-        entries.some(
-          (e) => e.decision === decision.decision && e.type === decision.type,
-        ),
-      ).toBe(true);
+      expect(entries.some((e) => e.decision === decision.decision && e.type === decision.type)).toBe(true);
       const entry = entries.find((e) => e.decision === decision.decision);
       expect(entry!.reasons).toContain(decision.reasons[0]);
     }
@@ -226,25 +219,15 @@ describe('council: act — projects, budget, chronicle', () => {
       month: 9,
       tick: knowledge.tick + 30 * 1440,
     };
-    const second = council.act(
-      nextMonth.tick,
-      nextMonth,
-      council.prioritise(council.assess(nextMonth), nextMonth),
-    );
-    const newProjects = decisionsOfType(second, 'project').filter(
-      (p) => p.projectId === 'expand-farming',
-    );
+    const second = council.act(nextMonth.tick, nextMonth, council.prioritise(council.assess(nextMonth), nextMonth));
+    const newProjects = decisionsOfType(second, 'project').filter((p) => p.projectId === 'expand-farming');
     expect(newProjects.length).toBe(0);
   });
 
   it('does not order a new food project when the board reports healthy stocks', () => {
     const council = new Council(7, TUNING, CAUTIOUS);
     const knowledge = shortfallBoard();
-    const first = council.act(
-      knowledge.tick,
-      knowledge,
-      council.prioritise(council.assess(knowledge), knowledge),
-    );
+    const first = council.act(knowledge.tick, knowledge, council.prioritise(council.assess(knowledge), knowledge));
     expect(decisionsOfType(first, 'project').length).toBeGreaterThan(0);
 
     const healthy = council.assess(healthyBoard());
@@ -274,7 +257,7 @@ describe('council: act — projects, budget, chronicle', () => {
   });
 });
 
-describe('council: personalities from elders\' traits', () => {
+describe("council: personalities from elders' traits", () => {
   it('a cautious council refuses migrants an expansionist council accepts', () => {
     // 400 kg food, 120 kg/month consumption, 20 settlers, 10 free houses.
     // Food lasts 3.33 months: above the expansionist buffer (2.6), below the
@@ -359,25 +342,20 @@ describe('council: act — site scoring and roads', () => {
       purpose: 'field',
     });
     expect(score.score).toBe(0);
-    expect(score.reasons.some((r) => r.toLowerCase().includes('water'))).toBe(
-      true,
-    );
+    expect(score.reasons.some((r) => r.toLowerCase().includes('water'))).toBe(true);
   });
 
   it('scores a fertile, roadside field site above zero with explanatory reasons', () => {
     const council = new Council(7, TUNING, CAUTIOUS);
-    const score = council.scoreSite(
-      tile({ fertility: 0.9, terrain: 'grass' }),
-      {
-        homes: [{ x: 12, y: 21 }],
-        storage: [{ x: 11, y: 20 }],
-        resources: [{ x: 8, y: 18 }],
-        roads: new Set(['10,21', '9,20']),
-        buildings: [{ x: 30, y: 40 }],
-        candidates: [],
-        purpose: 'field',
-      },
-    );
+    const score = council.scoreSite(tile({ fertility: 0.9, terrain: 'grass' }), {
+      homes: [{ x: 12, y: 21 }],
+      storage: [{ x: 11, y: 20 }],
+      resources: [{ x: 8, y: 18 }],
+      roads: new Set(['10,21', '9,20']),
+      buildings: [{ x: 30, y: 40 }],
+      candidates: [],
+      purpose: 'field',
+    });
     expect(score.score).toBeGreaterThan(0);
     expect(score.score).toBeLessThanOrEqual(1);
     expect(score.reasons.length).toBeGreaterThan(0);
@@ -468,9 +446,7 @@ describe('council: act with site selection — scores a candidate and lays roads
       siteContext([{ x: 2, y: 4, fertility: 0.5 }], [], roads),
     );
 
-    const build = decisionsOfType(decisions, 'project').find(
-      (p) => p.projectId === 'build-house',
-    );
+    const build = decisionsOfType(decisions, 'project').find((p) => p.projectId === 'build-house');
     expect(build!.roadTiles).toContain('1,2');
     expect(build!.roadTiles).toContain('2,2');
     expect(build!.roadTiles).toContain('2,3');
@@ -520,18 +496,11 @@ describe('council: act with site selection — scores a candidate and lays roads
     const knowledge = crowdedBoard();
     const forecasts = council.assess(knowledge);
     const problems = council.prioritise(forecasts, knowledge);
-    const decisions = council.act(
-      knowledge.tick,
-      knowledge,
-      problems,
-      siteContext([{ x: 2, y: 2, fertility: 0.5 }]),
-    );
+    const decisions = council.act(knowledge.tick, knowledge, problems, siteContext([{ x: 2, y: 2, fertility: 0.5 }]));
 
     const entries = council.chronicle();
     for (const decision of decisions) {
-      const entry = entries.find(
-        (e) => e.decision === decision.decision && e.type === decision.type,
-      );
+      const entry = entries.find((e) => e.decision === decision.decision && e.type === decision.type);
       expect(entry).toBeDefined();
       expect(entry!.reasons.length).toBeGreaterThan(0);
     }
@@ -557,9 +526,7 @@ describe('council: act with site selection — scores a candidate and lays roads
       ),
     );
 
-    const demolish = decisionsOfType(decisions, 'project').find(
-      (p) => p.projectId === 'demolish',
-    );
+    const demolish = decisionsOfType(decisions, 'project').find((p) => p.projectId === 'demolish');
     expect(demolish).toBeDefined();
     expect(demolish!.site).toEqual({ x: 50, y: 50 });
     expect(demolish!.reasons.length).toBeGreaterThan(0);
@@ -640,7 +607,9 @@ describe('council: act — repairs damaged buildings', () => {
       candidates: [],
     };
     // Same board without the damaged building: the council would demolish it.
-    expect(new Council(7, repairTuning).act(board.tick, healthyBoard(), [], context).some((d) => d.projectId === 'demolish')).toBe(true);
+    expect(
+      new Council(7, repairTuning).act(board.tick, healthyBoard(), [], context).some((d) => d.projectId === 'demolish'),
+    ).toBe(true);
     const decisions = council.act(board.tick, board, [], context);
     expect(decisions.some((d) => d.projectId === 'repair')).toBe(true);
     expect(decisions.some((d) => d.projectId === 'demolish')).toBe(false);
@@ -664,8 +633,27 @@ describe('council: survival first: shelter, food, firewood before crafts and civ
       month: 0,
       season: 0,
       population: 8,
-      stocks: new Map([['food', 2000], ['grain', 120], ['firewood', 60], ['log', 40], ['tool', 2], ['clothing', 8], ['pottery', 0], ['remedies', 0], ['bread', 0], ['cheese', 0]]),
-      consumptionPerMonth: new Map([['food', 24], ['tool', 0.16], ['clothing', 0.08], ['pottery', 0.08], ['remedies', 0.04], ['bread', 2], ['cheese', 2]]),
+      stocks: new Map([
+        ['food', 2000],
+        ['grain', 120],
+        ['firewood', 60],
+        ['log', 40],
+        ['tool', 2],
+        ['clothing', 8],
+        ['pottery', 0],
+        ['remedies', 0],
+        ['bread', 0],
+        ['cheese', 0],
+      ]),
+      consumptionPerMonth: new Map([
+        ['food', 24],
+        ['tool', 0.16],
+        ['clothing', 0.08],
+        ['pottery', 0.08],
+        ['remedies', 0.04],
+        ['bread', 2],
+        ['cheese', 2],
+      ]),
       productionPerMonth: new Map([['food', 66]]),
       housingCapacity: 12,
       housingOccupied: 8,
@@ -681,7 +669,12 @@ describe('council: survival first: shelter, food, firewood before crafts and civ
     council.act(board.tick, board, council.prioritise(council.assess(board), board));
   const ordered = (decisions: CouncilDecision[]): string[] =>
     decisions.filter((d) => d.type === 'project').map((d) => d.projectId!);
-  const foundations = new Map([['woodenHouse', 1], ['hunterLodge', 1], ['woodcutter', 1], ['well', 1]]);
+  const foundations = new Map([
+    ['woodenHouse', 1],
+    ['hunterLodge', 1],
+    ['woodcutter', 1],
+    ['well', 1],
+  ]);
 
   it('orders a house and a food building in the first month, not a bakery or a town board', () => {
     const orders = ordered(plan(new Council(42), campBoard()));
@@ -689,7 +682,12 @@ describe('council: survival first: shelter, food, firewood before crafts and civ
   });
 
   it('orders the woodcutter next once the house and food building are underway', () => {
-    const board = campBoard({ underway: new Map([['woodenHouse', 1], ['hunterLodge', 1]]) });
+    const board = campBoard({
+      underway: new Map([
+        ['woodenHouse', 1],
+        ['hunterLodge', 1],
+      ]),
+    });
     expect(ordered(plan(new Council(42), board))[0]).toBe('woodcutter');
   });
 
@@ -702,9 +700,16 @@ describe('council: survival first: shelter, food, firewood before crafts and civ
   });
 
   it('holds the town board until shelter, food and firewood are at least underway', () => {
-    const missingWood = campBoard({ underway: new Map([['woodenHouse', 1], ['hunterLodge', 1]]) });
+    const missingWood = campBoard({
+      underway: new Map([
+        ['woodenHouse', 1],
+        ['hunterLodge', 1],
+      ]),
+    });
     const council = new Council(42);
-    expect(council.prioritise(council.assess(missingWood), missingWood).map((p) => p.id)).not.toContain('civic-townBoard');
+    expect(council.prioritise(council.assess(missingWood), missingWood).map((p) => p.id)).not.toContain(
+      'civic-townBoard',
+    );
     const ready = campBoard({ standing: foundations });
     expect(council.prioritise(council.assess(ready), ready).map((p) => p.id)).toContain('civic-townBoard');
   });
@@ -743,8 +748,14 @@ describe('council: survival first: shelter, food, firewood before crafts and civ
     // without that the council would order a mine every month.
     const oreBoard = (over: Partial<TownBoardKnowledge> = {}): TownBoardKnowledge =>
       campBoard({
-        stocks: new Map([['food', 2000], ['ironOre', 200]]),
-        consumptionPerMonth: new Map([['food', 24], ['ironOre', 1]]),
+        stocks: new Map([
+          ['food', 2000],
+          ['ironOre', 200],
+        ]),
+        consumptionPerMonth: new Map([
+          ['food', 24],
+          ['ironOre', 1],
+        ]),
         standing: new Map([...foundations, ['bloomery', 1]]),
         ...over,
       });
@@ -765,7 +776,7 @@ describe('council: survival first: shelter, food, firewood before crafts and civ
     });
   });
 
-  it('writes one chronicle line for all of a month\'s deferrals, naming each project once', () => {
+  it("writes one chronicle line for all of a month's deferrals, naming each project once", () => {
     const council = new Council(42);
     // Foundations stand, so the workshops all compete for the budget in hand;
     // clothing and cloth both want a tailor, which must be named only once.
@@ -801,13 +812,30 @@ describe('council: survival first: shelter, food, firewood before crafts and civ
     for (let x = 0; x < 8; x++) {
       for (let y = 0; y < 8; y++) {
         candidates.push({
-          x, y, elevation: 0.1, terrain: 'grass', river: false, lake: false, fertility: 0.5, moisture: 0.5,
-          forestDensity: 0, forestAge: 0, deposit: 'none', meadow: false, wildFood: false,
+          x,
+          y,
+          elevation: 0.1,
+          terrain: 'grass',
+          river: false,
+          lake: false,
+          fertility: 0.5,
+          moisture: 0.5,
+          forestDensity: 0,
+          forestAge: 0,
+          deposit: 'none',
+          meadow: false,
+          wildFood: false,
         } as Tile);
       }
     }
     const context: SiteContext = {
-      homes: [{ x: 3, y: 3 }], storage: [{ x: 3, y: 3 }], resources: [], roads: new Set(), buildings: [], purpose: 'house', candidates,
+      homes: [{ x: 3, y: 3 }],
+      storage: [{ x: 3, y: 3 }],
+      resources: [],
+      roads: new Set(),
+      buildings: [],
+      purpose: 'house',
+      candidates,
     };
     const council = new Council(42);
     const board = campBoard();
@@ -829,7 +857,10 @@ describe('council: survival first: shelter, food, firewood before crafts and civ
     for (let month = 0; month < 3 && orders.length < 3; month++) {
       const board = settlement.getBoardKnowledge();
       const decisions = council.act(
-        settlement.getTickCount(), board, council.prioritise(council.assess(board), board), buildSiteContext(settlement, world),
+        settlement.getTickCount(),
+        board,
+        council.prioritise(council.assess(board), board),
+        buildSiteContext(settlement, world),
       );
       for (const d of decisions) {
         if (d.type !== 'project') continue;
@@ -856,8 +887,14 @@ describe('council: a project declares its own planning rules', () => {
   function board(over: Partial<TownBoardKnowledge> = {}): TownBoardKnowledge {
     return {
       ...baseBoard(),
-      consumptionPerMonth: new Map([['food', 100], ['firewood', 100]]),
-      productionPerMonth: new Map([['food', 1000], ['firewood', 50]]),
+      consumptionPerMonth: new Map([
+        ['food', 100],
+        ['firewood', 100],
+      ]),
+      productionPerMonth: new Map([
+        ['food', 1000],
+        ['firewood', 50],
+      ]),
       farms: { count: 1, workable: 5 },
       ...over,
     };
@@ -880,7 +917,12 @@ describe('council: a project declares its own planning rules', () => {
   });
 
   it('waits once that resource covers the town, whatever else is short', () => {
-    const warm = board({ productionPerMonth: new Map([['food', 0], ['firewood', 100]]) });
+    const warm = board({
+      productionPerMonth: new Map([
+        ['food', 0],
+        ['firewood', 100],
+      ]),
+    });
     expect(terraceDays({ reorderWhileShort: 'firewood', capAt: 'farms' }, warm)).toEqual([0]);
   });
 
@@ -904,7 +946,11 @@ describe('council: a project declares its own planning rules', () => {
   it('builds what a project declares, and waits for unfinished ones unless it counts from the order', () => {
     const three = board({ underway: new Map([['field', 3]]) });
     const orders = (plan: ProjectPlan, b: TownBoardKnowledge): CouncilDecision[] =>
-      new Council(1, { ...TUNING, projectCost: new Map([[TERRACE, 1]]) }).act(0, { ...b, projects: { [TERRACE]: plan } }, DEMAND);
+      new Council(1, { ...TUNING, projectCost: new Map([[TERRACE, 1]]) }).act(
+        0,
+        { ...b, projects: { [TERRACE]: plan } },
+        DEMAND,
+      );
     expect(orders({ builds: 'field' }, board())[0]).toMatchObject({ projectId: TERRACE, buildingTypeId: 'field' });
     expect(orders({ builds: 'field' }, three)).toEqual([]);
     expect(orders({ builds: 'field', countsFromOrder: true }, three)).toHaveLength(1);

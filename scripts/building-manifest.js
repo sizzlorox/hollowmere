@@ -51,7 +51,9 @@ const PALETTE = 'assets/style/palette.json';
 /** Foot anchor of a PNG: centre of the opaque width, lowest opaque row. */
 function footAnchor(file) {
   const img = decodePng(fs.readFileSync(path.join(ROOT, file)));
-  let minX = Infinity, maxX = -1, maxY = -1;
+  let minX = Infinity,
+    maxX = -1,
+    maxY = -1;
   for (let y = 0; y < img.height; y++) {
     for (let x = 0; x < img.width; x++) {
       if (img.rgba[(y * img.width + x) * 4 + 3] === 0) continue;
@@ -70,9 +72,11 @@ function footAnchor(file) {
 function groundCentre(file) {
   const img = decodePng(fs.readFileSync(path.join(ROOT, file)));
   const spans = [];
-  let minX = Infinity, maxX = -1;
+  let minX = Infinity,
+    maxX = -1;
   for (let y = 0; y < img.height; y++) {
-    let lo = -1, hi = -1;
+    let lo = -1,
+      hi = -1;
     for (let x = 0; x < img.width; x++) {
       if (img.rgba[(y * img.width + x) * 4 + 3] === 0) continue;
       if (lo < 0) lo = x;
@@ -161,7 +165,12 @@ function workbenchSource(o, source) {
 function objectSource(o) {
   if (o.tool === WORKBENCH) return workbenchSource(o, o.source);
   const { file, chimney, paintedSmokeRows, params, plot, ...rest } = o; // eslint-disable-line no-unused-vars
-  return { tool: 'create_object_pro_flash', ...rest, assembly: 'the one-direction PNG saved unchanged', params: objectParams(params) };
+  return {
+    tool: 'create_object_pro_flash',
+    ...rest,
+    assembly: 'the one-direction PNG saved unchanged',
+    params: objectParams(params),
+  };
 }
 
 function stateSource(s, activeId, activeTool) {
@@ -174,7 +183,13 @@ function stateSource(s, activeId, activeTool) {
     tool: 'create_object_state',
     ...rest,
     assembly: 'the one-direction PNG saved unchanged',
-    params: { object_id: activeId, edit_description: edit, seed, palette_name: 'Hollowmere Frontier', palette: PALETTE },
+    params: {
+      object_id: activeId,
+      edit_description: edit,
+      seed,
+      palette_name: 'Hollowmere Frontier',
+      palette: PALETTE,
+    },
   };
 }
 
@@ -215,23 +230,54 @@ for (const b of spec.buildings) {
     activeId = ext.pixellab.id;
     activeAnchor = ext.anchor;
   } else {
-    const e = makeEntry({ file: b.active.file, stage: 'active', season: 'Summer', footprint: n, pixellab: objectSource(b.active), chimney: chimneyOf(b.active), paintedSmokeRows: b.active.paintedSmokeRows });
+    const e = makeEntry({
+      file: b.active.file,
+      stage: 'active',
+      season: 'Summer',
+      footprint: n,
+      pixellab: objectSource(b.active),
+      chimney: chimneyOf(b.active),
+      paintedSmokeRows: b.active.paintedSmokeRows,
+    });
     put(key('active'), b.active.plot ? { ...e, groundCentre: groundCentre(b.active.file) } : e);
     activeId = b.active.id;
     activeAnchor = e.anchor;
   }
   const stakes = spec.stakes[String(n)];
   for (const stage of ['planned', 'cleared']) {
-    put(key(stage), makeEntry({ file: stakes.file, stage, season: 'Summer', footprint: n, pixellab: objectSource(stakes), note: `the shared ${n}x${n} stake site (a pegged-out plot carries no building of its own yet)` }));
+    put(
+      key(stage),
+      makeEntry({
+        file: stakes.file,
+        stage,
+        season: 'Summer',
+        footprint: n,
+        pixellab: objectSource(stakes),
+        note: `the shared ${n}x${n} stake site (a pegged-out plot carries no building of its own yet)`,
+      }),
+    );
   }
   const states = b.states;
   const stateEntry = (name, stage, season, note) => {
     const s = states[name];
     if (!s) throw new Error(`${b.id} has no ${name} state`);
-    return makeEntry({ file: s.file, stage, season, footprint: n, pixellab: stateSource(s, activeId, b.active.tool), chimney: chimneyOf(s), paintedSmokeRows: s.paintedSmokeRows, note, sameAnchorAs: activeAnchor });
+    return makeEntry({
+      file: s.file,
+      stage,
+      season,
+      footprint: n,
+      pixellab: stateSource(s, activeId, b.active.tool),
+      chimney: chimneyOf(s),
+      paintedSmokeRows: s.paintedSmokeRows,
+      note,
+      sameAnchorAs: activeAnchor,
+    });
   };
   put(key('under-construction'), stateEntry('under-construction', 'under-construction', 'Summer'));
-  put(key('materials'), stateEntry('under-construction', 'materials', 'Summer', 'materials delivered: the scaffold state'));
+  put(
+    key('materials'),
+    stateEntry('under-construction', 'materials', 'Summer', 'materials delivered: the scaffold state'),
+  );
   put(key('damaged'), stateEntry('damaged', 'damaged', 'Summer'));
   put(key('abandoned'), stateEntry('damaged', 'abandoned', 'Summer', 'abandoned: the damaged state'));
   put(key('ruin'), stateEntry('ruin', 'ruin', 'Summer'));
@@ -240,7 +286,10 @@ for (const b of spec.buildings) {
   }
   if (states['damaged/Winter']) {
     put(key('damaged', 'Winter'), stateEntry('damaged/Winter', 'damaged', 'Winter'));
-    put(key('abandoned', 'Winter'), stateEntry('damaged/Winter', 'abandoned', 'Winter', 'abandoned: the damaged state'));
+    put(
+      key('abandoned', 'Winter'),
+      stateEntry('damaged/Winter', 'abandoned', 'Winter', 'abandoned: the damaged state'),
+    );
   }
 }
 

@@ -24,13 +24,10 @@ import { ItemPile, HaulJob, Hauling, HaulSystem } from '../src/sim/haul.js';
 import { Building, buildingType, type BuildingState } from '../src/sim/building.js';
 import { Villager, type SkillSet } from '../src/sim/villager.js';
 import { Stockpile } from '../src/sim/storage.js';
-import {
-  ConstructionSystem,
-  type Weather,
-} from '../src/sim/construction.js';
+import { ConstructionSystem, type Weather } from '../src/sim/construction.js';
 
 /** Deterministic xorshift32 so every fuzz run is repeatable. */
-let fuzzSeed = 0xC0FFEE5A;
+let fuzzSeed = 0xc0ffee5a;
 function resetFuzz(seed: number): void {
   fuzzSeed = seed | 0;
 }
@@ -131,12 +128,7 @@ function addVillager(
   return e;
 }
 
-function addStockpile(
-  world: World,
-  x: number,
-  y: number,
-  stacks: Record<string, number>,
-): number {
+function addStockpile(world: World, x: number, y: number, stacks: Record<string, number>): number {
   const e = world.createEntity();
   world.addComponent(e, Position, { x, y });
   const stockpile = world.addComponent(e, Stockpile, {
@@ -150,13 +142,7 @@ function addStockpile(
   return e;
 }
 
-function addHaulJob(
-  world: World,
-  source: number,
-  dest: number,
-  typeId: string,
-  quantity: number,
-): number {
+function addHaulJob(world: World, source: number, dest: number, typeId: string, quantity: number): number {
   const e = world.createEntity();
   world.addComponent(e, HaulJob, { sourceEntity: source, destEntity: dest, typeId, quantity });
   return e;
@@ -176,7 +162,7 @@ function randomWeather(): Weather {
 
 describe('construction fuzz: no crash and valid state under randomized input', () => {
   it('keeps every building in a sane state across thousands of randomized ticks', () => {
-    const seed = 0x1B6F;
+    const seed = 0x1b6f;
     resetFuzz(seed);
 
     for (let run = 0; run < 8; run++) {
@@ -217,7 +203,7 @@ describe('construction fuzz: no crash and valid state under randomized input', (
 
 describe('construction fuzz: liveness with guaranteed resources', () => {
   it('reaches active when materials, builder and clear weather are all present', () => {
-    const seed = 0xA517;
+    const seed = 0xa517;
     resetFuzz(seed);
 
     for (let run = 0; run < 6; run++) {
@@ -311,13 +297,7 @@ describe('construction fuzz: garbage (invalid) weather never throws', () => {
   });
 });
 
-function addBuilding(
-  world: World,
-  typeId: string,
-  x: number,
-  y: number,
-  state: BuildingState = 'planned',
-): number {
+function addBuilding(world: World, typeId: string, x: number, y: number, state: BuildingState = 'planned'): number {
   const e = world.createEntity();
   world.addComponent(e, Position, { x, y });
   world.addComponent(e, ItemPile);

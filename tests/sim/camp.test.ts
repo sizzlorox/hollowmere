@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { CAMP_CLEARANCE, campGround, campLayout, pitchedTents, spreadHomes, type CampTile } from '../../src/sim/camp.js';
+import {
+  CAMP_CLEARANCE,
+  campGround,
+  campLayout,
+  pitchedTents,
+  spreadHomes,
+  type CampTile,
+} from '../../src/sim/camp.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { init, tick } from '../../src/worker/index.js';
 import { ww } from '../../src/worker/state.js';
@@ -78,7 +85,12 @@ describe('Y1 M1 seed 42: the camp and all settlers are in the render state, on s
       // The camp is streamed: fire, a tent per founding home still lived in
       // (all three at tick 0; the first house empties one), the stockpile.
       const now = settlement.getCampLayout()!;
-      expect(state.camp, label).toEqual({ fire: now.fire, fireState: 'lit', tents: now.tents, stockpile: now.stockpile });
+      expect(state.camp, label).toEqual({
+        fire: now.fire,
+        fireState: 'lit',
+        tents: now.tents,
+        stockpile: now.stockpile,
+      });
       expect(now.tents.length, label).toBeGreaterThan(0);
       // Every living settler is streamed and is drawn as an entity, next to
       // tent and stockpile building entities the renderer draws with art.
@@ -87,9 +99,17 @@ describe('Y1 M1 seed 42: the camp and all settlers are in the render state, on s
       const entities = buildEntities(state, 'spring');
       const drawnVillagers = entities.filter((e) => e.kind === 'villager');
       expect(drawnVillagers.map((e) => e.id).sort(), label).toEqual(alive.map((v) => v.id).sort());
-      const drawnCamp = entities.filter((e) => e.kind === 'building' && (e.buildingType === 'tent' || e.buildingType === 'stockpileYard'));
-      expect(drawnCamp.filter((e) => e.buildingType === 'tent'), label).toHaveLength(now.tents.length);
-      expect(drawnCamp.filter((e) => e.buildingType === 'stockpileYard'), label).toHaveLength(1);
+      const drawnCamp = entities.filter(
+        (e) => e.kind === 'building' && (e.buildingType === 'tent' || e.buildingType === 'stockpileYard'),
+      );
+      expect(
+        drawnCamp.filter((e) => e.buildingType === 'tent'),
+        label,
+      ).toHaveLength(now.tents.length);
+      expect(
+        drawnCamp.filter((e) => e.buildingType === 'stockpileYard'),
+        label,
+      ).toHaveLength(1);
       // No council building is put up on the camp ground, nor does its
       // footprint reach a tent, the fire or a settler's spot.
       const campTiles = new Set([camp!.fire, camp!.stockpile, ...camp!.tents, ...camp!.spots].map(key));
@@ -101,10 +121,13 @@ describe('Y1 M1 seed 42: the camp and all settlers are in the render state, on s
       }
       // Nobody is hidden under a building: a settler not working there stands
       // off every building tile, and all of them are within view of the camp.
-      const buildingTiles = new Set(state.buildings.flatMap((b) => b.footprint.map((f) => `${b.x + f.dx},${b.y + f.dy}`)));
+      const buildingTiles = new Set(
+        state.buildings.flatMap((b) => b.footprint.map((f) => `${b.x + f.dx},${b.y + f.dy}`)),
+      );
       for (const v of alive) {
         expect(chebyshev(v, camp!.fire), `${label}: ${v.name} at ${v.x},${v.y}`).toBeLessThanOrEqual(8);
-        if (v.action !== 'work at job') expect(buildingTiles.has(key(v)), `${label}: ${v.name} idle on a building`).toBe(false);
+        if (v.action !== 'work at job')
+          expect(buildingTiles.has(key(v)), `${label}: ${v.name} idle on a building`).toBe(false);
       }
     };
 
@@ -133,19 +156,47 @@ describe('Y1 M1 seed 42: the camp and all settlers are in the render state, on s
 describe('the camp is drawn: tents, stockpile and a lit campfire', () => {
   const world = generateWorld(42);
   const ZOOM = 2;
-  const camp = { fire: { x: 100, y: 100 }, fireState: 'lit' as const, tents: [{ x: 98, y: 100 }, { x: 100, y: 98 }], stockpile: { x: 102, y: 100 } };
+  const camp = {
+    fire: { x: 100, y: 100 },
+    fireState: 'lit' as const,
+    tents: [
+      { x: 98, y: 100 },
+      { x: 100, y: 98 },
+    ],
+    stockpile: { x: 102, y: 100 },
+  };
   const state = (partial: Partial<SimRenderState>): SimRenderState => ({
-    tickCount: 0, season: 0, year: 0, month: 0, dayOfMonth: 0, timeOfDay: 600, population: 8, food: 0,
+    tickCount: 0,
+    season: 0,
+    year: 0,
+    month: 0,
+    dayOfMonth: 0,
+    timeOfDay: 600,
+    population: 8,
+    food: 0,
     climate: { sunrise: 360, sunset: 1080, temperature: 5, precipitation: 0, snowCover: 0 },
-    villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
-    fires: [], fields: [], wind: { dx: 0, dy: 0 },
+    villagers: [],
+    buildings: [],
+    animals: [],
+    trees: { full: true, tiles: [] },
+    fires: [],
+    fields: [],
+    wind: { dx: 0, dy: 0 },
     ...partial,
   });
   const commandsFor = (s: SimRenderState, cameraX = 100, cameraY = 100): DrawCommand[] =>
     computeVisibleFrame({
-      cameraX, cameraY, zoom: ZOOM, world,
-      entities: buildEntities(s, 'Spring'), seasonIndex: 0, artReady: false,
-      screenW: 1280, screenH: 720, selected: null, renderTime: 0,
+      cameraX,
+      cameraY,
+      zoom: ZOOM,
+      world,
+      entities: buildEntities(s, 'Spring'),
+      seasonIndex: 0,
+      artReady: false,
+      screenW: 1280,
+      screenH: 720,
+      selected: null,
+      renderTime: 0,
     }).commands;
 
   it('draws each tent and the stockpile as a building sprite of its own type', () => {

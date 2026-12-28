@@ -26,7 +26,9 @@ import { CROP_STAGES } from '../../src/worker/render-state';
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const fragment: Json = JSON.parse(readFileSync(join(REPO, 'assets', 'manifest.d', 'crops-fire-smoke.json'), 'utf8')).assets;
+const fragment: Json = JSON.parse(
+  readFileSync(join(REPO, 'assets', 'manifest.d', 'crops-fire-smoke.json'), 'utf8'),
+).assets;
 const manifest: Json = readManifest(REPO).manifest!;
 const palette: string[] = JSON.parse(readFileSync(join(REPO, 'assets', 'style', 'palette.json'), 'utf8')).colors;
 const sim: Json = JSON.parse(readFileSync(join(REPO, 'data', 'sim.json'), 'utf8'));
@@ -45,7 +47,8 @@ function image(k: string): DecodedPng {
   return cache.get(file)!;
 }
 const alpha = (img: DecodedPng, x: number, y: number) => img.rgba[(y * img.width + x) * 4 + 3];
-const hexAt = (img: DecodedPng, i: number) => '#' + [0, 1, 2].map((c) => img.rgba[i + c].toString(16).padStart(2, '0')).join('');
+const hexAt = (img: DecodedPng, i: number) =>
+  '#' + [0, 1, 2].map((c) => img.rgba[i + c].toString(16).padStart(2, '0')).join('');
 
 /** Opaque pixels of one frame (column `f` of a one-row sheet). */
 function opaque(img: DecodedPng, fw = img.width, f = 0): Array<{ x: number; y: number; hex: string }> {
@@ -70,14 +73,19 @@ function plantFeet(img: DecodedPng): Array<{ x: number; y: number }> {
     seen[i] = 1;
     while (stack.length) {
       const j = stack.pop()!;
-      const x = j % img.width, y = Math.floor(j / img.width);
+      const x = j % img.width,
+        y = Math.floor(j / img.width);
       if (y > foot.y) foot = { x, y };
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
-          const nx = x + dx, ny = y + dy;
+          const nx = x + dx,
+            ny = y + dy;
           if (nx < 0 || ny < 0 || nx >= img.width || ny >= img.height) continue;
           const n = ny * img.width + nx;
-          if (!seen[n] && alpha(img, nx, ny) > 0) { seen[n] = 1; stack.push(n); }
+          if (!seen[n] && alpha(img, nx, ny) > 0) {
+            seen[n] = 1;
+            stack.push(n);
+          }
         }
       }
     }
@@ -85,9 +93,12 @@ function plantFeet(img: DecodedPng): Array<{ x: number; y: number }> {
   }
   return feet;
 }
-const share = (px: Array<{ hex: string }>, colours: string[]) => px.filter((p) => colours.includes(p.hex)).length / px.length;
+const share = (px: Array<{ hex: string }>, colours: string[]) =>
+  px.filter((p) => colours.includes(p.hex)).length / px.length;
 function frameBytes(img: DecodedPng, fw: number, f: number): string {
-  return opaque(img, fw, f).map((p) => `${p.x},${p.y},${p.hex}`).join(';');
+  return opaque(img, fw, f)
+    .map((p) => `${p.x},${p.y},${p.hex}`)
+    .join(';');
 }
 
 // Locked-palette colour groups (assets/style/palette.json).
@@ -139,23 +150,26 @@ describe('crop, fire and smoke art', () => {
 });
 
 describe('crops stand on their field tile and grow', () => {
-  it.each(FIELD_KEYS)('%s: one 64x48 frame anchored on the tile centre, every plant foot inside the tile diamond', (k) => {
-    const e = entry(k);
-    expect(e.file).toMatch(/^assets\/crops\/[a-z0-9_]+\.png$/);
-    expect(e.frameData).toMatchObject({ frameWidth: 64, frameHeight: 48, frameCount: 1, directions: 1, seasons: 1 });
-    const img = image(k);
-    expect([img.width, img.height]).toEqual([64, 48]);
-    // Foot pivot = tile centre: the 64x32 diamond's centre, 16 px of headroom above it.
-    expect(e.anchor).toEqual([32, 32]);
-    const px = opaque(img);
-    expect(px.length).toBeGreaterThan(0);
-    // Each plant (8-connected blob) stands on the tile: its lowest pixel lies
-    // inside the diamond, give or take one pixel.
-    for (const foot of plantFeet(img)) {
-      const d = Math.abs(foot.x + 0.5 - 32) / 32 + Math.abs(foot.y + 0.5 - 32) / 16;
-      expect(d, `${k} plant foot at ${foot.x},${foot.y}`).toBeLessThanOrEqual(1 + 1 / 16);
-    }
-  });
+  it.each(FIELD_KEYS)(
+    '%s: one 64x48 frame anchored on the tile centre, every plant foot inside the tile diamond',
+    (k) => {
+      const e = entry(k);
+      expect(e.file).toMatch(/^assets\/crops\/[a-z0-9_]+\.png$/);
+      expect(e.frameData).toMatchObject({ frameWidth: 64, frameHeight: 48, frameCount: 1, directions: 1, seasons: 1 });
+      const img = image(k);
+      expect([img.width, img.height]).toEqual([64, 48]);
+      // Foot pivot = tile centre: the 64x32 diamond's centre, 16 px of headroom above it.
+      expect(e.anchor).toEqual([32, 32]);
+      const px = opaque(img);
+      expect(px.length).toBeGreaterThan(0);
+      // Each plant (8-connected blob) stands on the tile: its lowest pixel lies
+      // inside the diamond, give or take one pixel.
+      for (const foot of plantFeet(img)) {
+        const d = Math.abs(foot.x + 0.5 - 32) / 32 + Math.abs(foot.y + 0.5 - 32) / 16;
+        expect(d, `${k} plant foot at ${foot.x},${foot.y}`).toBeLessThanOrEqual(1 + 1 / 16);
+      }
+    },
+  );
 
   it.each(CROPS)('%s: each stage stands taller than the one before (sown flat, ripe tallest)', (crop) => {
     // Tallest single plant: the longest unbroken vertical run of opaque pixels.
@@ -172,7 +186,8 @@ describe('crops stand on their field tile and grow', () => {
       return best;
     };
     const tall = CROP_STAGES.map(plantHeight);
-    for (let i = 1; i < tall.length; i++) expect(tall[i], `${CROP_STAGES[i]} vs ${CROP_STAGES[i - 1]}: ${tall}`).toBeGreaterThanOrEqual(tall[i - 1]);
+    for (let i = 1; i < tall.length; i++)
+      expect(tall[i], `${CROP_STAGES[i]} vs ${CROP_STAGES[i - 1]}: ${tall}`).toBeGreaterThanOrEqual(tall[i - 1]);
     expect(tall[tall.length - 1], `ripe vs sown: ${tall}`).toBeGreaterThan(tall[0] + 2);
   });
 
@@ -183,7 +198,9 @@ describe('crops stand on their field tile and grow', () => {
   });
 
   it.each(CROPS)('%s: growing covers more of the tile than sprouting', (crop) => {
-    expect(opaque(image(cropKey(crop, 'growing'))).length).toBeGreaterThan(opaque(image(cropKey(crop, 'sprouting'))).length * 1.3);
+    expect(opaque(image(cropKey(crop, 'growing'))).length).toBeGreaterThan(
+      opaque(image(cropKey(crop, 'sprouting'))).length * 1.3,
+    );
   });
 
   it('ripe grain is golden, not green', () => {
@@ -199,7 +216,10 @@ describe('crops stand on their field tile and grow', () => {
   });
 
   it('each crop draws its own stage: grain and vegetables never share a picture', () => {
-    for (const s of CROP_STAGES) expect(frameBytes(image(cropKey('grain', s)), 64, 0)).not.toBe(frameBytes(image(cropKey('vegetables', s)), 64, 0));
+    for (const s of CROP_STAGES)
+      expect(frameBytes(image(cropKey('grain', s)), 64, 0)).not.toBe(
+        frameBytes(image(cropKey('vegetables', s)), 64, 0),
+      );
   });
 
   it('a fallow field is sparse old stubble and weeds, far emptier than a growing crop', () => {
@@ -210,7 +230,7 @@ describe('crops stand on their field tile and grow', () => {
 });
 
 describe('effects animate', () => {
-  it('effect/fire is a looping strip of flame frames, anchored at the flames\' base', () => {
+  it("effect/fire is a looping strip of flame frames, anchored at the flames' base", () => {
     const e = entry('effect/fire');
     expect(e.file).toMatch(/^assets\/effects\/[a-z0-9_]+\.png$/);
     const fd = e.frameData;

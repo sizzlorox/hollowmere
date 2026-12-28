@@ -46,7 +46,12 @@ describe('Renderer window resize', () => {
     resized.length = 0;
     const win = { innerWidth: 1280, innerHeight: 800, addEventListener: () => {}, removeEventListener: () => {} };
     vi.stubGlobal('window', win);
-    vi.stubGlobal('document', { createElement: fakeElement, addEventListener: () => {}, removeEventListener: () => {}, body: fakeElement() });
+    vi.stubGlobal('document', {
+      createElement: fakeElement,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      body: fakeElement(),
+    });
     const r = new Renderer(fakeElement() as unknown as HTMLElement, 3);
     const started = r.init();
     [win.innerWidth, win.innerHeight] = [800, 1280];
@@ -65,7 +70,12 @@ describe('Renderer window resize', () => {
       removeEventListener: (type: string) => listeners.delete(type),
     };
     vi.stubGlobal('window', win);
-    vi.stubGlobal('document', { createElement: fakeElement, addEventListener: () => {}, removeEventListener: () => {}, body: fakeElement() });
+    vi.stubGlobal('document', {
+      createElement: fakeElement,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      body: fakeElement(),
+    });
     const r = new Renderer(fakeElement() as unknown as HTMLElement, 3);
     await r.init();
     [win.innerWidth, win.innerHeight] = [1920, 1080];

@@ -311,7 +311,10 @@ export interface SimContext {
 }
 
 /** The callbacks a SimContext carries into the settlement. */
-export type ContextHooks = Pick<SimContext, 'applyKill' | 'markGenealogyDeath' | 'recordDisasterEvent' | 'applyDisasterEffects'>;
+export type ContextHooks = Pick<
+  SimContext,
+  'applyKill' | 'markGenealogyDeath' | 'recordDisasterEvent' | 'applyDisasterEffects'
+>;
 
 /** What a system adds to a villager's list of motives for one think. */
 export interface MotiveCall {

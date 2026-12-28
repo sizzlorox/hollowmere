@@ -57,7 +57,9 @@ describe('judgeM1', () => {
   });
 
   it('fails when a species goes extinct', () => {
-    const dead = cycling.map((s, i) => (i > 100 ? { ...s, animals: [s.animals[0], s.animals[1], s.animals[2], 0] } : s));
+    const dead = cycling.map((s, i) =>
+      i > 100 ? { ...s, animals: [s.animals[0], s.animals[1], s.animals[2], 0] } : s,
+    );
     const verdict = judgeM1(dead);
     expect(verdict.pass).toBe(false);
     expect(verdict.reasons.some((r) => r.includes('wolf') && r.includes('FAIL'))).toBe(true);
@@ -80,7 +82,9 @@ describe('judgeM1', () => {
 
   it('marks extinction as a hard failure but a missing second peak as soft', () => {
     expect(judgeM1(cycling).hardFail).toBe(false);
-    const dead = cycling.map((s, i) => (i > 100 ? { ...s, animals: [s.animals[0], s.animals[1], s.animals[2], 0] } : s));
+    const dead = cycling.map((s, i) =>
+      i > 100 ? { ...s, animals: [s.animals[0], s.animals[1], s.animals[2], 0] } : s,
+    );
     expect(judgeM1(dead).hardFail).toBe(true);
     const flat = cycling.map((s) => ({ ...s, animals: [50, s.animals[1], s.animals[2], s.animals[3]] }));
     const verdict = judgeM1(flat);
@@ -132,7 +136,10 @@ describe('renderCyclesSvg', () => {
     expect(lines).toHaveLength(5); // trees + 4 species
     const [, , w, h] = /viewBox="([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)"/.exec(svg)!.slice(1).map(Number);
     for (const [, pts] of lines) {
-      const pairs = pts.trim().split(/\s+/).map((p) => p.split(',').map(Number));
+      const pairs = pts
+        .trim()
+        .split(/\s+/)
+        .map((p) => p.split(',').map(Number));
       expect(pairs).toHaveLength(3);
       for (const [x, y] of pairs) {
         expect(x).toBeGreaterThanOrEqual(0);

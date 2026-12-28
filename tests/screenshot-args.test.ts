@@ -1,7 +1,20 @@
 import { describe, it, expect } from 'vitest';
 import { BASE_TICKS_PER_SECOND } from '../src/worker/pacing';
-// @ts-expect-error plain .mjs script without type declarations
-import { BASE_TICKS_PER_SECOND as SCRIPT_BASE_TICKS_PER_SECOND, DEFAULT_BENCH_FPS_SECONDS, benchLine, benchQuery, chromiumArgs, parseArgs, progressProblems, walkProblems, watchFrameStep, watchFramePath, watchProblems, watchStartTick } from '../scripts/screenshot.mjs';
+import {
+  BASE_TICKS_PER_SECOND as SCRIPT_BASE_TICKS_PER_SECOND,
+  DEFAULT_BENCH_FPS_SECONDS,
+  benchLine,
+  benchQuery,
+  chromiumArgs,
+  parseArgs,
+  progressProblems,
+  walkProblems,
+  watchFrameStep,
+  watchFramePath,
+  watchProblems,
+  watchStartTick,
+  // @ts-expect-error plain .mjs script without type declarations
+} from '../scripts/screenshot.mjs';
 
 const UNCAP = ['--disable-gpu-vsync', '--disable-frame-rate-limit'];
 
@@ -56,7 +69,15 @@ describe('screenshot --throttle: the CPU-throttled mid-range proxy', () => {
   });
 
   it('the bench line reports average and p1 fps side by side', () => {
-    const fps = { average: 101.24, current: 99.5, frames: 1012, seconds: 10, worstFrameMs: 46.2, p99FrameMs: 21.3, p1: 46.948 };
+    const fps = {
+      average: 101.24,
+      current: 99.5,
+      frames: 1012,
+      seconds: 10,
+      worstFrameMs: 46.2,
+      p99FrameMs: 21.3,
+      p1: 46.948,
+    };
     const line: string = benchLine(parseArgs([...bench, '--throttle', '4', '--gpu', 'hardware']), fps, 987);
     expect(line).toContain('bench 500 villagers, hardware GL, CPU throttle 4x, 10.0 s');
     expect(line).toContain('average 101.2 fps, p1 46.9 fps (99th-percentile frame 21.3 ms;');
@@ -81,7 +102,9 @@ describe('screenshot --watch args', () => {
   it('--watch needs a running clock: a paused watch would capture the same frame six times', () => {
     expect(() => parseArgs(['--day', '495', '--watch', '30', '--out', 'x.png'])).toThrow(/--speed/);
     expect(() => parseArgs(['--day', '495', '--watch', '30', '--speed', '0', '--out', 'x.png'])).toThrow(/--speed/);
-    expect(parseArgs(['--day', '495', '--watch', '30', '--speed', '3', '--frames', '6', '--out', 'x.png']).watch).toBe('30');
+    expect(parseArgs(['--day', '495', '--watch', '30', '--speed', '3', '--frames', '6', '--out', 'x.png']).watch).toBe(
+      '30',
+    );
   });
 
   it('--frames needs --watch and at least 2 frames to compare', () => {
@@ -104,7 +127,10 @@ describe('watchProblems: the first and last watched frames must show a live worl
   });
 
   it('fails when the clock ran but no villager changed tile', () => {
-    const problems: string[] = watchProblems(frame(100, [v(0, 5, 5), v(1, 8, 8)]), frame(400, [v(0, 5, 5), v(1, 8, 8)]));
+    const problems: string[] = watchProblems(
+      frame(100, [v(0, 5, 5), v(1, 8, 8)]),
+      frame(400, [v(0, 5, 5), v(1, 8, 8)]),
+    );
     expect(problems.join('\n')).toMatch(/villager/);
   });
 
@@ -132,9 +158,13 @@ describe('walkProblems: villagers sampled over the first 10 s of a watch walk be
   const v = (id: number, x: number, y: number) => ({ id, x, y });
   const at = (tickCount: number, villagers: { id: number; x: number; y: number }[]) => ({ tickCount, villagers });
   /** 8 villagers; the first `walkers` stand at work (x + 6) for the middle samples. */
-  const town = (walkers: number, step = 6) => [0, 1, 2, 3, 4].map((i) =>
-    at(1000 + i * 480, Array.from({ length: 8 }, (_, id) => v(id, id * 10 + (id < walkers && i % 2 === 1 ? step : 0), 5))),
-  );
+  const town = (walkers: number, step = 6) =>
+    [0, 1, 2, 3, 4].map((i) =>
+      at(
+        1000 + i * 480,
+        Array.from({ length: 8 }, (_, id) => v(id, id * 10 + (id < walkers && i % 2 === 1 ? step : 0), 5)),
+      ),
+    );
 
   it('passes when a quarter of the villagers walk 3+ tiles in a window of a game day or more', () => {
     expect(walkProblems(town(2), DAY)).toEqual([]);
@@ -170,8 +200,11 @@ describe('progressProblems: a watched day of work moves goods or raises building
   // or construction stage changing on screen.
   const DAY = 1440;
   const villagers = [{ id: 0, x: 1, y: 1 }];
-  const at = (tickCount: number, stockpileGoods: number, stages: Record<string, string> = { 1: 'active' }) =>
-    ({ tickCount, villagers, progress: { stockpileGoods, stages } });
+  const at = (tickCount: number, stockpileGoods: number, stages: Record<string, string> = { 1: 'active' }) => ({
+    tickCount,
+    villagers,
+    progress: { stockpileGoods, stages },
+  });
 
   it('passes when the stockpile stock changes between frames', () => {
     expect(progressProblems([at(0, 10), at(800, 25), at(1600, 25)], DAY)).toEqual([]);
@@ -186,7 +219,9 @@ describe('progressProblems: a watched day of work moves goods or raises building
   });
 
   it('fails a game day of frames where no stock moved and no building changed', () => {
-    expect(progressProblems([at(0, 10), at(800, 10), at(1600, 10)], DAY).join('\n')).toMatch(/stock.*stage|stage.*stock/);
+    expect(progressProblems([at(0, 10), at(800, 10), at(1600, 10)], DAY).join('\n')).toMatch(
+      /stock.*stage|stage.*stock/,
+    );
   });
 
   it('a stock that rises and falls back by the last frame still moved (it is compared frame to frame)', () => {
