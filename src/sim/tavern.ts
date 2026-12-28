@@ -16,9 +16,9 @@
  */
 import simData from '../../data/sim.json';
 import type { SimTavern } from '../../data/sim.d.js';
-import { TICKS_PER_DAY } from './config.js';
+import { DAYS_PER_MONTH, TICKS_PER_DAY } from './config.js';
 import { World, type Entity } from './ecs.js';
-import { Building, isStanding } from './building.js';
+import { Building, buildingType, isStanding } from './building.js';
 import { buildingsOf } from './buildings-by-type.js';
 import { builtTiles } from './built-tiles.js';
 import { Position, tileKey } from './position.js';
@@ -72,6 +72,15 @@ export function tavernSeats(
   }
   // Array.sort is stable: ties keep the row order above.
   return ranked.sort((a, b) => a.rank - b.rank).map((r) => r.tile);
+}
+
+/** The most ale a tavern pours in a month: a measure at every place, every evening. */
+const MOST_ALE_PER_MONTH =
+  tavernSeats([0, 0], buildingType('tavern').footprint, () => true).length * tavernTuning.alePerVisit * DAYS_PER_MONTH;
+
+/** Ale a town of `population` with a tavern plans for in a month. */
+export function aleWantedPerMonth(population: number): number {
+  return Math.min(population * tavernTuning.alePerPersonPerMonth, MOST_ALE_PER_MONTH);
 }
 
 /** What the tavern needs from the settlement. */

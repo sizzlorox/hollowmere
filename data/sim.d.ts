@@ -92,7 +92,7 @@ export interface SimEcology {
     carryingCapacity: number;
     winterDepletion: number;
   };
-};
+}
 export interface SimNeeds {
   decayPerDay: {
     hunger: number;
@@ -161,7 +161,7 @@ export interface SimPathfinding {
   budgetPerTick: number;
   workingAgeYears: number;
   terrainCost: Record<string, number>;
-};
+}
 
 export interface SimItemType {
   id: string;
@@ -182,7 +182,7 @@ export interface SimItemType {
 export interface SimStorageType {
   capacityKg: number;
   coldStorage: boolean;
-};
+}
 /** What goes into the storehouses and cellars, and when the council orders one. */
 export interface SimStoreKeeping {
   /** Goods the weather does not hurt: they stay out in the yard until it is full. */
@@ -217,7 +217,7 @@ export interface SimBuildingType {
    *  there. The rest are supplied from outside the economy (when absent). */
   paidFromStore?: boolean;
   footprint: { dx: number; dy: number }[];
-};
+}
 export interface SimCouncil {
   forecastHorizonMonths: number;
   /** Planning budget the council earns over a month, a little every day. */
@@ -238,7 +238,7 @@ export interface SimCouncil {
   safetyMarginMultiplier: number;
   /** Fields are planned for food consumption times this, for rot and bad harvests. */
   foodFieldMargin: number;
-};
+}
 export interface SimLifecycle {
   maxAgeYears: number;
   infantMaxYears: number;
@@ -318,7 +318,7 @@ export interface SimTavern {
   everyDays: number;
   /** Ale one guest drinks in an evening. */
   alePerVisit: number;
-  /** Ale the council and the brewhouse plan for, once a tavern stands. */
+  /** Ale the council and the brewhouse plan for, once a tavern stands, up to what its places can drink. */
   alePerPersonPerMonth: number;
   /** Mood event intensity (-1..1) of an evening with ale. */
   moodIntensity: number;

@@ -29,6 +29,7 @@ import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 import { remember } from './remember.js';
 import { isBarterable } from './barter.js';
 import { Books } from './books.js';
+import { aleWantedPerMonth } from './tavern.js';
 import type { Entity } from './ecs.js';
 import { GOODS, isColdStore, storedGood, unitKg, type GoodsKeeper, type WhenFull } from './storage.js';
 import simData from '../../data/sim.json';
@@ -1448,7 +1449,7 @@ export class EconomySystem {
     for (const [id, monthly] of Object.entries(economyData.wearPerPersonPerMonth)) add(id, population * monthly);
     for (const [id, monthly] of Object.entries(economyData.foodDemandPerPersonPerMonth)) add(id, population * monthly);
     // Only a tavern pours ale (tavern.ts): without one nobody asks for any.
-    if (this.hasBuilding('tavern')) add('ale', population * simData.tavern.alePerPersonPerMonth);
+    if (this.hasBuilding('tavern')) add('ale', aleWantedPerMonth(population));
     // Walk down each chain from the finished goods; a recipe is visited once
     // per pass, and a pass per recipe reaches the deepest chain.
     const derived = new Set<string>();

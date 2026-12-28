@@ -10,7 +10,8 @@
 import { describe, it, expect } from 'vitest';
 import simData from '../data/sim.json';
 import { EconomySystem, FULL_TABLE } from '../src/sim/economy.js';
-import { TICKS_PER_DAY } from '../src/sim/config.js';
+import { DAYS_PER_MONTH, TICKS_PER_DAY } from '../src/sim/config.js';
+import { tavernSeats } from '../src/sim/tavern.js';
 import { ITEM_TYPES } from '../src/sim/items.js';
 import { World } from '../src/sim/ecs.js';
 import { Position } from '../src/sim/position.js';
@@ -100,6 +101,17 @@ describe('grain → malt → ale: each step has its own inputs and stock', () =>
     expect(wants.get('malt')).toBeGreaterThan(0);
     const dry = town({}, {}).getConsumptionPerMonth(PEOPLE, false);
     expect(wants.get('grain')).toBeGreaterThan(dry.get('grain') ?? 0);
+  });
+
+  it('plans no more ale than the places round the tavern can drink', () => {
+    const aleFor = (people: number): number =>
+      town({}, { tavern: 1, brewhouse: 1, malthouse: 1 }).getConsumptionPerMonth(people, false).get('ale')!;
+    const { footprint } = BUILDING_TYPES.get('tavern')!;
+    const places = tavernSeats([0, 0], footprint, () => true).length;
+    const poured = places * simData.tavern.alePerVisit * DAYS_PER_MONTH;
+    expect(aleFor(40)).toBeCloseTo(2 * aleFor(20));
+    expect(aleFor(160)).toBeCloseTo(poured);
+    expect(aleFor(320)).toBeCloseTo(poured);
   });
 
   it("a new recipe leaves every seed's other workshops as they were", () => {
