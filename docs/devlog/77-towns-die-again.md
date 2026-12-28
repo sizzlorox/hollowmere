@@ -61,4 +61,5 @@ M4 and M5 judge surviving towns only. An earlier run of 13 seeds at spell chance
 ## Left open
 
 - Collapse is rare, 2 towns in 50, and which towns collapse shifts with small changes to the food
-  rules. Crop growth by weather (step 168) changes those rules, so it needs its own 50 x 50 run.
+  rules. Crop growth by weather (step 168) changed those rules: its runs are in
+  [83-balance-after-vegetables.md](83-balance-after-vegetables.md).
