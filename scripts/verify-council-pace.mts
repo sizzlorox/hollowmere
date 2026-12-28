@@ -12,12 +12,9 @@
  * - nobody dies.
  * Gate step "council-pace" in wololo.config.json.
  */
-import { foundTownOnLand } from '../src/sim/balance-land.js';
 import { TICKS_PER_DAY } from '../src/sim/config.js';
-import { Council } from '../src/sim/council.js';
-import { holdCouncil } from '../src/sim/council-meeting.js';
 import { unfinishedBuildingCounts } from '../src/sim/town-board.js';
-import { generateWorld } from '../src/sim/worldgen.js';
+import { foundValley, tickValley } from '../src/sim/valley.js';
 
 const DAYS = 30;
 const FIRST_ORDER_BY_DAY = 10;
@@ -25,33 +22,30 @@ const MIN_BUILDINGS = 6;
 const SITE_DAYS = 4;
 
 function failures(seed: number): string[] {
-  const world = generateWorld(seed);
-  const town = foundTownOnLand(seed, world);
-  const { settlement } = town;
-  const council = new Council(seed);
-  const orders: string[] = [];
+  const valley = foundValley(seed);
+  const { settlement } = valley;
+  const ordered: string[] = [];
   let secondOrderDay = Infinity;
   let sitesOpenSince: number | null = null;
   let longestSiteDays = 0;
   for (let tick = 1; tick <= DAYS * TICKS_PER_DAY; tick++) {
-    town.tick();
+    const orders = tickValley(valley);
     const day = tick / TICKS_PER_DAY;
+    for (const { decision, applied } of orders) {
+      if (!applied) continue;
+      ordered.push(`day ${Math.floor(day)} ${decision.buildingTypeId ?? decision.projectId}`);
+      if (tick > 1) secondOrderDay = Math.min(secondOrderDay, day);
+    }
     if (tick % 60 === 0) {
       const open = [...unfinishedBuildingCounts(settlement).values()].reduce((a, b) => a + b, 0);
       if (open === 0) sitesOpenSince = null;
       else longestSiteDays = Math.max(longestSiteDays, day - (sitesOpenSince ??= day));
     }
-    if (tick !== 1 && tick % TICKS_PER_DAY !== 0) continue;
-    for (const decision of holdCouncil(council, settlement, world)) {
-      if (decision.type !== 'project' || !settlement.applyProject(decision)) continue;
-      orders.push(`day ${Math.floor(day)} ${decision.buildingTypeId ?? decision.projectId}`);
-      if (tick > 1) secondOrderDay = Math.min(secondOrderDay, day);
-    }
   }
   const buildings = settlement.getBuildings().length;
   const deaths = Object.values(settlement.getDeathsByCause()).reduce((a, b) => a + b, 0);
   console.log(
-    `seed ${seed}: ${buildings} buildings by day ${DAYS}, slowest site ${longestSiteDays.toFixed(1)} days, ${deaths} deaths (${orders.join(', ')})`,
+    `seed ${seed}: ${buildings} buildings by day ${DAYS}, slowest site ${longestSiteDays.toFixed(1)} days, ${deaths} deaths (${ordered.join(', ')})`,
   );
   return [
     ...(secondOrderDay > FIRST_ORDER_BY_DAY

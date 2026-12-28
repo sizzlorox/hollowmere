@@ -18,11 +18,9 @@
 import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
 import type { DeathCause } from './needs.js';
 import { DISASTER_TYPES, type DisasterType } from './disasters.js';
-import { Council } from './council.js';
-import { foundTownOnLand, type ForestThinning } from './balance-land.js';
+import { watchLand, type ForestThinning } from './balance-land.js';
 import { balanceJobs } from './balance-host.js';
-import { generateWorld } from './worldgen.js';
-import { holdCouncil, isCouncilTick } from './council-meeting.js';
+import { foundValley, tickValley, type Valley } from './valley.js';
 import {
   auditReasons,
   collapseAndRecovery,
@@ -140,15 +138,18 @@ const tally = <K extends string>(keys: readonly K[]): Record<K, number> =>
   Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
 
 /**
- * Run one seed's settlement (with its council) for `years` years. With
- * `stopWhenDecided`, stop as soon as the seed's M2 and M3 outcomes are fixed.
+ * Play the game of one seed (valley.ts, as the browser does) for `years` years.
+ * @param opts.stopWhenDecided stop as soon as the seed's M2 and M3 outcomes are fixed
+ * @param opts.watch called after every tick; it must change nothing
  */
-export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: boolean } = {}): PerSeedResult {
-  // The same generated world the worker builds, so the council can place buildings.
-  const world = generateWorld(seed);
-  const town = foundTownOnLand(seed, world);
-  const { settlement } = town;
-  const council = new Council(seed);
+export function runSeed(
+  seed: number,
+  years: number,
+  opts: { stopWhenDecided?: boolean; watch?: (valley: Valley) => void } = {},
+): PerSeedResult {
+  const valley = foundValley(seed);
+  const { settlement, council } = valley;
+  const thinning = watchLand(valley);
   const initialPopulation = settlement.getPopulation();
   const initialFood = settlement.getFood();
   let councilDecisions = 0;
@@ -172,7 +173,8 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
   };
 
   for (let t = 0; t < years * TICKS_PER_YEAR; t++) {
-    town.tick();
+    councilDecisions += tickValley(valley).length;
+    opts.watch?.(valley);
     const tickCount = settlement.getTickCount();
     const day = Math.floor(tickCount / TICKS_PER_DAY);
     const year = Math.floor(tickCount / TICKS_PER_YEAR);
@@ -187,15 +189,6 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
         monthlyStocks.push(
           Object.fromEntries(tracked.map((r) => [r, Math.round((knowledge.stocks.get(r) ?? 0) * 100) / 100])),
         );
-      }
-    }
-    if (isCouncilTick(tickCount)) {
-      const decisions = holdCouncil(council, settlement, world);
-      councilDecisions += decisions.length;
-      for (const decision of decisions) {
-        if (decision.type === 'project' && decision.projectId) {
-          settlement.applyProject(decision);
-        }
       }
     }
     const pop = settlement.getPopulation();
@@ -258,7 +251,7 @@ export function runSeed(seed: number, years: number, opts: { stopWhenDecided?: b
     food: settlement.getFood(),
     farms: settlement.getFarms(),
     houses: settlement.getHouses(),
-    forest: town.thinning(),
+    forest: thinning(),
     councilDecisions,
     chronicleEntries: audit.entries,
     decisionsWithReason: audit.withReason,

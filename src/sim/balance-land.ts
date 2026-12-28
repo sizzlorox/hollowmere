@@ -1,15 +1,12 @@
 /**
- * The land under a headless balance run: the town founded on its live forest,
- * the land's days lived along with the town's, and how far logging thinned the
- * trees near the camp.
+ * What a balance run's town takes from its land: how far logging thinned the
+ * trees near the camp, what the huts gathered and the houses built of it.
  */
 import { buildingType } from './building.js';
-import { TICKS_PER_DAY } from './config.js';
-import { FOREST_RADIUS, foundLand, liveDay, matureNear } from './land.js';
-import { Settlement } from './settlement.js';
+import { FOREST_RADIUS, matureNear } from './land.js';
 import { gatheringOf } from './systems/gathering.js';
 import { loggingOf } from './systems/logging.js';
-import type { World } from './worldgen.js';
+import type { Valley } from './valley.js';
 
 /** Trees the loggers felled, and the mature trees near the camp (matureNear)
  *  at the start and the end of a run. */
@@ -37,36 +34,18 @@ export function landLines(perSeed: ReadonlyArray<{ seed: number; forest?: Forest
   });
 }
 
-export interface TownOnLand {
-  readonly settlement: Settlement;
-  /** One town tick, and the land's day when it ends one. */
-  tick(): void;
-  thinning(): ForestThinning;
-}
-
-export function foundTownOnLand(seed: number, world: World): TownOnLand {
-  const land = foundLand(seed, world);
-  const settlement = new Settlement(seed, world, {
-    forest: land.ecology.trees,
-    waters: land.ecology.fish,
-    climate: land.climate,
-  });
-  const nearCamp = (): number => matureNear(land.ecology.treeStages(), world.width, settlement.getCamp());
+/** Count the trees of a valley just founded; the returned function says what
+ *  its town has taken since. */
+export function watchLand({ settlement, ecology, world }: Valley): () => ForestThinning {
+  const nearCamp = (): number => matureNear(ecology.treeStages(), world.width, settlement.getCamp());
   const nearStart = nearCamp();
-  return {
-    settlement,
-    tick() {
-      settlement.tick();
-      if (settlement.getTickCount() % TICKS_PER_DAY === 0) liveDay(land, settlement);
-    },
-    thinning: () => ({
-      felled: loggingOf(settlement)?.felled ?? 0,
-      nearStart,
-      nearEnd: nearCamp(),
-      gatheredKg: { ...gatheringOf(settlement)?.brought },
-      houses: Object.fromEntries(
-        [...settlement.workingBuildingCounts()].filter(([typeId]) => buildingType(typeId).category === 'housing'),
-      ),
-    }),
-  };
+  return () => ({
+    felled: loggingOf(settlement)?.felled ?? 0,
+    nearStart,
+    nearEnd: nearCamp(),
+    gatheredKg: { ...gatheringOf(settlement)?.brought },
+    houses: Object.fromEntries(
+      [...settlement.workingBuildingCounts()].filter(([typeId]) => buildingType(typeId).category === 'housing'),
+    ),
+  });
 }

@@ -119,7 +119,7 @@ function fieldsOf(root: object): string[] {
 }
 
 function liveTown(): string[] {
-  const { settlement, climate, ecology, council, currentWorld, worldSeed, lastDay, lastCouncilMonth } = ww;
+  const { settlement, climate, ecology, council, currentWorld, worldSeed } = ww;
   const animals = ecology!.getState().animals;
   return fieldsOf({
     settlement,
@@ -129,8 +129,6 @@ function liveTown(): string[] {
     council,
     currentWorld,
     worldSeed,
-    lastDay,
-    lastCouncilMonth,
   });
 }
 
