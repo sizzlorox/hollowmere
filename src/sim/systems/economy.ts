@@ -25,7 +25,8 @@ function farmingOf(town: Town): Farming {
     },
     handsOn(index) {
       const plot = buildingsOf(town.world, 'field')[index];
-      return plot === undefined ? 0 : crewOf(town, plot[0]);
+      // A field off the map has nowhere to stand and work: it is cut as it ripens.
+      return plot === undefined ? ORDINARY_YEAR.handsOn(index) : crewOf(town, plot[0]);
     },
   };
 }
