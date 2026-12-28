@@ -614,6 +614,12 @@ export class Disasters {
     return this.famineActive;
   }
 
+  /** The share of a normal crop standing in the fields in `year`: its weather
+   *  ({@link harvestWeather}) less what blight, storms and floods destroyed. */
+  cropShare(year: number): number {
+    return harvestWeather(this.seed, year).factor * this.standingCrop;
+  }
+
   /** Bring in `year`'s harvest: the share of a normal one, after the season's
    *  weather ({@link harvestWeather}) and the crop that blight, storms and
    *  floods destroyed in the field. The next crop starts whole. */

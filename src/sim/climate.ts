@@ -12,6 +12,7 @@
  *  - Daily temperature = annual sinusoid base + daily noise (±4 °C) + occasional
  *    winter cold snaps, clamped to seasonal bounds.
  *  - Precipitation falls with a per-season probability.
+ *  - The ground holds the rain and dries out day by day.
  *  - Snow accumulates when temperature <= 0 with precipitation; melts when
  *    warm; no snow in summer.
  *  - Growing-degree-days accumulate only when temperature is above the base
@@ -40,6 +41,21 @@ export function dayLengthOn(dayOfYear: number): number {
   // Round to kill floating-point noise (e.g. sin(pi) !== 0 exactly).
   return Math.round(fraction * 1e6) / 1e6;
 }
+
+/** Temperature of `dayOfYear` on the seasonal curve, before the day's noise:
+ *  coldest in winter, warmest in summer, freezing between. */
+export function usualTemperature(dayOfYear: number): number {
+  const { temperatureAnnualMean, temperatureAnnualAmplitude, temperaturePeakDay } = simData.climate;
+  return (
+    temperatureAnnualMean +
+    temperatureAnnualAmplitude * Math.cos((2 * Math.PI * (dayOfYear - temperaturePeakDay)) / DAYS_PER_YEAR)
+  );
+}
+
+/** Water in moist ground, mm of rain. */
+export const MOIST_SOIL_MM = 12;
+/** Share of the water in the ground that dries off or drains away in a day. */
+const SOIL_DRYING_PER_DAY = 0.05;
 
 /** Sunrise and sunset, minutes since midnight. */
 export interface SunTimes {
@@ -137,6 +153,7 @@ export interface ClimateSnapshot {
   daylightTicks: number; // daylight game-minutes (1440 * dayLengthFraction)
   precipitation: number; // mm today (0 when dry)
   snowCover: number; // snow on the ground, 0..unbounded
+  soilMoisture: number; // mm of rain held in the ground, 0..unbounded
   growingDegreeDays: number; // accumulated this year, resets at year boundary
   frostDates: { lastFrost: number | null; firstFrost: number | null };
 }
@@ -161,6 +178,7 @@ export class Climate {
   private daylightTicks = TICKS_PER_DAY / 2;
   private precipitation = 0;
   private snowCover = 0; // the weather's own pack; see openingDrifts()
+  private soilMoisture = MOIST_SOIL_MM; // the thaw leaves the ground wet
   private growingDegreeDays = 0;
   private lastFrost: number | null = OPENING_LAST_FROST;
   private firstFrost: number | null = null;
@@ -197,13 +215,8 @@ export class Climate {
     this.dayLengthFraction = dayLengthOn(today);
     this.daylightTicks = TICKS_PER_DAY * this.dayLengthFraction;
 
-    // Temperature: annual sinusoid base (coldest in winter, warmest in summer,
-    // with freezing transitions in spring and autumn) plus daily noise.
-    const phase = (2 * Math.PI * (today - this.tuning.temperaturePeakDay)) / DAYS_PER_YEAR;
-    const baseTemp =
-      this.tuning.temperatureAnnualMean +
-      this.tuning.temperatureAnnualAmplitude * Math.cos(phase) +
-      openingThaw(this.year, today);
+    // Temperature: the seasonal curve plus daily noise.
+    const baseTemp = usualTemperature(today) + openingThaw(this.year, today);
     let temp = baseTemp + (this.rng.nextFloat() - 0.5) * 8; // +/- 4 °C noise
     if (season === 3 && this.rng.nextFloat() < this.tuning.coldSnapProbability) {
       temp -= this.tuning.coldSnapDrop; // cold snap
@@ -233,6 +246,7 @@ export class Climate {
     if (this.rng.nextFloat() < this.tuning.seasonPrecipitationChance[season]) {
       this.precipitation = this.rng.nextFloat() * 5;
     }
+    this.soilMoisture = this.soilMoisture * (1 - SOIL_DRYING_PER_DAY) + this.precipitation;
 
     // Snow cover: accumulates in the cold, melts in the warmth, absent in
     // summer.
@@ -261,6 +275,7 @@ export class Climate {
       daylightTicks: this.daylightTicks,
       precipitation: this.precipitation,
       snowCover: this.snowCover + openingDrifts(this.year, this.dayOfYear),
+      soilMoisture: this.soilMoisture,
       growingDegreeDays: this.growingDegreeDays,
       frostDates: { lastFrost: this.lastFrost, firstFrost: this.firstFrost },
     };
@@ -275,6 +290,7 @@ export class Climate {
     daylightTicks: number;
     precipitation: number;
     snowCover: number;
+    soilMoisture: number;
     growingDegreeDays: number;
     lastFrost: number | null;
     firstFrost: number | null;
@@ -288,6 +304,7 @@ export class Climate {
       daylightTicks: this.daylightTicks,
       precipitation: this.precipitation,
       snowCover: this.snowCover,
+      soilMoisture: this.soilMoisture,
       growingDegreeDays: this.growingDegreeDays,
       lastFrost: this.lastFrost,
       firstFrost: this.firstFrost,
@@ -304,6 +321,8 @@ export class Climate {
     daylightTicks: number;
     precipitation: number;
     snowCover: number;
+    /** Absent in saves from before the ground held water. */
+    soilMoisture?: number;
     growingDegreeDays: number;
     lastFrost: number | null;
     firstFrost: number | null;
@@ -366,6 +385,11 @@ export class Climate {
       throw new RangeError('climate.setState: snowCover must be a non-negative number');
     }
 
+    const soilMoisture = state.soilMoisture === undefined ? MOIST_SOIL_MM : state.soilMoisture;
+    if (typeof soilMoisture !== 'number' || !Number.isFinite(soilMoisture) || soilMoisture < 0) {
+      throw new RangeError('climate.setState: soilMoisture must be a non-negative number');
+    }
+
     const growingDegreeDays = state.growingDegreeDays;
     if (typeof growingDegreeDays !== 'number' || !Number.isFinite(growingDegreeDays) || growingDegreeDays < 0) {
       throw new RangeError('climate.setState: growingDegreeDays must be a non-negative number');
@@ -395,6 +419,7 @@ export class Climate {
     this.daylightTicks = daylightTicks;
     this.precipitation = precipitation;
     this.snowCover = snowCover;
+    this.soilMoisture = soilMoisture;
     this.growingDegreeDays = growingDegreeDays;
     this.lastFrost = lastFrost;
     this.firstFrost = firstFrost;

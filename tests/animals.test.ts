@@ -25,6 +25,7 @@ function climate(day: number): ClimateSnapshot {
     daylightTicks: 720,
     precipitation: 0,
     snowCover: 0,
+    soilMoisture: 0,
     growingDegreeDays: 0,
     frostDates: { lastFrost: 100, firstFrost: 280 },
   };

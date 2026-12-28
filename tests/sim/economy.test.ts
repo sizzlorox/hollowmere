@@ -674,9 +674,9 @@ describe('economy: a grain field yields the data/sim.json harvest', () => {
     econ.addField('grain');
     const state = econ.getState();
     econ.setState({ ...state, fields: [{ crop: 'grain', growth: 0.999, fertility: 1, plantedDay: null }] });
-    // One summer day finishes the crop; the mill does not run on day 0's
-    // daily step, and the same day's spoilage takes under 1%.
-    econ.tick(0, 1, 50, true, undefined, FULL_TABLE);
+    // One summer day finishes the crop; the mill does not run on the daily
+    // step, and the same day's spoilage takes under 1%.
+    econ.tick(135 * TICKS_PER_DAY, 1, 50, true, undefined, FULL_TABLE);
     const yieldKg = simData.agriculture.fieldYieldKg;
     expect(econ.getStock('grain')).toBeGreaterThan(yieldKg * 0.99);
     expect(econ.getStock('grain')).toBeLessThanOrEqual(yieldKg);

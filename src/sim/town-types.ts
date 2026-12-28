@@ -7,6 +7,7 @@ import simData from '../../data/sim.json';
 import type { GameClock } from './clock.js';
 import type { Xoshiro128StarStar } from './rng.js';
 import type { Genealogy } from './genealogy.js';
+import type { Climate } from './climate.js';
 import type { EconomyState, EconomySystem } from './economy.js';
 import type { TownBoardKnowledge } from './council.js';
 import type { Project } from './town-projects.js';
@@ -34,6 +35,9 @@ export interface TownOptions {
   readonly forest?: Forest;
   /** The live fish of the map's water (Ecology.fish). Its fishers catch these. */
   readonly waters?: WildStock;
+  /** The land's live climate. Its warmth, rain and frost fall on the fields;
+   *  without it every year is an ordinary one (economy.ts ORDINARY_YEAR). */
+  readonly climate?: Climate;
 }
 
 export interface SettlementRecord {

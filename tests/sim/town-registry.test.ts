@@ -235,7 +235,8 @@ describe('town registry: what a piece can hook into', () => {
     expect(s.applyProject({ projectId: 'no-such-project', type: 'project' } as unknown as CouncilDecision)).toBe(false);
     expect(s.applyProject({ projectId: 'toString', type: 'project' } as unknown as CouncilDecision)).toBe(false);
     const farms = s.getFarms();
-    expect(s.applyProject({ projectId: 'expand-farming', type: 'project' } as unknown as CouncilDecision)).toBe(true);
+    const farm = { projectId: 'expand-farming', type: 'project', site: { x: x - 5, y } } as unknown as CouncilDecision;
+    expect(s.applyProject(farm)).toBe(true);
     expect(s.getFarms()).toBe(farms + 1);
   });
 

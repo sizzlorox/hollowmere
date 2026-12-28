@@ -122,7 +122,10 @@ function tableGrainKg(ctx: MealsContext): number {
 }
 
 /** What of the town its meals depend on. */
-type MealsContext = Pick<SimContext, 'clock' | 'tuning' | 'state' | 'genealogy' | 'economy' | 'households'>;
+type MealsContext = Pick<
+  SimContext,
+  'clock' | 'tuning' | 'state' | 'genealogy' | 'economy' | 'households' | 'disasters'
+>;
 
 /** The town's meals for a day, in kg. */
 const dayNeedKg = (ctx: MealsContext): number => ctx.state.population * ctx.tuning.foodPerPersonPerDay;
@@ -137,6 +140,7 @@ export function townTable(ctx: MealsContext): TownTable {
         .ration < 1,
     hasYearInStore: () => pantryKg(ctx) + ctx.economy.famineFoodKg() >= dayNeedKg(ctx) * DAYS_PER_YEAR,
     grainWantedKg: () => tableGrainKg(ctx),
+    cropShare: () => ctx.disasters.cropShare(ctx.clock.year),
   };
 }
 

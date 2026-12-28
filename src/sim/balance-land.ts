@@ -46,7 +46,11 @@ export interface TownOnLand {
 
 export function foundTownOnLand(seed: number, world: World): TownOnLand {
   const land = foundLand(seed, world);
-  const settlement = new Settlement(seed, world, { forest: land.ecology.trees, waters: land.ecology.fish });
+  const settlement = new Settlement(seed, world, {
+    forest: land.ecology.trees,
+    waters: land.ecology.fish,
+    climate: land.climate,
+  });
   const nearCamp = (): number => matureNear(land.ecology.treeStages(), world.width, settlement.getCamp());
   const nearStart = nearCamp();
   return {

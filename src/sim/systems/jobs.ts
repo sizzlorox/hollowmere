@@ -2,7 +2,7 @@
 import simData from '../../../data/sim.json';
 import { buildingsOf } from '../buildings-by-type.js';
 import { TICKS_PER_DAY } from '../config.js';
-import { fieldNeedsHands } from '../economy.js';
+import { fieldNeedsHands, fieldRipe } from '../economy.js';
 import type { Entity } from '../ecs.js';
 import { buildingFrozen } from '../construction.js';
 import { assignHomeTiles, assignJobs, LONELY_BELOW, type CampChores } from '../jobs.js';
@@ -16,6 +16,7 @@ import { standingKey, type Town } from '../town.js';
 /**
  * The field plots' part in the job round: each with work to do (economy.ts
  * fieldNeedsHands) takes a farmer first, any other has no tile to work on.
+ * The ripe ones come before the rest: frost takes what is not cut in time.
  * Field i lies on the i-th field plot (getFields).
  */
 export function staffFields(town: Town): Staffing {
@@ -23,9 +24,10 @@ export function staffFields(town: Town): Staffing {
   const fields = town.economy.getFields();
   const { season } = town.clock;
   const hasWork = (i: number): boolean => i < fields.length && fieldNeedsHands(fields[i], season);
+  const isRipe = (i: number): boolean => hasWork(i) && fieldRipe(fields[i]);
   return {
     urgency: STAFF_FIRST.fields,
-    first: plots.filter((_, i) => hasWork(i)),
+    first: [...plots.filter((_, i) => isRipe(i)), ...plots.filter((_, i) => hasWork(i) && !isRipe(i))],
     grounds: new Map(plots.filter((_, i) => !hasWork(i)).map((plot) => [plot, []])),
   };
 }

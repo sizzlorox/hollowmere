@@ -29,6 +29,7 @@
     "check-well": "node scripts/check-well.mjs",
     "check-fire": "node scripts/check-fire.mjs",
     "check-flood": "node scripts/check-flood.mjs",
+    "check-harvest": "node scripts/check-harvest.mjs",
     "check-save": "node scripts/check-save.mjs",
     "check-fisher": "node scripts/check-fisher.mjs",
     "check-memory": "node scripts/check-memory.mjs",
