@@ -268,15 +268,35 @@ export function renderCyclesSvg(samples: readonly EcologySample[], title: string
   parts.push(`<text x="${L - 8}" y="${T + ph}" text-anchor="end">0</text>`);
   parts.push(`<text x="${W - R + 8}" y="${T + 4}">${animalMax}</text>`);
   parts.push(`<text x="${W - R + 8}" y="${T + ph}">0</text>`);
-  parts.push(`<text x="16" y="${T + ph / 2}" transform="rotate(-90 16 ${T + ph / 2})" text-anchor="middle">trees</text>`);
-  parts.push(`<text x="${W - 16}" y="${T + ph / 2}" transform="rotate(90 ${W - 16} ${T + ph / 2})" text-anchor="middle">animals</text>`);
-  parts.push(line(samples.map((s) => s.trees), treeMax, SERIES_COLOURS[0], 2.5));
+  parts.push(
+    `<text x="16" y="${T + ph / 2}" transform="rotate(-90 16 ${T + ph / 2})" text-anchor="middle">trees</text>`,
+  );
+  parts.push(
+    `<text x="${W - 16}" y="${T + ph / 2}" transform="rotate(90 ${W - 16} ${T + ph / 2})" text-anchor="middle">animals</text>`,
+  );
+  parts.push(
+    line(
+      samples.map((s) => s.trees),
+      treeMax,
+      SERIES_COLOURS[0],
+      2.5,
+    ),
+  );
   for (let s = 0; s < SPECIES_COUNT; s++) {
-    parts.push(line(samples.map((x2) => x2.animals[s]), animalMax, SERIES_COLOURS[s + 1], 1.5));
+    parts.push(
+      line(
+        samples.map((x2) => x2.animals[s]),
+        animalMax,
+        SERIES_COLOURS[s + 1],
+        1.5,
+      ),
+    );
   }
   names.forEach((name, i) => {
     const lx = L + 10 + i * 90;
-    parts.push(`<line x1="${lx}" y1="${T + 12}" x2="${lx + 20}" y2="${T + 12}" stroke="${SERIES_COLOURS[i]}" stroke-width="3"/>`);
+    parts.push(
+      `<line x1="${lx}" y1="${T + 12}" x2="${lx + 20}" y2="${T + 12}" stroke="${SERIES_COLOURS[i]}" stroke-width="3"/>`,
+    );
     parts.push(`<text x="${lx + 25}" y="${T + 16}">${name}</text>`);
   });
   parts.push('</svg>');
@@ -344,8 +364,7 @@ export function acceptanceLines(r: AcceptanceInput): string[] {
   const m2 = r.firstWinterSurvivalRate >= M2_FIRST_WINTER_SURVIVAL;
   const m3 = r.reached40Rate >= M3_REACHED_40_RATE;
   const reasons =
-    r.totalChronicleEntries === r.totalCouncilDecisions &&
-    r.totalDecisionsWithReason === r.totalCouncilDecisions;
+    r.totalChronicleEntries === r.totalCouncilDecisions && r.totalDecisionsWithReason === r.totalCouncilDecisions;
   return [
     `M2 first winter: ${m2 ? 'PASS' : 'FAIL'} ${pct(r.firstWinterSurvivalRate)} of ${r.seeds} seeds survived (need >= ${pct(M2_FIRST_WINTER_SURVIVAL)})`,
     `M3 growth: ${m3 ? 'PASS' : 'FAIL'} ${pct(r.reached40Rate)} of ${r.seeds} seeds reached 40+ within ${M3_YEARS} years (need >= ${pct(M3_REACHED_40_RATE)})`,
@@ -482,7 +501,8 @@ export function judgeM4(s: M4Snapshot): { pass: boolean; reasons: string[] } {
   const reasons = [
     `${gens ? 'PASS' : 'FAIL'} generations: ${s.generationDepth + 1} in the deepest living line (need >= ${M4_MIN_GENERATION_DEPTH + 1})`,
     `${pyramidProblems.length === 0 ? 'PASS' : 'FAIL'} age pyramid: ${s.population} alive, ${s.under15} under 15, ` +
-      `${s.over60} aged 60+, oldest ${s.oldest}` + (pyramidProblems.length ? ` — ${pyramidProblems.join('; ')}` : ''),
+      `${s.over60} aged 60+, oldest ${s.oldest}` +
+      (pyramidProblems.length ? ` — ${pyramidProblems.join('; ')}` : ''),
     `${lifeOk ? 'PASS' : 'FAIL'} life expectancy: ${yrs(e0)} at birth over ${s.deaths} death(s) ` +
       `(need ${lo}-${hi}, life table); mean age at death ${yrs(s.meanAgeAtDeath ?? null)}, ` +
       `${yrs(s.adultLifeExpectancy)} for those who died at 15+`,
@@ -641,7 +661,13 @@ export function judgeM5(input: {
   const stocks = input.stocks.slice(0, months);
   const population = input.population?.slice(0, months);
   const missingChains = requiredChains().filter((c) => !(input.chainsFirstYear[c] <= input.years));
-  const stats = trackedResources().map((r) => resourceStats(r, stocks.map((s) => s[r] ?? 0), population));
+  const stats = trackedResources().map((r) =>
+    resourceStats(
+      r,
+      stocks.map((s) => s[r] ?? 0),
+      population,
+    ),
+  );
   const zeroResources = stats.filter((s) => s.permanentlyZero).map((s) => s.resource);
   const unboundedResources = stats.filter((s) => s.unbounded).map((s) => s.resource);
   return {
@@ -757,8 +783,14 @@ export function summaryLines(report: BalanceReport): string[] {
     const m4Year = Math.min(M4_YEAR, years);
     const m5Year = Math.min(M5_YEARS, years);
     lines.push(
-      m4Summary(report.perSeed.map((e) => ({ seed: e.seed, snapshot: e.m4, alive: aliveAtYear(e, m4Year) })), m4Year),
-      ...m5Summary(report.perSeed.map((e) => ({ seed: e.seed, verdict: e.m5, alive: aliveAtYear(e, m5Year) })), m5Year),
+      m4Summary(
+        report.perSeed.map((e) => ({ seed: e.seed, snapshot: e.m4, alive: aliveAtYear(e, m4Year) })),
+        m4Year,
+      ),
+      ...m5Summary(
+        report.perSeed.map((e) => ({ seed: e.seed, verdict: e.m5, alive: aliveAtYear(e, m5Year) })),
+        m5Year,
+      ),
       ...m6Lines(report),
     );
   }
@@ -773,7 +805,9 @@ export function summaryLines(report: BalanceReport): string[] {
       Array.from({ length: years }, (_, y) => {
         const pops = report.perSeed.flatMap((e) => (e.records[y] ? [e.records[y].population] : []));
         return pops.length ? `${y + 1}:${(pops.reduce((a, b) => a + b, 0) / pops.length).toFixed(1)}` : '';
-      }).filter(Boolean).join(' '),
+      })
+        .filter(Boolean)
+        .join(' '),
     `seed,population,peak,yearReached40,survivedFirstWinter,yearsRun,${causes.join(',')},food,farms,houses,councilDecisions,` +
       'm4Generations,m4LifeExpectancy,m4Under15,m4Over60,m5Chains,m5Pass,collapsed,recovered',
   );

@@ -115,22 +115,43 @@ export function parseArgs(argv: readonly string[]): PlayArgs {
   const given: Record<string, string | undefined> = {};
   for (let i = 0; i < argv.length; i += 2) {
     const [flag, value] = [argv[i], argv[i + 1]];
-    if (!flag.startsWith('--') || !FLAGS.includes(flag.slice(2))) throw new Error(`unknown argument ${flag}; flags: ${FLAGS.map((f) => `--${f}`).join(' ')}`);
+    if (!flag.startsWith('--') || !FLAGS.includes(flag.slice(2)))
+      throw new Error(`unknown argument ${flag}; flags: ${FLAGS.map((f) => `--${f}`).join(' ')}`);
     if (!value || value.startsWith('--')) throw new Error(`${flag} needs a value`);
     given[flag.slice(2)] = value;
   }
-  const { url = PAGES_URL, seed, speed: speedText = '100', until, shots, out = 'out/live-play', 'max-minutes': maxMinutes = '10', report } = given;
+  const {
+    url = PAGES_URL,
+    seed,
+    speed: speedText = '100',
+    until,
+    shots,
+    out = 'out/live-play',
+    'max-minutes': maxMinutes = '10',
+    report,
+  } = given;
   if (until === undefined) throw new Error('--until <game date> is required, like --until "Y1 M2 D6"');
   if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) throw new Error(`--url must be an http(s) address, got ${url}`);
-  if (seed !== undefined && !(/^\d+$/.test(seed) && Number.isSafeInteger(Number(seed)))) throw new Error(`--seed must be a non-negative integer, got ${seed}`);
+  if (seed !== undefined && !(/^\d+$/.test(seed) && Number.isSafeInteger(Number(seed))))
+    throw new Error(`--seed must be a non-negative integer, got ${seed}`);
   const speed = RUNNING_SPEEDS.find((s) => String(s) === speedText);
   if (speed === undefined) throw new Error(`--speed must be one of ${RUNNING_SPEEDS.join(', ')}, got ${speedText}`);
-  if (!(/^\d*\.?\d+$/.test(maxMinutes) && Number(maxMinutes) > 0)) throw new Error(`--max-minutes must be a number above 0, got ${maxMinutes}`);
+  if (!(/^\d*\.?\d+$/.test(maxMinutes) && Number(maxMinutes) > 0))
+    throw new Error(`--max-minutes must be a number above 0, got ${maxMinutes}`);
   const end = tickOfDate(until);
   const stops = [...new Set((shots?.split(',') ?? []).map(tickOfDate))].sort((a, b) => a - b);
   const late = stops.find((tick) => tick > end);
   if (late !== undefined) throw new Error(`the shot at ${tickDateLabel(late)} is after --until ${tickDateLabel(end)}`);
-  return { url, seed: seed === undefined ? null : Number(seed), speed, until: end, shots: stops, out, maxMinutes: Number(maxMinutes), report };
+  return {
+    url,
+    seed: seed === undefined ? null : Number(seed),
+    speed,
+    until: end,
+    shots: stops,
+    out,
+    maxMinutes: Number(maxMinutes),
+    report,
+  };
 }
 
 /** The page to open: paused, so that play starts from the opening moment. */
@@ -204,11 +225,21 @@ export async function watchErrors(cdp: Cdp, report: (error: string) => void): Pr
   cdp.on((method, p) => {
     if (method === 'Network.requestWillBeSent') urls.set(p.requestId, p.request.url);
     else if (method === 'Inspector.targetCrashed') report('the page crashed (the browser killed its renderer)');
-    else if (method === 'Runtime.exceptionThrown') report(`uncaught: ${p.exceptionDetails.exception?.description ?? p.exceptionDetails.text}`);
-    else if (method === 'Runtime.consoleAPICalled' && p.type === 'error') report(`console.error: ${p.args.map((a: { value?: unknown; description?: string }) => a.value ?? a.description ?? '').join(' ')}`);
+    else if (method === 'Runtime.exceptionThrown')
+      report(`uncaught: ${p.exceptionDetails.exception?.description ?? p.exceptionDetails.text}`);
+    else if (method === 'Runtime.consoleAPICalled' && p.type === 'error')
+      report(
+        `console.error: ${p.args.map((a: { value?: unknown; description?: string }) => a.value ?? a.description ?? '').join(' ')}`,
+      );
     // The browser asks for /favicon.ico by itself.
-    else if (method === 'Network.responseReceived' && p.response.status >= 400 && !p.response.url.endsWith('/favicon.ico')) report(`${p.response.status} ${p.response.url}`);
-    else if (method === 'Network.loadingFailed' && !p.canceled) report(`failed to load (${p.errorText}): ${urls.get(p.requestId) ?? p.requestId}`);
+    else if (
+      method === 'Network.responseReceived' &&
+      p.response.status >= 400 &&
+      !p.response.url.endsWith('/favicon.ico')
+    )
+      report(`${p.response.status} ${p.response.url}`);
+    else if (method === 'Network.loadingFailed' && !p.canceled)
+      report(`failed to load (${p.errorText}): ${urls.get(p.requestId) ?? p.requestId}`);
   });
   for (const domain of ['Runtime', 'Network', 'Page']) await cdp.send(`${domain}.enable`);
 }
@@ -216,11 +247,16 @@ export async function watchErrors(cdp: Cdp, report: (error: string) => void): Pr
 /** Play the game on the page behind `cdp`, filling in `report` as it goes. */
 async function play(cdp: Cdp, args: PlayArgs, report: PlayReport): Promise<void> {
   const evaluate = async (expression: string): Promise<unknown> => {
-    const { result, exceptionDetails } = await cdp.send('Runtime.evaluate', { returnByValue: true, awaitPromise: true, expression });
+    const { result, exceptionDetails } = await cdp.send('Runtime.evaluate', {
+      returnByValue: true,
+      awaitPromise: true,
+      expression,
+    });
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
     return result.value;
   };
-  const click = (selector: string): Promise<unknown> => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const click = (selector: string): Promise<unknown> =>
+    evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
   const look = async (): Promise<Seen | null> => {
     const seen = (await evaluate(READ_GAME)) as Seen | null;
     if (!seen) return null;
@@ -250,9 +286,12 @@ async function play(cdp: Cdp, args: PlayArgs, report: PlayReport): Promise<void>
   }
   const opening = now.tick;
   const early = [...args.shots, args.until].find((tick) => tick < opening);
-  if (early !== undefined) throw new Error(`${tickDateLabel(early)} is before the game opens, at ${tickDateLabel(opening)}`);
+  if (early !== undefined)
+    throw new Error(`${tickDateLabel(early)} is before the game opens, at ${tickDateLabel(opening)}`);
   if (!(await evaluate(`typeof window.Hollowmere.pauseAt === 'function'`))) {
-    throw new Error(`the game at ${args.url} cannot pause at a date (no Hollowmere.pauseAt): it was built before this script`);
+    throw new Error(
+      `the game at ${args.url} cannot pause at a date (no Hollowmere.pauseAt): it was built before this script`,
+    );
   }
   await click('[data-chronicle-filter="council"]');
 
@@ -280,7 +319,8 @@ async function play(cdp: Cdp, args: PlayArgs, report: PlayReport): Promise<void>
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
-  if (!findBrowser()) throw new Error('no Chrome, Chromium or Edge found; install one or set WOLOLO_BROWSER to its path');
+  if (!findBrowser())
+    throw new Error('no Chrome, Chromium or Edge found; install one or set WOLOLO_BROWSER to its path');
   mkdirSync(args.out, { recursive: true });
   if (args.report !== undefined) {
     mkdirSync(dirname(args.report), { recursive: true });
@@ -289,7 +329,19 @@ async function main(): Promise<void> {
     }
   }
   const errors = new Set<string>();
-  const report: PlayReport = { url: gameUrl(args.url, args.seed), seed: args.seed, speed: args.speed, until: tickDateLabel(args.until), reached: false, ended: null, errors: [], buildings: [], hud: [], council: [], shots: [] };
+  const report: PlayReport = {
+    url: gameUrl(args.url, args.seed),
+    seed: args.seed,
+    speed: args.speed,
+    until: tickDateLabel(args.until),
+    reached: false,
+    ended: null,
+    errors: [],
+    buildings: [],
+    hud: [],
+    council: [],
+    shots: [],
+  };
   const browser = await openBrowser();
   try {
     const cdp: Cdp = await connect(browser.ws, Math.min(MAX_TIMER_MS, args.maxMinutes * 60_000 + ANSWER_MS));
@@ -307,7 +359,8 @@ async function main(): Promise<void> {
   process.stdout.write(json);
   if (args.report !== undefined) writeFileSync(args.report, json);
   for (const error of report.errors) console.error(`live-play: FAIL ${error}`);
-  if (!report.reached) console.error(`live-play: FAIL ${report.until} not reached; play ended at ${report.ended ?? 'the loading screen'}`);
+  if (!report.reached)
+    console.error(`live-play: FAIL ${report.until} not reached; play ended at ${report.ended ?? 'the loading screen'}`);
   if (report.errors.length > 0 || !report.reached) process.exitCode = 1;
 }
 

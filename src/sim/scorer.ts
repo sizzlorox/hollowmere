@@ -162,11 +162,24 @@ function scoreOne(ctx: ScoreContext, motive: Motive): ScoredMotive {
 
 /** What the night 'sleep' motive (systems/mind.ts) scores while it serves
  *  `need`, which stands at `level`; `temperature` and `weather` count too. */
-export function sleepScore(need: 'rest' | 'warmth', level: number, temperature = COMFORT_TEMPERATURE, weather = 'clear'): number {
+export function sleepScore(
+  need: 'rest' | 'warmth',
+  level: number,
+  temperature = COMFORT_TEMPERATURE,
+  weather = 'clear',
+): number {
   return scoreOne(
     {
-      needs: { [need]: level }, traits: { diligence: 0, sociability: 0, bravery: 0, frugality: 0 },
-      timeOfDay: 0, dayOfYear: 0, season: 0, temperature, weather, jobDuty: null, familyObligations: [], knownFacts: {},
+      needs: { [need]: level },
+      traits: { diligence: 0, sociability: 0, bravery: 0, frugality: 0 },
+      timeOfDay: 0,
+      dayOfYear: 0,
+      season: 0,
+      temperature,
+      weather,
+      jobDuty: null,
+      familyObligations: [],
+      knownFacts: {},
     },
     { id: 'sleep', type: 'personal', basePriority: SLEEP_PRIORITY, need, facts: {}, isSatisfied: () => false },
   ).score;
@@ -176,10 +189,7 @@ export function sleepScore(need: 'rest' | 'warmth', level: number, temperature =
  * Score every motive and return them ranked highest first. Ties are broken by
  * motive id (ascending) for determinism.
  */
-export function scoreMotives(
-  ctx: ScoreContext,
-  motives: readonly Motive[],
-): ScoredMotive[] {
+export function scoreMotives(ctx: ScoreContext, motives: readonly Motive[]): ScoredMotive[] {
   const scored = motives.map((m) => scoreOne(ctx, m));
   return scored.sort((a, b) => {
     if (b.score !== a.score) {

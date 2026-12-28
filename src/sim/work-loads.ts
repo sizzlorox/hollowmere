@@ -126,7 +126,9 @@ export class WorkLoadSystem {
    *  its way there, and in the town's books. */
   roomFor(world: World, stockpile: Entity | null, typeId: string, workplace: Entity): number {
     const yard = stockpile === null ? undefined : world.getComponent(stockpile, Stockpile);
-    const onGround = yard ? Math.floor((yard.freeCapacityKg() - incomingKg(world, stockpile!)) / itemType(typeId).weightKg) : Infinity;
+    const onGround = yard
+      ? Math.floor((yard.freeCapacityKg() - incomingKg(world, stockpile!)) / itemType(typeId).weightKg)
+      : Infinity;
     return Math.min(onGround, this.bookRoom(typeId, workplace));
   }
 
@@ -157,7 +159,14 @@ export class WorkLoadSystem {
   ): number {
     const villager = world.getComponent(entity, Villager);
     const hauling = world.getComponent(entity, Hauling);
-    if (!world.hasComponent(stockpile, Stockpile) || !villager || villager.dead || !hauling || hauling.jobEntity !== null) return 0;
+    if (
+      !world.hasComponent(stockpile, Stockpile) ||
+      !villager ||
+      villager.dead ||
+      !hauling ||
+      hauling.jobEntity !== null
+    )
+      return 0;
     const quantity = Math.min(made, canCarry(villager, type), this.roomFor(world, stockpile, type, workplace));
     if (quantity < atLeast) return 0;
     const trip = { kind: 'goods', sourceEntity: workplace, destEntity: stockpile, typeId: type, quantity } as const;

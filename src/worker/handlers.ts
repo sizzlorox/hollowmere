@@ -37,7 +37,7 @@ export function villagers(): ReadonlyArray<VillagerRecord> {
   if (!ww.settlement) {
     return [];
   }
-  return (getState().genealogy as unknown as VillagerRecord[]);
+  return getState().genealogy as unknown as VillagerRecord[];
 }
 
 /** One villager's full record: name, sex, age, parents, spouse, children, death. */
@@ -143,26 +143,24 @@ export function buildingAt(x: number, y: number): BuildingInfo | undefined {
 }
 
 /** Tree stage names, indexed by tree stage (0..5). */
-const TREE_STAGE_NAMES: readonly string[] = [
-  'seedling',
-  'sapling',
-  'young',
-  'mature',
-  'old',
-  'ancient',
-];
+const TREE_STAGE_NAMES: readonly string[] = ['seedling', 'sapling', 'young', 'mature', 'old', 'ancient'];
 
 /** No tree present at a tile (ecology treeStage sentinel). */
 const TREE_NONE = -1;
 
 /** The tree at world tile `(x, y)`, or undefined when there is no tree there.
  *  Used for click-to-inspect of trees. */
-export function treeAt(x: number, y: number): {
-  readonly x: number;
-  readonly y: number;
-  readonly stage: number;
-  readonly stageName: string;
-} | undefined {
+export function treeAt(
+  x: number,
+  y: number,
+):
+  | {
+      readonly x: number;
+      readonly y: number;
+      readonly stage: number;
+      readonly stageName: string;
+    }
+  | undefined {
   const e = ecologyState();
   const w = ww.currentWorld;
   if (!w) {
@@ -279,9 +277,7 @@ export function yearlyRecords(): SettlementRecord[] {
  */
 export function getDeathsByCause(): Readonly<Record<DeathCause, number>> {
   if (!ww.settlement) {
-    throw new Error(
-      'getDeathsByCause: settlement not initialized; call init() first',
-    );
+    throw new Error('getDeathsByCause: settlement not initialized; call init() first');
   }
   return ww.settlement.getDeathsByCause();
 }
@@ -303,7 +299,10 @@ export function world(): World {
 }
 
 /** Full serialisable state: everything that affects future ticks from this point. */
-export function getState(): WorldState & { world: { seed: number; width: number; height: number; tileCount: number }; ecology: unknown } {
+export function getState(): WorldState & {
+  world: { seed: number; width: number; height: number; tileCount: number };
+  ecology: unknown;
+} {
   const { settlement, currentWorld, ecology } = ww;
   if (!settlement) {
     throw new Error('getState: settlement not initialized; call init() first');

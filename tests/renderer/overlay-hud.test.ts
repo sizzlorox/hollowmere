@@ -31,10 +31,22 @@ function simStateOnDay(day: number): SimRenderState {
   const clock = new GameClock(calendar);
   clock.ticks = day * TICKS_PER_DAY;
   return {
-    tickCount: clock.ticks, season: clock.season, year: clock.year, month: clock.month,
-    dayOfMonth: 0, timeOfDay: 0, population: 0, food: 0, climate: renderClimate(null),
-    villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
-    fires: [], fields: [], wind: { dx: 0, dy: 0 },
+    tickCount: clock.ticks,
+    season: clock.season,
+    year: clock.year,
+    month: clock.month,
+    dayOfMonth: 0,
+    timeOfDay: 0,
+    population: 0,
+    food: 0,
+    climate: renderClimate(null),
+    villagers: [],
+    buildings: [],
+    animals: [],
+    trees: { full: true, tiles: [] },
+    fires: [],
+    fields: [],
+    wind: { dx: 0, dy: 0 },
   };
 }
 
@@ -69,7 +81,7 @@ describe('HUD season comes from the sim', () => {
     for (const l of windowListeners.get('keydown') ?? []) l({ key, preventDefault: () => {} });
   }
 
-  it('day 100: the HUD prints one season, the sim\'s (Summer), and draws in it', () => {
+  it("day 100: the HUD prints one season, the sim's (Summer), and draws in it", () => {
     const state = simStateOnDay(100);
     expect(SEASONS[state.season]).toBe('Summer'); // day 100 = month 3 = Summer
     const ctx = fakeCtx(true); // renderer starts in Spring (seasonIndex 0)

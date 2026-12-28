@@ -66,12 +66,15 @@ function readDeathsThisYear(state: WorldState, deaths: number): Record<DeathCaus
   for (const cause of Object.keys(causes) as DeathCause[]) {
     const n = readRecordField(value, cause) ?? 0;
     if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) {
-      throw new RangeError(`settlement.setState: deathsByCause.${cause} must be a non-negative integer, got ${safeString(n)}`);
+      throw new RangeError(
+        `settlement.setState: deathsByCause.${cause} must be a non-negative integer, got ${safeString(n)}`,
+      );
     }
     causes[cause] = n;
     known += n;
   }
-  if (known > deaths) throw new RangeError(`settlement.setState: deathsByCause holds ${known} deaths but the year has ${deaths}`);
+  if (known > deaths)
+    throw new RangeError(`settlement.setState: deathsByCause holds ${known} deaths but the year has ${deaths}`);
   causes.other += deaths - known;
   return causes;
 }
@@ -81,11 +84,15 @@ function readDeathsThisYear(state: WorldState, deaths: number): Record<DeathCaus
 function readBlockedWaits(value: unknown, villagers: number): number[] {
   if (value === undefined) return new Array<number>(villagers).fill(0);
   if (!Array.isArray(value) || value.length !== villagers) {
-    throw new RangeError(`settlement.setState: blockedWaits must be an array of ${villagers} entries, got ${safeString(value)}`);
+    throw new RangeError(
+      `settlement.setState: blockedWaits must be an array of ${villagers} entries, got ${safeString(value)}`,
+    );
   }
   return value.map((ticks: unknown, i) => {
     if (typeof ticks !== 'number' || !Number.isInteger(ticks) || ticks < 0) {
-      throw new RangeError(`settlement.setState: blockedWaits entry ${i} must be a non-negative integer, got ${safeString(ticks)}`);
+      throw new RangeError(
+        `settlement.setState: blockedWaits entry ${i} must be a non-negative integer, got ${safeString(ticks)}`,
+      );
     }
     return ticks;
   });
@@ -108,9 +115,7 @@ function readRecordField(record: unknown, key: string): unknown {
 export function readNumberField(state: object, key: string): number {
   const value = readStateField(state, key);
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new RangeError(
-      `settlement: ${safeString(key)} must be a finite number, got ${safeString(value)}`,
-    );
+    throw new RangeError(`settlement: ${safeString(key)} must be a finite number, got ${safeString(value)}`);
   }
   return value;
 }
@@ -138,26 +143,18 @@ function readBodyReserveDays(state: WorldState): number {
 /** Read the infant-death roll day from the restore state. Absent (an older
  *  save written before the field existed) defaults to -1, which makes the
  *  next tick roll as a fresh world would; a present value must be a finite
-  *  integer in -1..currentDay so the restored town rolls infant deaths on the
-  *  same day a continuous run would. Every read happens before any mutation. */
+ *  integer in -1..currentDay so the restored town rolls infant deaths on the
+ *  same day a continuous run would. Every read happens before any mutation. */
 function readInfantDeathRollDay(state: WorldState, currentDay: number): number {
   const value = readStateField(state, 'lastInfantDeathDay');
   if (value === undefined) {
     return -1;
   }
-  if (
-    typeof value !== 'number' ||
-    !Number.isFinite(value) ||
-    Math.floor(value) !== value
-  ) {
-    throw new RangeError(
-      `settlement: lastInfantDeathDay must be a finite integer, got ${safeString(value)}`,
-    );
+  if (typeof value !== 'number' || !Number.isFinite(value) || Math.floor(value) !== value) {
+    throw new RangeError(`settlement: lastInfantDeathDay must be a finite integer, got ${safeString(value)}`);
   }
   if (value < -1 || value > currentDay) {
-    throw new RangeError(
-      `settlement: lastInfantDeathDay must be -1..${currentDay}, got ${safeString(value)}`,
-    );
+    throw new RangeError(`settlement: lastInfantDeathDay must be -1..${currentDay}, got ${safeString(value)}`);
   }
   return value;
 }
@@ -195,9 +192,7 @@ function readConstructionWeather(
     typeof precipitation !== 'number' ||
     !Number.isFinite(precipitation)
   ) {
-    throw new RangeError(
-      `settlement: constructionWeather must hold a day in -1..${currentDay} and finite values`,
-    );
+    throw new RangeError(`settlement: constructionWeather must hold a day in -1..${currentDay} and finite values`);
   }
   return { day, temperature, precipitation };
 }
@@ -211,41 +206,27 @@ export function readTownSave(state: WorldState, tents: number) {
 
   const ticks = readNumberField(state, 'tickCount');
   if (!Number.isFinite(ticks) || ticks < 0 || Math.floor(ticks) !== ticks) {
-    throw new RangeError(
-      `settlement.setState: tickCount must be a non-negative integer, got ${safeString(ticks)}`,
-    );
+    throw new RangeError(`settlement.setState: tickCount must be a non-negative integer, got ${safeString(ticks)}`);
   }
   const currentDay = Math.floor(ticks / TICKS_PER_DAY);
   const lastInfantDeathDay = readInfantDeathRollDay(state, currentDay);
   const constructionWeather = readConstructionWeather(state, currentDay);
 
   const population = readNumberField(state, 'population');
-  if (
-    !Number.isFinite(population) ||
-    population < 0 ||
-    Math.floor(population) !== population
-  ) {
+  if (!Number.isFinite(population) || population < 0 || Math.floor(population) !== population) {
     throw new RangeError(
       `settlement.setState: population must be a non-negative integer, got ${safeString(population)}`,
     );
   }
 
   const wolfPop = readNumberField(state, 'wolfPop');
-  if (
-    !Number.isFinite(wolfPop) ||
-    wolfPop < 0 ||
-    Math.floor(wolfPop) !== wolfPop
-  ) {
-    throw new RangeError(
-      `settlement.setState: wolfPop must be a non-negative integer, got ${safeString(wolfPop)}`,
-    );
+  if (!Number.isFinite(wolfPop) || wolfPop < 0 || Math.floor(wolfPop) !== wolfPop) {
+    throw new RangeError(`settlement.setState: wolfPop must be a non-negative integer, got ${safeString(wolfPop)}`);
   }
 
   const farms = readNumberField(state, 'farms');
   if (!Number.isFinite(farms) || farms < 0 || Math.floor(farms) !== farms) {
-    throw new RangeError(
-      `settlement.setState: farms must be a non-negative integer, got ${safeString(farms)}`,
-    );
+    throw new RangeError(`settlement.setState: farms must be a non-negative integer, got ${safeString(farms)}`);
   }
 
   const houses = readNumberField(state, 'houses');
@@ -256,44 +237,28 @@ export function readTownSave(state: WorldState, tents: number) {
   }
 
   const birthsThisYear = readNumberField(state, 'birthsThisYear');
-  if (
-    !Number.isFinite(birthsThisYear) ||
-    birthsThisYear < 0 ||
-    Math.floor(birthsThisYear) !== birthsThisYear
-  ) {
+  if (!Number.isFinite(birthsThisYear) || birthsThisYear < 0 || Math.floor(birthsThisYear) !== birthsThisYear) {
     throw new RangeError(
       `settlement.setState: birthsThisYear must be a non-negative integer, got ${safeString(birthsThisYear)}`,
     );
   }
 
   const deathsThisYear = readNumberField(state, 'deathsThisYear');
-  if (
-    !Number.isFinite(deathsThisYear) ||
-    deathsThisYear < 0 ||
-    Math.floor(deathsThisYear) !== deathsThisYear
-  ) {
+  if (!Number.isFinite(deathsThisYear) || deathsThisYear < 0 || Math.floor(deathsThisYear) !== deathsThisYear) {
     throw new RangeError(
       `settlement.setState: deathsThisYear must be a non-negative integer, got ${safeString(deathsThisYear)}`,
     );
   }
 
   const completedYears = readNumberField(state, 'completedYears');
-  if (
-    !Number.isFinite(completedYears) ||
-    completedYears < 0 ||
-    Math.floor(completedYears) !== completedYears
-  ) {
+  if (!Number.isFinite(completedYears) || completedYears < 0 || Math.floor(completedYears) !== completedYears) {
     throw new RangeError(
       `settlement.setState: completedYears must be a non-negative integer, got ${safeString(completedYears)}`,
     );
   }
 
   const lastHarvestYear = readNumberField(state, 'lastHarvestYear');
-  if (
-    !Number.isFinite(lastHarvestYear) ||
-    Math.floor(lastHarvestYear) !== lastHarvestYear ||
-    lastHarvestYear < -1
-  ) {
+  if (!Number.isFinite(lastHarvestYear) || Math.floor(lastHarvestYear) !== lastHarvestYear || lastHarvestYear < -1) {
     throw new RangeError(
       `settlement.setState: lastHarvestYear must be an integer >= -1, got ${safeString(lastHarvestYear)}`,
     );
@@ -348,18 +313,11 @@ export function readTownSave(state: WorldState, tents: number) {
       !Number.isFinite(food) ||
       food < 0
     ) {
-      throw new RangeError(
-        `settlement.setState: invalid record ${safeRecord(record)}`,
-      );
+      throw new RangeError(`settlement.setState: invalid record ${safeRecord(record)}`);
     }
     const deathsByCause = readRecordField(record, 'deathsByCause');
-    if (
-      typeof deathsByCause !== 'object' ||
-      deathsByCause === null
-    ) {
-      throw new RangeError(
-        `settlement.setState: invalid record ${safeRecord(record)}`,
-      );
+    if (typeof deathsByCause !== 'object' || deathsByCause === null) {
+      throw new RangeError(`settlement.setState: invalid record ${safeRecord(record)}`);
     }
     const causes: Record<DeathCause, number> = {} as Record<DeathCause, number>;
     for (const cause of [
@@ -388,15 +346,8 @@ export function readTownSave(state: WorldState, tents: number) {
         causes[cause] = 0;
         continue;
       }
-      if (
-        typeof raw !== 'number' ||
-        !Number.isFinite(raw) ||
-        Math.floor(raw) !== raw ||
-        raw < 0
-      ) {
-        throw new RangeError(
-          `settlement.setState: invalid record ${safeRecord(record)}`,
-        );
+      if (typeof raw !== 'number' || !Number.isFinite(raw) || Math.floor(raw) !== raw || raw < 0) {
+        throw new RangeError(`settlement.setState: invalid record ${safeRecord(record)}`);
       }
       causes[cause] = raw;
     }
@@ -406,9 +357,7 @@ export function readTownSave(state: WorldState, tents: number) {
     // corrupted record that breaks the invariant before any mutation.
     const total = Object.values(causes).reduce((a, b) => a + b, 0);
     if (deaths !== total) {
-      throw new RangeError(
-        `settlement.setState: invalid record ${safeRecord(record)}`,
-      );
+      throw new RangeError(`settlement.setState: invalid record ${safeRecord(record)}`);
     }
     records.push({
       year,
@@ -466,17 +415,7 @@ export function readTownSave(state: WorldState, tents: number) {
     const safety = readNumberField(entry, 'safety');
     const purpose = readNumberField(entry, 'purpose');
     const mood = readNumberField(entry, 'mood');
-    for (const value of [
-      hunger,
-      thirst,
-      warmth,
-      rest,
-      health,
-      social,
-      safety,
-      purpose,
-      mood,
-    ]) {
+    for (const value of [hunger, thirst, warmth, rest, health, social, safety, purpose, mood]) {
       if (value < 0 || value > 1) {
         throw new RangeError(
           `settlement.setState: needs entry ${i} must be a number in 0..1, got ${safeString(value)}`,
@@ -532,9 +471,7 @@ export function readTownSave(state: WorldState, tents: number) {
   // any mutation. validateState reads the hostile vector defensively and
   // reports RangeError, never a raw Error, and returns a fresh validated
   // vector so the caller never re-reads the hostile input.
-  const rngState = Xoshiro128StarStar.validateState(
-    readStateField(state, 'rng') as [number, number, number, number],
-  );
+  const rngState = Xoshiro128StarStar.validateState(readStateField(state, 'rng') as [number, number, number, number]);
   const weatherRngState = Xoshiro128StarStar.validateState(
     readStateField(state, 'weatherRng') as [number, number, number, number],
   );
@@ -547,9 +484,34 @@ export function readTownSave(state: WorldState, tents: number) {
   const economy = readEconomySave(readStateField(state, 'economy'));
 
   return {
-    economy, ticks, population, wolfPop, farms, houses, birthsThisYear, deathsThisYear, deathsByCause,
-    completedYears, lastHarvestYear, starvedSinceHarvest, bodyReserveDays, records,
-    lastInfantDeathDay, constructionWeather, genealogy: genealogyValue as unknown[], needs, skills, blockedWaits,
-    homes, homeStocks, coats, construction, pregnancies, live, rngState, weatherRngState, lifecycleRngState,
+    economy,
+    ticks,
+    population,
+    wolfPop,
+    farms,
+    houses,
+    birthsThisYear,
+    deathsThisYear,
+    deathsByCause,
+    completedYears,
+    lastHarvestYear,
+    starvedSinceHarvest,
+    bodyReserveDays,
+    records,
+    lastInfantDeathDay,
+    constructionWeather,
+    genealogy: genealogyValue as unknown[],
+    needs,
+    skills,
+    blockedWaits,
+    homes,
+    homeStocks,
+    coats,
+    construction,
+    pregnancies,
+    live,
+    rngState,
+    weatherRngState,
+    lifecycleRngState,
   };
 }

@@ -24,8 +24,18 @@ const SNOW = new Set(['#e6eae6', '#ece2cc', '#d4c4a8', '#a9bfc8']);
 
 /** Every building type seen damaged in the seed 42 season shots (days 135-675). */
 const TOWN = [
-  'woodenHouse', 'mill', 'bakery', 'dairy', 'smithy', 'woodcutter',
-  'potter', 'herbalist', 'tailor', 'tanner', 'bloomery', 'charcoalKiln',
+  'woodenHouse',
+  'mill',
+  'bakery',
+  'dairy',
+  'smithy',
+  'woodcutter',
+  'potter',
+  'herbalist',
+  'tailor',
+  'tanner',
+  'bloomery',
+  'charcoalKiln',
 ];
 const key = (id: string, stage: string, season = 'Summer') => `building/${id}/${stage}/${season}`;
 const entry = (k: string): Json | undefined => manifest.assets[k];
@@ -33,7 +43,8 @@ function image(k: string): DecodedPng {
   return decodePng(readFileSync(join(REPO, entry(k)!.file as string)));
 }
 function snowShare(img: DecodedPng): number {
-  let snow = 0, opaque = 0;
+  let snow = 0,
+    opaque = 0;
   for (let i = 0; i < img.rgba.length; i += 4) {
     if (img.rgba[i + 3] === 0) continue;
     opaque++;

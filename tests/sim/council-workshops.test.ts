@@ -29,8 +29,15 @@ function board(overrides: Partial<TownBoardKnowledge> = {}): TownBoardKnowledge 
     population: 20,
     // Plenty of food and housing, so the only problem in play is bread. Flour
     // in store: without it the council orders the mill first (council.test).
-    stocks: new Map([['food', 5000], ['bread', 0], ['flour', 50]]),
-    consumptionPerMonth: new Map([['food', 100], ['bread', 20]]),
+    stocks: new Map([
+      ['food', 5000],
+      ['bread', 0],
+      ['flour', 50],
+    ]),
+    consumptionPerMonth: new Map([
+      ['food', 100],
+      ['bread', 20],
+    ]),
     productionPerMonth: new Map([['food', 200]]),
     housingCapacity: 100,
     housingOccupied: 20,
@@ -50,7 +57,12 @@ describe('council: workshops', () => {
   });
 
   it('does not order another bakery when the standing ones already make enough bread', () => {
-    const b = board({ productionPerMonth: new Map([['food', 200], ['bread', 360]]) });
+    const b = board({
+      productionPerMonth: new Map([
+        ['food', 200],
+        ['bread', 360],
+      ]),
+    });
     expect(bakeryOrders(b)).toBe(0);
   });
 

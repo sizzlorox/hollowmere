@@ -540,7 +540,12 @@ export function createSimClient(renderer: Renderer, feed: SimFeed, options: SimC
     };
     // A bench world (?bench=) founds the first world with that many settlers.
     const settlers = options.settlers ?? undefined;
-    worker.postMessage({ kind: 'init', id: ++nextMessageId, seed: startSeed, ...(settlers === undefined ? {} : { settlers }) });
+    worker.postMessage({
+      kind: 'init',
+      id: ++nextMessageId,
+      seed: startSeed,
+      ...(settlers === undefined ? {} : { settlers }),
+    });
   }
 
   return {

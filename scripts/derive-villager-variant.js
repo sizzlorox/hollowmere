@@ -50,7 +50,16 @@ import { isMain } from './is-main.mjs';
 
 const OUTLINE = [0x1e, 0x1a, 0x17, 255];
 /** Facing sign by direction name: +1 east side, -1 west side, 0 south/north. */
-const FACING = { south: 0, 'south-west': -1, west: -1, 'north-west': -1, north: 0, 'north-east': 1, east: 1, 'south-east': 1 };
+const FACING = {
+  south: 0,
+  'south-west': -1,
+  west: -1,
+  'north-west': -1,
+  north: 0,
+  'north-east': 1,
+  east: 1,
+  'south-east': 1,
+};
 
 const parseHex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const keyOf = (c, i) => (c[i] << 16) | (c[i + 1] << 8) | c[i + 2];
@@ -58,7 +67,8 @@ const keyOf = (c, i) => (c[i] << 16) | (c[i + 1] << 8) | c[i + 2];
 /** One cell as its own RGBA buffer. */
 function readCell(src, x0, y0, w, h) {
   const out = new Uint8Array(w * h * 4);
-  for (let y = 0; y < h; y++) out.set(src.rgba.subarray(((y0 + y) * src.width + x0) * 4, ((y0 + y) * src.width + x0 + w) * 4), y * w * 4);
+  for (let y = 0; y < h; y++)
+    out.set(src.rgba.subarray(((y0 + y) * src.width + x0) * 4, ((y0 + y) * src.width + x0 + w) * 4), y * w * 4);
   return out;
 }
 
@@ -73,7 +83,8 @@ function opaque(cell, w, h, x, y) {
 
 function mapColours(cell, w, h, footX, foot, op) {
   const table = new Map(Object.entries(op.colours).map(([f, t]) => [keyOf(parseHex(f), 0), parseHex(t)]));
-  let y0 = 0, y1 = h - 1;
+  let y0 = 0,
+    y1 = h - 1;
   if (op.fromFoot) [y0, y1] = [foot - op.fromFoot[0], foot - op.fromFoot[1]];
   if (op.fromTop) {
     const top = topRow(cell, w, h);
@@ -89,7 +100,16 @@ function mapColours(cell, w, h, footX, foot, op) {
       if (cell[i + 3] === 0) continue;
       const to = table.get(keyOf(cell, i));
       if (!to) continue;
-      if (op.interior && ![[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => opaque(cell, w, h, x + dx, y + dy))) continue;
+      if (
+        op.interior &&
+        ![
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ].every(([dx, dy]) => opaque(cell, w, h, x + dx, y + dy))
+      )
+        continue;
       out.set(to, i);
     }
   }
@@ -108,7 +128,8 @@ function stamp(cell, w, h, footX, facing, base, frame) {
     for (let sx = 0; sx < sw; sx++) {
       const ch = row[facing < 0 ? sw - 1 - sx : sx];
       if (ch === '.') continue;
-      const x = left + sx, y = top + sy;
+      const x = left + sx,
+        y = top + sy;
       if (x < 0 || y < 0 || x >= w || y >= h) continue;
       out.set(colours[ch], (y * w + x) * 4);
     }
@@ -154,7 +175,15 @@ function scale(cell, w, h, footX, foot, op) {
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       if (!opaque(out, w, h, x, y)) continue;
-      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !opaque(out, w, h, x + dx, y + dy))) edged.set(OUTLINE, (y * w + x) * 4);
+      if (
+        [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ].some(([dx, dy]) => !opaque(out, w, h, x + dx, y + dy))
+      )
+        edged.set(OUTLINE, (y * w + x) * 4);
     }
   }
   return edged;
@@ -182,7 +211,8 @@ export function deriveSheet(src, frameData, anchor, ops) {
         else if (op.op === 'scale') cell = scale(cell, w, h, footX, foot, op);
         else throw new Error(`derive-villager-variant: unknown op ${JSON.stringify(op.op)}`);
       }
-      for (let y = 0; y < h; y++) out.set(cell.subarray(y * w * 4, (y + 1) * w * 4), ((r * h + y) * src.width + c * w) * 4);
+      for (let y = 0; y < h; y++)
+        out.set(cell.subarray(y * w * 4, (y + 1) * w * 4), ((r * h + y) * src.width + c * w) * 4);
     }
   }
   return out;
@@ -193,7 +223,9 @@ function main(argv) {
   const { manifest, errors } = readManifest(root);
   if (!manifest) throw new Error(errors.join('; '));
   const keys = argv.includes('--all')
-    ? Object.keys(manifest.assets).filter((k) => manifest.assets[k].derivation?.script === 'scripts/derive-villager-variant.js')
+    ? Object.keys(manifest.assets).filter(
+        (k) => manifest.assets[k].derivation?.script === 'scripts/derive-villager-variant.js',
+      )
     : argv;
   for (const key of keys) {
     const e = manifest.assets[key];

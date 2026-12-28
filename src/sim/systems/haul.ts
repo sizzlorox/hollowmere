@@ -13,16 +13,18 @@ import type { Town } from '../town.js';
 
 /** Who finishes a load at each minute of `loadMinute`, in job order. A job
  *  round deals a new map; between rounds a villager can only lose its job. */
-const byLoadMinute = remember((jobs: ReadonlyMap<Entity, Job>, turnOf: Town['turnOf']): ReadonlyMap<number, readonly Entity[]> => {
-  const due = new Map<number, Entity[]>();
-  for (const entity of jobs.keys()) {
-    const minute = loadMinute(turnOf(entity));
-    const others = due.get(minute);
-    if (others) others.push(entity);
-    else due.set(minute, [entity]);
-  }
-  return due;
-});
+const byLoadMinute = remember(
+  (jobs: ReadonlyMap<Entity, Job>, turnOf: Town['turnOf']): ReadonlyMap<number, readonly Entity[]> => {
+    const due = new Map<number, Entity[]>();
+    for (const entity of jobs.keys()) {
+      const minute = loadMinute(turnOf(entity));
+      const others = due.get(minute);
+      if (others) others.push(entity);
+      else due.set(minute, [entity]);
+    }
+    return due;
+  },
+);
 
 /** Villagers standing at their job whose next work load is due this tick. */
 function* workersDueLoad(town: Town, tick: number): Generator<WorkerAtWork> {

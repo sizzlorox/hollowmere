@@ -87,7 +87,10 @@ export function decodePng(bytes) {
     const row = rows[y];
     for (let x = 0; x < width; x++) {
       const o = (y * width + x) * 4;
-      let r, g, b, a = 255;
+      let r,
+        g,
+        b,
+        a = 255;
       if (colorType === 3) {
         const perByte = 8 / depth;
         const idx = (row[Math.floor(x / perByte)] >> ((perByte - 1 - (x % perByte)) * depth)) & ((1 << depth) - 1);
@@ -101,7 +104,14 @@ export function decodePng(bytes) {
         if (colorType === 4) a = row[p + 1];
         else if (colorType === 6) a = row[p + 3];
         else if (trns && colorType === 0 && trns.readUInt16BE(0) === r) a = 0;
-        else if (trns && colorType === 2 && trns.readUInt16BE(0) === r && trns.readUInt16BE(2) === g && trns.readUInt16BE(4) === b) a = 0;
+        else if (
+          trns &&
+          colorType === 2 &&
+          trns.readUInt16BE(0) === r &&
+          trns.readUInt16BE(2) === g &&
+          trns.readUInt16BE(4) === b
+        )
+          a = 0;
       }
       rgba.set([r, g, b, a], o);
     }

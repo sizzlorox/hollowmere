@@ -132,7 +132,7 @@ describe('lighting: day/night tint', () => {
     }
   });
 
-  it('a later Year\'s March 1 under the snowpack is still lit with snow light', () => {
+  it("a later Year's March 1 under the snowpack is still lit with snow light", () => {
     const c = new Climate(42);
     for (let d = 0; d < 361; d++) c.advanceDay();
     const snap = c.snapshot();
@@ -213,22 +213,54 @@ describe('night windows: lived-in houses glow after dark', () => {
   const ZOOM = 2;
   function house(id: number, x: number, y: number, stage = 'active', typeId = 'woodenHouse'): RenderBuilding {
     return {
-      id, typeId, x, y, stage, hearth: false, burning: false,
-      footprint: [{ dx: 0, dy: 0 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 1, dy: 1 }],
+      id,
+      typeId,
+      x,
+      y,
+      stage,
+      hearth: false,
+      burning: false,
+      footprint: [
+        { dx: 0, dy: 0 },
+        { dx: 1, dy: 0 },
+        { dx: 0, dy: 1 },
+        { dx: 1, dy: 1 },
+      ],
     };
   }
   function town(timeOfDay: number, population: number, buildings: RenderBuilding[]): SimRenderState {
     return {
-      tickCount: 0, season: 1, year: 0, month: 0, dayOfMonth: 0, timeOfDay, population, food: 0,
-      climate: EQUINOX, villagers: [], buildings, animals: [], trees: { full: true, tiles: [] },
-      fires: [], fields: [], wind: { dx: 0, dy: 0 },
+      tickCount: 0,
+      season: 1,
+      year: 0,
+      month: 0,
+      dayOfMonth: 0,
+      timeOfDay,
+      population,
+      food: 0,
+      climate: EQUINOX,
+      villagers: [],
+      buildings,
+      animals: [],
+      trees: { full: true, tiles: [] },
+      fires: [],
+      fields: [],
+      wind: { dx: 0, dy: 0 },
     };
   }
   function commandsFor(s: SimRenderState): DrawCommand[] {
     return computeVisibleFrame({
-      cameraX: 100, cameraY: 100, zoom: ZOOM, world,
-      entities: buildEntities(s, 'Summer'), seasonIndex: 1, artReady: false,
-      screenW: 1280, screenH: 720, selected: null, renderTime: 0,
+      cameraX: 100,
+      cameraY: 100,
+      zoom: ZOOM,
+      world,
+      entities: buildEntities(s, 'Summer'),
+      seasonIndex: 1,
+      artReady: false,
+      screenW: 1280,
+      screenH: 720,
+      selected: null,
+      renderTime: 0,
     }).commands;
   }
   function lit(s: SimRenderState) {
@@ -250,7 +282,13 @@ describe('night windows: lived-in houses glow after dark', () => {
   });
 
   it('lived-in houses fill in build order, capacity 4 each; sites and non-houses never count', () => {
-    const b = [house(1, 98, 98, 'under construction'), house(2, 103, 99), house(3, 96, 103, 'active', 'storehouse'), house(4, 101, 104), house(5, 106, 103, 'damaged')];
+    const b = [
+      house(1, 98, 98, 'under construction'),
+      house(2, 103, 99),
+      house(3, 96, 103, 'active', 'storehouse'),
+      house(4, 101, 104),
+      house(5, 106, 103, 'damaged'),
+    ];
     expect([...occupiedHouses(town(0, 0, b))]).toEqual([]);
     expect([...occupiedHouses(town(0, 4, b))]).toEqual([2]);
     expect([...occupiedHouses(town(0, 5, b))]).toEqual([2, 4]);
@@ -285,40 +323,56 @@ describe('night windows: lived-in houses glow after dark', () => {
   const PANES: Record<string, Array<[number, number, number, number]>> = {
     tent: [[26, 42, 39, 58]],
     woodenHouse: [[67, 84, 83, 96]],
-    stoneHouse: [[32, 82, 45, 96], [83, 82, 97, 96]],
+    stoneHouse: [
+      [32, 82, 45, 96],
+      [83, 82, 97, 96],
+    ],
   };
   const ASSETS = resolve(__dirname, '..', '..', 'assets');
   const ROOT: unknown = JSON.parse(readFileSync(resolve(ASSETS, 'manifest.json'), 'utf8'));
   const art = new ArtManifest(composeManifest(ROOT, bundledManifestFragments()).manifest as Manifest);
   const cases = Object.keys(PANES).flatMap((typeId) =>
-    ['active', 'damaged'].flatMap((stage) => [1, 2, 3].map((season) => ({ typeId, stage, season }))));
+    ['active', 'damaged'].flatMap((stage) => [1, 2, 3].map((season) => ({ typeId, stage, season }))),
+  );
 
-  it.each(cases)('$typeId $stage in season $season glows at the windows of its art, never beside the house', ({ typeId, stage, season }) => {
-    const b = { ...house(1, 98, 98, stage, typeId), ...(typeId === 'tent' ? { footprint: [{ dx: 0, dy: 0 }] } : {}) };
-    const s = { ...town(MIDNIGHT, 4, [b]), season };
-    const { commands } = computeVisibleFrame({
-      cameraX: 100, cameraY: 100, zoom: ZOOM, world,
-      entities: buildEntities(s, ['Spring', 'Summer', 'Autumn', 'Winter'][season]), seasonIndex: season, artReady: true, art,
-      screenW: 1280, screenH: 720, selected: null, renderTime: 0,
-    });
-    const cmd = commands.find((c) => c.entityKind === 'building')!;
-    expect(cmd.texture).not.toBe(cmd.placeholder);
-    const file = art.entry(cmd.texture)!.file;
-    const png = decodePng(readFileSync(resolve(ASSETS, '..', file)));
-    const at = litWindows(s, commands, ZOOM, art).map((w) => [
-      (w.x - cmd.x) / ZOOM + cmd.anchor[0],
-      (w.y - cmd.y) / ZOOM + cmd.anchor[1],
-    ]);
-    expect(at).toHaveLength(PANES[typeId].length);
-    at.forEach(([x, y], n) => {
-      const [x0, y0, x1, y1] = PANES[typeId][n];
-      expect(x).toBeGreaterThanOrEqual(x0);
-      expect(x).toBeLessThanOrEqual(x1);
-      expect(y).toBeGreaterThanOrEqual(y0);
-      expect(y).toBeLessThanOrEqual(y1);
-      expect(png.rgba[(Math.floor(y) * png.width + Math.floor(x)) * 4 + 3]).toBe(255);
-    });
-  });
+  it.each(cases)(
+    '$typeId $stage in season $season glows at the windows of its art, never beside the house',
+    ({ typeId, stage, season }) => {
+      const b = { ...house(1, 98, 98, stage, typeId), ...(typeId === 'tent' ? { footprint: [{ dx: 0, dy: 0 }] } : {}) };
+      const s = { ...town(MIDNIGHT, 4, [b]), season };
+      const { commands } = computeVisibleFrame({
+        cameraX: 100,
+        cameraY: 100,
+        zoom: ZOOM,
+        world,
+        entities: buildEntities(s, ['Spring', 'Summer', 'Autumn', 'Winter'][season]),
+        seasonIndex: season,
+        artReady: true,
+        art,
+        screenW: 1280,
+        screenH: 720,
+        selected: null,
+        renderTime: 0,
+      });
+      const cmd = commands.find((c) => c.entityKind === 'building')!;
+      expect(cmd.texture).not.toBe(cmd.placeholder);
+      const file = art.entry(cmd.texture)!.file;
+      const png = decodePng(readFileSync(resolve(ASSETS, '..', file)));
+      const at = litWindows(s, commands, ZOOM, art).map((w) => [
+        (w.x - cmd.x) / ZOOM + cmd.anchor[0],
+        (w.y - cmd.y) / ZOOM + cmd.anchor[1],
+      ]);
+      expect(at).toHaveLength(PANES[typeId].length);
+      at.forEach(([x, y], n) => {
+        const [x0, y0, x1, y1] = PANES[typeId][n];
+        expect(x).toBeGreaterThanOrEqual(x0);
+        expect(x).toBeLessThanOrEqual(x1);
+        expect(y).toBeGreaterThanOrEqual(y0);
+        expect(y).toBeLessThanOrEqual(y1);
+        expect(png.rgba[(Math.floor(y) * png.width + Math.floor(x)) * 4 + 3]).toBe(255);
+      });
+    },
+  );
 
   it('no windows glow at noon, and none in a town with nobody in it', () => {
     expect(lit(town(NOON, 8, [house(1, 98, 98)]))).toEqual([]);
@@ -331,9 +385,22 @@ describe('night windows: lived-in houses glow after dark', () => {
     const [left, right] = litWindows(s, commands, ZOOM);
     // A 20x40 sprite (zoom 1) whose box covers the left window only.
     const blocker = (zIndex: number): DrawCommand => ({
-      key: 'blocker', layer: 9, tx: 0, ty: 0, x: left.x, y: left.y + 10 * ZOOM, zIndex,
-      texture: 'x', placeholder: 'x', frame: { x: 0, y: 0, w: 20, h: 40 }, anchor: [10, 30],
-      tint: 0xffffff, alpha: 1, kind: 'entity', id: 999_999, entityKind: 'tree',
+      key: 'blocker',
+      layer: 9,
+      tx: 0,
+      ty: 0,
+      x: left.x,
+      y: left.y + 10 * ZOOM,
+      zIndex,
+      texture: 'x',
+      placeholder: 'x',
+      frame: { x: 0, y: 0, w: 20, h: 40 },
+      anchor: [10, 30],
+      tint: 0xffffff,
+      alpha: 1,
+      kind: 'entity',
+      id: 999_999,
+      entityKind: 'tree',
     });
     const houseCmd = commands.find((c) => c.entityKind === 'building')!;
     // Drawn after the house (in front): the left window is covered, the right one is not.
@@ -351,9 +418,22 @@ describe('night windows: lived-in houses glow after dark', () => {
     const houseCmd = commands.find((c) => c.entityKind === 'building')!;
     // A 20x40 sprite, opaque only in its left half (frame columns 0..9).
     const blocker = (x: number): DrawCommand => ({
-      key: 'blocker', layer: 9, tx: 0, ty: 0, x, y: left.y, zIndex: houseCmd.zIndex + 1,
-      texture: 'x', placeholder: 'x', frame: { x: 0, y: 0, w: 20, h: 40 }, anchor: [0, 20],
-      tint: 0xffffff, alpha: 1, kind: 'entity', id: 999_999, entityKind: 'tree',
+      key: 'blocker',
+      layer: 9,
+      tx: 0,
+      ty: 0,
+      x,
+      y: left.y,
+      zIndex: houseCmd.zIndex + 1,
+      texture: 'x',
+      placeholder: 'x',
+      frame: { x: 0, y: 0, w: 20, h: 40 },
+      anchor: [0, 20],
+      tint: 0xffffff,
+      alpha: 1,
+      kind: 'entity',
+      id: 999_999,
+      entityKind: 'tree',
     });
     const seen: Array<[number, number]> = [];
     const leftHalf = (cmd: DrawCommand, fx: number, fy: number) => {
@@ -381,9 +461,22 @@ describe('LightingSystem', () => {
   }
   function stateAt(timeOfDay: number, season: number): SimRenderState {
     return {
-      tickCount: 0, season, year: 0, month: 0, dayOfMonth: 0, timeOfDay, population: 0, food: 0,
-      climate: EQUINOX, villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
-      fires: [], fields: [], wind: { dx: 0, dy: 0 },
+      tickCount: 0,
+      season,
+      year: 0,
+      month: 0,
+      dayOfMonth: 0,
+      timeOfDay,
+      population: 0,
+      food: 0,
+      climate: EQUINOX,
+      villagers: [],
+      buildings: [],
+      animals: [],
+      trees: { full: true, tiles: [] },
+      fires: [],
+      fields: [],
+      wind: { dx: 0, dy: 0 },
     };
   }
 

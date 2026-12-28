@@ -20,14 +20,7 @@ import simData from '../../data/sim.json';
 import type { SimBuildingType } from '../../data/sim.d.js';
 import type { DisasterEffect } from './disasters.js';
 export type BuildingState =
-  | 'planned'
-  | 'cleared'
-  | 'materials delivered'
-  | 'under construction'
-  | 'active'
-  | 'damaged'
-  | 'abandoned'
-  | 'ruin';
+  'planned' | 'cleared' | 'materials delivered' | 'under construction' | 'active' | 'damaged' | 'abandoned' | 'ruin';
 
 export interface BuildingFootprintTile {
   readonly dx: number;

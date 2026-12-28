@@ -23,7 +23,8 @@ import { DIRECTION_ORDER } from './assemble-character-sheet.js';
 import { isMain } from './is-main.mjs';
 
 const PALETTE = 'assets/style/palette.json';
-const ASSEMBLY = 'assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame';
+const ASSEMBLY =
+  'assemble-character-sheet.js on the character download with the locked palette: one row per direction, each frame centred in a cell the size of the largest frame';
 
 /**
  * Frame size, frames per direction and foot anchor of an 8-row sheet. The
@@ -37,7 +38,8 @@ const ASSEMBLY = 'assemble-character-sheet.js on the character download with the
  */
 export function readSheet(file, root = process.cwd(), feetSeenFrom = 'south') {
   const img = decodePng(fs.readFileSync(path.resolve(root, file)));
-  if (img.height % DIRECTION_ORDER.length) throw new Error(`${file}: ${img.height} rows do not split into 8 directions`);
+  if (img.height % DIRECTION_ORDER.length)
+    throw new Error(`${file}: ${img.height} rows do not split into 8 directions`);
   const cell = img.height / DIRECTION_ORDER.length;
   if (img.width % cell) throw new Error(`${file}: width ${img.width} is not a whole number of ${cell} px cells`);
   const row = DIRECTION_ORDER.indexOf(feetSeenFrom);
@@ -86,7 +88,13 @@ export function entryFor(spec, s, sheet) {
       chargedGenerations: s.chargedGenerations,
       createdAt: s.createdAt ?? spec.createdAt,
       assembly: ASSEMBLY,
-      params: { ...motion, ...(s.params ?? {}), animation_name: name, palette_name: 'Hollowmere Frontier', palette: PALETTE },
+      params: {
+        ...motion,
+        ...(s.params ?? {}),
+        animation_name: name,
+        palette_name: 'Hollowmere Frontier',
+        palette: PALETTE,
+      },
       directions: spec.directions,
       ...(s.notes ? { notes: s.notes } : {}),
     },
@@ -118,8 +126,10 @@ function main(argv) {
     const target = path.resolve(root, fragment);
     if (check) {
       const onDisk = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
-      if (onDisk !== text) { console.error(`${fragment} is stale: run node scripts/villager-manifest.js`); stale = true; }
-      else console.log(`${fragment} up to date`);
+      if (onDisk !== text) {
+        console.error(`${fragment} is stale: run node scripts/villager-manifest.js`);
+        stale = true;
+      } else console.log(`${fragment} up to date`);
     } else {
       fs.writeFileSync(target, text);
       console.log(`wrote ${fragment}`);

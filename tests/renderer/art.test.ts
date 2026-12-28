@@ -41,11 +41,7 @@ function manifest(assets: Record<string, AssetEntry>): Manifest {
   } as unknown as Manifest; // test fixture: Manifest built from typed assets
 }
 
-function fd(
-  frameCount: number,
-  directions: number,
-  animations?: Record<string, AnimationDef>,
-): FrameData {
+function fd(frameCount: number, directions: number, animations?: Record<string, AnimationDef>): FrameData {
   return {
     frameWidth: 10,
     frameHeight: 10,
@@ -146,10 +142,13 @@ describe('ArtManifest.resolve', () => {
   it('resolves an animated asset when animations are present', async () => {
     const art = new ArtManifest(
       manifest({
-        'character/villager_base': entry({ walk: { framesPerDirection: 4, fps: 10 } }, {
-          frameCount: 16,
-          directions: 4,
-        }),
+        'character/villager_base': entry(
+          { walk: { framesPerDirection: 4, fps: 10 } },
+          {
+            frameCount: 16,
+            directions: 4,
+          },
+        ),
       }),
     );
     const res = await art.resolve({
@@ -258,7 +257,9 @@ describe('loadManifest', () => {
     const spy = stubFetch(rootJson);
     try {
       const frag = (name: string) => ({ name, data: { assets: { 'tree/pine': tileEntry(name) } } });
-      await expect(loadManifest('assets/manifest.json', [frag('a.json'), frag('b.json')])).rejects.toThrow(/tree\/pine/);
+      await expect(loadManifest('assets/manifest.json', [frag('a.json'), frag('b.json')])).rejects.toThrow(
+        /tree\/pine/,
+      );
     } finally {
       spy.mockRestore();
     }
@@ -311,7 +312,17 @@ describe('footAnchor', () => {
 });
 
 describe('villagerAnimation', () => {
-  const v: PlaceEntity = { id: 1, kind: 'villager', tx: 5, ty: 5, prevTx: 5, prevTy: 5, season: 'Summer', direction: 0, action: 'idle' };
+  const v: PlaceEntity = {
+    id: 1,
+    kind: 'villager',
+    tx: 5,
+    ty: 5,
+    prevTx: 5,
+    prevTy: 5,
+    season: 'Summer',
+    direction: 0,
+    action: 'idle',
+  };
 
   it('walks while moving, whatever the plan step', () => {
     expect(villagerAnimation({ ...v, prevTx: 4 })).toBe('walk');
@@ -333,7 +344,12 @@ describe('entityArt', () => {
     file: 'walk.png',
     anchor: [24, 41],
     frameData: {
-      frameWidth: 48, frameHeight: 48, frameCount: 48, directions: 8, seasons: 1, directionOrder: DIRS,
+      frameWidth: 48,
+      frameHeight: 48,
+      frameCount: 48,
+      directions: 8,
+      seasons: 1,
+      directionOrder: DIRS,
       animations: { walk: { framesPerDirection: 6, fps: 10 } },
     },
   };
@@ -342,13 +358,31 @@ describe('entityArt', () => {
     file: 'chop.png',
     anchor: [34, 53],
     frameData: {
-      frameWidth: 68, frameHeight: 68, frameCount: 64, directions: 8, seasons: 1, directionOrder: DIRS,
+      frameWidth: 68,
+      frameHeight: 68,
+      frameCount: 64,
+      directions: 8,
+      seasons: 1,
+      directionOrder: DIRS,
       animations: { chop: { framesPerDirection: 8, fps: 10 } },
     },
   };
-  const assets: Record<string, AssetEntry> = { 'animation/villager_base/walk': walk, 'animation/villager_base/chop': chop };
+  const assets: Record<string, AssetEntry> = {
+    'animation/villager_base/walk': walk,
+    'animation/villager_base/chop': chop,
+  };
   const art = { entry: (k: string) => assets[k] ?? null };
-  const v: PlaceEntity = { id: 0, kind: 'villager', tx: 5, ty: 5, prevTx: 5, prevTy: 5, season: 'Summer', direction: 0, action: '' };
+  const v: PlaceEntity = {
+    id: 0,
+    kind: 'villager',
+    tx: 5,
+    ty: 5,
+    prevTx: 5,
+    prevTy: 5,
+    season: 'Summer',
+    direction: 0,
+    action: '',
+  };
 
   it('a moving villager draws the walk sheet in its facing row with the walk foot anchor', () => {
     // moved one tile west on screen: direction 2

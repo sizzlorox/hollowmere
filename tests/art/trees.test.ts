@@ -47,25 +47,37 @@ const NON_SUMMER = ALL.filter((c) => c.season !== 'Summer');
 
 const alpha = (img: DecodedPng, x: number, y: number) => img.rgba[(y * img.width + x) * 4 + 3];
 function opaqueBox(img: DecodedPng) {
-  let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -1,
+    maxY = -1;
   for (let y = 0; y < img.height; y++) {
     for (let x = 0; x < img.width; x++) {
       if (alpha(img, x, y) === 0) continue;
-      minX = Math.min(minX, x); minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
     }
   }
   return maxX < 0 ? null : { minX, minY, maxX, maxY };
 }
 function rowSpan(img: DecodedPng, y: number) {
-  let min = Infinity, max = -1;
-  for (let x = 0; x < img.width; x++) if (alpha(img, x, y) > 0) { min = Math.min(min, x); max = Math.max(max, x); }
+  let min = Infinity,
+    max = -1;
+  for (let x = 0; x < img.width; x++)
+    if (alpha(img, x, y) > 0) {
+      min = Math.min(min, x);
+      max = Math.max(max, x);
+    }
   return max < 0 ? null : { min, max };
 }
-const hexAt = (img: DecodedPng, i: number) => '#' + [0, 1, 2].map((c) => img.rgba[i + c].toString(16).padStart(2, '0')).join('');
+const hexAt = (img: DecodedPng, i: number) =>
+  '#' + [0, 1, 2].map((c) => img.rgba[i + c].toString(16).padStart(2, '0')).join('');
 /** Share of the opaque pixels drawn in one of `colours`. */
 function share(img: DecodedPng, colours: string[]): number {
-  let hit = 0, n = 0;
+  let hit = 0,
+    n = 0;
   for (let i = 0; i < img.rgba.length; i += 4) {
     if (img.rgba[i + 3] === 0) continue;
     n++;
@@ -104,7 +116,8 @@ describe(`tree art: ${SPECIES}, ${TREE_STAGE_NAMES.length} stages x ${SEASONS.le
     const allowed = new Set(palette.map((h) => h.toLowerCase()));
     const img = image(k);
     const strays = new Set<string>();
-    for (let i = 0; i < img.rgba.length; i += 4) if (img.rgba[i + 3] !== 0 && !allowed.has(hexAt(img, i))) strays.add(hexAt(img, i));
+    for (let i = 0; i < img.rgba.length; i += 4)
+      if (img.rgba[i + 3] !== 0 && !allowed.has(hexAt(img, i))) strays.add(hexAt(img, i));
     expect([...strays].slice(0, 5)).toEqual([]);
   });
 
@@ -131,7 +144,7 @@ describe(`tree art: ${SPECIES}, ${TREE_STAGE_NAMES.length} stages x ${SEASONS.le
       expect(p.paletteLock.jobId).toMatch(UUID);
     });
 
-    it.each(NON_SUMMER)('$k is a create_object_state of the same stage\'s Summer tree', ({ stage, k }) => {
+    it.each(NON_SUMMER)("$k is a create_object_state of the same stage's Summer tree", ({ stage, k }) => {
       const p = entry(k).pixellab;
       expect(p.tool).toBe('create_object_state');
       expect(p.id).toMatch(UUID);
@@ -142,8 +155,14 @@ describe(`tree art: ${SPECIES}, ${TREE_STAGE_NAMES.length} stages x ${SEASONS.le
 
   describe('growth', () => {
     it.each(SEASONS)('in %s each stage is drawn at least as tall as the one before, ancient tallest', (season) => {
-      const heights = TREE_STAGE_NAMES.map((s) => { const b = opaqueBox(image(key(s, season)))!; return b.maxY - b.minY + 1; });
-      for (let i = 1; i < heights.length; i++) expect(heights[i], `${TREE_STAGE_NAMES[i]} vs ${TREE_STAGE_NAMES[i - 1]}: ${heights}`).toBeGreaterThanOrEqual(heights[i - 1] - 2);
+      const heights = TREE_STAGE_NAMES.map((s) => {
+        const b = opaqueBox(image(key(s, season)))!;
+        return b.maxY - b.minY + 1;
+      });
+      for (let i = 1; i < heights.length; i++)
+        expect(heights[i], `${TREE_STAGE_NAMES[i]} vs ${TREE_STAGE_NAMES[i - 1]}: ${heights}`).toBeGreaterThanOrEqual(
+          heights[i - 1] - 2,
+        );
       expect(heights[heights.length - 1]).toBeGreaterThan(heights[0] * 2);
     });
   });
@@ -158,11 +177,15 @@ describe(`tree art: ${SPECIES}, ${TREE_STAGE_NAMES.length} stages x ${SEASONS.le
     });
 
     it.each(TREE_STAGE_NAMES)('%s Spring has more fresh light green than Summer', (stage) => {
-      expect(share(image(key(stage, 'Spring')), FRESH_GREEN)).toBeGreaterThan(share(image(key(stage, 'Summer')), FRESH_GREEN) + 0.03);
+      expect(share(image(key(stage, 'Spring')), FRESH_GREEN)).toBeGreaterThan(
+        share(image(key(stage, 'Summer')), FRESH_GREEN) + 0.03,
+      );
     });
 
     it.each(TREE_STAGE_NAMES)('%s Autumn shows yellowing needles: more ochre than Summer', (stage) => {
-      expect(share(image(key(stage, 'Autumn')), YELLOWING)).toBeGreaterThan(share(image(key(stage, 'Summer')), YELLOWING) + 0.03);
+      expect(share(image(key(stage, 'Autumn')), YELLOWING)).toBeGreaterThan(
+        share(image(key(stage, 'Summer')), YELLOWING) + 0.03,
+      );
     });
   });
 });

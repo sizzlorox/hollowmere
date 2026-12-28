@@ -35,7 +35,11 @@ describe('the growing season', () => {
 describe('the wild forest', () => {
   it('replaces its old trees: as many mature ones after 12 years, give or take a third', () => {
     const land = foundLand(SEED, generateWorld(SEED));
-    const mature = (): number => land.ecology.snapshot().treesByStage.slice(3).reduce((a, b) => a + b, 0);
+    const mature = (): number =>
+      land.ecology
+        .snapshot()
+        .treesByStage.slice(3)
+        .reduce((a, b) => a + b, 0);
     const start = mature();
     for (let d = 0; d < 12 * DAYS_PER_YEAR; d++) liveDay(land);
     expect(mature()).toBeGreaterThan(start * 0.67);

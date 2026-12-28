@@ -54,13 +54,15 @@ function record(value: unknown, what: string, max: number): SkillRecord {
 export function readSkillsSave(value: unknown, villagers: number): SavedSkills[] | undefined {
   if (value === undefined) return undefined;
   if (!Array.isArray(value)) fail('skills must be an array');
-  if (value.length !== villagers) fail(`skills has ${value.length} entries but the genealogy has ${villagers} villagers`);
+  if (value.length !== villagers)
+    fail(`skills has ${value.length} entries but the genealogy has ${villagers} villagers`);
   return value.map((entry: unknown, i): SavedSkills => {
     if (typeof entry !== 'object' || entry === null) fail(`invalid skills entry ${i}`);
     const e = entry as { level?: unknown; practice?: unknown };
     const level = record(e.level, `skills[${i}].level`, 1);
     if (e.practice === null) return { level, practice: null };
-    if (typeof e.practice !== 'object' || e.practice === undefined) fail(`skills[${i}].practice must be an object or null`);
+    if (typeof e.practice !== 'object' || e.practice === undefined)
+      fail(`skills[${i}].practice must be an object or null`);
     const p = e.practice as { xp?: unknown; practicedAt?: unknown };
     return {
       level,

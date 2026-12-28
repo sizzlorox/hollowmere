@@ -22,7 +22,13 @@ describe('economy: production chains', () => {
   });
 
   it('runs iron ore + charcoal → iron when a bloomery exists', () => {
-    const econ = new EconomySystem(2, new Map([['ironOre', 50], ['charcoal', 25]]));
+    const econ = new EconomySystem(
+      2,
+      new Map([
+        ['ironOre', 50],
+        ['charcoal', 25],
+      ]),
+    );
     econ.addBuilding('bloomery');
     runDays(econ, 5);
     expect(econ.getStock('iron')).toBeGreaterThan(0);
@@ -38,7 +44,14 @@ describe('economy: production chains', () => {
   });
 
   it('runs wool → cloth → clothing (tailor/tanner chain)', () => {
-    const econ = new EconomySystem(4, new Map([['wool', 40], ['leather', 20], ['cloth', 10]]));
+    const econ = new EconomySystem(
+      4,
+      new Map([
+        ['wool', 40],
+        ['leather', 20],
+        ['cloth', 10],
+      ]),
+    );
     econ.addBuilding('tailor');
     econ.addBuilding('tanner');
     runDays(econ, 5);
@@ -50,7 +63,13 @@ describe('economy: production chains', () => {
   });
 
   it('runs grain → flour → bread (mill/bakery chain)', () => {
-    const econ = new EconomySystem(5, new Map([['grain', 60], ['firewood', 20]]));
+    const econ = new EconomySystem(
+      5,
+      new Map([
+        ['grain', 60],
+        ['firewood', 20],
+      ]),
+    );
     econ.addBuilding('mill');
     econ.addBuilding('bakery');
     runDays(econ, 5);
@@ -69,7 +88,13 @@ describe('economy: production chains', () => {
   });
 
   it('runs herbs → remedies (herbalist) and clay → pottery (potter)', () => {
-    const econ = new EconomySystem(7, new Map([['herbs', 40], ['clay', 20]]));
+    const econ = new EconomySystem(
+      7,
+      new Map([
+        ['herbs', 40],
+        ['clay', 20],
+      ]),
+    );
     econ.addBuilding('herbalist');
     econ.addBuilding('potter');
     runDays(econ, 5);
@@ -155,7 +180,13 @@ describe('economy: production chains', () => {
 describe('economy: determinism', () => {
   it('same seed yields identical stocks across runs', () => {
     const run = (seed: number) => {
-      const econ = new EconomySystem(seed, new Map([['log', 100], ['grain', 100]]));
+      const econ = new EconomySystem(
+        seed,
+        new Map([
+          ['log', 100],
+          ['grain', 100],
+        ]),
+      );
       econ.addBuilding('woodcutter');
       econ.addBuilding('mill');
       for (let t = 0; t < 10 * TICKS_PER_DAY; t++) {
@@ -173,7 +204,13 @@ describe('economy: determinism', () => {
   });
 
   it('save/restore round-trips state exactly', () => {
-    const econ = new EconomySystem(9, new Map([['log', 50], ['tool', 3]]));
+    const econ = new EconomySystem(
+      9,
+      new Map([
+        ['log', 50],
+        ['tool', 3],
+      ]),
+    );
     const state = econ.getState();
     const clone = new EconomySystem(0);
     clone.setState(state);
@@ -185,7 +222,14 @@ describe('economy: determinism', () => {
 
 describe('economy: boundedness (no resource sits at zero or unbounded)', () => {
   it('stocks stay bounded over a long run with production and consumption', () => {
-    const econ = new EconomySystem(11, new Map([['log', 200], ['grain', 200], ['firewood', 50]]));
+    const econ = new EconomySystem(
+      11,
+      new Map([
+        ['log', 200],
+        ['grain', 200],
+        ['firewood', 50],
+      ]),
+    );
     econ.addBuilding('woodcutter');
     econ.addBuilding('mill');
     econ.addBuilding('bakery');
@@ -226,12 +270,25 @@ describe('economy: settlement integration', () => {
     // This test used to tick a Settlement for 30 years first (~7 min) and then never
     // read it: every assertion is on the fresh EconomySystem below. The dead run was
     // removed (docs/devlog/04-test-budget.md); what the test checks is unchanged.
-    const econ = new EconomySystem(31, new Map([
-      ['grain', 120], ['firewood', 60], ['log', 40], ['tool', 2],
-      ['clothing', 8], ['ironOre', 30], ['charcoal', 15], ['iron', 10],
-      ['wool', 30], ['leather', 20], ['cloth', 10], ['milk', 50],
-      ['herbs', 40], ['clay', 30],
-    ]));
+    const econ = new EconomySystem(
+      31,
+      new Map([
+        ['grain', 120],
+        ['firewood', 60],
+        ['log', 40],
+        ['tool', 2],
+        ['clothing', 8],
+        ['ironOre', 30],
+        ['charcoal', 15],
+        ['iron', 10],
+        ['wool', 30],
+        ['leather', 20],
+        ['cloth', 10],
+        ['milk', 50],
+        ['herbs', 40],
+        ['clay', 30],
+      ]),
+    );
     econ.addBuilding('woodcutter');
     econ.addBuilding('mill');
     econ.addBuilding('bakery');
@@ -260,7 +317,14 @@ describe('economy: settlement integration', () => {
 });
 describe('economy: invalid input (hostile state and bad arguments)', () => {
   function freshState(): EconomyState {
-    const econ = new EconomySystem(1, new Map([['grain', 100], ['log', 100], ['tool', 2]]));
+    const econ = new EconomySystem(
+      1,
+      new Map([
+        ['grain', 100],
+        ['log', 100],
+        ['tool', 2],
+      ]),
+    );
     econ.addBuilding('woodcutter');
     econ.addBuilding('mill');
     return structuredClone(econ.getState());
@@ -291,9 +355,7 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
   });
   it('rejects non-integer pasture lastFodderYear', () => {
     const state = freshState();
-    state.pastures = [
-      { animals: new Map([['chicken', 3]]), lastBreedSeason: null, lastFodderYear: 2.5 },
-    ];
+    state.pastures = [{ animals: new Map([['chicken', 3]]), lastBreedSeason: null, lastFodderYear: 2.5 }];
     expect(() => restore(state)).toThrow(RangeError);
   });
 
@@ -315,14 +377,11 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
     expect(() => restore(state)).toThrow(RangeError);
   });
 
-  it.each([[NaN], [Infinity], [-Infinity], [1.5], [-0.5]])(
-    'rejects reputation %p',
-    (reputation: number) => {
-      const state = freshState();
-      state.reputation = reputation;
-      expect(() => restore(state)).toThrow(RangeError);
-    },
-  );
+  it.each([[NaN], [Infinity], [-Infinity], [1.5], [-0.5]])('rejects reputation %p', (reputation: number) => {
+    const state = freshState();
+    state.reputation = reputation;
+    expect(() => restore(state)).toThrow(RangeError);
+  });
 
   it('rejects non-finite or negative natural source stocks', () => {
     const keys = ['forestLogsKg', 'ironOreKg', 'clayKg', 'herbsKg'] as const;
@@ -338,7 +397,10 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
   it('a rejected restore leaves the economy completely untouched', () => {
     const clone = new EconomySystem(7, new Map([['log', 50]]));
     const state = freshState();
-    state.stocks = [['grain', 100], ['bogus', 5]];
+    state.stocks = [
+      ['grain', 100],
+      ['bogus', 5],
+    ];
     expect(() => clone.setState(state)).toThrow(RangeError);
     expect(clone.getStock('log')).toBe(50);
     expect(clone.getStock('grain')).toBe(0);
@@ -465,7 +527,14 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
   it('accepts pasture animals as a Map of species to integer count', () => {
     const state = freshState();
     state.pastures = [
-      { animals: new Map([['chicken', 3], ['sheep', 7]]), lastBreedSeason: null, lastFodderYear: null },
+      {
+        animals: new Map([
+          ['chicken', 3],
+          ['sheep', 7],
+        ]),
+        lastBreedSeason: null,
+        lastFodderYear: null,
+      },
     ];
     const clone = restore(state);
     expect(clone.getState().pastures[0]?.animals.get('chicken')).toBe(3);
@@ -474,9 +543,7 @@ describe('economy: invalid input (hostile state and bad arguments)', () => {
   it('rejects a non-object economy state as RangeError and leaves the economy untouched', () => {
     const clone = new EconomySystem(7, new Map([['log', 50]]));
     for (const bad of [5, 'x', null, true, [], undefined]) {
-      expect(() =>
-        clone.setState(bad as unknown as EconomyState),
-      ).toThrow(RangeError);
+      expect(() => clone.setState(bad as unknown as EconomyState)).toThrow(RangeError);
       // The economy must be completely untouched by a rejected restore.
       expect(clone.getStock('log')).toBe(50);
       expect(clone.getReputation()).toBe(1);
@@ -576,7 +643,8 @@ describe('economy: stored food has a sink (M5: food must not grow unbounded)', (
 describe('economy: dry and tanned goods keep (BRIEF: dry goods last)', () => {
   function storeFor(id: string, qty: number, days: number, season: number): number {
     const econ = new EconomySystem(2, new Map([[id, qty]]));
-    for (let t = 0; t < days * TICKS_PER_DAY; t++) econ.tick(t, season, 0, t % TICKS_PER_DAY === 0, undefined, FULL_TABLE);
+    for (let t = 0; t < days * TICKS_PER_DAY; t++)
+      econ.tick(t, season, 0, t % TICKS_PER_DAY === 0, undefined, FULL_TABLE);
     return econ.getStock(id);
   }
 

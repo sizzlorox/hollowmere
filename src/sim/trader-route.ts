@@ -26,7 +26,12 @@ function edgeTiles(width: number, height: number): Pt[] {
   return out;
 }
 
-const SIDES: readonly Pt[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const SIDES: readonly Pt[] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
 
 /** Every way in to `gate`, at most one of each kind: none when water cuts the
  *  post off from the whole edge of the map. */

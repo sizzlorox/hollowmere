@@ -1,5 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { init, tick, renderState, state, hitVillager, save, load, world, triggerDisaster, disasterEvents, getDeathsByCause } from '../../src/worker/index.js';
+import {
+  init,
+  tick,
+  renderState,
+  state,
+  hitVillager,
+  save,
+  load,
+  world,
+  triggerDisaster,
+  disasterEvents,
+  getDeathsByCause,
+} from '../../src/worker/index.js';
 import type { DeathCause } from '../../src/sim/needs.js';
 
 describe('worker init/tick: re-init edge case and invalid input', () => {
@@ -29,9 +41,7 @@ describe('worker init/tick: re-init edge case and invalid input', () => {
   });
 
   it('rejects an invalid config', () => {
-    expect(() => init(1, 'not an object' as unknown as object)).toThrow(
-      TypeError,
-    );
+    expect(() => init(1, 'not an object' as unknown as object)).toThrow(TypeError);
     expect(() => init(1, null as unknown as object)).toThrow(TypeError);
     expect(() => init(1, 42 as unknown as object)).toThrow(TypeError);
   });
@@ -106,7 +116,17 @@ describe('worker disaster menu: triggerDisaster and save/load', () => {
   });
   it('triggerDisaster non-fire types record a DisasterEvent of that type', () => {
     init(42);
-    for (const type of ['storm', 'cold', 'disease', 'famine', 'flood', 'wolf', 'blight', 'livestock', 'accident'] as const) {
+    for (const type of [
+      'storm',
+      'cold',
+      'disease',
+      'famine',
+      'flood',
+      'wolf',
+      'blight',
+      'livestock',
+      'accident',
+    ] as const) {
       const event = triggerDisaster(type);
       expect(event.type).toBe(type);
       expect(event.tick).toBe(state().tickCount);
@@ -114,7 +134,15 @@ describe('worker disaster menu: triggerDisaster and save/load', () => {
     const events = disasterEvents();
     expect(events).toHaveLength(9);
     expect(events.map((e) => e.type)).toEqual([
-      'storm', 'cold', 'disease', 'famine', 'flood', 'wolf', 'blight', 'livestock', 'accident',
+      'storm',
+      'cold',
+      'disease',
+      'famine',
+      'flood',
+      'wolf',
+      'blight',
+      'livestock',
+      'accident',
     ]);
   });
 
@@ -210,9 +238,22 @@ describe('worker disaster menu: triggerDisaster and save/load', () => {
 
 describe('worker getDeathsByCause: all 16 death causes', () => {
   const EXPECTED_CAUSES: DeathCause[] = [
-    'starvation', 'cold', 'thirst', 'health', 'oldAge', 'infant',
-    'fire', 'disease', 'famine', 'storm', 'flood', 'wolf', 'blight',
-    'livestock', 'accident', 'other',
+    'starvation',
+    'cold',
+    'thirst',
+    'health',
+    'oldAge',
+    'infant',
+    'fire',
+    'disease',
+    'famine',
+    'storm',
+    'flood',
+    'wolf',
+    'blight',
+    'livestock',
+    'accident',
+    'other',
   ];
 
   it('returns a key for every DeathCause, all zeroed on a fresh world', () => {
@@ -232,10 +273,7 @@ describe('worker getDeathsByCause: all 16 death causes', () => {
     expect(Object.keys(deaths).sort()).toEqual([...EXPECTED_CAUSES].sort());
     expect(Object.keys(deaths).length).toBe(16);
   });
-
 });
-
-
 
 async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
   const stream = new Response(bytes).body!.pipeThrough(new DecompressionStream('gzip'));
@@ -329,8 +367,12 @@ describe('worker router: message dispatch', () => {
     const posted: unknown[] = [];
     let listener: ((e: { data: unknown }) => Promise<void>) | undefined;
     const fake = {
-      postMessage: (m: unknown): void => { posted.push(m); },
-      addEventListener: (_t: string, l: (e: { data: unknown }) => Promise<void>): void => { listener = l; },
+      postMessage: (m: unknown): void => {
+        posted.push(m);
+      },
+      addEventListener: (_t: string, l: (e: { data: unknown }) => Promise<void>): void => {
+        listener = l;
+      },
     };
     expect(attachWorkerBridge(fake)).toBe(true);
     await listener!({ data: { kind: 'init', seed: 2, id: 'a' } });

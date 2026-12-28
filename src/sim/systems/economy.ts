@@ -34,7 +34,9 @@ class EconomyTickSystem implements SimSystem {
     const { world, economy, clock, state, genealogy, households } = this.town;
     const table = townTable({ economy, clock, state, genealogy, households, tuning });
     const first = [...economy.shortWorkshops(clock.season, state.population, table)].flatMap((typeId) =>
-      buildingsOf(world, typeId).filter(([, b]) => isStanding(b.state)).map(([entity]) => entity),
+      buildingsOf(world, typeId)
+        .filter(([, b]) => isStanding(b.state))
+        .map(([entity]) => entity),
     );
     return { urgency: STAFF_FIRST.workshops, first };
   }

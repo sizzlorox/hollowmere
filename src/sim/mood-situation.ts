@@ -81,7 +81,10 @@ export function situationMoods(src: SituationSources): Map<Entity, number> {
         strangers: Math.max(0, strangers),
         // Married and living together: a spouse housed elsewhere is kin, not home.
         spouse:
-          gid !== undefined && kin !== undefined && kin.spouse && v.home !== null &&
+          gid !== undefined &&
+          kin !== undefined &&
+          kin.spouse &&
+          v.home !== null &&
           homeOf.get(src.records[gid].spouse!) === v.home,
         children: kin?.children ?? 0,
         kin: kin?.kin.length ?? 0,

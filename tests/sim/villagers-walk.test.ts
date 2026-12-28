@@ -41,7 +41,8 @@ interface Track {
   stops: Set<string>;
 }
 
-const chebyshev = (a: [number, number], b: [number, number]): number => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
+const chebyshev = (a: [number, number], b: [number, number]): number =>
+  Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
 
 describe(`seed ${SEED} from day 495 10:00: villagers walk between work and home (${DAYS} game days)`, () => {
   const tracks = new Map<number, Track>();

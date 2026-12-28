@@ -14,7 +14,12 @@ import { tileKey } from './position.js';
 
 /** Steps along the bank, or round the well, that drinkers spread over. */
 const SPREAD_STEPS = 4;
-const STEPS: readonly Pt[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const STEPS: readonly Pt[] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
 
 export interface WellSite {
   readonly entity: Entity;
@@ -130,7 +135,8 @@ export class WaterMap {
     const x = i % this.grid.width;
     const y = (i - x) / this.grid.width;
     for (const [dx, dy] of STEPS) {
-      if (this.grid.inBounds(x + dx, y + dy) && this.grid.cost(x + dx, y + dy).walkable) visit(this.grid.idx(x + dx, y + dy));
+      if (this.grid.inBounds(x + dx, y + dy) && this.grid.cost(x + dx, y + dy).walkable)
+        visit(this.grid.idx(x + dx, y + dy));
     }
   }
 }

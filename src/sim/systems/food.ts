@@ -3,7 +3,15 @@ import simData from '../../../data/sim.json';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from '../config.js';
 import { fieldsWanted, type TownTable } from '../economy.js';
 import { drawFreshFood } from '../food-draw.js';
-import { eatFromStores, famineSafeShare, fieldsBroughtIn, harvestHands, nextBodyReserve, starvationDeathsToday, starvingPersonDays } from '../needs.js';
+import {
+  eatFromStores,
+  famineSafeShare,
+  fieldsBroughtIn,
+  harvestHands,
+  nextBodyReserve,
+  starvationDeathsToday,
+  starvingPersonDays,
+} from '../needs.js';
 import { FOOD_POOL } from '../storage.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SimContext, SimSystem } from '../town-types.js';
@@ -26,7 +34,10 @@ class GenealogyAgeingSystem implements SimSystem {
 export class FoodSpoilageSystem implements SimSystem {
   readonly name = 'food-spoilage';
   onDay(ctx: SimContext): void {
-    ctx.economy.withdraw(FOOD_POOL, ctx.economy.foodPoolSpoilageKg(ctx.state.food - ctx.economy.inStores(FOOD_POOL), ctx.clock.season));
+    ctx.economy.withdraw(
+      FOOD_POOL,
+      ctx.economy.foodPoolSpoilageKg(ctx.state.food - ctx.economy.inStores(FOOD_POOL), ctx.clock.season),
+    );
     ctx.households?.spoilFood((kg) => ctx.economy.foodPoolSpoilageKg(kg, ctx.clock.season));
   }
 }
@@ -104,7 +115,10 @@ function tableGrainKg(ctx: MealsContext): number {
   if (lackKg <= 0) return 0;
   const labour = ctx.tuning.harvestLabour;
   const hands = harvestHands(ctx.genealogy.byStage(), ctx.state.starvedSinceHarvest, labour);
-  return Math.min(lackKg, fieldsBroughtIn(ctx.economy.getFields().length, hands, labour.workersPerField) * simData.agriculture.fieldYieldKg);
+  return Math.min(
+    lackKg,
+    fieldsBroughtIn(ctx.economy.getFields().length, hands, labour.workersPerField) * simData.agriculture.fieldYieldKg,
+  );
 }
 
 /** What of the town its meals depend on. */
@@ -118,7 +132,9 @@ const pantryKg = (ctx: MealsContext): number => ctx.state.food + (ctx.households
 /** How the town's meals stand, for its fields and kitchens (EconomySystem). */
 export function townTable(ctx: MealsContext): TownTable {
   return {
-    onRations: () => eatFromStores(pantryKg(ctx), ctx.economy.famineFoodKg(), dayNeedKg(ctx), daysToHarvest(ctx.clock.dayOfYear)).ration < 1,
+    onRations: () =>
+      eatFromStores(pantryKg(ctx), ctx.economy.famineFoodKg(), dayNeedKg(ctx), daysToHarvest(ctx.clock.dayOfYear))
+        .ration < 1,
     hasYearInStore: () => pantryKg(ctx) + ctx.economy.famineFoodKg() >= dayNeedKg(ctx) * DAYS_PER_YEAR,
     grainWantedKg: () => tableGrainKg(ctx),
   };
@@ -176,7 +192,11 @@ export function expectedHarvest(ctx: SimContext): { leftKg: number; cropKg: numb
   return { leftKg, cropKg: harvestKg(ctx, leftKg, 1) };
 }
 
-registerTownSystem({ name: 'genealogy-ageing', order: TICK_ORDER.genealogyAgeing, create: () => new GenealogyAgeingSystem() });
+registerTownSystem({
+  name: 'genealogy-ageing',
+  order: TICK_ORDER.genealogyAgeing,
+  create: () => new GenealogyAgeingSystem(),
+});
 registerTownSystem({ name: 'food-spoilage', order: TICK_ORDER.foodSpoilage, create: () => new FoodSpoilageSystem() });
 registerTownSystem({ name: 'food', order: TICK_ORDER.food, create: () => new FoodSystem() });
 registerTownSystem({ name: 'harvest', order: TICK_ORDER.harvest, create: () => new HarvestSystem() });

@@ -203,12 +203,7 @@ export class Camera {
    *  bounds centred in the area. A town too big for zoom 1 is still centred.
    *  A point with its own `pad` (a villager, far shorter than a roof) is
    *  padded by that instead. Programmatic, so it does not count as a user pan. */
-  fitTo(
-    points: ReadonlyArray<FramePoint>,
-    area: ScreenRect,
-    pad: ScreenRect,
-    maxZoom = 3,
-  ): void {
+  fitTo(points: ReadonlyArray<FramePoint>, area: ScreenRect, pad: ScreenRect, maxZoom = 3): void {
     if (points.length === 0) return;
     const bounds = projectedBounds(points, pad);
     this.frame(bounds, area, Math.min(Math.max(Math.floor(fitScale(bounds, area)), 1), maxZoom));

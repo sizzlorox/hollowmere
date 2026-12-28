@@ -17,7 +17,8 @@ const isPlain = (v: unknown): v is Plain => typeof v === 'object' && v !== null 
 /** `from` with `change` made to its field `key`, when it has one. */
 const changed = (from: unknown, key: string, change: (value: unknown) => unknown): unknown =>
   isPlain(from) && key in from ? { ...from, [key]: change(from[key]) } : from;
-const each = (list: unknown, change: (entry: unknown) => unknown): unknown => (Array.isArray(list) ? list.map(change) : list);
+const each = (list: unknown, change: (entry: unknown) => unknown): unknown =>
+  Array.isArray(list) ? list.map(change) : list;
 /** A list of [key, value] pairs with `change` made to every value. */
 const eachValue = (pairs: unknown, change: (value: unknown) => unknown): unknown =>
   each(pairs, (pair) => (Array.isArray(pair) ? [pair[0], change(pair[1])] : pair));
@@ -32,14 +33,20 @@ function toVersion4(state: unknown): unknown {
   if (!isPlain(state)) return state;
   const { food, ...rest } = state;
   const pooled = changed(rest, 'economy', (economy) =>
-    changed(economy, 'stocks', (stocks) => (Array.isArray(stocks) ? [[FOOD_POOL, food], ...stocks] : stocks)));
+    changed(economy, 'stocks', (stocks) => (Array.isArray(stocks) ? [[FOOD_POOL, food], ...stocks] : stocks)),
+  );
   const carried = changed(pooled, 'construction', (construction) =>
-    changed(construction, 'carried', (loads) => eachValue(loads, weighedByUnit)));
+    changed(construction, 'carried', (loads) => eachValue(loads, weighedByUnit)),
+  );
   return changed(carried, 'live', (live) =>
     changed(live, 'world', (world) =>
       changed(world, 'components', (components) =>
         changed(components, 'villager', (villagers) =>
-          eachValue(villagers, (villager) => changed(villager, 'inventory', weighedByUnit))))));
+          eachValue(villagers, (villager) => changed(villager, 'inventory', weighedByUnit)),
+        ),
+      ),
+    ),
+  );
 }
 
 /** The fire grid of version 4: its size, and the tile on the camp. */
@@ -60,10 +67,12 @@ function toVersion5(state: unknown): unknown {
   };
   return changed(state, 'disasters', (disasters) => {
     const burning = changed(disasters, 'burning', (fires) =>
-      each(fires, (fire) => (Array.isArray(fire) ? [tile(fire[0]), ...fire.slice(1)] : fire)));
+      each(fires, (fire) => (Array.isArray(fire) ? [tile(fire[0]), ...fire.slice(1)] : fire)),
+    );
     const burnt = changed(burning, 'burnt', (tiles) => each(tiles, tile));
     return changed(burnt, 'pending', (events) =>
-      each(events, (event) => changed(changed(event, 'x', moved), 'y', moved)));
+      each(events, (event) => changed(changed(event, 'x', moved), 'y', moved)),
+    );
   });
 }
 

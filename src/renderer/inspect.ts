@@ -4,7 +4,12 @@ import type { DrawCommand } from './frame.js';
 import { placeholderSpecs, type PlaceholderSpec } from './atlas.js';
 import { spritePlacement } from './camera.js';
 import { HALF_TH, HALF_TW } from './iso.js';
-import { ANIMAL_ENTITY_ID_OFFSET, BUILDING_ENTITY_ID_OFFSET, CAMP_ENTITY_ID_OFFSET, TRADER_ENTITY_ID_OFFSET } from './sim-feed.js';
+import {
+  ANIMAL_ENTITY_ID_OFFSET,
+  BUILDING_ENTITY_ID_OFFSET,
+  CAMP_ENTITY_ID_OFFSET,
+  TRADER_ENTITY_ID_OFFSET,
+} from './sim-feed.js';
 
 /** The inspector calls a click can make. */
 export type InspectUI = Pick<
@@ -60,12 +65,7 @@ function covers(cmd: DrawCommand, sx: number, sy: number, zoom: number): boolean
  * front, as computeVisibleFrame returns them), so the last hit is the one on
  * top; a villager in front of a house wins where their sprites overlap.
  */
-export function pickAt(
-  commands: ReadonlyArray<DrawCommand>,
-  sx: number,
-  sy: number,
-  zoom: number,
-): DrawCommand | null {
+export function pickAt(commands: ReadonlyArray<DrawCommand>, sx: number, sy: number, zoom: number): DrawCommand | null {
   for (let i = commands.length - 1; i >= 0; i--) {
     if (covers(commands[i], sx, sy, zoom)) return commands[i];
   }

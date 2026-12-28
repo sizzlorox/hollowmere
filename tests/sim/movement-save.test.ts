@@ -11,7 +11,7 @@ import { Settlement } from '../../src/sim/settlement.js';
 const world = generateWorld(42);
 
 describe('settlement save: blocked-wait ticks', () => {
-  it('round-trips each villager\'s wait count through getState/setState', () => {
+  it("round-trips each villager's wait count through getState/setState", () => {
     const s = new Settlement(42, world);
     const state = s.getState();
     const n = state.blockedWaits!.length;

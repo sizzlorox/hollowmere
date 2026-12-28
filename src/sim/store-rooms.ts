@@ -15,7 +15,15 @@ import { Building, buildingType, isStanding } from './building.js';
 import type { Entity, Rows, World } from './ecs.js';
 import type { FoodStore } from './food-draw.js';
 import { remember } from './remember.js';
-import { STORAGE, Stockpile, storedGood, unitKg, type GoodsKeeper, type StorageType, type WhenFull } from './storage.js';
+import {
+  STORAGE,
+  Stockpile,
+  storedGood,
+  unitKg,
+  type GoodsKeeper,
+  type StorageType,
+  type WhenFull,
+} from './storage.js';
 import type { Town } from './town.js';
 
 const YARD_KG = STORAGE.stockpileYard.capacityKg;
@@ -152,7 +160,8 @@ export class StoreRooms implements GoodsKeeper {
   shelf(entity?: Entity): FoodStore {
     const { economy } = this.town;
     const stock = entity === undefined ? undefined : this.roomAt(entity)?.stock;
-    const getStock = (id: string): number => (stock ? Math.min(quantityIn(stock, id), economy.getStock(id)) : this.inYard(id));
+    const getStock = (id: string): number =>
+      stock ? Math.min(quantityIn(stock, id), economy.getStock(id)) : this.inYard(id);
     return {
       getStock,
       withdraw: (id, wanted) => {
@@ -172,7 +181,9 @@ export class StoreRooms implements GoodsKeeper {
    *  keeps longer there, last for what does not. */
   private roomsFor(id: string): StoreRoom[] {
     const cold = keepsLongerCold(id);
-    return [...this.rooms()].sort((a, b) => Number(b.stock.coldStorage === cold) - Number(a.stock.coldStorage === cold));
+    return [...this.rooms()].sort(
+      (a, b) => Number(b.stock.coldStorage === cold) - Number(a.stock.coldStorage === cold),
+    );
   }
 }
 

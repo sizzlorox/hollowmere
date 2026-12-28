@@ -50,7 +50,8 @@ function parseArgs(argv) {
   const args = { day: 10, timeout: 180 };
   for (let i = 0; i < argv.length; i += 2) {
     const key = argv[i]?.replace(/^--/, '');
-    if (!(key in args) || !/^\d+$/.test(argv[i + 1] ?? '')) throw new Error(`usage: check-layout [--day N] [--timeout S], got ${argv[i]}`);
+    if (!(key in args) || !/^\d+$/.test(argv[i + 1] ?? ''))
+      throw new Error(`usage: check-layout [--day N] [--timeout S], got ${argv[i]}`);
     args[key] = Number(argv[i + 1]);
   }
   return args;
@@ -99,10 +100,12 @@ async function cutOffFilters(harness, args) {
     await page.goto(`${harness.base}?seed=42&day=${args.day}&panel=chronicle`, { timeout: args.timeout * 1000 });
     await page.waitForSelector('[data-chronicle-filter]', { timeout: args.timeout * 1000 });
     return await page.$$eval('[data-chronicle-filter]', (buttons) =>
-      buttons.filter((b) => {
-        const r = b.getBoundingClientRect();
-        return r.width === 0 || r.left < 0 || r.right > window.innerWidth;
-      }).map((b) => b.textContent),
+      buttons
+        .filter((b) => {
+          const r = b.getBoundingClientRect();
+          return r.width === 0 || r.left < 0 || r.right > window.innerWidth;
+        })
+        .map((b) => b.textContent),
     );
   } finally {
     await page.close();
@@ -117,20 +120,29 @@ async function main() {
     for (const viewport of VIEWPORTS) {
       for (const state of STATES) {
         const label = `${viewport.width}x${viewport.height} ${state.name}`;
-        const { errors, ids, boxes, overlaps, overCentre, worldRowShown } = await checkOne(harness, viewport, state, args);
+        const { errors, ids, boxes, overlaps, overCentre, worldRowShown } = await checkOne(
+          harness,
+          viewport,
+          state,
+          args,
+        );
         if (state.centreClear && worldRowShown) {
           console.log(`check-layout: FAIL ${label}: the folded World row (seed, New world, Save, Load) is on screen`);
           failures += 1;
         }
         if (state.centreClear && overCentre.length > 0) {
-          console.log(`check-layout: FAIL ${label}: ${overCentre.map((id) => `#${id}`).join(', ')} cover the canvas centre (the watched villager)`);
+          console.log(
+            `check-layout: FAIL ${label}: ${overCentre.map((id) => `#${id}`).join(', ')} cover the canvas centre (the watched villager)`,
+          );
           failures += overCentre.length;
         }
         if (errors.length > 0) throw new Error(`${label}: page rejected URL params: ${errors.join('; ')}`);
         if (!ids.includes('hud')) throw new Error(`${label}: no #hud strip on screen`);
         for (const o of overlaps) {
           const r = o.rect;
-          console.log(`check-layout: FAIL ${label}: #${o.a} overlaps #${o.b} over ${Math.round(r.right - r.left)}x${Math.round(r.bottom - r.top)} px at (${Math.round(r.left)},${Math.round(r.top)})`);
+          console.log(
+            `check-layout: FAIL ${label}: #${o.a} overlaps #${o.b} over ${Math.round(r.right - r.left)}x${Math.round(r.bottom - r.top)} px at (${Math.round(r.left)},${Math.round(r.top)})`,
+          );
         }
         if (overlaps.length === 0) console.log(`check-layout: ok   ${label}: ${ids.join(', ')} clear`);
         if (process.env.LAYOUT_VERBOSE) for (const b of boxes) console.log(`  #${b.id} ${JSON.stringify(b.rect)}`);
@@ -138,7 +150,9 @@ async function main() {
       }
     }
     for (const label of await cutOffFilters(harness, args)) {
-      console.log(`check-layout: FAIL ${NARROW.width}x${NARROW.height} chronicle: the "${label}" filter is cut off the screen`);
+      console.log(
+        `check-layout: FAIL ${NARROW.width}x${NARROW.height} chronicle: the "${label}" filter is cut off the screen`,
+      );
       failures += 1;
     }
   } finally {

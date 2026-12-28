@@ -27,7 +27,10 @@ export function nearest(point: Point, sites: ReadonlyArray<Point>): number {
 
 /** `context` with `changes`. Its candidates cover the whole map and are listed
  *  on first use; a spread would list them there and then. */
-export function changedContext(context: SiteContext, changes: Partial<Pick<SiteContext, 'buildings' | 'purpose'>>): SiteContext {
+export function changedContext(
+  context: SiteContext,
+  changes: Partial<Pick<SiteContext, 'buildings' | 'purpose'>>,
+): SiteContext {
   const { homes, storage, resources, roads, buildings, purpose } = context;
   return {
     homes,
@@ -46,9 +49,14 @@ export function changedContext(context: SiteContext, changes: Partial<Pick<SiteC
 /** The highest-scoring candidate tile for a building of `type` (null: a
  *  project with no building, one tile). Ties break by position (lower x, then
  *  lower y). `claimed` ("x,y"): tiles already ordered at this meeting. */
-export function bestSite(type: BuildingType | null, context: SiteContext, claimed: ReadonlySet<string>): { x: number; y: number } | null {
+export function bestSite(
+  type: BuildingType | null,
+  context: SiteContext,
+  claimed: ReadonlySet<string>,
+): { x: number; y: number } | null {
   const footprint = type?.footprint ?? [{ dx: 0, dy: 0 }];
-  const covers = (tile: Point, tiles: ReadonlySet<string>): boolean => footprint.some((f) => tiles.has(`${tile.x + f.dx},${tile.y + f.dy}`));
+  const covers = (tile: Point, tiles: ReadonlySet<string>): boolean =>
+    footprint.some((f) => tiles.has(`${tile.x + f.dx},${tile.y + f.dy}`));
   let best: { x: number; y: number; score: number } | null = null;
   const roads = roadPoints(context.roads);
   // Nearest the homes first: most of the map is too far out to beat the best
@@ -64,8 +72,7 @@ export function bestSite(type: BuildingType | null, context: SiteContext, claime
       const better =
         !best ||
         score > best.score ||
-        (score === best.score &&
-          (tile.x < best.x || (tile.x === best.x && tile.y < best.y)));
+        (score === best.score && (tile.x < best.x || (tile.x === best.x && tile.y < best.y)));
       // The roads last: they hold for every tile of the footprint.
       if (better && !(type?.keepsOffRoads && covers(tile, context.roads))) {
         best = { x: tile.x, y: tile.y, score };
@@ -123,12 +130,12 @@ export function siteScore(
   // Distance to homes: closer is better (up to a cap).
   const homeDist = homeDistance(tile, context.homes);
   score *= homeFactor(homeDist);
-  reasons?.push(`${homeDist} tile(s) to the nearest home (scored ${Math.max(0, 1 - homeDist / HOME_REACH).toFixed(2)})`);
+  reasons?.push(
+    `${homeDist} tile(s) to the nearest home (scored ${Math.max(0, 1 - homeDist / HOME_REACH).toFixed(2)})`,
+  );
 
   // Distance to storage.
-  const storageDist = context.storage.length
-    ? nearest(tile, context.storage)
-    : 5;
+  const storageDist = context.storage.length ? nearest(tile, context.storage) : 5;
   const storageScore = Math.max(0, 1 - storageDist / 15);
   score *= 0.7 + 0.3 * storageScore;
   reasons?.push(`${storageDist} tile(s) to the nearest storage (scored ${storageScore.toFixed(2)})`);
@@ -143,9 +150,7 @@ export function siteScore(
   }
 
   // Fire spacing: penalise sites right next to existing buildings.
-  const buildingDist = context.buildings.length
-    ? nearest(tile, context.buildings)
-    : 10;
+  const buildingDist = context.buildings.length ? nearest(tile, context.buildings) : 10;
   if (buildingDist < 3) {
     score *= 0.6;
     reasons?.push(`only ${buildingDist} tile(s) from the nearest building — tight fire spacing`);

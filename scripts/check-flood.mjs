@@ -29,10 +29,14 @@ async function flood(harness, { name, seed, says }, out) {
   const errors = [];
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto(`${harness.base}?${new URLSearchParams({ seed, day: String(DAY), hour: '9', debug: '1' })}`);
-  await page.waitForFunction((day) => {
-    const s = window.Hollowmere?.status?.();
-    return s && s.ready && s.day === day && window.Hollowmere.drawnRects;
-  }, DAY, { timeout: READY_TIMEOUT_MS, polling: 250 });
+  await page.waitForFunction(
+    (day) => {
+      const s = window.Hollowmere?.status?.();
+      return s && s.ready && s.day === day && window.Hollowmere.drawnRects;
+    },
+    DAY,
+    { timeout: READY_TIMEOUT_MS, polling: 250 },
+  );
   await settled(page);
 
   await page.keyboard.press('c'); // unfold the chronicle
@@ -43,7 +47,10 @@ async function flood(harness, { name, seed, says }, out) {
   const text = (await row.locator('.chronicle-decision').innerText()).trim();
   const tile = await row.getAttribute('data-jump');
   await row.locator('.chronicle-decision').click();
-  await page.waitForFunction((want) => document.querySelector('canvas[data-selection-marker]')?.dataset.selectionMarker === want, tile);
+  await page.waitForFunction(
+    (want) => document.querySelector('canvas[data-selection-marker]')?.dataset.selectionMarker === want,
+    tile,
+  );
   await settled(page);
   await page.screenshot({ path: `${out}-${name}.png` });
   await page.close();

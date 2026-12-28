@@ -27,7 +27,6 @@ import { PauseSystem } from './pause-at.js';
 /** How often the inspector and chronicle re-read the worker caches. */
 const OBSERVER_REFRESH_MS = 1000;
 
-
 /** Merge into `window.Hollowmere` (index.html also puts the registry there). */
 function exposeOnWindow(fields: Record<string, unknown>): void {
   if (typeof window === 'undefined') return;
@@ -122,7 +121,13 @@ async function start(loading: LoadingScreen): Promise<void> {
   const status = (): ScreenshotStatus => {
     const tickCount = feed.latest?.tickCount ?? 0;
     return {
-      ready: loading.lifted && screenshotReady({ simReady: ready, artReady: rendered?.artReady ?? false, dataArrived: requestedDataArrived() }),
+      ready:
+        loading.lifted &&
+        screenshotReady({
+          simReady: ready,
+          artReady: rendered?.artReady ?? false,
+          dataArrived: requestedDataArrived(),
+        }),
       tickCount,
       day: Math.floor(tickCount / TICKS_PER_DAY),
       errors,
@@ -197,9 +202,8 @@ async function start(loading: LoadingScreen): Promise<void> {
   const pausing = new PauseSystem({ sim, renderer, shownTick: () => feed.latest?.tickCount ?? 0, drawPanels });
   renderer.registerSystem(pausing);
   exposeOnWindow({ urlParams: params, status, villagers, progress, pauseAt: (tick: number) => pausing.pauseAt(tick) });
-  const renderPanels = coalesce(
-    drawPanels,
-    (cb) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : setTimeout(cb, 0)),
+  const renderPanels = coalesce(drawPanels, (cb) =>
+    typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : setTimeout(cb, 0),
   );
 
   const ui = new ObserverUI(sim.bindings);

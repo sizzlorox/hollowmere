@@ -130,7 +130,11 @@ function typedSeed(): string | null {
 /** The control bar: a one-row strip of speeds, the readout and a World toggle;
  *  the seed field, New world, Save and Load fold behind the toggle (open
  *  while `worldOpen`, or while a status line reports on them). */
-export function controlsShellHtml(ctx: Pick<ObserverContext, 'getSpeed' | 'sim'>, status: string, worldOpen: boolean): string {
+export function controlsShellHtml(
+  ctx: Pick<ObserverContext, 'getSpeed' | 'sim'>,
+  status: string,
+  worldOpen: boolean,
+): string {
   const current = ctx.getSpeed();
   const speeds = SPEEDS.map(
     (s) =>
@@ -195,7 +199,8 @@ export class ControlsSystem implements ObserverSystem {
     // The full statistics panel starts below the bar, however tall it grows.
     const bar = typeof document === 'undefined' ? null : document.getElementById('controls');
     const root = typeof document === 'undefined' ? undefined : document.documentElement;
-    if (bar && root?.style && typeof bar.getBoundingClientRect === 'function') publishBottom(bar, '--controls-bottom', root);
+    if (bar && root?.style && typeof bar.getBoundingClientRect === 'function')
+      publishBottom(bar, '--controls-bottom', root);
   }
 
   render(ctx: ObserverContext): void {

@@ -5,7 +5,14 @@ import { Settlement } from '../../src/sim/settlement.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
 
 function freshState(): EconomyState {
-  const econ = new EconomySystem(1, new Map([['grain', 100], ['log', 100], ['tool', 2]]));
+  const econ = new EconomySystem(
+    1,
+    new Map([
+      ['grain', 100],
+      ['log', 100],
+      ['tool', 2],
+    ]),
+  );
   econ.addBuilding('woodcutter');
   econ.addBuilding('mill');
   return structuredClone(econ.getState());
@@ -215,7 +222,15 @@ describe('economy: fuzz tick with edge season / population / dayChanged', () => 
       [3, 0, 0, Infinity],
     ];
     for (const [season, population, , dayChanged] of cases) {
-      const econ = new EconomySystem(1, new Map([['grain', 1000], ['log', 1000], ['tool', 10], ['firewood', 1000]]));
+      const econ = new EconomySystem(
+        1,
+        new Map([
+          ['grain', 1000],
+          ['log', 1000],
+          ['tool', 10],
+          ['firewood', 1000],
+        ]),
+      );
       econ.addBuilding('woodcutter');
       econ.addBuilding('mill');
       let summary: unknown = null;
@@ -263,7 +278,14 @@ describe('economy: fuzz mutator arguments', () => {
     ['plantField', -1, 'grain', 0],
     ['plantField', 999, 'grain', 0],
   ])('mutator %s with args %s does not throw or store NaN/Inf', (method, ...args) => {
-    const econ = new EconomySystem(1, new Map([['grain', 100], ['log', 100], ['driedFood', 10]]));
+    const econ = new EconomySystem(
+      1,
+      new Map([
+        ['grain', 100],
+        ['log', 100],
+        ['driedFood', 10],
+      ]),
+    );
     econ.addPasture();
     econ.addAnimals('chicken', 5);
     econ.addBuilding('woodcutter');
@@ -309,7 +331,6 @@ describe('economy: long settlement run stays bounded and deterministic', () => {
     }
   });
 });
-
 
 describe('settlement save/load preserves the economy', () => {
   it('restores economy stocks after a save/load round-trip', () => {

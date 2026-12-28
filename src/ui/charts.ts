@@ -52,8 +52,22 @@ export interface ResourceRow {
 
 /** Distinct, readable on the dark panel background. */
 export const PALETTE: readonly string[] = [
-  '#e8b04a', '#6fc06a', '#5aa0e0', '#e0606a', '#b48ae0', '#4ac0b8', '#e0884a', '#c0c060',
-  '#8090a0', '#e070b0', '#70d0e0', '#a0a0ff', '#d0a080', '#60a060', '#ff9090', '#b0b0b0',
+  '#e8b04a',
+  '#6fc06a',
+  '#5aa0e0',
+  '#e0606a',
+  '#b48ae0',
+  '#4ac0b8',
+  '#e0884a',
+  '#c0c060',
+  '#8090a0',
+  '#e070b0',
+  '#70d0e0',
+  '#a0a0ff',
+  '#d0a080',
+  '#60a060',
+  '#ff9090',
+  '#b0b0b0',
 ];
 
 const W = 300;
@@ -94,7 +108,11 @@ function legend(names: ReadonlyArray<{ name: string; colour: string }>): string 
 /** Line chart of `series` over a shared x axis. `xLabel` formats axis ticks. */
 export function lineChart(
   series: ReadonlyArray<Series>,
-  opts: { readonly xLabel?: (x: number) => string; readonly yFormat?: (y: number) => string; readonly zeroBased?: boolean } = {},
+  opts: {
+    readonly xLabel?: (x: number) => string;
+    readonly yFormat?: (y: number) => string;
+    readonly zeroBased?: boolean;
+  } = {},
 ): string {
   const all = series.flatMap((s) => s.points);
   if (all.length === 0) return '<div class="observer-no-data">no data yet</div>';
@@ -108,7 +126,7 @@ export function lineChart(
   // A single x is padded either side to draw; the axis still names the data.
   const single = xMax === xMin;
   const xData = xMin;
-  if (single) (xMin -= 1), (xMax += 1);
+  if (single) ((xMin -= 1), (xMax += 1));
   if (yMax === yMin) yMax = yMin + 1;
   const pw = W - PAD.left - PAD.right;
   const ph = H - PAD.top - PAD.bottom;
@@ -117,7 +135,9 @@ export function lineChart(
   const parts: string[] = [];
   // Gridlines and y labels at min, middle, max.
   for (const y of [yMin, (yMin + yMax) / 2, yMax]) {
-    parts.push(`<line x1="${PAD.left}" x2="${W - PAD.right}" y1="${sy(y).toFixed(1)}" y2="${sy(y).toFixed(1)}" stroke="${AXIS}" stroke-width="0.5" stroke-dasharray="2 2"/>`);
+    parts.push(
+      `<line x1="${PAD.left}" x2="${W - PAD.right}" y1="${sy(y).toFixed(1)}" y2="${sy(y).toFixed(1)}" stroke="${AXIS}" stroke-width="0.5" stroke-dasharray="2 2"/>`,
+    );
     parts.push(text(PAD.left - 3, sy(y) + 3, yFmt(y), 'end'));
   }
   if (single) {
@@ -132,7 +152,9 @@ export function lineChart(
     keys.push({ name: s.name, colour });
     if (s.points.length === 0) return;
     const d = s.points.map((p, k) => `${k === 0 ? 'M' : 'L'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join('');
-    parts.push(`<path d="${d}" fill="none" stroke="${colour}" stroke-width="1.5" data-series="${escapeHtml(s.name)}"/>`);
+    parts.push(
+      `<path d="${d}" fill="none" stroke="${colour}" stroke-width="1.5" data-series="${escapeHtml(s.name)}"/>`,
+    );
     const last = s.points[s.points.length - 1];
     parts.push(`<circle cx="${sx(last.x).toFixed(1)}" cy="${sy(last.y).toFixed(1)}" r="2" fill="${colour}"/>`);
   });
@@ -202,7 +224,10 @@ export function resourceTable(rows: ReadonlyArray<ResourceRow>): string {
 
 /** Age pyramid: one row per age band (youngest at the bottom), `left` bars
  *  grow left from the centre and `right` bars grow right. */
-export function pyramidChart(rows: ReadonlyArray<PyramidRow>, names: readonly [string, string] = ['male', 'female']): string {
+export function pyramidChart(
+  rows: ReadonlyArray<PyramidRow>,
+  names: readonly [string, string] = ['male', 'female'],
+): string {
   if (rows.length === 0) return '<div class="observer-no-data">no data yet</div>';
   const rowH = 10;
   const height = rows.length * rowH + 14;
@@ -223,7 +248,13 @@ export function pyramidChart(rows: ReadonlyArray<PyramidRow>, names: readonly [s
     );
   });
   parts.push(text(4, height - 3, names[0]), text(W - 4, height - 3, names[1], 'end'));
-  return svg(parts.join(''), height) + legend([{ name: names[0], colour: colours[0] }, { name: names[1], colour: colours[1] }]);
+  return (
+    svg(parts.join(''), height) +
+    legend([
+      { name: names[0], colour: colours[0] },
+      { name: names[1], colour: colours[1] },
+    ])
+  );
 }
 
 /** Stacked columns, one per stack, segments coloured by name (stable across
@@ -240,7 +271,9 @@ export function stackedChart(stacks: ReadonlyArray<Stack>): string {
   const parts: string[] = [];
   for (const y of [0, max / 2, max]) {
     const py = PAD.top + ph - (y / max) * ph;
-    parts.push(`<line x1="${PAD.left}" x2="${W - PAD.right}" y1="${py.toFixed(1)}" y2="${py.toFixed(1)}" stroke="${AXIS}" stroke-width="0.5" stroke-dasharray="2 2"/>`);
+    parts.push(
+      `<line x1="${PAD.left}" x2="${W - PAD.right}" y1="${py.toFixed(1)}" y2="${py.toFixed(1)}" stroke="${AXIS}" stroke-width="0.5" stroke-dasharray="2 2"/>`,
+    );
     parts.push(text(PAD.left - 3, py + 3, shortNumber(y), 'end'));
   }
   stacks.forEach((s, i) => {
@@ -250,7 +283,9 @@ export function stackedChart(stacks: ReadonlyArray<Stack>): string {
       if (g.value <= 0) continue;
       const h = (g.value / max) * ph;
       top -= h;
-      parts.push(`<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${(colW - 2).toFixed(1)}" height="${h.toFixed(1)}" fill="${colourOf.get(g.name)}" data-segment="${escapeHtml(g.name)}"><title>${escapeHtml(`${s.label} ${g.name}: ${g.value}`)}</title></rect>`);
+      parts.push(
+        `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${(colW - 2).toFixed(1)}" height="${h.toFixed(1)}" fill="${colourOf.get(g.name)}" data-segment="${escapeHtml(g.name)}"><title>${escapeHtml(`${s.label} ${g.name}: ${g.value}`)}</title></rect>`,
+      );
     }
     parts.push(text(x + colW / 2 - 1, H - 5, s.label, 'middle'));
   });

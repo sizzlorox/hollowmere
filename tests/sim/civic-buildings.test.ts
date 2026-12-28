@@ -41,7 +41,12 @@ const CLEAR: Weather = { season: 1, temperature: 18, precipitation: 0 };
 
 /** A house, a food building, a woodcutter and a well stand: the council orders
  *  no civic building before the camp can shelter, feed and warm itself. */
-const SETTLED: ReadonlyArray<[string, number]> = [['woodenHouse', 1], ['hunterLodge', 1], ['woodcutter', 1], ['well', 1]];
+const SETTLED: ReadonlyArray<[string, number]> = [
+  ['woodenHouse', 1],
+  ['hunterLodge', 1],
+  ['woodcutter', 1],
+  ['well', 1],
+];
 
 /** A healthy small town: food in surplus, housing with room, below every
  *  civic threshold, so each test raises exactly the demand it is about. */
@@ -73,7 +78,15 @@ function ordered(b: TownBoardKnowledge): CouncilDecision[] {
 }
 const orderedTypes = (b: TownBoardKnowledge): string[] => ordered(b).map((d) => d.buildingTypeId ?? d.projectId ?? '');
 
-const SKILLS: SkillSet = { farming: 0, woodcutting: 0, building: 0.5, hunting: 0, crafting: 0, healing: 0, teaching: 0 };
+const SKILLS: SkillSet = {
+  farming: 0,
+  woodcutting: 0,
+  building: 0.5,
+  hunting: 0,
+  crafting: 0,
+  healing: 0,
+  teaching: 0,
+};
 
 function addVillager(world: World, ageYears: number, x = 0, y = 0): Entity {
   const e = world.createEntity();
@@ -106,19 +119,30 @@ function addBuilding(world: World, typeId: string, x: number, y: number, state: 
 function system(open?: (x: number, y: number, walkable: boolean) => void): CivicSystem {
   return new CivicSystem(new SkillSocialSystem(), open);
 }
-const day = (n: number) => ({ tick: n * TICKS_PER_DAY, day: n, stocks: new Map([['food', 1234], ['log', 56]]), dead: 0 });
+const day = (n: number) => ({
+  tick: n * TICKS_PER_DAY,
+  day: n,
+  stocks: new Map([
+    ['food', 1234],
+    ['log', 56],
+  ]),
+  dead: 0,
+});
 
 // ---------------------------------------------------------------- data
 
 describe('civic buildings: data', () => {
-  it.each(['townBoard', 'burialGround', 'school', 'chapel', 'bridge'])('%s is a building type with labour, materials and a council cost', (id) => {
-    expect(CIVIC_TYPES).toContain(id);
-    const type = BUILDING_TYPES.get(id);
-    expect(type, id).toBeDefined();
-    expect(type!.labourTicks).toBeGreaterThan(0);
-    expect(type!.materials.size).toBeGreaterThan(0);
-    expect((simData.council.projectCost as Record<string, number>)[id]).toBeGreaterThan(0);
-  });
+  it.each(['townBoard', 'burialGround', 'school', 'chapel', 'bridge'])(
+    '%s is a building type with labour, materials and a council cost',
+    (id) => {
+      expect(CIVIC_TYPES).toContain(id);
+      const type = BUILDING_TYPES.get(id);
+      expect(type, id).toBeDefined();
+      expect(type!.labourTicks).toBeGreaterThan(0);
+      expect(type!.materials.size).toBeGreaterThan(0);
+      expect((simData.council.projectCost as Record<string, number>)[id]).toBeGreaterThan(0);
+    },
+  );
 });
 
 // ---------------------------------------------------------------- council demand
@@ -128,20 +152,26 @@ describe('civic buildings: the council demands each from what the board knows', 
     expect(orderedTypes(board({ population: civic.townBoardMinPopulation }))).toContain('townBoard');
     expect(orderedTypes(board({ population: civic.townBoardMinPopulation - 1 }))).not.toContain('townBoard');
     const big = civic.townBoardMinPopulation;
-    expect(orderedTypes(board({ population: big, standing: new Map([...SETTLED, ['townBoard', 1]]) }))).not.toContain('townBoard');
+    expect(orderedTypes(board({ population: big, standing: new Map([...SETTLED, ['townBoard', 1]]) }))).not.toContain(
+      'townBoard',
+    );
     expect(orderedTypes(board({ population: big, underway: new Map([['townBoard', 1]]) }))).not.toContain('townBoard');
   });
 
   it('orders a burial ground once someone has died, not before', () => {
     expect(orderedTypes(board({ dead: civic.burialGroundMinDead }))).toContain('burialGround');
     expect(orderedTypes(board({ dead: 0 }))).not.toContain('burialGround');
-    expect(orderedTypes(board({ dead: 5, standing: new Map([...SETTLED, ['burialGround', 1]]) }))).not.toContain('burialGround');
+    expect(orderedTypes(board({ dead: 5, standing: new Map([...SETTLED, ['burialGround', 1]]) }))).not.toContain(
+      'burialGround',
+    );
   });
 
   it('orders a school once there are enough children', () => {
     expect(orderedTypes(board({ children: civic.schoolMinChildren }))).toContain('school');
     expect(orderedTypes(board({ children: civic.schoolMinChildren - 1 }))).not.toContain('school');
-    expect(orderedTypes(board({ children: 20, standing: new Map([...SETTLED, ['school', 1]]) }))).not.toContain('school');
+    expect(orderedTypes(board({ children: 20, standing: new Map([...SETTLED, ['school', 1]]) }))).not.toContain(
+      'school',
+    );
   });
 
   it('orders a chapel (gathering hall) once the town is big enough', () => {
@@ -156,7 +186,9 @@ describe('civic buildings: the council demands each from what the board knows', 
     expect(bridge?.site).toEqual(site);
     expect(bridge?.roadTiles).toBeUndefined();
     expect(orderedTypes(board({ population: civic.bridgeMinPopulation, bridgeSite: null }))).not.toContain('bridge');
-    expect(orderedTypes(board({ population: civic.bridgeMinPopulation - 1, bridgeSite: site }))).not.toContain('bridge');
+    expect(orderedTypes(board({ population: civic.bridgeMinPopulation - 1, bridgeSite: site }))).not.toContain(
+      'bridge',
+    );
   });
 
   it('a grown town asks for the town board and burial ground before the costlier chapel', () => {
@@ -166,7 +198,15 @@ describe('civic buildings: the council demands each from what the board knows', 
       .prioritise(council.assess(b), b)
       .map((p) => p.id)
       .filter((id) => id.startsWith('civic-'));
-    expect(civicIds).toEqual(['civic-townBoard', 'civic-burialGround', 'civic-school', 'civic-chapel', 'civic-bridge', 'civic-tradingPost', 'civic-tavern']);
+    expect(civicIds).toEqual([
+      'civic-townBoard',
+      'civic-burialGround',
+      'civic-school',
+      'civic-chapel',
+      'civic-bridge',
+      'civic-tradingPost',
+      'civic-tavern',
+    ]);
   });
 
   it('asks for nothing civic when the board does not post which buildings stand', () => {
@@ -371,10 +411,19 @@ describe('bridge: builders can reach the unbuilt bridge', () => {
     const v = world.createEntity();
     world.addComponent(v, Position, { x: 4, y: 2 });
     world.addComponent(v, Villager, {
-      name: 'builder', sex: 'male', ageYears: 30, mother: null, father: null, spouse: null, children: [],
+      name: 'builder',
+      sex: 'male',
+      ageYears: 30,
+      mother: null,
+      father: null,
+      spouse: null,
+      children: [],
       traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
       skills: { farming: 0, woodcutting: 0, building: 0, hunting: 0, crafting: 0, healing: 0, teaching: 0 },
-      weightLimitKg: 15, home: null, workplace: null, homeTile: [4, 2],
+      weightLimitKg: 15,
+      home: null,
+      workplace: null,
+      homeTile: [4, 2],
     });
     world.addComponent(v, Movement, { destination: null });
     world.addComponent(v, MindComponent, 60);
@@ -408,8 +457,13 @@ describe('civic buildings: wired into the settlement', () => {
     const site = s.getBoardKnowledge().bridgeSite!;
     expect(map.getTile(site.x, site.y)!.terrain).toBe('water');
     s.applyProject({
-      decision: 'Council orders bridge', type: 'project', projectId: 'build-bridge', buildingTypeId: 'bridge',
-      site, budgetSpent: 1, reasons: ['test'],
+      decision: 'Council orders bridge',
+      type: 'project',
+      projectId: 'build-bridge',
+      buildingTypeId: 'bridge',
+      site,
+      budgetSpent: 1,
+      reasons: ['test'],
     });
     const saved = s.getState();
     const at = saved.construction!.positions.findIndex(([id]) => id === 0);
@@ -454,7 +508,9 @@ describe('civic buildings: wired into the settlement', () => {
     for (let t = 0; t < 2 * TICKS_PER_DAY; t++) {
       setFoodPool(s.economy, 0);
       s.tick();
-      emptied ||= [...world.query(Villager, KnowledgeComponent)].some(([, v, k]) => !v.dead && know(k, 'stock:food')?.value === 0);
+      emptied ||= [...world.query(Villager, KnowledgeComponent)].some(
+        ([, v, k]) => !v.dead && know(k, 'stock:food')?.value === 0,
+      );
     }
     expect(emptied).toBe(true);
     expect([...s.getBoardKnowledge().stocks][0]).toEqual(['food', 0]);

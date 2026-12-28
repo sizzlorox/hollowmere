@@ -1,5 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { getState, villagers, villager, tile, triggerDisaster, save, load, villagerPosition } from '../src/worker/index.js';
+import {
+  getState,
+  villagers,
+  villager,
+  tile,
+  triggerDisaster,
+  save,
+  load,
+  villagerPosition,
+} from '../src/worker/index.js';
 import { Camera } from '../src/renderer/camera.js';
 import { ObserverUI, SPEEDS, OVERLAY_IDS } from '../src/ui/observer.js';
 import { TICKS_PER_YEAR, type SimBindings } from '../src/ui/types.js';
@@ -109,9 +118,7 @@ type Selector = {
 
 function parseSelector(selector: string): Selector {
   const sel: Selector = { attrs: [] };
-  const m = selector.match(
-    /^([A-Za-z0-9-]*)(#([A-Za-z0-9_-]+))?(\.([A-Za-z0-9_-]+))?(\[[A-Za-z0-9_-]+="[^"]*"\])?$/,
-  );
+  const m = selector.match(/^([A-Za-z0-9-]*)(#([A-Za-z0-9_-]+))?(\.([A-Za-z0-9_-]+))?(\[[A-Za-z0-9_-]+="[^"]*"\])?$/);
   if (m) {
     if (m[1]) sel.tag = m[1];
     if (m[3]) sel.id = m[3];
@@ -142,10 +149,7 @@ function matches(node: MiniElement, sel: Selector): boolean {
   return true;
 }
 
-function querySelectorOne(
-  root: MiniElement,
-  selector: string,
-): MiniElement | null {
+function querySelectorOne(root: MiniElement, selector: string): MiniElement | null {
   const sel = parseSelector(selector);
   const stack: MiniElement[] = [...root.children];
   while (stack.length) {
@@ -277,11 +281,7 @@ const dom: MiniDocument = {
     const found = elements.get(id);
     if (found) return found;
     // Fall back to a tree search for elements created via innerHTML.
-    const roots: MiniElement[] = [
-      dom.body,
-      dom.documentElement,
-      ...elements.values(),
-    ];
+    const roots: MiniElement[] = [dom.body, dom.documentElement, ...elements.values()];
     const stack: MiniElement[] = [...roots];
     const seen = new Set<MiniElement>();
     while (stack.length) {
@@ -331,16 +331,28 @@ function bindings(): SimBindings {
     disasterEvents: () => [],
     yearlyRecords: () => [],
     getDeathsByCause: () => ({
-      starvation: 0, cold: 0, thirst: 0, health: 0, oldAge: 0, infant: 0,
-      fire: 0, disease: 0, famine: 0, storm: 0, flood: 0, wolf: 0,
-      blight: 0, livestock: 0, accident: 0, other: 0,
+      starvation: 0,
+      cold: 0,
+      thirst: 0,
+      health: 0,
+      oldAge: 0,
+      infant: 0,
+      fire: 0,
+      disease: 0,
+      famine: 0,
+      storm: 0,
+      flood: 0,
+      wolf: 0,
+      blight: 0,
+      livestock: 0,
+      accident: 0,
+      other: 0,
     }),
     triggerDisaster,
     save,
     load,
   };
 }
-
 
 describe('Observer UI: mount and shell regions', () => {
   let ui: ObserverUI;
@@ -364,9 +376,7 @@ describe('Observer UI: mount and shell regions', () => {
       const container = dom.getElementById(id);
       expect(container).not.toBeNull();
       expect(container!.innerHTML).toContain('observer-panel');
-      expect(container!.innerHTML).toContain(
-        `<h2>${id[0].toUpperCase()}${id.slice(1)}</h2>`,
-      );
+      expect(container!.innerHTML).toContain(`<h2>${id[0].toUpperCase()}${id.slice(1)}</h2>`);
     }
   });
 
@@ -374,9 +384,7 @@ describe('Observer UI: mount and shell regions', () => {
     ui.mount(host as unknown as HTMLElement);
     const detail = dom.getElementById('observer-inspector-detail');
     expect(detail).not.toBeNull();
-    expect(detail!.textContent).toContain(
-      'Select a villager or tile to inspect.',
-    );
+    expect(detail!.textContent).toContain('Select a villager or tile to inspect.');
   });
 
   it('populates the inspector detail when a villager is selected', () => {
@@ -449,9 +457,7 @@ describe('Observer UI: mount and shell regions', () => {
 
   it('throws when mounting twice without unmount', () => {
     ui.mount(host as unknown as HTMLElement);
-    expect(() => ui.mount(host as unknown as HTMLElement)).toThrow(
-      /already mounted/,
-    );
+    expect(() => ui.mount(host as unknown as HTMLElement)).toThrow(/already mounted/);
     ui.unmount();
   });
 
@@ -482,10 +488,7 @@ describe('Observer UI: mount and shell regions', () => {
       {
         decision: 'Council orders woodcutter: firewood forecast shortfall',
         type: 'project',
-        reasons: [
-          'firewood stock 40 kg; consumption 10 kg/month',
-          'costs 5 budget; 1-month build',
-        ],
+        reasons: ['firewood stock 40 kg; consumption 10 kg/month', 'costs 5 budget; 1-month build'],
         tick: 100,
         year: 0,
         month: 2,
@@ -546,10 +549,13 @@ describe('Observer UI: mount and shell regions', () => {
 
   it('selectVillager follows the selected villager with the follow camera', () => {
     const camera = new Camera(960, 640);
-    const customUi = new ObserverUI({
-      ...bindings(),
-      villagerPosition: () => ({ x: 50, y: 60 }),
-    }, camera);
+    const customUi = new ObserverUI(
+      {
+        ...bindings(),
+        villagerPosition: () => ({ x: 50, y: 60 }),
+      },
+      camera,
+    );
     customUi.mount(host as unknown as HTMLElement);
     customUi.selectVillager(3);
     const state = customUi.cameraState();
@@ -560,10 +566,13 @@ describe('Observer UI: mount and shell regions', () => {
 
   it('selectVillager does not throw when the villager has no known position', () => {
     const camera = new Camera(960, 640);
-    const customUi = new ObserverUI({
-      ...bindings(),
-      villagerPosition: () => null,
-    }, camera);
+    const customUi = new ObserverUI(
+      {
+        ...bindings(),
+        villagerPosition: () => null,
+      },
+      camera,
+    );
     expect(() => customUi.selectVillager(3)).not.toThrow();
     expect(customUi.cameraState()!.x).toBe(0);
     expect(customUi.cameraState()!.y).toBe(0);

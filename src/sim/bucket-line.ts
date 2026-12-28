@@ -12,7 +12,11 @@ const distance = (a: Pt, b: Pt): number => Math.abs(a[0] - b[0]) + Math.abs(a[1]
 
 /** The burning tile and the well nearest each other, no further apart than
  *  `reach`; null when no fire is in reach of a well. */
-export function nearestFire(wells: readonly WellSite[], fires: readonly Pt[], reach: number): { well: WellSite; fire: Pt } | null {
+export function nearestFire(
+  wells: readonly WellSite[],
+  fires: readonly Pt[],
+  reach: number,
+): { well: WellSite; fire: Pt } | null {
   let best: { well: WellSite; fire: Pt } | null = null;
   let bestDistance = reach + 1;
   for (const well of wells) {

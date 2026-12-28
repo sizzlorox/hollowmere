@@ -4,7 +4,12 @@
  * quadruped rotations) before the palette snap and the foot anchor.
  */
 import { describe, it, expect } from 'vitest';
-import { dropColours, keepLargestShape, snapToPalette, subjectPalette } from '../../scripts/assemble-character-sheet.js';
+import {
+  dropColours,
+  keepLargestShape,
+  snapToPalette,
+  subjectPalette,
+} from '../../scripts/assemble-character-sheet.js';
 
 const px = (...rgba: number[]) => new Uint8Array(rgba);
 
@@ -12,11 +17,17 @@ const px = (...rgba: number[]) => new Uint8Array(rgba);
 function grid(rows: string[]): { rgba: Uint8Array; w: number } {
   const w = rows[0].length;
   const rgba = new Uint8Array(w * rows.length * 4);
-  rows.forEach((r, y) => [...r].forEach((c, x) => { if (c === '#') rgba.set([9, 9, 9, 255], (y * w + x) * 4); }));
+  rows.forEach((r, y) =>
+    [...r].forEach((c, x) => {
+      if (c === '#') rgba.set([9, 9, 9, 255], (y * w + x) * 4);
+    }),
+  );
   return { rgba, w };
 }
 function opaque(rgba: Uint8Array, w: number, h: number): string[] {
-  return Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (rgba[(y * w + x) * 4 + 3] ? '#' : '.')).join(''));
+  return Array.from({ length: h }, (_, y) =>
+    Array.from({ length: w }, (_, x) => (rgba[(y * w + x) * 4 + 3] ? '#' : '.')).join(''),
+  );
 }
 
 describe('subjectPalette', () => {
@@ -25,7 +36,7 @@ describe('subjectPalette', () => {
     expect(subjectPalette([rotation], ['#1e1a17', '#b5a28a', '#c79f6e'])).toEqual(['#1e1a17', '#c79f6e']);
   });
 
-  it('then a drifted shade snaps to the subject\'s own colour, not a nearer stranger', () => {
+  it("then a drifted shade snaps to the subject's own colour, not a nearer stranger", () => {
     const palette = ['#1e1a17', '#b5a28a', '#c79f6e'];
     const own = subjectPalette([px(0xc7, 0x9f, 0x6e, 255, 0x1e, 0x1a, 0x17, 255)], palette);
     const drift = () => px(0xd1, 0xaf, 0x8d, 255);

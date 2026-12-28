@@ -131,7 +131,15 @@ export interface HomeStockDetail {
 }
 
 const NEED_IDS: readonly NeedBar['id'][] = [
-  'hunger', 'thirst', 'warmth', 'rest', 'health', 'social', 'safety', 'purpose', 'mood',
+  'hunger',
+  'thirst',
+  'warmth',
+  'rest',
+  'health',
+  'social',
+  'safety',
+  'purpose',
+  'mood',
 ];
 
 const CALORIES_PER_DAY: number = simData.economy.consumptionPerPersonPerDay.foodCalories;
@@ -165,7 +173,11 @@ function diet(): DietDetail {
   };
 }
 
-function nameOf(world: World, entity: Entity, genealogyOf: (e: Entity) => number | null): { id: number | null; name: string } {
+function nameOf(
+  world: World,
+  entity: Entity,
+  genealogyOf: (e: Entity) => number | null,
+): { id: number | null; name: string } {
   return { id: genealogyOf(entity), name: world.getComponent(entity, Villager)?.name ?? `#${entity}` };
 }
 
@@ -175,7 +187,10 @@ function stacksOf(world: World, entity: Entity): Array<{ type: string; quantity:
   for (const holder of [world.getComponent(entity, ItemPile), world.getComponent(entity, Stockpile)]) {
     for (const [type, { quantity }] of holder?.stacks ?? []) total.set(type, (total.get(type) ?? 0) + quantity);
   }
-  return [...total].filter(([, quantity]) => quantity > 0).map(([type, quantity]) => ({ type, quantity })).sort((a, b) => b.quantity - a.quantity);
+  return [...total]
+    .filter(([, quantity]) => quantity > 0)
+    .map(([type, quantity]) => ({ type, quantity }))
+    .sort((a, b) => b.quantity - a.quantity);
 }
 
 /** The camp's tents: homes 0..TENTS-1 (Settlement.rebalanceHomes spreads the
@@ -196,7 +211,8 @@ function homeLabel(home: number | null): string | null {
 function homeStockOf(home: number | null): HomeStockDetail | null {
   const h = home === null ? undefined : ww.settlement!.getHomeStocks().find((s) => s.home === home);
   if (!h) return null;
-  const days = (kg: number, perDay: number): number | null => (h.residents === 0 ? null : Math.floor(kg / perDay + 1e-9));
+  const days = (kg: number, perDay: number): number | null =>
+    h.residents === 0 ? null : Math.floor(kg / perDay + 1e-9);
   return {
     foodKg: h.foodKg,
     firewoodKg: h.firewoodKg,
@@ -229,7 +245,11 @@ function errandOf(world: World, entity: Entity): { goal: string; plan: string[];
   const store = storeTrip(world, entity);
   if (store) {
     const good = goodsName(store.good);
-    return { goal: `store ${good}`, plan: [`walk to the ${store.from}`, `carry ${good} to the ${store.store}`], carrying: store.carrying };
+    return {
+      goal: `store ${good}`,
+      plan: [`walk to the ${store.from}`, `carry ${good} to the ${store.store}`],
+      carrying: store.carrying,
+    };
   }
   const trip = householdTrip(world, entity);
   if (!trip) return null;
@@ -321,7 +341,12 @@ function relationshipsOf(
     const who = nameOf(world, e, genealogyOf);
     if (who.id !== null && kin.has(who.id)) continue;
     if (world.getComponent(e, Villager)?.dead ?? true) continue;
-    others.push({ ...who, kind: relationshipKind(affinity, null), affinity: relationshipStrength(affinity, null), lastMet: lastMet(e) });
+    others.push({
+      ...who,
+      kind: relationshipKind(affinity, null),
+      affinity: relationshipStrength(affinity, null),
+      lastMet: lastMet(e),
+    });
   }
   others.sort((a, b) => b.affinity - a.affinity || (a.id ?? 0) - (b.id ?? 0));
   return [...out, ...others];
@@ -348,7 +373,9 @@ export function buildingAgent(id: number): BuildingAgentDetail | null {
   const category = buildingType(b.typeId).category;
   // Home indices start with the camp's tents (homeLabel).
   const home =
-    category === 'housing' ? TENTS + sites.slice(0, id).filter((s) => buildingType(s.typeId).category === 'housing').length : null;
+    category === 'housing'
+      ? TENTS + sites.slice(0, id).filter((s) => buildingType(s.typeId).category === 'housing').length
+      : null;
   const workers: Array<{ id: number | null; name: string }> = [];
   const residents: Array<{ id: number | null; name: string }> = [];
   for (const [e, v] of world.query(Villager)) {
@@ -357,7 +384,9 @@ export function buildingAgent(id: number): BuildingAgentDetail | null {
     if (home !== null && v.home === home) residents.push(nameOf(world, e, genealogyOf));
   }
   const store = world.getComponent(site.entity, Stockpile);
-  const atWork = ww.settlement!.getVillagers().some((v) => !v.dead && v.atWork && world.getComponent(v.entity, Villager)?.workplace === site.entity);
+  const atWork = ww
+    .settlement!.getVillagers()
+    .some((v) => !v.dead && v.atWork && world.getComponent(v.entity, Villager)?.workplace === site.entity);
   return {
     id,
     typeId: b.typeId,

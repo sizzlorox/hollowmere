@@ -23,7 +23,13 @@ const at = (kind: PlaceEntity['kind'], id: number, tx: number, ty: number): Plac
 });
 
 /** A founding camp: 2 tents and 3 settlers. */
-const camp = [at('building', 1, 100, 100), at('building', 2, 103, 101), at('villager', 1, 101, 103), at('villager', 2, 99, 100), at('villager', 3, 102, 98)];
+const camp = [
+  at('building', 1, 100, 100),
+  at('building', 2, 103, 101),
+  at('villager', 1, 101, 103),
+  at('villager', 2, 99, 100),
+  at('villager', 3, 102, 98),
+];
 /** The same place a year on: spread out, with a woodcutter far to the east. */
 const town = [...camp, at('building', 3, 112, 96), at('building', 4, 94, 106), at('villager', 4, 114, 94)];
 
@@ -32,7 +38,12 @@ function framed(cam: Camera, entities: PlaceEntity[]): boolean {
   const z = cam.state.zoom;
   return entities.every((e) => {
     const s = cam.toScreen(e.tx + 1, e.ty); // the tile's centre, where feet stand
-    return s.x - TOWN_PAD.left * z >= CLEAR.left && s.x + TOWN_PAD.right * z <= CLEAR.right && s.y - TOWN_PAD.top * z >= CLEAR.top && s.y + TOWN_PAD.bottom * z <= CLEAR.bottom;
+    return (
+      s.x - TOWN_PAD.left * z >= CLEAR.left &&
+      s.x + TOWN_PAD.right * z <= CLEAR.right &&
+      s.y - TOWN_PAD.top * z >= CLEAR.top &&
+      s.y + TOWN_PAD.bottom * z <= CLEAR.bottom
+    );
   });
 }
 
@@ -43,7 +54,12 @@ function framedBySprite(cam: Camera, entities: PlaceEntity[]): boolean {
   return entities.every((e) => {
     const pad = e.kind === 'villager' ? VILLAGER_PAD : TOWN_PAD;
     const s = cam.toScreen(e.tx + 1, e.ty); // the tile's centre, where feet stand
-    return s.x - pad.left * z >= CLEAR.left && s.x + pad.right * z <= CLEAR.right && s.y - pad.top * z >= CLEAR.top && s.y + pad.bottom * z <= CLEAR.bottom;
+    return (
+      s.x - pad.left * z >= CLEAR.left &&
+      s.x + pad.right * z <= CLEAR.right &&
+      s.y - pad.top * z >= CLEAR.top &&
+      s.y + pad.bottom * z <= CLEAR.bottom
+    );
   });
 }
 
@@ -194,7 +210,11 @@ describe('TownFraming', () => {
   });
 
   it('never moves a camera the player has moved', () => {
-    for (const touch of [(c: Camera) => c.dragBy(40, 0), (c: Camera) => c.zoomTo(c.state.zoom === 1 ? 2 : 1), (c: Camera) => c.focus(7, 7)]) {
+    for (const touch of [
+      (c: Camera) => c.dragBy(40, 0),
+      (c: Camera) => c.zoomTo(c.state.zoom === 1 ? 2 : 1),
+      (c: Camera) => c.focus(7, 7),
+    ]) {
       const cam = new Camera(W, H);
       const f = new TownFraming();
       f.update(cam, camp, () => CLEAR);
@@ -208,14 +228,34 @@ describe('TownFraming', () => {
 
 /** The buildings of seed 42 on day 1010 (type: tiles), quarry far east. */
 const DAY1010_BUILDINGS: Record<string, [number, number][]> = {
-  stoneHouse: [[124, 128], [120, 130], [110, 122]],
+  stoneHouse: [
+    [124, 128],
+    [120, 130],
+    [110, 122],
+  ],
   hunterLodge: [[128, 124]],
   woodcutter: [[121, 128]],
   well: [[124, 125]],
   mill: [[123, 130]],
   bakery: [[122, 126]],
   dairy: [[124, 132]],
-  field: [[124, 122], [122, 133], [118, 124], [113, 123], [112, 121], [117, 121], [114, 120], [113, 135], [111, 119], [109, 120], [116, 119], [107, 129], [105, 128], [108, 131], [116, 136]],
+  field: [
+    [124, 122],
+    [122, 133],
+    [118, 124],
+    [113, 123],
+    [112, 121],
+    [117, 121],
+    [114, 120],
+    [113, 135],
+    [111, 119],
+    [109, 120],
+    [116, 119],
+    [107, 129],
+    [105, 128],
+    [108, 131],
+    [116, 136],
+  ],
   potter: [[122, 123]],
   herbalist: [[126, 123]],
   tailor: [[118, 128]],
@@ -226,7 +266,14 @@ const DAY1010_BUILDINGS: Record<string, [number, number][]> = {
   storehouse: [[114, 130]],
   mine: [[116, 132]],
   fisherHut: [[118, 114]],
-  woodenHouse: [[115, 128], [112, 125], [110, 126], [108, 127], [114, 133], [114, 137]],
+  woodenHouse: [
+    [115, 128],
+    [112, 125],
+    [110, 126],
+    [108, 127],
+    [114, 133],
+    [114, 137],
+  ],
   foragerHut: [[111, 128]],
   cellar: [[113, 127]],
   townBoard: [[115, 125]],
@@ -240,11 +287,24 @@ const DAY1010_BUILDINGS: Record<string, [number, number][]> = {
   quarry: [[142, 98]],
   burialGround: [[117, 134]],
 };
-const DAY1010_PEOPLE: [number, number][] = [[116, 137], [128, 125], [121, 129], [107, 130], [125, 129], [124, 124], [115, 128], [108, 132], [129, 126], [109, 126]];
+const DAY1010_PEOPLE: [number, number][] = [
+  [116, 137],
+  [128, 125],
+  [121, 129],
+  [107, 130],
+  [125, 129],
+  [124, 124],
+  [115, 128],
+  [108, 132],
+  [129, 126],
+  [109, 126],
+];
 
 function day1010(): PlaceEntity[] {
   let id = 0;
-  const buildings = Object.entries(DAY1010_BUILDINGS).flatMap(([buildingType, tiles]) => tiles.map(([x, y]) => ({ ...at('building', id++, x, y), buildingType })));
+  const buildings = Object.entries(DAY1010_BUILDINGS).flatMap(([buildingType, tiles]) =>
+    tiles.map(([x, y]) => ({ ...at('building', id++, x, y), buildingType })),
+  );
   return [...buildings, ...DAY1010_PEOPLE.map(([x, y], i) => at('villager', i, x, y))];
 }
 
@@ -255,9 +315,19 @@ function inClear(cam: Camera, entities: PlaceEntity[], clear: typeof CLEAR): Pla
   return entities.filter((e) => {
     const pad = e.kind === 'villager' ? VILLAGER_PAD : TOWN_PAD;
     const { w, h } = e.kind === 'villager' ? { w: 1, h: 1 } : buildingFootprint(e.buildingType);
-    return [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].every(([dx, dy]) => {
+    return [
+      [0, 0],
+      [w - 1, 0],
+      [0, h - 1],
+      [w - 1, h - 1],
+    ].every(([dx, dy]) => {
       const s = cam.toScreen(e.tx + dx + 1, e.ty + dy);
-      return s.x - pad.left * z >= clear.left && s.x + pad.right * z <= clear.right && s.y - pad.top * z >= clear.top && s.y + pad.bottom * z <= clear.bottom;
+      return (
+        s.x - pad.left * z >= clear.left &&
+        s.x + pad.right * z <= clear.right &&
+        s.y - pad.top * z >= clear.top &&
+        s.y + pad.bottom * z <= clear.bottom
+      );
     });
   });
 }
@@ -309,8 +379,21 @@ describe('fitTown on a town with a far-off work site (seed 42, day 1010)', () =>
   // Seed 42, day 1, 10:00: two tents, the settlers out at their chores 1280 px
   // apart on screen, more than zoom 1 can show on a 1280 px page.
   it('goes to the half-size view for settlers spread wider than the screen', () => {
-    const people: [number, number][] = [[128, 125], [129, 124], [118, 128], [128, 118], [134, 114], [120, 136], [135, 115], [136, 136]];
-    const spread = [at('building', 1, 124, 128), at('building', 2, 128, 124), ...people.map(([x, y], i) => at('villager', i, x, y))];
+    const people: [number, number][] = [
+      [128, 125],
+      [129, 124],
+      [118, 128],
+      [128, 118],
+      [134, 114],
+      [120, 136],
+      [135, 115],
+      [136, 136],
+    ];
+    const spread = [
+      at('building', 1, 124, 128),
+      at('building', 2, 128, 124),
+      ...people.map(([x, y], i) => at('villager', i, x, y)),
+    ];
     const cam = new Camera(W, H);
     fitTown(cam, spread, { ...CLEAR, right: 1200 });
     expect(cam.state.zoom).toBe(HALF_ZOOM);
@@ -328,7 +411,11 @@ describe('fitTown on a town with a far-off work site (seed 42, day 1010)', () =>
     // no longer fits.
     let walked = camp;
     for (let step = 1; inClear(cam, walked, CLEAR).length === walked.length; step++) {
-      walked = camp.map((e) => (e.kind === 'villager' && e.id === 3 ? { ...e, tx: e.tx + Math.ceil(step / 2), ty: e.ty - Math.floor(step / 2) } : e));
+      walked = camp.map((e) =>
+        e.kind === 'villager' && e.id === 3
+          ? { ...e, tx: e.tx + Math.ceil(step / 2), ty: e.ty - Math.floor(step / 2) }
+          : e,
+      );
     }
     expect(f.update(cam, walked, () => CLEAR)).toBe(true);
     expect(cam.state.zoom).toBeLessThanOrEqual(before);
@@ -354,7 +441,11 @@ describe('fitTown on a town with a far-off work site (seed 42, day 1010)', () =>
     const cam = new Camera(W, H);
     f.update(cam, day1010(), () => CLEAR);
     expect(cam.state.zoom).toBe(HALF_ZOOM);
-    f.update(cam, day1010().filter((e) => e.buildingType !== 'quarry'), () => CLEAR);
+    f.update(
+      cam,
+      day1010().filter((e) => e.buildingType !== 'quarry'),
+      () => CLEAR,
+    );
     expect(cam.state.zoom).toBe(1);
   });
 });

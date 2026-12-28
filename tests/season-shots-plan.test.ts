@@ -132,19 +132,31 @@ describe('shotSet', () => {
 
 describe('placeholderFailures', () => {
   it('is empty when every frame reports zero placeholders', () => {
-    expect(placeholderFailures([{ name: 'a', placeholderCount: 0 }, { name: 'b', placeholderCount: 0 }])).toEqual([]);
+    expect(
+      placeholderFailures([
+        { name: 'a', placeholderCount: 0 },
+        { name: 'b', placeholderCount: 0 },
+      ]),
+    ).toEqual([]);
   });
 
   it('names a frame with placeholders', () => {
-    expect(placeholderFailures([{ name: 'a', placeholderCount: 0 }, { name: 'b', placeholderCount: 3 }])).toEqual([
-      'b: 3 placeholders drawn',
-    ]);
+    expect(
+      placeholderFailures([
+        { name: 'a', placeholderCount: 0 },
+        { name: 'b', placeholderCount: 3 },
+      ]),
+    ).toEqual(['b: 3 placeholders drawn']);
   });
 
   it('lists the keys that fell back to the placeholder, most-drawn first', () => {
     expect(
       placeholderFailures([
-        { name: 'b', placeholderCount: 3, placeholderKeys: { 'tree/oak/mature/Summer': 1, 'building/well/active/Summer': 2 } },
+        {
+          name: 'b',
+          placeholderCount: 3,
+          placeholderKeys: { 'tree/oak/mature/Summer': 1, 'building/well/active/Summer': 2 },
+        },
       ]),
     ).toEqual(['b: 3 placeholders drawn (building/well/active/Summer x2, tree/oak/mature/Summer x1)']);
   });
@@ -212,13 +224,18 @@ describe('checkShots: the season set against the manifest', () => {
   });
 
   it('fails on an unflagged placeholder, naming its key', () => {
-    const r = checkShots([{ ...clean, placeholderCount: 1, placeholderKeys: { 'building/well/active/Summer': 1 } }], ASSETS);
+    const r = checkShots(
+      [{ ...clean, placeholderCount: 1, placeholderKeys: { 'building/well/active/Summer': 1 } }],
+      ASSETS,
+    );
     expect(r.errors).toEqual(['season-spring: 1 placeholders drawn (building/well/active/Summer x1)']);
   });
 
   it('fails when a key drawn as a stand-in is real art in the manifest (unflagged)', () => {
     const r = checkShots([{ ...clean, standInCount: 1, standInKeys: { 'terrain/grass/Summer': 1 } }], ASSETS);
-    expect(r.errors).toEqual(['season-spring: drew terrain/grass/Summer as a stand-in but the manifest does not flag it']);
+    expect(r.errors).toEqual([
+      'season-spring: drew terrain/grass/Summer as a stand-in but the manifest does not flag it',
+    ]);
   });
 
   it('fails when a stand-in key is not in the manifest at all', () => {
@@ -260,7 +277,12 @@ describe('shotTable: docs/devlog/season-shots.md', () => {
     const out: string[][] = [];
     for (const l of lines.slice(at + 2)) {
       if (!l.startsWith('|')) break;
-      out.push(l.split('|').slice(1, -1).map((c) => c.trim()));
+      out.push(
+        l
+          .split('|')
+          .slice(1, -1)
+          .map((c) => c.trim()),
+      );
     }
     return out;
   };
@@ -295,7 +317,9 @@ describe('spliceTable: the table goes into the devlog, its notes stay', () => {
   const block = (lines: string[]) => [TABLE_START, ...lines, TABLE_END].join('\n');
 
   it('appends the marked table to a doc that has none, keeping the notes', () => {
-    expect(spliceTable('# Notes\n\nhand-written\n', ['| a |'])).toBe(`# Notes\n\nhand-written\n\n${block(['| a |'])}\n`);
+    expect(spliceTable('# Notes\n\nhand-written\n', ['| a |'])).toBe(
+      `# Notes\n\nhand-written\n\n${block(['| a |'])}\n`,
+    );
   });
 
   it('replaces only the marked table on a re-run', () => {

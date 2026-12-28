@@ -21,7 +21,9 @@ interface Entry {
 
 const assets = readManifest(REPO).manifest!.assets as unknown as Record<string, Entry>;
 const palette = new Set<string>(
-  (JSON.parse(readFileSync(join(REPO, 'assets', 'style', 'palette.json'), 'utf8')).colors as string[]).map((c) => c.toLowerCase()),
+  (JSON.parse(readFileSync(join(REPO, 'assets', 'style', 'palette.json'), 'utf8')).colors as string[]).map((c) =>
+    c.toLowerCase(),
+  ),
 );
 const png = (file: string): DecodedPng => decodePng(readFileSync(join(REPO, file)));
 const SEASONS = ['Spring', 'Summer', 'Winter'];
@@ -60,7 +62,12 @@ function rim(tiles: DecodedPng[], first: DecodedPng, second: DecodedPng): number
     px.forEach((p, i) => {
       if (!p) return;
       const x = i % img.width;
-      const around = [x > 0 ? px[i - 1] : null, x < img.width - 1 ? px[i + 1] : null, px[i - img.width], px[i + img.width]];
+      const around = [
+        x > 0 ? px[i - 1] : null,
+        x < img.width - 1 ? px[i + 1] : null,
+        px[i - img.width],
+        px[i + img.width],
+      ];
       if (around.some((q) => q && q.earth !== p.earth)) met[p.earth ? 'second' : 'first'].push(p.lum);
     });
   }
@@ -99,14 +106,20 @@ const MAX_RIM = 5;
 
 describe('worn earth tiles', () => {
   it('the files and the fragment are what the script cuts from the PixelLab pictures', () => {
-    const run = spawnSync(process.execPath, ['scripts/worn-earth-tiles.js', '--check'], { cwd: REPO, encoding: 'utf8' });
+    const run = spawnSync(process.execPath, ['scripts/worn-earth-tiles.js', '--check'], {
+      cwd: REPO,
+      encoding: 'utf8',
+    });
     expect(run.stderr).toBe('');
     expect(run.stdout).toContain('43 files');
     expect(run.status).toBe(0);
   });
 
   it('the guides and mask PixelLab painted from are what their script draws', () => {
-    const run = spawnSync(process.execPath, ['scripts/worn-earth-guides.js', '--check'], { cwd: REPO, encoding: 'utf8' });
+    const run = spawnSync(process.execPath, ['scripts/worn-earth-guides.js', '--check'], {
+      cwd: REPO,
+      encoding: 'utf8',
+    });
     expect(run.stderr).toBe('');
     expect(run.stdout).toContain('3 files');
     expect(run.status).toBe(0);
@@ -142,23 +155,35 @@ describe('worn earth tiles', () => {
   });
 
   it.each(SEASONS)('%s: each corner shows the ground its mask bit says', (season) => {
-    const corners: [number, number, number][] = [[8, 32, 4], [4, 54, 16], [2, 9, 16], [1, 32, 27]];
+    const corners: [number, number, number][] = [
+      [8, 32, 4],
+      [4, 54, 16],
+      [2, 9, 16],
+      [1, 32, 27],
+    ];
     for (const mask of MASKS) {
       const img = tile(season, mask);
       const px = pixels(img);
       for (const [bit, cx, cy] of corners) {
         const near: number[] = [];
-        for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 4; x <= cx + 4; x++) {
-          const p = px[y * img.width + x];
-          if (p) near.push(p.earth ? 1 : 0);
-        }
+        for (let y = cy - 2; y <= cy + 2; y++)
+          for (let x = cx - 4; x <= cx + 4; x++) {
+            const p = px[y * img.width + x];
+            if (p) near.push(p.earth ? 1 : 0);
+          }
         expect(mean(near) > 0.5, `${season} ${mask} corner ${bit}`).toBe((mask & bit) === 0);
       }
     }
   });
 
   it.each(SEASONS)('%s: no rim, neither ground changes shade where they meet', (season) => {
-    expect(rim(MASKS.map((m) => tile(season, m)), grass(season), earth)).toBeLessThanOrEqual(MAX_RIM);
+    expect(
+      rim(
+        MASKS.map((m) => tile(season, m)),
+        grass(season),
+        earth,
+      ),
+    ).toBeLessThanOrEqual(MAX_RIM);
   });
 
   it('that measure sees a rim: the field soil set, drawn with a firm edge, fails it', () => {

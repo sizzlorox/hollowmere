@@ -24,7 +24,10 @@ const rows = (DOC.split(/^## Results\s*$/m)[1]?.split(/^## /m)[0] ?? '')
   .split('\n')
   .filter((l) => l.startsWith('|') && !/^\|\s*-/.test(l) && !/^\|\s*Criterion\s*\|/.test(l))
   .map((l) => {
-    const [criterion, verdict, evidence] = l.split('|').slice(1, -1).map((c) => c.trim());
+    const [criterion, verdict, evidence] = l
+      .split('|')
+      .slice(1, -1)
+      .map((c) => c.trim());
     return { criterion, verdict, evidence };
   });
 
@@ -56,14 +59,20 @@ describe('docs/devlog/41-balance-50x50.md', () => {
     const head = REPORT_LINES.findIndex((l) => l.startsWith('seed,population,'));
     expect(head).toBeGreaterThan(0);
     const cols = REPORT_LINES[head].split(',');
-    const perSeed = REPORT_LINES.slice(head + 1).filter((l) => /^\d+,/.test(l)).map((l) => l.split(','));
+    const perSeed = REPORT_LINES.slice(head + 1)
+      .filter((l) => /^\d+,/.test(l))
+      .map((l) => l.split(','));
     expect(perSeed.map((r) => Number(r[0]))).toEqual(Array.from({ length: 50 }, (_, i) => i));
     const yearsRun = cols.indexOf('yearsRun');
     for (const r of perSeed) expect(Number(r[yearsRun]), `seed ${r[0]} yearsRun`).toBe(50);
   });
 
   it('has one bold-verdict row per criterion, stamped with the commit', () => {
-    for (const [re] of CRITERIA) expect(rows.filter((r) => re.test(r.criterion)), String(re)).toHaveLength(1);
+    for (const [re] of CRITERIA)
+      expect(
+        rows.filter((r) => re.test(r.criterion)),
+        String(re),
+      ).toHaveLength(1);
     expect(rows).toHaveLength(CRITERIA.length);
     for (const r of rows) {
       expect(r.verdict, r.criterion).toMatch(/^\*\*(PASS|FAIL)\b.*\*\*/);
@@ -77,7 +86,9 @@ describe('docs/devlog/41-balance-50x50.md', () => {
       const row = rows.find((r) => criterion.test(r.criterion));
       const printed = REPORT_LINES.find((l) => l.startsWith(prefix));
       expect(printed, `${prefix} in the report`).toBeDefined();
-      const own = [...(row?.evidence ?? '').matchAll(/"([^"]+)"/g)].map((q) => q[1]).filter((q) => q.startsWith(prefix));
+      const own = [...(row?.evidence ?? '').matchAll(/"([^"]+)"/g)]
+        .map((q) => q[1])
+        .filter((q) => q.startsWith(prefix));
       expect(own.length, `a quote of "${prefix} …"`).toBeGreaterThan(0);
       for (const q of own) expect(printed).toContain(q.replace(/ …$/, ''));
       const judged = /: (PASS|FAIL)\b/.exec(printed ?? '')?.[1];
@@ -131,7 +142,10 @@ const headRows = (HEAD_DOC.split(/^## Results\s*$/m)[1]?.split(/^## /m)[0] ?? ''
   .split('\n')
   .filter((l) => l.startsWith('|') && !/^\|\s*-/.test(l) && !/^\|\s*Criterion\s*\|/.test(l))
   .map((l) => {
-    const [criterion, verdict, evidence] = l.split('|').slice(1, -1).map((c) => c.trim());
+    const [criterion, verdict, evidence] = l
+      .split('|')
+      .slice(1, -1)
+      .map((c) => c.trim());
     return { criterion, verdict, evidence };
   });
 const quotes = (s: string): string[] => [...s.matchAll(/"([^"]+)"/g)].map((q) => q[1].replace(/ …$/, ''));
@@ -158,7 +172,9 @@ describe('docs/devlog/43-acceptance-head.md', () => {
     const head = HEAD_LINES.findIndex((l) => l.startsWith('seed,population,'));
     expect(head).toBeGreaterThan(0);
     const cols = HEAD_LINES[head].split(',');
-    const perSeed = HEAD_LINES.slice(head + 1).filter((l) => /^\d+,/.test(l)).map((l) => l.split(','));
+    const perSeed = HEAD_LINES.slice(head + 1)
+      .filter((l) => /^\d+,/.test(l))
+      .map((l) => l.split(','));
     expect(perSeed.map((r) => Number(r[0]))).toEqual(Array.from({ length: 50 }, (_, i) => i));
     const yearsRun = cols.indexOf('yearsRun');
     for (const r of perSeed) expect(Number(r[yearsRun]), `seed ${r[0]} yearsRun`).toBe(50);
@@ -166,9 +182,16 @@ describe('docs/devlog/43-acceptance-head.md', () => {
 
   it('has a bold verdict row for every milestone M0 to M8 and each M2-M6 criterion once', () => {
     for (let m = 0; m <= 8; m++) {
-      expect(headRows.some((r) => r.criterion.startsWith(`M${m}: `)), `a row for M${m}`).toBe(true);
+      expect(
+        headRows.some((r) => r.criterion.startsWith(`M${m}: `)),
+        `a row for M${m}`,
+      ).toBe(true);
     }
-    for (const [re] of CRITERIA) expect(headRows.filter((r) => re.test(r.criterion)), String(re)).toHaveLength(1);
+    for (const [re] of CRITERIA)
+      expect(
+        headRows.filter((r) => re.test(r.criterion)),
+        String(re),
+      ).toHaveLength(1);
     for (const r of headRows) expect(r.verdict, r.criterion).toMatch(/^\*\*(PASS|FAIL|NOT RUN)\b.*\*\*/);
   });
 
@@ -186,7 +209,10 @@ describe('docs/devlog/43-acceptance-head.md', () => {
       expect(row?.verdict).toMatch(all ? /^\*\*PASS\b/ : /^\*\*FAIL\b/);
       return;
     }
-    expect(quotes(row?.evidence ?? '').some((q) => q.startsWith(prefix)), `a quote of "${prefix} …"`).toBe(true);
+    expect(
+      quotes(row?.evidence ?? '').some((q) => q.startsWith(prefix)),
+      `a quote of "${prefix} …"`,
+    ).toBe(true);
     const judged = /: (PASS|FAIL)\b/.exec(printed ?? '')?.[1];
     expect(row?.verdict).toMatch(new RegExp(`^\\*\\*${judged}\\b`));
   });
@@ -196,7 +222,10 @@ describe('docs/devlog/43-acceptance-head.md', () => {
     expect(balanceRows.length).toBe(CRITERIA.length);
     for (const r of balanceRows) {
       for (const q of quotes(r.evidence)) {
-        expect(HEAD_LINES.some((l) => l.includes(q)), `"${q}" (${r.criterion}) is in the report`).toBe(true);
+        expect(
+          HEAD_LINES.some((l) => l.includes(q)),
+          `"${q}" (${r.criterion}) is in the report`,
+        ).toBe(true);
       }
     }
   });

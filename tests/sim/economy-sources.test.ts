@@ -94,7 +94,12 @@ describe('economy: the founding herd feeds the tailor and the dairy', () => {
     // The old fixed yield (half a unit per animal per season) spoiled away before it
     // reached a batch: 2 wool for cloth, 5 milk for cheese. Neither chain ever ran.
     const econ = founded(12);
-    econ.setBuildingCounts(new Map([['tailor', 1], ['dairy', 1]]));
+    econ.setBuildingCounts(
+      new Map([
+        ['tailor', 1],
+        ['dairy', 1],
+      ]),
+    );
     run(econ, SEASON_TICKS, 20);
     const ran = new Set(econ.exercised());
     expect(ran).toContain('chain: wool→cloth');
@@ -131,7 +136,14 @@ describe('economy: traders bring more than chickens', () => {
 
 describe('economy: households use up crafted goods, and workshops demand their inputs', () => {
   it('pottery and remedies wear out with use, like tools and clothing', () => {
-    const econ = new EconomySystem(4, new Map([['pottery', 10], ['remedies', 10], ['tool', 10]]));
+    const econ = new EconomySystem(
+      4,
+      new Map([
+        ['pottery', 10],
+        ['remedies', 10],
+        ['tool', 10],
+      ]),
+    );
     run(econ, 30 * TICKS_PER_DAY, 50);
     // One month at the data/sim.json rate per person (wear runs once a day, so a
     // per-tick divisor would make goods last 1440 times longer than the data says).
@@ -172,7 +184,12 @@ describe('economy: households use up crafted goods, and workshops demand their i
     expect(econ.getStock('flour')).toBeLessThanOrEqual(minUnits + 1);
     // A bakery now stands (no firewood, so it cannot eat the flour): bread demand
     // flows down to flour and the mill works up to months of it.
-    econ.setBuildingCounts(new Map([['mill', 1], ['bakery', 1]]));
+    econ.setBuildingCounts(
+      new Map([
+        ['mill', 1],
+        ['bakery', 1],
+      ]),
+    );
     run(econ, 30 * TICKS_PER_DAY, 30, 30 * TICKS_PER_DAY);
     const flourTarget = 30 * simData.economy.foodDemandPerPersonPerMonth.bread * 2 * targetMonths;
     expect(flourTarget).toBeGreaterThan(minUnits * 2);
@@ -211,7 +228,13 @@ describe('economy: households use up crafted goods, and workshops demand their i
   it('households eat bread at the demand rate and leave the grain for the mill', () => {
     // Calories come from the settlement's food pool; the economy used to eat every
     // edible stock as well, so bread, flour and grain never stayed above zero.
-    const econ = new EconomySystem(10, new Map([['grain', 100], ['bread', 100]]));
+    const econ = new EconomySystem(
+      10,
+      new Map([
+        ['grain', 100],
+        ['bread', 100],
+      ]),
+    );
     run(econ, 1, 30); // tick 0 is a day boundary: exactly one daily step, in spring
     const spoil = (id: string): number => simData.items.find((t) => t.id === id)!.spoilagePerDay[0]; // spring
     const eaten = (30 * simData.economy.foodDemandPerPersonPerMonth.bread) / 30;
@@ -233,7 +256,9 @@ describe('settlement: the settlers bring a mixed herd', () => {
     const animals = new Settlement(3).getState().economy.pastures[0].animals;
     for (const [species, count] of Object.entries(herd)) expect(animals.get(species)).toBe(count);
     // A species is a source only if it can breed (a pair) and its product is a recipe input.
-    const breeders = Object.keys(herd).filter((s) => herd[s] >= 2).map((s) => simData.livestock.species.find((x) => x.id === s)!);
+    const breeders = Object.keys(herd)
+      .filter((s) => herd[s] >= 2)
+      .map((s) => simData.livestock.species.find((x) => x.id === s)!);
     expect(breeders.flatMap((s) => s.products)).toEqual(expect.arrayContaining(['wool', 'milk']));
     expect(breeders.some((s) => s.leatherPerSlaughter > 0)).toBe(true);
   });

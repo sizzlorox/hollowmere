@@ -28,8 +28,13 @@ function emittersOf(typeId: string, stage: string, texture = `building/${typeId}
     climate: { sunrise: 360, sunset: 1080, temperature: 25, precipitation: 0, snowCover: 0 },
   } as unknown as SimRenderState;
   const cmd = {
-    entityKind: 'building', id: BUILDING_ENTITY_ID_OFFSET, x: 100, y: 100, anchor: [0, 0],
-    texture, placeholder: `building/${typeId}`,
+    entityKind: 'building',
+    id: BUILDING_ENTITY_ID_OFFSET,
+    x: 100,
+    y: 100,
+    anchor: [0, 0],
+    texture,
+    placeholder: `building/${typeId}`,
   } as unknown as DrawCommand;
   return chimneyEmitters(state, [cmd], 1, art);
 }
@@ -47,18 +52,23 @@ describe('kiln smoke', () => {
     expect(emittersOf('woodenHouse', 'active')).toEqual([]);
   });
 
-  it.each(KILNS.flatMap((id) => ['Summer', 'Winter'].map((s) => `building/${id}/active/${s}`)))('%s: the hidden rows hold the plume, not the building', (key) => {
-    const { file, paintedSmokeRows: rows } = assets[key];
-    const img = decodePng(readFileSync(join(REPO, file)));
-    const width = (y: number) => {
-      const xs = Array.from({ length: img.width }, (_, x) => x).filter((x) => img.rgba[(y * img.width + x) * 4 + 3] > 0);
-      return xs.length === 0 ? 0 : xs[xs.length - 1] - xs[0] + 1;
-    };
-    // The building starts right below: the last hidden row is a wisp, and the drawing widens.
-    expect(rows).toBeGreaterThan(0);
-    expect(width(rows! - 1)).toBeLessThan(width(rows! + 1));
-    expect(width(rows! - 1)).toBeLessThan(width(img.height / 2) / 4);
-  });
+  it.each(KILNS.flatMap((id) => ['Summer', 'Winter'].map((s) => `building/${id}/active/${s}`)))(
+    '%s: the hidden rows hold the plume, not the building',
+    (key) => {
+      const { file, paintedSmokeRows: rows } = assets[key];
+      const img = decodePng(readFileSync(join(REPO, file)));
+      const width = (y: number) => {
+        const xs = Array.from({ length: img.width }, (_, x) => x).filter(
+          (x) => img.rgba[(y * img.width + x) * 4 + 3] > 0,
+        );
+        return xs.length === 0 ? 0 : xs[xs.length - 1] - xs[0] + 1;
+      };
+      // The building starts right below: the last hidden row is a wisp, and the drawing widens.
+      expect(rows).toBeGreaterThan(0);
+      expect(width(rows! - 1)).toBeLessThan(width(rows! + 1));
+      expect(width(rows! - 1)).toBeLessThan(width(img.height / 2) / 4);
+    },
+  );
 
   it('hiding rows keeps the picture its size, so positions measured on it still hold', () => {
     const whole = new PIXI.Texture({ source: new PIXI.TextureSource({ width: 64, height: 64 }) });

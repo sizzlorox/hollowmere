@@ -20,7 +20,13 @@ function run(econ: EconomySystem, days: number, population: number, season: numb
 }
 
 function bakery(flour: number): EconomySystem {
-  const econ = new EconomySystem(5, new Map([['flour', flour], ['firewood', 100_000]]));
+  const econ = new EconomySystem(
+    5,
+    new Map([
+      ['flour', flour],
+      ['firewood', 100_000],
+    ]),
+  );
   econ.setBuildingCounts(new Map([['bakery', 1]]));
   return econ;
 }
@@ -66,7 +72,12 @@ describe('a workshop stocks a perishable only as far ahead as it keeps', () => {
   it('a good that keeps for months is still stocked months ahead (flour behind a bakery)', () => {
     const econ = new EconomySystem(11, new Map([['grain', 100_000]]));
     // No firewood: the bakery cannot eat the flour, so the mill's target shows.
-    econ.setBuildingCounts(new Map([['mill', 1], ['bakery', 1]]));
+    econ.setBuildingCounts(
+      new Map([
+        ['mill', 1],
+        ['bakery', 1],
+      ]),
+    );
     run(econ, 30, 30, 0);
     const { targetMonths, minUnits } = simData.economy.workshopStock;
     const flourTarget = 30 * simData.economy.foodDemandPerPersonPerMonth.bread * 2 * targetMonths;

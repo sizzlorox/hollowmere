@@ -57,7 +57,8 @@ import { SPEEDS } from '../src/ui/types.ts';
 import { isMain } from './is-main.mjs';
 
 /** Same calendar as the sim (src/sim/config.ts reads it from here too). */
-const TICKS_PER_DAY = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar.ticksPerDay;
+const TICKS_PER_DAY = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar
+  .ticksPerDay;
 const HOURS_PER_DAY = 24;
 /** Renderer clear colour (Renderer.ts backgroundColor 0x1a1a1a). */
 const BACKGROUND = [0x1a, 0x1a, 0x1a];
@@ -90,7 +91,9 @@ export function parseArgs(argv) {
     const value = argv[i + 1];
     const key = flag.startsWith('--') ? flag.slice(2) : '';
     if (![...URL_FLAGS, ...SCRIPT_FLAGS].includes(key)) {
-      throw new Error(`unknown argument ${flag}; flags: ${[...URL_FLAGS, ...SCRIPT_FLAGS].map((f) => `--${f}`).join(' ')}`);
+      throw new Error(
+        `unknown argument ${flag}; flags: ${[...URL_FLAGS, ...SCRIPT_FLAGS].map((f) => `--${f}`).join(' ')}`,
+      );
     }
     if (value === undefined || value.startsWith('--')) {
       throw new Error(`${flag} needs a value`);
@@ -104,18 +107,33 @@ export function parseArgs(argv) {
     args.out ??= `out/bench-${args.bench}.png`;
   }
   if (!args.out) throw new Error('--out <file.png> is required');
-  if (args.fps !== undefined && args.bench === undefined) throw new Error('--fps needs --bench <villagers> (the fps counter runs in the bench world)');
+  if (args.fps !== undefined && args.bench === undefined)
+    throw new Error('--fps needs --bench <villagers> (the fps counter runs in the bench world)');
   if (args.gpu !== undefined && !['software', 'hardware'].includes(args.gpu)) {
     throw new Error(`--gpu must be software or hardware, got ${args.gpu}`);
   }
-  for (const key of ['timeout', 'width', 'height', 'day', 'hour', 'fps', 'bench', 'zoom', 'watch', 'frames', 'throttle']) {
+  for (const key of [
+    'timeout',
+    'width',
+    'height',
+    'day',
+    'hour',
+    'fps',
+    'bench',
+    'zoom',
+    'watch',
+    'frames',
+    'throttle',
+  ]) {
     if (args[key] !== undefined && !/^\d+$/.test(args[key])) {
       throw new Error(`--${key} must be a non-negative integer, got ${args[key]}`);
     }
   }
   if (args.throttle !== undefined) {
-    if (args.fps === undefined) throw new Error('--throttle needs --bench <villagers> (it slows the page for a measured fps run)');
-    if (Number(args.throttle) < 1) throw new Error(`--throttle must be a slow-down rate of at least 1, got ${args.throttle}`);
+    if (args.fps === undefined)
+      throw new Error('--throttle needs --bench <villagers> (it slows the page for a measured fps run)');
+    if (Number(args.throttle) < 1)
+      throw new Error(`--throttle must be a slow-down rate of at least 1, got ${args.throttle}`);
   }
   if (args.speed !== undefined && !SPEEDS.map(String).includes(args.speed)) {
     throw new Error(`--speed must be one of ${SPEEDS.join(', ')}, got ${args.speed}`);
@@ -125,7 +143,8 @@ export function parseArgs(argv) {
   }
   if (args.frames !== undefined) {
     if (args.watch === undefined) throw new Error('--frames needs --watch <seconds>');
-    if (Number(args.frames) < 2) throw new Error(`--frames must be at least 2 (first and last are compared), got ${args.frames}`);
+    if (Number(args.frames) < 2)
+      throw new Error(`--frames must be at least 2 (first and last are compared), got ${args.frames}`);
   }
   return args;
 }
@@ -392,7 +411,9 @@ export async function captureShot({ base, browser }, args) {
       .catch(async (err) => {
         if (err?.name !== 'TimeoutError') throw err;
         const last = await page.evaluate(() => window.Hollowmere?.status?.() ?? null).catch(() => null);
-        const where = last ? `sim ${last.ready ? 'live' : 'not ready'} at day ${last.day}, tick ${last.tickCount}` : 'page never reported status';
+        const where = last
+          ? `sim ${last.ready ? 'live' : 'not ready'} at day ${last.day}, tick ${last.tickCount}`
+          : 'page never reported status';
         throw new Error(`timed out after ${timeoutMs / 1000}s waiting for tick ${wantTick} (${where})`);
       });
     if (status.errors.length > 0) throw new Error(`page rejected URL params:\n  ${status.errors.join('\n  ')}`);
@@ -409,7 +430,9 @@ export async function captureShot({ base, browser }, args) {
       share = filledShare(await canvas.screenshot({ timeout: remaining() }));
       if (share >= MIN_FILLED_SHARE) break;
       if (Date.now() >= deadline) {
-        throw new Error(`canvas is blank: ${(share * 100).toFixed(1)}% non-background pixels (need ${MIN_FILLED_SHARE * 100}%)`);
+        throw new Error(
+          `canvas is blank: ${(share * 100).toFixed(1)}% non-background pixels (need ${MIN_FILLED_SHARE * 100}%)`,
+        );
       }
       await page.waitForTimeout(250);
     }
@@ -432,7 +455,8 @@ export async function captureShot({ base, browser }, args) {
     let fps = null;
     if (args.fps !== undefined) {
       const seconds = Number(args.fps);
-      if (Date.now() + seconds * 1000 > deadline) throw new Error(`--fps ${seconds} does not fit in the --timeout budget`);
+      if (Date.now() + seconds * 1000 > deadline)
+        throw new Error(`--fps ${seconds} does not fit in the --timeout budget`);
       const hasMeter = await page.evaluate(() => typeof window.Hollowmere?.fpsReset === 'function');
       if (!hasMeter) throw new Error('page has no fps counter: is this a dev build with ?bench=?');
       // --throttle R: Chrome DevTools CPU throttling (R x slower) on the page's
@@ -526,7 +550,10 @@ function activitySummary(villagers) {
       const k = keyOf(v);
       if (k) counts.set(k, (counts.get(k) ?? 0) + 1);
     }
-    return [...counts].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ');
+    return [...counts]
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, n]) => `${k} ${n}`)
+      .join(', ');
   };
   const carrying = villagers.filter((v) => v.carrying).length;
   return `${count((v) => v.action)}; work poses: ${count((v) => (v.action === 'work at job' ? v.work : null)) || 'none'}; carrying ${carrying}`;
@@ -598,7 +625,9 @@ async function watchSequence(page, args, out, remaining, wantTick) {
     const { file, data } = await shoot(at);
     last = data;
     frameSnapshots.push(last);
-    console.log(`screenshot: watch t${at}s tick ${last.tickCount} saved ${file}: ${activitySummary(last.villagers)}; ${progressSummary(last.progress)}`);
+    console.log(
+      `screenshot: watch t${at}s tick ${last.tickCount} saved ${file}: ${activitySummary(last.villagers)}; ${progressSummary(last.progress)}`,
+    );
   }
   if (Date.now() <= walkEnd) walkSamples.push(last);
   const problems = [

@@ -1,11 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import simData from '../../data/sim.json';
-import {
-  TICKS_PER_DAY,
-  DAYS_PER_MONTH,
-  MONTHS_PER_YEAR,
-  TICKS_PER_YEAR,
-} from '../../src/sim/config.js';
+import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from '../../src/sim/config.js';
 
 describe('sim config (loaded from data file, headless Node)', () => {
   it('pins the calendar constants from BRIEF.md / PLAN.md', () => {

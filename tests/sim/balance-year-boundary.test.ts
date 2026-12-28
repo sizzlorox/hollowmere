@@ -10,8 +10,7 @@ import { DEATH_IN_FIRST_YEAR_SEED } from './balance-seeds.js';
 // run where a wiped tally shows (2 seed-years, ~30 s), so it gets its own file and
 // runs in parallel with balance.test.ts.
 
-const total = (tally: Record<DeathCause, number>): number =>
-  Object.values(tally).reduce((sum, n) => sum + n, 0);
+const total = (tally: Record<DeathCause, number>): number => Object.values(tally).reduce((sum, n) => sum + n, 0);
 
 describe('balance harness: deaths across year boundaries', () => {
   let report: BalanceReport;

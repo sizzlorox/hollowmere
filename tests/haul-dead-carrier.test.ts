@@ -15,10 +15,18 @@ it('probe: a dead worker stops hauling', () => {
   const w = world.createEntity();
   world.addComponent(w, Position, { x: 12, y: 5 });
   world.addComponent(w, Villager, {
-    name: 'T', sex: 'male', ageYears: 30, mother: null, father: null, spouse: null, children: [],
+    name: 'T',
+    sex: 'male',
+    ageYears: 30,
+    mother: null,
+    father: null,
+    spouse: null,
+    children: [],
     traits: { diligence: 0.5, sociability: 0.5, bravery: 0.5, frugality: 0.5 },
     skills: { farming: 0, woodcutting: 0, building: 0, hunting: 0, crafting: 0, healing: 0, teaching: 0 },
-    weightLimitKg: 15, home: null, workplace: null,
+    weightLimitKg: 15,
+    home: null,
+    workplace: null,
   });
   world.addComponent(w, Hauling);
   const y = world.createEntity();

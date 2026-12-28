@@ -25,7 +25,8 @@ const run = (s: Settlement, ticks: number): void => {
 const coats = (s: Settlement): number[] => s.getState().clothing!;
 const coatsInStore = (s: Settlement): number => s.getBoardKnowledge().stocks.get('clothing') ?? 0;
 const coatTrips = (s: Settlement) => s.getState().construction!.hauls.filter((h) => h.typeId === 'clothing');
-const villager = (s: Settlement, id: number): Villager => s.agentView().world.getComponent(s.agentView().entityOf(id)!, Villager)!;
+const villager = (s: Settlement, id: number): Villager =>
+  s.agentView().world.getComponent(s.agentView().entityOf(id)!, Villager)!;
 const tileOf = (s: Settlement, id: number): { x: number; y: number } => {
   const p = s.agentView().world.getComponent(s.agentView().entityOf(id)!, Position)!;
   return { x: p.x, y: p.y };

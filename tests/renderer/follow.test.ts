@@ -86,7 +86,10 @@ describe('FollowSystem', () => {
   });
 
   it('counts the steps it followed a moving villager; a pan or a new selection starts over', () => {
-    const { ctx, follow, camera, select } = setup([villager(3, 40, 50), villager(4, 7, 8)], { kind: 'villager', id: 3 });
+    const { ctx, follow, camera, select } = setup([villager(3, 40, 50), villager(4, 7, 8)], {
+      kind: 'villager',
+      id: 3,
+    });
     follow.update(ctx, 0);
     expect(follow.followedSteps).toBe(0);
     follow.update(ctx, 16); // standing still is no step
@@ -109,7 +112,7 @@ describe('FollowSystem', () => {
     expect(follow.followedSteps).toBe(0);
   });
 
-  it('drops its tile when a building is picked instead, so nobody left there fades it; a click\'s own tile stays', () => {
+  it("drops its tile when a building is picked instead, so nobody left there fades it; a click's own tile stays", () => {
     const { ctx, follow, select } = setup([villager(3, 40, 50)], { kind: 'villager', id: 3 });
     follow.update(ctx, 0);
     expect(ctx.selected).not.toBeNull();
@@ -179,7 +182,10 @@ describe('FollowSystem', () => {
   });
 
   it('switches to a newly selected entity even after a pan', () => {
-    const { ctx, camera, follow, select } = setup([villager(3, 40, 50), villager(4, 7, 8)], { kind: 'villager', id: 3 });
+    const { ctx, camera, follow, select } = setup([villager(3, 40, 50), villager(4, 7, 8)], {
+      kind: 'villager',
+      id: 3,
+    });
     follow.update(ctx, 0);
     camera.pan(5, 5);
     follow.update(ctx, 16);
@@ -223,8 +229,18 @@ describe('FollowSystem', () => {
  * south-west edge.
  */
 const DAY495: ReadonlyArray<[number, number, number]> = [
-  [0, 121, 136], [1, 128, 125], [2, 121, 129], [3, 122, 128], [4, 123, 127], [5, 124, 126],
-  [6, 124, 129], [7, 126, 133], [8, 127, 132], [9, 122, 137], [10, 123, 135], [11, 123, 136],
+  [0, 121, 136],
+  [1, 128, 125],
+  [2, 121, 129],
+  [3, 122, 128],
+  [4, 123, 127],
+  [5, 124, 126],
+  [6, 124, 129],
+  [7, 126, 133],
+  [8, 127, 132],
+  [9, 122, 137],
+  [10, 123, 135],
+  [11, 123, 136],
 ];
 /** The canvas the day-495 frames had clear: under the HUD, left of the inspector. */
 const DAY495_CLEAR: ScreenRect = { left: 0, top: 60, right: 970, bottom: 800 };
@@ -237,7 +253,12 @@ function villagersInView(camera: Camera, entities: ReadonlyArray<PlaceEntity>, c
   return entities.filter((e) => {
     if (e.kind !== 'villager') return false;
     const s = camera.toScreen(e.tx + 1, e.ty);
-    return s.x - p.left * z >= clear.left && s.x + p.right * z <= clear.right && s.y - p.top * z >= clear.top && s.y + p.bottom * z <= clear.bottom;
+    return (
+      s.x - p.left * z >= clear.left &&
+      s.x + p.right * z <= clear.right &&
+      s.y - p.top * z >= clear.top &&
+      s.y + p.bottom * z <= clear.bottom
+    );
   }).length;
 }
 

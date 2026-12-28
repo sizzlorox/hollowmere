@@ -41,8 +41,6 @@ function isLiving(g: unknown): boolean {
   return typeof record.dead === 'boolean' && !record.dead;
 }
 
-
-
 // Cost (docs/devlog/04-test-budget.md): one settlement year is ~15 s. Seeds 1 and 42
 // used to be simulated twice and seeds 7 and 11 once or twice more (~10 years, ~2.5 min).
 // Now one-year runs of seeds 1, 2 and 42 are computed once and shared by the tests that
@@ -89,9 +87,7 @@ describe('settlement: lifecycle is the sole population driver', () => {
     for (const record of records) {
       expect(record.births).toBeGreaterThanOrEqual(0);
       expect(record.deaths).toBeGreaterThanOrEqual(0);
-      expect(Object.values(record.deathsByCause).reduce((a, b) => a + b, 0)).toBe(
-        record.deaths,
-      );
+      expect(Object.values(record.deathsByCause).reduce((a, b) => a + b, 0)).toBe(record.deaths);
     }
   });
 
@@ -120,7 +116,13 @@ describe('settlement: lifecycle is the sole population driver', () => {
     // No council, so no woodcutter: give the hearths wood for the winter, or
     // the mothers freeze when the cart's 60 kg runs out.
     const start = s.getState();
-    s.setState({ ...start, economy: { ...start.economy, stocks: [...start.economy.stocks.filter(([id]) => id !== 'firewood'), ['firewood', 1000]] } });
+    s.setState({
+      ...start,
+      economy: {
+        ...start.economy,
+        stocks: [...start.economy.stocks.filter(([id]) => id !== 'firewood'), ['firewood', 1000]],
+      },
+    });
     s.applyProject(project('build-house', { x: 5, y: 5 }));
     for (let t = 0; t < TICKS_PER_YEAR; t++) {
       s.tick();
@@ -160,16 +162,16 @@ describe('lifecycle: courtship, marriage, birth and burial change the population
     }
     function skills(): Record<string, number> {
       return {
-        farming: 0, woodcutting: 0, building: 0, hunting: 0, crafting: 0, healing: 0, teaching: 0,
+        farming: 0,
+        woodcutting: 0,
+        building: 0,
+        hunting: 0,
+        crafting: 0,
+        healing: 0,
+        teaching: 0,
       };
     }
-    function spawn(
-      world: World,
-      name: string,
-      sex: Sex,
-      ageYears: number,
-      home: number | null = null,
-    ): number {
+    function spawn(world: World, name: string, sex: Sex, ageYears: number, home: number | null = null): number {
       const id = world.createEntity();
       world.addComponent(id, Villager, {
         name,
@@ -223,9 +225,7 @@ describe('lifecycle: courtship, marriage, birth and burial change the population
     // The birth fires on the tick where `tick >= dueTick`, so step one past it.
     const pregnancy = world.getComponent(wife, PregnancyComponent)!;
     step(pregnancy.dueTick - tick + 1);
-    const childEntry = Array.from(world.query(Villager)).find(
-      ([, v]) => v.mother === wife || v.father === wife,
-    );
+    const childEntry = Array.from(world.query(Villager)).find(([, v]) => v.mother === wife || v.father === wife);
     expect(childEntry).toBeDefined();
     const childId = childEntry![0];
     const childV = world.getComponent(childId, Villager)!;
@@ -244,16 +244,12 @@ describe('lifecycle: courtship, marriage, birth and burial change the population
     expect(elderV.dead).toBe(true);
     expect(elderV.causeOfDeath).toBe('oldAge');
 
-    const grave = Array.from(world.query(GraveComponent)).find(
-      ([, g]) => g.deceasedName === 'Olaf',
-    );
+    const grave = Array.from(world.query(GraveComponent)).find(([, g]) => g.deceasedName === 'Olaf');
     expect(grave).toBeDefined();
     expect(grave![1].buried).toBe(true);
 
     const grief = world.getComponent(elderSpouse, GriefMemoryComponent);
     expect(grief).toBeDefined();
-    expect(grief!.memories.some((m) => m.relationship === 'spouse' && m.deceasedName === 'Olaf')).toBe(
-      true,
-    );
+    expect(grief!.memories.some((m) => m.relationship === 'spouse' && m.deceasedName === 'Olaf')).toBe(true);
   });
 });

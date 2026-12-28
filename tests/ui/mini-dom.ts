@@ -180,13 +180,7 @@ export function makeMini(tag: string, attrs: Attrs = {}): MiniElement {
 }
 
 const elements = new Map<string, MiniElement>();
-for (const id of [
-  'inspector',
-  'chronicle',
-  'overlays',
-  'controls',
-  'statistics',
-]) {
+for (const id of ['inspector', 'chronicle', 'overlays', 'controls', 'statistics']) {
   const el = makeMini('div');
   el.id = id;
   el.className = 'shell ' + id;

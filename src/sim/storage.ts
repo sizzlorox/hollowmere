@@ -30,7 +30,8 @@ export const isColdStore = (typeId: string): boolean => STORAGE[typeId]?.coldSto
 
 /** The building to order for more room: one that keeps goods `cold`, or one
  *  that does not. Undefined when the data has none. */
-export const storeToBuild = (cold: boolean): string | undefined => Object.keys(STORAGE).find((typeId) => typeId !== YARD && isColdStore(typeId) === cold);
+export const storeToBuild = (cold: boolean): string | undefined =>
+  Object.keys(STORAGE).find((typeId) => typeId !== YARD && isColdStore(typeId) === cold);
 
 export interface ItemStack {
   quantity: number;
@@ -51,7 +52,16 @@ interface StoredGood extends Pick<ItemType, 'weightKg' | 'spoilagePerDay' | 'col
 /** Everything a store can hold: every item type, and the food pool by the kg. */
 const STORED_GOODS: ReadonlyMap<string, StoredGood> = new Map<string, StoredGood>([
   ...ITEM_TYPES,
-  [FOOD_POOL, { weightKg: 1, spoilagePerDay: simData.economy.foodPoolSpoilagePerDay, coldStorageMultiplier: simData.economy.foodPoolCellarMultiplier, mealsSetBy: true, neverBartered: true }],
+  [
+    FOOD_POOL,
+    {
+      weightKg: 1,
+      spoilagePerDay: simData.economy.foodPoolSpoilagePerDay,
+      coldStorageMultiplier: simData.economy.foodPoolCellarMultiplier,
+      mealsSetBy: true,
+      neverBartered: true,
+    },
+  ],
 ]);
 
 /** The id of everything a store can hold. */
@@ -67,7 +77,9 @@ export function savedStackProblem(typeId: unknown, stack: unknown): string | und
   if (typeof typeId !== 'string' || !storedGood(typeId)) return `typeId "${String(typeId)}" is unknown`;
   const { quantity, spoilageTicks } = (stack ?? {}) as Partial<ItemStack>;
   if (!isAmount(quantity)) return `quantity must be a number of at least 0, got ${String(quantity)}`;
-  return isAmount(spoilageTicks) ? undefined : `spoilageTicks must be a number of at least 0, got ${String(spoilageTicks)}`;
+  return isAmount(spoilageTicks)
+    ? undefined
+    : `spoilageTicks must be a number of at least 0, got ${String(spoilageTicks)}`;
 }
 
 /** What is wrong with a saved load of goods that someone carries; undefined for a sound one. */
@@ -110,10 +122,7 @@ export class Stockpile {
   stacks: Map<string, ItemStack> = new Map();
 
   constructor(...args: unknown[]) {
-    const [source] = args as [
-      | { type?: StorageType; capacityKg?: number; coldStorage?: boolean }
-      | undefined,
-    ];
+    const [source] = args as [{ type?: StorageType; capacityKg?: number; coldStorage?: boolean } | undefined];
     this.type = source?.type ?? 'stockpileYard';
     this.capacityKg = source?.capacityKg ?? 0;
     this.coldStorage = source?.coldStorage ?? false;

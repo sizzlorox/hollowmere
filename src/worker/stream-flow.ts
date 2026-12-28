@@ -27,7 +27,10 @@ export class StreamFlow {
   private owed = false;
 
   /** `send` builds and posts one packet of the current state. */
-  constructor(private readonly send: () => void, private readonly window = STREAM_WINDOW) {
+  constructor(
+    private readonly send: () => void,
+    private readonly window = STREAM_WINDOW,
+  ) {
     if (!Number.isInteger(window) || window < 1) {
       throw new RangeError(`StreamFlow: window must be an integer >= 1, got ${String(window)}`);
     }

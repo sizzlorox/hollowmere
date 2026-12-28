@@ -66,7 +66,10 @@ describe('construction-save: a load keeps the town being built', () => {
     const s = midHaul();
     s.setState(s.getState());
     expect(() => s.applyProject(buildHouse(14, 10))).not.toThrow();
-    expect(sites(s).map((b) => [b.x, b.y])).toEqual([[10, 10], [14, 10]]);
+    expect(sites(s).map((b) => [b.x, b.y])).toEqual([
+      [10, 10],
+      [14, 10],
+    ]);
   });
 
   it('rejects a corrupt construction payload before touching the world', () => {

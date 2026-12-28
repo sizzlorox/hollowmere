@@ -14,7 +14,7 @@ function villagers() {
  * tick (tests/ui/controls.test.ts save/load hash, once the founders built at
  * the camp from day one).
  */
-describe('save/load keeps every villager\'s skills', () => {
+describe("save/load keeps every villager's skills", () => {
   it('skill levels after a load equal the levels at the save (seed 42, tick 600)', async () => {
     init(42);
     // 10:00 on day 0: the founders sleep until 06:00, then walk to work.

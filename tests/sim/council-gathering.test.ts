@@ -10,19 +10,39 @@ const MEADOW = { x: 111, y: 128 };
 const sites = (at: Record<string, { x: number; y: number }>) => (hut: string) => at[hut] ?? null;
 const SITES = sites({ fisherHut: BANK, foragerHut: MEADOW });
 /** Grain and milk only: two food groups of seven. */
-const DULL: ReadonlyArray<[string, number]> = [['food', 5000], ['bread', 40], ['cheese', 40], ['log', 500], ['firewood', 900]];
+const DULL: ReadonlyArray<[string, number]> = [
+  ['food', 5000],
+  ['bread', 40],
+  ['cheese', 40],
+  ['log', 500],
+  ['firewood', 900],
+];
 const VARIED: ReadonlyArray<[string, number]> = [...DULL, ['fish', 5], ['game', 5]];
 
 /** A settled town of twenty with food for years. */
 function board(over: Partial<TownBoardKnowledge> = {}): TownBoardKnowledge {
   return {
-    tick: 0, year: 1, month: 1, season: 0, population: 20,
+    tick: 0,
+    year: 1,
+    month: 1,
+    season: 0,
+    population: 20,
     stocks: new Map(DULL),
     consumptionPerMonth: new Map([['food', 60]]),
     productionPerMonth: new Map([['food', 80]]),
-    housingCapacity: 40, housingOccupied: 20, children: 0, dead: 0, bridgeSite: null,
-    standing: new Map([['woodenHouse', 8], ['hunterLodge', 1], ['woodcutter', 1], ['well', 1]]),
-    underway: new Map(), gatheringSite: SITES,
+    housingCapacity: 40,
+    housingOccupied: 20,
+    children: 0,
+    dead: 0,
+    bridgeSite: null,
+    standing: new Map([
+      ['woodenHouse', 8],
+      ['hunterLodge', 1],
+      ['woodcutter', 1],
+      ['well', 1],
+    ]),
+    underway: new Map(),
+    gatheringSite: SITES,
     ...over,
   };
 }
@@ -34,14 +54,21 @@ const HUNGRY: Partial<TownBoardKnowledge> = {
 };
 
 const context: SiteContext = {
-  homes: [{ x: 124, y: 128 }], storage: [], resources: [], roads: new Set(), buildings: [{ x: 124, y: 128 }], purpose: 'workshop',
+  homes: [{ x: 124, y: 128 }],
+  storage: [],
+  resources: [],
+  roads: new Set(),
+  buildings: [{ x: 124, y: 128 }],
+  purpose: 'workshop',
   candidates: generateWorld(42).tiles.filter((t) => t.terrain !== 'water'),
 };
 
 function hutOrders(b: TownBoardKnowledge): CouncilDecision[] {
   const council = new Council(42);
   const huts = new Set(['build-fisherHut', 'build-foragerHut']);
-  return council.act(b.tick, b, council.prioritise(council.assess(b), b), context).filter((d) => huts.has(d.projectId ?? ''));
+  return council
+    .act(b.tick, b, council.prioritise(council.assess(b), b), context)
+    .filter((d) => huts.has(d.projectId ?? ''));
 }
 const ids = (over: Partial<TownBoardKnowledge>): string[] => hutOrders(board(over)).map((d) => d.projectId!);
 

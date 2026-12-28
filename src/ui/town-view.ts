@@ -55,14 +55,22 @@ function resourceHistory(sim: SimBindings): ChartData | null {
   const h = townHistory(sim);
   if (!h) return null;
   const tracked = new Set(h.samples.flatMap((s) => Object.keys(s.stocks)));
-  const ids = [...RESOURCE_ORDER.filter((id) => tracked.has(id)), ...[...tracked].filter((id) => !RESOURCE_ORDER.includes(id))];
+  const ids = [
+    ...RESOURCE_ORDER.filter((id) => tracked.has(id)),
+    ...[...tracked].filter((id) => !RESOURCE_ORDER.includes(id)),
+  ];
   const resources: ResourceRow[] = ids.map((id) => {
     const points = h.samples.map((s) => ({ x: sampleX(s), y: Math.max(0, s.stocks[id] ?? 0) }));
     const now = points[points.length - 1].y;
     return { id, label: resourceLabel(id), unit: resourceUnit(id), count: now < SMALLEST_COUNT ? 0 : now, points };
   });
   const inStore = resources.filter((r) => r.count > 0).length;
-  return { kind: 'resources', resources, value: `${inStore} in store`, subtitle: 'stock now, and each month since the founding; every line has its own scale from 0' };
+  return {
+    kind: 'resources',
+    resources,
+    value: `${inStore} in store`,
+    subtitle: 'stock now, and each month since the founding; every line has its own scale from 0',
+  };
 }
 
 statisticsRegistry.registerProvider({ id: 'resources', label: 'Town stores', gather: resourceHistory });

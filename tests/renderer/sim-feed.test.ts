@@ -8,10 +8,22 @@ import { streamRenderState } from '../../src/worker/render-state.js';
 
 function state(partial: Partial<SimRenderState>): SimRenderState {
   return {
-    tickCount: 0, season: 0, year: 0, month: 0, dayOfMonth: 0, timeOfDay: 0, population: 0, food: 0,
+    tickCount: 0,
+    season: 0,
+    year: 0,
+    month: 0,
+    dayOfMonth: 0,
+    timeOfDay: 0,
+    population: 0,
+    food: 0,
     climate: { sunrise: 360, sunset: 1080, temperature: 10, precipitation: 0, snowCover: 0 },
-    villagers: [], buildings: [], animals: [], trees: { full: true, tiles: [] },
-    fires: [], fields: [], wind: { dx: 0, dy: 0 },
+    villagers: [],
+    buildings: [],
+    animals: [],
+    trees: { full: true, tiles: [] },
+    fires: [],
+    fields: [],
+    wind: { dx: 0, dy: 0 },
     ...partial,
   };
 }
@@ -25,19 +37,42 @@ describe('buildEntities: the drawn world is the sim world', () => {
         { ...VILLAGER, id: 3, x: 40, y: 41, prevX: 39, prevY: 41 },
         { ...VILLAGER, id: 4, x: 50, y: 52, prevX: 50, prevY: 52, dead: true },
       ],
-      buildings: [{ id: 77, typeId: 'woodenHouse', x: 60, y: 61, stage: 'under construction', footprint: [{ dx: 0, dy: 0 }], hearth: false, burning: false }],
+      buildings: [
+        {
+          id: 77,
+          typeId: 'woodenHouse',
+          x: 60,
+          y: 61,
+          stage: 'under construction',
+          footprint: [{ dx: 0, dy: 0 }],
+          hearth: false,
+          burning: false,
+        },
+      ],
       animals: [
         { id: 9, species: 'deer', x: 70, y: 71, state: 'feed', direction: 3 },
         { id: 10, species: 'wolf', x: 72, y: 73, state: 'wander', direction: 6 },
       ],
-      trees: { full: true, tiles: [{ x: 80, y: 81, stage: 3 }, { x: 82, y: 83, stage: 0 }] },
+      trees: {
+        full: true,
+        tiles: [
+          { x: 80, y: 81, stage: 3 },
+          { x: 82, y: 83, stage: 0 },
+        ],
+      },
     });
     const es = buildEntities(s, 'Summer');
     const at = (kind: string) => es.filter((e) => e.kind === kind).map((e) => [e.tx, e.ty]);
     expect(at('villager')).toEqual([[40, 41]]);
     expect(at('building')).toEqual([[60, 61]]);
-    expect(at('animal')).toEqual([[70, 71], [72, 73]]);
-    expect(at('tree')).toEqual([[80, 81], [82, 83]]);
+    expect(at('animal')).toEqual([
+      [70, 71],
+      [72, 73],
+    ]);
+    expect(at('tree')).toEqual([
+      [80, 81],
+      [82, 83],
+    ]);
     expect(es).toHaveLength(6);
 
     const v = es.find((e) => e.kind === 'villager')!;
@@ -61,7 +96,11 @@ describe('buildEntities: the drawn world is the sim world', () => {
       ],
     });
     const ids = buildEntities(s, 'Summer').map((e) => entityGameId(e, 'walk'));
-    expect(ids).toEqual(['animation/villager_child/walk', 'animation/villager_elder/walk', 'animation/villager_sick/walk']);
+    expect(ids).toEqual([
+      'animation/villager_child/walk',
+      'animation/villager_elder/walk',
+      'animation/villager_sick/walk',
+    ]);
   });
 
   it('the worker streams each villager health (needs.health) to the renderer', () => {
@@ -108,7 +147,18 @@ describe('buildEntities: the drawn world is the sim world', () => {
   it('gives every entity a distinct (kind, id) so sprites never pool together', () => {
     const s = state({
       villagers: [{ ...VILLAGER, id: 1, x: 5, y: 5, prevX: 5, prevY: 5 }],
-      buildings: [{ id: 1, typeId: 'storehouse', x: 5, y: 5, stage: 'active', footprint: [{ dx: 0, dy: 0 }], hearth: false, burning: false }],
+      buildings: [
+        {
+          id: 1,
+          typeId: 'storehouse',
+          x: 5,
+          y: 5,
+          stage: 'active',
+          footprint: [{ dx: 0, dy: 0 }],
+          hearth: false,
+          burning: false,
+        },
+      ],
       animals: [{ id: 1, species: 'boar', x: 5, y: 5, state: 'wander', direction: 0 }],
       trees: { full: true, tiles: [{ x: 5, y: 5, stage: 2 }] },
       fields: [{ index: 0, crop: 'grain', growth: 0.5, stage: 'growing', fallow: false, tiles: [{ x: 5, y: 5 }] }],
@@ -120,20 +170,35 @@ describe('buildEntities: the drawn world is the sim world', () => {
   it('draws one field entity per field tile, keyed crop/<crop>/<stage>, with a field/ placeholder for when art is missing', () => {
     const s = state({
       fields: [
-        { index: 0, crop: 'grain', growth: 0.8, stage: 'ripe', fallow: false, tiles: [{ x: 10, y: 11 }, { x: 11, y: 11 }] },
+        {
+          index: 0,
+          crop: 'grain',
+          growth: 0.8,
+          stage: 'ripe',
+          fallow: false,
+          tiles: [
+            { x: 10, y: 11 },
+            { x: 11, y: 11 },
+          ],
+        },
         { index: 1, crop: null, growth: 0, stage: 'fallow', fallow: true, tiles: [{ x: 20, y: 21 }] },
         { index: 2, crop: 'grain', growth: 0.1, stage: 'sown', fallow: false, tiles: [] },
       ],
     });
     const fields = buildEntities(s, 'Summer').filter((e) => e.kind === 'field');
-    expect(fields.map((e) => [e.tx, e.ty])).toEqual([[10, 11], [11, 11], [20, 21]]);
+    expect(fields.map((e) => [e.tx, e.ty])).toEqual([
+      [10, 11],
+      [11, 11],
+      [20, 21],
+    ]);
     expect(fields.map((e) => entityGameId(e))).toEqual(['crop/grain/ripe', 'crop/grain/ripe', 'crop/fallow']);
     // Without art each stage has its own placeholder frame, named apart from the art key.
     const names = new Set(placeholderSpecs().map((p) => p.name));
     for (const e of fields) expect(names.has(placeholderFrameName(e)), placeholderFrameName(e)).toBe(true);
     expect(placeholderFrameName(fields[0])).toBe('field/grain/ripe');
     const stages = ['sown', 'sprouting', 'growing', 'ripe'].map((stage) =>
-      placeholderFrameName({ ...fields[0], stage }));
+      placeholderFrameName({ ...fields[0], stage }),
+    );
     expect(new Set(stages).size).toBe(4);
     for (const n of stages) expect(names.has(n), n).toBe(true);
   });
@@ -163,9 +228,22 @@ describe('SimFeed: the seasonal palette follows the sim season', () => {
 describe('TreeLayer: keeps the client tree copy from a full list and per-day diffs', () => {
   it('replaces on a full list, patches on a diff, removes on stage < 0', () => {
     const layer = new TreeLayer();
-    layer.apply({ full: true, tiles: [{ x: 1, y: 2, stage: 1 }, { x: 3, y: 4, stage: 2 }] });
+    layer.apply({
+      full: true,
+      tiles: [
+        { x: 1, y: 2, stage: 1 },
+        { x: 3, y: 4, stage: 2 },
+      ],
+    });
     expect(layer.stageAt(1, 2)).toBe(1);
-    layer.apply({ full: false, tiles: [{ x: 1, y: 2, stage: 2 }, { x: 3, y: 4, stage: -1 }, { x: 5, y: 6, stage: 0 }] });
+    layer.apply({
+      full: false,
+      tiles: [
+        { x: 1, y: 2, stage: 2 },
+        { x: 3, y: 4, stage: -1 },
+        { x: 5, y: 6, stage: 0 },
+      ],
+    });
     expect(layer.stageAt(1, 2)).toBe(2);
     expect(layer.stageAt(3, 4)).toBeUndefined();
     expect(layer.stageAt(5, 6)).toBe(0);

@@ -38,7 +38,9 @@ function place(props: BuildingProps, pile: Record<string, number> = {}): { entit
   const entity = world().createEntity();
   world().addComponent(entity, Position, { x: 2, y: 2 });
   world().addComponent(entity, Building, props);
-  world().addComponent(entity, ItemPile, { stacks: Object.fromEntries(Object.entries(pile).map(([id, quantity]) => [id, { quantity }])) });
+  world().addComponent(entity, ItemPile, {
+    stacks: Object.fromEntries(Object.entries(pile).map(([id, quantity]) => [id, { quantity }])),
+  });
   return { entity, b: world().getComponent(entity, Building)! };
 }
 
@@ -147,7 +149,13 @@ describe('what a building is doing now', () => {
 
   it('a damaged building under a repair order shows the repair', () => {
     const { entity, b } = place({ typeId: 'bakery', state: 'damaged', condition: 0.3 }, { plank: 3 });
-    b.repair = { materials: new Map([['plank', 7], ['stone', 4]]), stocked: false };
+    b.repair = {
+      materials: new Map([
+        ['plank', 7],
+        ['stone', 4],
+      ]),
+      stocked: false,
+    };
     expect(doing(entity)).toBe('under repair: 3/7 planks, 0/4 stone delivered');
     b.repair.stocked = true;
     staff(entity);
@@ -187,7 +195,13 @@ describe('what a building is doing now', () => {
     const stock = town()['households'].stockIn(entity)!; // the sim counts it a home
     stock.lit = true;
     stock.firewoodKg = 5;
-    expect(buildingAgent(town().getBuildingSites().findIndex((s) => s.entity === entity))!.residents.length).toBeGreaterThan(0);
+    expect(
+      buildingAgent(
+        town()
+          .getBuildingSites()
+          .findIndex((s) => s.entity === entity),
+      )!.residents.length,
+    ).toBeGreaterThan(0);
     expect(doing(entity)).toBe('hearth lit');
     stock.lit = false;
     stock.firewoodKg = 0;
@@ -214,9 +228,13 @@ describe('what a building is doing now', () => {
     staff(entity);
     for (let t = 0; t < simData.calendar.ticksPerDay && doing(entity) !== 'hunting game'; t++) tick();
     expect(doing(entity)).toBe('hunting game');
-    const dying = town().getVillagers().filter((v) => v.atWork && world().getComponent(v.entity, Villager)!.workplace === entity);
+    const dying = town()
+      .getVillagers()
+      .filter((v) => v.atWork && world().getComponent(v.entity, Villager)!.workplace === entity);
     // A second hunter who is elsewhere at this moment.
-    const other = town().getVillagers().find((v) => !v.dead && !v.atWork && !dying.includes(v))!;
+    const other = town()
+      .getVillagers()
+      .find((v) => !v.dead && !v.atWork && !dying.includes(v))!;
     world().getComponent(other.entity, Villager)!.workplace = entity;
     for (const v of dying) world().getComponent(v.entity, Villager)!.dead = true; // as the sim's deaths do
     expect(doing(entity)).toBe('workers away');

@@ -243,7 +243,8 @@ function main() {
   }
   const frames = savedWatchFrames(out);
   console.log(`screenshot-frame-diff: ${frameDiffSummary(frames)}`);
-  const problems = frames.length < 2 ? [`${frames.length} saved frames for ${out}: need 2 or more`] : frameDiffProblems(frames);
+  const problems =
+    frames.length < 2 ? [`${frames.length} saved frames for ${out}: need 2 or more`] : frameDiffProblems(frames);
   if (problems.length > 0) {
     console.error(`screenshot-frame-diff: watched sequence is not live:\n  ${problems.join('\n  ')}`);
     process.exitCode = 1;

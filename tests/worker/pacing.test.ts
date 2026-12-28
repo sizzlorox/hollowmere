@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
-  BASE_TICKS_PER_SECOND, PacedLoop, TickPacer, realSecondsPerGameDay, ticksPerRealSecond, type PacedLoopHost,
+  BASE_TICKS_PER_SECOND,
+  PacedLoop,
+  TickPacer,
+  realSecondsPerGameDay,
+  ticksPerRealSecond,
+  type PacedLoopHost,
 } from '../../src/worker/pacing.js';
 import { fastForward, init, pauseAt, setSpeed, tick, getState, state, renderState } from '../../src/worker/index.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
@@ -160,7 +165,12 @@ describe('tick pacing', () => {
 
   it('drives the real worker tick: a 1x second advances the sim clock by exactly the 1x count, all ticks simulated', () => {
     init(7);
-    const host: PacedLoopHost = { now: () => clock, tick, tickCount: () => state().tickCount, onAdvanced: () => undefined };
+    const host: PacedLoopHost = {
+      now: () => clock,
+      tick,
+      tickCount: () => state().tickCount,
+      onAdvanced: () => undefined,
+    };
     let clock = 0;
     const loop = new PacedLoop(host);
     loop.setSpeed(1);
@@ -304,16 +314,29 @@ describe('pausing at a tick', () => {
     workerClock.pump();
     expect(await waiting).toMatchObject({ type: 'pausedResult', tickCount: 30, id: 2 });
 
-    expect(await handleMessage({ kind: 'pauseAt', toTick: 30, id: 4 })).toMatchObject({ type: 'pausedResult', tickCount: 30 });
-    expect(await handleMessage({ kind: 'setSpeed', speed: 100, toStop: 4, id: 5 })).toMatchObject({ type: 'speedResult', speed: 0 });
-    expect(await handleMessage({ kind: 'setSpeed', speed: 100, id: 6 })).toMatchObject({ type: 'speedResult', speed: 100 });
+    expect(await handleMessage({ kind: 'pauseAt', toTick: 30, id: 4 })).toMatchObject({
+      type: 'pausedResult',
+      tickCount: 30,
+    });
+    expect(await handleMessage({ kind: 'setSpeed', speed: 100, toStop: 4, id: 5 })).toMatchObject({
+      type: 'speedResult',
+      speed: 0,
+    });
+    expect(await handleMessage({ kind: 'setSpeed', speed: 100, id: 6 })).toMatchObject({
+      type: 'speedResult',
+      speed: 100,
+    });
     await handleMessage({ kind: 'setSpeed', speed: 0, id: 7 });
   });
 
   it('the router answers pauseAt once the town is there, refuses a tick gone by, and a new world drops the stop', async () => {
     await handleMessage({ kind: 'init', seed: 3, id: 1 });
     await handleMessage({ kind: 'fastForward', toTick: 20, id: 2 });
-    expect(await handleMessage({ kind: 'pauseAt', toTick: 20, id: 3 })).toMatchObject({ type: 'pausedResult', tickCount: 20, id: 3 });
+    expect(await handleMessage({ kind: 'pauseAt', toTick: 20, id: 3 })).toMatchObject({
+      type: 'pausedResult',
+      tickCount: 20,
+      id: 3,
+    });
     for (const toTick of [19, 20.5, '30', undefined]) {
       expect(await handleMessage({ kind: 'pauseAt', toTick, id: 4 })).toMatchObject({ type: 'error', id: 4 });
     }

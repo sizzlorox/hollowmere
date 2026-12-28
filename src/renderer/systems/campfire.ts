@@ -39,7 +39,8 @@ export function campfireEmitters(
   zoom: number,
 ): { pit: Emitter[]; fire: Emitter[]; smoke: Emitter[] } {
   const { camp } = state;
-  const floor = camp && commands.find((cmd) => cmd.kind === 'floor' && cmd.tx === camp.fire.x && cmd.ty === camp.fire.y);
+  const floor =
+    camp && commands.find((cmd) => cmd.kind === 'floor' && cmd.tx === camp.fire.x && cmd.ty === camp.fire.y);
   if (!camp || !floor) return { pit: [], fire: [], smoke: [] };
   const at: Emitter = { key: 'campfire', x: floor.x + HALF_TW * zoom, y: floor.y + HALF_TH * zoom };
   const rise = SMOKE_RISE_PX[camp.fireState];
@@ -57,11 +58,17 @@ export function campfireDepth(tx: number, ty: number): number {
 }
 
 /** The pit's sprite in the camp's fire state, or nothing without its art. */
-export function pitSprite(state: SimRenderState, pit: ReadonlyArray<Emitter>, art: (gameId: string) => AssetEntry | null): EffectSprite | undefined {
+export function pitSprite(
+  state: SimRenderState,
+  pit: ReadonlyArray<Emitter>,
+  art: (gameId: string) => AssetEntry | null,
+): EffectSprite | undefined {
   if (!state.camp || pit.length === 0) return undefined;
   const gameId = PIT_ART[state.camp.fireState];
   const entry = art(gameId);
-  return entry ? { gameId, x: pit[0].x, y: pit[0].y, frame: stripFrame(entry, 0), anchor: entry.anchor, alpha: 1 } : undefined;
+  return entry
+    ? { gameId, x: pit[0].x, y: pit[0].y, frame: stripFrame(entry, 0), anchor: entry.anchor, alpha: 1 }
+    : undefined;
 }
 
 /** The campfire in the depth-sorted world: its pit, and the flame over it. */

@@ -8,7 +8,10 @@ const CAMP = 5 * W + 5;
 
 const site = (typeId: string, gx: number, gy: number, state = 'active'): FireSite => ({ typeId, gx, gy, state });
 /** A finished well with `bucketLine` of a full line passing buckets from it. */
-const manned = (gx: number, gy: number, bucketLine = 1, state = 'active'): FireSite => ({ ...site('well', gx, gy, state), bucketLine });
+const manned = (gx: number, gy: number, bucketLine = 1, state = 'active'): FireSite => ({
+  ...site('well', gx, gy, state),
+  bucketLine,
+});
 
 function lay(sites: FireSite[], seed = 1): Disasters {
   const d = new Disasters(seed, W, W);
@@ -17,10 +20,23 @@ function lay(sites: FireSite[], seed = 1): Disasters {
 }
 
 const calmDay = (tick: number): Parameters<Disasters['advanceDay']>[0] => ({
-  tick, dayOfYear: 10, season: 0, temperature: 10, precipitation: 1, wind: { dx: 0, dy: 0 },
-  foodStockKg: 1e6, population: 10, herdSize: 0, cropAcres: 0, wolfPop: 0,
-  hasHealer: false, hasQuarantine: false, hasMigrant: false, flood: null,
-  malnutrition: 0, crowding: 0,
+  tick,
+  dayOfYear: 10,
+  season: 0,
+  temperature: 10,
+  precipitation: 1,
+  wind: { dx: 0, dy: 0 },
+  foodStockKg: 1e6,
+  population: 10,
+  herdSize: 0,
+  cropAcres: 0,
+  wolfPop: 0,
+  hasHealer: false,
+  hasQuarantine: false,
+  hasMigrant: false,
+  flood: null,
+  malnutrition: 0,
+  crowding: 0,
 });
 
 describe('fire map', () => {
@@ -70,7 +86,8 @@ describe('fire map', () => {
         d.trigger('fire', { x: 5, y: 5 });
         d.takeEvents();
         for (let day = 1; d.isBurning(CAMP); day++) {
-          for (const e of d.advanceDay(calmDay(day * 1440)).events) if (e.type === 'fire' && e.x === 5 && e.y === 5) how.add(e.description);
+          for (const e of d.advanceDay(calmDay(day * 1440)).events)
+            if (e.type === 'fire' && e.x === 5 && e.y === 5) how.add(e.description);
         }
       }
       return how;

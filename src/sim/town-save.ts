@@ -48,10 +48,7 @@ export function getState(town: Town): WorldState {
     },
     pregnancies: town.genealogy.getVillagers().map((_, index) => {
       const entity = town.genealogyToEntity.get(index);
-      const pregnancy =
-        entity === undefined
-          ? undefined
-          : town.world.getComponent(entity, PregnancyComponent);
+      const pregnancy = entity === undefined ? undefined : town.world.getComponent(entity, PregnancyComponent);
       return { dueTick: pregnancy?.dueTick ?? null };
     }),
     genealogy: town.genealogy.getState(),
@@ -59,10 +56,7 @@ export function getState(town: Town): WorldState {
       // Entity ids are not index + 1 once construction sites, stockpiles and
       // haul jobs interleave with villager ids; use the lifecycle map.
       const entity = town.genealogyToEntity.get(index);
-      const needs =
-        entity === undefined
-          ? undefined
-          : town.world.getComponent(entity, NeedsComponent);
+      const needs = entity === undefined ? undefined : town.world.getComponent(entity, NeedsComponent);
       return {
         hunger: needs?.hunger ?? 1,
         thirst: needs?.thirst ?? 1,
@@ -75,7 +69,9 @@ export function getState(town: Town): WorldState {
         mood: needs?.mood ?? 1,
       };
     }),
-    skills: town.genealogy.getVillagers().map((_, index) => snapshotSkills(town.world, town.genealogyToEntity.get(index))),
+    skills: town.genealogy
+      .getVillagers()
+      .map((_, index) => snapshotSkills(town.world, town.genealogyToEntity.get(index))),
     blockedWaits: town.genealogy.getVillagers().map((_, index) => {
       const entity = town.genealogyToEntity.get(index);
       return entity === undefined || town.movement === null ? 0 : town.movement.waitedTicks(entity);
@@ -95,7 +91,12 @@ export function getState(town: Town): WorldState {
       const coat = entity === undefined ? undefined : town.world.getComponent(entity, Clothing);
       return coat?.condition ?? startingCoat(id);
     }),
-    construction: snapshotConstruction(town.world, town.townStockpile, (e) => town.entityToGenealogy.get(e), town.households.tents()),
+    construction: snapshotConstruction(
+      town.world,
+      town.townStockpile,
+      (e) => town.entityToGenealogy.get(e),
+      town.households.tents(),
+    ),
     economy: town.economy.getState(),
     disasters: town.disasters.getState(),
     deathsByCause: town.getDeathsByCause(),
@@ -179,10 +180,34 @@ export function setState(town: Town, state: WorldState): void {
 
 function restoreTown(town: Town, state: WorldState, checked: ReturnType<typeof readTownSave>): void {
   const {
-    ticks, population, wolfPop, farms, houses, birthsThisYear, deathsThisYear, deathsByCause,
-    completedYears, lastHarvestYear, starvedSinceHarvest, bodyReserveDays, records,
-    lastInfantDeathDay, constructionWeather, genealogy, needs, skills, blockedWaits,
-    homes, homeStocks, coats, construction, pregnancies, live, rngState, weatherRngState, lifecycleRngState,
+    ticks,
+    population,
+    wolfPop,
+    farms,
+    houses,
+    birthsThisYear,
+    deathsThisYear,
+    deathsByCause,
+    completedYears,
+    lastHarvestYear,
+    starvedSinceHarvest,
+    bodyReserveDays,
+    records,
+    lastInfantDeathDay,
+    constructionWeather,
+    genealogy,
+    needs,
+    skills,
+    blockedWaits,
+    homes,
+    homeStocks,
+    coats,
+    construction,
+    pregnancies,
+    live,
+    rngState,
+    weatherRngState,
+    lifecycleRngState,
   } = checked;
   // Disasters check themselves as they are restored, so they go first: a
   // rejected restore (e.g. an out-of-bounds burning index) leaves the rest of
@@ -244,7 +269,12 @@ function restoreTown(town: Town, state: WorldState, checked: ReturnType<typeof r
     }),
   );
   if (live !== undefined) return; // its world already holds everything below
-  town.townStockpile = restoreConstruction(town.world, construction, (gid) => town.genealogyToEntity.get(gid), town.households.tents());
+  town.townStockpile = restoreConstruction(
+    town.world,
+    construction,
+    (gid) => town.genealogyToEntity.get(gid),
+    town.households.tents(),
+  );
   town.civic.syncBridges(town.world);
   town.households.restore(homeStocks);
   // Restore in-progress pregnancies so a conception made before the save

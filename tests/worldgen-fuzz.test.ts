@@ -65,12 +65,14 @@ describe('worldgen: invalid seed rejection (edge cases & invalid input)', () => 
       expect(() => generateWorld(seed as number, 4, 4)).toThrow(RangeError);
     });
   }
-  it('throws RangeError (not Error) when the seed\'s string coercion throws', () => {
+  it("throws RangeError (not Error) when the seed's string coercion throws", () => {
     // The error message interpolates the seed, so a seed whose toString() throws
     // must still surface as RangeError, not a raw Error/TypeError.
-    const badSeed = { toString: () => {
-      throw new Error('seed toString throws');
-    } } as unknown as number;
+    const badSeed = {
+      toString: () => {
+        throw new Error('seed toString throws');
+      },
+    } as unknown as number;
     expect(() => generateWorld(badSeed, 4, 4)).toThrow(RangeError);
   });
 
@@ -87,8 +89,8 @@ describe('worldgen: total tile count cap (invalid input that passes the per-dime
   // be rejected up front with RangeError instead of hanging or OOMing.
   const overTileCap: Array<[number, number, number]> = [
     [42, MAX_WORLD_DIMENSION, MAX_WORLD_DIMENSION], // 16,777,216 tiles
-    [42, MAX_WORLD_DIMENSION, 17],                  // 69,632 tiles
-    [42, 1024, 65],                                 // 66,560 tiles
+    [42, MAX_WORLD_DIMENSION, 17], // 69,632 tiles
+    [42, 1024, 65], // 66,560 tiles
   ];
 
   for (const [seed, width, height] of overTileCap) {

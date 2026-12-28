@@ -39,7 +39,12 @@ export interface WorkerWorld {
   disasterEventLog: DisasterEvent[];
   /** Where the herd was last drawn: `grounds` of `settlement`, chosen by the
    *  anchor tile (x, y). Null before the first herd. */
-  herd: { readonly settlement: Settlement; readonly x: number; readonly y: number; readonly grounds: HerdGrounds | null } | null;
+  herd: {
+    readonly settlement: Settlement;
+    readonly x: number;
+    readonly y: number;
+    readonly grounds: HerdGrounds | null;
+  } | null;
 }
 
 export const ww: WorkerWorld = {

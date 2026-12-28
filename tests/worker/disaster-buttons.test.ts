@@ -5,7 +5,16 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  climateSnapshot, disasterEvents, init, renderState, save, load, tick, townEvents, triggerDisaster, villagers,
+  climateSnapshot,
+  disasterEvents,
+  init,
+  renderState,
+  save,
+  load,
+  tick,
+  townEvents,
+  triggerDisaster,
+  villagers,
 } from '../../src/worker/index.js';
 import { attachWorkerBridge } from '../../src/worker/router.js';
 import { ww } from '../../src/worker/state.js';
@@ -23,18 +32,28 @@ const disasters = () => {
   const state = settlement().getState().disasters;
   return { ...state, standingCrop: state.standingCrop! };
 };
-const herd = () => settlement().getState().economy.pastures.reduce((n, p) => n + [...new Map(p.animals).values()].reduce((a, b) => a + b, 0), 0);
+const herd = () =>
+  settlement()
+    .getState()
+    .economy.pastures.reduce((n, p) => n + [...new Map(p.animals).values()].reduce((a, b) => a + b, 0), 0);
 
 /** A finished building of `typeId`, its corner (dx, dy) from the camp tile. */
 function build(typeId: string, dx: number, dy: number): { entity: number; b: Building; x: number; y: number } {
   const camp = settlement().getCamp();
   const site = { x: camp.x + dx, y: camp.y + dy };
   const ok = settlement().applyProject({
-    decision: `build ${typeId}`, type: 'project', projectId: `build-${typeId}`,
-    buildingTypeId: typeId, site, budgetSpent: 0, reasons: ['test'],
+    decision: `build ${typeId}`,
+    type: 'project',
+    projectId: `build-${typeId}`,
+    buildingTypeId: typeId,
+    site,
+    budgetSpent: 0,
+    reasons: ['test'],
   });
   expect(ok).toBe(true);
-  const { entity } = settlement().getBuildingSites().find((s) => s.x === site.x && s.y === site.y)!;
+  const { entity } = settlement()
+    .getBuildingSites()
+    .find((s) => s.x === site.x && s.y === site.y)!;
   const b = settlement().agentView().world.getComponent(entity, Building)!;
   b.state = 'active';
   return { entity, b, ...site };
@@ -47,7 +66,14 @@ const runDays = (days: number): void => {
 /** The chronicle as the observer panel lists it, disasters only. */
 function disasterRows() {
   const none = () => [];
-  const sim = { villagers: none, chronicle: none, yearlyRecords: none, buildings: none, disasterEvents, townEvents } as unknown as SimBindings;
+  const sim = {
+    villagers: none,
+    chronicle: none,
+    yearlyRecords: none,
+    buildings: none,
+    disasterEvents,
+    townEvents,
+  } as unknown as SimBindings;
   return buildChronicleEntries(sim, 'disasters');
 }
 
@@ -59,8 +85,9 @@ describe('debug fire', () => {
   it('sets a finished building alight, wrecks it, and burns what the household kept there', () => {
     const house = build('woodenHouse', -5, 2);
     tick();
-    const larder = settlement().agentView().world.getComponent(house.entity, HomeStock)
-      ?? settlement().agentView().world.addComponent(house.entity, HomeStock);
+    const larder =
+      settlement().agentView().world.getComponent(house.entity, HomeStock) ??
+      settlement().agentView().world.addComponent(house.entity, HomeStock);
     larder.foodKg = 12;
     larder.firewoodKg = 8;
     expect(renderState().buildings.find((b) => b.x === house.x && b.y === house.y)!.burning).toBe(false);
@@ -214,7 +241,11 @@ describe('debug storm and flood', () => {
     const map = ww.currentWorld!;
     const away = (t: { x: number; y: number }): number => Math.hypot(t.x - x, t.y - y);
     const bank = map.tiles
-      .filter((t) => t.terrain !== 'water' && [1, -1].some((d) => map.getTile(t.x + d, t.y)?.river || map.getTile(t.x, t.y + d)?.river))
+      .filter(
+        (t) =>
+          t.terrain !== 'water' &&
+          [1, -1].some((d) => map.getTile(t.x + d, t.y)?.river || map.getTile(t.x, t.y + d)?.river),
+      )
       .reduce((near, t) => (away(t) < away(near) ? t : near));
     return { dx: bank.x - x, dy: bank.y - y };
   };

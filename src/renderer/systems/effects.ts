@@ -251,12 +251,18 @@ function drawLoad(g: PIXI.Graphics, load: CarriedGood, zoom: number): void {
       g.fill(fill).stroke({ color: edge, width: Math.max(1, u / 2) });
       break;
     case 'sack':
-      g.circle(x, y, 3.5 * u).fill(fill).stroke({ color: edge, width: Math.max(1, u / 2) });
+      g.circle(x, y, 3.5 * u)
+        .fill(fill)
+        .stroke({ color: edge, width: Math.max(1, u / 2) });
       g.rect(x - u, y - 4.5 * u, 2 * u, 1.5 * u).fill(edge);
       break;
     case 'crate':
-      g.rect(x - 3.5 * u, y - 3.5 * u, 7 * u, 7 * u).fill(fill).stroke({ color: edge, width: Math.max(1, u / 2) });
-      g.moveTo(x - 3.5 * u, y - 3.5 * u).lineTo(x + 3.5 * u, y + 3.5 * u).stroke({ color: edge, width: Math.max(1, u / 2) });
+      g.rect(x - 3.5 * u, y - 3.5 * u, 7 * u, 7 * u)
+        .fill(fill)
+        .stroke({ color: edge, width: Math.max(1, u / 2) });
+      g.moveTo(x - 3.5 * u, y - 3.5 * u)
+        .lineTo(x + 3.5 * u, y + 3.5 * u)
+        .stroke({ color: edge, width: Math.max(1, u / 2) });
       break;
   }
 }
@@ -311,14 +317,25 @@ export const SMOKE_ART = 'effect/smoke';
 /** A looping flame sprite on every fire emitter, its foot on the tile centre;
  *  each tile starts its loop at its own phase so a blaze does not flicker in
  *  step. Empty without fire art (the drawn flames stand in). */
-export function fireSprites(entry: AssetEntry | null, emitters: ReadonlyArray<Emitter>, timeMs: number): EffectSprite[] {
+export function fireSprites(
+  entry: AssetEntry | null,
+  emitters: ReadonlyArray<Emitter>,
+  timeMs: number,
+): EffectSprite[] {
   const burn = entry?.frameData.animations?.burn;
   if (!entry || !burn) return [];
   const n = Math.max(1, burn.framesPerDirection);
   const loopMs = (n * 1000) / burn.fps;
   return emitters.map((e) => {
     const t = timeMs + phaseOf(e.key) * loopMs;
-    return { gameId: FIRE_ART, x: e.x, y: e.y, frame: stripFrame(entry, Math.floor((t / 1000) * burn.fps) % n), anchor: entry.anchor, alpha: 1 };
+    return {
+      gameId: FIRE_ART,
+      x: e.x,
+      y: e.y,
+      frame: stripFrame(entry, Math.floor((t / 1000) * burn.fps) % n),
+      anchor: entry.anchor,
+      alpha: 1,
+    };
   });
 }
 
@@ -330,7 +347,15 @@ export function smokeSprites(entry: AssetEntry | null, field: SmokeField, tint =
   const n = Math.max(1, entry.frameData.frameCount);
   const out: EffectSprite[] = [];
   field.forEachLive((p, life) => {
-    out.push({ gameId: SMOKE_ART, x: p.x, y: p.y, frame: stripFrame(entry, Math.floor(life * n)), anchor: entry.anchor, alpha: puffAlpha(life), tint });
+    out.push({
+      gameId: SMOKE_ART,
+      x: p.x,
+      y: p.y,
+      frame: stripFrame(entry, Math.floor(life * n)),
+      anchor: entry.anchor,
+      alpha: puffAlpha(life),
+      tint,
+    });
   });
   return out;
 }
@@ -413,7 +438,8 @@ export class EffectsSystem implements RendererSystem {
     this.loads = loads.length;
     // Work bars ride over everything in the effects layer: a worker inside or
     // behind its workshop still shows its work advancing.
-    for (const bar of workBars(s, commands, zoom, (cmd) => glided.get(cmd.id!) ?? cmd)) drawWorkBar(this.graphics!, bar, zoom);
+    for (const bar of workBars(s, commands, zoom, (cmd) => glided.get(cmd.id!) ?? cmd))
+      drawWorkBar(this.graphics!, bar, zoom);
     while (this.loadGraphics.length < loads.length) {
       const lg = new PIXI.Graphics();
       lg.eventMode = 'none';
@@ -466,14 +492,29 @@ export class EffectsSystem implements RendererSystem {
       });
     }
     const pit = pitSprite(s, campfire.pit, (gameId) => this.loaded(ctx, gameId));
-    this.campfireSprite.draw(ctx, this.painter, s, { pit, flame: fireSprites(fireArt, campfire.fire, this.timeMs)[0] }, zoom);
+    this.campfireSprite.draw(
+      ctx,
+      this.painter,
+      s,
+      { pit, flame: fireSprites(fireArt, campfire.fire, this.timeMs)[0] },
+      zoom,
+    );
     // Fire first, smoke over it.
-    this.drawSprites(ctx, [...fireSprites(fireArt, blazes, this.timeMs), ...smokeSprites(smokeArt, this.smoke, smokeTint(ctx.ground?.snowCover ?? 0))], zoom);
+    this.drawSprites(
+      ctx,
+      [
+        ...fireSprites(fireArt, blazes, this.timeMs),
+        ...smokeSprites(smokeArt, this.smoke, smokeTint(ctx.ground?.snowCover ?? 0)),
+      ],
+      zoom,
+    );
   }
 
   onOverlay(): string[] {
     if (!this.source.latest) return [];
-    return [`effects: ${this.chimneys} chimneys smoking (${this.smoke.active} puffs), ${this.flames} tiles burning${this.campfire}, ${this.loads} loads carried`];
+    return [
+      `effects: ${this.chimneys} chimneys smoking (${this.smoke.active} puffs), ${this.flames} tiles burning${this.campfire}, ${this.loads} loads carried`,
+    ];
   }
 
   onDestroy(): void {

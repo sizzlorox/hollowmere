@@ -67,12 +67,17 @@ describe(`a town rebuilt from getState() (seed ${SEED}, day 50, with migrants)`,
     entityIds = new Map(town().genealogyToEntity);
   });
 
-  it.each([['thinks', thinking], ['finishes its loads', loading]])('%s at the same minutes', (_name, watch) => {
+  it.each([
+    ['thinks', thinking],
+    ['finishes its loads', loading],
+  ])('%s at the same minutes', (_name, watch) => {
     const turns = watch();
     init(SEED);
     ww.settlement!.setState(saved);
 
-    const moved = [...entityIds].filter(([id, entity]) => town().genealogyToEntity.get(id) !== entity).map(([id]) => id);
+    const moved = [...entityIds]
+      .filter(([id, entity]) => town().genealogyToEntity.get(id) !== entity)
+      .map(([id]) => id);
     expect(moved.length).toBeGreaterThan(0);
     expect(moved.filter((id) => !turns.has(id))).toEqual([]);
     expect(watch()).toEqual(turns);

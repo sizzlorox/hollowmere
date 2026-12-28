@@ -7,7 +7,20 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { chronicle, fastForward, getState, init, jsonSerialize, load, save, state, statsHistory, tick, townEvents, yearlyRecords } from '../src/worker/index.js';
+import {
+  chronicle,
+  fastForward,
+  getState,
+  init,
+  jsonSerialize,
+  load,
+  save,
+  state,
+  statsHistory,
+  tick,
+  townEvents,
+  yearlyRecords,
+} from '../src/worker/index.js';
 import { ww } from '../src/worker/state.js';
 import { snapshotWorld } from '../src/sim/world-save.js';
 import { World } from '../src/sim/ecs.js';
@@ -18,12 +31,13 @@ const DERIVED: Readonly<Record<string, string>> = {
   'Disasters.tiles': 'the fire grid, laid from the standing buildings before every use (fire-map.ts)',
   'Disasters.flammableTiles': 'the same grid',
   'Disasters.buckets': 'the wells in reach of that grid and who is in their lines, laid with it (fire-map.ts)',
-  'Water.supply': 'the wells and the way to water, worked out from the ground and the buildings compared here before every use (systems/well.ts refresh)',
+  'Water.supply':
+    'the wells and the way to water, worked out from the ground and the buildings compared here before every use (systems/well.ts refresh)',
   'Water.drinking': 'refilled every tick',
   'Water.line': 'the bucket line, worked out from the fires, wells and grown-ups compared here before every use',
   'Campfire.seen': 'cache key: the homes the fire was last settled for',
   'Disasters.today': 'set by each day of disasters before it dates an event; a strike brings its own date',
-  'World.stores':'stale slots of destroyed entities; live components are compared by snapshotWorld',
+  'World.stores': 'stale slots of destroyed entities; live components are compared by snapshotWorld',
   'World.members': 'insertion order; queries sort by id',
   'World.unordered': 'whether a query must sort',
   'World.maxInserted': 'whether a query must sort',
@@ -53,7 +67,7 @@ const DERIVED: Readonly<Record<string, string>> = {
   'Settlement.hearthsBurn': 'set from the clock before every read',
   'Settlement.mealtime': 'set from the clock before every read',
   'CostGrid.changes': 'cache key: counts the tiles changed since this grid was laid',
-  'CostGrid.lowestCost':'cache of the cheapest tile, a function of the tiles compared here; setTile clears it',
+  'CostGrid.lowestCost': 'cache of the cheapest tile, a function of the tiles compared here; setTile clears it',
   'Settlement.homeOccupancy': 'set at the start of every tick',
   'Settlement.needsInput': 'scratch record',
   'Settlement.needsDeathsThisTick': 'emptied every tick',
@@ -77,14 +91,22 @@ function fieldsOf(root: object): string[] {
   const walk = (value: unknown, path: string): void => {
     if (typeof value === 'function' || value === undefined) return; // an undefined field reads as an absent one
     if (typeof value !== 'object' || value === null) return void lines.push(`${path} = ${String(value)}`);
-    if (ArrayBuffer.isView(value)) return void lines.push(`${path} = ${Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString('base64')}`);
+    if (ArrayBuffer.isView(value))
+      return void lines.push(
+        `${path} = ${Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString('base64')}`,
+      );
     // The map's tiles: one line for the lot, or the walk takes minutes.
-    if (Array.isArray(value) && value.length > 10_000) return void lines.push(`${path} = ${createHash('sha256').update(JSON.stringify(value)).digest('hex')}`);
+    if (Array.isArray(value) && value.length > 10_000)
+      return void lines.push(`${path} = ${createHash('sha256').update(JSON.stringify(value)).digest('hex')}`);
     if (onPath.has(value)) return;
     onPath.add(value);
     if (value instanceof World) lines.push(`${path} holds ${jsonSerialize(snapshotWorld(value))}`);
     const entries: Array<[unknown, unknown]> =
-      value instanceof Map ? [...value] : value instanceof Set ? [...value].map((v, i) => [i, v]) : Object.entries(value);
+      value instanceof Map
+        ? [...value]
+        : value instanceof Set
+          ? [...value].map((v, i) => [i, v])
+          : Object.entries(value);
     if (entries.length === 0) lines.push(`${path} is empty`);
     for (const [key, field] of entries) {
       if (`${value.constructor?.name}.${String(key)}` in DERIVED) continue;
@@ -99,14 +121,27 @@ function fieldsOf(root: object): string[] {
 function liveTown(): string[] {
   const { settlement, climate, ecology, council, currentWorld, worldSeed, lastDay, lastCouncilMonth } = ww;
   const animals = ecology!.getState().animals;
-  return fieldsOf({ settlement, climate, ecology, animals, council, currentWorld, worldSeed, lastDay, lastCouncilMonth });
+  return fieldsOf({
+    settlement,
+    climate,
+    ecology,
+    animals,
+    council,
+    currentWorld,
+    worldSeed,
+    lastDay,
+    lastCouncilMonth,
+  });
 }
 
 /** Lines in one but not the other, short enough to read. */
 function difference(a: string[], b: string[]): string[] {
   const inA = new Set(a);
   const inB = new Set(b);
-  return [...a.filter((l) => !inB.has(l)).map((l) => `- ${l}`), ...b.filter((l) => !inA.has(l)).map((l) => `+ ${l}`)].map((l) => l.slice(0, 200));
+  return [
+    ...a.filter((l) => !inB.has(l)).map((l) => `- ${l}`),
+    ...b.filter((l) => !inA.has(l)).map((l) => `+ ${l}`),
+  ].map((l) => l.slice(0, 200));
 }
 
 type Json = Record<string, any>;
@@ -173,7 +208,7 @@ describe('save/load: the live town', () => {
 });
 
 describe('save/load: a save from before the live town was in it', () => {
-  it('still loads, with an empty chronicle rather than the running town\'s', async () => {
+  it("still loads, with an empty chronicle rather than the running town's", async () => {
     init(42);
     fastForward(3 * TICKS_PER_DAY);
     const old = unpack(await save());
@@ -196,7 +231,11 @@ describe('save/load: a save from before the live town was in it', () => {
     delete old.council;
     delete old.systems;
     // What that save shows in a game that has only just opened.
-    const seen = () => ({ events: townEvents(), roads: [...ww.settlement!.getRoadTiles()], buildings: ww.settlement!.getBuildings() });
+    const seen = () => ({
+      events: townEvents(),
+      roads: [...ww.settlement!.getRoadTiles()],
+      buildings: ww.settlement!.getBuildings(),
+    });
     init(3);
     await load(pack(old));
     const fresh = structuredClone(seen());
@@ -208,7 +247,7 @@ describe('save/load: a save from before the live town was in it', () => {
     expect(seen()).toEqual(fresh);
   }, 300_000);
 
-  it('keeps the year\'s deaths and causes adding up, so the town can be saved and loaded again', async () => {
+  it("keeps the year's deaths and causes adding up, so the town can be saved and loaded again", async () => {
     init(42);
     fastForward(TICKS_PER_DAY);
     const old = unpack(await save());

@@ -34,7 +34,7 @@ function runDays(town: Town, startDay: number, days: number): Town {
     const ctx = {
       clock: { dayOfYear: (startDay + d) % 360 },
       // A fixed sequence, so both runs see the same luck.
-      rng: { nextFloat: () => ((rolls++ * 0.618034) % 1) },
+      rng: { nextFloat: () => (rolls++ * 0.618034) % 1 },
       tuning: { foodPerPersonPerDay: 0.1, starvationGraceDays: 80, rationSafeShare: 0.5 },
       state,
       economy,

@@ -111,7 +111,8 @@ class TradeAndMigrationSystem implements SimSystem {
 
 function readMonths(value: object, key: string): number {
   const n = readNumberField(value, key);
-  if (!Number.isInteger(n)) throw new RangeError(`settlement.setState: tradeMigration.${key} must be a finite integer, got ${n}`);
+  if (!Number.isInteger(n))
+    throw new RangeError(`settlement.setState: tradeMigration.${key} must be a finite integer, got ${n}`);
   return n;
 }
 

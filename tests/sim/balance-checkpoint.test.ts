@@ -31,20 +31,55 @@ function fakeSeed(seed: number, years: number, extra: Partial<PerSeedResult> = {
     reached40: false,
     yearReached40: null,
     peakPopulation: 30 + seed,
-    deathsByCause: zeros(['starvation', 'cold', 'thirst', 'health', 'oldAge', 'infant', 'fire', 'disease',
-      'famine', 'storm', 'flood', 'wolf', 'blight', 'livestock', 'accident', 'other'] as const),
+    deathsByCause: zeros([
+      'starvation',
+      'cold',
+      'thirst',
+      'health',
+      'oldAge',
+      'infant',
+      'fire',
+      'disease',
+      'famine',
+      'storm',
+      'flood',
+      'wolf',
+      'blight',
+      'livestock',
+      'accident',
+      'other',
+    ] as const),
     food: 0,
     farms: 1,
     houses: 1,
     councilDecisions: 3,
-    disasters: zeros(['fire', 'disease', 'famine', 'cold', 'storm', 'flood', 'wolf', 'blight', 'livestock', 'accident'] as const),
+    disasters: zeros([
+      'fire',
+      'disease',
+      'famine',
+      'cold',
+      'storm',
+      'flood',
+      'wolf',
+      'blight',
+      'livestock',
+      'accident',
+    ] as const),
     collapsed: false,
     recovered: false,
     monthlyPopulation: [],
     monthlyStocks: [],
     chainsFirstYear: {},
     m4: null,
-    m5: { pass: true, years, chainsFirstYear: {}, missingChains: [], zeroResources: [], unboundedResources: [], stats: [] },
+    m5: {
+      pass: true,
+      years,
+      chainsFirstYear: {},
+      missingChains: [],
+      zeroResources: [],
+      unboundedResources: [],
+      stats: [],
+    },
     chronicleEntries: 3,
     decisionsWithReason: 3,
     records: [],
@@ -93,7 +128,13 @@ describe('balance checkpoint (resumable brief-scale run)', () => {
       [0, fakeSeed(0, 50)],
     ]);
     const ran: number[] = [];
-    const report = await runBalanceParallel({ seeds: [0, 2], years: 50, jobs: 4, done, onSeed: (e) => ran.push(e.seed) });
+    const report = await runBalanceParallel({
+      seeds: [0, 2],
+      years: 50,
+      jobs: 4,
+      done,
+      onSeed: (e) => ran.push(e.seed),
+    });
     expect(ran).toEqual([]); // nothing simulated: a 50-year seed would take minutes
     expect(report.perSeed.map((e) => e.seed)).toEqual([0, 2]);
     expect(report.perSeed[1].population).toBe(32);
@@ -124,8 +165,12 @@ describe('M3 is judged within 15 years, whatever the horizon', () => {
 
   it('says "within 15 years" in the verdict line', () => {
     const [, m3] = acceptanceLines({
-      seeds: 50, firstWinterSurvivalRate: 1, reached40Rate: 0.62,
-      totalCouncilDecisions: 1, totalChronicleEntries: 1, totalDecisionsWithReason: 1,
+      seeds: 50,
+      firstWinterSurvivalRate: 1,
+      reached40Rate: 0.62,
+      totalCouncilDecisions: 1,
+      totalChronicleEntries: 1,
+      totalDecisionsWithReason: 1,
     });
     expect(m3).toBe('M3 growth: PASS 62.0% of 50 seeds reached 40+ within 15 years (need >= 60.0%)');
   });

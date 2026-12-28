@@ -205,10 +205,7 @@ export class Climate {
       this.tuning.temperatureAnnualAmplitude * Math.cos(phase) +
       openingThaw(this.year, today);
     let temp = baseTemp + (this.rng.nextFloat() - 0.5) * 8; // +/- 4 °C noise
-    if (
-      season === 3 &&
-      this.rng.nextFloat() < this.tuning.coldSnapProbability
-    ) {
+    if (season === 3 && this.rng.nextFloat() < this.tuning.coldSnapProbability) {
       temp -= this.tuning.coldSnapDrop; // cold snap
     }
     const min = this.tuning.seasonTemperatureMin[season];
@@ -330,12 +327,7 @@ export class Climate {
     }
 
     const year = state.year;
-    if (
-      typeof year !== 'number' ||
-      !Number.isFinite(year) ||
-      Math.floor(year) !== year ||
-      year < 0
-    ) {
+    if (typeof year !== 'number' || !Number.isFinite(year) || Math.floor(year) !== year || year < 0) {
       throw new RangeError(`climate.setState: year must be a non-negative integer, got ${year}`);
     }
 
@@ -375,21 +367,23 @@ export class Climate {
     }
 
     const growingDegreeDays = state.growingDegreeDays;
-    if (
-      typeof growingDegreeDays !== 'number' ||
-      !Number.isFinite(growingDegreeDays) ||
-      growingDegreeDays < 0
-    ) {
+    if (typeof growingDegreeDays !== 'number' || !Number.isFinite(growingDegreeDays) || growingDegreeDays < 0) {
       throw new RangeError('climate.setState: growingDegreeDays must be a non-negative number');
     }
 
     const lastFrost = state.lastFrost;
-    if (lastFrost !== null && (typeof lastFrost !== 'number' || !Number.isFinite(lastFrost) || Math.floor(lastFrost) !== lastFrost)) {
+    if (
+      lastFrost !== null &&
+      (typeof lastFrost !== 'number' || !Number.isFinite(lastFrost) || Math.floor(lastFrost) !== lastFrost)
+    ) {
       throw new RangeError('climate.setState: lastFrost must be an integer or null');
     }
 
     const firstFrost = state.firstFrost;
-    if (firstFrost !== null && (typeof firstFrost !== 'number' || !Number.isFinite(firstFrost) || Math.floor(firstFrost) !== firstFrost)) {
+    if (
+      firstFrost !== null &&
+      (typeof firstFrost !== 'number' || !Number.isFinite(firstFrost) || Math.floor(firstFrost) !== firstFrost)
+    ) {
       throw new RangeError('climate.setState: firstFrost must be an integer or null');
     }
 

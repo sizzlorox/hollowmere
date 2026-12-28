@@ -34,7 +34,9 @@ describe('docs/notes/banished.md', () => {
   });
 
   it('has relative links that all resolve', () => {
-    const links = [...notes.matchAll(/\]\(([^)\s#]+)(?:#[^)]*)?\)/g)].map((m) => m[1]).filter((l) => !/^https?:/.test(l));
+    const links = [...notes.matchAll(/\]\(([^)\s#]+)(?:#[^)]*)?\)/g)]
+      .map((m) => m[1])
+      .filter((l) => !/^https?:/.test(l));
     expect(links.length).toBeGreaterThan(0);
     const broken = links.filter((l) => !existsSync(resolve(dirname(NOTES), l)));
     expect(broken).toEqual([]);

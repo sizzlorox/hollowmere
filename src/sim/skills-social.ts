@@ -26,23 +26,9 @@ import simData from '../../data/sim.json';
 import { Entity, World } from './ecs.js';
 import { fadeSkills } from './skill-decay.js';
 import { Villager } from './villager.js';
-import {
-  type KnowledgeComponent,
-  createKnowledge,
-  gossipFrom,
-  know,
-  observe,
-  tell,
-} from './knowledge.js';
+import { type KnowledgeComponent, createKnowledge, gossipFrom, know, observe, tell } from './knowledge.js';
 
-export type SkillId =
-  | 'farming'
-  | 'woodcutting'
-  | 'building'
-  | 'hunting'
-  | 'crafting'
-  | 'healing'
-  | 'teaching';
+export type SkillId = 'farming' | 'woodcutting' | 'building' | 'hunting' | 'crafting' | 'healing' | 'teaching';
 
 /** Every skill tracked by the simulation, in a fixed deterministic order. */
 export const ALL_SKILLS: readonly SkillId[] = [
@@ -87,8 +73,7 @@ export type RelationshipKind = FamilyTie | 'friend' | 'rival' | 'acquaintance';
 
 const skills = (simData as unknown as { skills: SimSkills }).skills;
 
-const clamp = (value: number, min: number, max: number): number =>
-  Math.min(max, Math.max(min, value));
+const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
 const clamp01 = (value: number): number => clamp(value, 0, 1);
 
@@ -187,13 +172,7 @@ export class SkillSocialSystem {
   /** Practice `skill` for `dtTicks` game minutes by `entity`. Experience
    * converts into skill levels (capped at maxLevel); `practicedAt` is set
    * so the skill is not considered idle this tick. Returns the new level. */
-  practice(
-    world: World,
-    entity: Entity,
-    skill: SkillId,
-    tick: number,
-    dtTicks: number = 1,
-  ): number {
+  practice(world: World, entity: Entity, skill: SkillId, tick: number, dtTicks: number = 1): number {
     if (!Number.isFinite(tick) || tick < 0) {
       throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
     }
@@ -224,7 +203,13 @@ export class SkillSocialSystem {
     else this.practice(world, entity, skill, tick);
   }
 
-  private gain(villager: Villager, practice: SkillPracticeComponent, skill: SkillId, tick: number, dtTicks: number): number {
+  private gain(
+    villager: Villager,
+    practice: SkillPracticeComponent,
+    skill: SkillId,
+    tick: number,
+    dtTicks: number,
+  ): number {
     // Locals, one read and one write per field: every worker practices every
     // game minute, and a property access under a changing key is slow.
     let xp = practice.xp[skill] + skills.xpPerPracticeTick * dtTicks;
@@ -276,10 +261,7 @@ export class SkillSocialSystem {
   }
 
   private relationships(world: World, entity: Entity): RelationshipsComponent {
-    return (
-      world.getComponent(entity, RelationshipsComponent) ??
-      world.addComponent(entity, RelationshipsComponent, {})
-    );
+    return world.getComponent(entity, RelationshipsComponent) ?? world.addComponent(entity, RelationshipsComponent, {});
   }
 
   /**
@@ -287,22 +269,14 @@ export class SkillSocialSystem {
    * place) and the meeting tick is recorded for both. Returns the bump
    * applied. Silent on dead or missing villagers.
    */
-  meet(
-    world: World,
-    a: Entity,
-    b: Entity,
-    tick: number,
-    atGatheringPlace = false,
-  ): number {
+  meet(world: World, a: Entity, b: Entity, tick: number, atGatheringPlace = false): number {
     if (a === b || !world.isAlive(a) || !world.isAlive(b)) {
       return 0;
     }
     if (!Number.isFinite(tick) || tick < 0) {
       throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
     }
-    const bonus = atGatheringPlace
-      ? skills.affinityGatheringBonus
-      : skills.affinityMeetBonus;
+    const bonus = atGatheringPlace ? skills.affinityGatheringBonus : skills.affinityMeetBonus;
     this.bond(world, a, b, bonus, tick);
     return bonus;
   }
@@ -351,11 +325,7 @@ export class SkillSocialSystem {
    * becomes known by both, marked 'told' and stamped with `tick`. Only
    * facts an agent actually knows are passed on — no telepathy.
    */
-  exchangeGossip(
-    knowA: KnowledgeComponent,
-    knowB: KnowledgeComponent,
-    tick: number,
-  ): void {
+  exchangeGossip(knowA: KnowledgeComponent, knowB: KnowledgeComponent, tick: number): void {
     if (!Number.isFinite(tick) || tick < 0) {
       throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
     }
@@ -368,13 +338,7 @@ export class SkillSocialSystem {
    * any recent event). Events older than the memory window no longer affect
    * mood.
    */
-  recordEvent(
-    world: World,
-    entity: Entity,
-    tick: number,
-    kind: MoodEvent['kind'],
-    intensity: number,
-  ): void {
+  recordEvent(world: World, entity: Entity, tick: number, kind: MoodEvent['kind'], intensity: number): void {
     if (!Number.isFinite(tick) || tick < 0) {
       throw new RangeError(`skills: tick must be a finite non-negative number, got ${tick}`);
     }
@@ -401,9 +365,7 @@ export class SkillSocialSystem {
    */
   moodScore(world: World, entity: Entity, nowTick: number): number {
     if (!Number.isFinite(nowTick) || nowTick < 0) {
-      throw new RangeError(
-        `skills: nowTick must be a finite non-negative number, got ${nowTick}`,
-      );
+      throw new RangeError(`skills: nowTick must be a finite non-negative number, got ${nowTick}`);
     }
     const mood = world.getComponent(entity, MoodComponent);
     if (!mood) {

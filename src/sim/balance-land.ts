@@ -60,7 +60,9 @@ export function foundTownOnLand(seed: number, world: World): TownOnLand {
       nearStart,
       nearEnd: nearCamp(),
       gatheredKg: { ...gatheringOf(settlement)?.brought },
-      houses: Object.fromEntries([...settlement.workingBuildingCounts()].filter(([typeId]) => buildingType(typeId).category === 'housing')),
+      houses: Object.fromEntries(
+        [...settlement.workingBuildingCounts()].filter(([typeId]) => buildingType(typeId).category === 'housing'),
+      ),
     }),
   };
 }

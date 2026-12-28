@@ -62,7 +62,8 @@ export function smokeProblems(moved, rises) {
   const still = moved.filter((steps) => steps.some((n) => n < MIN_MOVED)).length;
   if (still === moved.length) problems.push(`the smoke stands still over all ${still} chimneys`);
   const tallest = Math.max(0, ...rises);
-  if (tallest >= VILLAGER_PX) problems.push(`a puff is ${tallest.toFixed(0)} px above its chimney, a villager is ${VILLAGER_PX}`);
+  if (tallest >= VILLAGER_PX)
+    problems.push(`a puff is ${tallest.toFixed(0)} px above its chimney, a villager is ${VILLAGER_PX}`);
   return problems;
 }
 
@@ -96,10 +97,14 @@ async function main(argv) {
   try {
     const page = await harness.browser.newPage({ viewport: VIEWPORT });
     await page.goto(`${harness.base}?${new URLSearchParams(QUERY)}`);
-    await page.waitForFunction((day) => {
-      const s = window.Hollowmere?.status?.();
-      return s && s.ready && s.day === day && window.Hollowmere.smoke;
-    }, Number(QUERY.day), { timeout: READY_TIMEOUT_MS, polling: 250 });
+    await page.waitForFunction(
+      (day) => {
+        const s = window.Hollowmere?.status?.();
+        return s && s.ready && s.day === day && window.Hollowmere.smoke;
+      },
+      Number(QUERY.day),
+      { timeout: READY_TIMEOUT_MS, polling: 250 },
+    );
     await page.waitForTimeout(3000); // art loaded, the camera settled on the town
     await showChimneys(page);
     const shots = [];
@@ -127,7 +132,12 @@ async function main(argv) {
     if (chimneys.length > 0) {
       const least = moved.map((steps) => Math.min(...steps));
       const e = chimneys[least.indexOf(Math.max(...least))];
-      const clip = { x: Math.max(0, Math.round(e.x) - 60), y: Math.max(0, Math.round(e.y) - 60), width: 120, height: 120 };
+      const clip = {
+        x: Math.max(0, Math.round(e.x) - 60),
+        y: Math.max(0, Math.round(e.y) - 60),
+        width: 120,
+        height: 120,
+      };
       for (let i = 0; i < FRAMES; i++) {
         writeFileSync(`${out}-${i + 1}.png`, await page.screenshot({ clip }));
         await page.waitForTimeout(STEP_MS);
@@ -135,7 +145,9 @@ async function main(argv) {
     }
     const problems = smokeProblems(moved, rises);
     if (problems.length > 0) throw new Error(problems.join('\n  '));
-    console.log(`check-smoke: OK, ${chimneys.length} chimneys, ${states[0].puffs.length} puffs, highest ${Math.max(...rises).toFixed(0)} px above its chimney`);
+    console.log(
+      `check-smoke: OK, ${chimneys.length} chimneys, ${states[0].puffs.length} puffs, highest ${Math.max(...rises).toFixed(0)} px above its chimney`,
+    );
   } finally {
     await harness.close();
   }

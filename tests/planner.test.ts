@@ -1,16 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import {
-  type Action,
-  type Goal,
-  plan,
-  type WorldState,
-} from '../src/sim/planner.js';
-import {
-  scoreMotives,
-  pickMotive,
-  type Motive,
-  type ScoreContext,
-} from '../src/sim/scorer.js';
+import { type Action, type Goal, plan, type WorldState } from '../src/sim/planner.js';
+import { scoreMotives, pickMotive, type Motive, type ScoreContext } from '../src/sim/scorer.js';
 
 /** ---------------------------------------------------------------------------
  * Fixtures: "fetch 3 firewood and put it on the home hearth"
@@ -39,8 +29,7 @@ function num(s: WorldState, key: string): number {
 const hearthGoal: Goal = {
   id: 'put 3 firewood on home hearth',
   facts: { 'at.home': true, 'homeHearth.firewood': 3 },
-  isSatisfied: (s: WorldState) =>
-    s['at.home'] === true && num(s, 'homeHearth.firewood') >= 3,
+  isSatisfied: (s: WorldState) => s['at.home'] === true && num(s, 'homeHearth.firewood') >= 3,
 };
 
 const firewoodActions: Action[] = [
@@ -59,32 +48,26 @@ const firewoodActions: Action[] = [
   {
     id: 'take 3 firewood from storehouse',
     cost: 1,
-    isApplicable: (s) =>
-      s.at === 'storehouse' &&
-      num(s, 'storehouse.firewood') >= 3 &&
-      s.carrying === null,
+    isApplicable: (s) => s.at === 'storehouse' && num(s, 'storehouse.firewood') >= 3 && s.carrying === null,
     apply: (s) =>
       ({
         ...s,
         carrying: 'firewood',
         'inventory.firewood': 3,
         'storehouse.firewood': num(s, 'storehouse.firewood') - 3,
-      } as WorldState),
+      }) as WorldState,
   },
   {
     id: 'put 3 firewood on home hearth',
     cost: 1,
-    isApplicable: (s) =>
-      s['at.home'] === true &&
-      s.carrying === 'firewood' &&
-      num(s, 'inventory.firewood') >= 3,
+    isApplicable: (s) => s['at.home'] === true && s.carrying === 'firewood' && num(s, 'inventory.firewood') >= 3,
     apply: (s) =>
       ({
         ...s,
         carrying: null,
         'inventory.firewood': 0,
         'homeHearth.firewood': num(s, 'homeHearth.firewood') + 3,
-      } as WorldState),
+      }) as WorldState,
   },
 ];
 
@@ -131,20 +114,12 @@ describe('planner: fetch 3 firewood and put it on the home hearth', () => {
   });
 
   it('returns null when the goal is impossible (no firewood anywhere)', () => {
-    const result = plan(
-      firewoodState({ 'storehouse.firewood': 0 }),
-      hearthGoal,
-      firewoodActions,
-    );
+    const result = plan(firewoodState({ 'storehouse.firewood': 0 }), hearthGoal, firewoodActions);
     expect(result).toBeNull();
   });
 
   it('returns an empty plan when the goal is already satisfied', () => {
-    const result = plan(
-      firewoodState({ 'homeHearth.firewood': 5 }),
-      hearthGoal,
-      firewoodActions,
-    );
+    const result = plan(firewoodState({ 'homeHearth.firewood': 5 }), hearthGoal, firewoodActions);
     expect(result).not.toBeNull();
     expect(result!.steps).toHaveLength(0);
     expect(result!.cost).toBe(0);
@@ -446,10 +421,13 @@ import { ww } from '../src/worker/state.js';
 
 /** Run `ticks` minutes and return every villager's goal/plan snapshots. */
 function snapVillagers(s: Settlement): Array<{ goal: string | null; plan: string[] }> {
-  return s.getVillagers().filter((v) => !v.dead).map((v) => ({
-    goal: v.currentGoalId,
-    plan: v.currentPlan,
-  }));
+  return s
+    .getVillagers()
+    .filter((v) => !v.dead)
+    .map((v) => ({
+      goal: v.currentGoalId,
+      plan: v.currentPlan,
+    }));
 }
 
 function runSeed(seed: number, ticks: number): Array<{ goal: string | null; plan: string[] }> {
@@ -511,9 +489,8 @@ describe('settlement: utility AI and planner wired into the tick', () => {
   it('goal and plan persist across ticks until the think tick re-evaluates them', () => {
     initWorker(42);
     for (let t = 0; t < 120; t++) tickWorker();
-    const snap = (): string => JSON.stringify(
-      ww.settlement!.getVillagers().map((v) => [v.entity, v.currentGoalId, v.currentPlan]),
-    );
+    const snap = (): string =>
+      JSON.stringify(ww.settlement!.getVillagers().map((v) => [v.entity, v.currentGoalId, v.currentPlan]));
     const thought = snap();
     expect(JSON.parse(thought).some((v: [number, string | null]) => v[1] !== null)).toBe(true);
     // One minute later most villagers have no think tick due; with needs

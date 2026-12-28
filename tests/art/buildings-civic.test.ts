@@ -49,19 +49,25 @@ const hexAt = (img: DecodedPng, i: number) =>
   '#' + [0, 1, 2].map((k) => img.rgba[i + k].toString(16).padStart(2, '0')).join('');
 
 function opaqueBox(img: DecodedPng) {
-  let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -1,
+    maxY = -1;
   for (let y = 0; y < img.height; y++) {
     for (let x = 0; x < img.width; x++) {
       if (img.rgba[(y * img.width + x) * 4 + 3] === 0) continue;
-      minX = Math.min(minX, x); minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
     }
   }
   return maxX < 0 ? null : { minX, minY, maxX, maxY };
 }
 
 function snowShare(img: DecodedPng): number {
-  let snow = 0, opaque = 0;
+  let snow = 0,
+    opaque = 0;
   for (let i = 0; i < img.rgba.length; i += 4) {
     if (img.rgba[i + 3] === 0) continue;
     opaque++;
@@ -112,35 +118,44 @@ describe('civic building art: school, chapel, burial ground, town board, bridge,
       for (let i = 0; i < img.rgba.length; i += 4) {
         if (img.rgba[i + 3] === 0) continue;
         const hex = hexAt(img, i);
-        if (!allowed.has(hex)) { strays.push(`${k}: ${hex}`); break; }
+        if (!allowed.has(hex)) {
+          strays.push(`${k}: ${hex}`);
+          break;
+        }
       }
     }
     expect(strays).toEqual([]);
   });
 
-  it.each(BUILDINGS)('%s active: a high top-down PixelLab object in the shared style, wide enough for its footprint', (id) => {
-    const e = entry(key(id, 'active'));
-    expect(e.pixellab.tool).toBe('create_object_pro_flash');
-    expect(e.pixellab.chargedGenerations).toBeGreaterThan(0);
-    expect(e.pixellab.params.view).toBe('high top-down');
-    expect(e.pixellab.params.style_image).toBe(manifest.style.reference.file);
-    const box = opaqueBox(image(key(id, 'active')))!;
-    expect(box.maxX - box.minX + 1).toBeGreaterThanOrEqual(tilesAcross(id) * TILE_WIDTH * 0.6);
-  });
+  it.each(BUILDINGS)(
+    '%s active: a high top-down PixelLab object in the shared style, wide enough for its footprint',
+    (id) => {
+      const e = entry(key(id, 'active'));
+      expect(e.pixellab.tool).toBe('create_object_pro_flash');
+      expect(e.pixellab.chargedGenerations).toBeGreaterThan(0);
+      expect(e.pixellab.params.view).toBe('high top-down');
+      expect(e.pixellab.params.style_image).toBe(manifest.style.reference.file);
+      const box = opaqueBox(image(key(id, 'active')))!;
+      expect(box.maxX - box.minX + 1).toBeGreaterThanOrEqual(tilesAcross(id) * TILE_WIDTH * 0.6);
+    },
+  );
 
-  it.each(BUILDINGS)('%s: scaffold, damaged, ruin and winter are PixelLab states of its own object, all different pictures', (id) => {
-    const active = entry(key(id, 'active'));
-    const seen = new Set([Buffer.from(image(key(id, 'active')).rgba).toString('base64')]);
-    const edited = [...STATES.map((s) => [s, 'Summer']), ['active', 'Winter']];
-    for (const [stage, season] of edited) {
-      const e = entry(key(id, stage, season));
-      expect(e.pixellab.tool, stage).toBe('create_object_state');
-      expect(e.pixellab.params.object_id, `${stage} is a state of ${id}'s object`).toBe(active.pixellab.id);
-      expect(e.anchor, `${stage} stands on the active anchor`).toEqual(active.anchor);
-      seen.add(Buffer.from(image(key(id, stage, season)).rgba).toString('base64'));
-    }
-    expect(seen.size).toBe(1 + edited.length);
-  });
+  it.each(BUILDINGS)(
+    '%s: scaffold, damaged, ruin and winter are PixelLab states of its own object, all different pictures',
+    (id) => {
+      const active = entry(key(id, 'active'));
+      const seen = new Set([Buffer.from(image(key(id, 'active')).rgba).toString('base64')]);
+      const edited = [...STATES.map((s) => [s, 'Summer']), ['active', 'Winter']];
+      for (const [stage, season] of edited) {
+        const e = entry(key(id, stage, season));
+        expect(e.pixellab.tool, stage).toBe('create_object_state');
+        expect(e.pixellab.params.object_id, `${stage} is a state of ${id}'s object`).toBe(active.pixellab.id);
+        expect(e.anchor, `${stage} stands on the active anchor`).toEqual(active.anchor);
+        seen.add(Buffer.from(image(key(id, stage, season)).rgba).toString('base64'));
+      }
+      expect(seen.size).toBe(1 + edited.length);
+    },
+  );
 
   it.each(BUILDINGS)('%s: nothing floats above its footprint', (id) => {
     const anchor = entry(key(id, 'active')).anchor;
@@ -150,13 +165,18 @@ describe('civic building art: school, chapel, burial ground, town board, bridge,
     }
   });
 
-  it.each(BUILDINGS.filter((id) => id !== 'burialGround'))('%s: the ruin stands lower than the finished building', (id) => {
-    const top = (k: string) => opaqueBox(image(k))!.minY;
-    expect(top(key(id, 'ruin'))).toBeGreaterThan(top(key(id, 'active')));
-  });
+  it.each(BUILDINGS.filter((id) => id !== 'burialGround'))(
+    '%s: the ruin stands lower than the finished building',
+    (id) => {
+      const top = (k: string) => opaqueBox(image(k))!.minY;
+      expect(top(key(id, 'ruin'))).toBeGreaterThan(top(key(id, 'active')));
+    },
+  );
 
   it.each(BUILDINGS)('%s winter: clearly more snow than summer', (id) => {
-    expect(snowShare(image(key(id, 'active', 'Winter')))).toBeGreaterThanOrEqual(snowShare(image(key(id, 'active'))) + 0.1);
+    expect(snowShare(image(key(id, 'active', 'Winter')))).toBeGreaterThanOrEqual(
+      snowShare(image(key(id, 'active'))) + 0.1,
+    );
   });
 
   it.each(BUILDINGS)('%s: planned and cleared show the shared stake site for its footprint size', (id) => {

@@ -23,7 +23,9 @@ export interface SiteSource {
 /** Every tile of the map that is no water, with its tileKey: the land never
  *  changes, and the council looks it over whenever it meets. */
 const dryLand = remember((world: World) =>
-  world.tiles.filter((t) => t.terrain !== 'water' && !t.river && !t.lake).map((tile) => ({ tile, key: tileKey(tile.x, tile.y) })),
+  world.tiles
+    .filter((t) => t.terrain !== 'water' && !t.river && !t.lake)
+    .map((tile) => ({ tile, key: tileKey(tile.x, tile.y) })),
 );
 
 /** Candidates are buildable tiles (no water, river or lake) not already occupied by a building or the camp. */

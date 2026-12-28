@@ -44,7 +44,11 @@ export class ObservedTown extends Town {
     const mind = this.world.getComponent(entity, MindComponent);
     if (!mind || !this.isAtWork(entity, mind)) return null;
     const site = this.world.getComponent(this.jobs.get(entity)!.workplace, Building)?.siteProgress();
-    return site ?? loggingOf(this)?.progress(entity) ?? (loadWork(this, entity) && loadProgress(this.clock.ticks, this.turnOf(entity)));
+    return (
+      site ??
+      loggingOf(this)?.progress(entity) ??
+      (loadWork(this, entity) && loadProgress(this.clock.ticks, this.turnOf(entity)))
+    );
   }
 
   /** The tree `entity` stands chopping, or null. */
@@ -227,11 +231,7 @@ export class ObservedTown extends Town {
       asleep: boolean;
       indoors: boolean;
     }> = [];
-    for (const [entity, villager, needs, mind] of this.world.query(
-      Villager,
-      NeedsComponent,
-      MindComponent,
-    )) {
+    for (const [entity, villager, needs, mind] of this.world.query(Villager, NeedsComponent, MindComponent)) {
       out.push({
         entity,
         name: villager.name,
@@ -301,7 +301,13 @@ export class ObservedTown extends Town {
    * false while the ground is bare (fallow, or waiting for the sowing month,
    * economy fieldSown). Pure read.
    */
-  getFields(): Array<{ crop: string | null; sown: boolean; growth: number; fertility: number; tiles: Array<{ x: number; y: number }> }> {
+  getFields(): Array<{
+    crop: string | null;
+    sown: boolean;
+    growth: number;
+    fertility: number;
+    tiles: Array<{ x: number; y: number }>;
+  }> {
     const plots = this.getBuildingSites().filter((b) => b.typeId === 'field');
     return this.economy.getFields().map((f, i) => {
       const plot = plots[i];

@@ -147,9 +147,13 @@ interface SavedMemories {
 function readMemories(saved: unknown): SavedMemories {
   const { finished: done, builders: crews } = (saved ?? {}) as Partial<SavedMemories>;
   const lists = (v: unknown, item: (x: unknown) => boolean): boolean =>
-    Array.isArray(v) && v.every((e) => Array.isArray(e) && Number.isInteger(e[0]) && Array.isArray(e[1]) && e[1].every(item));
+    Array.isArray(v) &&
+    v.every((e) => Array.isArray(e) && Number.isInteger(e[0]) && Array.isArray(e[1]) && e[1].every(item));
   const isMemory = (m: unknown): boolean =>
-    typeof m === 'object' && m !== null && Number.isFinite((m as Memory).tick) && typeof (m as Memory).text === 'string';
+    typeof m === 'object' &&
+    m !== null &&
+    Number.isFinite((m as Memory).tick) &&
+    typeof (m as Memory).text === 'string';
   if (!lists(done, isMemory) || !lists(crews, Number.isInteger)) {
     throw new RangeError('load: the finished-building memories are malformed');
   }

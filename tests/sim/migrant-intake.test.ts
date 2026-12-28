@@ -33,7 +33,7 @@ describe('migrantIntake', () => {
     expect(v.reasons).toEqual(['only 1 free home(s) for 2 newcomer(s)']);
   });
 
-  it('refuses once the year\'s cap of groups is reached', () => {
+  it("refuses once the year's cap of groups is reached", () => {
     expect(migrantIntake({ ...TOWN, admittedThisYear: 1 }, TUNING).accept).toBe(true);
     const v = migrantIntake({ ...TOWN, admittedThisYear: 2 }, TUNING);
     expect(v.accept).toBe(false);
@@ -42,7 +42,13 @@ describe('migrantIntake', () => {
 
   describe('a small town takes in more groups a year', () => {
     // Below 20 people the town may take 3 groups a year, at 20 or more only 1.
-    const EARLY = { groupSize: 2, groupsPerYear: 1, foodReserveDays: 180, smallTownPopulation: 20, smallTownGroupsPerYear: 3 };
+    const EARLY = {
+      groupSize: 2,
+      groupsPerYear: 1,
+      foodReserveDays: 180,
+      smallTownPopulation: 20,
+      smallTownGroupsPerYear: 3,
+    };
 
     it('admits a further group below the small-town population once the normal cap is used', () => {
       const v = migrantIntake({ ...TOWN, population: 19, admittedThisYear: 2 }, EARLY);
@@ -62,14 +68,18 @@ describe('migrantIntake', () => {
       expect(v.reasons).toEqual(['annual migrant intake cap of 1 group(s) reached']);
     });
 
-    it('admits an extra group only if it leaves beds free for the town\'s own children', () => {
+    it("admits an extra group only if it leaves beds free for the town's own children", () => {
       // The first group may take the last 2 beds, as before.
-      expect(migrantIntake({ ...TOWN, population: 10, housingCapacity: 12, admittedThisYear: 0 }, EARLY).accept).toBe(true);
+      expect(migrantIntake({ ...TOWN, population: 10, housingCapacity: 12, admittedThisYear: 0 }, EARLY).accept).toBe(
+        true,
+      );
       // An extra group needs 2 beds for itself and 2 left over.
       const v = migrantIntake({ ...TOWN, population: 10, housingCapacity: 13, admittedThisYear: 1 }, EARLY);
       expect(v.accept).toBe(false);
       expect(v.reasons).toEqual(['only 3 free home(s) for 2 newcomer(s) and 2 left free for births in a small town']);
-      expect(migrantIntake({ ...TOWN, population: 10, housingCapacity: 14, admittedThisYear: 1 }, EARLY).accept).toBe(true);
+      expect(migrantIntake({ ...TOWN, population: 10, housingCapacity: 14, admittedThisYear: 1 }, EARLY).accept).toBe(
+        true,
+      );
     });
 
     it('sends nobody to a never-settled world, though its population is under the small-town limit', () => {
@@ -79,7 +89,9 @@ describe('migrantIntake', () => {
     });
 
     it('still needs room and food in a small town', () => {
-      expect(migrantIntake({ ...TOWN, population: 10, housingCapacity: 11, admittedThisYear: 1 }, EARLY).accept).toBe(false);
+      expect(migrantIntake({ ...TOWN, population: 10, housingCapacity: 11, admittedThisYear: 1 }, EARLY).accept).toBe(
+        false,
+      );
       // 12 mouths x 0.1 x 180 = 216 kg
       expect(migrantIntake({ ...TOWN, population: 10, food: 215, admittedThisYear: 1 }, EARLY).accept).toBe(false);
       expect(migrantIntake({ ...TOWN, population: 10, food: 217, admittedThisYear: 1 }, EARLY).accept).toBe(true);
@@ -95,7 +107,12 @@ describe('migrantIntake', () => {
   });
 
   it('always gives a reason', () => {
-    for (const town of [TOWN, { ...TOWN, food: 0 }, { ...TOWN, housingCapacity: 0 }, { ...TOWN, admittedThisYear: 9 }]) {
+    for (const town of [
+      TOWN,
+      { ...TOWN, food: 0 },
+      { ...TOWN, housingCapacity: 0 },
+      { ...TOWN, admittedThisYear: 9 },
+    ]) {
       expect(migrantIntake(town, TUNING).reasons.length).toBeGreaterThan(0);
     }
   });

@@ -16,7 +16,13 @@ import { HALF_TH, HALF_TW } from '../../src/renderer/iso.js';
 
 const FRAME_MS = 1000 / 60;
 const villager = (id: number, tx: number): PlaceEntity => ({
-  id, kind: 'villager', tx, ty: id, season: 'Summer', direction: 0, action: 'walk',
+  id,
+  kind: 'villager',
+  tx,
+  ty: id,
+  season: 'Summer',
+  direction: 0,
+  action: 'walk',
 });
 
 /** Frames at 30x and 100x (2 and 6 tiles a frame): villager 2 always walks;
@@ -32,8 +38,16 @@ function* stream(perFrame: number): Generator<{ now: number; entities: PlaceEnti
 /** The command of a villager's sprite, on its tile (frame.ts). */
 function command(e: PlaceEntity, zoom: number): DrawCommand {
   return {
-    kind: 'entity', entityKind: 'villager', id: e.id, key: `villager:${e.id}`, tx: e.tx, ty: e.ty,
-    x: (e.tx - e.ty) * HALF_TW * zoom, y: (e.tx + e.ty) * HALF_TH * zoom, anchor: [8, 24], zIndex: 1,
+    kind: 'entity',
+    entityKind: 'villager',
+    id: e.id,
+    key: `villager:${e.id}`,
+    tx: e.tx,
+    ty: e.ty,
+    x: (e.tx - e.ty) * HALF_TW * zoom,
+    y: (e.tx + e.ty) * HALF_TH * zoom,
+    anchor: [8, 24],
+    zIndex: 1,
   } as DrawCommand;
 }
 
@@ -59,7 +73,11 @@ describe.each([2, 6])('at %i tiles a frame', (perFrame) => {
     const camera = new Camera(960, 640);
     const centred = vi.spyOn(camera, 'centreOnTile');
     const ctx = {
-      camera, world: { getTile: () => ({ elevation: 0 }) }, entities: [], selected: null, follow: false,
+      camera,
+      world: { getTile: () => ({ elevation: 0 }) },
+      entities: [],
+      selected: null,
+      follow: false,
     } as unknown as RendererContext;
     const follow = new FollowSystem(() => ({ kind: 'villager', id: 1 }));
     const sprite = spriteOf();
@@ -89,7 +107,10 @@ describe.each([2, 6])('at %i tiles a frame', (perFrame) => {
       now = frame.now;
       ctx.entities = frame.entities;
       rings.mockClear();
-      marker.onFrame(ctx, frame.entities.map((e) => command(e, zoom)));
+      marker.onFrame(
+        ctx,
+        frame.entities.map((e) => command(e, zoom)),
+      );
       const s = sprite(frame.entities, now);
       const [ringX] = rings.mock.calls[0]!;
       // The ring is centred half a tile right of the gliding command's x.

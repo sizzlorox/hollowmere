@@ -26,7 +26,10 @@ function entityBounds(e: PlaceEntity): ScreenRect {
   const { w, h } = buildingFootprint(e.buildingType);
   const right = e.tx + w - 1;
   const front = e.ty + h - 1;
-  return projectedBounds([tileCentre(e.tx, e.ty), tileCentre(right, e.ty), tileCentre(e.tx, front), tileCentre(right, front)], TOWN_PAD);
+  return projectedBounds(
+    [tileCentre(e.tx, e.ty), tileCentre(right, e.ty), tileCentre(e.tx, front), tileCentre(right, front)],
+    TOWN_PAD,
+  );
 }
 
 /** The world point that projects to the middle of tile (tx, ty) as drawn,
@@ -36,7 +39,12 @@ function tileCentre(tx: number, ty: number): { x: number; y: number } {
 }
 
 function union(a: ScreenRect, b: ScreenRect): ScreenRect {
-  return { left: Math.min(a.left, b.left), top: Math.min(a.top, b.top), right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) };
+  return {
+    left: Math.min(a.left, b.left),
+    top: Math.min(a.top, b.top),
+    right: Math.max(a.right, b.right),
+    bottom: Math.max(a.bottom, b.bottom),
+  };
 }
 
 /** The zoom that shows all of `list` in `clear`: a whole step up to
@@ -132,7 +140,12 @@ export class TownFraming {
     let size = 0;
     for (const e of entities) if (e.kind === 'building' || e.kind === 'villager') size += 1;
     // A town too big to fit even at zoom 1 is not chased step by step.
-    if (this.framed && !resized && size === this.framed.size && !(this.framed.fits && villagerOutOfView(camera, entities, this.framed.clear))) {
+    if (
+      this.framed &&
+      !resized &&
+      size === this.framed.size &&
+      !(this.framed.fits && villagerOutOfView(camera, entities, this.framed.clear))
+    ) {
       this.settled = { list: entities, view };
       return false;
     }

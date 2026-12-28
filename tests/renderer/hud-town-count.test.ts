@@ -38,7 +38,7 @@ function reported(line: string): { total: number; sites: number } {
 }
 
 describe('HUD building count matches the drawn structures, seed 42', () => {
-  it('at tick 0: the camp\'s 3 tents and stockpile yard are 4 buildings', () => {
+  it("at tick 0: the camp's 3 tents and stockpile yard are 4 buildings", () => {
     init(42);
     const s = renderState();
     expect(s.tickCount).toBe(0);
@@ -49,7 +49,7 @@ describe('HUD building count matches the drawn structures, seed 42', () => {
     expect(line).toContain(' · 4 buildings · ');
   });
 
-  it('at the Y1 M1 opening tick: camp plus the council\'s first sites, named as sites', () => {
+  it("at the Y1 M1 opening tick: camp plus the council's first sites, named as sites", () => {
     init(42);
     while (tick() < openingTick(TICKS_PER_DAY));
     const s = renderState();

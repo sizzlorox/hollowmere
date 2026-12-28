@@ -78,13 +78,7 @@ function addStockpile(
   return e;
 }
 
-function addHaulJob(
-  world: World,
-  source: number,
-  dest: number,
-  typeId: string,
-  quantity: number,
-): number {
+function addHaulJob(world: World, source: number, dest: number, typeId: string, quantity: number): number {
   const e = world.createEntity();
   world.addComponent(e, HaulJob, { sourceEntity: source, destEntity: dest, typeId, quantity });
   return e;
@@ -124,9 +118,7 @@ describe('haul: villager carries an item from source to storage through world sp
     // inventory, and has not yet reached storage.
     expect(pile.quantityOf('bread')).toBe(0);
     expect(stock.stacks.get('bread')?.quantity ?? 0).toBe(0);
-    expect(inventoryOf(world, villager)).toEqual([
-      { type: 'bread', quantity: 10 },
-    ]);
+    expect(inventoryOf(world, villager)).toEqual([{ type: 'bread', quantity: 10 }]);
     expect(world.getComponent(villager, Position)!).toMatchObject({ x: 5, y: 0 });
 
     // 6 more ticks: walk (5,0)->(10,0) then unload on the tick already at dest.
@@ -297,7 +289,10 @@ describe('storage: spoilage applies while stored, slowed by cold storage', () =>
     expect(warmRemaining).toBeLessThan(100);
   });
 
-  it.each([['storehouse', 1], ['cellar', milk.coldStorageMultiplier]] as const)('milk in a %s loses its share of the day, in one step or minute by minute', (type, cold) => {
+  it.each([
+    ['storehouse', 1],
+    ['cellar', milk.coldStorageMultiplier],
+  ] as const)('milk in a %s loses its share of the day, in one step or minute by minute', (type, cold) => {
     const world = makeWorld();
     const s = world.getComponent(addStockpile(world, 0, 0, type, 3000), Stockpile)!;
     const system = new StorageSystem();
@@ -492,7 +487,13 @@ describe('work loads: a worker carries its output to the stockpile', () => {
     const workplace = addWorkplace(world, 12, 4, 'woodcutter');
     const workers = [addVillager(world, 12, 5), addVillager(world, 13, 5)];
     const yard = addStockpile(world, 6, 5, 'stockpileYard', 5000);
-    expect(new WorkLoadSystem().tick(world, workers.map((entity) => ({ entity, workplace })), yard)).toEqual(workers);
+    expect(
+      new WorkLoadSystem().tick(
+        world,
+        workers.map((entity) => ({ entity, workplace })),
+        yard,
+      ),
+    ).toEqual(workers);
   });
 
   it('a woodcutter makes a haul trip within one game day: carry set, walk to stockpile, stockpile rises', () => {
@@ -633,7 +634,11 @@ describe('work loads in the running settlement', () => {
     expect(carrier, 'nobody was carrying to save mid-haul').toBeDefined();
     const restored = new Settlement(seed, world);
     restored.setState(structuredClone(s.getState()));
-    const carriers = (x: Settlement) => x.getVillagers().filter((v) => v.carryingItem !== null).map((v) => `${v.name}:${v.carryingItem}`);
+    const carriers = (x: Settlement) =>
+      x
+        .getVillagers()
+        .filter((v) => v.carryingItem !== null)
+        .map((v) => `${v.name}:${v.carryingItem}`);
     expect(carriers(restored)).toEqual(carriers(s));
     for (let t = 0; t < 120; t++) {
       s.tick();

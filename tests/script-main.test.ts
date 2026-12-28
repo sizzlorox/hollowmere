@@ -30,12 +30,16 @@ describe('a script knows it was started, however its folder is reached', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it.each(['direct', 'linked'])('check-dusk runs its check when started by the %s path', (way) => {
-    const script = join(way === 'linked' ? link : SCRIPTS, 'check-dusk.mjs');
-    const run = spawnSync(process.execPath, [script, '--out', taken], { encoding: 'utf8', timeout: 60_000 });
-    expect(run.stderr).toContain('check-dusk: EEXIST');
-    expect(run.status).toBe(1);
-  }, 90_000);
+  it.each(['direct', 'linked'])(
+    'check-dusk runs its check when started by the %s path',
+    (way) => {
+      const script = join(way === 'linked' ? link : SCRIPTS, 'check-dusk.mjs');
+      const run = spawnSync(process.execPath, [script, '--out', taken], { encoding: 'utf8', timeout: 60_000 });
+      expect(run.stderr).toContain('check-dusk: EEXIST');
+      expect(run.status).toBe(1);
+    },
+    90_000,
+  );
 
   it('no script compares process.argv[1] itself: they all ask is-main.mjs', () => {
     const own = readdirSync(SCRIPTS)

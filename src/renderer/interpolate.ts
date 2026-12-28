@@ -149,7 +149,14 @@ export class Glide {
     const track = this.tracks.get(key);
     if (!track) {
       this.tracks.set(key, {
-        fromX: tx, fromY: ty, toX: tx, toY: ty, start: now, duration: this.durationMs, drawnX: tx, drawnY: ty,
+        fromX: tx,
+        fromY: ty,
+        toX: tx,
+        toY: ty,
+        start: now,
+        duration: this.durationMs,
+        drawnX: tx,
+        drawnY: ty,
         leaps: Array<number>(LEAP_WINDOW).fill(0),
       });
       return { x: tx, y: ty };
@@ -202,7 +209,8 @@ export class Glide {
    *  fell behind its tile (the player just sped up, stalls whose lag added up)
    *  hurries after it, however far that is. */
   private snaps(t: Track, here: GlidePoint, tx: number, ty: number): boolean {
-    if (this.walkSnapDistance === null) return Math.max(Math.abs(tx - here.x), Math.abs(ty - here.y)) > this.snapDistance;
+    if (this.walkSnapDistance === null)
+      return Math.max(Math.abs(tx - here.x), Math.abs(ty - here.y)) > this.snapDistance;
     const leap = Math.max(Math.abs(tx - t.toX), Math.abs(ty - t.toY));
     return leap > (this.watchable() ? this.walkSnapDistance : this.snapDistance);
   }
@@ -218,7 +226,10 @@ export class Glide {
     t.fromY = here.y;
     t.start = now;
     const behind = Math.hypot(t.toX - here.x, t.toY - here.y);
-    t.duration = this.walkSnapDistance === null ? this.interval : this.interval * Math.max(1, behind / Math.max(CATCH_UP_TILES, pace(t) + MAX_FRAME_TILES));
+    t.duration =
+      this.walkSnapDistance === null
+        ? this.interval
+        : this.interval * Math.max(1, behind / Math.max(CATCH_UP_TILES, pace(t) + MAX_FRAME_TILES));
   }
 
   /** Where the glide has got to at `now`. A frame so late that the sprite

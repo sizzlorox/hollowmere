@@ -20,7 +20,9 @@ describe.each([42, 3])('seed %i as played', (seed) => {
     init(seed);
     for (let t = 0; t < DAYS * TICKS_PER_DAY; t++) tick();
     const s = ww.settlement!;
-    const huts = [...s.world.query(Building)].filter(([, b]) => /^(fisher|forager)Hut$/.test(b.typeId)).map(([, b]) => `${b.typeId} ${b.state}`);
+    const huts = [...s.world.query(Building)]
+      .filter(([, b]) => /^(fisher|forager)Hut$/.test(b.typeId))
+      .map(([, b]) => `${b.typeId} ${b.state}`);
     expect(huts.sort()).toEqual(['fisherHut active', 'foragerHut active']);
     const { brought } = gatheringOf(s)!;
     expect(brought.fish).toBeGreaterThan(20);
@@ -30,7 +32,11 @@ describe.each([42, 3])('seed %i as played', (seed) => {
     const sim = {
       chronicle: () => ww.council!.chronicle(),
       buildings: () => sites.map((b, id) => ({ id, typeId: b.typeId, x: b.x, y: b.y })),
-      villagers: () => [], townEvents: () => [], disasterEvents: () => [], yearlyRecords: () => [], deceased: () => [],
+      villagers: () => [],
+      townEvents: () => [],
+      disasterEvents: () => [],
+      yearlyRecords: () => [],
+      deceased: () => [],
     } as unknown as SimBindings;
     const row = buildChronicleEntries(sim, 'council').find((e) => /orders build-fisherHut/.test(e.decision))!;
     expect(row.reasons.join(' ')).toMatch(/fishing water in reach.*food groups/);

@@ -42,11 +42,13 @@ const realm = createContext(constants.DONT_CONTEXTIFY);
 runInContext(bundledWorker, realm);
 
 function runWorkerBundle(seed: number, ticks: number): unknown {
-  const api = realm.__hollowmereWorker as {
-    init: (seed: number) => void;
-    tick: () => number;
-    getState: () => unknown;
-  } | undefined;
+  const api = realm.__hollowmereWorker as
+    | {
+        init: (seed: number) => void;
+        tick: () => number;
+        getState: () => unknown;
+      }
+    | undefined;
   if (!api) {
     throw new Error('worker bundle did not expose __hollowmereWorker');
   }

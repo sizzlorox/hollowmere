@@ -11,7 +11,12 @@ import { tuning } from './town-types.js';
 import type { Town } from './town.js';
 
 /** Building states between the council's order and completion. */
-const UNFINISHED_STATES: ReadonlySet<string> = new Set(['planned', 'cleared', 'materials delivered', 'under construction']);
+const UNFINISHED_STATES: ReadonlySet<string> = new Set([
+  'planned',
+  'cleared',
+  'materials delivered',
+  'under construction',
+]);
 
 const MEALS_SET_BY = GOODS.filter((id) => storedGood(id)?.mealsSetBy);
 
@@ -34,15 +39,13 @@ export function getBoardKnowledge(town: Town): TownBoardKnowledge {
   const consumptionPerMonth = population * tuning.foodPerPersonPerDay * 30;
   // What the farms bring in by the last harvest: after a failed one the council
   // plans for another, as bad years come in spells (disasters.ts harvestWeather).
-  const productionPerMonth = (town.state.farms * tuning.farmYieldPerYear * town.disasters.harvestSeen(town.state.lastHarvestYear)) / 12;
+  const productionPerMonth =
+    (town.state.farms * tuning.farmYieldPerYear * town.disasters.harvestSeen(town.state.lastHarvestYear)) / 12;
   const stocks = postedStocks(town);
   // The council forecasts every tracked resource, not just food: production
   // from workshops and consumption from heating, wear and population.
   const economyProduction = town.economy.getProductionPerMonth();
-  const economyConsumption = town.economy.getConsumptionPerMonth(
-    population,
-    town.clock.season === 3,
-  );
+  const economyConsumption = town.economy.getConsumptionPerMonth(population, town.clock.season === 3);
   const fullConsumption = new Map<string, number>([[FOOD_POOL, consumptionPerMonth]]);
   for (const [id, qty] of economyConsumption) {
     fullConsumption.set(id, (fullConsumption.get(id) ?? 0) + qty);

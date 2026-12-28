@@ -103,10 +103,13 @@ describe('seed 42 from day 1: the campfire goes out once the camp is struck', ()
     expect(campfireState(loaded)).toBe('cold');
   });
 
-  it.each([null, 5, {}, { outSince: -1 }, { outSince: 1.5 }, { outSince: '3' }])('refuses a save with campfire %j', (campfire) => {
-    const loaded = new Settlement(42, ww.currentWorld!);
-    expect(() => loaded.setState({ ...whenCold, campfire } as unknown as WorldState)).toThrow(RangeError);
-  });
+  it.each([null, 5, {}, { outSince: -1 }, { outSince: 1.5 }, { outSince: '3' }])(
+    'refuses a save with campfire %j',
+    (campfire) => {
+      const loaded = new Settlement(42, ww.currentWorld!);
+      expect(() => loaded.setState({ ...whenCold, campfire } as unknown as WorldState)).toThrow(RangeError);
+    },
+  );
 });
 
 describe('a founding camp', () => {
@@ -124,8 +127,13 @@ describe('a founding camp', () => {
     const town = new Settlement(42, generateWorld(42));
     const order = (typeId: string, x: number, verb = 'build'): boolean =>
       town.applyProject({
-        decision: typeId, type: 'project', projectId: `${verb}-${typeId}`, buildingTypeId: typeId,
-        site: { x: town.camp.x + x, y: town.camp.y }, budgetSpent: 0, reasons: ['test'],
+        decision: typeId,
+        type: 'project',
+        projectId: `${verb}-${typeId}`,
+        buildingTypeId: typeId,
+        site: { x: town.camp.x + x, y: town.camp.y },
+        budgetSpent: 0,
+        reasons: ['test'],
       });
     const tents = (): number => town.getCampLayout()!.tents.length;
     const tickOn = (ticks: number): void => {

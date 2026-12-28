@@ -118,7 +118,9 @@ describe('season to weather and ground: follows the day, never contradicts the H
   it('deep Winter (M11-M12) lies under snow and snows rather than rains', () => {
     const deepWinter = days.filter((d) => d.season === 'Winter' && d.month >= 10);
     expect(deepWinter.every((d) => d.snowTiles > 0)).toBe(true);
-    expect(deepWinter.filter((d) => d.falls === 'rain').length).toBeLessThan(deepWinter.filter((d) => d.falls === 'snow').length);
+    expect(deepWinter.filter((d) => d.falls === 'rain').length).toBeLessThan(
+      deepWinter.filter((d) => d.falls === 'snow').length,
+    );
   });
 });
 

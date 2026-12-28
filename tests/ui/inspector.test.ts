@@ -1,8 +1,30 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import {
-  init, tick, getState, villagers, villager, tile, ecologyState, climateSnapshot, chronicle, disasterEvents,
-  yearlyRecords, triggerDisaster, save, load, villagerPosition, animals, animal, buildings, building, buildingAt,
-  treeAt, villagerAgent, buildingAgent, townEvents, getDeathsByCause,
+  init,
+  tick,
+  getState,
+  villagers,
+  villager,
+  tile,
+  ecologyState,
+  climateSnapshot,
+  chronicle,
+  disasterEvents,
+  yearlyRecords,
+  triggerDisaster,
+  save,
+  load,
+  villagerPosition,
+  animals,
+  animal,
+  buildings,
+  building,
+  buildingAt,
+  treeAt,
+  villagerAgent,
+  buildingAgent,
+  townEvents,
+  getDeathsByCause,
 } from '../../src/worker/index.js';
 import { handleMessage } from '../../src/worker/router.js';
 import { ww } from '../../src/worker/state.js';
@@ -15,17 +37,44 @@ import { Stockpile } from '../../src/sim/storage.js';
 import simData from '../../data/sim.json';
 import { buildingType } from '../../src/sim/building.js';
 import type {
-  AnimalDetail, BuildingDetail, SimBindings, TileDetail, TreeDetail, VillagerDetail,
+  AnimalDetail,
+  BuildingDetail,
+  SimBindings,
+  TileDetail,
+  TreeDetail,
+  VillagerDetail,
 } from '../../src/ui/types.js';
 
 function bindings(): SimBindings {
   return {
-    init, tick, getState: () => getState(),
-    world: () => { throw new Error('world: not used'); },
-    villagers, villager, villagerPosition, tile, animals, animal, buildings, building, buildingAt, treeAt,
-    ecologyState, climateSnapshot, chronicle, disasterEvents, yearlyRecords, getDeathsByCause,
-    triggerDisaster, save, load,
-    villagerAgent, buildingDetail: buildingAgent, townEvents,
+    init,
+    tick,
+    getState: () => getState(),
+    world: () => {
+      throw new Error('world: not used');
+    },
+    villagers,
+    villager,
+    villagerPosition,
+    tile,
+    animals,
+    animal,
+    buildings,
+    building,
+    buildingAt,
+    treeAt,
+    ecologyState,
+    climateSnapshot,
+    chronicle,
+    disasterEvents,
+    yearlyRecords,
+    getDeathsByCause,
+    triggerDisaster,
+    save,
+    load,
+    villagerAgent,
+    buildingDetail: buildingAgent,
+    townEvents,
   };
 }
 
@@ -186,7 +235,9 @@ describe('inspector: other kinds', () => {
     let hauler: number | null = null;
     for (let t = 0; t < 120 && hauler === null; t++) {
       tick();
-      hauler = settlement.getState().construction!.hauls.find((h) => h.kind === 'home' && h.state === 'carrying')?.hauler ?? null;
+      hauler =
+        settlement.getState().construction!.hauls.find((h) => h.kind === 'home' && h.state === 'carrying')?.hauler ??
+        null;
     }
     const ui = new ObserverUI(bindings());
     ui.selectVillager(hauler!);
@@ -199,7 +250,9 @@ describe('inspector: other kinds', () => {
   it('a villager shows its coat, and a trip for a new one as its goal', () => {
     const { world, entityOf } = ww.settlement!.agentView();
     const ui = new ObserverUI(bindings());
-    const wearer = ww.settlement!.getState().construction!.positions.map(([id]) => id)
+    const wearer = ww
+      .settlement!.getState()
+      .construction!.positions.map(([id]) => id)
       .find((id) => world.getComponent(entityOf(id)!, Hauling)!.jobEntity === null)!;
     const coat = world.getComponent(entityOf(wearer)!, Clothing)!;
     const html = (condition: number): string => {
@@ -260,7 +313,9 @@ describe('inspector: a hauler shows what it carries', () => {
     for (let t = 0; t < 1440 && !carrier; t++) {
       tick();
       // A load of its work's goods; food and firewood go home (tested above).
-      carrier = s.getVillagers().find((v) => v.carryingItem !== null && v.carryingItem !== 'food' && v.carryingItem !== 'firewood');
+      carrier = s
+        .getVillagers()
+        .find((v) => v.carryingItem !== null && v.carryingItem !== 'food' && v.carryingItem !== 'firewood');
     }
     expect(carrier, 'nobody carried a load within a game day').toBeDefined();
     const id = s.agentView().genealogyOf(carrier!.entity)!;
@@ -329,9 +384,7 @@ describe('inspector: relationships and memories of a family', () => {
     const living = (): ReturnType<typeof villagers> => villagers().filter((r) => !r.dead);
     const find = (): typeof parent => {
       const recs = villagers();
-      return living().find(
-        (r) => r.spouse !== null && !recs[r.spouse]!.dead && r.children.some((c) => !recs[c]!.dead),
-      );
+      return living().find((r) => r.spouse !== null && !recs[r.spouse]!.dead && r.children.some((c) => !recs[c]!.dead));
     };
     for (let t = 0; t < MAX_TICKS && !parent; t += 1440) {
       for (let i = 0; i < 1440; i++) tick();
@@ -364,7 +417,8 @@ describe('inspector: relationships and memories of a family', () => {
     expect(birth!.tick).toBe(child.bornTick);
     expect(a.memories.find((m) => m.text.includes(spouse.name))).toBeDefined();
     // Newest first.
-    for (let i = 1; i < a.memories.length; i++) expect(a.memories[i - 1].tick).toBeGreaterThanOrEqual(a.memories[i].tick);
+    for (let i = 1; i < a.memories.length; i++)
+      expect(a.memories[i - 1].tick).toBeGreaterThanOrEqual(a.memories[i].tick);
 
     const ui = new ObserverUI(bindings());
     ui.selectVillager(parent!.id);
@@ -377,10 +431,15 @@ describe('inspector: relationships and memories of a family', () => {
   });
 
   it('villagers who work side by side become friends, and the town remembers its storms and its houses', () => {
-    const all = villagers().filter((r) => !r.dead).map((r) => villagerAgent(r.id)!);
+    const all = villagers()
+      .filter((r) => !r.dead)
+      .map((r) => villagerAgent(r.id)!);
     expect(all.some((a) => a.relationships.some((r) => r.kind === 'friend'))).toBe(true);
     const memories = all.flatMap((a) => a.memories.map((m) => m.text));
-    expect(memories.some((t) => /^Helped finish the /.test(t)), memories.slice(0, 20).join('; ')).toBe(true);
+    expect(
+      memories.some((t) => /^Helped finish the /.test(t)),
+      memories.slice(0, 20).join('; '),
+    ).toBe(true);
 
     // A storm now is the newest memory of everyone alive to see it.
     const storm = triggerDisaster('storm');
@@ -392,18 +451,26 @@ describe('inspector: relationships and memories of a family', () => {
 
 // Last: by now the council of seed 42 has built both kinds of store.
 describe('inspector: a storehouse or cellar shows its stock and its room', () => {
-  it.each([['storehouse', 3000], ['cellar', 2000]])('a %s: what lies in it, and how much of its %i kg that fills', (typeId, capacityKg) => {
+  it.each([
+    ['storehouse', 3000],
+    ['cellar', 2000],
+  ])('a %s: what lies in it, and how much of its %i kg that fills', (typeId, capacityKg) => {
     const site = ww.settlement!.getBuildingSites().findIndex((b) => b.typeId === typeId && b.state === 'active');
     expect(site, `no ${typeId} stands`).toBeGreaterThanOrEqual(0);
     const ui = new ObserverUI(bindings());
     ui.selectBuilding(site);
     const { stock, storage } = (ui.inspector().detail as BuildingDetail).live!;
     expect(stock.length).toBeGreaterThan(0);
-    const kg = stock.reduce((sum, s) => sum + s.quantity * (simData.items.find((i) => i.id === s.type)?.weightKg ?? 1), 0);
+    const kg = stock.reduce(
+      (sum, s) => sum + s.quantity * (simData.items.find((i) => i.id === s.type)?.weightKg ?? 1),
+      0,
+    );
     expect(storage!.storedKg).toBeCloseTo(kg, 6);
     expect(ui.inspectorHtml()).toContain(`${Math.round(kg)} of ${capacityKg} kg`);
     const shown = /Stock:<\/b>\s*([^<]*)/.exec(ui.inspectorHtml())![1].split(', ');
-    expect(shown.map((entry) => entry.slice(entry.indexOf(' ') + 1))).toEqual(stock.filter((s) => s.quantity >= 0.05).map((s) => goodsName(s.type)));
+    expect(shown.map((entry) => entry.slice(entry.indexOf(' ') + 1))).toEqual(
+      stock.filter((s) => s.quantity >= 0.05).map((s) => goodsName(s.type)),
+    );
     expect(shown.filter((entry) => entry.startsWith('0.0 '))).toEqual([]);
     const house = housing()[0];
     ui.selectBuilding(house);

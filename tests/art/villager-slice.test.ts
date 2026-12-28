@@ -33,13 +33,19 @@ const sheet = (key: string): DecodedPng => decodePng(readFileSync(join(REPO, ent
 
 /** Opaque-pixel bounding box of one frame cell, or null if the cell is blank. */
 function cellBox(img: DecodedPng, fw: number, fh: number, col: number, row: number) {
-  let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -1,
+    maxY = -1;
   for (let y = 0; y < fh; y++) {
     for (let x = 0; x < fw; x++) {
-      const px = col * fw + x, py = row * fh + y;
+      const px = col * fw + x,
+        py = row * fh + y;
       if (img.rgba[(py * img.width + px) * 4 + 3] > 0) {
-        minX = Math.min(minX, x); minY = Math.min(minY, y);
-        maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
       }
     }
   }
@@ -61,7 +67,8 @@ describe('vertical-slice villager art', () => {
     const r = validate(REPO);
     expect(r.out).toContain('manifest OK');
     expect(r.status).toBe(0);
-    for (const key of [BASE, ...ACTIONS.map((a) => `${ANIM}/${a}`)]) expect(Object.keys(manifest.assets)).toContain(key);
+    for (const key of [BASE, ...ACTIONS.map((a) => `${ANIM}/${a}`)])
+      expect(Object.keys(manifest.assets)).toContain(key);
   });
 
   it('base villager is a create_character from the locked style: high top-down, 8 directions, locked palette', () => {
@@ -96,19 +103,23 @@ describe('vertical-slice villager art', () => {
     }
   });
 
-  it.each([BASE, ...ACTIONS.map((a) => `${ANIM}/${a}`)])('%s sheet: declared size, every frame drawn, directions distinct', (key) => {
-    const { frameWidth: fw, frameHeight: fh, frameCount, directions } = entry(key).frameData;
-    const cols = frameCount / directions;
-    const img = sheet(key);
-    expect([img.width, img.height]).toEqual([cols * fw, directions * fh]);
-    for (let row = 0; row < directions; row++) {
-      for (let col = 0; col < cols; col++) expect(cellBox(img, fw, fh, col, row), `${key} row ${row} col ${col}`).not.toBeNull();
-    }
-    // East and west (rows 6 and 2) must differ: a copied row would be a wrong facing.
-    expect(cellBytes(img, fw, fh, 0, 6)).not.toBe(cellBytes(img, fw, fh, 0, 2));
-    // An animation must actually move: its first and middle frames differ.
-    if (cols > 1) expect(cellBytes(img, fw, fh, 0, 0)).not.toBe(cellBytes(img, fw, fh, Math.floor(cols / 2), 0));
-  });
+  it.each([BASE, ...ACTIONS.map((a) => `${ANIM}/${a}`)])(
+    '%s sheet: declared size, every frame drawn, directions distinct',
+    (key) => {
+      const { frameWidth: fw, frameHeight: fh, frameCount, directions } = entry(key).frameData;
+      const cols = frameCount / directions;
+      const img = sheet(key);
+      expect([img.width, img.height]).toEqual([cols * fw, directions * fh]);
+      for (let row = 0; row < directions; row++) {
+        for (let col = 0; col < cols; col++)
+          expect(cellBox(img, fw, fh, col, row), `${key} row ${row} col ${col}`).not.toBeNull();
+      }
+      // East and west (rows 6 and 2) must differ: a copied row would be a wrong facing.
+      expect(cellBytes(img, fw, fh, 0, 6)).not.toBe(cellBytes(img, fw, fh, 0, 2));
+      // An animation must actually move: its first and middle frames differ.
+      if (cols > 1) expect(cellBytes(img, fw, fh, 0, 0)).not.toBe(cellBytes(img, fw, fh, Math.floor(cols / 2), 0));
+    },
+  );
 
   it.each([BASE, ...ACTIONS.map((a) => `${ANIM}/${a}`)])('%s draws only locked-palette colours', (key) => {
     const allowed = new Set(palette.map((h) => h.toLowerCase()));
@@ -122,11 +133,14 @@ describe('vertical-slice villager art', () => {
     expect([...strays].slice(0, 5)).toEqual([]);
   });
 
-  it.each([BASE, ...ACTIONS.map((a) => `${ANIM}/${a}`)])('%s foot anchor sits at the feet of the south-facing frame', (key) => {
-    const { frameWidth: fw, frameHeight: fh } = entry(key).frameData;
-    const [ax, ay] = entry(key).anchor;
-    const box = cellBox(sheet(key), fw, fh, 0, 0)!;
-    expect(Math.abs(ay - box.maxY)).toBeLessThanOrEqual(2);
-    expect(Math.abs(ax - (box.minX + box.maxX) / 2)).toBeLessThanOrEqual(4);
-  });
+  it.each([BASE, ...ACTIONS.map((a) => `${ANIM}/${a}`)])(
+    '%s foot anchor sits at the feet of the south-facing frame',
+    (key) => {
+      const { frameWidth: fw, frameHeight: fh } = entry(key).frameData;
+      const [ax, ay] = entry(key).anchor;
+      const box = cellBox(sheet(key), fw, fh, 0, 0)!;
+      expect(Math.abs(ay - box.maxY)).toBeLessThanOrEqual(2);
+      expect(Math.abs(ax - (box.minX + box.maxX) / 2)).toBeLessThanOrEqual(4);
+    },
+  );
 });

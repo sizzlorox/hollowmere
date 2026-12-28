@@ -38,7 +38,9 @@ type Levels = Record<SkillId, number>;
 /** One tick of decay for everyone alive: each row a villager and when it last
  *  practiced each skill. */
 export function fadeSkills(
-  rows: ReadonlyArray<readonly [Entity, { readonly dead: boolean; readonly skills: Levels }, { readonly practicedAt: Readonly<Levels> }]>,
+  rows: ReadonlyArray<
+    readonly [Entity, { readonly dead: boolean; readonly skills: Levels }, { readonly practicedAt: Readonly<Levels> }]
+  >,
   tick: number,
 ): void {
   for (let i = 0; i < rows.length; i++) {
@@ -54,14 +56,28 @@ export function fadeSkills(
  * under a changing key is several times slower. DECAYED_SKILLS is checked
  * against SkillId.
  */
-function decaySkills(levels: Levels, at: Readonly<Levels>,tick: number): void {
+function decaySkills(levels: Levels, at: Readonly<Levels>, tick: number): void {
   let l: number;
   let n: number;
-  l = levels.farming; n = decayedLevel(l, at.farming, tick); if (n !== l) levels.farming = n;
-  l = levels.woodcutting; n = decayedLevel(l, at.woodcutting, tick); if (n !== l) levels.woodcutting = n;
-  l = levels.building; n = decayedLevel(l, at.building, tick); if (n !== l) levels.building = n;
-  l = levels.hunting; n = decayedLevel(l, at.hunting, tick); if (n !== l) levels.hunting = n;
-  l = levels.crafting; n = decayedLevel(l, at.crafting, tick); if (n !== l) levels.crafting = n;
-  l = levels.healing; n = decayedLevel(l, at.healing, tick); if (n !== l) levels.healing = n;
-  l = levels.teaching; n = decayedLevel(l, at.teaching, tick); if (n !== l) levels.teaching = n;
+  l = levels.farming;
+  n = decayedLevel(l, at.farming, tick);
+  if (n !== l) levels.farming = n;
+  l = levels.woodcutting;
+  n = decayedLevel(l, at.woodcutting, tick);
+  if (n !== l) levels.woodcutting = n;
+  l = levels.building;
+  n = decayedLevel(l, at.building, tick);
+  if (n !== l) levels.building = n;
+  l = levels.hunting;
+  n = decayedLevel(l, at.hunting, tick);
+  if (n !== l) levels.hunting = n;
+  l = levels.crafting;
+  n = decayedLevel(l, at.crafting, tick);
+  if (n !== l) levels.crafting = n;
+  l = levels.healing;
+  n = decayedLevel(l, at.healing, tick);
+  if (n !== l) levels.healing = n;
+  l = levels.teaching;
+  n = decayedLevel(l, at.teaching, tick);
+  if (n !== l) levels.teaching = n;
 }

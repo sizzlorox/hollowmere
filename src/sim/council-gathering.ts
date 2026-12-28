@@ -11,20 +11,31 @@ const hutOf = (problem: Problem): string => problem.id.slice(GATHER_PREFIX.lengt
 export const isGathering = (problem: Problem): boolean => problem.id.startsWith(GATHER_PREFIX);
 
 /** The order that answers a gathering problem; null when it has no price. */
-export function gatheringProject(problem: Problem, costs: ReadonlyMap<string, number>): { projectId: string; sentence: string } | null {
+export function gatheringProject(
+  problem: Problem,
+  costs: ReadonlyMap<string, number>,
+): { projectId: string; sentence: string } | null {
   const projectId = `build-${hutOf(problem)}`;
   return costs.has(projectId) ? { projectId, sentence: `Council orders ${projectId}: ${problem.reasons[0]}` } : null;
 }
 
 /** Where the board says the hut stands, by its water or meadow; undefined for
  *  any other problem, or when an order this month took the tile (`claimed`, "x,y"). */
-export function gatheringSite(problem: Problem, board: TownBoardKnowledge, claimed: ReadonlySet<string>): { readonly x: number; readonly y: number } | undefined {
+export function gatheringSite(
+  problem: Problem,
+  board: TownBoardKnowledge,
+  claimed: ReadonlySet<string>,
+): { readonly x: number; readonly y: number } | undefined {
   const site = isGathering(problem) ? board.gatheringSite?.(hutOf(problem)) : undefined;
   return site && !claimed.has(`${site.x},${site.y}`) ? site : undefined;
 }
 
 const tuning: SimGathering = simData.gathering;
-const { groups, groupOf, minVarietyForHealth }: { groups: string[]; groupOf: Record<string, string>; minVarietyForHealth: number } = simData.needs.food;
+const {
+  groups,
+  groupOf,
+  minVarietyForHealth,
+}: { groups: string[]; groupOf: Record<string, string>; minVarietyForHealth: number } = simData.needs.food;
 
 /** For a town short of food: below the camp's foundations (2.7 and up) and a
  *  town already starving (3), above every workshop's shortfall (2). */
@@ -36,8 +47,11 @@ const VARIETY_SEVERITY = 0.7;
  *  day's food for `population`. */
 function foodGroupsInStore(stocks: ReadonlyMap<string, number>, population: number): string[] {
   const kgOf = new Map<string, number>();
-  for (const [id, kg] of stocks) if (groupOf[id] !== undefined) kgOf.set(groupOf[id], (kgOf.get(groupOf[id]) ?? 0) + kg);
-  return [...kgOf].filter(([, kg]) => kg >= population * simData.settlement.foodPerPersonPerDay).map(([group]) => group);
+  for (const [id, kg] of stocks)
+    if (groupOf[id] !== undefined) kgOf.set(groupOf[id], (kgOf.get(groupOf[id]) ?? 0) + kg);
+  return [...kgOf]
+    .filter(([, kg]) => kg >= population * simData.settlement.foodPerPersonPerDay)
+    .map(([group]) => group);
 }
 
 /** A hut for each kind of wild food in reach that the town has no hut for,

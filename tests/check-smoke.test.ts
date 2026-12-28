@@ -13,7 +13,17 @@ const frame = (width: number, height: number, lit: [number, number][] = []) => {
 describe('check-smoke', () => {
   it('counts only pixels that changed inside the plume box', () => {
     const box = { left: 0, right: 5, top: 0, bottom: 5 };
-    expect(changedPixels(frame(10, 10), frame(10, 10, [[1, 1], [4, 4], [8, 8]]), box)).toBe(2);
+    expect(
+      changedPixels(
+        frame(10, 10),
+        frame(10, 10, [
+          [1, 1],
+          [4, 4],
+          [8, 8],
+        ]),
+        box,
+      ),
+    ).toBe(2);
     expect(changedPixels(frame(10, 10), frame(10, 10), box)).toBe(0);
   });
 
@@ -24,7 +34,13 @@ describe('check-smoke', () => {
   });
 
   it('a puff rises from the nearest chimney below it, in zoom 1 px', () => {
-    const state = { zoom: 2, emitters: [{ x: 100, y: 200 }, { x: 110, y: 400 }] };
+    const state = {
+      zoom: 2,
+      emitters: [
+        { x: 100, y: 200 },
+        { x: 110, y: 400 },
+      ],
+    };
     expect(puffRise({ x: 104, y: 160 }, state)).toBe(20);
   });
 
@@ -32,6 +48,14 @@ describe('check-smoke', () => {
     expect(smokeProblems([], [])).toHaveLength(1);
     expect(smokeProblems([[40, 0, 50]], [10])[0]).toMatch(/stands still/);
     expect(smokeProblems([[40, 30, 50]], [10, 55])[0]).toMatch(/55 px above/);
-    expect(smokeProblems([[40, 30, 50], [0, 0, 0]], [10, 28])).toEqual([]);
+    expect(
+      smokeProblems(
+        [
+          [40, 30, 50],
+          [0, 0, 0],
+        ],
+        [10, 28],
+      ),
+    ).toEqual([]);
   });
 });

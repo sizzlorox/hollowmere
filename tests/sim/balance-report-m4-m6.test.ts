@@ -135,7 +135,10 @@ describe('m4Snapshot and judgeM4 (age pyramid, life expectancy, generations)', (
 
   it('still fails a surviving implausible seed when a collapsed one is left out', () => {
     const good = m4Snapshot(threeGenerationTown(), 40);
-    const immortal = m4Snapshot(threeGenerationTown().filter((r) => !r.dead), 40);
+    const immortal = m4Snapshot(
+      threeGenerationTown().filter((r) => !r.dead),
+      40,
+    );
     expect(judgeM4(immortal).pass).toBe(false);
     const line = m4Summary(
       [
@@ -204,7 +207,7 @@ describe('lifeTableE0 (life expectancy at birth from age-specific death rates)',
 });
 
 describe('requiredChains and trackedResources (M5 scope from data/sim.json)', () => {
-  it('names one chain per recipe in data/sim.json, in the economy\'s own audit format', () => {
+  it("names one chain per recipe in data/sim.json, in the economy's own audit format", () => {
     const chains = requiredChains();
     expect(chains).toHaveLength(simData.economy.recipes.length);
     expect(chains).toContain('chain: ironOre+charcoal→iron');
@@ -418,7 +421,7 @@ describe('aliveAtYear (which seeds M4 and M5 judge)', () => {
     expect(aliveAtYear(seed(pop, 0), 3)).toBe(false);
   });
 
-  it('uses the final population for the run\'s last year', () => {
+  it("uses the final population for the run's last year", () => {
     expect(aliveAtYear(seed(Array(12).fill(10), 4), 1)).toBe(true);
     // Died during the last year: alive at every month start, 0 at the end.
     expect(aliveAtYear(seed(Array(12).fill(10), 0), 1)).toBe(false);
@@ -447,21 +450,44 @@ describe('collapseAndRecovery (M6 per-seed outcome)', () => {
 });
 
 describe('m6Lines', () => {
-  const census = { fire: 3, disease: 9, famine: 1, cold: 2, storm: 40, flood: 4, wolf: 2, blight: 7, livestock: 3, accident: 5 };
+  const census = {
+    fire: 3,
+    disease: 9,
+    famine: 1,
+    cold: 2,
+    storm: 40,
+    flood: 4,
+    wolf: 2,
+    blight: 7,
+    livestock: 3,
+    accident: 5,
+  };
 
   it('passes when every disaster type occurred and towns both collapsed and recovered', () => {
-    const lines = m6Lines({ seeds: 50, years: 50, disasterCensus: census, collapsedSeeds: [3], recoveredSeeds: [4, 9] });
+    const lines = m6Lines({
+      seeds: 50,
+      years: 50,
+      disasterCensus: census,
+      collapsedSeeds: [3],
+      recoveredSeeds: [4, 9],
+    });
     expect(lines[0]).toMatch(/^M6 disasters: PASS 10\/10 types occurred/);
     expect(lines[1]).toMatch(/^M6 collapse and recovery: PASS 1 collapsed, 2 recovered/);
   });
 
   it('fails a disaster type that never occurred, and a run with no collapse', () => {
-    const lines = m6Lines({ seeds: 50, years: 50, disasterCensus: { ...census, flood: 0 }, collapsedSeeds: [], recoveredSeeds: [4] });
+    const lines = m6Lines({
+      seeds: 50,
+      years: 50,
+      disasterCensus: { ...census, flood: 0 },
+      collapsedSeeds: [],
+      recoveredSeeds: [4],
+    });
     expect(lines[0]).toMatch(/^M6 disasters: FAIL 9\/10 types occurred.*missing: flood/);
     expect(lines[1]).toMatch(/^M6 collapse and recovery: FAIL 0 collapsed/);
   });
 
-  it('says so when the run is smaller than the brief\'s 50 seeds x 50 years', () => {
+  it("says so when the run is smaller than the brief's 50 seeds x 50 years", () => {
     const lines = m6Lines({ seeds: 8, years: 40, disasterCensus: census, collapsedSeeds: [1], recoveredSeeds: [2] });
     expect(lines[0]).toMatch(/8 seeds x 40 years, below the brief's 50 x 50/);
   });

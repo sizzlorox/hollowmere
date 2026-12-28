@@ -101,10 +101,7 @@ describe('skills', () => {
     const a = spawn(world, 'A');
     const before = system.speedFactor(world.getComponent(a, Villager)!.skills.building, false);
     system.educate(world, a, 0);
-    const after = system.speedFactor(
-      world.getComponent(a, Villager)!.skills.building,
-      true,
-    );
+    const after = system.speedFactor(world.getComponent(a, Villager)!.skills.building, true);
     expect(after).toBeGreaterThan(before);
   });
 });
@@ -121,7 +118,14 @@ describe('relationships', () => {
     const [a, b, c] = [spawn(world, 'A'), spawn(world, 'B'), spawn(world, 'C')];
     const loner = spawn(world, 'D');
     system.workTogether(world, [[a, b, c], [loner]], 120);
-    for (const [x, y] of [[a, b], [a, c], [b, c], [b, a], [c, a], [c, b]] as const) {
+    for (const [x, y] of [
+      [a, b],
+      [a, c],
+      [b, c],
+      [b, a],
+      [c, a],
+      [c, b],
+    ] as const) {
       const rel = world.getComponent(x, RelationshipsComponent)!;
       expect(rel.affinity[y]).toBeGreaterThan(0);
       expect(rel.metAt[y]).toBe(120);
@@ -136,7 +140,14 @@ describe('relationships', () => {
     const keener = withDiligence(world, 'Keener', 0.9);
     const idle = withDiligence(world, 'Idle', 0.05);
     for (let hour = 0; hour < 200; hour++) {
-      system.workTogether(world, [[keen, keener], [idle, keen]], hour * 60);
+      system.workTogether(
+        world,
+        [
+          [keen, keener],
+          [idle, keen],
+        ],
+        hour * 60,
+      );
     }
     const affinity = (x: number, y: number): number => world.getComponent(x, RelationshipsComponent)!.affinity[y]!;
     expect(relationshipKind(affinity(keen, keener), null)).toBe('friend');
@@ -223,54 +234,47 @@ describe('mood', () => {
     // well outside the memory window (4320 ticks) it returns to baseline.
     expect(system.moodScore(world, a, 5000)).toBe(0.5);
   });
-describe('settlement wiring: skills, mood and relationships are stepped each tick', () => {
-  it('skills rise with work practice across settlement ticks and mood is computed', () => {
-    // The full worker town: its council builds workplaces on the map and
-    // villagers walk to them. A worker practises only at a job (src/sim/jobs.ts).
-    initWorker(42);
-    const ticks = 30 * TICKS_PER_DAY; // one month of game minutes
-    for (let t = 0; t < ticks; t++) {
-      tickWorker();
-    }
-    const settlement = ww.settlement!;
-    const villagers = settlement.getVillagers();
-    expect(villagers.length).toBeGreaterThan(0);
-    // Every living villager exposes a full skill record and a mood score.
-    for (const v of villagers) {
-      if (v.dead) continue;
-      for (const skill of ALL_SKILLS) {
-        expect(typeof v.skills[skill]).toBe('number');
-        expect(Number.isFinite(v.skills[skill])).toBe(true);
-        expect(v.skills[skill]).toBeGreaterThanOrEqual(0);
-        expect(v.skills[skill]).toBeLessThanOrEqual(1);
+  describe('settlement wiring: skills, mood and relationships are stepped each tick', () => {
+    it('skills rise with work practice across settlement ticks and mood is computed', () => {
+      // The full worker town: its council builds workplaces on the map and
+      // villagers walk to them. A worker practises only at a job (src/sim/jobs.ts).
+      initWorker(42);
+      const ticks = 30 * TICKS_PER_DAY; // one month of game minutes
+      for (let t = 0; t < ticks; t++) {
+        tickWorker();
       }
-      expect(typeof v.mood).toBe('number');
-      expect(v.mood).toBeGreaterThanOrEqual(0);
-      expect(v.mood).toBeLessThanOrEqual(1);
-    }
-    // Villagers that keep the 'work' goal practice their trade skill each tick,
-    // so at least one skill should have risen above its starting 0.
-    const anySkillRaised = villagers.some(
-      (v) => !v.dead && ALL_SKILLS.some((skill) => v.skills[skill] > 0),
-    );
-    expect(anySkillRaised).toBe(true);
-  });
+      const settlement = ww.settlement!;
+      const villagers = settlement.getVillagers();
+      expect(villagers.length).toBeGreaterThan(0);
+      // Every living villager exposes a full skill record and a mood score.
+      for (const v of villagers) {
+        if (v.dead) continue;
+        for (const skill of ALL_SKILLS) {
+          expect(typeof v.skills[skill]).toBe('number');
+          expect(Number.isFinite(v.skills[skill])).toBe(true);
+          expect(v.skills[skill]).toBeGreaterThanOrEqual(0);
+          expect(v.skills[skill]).toBeLessThanOrEqual(1);
+        }
+        expect(typeof v.mood).toBe('number');
+        expect(v.mood).toBeGreaterThanOrEqual(0);
+        expect(v.mood).toBeLessThanOrEqual(1);
+      }
+      // Villagers that keep the 'work' goal practice their trade skill each tick,
+      // so at least one skill should have risen above its starting 0.
+      const anySkillRaised = villagers.some((v) => !v.dead && ALL_SKILLS.some((skill) => v.skills[skill] > 0));
+      expect(anySkillRaised).toBe(true);
+    });
 
-  it('settlement is deterministic with skills wired in', () => {
-    const run = (seed: number) => {
-      const settlement = new Settlement(seed);
-      for (let t = 0; t < 5 * TICKS_PER_DAY; t++) {
-        settlement.tick();
-      }
-      return settlement.getVillagers().map((v) => [
-        v.entity,
-        v.skills.farming,
-        v.skills.woodcutting,
-        v.mood,
-      ]);
-    };
-    // Same seed always yields the same skills, mood and entity ordering.
-    expect(run(11)).toEqual(run(11));
+    it('settlement is deterministic with skills wired in', () => {
+      const run = (seed: number) => {
+        const settlement = new Settlement(seed);
+        for (let t = 0; t < 5 * TICKS_PER_DAY; t++) {
+          settlement.tick();
+        }
+        return settlement.getVillagers().map((v) => [v.entity, v.skills.farming, v.skills.woodcutting, v.mood]);
+      };
+      // Same seed always yields the same skills, mood and entity ordering.
+      expect(run(11)).toEqual(run(11));
+    });
   });
-});
 });

@@ -27,11 +27,37 @@ const broken: Array<[string, boolean, (s: Save) => Save]> = [
   ['economy that is no object', false, (s) => ({ ...s, economy: null as never })],
   ['economy with a bad stock', false, (s) => ({ ...s, economy: { ...s.economy, stocks: -1 } })],
   ['a gap in homeStocks', false, (s) => ({ ...s, homeStocks: holed(s.homeStocks!) })],
-  ['a gap in the stockpile stacks', false, (s) => ({ ...s, construction: { ...s.construction, stockpile: { ...s.construction.stockpile, stacks: holed(s.construction.stockpile.stacks) } } })],
-  ['a gap in the positions', false, (s) => ({ ...s, construction: { ...s.construction, positions: holed(s.construction.positions) } })],
-  ['a gap in the jobs', true, (s) => ({ ...s, live: { ...s.live, jobs: { ...s.live.jobs, of: holed(s.live.jobs.of) } } })],
-  ['a gap in the load jobs', true, (s) => ({ ...s, live: { ...s.live, loadJobs: { ...s.live.loadJobs, jobs: holed(s.live.loadJobs.jobs) } } })],
-  ['a gap in the situation moods', true, (s) => ({ ...s, live: { ...s.live, situationMood: holed(s.live.situationMood) } })],
+  [
+    'a gap in the stockpile stacks',
+    false,
+    (s) => ({
+      ...s,
+      construction: {
+        ...s.construction,
+        stockpile: { ...s.construction.stockpile, stacks: holed(s.construction.stockpile.stacks) },
+      },
+    }),
+  ],
+  [
+    'a gap in the positions',
+    false,
+    (s) => ({ ...s, construction: { ...s.construction, positions: holed(s.construction.positions) } }),
+  ],
+  [
+    'a gap in the jobs',
+    true,
+    (s) => ({ ...s, live: { ...s.live, jobs: { ...s.live.jobs, of: holed(s.live.jobs.of) } } }),
+  ],
+  [
+    'a gap in the load jobs',
+    true,
+    (s) => ({ ...s, live: { ...s.live, loadJobs: { ...s.live.loadJobs, jobs: holed(s.live.loadJobs.jobs) } } }),
+  ],
+  [
+    'a gap in the situation moods',
+    true,
+    (s) => ({ ...s, live: { ...s.live, situationMood: holed(s.live.situationMood) } }),
+  ],
 ];
 
 describe('a rejected load', () => {

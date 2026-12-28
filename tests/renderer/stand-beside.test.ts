@@ -27,7 +27,12 @@ describe('standing beside a tile', () => {
   });
 
   it('one a tile or more away, or in a scene with no such tile, is drawn where it stands', () => {
-    for (const p of [{ x: 11, y: 10 }, { x: 10, y: 9 }, { x: 14, y: 3 }]) expect(scene.draw(p)).toEqual(p);
+    for (const p of [
+      { x: 11, y: 10 },
+      { x: 10, y: 9 },
+      { x: 14, y: 3 },
+    ])
+      expect(scene.draw(p)).toEqual(p);
     expect(new StandBeside().draw(FIRE)).toEqual(FIRE);
   });
 

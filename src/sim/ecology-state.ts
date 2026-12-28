@@ -22,7 +22,10 @@ export interface EcologyYearlyRecord {
 }
 
 /** Births and deaths since the last yearly record. */
-export type EcologyYearCounts = Pick<EcologyYearlyRecord, 'treeBirths' | 'treeDeaths' | 'animalBirths' | 'animalDeaths'>;
+export type EcologyYearCounts = Pick<
+  EcologyYearlyRecord,
+  'treeBirths' | 'treeDeaths' | 'animalBirths' | 'animalDeaths'
+>;
 
 /** The running year's counts; absent in older saves, which count from 0. */
 export function parseYearCounts(value: unknown): EcologyYearCounts {
@@ -45,7 +48,8 @@ export function parseTakenGround(value: unknown, tileCount: number): number[] {
   if (value === undefined) return [];
   if (!Array.isArray(value)) throw new TypeError('ecology.setState: takenGround must be an array');
   for (const i of value as unknown[]) {
-    if (!intInRange(i, 0, tileCount - 1)) throw new RangeError(`ecology.setState: takenGround has ${String(i)}, not a tile index below ${tileCount}`);
+    if (!intInRange(i, 0, tileCount - 1))
+      throw new RangeError(`ecology.setState: takenGround has ${String(i)}, not a tile index below ${tileCount}`);
   }
   return [...value];
 }
