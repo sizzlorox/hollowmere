@@ -1,0 +1,33 @@
+{
+  "id": "throwaway-fuzz-test-with-vitest-a001a5e9",
+  "title": "Throwaway fuzz test with vitest",
+  "kind": "skill",
+  "body": "Fuzz a function with a temporary vitest file. 1) Create tests/zz-fuzz-tmp.test.ts with the Write tool, not a shell heredoc. Import the function under test, loop over seeded random inputs (about 1000 iterations is enough), and assert an invariant that can fail. Do not restate the implementation as the expected value. 2) Run only that file: npx vitest run tests/zz-fuzz-tmp.test.ts 2>&1 | tail -40. The pipe hides vitest's exit code, so read the Tests summary line: any failed count means red. 3) On failure, print the failing input, fix the code (never the invariant), and re-run. 4) If the fuzz finds a real bug, add a permanent regression test in the matching test file (TDD red first). Then delete tests/zz-fuzz-tmp.test.ts before finishing. Never commit it.",
+  "trigger": {
+    "roles": [
+      "verifier"
+    ],
+    "files": [
+      "tests/zz-fuzz-tmp.test.ts"
+    ]
+  },
+  "status": "trial",
+  "evidence": {
+    "calls": [
+      "write: tests/zz-fuzz-tmp.test.ts",
+      "bash: npx vitest run tests/zz-fuzz-tmp.test.ts N>&N | tail -N"
+    ],
+    "runs": [
+      "2026-12-28T13-35-25-920Z-62840-verifier-edge-cases-and-invalid-input-sow-harvest-and-eat-vegetables-as-their-own-food-gr",
+      "2026-12-28T08-22-07-691Z-49284-verifier-edge-cases-and-invalid-input-make-balance-run-the-same-simulation-the-browser-pl",
+      "2026-12-26T17-37-19-758Z-55164-verifier-edge-cases-and-invalid-input-books-step-leftovers-pool-special-case-in-civic-boa"
+    ],
+    "tasks": [
+      "plan-finish-hollowmere-close--eca58397-167",
+      "plan-finish-hollowmere-close--eca58397-163",
+      "books-step-leftovers-poo-e68288f2"
+    ],
+    "baselineTurns": 18
+  },
+  "created": "2026-12-28T14:05:57.043Z"
+}
