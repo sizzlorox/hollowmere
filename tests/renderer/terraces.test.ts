@@ -14,6 +14,7 @@ import {
 } from '../../src/renderer/terraces';
 import { computeVisibleFrame, type FrameOptions, type PlaceEntity } from '../../src/renderer/frame';
 import { FrameCache } from '../../src/renderer/frame-cache';
+import { pickTerrain, worldGroundGrid } from '../../src/renderer/terrain-tiles';
 import { TILE_HEIGHT } from '../../src/renderer/iso';
 import { campOrigin } from '../../src/sim/camp';
 import { generateWorld } from '../../src/sim/worldgen';
@@ -97,6 +98,63 @@ describe('terraceRelief', () => {
     }
     expect(dropped).toBeGreaterThan(0);
     expect(lone).toBe(0);
+  });
+});
+
+describe('no broken bank fragments on screen', () => {
+  const assets = readManifest(process.cwd()).manifest!.assets as unknown as Record<string, AssetEntry>;
+
+  /** Drawn bank tiles in touching groups of fewer than three. */
+  function fragments(seed: number, roads: ReadonlySet<string>, entities: PlaceEntity[]): string[] {
+    const world = generateWorld(seed);
+    const g = worldGroundGrid(world, { season: 'Summer', snowCover: 0, entities, roads });
+    const drawn = new Set<string>();
+    for (let y = 0; y < world.height; y++) {
+      for (let x = 0; x < world.width; x++) {
+        if (pickTerrain(g, x, y, 'Summer', (k) => k in assets)?.kind === 'cliff') drawn.add(`${x},${y}`);
+      }
+    }
+    expect(drawn.size).toBeGreaterThan(100);
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const start of drawn) {
+      if (seen.has(start)) continue;
+      seen.add(start);
+      const run = [start];
+      for (const key of run) {
+        const [x, y] = key.split(',').map(Number);
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const next = `${x + dx},${y + dy}`;
+            if (drawn.has(next) && !seen.has(next)) {
+              seen.add(next);
+              run.push(next);
+            }
+          }
+        }
+      }
+      if (run.length < 3) out.push(run.join(' '));
+    }
+    return out;
+  }
+
+  it.each([0, 1, 7, 45, 123])('seed %i: water and edges with no wall leave no stubs', (seed) => {
+    expect(fragments(seed, new Set(), [])).toEqual([]);
+  });
+
+  it('roads and houses cutting through banks leave no stubs', () => {
+    const roads = new Set<string>();
+    const houses: PlaceEntity[] = [];
+    for (let x = 0; x < 256; x += 1) {
+      for (let y = 3; y < 256; y += 9) roads.add(`${x},${y}`);
+    }
+    for (let x = 5; x < 256; x += 13) {
+      for (let y = 7; y < 256; y += 13) {
+        houses.push({ id: x * 256 + y, kind: 'building', tx: x, ty: y, season: 'Summer', direction: 0, action: '' });
+      }
+    }
+    expect(fragments(7, roads, [])).toEqual([]);
+    expect(fragments(7, new Set(), houses)).toEqual([]);
   });
 });
 

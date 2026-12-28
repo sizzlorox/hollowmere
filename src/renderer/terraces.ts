@@ -37,9 +37,14 @@ export interface Terraces {
   readonly level: Int8Array;
   /** Elevation per tile, steep hillsides cut to the flat of their level. */
   readonly elevation: Float64Array;
-  /** Height of the bank a terrace edge on this tile has: 1..BANK_COURSES, or 0
-   *  where the bank would be too short to read as one. */
+  /** Height of the bank drawn on this tile of open country: 1..BANK_COURSES,
+   *  or 0 where there is none or it would be too short to read as one. */
   readonly courses: Int8Array;
+  readonly width: number;
+  /** Corner mask of the wall a tile could draw, or 0. */
+  readonly walls: Uint8Array;
+  /** Courses the hill's steepness gives a bank on this tile. */
+  readonly steepness: Int8Array;
 }
 
 /** Terrace level per tile: elevation / LEVEL_STEP, then cut down so no two
@@ -146,8 +151,13 @@ const BANK_SIDES: ReadonlyArray<readonly [number, number, number, number]> = [
   [4, 1, 1, 0], // bottom-right side
 ];
 
+/** Corner masks with a wall facing the viewer: the banks there is art for
+ *  (scripts/cliff-tiles.js). */
+const WALL_MASKS: ReadonlySet<number> = new Set([2, 4, 6, 8, 9, 10, 11, 12, 13, 14]);
+
 /** Every tile of a bank shorter than MIN_RUN. */
-function shortBanks(mask: Uint8Array, width: number, height: number): number[] {
+function shortBanks(mask: Uint8Array, width: number): number[] {
+  const height = mask.length / width;
   const seen = new Uint8Array(mask.length);
   const short: number[] = [];
   for (let start = 0; start < mask.length; start++) {
@@ -173,15 +183,49 @@ function shortBanks(mask: Uint8Array, width: number, height: number): number[] {
   return short;
 }
 
+/** Course of bank per tile once the town has capped them ("x,y" -> highest
+ *  allowed, 0 for none): what is left of a cut bank must still be a run of
+ *  MIN_RUN. */
+export function bankCoursesUnder(terraces: Terraces, caps: ReadonlyMap<string, number>): Int8Array {
+  const { width } = terraces;
+  const walls = terraces.walls.slice();
+  const courses = terraces.steepness.slice();
+  for (const [key, cap] of caps) {
+    const [x, y] = key.split(',').map(Number);
+    if (x < 0 || y < 0 || x >= width || y * width + x >= walls.length) continue;
+    const i = y * width + x;
+    courses[i] = Math.min(courses[i], cap);
+    if (cap === 0) walls[i] = 0;
+  }
+  for (const i of shortBanks(walls, width)) walls[i] = 0;
+  for (let i = 0; i < courses.length; i++) if (walls[i] === 0) courses[i] = 0;
+  return courses;
+}
+
+/** Whether (x, y) or a tile beside it is water. */
+function onShore(water: ArrayLike<number>, width: number, x: number, y: number): boolean {
+  for (let ny = y - 1; ny <= y + 1; ny++) {
+    for (let nx = Math.max(0, x - 1); nx <= Math.min(width - 1, x + 1); nx++) {
+      if (water[ny * width + nx]) return true;
+    }
+  }
+  return false;
+}
+
 /** Where a hill rises CLIFF_GRADE or more a tile, its ground is cut to the
  *  flat of its terrace, so the whole LEVEL_STEP falls across the edge tile (a
  *  cliff, higher the steeper the hill); gentler ground keeps rolling. */
-export function terraceRelief(heightmap: ArrayLike<number>, width: number, height: number): Terraces {
+export function terraceRelief(
+  heightmap: ArrayLike<number>,
+  width: number,
+  height: number,
+  water: ArrayLike<number> = [],
+): Terraces {
   const ground = smooth(heightmap, width, height);
   const hills = smooth(ground, width, height);
   const level = terrainLevels(ground, width, height);
   const elevation = new Float64Array(hills.length);
-  const courses = new Int8Array(hills.length);
+  const steepness = new Int8Array(hills.length);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const i = y * width + x;
@@ -189,19 +233,22 @@ export function terraceRelief(heightmap: ArrayLike<number>, width: number, heigh
       const dy = hills[Math.min(height - 1, y + 1) * width + x] - hills[Math.max(0, y - 1) * width + x];
       const steep = Math.hypot(dx, dy) / 2 - CLIFF_GRADE;
       elevation[i] = steep >= 0 ? level[i] * LEVEL_STEP : hills[i];
-      courses[i] = Math.min(BANK_COURSES, 1 + Math.max(0, Math.floor(steep / COURSE_GRADE)));
+      steepness[i] = Math.min(BANK_COURSES, 1 + Math.max(0, Math.floor(steep / COURSE_GRADE)));
     }
   }
   const at =
     (values: ArrayLike<number>): TileValue =>
     (x, y) =>
       x < 0 || y < 0 || x >= width || y >= height ? null : values[y * width + x];
-  const mask = new Uint8Array(hills.length);
-  for (let i = 0; i < mask.length; i++) {
-    mask[i] = cliffMask(at(level), at(elevation), i % width, Math.floor(i / width));
+  const walls = new Uint8Array(hills.length);
+  for (let i = 0; i < walls.length; i++) {
+    const x = i % width;
+    const y = (i - x) / width;
+    const mask = cliffMask(at(level), at(elevation), x, y);
+    if (WALL_MASKS.has(mask) && !onShore(water, width, x, y)) walls[i] = mask;
   }
-  for (const i of shortBanks(mask, width, height)) courses[i] = 0;
-  return { level, elevation, courses };
+  const terraces = { width, level, elevation, walls, steepness };
+  return { ...terraces, courses: bankCoursesUnder({ ...terraces, courses: steepness }, new Map()) };
 }
 
 /** Terraces per world, computed once (worlds are immutable terrain). */
@@ -211,10 +258,15 @@ export function worldTerraces(world: World): Terraces {
   let terraces = TERRACES.get(world);
   if (!terraces) {
     const elevation = new Float64Array(world.width * world.height);
+    const water = new Uint8Array(elevation.length);
     for (let y = 0; y < world.height; y++) {
-      for (let x = 0; x < world.width; x++) elevation[y * world.width + x] = world.getTile(x, y)?.elevation ?? 0;
+      for (let x = 0; x < world.width; x++) {
+        const tile = world.getTile(x, y);
+        elevation[y * world.width + x] = tile?.elevation ?? 0;
+        water[y * world.width + x] = tile?.terrain === 'water' ? 1 : 0;
+      }
     }
-    terraces = terraceRelief(elevation, world.width, world.height);
+    terraces = terraceRelief(elevation, world.width, world.height, water);
     TERRACES.set(world, terraces);
   }
   return terraces;

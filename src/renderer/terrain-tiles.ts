@@ -44,7 +44,7 @@
 import type { World } from '../sim/worldgen.js';
 import { cornerIsBare } from './bare-ground.js';
 import type { PlaceEntity } from './frame.js';
-import { BANK_COURSES, LEVEL_STEP, cliffMask, levelledPlots, worldTerraces } from './terraces.js';
+import { BANK_COURSES, LEVEL_STEP, bankCoursesUnder, cliffMask, levelledPlots, worldTerraces } from './terraces.js';
 import { hash01 } from './tile-noise.js';
 
 export type Ground = 'grass' | 'dirt' | 'water' | 'snow' | 'tilled' | 'planted';
@@ -378,7 +378,9 @@ export interface WorldGroundOptions {
 /** The ground grid the renderer draws for a world, its fields, roads and snow. */
 export function worldGroundGrid(world: World, opts: WorldGroundOptions): GroundGrid {
   const terraces = worldTerraces(world);
-  const plots = levelledPlots(opts.entities);
+  const caps = levelledPlots(opts.entities);
+  for (const road of opts.roads) caps.set(road, 0);
+  const courses = bankCoursesUnder(terraces, caps);
   const inMap = (tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < world.width && ty < world.height;
   const fields = new Map<string, Ground>();
   for (const e of opts.entities) {
@@ -399,8 +401,7 @@ export function worldGroundGrid(world: World, opts: WorldGroundOptions): GroundG
     },
     level: (tx, ty) => (inMap(tx, ty) ? terraces.level[ty * world.width + tx] : 0),
     elevation: (tx, ty) => (inMap(tx, ty) ? terraces.elevation[ty * world.width + tx] : 0),
-    bankCourses: (tx, ty) =>
-      inMap(tx, ty) ? Math.min(terraces.courses[ty * world.width + tx], plots.get(`${tx},${ty}`) ?? BANK_COURSES) : 0,
+    bankCourses: (tx, ty) => (inMap(tx, ty) ? courses[ty * world.width + tx] : 0),
     road: (tx, ty) => opts.roads.has(`${tx},${ty}`),
     bare: cornerIsBare,
   };
