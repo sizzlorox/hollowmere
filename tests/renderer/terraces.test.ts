@@ -1,0 +1,215 @@
+/**
+ * Terraces: the rolling heightmap as stepped ground (terraces.ts), and the
+ * banks as the frame draws them over the floor, with feet and depth unchanged.
+ */
+import { describe, it, expect } from 'vitest';
+import {
+  BANK_COURSES,
+  CLIFF_GRADE,
+  LEVEL_STEP,
+  cliffMask,
+  levelledPlots,
+  terraceMask,
+  terraceRelief,
+} from '../../src/renderer/terraces';
+import { computeVisibleFrame, type FrameOptions, type PlaceEntity } from '../../src/renderer/frame';
+import { FrameCache } from '../../src/renderer/frame-cache';
+import { TILE_HEIGHT } from '../../src/renderer/iso';
+import { campOrigin } from '../../src/sim/camp';
+import { generateWorld } from '../../src/sim/worldgen';
+import { readManifest } from '../../scripts/manifest-read.js';
+import type { AssetEntry } from '../../src/renderer/art';
+
+const SIZE = 40;
+/** A hillside falling `grade` a tile along x, toward the viewer (screen down
+ *  and right), its middle on a terrace edge. A negative grade falls away. */
+function hillside(grade: number): number[] {
+  return Array.from({ length: SIZE * SIZE }, (_, i) => 4 * LEVEL_STEP - ((i % SIZE) - SIZE / 2 + 0.5) * grade);
+}
+
+describe('terraceRelief', () => {
+  /** Courses of bank along the middle row of a hillside, where it has a cliff. */
+  function banks(grade: number): number[] {
+    const t = terraceRelief(hillside(grade), SIZE, SIZE);
+    const at = (v: ArrayLike<number>) => (x: number, y: number) =>
+      x < 0 || y < 0 || x >= SIZE || y >= SIZE ? null : v[y * SIZE + x];
+    const y = SIZE / 2;
+    const out: number[] = [];
+    // The smoothing flattens the hillside at the map edge: look at the middle.
+    for (let x = 10; x < SIZE - 10; x++) {
+      if (cliffMask(at(t.level), at(t.elevation), x, y)) out.push(t.courses[y * SIZE + x]);
+    }
+    return out;
+  }
+
+  it('a hillside gentler than CLIFF_GRADE is a slope, a steeper one breaks into a bank', () => {
+    expect(banks(CLIFF_GRADE * 0.8)).toEqual([]);
+    expect(banks(CLIFF_GRADE * 1.05)).toEqual([1]);
+  });
+
+  it('the steeper the hill the higher the bank, up to BANK_COURSES', () => {
+    expect(banks(0.009)).toEqual([2]);
+    expect(banks(0.011)).toEqual([BANK_COURSES]);
+    // 0.015 a tile over 20 tiles crosses more than one level.
+    expect(new Set(banks(0.015))).toEqual(new Set([BANK_COURSES]));
+  });
+
+  it('a hillside falling away from the viewer shows no bank, however steep', () => {
+    expect(banks(-0.011)).toEqual([0]);
+  });
+
+  it('a one-tile knoll is no terrace: the ground is averaged first', () => {
+    const map = hillside(0);
+    map[20 * SIZE + 20] += LEVEL_STEP;
+    map[20 * SIZE + 20] -= 0.01;
+    const t = terraceRelief(
+      map.map((e) => e + 0.02),
+      SIZE,
+      SIZE,
+    );
+    expect(new Set(t.level)).toEqual(new Set([4]));
+  });
+
+  it('a single tooth of bank is dropped, a run of three stays', () => {
+    const world = generateWorld(7);
+    const t = terraceRelief(
+      world.tiles.map((tile) => tile.elevation),
+      world.width,
+      world.height,
+    );
+    const at = (v: ArrayLike<number>) => (x: number, y: number) =>
+      world.getTile(x, y) ? v[y * world.width + x] : null;
+    let dropped = 0;
+    let lone = 0;
+    for (let y = 0; y < world.height; y++) {
+      for (let x = 0; x < world.width; x++) {
+        const mask = cliffMask(at(t.level), at(t.elevation), x, y);
+        if (mask === 0) continue;
+        if (t.courses[y * world.width + x] === 0) {
+          dropped++;
+          continue;
+        }
+        const kept = (dx: number, dy: number) =>
+          cliffMask(at(t.level), at(t.elevation), x + dx, y + dy) !== 0 &&
+          t.courses[(y + dy) * world.width + x + dx] > 0;
+        if (!kept(-1, 0) && !kept(1, 0) && !kept(0, -1) && !kept(0, 1)) lone++;
+      }
+    }
+    expect(dropped).toBeGreaterThan(0);
+    expect(lone).toBe(0);
+  });
+});
+
+describe('terraceMask: NW<<3 | NE<<2 | SW<<1 | SE, set bit = high corner', () => {
+  it('marks the corners no lower tile shares', () => {
+    const levels = [
+      [1, 1, 1],
+      [1, 1, 1],
+      [0, 0, 0],
+    ];
+    const at = (x: number, y: number) => levels[y]?.[x] ?? null;
+    expect(terraceMask(at, 1, 1)).toBe(12); // falls toward the bottom left
+    expect(terraceMask(at, 1, 0)).toBe(15);
+    expect(terraceMask(at, 1, 2)).toBe(15); // the low ground is no edge
+  });
+});
+
+describe('levelledPlots', () => {
+  it('no bank on a plot, then one course more per tile away from it', () => {
+    const e: PlaceEntity = {
+      id: 1,
+      kind: 'building',
+      tx: 10,
+      ty: 10,
+      season: 'Summer',
+      direction: 0,
+      action: '',
+    };
+    const caps = levelledPlots([e]);
+    const along = [0, 1, 2, 3, 4, 5].map((d) => caps.get(`${10 + d},10`));
+    expect(along).toEqual([0, 0, 0, 1, 2, undefined]);
+    expect(levelledPlots([{ ...e, kind: 'field' }])).toEqual(caps);
+    expect(levelledPlots([{ ...e, kind: 'tree' }]).size).toBe(0);
+  });
+});
+
+describe('the banks in a frame', () => {
+  const assets = readManifest(process.cwd()).manifest!.assets as unknown as Record<string, AssetEntry>;
+  const world = generateWorld(7);
+  const camp = campOrigin(world);
+  const options = (entities: PlaceEntity[], over: Partial<FrameOptions> = {}): FrameOptions => ({
+    cameraX: camp.x,
+    cameraY: camp.y,
+    zoom: 1,
+    world,
+    entities,
+    seasonIndex: 1,
+    artReady: true,
+    art: { entry: (k) => assets[k] ?? null },
+    screenW: 1600,
+    screenH: 900,
+    selected: null,
+    renderTime: 0,
+    ...over,
+  });
+  const banksOf = (o: FrameOptions) => computeVisibleFrame(o).commands.filter((c) => c.kind === 'cliff');
+  const villager = (tx: number, ty: number): PlaceEntity => ({
+    id: 1,
+    kind: 'villager',
+    tx,
+    ty,
+    season: 'Summer',
+    direction: 0,
+    action: 'idle',
+  });
+
+  it('a bank is laid over its tile: same foot, ground still drawn under it, real art', () => {
+    const { commands } = computeVisibleFrame(options([]));
+    const banks = commands.filter((c) => c.kind === 'cliff');
+    expect(banks.length).toBeGreaterThan(10);
+    for (const b of banks) {
+      const floor = commands.find((c) => c.kind === 'floor' && c.tx === b.tx && c.ty === b.ty)!;
+      expect([b.x, b.y, ...b.anchor]).toEqual([floor.x, floor.y, ...floor.anchor]);
+      expect(floor.texture).toMatch(/^terrain(-edge)?\//);
+      expect(b.texture).toMatch(/^terrain-cliff\/Summer\/\d+(\/[12])?$/);
+      expect(b.zIndex).toBeGreaterThan(floor.zIndex);
+    }
+  });
+
+  it('whoever stands on or in front of a bank keeps their foot on their tile and is drawn over it', () => {
+    const bare = banksOf(options([]));
+    const bank = bare.find((c) => c.texture === 'terrain-cliff/Summer/12')!;
+    for (const [dx, dy] of [
+      [0, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const { commands } = computeVisibleFrame(options([villager(bank.tx + dx, bank.ty + dy)]));
+      const floor = commands.find((c) => c.kind === 'floor' && c.tx === bank.tx + dx && c.ty === bank.ty + dy)!;
+      const v = commands.find((c) => c.kind === 'entity')!;
+      // The foot is on the tile centre, half a tile below the diamond's top.
+      expect([v.x, v.y]).toEqual([floor.x, floor.y]);
+      for (const b of commands.filter((c) => c.kind === 'cliff')) expect(v.zIndex).toBeGreaterThan(b.zIndex);
+    }
+  });
+
+  it('the highest bank ends above the feet of whoever stands on the low tile in front of it', () => {
+    // The bank hangs from the tile centre; the low tile's own centre lies one
+    // whole tile height straight below that edge.
+    const entry = assets['terrain-cliff/Summer/12'];
+    const below = entry.frameData.frameHeight - entry.anchor[1]; // rows under the centre, at the tile's far side
+    expect(below - TILE_HEIGHT / 4).toBeLessThanOrEqual(TILE_HEIGHT);
+  });
+
+  it('a house built on the terrace edge levels its plot in the very next frame, cache and all', () => {
+    const cache = new FrameCache();
+    const before = banksOf(options([], { cache }));
+    const mid = before.find((c) => c.texture === 'terrain-cliff/Summer/12')!;
+    const house: PlaceEntity = { ...villager(mid.tx, mid.ty), kind: 'building', buildingType: 'log_house' };
+    const after = banksOf(options([house], { cache }));
+    const at = (cs: typeof before) => cs.some((c) => c.tx === mid.tx && c.ty === mid.ty);
+    expect(at(before)).toBe(true);
+    expect(at(after)).toBe(false);
+    expect(at(banksOf(options([], { cache })))).toBe(true);
+  });
+});

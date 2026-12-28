@@ -15,7 +15,9 @@
  *
  *   terrain/<ground>/<season>                  solid tile
  *   terrain-edge/<first>-<second>/<season>/<m>  corner transition, mask m
- *   terrain-cliff/<season>/<m>                  terrace edge, set bit = high corner
+ *   terrain-cliff/<season>/<m>                  bank of a terrace edge, laid over
+ *                                               the ground, set bit = high corner
+ *   terrain-cliff/<season>/<m>/<c>              the same, only c courses high
  *   terrain-road/<season>/<m>                   road piece, edge bits N1 E2 S4 W8
  *
  * When a pair has no tileset in this season, the lower-ranked mergeable ground
@@ -26,20 +28,23 @@
  * road on snow ground first borrows the (snowy) Winter piece, so a road
  * through spring snow is not a green strip.
  *
- * Elevation is drawn in terraces of LEVEL_STEP (terrainLevels): neighbouring
+ * Elevation is drawn in terraces of LEVEL_STEP (terraces.ts): neighbouring
  * tiles differ by at most one level, and a tile with some corners lower than
- * itself draws the terrace tile for that mask (set bit = high corner). The
- * PixelLab terrace set paints both levels and the bank between them inside
- * one flat diamond, so nothing is lifted on screen. Only an edge where the
+ * itself draws the bank for that mask (set bit = high corner). A bank is only
+ * the wall between two levels, hung from the middle of the tile over its own
+ * ground (flatGround) and the ground in front, and ends short of the next
+ * tile's foot: nothing is lifted on screen. Only an edge where the
  * ground falls CLIFF_DROP or more across the tile is a cliff; a gentler step
- * is a slope and draws as plain ground. A mask the set lacks
- * (PixelLab returned no mask-3 tile) is drawn as plain ground.
+ * is a slope and draws as plain ground, as does a mask the set lacks (an edge
+ * falling away from the viewer shows no wall). Roads climb a terrace on a
+ * ramp, and fields and building plots are levelled: none has a bank.
  *
  * Pure: no PixiJS, no DOM.
  */
 import type { World } from '../sim/worldgen.js';
 import { cornerIsBare } from './bare-ground.js';
 import type { PlaceEntity } from './frame.js';
+import { BANK_COURSES, LEVEL_STEP, cliffMask, levelledPlots, worldTerraces } from './terraces.js';
 import { hash01 } from './tile-noise.js';
 
 export type Ground = 'grass' | 'dirt' | 'water' | 'snow' | 'tilled' | 'planted';
@@ -61,17 +66,6 @@ export const MERGE_INTO: Readonly<Partial<Record<Ground, Ground>>> = {
   dirt: 'grass',
   snow: 'grass',
 };
-
-/** Elevation (0..1) per terrace level. */
-export const LEVEL_STEP = 0.125;
-
-/** Least elevation a terrace edge must fall across one tile to draw as a
- *  cliff: half a level. The cliff art paints a whole bank inside one flat
- *  diamond; on a gentler slope a run of those banks reads as a stone wall
- *  across open grass, so a softer level step is a slope, drawn as plain
- *  ground (there is no slope art). Generated relief is rolling (about 0.04 a
- *  tile at its steepest), so worldgen maps draw no cliffs today. */
-export const CLIFF_DROP = LEVEL_STEP / 2;
 
 /** Road edge bits N1 E2 S4 W8 as tile offsets. PixelLab's isometric path set
  *  names its diamond edges by compass with north at the top-right edge, which
@@ -99,13 +93,16 @@ export interface GroundGrid {
    *  full LEVEL_STEP drop. */
   elevation?(tx: number, ty: number): number;
   road(tx: number, ty: number): boolean;
+  /** Height of the bank a terrace edge on this tile has, in courses: 0 (level
+   *  ground around a building) to BANK_COURSES, which it is without this. */
+  bankCourses?(tx: number, ty: number): number;
   /** Whether natural dirt lies bare at vertex (vx, vy), with `dirtAround`
    *  dirt tiles sharing it, or is grown over; without it dirt is always bare. */
   bare?(vx: number, vy: number, dirtAround: number): boolean;
 }
 
-/** Every pick is drawn on the flat 2:1 grid: a PixelLab terrace tile draws
- *  both levels and the bank between them inside its own diamond. */
+/** Every pick is drawn on the flat 2:1 grid. A 'cliff' is a bank to lay over
+ *  what the tile draws on flatGround(). */
 export interface TerrainPick {
   key: string;
   kind: 'full' | 'edge' | 'cliff' | 'road';
@@ -198,40 +195,6 @@ function driftThreshold(share: number): number {
   return DRIFT_QUANTILES[DRIFT_QUANTILES.length - 1][1];
 }
 
-/** Terrace level per tile: elevation / LEVEL_STEP, then cut down so no two
- *  neighbours (diagonals included) differ by more than one level. */
-export function terrainLevels(elevation: ArrayLike<number>, width: number, height: number): Int8Array {
-  const lv = new Int8Array(width * height);
-  for (let i = 0; i < lv.length; i++) lv[i] = Math.max(0, Math.floor(elevation[i] / LEVEL_STEP));
-  // Lowering only: repeat forward and backward sweeps until stable (two
-  // passes settle any map whose relief is a few levels).
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (let pass = 0; pass < 2; pass++) {
-      for (let k = 0; k < lv.length; k++) {
-        const i = pass === 0 ? k : lv.length - 1 - k;
-        const x = i % width;
-        const y = (i - x) / width;
-        let cap: number = lv[i];
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
-            const nx = x + dx;
-            const ny = y + dy;
-            if ((dx === 0 && dy === 0) || nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-            cap = Math.min(cap, lv[ny * width + nx] + 1);
-          }
-        }
-        if (cap < lv[i]) {
-          lv[i] = cap;
-          changed = true;
-        }
-      }
-    }
-  }
-  return lv;
-}
-
 /** Field soil: fenced, so it never spills onto the tiles around a field. */
 const FIELD_SOIL: ReadonlySet<Ground> = new Set(['tilled', 'planted']);
 
@@ -270,37 +233,6 @@ function nearWater(g: GroundGrid, vx: number, vy: number): boolean {
 /** Corner mask with a set bit wherever `first` is: NW<<3 | NE<<2 | SW<<1 | SE. */
 export function cornerMask(corners: readonly Ground[], first: Ground): number {
   return corners.reduce((m, c, i) => (c === first ? m | (8 >> i) : m), 0);
-}
-
-/** Lowest corner level of the vertex (vx, vy). */
-function vertexLevel(g: GroundGrid, vx: number, vy: number): number {
-  let low = Infinity;
-  for (const [tx, ty] of [
-    [vx - 1, vy - 1],
-    [vx, vy - 1],
-    [vx - 1, vy],
-    [vx, vy],
-  ]) {
-    if (g.ground(tx, ty) !== null) low = Math.min(low, g.level(tx, ty));
-  }
-  return low;
-}
-
-/** Largest elevation fall from (tx, ty) to a neighbour (diagonals included)
- *  on a lower terrace level: the drop its terrace edge stands for. */
-function steepestDrop(g: GroundGrid, tx: number, ty: number): number {
-  const level = g.level(tx, ty);
-  const elev = (x: number, y: number) => g.elevation?.(x, y) ?? g.level(x, y) * LEVEL_STEP;
-  let drop = 0;
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      const nx = tx + dx;
-      const ny = ty + dy;
-      if (g.ground(nx, ny) === null || g.level(nx, ny) >= level) continue;
-      drop = Math.max(drop, elev(tx, ty) - elev(nx, ny));
-    }
-  }
-  return drop;
 }
 
 /** Season whose road and cliff art lies under snow: a snow-covered tile in a
@@ -364,6 +296,11 @@ function groundPick(has: (key: string) => boolean, own: Ground, start: Corners, 
   }
 }
 
+/** The same ground without its terraces: what lies under a cliff's bank. */
+export function flatGround(g: GroundGrid): GroundGrid {
+  return { ...g, level: () => 0 };
+}
+
 /** The tile to draw at (tx, ty), or null to draw the placeholder. */
 export function pickTerrain(
   g: GroundGrid,
@@ -374,14 +311,10 @@ export function pickTerrain(
 ): TerrainPick | null {
   const own = g.ground(tx, ty);
   if (own === null) return null;
-  const level = g.level(tx, ty);
   const snowy = own === 'snow';
 
-  // Terraces: a tile with some corners lower than itself is a terrace edge.
-  // (All corners lower is a one-tile knoll: drawn as plain ground.)
-  // Water and its shore never draw a terrace: the cliff art is dry grass on
-  // both levels, so a river stepping down a terrace, or a lake below a bank,
-  // would read as a green band across the water.
+  // Water and its shore never draw a terrace: a bank across a river stepping
+  // down a level, or along a lake, would read as a wall in the water.
   const vertices: [number, number][] = [
     [tx, ty],
     [tx + 1, ty],
@@ -390,10 +323,14 @@ export function pickTerrain(
   ];
   const corners = vertices.map(([vx, vy]) => vertexGround(g, vx, vy, FIELD_SOIL.has(own))) as Corners;
   const wet = corners.includes('water');
-  const high = vertices.map(([vx, vy]) => vertexLevel(g, vx, vy) >= level);
-  const cliffMask = high.reduce((m, h, i) => (h ? m | (8 >> i) : m), 0);
-  if (!wet && cliffMask !== 0 && cliffMask !== 15 && steepestDrop(g, tx, ty) >= CLIFF_DROP) {
-    const key = seasonal(has, season, (s) => `terrain-cliff/${s}/${cliffMask}`, snowy);
+  const worked = g.road(tx, ty) || FIELD_SOIL.has(own);
+  const courses = wet || worked ? 0 : (g.bankCourses?.(tx, ty) ?? BANK_COURSES);
+  const level = (x: number, y: number) => (g.ground(x, y) === null ? null : g.level(x, y));
+  const elevation = (x: number, y: number) => g.elevation?.(x, y) ?? g.level(x, y) * LEVEL_STEP;
+  const cliff = courses > 0 ? cliffMask(level, elevation, tx, ty) : 0;
+  if (cliff !== 0) {
+    const height = courses < BANK_COURSES ? `/${courses}` : '';
+    const key = seasonal(has, season, (s) => `terrain-cliff/${s}/${cliff}${height}`, snowy);
     if (key) return { key, kind: 'cliff' };
   }
 
@@ -426,28 +363,13 @@ export function waterDepth(g: GroundGrid, tx: number, ty: number): number {
   return WATER_DEPTH_MAX;
 }
 
-/** Terrace levels per world, computed once (worlds are immutable terrain). */
-const LEVELS = new WeakMap<World, Int8Array>();
-
-function worldLevels(world: World): Int8Array {
-  let lv = LEVELS.get(world);
-  if (!lv) {
-    const elev = new Float64Array(world.width * world.height);
-    for (let y = 0; y < world.height; y++) {
-      for (let x = 0; x < world.width; x++) elev[y * world.width + x] = world.getTile(x, y)?.elevation ?? 0;
-    }
-    lv = terrainLevels(elev, world.width, world.height);
-    LEVELS.set(world, lv);
-  }
-  return lv;
-}
-
 export interface WorldGroundOptions {
   season: string;
   /** Climate snow cover (render state); snow lies above snowLine(snowCover)
    *  and in drift patches (driftShare) below it. */
   snowCover: number;
-  /** Field tiles: fallow fields are tilled soil, sown ones planted. */
+  /** Field tiles: fallow fields are tilled soil, sown ones planted. The
+   *  ground around buildings is levelled. */
   entities: ReadonlyArray<PlaceEntity>;
   /** Road tiles as "x,y". */
   roads: ReadonlySet<string>;
@@ -455,7 +377,9 @@ export interface WorldGroundOptions {
 
 /** The ground grid the renderer draws for a world, its fields, roads and snow. */
 export function worldGroundGrid(world: World, opts: WorldGroundOptions): GroundGrid {
-  const lv = worldLevels(world);
+  const terraces = worldTerraces(world);
+  const plots = levelledPlots(opts.entities);
+  const inMap = (tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < world.width && ty < world.height;
   const fields = new Map<string, Ground>();
   for (const e of opts.entities) {
     if (e.kind === 'field') fields.set(`${e.tx},${e.ty}`, !e.crop || e.stage === 'fallow' ? 'tilled' : 'planted');
@@ -473,8 +397,10 @@ export function worldGroundGrid(world: World, opts: WorldGroundOptions): GroundG
       if (tile.elevation >= line || driftValue(tx, ty) >= drift) return 'snow';
       return fields.get(`${tx},${ty}`) ?? tile.terrain;
     },
-    level: (tx, ty) => (tx < 0 || ty < 0 || tx >= world.width || ty >= world.height ? 0 : lv[ty * world.width + tx]),
-    elevation: (tx, ty) => world.getTile(tx, ty)?.elevation ?? 0,
+    level: (tx, ty) => (inMap(tx, ty) ? terraces.level[ty * world.width + tx] : 0),
+    elevation: (tx, ty) => (inMap(tx, ty) ? terraces.elevation[ty * world.width + tx] : 0),
+    bankCourses: (tx, ty) =>
+      inMap(tx, ty) ? Math.min(terraces.courses[ty * world.width + tx], plots.get(`${tx},${ty}`) ?? BANK_COURSES) : 0,
     road: (tx, ty) => opts.roads.has(`${tx},${ty}`),
     bare: cornerIsBare,
   };

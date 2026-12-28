@@ -11,7 +11,6 @@
  * src/renderer/terrain-tiles.ts picks from, so no one hand-types 200 entries:
  *
  *   edge  -> terrain-edge/<first>-<second>/<season>/<mask>  masks 1..14 (tile_<mask>)
- *   cliff -> terrain-cliff/<season>/<mask>                  the set's cliffTiles by corner mask (set bit = high corner)
  *   road  -> terrain-road/<season>/<mask>                   the set's road pieces by edge mask
  *   solid -> terrain/<ground>/<season>                      named tiles of a set
  *
@@ -71,9 +70,6 @@ for (const set of spec.sets) {
     const [first, second] = set.pair;
     for (let m = 1; m <= 14; m++)
       add(`terrain-edge/${first}-${second}/${set.season}/${m}`, entry(set, m, { mask: m }, take()));
-  } else if (set.kind === 'cliff') {
-    for (const [mask, tile] of Object.entries(set.cliffTiles))
-      add(`terrain-cliff/${set.season}/${mask}`, entry(set, tile, { mask: Number(mask) }, take()));
   } else if (set.kind === 'road') {
     for (const [mask, tile] of Object.entries(set.roadTiles))
       add(`terrain-road/${set.season}/${mask}`, entry(set, tile, { edgeMask: Number(mask) }, take()));
