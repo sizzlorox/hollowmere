@@ -3,6 +3,7 @@
  * The walk there is a haul like any other (haul.ts).
  */
 import { Building } from './building.js';
+import { CROPS } from './crops.js';
 import type { Entity, World } from './ecs.js';
 import { canCarry, Hauling, HaulJob, sendOffLoaded } from './haul.js';
 import { ITEM_TYPES, itemType } from './items.js';
@@ -29,8 +30,8 @@ const WORK_LOADS: WorkLoadConfig = simData.workLoads;
 export interface WorkerAtWork {
   readonly entity: Entity;
   readonly workplace: Entity;
-  /** The good a worker with no workplace building carries (a camp chore,
-   *  jobs.ts CampChores); a building's own product comes first. */
+  /** The good it carries when that is not its building's product: a camp chore
+   *  (jobs.ts CampChores) has no building, and a field gives its crop. */
   readonly good?: string;
   /** True while it cannot make its building's product and makes the
    *  `meanwhile` good of the config: a woodcutter with no tree to fell. */
@@ -66,13 +67,13 @@ export function loadProgress(tick: number, turn: number, config: WorkLoadConfig 
  *  product, an exhausted source, or full hands. */
 export function workLoadOf(
   world: World,
-  { entity, workplace, good: choreGood, meanwhile = false, source }: WorkerAtWork,
+  { entity, workplace, good: ownGood, meanwhile = false, source }: WorkerAtWork,
   config: WorkLoadConfig = WORK_LOADS,
 ): { readonly type: string; readonly quantity: number } | null {
   const building = world.getComponent(workplace, Building);
   if (building?.wantsBuilder()) return null;
   const products = meanwhile ? config.meanwhile : config.products;
-  const type = building ? products?.[building.typeId] : choreGood;
+  const type = ownGood ?? (building && products?.[building.typeId]);
   if (type === undefined || !ITEM_TYPES.has(type)) return null;
   const villager = world.getComponent(entity, Villager);
   if (!villager || villager.dead) return null;
@@ -227,7 +228,8 @@ export class WorkLoadSystem {
   useYardGoods(world: World, stockpile: Entity): void {
     const yard = world.getComponent(stockpile, Stockpile);
     if (!yard) return;
-    const goods = new Set([...Object.values(this.config.products), ...Object.values(this.config.meanwhile ?? {})]);
+    const { products, meanwhile = {} } = this.config;
+    const goods = new Set([...Object.values(products), ...Object.values(meanwhile), ...CROPS]);
     const reserved = new Map<string, number>();
     for (const [, job] of world.query(HaulJob)) {
       if (job.state === 'delivered' || job.sourceEntity !== stockpile) continue;

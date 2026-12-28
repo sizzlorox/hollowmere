@@ -1,10 +1,11 @@
 /**
  * Headless simulation worker entry. The same source runs in a Web Worker
- * (browser) and under Node (tests, `npm run sim`, `npm run balance`). No DOM.
+ * (browser) and under Node (tests, `npm run sim`). No DOM. The game it runs is
+ * sim/valley.ts, which `npm run balance` runs too.
  *
  * This file is the public API: it re-exports the feature modules and attaches
  * the message bridge when loaded inside a dedicated Web Worker.
- *   lifecycle.ts     registry, init, tick, monthly council
+ *   lifecycle.ts     init, tick, and the registry of what watches them
  *   handlers.ts      per-message queries and debug commands
  *   render-state.ts  SimRenderState snapshot for the renderer
  *   save.ts          versioned gzipped JSON save/load

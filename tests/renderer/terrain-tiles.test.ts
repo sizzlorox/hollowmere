@@ -5,15 +5,12 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  CLIFF_DROP,
-  LEVEL_STEP,
   ROAD_NEIGHBOURS,
   cornerMask,
   driftShare,
   meltedSnowCover,
   pickTerrain,
   snowLine,
-  terrainLevels,
   vertexGround,
   WATER_DEPTH_MAX,
   waterDepth,
@@ -21,7 +18,10 @@ import {
   type Ground,
   type GroundGrid,
 } from '../../src/renderer/terrain-tiles';
+import { CLIFF_DROP, LEVEL_STEP, terrainLevels } from '../../src/renderer/terraces';
+import type { PlaceEntity } from '../../src/renderer/frame';
 import { waterTint } from '../../src/renderer/tile-shade';
+import { campOrigin } from '../../src/sim/camp';
 import { generateWorld, type Tile, type World } from '../../src/sim/worldgen';
 import { OPENING_DRIFTS } from '../../src/sim/climate';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -254,7 +254,7 @@ describe('pickTerrain: a terrace edge is a cliff only where the ground really dr
     expect(pickTerrain(g, 0, 0, 'Summer', CLIFFS)?.kind).toBe('full');
   });
 
-  describe('seed 42, the real manifest and world, Y1 M1 day 2', () => {
+  describe('real worlds and the real manifest, Y1 M1 day 2', () => {
     const manifestKeys = new Set<string>();
     for (const f of readdirSync('assets/manifest.d')) {
       if (!f.endsWith('.json')) continue;
@@ -262,22 +262,49 @@ describe('pickTerrain: a terrace edge is a cliff only where the ground really dr
       for (const k of Object.keys(j.assets ?? {})) manifestKeys.add(k);
     }
     const has = (k: string) => manifestKeys.has(k);
-    const world = generateWorld(42);
-
-    it('the rolling relief has terrace edges, but none draws as a cliff (no stone line across grass)', () => {
-      const g = worldGroundGrid(world, { season: 'Spring', snowCover: OPENING_DRIFTS, entities: [], roads: new Set() });
-      // Without raw elevation (level steps only) the same grid would draw thousands of cliff tiles.
-      const stepsOnly: GroundGrid = { ...g, elevation: undefined };
-      let edges = 0;
-      const cliffs: string[] = [];
-      for (let y = 0; y < world.height; y++) {
-        for (let x = 0; x < world.width; x++) {
-          if (pickTerrain(stepsOnly, x, y, 'Spring', has)?.kind === 'cliff') edges += 1;
-          if (pickTerrain(g, x, y, 'Spring', has)?.kind === 'cliff') cliffs.push(`${x},${y}`);
+    const NO_ROADS = new Set<string>();
+    const open = (world: World, entities: PlaceEntity[] = [], roads: ReadonlySet<string> = NO_ROADS) =>
+      worldGroundGrid(world, { season: 'Spring', snowCover: OPENING_DRIFTS, entities, roads });
+    /** Cliff tiles within `reach` tiles of the camp, as "x,y". */
+    const cliffsNearCamp = (world: World, g: GroundGrid, reach: number): string[] => {
+      const camp = campOrigin(world);
+      const found: string[] = [];
+      for (let y = camp.y - reach; y <= camp.y + reach; y++) {
+        for (let x = camp.x - reach; x <= camp.x + reach; x++) {
+          if (pickTerrain(g, x, y, 'Spring', has)?.kind === 'cliff') found.push(`${x},${y}`);
         }
       }
-      expect(edges).toBeGreaterThan(1000);
-      expect(cliffs.slice(0, 5)).toEqual([]);
+      return found;
+    };
+    const world = generateWorld(42);
+
+    it.each([1, 2, 3, 5, 7, 14, 18, 42, 45, 100])('seed %s has a bank within view of the camp', (seed) => {
+      const w = generateWorld(seed);
+      // The opening view shows about 20 tiles to each side of the camp.
+      expect(cliffsNearCamp(w, open(w), 20).length).toBeGreaterThanOrEqual(5);
+    });
+
+    it('gentle terrace edges stay slopes: only the steep hillsides break into banks', () => {
+      const g = open(world);
+      // With every terrace edge taken as a full-level drop, more tiles would be cliffs.
+      const stepsOnly: GroundGrid = { ...g, elevation: undefined, bank: undefined };
+      const cliffs = cliffsNearCamp(world, g, 128).length;
+      const edges = cliffsNearCamp(world, stepsOnly, 128).length;
+      expect(cliffs).toBeGreaterThan(200);
+      expect(cliffs).toBeLessThan(edges * 0.8);
+    });
+
+    it('a building, a road or a field on a terrace edge has no bank under it', () => {
+      const cliffs = cliffsNearCamp(world, open(world), 20);
+      const [x, y] = cliffs[Math.floor(cliffs.length / 2)].split(',').map(Number);
+      const at = { id: 1, tx: x, ty: y, season: 'Spring', direction: 0, action: '' };
+      const kindAt = (g: GroundGrid) => pickTerrain(g, x, y, 'Spring', has)?.kind;
+      expect(kindAt(open(world))).toBe('cliff');
+      expect(kindAt(open(world, [{ ...at, kind: 'building', buildingType: 'log_house' }]))).not.toBe('cliff');
+      expect(kindAt(open(world, [{ ...at, kind: 'field' }]))).not.toBe('cliff');
+      expect(kindAt(open(world, [], new Set([`${x},${y}`])))).toBe('road');
+      // A tree or a villager standing there levels nothing.
+      expect(kindAt(open(world, [{ ...at, kind: 'tree' }]))).toBe('cliff');
     });
   });
 });
@@ -327,8 +354,17 @@ describe('pickTerrain: roads and cliffs under spring snow', () => {
       [1, 0],
       [0, 0],
     ];
-    expect(pickTerrain(snowy('snow', levels), 0, 0, 'Spring', has)?.key).toBe('terrain-cliff/Winter/8');
-    expect(pickTerrain(snowy('grass', levels), 0, 0, 'Spring', has)?.key).toBe('terrain-cliff/Summer/8');
+    const roadless = (ground: Ground): GroundGrid => ({ ...snowy(ground, levels), road: () => false });
+    expect(pickTerrain(roadless('snow'), 0, 0, 'Spring', has)?.key).toBe('terrain-cliff/Winter/8');
+    expect(pickTerrain(roadless('grass'), 0, 0, 'Spring', has)?.key).toBe('terrain-cliff/Summer/8');
+  });
+
+  it('a road climbs a terrace edge as a road, not under a bank', () => {
+    const levels = [
+      [1, 0],
+      [0, 0],
+    ];
+    expect(pickTerrain(snowy('grass', levels), 0, 0, 'Spring', has)?.key).toBe('terrain-road/Summer/6');
   });
 });
 

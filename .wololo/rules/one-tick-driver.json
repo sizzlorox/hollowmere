@@ -1,0 +1,37 @@
+{
+  "$schema": "../../node_modules/wololo/schema/rule.schema.json",
+  "id": "one-tick-driver",
+  "kind": "forbid",
+  "severity": "error",
+  "files": ["src/**/*.ts", "scripts/**/*.mts", "scripts/**/*.mjs"],
+  "exclude": ["src/sim/valley.ts", "src/sim/council-meeting.ts"],
+  "pattern": "\\bholdCouncil\\s*\\(|\\.moveAnimals\\s*\\(",
+  "why": "The balance harness and two scripts each ran the town, its land and its council in a loop of their own. They ordered the day differently from the browser's worker, so seed 42 had two histories and the balance report described a game no one played.",
+  "fix": "Found the game with foundValley(seed) and run it with tickValley(valley) (src/sim/valley.ts), which returns what the council decided and whether the town took it up. In the worker, watch it through registerSystem (src/worker/lifecycle.ts).",
+  "examples": {
+    "bad": [
+      {
+        "path": "src/sim/balance.ts",
+        "content": "      const decisions = holdCouncil(council, settlement, world);\n"
+      },
+      {
+        "path": "scripts/verify-stonework.mts",
+        "content": "    for (const d of holdCouncil(council, settlement, world)) {\n"
+      },
+      {
+        "path": "src/worker/lifecycle.ts",
+        "content": "    ctx.ecology.moveAnimals(ctx.tick % TICKS_PER_DAY);\n"
+      }
+    ],
+    "good": [
+      {
+        "path": "src/sim/balance.ts",
+        "content": "    councilDecisions += tickValley(valley).length;\n"
+      },
+      {
+        "path": "src/worker/lifecycle.ts",
+        "content": "  const orders = tickValley(lived);\n"
+      }
+    ]
+  }
+}

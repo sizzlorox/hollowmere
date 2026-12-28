@@ -17,6 +17,7 @@ import { Building } from '../building.js';
 import { builtTiles } from '../built-tiles.js';
 import { MATURE_STAGE, nearestTree, type Forest } from '../ecology-trees.js';
 import type { Entity } from '../ecs.js';
+import { cropOn } from '../field-plots.js';
 import type { WorkerAtWork } from '../work-loads.js';
 import type { Job } from '../jobs.js';
 import { interrupt, MindComponent } from '../mind.js';
@@ -323,6 +324,8 @@ export function loadWork(town: Town, entity: Entity): WorkerAtWork | null {
   const { workplace, good } = job;
   const gathering = gatheringOf(town)?.workOf(entity);
   if (gathering !== undefined) return gathering;
+  if (town.world.getComponent(workplace, Building)?.typeId === 'field')
+    return { entity, workplace, good: cropOn(town, workplace) ?? undefined };
   if (town.forest === null || !worksForLogs(town, job)) return { entity, workplace, good };
   if (!makesLogs(town, job)) return null;
   const splits = loggingOf(town)!.treeOf(entity) === null && town.economy.getStock(LOG) > 0;

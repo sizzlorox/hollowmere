@@ -28,6 +28,9 @@ The simulation is pure TypeScript with no DOM, so the same code runs in a Web Wo
 (browser) and headless in Node (tests, `npm run sim`, `npm run balance`). The worker
 owns the entire simulation and posts compact snapshots/diffs to the main-thread
 renderer, which interpolates between ticks. The main thread never mutates sim state.
+Every host founds and ticks its game through `src/sim/valley.ts` (town, land and
+council), so a seed has one history; a second council or land loop is a rule violation
+(`one-tick-driver`).
 
 | Layer | Choice (pinned version) | Rationale |
 |---|---|---|

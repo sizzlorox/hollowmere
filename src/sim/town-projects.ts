@@ -33,6 +33,9 @@ export interface Project extends ProjectPlan {
   readonly apply?: (town: Town, decision: CouncilDecision) => boolean;
 }
 
+/** A field on a map with no plot has nobody to cut it. */
+const lacksGround = (town: Town, { site }: CouncilDecision): boolean => town.map !== null && !site;
+
 /** The projects every town knows, by id. */
 export const PROJECTS: Readonly<Record<string, Project>> = {
   'expand-farming': {
@@ -41,6 +44,7 @@ export const PROJECTS: Readonly<Record<string, Project>> = {
     reorderWhileShort: 'food',
     capAt: 'farms',
     apply: (town, decision) => {
+      if (lacksGround(town, decision)) return false;
       town.state.farms += 1;
       // The new farm is also a grain field in the economy: its harvest feeds
       // the mill (grain → flour → bread) and winter fodder.
@@ -53,12 +57,20 @@ export const PROJECTS: Readonly<Record<string, Project>> = {
     builds: 'field',
     countsFromOrder: true,
     apply: (town, decision) => {
+      if (lacksGround(town, decision)) return false;
       // Grain for the economy (mill, winter fodder) only: the town's food
       // pool grows with farms, which the council orders for food.
       town.economy.addField('grain');
       // Its plot on the map, where its farmers work (getFields: field i lies
       // on the i-th field plot).
       if (decision.site) placeBuilding(town, 'field', decision.site, decision.roadTiles);
+      return true;
+    },
+  },
+  'rotate-fields': {
+    apply: (town, { sowing }) => {
+      if (!sowing) return false;
+      town.economy.assignCrops(sowing);
       return true;
     },
   },

@@ -23,7 +23,6 @@ const table = (over: Partial<TownTable> = {}): TownTable => ({
   hasYearInStore: () => true,
   grainWantedKg: () => 0,
   cropShare: () => 1,
-  fieldsCut: () => Infinity,
   starving: () => false,
   ...over,
 });

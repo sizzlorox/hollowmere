@@ -9,7 +9,7 @@ import {
   type TownBoardKnowledge,
   type SiteContext,
 } from '../src/sim/council.js';
-import type { ProjectPlan } from '../src/sim/town-projects.js';
+import { applyProject, type ProjectPlan } from '../src/sim/town-projects.js';
 import { generateWorld } from '../src/sim/worldgen.js';
 import { Settlement } from '../src/sim/settlement.js';
 import { buildSiteContext } from '../src/sim/site-context.js';
@@ -472,6 +472,23 @@ describe('council: act with site selection — scores a candidate and lays roads
     expect(farm).toBeDefined();
     expect(farm!.buildingTypeId).toBe('field');
     expect(farm!.site).toEqual({ x: 3, y: 3 });
+  });
+
+  it('adds no field to a town on a map when there is no free ground to lay it on', () => {
+    const council = new Council(7, housingTuning, CAUTIOUS);
+    const knowledge = shortfallBoard();
+    const problems = council.prioritise(council.assess(knowledge), knowledge);
+    const decisions = council.act(knowledge.tick, knowledge, problems, siteContext([]));
+    const farm = decisions.find((d) => d.projectId === 'expand-farming')!;
+    expect(farm.site).toBeUndefined();
+
+    const town = new Settlement(42, generateWorld(42));
+    const farms = town.getFarms();
+    for (const order of [farm, { ...farm, projectId: 'sow-grain' }]) {
+      expect(applyProject(town, order)).toBe(false);
+    }
+    expect(town.economy.getFields()).toEqual([]);
+    expect(town.getFarms()).toBe(farms);
   });
 
   it('every returned project decision has a matching chronicle entry with reasons', () => {

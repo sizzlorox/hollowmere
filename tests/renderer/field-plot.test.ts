@@ -214,10 +214,10 @@ describe('every stage of a field plot lies on its own tile', () => {
  * The live town in summer (the app-day495-work date, and a second town with a
  * storm-damaged plot): every field plot the sim lays is a field with its
  * crop up, every field has its plot, and no tree stands on field ground (the
- * town fells them as it takes the ground, Settlement.applyProject).
+ * town fells them daily, sim/valley.ts).
  *
- * The storm is struck the day before (the `damageBuilding` effect a storm
- * applies): seed 3 first has a damaged plot in summer on its own in Y3, and
+ * The storm is struck two hours before (the `damageBuilding` effect a storm
+ * applies), after the midnight at which the council may order repairs: seed 3 first has a damaged plot in summer on its own in Y3, and
  * simulating to day 860 for it took a tenth of test-fast's 600 s.
  */
 describe('the live town farms every field plot it lays, tree-free', () => {
@@ -237,7 +237,7 @@ describe('the live town farms every field plot it lays, tree-free', () => {
       );
       expect(laidBySummer.size).toBeGreaterThan(0);
       if (storm) {
-        fastForward((day - 1) * TICKS_PER_DAY + 10 * 60);
+        fastForward(day * TICKS_PER_DAY + 8 * 60);
         const plot = [...ww.settlement!.agentView().world.query(Building)]
           .map(([, b]) => b)
           .find((b) => b.typeId === 'field')!;

@@ -1,7 +1,7 @@
 /**
  * Which season's ground art a sim season draws. The generated autumn tilesets
  * (assets/terrain/*-autumn) came out a flat saturated orange that swallows
- * roads and grass, and their terrace has no bank, so the brief's earthy
+ * roads and grass, so the brief's earthy
  * autumn is drawn as a palette shift instead (BRIEF: "seasonal palettes ...
  * via tile variants or palette shifts"): the summer meadow, road and bank
  * art under the warm autumn daylight (systems/lighting.ts SEASON_DAY), which

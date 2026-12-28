@@ -156,7 +156,6 @@ export function townTable(ctx: MealsContext): TownTable {
     hasYearInStore: () => pantryKg(ctx) + ctx.economy.famineFoodKg() >= dayNeedKg(ctx) * DAYS_PER_YEAR,
     grainWantedKg: () => tableGrainKg(ctx),
     cropShare: () => ctx.disasters.cropShare(ctx.clock.year),
-    fieldsCut: () => grainFieldsCut(ctx),
   };
 }
 

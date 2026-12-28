@@ -69,27 +69,6 @@ describe('grain in a failed year', () => {
   });
 });
 
-describe('grain takes hands to cut, whoever it is for', () => {
-  it('the mill and the herd get no more fields than there are hands for', () => {
-    const normal = harvest(town(0), HUNGRY);
-    const few = harvest(town(0), HUNGRY, { ...FULL_TABLE, fieldsCut: () => 2.5 });
-    expect(few).toBeCloseTo((normal * 2.5) / FIELDS, 0);
-    expect(harvest(town(0), HUNGRY, { ...FULL_TABLE, fieldsCut: () => 0 })).toBe(0);
-  });
-
-  it('a famine leaves a town hands for fewer fields', () => {
-    const cut = (settlers: number, starvedSinceHarvest: boolean): number => {
-      const s = new Settlement(7, undefined, { settlers });
-      for (let i = 0; i < FIELDS; i++) s.economy.addField('grain');
-      s.setState({ ...s.getState(), starvedSinceHarvest });
-      return townTable(s.buildContext()).fieldsCut();
-    };
-    expect(cut(40, false)).toBeGreaterThan(2 * cut(10, false));
-    expect(cut(40, true)).toBeLessThan(cut(40, false) / 2);
-    expect(cut(1, true)).toBe(0);
-  });
-});
-
 describe('economy: grain fields bring in what the town will use', () => {
   it('a hungry store takes the whole crop', () => {
     const econ = town(0);

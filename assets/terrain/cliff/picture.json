@@ -1,0 +1,14 @@
+{
+ "#": "The PixelLab picture behind assets/manifest.d/terrain-cliffs.json (node scripts/cliff-tiles.js): a bank zigzagging through a meadow on the 2:1 tile grid. layout = where the edge of the high ground runs (scripts/cliff-guide.js edgeRow); centres = the picture column of the tile centre each corner mask is cut around. How it was made: docs/devlog/70-terraces.md.",
+ "file": "assets/terrain/cliff/picture.png",
+ "layout": { "width": 256, "height": 128, "apexX": 32, "apexY": 36, "period": 192, "wallHeight": 24 },
+ "centres": { "2": 224, "4": 224, "6": 224, "8": 128, "9": 128, "10": 160, "11": 128, "12": 64, "13": 128, "14": 224 },
+ "pixellab": {
+  "tool": "inpaint_image", "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640", "chargedGenerations": 10, "createdAt": "2026-12-28",
+  "paletteLock": { "tool": "reduce_colors", "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23", "chargedGenerations": 0.1, "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)", "dithering": "none" },
+  "params": {
+   "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+   "seed": 2207, "image": "docs/devlog/cliff-art/guide.png", "mask": "docs/devlog/cliff-art/guide-mask.png"
+  }
+ }
+}

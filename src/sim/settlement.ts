@@ -13,7 +13,6 @@ import './systems/index.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
 import type { CouncilDecision, TownBoardKnowledge } from './council.js';
 import type { DisasterEvent, DisasterOutcome, DisasterType } from './disasters.js';
-import { townGround } from './land.js';
 import type { LiveSave } from './live-save.js';
 import { MIND_ACTIONS } from './mind-tables.js';
 import { ObservedTown } from './observed-town.js';
@@ -50,12 +49,6 @@ export class Settlement extends ObservedTown {
       const system = entry.create(this, options);
       if (system !== null) this.registerSystem(system);
     }
-    this.clearGround();
-  }
-
-  /** Fell the trees on the town's building sites, fields and roads. */
-  private clearGround(): void {
-    this.forest?.clearGround(townGround(this));
   }
 
   /**
@@ -116,9 +109,7 @@ export class Settlement extends ObservedTown {
 
   /** Apply one council decision; false for a project no one knows. */
   applyProject(decision: CouncilDecision): boolean {
-    const applied = applyProject(this, decision);
-    if (applied) this.clearGround();
-    return applied;
+    return applyProject(this, decision);
   }
 
   /** Force a disaster on the town now (observer debug menu). */

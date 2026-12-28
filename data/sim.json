@@ -136,7 +136,7 @@
       "groups": ["grain", "vegetable", "fruit", "meat", "fish", "dairyEggs", "foraged"],
       "groupOf": {
         "grain": "grain", "flour": "grain", "bread": "grain", "game": "meat", "driedFood": "meat", "fish": "fish",
-        "milk": "dairyEggs", "cheese": "dairyEggs", "eggs": "dairyEggs", "wildFood": "foraged"
+        "vegetables": "vegetable", "milk": "dairyEggs", "cheese": "dairyEggs", "eggs": "dairyEggs", "wildFood": "foraged"
       },
       "varietyDecayPerDay": 0.25,
       "varietyRestorePerDay": 0.3,
@@ -238,7 +238,8 @@
     {"id":"fish","weightKg":0.6,"category":"food","spoilagePerDay":[0.08,0.20,0.10,0.04],"coldStorageMultiplier":0.4,"calories":200,"edible":true},
     {"id":"eggs","weightKg":0.05,"category":"food","spoilagePerDay":[0.03,0.10,0.04,0.015],"coldStorageMultiplier":0.3,"calories":80,"edible":true},
     {"id":"malt","weightKg":0.5,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.0005,0.001,0.0005,0.0002],"coldStorageMultiplier":1,"calories":0,"edible":false},
-    {"id":"ale","weightKg":1.0,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.002,0.005,0.002,0.001],"coldStorageMultiplier":0.5,"calories":0,"edible":false}
+    {"id":"ale","weightKg":1.0,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.002,0.005,0.002,0.001],"coldStorageMultiplier":0.5,"calories":0,"edible":false},
+    {"id":"vegetables","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.008,0.015,0.006,0.003],"coldStorageMultiplier":0.4,"calories":125,"edible":true}
   ],
   "storage": {
     "stockpileYard": {"capacityKg":5000,"coldStorage":false},
@@ -489,10 +490,13 @@
   },
   "agriculture": {
     "plantingWindow": {"grain": [3, 4], "vegetables": [3, 4, 5]},
-    "growingDegreeDaysToMature": {"grain": 700, "vegetables": 500},
+    "growingDegreeDaysToMature": {"grain": 700, "vegetables": 650},
     "baseGDDPerDay": 6,
     "frostKillChance": 0.15,
+    "tableCrops": {"vegetables": 0.2},
+    "tableFieldShare": 0.34,
     "soilDepletionPerHarvest": 0.1,
+    "rotationRestore": 0.05,
     "fallowRestorePerYear": 0.25,
     "replantFertility": 0.5,
     "fieldYieldKg": 100,
