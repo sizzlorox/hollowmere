@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Camera } from '../../src/renderer/camera.js';
 import { ObserverUI } from '../../src/ui/observer.js';
-import { chronicleHtml } from '../../src/ui/chronicle.js';
+import { activatesEntry, chronicleHtml } from '../../src/ui/chronicle.js';
 import {
   CHRONICLE_CATEGORIES,
   type ChronicleFilter,
@@ -398,5 +398,21 @@ describe('chronicle: click-to-jump', () => {
     const ui = new ObserverUI(town());
     ui.setChronicleFilter('records');
     expect(chronicleHtml('records', ui.chronicleEntries())).not.toContain('data-jump');
+  });
+});
+
+describe('chronicle: keyboard', () => {
+  const row = { hasAttribute: (name: string) => name === 'data-entry' };
+  const summary = { hasAttribute: () => false };
+
+  it('opens a focused row with Enter or Space', () => {
+    expect(activatesEntry({ key: 'Enter', repeat: false, target: row })).toBe(true);
+    expect(activatesEntry({ key: ' ', repeat: false, target: row })).toBe(true);
+  });
+
+  it('leaves other keys, a held key and the "why" toggle inside a row alone', () => {
+    expect(activatesEntry({ key: 'Tab', repeat: false, target: row })).toBe(false);
+    expect(activatesEntry({ key: 'Enter', repeat: true, target: row })).toBe(false);
+    expect(activatesEntry({ key: 'Enter', repeat: false, target: summary })).toBe(false);
   });
 });

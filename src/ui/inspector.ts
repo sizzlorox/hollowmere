@@ -13,6 +13,7 @@ import { TICKS_PER_DAY } from '../sim/config.js';
 import { goodsName } from '../sim/items.js';
 import type { ObserverContext, ObserverSystem } from './observer-context.js';
 import { escapeHtml, injectStyle } from './html.js';
+import { setHtml } from './morph.js';
 import {
   inspectorRegistry,
   SELECTION_ANIMAL,
@@ -476,12 +477,12 @@ export class InspectorSystem implements ObserverSystem {
   render(ctx: ObserverContext): void {
     if (typeof document === 'undefined') return;
     const detail = document.getElementById('observer-inspector-detail');
-    if (detail) detail.innerHTML = inspectorHtml(ctx, openSections(detail));
+    if (detail) setHtml(detail, inspectorHtml(ctx, openSections(detail)));
   }
 }
 
 /** The folded sections the user unfolded since the last render (the browser
- *  toggles a <details> itself; the next innerHTML rewrite must keep it). */
+ *  toggles a <details> itself; the next redraw must keep it). */
 function openSections(detail: HTMLElement): ReadonlySet<string> {
   const open = new Set<string>();
   if (typeof detail.querySelectorAll !== 'function') return open;
