@@ -442,7 +442,7 @@ export class LifecycleSystem {
         (newDay && oldAgePerYear !== undefined && this.rng.nextFloat() < oldAgePerYear / daysPerYear)
       ) {
         this.die(world, e, v, 'oldAge', tick);
-        deaths.push({ entity: e, cause: v.causeOfDeath! });
+        deaths.push({ entity: e, cause: 'oldAge' });
         continue;
       }
       if (
@@ -451,7 +451,7 @@ export class LifecycleSystem {
         this.rng.nextFloat() < tuning.infantDeathChancePerTick
       ) {
         this.die(world, e, v, 'infant', tick);
-        deaths.push({ entity: e, cause: v.causeOfDeath! });
+        deaths.push({ entity: e, cause: 'infant' });
       }
     }
   }

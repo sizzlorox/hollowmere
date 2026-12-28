@@ -13,7 +13,7 @@ import { Genealogy } from './genealogy.js';
 import { LifecycleSystem } from './lifecycle.js';
 import { EconomySystem } from './economy.js';
 import { Disasters, type DisasterEvent, type DisasterOutcome } from './disasters.js';
-import type { DeathCause } from './needs.js';
+import type { DeathCause, LifeEnd } from './needs.js';
 import { World, type Entity } from './ecs.js';
 import type { World as GameWorld } from './worldgen.js';
 import { campNews } from './camp-news.js';
@@ -302,7 +302,7 @@ export class Town {
        *  genealogy and the ECS `dead` flag in sync. Needed by FoodSystem so a
        *  starvation victim is not treated as alive by courtship, conception
        *  and birth attribution (recordChild throws on a dead mother). */
-      markGenealogyDeath(genealogyId: number, cause: DeathCause): void {
+      markGenealogyDeath(genealogyId: number, cause: LifeEnd): void {
         const entity = self.genealogyToEntity.get(genealogyId);
         if (entity === undefined || self.world === null) return;
         const v = self.world.getComponent(entity, Villager);

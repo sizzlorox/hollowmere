@@ -11,7 +11,7 @@ import type { EconomyState, EconomySystem } from './economy.js';
 import type { TownBoardKnowledge } from './council.js';
 import type { Project } from './town-projects.js';
 import type { Disasters, DisasterEvent, DisasterOutcome } from './disasters.js';
-import type { DeathCause, HarvestLabourTuning, NeedsInputs } from './needs.js';
+import type { DeathCause, HarvestLabourTuning, LifeEnd, NeedsInputs } from './needs.js';
 import type { Forest } from './ecology-trees.js';
 import type { WildStock } from './wild-stock.js';
 import type { Entity } from './ecs.js';
@@ -299,9 +299,9 @@ export interface SimContext {
   readonly hasRiver: boolean;
   readonly weatherRng: Xoshiro128StarStar;
   applyKill(count: number, cause?: DeathCause): void;
-  /** Mark the ECS villager behind a genealogy record dead, keeping genealogy
-   *  and the ECS `dead` flag in sync. Used by FoodSystem for starvation deaths. */
-  markGenealogyDeath(genealogyId: number, cause: DeathCause): void;
+  /** Mark the ECS villager behind a genealogy record dead, or gone, keeping
+   *  genealogy and the ECS `dead` flag in sync. */
+  markGenealogyDeath(genealogyId: number, cause: LifeEnd): void;
   recordDisasterEvent(event: DisasterEvent): void;
   /** `malnutrition` (0..1, needs.ts malnutritionShare) raises the day's disease deaths. */
   applyDisasterEffects(outcome: DisasterOutcome, malnutrition: number): void;

@@ -1,4 +1,4 @@
-# 75: Towns can die again, and the balance run plays the game's own towns
+# 77: Towns can die again, and the balance run plays the game's own towns
 
 Follows [53-balance-8x40.txt](53-balance-8x40.txt), where M4 passed in only 5 of 8 seeds and no town
 collapsed (M6).

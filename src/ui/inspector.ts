@@ -67,7 +67,7 @@ export function lifeHistory(v: VillagerRecord, byId: Map<number, VillagerRecord>
     const c = byId.get(id);
     if (c) events.push({ tick: c.bornTick, event: `Child ${c.name} born` });
   }
-  if (v.dead) events.push({ tick: deathTick(v), event: `Died (${v.causeOfDeath ?? 'unknown'})` });
+  if (v.dead) events.push({ tick: deathTick(v), event: v.causeOfDeath === 'left' ? 'Left the town' : `Died (${v.causeOfDeath ?? 'unknown'})` });
   return events.sort((a, b) => a.tick - b.tick);
 }
 
@@ -239,7 +239,7 @@ function renderVillager(v: VillagerDetail, open: ReadonlySet<string>): string {
   const a = v.agent;
   const parts = [
     `<h3>${escapeHtml(v.name)}</h3>`,
-    `<p>${v.sex}, ${Math.floor(v.ageYears)} years${v.dead ? ` — deceased (${escapeHtml(v.causeOfDeath ?? 'unknown')})` : ''}</p>`,
+    `<p>${v.sex}, ${Math.floor(v.ageYears)} years${v.dead ? (v.causeOfDeath === 'left' ? ' — left the town' : ` — deceased (${escapeHtml(v.causeOfDeath ?? 'unknown')})`) : ''}</p>`,
   ];
   if (v.needs) {
     const bars = v.needs

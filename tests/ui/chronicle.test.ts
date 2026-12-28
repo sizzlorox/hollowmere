@@ -159,6 +159,19 @@ describe('chronicle: death dates', () => {
   });
 });
 
+describe('a villager who left the town', () => {
+  it('is said to have left, not to have died', () => {
+    const base = town();
+    const gone = rec(4, 'Edda', { dead: true, causeOfDeath: 'left', ageAtDeath: 30, deathTick: 120 * DAY });
+    const people = [...base.villagers(), gone];
+    const ui = new ObserverUI({ ...base, villagers: () => people, villager: (id: number) => people[id] });
+    expect(ui.chronicleEntries().map((e) => e.decision)).toContain('Edda leaves the town aged 30');
+    ui.selectVillager(4);
+    const detail = ui.inspector().detail as VillagerDetail;
+    expect(detail.lifeHistory.at(-1)).toEqual({ tick: 120 * DAY, event: 'Left the town' });
+  });
+});
+
 describe('chronicle: filters', () => {
   it('"all" lists every category, newest first', () => {
     const ui = new ObserverUI(town());

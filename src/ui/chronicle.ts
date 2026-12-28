@@ -56,7 +56,8 @@ function villagerEntries(sim: SimBindings): ChronicleViewEntry[] {
       out.push(entry(v.bornTick, 'births', `${v.name} is born${mother ? ` to ${mother.name}` : ''}`, at));
     }
     if (v.dead) {
-      out.push(entry(deathTick(v), 'deaths', `${v.name} dies (${v.causeOfDeath ?? 'unknown'}) aged ${Math.floor(v.ageAtDeath ?? v.ageDays / 360)}`, at));
+      const end = v.causeOfDeath === 'left' ? 'leaves the town' : `dies (${v.causeOfDeath ?? 'unknown'})`;
+      out.push(entry(deathTick(v), 'deaths', `${v.name} ${end} aged ${Math.floor(v.ageAtDeath ?? v.ageDays / 360)}`, at));
     }
   }
   return out;
