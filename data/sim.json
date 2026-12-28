@@ -553,7 +553,7 @@
     "foodReserveDays": 360,
     "smallTownPopulation": 20,
     "smallTownGroupsPerYear": 3,
-    "abandonPopulation": 3
+    "abandonPopulation": 7
   },
   "disasters": {
     "fire": {

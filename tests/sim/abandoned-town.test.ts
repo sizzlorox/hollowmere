@@ -23,6 +23,12 @@ function tenDays(people: number, starvedSinceHarvest: boolean): Settlement {
 const gone = (town: Settlement) => town.getGenealogyRecords().filter((r) => r.causeOfDeath === 'left');
 
 describe('the last people of a starved town', () => {
+  it('give up as soon as they are fewer than its founders', () => {
+    const founders = simData.settlement.startingPopulation;
+    expect(tenDays(founders - 1, true).getPopulation()).toBe(0);
+    expect(tenDays(founders, true).getPopulation()).toBe(founders);
+  });
+
   it('leave together, and are not counted among its dead', () => {
     const town = tenDays(FEW, true);
     expect(town.getPopulation()).toBe(0);
