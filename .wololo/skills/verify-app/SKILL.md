@@ -32,6 +32,12 @@ Save each report (`npm run -s live-play -- --seed 42 --until "Y1 M2 D6" --report
 - Floods along the river only: `npm run -s check-flood` presses Flood in a river town (seed 45) and in one far from any river (seed 14), and proves what each chronicle row says. Look for the town by the water in `out/check-flood/flood-river.png` and for open country in `flood-clear.png`.
 - The grain harvest, or with `-- --crop vegetables` the vegetables': `npm run -s check-harvest` opens the morning seed 42's crop stands ripe, clicks a field and proves that the inspector counts the cutting up until the field lies bare. Look for the farmer beside the selected field in `out/check-harvest/harvest-cutting.png`.
 
+## Run the gate's browser checks
+
+`npm run browser-checks` (the gate step of that name) runs them all in one server and one browser, and ends with the seconds each took and why the failed ones failed. Repeat one alone with its own script, such as `npm run check-well`; frames land in `out/`.
+
+To add a check to the gate, write `scripts/check-<name>.mjs` that exports `run(argv, open)`: it opens its pages with `const harness = await open()`, throws an Error that says what is wrong, and ends with `await runAsScript(import.meta.url, run)`. Give it an npm script and name that in `browser-checks` in `package.json`. Export `measuresRealTime = true` only when it judges frames, seconds or memory: such a check runs alone, the others side by side at 12 frames a second. Wait for game ticks or for what the page shows (`scripts/play.mjs`), never for a fixed time.
+
 ## Stop at a moment in your own script
 
 `await window.Hollowmere.pauseAt(tick)` in the page lets the town run, at the speed the speed bar is set to, and pauses it on that sim tick (one tick is one game minute, tick 0 is Y1 M1 D1 00:00). It resolves with the tick the town is really at once the frame, HUD, inspector and chronicle show that moment, so take the screenshot straight after it, with no sleeps. Call it before you press the speed button; a town already on that tick stays there. It rejects for a tick gone by, when the town leaves the tick before it is drawn, and on a hidden page, which draws no frames. A Playwright script plays with `scripts/play.mjs`: `playTo` a tick, `playOn` some minutes, `playUntil` the page shows something, `settled` after a click.

@@ -14,7 +14,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { playTo } from './play.mjs';
 import { openHarness } from './screenshot.mjs';
-import { isMain } from './is-main.mjs';
+import { runAsScript } from './is-main.mjs';
 
 const TICKS_PER_DAY = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar
   .ticksPerDay;
@@ -56,11 +56,11 @@ async function frameAt(page, { name, at }) {
   return readFrame(name, tick % TICKS_PER_DAY, await page.evaluate(() => window.Hollowmere.villagers()));
 }
 
-async function main() {
-  const at = process.argv.indexOf('--out');
-  const out = at > 0 ? process.argv[at + 1] : 'out/check-dusk';
+export async function run(argv, open = openHarness) {
+  const at = argv.indexOf('--out');
+  const out = at >= 0 ? argv[at + 1] : 'out/check-dusk';
   mkdirSync(out, { recursive: true });
-  const harness = await openHarness();
+  const harness = await open();
   try {
     const page = await harness.browser.newPage({ viewport: { width: 1280, height: 800 } });
     const errors = [];
@@ -79,17 +79,11 @@ async function main() {
       frames.push(frame);
     }
     const problems = [...errors, ...duskProblems(frames)];
-    for (const p of problems) console.error(`check-dusk: FAIL ${p}`);
-    if (problems.length > 0) process.exitCode = 1;
-    else console.log('check-dusk: ok, the town went home at dusk');
+    if (problems.length > 0) throw new Error(problems.join('\n  '));
+    console.log('check-dusk: ok, the town went home at dusk');
   } finally {
     await harness.close();
   }
 }
 
-if (isMain(import.meta.url)) {
-  await main().catch((err) => {
-    console.error(`check-dusk: ${err instanceof Error ? err.message : String(err)}`);
-    process.exitCode = 1;
-  });
-}
+await runAsScript(import.meta.url, run);

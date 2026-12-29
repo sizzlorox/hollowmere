@@ -15,7 +15,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tickOfDate } from '../src/ui/calendar.ts';
 import { openHarness } from './screenshot.mjs';
-import { isMain } from './is-main.mjs';
+import { runAsScript } from './is-main.mjs';
 
 /** The stops, in game order. Seed 42 opens on the first: it must stay there. */
 const STOPS = [
@@ -48,11 +48,11 @@ export function pauseProblems(stop, seen, later) {
   return problems;
 }
 
-async function main() {
-  const at = process.argv.indexOf('--out');
-  const out = at > 0 ? process.argv[at + 1] : 'out/check-pause';
+export async function run(argv, open = openHarness) {
+  const at = argv.indexOf('--out');
+  const out = at >= 0 ? argv[at + 1] : 'out/check-pause';
   mkdirSync(out, { recursive: true });
-  const harness = await openHarness();
+  const harness = await open();
   try {
     const page = await harness.browser.newPage({ viewport: { width: 1280, height: 800 } });
     page.setDefaultTimeout(TIMEOUT_MS);
@@ -86,17 +86,11 @@ async function main() {
       console.log(`check-pause: ${stop.speed}x to tick ${tickOf(stop)}: ${seen.hud.split('\n')[0]}`);
       problems.push(...pauseProblems(stop, { ...seen, ...held }, later));
     }
-    for (const p of problems) console.error(`check-pause: FAIL ${p}`);
-    if (problems.length > 0) process.exitCode = 1;
-    else console.log(`check-pause: ok, the game paused on the minute ${STOPS.length} times and showed it`);
+    if (problems.length > 0) throw new Error(problems.join('\n  '));
+    console.log(`check-pause: ok, the game paused on the minute ${STOPS.length} times and showed it`);
   } finally {
     await harness.close();
   }
 }
 
-if (isMain(import.meta.url)) {
-  await main().catch((err) => {
-    console.error(`check-pause: ${err instanceof Error ? err.message : String(err)}`);
-    process.exitCode = 1;
-  });
-}
+await runAsScript(import.meta.url, run);

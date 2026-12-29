@@ -14,9 +14,10 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { settled } from './play.mjs';
 import { decodePng } from './png-pixels.js';
 import { openHarness } from './screenshot.mjs';
-import { isMain } from './is-main.mjs';
+import { runAsScript } from './is-main.mjs';
 
 const VIEWPORT = { width: 1280, height: 800 };
 const QUERY = { seed: '42', day: '640', hour: '12' };
@@ -87,13 +88,13 @@ async function showChimneys(page) {
   await page.mouse.down();
   await page.mouse.move(centre.x + by.x / 2, centre.y + by.y / 2, { steps: 10 });
   await page.mouse.up();
-  await page.waitForTimeout(1000); // the map has stopped
+  await settled(page);
 }
 
-async function main(argv) {
+export async function run(argv, open = openHarness) {
   const at = argv.indexOf('--out');
   const out = resolve(at >= 0 ? argv[at + 1] : 'out/check-smoke/smoke');
-  const harness = await openHarness();
+  const harness = await open();
   try {
     const page = await harness.browser.newPage({ viewport: VIEWPORT });
     await page.goto(`${harness.base}?${new URLSearchParams(QUERY)}`);
@@ -105,7 +106,7 @@ async function main(argv) {
       Number(QUERY.day),
       { timeout: READY_TIMEOUT_MS, polling: 250 },
     );
-    await page.waitForTimeout(3000); // art loaded, the camera settled on the town
+    await settled(page);
     await showChimneys(page);
     const shots = [];
     const states = [];
@@ -153,9 +154,4 @@ async function main(argv) {
   }
 }
 
-if (isMain(import.meta.url)) {
-  main(process.argv.slice(2)).catch((err) => {
-    console.error(`check-smoke: ${err.message}`);
-    process.exitCode = 1;
-  });
-}
+await runAsScript(import.meta.url, run);

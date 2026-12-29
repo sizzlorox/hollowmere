@@ -15,7 +15,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { playUntil, settled } from './play.mjs';
 import { openHarness } from './screenshot.mjs';
-import { isMain } from './is-main.mjs';
+import { runAsScript } from './is-main.mjs';
 
 /** The founding afternoon of seed 42: this settler is part way through a tree. */
 const START = { seed: '42', day: '0', hour: '14', select: 'villager:4', speed: '0' };
@@ -63,11 +63,11 @@ async function read(page) {
 /** Let the game run at `speed` until the page reads as wanted. */
 const runUntil = (page, speed, wanted, what) => playUntil(page, speed, () => read(page), wanted, what, TIMEOUT_MS);
 
-async function main() {
-  const at = process.argv.indexOf('--out');
-  const out = at > 0 ? process.argv[at + 1] : 'out/check-logging';
+export async function run(argv, open = openHarness) {
+  const at = argv.indexOf('--out');
+  const out = at >= 0 ? argv[at + 1] : 'out/check-logging';
   mkdirSync(out, { recursive: true });
-  const harness = await openHarness();
+  const harness = await open();
   try {
     const page = await harness.browser.newPage({ viewport: { width: 1280, height: 800 } });
     const errors = [];
@@ -83,7 +83,7 @@ async function main() {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     for (let i = 0; i < ZOOM_NOTCHES; i++) {
       await page.mouse.wheel(0, -100);
-      await page.waitForTimeout(100);
+      await settled(page);
     }
 
     await runUntil(page, 3, (now) => now.percent >= NEARLY_DOWN, `a tree ${NEARLY_DOWN}% felled`);
@@ -95,17 +95,11 @@ async function main() {
 
     const problems = [...errors, ...loggingProblems(before, after)];
     console.log(`check-logging: before ${JSON.stringify(before)}\ncheck-logging: after  ${JSON.stringify(after)}`);
-    for (const p of problems) console.error(`check-logging: FAIL ${p}`);
-    if (problems.length > 0) process.exitCode = 1;
-    else console.log(`check-logging: ok, ${before.trees} -> ${after.trees} trees, carrying ${after.carrying}`);
+    if (problems.length > 0) throw new Error(problems.join('\n  '));
+    console.log(`check-logging: ok, ${before.trees} -> ${after.trees} trees, carrying ${after.carrying}`);
   } finally {
     await harness.close();
   }
 }
 
-if (isMain(import.meta.url)) {
-  await main().catch((err) => {
-    console.error(`check-logging: ${err instanceof Error ? err.message : String(err)}`);
-    process.exitCode = 1;
-  });
-}
+await runAsScript(import.meta.url, run);

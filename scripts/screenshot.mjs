@@ -54,7 +54,7 @@ import { chromium } from 'playwright';
 import { decodePng } from './png-pixels.js';
 import { diffFrame, frameDiffProblems, frameDiffSummary, watchDataPath } from './screenshot-frame-diff.mjs';
 import { SPEEDS } from '../src/ui/types.ts';
-import { isMain } from './is-main.mjs';
+import { runAsScript } from './is-main.mjs';
 
 /** Same calendar as the sim (src/sim/config.ts reads it from here too). */
 const TICKS_PER_DAY = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar
@@ -77,11 +77,6 @@ export const DEFAULT_BENCH_FPS_SECONDS = 10;
 const DEFAULT_WATCH_FRAMES = 6;
 /** How often a watch polls the sim tick while it waits for the next frame. */
 const WATCH_POLL_MS = 50;
-
-function fail(message) {
-  console.error(`screenshot: ${message}`);
-  process.exitCode = 1;
-}
 
 /** `--key value` pairs; throws on an unknown flag or a missing value. */
 export function parseArgs(argv) {
@@ -330,7 +325,7 @@ const UNCAPPED = ['--disable-gpu-vsync', '--disable-frame-rate-limit'];
 /** Chromium flags for a GL backend; hardware is always uncapped (fps headroom). */
 export function chromiumArgs({ gpu = 'software', uncapped = false } = {}) {
   if (gpu === 'hardware') return ['--enable-gpu', '--ignore-gpu-blocklist', ...UNCAPPED];
-  return ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...(uncapped ? UNCAPPED : [])];
+  return ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...(uncapped ? UNCAPPED : ['--in-process-gpu'])];
 }
 
 /**
@@ -655,24 +650,18 @@ async function watchSequence(page, args, out, remaining, wantTick) {
   return { first, last, moved: moved.length };
 }
 
-async function main() {
-  let args;
+/** A --watch samples villagers each real second, and --fps counts frames. */
+export const measuresRealTime = true;
+
+export async function run(argv, open = openHarness) {
+  const args = parseArgs(argv);
+  // An fps run measures headroom: no vsync or frame cap on either backend.
+  const harness = await open({ gpu: args.gpu, uncapped: args.fps !== undefined });
   try {
-    args = parseArgs(process.argv.slice(2));
-  } catch (err) {
-    fail(err.message);
-    return;
-  }
-  let harness;
-  try {
-    // An fps run measures headroom: no vsync or frame cap on either backend.
-    harness = await openHarness({ gpu: args.gpu, uncapped: args.fps !== undefined });
     await captureShot(harness, args);
-  } catch (err) {
-    fail(err instanceof Error ? err.message : String(err));
   } finally {
-    await harness?.close();
+    await harness.close();
   }
 }
 
-if (isMain(import.meta.url)) await main();
+await runAsScript(import.meta.url, run);
