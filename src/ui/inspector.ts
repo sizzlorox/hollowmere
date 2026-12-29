@@ -210,7 +210,7 @@ type FoldedSection = 'Family' | 'Skills' | 'Relationships' | 'Memories' | 'Life'
 
 /** A section folded to its title (a <details>), open when the user opened it. */
 function fold(title: FoldedSection, body: string, open: ReadonlySet<string>): string {
-  return `<details data-section="${title}"${open.has(title) ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
+  return `<details data-section="${title}" data-key="${title}"${open.has(title) ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
 }
 
 function bar(label: string, value: number, note = ''): string {

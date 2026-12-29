@@ -3,7 +3,7 @@
  * reader here throws RangeError (TypeError for a state that is no object) on
  * bad data, also from a hostile accessor, and changes nothing.
  */
-import { TICKS_PER_DAY } from './config.js';
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from './config.js';
 import { readEconomySave } from './economy-save.js';
 import { Xoshiro128StarStar } from './rng.js';
 import { Genealogy } from './genealogy.js';
@@ -20,6 +20,9 @@ import { emptyDeathsByCause, tuning, type SettlementRecord, type WorldState } fr
 /** Far beyond any town that can be grown; the town keeps a slot per house, so
  *  an absurd count from a hand-edited save ran the game out of memory. */
 const MAX_SAVED_HOUSES = 10_000;
+/** A year's harvest weather is worked out from year 0 on, so a far-off year
+ *  in a hand-edited save froze the game. */
+const MAX_SAVED_YEARS = 10_000;
 
 /** Stringify a value for an error message. If the value's own `toString()`
  * throws, the validation failure is still reported as a RangeError instead of
@@ -205,8 +208,11 @@ export function readTownSave(state: WorldState, tents: number) {
   }
 
   const ticks = readNumberField(state, 'tickCount');
-  if (!Number.isFinite(ticks) || ticks < 0 || Math.floor(ticks) !== ticks) {
-    throw new RangeError(`settlement.setState: tickCount must be a non-negative integer, got ${safeString(ticks)}`);
+  const maxTicks = MAX_SAVED_YEARS * TICKS_PER_YEAR;
+  if (!Number.isFinite(ticks) || ticks < 0 || Math.floor(ticks) !== ticks || ticks > maxTicks) {
+    throw new RangeError(
+      `settlement.setState: tickCount must be an integer in 0..${maxTicks}, got ${safeString(ticks)}`,
+    );
   }
   const currentDay = Math.floor(ticks / TICKS_PER_DAY);
   const lastInfantDeathDay = readInfantDeathRollDay(state, currentDay);
@@ -258,9 +264,14 @@ export function readTownSave(state: WorldState, tents: number) {
   }
 
   const lastHarvestYear = readNumberField(state, 'lastHarvestYear');
-  if (!Number.isFinite(lastHarvestYear) || Math.floor(lastHarvestYear) !== lastHarvestYear || lastHarvestYear < -1) {
+  if (
+    !Number.isFinite(lastHarvestYear) ||
+    Math.floor(lastHarvestYear) !== lastHarvestYear ||
+    lastHarvestYear < -1 ||
+    lastHarvestYear > MAX_SAVED_YEARS
+  ) {
     throw new RangeError(
-      `settlement.setState: lastHarvestYear must be an integer >= -1, got ${safeString(lastHarvestYear)}`,
+      `settlement.setState: lastHarvestYear must be an integer in -1..${MAX_SAVED_YEARS}, got ${safeString(lastHarvestYear)}`,
     );
   }
   const starvedSinceHarvest = readStarvedSinceHarvest(state);

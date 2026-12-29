@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { inspectorHtml } from '../../src/ui/inspector.js';
 import { morphChildren } from '../../src/ui/morph.js';
+import type { SimBindings } from '../../src/ui/types.js';
 
 class FakeNode {
   parentNode: FakeNode | null = null;
@@ -90,5 +92,55 @@ describe('morphChildren: a redrawn panel keeps the elements it already shows', (
     const heading = el('H3', {}, text('Alden'));
     morph(root, el('DIV', {}, heading));
     expect(root.childNodes).toEqual([heading]);
+  });
+});
+
+/** The inspector's markup as fake nodes (it has no void elements). */
+function parsed(html: string): FakeNode {
+  const open = [el('DIV')];
+  for (const [, closing, name, attrs, words] of html.matchAll(/<(\/?)([a-z0-9]+)([^>]*)>|([^<]+)/g)) {
+    const parent = open.at(-1)!;
+    if (words !== undefined) parent.insertBefore(text(words), null);
+    else if (closing) open.pop();
+    else {
+      const node = el(name!.toUpperCase());
+      for (const [, key, value] of attrs!.matchAll(/([a-z-]+)(?:="([^"]*)")?/g)) node.setAttribute(key!, value ?? '');
+      parent.insertBefore(node, null);
+      open.push(node);
+    }
+  }
+  return open[0]!;
+}
+
+function villagerInspector(homeStock: object | null): FakeNode {
+  const villager = { id: 0, name: 'Alden', sex: 'male', ageDays: 7000, bornTick: 0, children: [], dead: false };
+  const agent = {
+    needs: [],
+    plan: [],
+    home: homeStock ? 'woodenHouse #3' : null,
+    homeStock,
+    inventory: [],
+    skills: {},
+    traits: {},
+    relationships: [],
+    memories: [],
+  };
+  const sim = {
+    villagers: () => [villager],
+    villager: () => villager,
+    villagerAgent: () => agent,
+    townEvents: () => [],
+  } as unknown as SimBindings;
+  return parsed(inspectorHtml({ sim, selection: { kind: 'villager', id: 0, x: null, y: null } }));
+}
+
+describe('morphChildren on the villager inspector', () => {
+  it('keeps the folded sections when a row above them goes: a villager who loses their home', () => {
+    const root = villagerInspector({ foodKg: 1, firewoodKg: 1, foodDays: 1, firewoodDays: 1 });
+    const sections = (): FakeNode[] => root.childNodes.filter((n) => n.nodeName === 'DETAILS');
+    const before = sections();
+    expect(before).toHaveLength(5);
+    morph(root, villagerInspector(null));
+    sections().forEach((section, i) => expect(section).toBe(before[i]));
   });
 });

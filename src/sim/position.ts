@@ -32,6 +32,16 @@ export class Position {
   }
 }
 
+export const MAX_SAVED_COORDINATE = 1e9;
+
+/** Why a saved position cannot be stood on; undefined when it can. */
+export function savedPositionProblem({ x, y }: { x?: unknown; y?: unknown }): string | undefined {
+  for (const [axis, at] of Object.entries({ x, y })) {
+    if (!Number.isInteger(at) || Math.abs(at as number) > MAX_SAVED_COORDINATE) return `${axis} is not a whole tile`;
+  }
+  return undefined;
+}
+
 /** One number per tile, for sets and maps of tiles (maps are far narrower than
  *  65536 tiles): much cheaper than an "x,y" string where a whole town or map
  *  is gone over. */

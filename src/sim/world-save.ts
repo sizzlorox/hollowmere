@@ -8,7 +8,7 @@
  * one it does not know rather than drop it from the save.
  */
 import { World, type ComponentClass, type Entity } from './ecs.js';
-import { Position } from './position.js';
+import { Position, savedPositionProblem } from './position.js';
 import { Clothing, Movement, NeedsComponent, Villager } from './villager.js';
 import { Building, savedFootprintProblem } from './building.js';
 import { HaulJob, Hauling, ItemPile, savedHaulKind, savedHaulProblem } from './haul.js';
@@ -49,6 +49,12 @@ function readStacks(fields: Plain): Plain {
     const problem = savedStackProblem(typeId, stack);
     if (problem !== undefined) fail(`has a stack whose ${problem}`);
   }
+  return fields;
+}
+
+function readPosition(fields: Plain): Plain {
+  const problem = savedPositionProblem(fields);
+  if (problem !== undefined) fail(`has a position whose ${problem}`);
   return fields;
 }
 
@@ -105,7 +111,7 @@ const BLANK_VILLAGER = {
 /** Every component a town's entities can hold, by its name in the save (class
  *  names do not survive the production build's minifier). */
 const COMPONENTS: Readonly<Record<string, ComponentSpec>> = {
-  position: { klass: Position },
+  position: { klass: Position, read: readPosition },
   villager: { klass: Villager, blank: [BLANK_VILLAGER], read: readVillager },
   needs: { klass: NeedsComponent },
   clothing: { klass: Clothing },

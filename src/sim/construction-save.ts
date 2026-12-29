@@ -15,7 +15,7 @@
  * see them in the order a continuous run does.
  */
 import type { Entity, World } from './ecs.js';
-import { Position } from './position.js';
+import { MAX_SAVED_COORDINATE, Position } from './position.js';
 import { Building, BUILDING_TYPES, savedFootprintProblem, type BuildingState } from './building.js';
 import { HaulJob, ItemPile, postTrip, savedHaulKind, savedHaulProblem, takeOn, type HaulKind } from './haul.js';
 import { STORAGE, Stockpile, savedLoadProblem, savedStackProblem, type StorageType } from './storage.js';
@@ -228,8 +228,8 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
     const type = str(s.type, 'stockpile type');
     if (!Object.hasOwn(STORAGE, type)) fail(`stockpile type "${type}" is unknown`);
     stockpile = {
-      x: int(s.x, 'stockpile x', -1e9, 1e9),
-      y: int(s.y, 'stockpile y', -1e9, 1e9),
+      x: int(s.x, 'stockpile x', -MAX_SAVED_COORDINATE, MAX_SAVED_COORDINATE),
+      y: int(s.y, 'stockpile y', -MAX_SAVED_COORDINATE, MAX_SAVED_COORDINATE),
       type: type as StorageType,
       capacityKg: num(s.capacityKg, 'stockpile capacityKg', 0),
       coldStorage: bool(s.coldStorage, 'stockpile coldStorage'),
@@ -253,8 +253,8 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
     return {
       typeId,
       state: state as BuildingState,
-      x: int(b.x, `building ${i} x`, -1e9, 1e9),
-      y: int(b.y, `building ${i} y`, -1e9, 1e9),
+      x: int(b.x, `building ${i} x`, -MAX_SAVED_COORDINATE, MAX_SAVED_COORDINATE),
+      y: int(b.y, `building ${i} y`, -MAX_SAVED_COORDINATE, MAX_SAVED_COORDINATE),
       progress: num(b.progress, `building ${i} progress`, 0, 1),
       condition: num(b.condition, `building ${i} condition`, 0, 1),
       cleared: bool(b.cleared, `building ${i} cleared`),
@@ -322,8 +322,8 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
     const t = arr(raw, `position ${i}`);
     return [
       int(t[0], `position ${i} villager`, 0, villagers - 1),
-      int(t[1], `position ${i} x`, -1e9, 1e9),
-      int(t[2], `position ${i} y`, -1e9, 1e9),
+      int(t[1], `position ${i} x`, -MAX_SAVED_COORDINATE, MAX_SAVED_COORDINATE),
+      int(t[2], `position ${i} y`, -MAX_SAVED_COORDINATE, MAX_SAVED_COORDINATE),
     ];
   });
   return { stockpile, buildings, hauls, carried, positions };
