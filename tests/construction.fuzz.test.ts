@@ -22,7 +22,7 @@ import { World } from '../src/sim/ecs.js';
 import { Position } from '../src/sim/position.js';
 import { ItemPile, HaulJob, Hauling, HaulSystem } from '../src/sim/haul.js';
 import { Building, buildingType, type BuildingState } from '../src/sim/building.js';
-import { Villager, type SkillSet } from '../src/sim/villager.js';
+import { Movement, Villager, type SkillSet } from '../src/sim/villager.js';
 import { Stockpile } from '../src/sim/storage.js';
 import { ConstructionSystem, type Weather } from '../src/sim/construction.js';
 
@@ -125,6 +125,7 @@ function addVillager(
     workplace: null,
   });
   world.addComponent(e, Hauling);
+  world.addComponent(e, Movement);
   return e;
 }
 

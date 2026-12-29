@@ -148,6 +148,7 @@ export function buildEntities(
       action: v.action,
       work: v.work,
       carrying: v.carrying,
+      stepTicks: v.stepTicks,
       asleep: v.asleep,
       indoors: v.indoors,
       child: v.ageYears < CHILD_MAX_YEARS,

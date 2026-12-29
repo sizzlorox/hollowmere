@@ -60,6 +60,17 @@ function readPosition(fields: Plain): Plain {
   return fields;
 }
 
+/** No step takes anywhere near this many ticks. */
+const MAX_TICKS_OWED = 60;
+
+/** The fields of a walk; one from before loads slowed it owes no time. */
+function readMovement(fields: Plain): Plain {
+  const { owed = 0 } = fields;
+  if (typeof owed === 'number' && !(owed >= 0 && owed <= MAX_TICKS_OWED))
+    fail(`has a walk that owes ${owed} ticks, not 0..${MAX_TICKS_OWED}`);
+  return { ...fields, owed };
+}
+
 /** The fields of a villager, its traits and the loads in its hands checked. */
 function readVillager(fields: Plain, _typeAt: TypeAt, what: string): Plain {
   for (const [trait, amount] of Object.entries(isPlain(fields.traits) ? fields.traits : {})) {
@@ -120,7 +131,7 @@ const COMPONENTS: Readonly<Record<string, ComponentSpec>> = {
   villager: { klass: Villager, blank: [BLANK_VILLAGER], read: readVillager },
   needs: { klass: NeedsComponent },
   clothing: { klass: Clothing },
-  movement: { klass: Movement },
+  movement: { klass: Movement, read: readMovement },
   rounds: { klass: Rounds },
   mind: { klass: MindComponent },
   knowledge: { klass: KnowledgeComponent },

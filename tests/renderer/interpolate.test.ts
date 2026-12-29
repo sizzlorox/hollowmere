@@ -66,6 +66,41 @@ describe('Glide: villagers and animals move smoothly between tick positions', ()
     }
   });
 
+  it.each([
+    ['1x', 250],
+    ['3x', 83],
+  ])('a carrier under a heavy load walks on without a stop between tiles at %s', (_speed, tickMs) => {
+    // It makes a step on most ticks and none on some (movement.ts): 1.56 ticks a
+    // tile. Glided in one tick each, it would stand still on every third.
+    const STEP_TICKS = 1.56;
+    const g = walkGlide();
+    let last = 0;
+    let stillMs = 0;
+    let longestStillMs = 0;
+    let lag = 0;
+    let fastest = 0;
+    for (let now = 0; now <= 60 * tickMs; now += 16) {
+      // Step n is made on the first tick by which the n before it are walked.
+      const tile = Math.floor(Math.floor(now / tickMs) / STEP_TICKS);
+      // Someone with free hands steps every tick: that is how fast time passes.
+      g.at('w', Math.floor(now / tickMs), 9, now);
+      const { x } = g.at('v', tile, 0, now, STEP_TICKS);
+      stillMs = x === last ? stillMs + 16 : 0;
+      // A fresh page takes any speed for 1x at first (PACE_WINDOW), and everyone
+      // falls behind until it has seen enough ticks.
+      if (now > 12 * tickMs) {
+        longestStillMs = Math.max(longestStillMs, stillMs);
+        lag = Math.max(lag, tile - x);
+        fastest = Math.max(fastest, ((x - last) * tickMs) / 16);
+      }
+      last = x;
+    }
+    expect(longestStillMs).toBeLessThanOrEqual(32);
+    expect(lag).toBeLessThanOrEqual(2);
+    // Tiles a tick: never the pace of someone with free hands.
+    expect(fastest).toBeLessThan(0.9);
+  });
+
   it('a step posted late then one on time (worker or message jitter at 1x) does not dash a tile in a frame', () => {
     // 1x posts a tile every 250 ms, but a busy main thread or a late worker
     // timer bunches two arrivals: one 200 ms late, the next on schedule 50 ms

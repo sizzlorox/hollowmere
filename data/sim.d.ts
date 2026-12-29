@@ -216,6 +216,8 @@ export interface SimBuildingType {
   conditionDecayPerDay: number;
   /** The council never sites it on a road (crops are not sown on one). */
   keepsOffRoads?: boolean;
+  /** People walk over it; they walk round every other building. */
+  openGround?: boolean;
   /** Firewood its hearth burns, as a share of a wooden house's (1 when absent). */
   firewoodShare?: number;
   /** The town builds it out of its own store: no order without the materials

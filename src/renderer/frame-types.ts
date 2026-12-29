@@ -48,6 +48,7 @@ export interface PlaceEntity {
   // Villagers: what their work looks like (game-id.ts villagerAnimation inputs).
   work?: string; // skill practised at 'work at job'
   carrying?: boolean; // hauling a load
+  stepTicks?: number; // villagers walking under a load: sim ticks a step takes (interpolate.ts)
   asleep?: boolean; // villagers: sleeping indoors, kept for follow/inspect but not drawn (game-id.ts isDrawn)
   indoors?: boolean; // villagers: awake in its house of an evening, not drawn either
 }
@@ -72,6 +73,7 @@ export interface DrawCommand {
   kind: 'floor' | 'cliff' | 'entity';
   id?: number; // set for entities only
   entityKind?: EntityKind; // set for entities only
+  stepTicks?: number; // the entity's (PlaceEntity)
 }
 
 /** The selected tile and, when known, what on it was selected. Nothing is

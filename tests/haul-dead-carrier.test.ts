@@ -1,7 +1,7 @@
 import { it, expect } from 'vitest';
 import { World } from '../src/sim/ecs.js';
 import { Position } from '../src/sim/position.js';
-import { Villager } from '../src/sim/villager.js';
+import { Movement, Villager } from '../src/sim/villager.js';
 import { Hauling, HaulSystem } from '../src/sim/haul.js';
 import { WorkLoadSystem } from '../src/sim/work-loads.js';
 import { Stockpile } from '../src/sim/storage.js';
@@ -29,6 +29,7 @@ it('probe: a dead worker stops hauling', () => {
     workplace: null,
   });
   world.addComponent(w, Hauling);
+  world.addComponent(w, Movement);
   const y = world.createEntity();
   world.addComponent(y, Position, { x: 2, y: 5 });
   world.addComponent(y, Stockpile, { typeId: 'stockpileYard', capacityKg: 5000 } as never);

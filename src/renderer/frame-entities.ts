@@ -272,6 +272,7 @@ export function entityCommands(f: EntityFrame): DrawCommand[] {
       kind: 'entity',
       id: e.id,
       entityKind: e.kind,
+      stepTicks: e.stepTicks,
     };
   }
   return out;

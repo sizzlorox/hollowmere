@@ -182,10 +182,11 @@ export function footAnchor(anchor: readonly [number, number], footprint = { w: 1
 }
 
 /** The animation a villager plays: carry (or walk) while it moved since the
- *  last sim state, else its plan action's pose (game-id actionAnimation). */
+ *  last sim state or is still on a slow step, else its plan action's pose
+ *  (game-id actionAnimation). */
 export function villagerAnimation(e: PlaceEntity): VillagerAnimation {
   const moved = (e.prevTx !== undefined && e.prevTx !== e.tx) || (e.prevTy !== undefined && e.prevTy !== e.ty);
-  if (moved) return e.carrying ? 'carry' : 'walk';
+  if (moved || e.stepTicks !== undefined) return e.carrying ? 'carry' : 'walk';
   return actionAnimation(e.action, e.work);
 }
 

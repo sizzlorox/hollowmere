@@ -66,7 +66,7 @@ export class FrameRenderSystem implements RendererSystem {
     for (let command of commands) {
       if (isMover(command.entityKind)) {
         gliding.add(command.key);
-        const p = this.glide.at(command.key, command.tx, command.ty, now);
+        const p = this.glide.at(command.key, command.tx, command.ty, now, command.stepTicks);
         if (command.entityKind === 'villager') this.motion.see(command.key, p.x, p.y);
         if (p.x !== command.tx || p.y !== command.ty) command = glideCommand(command, p.x, p.y, zoom);
       }

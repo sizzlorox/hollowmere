@@ -58,9 +58,12 @@ const DERIVED: Readonly<Record<string, string>> = {
   'LifecycleSystem.agedWorld': 'skips a pass that would change nothing',
   'LifecycleSystem.agedDay': 'skips a pass that would change nothing',
   'LifecycleSystem.agedVersion': 'skips a pass that would change nothing',
-  'MovementSystem.paths': 'cache of routes, a function of the ground',
+  'MovementSystem.ways':
+    'the ground as walked on, worked out from the land, the buildings and the roads compared here before every use, and its routes',
   'MovementSystem.occupied': 'refilled every tick',
+  'MovementSystem.isCounted': 'cleared before every use',
   'MovementSystem.sites': 'refilled every tick',
+  'MovementSystem.walked': 'refilled every tick',
   'Settlement.storeHasFood': 'set at the start of every tick',
   'Settlement.storeHasFirewood': 'set at the start of every tick',
   'Settlement.famine': 'set at the start of every tick',
@@ -224,6 +227,8 @@ describe('save/load: the live town', () => {
       [/burning/, (s) => (s.disasters.burning = true)],
       [/burning/, (s) => (s.disasters.burning = [5])],
       [/burnt/, (s) => (s.disasters.burnt = true)],
+      [/walk that owes -1 ticks/, (s) => (s.live.world.components.movement[0][1].owed = -1)],
+      [/walk that owes 1000000000 ticks/, (s) => (s.live.world.components.movement[0][1].owed = 1e9)],
       [/pasture animals/, (s) => (s.economy.pastures = [{ animals: [true] }])],
     ];
     for (const [message, spoil] of cases) {

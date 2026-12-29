@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import simData from '../data/sim.json';
 import { Building, type BuildingProps } from '../src/sim/building.js';
 import type { Entity } from '../src/sim/ecs.js';
-import { ItemPile } from '../src/sim/haul.js';
+import { Hauling, ItemPile } from '../src/sim/haul.js';
 import { HomeStock } from '../src/sim/home-stock.js';
 import { jobSkillOf } from '../src/sim/jobs.js';
 import { MindComponent } from '../src/sim/mind.js';
@@ -55,6 +55,7 @@ function putToWork(entity: Entity): void {
   staff(entity);
   const [worker] = [...world().query(Villager)].find(([, x]) => !x.dead)!;
   const { x, y } = world().getComponent(worker, Position)!;
+  world().removeComponent(worker, Hauling); // nor may a haul
   world().getComponent(worker, MindComponent)!.currentGoalId = 'work';
   town().jobs = new Map([[worker, { workplace: entity, skill: 'crafting', tile: [x, y] }]]);
 }

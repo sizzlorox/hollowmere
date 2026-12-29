@@ -312,6 +312,10 @@
         "run": "npx tsx scripts/check-children.mjs",
         "timeoutSec": 600,
         "browser": true
+      },
+      {
+        "name": "check-crossing",
+        "run": "npx tsx scripts/check-crossing.mjs"
       }
     ]
   },

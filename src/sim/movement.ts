@@ -1,18 +1,15 @@
 /**
- * Movement system: moves villagers toward a destination tile, one tile per
- * tick, along an HPA*-computed path.
+ * Movement system: moves villagers toward a destination tile, at most one
+ * tile per tick, along the way walkways.ts finds round water and buildings.
  *
- * The system is stepped once per tick from the settlement registry. It owns
- * the `Movement` component: it resolves a path to `destination` (cached on
- * the component) and advances `pathIndex` one tile per tick until the
- * villager arrives, at which point it clears the movement and advances the
- * villager's current plan step.
+ * It owns the `Movement` component: it resolves a path to `destination` and
+ * advances `pathIndex` until the villager arrives. Once per tick it walks
+ * everyone where their plan takes them (`tick`), then clears the movement and
+ * advances the plan step on arrival. Whoever is on a haul is walked by the
+ * same steps, but where the haul goes, by the haul system (`walkTo`).
  *
- * Movement cost (terrain) shapes the path through the `CostGrid`, so
- * villagers prefer roads/dirt over forest and cannot walk through water.
- * Carried weight, age and health factor into `movementSpeed` (pathfind.ts);
- * with the fixed tick a villager moves one tile per tick when unladen,
- * adult and healthy.
+ * A villager with free hands walks a tile a tick; a load on its back makes a
+ * step last longer, the less so on a road.
  *
  * Deterministic: no Math.random, no Date.now, no iteration-order dependence.
  */
@@ -21,16 +18,22 @@ import { Entity, World } from './ecs.js';
 import { Position, tileKey } from './position.js';
 import { Villager, Movement } from './villager.js';
 import { MindComponent, advance } from './mind.js';
-import { CostGrid, PathCache, hpaFindPath, syncAst, type PathResult } from './pathfind.js';
+import { CostGrid, loadFactor, type PathResult, type Pt } from './pathfind.js';
 import { Building } from './building.js';
 import { Hauling } from './haul.js';
-
-type Pt = [number, number];
+import { Walkways } from './walkways.js';
 
 const walkers = World.standing(Position, Movement, Villager, MindComponent);
+const placeOf = World.reader(Position);
+const moveOf = World.reader(Movement);
+const villagerOf = World.reader(Villager);
+
+const NO_ROADS: ReadonlySet<string> = new Set();
 
 /** Ticks a villager waits behind another before squeezing past. */
 const BLOCKED_PATIENCE = 3;
+/** What adding up shares of a tick may be off by and still be a whole one. */
+const ROUNDING = 1e-9;
 
 /**
  * Villagers per tile for one tick. Counts live in a flat array over the grid,
@@ -102,10 +105,6 @@ export class TileOccupancy {
     return this.stamp[i] === this.generation && this.count[i] > 0;
   }
 }
-/** Trips up to this many tiles (Manhattan) use flat A* rather than HPA*. */
-const SHORT_TRIP_TILES = 32;
-/** Bound on remembered paths; past it the cache starts over. */
-const MAX_CACHED_PATHS = 20000;
 
 /** World-shape needed to build a cost grid: width, height and tile lookup. */
 interface WorldTiles {
@@ -132,14 +131,13 @@ export function buildCostGrid(world: WorldTiles): CostGrid {
 }
 
 /**
- * Steps every villager with a travel target one tile toward it. Villagers
- * whose current plan step is `go home` are automatically assigned their home
- * tile as the destination; other callers (hauling, the council, ...) set
- * `Movement.destination` directly.
+ * Steps every villager with a travel target toward it. Villagers whose
+ * current plan step is `go home` are automatically assigned their home tile as
+ * the destination.
  */
 export class MovementSystem {
   readonly name = 'movement';
-  private readonly grid: CostGrid;
+  private readonly ways: Walkways;
   /** The tile `entity` stands on at its job (src/sim/jobs.ts), or null. */
   private readonly workTile: (entity: Entity) => Pt | null;
   /** Ticks each villager has waited behind an occupied tile. Saved: a loaded
@@ -156,62 +154,156 @@ export class MovementSystem {
     this.waited.clear();
     for (const [entity, ticks] of waits) if (ticks > 0) this.waited.set(entity, ticks);
   }
-  /** Villagers walk the same routes (home, job) every day. Only setTile edits
-   *  the grid (a bridge opening or lost), and it drops every cached path. */
-  private readonly paths: PathCache;
   /** Unfinished building sites this tick, gathered on first need. */
   private sites: Pt[] | null = null;
-  /** Villagers per tile this tick (tick() resets and refills it). */
+  /** Villagers per tile, refreshed as they step so whoever walks later sees
+   *  where the others are now. Counted, because a villager squeezing past
+   *  shares a tile for a tick. */
   private readonly occupied: TileOccupancy;
+  /** Whether `occupied` is filled since `begin`: on most ticks nobody steps. */
+  private isCounted = false;
+  /** Who this tick has walked on their own errand: handed a haul in the same
+   *  tick, they set off on it the next. */
+  private readonly walked = new Set<Entity>();
 
   constructor(
-    grid: CostGrid,
+    /** The land; null for a town without a map, all open ground. */
+    grid: CostGrid | null,
     workTile: (entity: Entity) => Pt | null = () => null,
     /** Where a town system sends `entity` for a plan action (town-types.ts
      *  SimSystem.placeFor); undefined when none claims the action. */
     private readonly placeFor: (entity: Entity, actionId: string) => Pt | null | undefined = () => undefined,
+    /** The town's road tiles, as "x,y". */
+    private readonly roads: () => ReadonlySet<string> = () => NO_ROADS,
   ) {
-    this.grid = grid;
-    this.occupied = new TileOccupancy(grid.width, grid.height);
+    this.ways = new Walkways(grid);
+    this.occupied = new TileOccupancy(grid?.width ?? 0, grid?.height ?? 0);
     this.workTile = workTile;
-    this.paths = new PathCache((from, to) => this.search(from, to));
   }
 
   /** The (cached) path villagers take from `from` to `to`. */
   route(from: Pt, to: Pt): PathResult {
-    return this.paths.get(from, to);
+    return this.ways.route(from, to);
   }
 
-  /** Change one tile's walkability and cost (a bridge built over water, or
-   *  lost). Every cached path is dropped: a tile that opens can shorten, or
-   *  make possible, routes that never touched it. */
+  /** Whether anyone on `from` can walk to `to`. */
+  canReach(from: Position, to: Position): boolean {
+    return this.ways.isConnected([from.x, from.y], [to.x, to.y]);
+  }
+
+  /** Change one tile's walkability and cost (a bridge built over water, or lost). */
   setTile(x: number, y: number, cost: { walkable: boolean; cost: number }): void {
-    this.grid.setTile(x, y, cost);
-    this.paths.invalidateAll();
+    this.ways.setTile(x, y, cost);
   }
 
-  /** A path from `from` to `to`: short trips take flat A* (exact), long ones
-   *  HPA*, which searches a graph of the map's clusters first. */
-  private search(from: Pt, to: Pt): PathResult | null {
-    const trip = Math.abs(from[0] - to[0]) + Math.abs(from[1] - to[1]);
-    return trip <= SHORT_TRIP_TILES ? syncAst(this.grid, from, to) : hpaFindPath(this.grid, from, to);
+  /** Before a round of steps: see what has been built and where everyone is. */
+  begin(world: World): void {
+    this.ways.update(world, this.roads());
+    this.isCounted = false;
+  }
+
+  /** Walk `entity`, on an errand of its own (haul.ts), this tick's share of
+   *  the way to `target`. 'there' once it stands on it at the start of the
+   *  tick, 'no way' when it cannot be walked to. Call `begin` first. */
+  walkTo(world: World, entity: Entity, target: Position): 'there' | 'walking' | 'no way' {
+    const pos = placeOf(world, entity)!;
+    if (pos.equals(target)) return 'there';
+    if (this.walked.has(entity)) return 'walking';
+    const move = moveOf(world, entity)!;
+    const to = move.destination;
+    if (to === null || to[0] !== target.x || to[1] !== target.y)
+      Object.assign(move, new Movement({ destination: [target.x, target.y] }));
+    return this.step(world, entity, pos, move, villagerOf(world, entity)!) ? 'walking' : 'no way';
+  }
+
+  /** `entity` drops the errand it was walked on: its next walk starts where it
+   *  is now. */
+  stop(world: World, entity: Entity): void {
+    this.waited.delete(entity);
+    const move = moveOf(world, entity);
+    if (move) Object.assign(move, new Movement());
+  }
+
+  /**
+   * This tick's step along the way to `move.destination`, onto the tile next
+   * to the villager's own and never further. False when there is no way there.
+   *
+   * When the next tile is occupied it waits, keeping the path valid; one who
+   * stands still there (at work, at home) would block it forever, so after
+   * BLOCKED_PATIENCE ticks it squeezes past onto the shared tile.
+   */
+  private step(world: World, entity: Entity, pos: Position, move: Movement, villager: Villager): boolean {
+    if (move.owed >= 1 - ROUNDING) {
+      move.owed = Math.max(0, move.owed - 1);
+      return true;
+    }
+    const next = this.nextTile(pos, move);
+    if (next === null) return false;
+    const { occupied } = this;
+    if (!this.isCounted) {
+      this.isCounted = true;
+      occupied.reset();
+      for (const [, at] of walkers(world)) occupied.enter(at.x, at.y);
+    }
+    if (occupied.has(next[0], next[1])) {
+      const waited = (this.waited.get(entity) ?? 0) + 1;
+      if (waited <= BLOCKED_PATIENCE) {
+        this.waited.set(entity, waited);
+        return true;
+      }
+    }
+    move.owed += this.ticksOnto(villager, next) - 1;
+    this.waited.delete(entity);
+    occupied.leave(pos.x, pos.y);
+    pos.x = next[0];
+    pos.y = next[1];
+    occupied.enter(pos.x, pos.y);
+    move.pathIndex++;
+    return true;
+  }
+
+  /** Ticks a step takes `entity`, walking slower than a tile a tick under its
+   *  load; undefined when it is not, or stands still. */
+  stepTicks(world: World, entity: Entity): number | undefined {
+    const pos = placeOf(world, entity);
+    const to = moveOf(world, entity)?.destination;
+    const villager = villagerOf(world, entity);
+    if (!pos || !to || !villager || this.waited.has(entity)) return undefined;
+    if (pos.x === to[0] && pos.y === to[1]) return undefined;
+    const ticks = this.ticksOnto(villager, [pos.x, pos.y]);
+    return ticks > 1 ? ticks : undefined;
+  }
+
+  /** Ticks a step onto `tile` takes, at least one. */
+  private ticksOnto(villager: Villager, tile: Pt): number {
+    const carried = villager.carriedWeightKg();
+    const speed = carried > 0 ? loadFactor(carried, villager.weightLimitKg) : 1;
+    return Math.max(1, this.ways.costAt(tile) / speed);
+  }
+
+  /** The tile `move` steps onto next, on a new path when it has none or the
+   *  old one is built over or under water now; null when there is no way. */
+  private nextTile(pos: Position, move: Movement): Pt | null {
+    const from: Pt = [pos.x, pos.y];
+    const to = move.destination!;
+    const next = move.path[move.pathIndex];
+    if (next !== undefined && this.ways.isOpen(next, from, to)) return next;
+    const { found, path } = this.ways.route(from, to);
+    if (!found || path.length < 2) return null;
+    // Shut in by buildings: another way through them is no better than this one.
+    if (next !== undefined && this.ways.isLand(next) && path.some((tile) => !this.ways.isOpen(tile, from, to)))
+      return next;
+    move.path = path;
+    move.pathIndex = 1; // path[0] is the current tile
+    return path[1];
   }
 
   tick(world: World): void {
-    // Occupied tiles: every villager's current position, refreshed as we move
-    // so later villagers in the same tick see the updated positions.
-    // Counted, because a villager squeezing past shares a tile for a tick.
-    // One grid reused across ticks (reset, not reallocated): this runs every
-    // game minute. The query result is a frozen snapshot, so it is iterated
-    // directly even if a step below adds or removes a component.
-    // Filled on the first step that needs it: positions change only by a step
-    // below, so until then they are the positions at the start of the tick,
-    // and on most ticks nobody steps at all.
-    const occupied = this.occupied;
+    this.begin(world);
+    this.walked.clear();
+    // The query result is a frozen snapshot, so it is iterated directly even
+    // if a step below adds or removes a component.
     const entries = walkers(world);
-    let counted = false;
-
-    // Unfinished building sites, gathered at most once per tick.
     this.sites = null;
 
     const hauling = world.column(Hauling);
@@ -224,13 +316,9 @@ export class MovementSystem {
       const mind = row[4];
       if (villager.dead) continue;
       // A hauler is walked by the haul system; two systems stepping one
-      // villager would move it two tiles a tick. Its own route starts where it
-      // left off, not where the haul will end.
+      // villager would move it two tiles a tick.
       const haulJob = hauling[entity]?.jobEntity;
-      if (haulJob !== null && haulJob !== undefined) {
-        if (move.destination !== null) Object.assign(move, new Movement());
-        continue;
-      }
+      if (haulJob !== null && haulJob !== undefined) continue;
 
       const step = mind.currentPlan[mind.planStepIndex];
       // Jobs are reassigned hourly: a worker walking to a tile that is no
@@ -262,48 +350,14 @@ export class MovementSystem {
         continue;
       }
 
-      // Ensure we have a path to the destination.
-      if (move.path.length === 0 || move.pathIndex >= move.path.length) {
-        if (this.paths.size() > MAX_CACHED_PATHS) this.paths.invalidateAll();
-        const result = this.paths.get([pos.x, pos.y], move.destination!);
-        if (!result.found || result.path.length < 2) {
-          // Unreachable or already there: wait rather than walk off-grid.
-          move.destination = null;
-          move.path = [];
-          move.pathIndex = 0;
-          continue;
-        }
-        move.path = result.path;
-        move.pathIndex = 1; // path[0] is the current tile
+      if (this.step(world, entity, pos, move, villager)) {
+        this.walked.add(entity);
+      } else {
+        // Unreachable: wait rather than walk off-grid.
+        move.destination = null;
+        move.path = [];
+        move.pathIndex = 0;
       }
-
-      // Step one tile along the path. The intended tile is adjacent to the
-      // villager's current tile, so stepping onto it is always exactly one
-      // tile per tick. A villager never steps onto an off-path alternative:
-      // that would let it jump multiple tiles or bypass a blocker in a
-      // single tick. When the next tile is occupied it waits, keeping the
-      // path valid; a villager who stands still there (at work, at home)
-      // would block it forever, so after BLOCKED_PATIENCE ticks it squeezes
-      // past onto the shared tile, still one tile per tick.
-      const intended = move.path[move.pathIndex];
-      if (!counted) {
-        counted = true;
-        occupied.reset();
-        for (let k = 0; k < entries.length; k++) occupied.enter(entries[k][1].x, entries[k][1].y);
-      }
-      if (occupied.has(intended[0], intended[1])) {
-        const waited = (this.waited.get(entity) ?? 0) + 1;
-        if (waited <= BLOCKED_PATIENCE) {
-          this.waited.set(entity, waited);
-          continue;
-        }
-      }
-      this.waited.delete(entity);
-      occupied.leave(pos.x, pos.y);
-      pos.x = intended[0];
-      pos.y = intended[1];
-      occupied.enter(pos.x, pos.y);
-      move.pathIndex++;
     }
   }
 

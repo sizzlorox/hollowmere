@@ -36,7 +36,7 @@ import { MindComponent } from './mind.js';
 import { Position } from './position.js';
 import { MovementSystem, buildCostGrid } from './movement.js';
 import type { CostGrid } from './pathfind.js';
-import { HaulSystem, type HouseholdGood } from './haul.js';
+import { HaulSystem, Hauling, type HouseholdGood } from './haul.js';
 import { townWorkLoads } from './booked-loads.js';
 import { townStore } from './town-store.js';
 import { FOOD_POOL, StorageSystem, Stockpile } from './storage.js';
@@ -66,6 +66,7 @@ export const standingKey = (standing: readonly boolean[]): string => standing.ma
 
 const everyone = World.standing(Villager);
 const placeOf = World.reader(Position);
+const haulingOf = World.reader(Hauling);
 
 export class Town {
   readonly clock: GameClock;
@@ -149,7 +150,7 @@ export class Town {
   jobsFrozen = false;
   /** Hauls items between stockpiles and item piles each tick (no-op until haul
    *  jobs and item piles exist in the world; construction creates those later). */
-  readonly haulSystem = new HaulSystem(townStore(this));
+  readonly haulSystem: HaulSystem;
   /** Workers carry their workplace's output to the town stockpile (work-loads.ts). */
   workLoads = townWorkLoads(this);
   /** Applies spoilage to stored stocks each tick, keyed to the current season
@@ -289,8 +290,10 @@ export class Town {
         this.moveGrid,
         (entity) => this.jobs.get(entity)?.tile ?? null,
         (entity, actionId) => this.systems.ask('placeFor', entity, actionId),
+        () => this.state.roadTiles,
       );
     }
+    this.haulSystem = new HaulSystem(townStore(this), this.movement ?? undefined);
   }
 
   buildContext(dayChanged = false, yearChanged = false): SimContext {
@@ -403,13 +406,14 @@ export class Town {
   }
 
   /** True while `entity` works its job: goal 'work', with a job, standing on
-   *  the job's tile. With no map bound there is no travel: a worker is at
-   *  their job. */
+   *  the job's tile and on no haul. With no map bound there is no travel: a
+   *  worker is at their job. */
   isAtWork(entity: Entity, mind: MindComponent): boolean {
     if (mind.currentGoalId !== 'work') return false;
     const job = this.jobs.get(entity);
     if (!job) return false;
     if (this.movement === null) return true;
+    if (haulingOf(this.world, entity)?.jobEntity != null) return false;
     const pos = placeOf(this.world, entity);
     return pos !== undefined && pos.x === job.tile[0] && pos.y === job.tile[1];
   }

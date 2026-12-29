@@ -94,10 +94,11 @@ describe('renderState: the live world snapshot for seed 42', () => {
     for (const v of first.villagers) {
       expect([v.prevX, v.prevY]).toEqual([v.x, v.y]);
     }
-    // The founders carry the first wood to the sites, then walk home to bed.
+    // The founders carry the first wood to the sites, slowed by it, then walk
+    // home to bed.
     let last = first;
     const walked = new Map(first.villagers.map((v) => [v.id, 0]));
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 60; i++) {
       tick();
       const before = new Map(last.villagers.map((v) => [v.id, v]));
       const next = streamRenderState();
@@ -113,6 +114,25 @@ describe('renderState: the live world snapshot for seed 42', () => {
     // Nobody stalled where the haul ended: everyone is back at the tent.
     const start = new Map(first.villagers.map((v) => [v.id, [v.x, v.y]]));
     for (const v of last.villagers) expect([v.x, v.y], `villager ${v.id}`).toEqual(start.get(v.id));
+  });
+
+  it('says how long a step takes a carrier under a load, also on the ticks it makes none', () => {
+    init(3); // the founders carry the first wood to the sites
+    let paused = 0;
+    let last = streamRenderState();
+    for (let i = 0; i < 30; i++) {
+      tick();
+      const next = streamRenderState();
+      for (const v of next.villagers) {
+        if (!v.carrying) expect(v.stepTicks).toBeUndefined();
+        if (v.stepTicks === undefined) continue;
+        expect(v.stepTicks).toBeGreaterThan(1);
+        const before = last.villagers.find((b) => b.id === v.id)!;
+        if (before.stepTicks !== undefined && before.x === v.x && before.y === v.y) paused++;
+      }
+      last = next;
+    }
+    expect(paused).toBeGreaterThan(0);
   });
 
   it('sends buildings with id, type, stage and footprint once the council places one', () => {

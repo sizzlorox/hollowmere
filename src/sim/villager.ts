@@ -222,6 +222,9 @@ export class Movement {
   path: [number, number][] = [];
   /** Index into `path` of the next tile to step onto (path[0] is the start). */
   pathIndex = 0;
+  /** Ticks its steps so far still take beyond the one each was made in: a
+   *  heavy load makes a step last longer than a tick. */
+  owed = 0;
 
   constructor(...args: unknown[]) {
     const [source] = args as [{ destination?: [number, number] } | undefined];

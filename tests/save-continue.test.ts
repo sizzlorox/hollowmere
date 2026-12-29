@@ -22,7 +22,7 @@ import {
 } from '../src/worker/index.js';
 import { ww } from '../src/worker/state.js';
 import { saveSystems } from '../src/worker/lifecycle.js';
-import { Villager } from '../src/sim/villager.js';
+import { Movement, Villager } from '../src/sim/villager.js';
 import { MindComponent } from '../src/sim/mind.js';
 import { Position } from '../src/sim/position.js';
 import { Hauling } from '../src/sim/haul.js';
@@ -136,6 +136,17 @@ describe('save/load: a loaded town continues the run it was saved from', () => {
     fastForward(40 * TICKS_PER_DAY + 11 * HOUR + 43);
     expect(chronicle().length).toBeGreaterThan(0); // else an empty log would pass
     await expectSameFuture(4, () => init(7));
+  }, 300_000);
+
+  it('saved while a carrier is still on a step its load slows (seed 45, the first loads)', async () => {
+    init(45);
+    const onSlowStep = (): boolean =>
+      ww
+        .settlement!.world.query(Movement, Hauling)
+        .some(([, move, hauling]) => hauling.jobEntity !== null && move.owed >= 1);
+    for (let t = 1; t <= TICKS_PER_DAY && !onSlowStep(); t++) fastForward(t);
+    expect(onSlowStep()).toBe(true);
+    await expectSameFuture(2, () => init(7));
   }, 300_000);
 
   it("saved just after new year's midnight, loaded over the run itself (seed 7, year 2)", async () => {

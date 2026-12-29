@@ -127,7 +127,7 @@ export class FollowSystem implements RendererSystem {
       if (!isMover(e.kind)) continue;
       const own = `${e.kind}:${e.kind === 'animal' ? e.id - ANIMAL_ENTITY_ID_OFFSET : e.id}`;
       this.gliding.add(own);
-      const p = this.glide.at(own, e.tx, e.ty, now);
+      const p = this.glide.at(own, e.tx, e.ty, now, e.stepTicks);
       if (own === key) mine = p;
     }
     this.glide.prune(this.gliding);
