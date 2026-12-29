@@ -19,7 +19,7 @@
  * otherwise opens paused). --watch S then takes --frames frames (default 6)
  * spread over S seconds' worth of sim ticks at that speed (from --hour, and
  * never a whole number of game days apart) as out-t<N>s.png, and fails unless the sim tick
- * advanced and at least one villager changed tile between first and last.
+ * advanced and at least one villager changed tile between any two frames.
  * It also samples villager positions each second over the first 10 s: when
  * that spans a game day or more, a quarter of the villagers must have walked
  * 3+ tiles between places (walkProblems). Frames spanning a game day must
@@ -27,7 +27,7 @@
  * two frames (progressProblems). Every watch also passes the pixel
  * acceptance of scripts/screenshot-frame-diff.mjs: the villager pixels must
  * not stay identical across the frames, and the work-progress/carry indicator
- * must change. `npm run check-watch` is that watch at 3x over 35 s.
+ * must change. `npm run check-watch` is that watch at 3x over 30 s.
  *
  * The capture prints window.Hollowmere.placeholderCount: how many entities the
  * frame drew as placeholders because their art is missing, and
@@ -144,25 +144,35 @@ export function parseArgs(argv) {
   return args;
 }
 
+/** How many villagers stood on two or more tiles over a watch's frames. */
+function movedCount(frames) {
+  const tiles = new Map();
+  for (const { villagers } of frames) {
+    for (const v of villagers) {
+      if (!tiles.has(v.id)) tiles.set(v.id, new Set());
+      tiles.get(v.id).add(`${Math.floor(v.x)},${Math.floor(v.y)}`);
+    }
+  }
+  return [...tiles.values()].filter((seen) => seen.size > 1).length;
+}
+
 /**
- * What is wrong with a watched sequence, judged on its first and last frames:
- * the sim tick must advance (the clock is not paused) and at least one
- * villager present in both must stand on a different tile. [] when it is live.
- * @param {{ tickCount: number, villagers: { id: number, x: number, y: number }[] }} first
- * @param {{ tickCount: number, villagers: { id: number, x: number, y: number }[] }} last
+ * What is wrong with a watched sequence (its frames in tick order): the sim
+ * tick must advance (the clock is not paused) and at least one villager must
+ * stand on a different tile in some two frames. The first and last alone can
+ * miss it: a worker is back on its tile after each work cycle. [] when live.
+ * @param {{ tickCount: number, villagers: { id: number, x: number, y: number }[] }[]} frames
  * @returns {string[]}
  */
-export function watchProblems(first, last) {
+export function watchProblems(frames) {
   const problems = [];
+  const first = frames[0];
+  const last = frames[frames.length - 1];
   if (last.tickCount <= first.tickCount) {
     problems.push(`sim tick did not advance (${first.tickCount} -> ${last.tickCount}): the clock is paused`);
   }
-  const tile = (v) => `${Math.floor(v.x)},${Math.floor(v.y)}`;
-  const before = new Map(first.villagers.map((v) => [v.id, tile(v)]));
-  const shared = last.villagers.filter((v) => before.has(v.id));
-  const moved = shared.filter((v) => before.get(v.id) !== tile(v));
-  if (moved.length === 0) {
-    problems.push(`no villager changed tile between the first and last frame (${shared.length} in both)`);
+  if (movedCount(frames) === 0) {
+    problems.push(`no villager changed tile in ${frames.length} frames (${last.villagers.length} in the last)`);
   }
   return problems;
 }
@@ -498,8 +508,8 @@ export async function captureShot({ base, browser }, args) {
     );
 
     // 4. --watch S: keep the clock running and take frames spread over S
-    // seconds (out-t<N>s.png); the first and last must show the tick advance
-    // and a villager on a different tile.
+    // seconds (out-t<N>s.png); they must show the tick advance and a villager
+    // on a different tile.
     let watched = null;
     if (args.watch !== undefined) {
       watched = await watchSequence(page, args, out, remaining, wantTick);
@@ -626,7 +636,7 @@ async function watchSequence(page, args, out, remaining, wantTick) {
   }
   if (Date.now() <= walkEnd) walkSamples.push(last);
   const problems = [
-    ...watchProblems(first, last),
+    ...watchProblems(frameSnapshots),
     ...walkProblems(walkSamples, TICKS_PER_DAY),
     ...progressProblems(frameSnapshots, TICKS_PER_DAY),
     ...frameDiffProblems(diffFrames),
@@ -638,16 +648,12 @@ async function watchSequence(page, args, out, remaining, wantTick) {
     `screenshot: walk check over the first ${WALK_WINDOW_SECONDS} s: ${walkSamples.length} samples, +${walkTicks} ticks` +
       (walkTicks < TICKS_PER_DAY ? ' (under a game day: not enforced)' : ' ok'),
   );
-  const before = new Map(first.villagers.map((v) => [v.id, v]));
-  const moved = last.villagers.filter((v) => {
-    const b = before.get(v.id);
-    return b && (Math.floor(b.x) !== Math.floor(v.x) || Math.floor(b.y) !== Math.floor(v.y));
-  });
+  const moved = movedCount(frameSnapshots);
   console.log(
     `screenshot: watch ok: tick ${first.tickCount} -> ${last.tickCount} (+${last.tickCount - first.tickCount}), ` +
-      `${moved.length}/${last.villagers.length} villagers changed tile`,
+      `${moved}/${last.villagers.length} villagers changed tile`,
   );
-  return { first, last, moved: moved.length };
+  return { first, last, moved };
 }
 
 /** A --watch samples villagers each real second, and --fps counts frames. */

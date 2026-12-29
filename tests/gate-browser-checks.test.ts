@@ -4,8 +4,6 @@ import { basename } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain .mjs script, no types
 import { loadChecks } from '../scripts/browser-checks.mjs';
-// @ts-expect-error plain .mjs script, no types
-import { parseArgs, watchFrameStep } from '../scripts/screenshot.mjs';
 
 describe("the gate's browser session", () => {
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
@@ -22,22 +20,6 @@ describe("the gate's browser session", () => {
     const wanted = readdirSync('scripts').filter((f) => /^check-.*\.mjs$/.test(f) && !BY_HAND.includes(f));
     expect(files.sort()).toEqual(wanted.sort());
     expect(checks.map((c) => c.name)).toEqual(expect.arrayContaining(['check-watch', 'check-watch-days']));
-  });
-
-  // Seen: 3x for 30 s is three work cycles, and all 16 villagers stood on the
-  // tile they started from.
-  it('watches no whole number of work cycles, after which every worker is back on its tile', async () => {
-    const { calendar, workLoads } = JSON.parse(readFileSync('data/sim.json', 'utf8'));
-    const checks: { name: string; argv: string[] }[] = await loadChecks(given);
-    const cyclesOf = (argv: string[]) => {
-      const { speed, watch, frames = '6' } = parseArgs(argv);
-      const step = watchFrameStep(Number(speed), Number(watch), Number(frames), calendar.ticksPerDay);
-      return (step * (Number(frames) - 1)) / workLoads.ticksPerLoad;
-    };
-    const { argv } = checks.find((c) => c.name === 'check-watch')!;
-    const pastWhole = cyclesOf(argv) % 1;
-    expect(pastWhole).toBeGreaterThan(0.15);
-    expect(pastWhole).toBeLessThan(0.85);
   });
 
   it('runs whatever changed, at every stage', () => {

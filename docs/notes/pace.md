@@ -87,9 +87,9 @@ a second (5% timer slack), when a drawn villager moves more than one tile
 between two consecutive frames, or when the window proves nothing (the clock
 not running, under 5 fps, villagers walking under 3 tiles in all).
 
-`npm run check-watch` (3x for 35 s) still passes (69.4% of villager pixels
+`npm run check-watch` (3x for 30 s) still passes (67.4% of villager pixels
 identical, max 80%), but its walk and work checks only run once a window covers
-a game day, and at the new pace 3x covers a third of a day in 35 s: they now
+a game day, and at the new pace 3x covers a third of a day in 30 s: they now
 print "not enforced". So a second watch, `npm run check-watch-days` (gate step
 `browser-checks`), runs the same checks at 100x for 35 s from noon. Its first
 10 s cover 2.8 days (the old 3x watch covered 1.25). Frames 7 s apart
