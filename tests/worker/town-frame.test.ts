@@ -108,6 +108,17 @@ describe('the children of seed 42 in its second year', () => {
     }
   });
 
+  it('are about nothing once dead, as the settlers are', () => {
+    const settler = town()
+      .getGenealogyRecords()
+      .find((r) => !r.dead && r.mother === null)!.id;
+    for (const id of [children[0], settler]) {
+      villagerOf(id).dead = true;
+      expect(villagerAgent(id), `villager ${id}`).toMatchObject({ currentGoal: null, plan: [] });
+      villagerOf(id).dead = false;
+    }
+  });
+
   it('go on from a save as in the run it was made from', async () => {
     playUntilMinute(13 * 60 + 10);
     const file = await save();
