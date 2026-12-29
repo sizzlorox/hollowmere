@@ -10,7 +10,7 @@
 import { World, type ComponentClass, type Entity } from './ecs.js';
 import { isTraitAmount } from './traits.js';
 import { Position, savedPositionProblem } from './position.js';
-import { Rounds } from './rounds.js';
+import { Rounds, savedRoundsProblem } from './rounds.js';
 import { Clothing, Movement, NeedsComponent, Villager } from './villager.js';
 import { Building, savedFootprintProblem } from './building.js';
 import { HaulJob, Hauling, ItemPile, savedHaulKind, savedHaulProblem } from './haul.js';
@@ -69,6 +69,12 @@ function readMovement(fields: Plain): Plain {
   if (typeof owed === 'number' && !(owed >= 0 && owed <= MAX_TICKS_OWED))
     fail(`has a walk that owes ${owed} ticks, not 0..${MAX_TICKS_OWED}`);
   return { ...fields, owed };
+}
+
+function readRounds(fields: Plain, _typeAt: TypeAt, what: string): Plain {
+  const problem = savedRoundsProblem(fields);
+  if (problem !== undefined) fail(`${what}.${problem}`);
+  return fields;
 }
 
 /** The fields of a villager, its traits and the loads in its hands checked. */
@@ -132,7 +138,7 @@ const COMPONENTS: Readonly<Record<string, ComponentSpec>> = {
   needs: { klass: NeedsComponent },
   clothing: { klass: Clothing },
   movement: { klass: Movement, read: readMovement },
-  rounds: { klass: Rounds },
+  rounds: { klass: Rounds, read: readRounds },
   mind: { klass: MindComponent },
   knowledge: { klass: KnowledgeComponent },
   lifeStage: { klass: LifeStageComponent },

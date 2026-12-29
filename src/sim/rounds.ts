@@ -5,7 +5,7 @@
  * Whatever sends people on errands of its own asks `fendsForItself` first.
  */
 import type { Entity, World } from './ecs.js';
-import { Position } from './position.js';
+import { Position, savedPositionProblem } from './position.js';
 import type { Villager } from './villager.js';
 
 /** A town-born villager's round: what it is about now and its walk there. */
@@ -20,6 +20,21 @@ export class Rounds {
   pathIndex = 0;
 
   constructor(..._args: unknown[]) {}
+}
+
+const isTile = (at: unknown): boolean =>
+  Array.isArray(at) && at.length === 2 && savedPositionProblem({ x: at[0], y: at[1] }) === undefined;
+
+/** Why a saved round cannot be walked; undefined when it can. */
+export function savedRoundsProblem({
+  destination,
+  path,
+  pathIndex,
+}: Readonly<Record<string, unknown>>): string | undefined {
+  if (destination !== null && !isTile(destination)) return 'destination must be a tile or null';
+  if (!Array.isArray(path) || !path.every(isTile)) return 'path must be a list of tiles';
+  if (!Number.isInteger(pathIndex) || (pathIndex as number) < 0) return 'pathIndex must be a step along the path';
+  return undefined;
 }
 
 /** Put town-born `villager` on the map, at home, to keep its round from there.

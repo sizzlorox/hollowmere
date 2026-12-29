@@ -5,6 +5,7 @@
  */
 import { campGround, type CampOrigin, type CampTile } from './camp.js';
 import { Building } from './building.js';
+import { builtTiles, takenTiles } from './built-tiles.js';
 import type { DisasterEvent } from './disasters.js';
 import { EconomySystem, fieldRipe, fieldSown, HARVEST_MINUTES } from './economy.js';
 import type { Entity, World } from './ecs.js';
@@ -166,6 +167,16 @@ export class ObservedTown extends Town {
    *  sites off it. Empty without a camp. */
   getCampTiles(): ReadonlyArray<CampTile> {
     return this.campPlan ? campGround(this.campPlan) : [];
+  }
+
+  /** The tiles under every building, as tileKeys. */
+  getBuiltTiles(): ReadonlySet<number> {
+    return builtTiles(this.world);
+  }
+
+  /** Those and the camp ground, where no new building goes. */
+  getTakenTiles(): ReadonlySet<number> {
+    return takenTiles(this.world, this.campPlan);
   }
 
   /** The settlement's villagers with their current needs, for inspection and tests. */

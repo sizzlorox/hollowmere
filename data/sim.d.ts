@@ -214,8 +214,6 @@ export interface SimBuildingType {
   labourTicks: number;
   /** Condition (0..1) an active building loses per game day in clear weather. */
   conditionDecayPerDay: number;
-  /** The council never sites it on a road (crops are not sown on one). */
-  keepsOffRoads?: boolean;
   /** People walk over it; they walk round every other building. */
   openGround?: boolean;
   /** Firewood its hearth burns, as a share of a wooden house's (1 when absent). */

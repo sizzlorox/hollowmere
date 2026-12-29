@@ -25,6 +25,7 @@ import simData from '../../data/sim.json';
 import type { SimCouncil, SimRecipe } from '../../data/sim.d.js';
 import type { Tile } from './worldgen.js';
 import { BUILDING_TYPES, buildingType, repairMaterials } from './building.js';
+import { tilesUnder } from './built-tiles.js';
 import { civicTuning } from './civic.js';
 import { tavernTuning } from './tavern.js';
 import { traderTuning } from './barter.js';
@@ -32,7 +33,8 @@ import { rotateFields } from './council-crops.js';
 import { CROPS } from './crops.js';
 import type { PostedField } from './field-plots.js';
 import { gatheringProblems, gatheringProject, gatheringSite, isGathering } from './council-gathering.js';
-import { bestSite, changedContext, distance, nearest, roadPoints, siteScore } from './council-site.js';
+import { roadTo } from './council-road.js';
+import { bestSite, changedContext, nearest, roadPoints, siteScore } from './council-site.js';
 import { isStonework, stoneworkProblems, stoneworkProject, stoneworkSite } from './council-stone.js';
 import { isStorageProblem, storageProblems, storageProject } from './council-storage.js';
 import { farmsFirst, occupancyWanted, rankByStyle, reserveWanted } from './council-style.js';
@@ -264,7 +266,9 @@ export interface SiteContext {
   readonly roads: ReadonlySet<string>; // "x,y" keys
   readonly buildings: ReadonlyArray<{ readonly x: number; readonly y: number }>;
   readonly purpose: 'field' | 'house' | 'storage' | 'workshop';
-  /** Candidate buildable tiles the council may score for this project. */
+  /** Whether a road may be laid on a tile: dry, and under no building. */
+  readonly canPave: (x: number, y: number) => boolean;
+  /** Every tile a building may stand on; a site needs its whole footprint among them. */
   readonly candidates: ReadonlyArray<Tile>;
 }
 
@@ -829,8 +833,10 @@ export class Council {
       decisions.push(repair);
     }
 
-    const claimedSites: Array<{ x: number; y: number }> = [];
-    const claimedTiles = new Set<string>();
+    /** The town with this meeting's orders on it. */
+    let ground = siteContext;
+    /** Tiles under the buildings and roads ordered at this meeting. */
+    const claimedTiles = new Set<number>();
     const deferred: Array<{ projectId: string; reason: string }> = [];
     /** What the first order put off is short of; the rest wait behind it. */
     let shortOf: 'budget' | 'builders' | null = null;
@@ -893,22 +899,18 @@ export class Council {
         // and no road is laid across the river.
         site = { x: board.bridgeSite.x, y: board.bridgeSite.y };
         sentence = `${project.sentence} at ${site.x},${site.y}`;
-      } else if (buildingTypeId && siteContext) {
-        // The site context is a snapshot from before this meeting's orders, so
-        // the tiles ordered at it are claimed here, not in the context.
-        const scored =
-          groundSite ??
-          this.selectSite(
-            buildingTypeId,
-            changedContext(siteContext, { buildings: [...siteContext.buildings, ...claimedSites] }),
-            claimedTiles,
-          );
+      } else if (buildingTypeId && ground) {
+        const scored = groundSite ?? this.selectSite(buildingTypeId, ground, claimedTiles);
         if (scored) {
           site = scored;
-          claimedSites.push(scored);
-          for (const f of buildingType(buildingTypeId).footprint)
-            claimedTiles.add(`${scored.x + f.dx},${scored.y + f.dy}`);
-          roadTiles = this.roadTilesBetween(scored, siteContext);
+          const type = buildingType(buildingTypeId);
+          roadTiles = roadTo(scored, type, ground, claimedTiles);
+          ground = changedContext(ground, {
+            buildings: [...ground.buildings, scored],
+            roads: new Set([...ground.roads, ...roadTiles]),
+          });
+          const building = { x: scored.x, y: scored.y, footprint: type.footprint };
+          for (const tile of tilesUnder([building, ...roadPoints(roadTiles)])) claimedTiles.add(tile);
           sentence = `${project.sentence} at ${scored.x},${scored.y}`;
         }
       }
@@ -1154,49 +1156,13 @@ export class Council {
   private selectSite(
     typeId: string,
     context: SiteContext,
-    claimed: ReadonlySet<string> = new Set(),
+    claimed: ReadonlySet<number>,
   ): { x: number; y: number } | null {
     if (typeId === 'well') {
       const dug = wellSite(context, claimed);
       if (dug) return dug;
     }
     return bestSite(buildingType(typeId), changedContext(context, { purpose: this.sitePurpose(typeId) }), claimed);
-  }
-
-  /** Deterministic L-shaped road path from the nearest existing road or home
-   *  to `site`. Returns "x,y" tile keys (excluding the start). */
-  private roadTilesBetween(site: { x: number; y: number }, context: SiteContext): string[] {
-    const starts: Array<{ x: number; y: number }> = [
-      ...context.homes,
-      ...[...context.roads].map((key) => {
-        const [x, y] = key.split(',').map(Number);
-        return { x, y };
-      }),
-    ];
-    let start: { x: number; y: number } | null = null;
-    let best = Infinity;
-    for (const s of starts) {
-      const d = distance(s, site);
-      if (d < best) {
-        best = d;
-        start = s;
-      }
-    }
-    if (!start) return [];
-    const tiles: string[] = [];
-    let cx = start.x;
-    let cy = start.y;
-    const sx = site.x > cx ? 1 : site.x < cx ? -1 : 0;
-    const sy = site.y > cy ? 1 : site.y < cy ? -1 : 0;
-    while (cx !== site.x) {
-      cx += sx;
-      tiles.push(`${cx},${cy}`);
-    }
-    while (cy !== site.y) {
-      cy += sy;
-      tiles.push(`${cx},${cy}`);
-    }
-    return tiles;
   }
 
   private logEntry(tick: number, board: Pick<ChronicleDate, 'year' | 'month'>, decision: CouncilDecision): void {

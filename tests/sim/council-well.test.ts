@@ -71,6 +71,7 @@ describe('the council orders a well', () => {
       resources: [],
       roads: new Set(),
       buildings: [house, lodge],
+      canPave: () => true,
       purpose: 'workshop',
       candidates: generateWorld(42).tiles.filter((t) => t.terrain !== 'water'),
     };

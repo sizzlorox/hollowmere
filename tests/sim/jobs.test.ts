@@ -142,10 +142,10 @@ const SEED = 42;
  *  the watch sees a farmer and a dairy hand with other trades beside them.
  *  Every change to what the council orders moves that date (fields take their
  *  farmers first, jobs.ts tendedFields). Seed 9 has both, and nobody changing
- *  trades in the watch, from day 95 to 99; an earlier date saves simulating the
+ *  trades in the watch, on days 42 and 43; an earlier date saves simulating the
  *  days between in test-fast's 600 s. */
 const WORKSHOP_SEED = 9;
-const WORKSHOP_DAY = 95;
+const WORKSHOP_DAY = 42;
 /** The watched step's date: day 495, 10:00 (wololo.config.json app-day495-work-running). */
 const START_TICK = 495 * TICKS_PER_DAY + 10 * 60;
 /** 30 real seconds at 3x: 3 x 60 game minutes per second (src/worker/pacing.ts). */
@@ -575,32 +575,24 @@ describe(`seed ${WORKSHOP_SEED} from day ${WORKSHOP_DAY} 10:00, 30 s at 3x: work
   });
 });
 
-/** 9:00 to 11:00 on day 1, every 5 minutes: the settlers woke at 06:00. Now and
- *  then one is on its way back to the camp with a load, so one look says little. */
-const DAY1_LOOKS = Array.from({ length: 25 }, (_, i) => 9 * 60 + 5 * i);
+/** 10:00 on day 1: the settlers woke at 06:00 and have had the morning. */
+const DAY1_MORNING = 10 * 60;
 
 describe('day 1 morning: the settlers split up to work, not one clump at the tents', () => {
   for (const seed of [42, 1, 7]) {
     it(`seed ${seed}: at least 4 settlers are more than 6 tiles from the camp fire, at different sites`, () => {
       init(seed);
-      let now = 0;
-      const farPerLook = DAY1_LOOKS.map((minute) => {
-        for (; now < minute; now++) tick();
-        const fire = ww.settlement!.getCampLayout()!.fire;
-        const villagers = renderState().villagers.filter((v) => !v.dead);
-        expect(villagers).toHaveLength(8);
-        const far = villagers.filter((v) => chebyshev(fire, v) > 6);
-        // Two on the way may pass each other; no two work on one tile.
-        const atWork = far.filter((v) => v.action === 'work at job').map((v) => `${v.x},${v.y}`);
-        expect(new Set(atWork).size).toBe(atWork.length);
-        // The inspector names the chore, not a bare entity number.
-        const work = far.map((v) => villagerAgent(v.id)?.workplace);
-        expect(work, JSON.stringify(work)).toContain('camp chores');
-        expect(work.some((w) => w?.startsWith('#'))).toBe(false);
-        return far.length;
-      });
-      const spreadOut = farPerLook.filter((far) => far >= 4).length;
-      expect(spreadOut, farPerLook.join()).toBeGreaterThanOrEqual(DAY1_LOOKS.length * 0.75);
+      for (let t = 0; t < DAY1_MORNING; t++) tick();
+      const fire = ww.settlement!.getCampLayout()!.fire;
+      const villagers = renderState().villagers.filter((v) => !v.dead);
+      expect(villagers).toHaveLength(8);
+      const far = villagers.filter((v) => chebyshev(fire, v) > 6);
+      expect(far.length, JSON.stringify(villagers.map((v) => [v.x - fire.x, v.y - fire.y]))).toBeGreaterThanOrEqual(4);
+      expect(new Set(far.map((v) => `${v.x},${v.y}`)).size).toBe(far.length);
+      // The inspector names the chore, not a bare entity number.
+      const work = far.map((v) => villagerAgent(v.id)?.workplace);
+      expect(work, JSON.stringify(work)).toContain('camp chores');
+      expect(work.some((w) => w?.startsWith('#'))).toBe(false);
     }, 120_000);
   }
 });

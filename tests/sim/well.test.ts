@@ -242,18 +242,19 @@ describe('bucket lines', () => {
   });
 
   it('a fire in reach of a well calls grown-ups into a line between the two, each on a tile of their own', () => {
-    const well = build('well', -2, 4);
-    const house = build('woodenHouse', -5, 2);
+    const well = build('well', -2, 2);
+    build('woodenHouse', -5, 2);
     expect(carriers()).toEqual([]);
     triggerDisaster('fire');
+    const [fire] = town().getBurningTiles();
     fastForward(town().getTickCount() + 120); // some come from as far as the river
     const line = carriers();
     expect(line.length).toBeGreaterThanOrEqual(3);
     expect(new Set(line.map((p) => `${p.x},${p.y}`)).size).toBe(line.length);
     for (const p of line) {
       expect(p.age).toBeGreaterThanOrEqual(simData.lifecycle.childMaxYears);
-      const [x0, x1] = [Math.min(well.x, house.x) - 2, Math.max(well.x, house.x) + 2];
-      const [y0, y1] = [Math.min(well.y, house.y) - 2, Math.max(well.y, house.y) + 2];
+      const [x0, x1] = [Math.min(well.x, fire.x) - 2, Math.max(well.x, fire.x) + 2];
+      const [y0, y1] = [Math.min(well.y, fire.y) - 2, Math.max(well.y, fire.y) + 2];
       expect(p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1, `${p.name} at ${p.x},${p.y}`).toBe(true);
     }
     expect(buildingActivity(town(), well.entity, { workers: 0, atWork: false }, 0)).toBe(
@@ -262,7 +263,7 @@ describe('bucket lines', () => {
   });
 
   it('and lets them go once the fire is out', () => {
-    build('well', -2, 4);
+    build('well', -2, 2);
     build('woodenHouse', -5, 2);
     triggerDisaster('fire');
     fastForward(town().getTickCount() + 60);
@@ -285,7 +286,7 @@ describe('bucket lines', () => {
 
   it('tired villagers asleep at night still get up for a fire', () => {
     fastForward(at(2, DAY + 1));
-    build('well', -2, 4);
+    build('well', -2, 2);
     build('woodenHouse', -5, 2);
     // Fed and well, but short of the sleep a villager counts as enough.
     for (const [, v, needs] of world().query(Villager, NeedsComponent)) if (!v.dead) needs.rest = 0.5;
@@ -302,7 +303,7 @@ describe('bucket lines', () => {
     '%s, a grown-up born in town, who has no needs or place on the map, does not take a place in the line',
     (_when, hour, day) => {
       fastForward(at(hour, day));
-      build('well', -2, 4);
+      build('well', -2, 2);
       build('woodenHouse', -5, 2);
       // Born here, they come before the founders in the line's order.
       for (let i = 0; i < T.bucketLineSize; i++) {
@@ -326,7 +327,7 @@ describe('bucket lines', () => {
     ['rested', 0.9],
   ])('a %s villager chilled through at night goes to bed by its fire, not into the line', (_name, rest) => {
     fastForward(at(2, DAY + 1));
-    build('well', -2, 4);
+    build('well', -2, 2);
     build('woodenHouse', -5, 2);
     for (const [, v, needs] of world().query(Villager, NeedsComponent)) {
       if (v.dead) continue;
@@ -480,7 +481,7 @@ describe('bucket lines', () => {
   });
 
   it('a starving villager sees to itself first', () => {
-    build('well', -2, 4);
+    build('well', -2, 2);
     build('woodenHouse', -5, 2);
     for (const [, v, needs] of world().query(Villager, NeedsComponent)) if (!v.dead) needs.hunger = 0.1;
     triggerDisaster('fire');

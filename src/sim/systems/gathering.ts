@@ -15,8 +15,8 @@
  */
 import simData from '../../../data/sim.json';
 import type { SimGathering, SimGatheringHut } from '../../../data/sim.d.js';
-import { Building, isStanding } from '../building.js';
-import { takenTiles } from '../built-tiles.js';
+import { Building, buildingType, isStanding } from '../building.js';
+import { footprintFits, takenTiles } from '../built-tiles.js';
 import type { TownBoardKnowledge } from '../council.js';
 import type { Forest } from '../ecology-trees.js';
 import type { Entity } from '../ecs.js';
@@ -26,6 +26,7 @@ import { WORKERS_PER_WORKPLACE, type Job } from '../jobs.js';
 import type { CostGrid, Pt } from '../pathfind.js';
 import { Position, tileKey } from '../position.js';
 import { remember } from '../remember.js';
+import { buildableGround } from '../site-context.js';
 import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
 import type { SavedPart, SimContext, SimSystem, Staffing } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -275,15 +276,17 @@ export class Gathering implements SimSystem {
     if (!ground) return null;
     for (const [, b] of this.town.world.query(Building))
       if (b.typeId === hut && b.state !== 'ruin' && b.state !== 'abandoned') return null;
-    const site = this.siteFor(ground, this.builtOn());
+    const site = this.siteFor(hut, ground, this.builtOn());
     return site && { x: site[0], y: site[1] };
   }
 
   /** The free tile nearest the camp on foot that borders this kind of ground,
    *  with enough of it in reach. Ground that outlasts the loggers comes first. */
-  private siteFor(ground: Ground, taken: ReadonlySet<number>): Pt | null {
-    const { grid, map } = this;
+  private siteFor(hut: string, ground: Ground, taken: ReadonlySet<number>): Pt | null {
+    const { grid } = this;
     const camp: Pt = [this.town.camp.x, this.town.camp.y];
+    const { footprint } = buildingType(hut);
+    const isFree = buildableGround(this.map, taken, this.town.state.roadTiles);
     const near = (x: number, y: number): boolean => {
       for (let dy = -1; dy <= 1; dy++)
         for (let dx = -1; dx <= 1; dx++) if (taken.has(tileKey(x + dx, y + dy))) return true;
@@ -291,13 +294,8 @@ export class Gathering implements SimSystem {
     };
     for (const isGround of new Set([ground.isLasting, ground.isStand])) {
       for (const [x, y] of walkOut(grid, camp, tuning.siteReach)) {
-        if (
-          map.getTile(x, y)?.terrain === 'water' ||
-          isGround(x, y) ||
-          !SIDES.some(([dx, dy]) => isGround(x + dx, y + dy))
-        )
-          continue;
-        if (near(x, y) || this.town.state.roadTiles.has(`${x},${y}`)) continue;
+        if (isGround(x, y) || !SIDES.some(([dx, dy]) => isGround(x + dx, y + dy))) continue;
+        if (near(x, y) || !footprintFits({ x, y, footprint }, isFree)) continue;
         let stands = 0;
         for (const [sx, sy] of walkOut(grid, [x, y], tuning.groundReach)) {
           if (isGround(sx, sy) && !taken.has(tileKey(sx, sy)) && ++stands === tuning.minStands) return [x, y];
