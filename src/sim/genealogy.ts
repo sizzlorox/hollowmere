@@ -15,7 +15,8 @@
 
 import { Xoshiro128StarStar } from './rng.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR } from './config.js';
-import type { DeathCause } from './needs.js';
+import type { DeathCause, LifeEnd } from './needs.js';
+import { bandForAge } from './lifecycle.js';
 import simData from '../../data/sim.json';
 import type { SimLifecycle, SimVillager } from '../../data/sim.d.js';
 
@@ -63,7 +64,7 @@ export interface VillagerRecord {
   spouse: number | null;
   children: number[];
   dead: boolean;
-  causeOfDeath: DeathCause | null;
+  causeOfDeath: LifeEnd | null;
   /** Age in years at death, null while alive. */
   ageAtDeath: number | null;
   /** Tick on which the villager was born. */
@@ -91,11 +92,7 @@ function stageForAge(age: number): 'infant' | 'child' | 'adult' | 'elder' {
 
 /** Relative chance that a villager aged `age` years is the one an exposure death takes. */
 export function exposureFrailty(age: number): number {
-  let weight = 1;
-  for (const band of tuning.lifecycle.exposureFrailtyByAge) {
-    if (age >= band.fromYears) weight = band.weight;
-  }
-  return weight;
+  return bandForAge(tuning.lifecycle.exposureFrailtyByAge, age)?.weight ?? 1;
 }
 
 /** Deaths from want of food or warmth: the frail die first (exposureFrailty). */
@@ -192,10 +189,10 @@ function safeString(value: unknown): string {
     return `<${typeof value}>`;
   }
 }
-/** Every cause `Genealogy.recordDeath()` may write must also be accepted by
- *  `parseVillagerRecord()`, or a saved game containing such a death cannot be
- *  loaded. Kept in lockstep with `DeathCause` in needs.js. */
-const VALID_DEATH_CAUSES: ReadonlySet<DeathCause> = new Set([
+/** Every end `Genealogy` may write must also be accepted by
+ *  `parseVillagerRecord()`, or a saved game containing it cannot be
+ *  loaded. Kept in lockstep with `LifeEnd` in needs.js. */
+const VALID_LIFE_ENDS: ReadonlySet<LifeEnd> = new Set<LifeEnd>([
   'starvation',
   'cold',
   'thirst',
@@ -212,6 +209,7 @@ const VALID_DEATH_CAUSES: ReadonlySet<DeathCause> = new Set([
   'livestock',
   'accident',
   'other',
+  'left',
 ]);
 
 /** Parse one villager record from a restore payload. Every field is validated;
@@ -253,7 +251,7 @@ function parseVillagerRecord(raw: unknown): VillagerRecord {
     (spouse !== null && (typeof spouse !== 'number' || !Number.isFinite(spouse) || Math.floor(spouse) !== spouse)) ||
     !Array.isArray(children) ||
     typeof dead !== 'boolean' ||
-    (causeOfDeath !== null && !VALID_DEATH_CAUSES.has(causeOfDeath as DeathCause)) ||
+    (causeOfDeath !== null && !VALID_LIFE_ENDS.has(causeOfDeath as LifeEnd)) ||
     (ageAtDeath !== null && (typeof ageAtDeath !== 'number' || !Number.isFinite(ageAtDeath) || ageAtDeath < 0)) ||
     !isTick(bornTick) ||
     (deathTick !== null && !isTick(deathTick))
@@ -277,7 +275,7 @@ function parseVillagerRecord(raw: unknown): VillagerRecord {
       return [...children];
     })(),
     dead,
-    causeOfDeath: causeOfDeath === null ? null : (causeOfDeath as DeathCause),
+    causeOfDeath: causeOfDeath === null ? null : (causeOfDeath as LifeEnd),
     ageAtDeath,
     bornTick,
     deathTick,
@@ -360,7 +358,14 @@ export class Genealogy {
     return deadOfOldAge;
   }
 
-  private kill(v: VillagerRecord, cause: DeathCause): void {
+  /** Everyone still here leaves the town for good; returns their ids. */
+  leave(): number[] {
+    const leaving = this.villagers.filter((v) => !v.dead);
+    for (const v of leaving) this.kill(v, 'left');
+    return leaving.map((v) => v.id);
+  }
+
+  private kill(v: VillagerRecord, cause: LifeEnd): void {
     v.dead = true;
     v.causeOfDeath = cause;
     v.ageAtDeath = ageYears(v.ageDays);

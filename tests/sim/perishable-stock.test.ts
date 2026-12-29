@@ -50,6 +50,20 @@ describe('a workshop stocks a perishable only as far ahead as it keeps', () => {
     expect(econ.getStock('bread')).toBeLessThanOrEqual(target + recipe.outputQuantity);
   });
 
+  it('most of the bread baked is eaten, not left to rot', () => {
+    const people = 120;
+    const days = 60;
+    const econ = bakery(1_000);
+    const noFlour = bakery(0);
+    run(econ, days, people, 0);
+    run(noFlour, days, people, 0);
+    // A loaf takes one log of firewood; nothing else tells the two towns' stacks apart.
+    const baked = noFlour.getStock('firewood') - econ.getStock('firewood');
+    const eaten = people * breadPerPersonPerDay * days;
+    expect(baked).toBeGreaterThan(0.9 * eaten);
+    expect(baked).toBeLessThan(1.35 * eaten);
+  });
+
   it('the flour waits in store instead of rotting as bread', () => {
     // Spring: flour loses 0.3 % a day, so 60 days alone leave ~835 of 1000 kg.
     // Baking toward 45 loaves while they rot 10 % a day burned ~10 kg of flour
@@ -69,7 +83,7 @@ describe('a workshop stocks a perishable only as far ahead as it keeps', () => {
     expect(ratio).toBeLessThan(2.8);
   });
 
-  it('a good that keeps for months is still stocked months ahead (flour behind a bakery)', () => {
+  it('a good that keeps for months is stocked all the months its recipe asks for (flour behind a bakery)', () => {
     const econ = new EconomySystem(11, new Map([['grain', 100_000]]));
     // No firewood: the bakery cannot eat the flour, so the mill's target shows.
     econ.setBuildingCounts(
@@ -78,10 +92,13 @@ describe('a workshop stocks a perishable only as far ahead as it keeps', () => {
         ['bakery', 1],
       ]),
     );
-    run(econ, 30, 30, 0);
-    const { targetMonths, minUnits } = simData.economy.workshopStock;
-    const flourTarget = 30 * simData.economy.foodDemandPerPersonPerMonth.bread * 2 * targetMonths;
-    expect(econ.getStock('flour')).toBeGreaterThan(minUnits * 2);
+    const people = 60;
+    run(econ, 30, people, 0);
+    const stockMonths = simData.economy.recipes.find((r) => r.outputId === 'flour')?.stockMonths;
+    if (stockMonths === undefined) throw new Error('no stockMonths on the flour recipe');
+    const flourTarget = people * simData.economy.foodDemandPerPersonPerMonth.bread * 2 * stockMonths;
+    expect(flourTarget).toBeGreaterThan(simData.economy.workshopStock.minUnits);
+    expect(econ.getStock('flour')).toBeGreaterThan(flourTarget - 1);
     expect(econ.getStock('flour')).toBeLessThanOrEqual(flourTarget + 1);
   });
 });

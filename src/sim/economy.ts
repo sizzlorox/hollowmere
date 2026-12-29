@@ -24,11 +24,12 @@ import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_DAY, TICKS_PER_YEAR } from '
 import { MOIST_SOIL_MM, usualTemperature } from './climate.js';
 import { cropGrowthShare } from './crop-growth.js';
 import { tableCropWantedKg } from './crops.js';
-import { drawSoonestToRot, EDIBLE_IDS } from './food-draw.js';
+import { drawSoonestToRot, EDIBLE_IDS, mealKgIn } from './food-draw.js';
 import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 import { remember } from './remember.js';
 import { isBarterable } from './barter.js';
 import { Books } from './books.js';
+import { aleWantedPerMonth } from './tavern.js';
 import type { Entity } from './ecs.js';
 import { GOODS, isColdStore, storedGood, unitKg, type GoodsKeeper, type WhenFull } from './storage.js';
 import simData from '../../data/sim.json';
@@ -57,6 +58,8 @@ interface Recipe {
   readonly comfort: boolean;
   /** Units of each input per villager left in the store (grain for bread and hunger). */
   readonly keepInputPerPerson: number;
+  /** Most months of demand its workshop keeps made up. */
+  readonly stockMonths: number;
   /** Uses up food that feeds more people as it is: the product is no food, or
    *  rots sooner (grain into flour or malt; not milk into cheese). */
   readonly spendsFood: boolean;
@@ -168,6 +171,9 @@ interface PastureState {
 export interface TownTable {
   /** The food in store will not last to the harvest at full meals. */
   onRations(): boolean;
+  /** Autumn shows a crop that, with the food left, will not feed the town the
+   *  year after it. */
+  leanYearAhead(): boolean;
   /** All the food in store, the granary's too, would feed the town for a year. */
   hasYearInStore(): boolean;
   /** Kilograms of a crop to bring in for meals on the day a field is cut, on
@@ -176,13 +182,17 @@ export interface TownTable {
   /** Share of a normal crop standing in the fields: the season's weather, less
    *  what storms, floods and blight took. */
   cropShare(): number;
+  /** People have starved since the last harvest, and food is still short. */
+  starving(): boolean;
 }
 /** A town that eats well, in a normal year. */
 export const FULL_TABLE: TownTable = {
   onRations: () => false,
+  leanYearAhead: () => false,
   hasYearInStore: () => true,
   grainWantedKg: () => 0,
   cropShare: () => 1,
+  starving: () => false,
 };
 
 /** How many people are at work now in the town's buildings of kind `typeId`
@@ -250,6 +260,7 @@ function buildRecipes(): Map<string, Recipe> {
       requiresTool: r.requiresTool,
       comfort: r.comfort ?? false,
       keepInputPerPerson: r.keepInputPerPerson ?? 0,
+      stockMonths: r.stockMonths ?? Infinity,
       spendsFood: Object.keys(r.inputs).some((id) => losesFood(id, r.outputId)),
     });
   }
@@ -257,6 +268,12 @@ function buildRecipes(): Map<string, Recipe> {
 }
 
 const RECIPES = buildRecipes();
+/** Each comfort made only to be worked up into another (malt), and the recipe that does. */
+const COMFORT_USES: ReadonlyMap<string, Recipe> = new Map(
+  [...RECIPES.values()].flatMap((next) =>
+    [...next.inputs.keys()].filter((id) => RECIPES.get(id)?.comfort).map((id) => [id, next] as const),
+  ),
+);
 /** Stringify `value` for an error message without ever throwing itself. */
 function safeString(value: unknown): string {
   try {
@@ -515,15 +532,13 @@ export class EconomySystem {
     return this.books.all().keys();
   }
 
-  /** Kilograms of food in the granary and stores the town can eat when its
+  /** Kilograms of meals in the granary and stores the town can eat when its
    *  food pool runs dry: every edible stock (grain, flour, bread, cheese...). */
   famineFoodKg(): number {
-    let total = 0;
-    for (const id of EDIBLE_IDS) total += this.books.of(id);
-    return total;
+    return mealKgIn(this);
   }
 
-  /** Eat up to `kg` of the granary in a famine, the food that would rot
+  /** Eat up to `kg` of meals from the granary in a famine, the food that would rot
    *  soonest in `season` first (bread before grain), and return what was
    *  taken. A town with an empty food pool eats its grain before it starves
    *  (manual:a7c2853c: seed 45 starved 46 -> 6 beside 1200-2700 kg of grain). */
@@ -621,11 +636,11 @@ export class EconomySystem {
     // decides who starves). On top of that, households eat the prepared foods
     // they want (bread, cheese) at the rate in data/sim.json; grain, milk and
     // flour stay in store for the mill, the dairy, the bakery and winter fodder.
-    // A town on rations has nothing on top: its loaves and cheese are part of
+    // A town short of food has nothing on top: its loaves and cheese are part of
     // the ration (drawFamineFood).
     let foodConsumedCalories = 0;
     const unfedPeople = 0;
-    for (const [id, monthly] of table.onRations() ? [] : Object.entries(economyData.foodDemandPerPersonPerMonth)) {
+    for (const [id, monthly] of this.isShort(table) ? [] : Object.entries(economyData.foodDemandPerPersonPerMonth)) {
       const taken = this.withdraw(id, (population * monthly) / 30);
       const type = ITEM_TYPES.get(id);
       if (taken > 0 && type) foodConsumedCalories += (taken / type.weightKg) * type.calories;
@@ -642,6 +657,7 @@ export class EconomySystem {
 
     // Livestock: wool, milk and eggs, every day (spoilage below eats what is left).
     this.collectAnimalProducts(population);
+    if (table.starving()) this.eatHerd();
 
     // Wear: tools, pottery and remedies are used up.
     this.wear(population, events);
@@ -722,7 +738,7 @@ export class EconomySystem {
 
   /** Stock each workshop works up to: `targetMonths` of the town's demand for
    *  its output (winter heating included), never below `minUnits`. A good that
-   *  rots sooner is stocked only as far ahead as it keeps, floor included:
+   *  rots is stocked only `shareOfKeeping` of the time it keeps, floor included:
    *  bread is baked days ahead for the mouths there are, and the flour waits
    *  in store (M5: months of loaves rotted, so bread sat at zero most months
    *  and spiked after a crash). Derived from population and building counts
@@ -739,15 +755,25 @@ export class EconomySystem {
       _buildingsVersion: number,
     ): ReadonlyMap<string, number> => {
       const monthlyDemand = this.getConsumptionPerMonth(population, true);
-      const { targetMonths, minUnits } = economyData.workshopStock;
+      const { targetMonths, minUnits, shareOfKeeping } = economyData.workshopStock;
       return new Map(
-        [...this.recipes.keys()].map((outputId) => {
-          const months = Math.min(targetMonths, this.keepsMonths(outputId));
+        [...this.recipes].map(([outputId, { stockMonths }]) => {
+          const months = Math.min(targetMonths, stockMonths, this.keepsMonths(outputId) * shareOfKeeping);
           return [outputId, Math.max((minUnits * months) / targetMonths, (monthlyDemand.get(outputId) ?? 0) * months)];
         }),
       );
     },
   );
+
+  /** How much of `outputId` its workshop works up to today: its stock target,
+   *  and of a comfort that goes into another (malt into ale) no more than the
+   *  other's store still lacks. */
+  private storeWanted(outputId: string, population: number, target = this.stockTarget(outputId, population)): number {
+    const next = COMFORT_USES.get(outputId);
+    if (next === undefined) return target;
+    const lacking = Math.max(0, this.stockTarget(next.outputId, population) - this.getStock(next.outputId));
+    return Math.min(target, (lacking * next.inputs.get(outputId)!) / next.outputQuantity);
+  }
 
   /** Months a store of `id` keeps: one over its mean daily spoilage (a cellar
    *  slows it, as in spoil()). Infinity for a good that does not rot. */
@@ -813,15 +839,21 @@ export class EconomySystem {
       this.buildingsVersion,
     )) {
       if (recipe.season !== null && recipe.season !== season) continue;
-      if (this.getStock(outputId) >= target * economyData.workshopStock.staffBelow) continue;
+      const wanted = this.storeWanted(outputId, population, target);
+      if (this.getStock(outputId) >= wanted * economyData.workshopStock.staffBelow) continue;
       if (this.sparesFood(recipe, table) && this.hasWork(recipe, population)) short.add(recipe.building);
     }
     return short;
   }
 
-  /** A town on rations eats its grain as it is, and malts none it may need. */
+  /** A town short of food eats its grain as it is, and malts none it may need. */
   private sparesFood(recipe: Recipe, table: TownTable): boolean {
-    return !recipe.spendsFood || (recipe.comfort ? table.hasYearInStore() : !table.onRations());
+    return !recipe.spendsFood || (recipe.comfort ? table.hasYearInStore() : !this.isShort(table));
+  }
+
+  /** Food is short, or will be once the harvest is in. */
+  private isShort(table: TownTable): boolean {
+    return table.onRations() || table.leanYearAhead();
   }
 
   /** The size of a batch: without tools a recipe that needs one makes less. */
@@ -837,7 +869,7 @@ export class EconomySystem {
     )) {
       if (recipe.season !== null && recipe.season !== season) continue;
       // A full store: the workshop idles instead of piling up goods nobody uses.
-      if (this.getStock(outputId) >= target) continue;
+      if (this.getStock(outputId) >= this.storeWanted(outputId, population, target)) continue;
       const crew = this.crewIn(recipe.building);
       if (crew <= 0) continue;
 
@@ -960,7 +992,7 @@ export class EconomySystem {
   /**
    * Kilograms of grain the store should hold after the harvest: what the mill
    * draws for the town's bread in a year and the herd's winter fodder, times
-   * the council's field margin (as fieldsWanted does for food farms), never
+   * `agriculture.grainMargin` (data/sim.json), never
    * below the mill's own stock target. Without it every field was brought in
    * whole, and fields sown for a bigger town filled the granary after a crash
    * (M5 grain "unbounded", docs/devlog/41-balance-50x50.md bug 1).
@@ -973,7 +1005,7 @@ export class EconomySystem {
         fodder += count * (livestockData.species.find((s) => s.id === speciesId)?.fodderPerWinter ?? 0);
       }
     }
-    const margin = simData.council.foodFieldMargin;
+    const margin = agricultureData.grainMargin;
     return Math.max(this.inputTarget('grain', population) ?? 0, (millPerYear + fodder) * margin);
   }
 
@@ -1161,6 +1193,20 @@ export class EconomySystem {
       this.putBack('leather', culled * (species?.leatherPerSlaughter ?? 0));
       events.push(`economy: autumn cull of ${culled} ${speciesId}`);
     }
+  }
+
+  /** A starving town's day: one animal for meat, of the kind that feeds the
+   *  town least alive, so the milk goes last. */
+  private eatHerd(): void {
+    const feeds = (s: SimLivestock['species'][number]): number =>
+      Object.entries(s.yieldPerAnimalPerDay).reduce(
+        (sum, [id, perDay]) => sum + (ITEM_TYPES.get(id)?.calories ?? 0) * perDay,
+        0,
+      );
+    const [next] = livestockData.species
+      .filter((s) => this.herdCount(s.id) > 0)
+      .sort((a, b) => feeds(a) - feeds(b) || b.meatPerSlaughter - a.meatPerSlaughter);
+    if (next) this.slaughter(next.id, 1);
   }
 
   slaughter(speciesId: string, count: number): number {
@@ -1406,7 +1452,7 @@ export class EconomySystem {
     for (const [id, monthly] of Object.entries(economyData.wearPerPersonPerMonth)) add(id, population * monthly);
     for (const [id, monthly] of Object.entries(economyData.foodDemandPerPersonPerMonth)) add(id, population * monthly);
     // Only a tavern pours ale (tavern.ts): without one nobody asks for any.
-    if (this.hasBuilding('tavern')) add('ale', population * simData.tavern.alePerPersonPerMonth);
+    if (this.hasBuilding('tavern')) add('ale', aleWantedPerMonth(population));
     // Walk down each chain from the finished goods; a recipe is visited once
     // per pass, and a pass per recipe reaches the deepest chain.
     const derived = new Set<string>();
@@ -1542,7 +1588,11 @@ export class EconomySystem {
       } else {
         animalEntries = rawAnimals as Iterable<[string, unknown]>;
       }
-      for (const [id, count] of animalEntries) {
+      for (const entry of animalEntries) {
+        if (!Array.isArray(entry)) {
+          throw new RangeError(`economy.setState: invalid pasture animals entry ${safeString(entry)}`);
+        }
+        const [id, count] = entry;
         if (
           typeof id !== 'string' ||
           typeof count !== 'number' ||

@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import simData from '../../data/sim.json';
 import { Building } from '../../src/sim/building.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
+import { harvestWeather } from '../../src/sim/disasters.js';
 import { Ecology } from '../../src/sim/ecology.js';
 import { drawFreshFood } from '../../src/sim/food-draw.js';
 import { SIDES } from '../../src/sim/flood.js';
@@ -239,6 +240,31 @@ describe('where they work', () => {
     b.state = 'active';
     expect(gatheringOf(s)!.workOf(entity)).toBeNull();
     expect(gatheringOf(s)!.poseOf(entity)).toBeNull();
+  }, 60_000);
+});
+
+describe('a year of failed harvests', () => {
+  it('leaves less wild food in the meadows, and the fish as they were', () => {
+    const { s } = found([...HUTS]);
+    run(s, 1);
+    const workers = HUTS.map((hut) => [hut, crew(s, hut)[0][0]] as const);
+    /** What each hut's worker can bring in one load in the summer of `year`. */
+    const loads = (year: number): Record<string, number> => {
+      Object.defineProperty(s.clock, 'season', { value: 1, configurable: true });
+      Object.defineProperty(s.clock, 'year', { value: year, configurable: true });
+      return Object.fromEntries(workers.map(([hut, entity]) => [hut, gatheringOf(s)!.workOf(entity)!.source!.units]));
+    };
+    const years = Array.from({ length: 200 }, (_, year) => year);
+    const good = years.find((y) => !harvestWeather(SEED, y).failed)!;
+    const failed = years.find((y) => harvestWeather(SEED, y).failed && harvestWeather(SEED, y).factor < 0.4)!;
+    const usual = loads(good);
+    const poor = loads(failed);
+    expect(usual.foragerHut).toBeGreaterThan(1);
+    expect(poor.foragerHut).toBe(
+      Math.floor(simData.gathering.huts.foragerHut.unitsPerLoad * harvestWeather(SEED, failed).factor),
+    );
+    expect(poor.foragerHut).toBeLessThan(usual.foragerHut);
+    expect(poor.fisherHut).toBe(usual.fisherHut);
   }, 60_000);
 });
 

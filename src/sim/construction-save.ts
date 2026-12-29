@@ -15,8 +15,8 @@
  * see them in the order a continuous run does.
  */
 import type { Entity, World } from './ecs.js';
-import { Position } from './position.js';
-import { Building, BUILDING_TYPES, type BuildingState } from './building.js';
+import { MAX_SAVED_COORDINATE, Position } from './position.js';
+import { Building, BUILDING_TYPES, savedFootprintProblem, type BuildingState } from './building.js';
 import { HaulJob, ItemPile, postTrip, savedHaulKind, savedHaulProblem, takeOn, type HaulKind } from './haul.js';
 import { STORAGE, Stockpile, savedLoadProblem, savedStackProblem, type StorageType } from './storage.js';
 import { isStorage, openStore } from './store-rooms.js';
@@ -228,8 +228,8 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
     const type = str(s.type, 'stockpile type');
     if (!Object.hasOwn(STORAGE, type)) fail(`stockpile type "${type}" is unknown`);
     stockpile = {
-      x: int(s.x, 'stockpile x', -1e9, 1e9),
-      y: int(s.y, 'stockpile y', -1e9, 1e9),
+      x: int(s.x, 'stockpile x', -MAX_SAVED_COORDINATE, MAX_SAVED_COORDINATE),
+      y: int(s.y, 'stockpile y', -MAX_SAVED_COORDINATE, MAX_SAVED_COORDINATE),
       type: type as StorageType,
       capacityKg: num(s.capacityKg, 'stockpile capacityKg', 0),
       coldStorage: bool(s.coldStorage, 'stockpile coldStorage'),
@@ -253,8 +253,8 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
     return {
       typeId,
       state: state as BuildingState,
-      x: int(b.x, `building ${i} x`, -1e9, 1e9),
-      y: int(b.y, `building ${i} y`, -1e9, 1e9),
+      x: int(b.x, `building ${i} x`, -MAX_SAVED_COORDINATE, MAX_SAVED_COORDINATE),
+      y: int(b.y, `building ${i} y`, -MAX_SAVED_COORDINATE, MAX_SAVED_COORDINATE),
       progress: num(b.progress, `building ${i} progress`, 0, 1),
       condition: num(b.condition, `building ${i} condition`, 0, 1),
       cleared: bool(b.cleared, `building ${i} cleared`),
@@ -262,11 +262,10 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
       consumed: counts(b.consumed, `building ${i} consumed`),
       repair,
       footprint: arr(b.footprint, `building ${i} footprint`).map((f, k) => {
-        const t = isObj(f) ? f : fail(`building ${i} footprint ${k} must be an object`);
-        return {
-          dx: int(t.dx, `building ${i} footprint dx`, -64, 64),
-          dy: int(t.dy, `building ${i} footprint dy`, -64, 64),
-        };
+        const problem = savedFootprintProblem(f);
+        if (problem !== undefined) fail(`building ${i} tile ${k}: ${problem}`);
+        const { dx, dy } = f as { dx: number; dy: number };
+        return { dx, dy };
       }),
       pile: b.pile === null ? null : stacks(b.pile, `building ${i} pile`),
       ...(b.store === undefined
@@ -323,8 +322,8 @@ export function readConstructionSave(value: unknown, villagers: number, tents = 
     const t = arr(raw, `position ${i}`);
     return [
       int(t[0], `position ${i} villager`, 0, villagers - 1),
-      int(t[1], `position ${i} x`, -1e9, 1e9),
-      int(t[2], `position ${i} y`, -1e9, 1e9),
+      int(t[1], `position ${i} x`, -MAX_SAVED_COORDINATE, MAX_SAVED_COORDINATE),
+      int(t[2], `position ${i} y`, -MAX_SAVED_COORDINATE, MAX_SAVED_COORDINATE),
     ];
   });
   return { stockpile, buildings, hauls, carried, positions };

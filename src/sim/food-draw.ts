@@ -1,7 +1,7 @@
 /** Which food leaves the town store first: whatever would rot soonest. */
 import simData from '../../data/sim.json';
 import { TABLE_CROPS } from './crops.js';
-import { ITEM_TYPES, spoilageRatePerTick } from './items.js';
+import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 
 /** The part of the economy's store that food is drawn from. */
 export interface FoodStore {
@@ -17,8 +17,22 @@ const PRODUCTS: Readonly<Record<string, string>> = simData.workLoads.products;
 /** What the fisher's and forager's huts bring in (data/sim.json gathering). */
 const FRESH_IDS: readonly string[] = Object.keys(simData.gathering.huts).map((hut) => PRODUCTS[hut]);
 
-/** Take up to `kg` of the foods `ids` out of `store`, soonest to rot in
- *  `season` first. Returns the kg taken. */
+/** The kilos of a meal in a kilo of each food: solid food fills a meal by its
+ *  weight, thin food (milk) by its calories. */
+const MEAL_SHARE: ReadonlyMap<string, number> = new Map(
+  EDIBLE_IDS.map((id) => {
+    const { calories, weightKg } = itemType(id);
+    return [id, Math.min(1, calories / weightKg / simData.settlement.mealCaloriesPerKg)];
+  }),
+);
+const mealShare = (id: string): number => MEAL_SHARE.get(id) ?? 1;
+
+/** The kilos of meals in the edible stocks of `store`. */
+export const mealKgIn = (store: Pick<FoodStore, 'getStock'>): number =>
+  EDIBLE_IDS.reduce((total, id) => total + store.getStock(id) * mealShare(id), 0);
+
+/** Take up to `kg` of meals of the foods `ids` out of `store`, soonest to rot
+ *  in `season` first. Returns the kg of meals taken. */
 export function drawSoonestToRot(store: FoodStore, ids: readonly string[], kg: number, season: number): number {
   if (!Number.isFinite(kg) || kg <= 0) return 0;
   const byRot = ids
@@ -27,7 +41,7 @@ export function drawSoonestToRot(store: FoodStore, ids: readonly string[], kg: n
   let taken = 0;
   for (const id of byRot) {
     if (taken >= kg) break;
-    taken += store.withdraw(id, kg - taken);
+    taken += store.withdraw(id, (kg - taken) / mealShare(id)) * mealShare(id);
   }
   return taken;
 }
@@ -37,6 +51,6 @@ export function drawSoonestToRot(store: FoodStore, ids: readonly string[], kg: n
  *  table crop (crops.ts) up to its own share. Returns the kg taken. */
 export function drawFreshFood(store: FoodStore, kg: number, season: number): number {
   let taken = drawSoonestToRot(store, FRESH_IDS, kg * simData.gathering.freshShare, season);
-  for (const [crop, mealShare] of TABLE_CROPS) taken += store.withdraw(crop, kg * mealShare);
+  for (const [crop, share] of TABLE_CROPS) taken += drawSoonestToRot(store, [crop], kg * share, season);
   return taken;
 }

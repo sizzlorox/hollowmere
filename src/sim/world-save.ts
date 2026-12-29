@@ -8,9 +8,9 @@
  * one it does not know rather than drop it from the save.
  */
 import { World, type ComponentClass, type Entity } from './ecs.js';
-import { Position } from './position.js';
+import { Position, savedPositionProblem } from './position.js';
 import { Clothing, Movement, NeedsComponent, Villager } from './villager.js';
-import { Building } from './building.js';
+import { Building, savedFootprintProblem } from './building.js';
 import { HaulJob, Hauling, ItemPile, savedHaulKind, savedHaulProblem } from './haul.js';
 import { Stockpile, savedLoadProblem, savedStackProblem } from './storage.js';
 import { HomeStock } from './home-stock.js';
@@ -52,6 +52,12 @@ function readStacks(fields: Plain): Plain {
   return fields;
 }
 
+function readPosition(fields: Plain): Plain {
+  const problem = savedPositionProblem(fields);
+  if (problem !== undefined) fail(`has a position whose ${problem}`);
+  return fields;
+}
+
 /** The fields of a villager, the loads in its hands checked. */
 function readVillager(fields: Plain): Plain {
   for (const load of Array.isArray(fields.inventory) ? fields.inventory : []) {
@@ -59,6 +65,31 @@ function readVillager(fields: Plain): Plain {
     if (problem !== undefined) fail(`has a load whose ${problem}`);
   }
   return fields;
+}
+
+/** The fields of a building, its footprint, repair order and materials
+ *  checked. */
+function readBuilding(fields: Plain): Plain {
+  const { footprint, repair, consumed } = fields;
+  for (const tile of Array.isArray(footprint) ? (footprint as unknown[]) : []) {
+    const problem = savedFootprintProblem(tile);
+    if (problem !== undefined) fail(`has a building whose ${problem}`);
+  }
+  checkMaterials(consumed, 'consumed');
+  if (repair !== undefined && repair !== null) {
+    if (!isPlain(repair) || !(repair.materials instanceof Map) || typeof repair.stocked !== 'boolean')
+      return fail('has a building whose repair is not null, or repair materials and a stocked flag');
+    checkMaterials(repair.materials, 'repair materials');
+  }
+  return fields;
+}
+
+/** Material -> amount. Another kind of value is checkFields' to refuse. */
+function checkMaterials(materials: unknown, what: string): void {
+  for (const [typeId, amount] of materials instanceof Map ? materials : []) {
+    if (typeof typeId !== 'string' || !Number.isFinite(amount) || (amount as number) < 0)
+      fail(`has a building whose ${what} holds a bad amount`);
+  }
 }
 
 const BLANK_VILLAGER = {
@@ -80,7 +111,7 @@ const BLANK_VILLAGER = {
 /** Every component a town's entities can hold, by its name in the save (class
  *  names do not survive the production build's minifier). */
 const COMPONENTS: Readonly<Record<string, ComponentSpec>> = {
-  position: { klass: Position },
+  position: { klass: Position, read: readPosition },
   villager: { klass: Villager, blank: [BLANK_VILLAGER], read: readVillager },
   needs: { klass: NeedsComponent },
   clothing: { klass: Clothing },
@@ -100,7 +131,7 @@ const COMPONENTS: Readonly<Record<string, ComponentSpec>> = {
   itemPile: { klass: ItemPile, read: readStacks },
   stockpile: { klass: Stockpile, read: readStacks },
   homeStock: { klass: HomeStock },
-  building: { klass: Building, blank: [{ typeId: 'woodenHouse' }] },
+  building: { klass: Building, blank: [{ typeId: 'woodenHouse' }], read: readBuilding },
 };
 
 type Plain = Record<string, unknown>;
@@ -126,13 +157,22 @@ function encodeFields(from: object): Plain {
   return out;
 }
 
-/** The value encode() was given, as a copy that shares nothing with the save. */
-function decode(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(decode);
+/** The value encode() was given, as a copy that shares nothing with the save.
+ *  `field` is the one it came from, to name in a refusal. */
+function decode(value: unknown, field: string): unknown {
+  if (Array.isArray(value)) return value.map((v) => decode(v, field));
   if (typeof value !== 'object' || value === null) return value;
   const map = (value as Plain).$map;
-  if (Array.isArray(map)) return new Map(map.map(([k, v]: [unknown, unknown]) => [k, decode(v)]));
-  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, decode(v)]));
+  if (Array.isArray(map)) {
+    return new Map(
+      map.map((pair: unknown) =>
+        Array.isArray(pair)
+          ? [pair[0], decode(pair[1], field)]
+          : fail(`${field} has a map entry that is not a [key, value] pair`),
+      ),
+    );
+  }
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, decode(v, `${field}.${k}`)]));
 }
 
 /** Everything in `world`, sharing no object with it. */
@@ -200,12 +240,24 @@ export function readWorld(value: unknown): World {
         ? (entry as unknown[])
         : fail(`component "${name}" has a malformed entry`);
       if (!world.isAlive(entity as Entity) || !isPlain(saved)) return fail(`component "${name}" has a malformed entry`);
-      const decoded = decode(saved) as Plain;
+      const decoded = decode(saved, name) as Plain;
       const fields = spec.read?.(decoded, typeAt) ?? decoded;
       const component = world.addComponent(entity as Entity, spec.klass, ...(spec.blank ?? []));
       checkFields(fields, component, `${name} of entity ${String(entity)}`);
       Object.assign(component, fields);
     }
   }
+  checkPositions(world);
   return world;
+}
+
+/** The systems walk to a building, the stockpile and every grown villager. A
+ *  child born in town has no position. */
+function checkPositions(world: World): void {
+  const need = (name: string, entity: Entity): void => {
+    if (!world.getComponent(entity, Position)) fail(`${name} of entity ${entity} has no position`);
+  };
+  for (const [entity, villager] of world.query(Villager)) if (villager.mother === null) need('villager', entity);
+  for (const [entity] of world.query(Building)) need('building', entity);
+  for (const [entity] of world.query(Stockpile)) need('stockpile', entity);
 }

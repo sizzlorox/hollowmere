@@ -110,10 +110,10 @@ describe('economy: production chains', () => {
       let now = 0;
       const econ = new EconomySystem(5, new Map([['grain', 1000]]));
       econ.addBuilding('mill');
-      // 400 mouths and a bakery that wants flour (but has no baker): the store never fills.
+      // 2000 mouths and a bakery that wants flour (but has no baker): the store never fills.
       econ.addBuilding('bakery');
       econ.staffedBy((typeId) => (typeId === 'mill' ? crew(now) : 0));
-      for (; now < 10 * TICKS_PER_DAY; now++) econ.tick(now, 0, 400, false, undefined, FULL_TABLE);
+      for (; now < 10 * TICKS_PER_DAY; now++) econ.tick(now, 0, 2000, false, undefined, FULL_TABLE);
       return econ.getStock('flour');
     }
 

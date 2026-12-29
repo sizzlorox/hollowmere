@@ -92,7 +92,7 @@ export interface SimEcology {
     carryingCapacity: number;
     winterDepletion: number;
   };
-};
+}
 export interface SimNeeds {
   decayPerDay: {
     hunger: number;
@@ -161,7 +161,7 @@ export interface SimPathfinding {
   budgetPerTick: number;
   workingAgeYears: number;
   terrainCost: Record<string, number>;
-};
+}
 
 export interface SimItemType {
   id: string;
@@ -182,7 +182,7 @@ export interface SimItemType {
 export interface SimStorageType {
   capacityKg: number;
   coldStorage: boolean;
-};
+}
 /** What goes into the storehouses and cellars, and when the council orders one. */
 export interface SimStoreKeeping {
   /** Goods the weather does not hurt: they stay out in the yard until it is full. */
@@ -217,7 +217,7 @@ export interface SimBuildingType {
    *  there. The rest are supplied from outside the economy (when absent). */
   paidFromStore?: boolean;
   footprint: { dx: number; dy: number }[];
-};
+}
 export interface SimCouncil {
   forecastHorizonMonths: number;
   /** Planning budget the council earns over a month, a little every day. */
@@ -238,7 +238,7 @@ export interface SimCouncil {
   safetyMarginMultiplier: number;
   /** Fields are planned for food consumption times this, for rot and bad harvests. */
   foodFieldMargin: number;
-};
+}
 export interface SimLifecycle {
   maxAgeYears: number;
   infantMaxYears: number;
@@ -257,6 +257,12 @@ export interface SimLifecycle {
   /** Days of food in store at which conception reaches its full daily chance; less store, fewer births. */
   fullFertilityFoodDays: number;
   infantDeathChancePerTick: number;
+  /**
+   * Yearly chance of dying of old age before `maxAgeYears`, by age band: a band
+   * runs from `fromYears` to the next band's start. Nobody younger than the
+   * first band dies of age.
+   */
+  oldAgeDeathByAge: Array<{ fromYears: number; perYear: number }>;
   griefInitialIntensity: number;
   griefDecayPerYear: number;
   /**
@@ -278,6 +284,8 @@ export interface SimRecipe {
   comfort?: boolean;
   /** Units of each input per villager the workshop leaves in the store for other uses. */
   keepInputPerPerson?: number;
+  /** Most months of demand kept made up: flour rots sooner than the grain it is ground from. */
+  stockMonths?: number;
 }
 
 /** Drinking and bucket lines (src/sim/systems/well.ts). */
@@ -312,7 +320,7 @@ export interface SimTavern {
   everyDays: number;
   /** Ale one guest drinks in an evening. */
   alePerVisit: number;
-  /** Ale the council and the brewhouse plan for, once a tavern stands. */
+  /** Ale the council and the brewhouse plan for, once a tavern stands, up to what its places can drink. */
   alePerPersonPerMonth: number;
   /** Mood event intensity (-1..1) of an evening with ale. */
   moodIntensity: number;
@@ -328,8 +336,10 @@ export interface SimEconomy {
   /** Raw inputs gathered while the workshop that uses them stands, up to a stock cap. */
   naturalSources: Record<string, { building: string; stockCap: number }>;
   /** Workshops idle once their output stock covers `targetMonths` of demand (at least `minUnits`).
-   *  Below the share `staffBelow` of that a workshop with its inputs in store gets a worker first. */
-  workshopStock: { targetMonths: number; minUnits: number; staffBelow: number };
+   *  Below the share `staffBelow` of that a workshop with its inputs in store gets a worker first.
+   *  A good that rots is stocked no further ahead than `shareOfKeeping` of the time it keeps:
+   *  about that share of the demand rots on top of it. */
+  workshopStock: { targetMonths: number; minUnits: number; staffBelow: number; shareOfKeeping: number };
   toolRequirementMultiplier: number;
   /** Fraction of the settlement's food pool that rots per day, by season (4 entries):
    *  the pool's sink besides eating, so a glut cannot pile up forever. */
@@ -420,6 +430,8 @@ export interface SimAgriculture {
   /** Crop (kg) one field gives at each harvest at full fertility (scaled by fertility). */
   fieldYieldKg: number;
   harvestLabourPerField: number;
+  /** Grain brought in, as a multiple of a year's draw by the mill, the maltster and the herd. */
+  grainMargin: number;
   pestBlightChancePerYear: number;
   orchardYearsToMature: number;
   orchardFruitPerYear: number;
@@ -505,6 +517,8 @@ export interface SimMigrant {
   smallTownPopulation: number;
   /** Most migrant groups a town under `smallTownPopulation` admits in a year. */
   smallTownGroupsPerYear: number;
+  /** A town that starved since its last harvest, with no more than this many people left and more dead than living, is abandoned: they leave. */
+  abandonPopulation: number;
 }
 export interface SimDisasters {
   fire: {
@@ -660,6 +674,8 @@ declare const simData: {
     startingFarms: number;
     startingHouses: number;
     foodPerPersonPerDay: number;
+    /** Food at least this rich fills a meal by its weight; thinner food takes more of it (food-draw.ts). */
+    mealCaloriesPerKg: number;
     farmYieldPerYear: number;
     /** Days of the town's eating farmers fill the food store to at harvest (economy.ts fieldsWanted). */
     foodStoreTargetDays: number;

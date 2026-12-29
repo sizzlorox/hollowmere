@@ -5,6 +5,7 @@ import { COAT_WEAR_MINUTE, wearCoats } from '../coats.js';
 import { stockAmong, type Homes } from '../home-stock.js';
 import { isDrinkTime, isMealtime, type NeedsInputs } from '../needs.js';
 import { MindComponent } from '../mind.js';
+import { NEED_SATISFIED } from '../mind-tables.js';
 import { dayPart } from '../scorer.js';
 import type { Clothing, Needs, Villager } from '../villager.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
@@ -51,7 +52,7 @@ export function makeNeedsInput(
   town: Town,
   entity: Entity,
   villager: Villager,
-  _needs: Needs,
+  needs: Needs,
   clothing: Clothing | null | undefined,
   /** The town's homes (Households.homes), looked up once for everyone. */
   homes: Homes,
@@ -87,7 +88,9 @@ export function makeNeedsInput(
   // Set again for each villager: a system may have changed them for the last.
   input.temperature = shared.temperature;
   input.drank = shared.drank;
-  input.slept = shared.night && town.isAsleep(entity, mindOf(town.world, entity));
+  input.slept = shared.night
+    ? town.isAsleep(entity, mindOf(town.world, entity))
+    : needs.rest <= NEED_SATISFIED && mindOf(town.world, entity)?.currentGoalId === 'rest';
   for (let i = 0; i < systems.length; i++) systems[i].needsInput(entity, villager, input);
   return input;
 }

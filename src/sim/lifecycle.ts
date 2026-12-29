@@ -126,6 +126,13 @@ function stageForAge(age: number): 'infant' | 'child' | 'adult' | 'elder' {
   return 'adult';
 }
 
+/** The band `age` falls in, or undefined below the first: `bands` rise by `fromYears`. */
+export function bandForAge<B extends { readonly fromYears: number }>(bands: readonly B[], age: number): B | undefined {
+  let found: B | undefined;
+  for (const band of bands) if (age >= band.fromYears) found = band;
+  return found;
+}
+
 /** Whether `a` and `b` are parent and child or share a parent. */
 function isRelative(a: Entity, va: Villager, b: Entity, vb: Villager): boolean {
   if (va.mother === b || va.father === b) return true;
@@ -408,12 +415,11 @@ export class LifecycleSystem {
 
   private deaths(world: World, tick: number, deaths: Array<{ entity: Entity; cause: DeathCause }>): void {
     const day = Math.floor(tick / TICKS_PER_DAY);
-    // Roll infant mortality once per day, not every tick: a per-tick roll with
-    // infantDeathChancePerTick kills infants within days, so no child ever
-    // reaches adulthood and family trees cannot span generations. Rolling once
-    // per day keeps infant mortality rare while letting children grow up.
-    const rollInfantDeath = day !== this.infantDeathRollDay;
-    if (rollInfantDeath) {
+    // Roll infant and old-age mortality once per day, not every tick: a per-tick
+    // roll with infantDeathChancePerTick kills infants within days, so no child
+    // ever reaches adulthood and family trees cannot span generations.
+    const newDay = day !== this.infantDeathRollDay;
+    if (newDay) {
       this.infantDeathRollDay = day;
     }
     for (const [e, v] of world.query(Villager)) {
@@ -421,14 +427,18 @@ export class LifecycleSystem {
       const ls = world.getComponent(e, LifeStageComponent);
       const stage = ls?.stage ?? stageForAge(v.ageYears);
 
-      if (v.ageYears >= tuning.maxAgeYears) {
+      const oldAgePerYear = bandForAge(tuning.oldAgeDeathByAge, v.ageYears)?.perYear;
+      if (
+        v.ageYears >= tuning.maxAgeYears ||
+        (newDay && oldAgePerYear !== undefined && this.rng.nextFloat() < oldAgePerYear / daysPerYear)
+      ) {
         this.die(world, e, v, 'oldAge', tick);
-        deaths.push({ entity: e, cause: v.causeOfDeath! });
+        deaths.push({ entity: e, cause: 'oldAge' });
         continue;
       }
-      if (rollInfantDeath && stage === 'infant' && this.rng.nextFloat() < tuning.infantDeathChancePerTick) {
+      if (newDay && stage === 'infant' && this.rng.nextFloat() < tuning.infantDeathChancePerTick) {
         this.die(world, e, v, 'infant', tick);
-        deaths.push({ entity: e, cause: v.causeOfDeath! });
+        deaths.push({ entity: e, cause: 'infant' });
       }
     }
   }

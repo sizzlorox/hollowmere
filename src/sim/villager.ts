@@ -15,7 +15,7 @@
  * destructured inside the constructor.
  */
 
-import { type DeathCause, NeedsEngine } from './needs.js';
+import { type DeathCause, type LifeEnd, NeedsEngine } from './needs.js';
 import { World, type Entity } from './ecs.js';
 
 export type Sex = 'male' | 'female';
@@ -86,7 +86,7 @@ export class Villager {
   workplace: Entity | null;
   homeTile: [number, number];
   dead = false;
-  causeOfDeath: DeathCause | null = null;
+  causeOfDeath: LifeEnd | null = null;
   currentPlan: string | null = null;
   currentAction: string | null = null;
   inventory: Item[] = [];

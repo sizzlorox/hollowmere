@@ -203,6 +203,34 @@ describe('save/load: the live town', () => {
     }
     expect(state().tickCount).toBe(0);
   }, 120_000);
+
+  it('rejects, by name, fields that would stop the town or run it out of memory', async () => {
+    init(42);
+    const building = (live: Json): Json => live.world.components.building[0][1];
+    const cases: Array<[RegExp, (state: Json) => void]> = [
+      [/villager of entity \d+ has no position/, (s) => (s.live.world.components.position = [])],
+      [/position whose y/, (s) => (s.live.world.components.position[0][1].y = 1e300)],
+      [/position whose x/, (s) => (s.live.world.components.position[0][1].x = 1.5)],
+      [/footprint dx/, (s) => (building(s.live).footprint[0].dx = 1e9)],
+      [/footprint dy/, (s) => (building(s.live).footprint[0].dy = 1.5)],
+      [/footprint/, (s) => (building(s.live).footprint[0] = null)],
+      [/repair/, (s) => (building(s.live).repair = true)],
+      [/repair materials/, (s) => (building(s.live).repair = { materials: true, stocked: false })],
+      [/consumed/, (s) => (building(s.live).consumed = { $map: [1e9] })],
+      [/burning/, (s) => (s.disasters.burning = true)],
+      [/burning/, (s) => (s.disasters.burning = [5])],
+      [/burnt/, (s) => (s.disasters.burnt = true)],
+      [/pasture animals/, (s) => (s.economy.pastures = [{ animals: [true] }])],
+    ];
+    for (const [message, spoil] of cases) {
+      const file = unpack(bytes);
+      spoil(file.state);
+      const refusal = expect(load(pack(file)), String(message)).rejects;
+      await refusal.toThrow(RangeError);
+      await expect(load(pack(file))).rejects.toThrow(message);
+    }
+    expect(state().tickCount).toBe(0);
+  }, 120_000);
 });
 
 describe('save/load: a save from before the live town was in it', () => {

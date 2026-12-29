@@ -56,13 +56,9 @@ function villagerEntries(sim: SimBindings): ChronicleViewEntry[] {
       out.push(entry(v.bornTick, 'births', `${v.name} is born${mother ? ` to ${mother.name}` : ''}`, at));
     }
     if (v.dead) {
+      const end = v.causeOfDeath === 'left' ? 'leaves the town' : `dies (${v.causeOfDeath ?? 'unknown'})`;
       out.push(
-        entry(
-          deathTick(v),
-          'deaths',
-          `${v.name} dies (${v.causeOfDeath ?? 'unknown'}) aged ${Math.floor(v.ageAtDeath ?? v.ageDays / 360)}`,
-          at,
-        ),
+        entry(deathTick(v), 'deaths', `${v.name} ${end} aged ${Math.floor(v.ageAtDeath ?? v.ageDays / 360)}`, at),
       );
     }
   }
@@ -172,7 +168,8 @@ function renderList(entries: readonly ChronicleViewEntry[]): string {
       const date = dateLabel(e.year, e.month);
       const target = jumpTarget(e);
       const jump = target === null ? '' : ` data-jump="${escapeHtml(target)}"`;
-      return `<div class="chronicle-entry" data-category="${e.category}" data-entry="${i}"${jump} role="button" tabindex="0"><span class="chronicle-date">${date}</span> <span class="chronicle-decision">${escapeHtml(e.decision)}</span>${reasons}</div>`;
+      const key = escapeHtml(`${e.tick}|${e.category}|${e.decision}`);
+      return `<div class="chronicle-entry" data-category="${e.category}" data-entry="${i}" data-key="${key}"${jump} role="button" tabindex="0"><span class="chronicle-date">${date}</span> <span class="chronicle-decision">${escapeHtml(e.decision)}</span>${reasons}</div>`;
     })
     .join('');
 }
@@ -204,6 +201,13 @@ const STYLE = `
 .chronicle-why{display:inline;margin-left:6px}.chronicle-why summary{display:inline;color:#a99c80;font-size:11px;cursor:pointer}.chronicle-why[open]{display:block;margin-left:0}
 `;
 
+/** Whether this key press on a focused row opens it, as a click does: a div
+ *  with role="button" gets no click from the keyboard by itself. */
+export function activatesEntry(evt: { key: string; repeat: boolean; target: unknown }): boolean {
+  if (evt.repeat || (evt.key !== 'Enter' && evt.key !== ' ')) return false;
+  return (evt.target as Pick<Element, 'hasAttribute'>).hasAttribute('data-entry');
+}
+
 /** Delegate filter and entry clicks on #chronicle so they survive re-renders.
  *  An entry click jumps to the entry as it was rendered (`shown`), so entries
  *  arriving between render and click cannot shift the target. */
@@ -211,6 +215,11 @@ function wireClicks(ctx: ObserverContext, shown: () => readonly ChronicleViewEnt
   if (typeof document === 'undefined') return;
   const container = document.getElementById('chronicle');
   if (!container || typeof container.addEventListener !== 'function') return;
+  container.addEventListener('keydown', (evt: KeyboardEvent): void => {
+    if (!activatesEntry(evt)) return;
+    evt.preventDefault();
+    (evt.target as HTMLElement).click();
+  });
   container.addEventListener('click', (evt: MouseEvent): void => {
     const target = evt.target as Element;
     const filter = target.closest('[data-chronicle-filter]')?.getAttribute('data-chronicle-filter');

@@ -11,7 +11,7 @@ const agriculture = simData.agriculture as unknown as SimAgriculture;
 
 /** What a field grows unless it is a table crop's turn. */
 const STAPLE_CROP = 'grain';
-/** Every crop a field can grow. */
+/** Every crop a field can grow, by its id among the goods. */
 export const CROPS: readonly string[] = Object.keys(agriculture.growingDegreeDaysToMature);
 /** Each table crop, and the share of a meal it makes up. */
 export const TABLE_CROPS: ReadonlyArray<readonly [crop: string, mealShare: number]> = Object.entries(
