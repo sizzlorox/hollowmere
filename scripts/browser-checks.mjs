@@ -25,10 +25,11 @@ import { openHarness } from './screenshot.mjs';
 const CHECK_LIMIT_MS = 600_000;
 /** Lines of a failed check's reason that the end of the output repeats. */
 const PROBLEM_LINES = 3;
-/** Pages fast-forwarding side by side, each on a core of its own. */
-const LANES = 3;
-/** Frames a second those pages draw at most. */
-const SIDE_BY_SIDE_FPS = 12;
+/** Checks running side by side. With the frame rate below, the session stays
+ *  within the 4 cores a gate may use. */
+const LANES = 2;
+/** Frames a second a page draws at most, unless its check exports another `fps`. */
+const PAGE_FPS = 4;
 
 /** The check an "npm run <script>" names: its script file and flags. */
 export function checkOf(command, scripts) {
@@ -43,9 +44,9 @@ export function checkOf(command, scripts) {
 /** That check with the `run` its file exports. */
 export async function loadCheck(command, scripts) {
   const check = checkOf(command, scripts);
-  const { run, measuresRealTime = false } = await import(`./${check.file}`);
+  const { run, measuresRealTime = false, fps = PAGE_FPS } = await import(`./${check.file}`);
   if (typeof run !== 'function') throw new Error(`${check.name}: scripts/${check.file} exports no run(argv, open)`);
-  return { ...check, run, measuresRealTime };
+  return { ...check, run, measuresRealTime, fps };
 }
 
 /** Settle as `work` does, or fail once `ms` have passed. */
@@ -82,8 +83,8 @@ function sharedBrowser(open) {
 }
 
 /** Page init script: call requestAnimationFrame callbacks at most `fps` times a
- *  second. Software GL draws on every core there is, so pages side by side at
- *  60 fps took up to 18. */
+ *  second. Software GL draws on every core there is, whatever cores the browser
+ *  was given: only fewer frames make it take less. */
 export function capFrameRate(fps) {
   const nextFrame = window.requestAnimationFrame.bind(window);
   const gap = 1000 / fps;
@@ -123,7 +124,7 @@ function pagesOf(shared, fps) {
       stillOn();
       const page = await browser.newPage(options);
       pages.push(page);
-      if (fps) await page.addInitScript(capFrameRate, fps);
+      await page.addInitScript(capFrameRate, fps);
       return page;
     };
     return { base, browser: { newPage }, close };
@@ -144,7 +145,7 @@ export async function runSession(checks, open, options = {}) {
   const runOne = async (check) => {
     log(`browser-checks: ${check.name}`);
     const started = Date.now();
-    const pages = pagesOf(shared, check.measuresRealTime ? null : SIDE_BY_SIDE_FPS);
+    const pages = pagesOf(shared, check.fps);
     let problem = null;
     try {
       await within(limitMs, check.run(check.argv, pages.open));

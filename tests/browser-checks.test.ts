@@ -6,9 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { capFrameRate, checkOf, loadCheck, runSession, sessionProblems } from '../scripts/browser-checks.mjs';
 
 /** A browser that counts how often it was started and which pages are open, and
- *  knows which pages had their frame rate capped. */
+ *  knows the frame rate each page was capped at. */
 function fakeHarness() {
-  const capped: boolean[] = [];
+  const capped: number[] = [];
   const seen = { opened: 0, closed: 0, pages: 0 };
   let crash = (): void => {};
   const open = async () => {
@@ -20,8 +20,10 @@ function fakeHarness() {
     };
     const newPage = async () => {
       seen.pages++;
-      const nth = capped.push(false) - 1;
-      const addInitScript = async (script: unknown) => void (capped[nth] = script === capFrameRate);
+      const nth = capped.push(Infinity) - 1;
+      const addInitScript = async (script: unknown, fps: number) => {
+        if (script === capFrameRate) capped[nth] = fps;
+      };
       return { addInitScript, close: async () => void (connected && seen.pages--) };
     };
     const close = async () => void seen.closed++;
@@ -35,7 +37,7 @@ type Open = (options?: object) => Promise<{
   close: () => Promise<void>;
 }>;
 type Run = (argv: string[], open: Open) => Promise<void>;
-const check = (name: string, run: Run, argv: string[] = []) => ({ name, argv, run, measuresRealTime: false });
+const check = (name: string, run: Run, argv: string[] = []) => ({ name, argv, run, measuresRealTime: false, fps: 4 });
 const opensPage: Run = async (_argv, open) => void (await (await open()).browser.newPage());
 const quiet = { limitMs: 1000, lanes: 1, log: () => {} };
 /** Let everything that can run, run. */
@@ -219,11 +221,11 @@ describe('a page beside others', () => {
     expect(drawn).toEqual(['kept']);
   });
 
-  it('is capped, and one that measures real time is not', async () => {
+  it('is capped at the frame rate of its check, and so is one alone', async () => {
     const { open, capped } = fakeHarness();
-    const checks = [check('beside', opensPage), { ...check('pace', opensPage), measuresRealTime: true }];
+    const checks = [check('beside', opensPage), { ...check('pace', opensPage), measuresRealTime: true, fps: 18 }];
     await runSession(checks, open, quiet);
-    expect(capped).toEqual([false, true]); // the real-time check goes first
+    expect(capped).toEqual([18, 4]); // the real-time check goes first
   });
 });
 

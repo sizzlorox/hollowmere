@@ -111,6 +111,8 @@ async function measure(harness, args, { day, hour }) {
 
 /** Game minutes and frames per real second. */
 export const measuresRealTime = true;
+/** Enough frames to tell a villager's jump from a step. */
+export const fps = 18;
 
 export async function run(argv, open = openHarness) {
   const args = parseArgs(argv);

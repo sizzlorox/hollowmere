@@ -36,7 +36,7 @@ Save each report (`npm run -s live-play -- --seed 42 --until "Y1 M2 D6" --report
 
 `npm run browser-checks` (the gate step of that name) runs them all in one server and one browser, and ends with the seconds each took and why the failed ones failed. Repeat one alone with its own script, such as `npm run check-well`; frames land in `out/`.
 
-To add a check to the gate, write `scripts/check-<name>.mjs` that exports `run(argv, open)`: it opens its pages with `const harness = await open()`, throws an Error that says what is wrong, and ends with `await runAsScript(import.meta.url, run)`. Give it an npm script and name that in `browser-checks` in `package.json`. Export `measuresRealTime = true` only when it judges frames, seconds or memory: such a check runs alone, the others side by side at 12 frames a second. Wait for game ticks or for what the page shows (`scripts/play.mjs`), never for a fixed time.
+To add a check to the gate, write `scripts/check-<name>.mjs` that exports `run(argv, open)`: it opens its pages with `const harness = await open()`, throws an Error that says what is wrong, and ends with `await runAsScript(import.meta.url, run)`. Give it an npm script and name that in `browser-checks` in `package.json`. Export `measuresRealTime = true` only when it judges frames, seconds or memory: such a check runs alone, the others side by side. Every page draws 4 frames a second, which keeps the session within the 4 cores a gate may use; export `fps` when the check needs more. Wait for game ticks or for what the page shows (`scripts/play.mjs`), never for a fixed time.
 
 ## Stop at a moment in your own script
 
