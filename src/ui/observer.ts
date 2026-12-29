@@ -45,6 +45,7 @@ import { InspectorSystem, inspectorHtml } from './inspector.js';
 import { CHRONICLE_FILTERS, ChronicleSystem, buildChronicleEntries } from './chronicle.js';
 import { ControlsSystem, OverlaySystem } from './controls.js';
 import { PanelToggleSystem } from './panels.js';
+import { setHtml } from './morph.js';
 import { registry, type ObserverContext, type ObserverSystem, type RegionId } from './observer-context.js';
 
 export { registry };
@@ -397,7 +398,7 @@ export class ObserverUI {
     if (!container) {
       return;
     }
-    container.innerHTML = html;
+    setHtml(container, html);
     const panel = container.querySelector('.observer-panel');
     if (panel) {
       this.regions.set(id, panel as HTMLElement);

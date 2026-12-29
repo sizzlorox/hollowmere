@@ -13,6 +13,7 @@ import { TICKS_PER_DAY } from '../sim/config.js';
 import { goodsName } from '../sim/items.js';
 import type { ObserverContext, ObserverSystem } from './observer-context.js';
 import { escapeHtml, injectStyle } from './html.js';
+import { setHtml } from './morph.js';
 import {
   inspectorRegistry,
   SELECTION_ANIMAL,
@@ -71,7 +72,11 @@ export function lifeHistory(
     const c = byId.get(id);
     if (c) events.push({ tick: c.bornTick, event: `Child ${c.name} born` });
   }
-  if (v.dead) events.push({ tick: deathTick(v), event: `Died (${v.causeOfDeath ?? 'unknown'})` });
+  if (v.dead)
+    events.push({
+      tick: deathTick(v),
+      event: v.causeOfDeath === 'left' ? 'Left the town' : `Died (${v.causeOfDeath ?? 'unknown'})`,
+    });
   return events.sort((a, b) => a.tick - b.tick);
 }
 
@@ -205,7 +210,7 @@ type FoldedSection = 'Family' | 'Skills' | 'Relationships' | 'Memories' | 'Life'
 
 /** A section folded to its title (a <details>), open when the user opened it. */
 function fold(title: FoldedSection, body: string, open: ReadonlySet<string>): string {
-  return `<details data-section="${title}"${open.has(title) ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
+  return `<details data-section="${title}" data-key="${title}"${open.has(title) ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
 }
 
 function bar(label: string, value: number, note = ''): string {
@@ -253,7 +258,7 @@ function renderVillager(v: VillagerDetail, open: ReadonlySet<string>): string {
   const a = v.agent;
   const parts = [
     `<h3>${escapeHtml(v.name)}</h3>`,
-    `<p>${v.sex}, ${Math.floor(v.ageYears)} years${v.dead ? ` — deceased (${escapeHtml(v.causeOfDeath ?? 'unknown')})` : ''}</p>`,
+    `<p>${v.sex}, ${Math.floor(v.ageYears)} years${v.dead ? (v.causeOfDeath === 'left' ? ' — left the town' : ` — deceased (${escapeHtml(v.causeOfDeath ?? 'unknown')})`) : ''}</p>`,
   ];
   if (v.needs) {
     const bars = v.needs
@@ -472,12 +477,12 @@ export class InspectorSystem implements ObserverSystem {
   render(ctx: ObserverContext): void {
     if (typeof document === 'undefined') return;
     const detail = document.getElementById('observer-inspector-detail');
-    if (detail) detail.innerHTML = inspectorHtml(ctx, openSections(detail));
+    if (detail) setHtml(detail, inspectorHtml(ctx, openSections(detail)));
   }
 }
 
 /** The folded sections the user unfolded since the last render (the browser
- *  toggles a <details> itself; the next innerHTML rewrite must keep it). */
+ *  toggles a <details> itself; the next redraw must keep it). */
 function openSections(detail: HTMLElement): ReadonlySet<string> {
   const open = new Set<string>();
   if (typeof detail.querySelectorAll !== 'function') return open;

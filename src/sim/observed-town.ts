@@ -12,7 +12,7 @@ import type { VillagerRecord } from './genealogy.js';
 import { HaulJob, Hauling, carriedItem } from './haul.js';
 import type { HomeStockView } from './home-stock.js';
 import { MindComponent } from './mind.js';
-import type { DeathCause } from './needs.js';
+import type { LifeEnd } from './needs.js';
 import { Position } from './position.js';
 import type { SkillId } from './skills-social.js';
 import { Stockpile } from './storage.js';
@@ -175,7 +175,7 @@ export class ObservedTown extends Town {
     sex: Sex;
     ageYears: number;
     dead: boolean;
-    causeOfDeath: DeathCause | null;
+    causeOfDeath: LifeEnd | null;
     health: number;
     hunger: number;
     thirst: number;
@@ -213,7 +213,7 @@ export class ObservedTown extends Town {
       sex: Sex;
       ageYears: number;
       dead: boolean;
-      causeOfDeath: DeathCause | null;
+      causeOfDeath: LifeEnd | null;
       health: number;
       hunger: number;
       thirst: number;

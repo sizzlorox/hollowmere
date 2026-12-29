@@ -214,9 +214,10 @@ export class SkillSocialSystem {
     // game minute, and a property access under a changing key is slow.
     let xp = practice.xp[skill] + skills.xpPerPracticeTick * dtTicks;
     let level = villager.skills[skill];
-    while (xp >= skills.xpToNextLevel) {
-      xp -= skills.xpToNextLevel;
-      level = Math.min(skills.maxLevel, level + skills.levelStep);
+    if (xp >= skills.xpToNextLevel) {
+      const steps = Math.floor(xp / skills.xpToNextLevel);
+      xp %= skills.xpToNextLevel;
+      level = Math.min(skills.maxLevel, level + steps * skills.levelStep);
     }
     practice.xp[skill] = xp;
     level = clamp01(level);

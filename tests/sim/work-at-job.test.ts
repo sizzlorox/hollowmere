@@ -120,7 +120,7 @@ describe('villagers work at a job in year 1 (seed 42)', () => {
 const WINDOW_TICKS = 25 * 3 * 4;
 const PRODUCTS: Readonly<Record<string, string>> = simData.workLoads.products;
 /** A day that raises a house. */
-const HOUSE_DAY = 101;
+const HOUSE_DAY = 96;
 /** Day 300 is winter with two sites ordered; day 495 is the watched day of
  *  check-watch and app-day495-work. */
 const DAYS = [HOUSE_DAY, 300, 495];

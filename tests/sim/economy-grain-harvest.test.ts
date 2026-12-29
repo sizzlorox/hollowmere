@@ -6,12 +6,15 @@
  * held 5000 kg of grain for 14 people from 43 fields.
  *
  * Like the food farms (fieldsWanted), the farmers bring in the grain the town
- * will draw before the next harvest (the mill and winter fodder, with the
- * council's field margin) and leave the rest standing. A hungry store still
+ * will draw before the next harvest (the mill and winter fodder, and a tenth
+ * over: `agriculture.grainMargin`) and leave the rest standing. A hungry store still
  * takes the whole crop.
  */
 import { describe, it, expect } from 'vitest';
-import { EconomySystem, fieldSown, FULL_TABLE } from '../../src/sim/economy.js';
+import { harvestWeather } from '../../src/sim/disasters.js';
+import { EconomySystem, fieldSown, FULL_TABLE, type TownTable } from '../../src/sim/economy.js';
+import { Settlement } from '../../src/sim/settlement.js';
+import { townTable } from '../../src/sim/systems/food.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
 import simData from '../../data/sim.json';
 
@@ -31,21 +34,45 @@ function town(grainKg: number): EconomySystem {
 }
 
 /** The first day of autumn: every ripe field is cut. Returns grain brought in. */
-function harvest(econ: EconomySystem, population: number): number {
+function harvest(econ: EconomySystem, population: number, table: TownTable = FULL_TABLE): number {
   const before = econ.getStock('grain');
-  econ.tick(2 * SEASON_DAYS * TICKS_PER_DAY, 2, population, true, undefined, FULL_TABLE);
+  econ.tick(2 * SEASON_DAYS * TICKS_PER_DAY, 2, population, true, undefined, table);
   return econ.getStock('grain') - before;
 }
 
-/** Grain the town draws in a year: the mill's share of its bread, times the field margin. */
+/** Grain the town draws in a year: the mill's share of its bread. */
 function yearDrawKg(econ: EconomySystem, population: number): number {
-  return (econ.getConsumptionPerMonth(population, false).get('grain') ?? 0) * 12 * simData.council.foodFieldMargin;
+  return (econ.getConsumptionPerMonth(population, false).get('grain') ?? 0) * 12;
 }
+
+/** People enough to want all `FIELDS` cut. */
+const HUNGRY = 300;
+
+describe('grain in a failed year', () => {
+  it('the fields bring in the share of a crop the season left standing', () => {
+    const normal = harvest(town(0), HUNGRY);
+    expect(harvest(town(0), HUNGRY, { ...FULL_TABLE, cropShare: () => 0.25 })).toBeCloseTo(normal / 4, -1);
+  });
+
+  it('a town cuts what the weather of its year gives, less what storms and blight took', () => {
+    const s = new Settlement(45);
+    const at = (year: number): number => {
+      const tickCount = year * TICKS_PER_YEAR + 2 * SEASON_DAYS * TICKS_PER_DAY;
+      s.setState({ ...s.getState(), tickCount, year, month: 6, dayOfMonth: 0, season: 2 });
+      return townTable(s.buildContext()).cropShare();
+    };
+    expect(harvestWeather(45, 9).failed).toBe(true);
+    expect(at(8)).toBeCloseTo(harvestWeather(45, 8).factor, 9);
+    expect(at(9)).toBeCloseTo(harvestWeather(45, 9).factor, 9);
+    s.disasters.setState({ ...s.disasters.getState(), standingCrop: 0.5 });
+    expect(townTable(s.buildContext()).cropShare()).toBeCloseTo(harvestWeather(45, 9).factor / 2, 9);
+  });
+});
 
 describe('economy: grain fields bring in what the town will use', () => {
   it('a hungry store takes the whole crop', () => {
     const econ = town(0);
-    const population = 200;
+    const population = HUNGRY;
     expect(yearDrawKg(econ, population)).toBeGreaterThan(FIELDS * simData.agriculture.fieldYieldKg);
     // The day's spoilage takes a little of it at once.
     expect(harvest(econ, population)).toBeGreaterThan(0.99 * FIELDS * simData.agriculture.fieldYieldKg);
@@ -58,7 +85,9 @@ describe('economy: grain fields bring in what the town will use', () => {
     expect(want).toBeLessThan((FIELDS * simData.agriculture.fieldYieldKg) / 2);
     const brought = harvest(econ, population);
     expect(brought).toBeGreaterThan(0.99 * want);
-    expect(brought).toBeLessThan(want + 2 * simData.agriculture.fieldYieldKg);
+    // Half as much again was cut, so the store climbed for decades toward a
+    // mark the fields could not reach (docs/devlog/77-towns-die-again.md).
+    expect(brought).toBeLessThan(1.2 * want);
   });
 
   it('a granary still full from before a crash takes nothing in', () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { World } from '../src/sim/ecs.js';
-import { type DeathCause, type NeedsInputs, NeedsEngine, createNeeds } from '../src/sim/needs.js';
+import { type DeathCause, type LifeEnd, type NeedsInputs, NeedsEngine, createNeeds } from '../src/sim/needs.js';
 import { Settlement, type WorldState } from '../src/sim/settlement.js';
 import { ITEM_TYPES } from '../src/sim/items.js';
 import { NeedsSystem, Villager, NeedsComponent } from '../src/sim/villager.js';
@@ -330,13 +330,13 @@ describe('settlement: per-villager needs wired into the tick (M2)', () => {
   it('starves a settler deterministically per seed when there is no food', () => {
     // An empty store is a famine: the food system's daily hazard picks who
     // starves (needs.ts starvationDeathsToday), so the first death takes days.
-    const starveToDeath = (seed: number): { deathTick: number; cause: DeathCause } => {
+    const starveToDeath = (seed: number): { deathTick: number; cause: LifeEnd } => {
       const s = new Settlement(seed);
       const state = s.getState();
       emptyAllFood(state);
       s.setState(state);
       let deathTick = 0;
-      let cause: DeathCause | null = null;
+      let cause: LifeEnd | null = null;
       // Spring: no harvest falls inside the 60 days, so the store stays empty.
       for (let day = 1; day <= 60 && cause === null; day++) {
         for (let t = 0; t < TICKS_PER_DAY; t++) s.tick();

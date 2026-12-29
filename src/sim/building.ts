@@ -46,6 +46,19 @@ export interface BuildingType {
   readonly footprint: ReadonlyArray<BuildingFootprintTile>;
 }
 
+/** How far a saved footprint tile may lie from its building's position. */
+const MAX_FOOTPRINT_OFFSET = 64;
+
+/** What is wrong with a saved footprint tile, or undefined for a good one. */
+export function savedFootprintProblem(tile: unknown): string | undefined {
+  for (const axis of ['dx', 'dy']) {
+    const at = (tile as Record<string, unknown> | null | undefined)?.[axis];
+    if (!Number.isInteger(at) || Math.abs(at as number) > MAX_FOOTPRINT_OFFSET)
+      return `footprint ${axis} is not a whole number within ${MAX_FOOTPRINT_OFFSET} tiles`;
+  }
+  return undefined;
+}
+
 type SimData = typeof simData;
 
 const rawBuildings = (simData as SimData).buildings as unknown as SimBuildingType[];

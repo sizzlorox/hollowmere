@@ -620,6 +620,13 @@ export class Disasters {
     return harvestWeather(this.seed, year).factor * this.standingCrop;
   }
 
+  /** The share of its usual wild food a meadow bears in `year`: the drought or
+   *  frost that fails the harvest thins it as much. */
+  wildFoodShare(year: number): number {
+    const weather = harvestWeather(this.seed, year);
+    return weather.failed ? weather.factor : 1;
+  }
+
   /** Bring in `year`'s harvest: the share of a normal one, after the season's
    *  weather ({@link harvestWeather}) and the crop that blight, storms and
    *  floods destroyed in the field. The next crop starts whole. */
@@ -725,7 +732,11 @@ export class Disasters {
     const size = this.width * this.height;
     // Validate every entry before mutating: a rejected restore must leave the
     // world untouched (rng, burning and burnt all stay as they were).
-    for (const [index, days] of state.burning) {
+    if (!Array.isArray(state.burning) || !Array.isArray(state.burnt)) {
+      throw new RangeError('disasters.setState: burning and burnt must be arrays');
+    }
+    for (const entry of state.burning) {
+      const [index, days] = Array.isArray(entry) ? entry : [];
       if (typeof index !== 'number' || typeof days !== 'number') {
         throw new RangeError('disasters.setState: burning entries must be [number, number]');
       }

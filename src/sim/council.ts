@@ -28,6 +28,9 @@ import { BUILDING_TYPES, buildingType, repairMaterials } from './building.js';
 import { civicTuning } from './civic.js';
 import { tavernTuning } from './tavern.js';
 import { traderTuning } from './barter.js';
+import { rotateFields } from './council-crops.js';
+import { CROPS } from './crops.js';
+import type { PostedField } from './field-plots.js';
 import { gatheringProblems, gatheringProject, gatheringSite, isGathering } from './council-gathering.js';
 import { bestSite, changedContext, distance, nearest, roadPoints, siteScore } from './council-site.js';
 import { isStonework, stoneworkProblems, stoneworkProject, stoneworkSite } from './council-stone.js';
@@ -105,6 +108,8 @@ export interface TownBoardKnowledge {
   readonly storage?: StorageKnowledge;
   /** The town's farms, and how many its people could bring in when fed. */
   readonly farms?: BoardCapacity;
+  /** Every field, in the economy's order. */
+  readonly fields?: ReadonlyArray<PostedField>;
   /** Project id -> how it is planned (town-projects.ts townProjects); without
    *  it, the projects every town knows. */
   readonly projects?: Readonly<Record<string, ProjectPlan>>;
@@ -178,8 +183,8 @@ export interface CouncilTuning {
   readonly housingOccupancyThreshold: number;
   /** Multiplier applied to projected need for a safety margin. */
   readonly safetyMarginMultiplier: number;
-  /** Fields are planned for food consumption times this (rot and bad years);
-   *  1 plans for exactly the town's mouths. */
+  /** Fields are planned for what the town uses of their crop times this (rot
+   *  and bad years); 1 plans for exactly that. */
   readonly foodFieldMargin?: number;
 }
 
@@ -212,6 +217,9 @@ export interface CouncilDecision {
   /** Road tiles ("x,y") laid to connect the site to the existing road
    *  network, when the project includes road building. */
   readonly roadTiles?: string[];
+  /** What each field is to grow, when the project turns the crops
+   *  (council-crops.ts). */
+  readonly sowing?: ReadonlyArray<string | null>;
   /** Budget this decision takes. */
   readonly budgetSpent: number;
   /** Human-readable reasons, one or more. */
@@ -746,11 +754,11 @@ export class Council {
   }
 
   /** What the town plans to make of a resource, as a multiple of what it uses.
-   *  Fields are planned for the town's mouths plus a margin for rot and bad
-   *  years: fields that only just feed the town leave nothing in store for a
-   *  failed harvest. The margin follows mouths, not the store. */
+   *  Fields, the farms' and the mill's, are planned with a margin for rot and
+   *  bad years: fields that only just cover the need leave nothing in store for
+   *  a failed harvest. The margin follows the need, not the store. */
   private marginFor(resourceId: string): number {
-    return resourceId === 'food' ? (this.tuning.foodFieldMargin ?? 1) : 1;
+    return resourceId === 'food' || CROPS.includes(resourceId) ? (this.tuning.foodFieldMargin ?? 1) : 1;
   }
 
   /** How `projectId` is planned; empty for one that declares nothing. */
@@ -801,6 +809,12 @@ export class Council {
     this.activeProjects = new Map([...this.activeProjects].filter(([, until]) => tick < until));
 
     const activeProjectIds = new Set(this.activeProjects.keys());
+
+    const rotation = rotateFields(board, problems, this.entries);
+    if (rotation) {
+      decisions.push(rotation);
+      this.logEntry(tick, board, rotation);
+    }
 
     // Repairs come first: a standing town is worth more than a new one, but
     // they take at most the repair share of the budget in hand.

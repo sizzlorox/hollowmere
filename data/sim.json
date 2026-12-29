@@ -32,6 +32,7 @@
     "startingFarms": 2,
     "startingHouses": 3,
     "foodPerPersonPerDay": 0.1,
+    "mealCaloriesPerKg": 250,
     "farmYieldPerYear": 400,
     "foodStoreTargetDays": 1080,
     "houseCapacity": 4,
@@ -44,11 +45,11 @@
     "spentReserveSafeShare": 1.0,
     "bodyReserveRefillDays": 160,
     "harvestLabour": {
-      "workersPerField": 2,
+      "workersPerField": 3,
       "childWorkShare": 0.25,
       "elderWorkShare": 0.5,
-      "famineWorkShare": 0.35,
-      "choreHands": 0.75
+      "famineWorkShare": 0.42,
+      "choreHands": 0.9
     }
   },
   "ecology": {
@@ -135,7 +136,7 @@
       "groups": ["grain", "vegetable", "fruit", "meat", "fish", "dairyEggs", "foraged"],
       "groupOf": {
         "grain": "grain", "flour": "grain", "bread": "grain", "game": "meat", "driedFood": "meat", "fish": "fish",
-        "milk": "dairyEggs", "cheese": "dairyEggs", "eggs": "dairyEggs", "wildFood": "foraged"
+        "vegetables": "vegetable", "milk": "dairyEggs", "cheese": "dairyEggs", "eggs": "dairyEggs", "wildFood": "foraged"
       },
       "varietyDecayPerDay": 0.25,
       "varietyRestorePerDay": 0.3,
@@ -240,7 +241,8 @@
     {"id":"fish","weightKg":0.6,"category":"food","spoilagePerDay":[0.08,0.20,0.10,0.04],"coldStorageMultiplier":0.4,"calories":200,"edible":true},
     {"id":"eggs","weightKg":0.05,"category":"food","spoilagePerDay":[0.03,0.10,0.04,0.015],"coldStorageMultiplier":0.3,"calories":80,"edible":true},
     {"id":"malt","weightKg":0.5,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.0005,0.001,0.0005,0.0002],"coldStorageMultiplier":1,"calories":0,"edible":false},
-    {"id":"ale","weightKg":1.0,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.002,0.005,0.002,0.001],"coldStorageMultiplier":0.5,"calories":0,"edible":false}
+    {"id":"ale","weightKg":1.0,"category":"material","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.002,0.005,0.002,0.001],"coldStorageMultiplier":0.5,"calories":0,"edible":false},
+    {"id":"vegetables","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.008,0.015,0.006,0.003],"coldStorageMultiplier":0.4,"calories":125,"edible":true}
   ],
   "storage": {
     "stockpileYard": {"capacityKg":5000,"coldStorage":false},
@@ -400,6 +402,12 @@
     "gestationTicks": 388800,
     "fullFertilityFoodDays": 360,
     "infantDeathChancePerTick": 0.0002,
+    "oldAgeDeathByAge": [
+      {"fromYears": 60, "perYear": 0.025},
+      {"fromYears": 65, "perYear": 0.04},
+      {"fromYears": 70, "perYear": 0.07},
+      {"fromYears": 75, "perYear": 0.12}
+    ],
     "griefInitialIntensity": 1.0,
     "griefDecayPerYear": 0.5,
     "exposureFrailtyByAge": [
@@ -463,7 +471,7 @@
       {"outputId":"cloth","outputQuantity":1,"inputs":{"wool":2},"building":"tailor","ticksPerBatch":120,"season":null,"requiresTool":false},
       {"outputId":"hide","outputQuantity":1,"inputs":{"leather":1},"building":"tanner","ticksPerBatch":90,"season":null,"requiresTool":false},
       {"outputId":"clothing","outputQuantity":1,"inputs":{"hide":1,"cloth":1},"building":"tailor","ticksPerBatch":150,"season":null,"requiresTool":false},
-      {"outputId":"flour","outputQuantity":1,"inputs":{"grain":2},"building":"mill","ticksPerBatch":90,"season":null,"requiresTool":false},
+      {"outputId":"flour","outputQuantity":1,"inputs":{"grain":2},"building":"mill","ticksPerBatch":90,"season":null,"requiresTool":false,"stockMonths":1},
       {"outputId":"bread","outputQuantity":1,"inputs":{"flour":2,"firewood":1},"building":"bakery","ticksPerBatch":120,"season":null,"requiresTool":false},
       {"outputId":"cheese","outputQuantity":1,"inputs":{"milk":5},"building":"dairy","ticksPerBatch":150,"season":null,"requiresTool":false},
       {"outputId":"remedies","outputQuantity":1,"inputs":{"herbs":2},"building":"herbalist","ticksPerBatch":120,"season":null,"requiresTool":false},
@@ -474,7 +482,7 @@
     "consumptionPerPersonPerDay": {"foodCalories": 900, "firewoodKg": 0.1},
     "wearPerPersonPerMonth": {"tool": 0.02, "clothing": 0.025, "pottery": 0.01, "remedies": 0.005},
     "foodDemandPerPersonPerMonth": {"bread": 0.25, "cheese": 0.25},
-    "workshopStock": {"targetMonths": 6, "minUnits": 20, "staffBelow": 0.5},
+    "workshopStock": {"targetMonths": 6, "minUnits": 20, "staffBelow": 0.5, "shareOfKeeping": 0.25},
     "naturalSources": {
       "ironOre": {"building": "bloomery", "stockCap": 200},
       "clay": {"building": "potter", "stockCap": 200},
@@ -486,14 +494,18 @@
   },
   "agriculture": {
     "plantingWindow": {"grain": [3, 4], "vegetables": [3, 4, 5]},
-    "growingDegreeDaysToMature": {"grain": 700, "vegetables": 500},
+    "growingDegreeDaysToMature": {"grain": 700, "vegetables": 650},
     "baseGDDPerDay": 6,
     "frostKillChance": 0.15,
+    "tableCrops": {"vegetables": 0.2},
+    "tableFieldShare": 0.34,
     "soilDepletionPerHarvest": 0.1,
+    "rotationRestore": 0.05,
     "fallowRestorePerYear": 0.25,
     "replantFertility": 0.5,
     "fieldYieldKg": 100,
     "harvestLabourPerField": 2,
+    "grainMargin": 1.1,
     "pestBlightChancePerYear": 0.08,
     "orchardYearsToMature": 4,
     "orchardFruitPerYear": 60
@@ -548,7 +560,8 @@
     "groupsPerYear": 1,
     "foodReserveDays": 360,
     "smallTownPopulation": 20,
-    "smallTownGroupsPerYear": 3
+    "smallTownGroupsPerYear": 3,
+    "abandonPopulation": 7
   },
   "disasters": {
     "fire": {
@@ -580,7 +593,7 @@
     "famine": {
       "reserveDays": 30,
       "failedHarvestChancePerYear": 0.08,
-      "failedHarvestSpellChance": 0.4,
+      "failedHarvestSpellChance": 0.6,
       "failedHarvestYield": [0.1, 0.5]
     },
     "cold": { "temperatureThresholdC": -15, "snapTemperatureC": -20, "snapDays": 3 },

@@ -37,6 +37,9 @@ export type DeathCause =
   | 'accident'
   | 'other';
 
+/** How a villager's time in the town ended: a death, or leaving it for good. */
+export type LifeEnd = DeathCause | 'left';
+
 export interface Needs {
   hunger: number;
   thirst: number;

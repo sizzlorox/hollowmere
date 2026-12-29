@@ -88,6 +88,8 @@ export class FoodSystem implements SimSystem {
 }
 
 const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
+/** Season index of autumn, when the crop shows what it will bring. */
+const AUTUMN = 2;
 /** Day of the year the harvest comes in: the first day of winter (season 3). */
 export const HARVEST_DAY_OF_YEAR = 3 * (MONTHS_PER_YEAR / 4) * DAYS_PER_MONTH;
 
@@ -105,20 +107,22 @@ export function daysToHarvest(dayOfYear: number): number {
 
 /**
  * Kilograms of grain the farmers cut for the table, on top of what the mill and
- * the herd draw: a year of the town's meals less the food in the pool and the
- * larders, and no more than the hands at harvest can bring in. 0 for a town
- * with a year in store. Without it the farmers ploughed ripe grain back in
+ * the herd draw: a year of the town's meals from harvest day on, less what the
+ * pool and the larders then still hold and the farms' crop, and no more than
+ * the hands at harvest can bring in. Without it the farmers ploughed ripe grain back in
  * while the town starved (seed 45, docs/devlog/63-seed-45-famine.md).
  */
 function tableGrainKg(ctx: MealsContext): number {
-  const lackKg = dayNeedKg(ctx) * DAYS_PER_YEAR - pantryKg(ctx);
-  if (lackKg <= 0) return 0;
-  const labour = ctx.tuning.harvestLabour;
-  const hands = harvestHands(ctx.genealogy.byStage(), ctx.state.starvedSinceHarvest, labour);
-  return Math.min(
-    lackKg,
-    fieldsBroughtIn(ctx.economy.getFields().length, hands, labour.workersPerField) * simData.agriculture.fieldYieldKg,
-  );
+  const dayKg = dayNeedKg(ctx);
+  const leftKg = Math.max(0, pantryKg(ctx) - dayKg * daysToHarvest(ctx.clock.dayOfYear));
+  const lackKg = dayKg * DAYS_PER_YEAR - leftKg - standingCropKg(ctx, leftKg);
+  return lackKg <= 0 ? 0 : Math.min(lackKg, grainFieldsCut(ctx) * simData.agriculture.fieldYieldKg);
+}
+
+/** Grain fields the town has the hands to cut, fewer in a famine. */
+function grainFieldsCut(ctx: MealsContext): number {
+  const hands = harvestHands(ctx.genealogy.byStage(), ctx.state.starvedSinceHarvest, ctx.tuning.harvestLabour);
+  return fieldsBroughtIn(ctx.economy.getFields().length, hands, simData.agriculture.harvestLabourPerField);
 }
 
 /** What of the town its meals depend on. */
@@ -132,12 +136,29 @@ const dayNeedKg = (ctx: MealsContext): number => ctx.state.population * ctx.tuni
 /** Food set by for meals: the pool and the larders. */
 const pantryKg = (ctx: MealsContext): number => ctx.state.food + (ctx.households?.foodKg() ?? 0);
 
+/** What the farms' crop now standing will bring in, with `leftKg` in the pool. */
+const standingCropKg = (ctx: MealsContext, leftKg: number): number =>
+  harvestKg(ctx, leftKg, ctx.disasters.cropShare(ctx.clock.year));
+
+/** The food left on harvest day, and what the crop now standing will bring in,
+ *  are less than a year of meals. Before autumn the crop is too young to tell. */
+function leanYearAhead(ctx: MealsContext): boolean {
+  if (ctx.clock.season !== AUTUMN) return false;
+  const dayKg = dayNeedKg(ctx);
+  const yearKg = dayKg * DAYS_PER_YEAR;
+  const leftKg = Math.max(0, pantryKg(ctx) + ctx.economy.famineFoodKg() - dayKg * daysToHarvest(ctx.clock.dayOfYear));
+  return leftKg < yearKg && leftKg + standingCropKg(ctx, leftKg) < yearKg;
+}
+
 /** How the town's meals stand, for its fields and kitchens (EconomySystem). */
 export function townTable(ctx: MealsContext): TownTable {
+  const onRations = (): boolean =>
+    eatFromStores(pantryKg(ctx), ctx.economy.famineFoodKg(), dayNeedKg(ctx), daysToHarvest(ctx.clock.dayOfYear))
+      .ration < 1;
   return {
-    onRations: () =>
-      eatFromStores(pantryKg(ctx), ctx.economy.famineFoodKg(), dayNeedKg(ctx), daysToHarvest(ctx.clock.dayOfYear))
-        .ration < 1,
+    onRations,
+    leanYearAhead: () => leanYearAhead(ctx),
+    starving: () => ctx.state.starvedSinceHarvest && onRations(),
     hasYearInStore: () => pantryKg(ctx) + ctx.economy.famineFoodKg() >= dayNeedKg(ctx) * DAYS_PER_YEAR,
     grainWantedKg: () => tableGrainKg(ctx),
     cropShare: () => ctx.disasters.cropShare(ctx.clock.year),
@@ -169,7 +190,11 @@ class HarvestSystem implements SimSystem {
 
 /** Kilograms the town wants to bring in from its fields in a year of weather
  *  `factor`, with `storeKg` in the food pool. */
-function harvestKg({ state, tuning, genealogy }: SimContext, storeKg: number, factor: number): number {
+function harvestKg(
+  { state, tuning, genealogy }: Pick<SimContext, 'state' | 'tuning' | 'genealogy'>,
+  storeKg: number,
+  factor: number,
+): number {
   // Only the fields the town has hands for are brought in, and starving hands
   // do less: a famine that thins and weakens the town shrinks the next harvest.
   const labour = tuning.harvestLabour;

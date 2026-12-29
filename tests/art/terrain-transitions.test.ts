@@ -207,10 +207,9 @@ describe('terrain transitions: a real world draws no placeholder ground', () => 
     '%s with snow cover %s: every tile resolves to registered art',
     (season, snowCover) => {
       const grid = worldGroundGrid(world, { season, snowCover, entities: fields, roads });
-      // The same world with every terrace step taken as a full-level drop (no
-      // raw elevation), so each terrace edge picks its cliff piece: the cliff
-      // art must resolve too, though seed 42's gentle relief draws none.
-      const steep = { ...grid, elevation: undefined };
+      // The same world with every terrace edge taken as a full-level drop, so
+      // every corner mask the map holds must resolve to art too.
+      const steep = { ...grid, elevation: undefined, bankCourses: undefined };
       const drawn = (g: typeof grid) => {
         const kinds = new Set<string>();
         let missing = 0;
@@ -222,9 +221,9 @@ describe('terrain transitions: a real world draws no placeholder ground', () => 
           }
         return { missing, kinds: [...kinds].sort() };
       };
-      // Not a flat sheet of one tile: shores and roads are drawn; terrace
-      // edges on rolling ground are slopes, drawn as plain ground.
-      expect(drawn(grid)).toEqual({ missing: 0, kinds: ['edge', 'full', 'road'] });
+      // Not a flat sheet of one tile: shores, roads and the banks of the
+      // steep hillsides are drawn.
+      expect(drawn(grid)).toEqual({ missing: 0, kinds: ['cliff', 'edge', 'full', 'road'] });
       expect(drawn(steep)).toEqual({ missing: 0, kinds: ['cliff', 'edge', 'full', 'road'] });
     },
   );

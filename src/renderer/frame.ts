@@ -100,9 +100,9 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
 
   const range = visibleTileRange(cameraX, cameraY, screenW, screenH, zoom);
 
-  // With art, the ground is autotiled (transitions, terrace banks, roads) on
-  // the flat 2:1 grid: terrace tiles paint height inside their own diamond,
-  // so floor and everything standing on it is drawn unlifted.
+  // With art, the ground is autotiled (transitions, roads) on the flat 2:1
+  // grid, and the bank of a terrace edge is laid over it, so floor and
+  // everything standing on it is drawn unlifted.
   const roads = options.roads ?? NO_ROADS;
   const snowCover = options.snowCover ?? 0;
 
@@ -116,7 +116,7 @@ export function computeVisibleFrame(options: FrameOptions): VisibleFrame {
     season,
     seasonIndex,
     season === 'Summer' ? Infinity : snowLine(snowCover),
-    cache.fieldsKey(entities),
+    cache.sitesKey(entities),
     cache.roadsKey(roads),
   ]);
   let ground: GroundGrid | null | undefined;

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Camera } from '../../src/renderer/camera.js';
 import { ObserverUI } from '../../src/ui/observer.js';
-import { chronicleHtml } from '../../src/ui/chronicle.js';
+import { activatesEntry, chronicleHtml } from '../../src/ui/chronicle.js';
 import {
   CHRONICLE_CATEGORIES,
   type ChronicleFilter,
@@ -235,6 +235,19 @@ describe('chronicle: death dates', () => {
   });
 });
 
+describe('a villager who left the town', () => {
+  it('is said to have left, not to have died', () => {
+    const base = town();
+    const gone = rec(4, 'Edda', { dead: true, causeOfDeath: 'left', ageAtDeath: 30, deathTick: 120 * DAY });
+    const people = [...base.villagers(), gone];
+    const ui = new ObserverUI({ ...base, villagers: () => people, villager: (id: number) => people[id] });
+    expect(ui.chronicleEntries().map((e) => e.decision)).toContain('Edda leaves the town aged 30');
+    ui.selectVillager(4);
+    const detail = ui.inspector().detail as VillagerDetail;
+    expect(detail.lifeHistory.at(-1)).toEqual({ tick: 120 * DAY, event: 'Left the town' });
+  });
+});
+
 describe('chronicle: filters', () => {
   it('"all" lists every category, newest first', () => {
     const ui = new ObserverUI(town());
@@ -412,5 +425,21 @@ describe('chronicle: click-to-jump', () => {
     const ui = new ObserverUI(town());
     ui.setChronicleFilter('records');
     expect(chronicleHtml('records', ui.chronicleEntries())).not.toContain('data-jump');
+  });
+});
+
+describe('chronicle: keyboard', () => {
+  const row = { hasAttribute: (name: string) => name === 'data-entry' };
+  const summary = { hasAttribute: () => false };
+
+  it('opens a focused row with Enter or Space', () => {
+    expect(activatesEntry({ key: 'Enter', repeat: false, target: row })).toBe(true);
+    expect(activatesEntry({ key: ' ', repeat: false, target: row })).toBe(true);
+  });
+
+  it('leaves other keys, a held key and the "why" toggle inside a row alone', () => {
+    expect(activatesEntry({ key: 'Tab', repeat: false, target: row })).toBe(false);
+    expect(activatesEntry({ key: 'Enter', repeat: true, target: row })).toBe(false);
+    expect(activatesEntry({ key: 'Enter', repeat: false, target: summary })).toBe(false);
   });
 });

@@ -55,7 +55,7 @@ function invalidSave(mutate: (state: WorldState) => void): Uint8Array {
   return new Uint8Array(
     gzipSync(
       Buffer.from(
-        JSON.stringify({
+        jsonSerialize({
           version: SAVE_SCHEMA_VERSION,
           state: base,
           climate: {
@@ -176,6 +176,15 @@ describe('save/load: rejects invalid restored state (edge cases & invalid input)
       RangeError,
     );
   });
+
+  it('load refuses by name a year so far off that working out its weather would freeze the game', async () => {
+    init(3);
+    for (const field of ['lastHarvestYear', 'tickCount'] as const) {
+      for (const value of [1e12, 1e308]) {
+        await expect(load(invalidSave((state) => (state[field] = value)))).rejects.toThrow(field);
+      }
+    }
+  }, 60_000);
 
   it('load rejects a save whose state has invalid records', async () => {
     await expect(

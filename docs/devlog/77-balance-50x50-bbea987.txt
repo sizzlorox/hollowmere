@@ -1,0 +1,254 @@
+Hollowmere balance — 50 seed(s) x 50 year(s), 32 job(s), 4679 s
+M2 first winter: PASS 100.0% of 50 seeds survived (need >= 70.0%)
+M3 growth: PASS 100.0% of 50 seeds reached 40+ within 15 years (need >= 60.0%)
+M3 reasons: PASS 115020/115020 decisions logged with a reason (115020 chronicle entries)
+M2 strict: 39/50 seeds lost nobody in year one; mean year-one deaths 0.28
+M4 lifecycle: PASS 47/48 surviving seeds plausible at year 40 (need >= 90.0%); left out 2 seed(s) whose town collapsed before year 40 (counted for M6 only): [34 45]; 0 seed(s) alive but did not reach year 40; mean living generations 3.5, mean life expectancy 39.1 y
+M5 economy: FAIL 48/49 surviving seeds exercised every chain within 30 years with no resource stuck at zero or unbounded (need all); left out 1 seed(s) whose town collapsed before year 30 (counted for M6 only): [34]
+  chain: log→firewood: exercised in 49/49 seeds, first in year 1-1
+  chain: log→plank: exercised in 49/49 seeds, first in year 1-1
+  chain: log→charcoal: exercised in 49/49 seeds, first in year 1-1
+  chain: ironOre+charcoal→iron: exercised in 49/49 seeds, first in year 1-1
+  chain: iron→tool: exercised in 49/49 seeds, first in year 1-1
+  chain: wool→cloth: exercised in 49/49 seeds, first in year 1-1
+  chain: leather→hide: exercised in 49/49 seeds, first in year 1-4
+  chain: hide+cloth→clothing: exercised in 49/49 seeds, first in year 1-4
+  chain: grain→flour: exercised in 49/49 seeds, first in year 1-1
+  chain: flour+firewood→bread: exercised in 49/49 seeds, first in year 1-1
+  chain: milk→cheese: exercised in 49/49 seeds, first in year 1-1
+  chain: herbs→remedies: exercised in 49/49 seeds, first in year 1-1
+  chain: clay→pottery: exercised in 49/49 seeds, first in year 1-1
+  chain: grain→malt: exercised in 49/49 seeds, first in year 2-4
+  chain: malt→ale: exercised in 49/49 seeds, first in year 2-4
+  food: min 0 max 16040, at zero 0.4% of months, stuck at zero in 0/49, unbounded in 0/49
+  log: min 40 max 638, at zero 0.0% of months, stuck at zero in 0/49, unbounded in 0/49
+  firewood: min 0 max 2578, at zero 0.0% of months, stuck at zero in 0/49, unbounded in 0/49
+  plank: min 0 max 20.25, at zero 0.3% of months, stuck at zero in 0/49, unbounded in 0/49
+  charcoal: min 0 max 20, at zero 1.1% of months, stuck at zero in 0/49, unbounded in 0/49
+  ironOre: min 0 max 200, at zero 1.1% of months, stuck at zero in 0/49, unbounded in 1/49
+  iron: min 0 max 20, at zero 1.1% of months, stuck at zero in 0/49, unbounded in 0/49
+  tool: min 0.94 max 44.18, at zero 0.0% of months, stuck at zero in 0/49, unbounded in 0/49
+  wool: min 0 max 40.85, at zero 0.0% of months, stuck at zero in 0/49, unbounded in 0/49
+  cloth: min 0 max 20, at zero 0.7% of months, stuck at zero in 0/49, unbounded in 0/49
+  leather: min 0 max 130, at zero 28.0% of months, stuck at zero in 0/49, unbounded in 0/49
+  hide: min 0 max 21, at zero 6.6% of months, stuck at zero in 0/49, unbounded in 0/49
+  clothing: min 0 max 20, at zero 3.1% of months, stuck at zero in 0/49, unbounded in 0/49
+  grain: min 0 max 2969, at zero 25.6% of months, stuck at zero in 0/49, unbounded in 0/49
+  flour: min 0 max 294, at zero 0.9% of months, stuck at zero in 0/49, unbounded in 0/49
+  bread: min 0 max 4.65, at zero 47.6% of months, stuck at zero in 0/49, unbounded in 0/49
+  milk: min 0 max 130, at zero 1.0% of months, stuck at zero in 0/49, unbounded in 0/49
+  cheese: min 0 max 24.56, at zero 8.3% of months, stuck at zero in 0/49, unbounded in 0/49
+  herbs: min 0 max 133, at zero 0.6% of months, stuck at zero in 0/49, unbounded in 0/49
+  remedies: min 0 max 5.9, at zero 0.6% of months, stuck at zero in 0/49, unbounded in 0/49
+  clay: min 0 max 200, at zero 0.6% of months, stuck at zero in 0/49, unbounded in 0/49
+  pottery: min 0 max 20.99, at zero 0.6% of months, stuck at zero in 0/49, unbounded in 0/49
+  malt: min 0 max 180, at zero 6.2% of months, stuck at zero in 0/49, unbounded in 0/49
+  ale: min 0 max 788, at zero 8.9% of months, stuck at zero in 1/49, unbounded in 0/49
+M6 disasters: PASS 10/10 types occurred across 50 seeds x 50 years
+M6 collapse and recovery: PASS 3 collapsed, 3 recovered (need >= 1 of each) — collapsed [5 34 45], recovered [15 46 48]
+alive at end of run: 94.0% (47/50); median year reaching 40: 5; 0 seed(s) stopped early once M2 and M3 were decided
+logging seed 0: 3699 trees felled; mature trees within 25 tiles of the camp 123 -> 0
+gathering seed 0: fish 11185 kg, wildFood 3693 kg
+houses seed 0: stoneHouse 52, woodenHouse 1
+logging seed 1: 3894 trees felled; mature trees within 25 tiles of the camp 196 -> 0
+gathering seed 1: fish 3457 kg, wildFood 6572 kg
+houses seed 1: stoneHouse 51, woodenHouse 2
+logging seed 2: 4291 trees felled; mature trees within 25 tiles of the camp 120 -> 0
+gathering seed 2: fish 1573 kg, wildFood 17977 kg
+houses seed 2: stoneHouse 57, woodenHouse 2
+logging seed 3: 3248 trees felled; mature trees within 25 tiles of the camp 175 -> 0
+gathering seed 3: fish 3560 kg, wildFood 13152 kg
+houses seed 3: stoneHouse 48, woodenHouse 2
+logging seed 4: 3782 trees felled; mature trees within 25 tiles of the camp 238 -> 0
+gathering seed 4: fish 11116 kg, wildFood 2113 kg
+houses seed 4: stoneHouse 46
+logging seed 5: 1576 trees felled; mature trees within 25 tiles of the camp 251 -> 70
+gathering seed 5: fish 11230 kg, wildFood 17465 kg
+houses seed 5: stoneHouse 29, woodenHouse 2
+logging seed 6: 3681 trees felled; mature trees within 25 tiles of the camp 171 -> 0
+gathering seed 6: fish 3305 kg, wildFood 25053 kg
+houses seed 6: stoneHouse 42
+logging seed 7: 3152 trees felled; mature trees within 25 tiles of the camp 266 -> 0
+gathering seed 7: fish 10062 kg, wildFood 7204 kg
+houses seed 7: stoneHouse 51, woodenHouse 1
+logging seed 8: 3752 trees felled; mature trees within 25 tiles of the camp 209 -> 0
+gathering seed 8: fish 11306 kg, wildFood 1728 kg
+houses seed 8: stoneHouse 59, woodenHouse 1
+logging seed 9: 3840 trees felled; mature trees within 25 tiles of the camp 130 -> 0
+gathering seed 9: fish 5334 kg, wildFood 12846 kg
+houses seed 9: stoneHouse 51, woodenHouse 1
+logging seed 10: 3310 trees felled; mature trees within 25 tiles of the camp 71 -> 0
+gathering seed 10: fish 3971 kg, wildFood 21014 kg
+houses seed 10: stoneHouse 52
+logging seed 11: 3987 trees felled; mature trees within 25 tiles of the camp 172 -> 0
+gathering seed 11: fish 1469 kg, wildFood 11836 kg
+houses seed 11: stoneHouse 58, woodenHouse 1
+logging seed 12: 4473 trees felled; mature trees within 25 tiles of the camp 151 -> 0
+gathering seed 12: fish 10721 kg, wildFood 18583 kg
+houses seed 12: stoneHouse 59, woodenHouse 2
+logging seed 13: 3952 trees felled; mature trees within 25 tiles of the camp 121 -> 0
+gathering seed 13: fish 3898 kg, wildFood 4667 kg
+houses seed 13: stoneHouse 53, woodenHouse 4
+logging seed 14: 3728 trees felled; mature trees within 25 tiles of the camp 176 -> 0
+gathering seed 14: wildFood 19784 kg
+houses seed 14: stoneHouse 48, woodenHouse 1
+logging seed 15: 3823 trees felled; mature trees within 25 tiles of the camp 163 -> 0
+gathering seed 15: wildFood 16778 kg
+houses seed 15: stoneHouse 42, woodenHouse 2
+logging seed 16: 3861 trees felled; mature trees within 25 tiles of the camp 118 -> 0
+gathering seed 16: fish 4014 kg, wildFood 1330 kg
+houses seed 16: stoneHouse 47, woodenHouse 3
+logging seed 17: 4064 trees felled; mature trees within 25 tiles of the camp 132 -> 0
+gathering seed 17: fish 12572 kg, wildFood 831 kg
+houses seed 17: stoneHouse 42
+logging seed 18: 3820 trees felled; mature trees within 25 tiles of the camp 192 -> 0
+gathering seed 18: fish 4348 kg, wildFood 10700 kg
+houses seed 18: stoneHouse 44
+logging seed 19: 3299 trees felled; mature trees within 25 tiles of the camp 295 -> 0
+gathering seed 19: fish 5121 kg, wildFood 1787 kg
+houses seed 19: stoneHouse 54, woodenHouse 1
+logging seed 20: 3081 trees felled; mature trees within 25 tiles of the camp 199 -> 0
+gathering seed 20: wildFood 852 kg
+houses seed 20: stoneHouse 54, woodenHouse 3
+logging seed 21: 4184 trees felled; mature trees within 25 tiles of the camp 258 -> 0
+gathering seed 21: fish 5201 kg, wildFood 22404 kg
+houses seed 21: stoneHouse 52, woodenHouse 1
+logging seed 22: 3689 trees felled; mature trees within 25 tiles of the camp 155 -> 0
+gathering seed 22: fish 10775 kg, wildFood 1879 kg
+houses seed 22: stoneHouse 56, woodenHouse 1
+logging seed 23: 3573 trees felled; mature trees within 25 tiles of the camp 255 -> 0
+gathering seed 23: fish 1713 kg, wildFood 1490 kg
+houses seed 23: stoneHouse 52, woodenHouse 1
+logging seed 24: 3542 trees felled; mature trees within 25 tiles of the camp 182 -> 0
+gathering seed 24: fish 3749 kg, wildFood 20189 kg
+houses seed 24: stoneHouse 49, woodenHouse 5
+logging seed 25: 3589 trees felled; mature trees within 25 tiles of the camp 165 -> 0
+gathering seed 25: fish 1962 kg, wildFood 9322 kg
+houses seed 25: stoneHouse 50
+logging seed 26: 3671 trees felled; mature trees within 25 tiles of the camp 202 -> 0
+gathering seed 26: fish 6111 kg, wildFood 1806 kg
+houses seed 26: stoneHouse 47, woodenHouse 3
+logging seed 27: 4193 trees felled; mature trees within 25 tiles of the camp 71 -> 0
+gathering seed 27: fish 730 kg, wildFood 1915 kg
+houses seed 27: stoneHouse 42, woodenHouse 3
+logging seed 28: 4423 trees felled; mature trees within 25 tiles of the camp 152 -> 0
+gathering seed 28: fish 2504 kg, wildFood 10894 kg
+houses seed 28: stoneHouse 50, woodenHouse 1
+logging seed 29: 3726 trees felled; mature trees within 25 tiles of the camp 314 -> 0
+gathering seed 29: fish 12447 kg, wildFood 2119 kg
+houses seed 29: stoneHouse 46, woodenHouse 2
+logging seed 30: 3555 trees felled; mature trees within 25 tiles of the camp 210 -> 0
+gathering seed 30: wildFood 64 kg, fish 9752 kg
+houses seed 30: stoneHouse 45, woodenHouse 1
+logging seed 31: 4135 trees felled; mature trees within 25 tiles of the camp 112 -> 0
+gathering seed 31: wildFood 99 kg
+houses seed 31: stoneHouse 54, woodenHouse 1
+logging seed 32: 3675 trees felled; mature trees within 25 tiles of the camp 118 -> 0
+gathering seed 32: wildFood 6208 kg
+houses seed 32: stoneHouse 52, woodenHouse 1
+logging seed 33: 3678 trees felled; mature trees within 25 tiles of the camp 161 -> 0
+gathering seed 33: fish 5327 kg, wildFood 112 kg
+houses seed 33: stoneHouse 52, woodenHouse 3
+logging seed 34: 1680 trees felled; mature trees within 25 tiles of the camp 250 -> 101
+gathering seed 34: fish 3361 kg, wildFood 780 kg
+houses seed 34: stoneHouse 26, woodenHouse 3
+logging seed 35: 4095 trees felled; mature trees within 25 tiles of the camp 338 -> 0
+gathering seed 35: fish 5707 kg, wildFood 1328 kg
+houses seed 35: stoneHouse 45, woodenHouse 1
+logging seed 36: 4053 trees felled; mature trees within 25 tiles of the camp 265 -> 0
+gathering seed 36: fish 10535 kg, wildFood 20626 kg
+houses seed 36: stoneHouse 56, woodenHouse 2
+logging seed 37: 4593 trees felled; mature trees within 25 tiles of the camp 188 -> 0
+gathering seed 37: fish 13358 kg, wildFood 17610 kg
+houses seed 37: stoneHouse 49
+logging seed 38: 3751 trees felled; mature trees within 25 tiles of the camp 165 -> 0
+gathering seed 38: fish 5918 kg, wildFood 1302 kg
+houses seed 38: stoneHouse 58, woodenHouse 1
+logging seed 39: 3137 trees felled; mature trees within 25 tiles of the camp 180 -> 0
+gathering seed 39: fish 11960 kg, wildFood 3213 kg
+houses seed 39: stoneHouse 49, woodenHouse 4
+logging seed 40: 3657 trees felled; mature trees within 25 tiles of the camp 177 -> 0
+gathering seed 40: fish 10577 kg, wildFood 13706 kg
+houses seed 40: stoneHouse 51
+logging seed 41: 3416 trees felled; mature trees within 25 tiles of the camp 78 -> 0
+gathering seed 41: wildFood 18752 kg
+houses seed 41: stoneHouse 55, woodenHouse 3
+logging seed 42: 3557 trees felled; mature trees within 25 tiles of the camp 199 -> 0
+gathering seed 42: fish 4444 kg, wildFood 10956 kg
+houses seed 42: stoneHouse 50
+logging seed 43: 3955 trees felled; mature trees within 25 tiles of the camp 249 -> 0
+gathering seed 43: fish 11613 kg, wildFood 14006 kg
+houses seed 43: stoneHouse 53, woodenHouse 1
+logging seed 44: 4205 trees felled; mature trees within 25 tiles of the camp 128 -> 0
+gathering seed 44: fish 10937 kg, wildFood 7835 kg
+houses seed 44: stoneHouse 51, woodenHouse 2
+logging seed 45: 1356 trees felled; mature trees within 25 tiles of the camp 278 -> 180
+gathering seed 45: fish 4361 kg, wildFood 888 kg
+houses seed 45: stoneHouse 15, woodenHouse 1
+logging seed 46: 3933 trees felled; mature trees within 25 tiles of the camp 236 -> 0
+gathering seed 46: fish 1829 kg, wildFood 1619 kg
+houses seed 46: stoneHouse 46, woodenHouse 1
+logging seed 47: 4023 trees felled; mature trees within 25 tiles of the camp 139 -> 0
+gathering seed 47: fish 4917 kg, wildFood 8716 kg
+houses seed 47: stoneHouse 54, woodenHouse 1
+logging seed 48: 3236 trees felled; mature trees within 25 tiles of the camp 172 -> 0
+gathering seed 48: fish 1613 kg, wildFood 16308 kg
+houses seed 48: stoneHouse 38, woodenHouse 3
+logging seed 49: 4316 trees felled; mature trees within 25 tiles of the camp 70 -> 0
+gathering seed 49: wildFood 6083 kg, fish 4021 kg
+houses seed 49: stoneHouse 47, woodenHouse 1
+causes of death (all seeds): starvation=897, cold=4, thirst=0, health=0, oldAge=602, infant=1008, fire=67, disease=2713, famine=0, storm=0, flood=0, wolf=23, blight=0, livestock=0, accident=85, other=0
+disaster census (all seeds): fire=716, disease=73292, famine=72, cold=458, storm=17700, flood=425, wolf=465, blight=1010, livestock=1262, accident=452 | collapsed=3 recovered=3
+average population by year (seeds still running): 1:14.6 2:25.1 3:28.6 4:32.9 5:37.6 6:40.4 7:44.2 8:47.6 9:51.0 10:54.2 11:56.9 12:59.7 13:62.6 14:65.3 15:67.6 16:70.7 17:73.7 18:76.4 19:79.5 20:82.0 21:84.3 22:86.4 23:89.0 24:91.7 25:92.8 26:95.7 27:98.5 28:101.6 29:104.5 30:107.2 31:110.8 32:113.9 33:116.7 34:119.7 35:122.6 36:124.9 37:128.2 38:130.4 39:132.9 40:136.3 41:138.2 42:137.5 43:139.7 44:142.0 45:145.7 46:147.7 47:150.8 48:151.1 49:153.8 50:155.5
+seed,population,peak,yearReached40,survivedFirstWinter,yearsRun,starvation,cold,thirst,health,oldAge,infant,fire,disease,famine,storm,flood,wolf,blight,livestock,accident,other,food,farms,houses,councilDecisions,m4Generations,m4LifeExpectancy,m4Under15,m4Over60,m5Chains,m5Pass,collapsed,recovered
+0,183,183,6,1,50,0,0,0,0,10,21,3,61,0,0,0,0,0,0,1,0,18417,41,57,2138,4,43.3,30,15,15,1,0,0
+1,177,178,6,1,50,0,0,0,0,13,13,0,72,0,0,0,0,0,0,1,0,18201,38,56,2191,4,42.0,42,16,15,1,0,0
+2,197,198,4,1,50,0,0,0,0,13,25,1,73,0,0,0,1,0,0,1,0,20917,36,62,2365,4,39.4,54,15,15,1,0,0
+3,165,170,5,1,50,0,0,0,0,16,13,1,53,0,0,0,0,0,0,2,0,16372,38,54,2660,4,47.6,33,15,15,1,0,0
+4,53,155,6,1,50,142,0,0,0,12,16,1,21,0,0,0,1,0,0,3,0,1931,39,49,2117,3,48.0,35,20,15,1,0,0
+5,0,102,7,1,50,108,0,0,0,0,7,0,11,0,0,0,0,0,0,2,0,1,26,34,2399,1,12.2,0,0,15,1,1,0
+6,143,143,8,1,50,0,0,0,0,15,20,8,58,0,0,0,1,0,0,1,0,14767,36,45,2346,3,36.5,29,20,15,1,0,0
+7,174,174,5,1,50,0,0,0,0,13,19,1,52,0,0,0,1,0,0,2,0,16395,42,55,2023,4,39.7,28,12,15,1,0,0
+8,205,205,6,1,50,0,0,0,0,14,21,5,40,0,0,0,0,0,0,2,0,21238,35,63,2296,4,49.0,36,19,15,1,0,0
+9,177,177,5,1,50,0,0,0,0,14,21,2,69,0,0,0,1,0,0,3,0,14826,41,55,2725,4,42.5,48,11,15,1,0,0
+10,178,178,5,1,50,0,0,0,0,12,18,0,63,0,0,0,0,0,0,2,0,16751,36,55,2411,3,40.6,45,16,15,1,0,0
+11,203,203,5,1,50,0,0,0,0,12,24,0,40,0,0,0,0,0,0,2,0,22169,42,63,2532,3,43.6,35,22,15,1,0,0
+12,204,204,6,1,50,0,0,0,0,18,17,0,40,0,0,0,0,0,0,2,0,21591,48,64,2400,3,45.4,40,15,15,1,0,0
+13,192,192,4,1,50,0,0,0,0,15,23,1,59,0,0,0,0,0,0,0,0,19608,38,60,2339,4,39.2,46,16,15,1,0,0
+14,162,167,7,1,50,0,0,0,0,15,23,0,78,0,0,0,1,0,0,2,0,14802,39,53,2419,4,38.9,44,18,15,1,0,0
+15,151,151,5,1,50,93,0,0,0,1,20,0,15,0,0,0,0,0,0,0,0,16392,24,48,2130,3,16.9,59,1,15,1,0,1
+16,169,169,8,1,50,0,1,0,0,11,13,5,50,0,0,0,0,0,0,7,0,10042,42,53,2406,4,41.2,31,17,15,1,0,0
+17,75,141,5,1,50,116,0,0,0,9,17,0,46,0,0,0,1,0,0,2,0,7036,37,45,2367,3,42.3,31,15,15,1,0,0
+18,150,150,7,1,50,33,0,0,0,8,25,0,73,0,0,0,0,0,0,1,0,15555,37,47,1932,4,27.6,53,16,15,1,0,0
+19,183,186,6,1,50,0,0,0,0,19,24,0,83,0,0,0,1,0,0,5,0,7234,46,58,2892,4,34.7,57,16,15,1,0,0
+20,195,195,5,1,50,0,0,0,0,13,19,0,57,0,0,0,0,0,0,1,0,15833,42,60,2983,4,47.1,46,18,15,1,0,0
+21,180,180,5,1,50,0,0,0,0,19,22,0,45,0,0,0,1,0,0,4,0,17284,46,56,2468,3,42.2,41,17,15,1,0,0
+22,193,193,5,1,50,0,0,0,0,14,25,4,66,0,0,0,0,0,0,0,0,18509,27,60,2641,4,41.1,48,11,15,1,0,0
+23,169,177,5,1,50,0,0,0,0,22,24,2,47,0,0,0,1,0,0,0,0,16924,45,56,2699,3,42.5,42,22,15,1,0,0
+24,183,183,5,1,50,0,0,0,0,11,24,0,66,0,0,0,0,0,0,1,0,10679,47,57,2214,4,42.2,55,7,15,1,0,0
+25,163,168,4,1,50,0,1,0,0,17,25,2,71,0,0,0,1,0,0,1,0,17823,29,53,2076,4,44.0,32,22,15,1,0,0
+26,166,167,6,1,50,0,0,0,0,14,31,0,76,0,0,0,0,0,0,1,0,14932,39,53,2223,4,38.6,32,16,15,1,0,0
+27,153,153,6,1,50,0,1,0,0,18,22,0,75,0,0,0,0,0,0,2,0,14703,33,48,2303,3,33.7,36,10,15,1,0,0
+28,163,172,5,1,50,0,0,0,0,14,24,3,75,0,0,0,1,0,0,2,0,6863,44,54,2137,3,37.8,38,12,15,1,0,0
+29,163,163,6,1,50,0,0,0,0,7,23,1,59,0,0,0,2,0,0,1,0,11464,43,51,2377,3,31.8,35,7,15,1,0,0
+30,157,157,7,1,50,0,0,0,0,11,20,2,43,0,0,0,1,0,0,1,0,12689,28,49,1851,4,38.7,26,14,15,1,0,0
+31,187,187,5,1,50,0,0,0,0,10,19,0,69,0,0,0,0,0,0,0,0,18251,44,58,2881,4,42.1,48,14,15,1,0,0
+32,16,180,7,1,50,172,0,0,0,12,20,2,40,0,0,0,2,0,0,1,0,285,48,56,2652,3,42.2,47,11,15,1,0,0
+33,186,186,5,1,50,0,0,0,0,14,19,3,45,0,0,0,0,0,0,0,0,15017,50,58,2337,4,42.5,44,15,15,1,0,0
+34,0,97,5,1,50,108,0,0,0,0,6,0,12,0,0,0,2,0,0,1,0,0,24,32,981,,,,,15,0,1,0
+35,158,158,5,1,50,0,0,0,0,13,19,2,56,0,0,0,0,0,0,1,0,12263,26,49,2438,3,34.9,25,12,15,1,0,0
+36,197,197,5,1,50,0,0,0,0,19,22,0,42,0,0,0,1,0,0,1,0,20494,47,61,2438,4,53.4,41,24,15,1,0,0
+37,165,168,6,1,50,0,0,0,0,11,30,0,86,0,0,0,0,0,0,6,0,18928,35,53,2317,4,35.9,45,10,15,1,0,0
+38,200,200,5,1,50,0,0,0,0,13,21,3,44,0,0,0,1,0,0,2,0,19633,47,62,2317,4,42.6,47,16,15,1,0,0
+39,180,180,6,1,50,0,0,0,0,13,23,0,69,0,0,0,0,0,0,1,0,17287,46,56,2166,4,35.9,42,11,15,1,0,0
+40,171,171,5,1,50,0,0,0,0,13,20,3,86,0,0,0,0,0,0,0,0,17241,41,54,2555,4,37.6,46,8,15,1,0,0
+41,198,198,5,1,50,0,1,0,0,9,17,3,41,0,0,0,0,0,0,5,0,18800,47,62,2069,3,46.3,33,9,15,1,0,0
+42,165,169,7,1,50,0,0,0,0,11,28,1,86,0,0,0,0,0,0,2,0,16392,36,53,2430,3,38.7,42,12,15,1,0,0
+43,183,183,6,1,50,0,0,0,0,13,24,0,49,0,0,0,1,0,0,4,0,19599,35,57,2748,3,42.5,48,13,15,1,0,0
+44,177,177,6,1,50,0,0,0,0,16,28,1,65,0,0,0,0,0,0,1,0,4751,46,56,2164,3,35.5,41,16,15,1,0,0
+45,0,54,5,1,50,56,0,0,0,0,6,0,7,0,0,0,0,0,0,2,0,0,11,19,1034,,,,,15,0,1,0
+46,162,162,8,1,50,7,0,0,0,9,23,5,63,0,0,0,1,0,0,0,0,15453,40,51,2119,3,29.2,40,8,15,1,0,1
+47,186,186,5,1,50,0,0,0,0,15,20,2,65,0,0,0,0,0,0,2,0,10514,30,58,2129,4,36.9,49,13,15,1,0,0
+48,142,142,7,1,50,62,0,0,0,0,17,0,24,0,0,0,0,0,0,1,0,9235,34,45,1829,4,21.7,38,2,15,1,0,1
+49,166,166,7,1,50,0,0,0,0,11,7,0,27,0,0,0,0,0,0,0,0,16302,42,52,2356,3,49.0,25,18,15,1,0,0
+wrote out/balance_seed50_years50.json

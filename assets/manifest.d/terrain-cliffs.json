@@ -1,0 +1,4296 @@
+{
+ "assets": {
+  "terrain-cliff/Summer/2/10": {
+   "file": "assets/terrain/cliff/summer_2_10.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 2,
+    "chargedGenerations": 10,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/4/01": {
+   "file": "assets/terrain/cliff/summer_4_01.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 4,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/6": {
+   "file": "assets/terrain/cliff/summer_6_33.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 3 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/6/32": {
+   "file": "assets/terrain/cliff/summer_6_32.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/6/23": {
+   "file": "assets/terrain/cliff/summer_6_23.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 3 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/6/22": {
+   "file": "assets/terrain/cliff/summer_6_22.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/6/21": {
+   "file": "assets/terrain/cliff/summer_6_21.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/6/12": {
+   "file": "assets/terrain/cliff/summer_6_12.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/6/11": {
+   "file": "assets/terrain/cliff/summer_6_11.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/6/10": {
+   "file": "assets/terrain/cliff/summer_6_10.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/6/01": {
+   "file": "assets/terrain/cliff/summer_6_01.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/8": {
+   "file": "assets/terrain/cliff/summer_8_33.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 3 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/8/32": {
+   "file": "assets/terrain/cliff/summer_8_32.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/8/23": {
+   "file": "assets/terrain/cliff/summer_8_23.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 3 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/8/22": {
+   "file": "assets/terrain/cliff/summer_8_22.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/8/21": {
+   "file": "assets/terrain/cliff/summer_8_21.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/8/12": {
+   "file": "assets/terrain/cliff/summer_8_12.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/8/11": {
+   "file": "assets/terrain/cliff/summer_8_11.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/8/10": {
+   "file": "assets/terrain/cliff/summer_8_10.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/8/01": {
+   "file": "assets/terrain/cliff/summer_8_01.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/9": {
+   "file": "assets/terrain/cliff/summer_9_33.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 3 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/9/32": {
+   "file": "assets/terrain/cliff/summer_9_32.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/9/23": {
+   "file": "assets/terrain/cliff/summer_9_23.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 3 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/9/22": {
+   "file": "assets/terrain/cliff/summer_9_22.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/9/21": {
+   "file": "assets/terrain/cliff/summer_9_21.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/9/12": {
+   "file": "assets/terrain/cliff/summer_9_12.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/9/11": {
+   "file": "assets/terrain/cliff/summer_9_11.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/9/10": {
+   "file": "assets/terrain/cliff/summer_9_10.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/9/01": {
+   "file": "assets/terrain/cliff/summer_9_01.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/10": {
+   "file": "assets/terrain/cliff/summer_10_33.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 3 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/10/32": {
+   "file": "assets/terrain/cliff/summer_10_32.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/10/23": {
+   "file": "assets/terrain/cliff/summer_10_23.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 3 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/10/22": {
+   "file": "assets/terrain/cliff/summer_10_22.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/10/21": {
+   "file": "assets/terrain/cliff/summer_10_21.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/10/12": {
+   "file": "assets/terrain/cliff/summer_10_12.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/10/11": {
+   "file": "assets/terrain/cliff/summer_10_11.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/10/10": {
+   "file": "assets/terrain/cliff/summer_10_10.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/10/01": {
+   "file": "assets/terrain/cliff/summer_10_01.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/11/01": {
+   "file": "assets/terrain/cliff/summer_11_01.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 11,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/12": {
+   "file": "assets/terrain/cliff/summer_12_33.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 3 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/12/32": {
+   "file": "assets/terrain/cliff/summer_12_32.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/12/23": {
+   "file": "assets/terrain/cliff/summer_12_23.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 3 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/12/22": {
+   "file": "assets/terrain/cliff/summer_12_22.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/12/21": {
+   "file": "assets/terrain/cliff/summer_12_21.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/12/12": {
+   "file": "assets/terrain/cliff/summer_12_12.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/12/11": {
+   "file": "assets/terrain/cliff/summer_12_11.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/12/10": {
+   "file": "assets/terrain/cliff/summer_12_10.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/12/01": {
+   "file": "assets/terrain/cliff/summer_12_01.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/13/10": {
+   "file": "assets/terrain/cliff/summer_13_10.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 13,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/14": {
+   "file": "assets/terrain/cliff/summer_14_33.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 3 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/14/32": {
+   "file": "assets/terrain/cliff/summer_14_32.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/14/23": {
+   "file": "assets/terrain/cliff/summer_14_23.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 3 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/14/22": {
+   "file": "assets/terrain/cliff/summer_14_22.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/14/21": {
+   "file": "assets/terrain/cliff/summer_14_21.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/14/12": {
+   "file": "assets/terrain/cliff/summer_14_12.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 2 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/14/11": {
+   "file": "assets/terrain/cliff/summer_14_11.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/14/10": {
+   "file": "assets/terrain/cliff/summer_14_10.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Summer/14/01": {
+   "file": "assets/terrain/cliff/summer_14_01.png",
+   "category": "terrain",
+   "season": "Summer",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a sunlit lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/2/10": {
+   "file": "assets/terrain/cliff/winter_2_10.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 2,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/4/01": {
+   "file": "assets/terrain/cliff/winter_4_01.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 4,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/6": {
+   "file": "assets/terrain/cliff/winter_6_33.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 3 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/6/32": {
+   "file": "assets/terrain/cliff/winter_6_32.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/6/23": {
+   "file": "assets/terrain/cliff/winter_6_23.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 3 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/6/22": {
+   "file": "assets/terrain/cliff/winter_6_22.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/6/21": {
+   "file": "assets/terrain/cliff/winter_6_21.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/6/12": {
+   "file": "assets/terrain/cliff/winter_6_12.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/6/11": {
+   "file": "assets/terrain/cliff/winter_6_11.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/6/10": {
+   "file": "assets/terrain/cliff/winter_6_10.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/6/01": {
+   "file": "assets/terrain/cliff/winter_6_01.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 6,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/8": {
+   "file": "assets/terrain/cliff/winter_8_33.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 3 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/8/32": {
+   "file": "assets/terrain/cliff/winter_8_32.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/8/23": {
+   "file": "assets/terrain/cliff/winter_8_23.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 3 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/8/22": {
+   "file": "assets/terrain/cliff/winter_8_22.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/8/21": {
+   "file": "assets/terrain/cliff/winter_8_21.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/8/12": {
+   "file": "assets/terrain/cliff/winter_8_12.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/8/11": {
+   "file": "assets/terrain/cliff/winter_8_11.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/8/10": {
+   "file": "assets/terrain/cliff/winter_8_10.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/8/01": {
+   "file": "assets/terrain/cliff/winter_8_01.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 8,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/9": {
+   "file": "assets/terrain/cliff/winter_9_33.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 3 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/9/32": {
+   "file": "assets/terrain/cliff/winter_9_32.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/9/23": {
+   "file": "assets/terrain/cliff/winter_9_23.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 3 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/9/22": {
+   "file": "assets/terrain/cliff/winter_9_22.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/9/21": {
+   "file": "assets/terrain/cliff/winter_9_21.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/9/12": {
+   "file": "assets/terrain/cliff/winter_9_12.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/9/11": {
+   "file": "assets/terrain/cliff/winter_9_11.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/9/10": {
+   "file": "assets/terrain/cliff/winter_9_10.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/9/01": {
+   "file": "assets/terrain/cliff/winter_9_01.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 9,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/10": {
+   "file": "assets/terrain/cliff/winter_10_33.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 3 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/10/32": {
+   "file": "assets/terrain/cliff/winter_10_32.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/10/23": {
+   "file": "assets/terrain/cliff/winter_10_23.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 3 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/10/22": {
+   "file": "assets/terrain/cliff/winter_10_22.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/10/21": {
+   "file": "assets/terrain/cliff/winter_10_21.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/10/12": {
+   "file": "assets/terrain/cliff/winter_10_12.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/10/11": {
+   "file": "assets/terrain/cliff/winter_10_11.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/10/10": {
+   "file": "assets/terrain/cliff/winter_10_10.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/10/01": {
+   "file": "assets/terrain/cliff/winter_10_01.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 10,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 160 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/11/01": {
+   "file": "assets/terrain/cliff/winter_11_01.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 11,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/12": {
+   "file": "assets/terrain/cliff/winter_12_33.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 3 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/12/32": {
+   "file": "assets/terrain/cliff/winter_12_32.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/12/23": {
+   "file": "assets/terrain/cliff/winter_12_23.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 3 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/12/22": {
+   "file": "assets/terrain/cliff/winter_12_22.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/12/21": {
+   "file": "assets/terrain/cliff/winter_12_21.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/12/12": {
+   "file": "assets/terrain/cliff/winter_12_12.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/12/11": {
+   "file": "assets/terrain/cliff/winter_12_11.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/12/10": {
+   "file": "assets/terrain/cliff/winter_12_10.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/12/01": {
+   "file": "assets/terrain/cliff/winter_12_01.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 12,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 64 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/13/10": {
+   "file": "assets/terrain/cliff/winter_13_10.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 13,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 128 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/14": {
+   "file": "assets/terrain/cliff/winter_14_33.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 3 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/14/32": {
+   "file": "assets/terrain/cliff/winter_14_32.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 3 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/14/23": {
+   "file": "assets/terrain/cliff/winter_14_23.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 3 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/14/22": {
+   "file": "assets/terrain/cliff/winter_14_22.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/14/21": {
+   "file": "assets/terrain/cliff/winter_14_21.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 2 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/14/12": {
+   "file": "assets/terrain/cliff/winter_14_12.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 2 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/14/11": {
+   "file": "assets/terrain/cliff/winter_14_11.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/14/10": {
+   "file": "assets/terrain/cliff/winter_14_10.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 1 to 0 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  },
+  "terrain-cliff/Winter/14/01": {
+   "file": "assets/terrain/cliff/winter_14_01.png",
+   "category": "terrain",
+   "season": "Winter",
+   "anchor": [
+    32,
+    16
+   ],
+   "frameData": {
+    "frameWidth": 64,
+    "frameHeight": 56,
+    "frameCount": 1,
+    "directions": 1,
+    "seasons": 1
+   },
+   "pixellab": {
+    "tool": "inpaint_image",
+    "id": "b6ce77d6-9309-40ca-8790-8e6c04eed640",
+    "createdAt": "2026-12-28",
+    "paletteLock": {
+     "tool": "reduce_colors",
+     "jobId": "05f8582d-db38-43c7-b39a-3fafdc6d0a23",
+     "chargedGenerations": 0.1,
+     "palette_image": "the Hollowmere Frontier palette (assets/style/palette.json)",
+     "dithering": "none"
+    },
+    "params": {
+     "description": "natural eroded earth bank where a meadow drops one terrace: a vertical face of crumbling dark brown soil with grey boulders and cracked bedrock showing through, a few roots, ragged light green grass overhanging the top edge, small fallen stones and grass tufts along the foot, lit from the top left so the faces turned left are lighter and the faces turned right are darker. Rough and irregular, not bricks, not a built wall, no outline",
+     "seed": 2207,
+     "image": "docs/devlog/cliff-art/guide.png",
+     "mask": "docs/devlog/cliff-art/guide-mask.png"
+    },
+    "mask": 14,
+    "chargedGenerations": 0,
+    "assembly": "the wall around column 224 of the PixelLab picture assets/terrain/cliff/picture.png, 0 to 1 of 3 courses high, with a snowy lip and a shadow at its foot; the meadow is transparent"
+   }
+  }
+ }
+}
