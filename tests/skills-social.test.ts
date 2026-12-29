@@ -8,6 +8,7 @@ import { TICKS_PER_DAY } from '../src/sim/config.js';
 import {
   SkillSocialSystem,
   RelationshipsComponent,
+  SkillPracticeComponent,
   relationshipKind,
   relationshipStrength,
   ALL_SKILLS,
@@ -81,6 +82,18 @@ describe('skills', () => {
     expect(decayed).toBeLessThan(practiced);
     // Levels never fall below the minimum.
     expect(decayed).toBeGreaterThanOrEqual(0);
+  });
+
+  it('turns a hoard of experience from a hand-edited save into levels at once', () => {
+    const world = new World();
+    const system = new SkillSocialSystem();
+    const a = spawn(world, 'A');
+    system.practice(world, a, 'farming', 0);
+    world.getComponent(a, SkillPracticeComponent)!.xp.farming = 1e9;
+    const started = performance.now();
+    expect(system.practice(world, a, 'farming', 1)).toBe(1);
+    expect(performance.now() - started).toBeLessThan(200);
+    expect(world.getComponent(a, SkillPracticeComponent)!.xp.farming).toBeLessThan(1);
   });
 
   it('practicing one skill does not raise the others', () => {
