@@ -89,7 +89,7 @@ describe('repo hygiene', () => {
       return !!file && /\bopenHarness\b|from 'playwright'/.test(readFileSync(join(root, file), 'utf8'));
     };
     const browserSteps = cfg.verify.steps.filter((s) => s.run && opensBrowser(s.run));
-    expect(browserSteps.map((s) => s.name)).toContain('check-smoke');
+    expect(browserSteps.map((s) => s.name)).toContain('browser-checks');
     expect(browserSteps.filter((s) => !s.browser).map((s) => s.name)).toEqual([]);
   });
 

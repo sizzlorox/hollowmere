@@ -32,6 +32,13 @@ Save each report (`npm run -s live-play -- --seed 42 --until "Y1 M2 D6" --report
 - Floods along the river only: `npm run -s check -- flood` presses Flood in a river town (seed 45) and in one far from any river (seed 14), and proves what each chronicle row says. Look for the town by the water in `out/check-flood/flood-river.png` and for open country in `flood-clear.png`.
 - Loads over the river: `npm run -s check -- crossing` watches an hour of seed 45 minute by minute and proves that carriers cross by the bridge, one tile a minute at most. Look for a carrier with its load on the bridge, water on both sides, in `out/check-crossing/crossing-bridge.png`.
 - The grain harvest, or with `--crop vegetables` the vegetables': `npm run -s check -- harvest` opens the morning seed 42's crop stands ripe, clicks a field and proves that the inspector counts the cutting up until the field lies bare. Look for the farmer beside the selected field in `out/check-harvest/harvest-cutting.png`.
+- Children on the map: `npm run -s check -- children` finds every child the HUD counts, follows one, and proves that none is out at midnight. Look for the small sprites among the houses in `out/check-children/children-noon.png`.
+
+## Run the gate's browser checks
+
+`npm run browser-checks` (the gate step of that name) runs them all in one server and one browser, and ends with the seconds each took and why the failed ones failed. Repeat one alone with its own script, such as `npm run check-well`; frames land in `out/`.
+
+To add a check to the gate, write its script as `scripts/checks.d/README.md` says and add its command, `"npx tsx scripts/check-<name>.mjs"`, to `browser-checks` in `package.json`. Export `measuresRealTime = true` only when it judges frames, seconds or memory: such a check runs alone, the others side by side. Every page draws 4 frames a second, which keeps the session within the 4 cores a gate may use; export `fps` when the check needs more. Wait for game ticks or for what the page shows (`scripts/play.mjs`), never for a fixed time.
 
 ## Stop at a moment in your own script
 

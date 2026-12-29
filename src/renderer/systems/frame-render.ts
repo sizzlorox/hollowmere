@@ -6,6 +6,7 @@ import type { RendererContext, RendererSystem } from '../Renderer.js';
 import { PlaceholderTally, StandInTally } from '../game-id.js';
 import { TownFraming } from '../town-frame.js';
 import { largestClearRect, measureLayout } from '../../ui/layout.js';
+import type { Standing } from '../town-frame.js';
 
 /** The biggest part of the canvas no HUD strip or open panel covers; null
  *  until the HUD strip has drawn (it is empty, so unmeasured, at first). */
@@ -50,10 +51,28 @@ export class FrameRenderSystem implements RendererSystem {
     return this.glide.atRest;
   }
 
+  /** The renderer starts on the map centre; frame the town in the map the
+   *  panels leave clear until the player takes the camera (town-frame.ts).
+   *  Call before the frame's commands are laid out from the camera. */
+  frameTown(ctx: RendererContext): void {
+    this.framing.update(
+      ctx.camera,
+      ctx.entities,
+      () => clearMap(ctx.camera),
+      () => this.drawnVillagers(),
+    );
+  }
+
+  /** Each villager where it was last drawn, which on a slow page is well short
+   *  of its tile. */
+  private drawnVillagers(): Standing[] {
+    return this.glide
+      .lastDrawn()
+      .filter(({ key }) => key.includes(':villager:'))
+      .map(({ x, y }) => ({ kind: 'villager', tx: x, ty: y }));
+  }
+
   onFrame(ctx: RendererContext, commands: DrawCommand[]): void {
-    // The renderer starts on the map centre; frame the town in the map the
-    // panels leave clear until the player takes the camera (town-frame.ts).
-    this.framing.update(ctx.camera, ctx.entities, () => clearMap(ctx.camera));
     this.entities = ctx.entities;
     const now = typeof performance === 'undefined' ? Date.now() : performance.now();
     const zoom = ctx.camera.state.zoom;

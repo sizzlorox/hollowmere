@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * npm run check-panels [-- --out docs/devlog/35-panels-live] [--seasons spring,winter] [--timeout 240]
+ * npm run check-panels [-- --out docs/devlog/35-panels-live] [--seasons spring,summer,autumn,winter] [--timeout 240]
  *
- * A live four-season session of the observer panels. For seed 42 at midday in
+ * A live session of the observer panels: in summer as the npm script starts it
+ * for the gate, in every season named with --seasons. For seed 42 at midday in
  * the middle of each season of year 2 it opens the game in headless Chromium
  * (villager 3 selected, so the inspector has content), then, as a person
  * would, presses O, C and S to unfold the Overlays, Chronicle and Statistics
@@ -27,9 +28,10 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { filledShare, openHarness } from './screenshot.mjs';
+import { settled } from './play.mjs';
+import { filledShare, openHarness, timeoutSeconds } from './screenshot.mjs';
 import { debugMenuProblems, isConsoleProblem, panelCheckProblems } from './panel-check.js';
-import { isMain } from './is-main.mjs';
+import { runAsScript } from './is-main.mjs';
 
 const calendar = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar;
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
@@ -45,7 +47,7 @@ function parseArgs(argv) {
     if (value === undefined) throw new Error(`${flag} needs a value`);
     if (flag === '--out') args.out = value;
     else if (flag === '--seasons') args.seasons = value.split(',');
-    else if (flag === '--timeout') args.timeout = Number(value);
+    else if (flag === '--timeout') args.timeout = timeoutSeconds(value);
     else throw new Error(`unknown flag ${flag}; flags: --out <dir> --seasons <list> --timeout <s>`);
   }
   const bad = args.seasons.filter((s) => !SEASONS.includes(s));
@@ -126,7 +128,7 @@ async function checkSeason(harness, season, args, saved) {
         timeout: SHOW_MS,
       })
       .catch(() => {});
-    await page.waitForTimeout(1500);
+    await settled(page);
 
     // Overlays: each on alone, until the layer reports what it tinted.
     const overlayButtons = await page.$$eval('#overlays button[data-overlay]', (bs) =>
@@ -172,7 +174,7 @@ async function checkSeason(harness, season, args, saved) {
       const marker = await waitCanvasData(page, 'selectionMarker', (v) => v === expected);
       jump = { entry, expected, marker };
       console.log(`check-panels: ${label} chronicle click "${entry}" -> marker ${marker ?? 'none'} (want ${expected})`);
-      await page.waitForTimeout(800); // the camera glides to the subject
+      await settled(page);
       await shot(page, args.out, `${season}-chronicle-jump`, saved);
     }
 
@@ -238,11 +240,11 @@ async function checkDebugMenu(harness, args, saved) {
   }
 }
 
-async function main() {
-  const args = parseArgs(process.argv.slice(2));
+export async function run(argv, open = openHarness) {
+  const args = parseArgs(argv);
   mkdirSync(resolve(args.out), { recursive: true });
   // The expectations come from the app's own registries.
-  const harness = await openHarness();
+  const harness = await open();
   const saved = [];
   let problems = [];
   try {
@@ -276,14 +278,8 @@ async function main() {
     await harness.close();
   }
   console.log(`check-panels: saved ${saved.length} frames in ${args.out}`);
-  for (const p of problems) console.error(`check-panels: FAIL ${p}`);
-  if (problems.length > 0) process.exitCode = 1;
-  else console.log('check-panels: every panel opened with content, console clean');
+  if (problems.length > 0) throw new Error(problems.join('\n  '));
+  console.log('check-panels: every panel opened with content, console clean');
 }
 
-if (isMain(import.meta.url)) {
-  await main().catch((err) => {
-    console.error(`check-panels: ${err instanceof Error ? err.stack : String(err)}`);
-    process.exitCode = 1;
-  });
-}
+await runAsScript(import.meta.url, run);

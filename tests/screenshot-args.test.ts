@@ -115,39 +115,47 @@ describe('screenshot --watch args', () => {
   });
 });
 
-describe('watchProblems: the first and last watched frames must show a live world', () => {
+describe('watchProblems: the watched frames must show a live world', () => {
   const v = (id: number, x: number, y: number) => ({ id, x, y });
   const frame = (tickCount: number, villagers: { id: number; x: number; y: number }[]) => ({ tickCount, villagers });
 
   it('passes when the tick advanced and a villager changed tile', () => {
-    expect(watchProblems(frame(100, [v(0, 5, 5), v(1, 8, 8)]), frame(400, [v(0, 5, 5), v(1, 9, 8)]))).toEqual([]);
+    expect(watchProblems([frame(100, [v(0, 5, 5), v(1, 8, 8)]), frame(400, [v(0, 5, 5), v(1, 9, 8)])])).toEqual([]);
+  });
+
+  // Seen: 360 ticks are three work cycles, and all 16 villagers of day 495
+  // ended on the tile they started from.
+  it('passes when a villager walked off and is back on its tile in the last frame', () => {
+    const frames = [frame(100, [v(0, 5, 5)]), frame(172, [v(0, 9, 5)]), frame(460, [v(0, 5, 5)])];
+    expect(watchProblems(frames)).toEqual([]);
   });
 
   it('fails a paused clock: the tick did not advance', () => {
-    const problems: string[] = watchProblems(frame(713400, [v(0, 5, 5)]), frame(713400, [v(0, 6, 5)]));
+    const problems: string[] = watchProblems([frame(713400, [v(0, 5, 5)]), frame(713400, [v(0, 6, 5)])]);
     expect(problems.join('\n')).toMatch(/tick/);
   });
 
-  it('fails when the clock ran but no villager changed tile', () => {
-    const problems: string[] = watchProblems(
+  it('fails when the clock ran but no villager changed tile in any frame', () => {
+    const problems: string[] = watchProblems([
       frame(100, [v(0, 5, 5), v(1, 8, 8)]),
+      frame(250, [v(0, 5, 5), v(1, 8, 8)]),
       frame(400, [v(0, 5, 5), v(1, 8, 8)]),
-    );
+    ]);
     expect(problems.join('\n')).toMatch(/villager/);
   });
 
   it('a sub-tile step inside the same tile is not a move between tiles', () => {
-    const problems: string[] = watchProblems(frame(100, [v(0, 5.1, 5)]), frame(400, [v(0, 5.3, 5)]));
+    const problems: string[] = watchProblems([frame(100, [v(0, 5.1, 5)]), frame(400, [v(0, 5.3, 5)])]);
     expect(problems.join('\n')).toMatch(/villager/);
   });
 
-  it('only compares villagers present in both frames (births and deaths are not moves)', () => {
-    const problems: string[] = watchProblems(frame(100, [v(0, 5, 5)]), frame(400, [v(0, 5, 5), v(7, 1, 1)]));
+  it('only compares a villager with itself (births and deaths are not moves)', () => {
+    const problems: string[] = watchProblems([frame(100, [v(0, 5, 5)]), frame(400, [v(0, 5, 5), v(7, 1, 1)])]);
     expect(problems.join('\n')).toMatch(/villager/);
   });
 
   it('reports both problems for a fully frozen sequence', () => {
-    expect(watchProblems(frame(5, [v(0, 1, 1)]), frame(5, [v(0, 1, 1)]))).toHaveLength(2);
+    expect(watchProblems([frame(5, [v(0, 1, 1)]), frame(5, [v(0, 1, 1)])])).toHaveLength(2);
   });
 });
 

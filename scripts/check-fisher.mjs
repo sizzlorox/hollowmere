@@ -13,6 +13,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { playOn, playUntil, settled } from './play.mjs';
+import { runAsScript } from './is-main.mjs';
 import { openHarness } from './screenshot.mjs';
 
 const VIEWPORT = { width: 1280, height: 800 };
@@ -77,11 +78,11 @@ async function findFisher(page) {
   throw new Error(`nobody near the hut is fishing; the inspector shows:\n${await inspector(page)}`);
 }
 
-async function main(argv) {
+export async function run(argv, open = openHarness) {
   const at = argv.indexOf('--out');
   const out = resolve(at >= 0 ? argv[at + 1] : 'out/check-fisher/fisher');
   mkdirSync(dirname(out), { recursive: true });
-  const harness = await openHarness();
+  const harness = await open();
   try {
     const page = await harness.browser.newPage({ viewport: VIEWPORT });
     const errors = [];
@@ -127,7 +128,4 @@ async function main(argv) {
   }
 }
 
-main(process.argv.slice(2)).catch((err) => {
-  console.error(`check-fisher: ${err.message}`);
-  process.exitCode = 1;
-});
+await runAsScript(import.meta.url, run);

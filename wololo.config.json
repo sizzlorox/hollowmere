@@ -63,31 +63,10 @@
         "run": "npm run build"
       },
       {
-        "name": "app-panels",
-        "paths": [
-          "src/**",
-          "public/**",
-          "index.html",
-          "scripts/**",
-          "package.json",
-          "vite.config.*"
-        ],
-        "run": "node scripts/check-panels.mjs --seasons summer --out out/check-panels",
-        "timeoutSec": 600,
-        "browser": true
-      },
-      {
-        "name": "app-memory",
-        "paths": [
-          "src/**",
-          "public/**",
-          "index.html",
-          "scripts/**",
-          "package.json",
-          "vite.config.*"
-        ],
-        "run": "npm run check-memory",
-        "timeoutSec": 300,
+        "name": "browser-checks",
+        "run": "npm run browser-checks",
+        "when": "always",
+        "timeoutSec": 1800,
         "browser": true
       },
       {
@@ -119,8 +98,9 @@
         "app": {
           "start": "npx vite --port 5198 --strictPort",
           "url": "http://localhost:5198/?seed=42&day=495&hour=10&select=villager:0",
-          "expect": "canvas",
-          "waitMs": 90000
+          "expect": "body:not([data-loading]) canvas[data-selection-marker=\"villager:0\"]",
+          "waitMs": 1000,
+          "settleMs": 120000
         }
       },
       {
@@ -136,65 +116,10 @@
         "app": {
           "start": "npx vite --port 5197 --strictPort",
           "url": "http://localhost:5197/?seed=42&day=495&hour=10&select=villager:0&speed=3",
-          "expect": "canvas",
-          "waitMs": 90000
+          "expect": "body:not([data-loading]) canvas[data-selection-marker=\"villager:0\"]",
+          "waitMs": 1000,
+          "settleMs": 120000
         }
-      },
-      {
-        "name": "app-watch-diff",
-        "paths": [
-          "src/**",
-          "public/**",
-          "index.html",
-          "scripts/**",
-          "package.json",
-          "vite.config.*"
-        ],
-        "run": "npm run check-watch",
-        "timeoutSec": 600,
-        "browser": true
-      },
-      {
-        "name": "app-watch-days",
-        "paths": [
-          "src/**",
-          "public/**",
-          "index.html",
-          "scripts/**",
-          "package.json",
-          "vite.config.*"
-        ],
-        "run": "npm run check-watch-days",
-        "timeoutSec": 600,
-        "browser": true
-      },
-      {
-        "name": "app-pace",
-        "paths": [
-          "src/**",
-          "public/**",
-          "index.html",
-          "scripts/**",
-          "package.json",
-          "vite.config.*"
-        ],
-        "run": "npm run check-pace",
-        "timeoutSec": 600,
-        "browser": true
-      },
-      {
-        "name": "app-logging",
-        "paths": [
-          "src/**",
-          "public/**",
-          "index.html",
-          "scripts/**",
-          "package.json",
-          "vite.config.*"
-        ],
-        "run": "npm run check-logging",
-        "timeoutSec": 600,
-        "browser": true
       },
       {
         "name": "app-follow-selected",
@@ -210,48 +135,9 @@
           "start": "npx vite --port 5196 --strictPort",
           "url": "http://localhost:5196/?seed=42&day=200&hour=11&select=villager:2&speed=3",
           "expect": "canvas[data-selection-marker=\"villager:2\"][data-follow-moved=\"villager:2\"]",
-          "waitMs": 20000,
-          "settleMs": 120000
+          "waitMs": 1000,
+          "settleMs": 140000
         }
-      },
-      {
-        "name": "check-smoke",
-        "run": "npm run -s check-smoke",
-        "timeoutSec": 600,
-        "browser": true
-      },
-      {
-        "name": "app-dusk",
-        "paths": [
-          "src/**",
-          "data/**",
-          "public/**",
-          "index.html",
-          "scripts/**",
-          "package.json",
-          "vite.config.*"
-        ],
-        "run": "npm run -s check-dusk",
-        "timeoutSec": 600,
-        "browser": true
-      },
-      {
-        "name": "check-well",
-        "run": "npm run -s check-well",
-        "timeoutSec": 600,
-        "browser": true
-      },
-      {
-        "name": "check-save",
-        "run": "npm run -s check-save",
-        "timeoutSec": 600,
-        "browser": true
-      },
-      {
-        "name": "check-fisher",
-        "run": "npm run -s check-fisher",
-        "timeoutSec": 600,
-        "browser": true
       },
       {
         "name": "council-pace",
@@ -262,71 +148,11 @@
         "run": "npx tsx scripts/verify-stonework.mts"
       },
       {
-        "name": "check-pause",
-        "paths": [
-          "src/**",
-          "data/**",
-          "public/**",
-          "index.html",
-          "scripts/**",
-          "package.json",
-          "vite.config.*"
-        ],
-        "run": "npm run -s check-pause",
-        "timeoutSec": 600,
-        "browser": true
-      },
-      {
         "name": "workflows",
         "paths": [
           ".github/workflows/**"
         ],
         "run": "go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7"
-      },
-      {
-        "name": "app-framing",
-        "paths": [
-          "src/**",
-          "data/**",
-          "public/**",
-          "index.html",
-          "scripts/**",
-          "package.json",
-          "vite.config.*"
-        ],
-        "run": "npm run -s check-framing",
-        "timeoutSec": 600,
-        "browser": true
-      },
-      {
-        "name": "check-children",
-        "paths": [
-          "src/**",
-          "data/**",
-          "public/**",
-          "index.html",
-          "scripts/**",
-          "package.json",
-          "vite.config.*"
-        ],
-        "run": "npx tsx scripts/check-children.mjs",
-        "timeoutSec": 600,
-        "browser": true
-      },
-      {
-        "name": "check-crossing",
-        "paths": [
-          "src/**",
-          "data/**",
-          "public/**",
-          "index.html",
-          "scripts/**",
-          "package.json",
-          "vite.config.*"
-        ],
-        "run": "npx tsx scripts/check-crossing.mjs",
-        "timeoutSec": 600,
-        "browser": true
       }
     ]
   },

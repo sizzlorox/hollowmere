@@ -21,7 +21,8 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { openHarness } from './screenshot.mjs';
+import { runAsScript } from './is-main.mjs';
+import { openHarness, timeoutSeconds } from './screenshot.mjs';
 import { paceProblems } from './pace-check.js';
 
 const calendar = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar;
@@ -41,7 +42,7 @@ function parseArgs(argv) {
     else if (flag === '--at') args.at = value;
     else if (flag === '--speed') args.speed = Number(value);
     else if (flag === '--out') args.out = value;
-    else if (flag === '--timeout') args.timeout = Number(value);
+    else if (flag === '--timeout') args.timeout = timeoutSeconds(value);
     else
       throw new Error(
         `unknown flag ${flag}; flags: --seconds <s> --at <day:hour,...> --speed <n> --out <dir> --timeout <s>`,
@@ -102,33 +103,29 @@ async function measure(harness, args, { day, hour }) {
         `${(window_.frames / seconds).toFixed(1)} fps, max jump ${window_.maxJump.toFixed(3)} tiles (${window_.maxJumpKey}), ` +
         `walked ${window_.walked.toFixed(1)} tiles by ${end.drawn} drawn villagers, zoom ${end.zoom} -> ${file}`,
     );
-    for (const p of problems) console.log(`  FAIL ${p}`);
-    return problems;
+    return problems.map((p) => `day ${day} h${hour}: ${p}`);
   } finally {
     await page.close();
   }
 }
 
-async function main() {
-  const args = parseArgs(process.argv.slice(2));
+/** Game minutes and frames per real second. */
+export const measuresRealTime = true;
+/** Enough frames to tell a villager's jump from a step. */
+export const fps = 18;
+
+export async function run(argv, open = openHarness) {
+  const args = parseArgs(argv);
   mkdirSync(resolve(args.out), { recursive: true });
-  const harness = await openHarness();
-  let failed = 0;
+  const harness = await open();
+  const problems = [];
   try {
-    for (const date of args.dates) {
-      if ((await measure(harness, args, date)).length > 0) failed++;
-    }
+    for (const date of args.dates) problems.push(...(await measure(harness, args, date)));
   } finally {
     await harness.close();
   }
-  if (failed > 0) {
-    console.log(`check-pace: ${failed} of ${args.dates.length} dates failed`);
-    process.exit(1);
-  }
+  if (problems.length > 0) throw new Error(problems.join('\n  '));
   console.log(`check-pace: all ${args.dates.length} dates pass`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+await runAsScript(import.meta.url, run);

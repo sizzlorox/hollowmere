@@ -144,6 +144,11 @@ export class Glide {
     return true;
   }
 
+  /** Every tracked key, at the point it had glided to when last drawn. */
+  lastDrawn(): Array<GlidePoint & { key: string }> {
+    return Array.from(this.tracks, ([key, t]) => ({ key, x: t.drawnX, y: t.drawnY }));
+  }
+
   /** Where to draw `key` at time `now`, given it is on tile (tx, ty) and a step
    *  takes it `stepTicks` sim ticks: more than one under a load. */
   at(key: string, tx: number, ty: number, now: number, stepTicks = 1): GlidePoint {

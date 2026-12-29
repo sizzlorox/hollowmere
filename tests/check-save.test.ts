@@ -49,7 +49,7 @@ describe('check-save', () => {
         encoding: 'utf8',
         timeout: 60_000,
       });
-      expect(run.stderr).toContain('check-save: Error: EEXIST');
+      expect(run.stderr).toContain('check-save: EEXIST');
       expect(run.status).toBe(1);
     } finally {
       unlinkSync(link); // the link alone, never what it points at

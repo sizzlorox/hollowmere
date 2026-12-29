@@ -72,7 +72,7 @@ with eight ~2 s stalls injected to end just before a tick: 6.36 tiles before,
 0.90 after. Pressing 10x or 30x at 1x takes 150 ms to show; the sprite then
 hurries to its tile (3 tiles a frame at most at 60 fps; 30x used to snap 9).
 
-## Measured after (`npm run check-pace`, the gate step `app-pace`)
+## Measured after (`npm run check-pace`, in the gate step `browser-checks`)
 
 | date         | speed | game min / real s | fps | largest jump (tiles) | tiles walked in 20 s |
 |--------------|-------|-------------------|-----|----------------------|----------------------|
@@ -91,7 +91,7 @@ not running, under 5 fps, villagers walking under 3 tiles in all).
 identical, max 80%), but its walk and work checks only run once a window covers
 a game day, and at the new pace 3x covers a third of a day in 30 s: they now
 print "not enforced". So a second watch, `npm run check-watch-days` (gate step
-`app-watch-days`), runs the same checks at 100x for 35 s from noon. Its first
+`browser-checks`), runs the same checks at 100x for 35 s from noon. Its first
 10 s cover 2.8 days (the old 3x watch covered 1.25). Frames 7 s apart
 are 2800 ticks apart, a day less ~80 ticks, so all six fall between about 5h
 and noon (no night frames with villagers indoors) and do not alias with the

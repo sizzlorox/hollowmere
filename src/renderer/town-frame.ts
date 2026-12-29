@@ -19,9 +19,12 @@ export const VILLAGER_PAD: ScreenRect = { left: 46, right: 46, top: 70, bottom: 
 /** The opening view zooms in on a small camp, but no further than this. */
 export const TOWN_MAX_ZOOM = 2;
 
+/** What the framing reads of an entity. */
+export type Standing = Pick<PlaceEntity, 'kind' | 'tx' | 'ty' | 'buildingType'>;
+
 /** A building's bounds (footprint corners, room for its roof) or a villager's
  *  (its tile, room for its sprite), as projectedBounds gives them. */
-function entityBounds(e: PlaceEntity): ScreenRect {
+function entityBounds(e: Standing): ScreenRect {
   if (e.kind === 'villager') return projectedBounds([tileCentre(e.tx, e.ty)], VILLAGER_PAD);
   const { w, h } = buildingFootprint(e.buildingType);
   const right = e.tx + w - 1;
@@ -79,7 +82,7 @@ function fromMiddle(list: readonly ScreenRect[], core: readonly ScreenRect[]): S
  * fit is left out farthest first, villagers before buildings: the view holds
  * the town and not the ground beside it.
  */
-export function fitTown(camera: Camera, entities: ReadonlyArray<PlaceEntity>, clear: ScreenRect): boolean {
+export function fitTown(camera: Camera, entities: ReadonlyArray<Standing>, clear: ScreenRect): boolean {
   const buildings = entities.filter((e) => e.kind === 'building').map(entityBounds);
   const villagers = entities.filter((e) => e.kind === 'villager').map(entityBounds);
   const all = [...buildings, ...villagers];
@@ -123,8 +126,14 @@ export class TownFraming {
    *  it moved the camera. Also re-frames, the same way, when a villager has
    *  walked out of the framed view (the founders leaving the camp for their
    *  chores on day 1), judged against the clear map it last framed in, and
-   *  when the canvas changes size. */
-  update(camera: Camera, entities: ReadonlyArray<PlaceEntity>, clearMap: () => ScreenRect | null): boolean {
+   *  when the canvas changes size. `drawn` gives the villagers where they were
+   *  last drawn, to be kept in view there as well as on their tiles. */
+  update(
+    camera: Camera,
+    entities: ReadonlyArray<PlaceEntity>,
+    clearMap: () => ScreenRect | null,
+    drawn: () => ReadonlyArray<Standing> = () => [],
+  ): boolean {
     this.entities = entities;
     this.clearMap = clearMap;
     if (this.camera !== camera) {
@@ -139,19 +148,21 @@ export class TownFraming {
     if (!resized && this.settled && this.settled.list === entities && sameView(view, this.settled.view)) return false;
     let size = 0;
     for (const e of entities) if (e.kind === 'building' || e.kind === 'villager') size += 1;
+    const was = drawn();
+    const standing: ReadonlyArray<Standing> = was.length > 0 ? [...entities, ...was] : entities;
     // A town too big to fit even at zoom 1 is not chased step by step.
     if (
       this.framed &&
       !resized &&
       size === this.framed.size &&
-      !(this.framed.fits && villagerOutOfView(camera, entities, this.framed.clear))
+      !(this.framed.fits && villagerOutOfView(camera, standing, this.framed.clear))
     ) {
       this.settled = { list: entities, view };
       return false;
     }
     const clear = size > 0 ? clearMap() : null;
-    if (!clear || !fitTown(camera, entities, clear)) return false;
-    this.framed = { view: camera.state, canvas, size, clear, fits: !villagerOutOfView(camera, entities, clear) };
+    if (!clear || !fitTown(camera, standing, clear)) return false;
+    this.framed = { view: camera.state, canvas, size, clear, fits: !villagerOutOfView(camera, standing, clear) };
     return true;
   }
 
@@ -164,7 +175,7 @@ export class TownFraming {
 
 /** True when some villager's foot, padded like a villager sprite
  *  (VILLAGER_PAD), lies outside `clear` in the camera's current view. */
-function villagerOutOfView(camera: Camera, entities: ReadonlyArray<PlaceEntity>, clear: ScreenRect): boolean {
+function villagerOutOfView(camera: Camera, entities: ReadonlyArray<Standing>, clear: ScreenRect): boolean {
   const z = camera.state.zoom;
   const pad = VILLAGER_PAD;
   for (const e of entities) {

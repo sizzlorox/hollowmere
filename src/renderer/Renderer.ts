@@ -326,6 +326,7 @@ export class Renderer implements RendererFeed {
     if (!this.initialized) return;
 
     const ctx = this.context;
+    this.frameRender.frameTown(ctx);
     const options: FrameOptions = {
       cameraX: ctx.camera.state.x,
       cameraY: ctx.camera.state.y,
