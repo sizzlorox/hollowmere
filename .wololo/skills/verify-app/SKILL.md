@@ -30,6 +30,7 @@ Save each report (`npm run -s live-play -- --seed 42 --until "Y1 M2 D6" --report
 
 - Fire anywhere in the town: `npm run -s check -- fire` presses Fire in the debug menu until a building 30 or more tiles from the camp burns, and proves that its chronicle row is the newest and leads there. Look for the flames on the building in the middle of `out/check-fire/fire-breaks-out.png` and `fire-day-after.png`.
 - Floods along the river only: `npm run -s check -- flood` presses Flood in a river town (seed 45) and in one far from any river (seed 14), and proves what each chronicle row says. Look for the town by the water in `out/check-flood/flood-river.png` and for open country in `flood-clear.png`.
+- Loads over the river: `npm run -s check -- crossing` watches an hour of seed 45 minute by minute and proves that carriers cross by the bridge, one tile a minute at most. Look for a carrier with its load on the bridge, water on both sides, in `out/check-crossing/crossing-bridge.png`.
 - The grain harvest, or with `--crop vegetables` the vegetables': `npm run -s check -- harvest` opens the morning seed 42's crop stands ripe, clicks a field and proves that the inspector counts the cutting up until the field lies bare. Look for the farmer beside the selected field in `out/check-harvest/harvest-cutting.png`.
 - Children on the map: `npm run -s check -- children` finds every child the HUD counts, follows one, and proves that none is out at midnight. Look for the small sprites among the houses in `out/check-children/children-noon.png`.
 

@@ -34,7 +34,7 @@ describe('buildEntities: the drawn world is the sim world', () => {
   it('returns one entity per living villager, building, tree and animal at their sim tiles', () => {
     const s = state({
       villagers: [
-        { ...VILLAGER, id: 3, x: 40, y: 41, prevX: 39, prevY: 41 },
+        { ...VILLAGER, id: 3, x: 40, y: 41, prevX: 39, prevY: 41, stepTicks: 1.5 },
         { ...VILLAGER, id: 4, x: 50, y: 52, prevX: 50, prevY: 52, dead: true },
       ],
       buildings: [
@@ -77,6 +77,7 @@ describe('buildEntities: the drawn world is the sim world', () => {
 
     const v = es.find((e) => e.kind === 'villager')!;
     expect([v.prevTx, v.prevTy]).toEqual([39, 41]);
+    expect(v.stepTicks).toBe(1.5);
     const deer = es.find((e) => e.species === 'deer')!;
     expect(deer.direction).toBe(3);
     expect(deer.action).toBe('feed');

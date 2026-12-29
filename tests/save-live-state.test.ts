@@ -58,9 +58,12 @@ const DERIVED: Readonly<Record<string, string>> = {
   'LifecycleSystem.agedWorld': 'skips a pass that would change nothing',
   'LifecycleSystem.agedDay': 'skips a pass that would change nothing',
   'LifecycleSystem.agedVersion': 'skips a pass that would change nothing',
-  'MovementSystem.paths': 'cache of routes, a function of the ground',
+  'MovementSystem.ways':
+    'the ground as walked on, worked out from the land, the buildings and the roads compared here before every use, and its routes',
   'MovementSystem.occupied': 'refilled every tick',
+  'MovementSystem.isCounted': 'cleared before every use',
   'MovementSystem.sites': 'refilled every tick',
+  'MovementSystem.walked': 'refilled every tick',
   'Settlement.storeHasFood': 'set at the start of every tick',
   'Settlement.storeHasFirewood': 'set at the start of every tick',
   'Settlement.famine': 'set at the start of every tick',
@@ -199,21 +202,23 @@ describe('save/load: the live town', () => {
         (live) => (live.world.components.villager[0][1].traits.bravery = 7),
       ],
       [/worker is not a living entity/, (live) => (live.jobs.of[0][0] = 999_999)],
-      ...(
-        [
-          ['path', [null]],
-          ['path', [[1.5, 0]]],
-          ['destination', 'ab'],
-          ['destination', [1e300, 0]],
-          ['pathIndex', -1],
-        ] as const
-      ).map(([field, bad]): [RegExp, (live: Json) => void] => [
-        new RegExp(`rounds of entity 1\\.${field} `),
-        (live) => {
-          const round = { doing: '', part: '', destination: null, path: [], pathIndex: 0 };
-          live.world.components.rounds = [[1, { ...round, [field]: bad }]];
-        },
-      ]),
+      ...['rounds', 'movement'].flatMap((walker) =>
+        (
+          [
+            ['path', [null]],
+            ['path', [[1.5, 0]]],
+            ['destination', 'ab'],
+            ['destination', [1e300, 0]],
+            ['pathIndex', -1],
+          ] as const
+        ).map(([field, bad]): [RegExp, (live: Json) => void] => [
+          new RegExp(`${walker} of entity 1\\.${field} `),
+          (live) => {
+            const walk = { doing: '', part: '', destination: null, path: [], pathIndex: 0, owed: 0 };
+            live.world.components[walker] = [[1, { ...walk, [field]: bad }]];
+          },
+        ]),
+      ),
     ];
     for (const [message, spoil] of cases) {
       const file = unpack(bytes);
@@ -239,6 +244,8 @@ describe('save/load: the live town', () => {
       [/burning/, (s) => (s.disasters.burning = true)],
       [/burning/, (s) => (s.disasters.burning = [5])],
       [/burnt/, (s) => (s.disasters.burnt = true)],
+      [/walk that owes -1 ticks/, (s) => (s.live.world.components.movement[0][1].owed = -1)],
+      [/walk that owes 1000000000 ticks/, (s) => (s.live.world.components.movement[0][1].owed = 1e9)],
       [/pasture animals/, (s) => (s.economy.pastures = [{ animals: [true] }])],
     ];
     for (const [message, spoil] of cases) {

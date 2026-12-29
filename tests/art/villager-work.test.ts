@@ -130,6 +130,10 @@ describe('villagerAnimation picks the pose from the sim state', () => {
     expect(villagerAnimation(v({ action: 'go home', prevTy: 4, carrying: true }))).toBe('carry');
   });
 
+  it('carries on through a slow step, with no idle pose on the ticks it makes none', () => {
+    expect(villagerAnimation(v({ action: 'idle', carrying: true, stepTicks: 1.56 }))).toBe('carry');
+  });
+
   it('idles for an action or skill it does not know, and for work with no skill', () => {
     expect(villagerAnimation(v({ action: 'juggle' }))).toBe('idle');
     expect(villagerAnimation(v({ action: 'work at job', work: 'juggling' }))).toBe('idle');

@@ -34,6 +34,9 @@ const FAST_SNAP_TILES = 4;
 const WALK_INTERVAL_MS = 40;
 /** A walker that fell behind hurries at most this many tiles per interval. */
 const CATCH_UP_TILES = 3;
+/** How far behind a walker under a load still keeps its own pace; the further
+ *  behind than this, the faster it goes. */
+const SLOW_WALK_TILES = 1.5;
 /** Furthest a walker is drawn from where the previous frame drew it, however
  *  late this frame is, on top of its tile's own {@link pace}. */
 const MAX_FRAME_TILES = 0.9;
@@ -62,6 +65,8 @@ interface Track {
   start: number;
   /** This step's glide time (ms). */
   duration: number;
+  /** Sim ticks this step takes the mover. */
+  stepTicks: number;
   /** Where the last call drew it. */
   drawnX: number;
   drawnY: number;
@@ -144,13 +149,14 @@ export class Glide {
     return Array.from(this.tracks, ([key, t]) => ({ key, x: t.drawnX, y: t.drawnY }));
   }
 
-  /** Where to draw `key` at time `now`, given it is on tile (tx, ty). */
-  at(key: string, tx: number, ty: number, now: number): GlidePoint {
-    return this.draw(this.glided(key, tx, ty, now));
+  /** Where to draw `key` at time `now`, given it is on tile (tx, ty) and a step
+   *  takes it `stepTicks` sim ticks: more than one under a load. */
+  at(key: string, tx: number, ty: number, now: number, stepTicks = 1): GlidePoint {
+    return this.draw(this.glided(key, tx, ty, now, stepTicks));
   }
 
   /** How far `key` has glided at time `now`. */
-  private glided(key: string, tx: number, ty: number, now: number): GlidePoint {
+  private glided(key: string, tx: number, ty: number, now: number, stepTicks: number): GlidePoint {
     const track = this.tracks.get(key);
     if (!track) {
       this.tracks.set(key, {
@@ -160,6 +166,7 @@ export class Glide {
         toY: ty,
         start: now,
         duration: this.durationMs,
+        stepTicks,
         drawnX: tx,
         drawnY: ty,
         leaps: Array<number>(LEAP_WINDOW).fill(0),
@@ -179,6 +186,7 @@ export class Glide {
       track.leaps.push(this.late ? 0 : Math.max(Math.abs(tx - track.toX), Math.abs(ty - track.toY)));
       track.toX = tx;
       track.toY = ty;
+      track.stepTicks = stepTicks;
       this.restart(track, here, now);
     }
     track.drawnX = here.x;
@@ -231,10 +239,14 @@ export class Glide {
     t.fromY = here.y;
     t.start = now;
     const behind = Math.hypot(t.toX - here.x, t.toY - here.y);
+    // Under a load the next step comes on a whole tick, so up to
+    // ceil(stepTicks) later: arriving sooner would be a stop on every tile.
+    const slow =
+      t.stepTicks > 1 ? Math.max(Math.ceil(t.stepTicks), t.stepTicks * Math.min(behind, SLOW_WALK_TILES)) : 1;
     t.duration =
       this.walkSnapDistance === null
         ? this.interval
-        : this.interval * Math.max(1, behind / Math.max(CATCH_UP_TILES, pace(t) + MAX_FRAME_TILES));
+        : this.interval * Math.max(slow, behind / Math.max(CATCH_UP_TILES, pace(t) + MAX_FRAME_TILES));
   }
 
   /** Where the glide has got to at `now`. A frame so late that the sprite

@@ -14,9 +14,9 @@
  * item is unavailable while in transit.
  *
  * The `HaulSystem` is stepped once per tick. It assigns idle villagers to
- * pending jobs, moves them one tile per tick toward their current target, and
- * loads/unloads when they arrive. Movement is deterministic Manhattan
- * stepping, so the same job sequence always yields the same history.
+ * pending jobs, has the `MovementSystem` walk them to their current target like
+ * anyone else, and loads/unloads when they arrive. A haul with no way to its
+ * target is given up; goods left lying wait for a carrier who can reach them.
  *
  * All tuning (item weights, spoilage, storage capacities) comes from
  * `data/sim.json`, never hard-coded.
@@ -25,13 +25,14 @@
 import { Entity, World } from './ecs.js';
 import { Position } from './position.js';
 import { fendsForItself } from './rounds.js';
-import { Villager, type Item } from './villager.js';
+import { Movement, Villager, type Item } from './villager.js';
 import { Stockpile, storedGood, unitKg } from './storage.js';
 import { isStorage } from './store-rooms.js';
 import { itemType, ITEM_TYPES } from './items.js';
 import { Building } from './building.js';
 import { haulsUnderWay } from './haul-under-way.js';
 import { interrupt, MindComponent } from './mind.js';
+import { MovementSystem } from './movement.js';
 
 /** Loose item stacks sitting on the ground at a tile (a haul source). */
 export class ItemPile {
@@ -98,7 +99,8 @@ export interface TownStore {
   /** Take back `quantity` of `typeId` that will not reach its destination. */
   giveBack(typeId: string, quantity: number): void;
   /** A load of `quantity` `typeId` from `source` (a worker's workplace) has
-   *  reached the town stockpile, or was brought in for a carrier who died. */
+   *  reached the town stockpile, or was brought in for a carrier who died or
+   *  found no way there. */
   received?(typeId: string, quantity: number, source: Entity): void;
 }
 
@@ -211,6 +213,7 @@ export class Hauling {
 }
 
 const placeOf = World.reader(Position);
+const moveOf = World.reader(Movement);
 const villagerOf = World.reader(Villager);
 const haulingOf = World.reader(Hauling);
 
@@ -261,23 +264,9 @@ function pickUp(villager: Villager, job: HaulJob, quantity: number): void {
 export const canCarry = (villager: Villager, typeId: string): number =>
   Math.floor((villager.weightLimitKg - villager.carriedWeightKg()) / unitKg(typeId));
 
-/** `villager`'s haul is over: it thinks of what to do from where it is now. */
-function setFree(world: World, villager: Entity, hauling: Hauling): void {
-  hauling.jobEntity = null;
-  const mind = world.getComponent(villager, MindComponent);
-  if (mind) interrupt(mind);
-}
-
-/** Step `pos` one tile closer to `target` (Manhattan, deterministic). */
-function stepTowards(pos: Position, target: Position): void {
-  const dx = target.x - pos.x;
-  const dy = target.y - pos.y;
-  if (Math.abs(dx) >= Math.abs(dy)) {
-    pos.x += Math.sign(dx);
-  } else {
-    pos.y += Math.sign(dy);
-  }
-}
+/** Where whoever serves `job` goes now: for its goods, or off with them. */
+const targetOf = (world: World, job: HaulJob): Position | undefined =>
+  world.getComponent(job.state === 'assigned' ? job.sourceEntity : job.destEntity, Position);
 
 /** True when a villager is not already serving an active haul job. A hauler's
  *  `Hauling.jobEntity` names its job while it serves one (and is cleared on
@@ -313,29 +302,45 @@ export class HaulSystem {
   private completedThisTick = 0;
 
   /** @param store the town's books and homes that trips move goods between;
-   *  without one there are only hauls of `goods`. */
-  constructor(private readonly store: TownStore | null = null) {}
+   *  without one there are only hauls of `goods`.
+   *  @param movement walks the carriers; without the town's, over open ground. */
+  constructor(
+    private readonly store: TownStore | null = null,
+    private readonly movement: MovementSystem = new MovementSystem(null),
+  ) {}
+
+  /** `villager`'s haul is over: it thinks of what to do from where it is now. */
+  private setFree(world: World, villager: Entity, hauling: Hauling): void {
+    hauling.jobEntity = null;
+    this.movement.stop(world, villager);
+    const mind = world.getComponent(villager, MindComponent);
+    if (mind) interrupt(mind);
+  }
 
   /** Step one trip with goods in the town's books: walk to the storage, take
    *  them out, walk to the home or store, put them down there. */
-  private stepTrip(world: World, job: HaulJob, pos: Position, villager: Villager, hauling: Hauling): void {
+  private stepTrip(world: World, job: HaulJob, villager: Villager, hauling: Hauling): void {
     const store = this.store;
     const good = job.typeId as TripGood;
     const toStore = job.kind === 'store';
     const finish = (): void => {
       job.state = 'delivered';
       this.completedThisTick += 1;
-      setFree(world, job.assignedVillager!, hauling);
+      this.setFree(world, job.assignedVillager!, hauling);
     };
-    const target = world.getComponent(job.state === 'assigned' ? job.sourceEntity : job.destEntity, Position);
-    if (store === null || !target || villager.dead) {
+    const target = targetOf(world, job);
+    const walk =
+      store === null || !target || villager.dead
+        ? 'no way'
+        : this.movement.walkTo(world, job.assignedVillager!, target);
+    if (walk === 'walking') return;
+    if (store === null || walk === 'no way') {
       if (job.state === 'carrying') {
         putDown(villager, good);
         store?.giveBack(good, job.pickedUp);
       }
       return finish();
     }
-    if (!pos.equals(target)) return stepTowards(pos, target);
     if (job.state === 'assigned') {
       const taken = toStore
         ? store.load(good, job.quantity, job.sourceEntity)
@@ -350,9 +355,28 @@ export class HaulSystem {
     finish();
   }
 
+  /** `carrier` died or found no way: its job is for the next one, its load
+   *  back where it was fetched. A worker's own load was fetched nowhere: it is
+   *  brought in to the yard's books. */
+  private giveUp(world: World, job: HaulJob, carrier: Entity, villager: Villager, hauling: Hauling): void {
+    if (job.state === 'carrying') putDown(villager, job.typeId);
+    if (job.state === 'assigned' || returnToSource(world, job)) {
+      job.state = 'assigned';
+      job.assignedVillager = null;
+      job.pickedUp = 0;
+    } else {
+      job.state = 'delivered';
+      this.completedThisTick += 1;
+      if (isYard(world, job.destEntity)) this.store?.received?.(job.typeId, job.pickedUp, job.sourceEntity);
+    }
+    this.setFree(world, carrier, hauling);
+  }
+
   tick(world: World): void {
     this.completedThisTick = 0;
     const underWay = haulsUnderWay(haulJobs(world));
+    if (underWay.length === 0) return;
+    this.movement.begin(world);
 
     // 1. Assign unassigned jobs to idle villagers with capacity.
     for (const [jobEntity, job] of underWay) {
@@ -366,7 +390,7 @@ export class HaulSystem {
         continue;
       }
 
-      const villager = findIdleCarrier(world, job);
+      const villager = findIdleCarrier(world, job, this.movement);
       if (villager) takeOn(world, villager, jobEntity);
     }
 
@@ -376,77 +400,52 @@ export class HaulSystem {
       const villager = job.assignedVillager;
       if (villager === null) continue;
 
-      const villagerPos = placeOf(world, villager);
       const villagerComp = villagerOf(world, villager);
       const hauling = haulingOf(world, villager);
-      if (!villagerPos || !villagerComp || !hauling) continue;
+      if (!placeOf(world, villager) || !moveOf(world, villager) || !villagerComp || !hauling) continue;
 
       if (job.kind !== 'goods') {
-        this.stepTrip(world, job, villagerPos, villagerComp, hauling);
+        this.stepTrip(world, job, villagerComp, hauling);
         continue;
       }
 
-      if (villagerComp.dead) {
-        // The dead do not walk: a carrier who died leaves its job to the next
-        // one, its load back where it was fetched. A worker's own load was
-        // fetched nowhere: it is brought in to the yard's books.
-        hauling.jobEntity = null;
-        if (job.state === 'carrying') putDown(villagerComp, job.typeId);
-        if (job.state === 'assigned' || returnToSource(world, job)) {
-          job.state = 'assigned';
-          job.assignedVillager = null;
-          job.pickedUp = 0;
-        } else {
-          job.state = 'delivered';
-          this.completedThisTick += 1;
-          if (isYard(world, job.destEntity)) this.store?.received?.(job.typeId, job.pickedUp, job.sourceEntity);
-        }
+      const target = targetOf(world, job);
+      if (!villagerComp.dead && !target) continue;
+      const walk = villagerComp.dead || !target ? 'no way' : this.movement.walkTo(world, villager, target);
+      if (walk === 'walking') continue;
+      if (walk === 'no way') {
+        this.giveUp(world, job, villager, villagerComp, hauling);
         continue;
       }
 
       if (job.state === 'assigned') {
-        const sourcePos = world.getComponent(job.sourceEntity, Position);
-        if (!sourcePos) continue;
-        if (villagerPos.equals(sourcePos)) {
-          if (!loadIntoVillager(world, villagerComp, job)) {
-            // Nothing could be picked up. If the source is a known pile that is
-            // empty (or lacks this type), the job can never progress: complete
-            // it and free the villager instead of stranding them at the source
-            // forever. An invalid source (no pile at all) stays 'assigned'.
-            const stockpile = world.getComponent(job.sourceEntity, Stockpile);
-            const pile = stockpile ? undefined : world.getComponent(job.sourceEntity, ItemPile);
-            const holder = stockpile ?? pile;
-            const available = holder?.stacks.get(job.typeId)?.quantity ?? 0;
-            if (holder && available <= 0) {
-              job.state = 'delivered';
-              this.completedThisTick += 1;
-              setFree(world, villager, hauling);
-            }
-            // else: no holder: stay 'assigned', villager keeps retrying.
-          }
-        } else {
-          stepTowards(villagerPos, sourcePos);
-        }
-      } else {
-        // carrying
-        const destPos = world.getComponent(job.destEntity, Position);
-        if (!destPos) continue;
-        if (villagerPos.equals(destPos)) {
-          if (unloadIntoStockpile(world, villagerComp, job)) {
-            // Everything the villager carried is now in storage. Either the
-            // full quantity was hauled, or the source ran dry: nothing more
-            // can be picked up, so the job is complete and the villager is
-            // free to serve another job.
+        if (!loadIntoVillager(world, villagerComp, job)) {
+          // Nothing could be picked up. If the source is a known pile that is
+          // empty (or lacks this type), the job can never progress: complete
+          // it and free the villager instead of stranding them at the source
+          // forever. An invalid source (no pile at all) stays 'assigned'.
+          const stockpile = world.getComponent(job.sourceEntity, Stockpile);
+          const pile = stockpile ? undefined : world.getComponent(job.sourceEntity, ItemPile);
+          const holder = stockpile ?? pile;
+          const available = holder?.stacks.get(job.typeId)?.quantity ?? 0;
+          if (holder && available <= 0) {
             job.state = 'delivered';
             this.completedThisTick += 1;
-            setFree(world, villager, hauling);
-            if (isYard(world, job.destEntity)) this.store?.received?.(job.typeId, job.pickedUp, job.sourceEntity);
+            this.setFree(world, villager, hauling);
           }
-          // A blocked unload keeps the job `carrying`: the villager stays at
-          // the destination and retries once the stockpile frees capacity.
-        } else {
-          stepTowards(villagerPos, destPos);
+          // else: no holder: stay 'assigned', villager keeps retrying.
         }
+      } else if (unloadIntoStockpile(world, villagerComp, job)) {
+        // Everything the villager carried is now in storage. Either the
+        // full quantity was hauled, or the source ran dry: nothing more
+        // can be picked up, so the job is complete and the villager is
+        // free to serve another job. A blocked unload keeps the job
+        // `carrying`: the villager stays at the destination and retries once
+        // the stockpile frees capacity.
+        job.state = 'delivered';
+        this.completedThisTick += 1;
+        this.setFree(world, villager, hauling);
+        if (isYard(world, job.destEntity)) this.store?.received?.(job.typeId, job.pickedUp, job.sourceEntity);
       }
     }
   }
@@ -456,12 +455,16 @@ export class HaulSystem {
   }
 }
 
-/** Find an idle villager with enough spare weight capacity for the job. */
-function findIdleCarrier(world: World, job: HaulJob): Entity | null {
+/** Find an idle villager with enough spare weight capacity for the job, who can
+ *  walk to its goods. Null while there is no way from those to where they go. */
+function findIdleCarrier(world: World, job: HaulJob, movement: MovementSystem): Entity | null {
   let best: Entity | null = null;
   let bestFree = -1;
   const type = itemType(job.typeId);
   const weight = type.weightKg * job.quantity;
+  const sourcePos = world.getComponent(job.sourceEntity, Position);
+  const destPos = world.getComponent(job.destEntity, Position);
+  if (sourcePos && destPos && !movement.canReach(sourcePos, destPos)) return null;
 
   for (const [entity, villager] of world.query(Villager)) {
     if (villager.dead) continue;
@@ -469,8 +472,8 @@ function findIdleCarrier(world: World, job: HaulJob): Entity | null {
     if (villager.weightLimitKg - villager.carriedWeightKg() < weight) continue;
 
     const pos = world.getComponent(entity, Position)!;
+    if (sourcePos && !movement.canReach(pos, sourcePos)) continue;
     // Deterministic tie-break: lowest entity id, then closest.
-    const sourcePos = world.getComponent(job.sourceEntity, Position);
     const dist = sourcePos ? pos.distanceTo(sourcePos) : Infinity;
     if (best === null || dist < bestFree) {
       best = entity;

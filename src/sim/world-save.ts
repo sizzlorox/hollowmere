@@ -10,8 +10,8 @@
 import { World, type ComponentClass, type Entity } from './ecs.js';
 import { isTraitAmount } from './traits.js';
 import { Position, savedPositionProblem } from './position.js';
-import { Rounds, savedRoundsProblem } from './rounds.js';
-import { Clothing, Movement, NeedsComponent, Villager } from './villager.js';
+import { Rounds } from './rounds.js';
+import { Clothing, Movement, NeedsComponent, Villager, savedWalkProblem } from './villager.js';
 import { Building, savedFootprintProblem } from './building.js';
 import { HaulJob, Hauling, ItemPile, savedHaulKind, savedHaulProblem } from './haul.js';
 import { Stockpile, savedLoadProblem, savedStackProblem } from './storage.js';
@@ -60,10 +60,22 @@ function readPosition(fields: Plain): Plain {
   return fields;
 }
 
-function readRounds(fields: Plain, _typeAt: TypeAt, what: string): Plain {
-  const problem = savedRoundsProblem(fields);
+/** No step takes anywhere near this many ticks. */
+const MAX_TICKS_OWED = 60;
+
+/** The way of a walker: a settler's movement or a child's round. */
+function readWalk(fields: Plain, _typeAt: TypeAt, what: string): Plain {
+  const problem = savedWalkProblem(fields);
   if (problem !== undefined) fail(`${what}.${problem}`);
   return fields;
+}
+
+/** The fields of a walk; one from before loads slowed it owes no time. */
+function readMovement(fields: Plain, typeAt: TypeAt, what: string): Plain {
+  const { owed = 0 } = fields;
+  if (typeof owed === 'number' && !(owed >= 0 && owed <= MAX_TICKS_OWED))
+    fail(`has a walk that owes ${owed} ticks, not 0..${MAX_TICKS_OWED}`);
+  return { ...readWalk(fields, typeAt, what), owed };
 }
 
 /** The fields of a villager, its traits and the loads in its hands checked. */
@@ -126,8 +138,8 @@ const COMPONENTS: Readonly<Record<string, ComponentSpec>> = {
   villager: { klass: Villager, blank: [BLANK_VILLAGER], read: readVillager },
   needs: { klass: NeedsComponent },
   clothing: { klass: Clothing },
-  movement: { klass: Movement },
-  rounds: { klass: Rounds, read: readRounds },
+  movement: { klass: Movement, read: readMovement },
+  rounds: { klass: Rounds, read: readWalk },
   mind: { klass: MindComponent },
   knowledge: { klass: KnowledgeComponent },
   lifeStage: { klass: LifeStageComponent },

@@ -120,9 +120,29 @@ export class CostGrid {
     if (!this.inBounds(x, y)) return { walkable: false, cost: 0 };
     const i = this.idx(x, y);
     return {
-      walkable: this.walkable[i] === 1,
+      walkable: this.walkable[i] === 1 || (this.doors !== null && this.doors.has(i)),
       cost: this.costs[i],
     };
+  }
+
+  /** Whether tile (x, y) is walkable for everyone, open doors aside. */
+  isWalkable(x: number, y: number): boolean {
+    return this.inBounds(x, y) && this.walkable[this.idx(x, y)] === 1;
+  }
+
+  /** Tiles open for the one search `withOpen` runs. */
+  private doors: ReadonlySet<number> | null = null;
+
+  /** What `search` finds with `tiles` walkable too: the buildings its walker
+   *  comes out of and goes into. The grid, and what is known of it by its
+   *  `revision`, stay as they are. */
+  withOpen<A>(tiles: readonly Pt[], search: (grid: CostGrid) => A): A {
+    this.doors = tiles.length > 0 ? new Set(tiles.map(([x, y]) => this.idx(x, y))) : null;
+    try {
+      return search(this);
+    } finally {
+      this.doors = null;
+    }
   }
 
   /** Override one tile (terrain or building change). Out of bounds is a no-op. */
@@ -480,15 +500,13 @@ export class HpaIndex {
         const portalsAB = new Map<number, Portal[]>();
         for (let y = c.cy0; y <= c.cy1; y++) {
           for (let x = c.cx0; x <= c.cx1; x++) {
-            const pc = grid.cost(x, y);
-            if (!pc.walkable) continue;
+            if (!grid.isWalkable(x, y)) continue;
             const pIdx = grid.idx(x, y);
             for (let d = 0; d < 4; d++) {
               const nx = x + DIRS_X[d];
               const ny = y + DIRS_Y[d];
-              if (!grid.inBounds(nx, ny)) continue;
+              if (!grid.isWalkable(nx, ny)) continue;
               const nc = grid.cost(nx, ny);
-              if (!nc.walkable) continue;
               const b = this.clusterId(nx, ny);
               if (b === a) continue;
               const qIdx = grid.idx(nx, ny);

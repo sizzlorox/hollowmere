@@ -17,6 +17,7 @@
 
 import { type DeathCause, type LifeEnd, NeedsEngine } from './needs.js';
 import { World, type Entity } from './ecs.js';
+import { savedPositionProblem } from './position.js';
 
 export type Sex = 'male' | 'female';
 
@@ -222,6 +223,9 @@ export class Movement {
   path: [number, number][] = [];
   /** Index into `path` of the next tile to step onto (path[0] is the start). */
   pathIndex = 0;
+  /** Ticks its steps so far still take beyond the one each was made in: a
+   *  heavy load makes a step last longer than a tick. */
+  owed = 0;
 
   constructor(...args: unknown[]) {
     const [source] = args as [{ destination?: [number, number] } | undefined];
@@ -232,3 +236,19 @@ export class Movement {
 }
 
 export type Move = Movement;
+
+const isTile = (at: unknown): boolean =>
+  Array.isArray(at) && at.length === 2 && savedPositionProblem({ x: at[0], y: at[1] }) === undefined;
+
+/** Why a saved walk (a `Movement`'s, a child's round) cannot be walked;
+ *  undefined when it can. */
+export function savedWalkProblem({
+  destination,
+  path,
+  pathIndex,
+}: Readonly<Record<string, unknown>>): string | undefined {
+  if (destination !== null && !isTile(destination)) return 'destination must be a tile or null';
+  if (!Array.isArray(path) || !path.every(isTile)) return 'path must be a list of tiles';
+  if (!Number.isInteger(pathIndex) || (pathIndex as number) < 0) return 'pathIndex must be a step along the path';
+  return undefined;
+}

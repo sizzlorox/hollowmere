@@ -430,7 +430,7 @@ export class EffectsSystem implements RendererSystem {
     for (const cmd of commands) {
       if (cmd.entityKind !== 'villager' || cmd.id === undefined) continue;
       gliding.add(cmd.key);
-      const p = this.glide.at(cmd.key, cmd.tx, cmd.ty, now);
+      const p = this.glide.at(cmd.key, cmd.tx, cmd.ty, now, cmd.stepTicks);
       glided.set(cmd.id, p.x !== cmd.tx || p.y !== cmd.ty ? glideCommand(cmd, p.x, p.y, zoom) : cmd);
     }
     this.glide.prune(gliding);

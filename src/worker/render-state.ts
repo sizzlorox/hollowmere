@@ -45,6 +45,10 @@ export interface RenderVillager {
   /** The good it carries (item id, e.g. 'log'): drawn as a load on its back
    *  (renderer effects.ts). Absent while it carries nothing. */
   carry?: string;
+  /** Sim ticks a step takes it, while it walks slower than a tile a tick under
+   *  its load (MovementSystem.stepTicks): it makes no step on some ticks but is
+   *  still walking. Absent for everyone else. */
+  stepTicks?: number;
   /** True while it sleeps at home (settlement getVillagers().asleep): it is
    *  indoors, so the renderer does not draw it. Optional so older saved
    *  states and test fakes still type-check. */
@@ -380,6 +384,7 @@ function build(trees: RenderTrees): SimRenderState {
       workProgress: settlement.workProgress(v.entity) ?? undefined,
       carrying: v.carrying,
       carry: v.carryingItem ?? undefined,
+      stepTicks: settlement.movement?.stepTicks(settlement.world, v.entity),
       asleep: v.asleep,
       indoors: v.indoors,
       direction: faces ? directionOf(faces[0] - x, faces[1] - y, facing) : facing,

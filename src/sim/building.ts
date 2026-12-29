@@ -36,6 +36,8 @@ export interface BuildingType {
   readonly labourTicks: number;
   /** Active condition loss per game day in clear weather. */
   readonly conditionDecayPerDay: number;
+  /** People walk over it: no walls (walkways.ts). */
+  readonly openGround: boolean;
   /** Firewood its hearth burns, as a share of a wooden house's. */
   readonly firewoodShare: number;
   /** Its materials are the town's own, taken out of the store (town-projects.ts
@@ -78,6 +80,7 @@ export const BUILDING_TYPES: ReadonlyMap<string, BuildingType> = ((): Map<string
       materials,
       labourTicks: raw.labourTicks,
       conditionDecayPerDay: raw.conditionDecayPerDay,
+      openGround: raw.openGround ?? false,
       firewoodShare: raw.firewoodShare ?? 1,
       paidFromStore: raw.paidFromStore ?? false,
       footprint: (raw.footprint ?? [{ dx: 0, dy: 0 }]).map((f) => ({ dx: f.dx, dy: f.dy })),

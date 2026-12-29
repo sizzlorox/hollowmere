@@ -141,7 +141,7 @@ export class SelectionMarkerSystem implements RendererSystem {
     for (const c of commands) {
       if (!isMover(c.entityKind)) continue;
       this.gliding.add(c.key);
-      const p = this.glide.at(c.key, c.tx, c.ty, now);
+      const p = this.glide.at(c.key, c.tx, c.ty, now, c.stepTicks);
       if (c.key === cmd?.key && (p.x !== c.tx || p.y !== c.ty)) cmd = glideCommand(c, p.x, p.y, zoom);
     }
     this.glide.prune(this.gliding);
