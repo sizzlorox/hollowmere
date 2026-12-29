@@ -218,6 +218,15 @@ describe('a haul through a town', () => {
     s.play();
     expect(s.job.state).toBe('delivered');
   });
+
+  it('sets off on a long trip from inside the house that is its only way on', () => {
+    // A strip of land two tiles deep, the rest water; the house fills its width.
+    const strip = new CostGrid(48, 8, (_x, y) => ({ walkable: y < 2, cost: y < 2 ? 1 : 0 }));
+    const s = scene(strip, { from: [7, 0], to: [45, 0] });
+    addBuilding(s.world, 'woodenHouse', [7, 0]);
+    s.play();
+    expect(s.logsIn(s.yard)).toBe(2);
+  });
 });
 
 describe('a load on the back', () => {

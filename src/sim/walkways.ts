@@ -241,8 +241,9 @@ export class Walkways {
 }
 
 /** Short trips take flat A* (exact), long ones HPA*, which searches a graph of
- *  the map's clusters first. */
+ *  the map's clusters first. That graph knows no open doors, so what it cannot
+ *  find is looked for tile by tile. */
 function findWay(grid: CostGrid, from: Pt, to: Pt): PathResult {
   const trip = Math.abs(from[0] - to[0]) + Math.abs(from[1] - to[1]);
-  return (trip <= SHORT_TRIP_TILES ? syncAst(grid, from, to) : hpaFindPath(grid, from, to)) ?? NO_WAY;
+  return (trip > SHORT_TRIP_TILES && hpaFindPath(grid, from, to)) || syncAst(grid, from, to);
 }
