@@ -16,7 +16,7 @@ import { playOn, playUntil, settled } from './play.mjs';
 import { openHarness } from './screenshot.mjs';
 
 const VIEWPORT = { width: 1280, height: 800 };
-const QUERY = { seed: '42', day: '128', hour: '10' };
+const QUERY = { seed: '42', day: '150', hour: '10' };
 const READY_TIMEOUT_MS = 180_000;
 /** Real time each thing may take to happen on screen. */
 const WATCH_TIMEOUT_MS = 180_000;

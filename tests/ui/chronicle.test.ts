@@ -158,6 +158,25 @@ describe('chronicle: where a council order leads', () => {
   });
 });
 
+describe('chronicle: where an election leads', () => {
+  const elected = (villagerId: number) => {
+    const election = { tick: DAY, year: 0, month: 0, decision: 'The town elects', type: 'election', reasons: ['why'] };
+    const sim = { ...town(), chronicle: () => [{ ...election, villagerId }] } as unknown as SimBindings;
+    const ui = new ObserverUI(sim);
+    ui.setChronicleFilter('council');
+    const [{ subject, x, y, reasons }] = ui.chronicleEntries();
+    return { subject, x, y, reasons };
+  };
+
+  it('to the elder first elected, where they are now', () => {
+    expect(elected(1)).toEqual({ subject: { kind: 'villager', id: 1 }, x: 42, y: 43, reasons: ['why'] });
+  });
+
+  it('to the elder alone when they are on the map no more', () => {
+    expect(elected(77)).toEqual({ subject: { kind: 'villager', id: 77 }, x: null, y: null, reasons: ['why'] });
+  });
+});
+
 describe('chronicle: death dates', () => {
   // A founder, as the genealogy makes them: bornTick 0 (arrived with the cart)
   // and ageDays their adult age. Deriving the death tick from bornTick + ageDays
@@ -392,6 +411,14 @@ describe('chronicle: click-to-jump', () => {
     ui.jumpToEntry(ui.chronicleEntries()[0]);
     const s = ui.getSelected();
     expect(`${s.kind}:${s.id ?? `${s.x},${s.y}`}`).toBe(target);
+  });
+
+  it('a row about someone who is not on the map names no place there, but still selects them', () => {
+    const ui = new ObserverUI({ ...town(), villagerPosition: () => null });
+    ui.setChronicleFilter('births');
+    expect(chronicleHtml('births', ui.chronicleEntries())).not.toContain('data-jump');
+    ui.jumpToEntry(ui.chronicleEntries()[0]);
+    expect(ui.getSelected()).toMatchObject({ kind: 'villager', id: 2 });
   });
 
   it('a record row has no jump target', () => {

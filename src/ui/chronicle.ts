@@ -92,7 +92,12 @@ function councilEntries(sim: SimBindings): ChronicleViewEntry[] {
     const isIts = (b: { x: number; y: number; typeId: string }): boolean =>
       site ? b.x === site.x && b.y === site.y : b.typeId === typeId;
     const b = typeId ? [...buildings].reverse().find(isIts) : undefined;
-    const at = b ? { subject: { kind: SELECTION_BUILDING, id: b.id }, x: b.x, y: b.y } : { ...site };
+    const at =
+      e.villagerId !== undefined
+        ? { subject: { kind: SELECTION_VILLAGER, id: e.villagerId }, ...sim.villagerPosition(e.villagerId) }
+        : b
+          ? { subject: { kind: SELECTION_BUILDING, id: b.id }, x: b.x, y: b.y }
+          : { ...site };
     const fold = e.type === 'deferral' ? { foldReasons: true } : {};
     return {
       ...entry(e.tick, 'council', e.decision, { reasons: [...e.reasons], ...at }),
@@ -145,11 +150,10 @@ export function buildChronicleEntries(sim: SimBindings, filter: ChronicleFilter)
 
 /** What a click on the entry selects (ObserverUI.jumpToEntry), written as the
  *  canvas's data-selection-marker reads it ("villager:4", "tile:90,91");
- *  null when the entry has no place. */
+ *  null when the entry has no place, as for a baby kept at home or the dead. */
 export function jumpTarget(e: ChronicleViewEntry): string | null {
-  if (e.subject) return `${e.subject.kind}:${e.subject.id}`;
-  if (e.x !== null && e.y !== null) return `tile:${e.x},${e.y}`;
-  return null;
+  if (e.x === null || e.y === null) return null;
+  return e.subject ? `${e.subject.kind}:${e.subject.id}` : `tile:${e.x},${e.y}`;
 }
 
 /** How many entries the panel lists (the newest). */

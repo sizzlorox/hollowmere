@@ -197,7 +197,11 @@ export class Town {
   constructionPrecipitation = 0;
   constructionWeatherDay = -1;
 
-  constructor(seed: number, world?: GameWorld, options?: TownOptions) {
+  constructor(
+    readonly seed: number,
+    world?: GameWorld,
+    options?: TownOptions,
+  ) {
     this.map = world ?? null;
     this.forest = (world && options?.forest) ?? null;
     this.climate = options?.climate ?? null;

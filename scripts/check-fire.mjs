@@ -2,7 +2,7 @@
 /**
  * npm run check-fire [-- --out docs/devlog/fire]
  *
- * Opens seed 42 two years in, when the town reaches 30 tiles from its camp, and
+ * Opens seed 42 in its third summer, when the town reaches 30 tiles from its camp, and
  * presses Fire in the debug menu, a building a press, until one that far out
  * burns. Then it follows that chronicle row to the building and lets a day go
  * by. Saves <out>-breaks-out.png and <out>-day-after.png: look for the flames
@@ -17,7 +17,7 @@ import { playOn, settled } from './play.mjs';
 import { openHarness } from './screenshot.mjs';
 
 const VIEWPORT = { width: 1280, height: 800 };
-const QUERY = { seed: '42', day: '720', hour: '9', debug: '1' };
+const QUERY = { seed: '42', day: '840', hour: '9', debug: '1' };
 const READY_TIMEOUT_MS = 300_000;
 /** The camp of seed 42 (src/sim/camp.ts campOrigin). */
 const CAMP = { x: 128, y: 128 };

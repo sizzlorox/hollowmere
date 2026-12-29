@@ -8,6 +8,7 @@
  * one it does not know rather than drop it from the save.
  */
 import { World, type ComponentClass, type Entity } from './ecs.js';
+import { isTraitAmount } from './traits.js';
 import { Position, savedPositionProblem } from './position.js';
 import { Clothing, Movement, NeedsComponent, Villager } from './villager.js';
 import { Building, savedFootprintProblem } from './building.js';
@@ -24,7 +25,7 @@ interface ComponentSpec {
   /** Constructor arguments for a blank one, whose fields the save then fills. */
   readonly blank?: readonly unknown[];
   /** The fields as they are now, from a save that may be older. */
-  readonly read?: (fields: Plain, typeAt: TypeAt) => Plain;
+  readonly read?: (fields: Plain, typeAt: TypeAt, what: string) => Plain;
 }
 /** The type of the building that is `entity` in a save; undefined for none. */
 type TypeAt = (entity: unknown) => string | undefined;
@@ -58,8 +59,11 @@ function readPosition(fields: Plain): Plain {
   return fields;
 }
 
-/** The fields of a villager, the loads in its hands checked. */
-function readVillager(fields: Plain): Plain {
+/** The fields of a villager, its traits and the loads in its hands checked. */
+function readVillager(fields: Plain, _typeAt: TypeAt, what: string): Plain {
+  for (const [trait, amount] of Object.entries(isPlain(fields.traits) ? fields.traits : {})) {
+    if (typeof amount === 'number' && !isTraitAmount(amount)) fail(`${what}.traits.${trait} must be a number in 0..1`);
+  }
   for (const load of Array.isArray(fields.inventory) ? fields.inventory : []) {
     const problem = savedLoadProblem(load);
     if (problem !== undefined) fail(`has a load whose ${problem}`);
@@ -241,9 +245,10 @@ export function readWorld(value: unknown): World {
         : fail(`component "${name}" has a malformed entry`);
       if (!world.isAlive(entity as Entity) || !isPlain(saved)) return fail(`component "${name}" has a malformed entry`);
       const decoded = decode(saved, name) as Plain;
-      const fields = spec.read?.(decoded, typeAt) ?? decoded;
+      const what = `${name} of entity ${String(entity)}`;
+      const fields = spec.read?.(decoded, typeAt, what) ?? decoded;
       const component = world.addComponent(entity as Entity, spec.klass, ...(spec.blank ?? []));
-      checkFields(fields, component, `${name} of entity ${String(entity)}`);
+      checkFields(fields, component, what);
       Object.assign(component, fields);
     }
   }

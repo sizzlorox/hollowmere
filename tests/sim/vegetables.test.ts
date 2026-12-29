@@ -239,7 +239,8 @@ describe('seed 42 over three years', () => {
     let before = 0;
     for (let t = 1; t <= 3 * TICKS_PER_YEAR; t++) {
       tickValley(valley);
-      if (t % 60 === 0) carried ||= settlement.getVillagers().some((v) => v.carryingItem === VEGETABLES);
+      // Loads leave at set minutes: a look every 7 ticks comes round to every minute of the hour.
+      if (t % 7 === 0) carried ||= settlement.getVillagers().some((v) => v.carryingItem === VEGETABLES);
       if (t % TICKS_PER_DAY !== 0) continue;
       const now = economy.getStock(VEGETABLES);
       harvested += Math.max(0, now - before);

@@ -20,10 +20,10 @@ import { lightPhase } from '../../src/renderer/systems/lighting.js';
 
 /** Fully dark (twilight is an hour), the last worker gone and home again. */
 const AFTER_DUSK = 80;
-/** Looks at the first hour of dark, in minutes from AFTER_DUSK: neighbours who
- *  set out for the well together are back within minutes, so one look can catch
- *  a third of a small town out on an evening it spends indoors. */
-const DARK_LOOKS = [0, 10, 20, 30, 40, 50];
+/** Looks at the dark evening, in minutes from AFTER_DUSK: neighbours who set out
+ *  for the well together are back within the hour, so a few looks can catch
+ *  half of a small town out on an evening it spends indoors. */
+const DARK_LOOKS = [0, 10, 20, 30, 40, 50, 60, 70, 80];
 
 /** What the living are doing at `minute` of `day`. */
 function look(day: number, minute: number) {
