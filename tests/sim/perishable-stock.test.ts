@@ -83,7 +83,7 @@ describe('a workshop stocks a perishable only as far ahead as it keeps', () => {
     expect(ratio).toBeLessThan(2.8);
   });
 
-  it('a good that keeps for months is still stocked months ahead (flour behind a bakery)', () => {
+  it('a good that keeps for months is stocked all the months its recipe asks for (flour behind a bakery)', () => {
     const econ = new EconomySystem(11, new Map([['grain', 100_000]]));
     // No firewood: the bakery cannot eat the flour, so the mill's target shows.
     econ.setBuildingCounts(
@@ -94,9 +94,11 @@ describe('a workshop stocks a perishable only as far ahead as it keeps', () => {
     );
     const people = 60;
     run(econ, 30, people, 0);
-    const { targetMonths, minUnits } = simData.economy.workshopStock;
-    const flourTarget = people * simData.economy.foodDemandPerPersonPerMonth.bread * 2 * targetMonths;
-    expect(econ.getStock('flour')).toBeGreaterThan(minUnits * 2);
+    const stockMonths = simData.economy.recipes.find((r) => r.outputId === 'flour')?.stockMonths;
+    if (stockMonths === undefined) throw new Error('no stockMonths on the flour recipe');
+    const flourTarget = people * simData.economy.foodDemandPerPersonPerMonth.bread * 2 * stockMonths;
+    expect(flourTarget).toBeGreaterThan(simData.economy.workshopStock.minUnits);
+    expect(econ.getStock('flour')).toBeGreaterThan(flourTarget - 1);
     expect(econ.getStock('flour')).toBeLessThanOrEqual(flourTarget + 1);
   });
 });
