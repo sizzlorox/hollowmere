@@ -13,6 +13,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { runAsScript } from './is-main.mjs';
 import { playOn, settled } from './play.mjs';
 import { openHarness } from './screenshot.mjs';
 
@@ -50,11 +51,11 @@ async function setFarFire(page) {
   throw new Error(`${MOST_PRESSES} fires, none ${FAR_TILES} tiles from the camp`);
 }
 
-async function main(argv) {
+export async function run(argv, open = openHarness) {
   const at = argv.indexOf('--out');
   const out = resolve(at >= 0 ? argv[at + 1] : 'out/check-fire/fire');
   mkdirSync(dirname(out), { recursive: true });
-  const harness = await openHarness();
+  const harness = await open();
   try {
     const page = await harness.browser.newPage({ viewport: VIEWPORT });
     const errors = [];
@@ -94,7 +95,4 @@ async function main(argv) {
   }
 }
 
-main(process.argv.slice(2)).catch((err) => {
-  console.error(`check-fire: ${err.message}`);
-  process.exitCode = 1;
-});
+await runAsScript(import.meta.url, run);

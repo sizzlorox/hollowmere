@@ -12,6 +12,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { runAsScript } from './is-main.mjs';
 import { playUntil, settled } from './play.mjs';
 import { openHarness } from './screenshot.mjs';
 
@@ -52,7 +53,10 @@ async function selectRipeField(page, ripe) {
   throw new Error(`no click selected a ripe field; the inspector shows:\n${await inspector(page)}`);
 }
 
-async function main(argv) {
+/** It looks again after every few frames of play, for most of a harvest. */
+export const fps = 18;
+
+export async function run(argv, open = openHarness) {
   const option = (name, otherwise) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : otherwise);
   const crop = option('--crop', 'grain');
   if (!Object.hasOwn(RIPE_DAY, crop)) throw new Error(`--crop is one of ${Object.keys(RIPE_DAY).join(', ')}`);
@@ -61,7 +65,7 @@ async function main(argv) {
   const cutting = new RegExp(`cutting the ripe ${crop}, (\\d+)% done`);
   const out = resolve(option('--out', `out/check-harvest/${crop === 'grain' ? 'harvest' : crop}`));
   mkdirSync(dirname(out), { recursive: true });
-  const harness = await openHarness();
+  const harness = await open();
   try {
     const page = await harness.browser.newPage({ viewport: VIEWPORT });
     const errors = [];
@@ -93,7 +97,4 @@ async function main(argv) {
   }
 }
 
-main(process.argv.slice(2)).catch((err) => {
-  console.error(`check-harvest: ${err.message}`);
-  process.exitCode = 1;
-});
+await runAsScript(import.meta.url, run);
