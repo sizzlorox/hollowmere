@@ -16,6 +16,7 @@ import type { FoodStore } from './food-draw.js';
 import { HaulJob, Hauling, sendOnTrip } from './haul.js';
 import { nearestStorage } from './home-stock.js';
 import { Position } from './position.js';
+import { fendsForItself } from './rounds.js';
 import { Clothing, Villager } from './villager.js';
 import { DAYS_PER_MONTH } from './config.js';
 import simData from '../../data/sim.json';
@@ -66,8 +67,8 @@ export const takeCoat = (store: FoodStore): number =>
 
 /**
  * Send everyone in a worn-out coat to storage for a new one, the barest first,
- * never more people than the coats in `store` not yet spoken for. Those not on
- * the map are handed theirs. `holdsOne`: a coat lies in that storage.
+ * never more people than the coats in `store` not yet spoken for. Those who
+ * cannot be sent (rounds.ts) are handed theirs. `holdsOne`: a coat lies in that storage.
  */
 export function sendForCoats(
   world: World,
@@ -92,7 +93,7 @@ export function sendForCoats(
     if (free < 1) break;
     const pos = world.getComponent(entity, Position);
     const hauling = world.getComponent(entity, Hauling);
-    if (!pos || !hauling) {
+    if (!pos || !hauling || !fendsForItself(world, entity)) {
       if (takeCoat(store) > 0) putOnCoat(world, entity);
       free -= 1;
       continue;

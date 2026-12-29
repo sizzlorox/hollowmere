@@ -26,6 +26,7 @@ import { Stockpile } from '../sim/storage.js';
 import { goodsName, ITEM_TYPES } from '../sim/items.js';
 import simData from '../../data/sim.json';
 import { gatheringOf } from '../sim/systems/gathering.js';
+import { roundOf } from '../sim/systems/rounds.js';
 import { buildingActivity } from './building-activity.js';
 import { ww } from './state.js';
 
@@ -273,8 +274,10 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
   const pos = world.getComponent(entity, Position);
   const records = ww.settlement!.getGenealogyRecords();
   const me = records[id];
-  // A trip for goods comes before the mind's own plan (haul.ts walks it).
+  // A trip for goods comes before the mind's own plan (haul.ts walks it); the
+  // town-born have a round instead of either.
   const errand = errandOf(world, entity);
+  const round = roundOf(ww.settlement!, entity);
   const coat = world.getComponent(entity, Clothing);
 
   return {
@@ -284,9 +287,9 @@ export function villagerAgent(id: number): VillagerAgentDetail | null {
     y: pos ? pos.y : null,
     needs: needs ? NEED_IDS.map((n) => ({ id: n, value: needs[n] })) : null,
     diet: diet(),
-    currentGoal: errand ? errand.goal : (mind?.currentGoalId ?? null),
-    plan: errand ? errand.plan : (mind?.currentPlan.map((s) => s.actionId) ?? []),
-    planStep: errand ? (errand.carrying ? 1 : 0) : (mind?.planStepIndex ?? 0),
+    currentGoal: errand?.goal ?? round?.goal ?? mind?.currentGoalId ?? null,
+    plan: errand?.plan ?? round?.plan ?? mind?.currentPlan.map((s) => s.actionId) ?? [],
+    planStep: errand ? (errand.carrying ? 1 : 0) : (round?.step ?? mind?.planStepIndex ?? 0),
     memories: me ? memoriesOf(world, entity, me, records, genealogyOf) : [],
     relationships: relationshipsOf(world, entity, me ?? null, records, entityOf, genealogyOf),
     skills: { ...v.skills },

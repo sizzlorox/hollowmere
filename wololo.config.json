@@ -297,6 +297,21 @@
         "run": "npm run -s check-framing",
         "timeoutSec": 600,
         "browser": true
+      },
+      {
+        "name": "check-children",
+        "paths": [
+          "src/**",
+          "data/**",
+          "public/**",
+          "index.html",
+          "scripts/**",
+          "package.json",
+          "vite.config.*"
+        ],
+        "run": "npx tsx scripts/check-children.mjs",
+        "timeoutSec": 600,
+        "browser": true
       }
     ]
   },

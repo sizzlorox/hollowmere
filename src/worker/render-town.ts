@@ -18,9 +18,7 @@ export interface TownPeople {
   children: number;
 }
 
-/** Counted from the genealogy, not the drawn villagers: a child born in the
- *  town has no needs or position yet, so the renderer's list leaves it out
- *  and read '27 people (20 adults, 0 children)'. */
+/** Counted from the genealogy, the register of everyone alive. */
 export function townPeople(records: ReadonlyArray<Pick<VillagerRecord, 'dead' | 'ageDays'>>): TownPeople {
   const out = { adults: 0, children: 0 };
   for (const r of records) {

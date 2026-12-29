@@ -1,0 +1,4 @@
+{
+  "run": "scripts/check-children.mjs",
+  "about": "Every child the HUD counts is on the map, moves, can be clicked and followed, and is in at night"
+}
