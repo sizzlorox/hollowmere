@@ -144,6 +144,14 @@ export function parseArgs(argv) {
   return args;
 }
 
+/** A check's --timeout value in seconds; throws unless it is a number above 0. */
+export function timeoutSeconds(value) {
+  const seconds = Number(value);
+  if (!(seconds > 0 && Number.isFinite(seconds)))
+    throw new Error(`--timeout must be a number of seconds above 0, got ${value ?? 'nothing'}`);
+  return seconds;
+}
+
 /** How many villagers stood on two or more tiles over a watch's frames. */
 function movedCount(frames) {
   const tiles = new Map();

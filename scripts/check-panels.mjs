@@ -29,7 +29,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { settled } from './play.mjs';
-import { filledShare, openHarness } from './screenshot.mjs';
+import { filledShare, openHarness, timeoutSeconds } from './screenshot.mjs';
 import { debugMenuProblems, isConsoleProblem, panelCheckProblems } from './panel-check.js';
 import { runAsScript } from './is-main.mjs';
 
@@ -47,7 +47,7 @@ function parseArgs(argv) {
     if (value === undefined) throw new Error(`${flag} needs a value`);
     if (flag === '--out') args.out = value;
     else if (flag === '--seasons') args.seasons = value.split(',');
-    else if (flag === '--timeout') args.timeout = Number(value);
+    else if (flag === '--timeout') args.timeout = timeoutSeconds(value);
     else throw new Error(`unknown flag ${flag}; flags: --out <dir> --seasons <list> --timeout <s>`);
   }
   const bad = args.seasons.filter((s) => !SEASONS.includes(s));

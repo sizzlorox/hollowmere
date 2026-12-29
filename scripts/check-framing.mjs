@@ -16,7 +16,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { settled } from './play.mjs';
-import { openHarness } from './screenshot.mjs';
+import { openHarness, timeoutSeconds } from './screenshot.mjs';
 import { runAsScript } from './is-main.mjs';
 
 const VIEWPORT = { width: 1280, height: 800 };
@@ -168,7 +168,7 @@ async function expectPanel(page, label, panel, open, act) {
 
 export async function run(argv, open = openHarness) {
   const at = argv.indexOf('--timeout');
-  const timeout = at >= 0 ? Number(argv[at + 1]) : 240;
+  const timeout = at >= 0 ? timeoutSeconds(argv[at + 1]) : 240;
   mkdirSync('out', { recursive: true });
   const harness = await open();
   const found = [];

@@ -22,7 +22,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { runAsScript } from './is-main.mjs';
-import { openHarness } from './screenshot.mjs';
+import { openHarness, timeoutSeconds } from './screenshot.mjs';
 import { paceProblems } from './pace-check.js';
 
 const calendar = JSON.parse(readFileSync(new URL('../data/sim.json', import.meta.url), 'utf8')).calendar;
@@ -42,7 +42,7 @@ function parseArgs(argv) {
     else if (flag === '--at') args.at = value;
     else if (flag === '--speed') args.speed = Number(value);
     else if (flag === '--out') args.out = value;
-    else if (flag === '--timeout') args.timeout = Number(value);
+    else if (flag === '--timeout') args.timeout = timeoutSeconds(value);
     else
       throw new Error(
         `unknown flag ${flag}; flags: --seconds <s> --at <day:hour,...> --speed <n> --out <dir> --timeout <s>`,
