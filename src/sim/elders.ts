@@ -13,7 +13,7 @@ import simData from '../../data/sim.json';
 import type { SimElders } from '../../data/sim.d.js';
 import type { CouncilPersonality } from './council.js';
 import type { Town } from './town.js';
-import { TRAITS } from './traits.js';
+import { isTraitAmount, TRAITS } from './traits.js';
 import { Villager, type TraitSet } from './villager.js';
 
 /** One who sits on the council, by genealogy id. */
@@ -162,9 +162,7 @@ export function readElders(value: unknown): Elder[] {
     seen.add(id);
     const checked = TRAITS.map((trait): [string, number] => {
       const amount = traits?.[trait];
-      return typeof amount === 'number' && amount >= 0 && amount <= 1
-        ? [trait, amount]
-        : fail(`elder ${i} trait ${trait} must be a number in 0..1`);
+      return isTraitAmount(amount) ? [trait, amount] : fail(`elder ${i} trait ${trait} must be a number in 0..1`);
     });
     return { id, name, traits: Object.fromEntries(checked) as unknown as TraitSet };
   });

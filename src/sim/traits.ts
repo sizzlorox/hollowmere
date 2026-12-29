@@ -14,6 +14,9 @@ const { traitMin, traitMax, traitDrift }: SimVillager = simData.villager;
 /** Every trait, in the order they are drawn. */
 export const TRAITS: ReadonlyArray<keyof TraitSet> = ['diligence', 'sociability', 'bravery', 'frugality'];
 
+/** True when a saved `value` can be a trait's amount. */
+export const isTraitAmount = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1;
+
 function traitSet(of: (trait: keyof TraitSet) => number): TraitSet {
   return Object.fromEntries(TRAITS.map((trait) => [trait, of(trait)])) as unknown as TraitSet;
 }
