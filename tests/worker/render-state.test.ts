@@ -97,7 +97,7 @@ describe('renderState: the live world snapshot for seed 42', () => {
     // The founders carry the first wood to the sites, then walk home to bed.
     let last = first;
     const walked = new Map(first.villagers.map((v) => [v.id, 0]));
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 40; i++) {
       tick();
       const before = new Map(last.villagers.map((v) => [v.id, v]));
       const next = streamRenderState();

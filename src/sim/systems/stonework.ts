@@ -16,12 +16,13 @@ import simData from '../../../data/sim.json';
 import type { SimStonework } from '../../../data/sim.d.js';
 import { Building, buildingType, isStanding } from '../building.js';
 import { buildingsOf } from '../buildings-by-type.js';
-import { takenTiles } from '../built-tiles.js';
+import { footprintFits, takenTiles } from '../built-tiles.js';
 import type { CouncilDecision, TownBoardKnowledge } from '../council.js';
 import type { Entity } from '../ecs.js';
 import { walkOut } from '../flood.js';
 import { ItemPile } from '../haul.js';
-import { Position, tileKey } from '../position.js';
+import { Position } from '../position.js';
+import { buildableGround } from '../site-context.js';
 import { FOOD_POOL } from '../storage.js';
 import { payForSite, supplySite } from '../town-projects.js';
 import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
@@ -117,10 +118,10 @@ export class Stonework implements SimSystem {
   private quarrySite(): Point | null {
     const { map, moveGrid, camp, campPlan, world, state } = this.town;
     if (!map || !moveGrid) return null;
-    const taken = takenTiles(world, campPlan);
+    const isFree = buildableGround(map, takenTiles(world, campPlan), state.roadTiles);
+    const { footprint } = buildingType('quarry');
     for (const [x, y] of walkOut(moveGrid, [camp.x, camp.y], tuning.siteReach)) {
-      if (map.getTile(x, y)?.deposit === STONE && !taken.has(tileKey(x, y)) && !state.roadTiles.has(`${x},${y}`))
-        return { x, y };
+      if (map.getTile(x, y)?.deposit === STONE && footprintFits({ x, y, footprint }, isFree)) return { x, y };
     }
     return null;
   }

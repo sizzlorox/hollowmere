@@ -199,6 +199,21 @@ describe('save/load: the live town', () => {
         (live) => (live.world.components.villager[0][1].traits.bravery = 7),
       ],
       [/worker is not a living entity/, (live) => (live.jobs.of[0][0] = 999_999)],
+      ...(
+        [
+          ['path', [null]],
+          ['path', [[1.5, 0]]],
+          ['destination', 'ab'],
+          ['destination', [1e300, 0]],
+          ['pathIndex', -1],
+        ] as const
+      ).map(([field, bad]): [RegExp, (live: Json) => void] => [
+        new RegExp(`rounds of entity 1\\.${field} `),
+        (live) => {
+          const round = { doing: '', part: '', destination: null, path: [], pathIndex: 0 };
+          live.world.components.rounds = [[1, { ...round, [field]: bad }]];
+        },
+      ]),
     ];
     for (const [message, spoil] of cases) {
       const file = unpack(bytes);

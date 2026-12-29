@@ -1,5 +1,7 @@
 /** The council and the town's well: when it orders one, and where it is dug. */
+import { buildingType } from './building.js';
 import type { Problem, SiteContext, TownBoardKnowledge } from './council.js';
+import { fitsOn } from './council-site.js';
 
 /** The problem a town without a well has. */
 export const WELL_PROBLEM = 'no-well';
@@ -28,8 +30,9 @@ export function wellProblems(board: TownBoardKnowledge): Problem[] {
 
 /** Where to dig: the candidate with the shortest walk from all the homes
  *  together that has room to stand round it (ties: lower x, then lower y), or
- *  null when none has. `claimed` ("x,y"): tiles already ordered this month. */
-export function wellSite(context: SiteContext, claimed: ReadonlySet<string>): { x: number; y: number } | null {
+ *  null when none has. `claimed` (tileKeys): what this meeting has ordered. */
+export function wellSite(context: SiteContext, claimed: ReadonlySet<number>): { x: number; y: number } | null {
+  const fits = fitsOn(buildingType('well'), context, claimed);
   let best: { x: number; y: number } | null = null;
   let bestWalk = Infinity;
   for (const { x, y } of context.candidates) {
@@ -37,7 +40,7 @@ export function wellSite(context: SiteContext, claimed: ReadonlySet<string>): { 
     for (const h of context.homes) walk += Math.abs(x - h.x) + Math.abs(y - h.y);
     if (walk > bestWalk || (best !== null && walk === bestWalk && (x > best.x || (x === best.x && y > best.y))))
       continue;
-    if (claimed.has(`${x},${y}`)) continue;
+    if (!fits({ x, y })) continue;
     if (context.buildings.some((b) => Math.max(Math.abs(b.x - x), Math.abs(b.y - y)) < CLEARANCE)) continue;
     best = { x, y };
     bestWalk = walk;
