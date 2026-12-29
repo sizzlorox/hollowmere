@@ -315,7 +315,18 @@
       },
       {
         "name": "check-crossing",
-        "run": "npx tsx scripts/check-crossing.mjs"
+        "paths": [
+          "src/**",
+          "data/**",
+          "public/**",
+          "index.html",
+          "scripts/**",
+          "package.json",
+          "vite.config.*"
+        ],
+        "run": "npx tsx scripts/check-crossing.mjs",
+        "timeoutSec": 600,
+        "browser": true
       }
     ]
   },
