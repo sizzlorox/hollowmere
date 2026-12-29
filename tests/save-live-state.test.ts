@@ -194,6 +194,10 @@ describe('save/load: the live town', () => {
       [/mind of entity 1\.currentPlan/, (live) => delete live.world.components.mind[0][1].currentPlan],
       [/needs of entity 1\.hunger/, (live) => (live.world.components.needs[0][1].hunger = 'very')],
       [/outside/, (live) => (live.world.nextId = 3)],
+      [
+        /villager of entity 1\.traits\.bravery must be a number in 0\.\.1/,
+        (live) => (live.world.components.villager[0][1].traits.bravery = 7),
+      ],
       [/worker is not a living entity/, (live) => (live.jobs.of[0][0] = 999_999)],
     ];
     for (const [message, spoil] of cases) {

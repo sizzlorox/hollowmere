@@ -7,9 +7,11 @@
  *
  * The brief wants settlers walking to jobs and home. Over 4 game days, read
  * every tick:
- *  - villagers stop (stand 30+ game minutes) at more than one place, and
- *    travel between stops at least 3 tiles apart several times: real trips,
- *    not a wobble beside one building;
+ *  - every worker living 3+ tiles from its job travels between stops (stands of
+ *    30+ game minutes) that far apart several times: real trips, not a wobble
+ *    beside one building. How many live that far is the town's layout;
+ *  - every worker, also one living next door to its job, gets 3+ tiles from
+ *    home and back once a day;
  *  - every move is one tile at a time (walked along a path, never a jump);
  *  - a worker sleeps at home at night and stands at its job by day.
  */
@@ -39,15 +41,20 @@ interface Track {
   lastStop: [number, number] | null;
   trips: number;
   stops: Set<string>;
+  /** Been TRIP_TILES or more from home since it last stood there. */
+  away: boolean;
+  /** Times it came home from TRIP_TILES or more away. */
+  outings: number;
 }
 
-const chebyshev = (a: [number, number], b: [number, number]): number =>
+const chebyshev = (a: readonly [number, number], b: readonly [number, number]): number =>
   Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
 
 describe(`seed ${SEED} from day 495 10:00: villagers walk between work and home (${DAYS} game days)`, () => {
   const tracks = new Map<number, Track>();
   const jumps: string[] = [];
-  let employedAtStart = 0;
+  /** Each worker at the start, and how far its home is from its job. */
+  const commutes = new Map<number, number>();
   /** Worker samples at 02:00 (asleep) and 11:00 (working), and where they stood. */
   let nightSamples = 0;
   let nightAtHome = 0;
@@ -58,7 +65,11 @@ describe(`seed ${SEED} from day 495 10:00: villagers walk between work and home 
     init(SEED);
     fastForward(START_TICK);
     const world = ww.settlement!.agentView().world;
-    for (const [, v] of world.query(Villager)) if (!v.dead && v.workplace !== null) employedAtStart++;
+    for (const [entity, v] of world.query(Villager)) {
+      if (v.dead || v.workplace === null) continue;
+      const job = ww.settlement!.jobTileOf(entity);
+      commutes.set(entity, v.homeTile && job ? chebyshev(v.homeTile, job) : 0);
+    }
 
     for (let t = 1; t <= DAYS * TICKS_PER_DAY; t++) {
       tick();
@@ -69,8 +80,17 @@ describe(`seed ${SEED} from day 495 10:00: villagers walk between work and home 
         const here: [number, number] = [pos.x, pos.y];
         let tr = tracks.get(entity);
         if (!tr) {
-          tracks.set(entity, { tile: here, since: now, lastStop: null, trips: 0, stops: new Set() });
+          tr = { tile: here, since: now, lastStop: null, trips: 0, stops: new Set(), away: false, outings: 0 };
+          tracks.set(entity, tr);
           continue;
+        }
+        if (v.homeTile) {
+          const fromHome = chebyshev(v.homeTile, here);
+          if (fromHome >= TRIP_TILES) tr.away = true;
+          else if (fromHome === 0 && tr.away) {
+            tr.away = false;
+            tr.outings++;
+          }
         }
         if (chebyshev(tr.tile, here) > 1) jumps.push(`tick ${now}: villager ${entity} jumped ${tr.tile} -> ${here}`);
         if (here[0] !== tr.tile[0] || here[1] !== tr.tile[1]) {
@@ -95,15 +115,27 @@ describe(`seed ${SEED} from day 495 10:00: villagers walk between work and home 
     }
   }, 300_000);
 
-  const walkers = (): number => [...tracks.values()].filter((t) => t.trips >= MIN_TRIPS).length;
+  /** What the workers whose track fails `ok` did, for the failure message. */
+  const failing = (ids: number[], ok: (t: Track) => boolean): string[] =>
+    ids
+      .filter((id) => !ok(tracks.get(id)!))
+      .map((id) => {
+        const t = tracks.get(id)!;
+        return `${id}: ${t.trips} trips, ${t.stops.size} stops, ${t.outings} outings, home ${commutes.get(id)} from job`;
+      });
+  const commuters = (): number[] => [...commutes].filter(([, far]) => far >= TRIP_TILES).map(([id]) => id);
 
-  it('the town has workers to watch (the check is not vacuous)', () => {
-    expect(employedAtStart).toBeGreaterThanOrEqual(6);
+  it('the town has workers and commuters to watch (the check is not vacuous)', () => {
+    expect(commutes.size).toBeGreaterThanOrEqual(6);
+    expect(commuters().length).toBeGreaterThanOrEqual(4);
   });
 
-  it(`most workers make ${MIN_TRIPS}+ trips between stops ${TRIP_TILES}+ tiles apart`, () => {
-    const detail = [...tracks].map(([id, t]) => `${id}: ${t.trips} trips, ${t.stops.size} stops`).join('; ');
-    expect(walkers(), detail).toBeGreaterThanOrEqual(Math.max(4, Math.ceil(employedAtStart / 2)));
+  it(`every worker living ${TRIP_TILES}+ tiles from its job makes ${MIN_TRIPS}+ trips that far between stops`, () => {
+    expect(failing(commuters(), (t) => t.trips >= MIN_TRIPS)).toEqual([]);
+  });
+
+  it(`every worker gets ${TRIP_TILES}+ tiles from home and back once a day`, () => {
+    expect(failing([...commutes.keys()], (t) => t.outings >= DAYS)).toEqual([]);
   });
 
   it('every move is one tile: villagers walk a path, never jump', () => {

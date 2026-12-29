@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * npm run check-layout [-- --day 10 --timeout 180]
+ * npm run -s check -- layout [--day 10] [--timeout 180]
  *
  * Opens the running game in headless Chromium at 1280x720 and 1920x1080, in
  * every panel state (none, inspector on a villager, chronicle, statistics,
@@ -11,7 +11,7 @@
  * Exits 0 when every frame is clear, 1 on any overlap or harness failure.
  */
 import { openHarness } from './screenshot.mjs';
-import { isMain } from './is-main.mjs';
+import { runAsScript } from './is-main.mjs';
 
 export const VIEWPORTS = [
   { width: 1280, height: 720 },
@@ -112,9 +112,9 @@ async function cutOffFilters(harness, args) {
   }
 }
 
-async function main() {
-  const args = parseArgs(process.argv.slice(2));
-  const harness = await openHarness();
+export async function run(argv, open = openHarness) {
+  const args = parseArgs(argv);
+  const harness = await open();
   let failures = 0;
   try {
     for (const viewport of VIEWPORTS) {
@@ -158,15 +158,7 @@ async function main() {
   } finally {
     await harness.close();
   }
-  if (failures > 0) {
-    console.error(`check-layout: ${failures} overlap(s)`);
-    process.exitCode = 1;
-  }
+  if (failures > 0) throw new Error(`${failures} overlap(s)`);
 }
 
-if (isMain(import.meta.url)) {
-  await main().catch((err) => {
-    console.error(`check-layout: ${err instanceof Error ? err.message : String(err)}`);
-    process.exitCode = 1;
-  });
-}
+await runAsScript(import.meta.url, run);

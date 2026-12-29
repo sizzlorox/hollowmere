@@ -1,16 +1,20 @@
 #!/usr/bin/env node
 /**
- * npm run browser-checks
- * tsx scripts/browser-checks.mjs "npm run check-well" "npm run check-save"
+ * npx tsx scripts/browser-checks.mjs fire flood
+ * npx tsx scripts/browser-checks.mjs "npx tsx scripts/check-fire.mjs --out out/fire" ...
  *
- * Runs the gate's browser checks in one session: one dev server and one
- * headless Chromium, and for each check pages of its own (a new page has its
- * own storage and its own game). Each check is named by the npm script that
- * runs it alone; the session takes the script's file and flags from
- * package.json and calls the `run(argv, open)` that file exports. A file that
- * exports `measuresRealTime = true` has the browser to itself; the others wait
- * for game ticks and run LANES at a time, started in the order named (longest
- * first ends soonest).
+ * Runs browser checks in one session: one dev server and one headless
+ * Chromium, and for each check pages of its own (a new page has its own
+ * storage and its own game). A check is given by the name scripts/checks.d
+ * registers, or as the command that runs it alone: `npm run <script>` or
+ * `npx tsx scripts/<file>.mjs [flags]`. A gate step gives commands, which the
+ * gate's ratchet can follow to the check's script.
+ *
+ * This file names no check and knows nothing about any: a check's script
+ * exports `run(argv, open)` and what it needs of the session (the README in
+ * scripts/checks.d). One that exports `measuresRealTime = true` has the browser
+ * to itself; the others run LANES at a time, started in the order given
+ * (longest first ends soonest).
  *
  * A failed check does not stop the others; one that is not done after
  * CHECK_LIMIT_MS fails. Ends with the seconds each check took and why the
@@ -18,10 +22,14 @@
  *
  * Exits 0 when every check passed, 1 otherwise.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkLines, readCheck } from './check.mjs';
 import { reasonOf, runAsScript } from './is-main.mjs';
 import { openHarness } from './screenshot.mjs';
 
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CHECK_LIMIT_MS = 600_000;
 /** Lines of a failed check's reason that the end of the output repeats. */
 const PROBLEM_LINES = 3;
@@ -31,22 +39,48 @@ const LANES = 2;
 /** Frames a second a page draws at most, unless its check exports another `fps`. */
 const PAGE_FPS = 4;
 
-/** The check an "npm run <script>" names: its script file and flags. */
-export function checkOf(command, scripts) {
-  const name = /^npm run ([\w-]+)$/.exec(command)?.[1];
-  if (!name) throw new Error(`"${command}" is not "npm run <script>"`);
+/** The command of an npm script. */
+function npmScript(name, root) {
+  const { scripts } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   if (!Object.hasOwn(scripts, name)) throw new Error(`no script ${name} in package.json`);
-  const [, file, flags] = /^(?:node|tsx) scripts\/([\w-]+\.mjs)((?: [^\s&|;<>"']+)*)$/.exec(scripts[name]) ?? [];
-  if (!file) throw new Error(`${name} is not one script in scripts/ and its flags: ${scripts[name]}`);
-  return { name, file, argv: flags.split(' ').filter(Boolean) };
+  return scripts[name];
 }
 
-/** That check with the `run` its file exports. */
-export async function loadCheck(command, scripts) {
-  const check = checkOf(command, scripts);
-  const { run, measuresRealTime = false, fps = PAGE_FPS } = await import(`./${check.file}`);
-  if (typeof run !== 'function') throw new Error(`${check.name}: scripts/${check.file} exports no run(argv, open)`);
+/** The check a registered name or a command stands for: its script file and flags. */
+function checkOf(given, root) {
+  if (/^\S+$/.test(given)) {
+    const { name, file, args } = readCheck(given, root);
+    return { name, file, argv: args };
+  }
+  const script = /^npm run (?:-s )?(\S+)$/.exec(given)?.[1];
+  const command = script ? npmScript(script, root) : given;
+  const [, path, flags] = /^(?:npx )?(?:node|tsx) (scripts\/[\w-]+\.mjs)((?: [^\s&|;<>"']+)*)$/.exec(command) ?? [];
+  if (!path) throw new Error(`"${given}" is not one script in scripts/ and its flags: ${command}`);
+  const file = join(root, path);
+  if (!existsSync(file)) throw new Error(`"${given}": ${path} does not exist`);
+  return { name: script ?? basename(path, '.mjs') + flags, file, argv: flags.split(' ').filter(Boolean) };
+}
+
+/** That check with what its file exports. The file is read before it is
+ *  imported: one without a `run` may start its check on import. */
+async function loadCheck(given, root) {
+  const check = checkOf(given, root);
+  if (!/^export (?:async function|const) run\b/m.test(readFileSync(check.file, 'utf8')))
+    throw new Error(`${check.name}: scripts/${basename(check.file)} exports no run(argv, open)`);
+  const { run, measuresRealTime = false, fps = PAGE_FPS } = await import(pathToFileURL(check.file).href);
   return { ...check, run, measuresRealTime, fps };
+}
+
+/** The checks given, each a registered name or a command, ready for runSession. */
+export async function loadChecks(given, root = ROOT) {
+  const checks = [];
+  for (const one of given) {
+    const check = await loadCheck(one, root);
+    const same = (c) => c.file === check.file && c.argv.join(' ') === check.argv.join(' ');
+    if (checks.some(same)) throw new Error(`${check.name} is named twice`);
+    checks.push(check);
+  }
+  return checks;
 }
 
 /** Settle as `work` does, or fail once `ms` have passed. */
@@ -181,11 +215,10 @@ export function sessionProblems(results) {
     });
 }
 
-async function run(commands) {
-  if (commands.length === 0) throw new Error('name the checks to run: "npm run check-well" ...');
-  const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  const checks = [];
-  for (const command of commands) checks.push(await loadCheck(command, scripts));
+async function run(given) {
+  if (given.length === 0)
+    throw new Error(`name the checks: npx tsx scripts/browser-checks.mjs <name> ...\n${checkLines().join('\n')}`);
+  const checks = await loadChecks(given);
   const started = Date.now();
   const results = await runSession(checks, openHarness);
   for (const r of results)

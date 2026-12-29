@@ -26,17 +26,17 @@ Save each report (`npm run -s live-play -- --seed 42 --until "Y1 M2 D6" --report
 
 ## Look at one moment
 
-`npm run screenshot -- --day 200 --hour 12 --out out/x.png` fast-forwards the dev build to a date without playing it. `npm run check-*` are the checks of one behaviour each; the header of each script in `scripts/` says what it proves.
+`npm run screenshot -- --day 200 --hour 12 --out out/x.png` fast-forwards the dev build to a date without playing it. `npm run check-*` and `npm run -s check -- <name>` are the checks of one behaviour each; the header of each script in `scripts/` says what it proves. `npm run -s check` lists the names; a new check is a file in `scripts/checks.d/` (see the README there), not a script in `package.json`. `npx tsx scripts/browser-checks.mjs <name> <name>` runs several in one server and one browser and ends with the seconds each took and why the failed ones failed.
 
-- Fire anywhere in the town: `npm run -s check-fire` presses Fire in the debug menu until a building 30 or more tiles from the camp burns, and proves that its chronicle row is the newest and leads there. Look for the flames on the building in the middle of `out/check-fire/fire-breaks-out.png` and `fire-day-after.png`.
-- Floods along the river only: `npm run -s check-flood` presses Flood in a river town (seed 45) and in one far from any river (seed 14), and proves what each chronicle row says. Look for the town by the water in `out/check-flood/flood-river.png` and for open country in `flood-clear.png`.
-- The grain harvest, or with `-- --crop vegetables` the vegetables': `npm run -s check-harvest` opens the morning seed 42's crop stands ripe, clicks a field and proves that the inspector counts the cutting up until the field lies bare. Look for the farmer beside the selected field in `out/check-harvest/harvest-cutting.png`.
+- Fire anywhere in the town: `npm run -s check -- fire` presses Fire in the debug menu until a building 30 or more tiles from the camp burns, and proves that its chronicle row is the newest and leads there. Look for the flames on the building in the middle of `out/check-fire/fire-breaks-out.png` and `fire-day-after.png`.
+- Floods along the river only: `npm run -s check -- flood` presses Flood in a river town (seed 45) and in one far from any river (seed 14), and proves what each chronicle row says. Look for the town by the water in `out/check-flood/flood-river.png` and for open country in `flood-clear.png`.
+- The grain harvest, or with `--crop vegetables` the vegetables': `npm run -s check -- harvest` opens the morning seed 42's crop stands ripe, clicks a field and proves that the inspector counts the cutting up until the field lies bare. Look for the farmer beside the selected field in `out/check-harvest/harvest-cutting.png`.
 
 ## Run the gate's browser checks
 
 `npm run browser-checks` (the gate step of that name) runs them all in one server and one browser, and ends with the seconds each took and why the failed ones failed. Repeat one alone with its own script, such as `npm run check-well`; frames land in `out/`.
 
-To add a check to the gate, write `scripts/check-<name>.mjs` that exports `run(argv, open)`: it opens its pages with `const harness = await open()`, throws an Error that says what is wrong, and ends with `await runAsScript(import.meta.url, run)`. Give it an npm script and name that in `browser-checks` in `package.json`. Export `measuresRealTime = true` only when it judges frames, seconds or memory: such a check runs alone, the others side by side. Every page draws 4 frames a second, which keeps the session within the 4 cores a gate may use; export `fps` when the check needs more. Wait for game ticks or for what the page shows (`scripts/play.mjs`), never for a fixed time.
+To add a check to the gate, write its script as `scripts/checks.d/README.md` says and add its command, `"npx tsx scripts/check-<name>.mjs"`, to `browser-checks` in `package.json`. Export `measuresRealTime = true` only when it judges frames, seconds or memory: such a check runs alone, the others side by side. Every page draws 4 frames a second, which keeps the session within the 4 cores a gate may use; export `fps` when the check needs more. Wait for game ticks or for what the page shows (`scripts/play.mjs`), never for a fixed time.
 
 ## Stop at a moment in your own script
 

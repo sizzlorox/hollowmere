@@ -89,7 +89,7 @@ describe('renderState: the live world snapshot for seed 42', () => {
   });
 
   it('sends villagers with previous and current positions', () => {
-    init(42);
+    init(3); // opens with a house and a lodge, both of wood
     const first = streamRenderState();
     for (const v of first.villagers) {
       expect([v.prevX, v.prevY]).toEqual([v.x, v.y]);

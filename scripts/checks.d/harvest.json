@@ -1,0 +1,4 @@
+{
+  "run": "scripts/check-harvest.mjs",
+  "about": "The inspector counts a ripe field being cut until it lies bare"
+}

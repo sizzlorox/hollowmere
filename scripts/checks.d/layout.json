@@ -1,0 +1,4 @@
+{
+  "run": "scripts/check-layout.mjs",
+  "about": "The HUD and the panels never cover each other, nor the followed villager"
+}

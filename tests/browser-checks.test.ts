@@ -1,9 +1,14 @@
 /** scripts/browser-checks.mjs: every browser check in one session, on made-up
  *  checks and a made-up browser. */
-import { readdirSync, readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error plain .mjs script, no types
-import { capFrameRate, checkOf, loadCheck, runSession, sessionProblems } from '../scripts/browser-checks.mjs';
+import { capFrameRate, loadChecks, runSession, sessionProblems } from '../scripts/browser-checks.mjs';
+// @ts-expect-error plain .mjs script, no types
+import { checkNames } from '../scripts/check.mjs';
 
 /** A browser that counts how often it was started and which pages are open, and
  *  knows the frame rate each page was capped at. */
@@ -229,52 +234,95 @@ describe('a page beside others', () => {
   });
 });
 
-describe('the checks named on the command line', () => {
-  const scripts = {
-    'check-well': 'node scripts/check-well.mjs',
-    'check-watch': 'node scripts/screenshot.mjs --speed 3 --watch 30',
-    build: 'vite build && npm run typecheck',
-  };
+describe('a check named for the session', () => {
+  let root = '';
+  const write = (path: string, text: string) => writeFileSync(join(root, path), text);
+  const passes = 'export async function run() {}\n';
 
-  it('are npm scripts: the file and flags of each come from package.json', () => {
-    expect(checkOf('npm run check-well', scripts)).toEqual({ name: 'check-well', file: 'check-well.mjs', argv: [] });
-    expect(checkOf('npm run check-watch', scripts)).toEqual({
-      name: 'check-watch',
-      file: 'screenshot.mjs',
-      argv: ['--speed', '3', '--watch', '30'],
-    });
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), 'browser-checks-'));
+    mkdirSync(join(root, 'scripts/checks.d'), { recursive: true });
+    const scripts = {
+      'check-well': 'node scripts/check-well.mjs',
+      'check-watch': 'node scripts/check-well.mjs --speed 3 --watch 30',
+      build: 'vite build && npm run typecheck',
+    };
+    write('package.json', JSON.stringify({ scripts }));
+    write('scripts/check-well.mjs', passes);
+    write('scripts/check-new.mjs', `${passes}export const measuresRealTime = true;\nexport const fps = 18;\n`);
+    write('scripts/check-alone.mjs', 'globalThis.startedOnImport = true;\n');
+    write('scripts/checks.d/new.json', '{ "run": "scripts/check-new.mjs", "args": ["--seed", "7"], "about": "New" }');
+    write('scripts/checks.d/alone.json', '{ "run": "scripts/check-alone.mjs", "about": "Runs by itself only" }');
+  });
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it('is one new script and its entry in checks.d away, settings and flags included', async () => {
+    const [added] = await loadChecks(['new'], root);
+    expect(added).toMatchObject({ name: 'new', argv: ['--seed', '7'], measuresRealTime: true, fps: 18 });
+    const { open } = fakeHarness();
+    expect(sessionProblems(await runSession([added], open, quiet))).toEqual([]);
   });
 
-  it('are refused when they are no check script, not skipped', () => {
-    expect(() => checkOf('npm run check-wel', scripts)).toThrow('no script check-wel in package.json');
-    expect(() => checkOf('npm run build', scripts)).toThrow(/not one script/);
-    expect(() => checkOf('check-well', scripts)).toThrow(/npm run <script>/);
+  it('may be given as the command that runs it alone, which the ratchet can follow', async () => {
+    const given = ['npm run check-well', 'npm run -s check-watch', 'npx tsx scripts/check-new.mjs --seed 8'];
+    expect(await loadChecks(given, root)).toMatchObject([
+      { name: 'check-well', argv: [], measuresRealTime: false, fps: 4 },
+      { name: 'check-watch', argv: ['--speed', '3', '--watch', '30'] },
+      { name: 'check-new --seed 8', argv: ['--seed', '8'], measuresRealTime: true, fps: 18 },
+    ]);
+  });
+
+  it.each([
+    ['an unknown name', 'wel', /no check "wel"; there are: alone, new/],
+    ['an unknown npm script', 'npm run check-wel', /no script check-wel in package\.json/],
+    ['an inherited property', 'npm run toString', /no script toString/],
+    ['an npm script that is no check', 'npm run build', /not one script/],
+    ['a script that is not there', 'npx tsx scripts/check-gone.mjs', /scripts\/check-gone\.mjs does not exist/],
+    ['a path out of scripts/', 'npx tsx scripts/../evil.mjs', /not one script/],
+  ])('is refused, not skipped: %s', async (_what, given, why) => {
+    await expect(loadChecks([given], root)).rejects.toThrow(why);
+  });
+
+  it('is refused, and not started, when it cannot share a browser', async () => {
+    await expect(loadChecks(['new', 'alone'], root)).rejects.toThrow(/check-alone\.mjs exports no run\(argv, open\)/);
+    expect(globalThis).not.toHaveProperty('startedOnImport');
+  });
+
+  it('is refused twice in one session: both would write the same frames', async () => {
+    await expect(loadChecks(['new', 'npm run check-well', 'new'], root)).rejects.toThrow('new is named twice');
   });
 });
 
-describe('the gate', () => {
-  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
-  const { verify } = JSON.parse(readFileSync('wololo.config.json', 'utf8')) as {
-    verify: { steps: { name: string; run?: string; paths?: string[]; when?: string }[] };
-  };
-  const named = [...(scripts['browser-checks'] ?? '').matchAll(/"(npm run [\w-]+)"/g)].map((m) => m[1]);
-  /** Checks a person starts by hand: no gate runs them. */
-  const BY_HAND = ['check-fire', 'check-flood', 'check-harvest', 'check-layout'];
-
-  it('runs every check script in the session, except the ones run by hand', () => {
-    const files = readdirSync('scripts').flatMap((f) => /^(check-.*)\.mjs$/.exec(f)?.[1] ?? []);
-    const wanted = [...files.filter((f) => !BY_HAND.includes(f)), 'check-watch', 'check-watch-days'];
-    expect(named.map((n) => checkOf(n, scripts).name).sort()).toEqual(wanted.sort());
+describe('the session of this repo', () => {
+  it('can run every registered check', async () => {
+    const names: string[] = checkNames();
+    expect((await loadChecks(names)).map((c: { name: string }) => c.name)).toEqual(names);
   });
 
-  it('runs the session whatever changed, at every stage', () => {
-    const step = verify.steps.find((s) => s.name === 'browser-checks');
-    expect(step).toMatchObject({ run: 'npm run browser-checks', browser: true, when: 'always' });
-    expect(step?.paths).toBeUndefined();
+  it('fails and names the registered checks when none is asked for', () => {
+    const run = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/browser-checks.mjs'], {
+      encoding: 'utf8',
+      timeout: 60_000,
+    });
+    expect(run.status).toBe(1);
+    for (const name of checkNames()) expect(run.stderr).toContain(`  ${name}: `);
   });
 
-  it('can load each of them', async () => {
-    expect(named).not.toEqual([]);
-    for (const command of named) expect((await loadCheck(command, scripts)).run, command).toBeTypeOf('function');
+  // The ratchet reads a step's command for the files and npm scripts it names.
+  // A registered name would hide the check's script from it.
+  it('is given commands in a gate step, never registered names', () => {
+    const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
+    const { verify } = JSON.parse(readFileSync('wololo.config.json', 'utf8')) as {
+      verify: { steps: { name: string; run?: string }[] };
+    };
+    const hidesOne = (command: string) => {
+      const given = /scripts\/browser-checks\.mjs(.*)$/.exec(command)?.[1] ?? '';
+      return given.replace(/"[^"]*\s[^"]*"/g, '').trim() !== '';
+    };
+    const session = 'npx tsx scripts/browser-checks.mjs';
+    expect(hidesOne(`${session} "npm run check-well" fire`)).toBe(true);
+    expect(hidesOne(`${session} "npm run check-well" "npx tsx scripts/check-fire.mjs"`)).toBe(false);
+    const commands = [...Object.values(scripts), ...verify.steps.map((s) => s.run ?? '')];
+    expect(commands.filter(hidesOne)).toEqual([]);
   });
 });

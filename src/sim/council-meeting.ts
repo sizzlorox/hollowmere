@@ -10,7 +10,9 @@ import simData from '../../data/sim.json';
 import type { SimCouncil } from '../../data/sim.d.js';
 import type { Council, CouncilDecision, TownBoardKnowledge } from './council.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from './config.js';
+import { grownUps } from './elders.js';
 import { buildSiteContext, type SiteSource } from './site-context.js';
+import type { Town } from './town.js';
 import type { World } from './worldgen.js';
 
 const { meetingIntervalDays, planningReserve, builderShare } = simData.council as unknown as SimCouncil;
@@ -107,6 +109,14 @@ export interface CouncilTown extends SiteSource {
  *  on a town's first tick, then is asked once as each day turns. */
 export function isCouncilTick(tick: number): boolean {
   return tick === 1 || (tick > 0 && tick % TICKS_PER_DAY === 0);
+}
+
+/** Fill the council's free seats: all of them in a new town, one when an elder
+ *  has died. Ask on each `isCouncilTick`, before `holdCouncil`. */
+export function holdElection(council: Council, town: Town): CouncilDecision[] {
+  const { ticks: tick, year, month } = town.clock;
+  const election = council.elect({ tick, year, month }, grownUps(town));
+  return election ? [election] : [];
 }
 
 /**

@@ -18,7 +18,7 @@ import { openHarness } from './screenshot.mjs';
 import { runAsScript } from './is-main.mjs';
 
 /** The founding afternoon of seed 42: this settler is part way through a tree. */
-const START = { seed: '42', day: '0', hour: '14', select: 'villager:4', speed: '0' };
+const START = { seed: '42', day: '0', hour: '14', select: 'villager:1', speed: '0' };
 const ZOOM_NOTCHES = 2;
 /** Chop at 3x up to here, then at 1x so the frame before the fall is close to it. */
 const NEARLY_DOWN = 85;
