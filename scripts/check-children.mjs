@@ -79,9 +79,14 @@ export async function run(argv, open = openHarness) {
     if (kids.length === 0) throw new Error('no child is in the opening view');
     await page.screenshot({ path: `${out}-noon.png` });
 
-    await playOn(page, 3, 60);
-    const later = new Map((await children(page)).map((c) => [c.id, c]));
-    const moved = noon.filter((c) => c.x !== later.get(c.id).x || c.y !== later.get(c.id).y);
+    // Turns last 30 minutes, play and a parent by turns: two turns on, a child
+    // can be back beside the same parent, so look after each.
+    const looks = [];
+    for (let turn = 0; turn < 2; turn++) {
+      await playOn(page, 3, 30);
+      looks.push(new Map((await children(page)).map((c) => [c.id, c])));
+    }
+    const moved = noon.filter((c) => looks.some((look) => c.x !== look.get(c.id).x || c.y !== look.get(c.id).y));
     if (moved.length < noon.length / 2) throw new Error(`only ${moved.length} of ${noon.length} children moved`);
     await page.screenshot({ path: `${out}-later.png` });
 
