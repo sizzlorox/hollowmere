@@ -10,7 +10,7 @@
 import { World, type ComponentClass, type Entity } from './ecs.js';
 import { isTraitAmount } from './traits.js';
 import { Position, savedPositionProblem } from './position.js';
-import { Rounds } from './rounds.js';
+import { Rounds, savedRoundsProblem } from './rounds.js';
 import { Clothing, Movement, NeedsComponent, Villager } from './villager.js';
 import { Building, savedFootprintProblem } from './building.js';
 import { HaulJob, Hauling, ItemPile, savedHaulKind, savedHaulProblem } from './haul.js';
@@ -57,6 +57,12 @@ function readStacks(fields: Plain): Plain {
 function readPosition(fields: Plain): Plain {
   const problem = savedPositionProblem(fields);
   if (problem !== undefined) fail(`has a position whose ${problem}`);
+  return fields;
+}
+
+function readRounds(fields: Plain, _typeAt: TypeAt, what: string): Plain {
+  const problem = savedRoundsProblem(fields);
+  if (problem !== undefined) fail(`${what}.${problem}`);
   return fields;
 }
 
@@ -121,7 +127,7 @@ const COMPONENTS: Readonly<Record<string, ComponentSpec>> = {
   needs: { klass: NeedsComponent },
   clothing: { klass: Clothing },
   movement: { klass: Movement },
-  rounds: { klass: Rounds },
+  rounds: { klass: Rounds, read: readRounds },
   mind: { klass: MindComponent },
   knowledge: { klass: KnowledgeComponent },
   lifeStage: { klass: LifeStageComponent },
