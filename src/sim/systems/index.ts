@@ -21,6 +21,7 @@ import './logging.js';
 import './mind.js';
 import './movement.js';
 import './needs.js';
+import './rounds.js';
 import './skills.js';
 import './stonework.js';
 import './stores.js';

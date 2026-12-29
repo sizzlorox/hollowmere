@@ -1209,14 +1209,14 @@ exports[`the same saves as before, field for field > seed 45 every ten days for 
 exports[`the same towns as before > seed 1 at day 30 and year 1 1`] = `
 {
   "day30": "10 people, 4 houses, 1939.5 kg food, state e085ac313a6eec4d",
-  "year1": "17 people, 8 houses, 2182.7 kg food, state 868a27556e4bed13",
+  "year1": "17 people, 8 houses, 2182.7 kg food, state 13d2709642b94850",
 }
 `;
 
 exports[`the same towns as before > seed 2 at day 30 and year 1 1`] = `
 {
   "day30": "10 people, 4 houses, 1939.5 kg food, state 056a7936cfb8a5ad",
-  "year1": "18 people, 8 houses, 2174.4 kg food, state 70d32f74d69a22d1",
+  "year1": "18 people, 8 houses, 2174.4 kg food, state b946d56ef5acdc25",
 }
 `;
 
@@ -1237,35 +1237,35 @@ exports[`the same towns as before > seed 4 at day 30 and year 1 1`] = `
 exports[`the same towns as before > seed 5 at day 30 and year 1 1`] = `
 {
   "day30": "10 people, 4 houses, 1939.5 kg food, state b2b90ea4323535b4",
-  "year1": "17 people, 8 houses, 1897.1 kg food, state 8321e7c41a644728",
+  "year1": "17 people, 8 houses, 1897.1 kg food, state 7b40315becaa2d10",
 }
 `;
 
 exports[`the same towns as before > seed 6 at day 30 and year 1 1`] = `
 {
   "day30": "10 people, 4 houses, 1938.0 kg food, state 0257612d01cf8551",
-  "year1": "17 people, 8 houses, 1773.9 kg food, state a1415bfc320f6f7d",
+  "year1": "17 people, 8 houses, 1773.9 kg food, state 87b94c8857f6afa8",
 }
 `;
 
 exports[`the same towns as before > seed 7 at day 30 and year 1 1`] = `
 {
   "day30": "10 people, 4 houses, 1938.0 kg food, state ec34cd53a93d232c",
-  "year1": "16 people, 8 houses, 2166.2 kg food, state 524bbb4d9da93d3c",
+  "year1": "16 people, 8 houses, 2166.2 kg food, state d40e2c5a6da3a999",
 }
 `;
 
 exports[`the same towns as before > seed 8 at day 30 and year 1 1`] = `
 {
   "day30": "10 people, 4 houses, 1939.5 kg food, state 74ca145645cbcbd3",
-  "year1": "17 people, 8 houses, 2258.9 kg food, state 8844742ea1835d1f",
+  "year1": "17 people, 8 houses, 2258.9 kg food, state 25cb0b61c9a289c3",
 }
 `;
 
 exports[`the same towns as before > seed 9 at day 30 and year 1 1`] = `
 {
   "day30": "10 people, 4 houses, 1939.5 kg food, state bfd45490fa5221fa",
-  "year1": "17 people, 8 houses, 2202.6 kg food, state d7db7bf1e4f61e43",
+  "year1": "17 people, 8 houses, 2202.6 kg food, state fc83c5bc687fa6b1",
 }
 `;
 

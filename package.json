@@ -21,7 +21,7 @@
     "screenshot": "node scripts/screenshot.mjs",
     "season-shots": "node scripts/season-shots.mjs",
     "check": "node --import tsx scripts/check.mjs",
-    "browser-checks": "tsx scripts/browser-checks.mjs \"npm run check-memory\" \"npm run check-watch\" \"npm run check-watch-days\" \"npm run check-pace\" \"npm run check-framing\" \"npm run check-logging\" \"npm run check-pause\" \"npm run check-panels\" \"npm run check-smoke\" \"npm run check-fisher\" \"npm run check-dusk\" \"npm run check-well\" \"npm run check-save\"",
+    "browser-checks": "tsx scripts/browser-checks.mjs \"npm run check-memory\" \"npm run check-watch\" \"npm run check-watch-days\" \"npm run check-pace\" \"npm run check-framing\" \"npm run check-logging\" \"npm run check-pause\" \"npm run check-panels\" \"npm run check-smoke\" \"npm run check-fisher\" \"npm run check-dusk\" \"npm run check-well\" \"npm run check-save\" \"npx tsx scripts/check-children.mjs\"",
     "check-panels": "node scripts/check-panels.mjs --seasons summer --out out/check-panels",
     "check-framing": "node scripts/check-framing.mjs",
     "check-logging": "node scripts/check-logging.mjs",

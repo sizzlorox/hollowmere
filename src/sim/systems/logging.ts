@@ -22,6 +22,7 @@ import type { WorkerAtWork } from '../work-loads.js';
 import type { Job } from '../jobs.js';
 import { interrupt, MindComponent } from '../mind.js';
 import { Position, tileKey } from '../position.js';
+import { fendsForItself } from '../rounds.js';
 import { registerTownSystem, STAFF_FIRST, TICK_ORDER } from '../town-registry.js';
 import type { SavedPart, SimContext, SimSystem, Staffing } from '../town-types.js';
 import type { Town } from '../town.js';
@@ -117,9 +118,9 @@ export class Logging implements SimSystem {
   private takeUpJobs(): void {
     const { jobs, world } = this.town;
     this.seenJobs = jobs;
-    // Whoever was born in the town has no body to walk to a tree (jobs.ts).
+    // Whoever was born in the town keeps a round, which goes to no tree.
     this.loggers = [...jobs]
-      .filter(([entity, job]) => makesLogs(this.town, job) && world.hasComponent(entity, Position))
+      .filter(([entity, job]) => makesLogs(this.town, job) && fendsForItself(world, entity))
       .map(([entity]) => entity);
     const before = new Map(this.fellings);
     this.fellings.clear();

@@ -10,8 +10,8 @@ import { Building, isStanding } from './building.js';
 import type { Entity, World } from './ecs.js';
 import type { Job } from './jobs.js';
 import { MindComponent } from './mind.js';
-import { Position } from './position.js';
 import { remember } from './remember.js';
+import { fendsForItself } from './rounds.js';
 import { dayPart } from './scorer.js';
 import type { Town } from './town.js';
 import { Villager } from './villager.js';
@@ -27,8 +27,8 @@ interface Holder {
   readonly villager: Villager;
   readonly workplace: Entity;
   readonly building: Building;
-  /** Null for whoever was born in the town: it has no body to walk there
-   *  (LifecycleSystem.births), and keeps the hours of daylight instead. */
+  /** Null for whoever was born in the town: it has none (rounds.ts), and
+   *  keeps the hours of daylight instead. */
   readonly mind: MindComponent | null;
 }
 
@@ -43,7 +43,7 @@ const holders = remember((jobs: ReadonlyMap<Entity, Job>, world: World): Readonl
     // By the job's skill, not the building's state: a load works this list out
     // anew mid-hour, when the site may be finished.
     if (crew === undefined || villager === undefined || skill === 'building') continue;
-    const mind = world.hasComponent(entity, Position) ? (world.getComponent(entity, MindComponent) ?? null) : null;
+    const mind = fendsForItself(world, entity) ? (world.getComponent(entity, MindComponent) ?? null) : null;
     crew.push({ entity, villager, workplace, building: building!, mind });
   }
   return byType;
@@ -56,6 +56,14 @@ function worksNow(town: Town, { entity, villager, building, mind }: Holder): boo
       ? town.isAtWork(entity, mind)
       : town.jobs.has(entity) && dayPart(town.clock.dayOfYear, town.clock.timeOfDay) === 'work';
   return there && !villager.dead && isStanding(building.state) && !building.wantsBuilder();
+}
+
+/** Whether `entity` is at work now in a workshop. */
+export function isInCrew(town: Town, entity: Entity): boolean {
+  const job = town.jobs.get(entity);
+  const typeId = job && town.world.getComponent(job.workplace, Building)?.typeId;
+  const crew = typeId === undefined ? undefined : holders(town.jobs, town.world).get(typeId);
+  return crew?.some((holder) => holder.entity === entity && worksNow(town, holder)) ?? false;
 }
 
 /** How many people are at work now in the town's workshops of kind `typeId`. */

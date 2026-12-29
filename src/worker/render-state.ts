@@ -4,6 +4,7 @@ import type { Ecology } from '../sim/ecology.js';
 import { townGround } from '../sim/land.js';
 import { campfireState, type CampfireState } from '../sim/systems/campfire.js';
 import { gatheringOf } from '../sim/systems/gathering.js';
+import { seenOnRounds } from '../sim/systems/rounds.js';
 import type { World } from '../sim/worldgen.js';
 import { directionOf } from './facing.js';
 import { ww } from './state.js';
@@ -21,8 +22,8 @@ export interface RenderVillager {
   name: string;
   sex: string;
   ageYears: number;
-  /** needs.health, 0..1: low health draws the sick variant. Optional so test
-   *  fakes and older saved states without it still type-check. */
+  /** needs.health, 0..1: low health draws the sick variant. Absent for whoever
+   *  was born in the town, who has no needs (sim/rounds.ts). */
   health?: number;
   dead: boolean;
   x: number;
@@ -351,7 +352,7 @@ function build(trees: RenderTrees): SimRenderState {
   const state = settlement.getState();
   const positions = new Map(settlement.getVillagerPositions().map((p) => [p.entity, p] as const));
   const genealogyId = villagerIdOf(settlement);
-  const villagers = settlement.getVillagers().map((v): RenderVillager => {
+  const villagers = [...settlement.getVillagers(), ...seenOnRounds(settlement)].map((v): RenderVillager => {
     const id = genealogyId(v.entity);
     const pos = positions.get(v.entity);
     const x = pos?.x ?? 0;
@@ -368,7 +369,7 @@ function build(trees: RenderTrees): SimRenderState {
       name: v.name,
       sex: v.sex,
       ageYears: v.ageYears,
-      health: v.health,
+      health: 'health' in v ? v.health : undefined,
       dead: v.dead,
       x,
       y,
