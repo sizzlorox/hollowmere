@@ -18,6 +18,7 @@ import { housesIn } from './home-stock.js';
 import { dayHours } from './climate.js';
 import { ItemPile } from './haul.js';
 import { Position, tileKey } from './position.js';
+import { fendsForItself } from './rounds.js';
 import { Villager } from './villager.js';
 import { builtTiles } from './built-tiles.js';
 import { homeTiles, workTiles } from './work-tiles.js';
@@ -354,17 +355,13 @@ export function assignJobs(
   // the raw value swapped farmers between fields, each swap leaving both idle
   // until their next think. Last hour's jobs cannot settle it: they are not
   // saved, and a loaded town must assign as the run it was saved from.
-  // Whoever was born in the town has no Position yet (LifecycleSystem.births)
-  // and never gets to a workplace, so anyone who can walk there goes first:
-  // 100 is past every skill level.
+  // Whoever was born in the town keeps a round (rounds.ts) and fells, builds
+  // and hauls nothing, so anyone who can goes first: 100 is past every skill
+  // level.
   for (const entity of staffFirst) {
     const o = openings.find((p) => p.entity === entity && !p.unfinished);
     if (o)
-      fillBest(
-        o,
-        1,
-        (v, worker) => Math.round(v.skills[o.skill] * 10) + (world.hasComponent(worker, Position) ? 100 : 0),
-      );
+      fillBest(o, 1, (v, worker) => Math.round(v.skills[o.skill] * 10) + (fendsForItself(world, worker) ? 100 : 0));
   }
 
   // Everyone else picks the open job that suits them best.

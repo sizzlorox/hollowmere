@@ -160,6 +160,7 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: villagers go to work, wor
   const farthest = new Map<number, number>();
   const workAnimations = new Set<string>();
   let watchedCarried = 0;
+  let sleepers = 0;
   let housedSleepers = 0;
   let housedSleepersAtHouse = 0;
   let campSleepers = 0;
@@ -209,6 +210,7 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: villagers go to work, wor
         }
         for (const [, v, pos] of view.world.query(Villager, Position)) {
           if (v.dead) continue;
+          sleepers++; // the children too
           if (onCampSpot(pos.x, pos.y)) campSleepers++;
           const house = v.home === null ? undefined : houses[v.home - simData.settlement.startingHouses];
           if (house && house.state === 'active') {
@@ -256,7 +258,7 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: villagers go to work, wor
     expect(housedSleepers).toBeGreaterThan(0);
     expect(housedSleepersAtHouse / housedSleepers).toBeGreaterThanOrEqual(0.75);
     // Only the tent dwellers sleep by the fire, not the whole town.
-    expect(campSleepers / nightSamples).toBeLessThanOrEqual(startTile.size - housedSleepers / nightSamples);
+    expect(campSleepers).toBeLessThanOrEqual(sleepers - housedSleepers);
   });
 });
 

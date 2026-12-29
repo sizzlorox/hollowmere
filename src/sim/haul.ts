@@ -24,6 +24,7 @@
 
 import { Entity, World } from './ecs.js';
 import { Position } from './position.js';
+import { fendsForItself } from './rounds.js';
 import { Villager, type Item } from './villager.js';
 import { Stockpile, storedGood, unitKg } from './storage.js';
 import { isStorage } from './store-rooms.js';
@@ -464,11 +465,10 @@ function findIdleCarrier(world: World, job: HaulJob): Entity | null {
 
   for (const [entity, villager] of world.query(Villager)) {
     if (villager.dead) continue;
-    if (!isIdle(world, entity)) continue;
+    if (!isIdle(world, entity) || !fendsForItself(world, entity)) continue;
     if (villager.weightLimitKg - villager.carriedWeightKg() < weight) continue;
 
-    const pos = world.getComponent(entity, Position);
-    if (!pos) continue;
+    const pos = world.getComponent(entity, Position)!;
     // Deterministic tie-break: lowest entity id, then closest.
     const sourcePos = world.getComponent(job.sourceEntity, Position);
     const dist = sourcePos ? pos.distanceTo(sourcePos) : Infinity;

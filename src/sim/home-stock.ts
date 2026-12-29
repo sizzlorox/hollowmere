@@ -11,8 +11,8 @@
  *
  * Who does not eat from a home: campers (no home, or one still being built)
  * eat and warm themselves at the camp, straight from the store. So does a
- * household with nobody who walks the map (villagers born in town have no
- * position, lifecycle.ts) for whatever its neighbours have not brought it.
+ * household with nobody to send (villagers born in town keep a round,
+ * rounds.ts) for whatever its neighbours have not brought it.
  *
  * Deterministic: carriers are picked by saved state only, never by entity id
  * (ids differ after a load).
@@ -22,6 +22,7 @@ import { Building, buildingType, isStanding } from './building.js';
 import { HaulJob, Hauling, sendOnTrip, type HouseholdGood } from './haul.js';
 import { Position } from './position.js';
 import { remember } from './remember.js';
+import { fendsForItself } from './rounds.js';
 import { isStorage } from './store-rooms.js';
 import { Villager } from './villager.js';
 import simData from '../../data/sim.json';
@@ -232,7 +233,7 @@ export class Households {
       const household = v.dead || v.home === null ? null : byHome[v.home];
       if (!household) continue;
       household.residents.push(entity);
-      if (world.hasComponent(entity, Position) && world.hasComponent(entity, Hauling)) household.walkers.push(entity);
+      if (fendsForItself(world, entity) && world.hasComponent(entity, Hauling)) household.walkers.push(entity);
     }
     return byHome.filter((h): h is Household => h !== null);
   }
@@ -366,10 +367,12 @@ export class Households {
     }
   }
 
-  /** Every living villager who walks the map. */
+  /** Every living villager who can be sent for something. */
   walkers(): Entity[] {
+    const world = this.world!;
     const out: Entity[] = [];
-    for (const [entity, v] of this.world!.query(Villager, Position, Hauling)) if (!v.dead) out.push(entity);
+    for (const [entity, v] of world.query(Villager, Hauling))
+      if (!v.dead && fendsForItself(world, entity)) out.push(entity);
     return out;
   }
 
