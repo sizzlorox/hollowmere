@@ -26,7 +26,7 @@ Save each report (`npm run -s live-play -- --seed 42 --until "Y1 M2 D6" --report
 
 ## Look at one moment
 
-`npm run screenshot -- --day 200 --hour 12 --out out/x.png` fast-forwards the dev build to a date without playing it. `npm run check-*` and `npm run -s check -- <name>` are the checks of one behaviour each; the header of each script in `scripts/` says what it proves. `npm run -s check` lists the names; a new check is a file in `scripts/checks.d/` (see the README there), not a script in `package.json`.
+`npm run screenshot -- --day 200 --hour 12 --out out/x.png` fast-forwards the dev build to a date without playing it. `npm run check-*` and `npm run -s check -- <name>` are the checks of one behaviour each; the header of each script in `scripts/` says what it proves. `npm run -s check` lists the names; a new check is a file in `scripts/checks.d/` (see the README there), not a script in `package.json`. `npx tsx scripts/browser-checks.mjs <name> <name>` runs several in one server and one browser and ends with the seconds each took and why the failed ones failed.
 
 - Fire anywhere in the town: `npm run -s check -- fire` presses Fire in the debug menu until a building 30 or more tiles from the camp burns, and proves that its chronicle row is the newest and leads there. Look for the flames on the building in the middle of `out/check-fire/fire-breaks-out.png` and `fire-day-after.png`.
 - Floods along the river only: `npm run -s check -- flood` presses Flood in a river town (seed 45) and in one far from any river (seed 14), and proves what each chronicle row says. Look for the town by the water in `out/check-flood/flood-river.png` and for open country in `flood-clear.png`.

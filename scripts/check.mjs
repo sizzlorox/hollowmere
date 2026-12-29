@@ -53,13 +53,13 @@ export function readCheck(name, root = ROOT) {
   return { name, file: join(root, entry.run), args: entry.args ?? [], about: entry.about };
 }
 
-function usage() {
-  const lines = checkNames().map((name) => `  ${name}: ${readCheck(name).about}`);
-  return `name a check: npm run -s check -- <name> [flags]\n${lines.join('\n')}`;
+/** A line for each check registered: its name and what it proves. */
+export function checkLines() {
+  return checkNames().map((name) => `  ${name}: ${readCheck(name).about}`);
 }
 
 async function main([name, ...flags]) {
-  if (!name) throw new Error(usage());
+  if (!name) throw new Error(`name a check: npm run -s check -- <name> [flags]\n${checkLines().join('\n')}`);
   const { file, args } = readCheck(name);
   process.argv = [process.argv[0], file, ...args, ...flags];
   await import(pathToFileURL(file).href);

@@ -13,6 +13,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { runAsScript } from './is-main.mjs';
 import { settled } from './play.mjs';
 import { openHarness } from './screenshot.mjs';
 
@@ -59,11 +60,11 @@ async function flood(harness, { name, seed, says }, out) {
   console.log(`check-flood: OK, seed ${seed}: "${text}" at ${tile}`);
 }
 
-async function main(argv) {
+export async function run(argv, open = openHarness) {
   const at = argv.indexOf('--out');
   const out = resolve(at >= 0 ? argv[at + 1] : 'out/check-flood/flood');
   mkdirSync(dirname(out), { recursive: true });
-  const harness = await openHarness();
+  const harness = await open();
   try {
     for (const town of TOWNS) await flood(harness, town, out);
   } finally {
@@ -71,7 +72,4 @@ async function main(argv) {
   }
 }
 
-main(process.argv.slice(2)).catch((err) => {
-  console.error(`check-flood: ${err.message}`);
-  process.exitCode = 1;
-});
+await runAsScript(import.meta.url, run);
