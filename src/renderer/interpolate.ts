@@ -139,6 +139,11 @@ export class Glide {
     return true;
   }
 
+  /** Every tracked key, at the point it had glided to when last drawn. */
+  lastDrawn(): Array<GlidePoint & { key: string }> {
+    return Array.from(this.tracks, ([key, t]) => ({ key, x: t.drawnX, y: t.drawnY }));
+  }
+
   /** Where to draw `key` at time `now`, given it is on tile (tx, ty). */
   at(key: string, tx: number, ty: number, now: number): GlidePoint {
     return this.draw(this.glided(key, tx, ty, now));
