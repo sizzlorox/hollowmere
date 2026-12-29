@@ -1,0 +1,4 @@
+{
+  "run": "scripts/check-fire.mjs",
+  "about": "Fire reaches a building far from the camp, and its chronicle row leads there"
+}

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * npm run check-flood [-- --out docs/devlog/flood]
+ * npm run -s check -- flood [--out docs/devlog/flood]
  *
  * Presses Flood in the debug menu of two towns half a year old: seed 45, with
  * a river beside its camp, and seed 14, with none within 89 tiles of it. Then

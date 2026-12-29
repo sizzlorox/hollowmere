@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * npm run check-layout [-- --day 10 --timeout 180]
+ * npm run -s check -- layout [--day 10] [--timeout 180]
  *
  * Opens the running game in headless Chromium at 1280x720 and 1920x1080, in
  * every panel state (none, inspector on a villager, chronicle, statistics,
