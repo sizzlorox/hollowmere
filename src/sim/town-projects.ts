@@ -147,30 +147,7 @@ export function placeBuilding(
 ): void {
   startConstruction(town, typeId, site);
   town.state.buildings.push({ x: site.x, y: site.y, typeId, state: 'planned' });
-  // A road runs up to a field, never onto it: the council's road path ends
-  // on the site tile, which under a house is its door but on a field is
-  // the ground the crop grows on (the floor there would draw a cart track,
-  // not soil). Nor is one laid on water, on its way to a hut on the bank.
-  const plots = fieldGround(town);
-  for (const road of roadTiles) {
-    if (!plots.has(road) && !isWater(town, road)) town.state.roadTiles.add(road);
-  }
-}
-
-function isWater(town: Town, tile: string): boolean {
-  const [x, y] = tile.split(',').map(Number);
-  return town.map?.getTile(x, y)?.terrain === 'water';
-}
-
-/** Every field plot's tiles as "x,y" (planned plots included). */
-function fieldGround(town: Town): Set<string> {
-  const tiles = new Set<string>();
-  const { footprint } = buildingType('field');
-  for (const b of town.state.buildings) {
-    if (b.typeId !== 'field') continue;
-    for (const f of footprint) tiles.add(`${b.x + f.dx},${b.y + f.dy}`);
-  }
-  return tiles;
+  for (const road of roadTiles) town.state.roadTiles.add(road);
 }
 
 /**

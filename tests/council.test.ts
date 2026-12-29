@@ -333,6 +333,7 @@ describe('council: act — site scoring and roads', () => {
   it('refuses to score a water tile as buildable', () => {
     const council = new Council(7, TUNING, CAUTIOUS);
     const score = council.scoreSite(tile({ terrain: 'water', fertility: 0.9 }), {
+      canPave: () => true,
       homes: [],
       storage: [],
       resources: [],
@@ -348,6 +349,7 @@ describe('council: act — site scoring and roads', () => {
   it('scores a fertile, roadside field site above zero with explanatory reasons', () => {
     const council = new Council(7, TUNING, CAUTIOUS);
     const score = council.scoreSite(tile({ fertility: 0.9, terrain: 'grass' }), {
+      canPave: () => true,
       homes: [{ x: 12, y: 21 }],
       storage: [{ x: 11, y: 20 }],
       resources: [{ x: 8, y: 18 }],
@@ -373,12 +375,17 @@ describe('council: act with site selection — scores a candidate and lays roads
     ]),
   };
 
+  /** Free ground for a 2x2 house at each of `plots`, and nowhere else. */
   function siteContext(
-    candidates: Array<{ x: number; y: number; fertility: number }>,
+    plots: Array<{ x: number; y: number; fertility: number }>,
     buildings: Array<{ x: number; y: number }> = [],
     roads: Set<string> = new Set(),
   ): SiteContext {
+    const candidates = plots.flatMap(({ x, y, fertility }) =>
+      buildingType('woodenHouse').footprint.map((f) => ({ x: x + f.dx, y: y + f.dy, fertility })),
+    );
     return {
+      canPave: () => true,
       homes: [{ x: 0, y: 0 }],
       storage: [{ x: 2, y: 2 }],
       resources: [],
@@ -447,10 +454,12 @@ describe('council: act with site selection — scores a candidate and lays roads
     );
 
     const build = decisionsOfType(decisions, 'project').find((p) => p.projectId === 'build-house');
-    expect(build!.roadTiles).toContain('1,2');
-    expect(build!.roadTiles).toContain('2,2');
-    expect(build!.roadTiles).toContain('2,3');
-    expect(build!.roadTiles).toContain('2,4');
+    // Tile by tile from the road at 0,2 up to the house, not onto it.
+    const path = ['0,2', ...build!.roadTiles!, '2,4'].map((key) => key.split(',').map(Number));
+    expect(path).toHaveLength(5);
+    for (let i = 1; i < path.length; i++) {
+      expect(Math.abs(path[i][0] - path[i - 1][0]) + Math.abs(path[i][1] - path[i - 1][1])).toBe(1);
+    }
   });
 
   it('sites a field plot for expand-farming, so the farm has a place to be farmed', () => {
@@ -603,6 +612,7 @@ describe('council: act — repairs damaged buildings', () => {
       resources: [],
       roads: new Set(),
       buildings: [{ x: 50, y: 5 }],
+      canPave: () => true,
       purpose: 'house',
       candidates: [],
     };
@@ -834,6 +844,7 @@ describe('council: survival first: shelter, food, firewood before crafts and civ
       resources: [],
       roads: new Set(),
       buildings: [],
+      canPave: () => true,
       purpose: 'house',
       candidates,
     };

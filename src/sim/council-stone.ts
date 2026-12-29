@@ -51,7 +51,8 @@ export function stoneworkProject(
 }
 
 /** Where the board says the work goes; undefined for any other problem, or
- *  when one of this meeting's `orders`, a repair say, is already for the tile. */
+ *  when one of this meeting's `orders`, a repair say, already has the tile for
+ *  its building or road. */
 export function stoneworkSite(
   problem: Problem,
   board: TownBoardKnowledge,
@@ -59,10 +60,11 @@ export function stoneworkSite(
 ): Point | undefined {
   const site = workOf(problem)?.site(board);
   const isTaken = orders.some(
-    ({ site: at, buildingTypeId }) =>
-      at &&
-      buildingTypeId &&
-      buildingType(buildingTypeId).footprint.some((f) => at.x + f.dx === site?.x && at.y + f.dy === site.y),
+    ({ site: at, buildingTypeId, roadTiles }) =>
+      roadTiles?.includes(`${site?.x},${site?.y}`) ||
+      (at &&
+        buildingTypeId &&
+        buildingType(buildingTypeId).footprint.some((f) => at.x + f.dx === site?.x && at.y + f.dy === site.y)),
   );
   return site && !isTaken ? site : undefined;
 }

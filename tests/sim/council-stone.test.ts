@@ -62,6 +62,7 @@ const context: SiteContext = {
   resources: [],
   roads: new Set(),
   buildings: [OLD_HOUSE],
+  canPave: () => true,
   purpose: 'workshop',
   candidates: generateWorld(42).tiles.filter((t) => t.terrain !== 'water'),
 };
@@ -82,7 +83,8 @@ describe('the council orders a quarry', () => {
   it('on the stone deposit the board names, with a road to it, and says why', () => {
     const [quarry] = orders();
     expect(quarry).toMatchObject({ projectId: 'build-quarry', buildingTypeId: 'quarry', site: DEPOSIT });
-    expect(quarry.roadTiles!.at(-1)).toBe(`${DEPOSIT.x},${DEPOSIT.y}`);
+    const [x, y] = quarry.roadTiles!.at(-1)!.split(',').map(Number);
+    expect(Math.abs(x - DEPOSIT.x) + Math.abs(y - DEPOSIT.y)).toBe(1);
     expect(quarry.reasons.join(' ')).toMatch(/stone in reach and nobody digs it/);
   });
 

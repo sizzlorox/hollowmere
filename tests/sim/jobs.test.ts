@@ -142,10 +142,10 @@ const SEED = 42;
  *  the watch sees a farmer and a dairy hand with other trades beside them.
  *  Every change to what the council orders moves that date (fields take their
  *  farmers first, jobs.ts tendedFields). Seed 9 has both, and nobody changing
- *  trades in the watch, from day 95 to 99; an earlier date saves simulating the
+ *  trades in the watch, on days 42 and 43; an earlier date saves simulating the
  *  days between in test-fast's 600 s. */
 const WORKSHOP_SEED = 9;
-const WORKSHOP_DAY = 95;
+const WORKSHOP_DAY = 42;
 /** The watched step's date: day 495, 10:00 (wololo.config.json app-day495-work-running). */
 const START_TICK = 495 * TICKS_PER_DAY + 10 * 60;
 /** 30 real seconds at 3x: 3 x 60 game minutes per second (src/worker/pacing.ts). */

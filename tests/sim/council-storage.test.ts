@@ -64,6 +64,7 @@ const context: SiteContext = {
   resources: [],
   roads: new Set(),
   buildings: [HOME],
+  canPave: () => true,
   purpose: 'workshop',
   candidates: generateWorld(42).tiles.filter((t) => t.terrain !== 'water'),
 };
