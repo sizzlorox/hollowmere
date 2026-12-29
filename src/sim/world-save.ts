@@ -10,6 +10,7 @@
 import { World, type ComponentClass, type Entity } from './ecs.js';
 import { isTraitAmount } from './traits.js';
 import { Position, savedPositionProblem } from './position.js';
+import { Rounds } from './rounds.js';
 import { Clothing, Movement, NeedsComponent, Villager } from './villager.js';
 import { Building, savedFootprintProblem } from './building.js';
 import { HaulJob, Hauling, ItemPile, savedHaulKind, savedHaulProblem } from './haul.js';
@@ -120,6 +121,7 @@ const COMPONENTS: Readonly<Record<string, ComponentSpec>> = {
   needs: { klass: NeedsComponent },
   clothing: { klass: Clothing },
   movement: { klass: Movement },
+  rounds: { klass: Rounds },
   mind: { klass: MindComponent },
   knowledge: { klass: KnowledgeComponent },
   lifeStage: { klass: LifeStageComponent },
@@ -256,8 +258,8 @@ export function readWorld(value: unknown): World {
   return world;
 }
 
-/** The systems walk to a building, the stockpile and every grown villager. A
- *  child born in town has no position. */
+/** The systems walk to a building, the stockpile and every settler. A villager
+ *  born in town has no position in a save from before rounds.ts. */
 function checkPositions(world: World): void {
   const need = (name: string, entity: Entity): void => {
     if (!world.getComponent(entity, Position)) fail(`${name} of entity ${entity} has no position`);

@@ -9,6 +9,7 @@ import { TerrainStateSystem } from './systems/terrain-state.js';
 import { EffectsSystem } from './systems/effects.js';
 import { ClickToInspectSystem } from './inspect.js';
 import { FollowSystem } from './follow.js';
+import { CHILD_MAX_YEARS } from './game-id.js';
 import { SelectionMarkerSystem } from './systems/selection.js';
 import { OverlayLayerSystem } from './systems/overlays.js';
 import { FpsSystem } from './systems/fps.js';
@@ -146,6 +147,7 @@ async function start(loading: LoadingScreen): Promise<void> {
   const villagers = () =>
     (feed.latest?.villagers ?? []).map((v) => ({
       id: v.id,
+      child: v.ageYears < CHILD_MAX_YEARS,
       x: v.x,
       y: v.y,
       action: v.action,

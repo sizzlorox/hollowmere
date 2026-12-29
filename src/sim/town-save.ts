@@ -13,6 +13,7 @@ import { snapshotWorld } from './world-save.js';
 import type { LiveSave, LiveTown } from './live-save.js';
 import { restoreConstruction, snapshotConstruction } from './construction-save.js';
 import { rebuildWorldFromGenealogy } from './town-people.js';
+import { putOnRounds } from './rounds.js';
 import { readStateField, readTownSave } from './town-save-read.js';
 import type { WorldState } from './town-types.js';
 import type { Town } from './town.js';
@@ -143,6 +144,8 @@ function adoptLiveTown(town: Town, live: LiveTown): void {
     if (entity === null) return;
     town.genealogyToEntity.set(id, entity);
     town.entityToGenealogy.set(entity, id);
+    const villager = live.world.getComponent(entity, Villager)!;
+    if (villager.mother !== null) putOnRounds(live.world, entity, villager);
   });
   town.households.adopt(live.world, live.tents);
   town.townStockpile = live.stockpile;

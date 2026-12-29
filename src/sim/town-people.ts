@@ -11,6 +11,7 @@ import type { DeathCause } from './needs.js';
 import { MindComponent } from './mind.js';
 import { KnowledgeComponent } from './knowledge.js';
 import { Position } from './position.js';
+import { putOnRounds } from './rounds.js';
 import { Hauling } from './haul.js';
 import { townWorkLoads } from './booked-loads.js';
 import { restoreSkills, type SavedSkills } from './skills-save.js';
@@ -135,6 +136,7 @@ export function reconcileLifecycle(
     town.entityToGenealogy.set(entity, genealogyId);
     v.traits = traitsFor(town, genealogyId, v.mother, v.father);
     world.addComponent(entity, Clothing, { condition: startingCoat(genealogyId) }); // a hand-me-down
+    putOnRounds(world, entity, v);
     ctx.state.population += 1;
     ctx.state.birthsThisYear += 1;
   }
@@ -173,8 +175,8 @@ function applyVillagerDeath(town: Town, ctx: SimContext, entity: Entity, cause: 
   ctx.state.deathsByCause[cause] += 1;
 }
 
-/** The components every villager entity carries beyond Villager, Position
- *  and Needs, with a coat of condition `coat`. */
+/** The components every settler carries beyond Villager, Position and Needs,
+ *  with a coat of condition `coat`. */
 function addSettlerComponents(town: Town, entity: Entity, coat: number): void {
   town.world.addComponent(entity, Clothing, { condition: coat });
   town.world.addComponent(entity, KnowledgeComponent);
@@ -299,7 +301,7 @@ export function rebuildWorldFromGenealogy(
         }
       }
     }
-    town.world.addComponent(entity, Villager, {
+    const villager = town.world.addComponent(entity, Villager, {
       name: record.name,
       sex: record.sex,
       ageYears: record.ageDays / daysPerYear,
@@ -321,30 +323,26 @@ export function rebuildWorldFromGenealogy(
       workplace: null,
       homeTile: [spawnX, spawnY],
     });
-    // A child born during the run has no Position in a continuous run either
-    // (LifecycleSystem.births adds only Villager and LifeStage); giving it one on
-    // load would put it in the saved construction positions and diverge.
-    if (record.mother === null) {
-      town.world.addComponent(entity, Position, { x: spawnX, y: spawnY });
-    }
+    if (record.mother === null) town.world.addComponent(entity, Position, { x: spawnX, y: spawnY });
+    else putOnRounds(town.world, entity, villager);
     // Needs and skills are parallel to the genealogy, so the index advances for every record.
     const recordSkills = savedSkills?.[needIndex];
     if (recordSkills) restoreSkills(town.world, entity, recordSkills);
     const recordNeeds = savedNeeds?.[needIndex++];
-    // A child born during the run (it has a recorded mother; founders do not) has
-    // no NeedsComponent in a continuous run (LifecycleSystem.births adds only
-    // Villager and LifeStage). Giving it needs on load would let the needs and mind
-    // systems tick it, so a loaded town would diverge from a continuous run.
+    const coat = savedCoats?.[record.id] ?? startingCoat(record.id);
+    // Whoever was born in the town (it has a recorded mother; settlers do not)
+    // has no needs or mind in a continuous run (reconcileLifecycle). Giving it
+    // them on load would let the needs and mind systems tick it, so a loaded
+    // town would diverge from a continuous run.
     if (record.mother === null) {
       town.world.addComponent(entity, NeedsComponent, recordNeeds);
+      addSettlerComponents(town, entity, coat);
+    } else {
+      town.world.addComponent(entity, Clothing, { condition: coat });
     }
-    addSettlerComponents(town, entity, savedCoats?.[record.id] ?? startingCoat(record.id));
     if (record.dead) {
-      const villager = town.world.getComponent(entity, Villager);
-      if (villager) {
-        villager.dead = true;
-        villager.causeOfDeath = record.causeOfDeath ?? 'other';
-      }
+      villager.dead = true;
+      villager.causeOfDeath = record.causeOfDeath ?? 'other';
     }
     genealogyIdToEntity.set(record.id, entity);
   }

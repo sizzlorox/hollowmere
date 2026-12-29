@@ -23,6 +23,7 @@ export type { BuildingState } from './building.js';
 import { World, type Entity, type Rows } from './ecs.js';
 import { Position, tileKey } from './position.js';
 import { remember } from './remember.js';
+import { fendsForItself } from './rounds.js';
 import { Villager } from './villager.js';
 import { ItemPile, HaulJob } from './haul.js';
 import { Building, BUILDING_TYPES, buildingType, DAMAGE_THRESHOLD } from './building.js';
@@ -93,9 +94,8 @@ function indexBuilders(world: World): BuilderIndex {
   }
   const index: BuilderIndex = new Map();
   for (const [entity, villager] of world.query(Villager)) {
-    if (villager.dead || busy.has(entity)) continue;
-    const vpos = world.getComponent(entity, Position);
-    if (!vpos) continue;
+    if (villager.dead || busy.has(entity) || !fendsForItself(world, entity)) continue;
+    const vpos = world.getComponent(entity, Position)!;
     const key = tileKey(vpos.x, vpos.y);
     const educated = world.getComponent(entity, EducationComponent)?.educated ?? false;
     const skill = builderEffort(villager.skills.building, educated);
