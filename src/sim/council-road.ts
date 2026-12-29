@@ -1,4 +1,5 @@
 /** The road the council lays to a building it orders. */
+import simData from '../../data/sim.json';
 import type { BuildingType } from './building.js';
 import { coveredTiles, tilesUnder } from './built-tiles.js';
 import type { SiteContext } from './council.js';
@@ -6,9 +7,8 @@ import { roadPoints } from './council-site.js';
 import { SIDES } from './flood.js';
 import { tileKey } from './position.js';
 
-/** The longest road the council lays to one site: as far out as it looks for a
- *  quarry or a hut (data/sim.json `siteReach`). */
-const MAX_ROAD_TILES = 64;
+/** The longest road the council lays to one site. */
+const MAX_ROAD_TILES = Math.max(simData.gathering.siteReach, simData.stonework.siteReach);
 
 /** A tile reached from the building, and the one it was reached from. */
 interface Step {
