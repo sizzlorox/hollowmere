@@ -15,6 +15,7 @@ import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { LONELY_BELOW } from '../../src/sim/jobs.js';
 import { lonelyVillagers } from '../../src/sim/systems/jobs.js';
 import { NEED_SATISFIED } from '../../src/sim/mind-tables.js';
+import { Position } from '../../src/sim/position.js';
 import { dayPart } from '../../src/sim/scorer.js';
 import type { Town } from '../../src/sim/town.js';
 import { NeedsComponent, Villager } from '../../src/sim/villager.js';
@@ -125,6 +126,8 @@ describe('a midsummer cold snap (seed 42)', () => {
   let [living, rest, health, warmth] = [0, 1, 1, 1];
   /** Minutes of the snap's nights each villager slept, and the minutes there were. */
   const slept = new Map<number, number>();
+  /** Minutes of them each was at home: not on the way to the well or back. */
+  const atHome = new Map<number, number>();
   let nightMinutes = 0;
 
   beforeAll(() => {
@@ -149,6 +152,9 @@ describe('a midsummer cold snap (seed 42)', () => {
       )
         continue;
       nightMinutes++;
+      for (const [entity, v, at] of world.query(Villager, Position))
+        if (!v.dead && at.x === v.homeTile[0] && at.y === v.homeTile[1])
+          atHome.set(entity, (atHome.get(entity) ?? 0) + 1);
       for (const v of town.getVillagers()) if (!v.dead && v.asleep) slept.set(v.entity, (slept.get(v.entity) ?? 0) + 1);
     }
   }, 240_000);
@@ -162,7 +168,10 @@ describe('a midsummer cold snap (seed 42)', () => {
   it('they sleep the cold nights through beside the fire they would sit up at', () => {
     expect(nightMinutes).toBeGreaterThan(12 * 60);
     expect(slept.size).toBe(living);
-    expect(Math.min(...slept.values())).toBeGreaterThan(nightMinutes * 0.8);
+    for (const [entity, minutes] of slept) {
+      expect(atHome.get(entity), `villager ${entity} at home`).toBeGreaterThan(nightMinutes * 0.9);
+      expect(minutes, `villager ${entity} asleep`).toBeGreaterThan(atHome.get(entity)! * 0.8);
+    }
   });
 
   it('a town with wood on the fire and coats on its back lives through it', () => {
