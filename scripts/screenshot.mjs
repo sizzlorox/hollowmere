@@ -27,7 +27,7 @@
  * two frames (progressProblems). Every watch also passes the pixel
  * acceptance of scripts/screenshot-frame-diff.mjs: the villager pixels must
  * not stay identical across the frames, and the work-progress/carry indicator
- * must change. `npm run check-watch` is that watch at 3x over 30 s.
+ * must change. `npm run check-watch` is that watch at 3x over 35 s.
  *
  * The capture prints window.Hollowmere.placeholderCount: how many entities the
  * frame drew as placeholders because their art is missing, and
