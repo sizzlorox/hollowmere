@@ -15,8 +15,9 @@
  * Exits 0 when all of that holds, 1 otherwise.
  */
 import { mkdirSync } from 'node:fs';
-import { openHarness } from './screenshot.mjs';
-import { isMain } from './is-main.mjs';
+import { settled } from './play.mjs';
+import { openHarness, timeoutSeconds } from './screenshot.mjs';
+import { runAsScript } from './is-main.mjs';
 
 const VIEWPORT = { width: 1280, height: 800 };
 
@@ -105,11 +106,11 @@ async function measure(page) {
   });
 }
 
-/** Check a running session frame by frame; returns the problem count. */
+/** Check a running session frame by frame, the first as a player first sees
+ *  it; returns its problems. */
 async function checkLive(harness, state, timeout) {
-  const { page, errors } = await openState(harness, state, timeout, 0);
-  let failures = errors.length;
-  for (const e of errors) console.log(`check-framing: FAIL ${state.name}: ${e}`);
+  const { page, errors } = await openState(harness, state, timeout);
+  const found = [];
   try {
     for (let i = 0; i < state.samples; i++) {
       if (i > 0) await page.waitForTimeout(SAMPLE_MS);
@@ -126,17 +127,16 @@ async function checkLive(harness, state, timeout) {
         console.log(
           `check-framing: ok   ${at}: ${villagers} villager sprites for ${/(\d+) people/.exec(m.hud)?.[1]} people, all in the clear map`,
         );
-      for (const p of problems) console.log(`check-framing: FAIL ${at}: ${p}`);
       if (problems.length > 0) await page.screenshot({ path: `out/framing-${state.name}-fail-${i}.png` });
-      failures += problems.length;
+      found.push(...problems.map((p) => `${at}: ${p}`));
     }
   } finally {
     await page.close();
   }
-  return failures;
+  return [...errors.map((e) => `${state.name}: ${e}`), ...found];
 }
 
-async function openState(harness, state, timeout, settleMs = 2500) {
+async function openState(harness, state, timeout) {
   const page = await harness.browser.newPage({ viewport: VIEWPORT });
   const errors = [];
   page.on('pageerror', (err) => errors.push(err.message));
@@ -149,35 +149,34 @@ async function openState(harness, state, timeout, settleMs = 2500) {
     state.day,
     { timeout: timeout * 1000, polling: 250 },
   );
-  // Let the art load and a few frames of the live world draw (0: judge the
-  // first ready frame, as a player first sees it).
-  if (settleMs > 0) await page.waitForTimeout(settleMs);
   return { page, errors };
 }
 
-/** Press `act`, then require `panel` open (open=true) or folded. */
+/** Press `act`, then require `panel` open (open=true) or folded; its problems. */
 async function expectPanel(page, label, panel, open, act) {
   await act();
-  await page.waitForTimeout(400);
+  await settled(page);
   const m = await measure(page);
   const h = m.heights[panel];
   const isOpen = h > FOLDED_MAX_HEIGHT && !m.collapsed.split(' ').includes(panel);
-  console.log(
-    `check-framing: ${isOpen === open ? 'ok  ' : 'FAIL'} ${label}: #${panel} ${Math.round(h)} px tall, folded: [${m.collapsed}]`,
-  );
+  const seen = `${label}: #${panel} ${Math.round(h)} px tall, folded: [${m.collapsed}]`;
   await page.screenshot({ path: `out/framing-${label}.png` });
-  return isOpen === open ? 0 : 1;
+  if (isOpen !== open) return [seen];
+  console.log(`check-framing: ok   ${seen}`);
+  return [];
 }
 
-async function main() {
-  const timeout = Number(process.argv[process.argv.indexOf('--timeout') + 1]) || 240;
+export async function run(argv, open = openHarness) {
+  const at = argv.indexOf('--timeout');
+  const timeout = at >= 0 ? timeoutSeconds(argv[at + 1]) : 240;
   mkdirSync('out', { recursive: true });
-  const harness = await openHarness();
-  let failures = 0;
+  const harness = await open();
+  const found = [];
   try {
     for (const state of STATES) {
       const { page, errors } = await openState(harness, state, timeout);
       try {
+        await settled(page);
         const m = await measure(page);
         await page.screenshot({ path: `out/framing-${state.name}.png` });
         const problems = [...errors, ...framingProblems(VIEWPORT, m.boxes, m.town)];
@@ -188,32 +187,23 @@ async function main() {
             `check-framing: ok   ${state.name}: ${villagers} villagers, ${buildings} buildings all in the clear map; folded: [${m.collapsed}]`,
           );
         }
-        for (const p of problems) console.log(`check-framing: FAIL ${state.name}: ${p}`);
-        failures += problems.length;
+        found.push(...problems.map((p) => `${state.name}: ${p}`));
         if (state.name !== 'y2-town') continue;
-        failures += await expectPanel(page, 'chronicle-open', 'chronicle', true, () => page.keyboard.press('c'));
-        failures += await expectPanel(page, 'chronicle-folded', 'chronicle', false, () => page.keyboard.press('c'));
-        failures += await expectPanel(page, 'statistics-open', 'statistics', true, () => page.click('#statistics h2'));
-        failures += await expectPanel(page, 'statistics-folded', 'statistics', false, () =>
-          page.click('#statistics h2'),
-        );
+        const pressC = () => page.keyboard.press('c');
+        const clickTitle = () => page.click('#statistics h2');
+        found.push(...(await expectPanel(page, 'chronicle-open', 'chronicle', true, pressC)));
+        found.push(...(await expectPanel(page, 'chronicle-folded', 'chronicle', false, pressC)));
+        found.push(...(await expectPanel(page, 'statistics-open', 'statistics', true, clickTitle)));
+        found.push(...(await expectPanel(page, 'statistics-folded', 'statistics', false, clickTitle)));
       } finally {
         await page.close();
       }
     }
-    for (const state of LIVE_STATES) failures += await checkLive(harness, state, timeout);
+    for (const state of LIVE_STATES) found.push(...(await checkLive(harness, state, timeout)));
   } finally {
     await harness.close();
   }
-  if (failures > 0) {
-    console.error(`check-framing: ${failures} problem(s)`);
-    process.exitCode = 1;
-  }
+  if (found.length > 0) throw new Error(found.join('\n  '));
 }
 
-if (isMain(import.meta.url)) {
-  await main().catch((err) => {
-    console.error(`check-framing: ${err instanceof Error ? err.message : String(err)}`);
-    process.exitCode = 1;
-  });
-}
+await runAsScript(import.meta.url, run);

@@ -14,6 +14,7 @@
  *
  * Exits 0 when the town stays within every bound, 1 otherwise.
  */
+import { runAsScript } from './is-main.mjs';
 import { openHarness } from './screenshot.mjs';
 import { memoryCheckProblems } from './memory-check.js';
 
@@ -91,9 +92,12 @@ async function sample(page, cdp, t0) {
   return s;
 }
 
-async function main() {
-  const args = parseArgs(process.argv.slice(2));
-  const harness = await openHarness();
+/** Heap, packets and the stall are of this page only while nothing else runs. */
+export const measuresRealTime = true;
+
+export async function run(argv, open = openHarness) {
+  const args = parseArgs(argv);
+  const harness = await open();
   try {
     const page = await harness.browser.newPage({ viewport: { width: 1280, height: 720 } });
     const pageErrors = [];
@@ -131,18 +135,11 @@ async function main() {
 
     const problems = memoryCheckProblems({ samples, stallBurst });
     for (const e of pageErrors) problems.push(`page error: ${e}`);
-    if (problems.length > 0) {
-      for (const p of problems) console.error(`check-memory: FAIL ${p}`);
-      process.exitCode = 1;
-    } else {
-      console.log('check-memory: memory holds while the town runs');
-    }
+    if (problems.length > 0) throw new Error(problems.join('\n  '));
+    console.log('check-memory: memory holds while the town runs');
   } finally {
     await harness.close();
   }
 }
 
-main().catch((err) => {
-  console.error(`check-memory: ${err instanceof Error ? err.stack : String(err)}`);
-  process.exitCode = 1;
-});
+await runAsScript(import.meta.url, run);

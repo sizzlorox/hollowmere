@@ -15,7 +15,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { openHarness } from './screenshot.mjs';
-import { isMain } from './is-main.mjs';
+import { runAsScript } from './is-main.mjs';
 
 const VIEWPORT = { width: 1280, height: 800 };
 const SAVED = { seed: '42', day: '40', hour: '11', debug: '1' };
@@ -88,11 +88,11 @@ async function pressSave(page) {
   return { path, file: JSON.parse(gunzipSync(readFileSync(path)).toString('utf8')) };
 }
 
-async function main(argv) {
+export async function run(argv, open = openHarness) {
   const at = argv.indexOf('--out');
   const out = resolve(at >= 0 ? argv[at + 1] : 'out/check-save');
   mkdirSync(out, { recursive: true });
-  const harness = await openHarness();
+  const harness = await open();
   try {
     const first = await openGame(harness, SAVED);
     for (const type of STRIKES) {
@@ -116,17 +116,11 @@ async function main(argv) {
       `check-save: ${rows.length} disaster rows saved, ${loaded.rows.length} after the load; frames in ${out}`,
     );
     for (const row of loaded.rows) console.log(`check-save:   ${row.replace(/\s+/g, ' ')}`);
-    for (const p of problems) console.error(`check-save: FAIL ${p}`);
-    if (problems.length > 0) process.exitCode = 1;
-    else console.log('check-save: the loaded town is the saved one');
+    if (problems.length > 0) throw new Error(problems.join('\n  '));
+    console.log('check-save: the loaded town is the saved one');
   } finally {
     await harness.close();
   }
 }
 
-if (isMain(import.meta.url)) {
-  await main(process.argv.slice(2)).catch((err) => {
-    console.error(`check-save: ${err instanceof Error ? err.stack : String(err)}`);
-    process.exitCode = 1;
-  });
-}
+await runAsScript(import.meta.url, run);
