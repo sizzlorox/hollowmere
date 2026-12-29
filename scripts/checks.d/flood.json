@@ -1,0 +1,4 @@
+{
+  "run": "scripts/check-flood.mjs",
+  "about": "A flood reaches the buildings of a river town and stays clear of a town far from any river"
+}

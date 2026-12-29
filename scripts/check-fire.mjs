@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * npm run check-fire [-- --out docs/devlog/fire]
+ * npm run -s check -- fire [--out docs/devlog/fire]
  *
  * Opens seed 42 in its third summer, when the town reaches 30 tiles from its camp, and
  * presses Fire in the debug menu, a building a press, until one that far out

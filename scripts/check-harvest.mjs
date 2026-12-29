@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * npm run check-harvest [-- --crop vegetables] [-- --out docs/devlog/harvest]
+ * npm run -s check -- harvest [--crop vegetables] [--out docs/devlog/harvest]
  *
  * Plays seed 42's second harvest the way a person watching it would: opens the
  * morning the grain (or `--crop`) stands ripe, clicks on buildings until the
