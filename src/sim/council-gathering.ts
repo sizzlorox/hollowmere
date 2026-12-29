@@ -3,7 +3,10 @@
  *  (systems/gathering.ts `gatheringSite`). */
 import simData from '../../data/sim.json';
 import type { SimGathering } from '../../data/sim.d.js';
+import { buildingType } from './building.js';
+import { footprintFits } from './built-tiles.js';
 import type { Problem, TownBoardKnowledge } from './council.js';
+import { tileKey } from './position.js';
 
 /** Problems are 'gather-<hut type id>'. */
 const GATHER_PREFIX = 'gather-';
@@ -20,14 +23,17 @@ export function gatheringProject(
 }
 
 /** Where the board says the hut stands, by its water or meadow; undefined for
- *  any other problem, or when an order this month took the tile (`claimed`, "x,y"). */
+ *  any other problem, or when this meeting's orders took its ground (`claimed`,
+ *  tileKeys). */
 export function gatheringSite(
   problem: Problem,
   board: TownBoardKnowledge,
-  claimed: ReadonlySet<string>,
+  claimed: ReadonlySet<number>,
 ): { readonly x: number; readonly y: number } | undefined {
   const site = isGathering(problem) ? board.gatheringSite?.(hutOf(problem)) : undefined;
-  return site && !claimed.has(`${site.x},${site.y}`) ? site : undefined;
+  if (!site) return undefined;
+  const { footprint } = buildingType(hutOf(problem));
+  return footprintFits({ x: site.x, y: site.y, footprint }, (x, y) => !claimed.has(tileKey(x, y))) ? site : undefined;
 }
 
 const tuning: SimGathering = simData.gathering;

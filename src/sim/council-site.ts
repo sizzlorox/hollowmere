@@ -1,6 +1,8 @@
 /** Where the council builds: how good a tile is, and the best one on the map. */
 import type { BuildingType } from './building.js';
+import { footprintFits } from './built-tiles.js';
 import type { SiteContext } from './council.js';
+import { tileKey } from './position.js';
 import { remember } from './remember.js';
 import type { Tile } from './worldgen.js';
 
@@ -29,9 +31,9 @@ export function nearest(point: Point, sites: ReadonlyArray<Point>): number {
  *  on first use; a spread would list them there and then. */
 export function changedContext(
   context: SiteContext,
-  changes: Partial<Pick<SiteContext, 'buildings' | 'purpose'>>,
+  changes: Partial<Pick<SiteContext, 'buildings' | 'purpose' | 'roads'>>,
 ): SiteContext {
-  const { homes, storage, resources, roads, buildings, purpose } = context;
+  const { homes, storage, resources, roads, buildings, purpose, canPave } = context;
   return {
     homes,
     storage,
@@ -39,6 +41,7 @@ export function changedContext(
     roads,
     buildings,
     purpose,
+    canPave,
     ...changes,
     get candidates() {
       return context.candidates;
@@ -46,36 +49,48 @@ export function changedContext(
   };
 }
 
-/** The highest-scoring candidate tile for a building of `type` (null: a
- *  project with no building, one tile). Ties break by position (lower x, then
- *  lower y). `claimed` ("x,y"): tiles already ordered at this meeting. */
-export function bestSite(
-  type: BuildingType | null,
+const candidateKeys = remember(
+  (candidates: SiteContext['candidates']): ReadonlySet<number> => new Set(candidates.map((t) => tileKey(t.x, t.y))),
+);
+
+/** Tells whether a building of `type` fits on a tile: all of it on candidate
+ *  tiles that are not `claimed` (tileKeys: under a building or road ordered at
+ *  this meeting). */
+export function fitsOn(
+  type: BuildingType,
   context: SiteContext,
-  claimed: ReadonlySet<string>,
+  claimed: ReadonlySet<number>,
+): (tile: Point) => boolean {
+  const ground = candidateKeys(context.candidates);
+  const isFree = (x: number, y: number): boolean => ground.has(tileKey(x, y)) && !claimed.has(tileKey(x, y));
+  return ({ x, y }) => footprintFits({ x, y, footprint: type.footprint }, isFree);
+}
+
+/** The best place a building of `type` fits, which is as good as the best tile
+ *  under it: a large house north of the camp is as near as one south of it.
+ *  Ties break by position (lower x, then lower y). */
+export function bestSite(
+  type: BuildingType,
+  context: SiteContext,
+  claimed: ReadonlySet<number>,
 ): { x: number; y: number } | null {
-  const footprint = type?.footprint ?? [{ dx: 0, dy: 0 }];
-  const covers = (tile: Point, tiles: ReadonlySet<string>): boolean =>
-    footprint.some((f) => tiles.has(`${tile.x + f.dx},${tile.y + f.dy}`));
+  const fits = fitsOn(type, context, claimed);
   let best: { x: number; y: number; score: number } | null = null;
   const roads = roadPoints(context.roads);
   // Nearest the homes first: most of the map is too far out to beat the best
   // found by then, and is never scored.
   for (const [homeDist, tiles] of ringsRoundHomes(context.candidates, context.homes).entries()) {
-    if (best && homeFactor(homeDist) * ON_ROAD < best.score) break;
+    if (best && homeFactor(homeDist) * BY_ROAD < best.score) break;
     for (const tile of tiles) {
-      // The size first: with nothing claimed yet, building a key for every
-      // footprint tile of every tile on the map was a fifth of the search.
-      if (claimed.size > 0 && covers(tile, claimed)) continue;
       const score = siteScore(tile, context, roads, null);
       if (score <= 0) continue;
-      const better =
-        !best ||
-        score > best.score ||
-        (score === best.score && (tile.x < best.x || (tile.x === best.x && tile.y < best.y)));
-      // The roads last: they hold for every tile of the footprint.
-      if (better && !(type?.keepsOffRoads && covers(tile, context.roads))) {
-        best = { x: tile.x, y: tile.y, score };
+      if (best && score < best.score) continue;
+      for (const f of type.footprint) {
+        const [x, y] = [tile.x - f.dx, tile.y - f.dy];
+        const better: boolean =
+          !best || score > best.score || (score === best.score && (x < best.x || (x === best.x && y < best.y)));
+        // Last: it looks at every tile of the footprint.
+        if (better && fits({ x, y })) best = { x, y, score };
       }
     }
   }
@@ -91,7 +106,7 @@ const ringsRoundHomes = remember((candidates: SiteContext['candidates'], homes: 
 });
 
 /** The "x,y" road keys as points, parsed once per site search. */
-export function roadPoints(roads: ReadonlySet<string>): ReadonlyArray<Point> {
+export function roadPoints(roads: Iterable<string>): ReadonlyArray<Point> {
   return [...roads].map((key) => {
     const [x, y] = key.split(',').map(Number);
     return { x, y };
@@ -104,8 +119,8 @@ const homeDistance = (tile: Point, homes: ReadonlyArray<Point>): number => (home
 const HOME_REACH = 20;
 /** What a home `distance` tiles away leaves of a tile's score (0.5..1). */
 const homeFactor = (distance: number): number => 0.5 + 0.5 * Math.max(0, 1 - distance / HOME_REACH);
-/** The one factor of a site score above 1: a tile on a road. */
-const ON_ROAD = 1.1;
+/** The one factor of a site score above 1: a tile beside a road. */
+const BY_ROAD = 1.1;
 
 /**
  * The site score behind `Council.scoreSite`. `reasons` is null when only the
@@ -160,9 +175,9 @@ export function siteScore(
 
   // Road access: roads nearby speed hauling.
   const roadDist = nearest(tile, roads);
-  if (roadDist === 0) {
-    score *= ON_ROAD;
-    reasons?.push('tile is on a road — good hauling access');
+  if (roadDist <= 1) {
+    score *= BY_ROAD;
+    reasons?.push('beside a road — good hauling access');
   } else if (roadDist <= 2) {
     reasons?.push('within 2 tiles of a road');
   } else {

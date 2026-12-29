@@ -30,6 +30,8 @@ class Camp implements CouncilTown {
   getBuildings = (): Array<{ x: number; y: number; typeId: string }> => this.buildings;
   getRoadTiles = (): Set<string> => new Set();
   getCamp = (): { x: number; y: number } => ({ x: 0, y: 0 });
+  getBuiltTiles = (): Set<number> => new Set();
+  getTakenTiles = (): Set<number> => new Set();
   getBoardKnowledge = (): TownBoardKnowledge => ({
     tick: this.getTickCount(),
     year: 0,

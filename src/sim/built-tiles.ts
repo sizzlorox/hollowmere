@@ -20,6 +20,11 @@ export function coveredTiles({ x, y, footprint }: Placed): Point[] {
   return footprint === undefined ? [{ x, y }] : footprint.map((f) => ({ x: x + f.dx, y: y + f.dy }));
 }
 
+/** Whether something may stand where `placed` is: every tile it covers is free. */
+export function footprintFits(placed: Placed, isFree: (x: number, y: number) => boolean): boolean {
+  return coveredTiles(placed).every((t) => isFree(t.x, t.y));
+}
+
 /** The tiles under all of `placed`. */
 export function tilesUnder(placed: Iterable<Placed>): Set<number> {
   const under = new Set<number>();
