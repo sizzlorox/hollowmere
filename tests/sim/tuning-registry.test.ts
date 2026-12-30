@@ -70,6 +70,28 @@ describe('composeTuning', () => {
   ])('refuses %s given twice, naming it', (_what, base, piece, path) => {
     expect(() => composeTuning<object>(base, piece)).toThrow(`tuning ${path} is given twice`);
   });
+
+  it.each([
+    ['the first list of its name', [{ economy: { recipes: [{ outputId: 'ale' }, { outputId: 'ale' }] } }]],
+    ['a list joined to another', [{ items: [{ id: 'malt' }] }, { items: [{ id: 'ale' }, { id: 'ale' }] }]],
+  ])('refuses an entry given twice in one file, in %s', (_where, given) => {
+    expect(() => composeTuning<object>(...given)).toThrow(/\[ale\] is given twice/);
+  });
+
+  it.each([
+    ['among named ones', [{ id: 'ale' }, { Id: 'cider' }]],
+    ['all on its own', [{ Id: 'cider' }]],
+  ])('says which entry of a joined list has no name, %s', (_where, items) => {
+    const base = { items: [{ id: 'malt' }] };
+    expect(() => composeTuning<object>(base, { items })).toThrow('tuning items: {"Id":"cider"} has no id or outputId');
+  });
+
+  it('joins a list a piece leaves empty', () => {
+    const one = { items: [{ id: 'malt' }] };
+    const none = { items: [] as { id: string }[] };
+    expect(composeTuning<typeof one | typeof none>(one, none)).toEqual(one);
+    expect(composeTuning<typeof one | typeof none>(none, one)).toEqual(one);
+  });
 });
 
 describe('the game tuning', () => {

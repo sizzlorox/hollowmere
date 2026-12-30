@@ -33,24 +33,38 @@ const isSection = (value: unknown): value is Section =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 /** Goods and buildings go by their id, recipes by what they make. */
 const nameOf = (entry: unknown): unknown => (isSection(entry) ? (entry.id ?? entry.outputId) : undefined);
-const isEntryList = (value: unknown): value is Section[] =>
-  Array.isArray(value) && value.every((entry) => typeof nameOf(entry) === 'string');
+const isNamed = (entry: unknown): boolean => typeof nameOf(entry) === 'string';
+/** A list is one of named entries when any of its entries has a name. */
+const isEntryList = (value: unknown): value is unknown[] =>
+  Array.isArray(value) && (value.length === 0 || value.some(isNamed));
+
+function join(a: unknown[], b: unknown[], path: string): unknown[] {
+  const names = new Set(a.map(nameOf));
+  for (const entry of b) {
+    if (!isNamed(entry)) throw new Error(`tuning ${path}: ${JSON.stringify(entry)} has no id or outputId`);
+    const name = nameOf(entry);
+    if (names.has(name)) throw new Error(`tuning ${path}[${name}] is given twice: keep one`);
+    names.add(name);
+  }
+  return [...a, ...b];
+}
+
+/** `value` as the first to be given at `path`, held to the same rules as what joins it. */
+function first(value: unknown, path: string): unknown {
+  if (isSection(value)) return merge({}, value, path);
+  return isEntryList(value) ? join([], value, path) : value;
+}
 
 function merge(a: unknown, b: unknown, path: string): unknown {
   if (isSection(a) && isSection(b)) {
     const merged: Section = { ...a };
     for (const [key, value] of Object.entries(b)) {
       const at = path === '' ? key : `${path}.${key}`;
-      merged[key] = Object.hasOwn(a, key) ? merge(a[key], value, at) : value;
+      merged[key] = Object.hasOwn(a, key) ? merge(a[key], value, at) : first(value, at);
     }
     return merged;
   }
-  if (isEntryList(a) && isEntryList(b)) {
-    const names = new Set(a.map(nameOf));
-    const twice = b.find((entry) => names.has(nameOf(entry)));
-    if (twice) throw new Error(`tuning ${path}[${nameOf(twice)}] is given twice: keep one`);
-    return [...a, ...b];
-  }
+  if (isEntryList(a) && Array.isArray(b) && b.every(isSection)) return join(a, b, path);
   throw new Error(`tuning ${path} is given twice: keep one`);
 }
 
