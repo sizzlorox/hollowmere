@@ -11,7 +11,7 @@
 import type { Xoshiro128StarStar } from './rng.js';
 import type { Tile, World } from './worldgen.js';
 import { campOrigin } from './camp.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimEcology } from '../../data/sim.d.js';
 
 export const TREE_NONE = -1;

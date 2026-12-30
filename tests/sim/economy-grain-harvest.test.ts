@@ -16,7 +16,7 @@ import { EconomySystem, fieldSown, FULL_TABLE, type TownTable } from '../../src/
 import { Settlement } from '../../src/sim/settlement.js';
 import { townTable } from '../../src/sim/systems/food.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 const DAYS_PER_YEAR = TICKS_PER_YEAR / TICKS_PER_DAY;
 const SEASON_DAYS = DAYS_PER_YEAR / 4;

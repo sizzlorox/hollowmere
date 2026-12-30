@@ -24,7 +24,7 @@ import { FoodSystem, HARVEST_DAY_OF_YEAR, Settlement, type WorldState } from '..
 import { EconomySystem } from '../src/sim/economy.js';
 import { TICKS_PER_DAY } from '../src/sim/config.js';
 import { ITEM_TYPES } from '../src/sim/items.js';
-import simData from '../data/sim.json';
+import simData from '../data/tuning.js';
 import { foundingState } from '../src/sim/town-types.js';
 
 function spawnMother(world: World): number {

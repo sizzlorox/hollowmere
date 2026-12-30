@@ -25,7 +25,7 @@ import { Position } from '../../src/sim/position.js';
 import { SkillPracticeComponent } from '../../src/sim/skills-social.js';
 import { buildEntities, ANIMAL_ENTITY_ID_OFFSET } from '../../src/renderer/sim-feed.js';
 import { entityAnimation } from '../../src/renderer/art.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 const SEED = 42;
 const DAYS = 60;

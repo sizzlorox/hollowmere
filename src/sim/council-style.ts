@@ -4,7 +4,7 @@
  * it answers first. A personality of 0.5 bends nothing, and none outranks a
  * crisis: any council helps a starving or freezing town the same way.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimElders } from '../../data/sim.d.js';
 import type { CouncilPersonality, Problem } from './council.js';
 import { leaning } from './elders.js';

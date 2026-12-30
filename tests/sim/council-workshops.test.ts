@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Council, type CouncilTuning, type TownBoardKnowledge } from '../../src/sim/council.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 // M5 in the live game (docs/devlog/22-acceptance-m4-m6.md): the council used to order
 // the same workshop month after month (31 bakeries by year 5 on seed 3) because a

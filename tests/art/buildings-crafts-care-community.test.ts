@@ -19,6 +19,7 @@ import { readManifest } from '../../scripts/manifest-read.js';
 import { REPO, validate } from './manifest-fixture';
 import { TILE_WIDTH, TILE_HEIGHT } from '../../src/renderer/iso';
 import { STAGE_ORDER } from '../../src/renderer/game-id';
+import simData from '../../data/tuning.js';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -28,7 +29,7 @@ const read = readManifest(REPO);
 const manifest: Json = read.manifest!;
 const sources: Record<string, string> = read.sources as Record<string, string>;
 const palette: string[] = JSON.parse(readFileSync(join(REPO, 'assets', 'style', 'palette.json'), 'utf8')).colors;
-const sim: Json = JSON.parse(readFileSync(join(REPO, 'data', 'sim.json'), 'utf8'));
+const sim: Json = simData;
 
 /** Every building here is a PixelLab object (create_object_pro_flash). The
  *  charcoal kiln and the field were drawn with the free pixel tools until the

@@ -19,7 +19,7 @@
  * target is given up; goods left lying wait for a carrier who can reach them.
  *
  * All tuning (item weights, spoilage, storage capacities) comes from
- * `data/sim.json`, never hard-coded.
+ * `data/tuning.ts`, never hard-coded.
  */
 
 import { Entity, World } from './ecs.js';

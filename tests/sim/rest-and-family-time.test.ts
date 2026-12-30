@@ -7,7 +7,7 @@
  * Seed 42, every minute of a midsummer and a midwinter day.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { fastForward, init, tick, triggerDisaster } from '../../src/worker/index.js';
 import { ww } from '../../src/worker/state.js';
 import { dayHours } from '../../src/sim/climate.js';

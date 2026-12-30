@@ -4,7 +4,7 @@
  * goes to the cellar, out of a storehouse too, then dry goods to the
  * storehouse. Logs and stone stay in the yard until it is nearly full.
  */
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import type { SimStoreKeeping } from '../../../data/sim.d.js';
 import { bookedKgOnTheWay } from '../booked-loads.js';
 import { DAYS_PER_MONTH } from '../config.js';

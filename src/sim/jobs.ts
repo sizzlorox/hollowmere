@@ -24,7 +24,7 @@ import { builtTiles } from './built-tiles.js';
 import { homeTiles, workTiles } from './work-tiles.js';
 import type { SkillId } from './skills-social.js';
 import type { CampChore, CampChoreSite } from './camp.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 type Pt = [number, number];
 
@@ -143,7 +143,7 @@ export interface Job {
   readonly skill: SkillId;
   readonly tile: Pt;
   /** What a camp chore carries to the stockpile; a workplace building's
-   *  jobs carry its own product (data/sim.json workLoads.products). */
+   *  jobs carry its own product (data/tuning.ts workLoads.products). */
   readonly good?: string;
 }
 
@@ -195,7 +195,7 @@ export function builderCanWork(b: Building, pile: ItemPile | undefined, frozen =
 
 /** Where homes are: the camp's tents and spots (src/sim/camp.ts). */
 export interface HomeCamp {
-  /** Home indices below this are the founders' tents (data/sim.json
+  /** Home indices below this are the founders' tents (data/tuning.ts
    *  settlement.startingHouses); index `tents + k` is the k-th house. */
   readonly tents: number;
   /** Camp spots by the fire, where tent dwellers sleep and idle. */

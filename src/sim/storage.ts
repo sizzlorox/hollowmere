@@ -16,12 +16,12 @@ import { World } from './ecs.js';
 import type { Entity } from './ecs.js';
 import { TICKS_PER_DAY } from './config.js';
 import { ITEM_TYPES, type ItemType } from './items.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimStorageType } from '../../data/sim.d.js';
 
 export type StorageType = keyof typeof simData.storage;
 
-/** The yard and the buildings that store goods (data/sim.json `storage`). */
+/** The yard and the buildings that store goods (data/tuning.ts `storage`). */
 export const STORAGE: Readonly<Record<string, SimStorageType>> = simData.storage;
 const YARD: StorageType = 'stockpileYard';
 

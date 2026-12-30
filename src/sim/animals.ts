@@ -13,7 +13,7 @@
 
 import { Xoshiro128StarStar } from './rng.js';
 import type { World } from './worldgen.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimAnimalIndividual } from '../../data/sim.d.js';
 import { SPECIES_COUNT, SPECIES_WOLF } from './animal-population.js';
 import {

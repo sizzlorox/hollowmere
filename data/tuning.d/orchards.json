@@ -1,0 +1,6 @@
+{
+  "agriculture": {
+    "orchardYearsToMature": 4,
+    "orchardFruitPerYear": 60
+  }
+}

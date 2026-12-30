@@ -11,9 +11,9 @@
  * Where everyone stands is settled by the hourly job round (jobs.ts) from the
  * land, the buildings and the stocks alone, so only what was picked and which
  * huts rest is saved.
- * Tuning: data/sim.json `gathering`.
+ * Tuning: data/tuning.ts `gathering`.
  */
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import type { SimGathering, SimGatheringHut } from '../../../data/sim.d.js';
 import { Building, buildingType, isStanding } from '../building.js';
 import { footprintFits, takenTiles } from '../built-tiles.js';

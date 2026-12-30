@@ -23,7 +23,7 @@ import { type DeathCause } from './needs.js';
 import { Building, buildingType } from './building.js';
 import { TICKS_PER_DAY, DAYS_PER_MONTH, MONTHS_PER_YEAR } from './config.js';
 import { Xoshiro128StarStar } from './rng.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimLifecycle } from '../../data/sim.d.js';
 
 const tuning = (simData as unknown as { lifecycle: SimLifecycle }).lifecycle;
@@ -321,7 +321,7 @@ export class LifecycleSystem {
       if (!spouse || spouse.dead) continue;
       // A mother nursing a living baby does not conceive (lactational
       // amenorrhoea): with a 9-month gestation, 1.5 years nursing and the
-      // daily chance, births come 2-3 years apart (data/sim.json lifecycle).
+      // daily chance, births come 2-3 years apart (data/tuning.ts lifecycle).
       // At one a year, two-thirds of seed 4 was under 15 and too few hands
       // fed it (docs/devlog/29-acceptance-final, life expectancy 9.9 y).
       if (this.isNursing(world, v)) continue;

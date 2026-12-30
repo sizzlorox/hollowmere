@@ -11,7 +11,7 @@
  * so floating-point noise cannot create a false "alive at 0" or "dead at 0".
  */
 
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { TICKS_PER_DAY } from './config.js';
 import type { SimNeeds } from '../../data/sim.d.js';
 
@@ -81,7 +81,7 @@ export function inHour(timeOfDay: number, hours: readonly number[]): boolean {
   return hours.includes(Math.floor(timeOfDay / 60));
 }
 
-/** A villager eats at meals (data/sim.json needs.mealHours), not every minute:
+/** A villager eats at meals (data/tuning.ts needs.mealHours), not every minute:
  *  hunger falls between meals and most of all overnight. */
 export const isMealtime = (timeOfDay: number): boolean => inHour(timeOfDay, tuning.mealHours);
 
@@ -199,7 +199,7 @@ export function famineSafeShare(
   return Number.isFinite(spentShare) ? Math.min(1, Math.max(safeShare, spentShare)) : 1;
 }
 
-/** How the harvest depends on who is left to bring it in (data/sim.json settlement.harvestLabour). */
+/** How the harvest depends on who is left to bring it in (data/tuning.ts settlement.harvestLabour). */
 export interface HarvestLabourTuning {
   /** Adult hands it takes to bring in one field. */
   workersPerField: number;

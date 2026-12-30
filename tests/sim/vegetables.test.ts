@@ -18,7 +18,7 @@ import { drawFreshFood } from '../../src/sim/food-draw.js';
 import { ITEM_TYPES } from '../../src/sim/items.js';
 import { foodVariety } from '../../src/sim/mood-situation.js';
 import { foundValley, tickValley } from '../../src/sim/valley.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 const VEGETABLES = 'vegetables';
 const { agriculture } = simData;

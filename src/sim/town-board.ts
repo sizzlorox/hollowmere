@@ -1,5 +1,5 @@
 /** The town board: all the council knows (council.ts TownBoardKnowledge). */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { DamagedBuildingKnowledge, TownBoardKnowledge } from './council.js';
 import { Building } from './building.js';
 import { postedFields } from './field-plots.js';

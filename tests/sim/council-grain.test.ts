@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { Council, type CouncilTuning, type TownBoardKnowledge } from '../../src/sim/council.js';
 
 // M6 (docs/devlog/26-acceptance-m6.md): a grain shortfall (fodder, the mill) used

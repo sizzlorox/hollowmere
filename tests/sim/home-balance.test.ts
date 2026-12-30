@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Settlement } from '../../src/sim/settlement.js';
 import { TICKS_PER_DAY, DAYS_PER_MONTH, TICKS_PER_YEAR } from '../../src/sim/config.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 // A mother can only conceive, and give birth, when her own home has a free slot.
 // If deaths and births leave one home full while another has room, a pregnancy

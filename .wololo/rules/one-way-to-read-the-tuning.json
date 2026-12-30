@@ -1,0 +1,28 @@
+{
+  "$schema": "../../node_modules/wololo/schema/rule.schema.json",
+  "id": "one-way-to-read-the-tuning",
+  "kind": "forbid",
+  "severity": "error",
+  "files": ["src/**/*.ts"],
+  "pattern": "from\\s+['\"][^'\"]*data/(?:sim\\.json|tuning\\.d/[^'\"]*)['\"]",
+  "why": "data/sim.json and each file in data/tuning.d hold only a part of a section: another piece may have added to it, and only the merge sees that.",
+  "fix": "Import data/tuning.js, which merges them. To add numbers, see data/tuning.d/README.md.",
+  "examples": {
+    "bad": [
+      {
+        "path": "src/sim/needs.ts",
+        "content": "import simData from '../../data/sim.json';\n"
+      },
+      {
+        "path": "src/sim/needs.ts",
+        "content": "import diet from '../../data/tuning.d/diet.json';\n"
+      }
+    ],
+    "good": [
+      {
+        "path": "src/sim/needs.ts",
+        "content": "import simData from '../../data/tuning.js';\nimport type { SimNeeds } from '../../data/sim.d.js';\n"
+      }
+    ]
+  }
+}

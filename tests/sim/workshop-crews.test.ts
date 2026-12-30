@@ -5,7 +5,7 @@
  * on exactly when someone who holds a job there is at it.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { Building } from '../../src/sim/building.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { crewIn, crewOf } from '../../src/sim/crews.js';

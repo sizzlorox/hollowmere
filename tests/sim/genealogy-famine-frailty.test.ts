@@ -13,7 +13,7 @@ import { describe, it, expect } from 'vitest';
 import { Genealogy } from '../../src/sim/genealogy.js';
 import type { DeathCause } from '../../src/sim/needs.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR } from '../../src/sim/config.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 const DAYS_PER_YEAR = DAYS_PER_MONTH * MONTHS_PER_YEAR;
 

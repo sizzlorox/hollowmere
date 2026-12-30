@@ -5,7 +5,7 @@
  * and are saved with the building.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { Building } from '../../src/sim/building.js';
 import { storageProject } from '../../src/sim/council-storage.js';

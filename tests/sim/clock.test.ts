@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createHash } from 'node:crypto';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { GameClock, OPENING_HOUR, openingTick } from '../../src/sim/clock.js';
 import { init, fastForward, renderState } from '../../src/worker/index.js';
 import { daylight } from '../../src/renderer/systems/lighting.js';

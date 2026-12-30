@@ -12,7 +12,7 @@
  *
  * Nothing teleports: every production batch consumes stocks and every
  * consumption is bounded by population and available stock. All numbers are
- * pure lookups over `data/sim.json` (never hard-coded) and the whole system is
+ * pure lookups over `data/tuning.ts` (never hard-coded) and the whole system is
  * driven by one seeded PRNG stream, so it is fully deterministic for a seed.
  *
  * The economy is intentionally aggregate (not ECS): it is the headless model
@@ -32,7 +32,7 @@ import { Books } from './books.js';
 import { aleWantedPerMonth } from './tavern.js';
 import type { Entity } from './ecs.js';
 import { GOODS, isColdStore, storedGood, unitKg, type GoodsKeeper, type WhenFull } from './storage.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimEconomy, SimAgriculture, SimLivestock, SimTrader, SimMigrant, SimRecipe } from '../../data/sim.d.js';
 
 const economyData = simData.economy as unknown as SimEconomy;
@@ -40,7 +40,7 @@ const agricultureData = simData.agriculture as unknown as SimAgriculture;
 const livestockData = simData.livestock as unknown as SimLivestock;
 const traderData = simData.trader as unknown as SimTrader;
 const migrantData = simData.migrant as unknown as SimMigrant;
-/** data/sim.json economy.naturalSources as entries, built once: regenerateSources runs every tick. */
+/** data/tuning.ts economy.naturalSources as entries, built once: regenerateSources runs every tick. */
 const naturalSourceEntries = Object.entries(economyData.naturalSources);
 
 /** One production recipe, keyed by its output item id. */
@@ -241,7 +241,7 @@ const MAX_BATCHES_PER_TICK = 50;
 /** The town barters (with traders, at market) only stock above this many kg. */
 const BARTER_KEEP_KG = 100;
 
-/** Build the recipe table from data/sim.json. */
+/** Build the recipe table from data/tuning.ts. */
 function buildRecipes(): Map<string, Recipe> {
   const map = new Map<string, Recipe>();
   const raw = economyData.recipes as unknown as SimRecipe[];
@@ -634,7 +634,7 @@ export class EconomySystem {
 
     // Food: the town's calories come from the settlement's food pool (it
     // decides who starves). On top of that, households eat the prepared foods
-    // they want (bread, cheese) at the rate in data/sim.json; grain, milk and
+    // they want (bread, cheese) at the rate in data/tuning.ts; grain, milk and
     // flour stay in store for the mill, the dairy, the bakery and winter fodder.
     // A town short of food has nothing on top: its loaves and cheese are part of
     // the ration (drawFamineFood).
@@ -829,7 +829,7 @@ export class EconomySystem {
   }
 
   /** The kinds of building the town cannot leave empty now, in recipe order:
-   *  one of their goods runs short (data/sim.json `workshopStock.staffBelow`)
+   *  one of their goods runs short (data/tuning.ts `workshopStock.staffBelow`)
    *  and what it is made of lies in store or is fetched by the crew. */
   shortWorkshops(season: number, population: number, table: TownTable): ReadonlySet<string> {
     const short = new Set<string>();
@@ -992,7 +992,7 @@ export class EconomySystem {
   /**
    * Kilograms of grain the store should hold after the harvest: what the mill
    * draws for the town's bread in a year and the herd's winter fodder, times
-   * `agriculture.grainMargin` (data/sim.json), never
+   * `agriculture.grainMargin` (data/tuning.ts), never
    * below the mill's own stock target. Without it every field was brought in
    * whole, and fields sown for a bigger town filled the granary after a crash
    * (M5 grain "unbounded", docs/devlog/41-balance-50x50.md bug 1).
@@ -1121,7 +1121,7 @@ export class EconomySystem {
     events.push(`economy: ${mown.toFixed(0)} kg of hay mown`);
   }
 
-  /** Daily yield of every pasture animal (`yieldPerAnimalPerDay` in data/sim.json).
+  /** Daily yield of every pasture animal (`yieldPerAnimalPerDay` in data/tuning.ts).
    *  Eggs go into the preserved-food store. */
   private collectAnimalProducts(population: number): void {
     for (const pasture of this.pastures) {
@@ -1147,7 +1147,7 @@ export class EconomySystem {
     this.clayKg = Math.min(200, this.clayKg + 1);
     this.herbsKg = Math.min(50, this.herbsKg + 0.3);
     // Ore, clay and herbs are dug or picked by the crew of the workshop that
-    // uses them, up to the stock cap in data/sim.json.
+    // uses them, up to the stock cap in data/tuning.ts.
     for (const [id, source] of naturalSourceEntries) {
       if (this.getStock(id) >= source.stockCap || this.crewIn(source.building) <= 0) continue;
       const take = Math.min(this.naturalSourceKg(id), 1, source.stockCap - this.getStock(id));

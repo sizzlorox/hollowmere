@@ -17,7 +17,7 @@ import { SEASONS, type PlaceEntity } from '../../src/renderer/frame.js';
 import { placeholderFrameName, placeholderSpecs } from '../../src/renderer/atlas.js';
 import { DEFAULT_TREE_SPECIES, resolveGameId } from '../../src/renderer/game-id.js';
 import { ANIMAL_SPECIES } from '../../src/sim/animals.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { TREE_STAGE_NAMES, buildEntities } from '../../src/renderer/sim-feed.js';
 import { TREE_STAGE_COUNT } from '../../src/sim/ecology-trees.js';
 import type { BuildingState } from '../../src/sim/building.js';
@@ -228,7 +228,7 @@ describe('crops: every crop in data/sim.json x every growth stage has its own ar
   // until it has a manifest key for every stage the renderer is fed.
   const SIM_CROPS: string[] = Object.keys(
     (
-      JSON.parse(readFileSync(join(REPO, 'data', 'sim.json'), 'utf8')).agriculture as {
+      simData.agriculture as {
         growingDegreeDaysToMature: Record<string, number>;
       }
     ).growingDegreeDaysToMature,
@@ -297,9 +297,7 @@ describe('effects: fire and chimney smoke draw from art', () => {
 describe('every building type in data/sim.json has its own art for every state the sim uses', () => {
   // Read from the sim's own data, not a hand-kept list: a building type added
   // to data/sim.json fails here until it has manifest keys for every state.
-  const SIM_TYPES: string[] = (
-    JSON.parse(readFileSync(join(REPO, 'data', 'sim.json'), 'utf8')).buildings as Array<{ id: string }>
-  ).map((b) => b.id);
+  const SIM_TYPES: string[] = (simData.buildings as Array<{ id: string }>).map((b) => b.id);
   const SIM_STATES = Object.keys({
     planned: 1,
     cleared: 1,

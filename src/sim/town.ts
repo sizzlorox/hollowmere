@@ -6,7 +6,7 @@
  * Systems share the fields here. State only one system needs belongs in that
  * system, saved through its `saved` part.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { GameClock } from './clock.js';
 import { Xoshiro128StarStar } from './rng.js';
 import { Genealogy } from './genealogy.js';
@@ -271,7 +271,7 @@ export class Town {
     // Seed a small pasture so the livestock and wolf disasters have a natural
     // herd to act upon. The economy manages breeding, winter fodder and products
     // from here on; nothing about this is scripted.
-    // The settlers' herd (data/sim.json livestock.startingHerd) is the only
+    // The settlers' herd (data/tuning.ts livestock.startingHerd) is the only
     // source of wool, milk and leather until a trader brings more.
     this.economy.addPasture();
     for (const [species, count] of Object.entries(simData.livestock.startingHerd)) {

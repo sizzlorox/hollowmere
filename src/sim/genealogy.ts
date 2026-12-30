@@ -17,7 +17,7 @@ import { Xoshiro128StarStar } from './rng.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR } from './config.js';
 import type { DeathCause, LifeEnd } from './needs.js';
 import { bandForAge } from './lifecycle.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimLifecycle, SimVillager } from '../../data/sim.d.js';
 
 const tuning = simData as unknown as {

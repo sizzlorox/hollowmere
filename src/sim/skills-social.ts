@@ -17,12 +17,12 @@
  * - Gossip: when two villagers meet they exchange everything they know
  *   (`knowledge.ts`), so information spreads with no telepathy.
  *
- * All tuning comes from `data/sim.json` (`skills`). Deterministic: pure
+ * All tuning comes from `data/tuning.ts` (`skills`). Deterministic: pure
  * functions of inputs and ticks, no Math.random, no Date.now, entity-id
  * order iteration.
  */
 
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { Entity, World } from './ecs.js';
 import { fadeSkills } from './skill-decay.js';
 import { Villager } from './villager.js';

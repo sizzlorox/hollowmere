@@ -3,7 +3,7 @@ import { runBalance, runBalanceParallel, type BalanceReport } from '../../src/si
 import { summaryLines, trackedResources } from '../../src/sim/balance-report.js';
 import type { DeathCause } from '../../src/sim/needs.js';
 import { DEATH_IN_FIRST_YEAR_SEED } from './balance-seeds.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 // Cost model: one seed-year is ~15 s of headless sim (TICKS_PER_YEAR ticks plus the
 // monthly council), measured in docs/devlog/04-test-budget.md. This file budgets

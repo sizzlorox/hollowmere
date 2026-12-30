@@ -1,0 +1,18 @@
+{
+  "agriculture": {
+    "plantingWindow": {"grain": [3, 4], "vegetables": [3, 4, 5]},
+    "growingDegreeDaysToMature": {"grain": 700, "vegetables": 650},
+    "baseGDDPerDay": 6,
+    "frostKillChance": 0.15,
+    "tableCrops": {"vegetables": 0.2},
+    "tableFieldShare": 0.34,
+    "soilDepletionPerHarvest": 0.1,
+    "rotationRestore": 0.05,
+    "fallowRestorePerYear": 0.25,
+    "replantFertility": 0.5,
+    "fieldYieldKg": 100,
+    "harvestLabourPerField": 2,
+    "grainMargin": 1.1,
+    "pestBlightChancePerYear": 0.08
+  }
+}

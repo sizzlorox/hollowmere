@@ -25,7 +25,7 @@
  */
 
 import { Xoshiro128StarStar } from './rng.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimClimate, SimDayRhythm } from '../../data/sim.d.js';
 
 const DAYS_PER_YEAR = 360;
@@ -94,7 +94,7 @@ const HOURS: readonly DayHours[] = Array.from({ length: DAYS_PER_YEAR }, (_, day
   };
 });
 
-/** The town's hours on `dayOfYear` (0..359; data/sim.json dayRhythm). */
+/** The town's hours on `dayOfYear` (0..359; data/tuning.ts dayRhythm). */
 export function dayHours(dayOfYear: number): DayHours {
   return HOURS[dayOfYear];
 }

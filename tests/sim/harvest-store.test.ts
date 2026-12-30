@@ -4,7 +4,7 @@ import { fieldsWanted } from '../../src/sim/economy.js';
 import { HARVEST_DAY_OF_YEAR, Settlement } from '../../src/sim/settlement.js';
 import { placeBuilding } from '../../src/sim/town-projects.js';
 import { TICKS_PER_YEAR } from '../../src/sim/config.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { withFoodPool } from '../food-pool.js';
 
 // M5 (docs/devlog/24-final.md bug 1): after a famine the council orders fields

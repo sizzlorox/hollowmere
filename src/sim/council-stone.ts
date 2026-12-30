@@ -1,7 +1,7 @@
 /** The council and stone: when it opens a quarry, and when a wooden house comes
  *  down for a stone one. Where the deposit lies and which house is next are on
  *  the board (systems/stonework.ts). */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimStonework } from '../../data/sim.d.js';
 import { buildingType } from './building.js';
 import type { CouncilDecision, Problem, TownBoardKnowledge } from './council.js';

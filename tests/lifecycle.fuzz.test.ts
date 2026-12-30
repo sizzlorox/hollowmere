@@ -12,7 +12,7 @@ import { Villager, type Sex } from '../src/sim/villager.js';
 import { Building } from '../src/sim/building.js';
 import { LifeStageComponent, PregnancyComponent, LifecycleSystem } from '../src/sim/lifecycle.js';
 import { TICKS_PER_YEAR } from '../src/sim/config.js';
-import simData from '../data/sim.json';
+import simData from '../data/tuning.js';
 import type { SimLifecycle } from '../data/sim.d.js';
 
 const tuning = (simData as unknown as { lifecycle: SimLifecycle }).lifecycle;

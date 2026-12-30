@@ -15,7 +15,7 @@ import { fendsForItself } from './rounds.js';
 import { dayPart } from './scorer.js';
 import type { Town } from './town.js';
 import { Villager } from './villager.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 /** The kinds of building whose goods come by the hour worked there: those a
  *  recipe is made in, and the fields, whose crop is cut. */

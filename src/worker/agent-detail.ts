@@ -24,7 +24,7 @@ import { ItemPile, haulDestination, householdTrip, storeTrip } from '../sim/haul
 import { housesIn } from '../sim/home-stock.js';
 import { Stockpile } from '../sim/storage.js';
 import { goodsName, ITEM_TYPES } from '../sim/items.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { gatheringOf } from '../sim/systems/gathering.js';
 import { roundOf } from '../sim/systems/rounds.js';
 import { buildingActivity } from './building-activity.js';
@@ -39,7 +39,7 @@ export interface NeedBar {
 /** Calories and variety behind the hunger bar: the town store each home fetches
  *  its food from. What the villager's own home holds is `homeStock`. */
 export interface DietDetail {
-  /** Calories one person eats per day (data/sim.json economy). */
+  /** Calories one person eats per day (data/tuning.ts economy). */
   readonly caloriesPerDay: number;
   /** Edible calories in the town's item stocks, per living villager. */
   readonly caloriesInStorePerHead: number;

@@ -4,3 +4,5 @@ docs/devlog/art-budget.md merge=union
 # One import line per town system, order irrelevant (src/sim/town-registry.ts):
 # steps built in parallel each add theirs, so both sides are kept.
 src/sim/systems/index.ts merge=union
+# One line per tuning piece, order irrelevant (data/tuning.d/README.md).
+data/tuning.d/index.ts merge=union

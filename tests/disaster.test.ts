@@ -22,7 +22,7 @@ import { Settlement } from '../src/sim/settlement.js';
 import { campOrigin } from '../src/sim/camp.js';
 import { layFireMap } from '../src/sim/town-disasters.js';
 import { generateWorld, type Tile, type World } from '../src/sim/worldgen.js';
-import simData from '../data/sim.json';
+import simData from '../data/tuning.js';
 
 /** A town on `map`, or on none (its camp then at (0,0)), with nothing but its camp and the finished buildings given. */
 function foundTown(seed: number, map: World | undefined, ...sites: Array<[typeId: string, x: number, y: number]>) {

@@ -4,7 +4,7 @@
  * the villager's genealogy id and the parents alone, so drawing them moves no
  * other dice of the town.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimVillager } from '../../data/sim.d.js';
 import { Xoshiro128StarStar } from './rng.js';
 import type { TraitSet } from './villager.js';

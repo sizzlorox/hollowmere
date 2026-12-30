@@ -1,7 +1,7 @@
 /** The council orders a quarry at a stone deposit once the town is settled,
  *  and replaces wooden houses with stone ones as the store allows. */
 import { describe, expect, it } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { Council, type CouncilDecision, type SiteContext, type TownBoardKnowledge } from '../../src/sim/council.js';
 import { generateWorld } from '../../src/sim/worldgen.js';
 

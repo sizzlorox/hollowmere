@@ -4,7 +4,7 @@
  * villagers themselves, each exactly once, so holders and labourers always sum
  * to the working population. Pure reads.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { Building } from '../sim/building.js';
 import type { World } from '../sim/ecs.js';
 import { jobSkillOf } from '../sim/jobs.js';

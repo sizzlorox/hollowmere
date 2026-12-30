@@ -29,7 +29,7 @@ import type { DeathCause } from './needs.js';
 import { BucketReach } from './bucket-reach.js';
 import { TICKS_PER_DAY } from './config.js';
 import { Xoshiro128StarStar } from './rng.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 /** Every kind of disaster there is. */
 export const DISASTER_TYPES = [

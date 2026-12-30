@@ -18,10 +18,10 @@
  *   moodScore, 0.5 = none), clamped to 0..1.
  *
  * Pure functions of saved state (needs and genealogy birth/death ticks), so a
- * loaded game has exactly the mood a continuous run has. Tuning: data/sim.json
+ * loaded game has exactly the mood a continuous run has. Tuning: data/tuning.ts
  * `mood`.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimMood } from '../../data/sim.d.js';
 import { TICKS_PER_DAY } from './config.js';
 import type { Needs } from './needs.js';
@@ -126,7 +126,7 @@ export interface Situation {
  *  met still leave room to tell villagers apart: a better home of their own,
  *  a family, skill at their trade and a varied table lift mood; a tent, no
  *  home, strangers under the roof, no kin left, a trade they fumble at and a
- *  bare diet lower it. Tuning: data/sim.json mood.situation. */
+ *  bare diet lower it. Tuning: data/tuning.ts mood.situation. */
 export function situationMood(s: Situation): number {
   const t = tuning.situation;
   const home =

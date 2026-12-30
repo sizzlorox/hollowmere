@@ -1,0 +1,27 @@
+{
+  "lifecycle": {
+    "marriageMinAgeYears": 16,
+    "marriageMaxAgeDifferenceYears": 15,
+    "marriageChancePerTick": 0.002,
+    "pregnancyMinAgeYears": 16,
+    "pregnancyMaxAgeYears": 45,
+    "conceptionChancePerDay": 0.02,
+    "nursingYears": 1.5,
+    "gestationTicks": 388800,
+    "fullFertilityFoodDays": 360,
+    "infantDeathChancePerTick": 0.0002,
+    "oldAgeDeathByAge": [
+      {"fromYears": 60, "perYear": 0.025},
+      {"fromYears": 65, "perYear": 0.04},
+      {"fromYears": 70, "perYear": 0.07},
+      {"fromYears": 75, "perYear": 0.12}
+    ],
+    "griefInitialIntensity": 1.0,
+    "griefDecayPerYear": 0.5,
+    "exposureFrailtyByAge": [
+      {"fromYears": 0, "weight": 1.0},
+      {"fromYears": 5, "weight": 0.5},
+      {"fromYears": 60, "weight": 4.0}
+    ]
+  }
+}

@@ -1,13 +1,13 @@
 /**
  * Item type registry: the physical goods that exist in the world (logs,
  * firewood, grain, bread, ...). Every tuning number is loaded from
- * `data/sim.json` (`items`), never hard-coded, so balancing needs no code
+ * `data/tuning.ts` (`items`), never hard-coded, so balancing needs no code
  * change (BRIEF constraint #4).
  *
  * Deterministic: pure lookups over the loaded data table.
  */
 
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimItemType } from '../../data/sim.d.js';
 import { TICKS_PER_DAY } from './config.js';
 

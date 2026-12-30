@@ -4,7 +4,7 @@
  * and rare tools. The council has the post built; goods only change hands.
  */
 import { describe, expect, it } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { isBarterable, lotsText, strikeBarter, surplusOf, traderTuning, type Lot } from '../../src/sim/barter.js';
 import { Building } from '../../src/sim/building.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';

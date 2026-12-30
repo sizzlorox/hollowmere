@@ -1,0 +1,15 @@
+{
+  "livestock": {
+    "species": [
+      {"id":"sheep","products":["wool","meat"],"breedChancePerSeason":0.25,"fodderPerWinter":2.0,"meatPerSlaughter":3,"leatherPerSlaughter":2,"yieldPerAnimalPerDay":{"wool":0.05}},
+      {"id":"cattle","products":["milk","meat"],"breedChancePerSeason":0.15,"fodderPerWinter":4.0,"meatPerSlaughter":13,"leatherPerSlaughter":6,"yieldPerAnimalPerDay":{"milk":1.5}},
+      {"id":"chicken","products":["eggs","meat"],"breedChancePerSeason":0.4,"fodderPerWinter":0.3,"meatPerSlaughter":0.3,"leatherPerSlaughter":0,"yieldPerAnimalPerDay":{"eggs":0.0028}},
+      {"id":"pig","products":["meat"],"breedChancePerSeason":0.3,"fodderPerWinter":1.5,"meatPerSlaughter":5,"leatherPerSlaughter":3,"yieldPerAnimalPerDay":{}}
+    ],
+    "cullAbovePerSpecies": 6,
+    "startingHerd": {"chicken": 6, "sheep": 2, "cattle": 2},
+    "diseaseChancePerYear": 0.06,
+    "maxAnimalsPerPasture": 20,
+    "hayPerPasturePerSummer": 80
+  }
+}

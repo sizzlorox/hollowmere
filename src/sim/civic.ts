@@ -17,9 +17,9 @@
  *  - bridge: its water tile becomes walkable (BRIEF: river impassable without a
  *    bridge), closed again if the bridge is lost.
  *
- * Tuning: data/sim.json `civic`. Deterministic: plain queries in entity order.
+ * Tuning: data/tuning.ts `civic`. Deterministic: plain queries in entity order.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimCivic } from '../../data/sim.d.js';
 import type { World } from './ecs.js';
 import { Building, isStanding } from './building.js';
@@ -32,7 +32,7 @@ import { EducationComponent, type SkillSocialSystem } from './skills-social.js';
 export const civicTuning = (simData as unknown as { civic: SimCivic }).civic;
 const CHILD_MAX_YEARS: number = simData.lifecycle.childMaxYears;
 
-/** Building type ids of the brief's civic buildings (all in data/sim.json). */
+/** Building type ids of the brief's civic buildings (all in data/tuning.ts). */
 export const CIVIC_TYPES = ['townBoard', 'burialGround', 'school', 'chapel', 'bridge'] as const;
 export type CivicType = (typeof CIVIC_TYPES)[number];
 

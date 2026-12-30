@@ -3,7 +3,7 @@ import { Ecology, type EcologyState } from '../src/sim/ecology.js';
 import type { AnimalView } from '../src/sim/animals.js';
 import type { ClimateSnapshot } from '../src/sim/climate.js';
 import { generateWorld, type World } from '../src/sim/worldgen.js';
-import simData from '../data/sim.json';
+import simData from '../data/tuning.js';
 import { SPECIES_BOAR, speciesCaps, stepPopulations } from '../src/sim/animal-population.js';
 import { Xoshiro128StarStar } from '../src/sim/rng.js';
 

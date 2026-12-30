@@ -1,0 +1,12 @@
+{
+  "water": {
+    "drinkBelow": 0.8,
+    "nearTiles": 30,
+    "waitPerTile": 0.007,
+    "drinkBelowFar": 0.5,
+    "urgentBelow": 0.3,
+    "fullAt": 0.98,
+    "minAgeYears": 2,
+    "bucketLineSize": 6
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "needs": {
+    "food": {
+      "groups": ["grain", "vegetable", "fruit", "meat", "fish", "dairyEggs", "foraged"],
+      "groupOf": {
+        "grain": "grain", "flour": "grain", "bread": "grain", "game": "meat", "driedFood": "meat", "fish": "fish",
+        "vegetables": "vegetable", "milk": "dairyEggs", "cheese": "dairyEggs", "eggs": "dairyEggs", "wildFood": "foraged"
+      },
+      "varietyDecayPerDay": 0.25,
+      "varietyRestorePerDay": 0.3,
+      "minVarietyForHealth": 0.5
+    }
+  }
+}

@@ -19,9 +19,9 @@ import { Position } from './position.js';
 import { fendsForItself } from './rounds.js';
 import { Clothing, Villager } from './villager.js';
 import { DAYS_PER_MONTH } from './config.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
-/** Tuning (data/sim.json `coats`). */
+/** Tuning (data/tuning.ts `coats`). */
 export interface CoatTuning {
   /** A coat below this condition is worn out: its wearer goes for a new one. */
   readonly replaceBelow: number;

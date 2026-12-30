@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { EconomySystem, FULL_TABLE } from '../../src/sim/economy.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 // M5 in the live game (docs/devlog/22-acceptance-m4-m6.md): a production chain only runs
 // when its building stands, its raw input has a source, and the council can see the

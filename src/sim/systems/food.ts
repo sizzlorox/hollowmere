@@ -1,5 +1,5 @@
 /** The town's food: ageing, rot, the day's meals and the harvest. */
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from '../config.js';
 import { fieldsWanted, type TownTable } from '../economy.js';
 import { drawFreshFood } from '../food-draw.js';

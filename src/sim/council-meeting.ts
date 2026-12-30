@@ -6,7 +6,7 @@
  * spread through the month, and only a small reserve can be saved up. It opens
  * no more sites than the town has builders for.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimCouncil } from '../../data/sim.d.js';
 import type { Council, CouncilDecision, TownBoardKnowledge } from './council.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from './config.js';

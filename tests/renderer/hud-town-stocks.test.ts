@@ -10,7 +10,7 @@ import { StreamDecoder, StreamEncoder, renderState, type SimRenderState } from '
 import { ww } from '../../src/worker/state.js';
 import { hudStocks, hudStatus } from '../../src/renderer/hud.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 const MATERIALS = ['log', 'plank', 'stone', 'iron'];
 

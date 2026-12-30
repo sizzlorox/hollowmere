@@ -5,7 +5,7 @@ import { LifeStageComponent, PregnancyComponent, LifecycleSystem } from '../../s
 import { Building } from '../../src/sim/building.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
 import { runSeed } from '../../src/sim/balance.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 const { nursingYears, conceptionChancePerDay } = simData.lifecycle;
 

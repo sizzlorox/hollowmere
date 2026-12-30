@@ -3,7 +3,7 @@
  * tells you at a glance"): its people as adults and children, and its stocks
  * grouped as food, firewood, building materials, tools and clothing. Pure.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR } from '../sim/config.js';
 import type { VillagerRecord } from '../sim/genealogy.js';
 import { EDIBLE_IDS } from '../sim/food-draw.js';
@@ -33,7 +33,7 @@ export function townPeople(records: ReadonlyArray<Pick<VillagerRecord, 'dead' | 
  *  every edible stock. */
 const FOOD_IDS: readonly string[] = [FOOD_POOL, ...EDIBLE_IDS];
 
-/** The goods a building order can ask for (data/sim.json `buildings`), in
+/** The goods a building order can ask for (data/tuning.ts `buildings`), in
  *  item order. */
 export const BUILDING_MATERIAL_IDS: readonly string[] = [...ITEM_TYPES.keys()].filter((id) =>
   simData.buildings.some((b) => id in b.materials),

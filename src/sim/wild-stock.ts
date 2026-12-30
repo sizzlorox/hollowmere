@@ -3,7 +3,7 @@
  * Ecology: "over-hunting and over-fishing deplete local stocks"): the fish of
  * each water tile, and the greens and berries of the meadows.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimEcology } from '../../data/sim.d.js';
 import type { Xoshiro128StarStar } from './rng.js';
 

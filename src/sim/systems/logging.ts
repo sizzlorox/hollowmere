@@ -11,7 +11,7 @@
  * this runs right after it. New trees are sought on the hour or the minute one
  * is lost, by the clock alone: a loaded town seeks when the saved one would.
  */
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import type { SimLogging } from '../../../data/sim.d.js';
 import { Building } from '../building.js';
 import { builtTiles } from '../built-tiles.js';

@@ -22,6 +22,7 @@ import { decodePng, type DecodedPng } from '../../scripts/png-pixels.js';
 import { readManifest } from '../../scripts/manifest-read.js';
 import { REPO, validate } from './manifest-fixture';
 import { CROP_STAGES } from '../../src/worker/render-state';
+import simData from '../../data/tuning.js';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -31,7 +32,7 @@ const fragment: Json = JSON.parse(
 ).assets;
 const manifest: Json = readManifest(REPO).manifest!;
 const palette: string[] = JSON.parse(readFileSync(join(REPO, 'assets', 'style', 'palette.json'), 'utf8')).colors;
-const sim: Json = JSON.parse(readFileSync(join(REPO, 'data', 'sim.json'), 'utf8'));
+const sim: Json = simData;
 const CROPS: string[] = Object.keys(sim.agriculture.growingDegreeDaysToMature);
 
 const cropKey = (crop: string, stage: string) => `crop/${crop}/${stage}`;

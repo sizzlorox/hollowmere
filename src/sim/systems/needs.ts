@@ -1,5 +1,5 @@
 /** Every villager's needs, minute by minute, and the deaths they cause. */
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import { World, type Entity } from '../ecs.js';
 import { COAT_WEAR_MINUTE, wearCoats } from '../coats.js';
 import { stockAmong, type Homes } from '../home-stock.js';

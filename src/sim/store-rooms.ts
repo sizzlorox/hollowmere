@@ -3,7 +3,7 @@
  *
  * The books (books.ts) say how much the town has; only the economy writes
  * them. Each standing storage building holds a `Stockpile` with a part of it;
- * the rest lies in the yard. Together they have a capacity (data/sim.json
+ * the rest lies in the yard. Together they have a capacity (data/tuning.ts
  * `storage`). New goods that find no room are not kept; goods the town has
  * already, on somebody's back, keep their room until they are put down.
  *

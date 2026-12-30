@@ -1,9 +1,9 @@
 /**
- * What the fields grow (data/sim.json `agriculture`). Grain is the staple: it
+ * What the fields grow (data/tuning.ts `agriculture`). Grain is the staple: it
  * feeds the mill and the herd. A table crop (vegetables) goes onto the plates
  * as it is, for its share of every meal, on a few fields that change each year.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimAgriculture } from '../../data/sim.d.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR } from './config.js';
 

@@ -1,5 +1,5 @@
 /** Which food leaves the town store first: whatever would rot soonest. */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { TABLE_CROPS } from './crops.js';
 import { ITEM_TYPES, itemType, spoilageRatePerTick } from './items.js';
 
@@ -10,11 +10,11 @@ export interface FoodStore {
   withdraw(id: string, kg: number): number;
 }
 
-/** Item ids a starving town eats from its stores (data/sim.json items, edible). */
+/** Item ids a starving town eats from its stores (data/tuning.ts items, edible). */
 export const EDIBLE_IDS: readonly string[] = [...ITEM_TYPES.values()].filter((t) => t.edible).map((t) => t.id);
 
 const PRODUCTS: Readonly<Record<string, string>> = simData.workLoads.products;
-/** What the fisher's and forager's huts bring in (data/sim.json gathering). */
+/** What the fisher's and forager's huts bring in (data/tuning.ts gathering). */
 const FRESH_IDS: readonly string[] = Object.keys(simData.gathering.huts).map((hut) => PRODUCTS[hut]);
 
 /** The kilos of a meal in a kilo of each food: solid food fills a meal by its

@@ -9,14 +9,14 @@
  * in deep winter, slower in rain). Condition decays while active and builders
  * repair damaged buildings.
  *
- * All tuning (material requirements, labour, decay) lives in `data/sim.json`
+ * All tuning (material requirements, labour, decay) lives in `data/tuning.ts`
  * (`buildings`), never hard-coded, so balancing needs no code change.
  *
  * Deterministic: pure lookups over the loaded data table, plain arithmetic.
  */
 
 import { ITEM_TYPES } from './items.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimBuildingType } from '../../data/sim.d.js';
 import type { DisasterEffect } from './disasters.js';
 export type BuildingState =

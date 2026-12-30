@@ -12,9 +12,9 @@
  *
  * Who is invited and where they stand is a pure function of the world and the
  * clock, and who has drunk is in their saved mood events, so a loaded town
- * carries on the evening it was saved in. Tuning: data/sim.json `tavern`.
+ * carries on the evening it was saved in. Tuning: data/tuning.ts `tavern`.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimTavern } from '../../data/sim.d.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from './config.js';
 import { World, type Entity } from './ecs.js';

@@ -8,7 +8,7 @@
  * is light, walk home at dusk, spend the evening indoors and then sleep.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { fastForward, init, load, renderState, save } from '../../src/worker/index.js';
 import { ww } from '../../src/worker/state.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';

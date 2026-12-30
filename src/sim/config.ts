@@ -1,4 +1,4 @@
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimCalendar } from '../../data/sim.d';
 
 export const TICKS_PER_DAY: number = simData.calendar.ticksPerDay;

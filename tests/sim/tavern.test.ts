@@ -5,7 +5,7 @@
  * happier for it, and walk home to bed at closing time.
  */
 import { beforeAll, describe, it, expect } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { Building, buildingType } from '../../src/sim/building.js';
 import { Position } from '../../src/sim/position.js';
 import { NeedsComponent, Villager } from '../../src/sim/villager.js';

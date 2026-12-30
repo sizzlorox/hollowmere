@@ -18,6 +18,7 @@ import { REPO } from './manifest-fixture';
 import { TILE_WIDTH, TILE_HEIGHT } from '../../src/renderer/iso';
 import { STAGE_ORDER } from '../../src/renderer/game-id';
 import { CIVIC_TYPES } from '../../src/sim/civic';
+import simData from '../../data/tuning.js';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -30,7 +31,7 @@ const read = readManifest(REPO);
 const manifest: Json = read.manifest!;
 const sources: Record<string, string> = read.sources as Record<string, string>;
 const palette: string[] = JSON.parse(readFileSync(join(REPO, 'assets', 'style', 'palette.json'), 'utf8')).colors;
-const sim: Json = JSON.parse(readFileSync(join(REPO, 'data', 'sim.json'), 'utf8'));
+const sim: Json = simData;
 
 const BUILDINGS: string[] = [...CIVIC_TYPES, ...ALE_BUILDINGS];
 const STAGES = STAGE_ORDER.building.flat();

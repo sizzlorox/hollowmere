@@ -21,7 +21,7 @@
  * knowledge; no Math.random, no Date.now, no iteration-order dependence.
  */
 
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimCouncil, SimRecipe } from '../../data/sim.d.js';
 import type { Tile } from './worldgen.js';
 import { BUILDING_TYPES, buildingType, repairMaterials } from './building.js';
@@ -458,7 +458,7 @@ function rankComforts(problems: ReadonlyArray<Problem>): Problem[] {
 }
 
 /** Raw goods whose source site adds nothing to the forecast books: a mine's
- *  ore comes in as work loads (data/sim.json workLoads.products), so its
+ *  ore comes in as work loads (data/tuning.ts workLoads.products), so its
  *  shortfall never clears. One standing or underway site meets it, or the
  *  council would order a mine every month. */
 const SOURCE_SITES: Readonly<Record<string, string>> = { ironOre: 'mine' };

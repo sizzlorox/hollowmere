@@ -15,7 +15,7 @@ import { hudStatus } from '../src/renderer/hud.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY, TICKS_PER_YEAR } from '../src/sim/config.js';
 import { jobSkillOf } from '../src/sim/jobs.js';
 import { JOB_TITLES } from '../src/worker/town-jobs.js';
-import simData from '../data/sim.json';
+import simData from '../data/tuning.js';
 
 const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
 
