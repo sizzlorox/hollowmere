@@ -3,7 +3,7 @@
  * mutable state its systems share, and the hooks a system can implement
  * (SimSystem). Adding a system: town-registry.ts.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { GameClock } from './clock.js';
 import type { Xoshiro128StarStar } from './rng.js';
 import type { Genealogy } from './genealogy.js';

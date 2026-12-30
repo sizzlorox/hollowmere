@@ -3,7 +3,7 @@ import { EconomySystem, FULL_TABLE } from '../../src/sim/economy.js';
 import type { EconomyState } from '../../src/sim/economy.js';
 import { Settlement, FoodSpoilageSystem } from '../../src/sim/settlement.js';
 import { TICKS_PER_YEAR, TICKS_PER_DAY } from '../../src/sim/config.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { foundingState } from '../../src/sim/town-types.js';
 describe('economy: production chains', () => {
   /** Advance the economy for several days so at least one batch of each recipe completes. */

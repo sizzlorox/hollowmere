@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { EconomySystem, FULL_TABLE } from '../../src/sim/economy.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 // M5 (docs/devlog/24-final.md bug 1, seed 5 "bread unbounded"): the bakery
 // baked toward six months of bread (at least 20 loaves) while bread rots 5-25 %

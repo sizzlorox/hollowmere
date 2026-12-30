@@ -14,7 +14,7 @@
  * - M6: the natural disaster census, and towns that collapse or recover.
  *
  * The judgement thresholds below are acceptance criteria (what "plausible"
- * means), not simulation tuning: the sim reads its tuning from data/sim.json.
+ * means), not simulation tuning: the sim reads its tuning from data/tuning.ts.
  */
 import type { EcologyYearlyRecord } from './ecology.js';
 import { landLines } from './balance-land.js';
@@ -25,7 +25,7 @@ import { ANIMAL_SPECIES } from './animals.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR, TICKS_PER_YEAR } from './config.js';
 import { genealogyAnalysis, type VillagerRecord } from './genealogy.js';
 import type { BalanceReport } from './balance.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 /** One month-end sample of the ecology. */
 export interface EcologySample {
@@ -569,13 +569,13 @@ const M5_ZERO = 0.01;
  */
 const M5_UNBOUNDED_RISE = 0.05;
 
-/** Each recipe's output and input ids, in data/sim.json order (the economy names chains the same way). */
+/** Each recipe's output and input ids, in data/tuning.ts order (the economy names chains the same way). */
 const RECIPES: ReadonlyArray<{ outputId: string; inputs: string[] }> = simData.economy.recipes.map((r) => ({
   outputId: r.outputId,
   inputs: Object.keys(r.inputs),
 }));
 
-/** One chain per recipe in data/sim.json, named as EconomySystem's audit names it. */
+/** One chain per recipe in data/tuning.ts, named as EconomySystem's audit names it. */
 export function requiredChains(): string[] {
   return RECIPES.map((r) => `chain: ${r.inputs.join('+')}→${r.outputId}`);
 }

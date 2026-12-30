@@ -16,6 +16,7 @@ import { decodePng, type DecodedPng } from '../../scripts/png-pixels.js';
 import { readManifest } from '../../scripts/manifest-read.js';
 import { ANIMAL_SPECIES } from '../../src/sim/animals.js';
 import { REPO, validate } from './manifest-fixture';
+import simData from '../../data/tuning.js';
 
 /** Renderer convention (src/renderer/art.ts): row 0 = south, then clockwise. */
 const DIRECTION_ORDER = ['south', 'south-west', 'west', 'north-west', 'north', 'north-east', 'east', 'south-east'];
@@ -24,7 +25,7 @@ const ACTIONS = ['walk', 'idle'] as const;
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-const sim: Json = JSON.parse(readFileSync(join(REPO, 'data', 'sim.json'), 'utf8'));
+const sim: Json = simData;
 const LIVESTOCK: string[] = sim.livestock.species.map((s: Json) => s.id);
 const SPECIES: string[] = [...ANIMAL_SPECIES, ...LIVESTOCK];
 /** Animals far smaller than a person; drawn smaller than every other animal. */

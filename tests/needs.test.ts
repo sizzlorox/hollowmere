@@ -4,7 +4,7 @@ import { type DeathCause, type LifeEnd, type NeedsInputs, NeedsEngine, createNee
 import { Settlement, type WorldState } from '../src/sim/settlement.js';
 import { ITEM_TYPES } from '../src/sim/items.js';
 import { NeedsSystem, Villager, NeedsComponent } from '../src/sim/villager.js';
-import simData from '../data/sim.json';
+import simData from '../data/tuning.js';
 import { withFoodPool } from './food-pool.js';
 
 /** No food anywhere: the pool is bare and so is the granary (the settler

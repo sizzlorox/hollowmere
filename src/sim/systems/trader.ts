@@ -8,7 +8,7 @@
  * A visit is a plan fixed when it is made (when, by which way, with what), so
  * where the trader is follows from the clock alone.
  */
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import { lotsText, strikeBarter, surplusOf, traderTuning, type Deal, type Lot } from '../barter.js';
 import { Building, buildingType, isStanding } from '../building.js';
 import { builtTiles } from '../built-tiles.js';

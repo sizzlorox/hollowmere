@@ -2,7 +2,7 @@ import { beforeAll, describe, it, expect } from 'vitest';
 import { Settlement } from '../../src/sim/settlement.js';
 import { EconomySystem, FULL_TABLE } from '../../src/sim/economy.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import {
   famineSafeShare,
   fieldsBroughtIn,

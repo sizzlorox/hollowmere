@@ -4,7 +4,7 @@
  * Now its last few hungry people leave, and it stands empty.
  */
 import { describe, expect, it } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { Settlement } from '../../src/sim/settlement.js';
 import { withFoodPool } from '../food-pool.js';

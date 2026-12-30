@@ -4,7 +4,7 @@
  * child stood anywhere, and a birth in the chronicle led nowhere.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { Building } from '../../src/sim/building.js';
 import { dayHours } from '../../src/sim/climate.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';

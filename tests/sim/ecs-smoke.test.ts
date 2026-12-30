@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { World } from '../../src/sim/ecs.js';
 import { Xoshiro128StarStar } from '../../src/sim/rng.js';
 import { GameClock } from '../../src/sim/clock.js';

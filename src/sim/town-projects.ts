@@ -3,7 +3,7 @@
  * town (ordering a building and its road, a repair, a field). A system adds
  * projects of its own (SimSystem.projects).
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { BoardCapacityId, CouncilDecision } from './council.js';
 import type { Entity } from './ecs.js';
 import { Building, buildingType } from './building.js';
@@ -126,7 +126,7 @@ function orderBuilding(town: Town, decision: CouncilDecision, projectId: string)
 }
 
 /** Take what a `typeId` building costs the town out of its store: all its
- *  materials for a type marked `paidFromStore` (data/sim.json), nothing for
+ *  materials for a type marked `paidFromStore` (data/tuning.ts), nothing for
  *  any other. False, with nothing taken, when the store lacks them. Whoever
  *  orders a building asks this first, then has `supplySite` bring the load. */
 export function payForSite({ economy }: Town, typeId: string): boolean {

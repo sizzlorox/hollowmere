@@ -6,7 +6,7 @@ import { SkillSocialSystem, SkillPracticeComponent, ALL_SKILLS, type SkillId } f
 import { EconomySystem, FULL_TABLE } from '../../src/sim/economy.js';
 import { TileOccupancy } from '../../src/sim/movement.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 /**
  * The per-tick work skipped or cached to make a game-year cheaper (tests/perf.test.ts)

@@ -1,5 +1,5 @@
 /** The day's weather and disasters, on a fire grid laid over the town. */
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import type { FloodReach } from '../disasters.js';
 import { malnutritionShare } from '../needs.js';
 import { floodOnGrid, layFireMap } from '../town-disasters.js';

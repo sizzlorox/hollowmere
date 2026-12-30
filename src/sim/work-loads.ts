@@ -9,9 +9,9 @@ import { canCarry, Hauling, HaulJob, sendOffLoaded } from './haul.js';
 import { ITEM_TYPES, itemType } from './items.js';
 import { Stockpile } from './storage.js';
 import { Villager } from './villager.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
-/** Tuning for work loads (data/sim.json `workLoads`). */
+/** Tuning for work loads (data/tuning.ts `workLoads`). */
 export interface WorkLoadConfig {
   /** Game minutes of work per load a worker carries to the stockpile. */
   readonly ticksPerLoad: number;

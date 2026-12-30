@@ -1,0 +1,30 @@
+{
+  "economy": {
+    "recipes": [
+      {"outputId":"firewood","outputQuantity":4,"inputs":{"log":1},"building":"woodcutter","ticksPerBatch":60,"season":null,"requiresTool":true},
+      {"outputId":"plank","outputQuantity":1,"inputs":{"log":2},"building":"woodcutter","ticksPerBatch":120,"season":null,"requiresTool":true},
+      {"outputId":"charcoal","outputQuantity":1,"inputs":{"log":4},"building":"charcoalKiln","ticksPerBatch":180,"season":null,"requiresTool":false},
+      {"outputId":"iron","outputQuantity":1,"inputs":{"ironOre":2,"charcoal":1},"building":"bloomery","ticksPerBatch":240,"season":null,"requiresTool":false},
+      {"outputId":"tool","outputQuantity":1,"inputs":{"iron":1},"building":"smithy","ticksPerBatch":180,"season":null,"requiresTool":false},
+      {"outputId":"cloth","outputQuantity":1,"inputs":{"wool":2},"building":"tailor","ticksPerBatch":120,"season":null,"requiresTool":false},
+      {"outputId":"hide","outputQuantity":1,"inputs":{"leather":1},"building":"tanner","ticksPerBatch":90,"season":null,"requiresTool":false},
+      {"outputId":"clothing","outputQuantity":1,"inputs":{"hide":1,"cloth":1},"building":"tailor","ticksPerBatch":150,"season":null,"requiresTool":false},
+      {"outputId":"flour","outputQuantity":1,"inputs":{"grain":2},"building":"mill","ticksPerBatch":90,"season":null,"requiresTool":false,"stockMonths":1},
+      {"outputId":"bread","outputQuantity":1,"inputs":{"flour":2,"firewood":1},"building":"bakery","ticksPerBatch":120,"season":null,"requiresTool":false},
+      {"outputId":"cheese","outputQuantity":1,"inputs":{"milk":5},"building":"dairy","ticksPerBatch":150,"season":null,"requiresTool":false},
+      {"outputId":"remedies","outputQuantity":1,"inputs":{"herbs":2},"building":"herbalist","ticksPerBatch":120,"season":null,"requiresTool":false},
+      {"outputId":"pottery","outputQuantity":1,"inputs":{"clay":2},"building":"potter","ticksPerBatch":150,"season":null,"requiresTool":false},
+      {"outputId":"malt","outputQuantity":1,"inputs":{"grain":2},"building":"malthouse","ticksPerBatch":180,"season":null,"requiresTool":false,"comfort":true,"keepInputPerPerson":6},
+      {"outputId":"ale","outputQuantity":4,"inputs":{"malt":1},"building":"brewhouse","ticksPerBatch":240,"season":null,"requiresTool":false,"comfort":true}
+    ],
+    "consumptionPerPersonPerDay": {"firewoodKg": 0.1},
+    "wearPerPersonPerMonth": {"tool": 0.02, "clothing": 0.025, "pottery": 0.01, "remedies": 0.005},
+    "workshopStock": {"targetMonths": 6, "minUnits": 20, "staffBelow": 0.5, "shareOfKeeping": 0.25},
+    "naturalSources": {
+      "ironOre": {"building": "bloomery", "stockCap": 200},
+      "clay": {"building": "potter", "stockCap": 200},
+      "herbs": {"building": "herbalist", "stockCap": 100}
+    },
+    "toolRequirementMultiplier": 0.25
+  }
+}

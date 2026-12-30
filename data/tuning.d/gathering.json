@@ -1,0 +1,15 @@
+{
+  "gathering": {
+    "siteReach": 64,
+    "groundReach": 12,
+    "minStands": 6,
+    "minPopulation": 12,
+    "freshShare": 0.5,
+    "resumeUnits": 2,
+    "regrowPerDay": 0.01,
+    "huts": {
+      "fisherHut": {"work": "fishing", "ground": "fishing water", "unitsPerLoad": 4, "kgPerTile": 15, "castReach": 2, "seasonShare": [1, 1, 1, 1]},
+      "foragerHut": {"work": "foraging", "ground": "wild food", "unitsPerLoad": 4, "kgPerTile": 1.5, "castReach": 1, "seasonShare": [0.6, 1, 1, 0]}
+    }
+  }
+}

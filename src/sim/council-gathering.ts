@@ -1,7 +1,7 @@
 /** The council and the wild food near the town: when it orders a fisher's or a
  *  forager's hut, and why. Where one can stand is on the board
  *  (systems/gathering.ts `gatheringSite`). */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimGathering } from '../../data/sim.d.js';
 import { buildingType } from './building.js';
 import { footprintFits } from './built-tiles.js';
@@ -49,7 +49,7 @@ const HUNGER_SEVERITY = 2.5;
 /** For a dull diet: below every shortfall (1), above the civic buildings. */
 const VARIETY_SEVERITY = 0.7;
 
-/** Food groups (data/sim.json needs.food.groups) of which the store holds a
+/** Food groups (data/tuning.ts needs.food.groups) of which the store holds a
  *  day's food for `population`. */
 function foodGroupsInStore(stocks: ReadonlyMap<string, number>, population: number): string[] {
   const kgOf = new Map<string, number>();

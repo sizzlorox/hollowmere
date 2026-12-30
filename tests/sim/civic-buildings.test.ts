@@ -14,7 +14,7 @@
  *  - bridge: a water crossing becomes walkable.
  */
 import { describe, it, expect } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { BUILDING_TYPES, Building, type BuildingState } from '../../src/sim/building.js';
 import { Council, type TownBoardKnowledge, type CouncilDecision } from '../../src/sim/council.js';
 import { World, type Entity } from '../../src/sim/ecs.js';

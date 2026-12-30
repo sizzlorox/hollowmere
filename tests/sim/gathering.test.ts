@@ -5,7 +5,7 @@
  * carried into the yard, and stops when the ground is worked out.
  */
 import { describe, expect, it } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { Building } from '../../src/sim/building.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { harvestWeather } from '../../src/sim/disasters.js';

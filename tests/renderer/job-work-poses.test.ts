@@ -16,7 +16,7 @@
  *   day, so the pose and the bar both change between frames.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { jobSkillOf } from '../../src/sim/jobs.js';
 import { Building } from '../../src/sim/building.js';
 import { Villager } from '../../src/sim/villager.js';

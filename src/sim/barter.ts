@@ -4,9 +4,9 @@
  * one side gives the other takes: nothing is made or lost on the way.
  *
  * Pure: the caller moves the goods (systems/trader.ts). Worths and limits:
- * data/sim.json `trader`.
+ * data/tuning.ts `trader`.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimTrader } from '../../data/sim.d.js';
 import { goodsName, ITEM_TYPES, itemType } from './items.js';
 import { storedGood } from './storage.js';

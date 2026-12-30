@@ -1,0 +1,15 @@
+{
+  "civic": {
+    "townBoardMinPopulation": 8,
+    "burialGroundMinDead": 1,
+    "schoolMinChildren": 3,
+    "chapelMinPopulation": 20,
+    "bridgeMinPopulation": 15,
+    "bridgeMaxDistance": 40,
+    "bridgeMoveCost": 0.75,
+    "schoolStartAgeYears": 6,
+    "gatheringIntervalDays": 7,
+    "gatheringMoodIntensity": 0.3,
+    "missingBurialMoodPenalty": 0.05
+  }
+}

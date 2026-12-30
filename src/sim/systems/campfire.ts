@@ -2,9 +2,9 @@
  * The founders' campfire: the hearth of everyone who camps. It burns while
  * anyone lives in a tent or has no finished home, and is lit again when someone
  * camps once more. With everyone at a hearth of their own it glows as embers
- * for data/sim.json `campfire.emberHours`, then lies cold.
+ * for data/tuning.ts `campfire.emberHours`, then lies cold.
  */
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SavedPart, SimSystem } from '../town-types.js';
 import type { Town } from '../town.js';

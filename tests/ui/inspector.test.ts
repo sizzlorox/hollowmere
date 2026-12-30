@@ -34,7 +34,7 @@ import { Hauling } from '../../src/sim/haul.js';
 import { HomeStock } from '../../src/sim/home-stock.js';
 import { goodsName } from '../../src/sim/items.js';
 import { Stockpile } from '../../src/sim/storage.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { buildingType } from '../../src/sim/building.js';
 import type {
   AnimalDetail,

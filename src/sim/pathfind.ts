@@ -15,10 +15,10 @@
  *   do not stack on one tile.
  *
  * Deterministic: no Math.random, no Date.now, no iteration-order dependence.
- * All tuning lives in data/sim.json (section `pathfinding`).
+ * All tuning lives in data/tuning.ts (section `pathfinding`).
  */
 
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimPathfinding } from '../../data/sim.d';
 import { remember } from './remember.js';
 
@@ -38,7 +38,7 @@ export interface PathResult {
   cost: number;
 }
 
-/** Tuning for pathfinding and movement, loaded from data/sim.json. */
+/** Tuning for pathfinding and movement, loaded from data/tuning.ts. */
 const tuning = simData.pathfinding as unknown as SimPathfinding;
 
 /** Default terrain movement cost by terrain type (multiplier on base speed). */

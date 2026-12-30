@@ -16,7 +16,7 @@ import { HOME_STOCK, HomeStock, Households } from '../src/sim/home-stock.js';
 import { Position } from '../src/sim/position.js';
 import { Movement, Villager } from '../src/sim/villager.js';
 import { Hauling, householdTrip } from '../src/sim/haul.js';
-import simData from '../data/sim.json';
+import simData from '../data/tuning.js';
 
 const SEED = 42;
 const world = generateWorld(SEED);

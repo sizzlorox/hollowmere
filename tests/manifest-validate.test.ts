@@ -23,7 +23,7 @@ import {
 } from './art/manifest-fixture';
 import { checkShots, shotSet, shotTable, spliceTable, type ShotResult } from '../scripts/season-shots-plan.js';
 import { readManifest } from '../scripts/manifest-read.js';
-import simData from '../data/sim.json';
+import simData from '../data/tuning.js';
 
 function tileEntry(): Json {
   return {

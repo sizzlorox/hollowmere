@@ -1,0 +1,43 @@
+{
+  "needs": {
+    "decayPerDay": {
+      "hunger": 0.5,
+      "thirst": 0.4,
+      "warmth": 0.3,
+      "rest": 0.35,
+      "social": 0.2,
+      "safety": 0.1,
+      "purpose": 0.15,
+      "mood": 0.2
+    },
+    "critical": {
+      "hunger": 0.2,
+      "thirst": 0.15,
+      "warmth": 0.2,
+      "rest": 0.15,
+      "social": 0.1,
+      "safety": 0.1,
+      "purpose": 0.1,
+      "mood": 0.1
+    },
+    "healthDamagePerDay": 0.5,
+    "restRestorePerDay": 1.6,
+    "socialRestorePerDay": 0.5,
+    "thirstRestorePerDay": 30.0,
+    "hungerRestorePerDay": 6.0,
+    "mealHours": [7, 12, 18],
+    "drinkHours": [7, 10, 12, 15, 18],
+    "warmth": {
+      "comfortTemperature": 10,
+      "coldDecayPerDegreePerDay": 0.1,
+      "shelterBonusTemperature": 6,
+      "firewoodBonusTemperature": 22,
+      "clothingProtection": 0.8,
+      "recoveryPerDay": 0.2,
+      "hearthRecoveryPerDay": 2.0
+    },
+    "death": {
+      "maxAgeYears": 80
+    }
+  }
+}

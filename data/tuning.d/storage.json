@@ -1,0 +1,21 @@
+{
+  "storage": {
+    "stockpileYard": {"capacityKg":5000,"coldStorage":false},
+    "storehouse": {"capacityKg":3000,"coldStorage":false},
+    "cellar": {"capacityKg":2000,"coldStorage":true}
+  },
+  "storeKeeping": {
+    "yardGoods": ["log", "stone", "ironOre", "clay"],
+    "yardFullShare": 0.8,
+    "minLoadKg": 3,
+    "haulerShare": 0.15,
+    "nearlyFullShare": 0.85,
+    "fullShare": 0.95,
+    "cellarMinPopulation": 12,
+    "cellarSavesShare": 0.2
+  },
+  "economy": {
+    "foodPoolSpoilagePerDay": [0.0005, 0.001, 0.00075, 0.00025],
+    "foodPoolCellarMultiplier": 0.5
+  }
+}

@@ -16,7 +16,7 @@ import { townTable } from '../../src/sim/systems/food.js';
 import { fastForward, init, load, save, tick } from '../../src/worker/index.js';
 import { ww } from '../../src/worker/state.js';
 import { buildingAgent } from '../../src/worker/agent-detail.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 const DAYS_PER_YEAR = TICKS_PER_YEAR / TICKS_PER_DAY;
 const SEASON_DAYS = DAYS_PER_YEAR / 4;

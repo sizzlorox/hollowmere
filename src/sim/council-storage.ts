@@ -1,7 +1,7 @@
 /** The council and the town's stores: when it orders a storehouse or a cellar,
  *  and why. What the stores hold and expect is on the board
  *  (systems/stores.ts). */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimStoreKeeping } from '../../data/sim.d.js';
 import type { Problem, StorageKnowledge, TownBoardKnowledge } from './council.js';
 import { storeToBuild } from './storage.js';

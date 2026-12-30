@@ -1,12 +1,12 @@
 /** The council's monthly intake of migrants (traders: trader.ts). */
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import { migrantIntake, type MigrantIntakeTuning } from '../migrant-intake.js';
 import { admitSettlers } from '../town-people.js';
 import { readNumberField } from '../town-save-read.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { SavedPart, SimContext, SimSystem } from '../town-types.js';
 
-/** Migrant group size, yearly cap and food reserve (data/sim.json migrant). */
+/** Migrant group size, yearly cap and food reserve (data/tuning.ts migrant). */
 const migrantTuning: MigrantIntakeTuning = simData.migrant;
 
 class TradeAndMigrationSystem implements SimSystem {

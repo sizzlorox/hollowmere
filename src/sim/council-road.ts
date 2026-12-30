@@ -1,5 +1,5 @@
 /** The road the council lays to a building it orders. */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { BuildingType } from './building.js';
 import { coveredTiles, tilesUnder } from './built-tiles.js';
 import type { SiteContext } from './council.js';

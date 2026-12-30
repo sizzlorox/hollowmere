@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { diseaseDeathsToday } from '../../src/sim/disasters.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 // M4/M6 (docs/devlog/22-acceptance-m4-m6.md): the settlement turned an outbreak into
 // round(severity * 0.1) deaths a day. Severity is at most 1, so that was always 0 and

@@ -8,7 +8,7 @@
  * anything the town lives on. (The tavern's evenings: tests/sim/tavern.test.ts.)
  */
 import { describe, it, expect } from 'vitest';
-import simData from '../data/sim.json';
+import simData from '../data/tuning.js';
 import { EconomySystem, FULL_TABLE } from '../src/sim/economy.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY } from '../src/sim/config.js';
 import { tavernSeats } from '../src/sim/tavern.js';

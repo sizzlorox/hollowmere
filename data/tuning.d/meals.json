@@ -1,0 +1,10 @@
+{
+  "settlement": {
+    "foodPerPersonPerDay": 0.1,
+    "mealCaloriesPerKg": 250
+  },
+  "economy": {
+    "consumptionPerPersonPerDay": {"foodCalories": 900},
+    "foodDemandPerPersonPerMonth": {"bread": 0.25, "cheese": 0.25}
+  }
+}

@@ -25,7 +25,7 @@ import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { DEBUG_DISASTERS } from '../../src/ui/debug-menu.js';
 import { buildChronicleEntries, jumpTarget } from '../../src/ui/chronicle.js';
 import type { SimBindings } from '../../src/ui/types.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 const settlement = () => ww.settlement!;
 const disasters = () => {

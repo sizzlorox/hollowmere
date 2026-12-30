@@ -5,7 +5,7 @@
  * migrants who pitch tents again a month later.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { Building, buildingType } from '../../src/sim/building.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { Settlement, type WorldState } from '../../src/sim/settlement.js';

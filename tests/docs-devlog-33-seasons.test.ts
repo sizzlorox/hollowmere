@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readManifest } from '../scripts/manifest-read.js';
 import { shotSet, type ShotResult } from '../scripts/season-shots-plan.js';
-import simData from '../data/sim.json';
+import simData from '../data/tuning.js';
 
 const ROOT = resolve(__dirname, '..');
 const DEVLOG = resolve(ROOT, 'docs/devlog');

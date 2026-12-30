@@ -12,7 +12,7 @@ import { EconomySystem, type TownTable } from '../../src/sim/economy.js';
 import { DAYS_PER_MONTH, TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
 import { Settlement } from '../../src/sim/settlement.js';
 import { townTable } from '../../src/sim/systems/food.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { withFoodPool } from '../food-pool.js';
 
 const AUTUMN = 2;

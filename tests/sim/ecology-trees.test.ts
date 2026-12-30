@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import {
   updateTrees,
   initTrees,

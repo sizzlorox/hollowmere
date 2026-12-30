@@ -5,7 +5,7 @@
  * passing buckets to it, which puts it out sooner.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { Building } from '../../src/sim/building.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { MindComponent } from '../../src/sim/mind.js';

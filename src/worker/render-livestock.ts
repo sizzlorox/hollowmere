@@ -2,7 +2,7 @@
  * The settlers' herd as drawable animals.
  *
  * The economy keeps livestock as head counts per pasture (sheep, cattle,
- * chickens, pigs: data/sim.json livestock), with no tile of their own, so the
+ * chickens, pigs: data/tuning.ts livestock), with no tile of their own, so the
  * town's own animals were never drawn. This module gives each head a stable
  * render id and a daily round on two grounds of clear land by the first
  * standing pasture building, else by the camp: a pen, where the herd spends
@@ -16,7 +16,7 @@
  * do not move while they stay clear. No worker state is read here (render-state.ts
  * liveHerd feeds it), so the renderer can import isLivestockId.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { tileKey } from '../sim/position.js';
 import type { World } from '../sim/worldgen.js';
 import { TICKS_PER_DAY } from '../sim/config.js';

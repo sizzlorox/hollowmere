@@ -1,5 +1,5 @@
 /** How fast the crops in the fields grow under the climate's weather. */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { MOIST_SOIL_MM } from './climate.js';
 
 /** Degrees above climate.growingDegreeBase at which a crop grows its fastest. */

@@ -1,0 +1,12 @@
+{
+  "tavern": {
+    "minPopulation": 18,
+    "openHour": 19,
+    "closeHour": 21,
+    "minAgeYears": 16,
+    "everyDays": 2,
+    "alePerVisit": 0.1,
+    "alePerPersonPerMonth": 1.0,
+    "moodIntensity": 0.3
+  }
+}

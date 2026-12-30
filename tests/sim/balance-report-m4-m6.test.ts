@@ -14,7 +14,7 @@ import {
   trackedResources,
 } from '../../src/sim/balance-report.js';
 import type { VillagerRecord } from '../../src/sim/genealogy.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 // Pure judgements for the M4-M6 acceptance evidence (docs/devlog/22-acceptance-m4-m6.md).
 // Every test feeds hand-built data where the right verdict is known, including a

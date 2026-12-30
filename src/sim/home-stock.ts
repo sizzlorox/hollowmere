@@ -25,9 +25,9 @@ import { remember } from './remember.js';
 import { fendsForItself } from './rounds.js';
 import { isStorage } from './store-rooms.js';
 import { Villager } from './villager.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
-/** Tuning (data/sim.json `homeStock`). */
+/** Tuning (data/tuning.ts `homeStock`). */
 export interface HomeStockTuning {
   /** A home with less than this many days of a good sends for more. */
   readonly lowDays: number;

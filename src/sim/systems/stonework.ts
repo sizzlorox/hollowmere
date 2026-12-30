@@ -10,9 +10,9 @@
  * new house stands. The building keeps its entity, so every other home keeps
  * its index (jobs.ts assignHomeTiles).
  *
- * Tuning: data/sim.json `stonework`.
+ * Tuning: data/tuning.ts `stonework`.
  */
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import type { SimStonework } from '../../../data/sim.d.js';
 import { Building, buildingType, isStanding } from '../building.js';
 import { buildingsOf } from '../buildings-by-type.js';

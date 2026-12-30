@@ -1,0 +1,3 @@
+{
+  "logging": {"treeReach": 96, "ticksPerTree": 120, "logsPerTree": 7, "stockCap": 600, "staffBelow": 200}
+}

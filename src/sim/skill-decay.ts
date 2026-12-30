@@ -1,5 +1,5 @@
-/** How unpracticed skills fade (data/sim.json `skills`). */
-import simData from '../../data/sim.json';
+/** How unpracticed skills fade (data/tuning.ts `skills`). */
+import simData from '../../data/tuning.js';
 import type { Entity } from './ecs.js';
 import type { SkillId } from './skills-social.js';
 

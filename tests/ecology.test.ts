@@ -6,7 +6,7 @@ import type { EcologyYearlyRecord, EcologyState } from '../src/sim/ecology.js';
 import { Ecology } from '../src/sim/ecology.js';
 import type { ClimateSnapshot } from '../src/sim/climate.js';
 import { generateWorld } from '../src/sim/worldgen.js';
-import simData from '../data/sim.json';
+import simData from '../data/tuning.js';
 const YEARS = 20;
 // Determinism and seed divergence are checked over a shorter prefix of the run.
 // Every ecology mechanic (seeding, growth, tree death, breeding, culls, fish) is

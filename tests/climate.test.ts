@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { ClimateSnapshot } from '../src/sim/climate.js';
 import { Climate, dayHours, sunTimes } from '../src/sim/climate.js';
-import simData from '../data/sim.json';
+import simData from '../data/tuning.js';
 import { generateWorld, type Tile, type World } from '../src/sim/worldgen.js';
 import { campOrigin } from '../src/sim/camp.js';
 import { renderClimate } from '../src/worker/render-state.js';

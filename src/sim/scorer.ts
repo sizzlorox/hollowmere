@@ -10,12 +10,12 @@
  * outranks even a high-priority duty. This implements "personal survival
  * overrides work" from the design brief.
  *
- * All numbers are read from data/sim.json where they exist; scoring is a pure
+ * All numbers are read from data/tuning.ts where they exist; scoring is a pure
  * function of the context and motive list, so identical inputs always produce
  * identical rankings (ties broken by motive id). No Math.random, no Date.now.
  */
 
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimNeeds } from '../../data/sim.d.js';
 import { dayHours } from './climate.js';
 

@@ -40,7 +40,7 @@ import type { PlaceEntity } from '../../src/renderer/frame.js';
 import { buildEntities } from '../../src/renderer/sim-feed.js';
 import { init, tick } from '../../src/worker/lifecycle.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { streamRenderState } from '../../src/worker/render-state.js';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

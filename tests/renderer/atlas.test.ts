@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { ANIMAL_SPECIES } from '../../src/sim/animals.js';
 import {
   layoutAtlas,

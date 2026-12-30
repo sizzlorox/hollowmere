@@ -16,7 +16,7 @@
  */
 
 import * as PIXI from 'pixi.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { ANIMAL_SPECIES } from '../sim/animals.js';
 import { HALF_TH, HALF_TW, TILE_HEIGHT, TILE_WIDTH } from './iso.js';
 import { shade, speckles } from './tile-shade.js';
@@ -342,7 +342,7 @@ function markerSpec(name: string, colour: string, size: number): PlaceholderSpec
 
 function roofColour(id: string, index: number): string {
   if (ROOF[id]) return ROOF[id];
-  // A type added to data/sim.json after this table: spread hues so it still differs.
+  // A type added to data/tuning.ts after this table: spread hues so it still differs.
   const hue = (index * 137.508) % 360;
   return hslHex(hue, 0.45, 0.45);
 }

@@ -2,7 +2,7 @@
  * The townsfolk as ECS villagers and genealogy records, kept in step: founding,
  * arrivals, births, deaths and rebuilding them from a save.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { DAYS_PER_MONTH, MONTHS_PER_YEAR } from './config.js';
 import { World, type Entity } from './ecs.js';
 import type { CampTile } from './camp.js';

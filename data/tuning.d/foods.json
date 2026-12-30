@@ -1,0 +1,17 @@
+{
+  "items": [
+    {"id":"grain","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.002,0.004,0.003,0.001],"coldStorageMultiplier":1,"calories":300,"edible":true},
+    {"id":"flour","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.003,0.006,0.004,0.002],"coldStorageMultiplier":0.5,"calories":280,"edible":true},
+    {"id":"bread","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.10,0.25,0.15,0.05],"coldStorageMultiplier":0.4,"calories":250,"edible":true},
+    {"id":"driedFood","weightKg":0.3,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.01,0.02,0.015,0.005],"coldStorageMultiplier":0.5,"calories":200,"edible":true},
+    {"id":"milk","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.15,0.40,0.20,0.05],"coldStorageMultiplier":0.25,"calories":60,"edible":true},
+    {"id":"cheese","weightKg":0.2,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.02,0.05,0.03,0.01],"coldStorageMultiplier":0.4,"calories":90,"edible":true},
+    {"id":"herbs","weightKg":0.1,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.10,0.30,0.10,0.02],"coldStorageMultiplier":0.5,"calories":0,"edible":false},
+    {"id":"fruit","weightKg":0.3,"category":"food","spoilagePerDay":[0.10,0.30,0.15,0.05],"coldStorageMultiplier":0.5,"calories":120,"edible":true},
+    {"id":"wildFood","weightKg":0.4,"category":"food","spoilagePerDay":[0.05,0.15,0.08,0.03],"coldStorageMultiplier":0.5,"calories":100,"edible":true},
+    {"id":"game","weightKg":1.0,"category":"food","spoilagePerDay":[0.08,0.20,0.10,0.04],"coldStorageMultiplier":0.4,"calories":300,"edible":true},
+    {"id":"fish","weightKg":0.6,"category":"food","spoilagePerDay":[0.08,0.20,0.10,0.04],"coldStorageMultiplier":0.4,"calories":200,"edible":true},
+    {"id":"eggs","weightKg":0.05,"category":"food","spoilagePerDay":[0.03,0.10,0.04,0.015],"coldStorageMultiplier":0.3,"calories":80,"edible":true},
+    {"id":"vegetables","weightKg":0.5,"category":"food","wearsOut":false,"durabilityTicks":0,"spoilagePerDay":[0.008,0.015,0.006,0.003],"coldStorageMultiplier":0.4,"calories":125,"edible":true}
+  ]
+}

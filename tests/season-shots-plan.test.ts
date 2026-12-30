@@ -18,7 +18,7 @@ import {
   type ShotResult,
 } from '../scripts/season-shots-plan.js';
 import { GameClock } from '../src/sim/clock.js';
-import simData from '../data/sim.json';
+import simData from '../data/tuning.js';
 
 const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 const calendar = simData.calendar;

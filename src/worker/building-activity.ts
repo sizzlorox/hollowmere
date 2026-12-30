@@ -5,7 +5,7 @@
  * town store it draws on, a site's delivered materials, a house's hearth, a
  * field's crop. Pure reads: nothing here changes the town.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimRecipe } from '../../data/sim.d.js';
 import { Building, buildingType } from '../sim/building.js';
 import { buildingFrozen } from '../sim/construction.js';

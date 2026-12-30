@@ -5,7 +5,7 @@
  * council, and what a council of that temper orders.
  */
 import { describe, expect, it } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from '../../src/sim/config.js';
 import { Council, type CouncilDecision, type TownBoardKnowledge } from '../../src/sim/council.js';
 import { holdElection } from '../../src/sim/council-meeting.js';

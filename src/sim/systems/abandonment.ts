@@ -1,5 +1,5 @@
 /** The last few people of a starved town, outnumbered by its dead, leave it, and it stands empty. */
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import { deadCount } from '../town-board.js';
 import { registerTownSystem, TICK_ORDER } from '../town-registry.js';
 import type { Town } from '../town.js';

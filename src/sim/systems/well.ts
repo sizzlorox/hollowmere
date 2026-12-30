@@ -7,9 +7,9 @@
  * fetch their own, and anyone no water can be walked to from, are brought it
  * at the drinking hours (needs.drinkHours); so is a town with no map, where
  * nobody travels. Who goes where is a pure function of the town and the
- * clock, so there is nothing to save. Tuning: data/sim.json `water`.
+ * clock, so there is nothing to save. Tuning: data/tuning.ts `water`.
  */
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import type { SimWater } from '../../../data/sim.d.js';
 import { formLine, linePlaces, nearestFire, type Hand } from '../bucket-line.js';
 import { Building, isStanding } from '../building.js';

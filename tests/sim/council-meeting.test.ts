@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Council, type CouncilDecision, type CouncilState, type TownBoardKnowledge } from '../../src/sim/council.js';
 import { freeBuilders, holdCouncil, type CouncilTown } from '../../src/sim/council-meeting.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import type { World } from '../../src/sim/worldgen.js';
 

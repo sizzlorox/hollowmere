@@ -12,7 +12,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { EconomySystem, FULL_TABLE } from '../../src/sim/economy.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 const cattle = simData.livestock.species.find((s) => s.id === 'cattle')!;
 const PAIR_PRICE = 2 * cattle.meatPerSlaughter;

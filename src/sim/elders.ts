@@ -9,7 +9,7 @@
  *
  * Deterministic: a ballot depends on the people alone, not on their order.
  */
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimElders } from '../../data/sim.d.js';
 import type { CouncilPersonality } from './council.js';
 import type { Town } from './town.js';

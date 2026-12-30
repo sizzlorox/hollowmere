@@ -8,7 +8,7 @@ import { TICKS_PER_DAY } from '../../src/sim/config.js';
 import { World } from '../../src/sim/ecs.js';
 import { LifecycleSystem } from '../../src/sim/lifecycle.js';
 import { Villager } from '../../src/sim/villager.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 const DAYS_PER_YEAR = 360;
 const { maxAgeYears, elderMinYears, oldAgeDeathByAge } = simData.lifecycle;

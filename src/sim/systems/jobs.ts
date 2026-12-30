@@ -1,5 +1,5 @@
 /** The labour market: who works where, settled once a game hour. */
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import { buildingsOf } from '../buildings-by-type.js';
 import { TICKS_PER_DAY } from '../config.js';
 import { fieldNeedsHands, fieldRipe } from '../economy.js';

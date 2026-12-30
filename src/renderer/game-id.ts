@@ -25,7 +25,7 @@
  * Pure: no PixiJS, no DOM.
  */
 import type { PlaceEntity } from './frame.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 export type ArtSubject =
   | { kind: 'terrain'; type: string; season: string }
@@ -196,7 +196,7 @@ export const ACTION_ANIMATION: Readonly<Record<string, VillagerAnimation | typeo
  * stood all day at the lodge under a filling work bar
  * (tests/renderer/job-work-poses.test.ts). Teaching posts no job (no school
  * worker), so it stays an explicit idle. Fishing and foraging are not skills
- * but look like themselves (data/sim.json gathering.huts `work`).
+ * but look like themselves (data/tuning.ts gathering.huts `work`).
  */
 export const WORK_ANIMATION: Readonly<Record<string, VillagerAnimation>> = {
   farming: 'farm',
@@ -223,9 +223,9 @@ export function actionAnimation(action: string, work?: string): VillagerAnimatio
 export const BASE_VILLAGER = 'villager_base';
 /** The travelling trader's own look: hat, red cloak and pack. */
 export const TRADER = 'villager_trader';
-/** Villagers younger than this are children (data/sim.json lifecycle). */
+/** Villagers younger than this are children (data/tuning.ts lifecycle). */
 export const CHILD_MAX_YEARS: number = simData.lifecycle.childMaxYears;
-/** Villagers this old or older are elders (data/sim.json lifecycle). */
+/** Villagers this old or older are elders (data/tuning.ts lifecycle). */
 export const ELDER_MIN_YEARS: number = simData.lifecycle.elderMinYears;
 /** Below this health (needs.health, 0..1) a villager is drawn sick. */
 export const SICK_HEALTH = 0.35;

@@ -5,7 +5,7 @@
  * and reads the line the panel shows.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import simData from '../data/sim.json';
+import simData from '../data/tuning.js';
 import { Building, type BuildingProps } from '../src/sim/building.js';
 import type { Entity } from '../src/sim/ecs.js';
 import { Hauling, ItemPile } from '../src/sim/haul.js';

@@ -19,6 +19,7 @@ import {
 import { FrameCache } from '../../src/renderer/frame-cache.js';
 import { selectionMarker } from '../../src/renderer/systems/selection.js';
 import type { Tile, World } from '../../src/sim/worldgen.js';
+import simData from '../../data/tuning.js';
 
 const ROOT = join(__dirname, '..', '..');
 const readJson = (...path: string[]): unknown => JSON.parse(readFileSync(join(ROOT, ...path), 'utf8'));
@@ -174,7 +175,7 @@ describe('the pointer over a selected building', () => {
 });
 
 describe('a building fades over the watched villager by its pixels, not its empty margin', () => {
-  const types = (readJson('data', 'sim.json') as { buildings: { id: string }[] }).buildings.map((b) => b.id);
+  const types = (simData as { buildings: { id: string }[] }).buildings.map((b) => b.id);
 
   /** Villager on every tile around and in each building type that draws over it. */
   const cases = types.flatMap((type) => {

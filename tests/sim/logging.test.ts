@@ -24,7 +24,7 @@ import { init, tick } from '../../src/worker/index.js';
 import { ww } from '../../src/worker/state.js';
 import { directionOf } from '../../src/worker/facing.js';
 import { renderState, streamRenderState } from '../../src/worker/render-state.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 const SEED = 42;
 const world = generateWorld(SEED);

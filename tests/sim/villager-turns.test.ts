@@ -4,7 +4,7 @@
  * from, migrants' too, whose entity ids the rebuild changes.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { fastForward, init, tick } from '../../src/worker/index.js';
 import { ww } from '../../src/worker/state.js';
 import { TICKS_PER_DAY } from '../../src/sim/config.js';

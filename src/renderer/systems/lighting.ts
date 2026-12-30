@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import type { RendererContext, RendererSystem } from '../Renderer.js';
 import type { DrawCommand } from '../frame.js';
 import type { ArtLookup, ArtManifest } from '../art.js';

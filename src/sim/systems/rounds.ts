@@ -8,7 +8,7 @@
  * harvestHands). Where one goes is a function of the clock and the town, with
  * no random draw, so the town round them lives as it would without them.
  */
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import { builtTiles, takenTiles } from '../built-tiles.js';
 import { isStanding, type Building } from '../building.js';
 import { buildingsOf } from '../buildings-by-type.js';

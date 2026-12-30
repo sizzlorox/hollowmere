@@ -6,7 +6,7 @@ import type { ArtManifest, AssetEntry } from '../art.js';
 import { placeholderSpecs, buildingFootprint } from '../atlas.js';
 import { HALF_TH, HALF_TW } from '../iso.js';
 import { BUILDING_ENTITY_ID_OFFSET } from '../sim-feed.js';
-import simData from '../../../data/sim.json';
+import simData from '../../../data/tuning.js';
 import type { RenderBuilding, RenderClimate, SimRenderState } from '../../worker/render-state.js';
 import { occupiedHouses, type RenderStateSource } from './lighting.js';
 import { CampfireSprite, campfireEmitters, pitSprite } from './campfire.js';

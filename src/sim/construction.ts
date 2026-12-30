@@ -29,7 +29,7 @@ import { ItemPile, HaulJob } from './haul.js';
 import { Building, BUILDING_TYPES, buildingType, DAMAGE_THRESHOLD } from './building.js';
 import { skillSpeedFactor, EducationComponent } from './skills-social.js';
 import { TICKS_PER_DAY } from './config.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 
 /** Extra work rate of a schooled builder (BRIEF: educated adults work faster). */
 const EDUCATION_SPEED_BONUS: number = simData.skills.educationSpeedBonus;

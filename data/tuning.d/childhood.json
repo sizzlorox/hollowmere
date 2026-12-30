@@ -1,0 +1,10 @@
+{
+  "childhood": {
+    "turnMinutes": 30,
+    "schoolFromHour": 9,
+    "schoolToHour": 12,
+    "playReach": 4,
+    "infantReach": 8,
+    "childReach": 40
+  }
+}

@@ -9,7 +9,7 @@
  * work pose, practising that workplace's skill.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import { init, tick, fastForward, save, load } from '../../src/worker/index.js';
 import { ww } from '../../src/worker/state.js';
 import { renderState, type SimRenderState } from '../../src/worker/render-state.js';

@@ -9,7 +9,7 @@
  */
 
 import type { Xoshiro128StarStar } from './rng.js';
-import simData from '../../data/sim.json';
+import simData from '../../data/tuning.js';
 import type { SimEcology } from '../../data/sim.d.js';
 
 export const SPECIES_RABBIT = 0;

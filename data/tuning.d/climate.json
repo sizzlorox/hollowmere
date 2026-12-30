@@ -1,0 +1,23 @@
+{
+  "climate": {
+    "temperatureAnnualMean": 6,
+    "temperatureAnnualAmplitude": 12,
+    "temperaturePeakDay": 135,
+    "seasonTemperatureMin": [-20, -5, -5, -20],
+    "seasonTemperatureMax": [24, 34, 34, 24],
+    "seasonPrecipitationChance": [0.4, 0.3, 0.4, 0.5],
+    "growingDegreeBase": 5,
+    "coldSnapProbability": 0.05,
+    "coldSnapDrop": 6,
+    "dayLengthBase": 0.5,
+    "dayLengthAmplitude": 0.25
+  },
+  "dayRhythm": {
+    "startBeforeSunriseMinutes": 30,
+    "earliestStartHour": 5,
+    "knockOffSpreadMinutes": 30,
+    "eveningMinutes": 180,
+    "earliestBedHour": 21,
+    "latestBedHour": 22
+  }
+}
