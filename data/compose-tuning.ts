@@ -34,7 +34,6 @@ const isSection = (value: unknown): value is Section =>
 /** Goods and buildings go by their id, recipes by what they make. */
 const nameOf = (entry: unknown): unknown => (isSection(entry) ? (entry.id ?? entry.outputId) : undefined);
 const isNamed = (entry: unknown): boolean => typeof nameOf(entry) === 'string';
-/** A list is one of named entries when any of its entries has a name. */
 const isEntryList = (value: unknown): value is unknown[] =>
   Array.isArray(value) && (value.length === 0 || value.some(isNamed));
 
