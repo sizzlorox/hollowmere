@@ -160,11 +160,10 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: villagers go to work, wor
   const farthest = new Map<number, number>();
   const workAnimations = new Set<string>();
   let watchedCarried = 0;
-  let sleepers = 0;
   let housedSleepers = 0;
   let housedSleepersAtHouse = 0;
-  let campSleepers = 0;
-  let nightSamples = 0;
+  /** Per night: who lies on a camp spot, and who (children too) has no standing house. */
+  const nights: { campSleepers: number; unhoused: number }[] = [];
   let morningSamples = 0;
   let lateSleepers = 0;
 
@@ -201,7 +200,8 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: villagers go to work, wor
 
       // 02:00: everyone is asleep. Where?
       if ((START_TICK + t) % TICKS_PER_DAY === 2 * 60) {
-        nightSamples++;
+        const night = { campSleepers: 0, unhoused: 0 };
+        nights.push(night);
         // Home index tents + k is the k-th housing building in entity order.
         const houses: { typeId: string; state: string; x: number; y: number }[] = [];
         for (const [, b, pos] of view.world.query(Building, Position)) {
@@ -210,12 +210,13 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: villagers go to work, wor
         }
         for (const [, v, pos] of view.world.query(Villager, Position)) {
           if (v.dead) continue;
-          sleepers++; // the children too
-          if (onCampSpot(pos.x, pos.y)) campSleepers++;
+          if (onCampSpot(pos.x, pos.y)) night.campSleepers++;
           const house = v.home === null ? undefined : houses[v.home - simData.settlement.startingHouses];
           if (house && house.state === 'active') {
             housedSleepers++;
             if (distanceToFootprint(house.typeId, house.x, house.y, [pos.x, pos.y]) === 1) housedSleepersAtHouse++;
+          } else {
+            night.unhoused++;
           }
         }
       }
@@ -254,11 +255,11 @@ describe(`seed ${SEED} from day 495 10:00, 30 s at 3x: villagers go to work, wor
   });
 
   it('at night villagers given a house sleep at it, not at the camp', () => {
-    expect(nightSamples).toBeGreaterThan(0);
+    expect(nights.length).toBeGreaterThan(0);
     expect(housedSleepers).toBeGreaterThan(0);
     expect(housedSleepersAtHouse / housedSleepers).toBeGreaterThanOrEqual(0.75);
     // Only the tent dwellers sleep by the fire, not the whole town.
-    expect(campSleepers).toBeLessThanOrEqual(sleepers - housedSleepers);
+    for (const night of nights) expect(night.campSleepers, JSON.stringify(nights)).toBeLessThanOrEqual(night.unhoused);
   });
 });
 
